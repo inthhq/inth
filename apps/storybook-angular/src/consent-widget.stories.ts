@@ -4,17 +4,9 @@ import {
 	expandedCategories,
 	expandedVendors,
 } from '@inth/conformance/play/consent-widget';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 
-import {
-	STORYBOOK_OPT_OUT_REFERENCE,
-	storybookMode,
-	storybookOptOutPolicy,
-	storybookOptOutPolicyResolution,
-	storybookOptOutRecords,
-	storybookVendors,
-	storybookVendorStoredConsent,
-} from '../../storybook-consent-policy';
+import { storybookVendorStoredConsent } from '../../storybook-consent-policy';
 import {
 	consentApplication,
 	editableConsentOptions,
@@ -52,11 +44,12 @@ export const ExpandedCategories: Story = {
 	play: expandedCategories,
 };
 
-/** Vendors nested under their categories. Expand Marketing to see two cards. */
+/** Policy-declared services nested under their categories. */
 export const WithVendors: Story = {
 	render: () => ({
 		applicationConfig: consentApplication({
-			options: { ...editableConsentOptions, vendors: storybookVendors },
+			options: editableConsentOptions,
+			sessionOptions: { place: 'DE', withServices: true },
 			storedConsent: storybookVendorStoredConsent,
 		}),
 		moduleMetadata: { imports: [ConsentWidget] },
@@ -64,145 +57,107 @@ export const WithVendors: Story = {
 	}),
 };
 
-/** Marketing and one vendor card open, the vendor turned off in the draft. */
+/** Marketing expanded, one service turned off in the draft. */
 export const WithVendorsExpanded: Story = {
 	...WithVendors,
 	play: expandedVendors,
 };
 
-/** Under an opt-out policy before the visitor opts out. */
 export const OptOutNotOptedOut: Story = {
 	render: () => ({
 		applicationConfig: consentApplication({
 			options: {
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: { imports: [ConsentWidget] },
 		template,
 	}),
 };
 
-/** Durable opt-out honored by a visitor request before backend rights confirmation. */
 export const OptOutHonoredByRequest: Story = {
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'request',
 			options: {
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: {
-						...storybookOptOutRecords('request'),
-						optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-					},
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: { imports: [ConsentWidget] },
 		template,
 	}),
 };
 
-/** Durable opt-out with sale and sharing confirmed by the backend. */
 export const OptOutConfirmedSaleAndShare: Story = {
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'confirmed',
 			options: {
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: {
-						...storybookOptOutRecords('request'),
-						optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-						optOutRightsConfirmed: true,
-					},
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: { imports: [ConsentWidget] },
 		template,
 	}),
 };
 
-/** Durable opt-out honored by a visitor request with the "Opt back in…" link. */
 export const OptOutWithOptInLink: Story = {
 	play: async ({ canvasElement }) => {
-		const link = await within(canvasElement).findByTestId(
-			'consent-widget-opt-in-link'
-		);
-		await expect(link).toBeVisible();
+		await waitFor(() => {
+			const lift = canvasElement.querySelector(
+				'[data-testid^="consent-control-lift-"]'
+			);
+			expect(lift).not.toBeNull();
+			expect(lift).toBeVisible();
+		});
 	},
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'request',
 			options: {
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: {
-						...storybookOptOutRecords('request'),
-						optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-					},
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: { imports: [ConsentWidget] },
 		template,
 	}),
 };
 
-/** Durable opt-out honored by an active GPC signal; restricted switches are locked off and no opt-in link is shown. */
 export const OptOutGpcLocked: Story = {
 	play: async ({ canvasElement }) => {
-		await within(canvasElement).findByTestId('consent-widget-opt-out-status');
-		await expect(
-			within(canvasElement).queryByTestId('consent-widget-opt-in-link')
-		).toBeNull();
+		await waitFor(() => {
+			const status = canvasElement.querySelector(
+				'[data-testid^="consent-control-status-"], [data-testid="consent-control-signal-status"]'
+			);
+			expect(status).not.toBeNull();
+			expect(status?.textContent?.trim()).not.toBe('');
+		});
 	},
 	render: () => ({
 		applicationConfig: consentApplication({
-			options: {
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { gpc: true },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialPrivacySignals: { gpc: true },
-					initialRecords: storybookOptOutRecords('gpc'),
-				},
-			},
+			optOut: 'gpc',
+			options: editableConsentOptions,
+			sessionOptions: { gpc: true, place: 'US-CA' },
 		}),
 		moduleMetadata: { imports: [ConsentWidget] },
 		template,
 	}),
 };
 
-/** Account-held opt-out; switches stay usable with the account notice below each row. */
 export const OptOutHeldByAccount: Story = {
 	render: () => ({
 		applicationConfig: consentApplication({
-			options: {
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: storybookOptOutRecords('account'),
-				},
-			},
+			optOut: 'account',
+			options: editableConsentOptions,
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: { imports: [ConsentWidget] },
 		template,

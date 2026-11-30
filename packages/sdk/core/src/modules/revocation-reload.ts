@@ -102,6 +102,17 @@ export const hasRevokedPermission = function hasRevokedPermission(
 	) {
 		return true;
 	}
+	if (before.gates && after.gates) {
+		for (const [key, gate] of before.gates) {
+			if (
+				key !== 'purpose:necessary' &&
+				gate.open &&
+				after.gates.get(key)?.open !== true
+			) {
+				return true;
+			}
+		}
+	}
 	if (!vendorAxisActive(after) || after.vendorChoice === before.vendorChoice) {
 		return false;
 	}
@@ -283,6 +294,7 @@ export const watchRevocationReload = function watchRevocationReload({
 
 	const scheduleReload = () => {
 		if (
+			disposed ||
 			commandsInFlight > 0 ||
 			optOutRequestsInFlight > 0 ||
 			!revoked ||
@@ -345,6 +357,28 @@ export const watchRevocationReload = function watchRevocationReload({
 					internal.onOptOutRequestsChange((inFlight) => {
 						optOutRequestsInFlight = inFlight;
 						scheduleReload();
+					}),
+				]
+			: []),
+		...(internal.onSessionRevocation
+			? [
+					internal.onSessionRevocation((flushing) => {
+						markRevoked();
+						if (flushing) {
+							commandsInFlight += 1;
+							void (async () => {
+								try {
+									await flushing;
+								} catch {
+									// A failed send still reloads once the refusal is stored.
+								} finally {
+									commandsInFlight = Math.max(0, commandsInFlight - 1);
+									scheduleReload();
+								}
+							})();
+						} else {
+							scheduleReload();
+						}
 					}),
 				]
 			: []),

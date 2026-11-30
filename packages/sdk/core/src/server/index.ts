@@ -33,6 +33,18 @@ export {
 	readWaitUntil,
 } from './consent-route.api';
 export type {
+	PoliciesConsentRoute,
+	PoliciesConsentRouteOptions,
+	PoliciesConsentRoutePath,
+	PoliciesConsentRouteUpstream,
+} from './policies-consent-route.api';
+export {
+	consentTerritory,
+	consentTerritoryFromRequest,
+	createPoliciesConsentRoute,
+	isV3Manifest,
+} from './policies-consent-route.api';
+export type {
 	ConsentRequestFacts,
 	FetchRequestInitOptions,
 	RequestConsentMode,
@@ -128,8 +140,3 @@ export {
 	resolveRequestProjectUrl,
 	resolveRequestOrigin,
 } from './request-origin.model';
-export {
-	canDeferEngine,
-	engineNeededNow,
-} from '../surface-actions/can-defer-engine';
-export type { DeferEngineOptions } from '../surface-actions/can-defer-engine';

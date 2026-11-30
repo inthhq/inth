@@ -181,5 +181,5 @@ values at the edge that terminates public traffic.
 2. Temporarily remove `inthProxy` and reload: if both regions fall back to the
    unknown-location rule, your host strips geo headers and requires the proxy.
 3. If using the consent route, confirm `/api/inth/v1/consent/init` returns the right
-   `policyResolution` per region. With `cookie: true`, confirm
+   policy per region. With `cookie: true`, confirm
    `Set-Cookie: inth-country=...` includes `HttpOnly` and `SameSite=Lax`.

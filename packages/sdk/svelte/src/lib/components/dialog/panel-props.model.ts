@@ -1,4 +1,4 @@
-import type { LegalLinks, Model } from '@inth/sdk/engine';
+import type { LegalLinks } from '@inth/sdk/engine';
 import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
 
 /** Props for the trigger `ConsentDialog` renders when `showTrigger` is set. */
@@ -7,6 +7,7 @@ export interface ConsentDialogTriggerProps {
 	persistPosition?: boolean;
 	showWhen?: ConsentDialogTriggerVisibility;
 	size?: 'sm' | 'md' | 'lg';
+	/** @deprecated Ignored: label comes from the policy wording. */
 	ariaLabel?: string;
 	noStyle?: boolean;
 	class?: string;
@@ -24,17 +25,6 @@ export interface ConsentDialogProps {
 	 * `disableAnimation`, which follows `prefers-reduced-motion`.
 	 */
 	disableAnimation?: boolean;
-	/**
-	 * Lock page scroll behind the opt-in confirmation this dialog hosts.
-	 * Defaults to the provider's `scrollLock`, else on.
-	 */
-	scrollLock?: boolean;
-	/**
-	 * Trap focus in the opt-in confirmation this dialog hosts. Defaults to
-	 * the provider's `trapFocus`, else on.
-	 */
-	trapFocus?: boolean;
 	legalLinks?: (keyof LegalLinks)[] | null;
 	showTrigger?: boolean | ConsentDialogTriggerProps;
-	models?: Model[];
 }

@@ -12,14 +12,14 @@
 import type { ConsentSnapshot } from '../../../consent-kernel.model';
 import type { AccountConsentLayer } from '../../../kernel/account-layer';
 import type { OptOutReceiptData } from '../../../libs/opt-out-state.model';
-import type { StorageConfig } from '../persistence.model';
 import type {
 	StoredConsentEnvelope,
 	StoredIabMetadata,
 	StoredNoticeDismissal,
 	StoredOptOutRecord,
 	StoredVendorChoice,
-} from '../record-codec.model';
+} from '../../../session/legacy-read/record-codec.model';
+import type { StorageConfig } from '../persistence.model';
 import type { RecordStore } from './persistence-writer.store';
 
 /** Envelope a snapshot's explicit choice serializes to, or `null`. */

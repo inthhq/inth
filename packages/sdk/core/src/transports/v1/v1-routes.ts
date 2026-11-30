@@ -12,8 +12,6 @@ export const V1_ROUTES = {
 	acceptances: '/v1/documents/acceptances',
 	/** Contract 2: every act, batched. */
 	commands: '/v1/consent/commands',
-	/** Contract 2, manifest mode: a context token before the first write. */
-	context: '/v1/consent/context',
 	currentDocument: '/v1/documents/:type/current',
 	init: '/v1/consent/init',
 	manifest: '/v1/consent/manifest',
@@ -24,10 +22,8 @@ export const V1_ROUTES = {
 	/** Contract 2: subject state for a known subject or `identify()`. */
 	state: '/v1/consent/state',
 	subjectLink: '/v1/subjects/:id/link',
+	/** Contract 2, manifest mode: wording slots by template set and language. */
+	wording: '/v1/consent/wording',
 } as const;
 
-export const trimTrailingSlash = function trimTrailingSlash(
-	url: string
-): string {
-	return url.replace(/\/+$/u, '');
-};
+export { trimTrailingSlash } from '../../libs/trim-slash';

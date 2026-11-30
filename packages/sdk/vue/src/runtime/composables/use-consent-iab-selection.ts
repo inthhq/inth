@@ -3,9 +3,7 @@ import { computed } from 'vue';
 import type { Ref } from 'vue';
 
 // Imported from the sibling module (not `#imports`) to avoid a circular
-// evaluation through the plain-Vue `#imports` shim, which re-exports this
-// file: `use-consent-iab-selection -> #imports -> composables/index ->
-// use-consent-iab-selection`.
+// evaluation through the plain-Vue `#imports` shim.
 import { useConsentInit } from './use-consent-init';
 import {
 	useConsentKernel,
@@ -48,7 +46,7 @@ export const useConsentIabStore = function useConsentIabStore() {
 
 	return computed<ConsentIabSelection>({
 		get: () => {
-			const { iab } = context.snapshot.value;
+			const iab = context.iabState.value;
 			return {
 				preferenceCenterTab: tab.value,
 				purposeConsents: { ...(iab?.purposeConsents ?? {}) },
@@ -64,14 +62,29 @@ export const useConsentIabStore = function useConsentIabStore() {
 		},
 		set: (value) => {
 			setVueRefValue(tab, value.preferenceCenterTab);
-			context.kernel.set.iab({
-				enabled: true,
-				purposeConsents: value.purposeConsents,
-				purposeLegitimateInterests: value.purposeLegitimateInterests,
-				specialFeatureOptIns: value.specialFeatureOptIns,
-				vendorConsents: value.vendorConsents,
-				vendorLegitimateInterests: value.vendorLegitimateInterests,
-			});
+			const controls = context.iab ?? getIABControls(context.kernel);
+			if (!controls) {
+				return;
+			}
+			for (const [id, granted] of Object.entries(value.purposeConsents)) {
+				controls.setPurposeConsent(Number(id), granted);
+			}
+			for (const [id, granted] of Object.entries(
+				value.purposeLegitimateInterests
+			)) {
+				controls.setPurposeLegitimateInterest(Number(id), granted);
+			}
+			for (const [id, granted] of Object.entries(value.specialFeatureOptIns)) {
+				controls.setSpecialFeatureOptIn(Number(id), granted);
+			}
+			for (const [id, granted] of Object.entries(value.vendorConsents)) {
+				controls.setVendorConsent(id, granted);
+			}
+			for (const [id, granted] of Object.entries(
+				value.vendorLegitimateInterests
+			)) {
+				controls.setVendorLegitimateInterest(id, granted);
+			}
 		},
 	});
 };
@@ -89,17 +102,8 @@ export const useConsentIabSelection =
 	};
 
 /**
- * Save the visitor's IAB choice and encode its TC string.
- *
- * `'all'` and `'none'` go through the mounted CMP handle's `acceptAll()` /
- * `rejectAll()`, the same blanket React and Svelte apply, so every adapter
- * records the same purposes, vendors and special features. Without a
- * mounted handle there is no CMP to encode a TC string, so nothing is
- * recorded.
- *
- * @returns A function that waits for the vendor list, applies `input` and
- * saves. It rejects when the list fails to load or the runtime's CMP handle
- * changes while it waits.
+ * Save the visitor's IAB choice through `createSessionIAB` and encode its TC
+ * string onto the policies session.
  */
 export const useConsentIabSave = function useConsentIabSave() {
 	const init = useConsentInit();
@@ -108,7 +112,10 @@ export const useConsentIabSave = function useConsentIabSave() {
 	const preferenceTab = useIabPreferenceTab();
 	const context = useConsentKernelContext();
 
-	return async (input: IabConsentSaveInput, tab?: IabPreferenceTab) => {
+	return async (
+		input: IabConsentSaveInput,
+		tab?: IabPreferenceTab
+	): Promise<boolean> => {
 		const controls = context.iab ?? getIABControls(kernel);
 		await controls?.whenReady?.();
 		if (controls !== (context.iab ?? getIABControls(kernel))) {
@@ -118,7 +125,7 @@ export const useConsentIabSave = function useConsentIabSave() {
 		}
 
 		if (!controls) {
-			return;
+			return false;
 		}
 		if (input === 'all' || input === 'none') {
 			if (tab) {
@@ -130,16 +137,17 @@ export const useConsentIabSave = function useConsentIabSave() {
 				controls.rejectAll();
 			}
 			await controls.save();
-			return;
+			return true;
 		}
 
 		if (!init.value?.gvl) {
-			return;
+			return false;
 		}
 		setVueRefValue(selection, {
 			...input,
 			preferenceCenterTab: tab ?? input.preferenceCenterTab,
 		});
 		await controls.save();
+		return true;
 	};
 };

@@ -5,8 +5,7 @@
  * - Restrictive acts (refuse, withdraw, object, opt-out, limit, signal)
  *   apply at once, verified or not.
  * - Expanding acts (grant, lift) apply only when verified, by an eligible
- *   actor, with no covering restriction newer than the expected revision
- *   and a context token issued after every covering restriction.
+ *   actor, with no covering restriction newer than the expected revision.
  * - Every act is logged; `effective` says whether it changed state.
  */
 
@@ -15,6 +14,7 @@ import { compareStrings } from './internal/order';
 import { compareInstants } from './period';
 import type {
 	Activity,
+	AdapterKind,
 	Hash,
 	Id,
 	Instant,
@@ -69,6 +69,40 @@ export interface ActorInfo {
 	};
 }
 
+export interface Observed {
+	/**
+	 * Per scope: the last revision the server confirmed, in the state the view
+	 * was built from. `'root'` when the server confirmed nothing for that
+	 * scope, which includes `'known-person'` for a session that has not signed
+	 * in. Never a revision the client assigned to an unsent act.
+	 */
+	revisions: Readonly<Record<Scope, string>>;
+	/**
+	 * `requestId`s of effective restrictive acts applied on top of `revisions`
+	 * in the mirror the view was built from. Includes open acts from any tab
+	 * sharing this browser's queue and acts already acknowledged whose server
+	 * state has not reached this tab yet; never an act of the same save.
+	 */
+	pending: readonly string[];
+}
+
+/** One adapter record carried on an act (plain strings, uncapped here). */
+export interface ActAdapterRecord {
+	kind: AdapterKind;
+	version: string;
+	nativeInput: string | null;
+	output: string;
+}
+
+/** One adapter record held in session state for a scope and kind. */
+export interface StoredAdapterRecord {
+	version: string;
+	nativeInput: string | null;
+	output: string;
+	requestId: string;
+	seq: number;
+}
+
 /** One act as recorded (spec §6 `EventBase`, the fields state reads). */
 export interface Act {
 	requestId: string;
@@ -79,6 +113,15 @@ export interface Act {
 	scope: Scope;
 	/** A revision, or `pending:${requestId}` (§10.6). */
 	expectedRevision: string;
+	/**
+	 * What the act's view was built from: the last server-confirmed revision
+	 * per scope and the requestIds of effective restrictive acts applied on
+	 * top of it in that view (from any tab sharing this browser's queue, or
+	 * acknowledged acts whose state has not reached this tab yet; never an act
+	 * of the same save). Every act built from one view carries the same
+	 * `observed`.
+	 */
+	observed: Observed;
 	actor: ActorInfo;
 	verification: 'verified' | 'mismatch' | 'legacy' | 'unverifiable';
 	source?:
@@ -91,14 +134,14 @@ export interface Act {
 		| 'migration'
 		| 'signal';
 	step?: 1 | 2;
-	/** From the context token; null when the act carries none. */
-	contextIssuedAt: Instant | null;
 	occurredAt: Instant;
 	/**
 	 * Signals observed when the act was built (§10.6); absence of 'gpc' is an
 	 * observation, counted against a lift only when the act was built after it.
 	 */
 	observedSignals?: readonly 'gpc'[];
+	/** Adapter records carried with the act (e.g. TC / AC strings). */
+	adapters?: readonly ActAdapterRecord[];
 }
 
 export type GrantBy = 'subject' | 'guardian' | 'agent';
@@ -155,6 +198,7 @@ export interface SignalRestriction {
 	scope: Scope;
 	firstSeenAt: Instant;
 	seq: number;
+	requestId: string;
 	liftedAt?: Instant;
 	/** The lift's resulting revision; absence counts only from acts built at or after it. */
 	liftedRevision?: string;
@@ -172,6 +216,10 @@ export interface PendingLift {
 	resultingRevision: string;
 	/** The revision step 1 expected, resolved when it applied (§10.6 `pending:`). */
 	expectedSeq: number | null;
+	/** The server-confirmed revisions step 1 observed per scope, resolved when it applied. */
+	observedSeq: Readonly<Record<Scope, number | null>>;
+	/** Request ids of unconfirmed queued acts step 1's view had already applied. */
+	observedPending: readonly string[];
 	actor: ActorInfo['type'];
 	/** The authenticated authority of step 1 (`kind:ref`), or null without one. */
 	authority: string | null;
@@ -185,7 +233,6 @@ export type IneffectiveReason =
 	| 'needs-guardian'
 	| 'needs-authority'
 	| 'revision-conflict'
-	| 'context-stale'
 	| 'already-active'
 	| 'step-mismatch'
 	| 'step-expired'
@@ -218,8 +265,8 @@ export interface SessionState {
 	pendingLifts: readonly PendingLift[];
 	/**
 	 * Restrictions a later expanding act cleared. They no longer close a gate
-	 * but still count in the revision and context checks of every expanding
-	 * act, so an act built before them never applies (§3, §10.6).
+	 * but still count in the revision check of every expanding act, so an act
+	 * built before them never applies (§3, §10.6).
 	 */
 	cleared: Readonly<{
 		refusals: readonly Refusal[];
@@ -232,6 +279,10 @@ export interface SessionState {
 		scope: Scope;
 		at: Instant;
 	}[];
+	/** Latest stored adapter record per scope and kind; never read by `gate` or `envelope`. */
+	adapters: Readonly<
+		Record<Scope, Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>>>
+	>;
 	log: readonly LogEntry[];
 }
 
@@ -258,6 +309,7 @@ const TWO_STEP_WINDOW: Period = 'PT15M';
 export const initialState = function initialState(): SessionState {
 	return {
 		acknowledgements: [],
+		adapters: { device: {}, 'known-person': {} },
 		cleared: { objections: [], refusals: [], rights: [] },
 		grants: [],
 		lastApplied: { device: null, 'known-person': null },
@@ -313,6 +365,14 @@ const expectedSeq = function expectedSeq(
 	return revisionSeq(act.expectedRevision);
 };
 
+/** Resolves an act's per-scope observed revisions; malformed ones read as null (never seen). */
+const observedSeq = (
+	observed: Observed
+): Readonly<Record<Scope, number | null>> => ({
+	device: revisionSeq(observed.revisions.device),
+	'known-person': revisionSeq(observed.revisions['known-person']),
+});
+
 // ---------------------------------------------------------------------------
 // Coverage of targets
 
@@ -360,6 +420,24 @@ const overlap = (a: Entities, b: Entities): boolean =>
 	[...a.operations].some((o) => b.operations.has(o)) ||
 	[...a.purposes].some((q) => b.purposes.has(q));
 
+/**
+ * Whether a refusal or withdrawal of `restricted` covers a grant of
+ * `expanding`, by the overlap `coveringRestrictions` applies to recorded
+ * refusals (§10.6): both keys reach a common operation. A purpose key reaches
+ * every operation that serves it. A session reads this to keep a save from
+ * sending a grant its own refusals would make ineffective.
+ */
+export const restrictionCovers = function restrictionCovers(
+	policy: ResolvedPolicy,
+	restricted: OperationKey,
+	expanding: OperationKey
+): boolean {
+	return overlap(
+		keyEntities(policy, expanding),
+		keyEntities(policy, restricted)
+	);
+};
+
 const targetEntities = function targetEntities(
 	policy: ResolvedPolicy,
 	target: CommandTarget
@@ -400,6 +478,8 @@ const rightTargets = function rightTargets(
  */
 export interface Restriction {
 	id: string;
+	requestId: string;
+	scope: Scope;
 	seq: number;
 	at: Instant;
 }
@@ -407,12 +487,16 @@ export interface Restriction {
 const signalRestriction = (s: SignalRestriction): Restriction => ({
 	at: s.firstSeenAt,
 	id: `signal:${s.activity}|${s.right}|${s.scope}|${s.firstSeenAt}`,
+	requestId: s.requestId,
+	scope: s.scope,
 	seq: s.seq,
 });
 
 const recorded = (r: Refusal | Objection | RightRestriction): Restriction => ({
 	at: r.at,
 	id: r.requestId,
+	requestId: r.requestId,
+	scope: r.scope,
 	seq: r.seq,
 });
 
@@ -503,6 +587,103 @@ export interface Transition {
 const actKey = (act: Act): string =>
 	act.idempotencyKey ?? `${act.requestId}#${act.step ?? 0}`;
 
+const sameRow = function sameRow(
+	a: Readonly<Record<string, unknown>>,
+	b: Readonly<Record<string, unknown>>
+): boolean {
+	const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+	for (const key of keys) {
+		if (a[key] !== b[key]) {
+			return false;
+		}
+	}
+	return true;
+};
+
+const sameScopeRows = function sameScopeRows<T extends { scope: Scope }>(
+	before: readonly T[],
+	after: readonly T[],
+	scope: Scope
+): boolean {
+	const prev = before.filter((row) => row.scope === scope);
+	const next = after.filter((row) => row.scope === scope);
+	if (prev.length !== next.length) {
+		return false;
+	}
+	for (let i = 0; i < prev.length; i += 1) {
+		if (
+			!sameRow(
+				prev[i] as Readonly<Record<string, unknown>>,
+				next[i] as Readonly<Record<string, unknown>>
+			)
+		) {
+			return false;
+		}
+	}
+	return true;
+};
+
+/**
+ * Whether `after` differs from `before` in any of `scope`'s grants,
+ * refusals, objections, rights or signals, compared by row content.
+ */
+const scopeDecisionChanged = function scopeDecisionChanged(
+	before: SessionState,
+	after: SessionState,
+	scope: Scope
+): boolean {
+	return (
+		!sameScopeRows(before.grants, after.grants, scope) ||
+		!sameScopeRows(before.refusals, after.refusals, scope) ||
+		!sameScopeRows(before.objections, after.objections, scope) ||
+		!sameScopeRows(before.rights, after.rights, scope) ||
+		!sameScopeRows(before.signals, after.signals, scope)
+	);
+};
+
+/**
+ * Whether an earlier part of this act's command was refused. The parts of one
+ * command share its request id; a resent part is a duplicate, not a refusal.
+ */
+const earlierPartRefused = (state: SessionState, act: Act): boolean =>
+	state.log.some(
+		(entry) =>
+			entry.requestId === act.requestId &&
+			!entry.effective &&
+			entry.reason !== 'duplicate'
+	);
+
+const nextScopeAdapters = function nextScopeAdapters(
+	current: Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>>,
+	act: Act,
+	appliedScope: Scope,
+	seq: number,
+	changed: boolean,
+	wholeCommand: boolean
+): Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>> {
+	// Records describe the whole command in the scope it declared: they are
+	// discarded when the act landed in another scope, or when an earlier part
+	// of the command was refused
+	const carried =
+		appliedScope === act.scope && wholeCommand ? (act.adapters ?? []) : [];
+	if (!changed && carried.length === 0) {
+		return current;
+	}
+	const next: Partial<Record<AdapterKind, StoredAdapterRecord>> = changed
+		? {}
+		: { ...current };
+	for (const record of carried) {
+		next[record.kind] = {
+			nativeInput: record.nativeInput,
+			output: record.output,
+			requestId: act.requestId,
+			seq,
+			version: record.version,
+		};
+	}
+	return next;
+};
+
 const commit = function commit(
 	state: SessionState,
 	act: Act,
@@ -511,11 +692,25 @@ const commit = function commit(
 ): Transition {
 	const seq = state.seq + 1;
 	const revision = `r${seq}`;
+	const candidate: SessionState = { ...state, ...next };
+	const changed = scopeDecisionChanged(state, candidate, scope);
+	const scopeAdapters = nextScopeAdapters(
+		state.adapters[scope],
+		act,
+		scope,
+		seq,
+		changed,
+		!earlierPartRefused(state, act)
+	);
+	const adapters =
+		scopeAdapters === state.adapters[scope]
+			? state.adapters
+			: { ...state.adapters, [scope]: scopeAdapters };
 	return {
 		effective: true,
 		state: {
-			...state,
-			...next,
+			...candidate,
+			adapters,
 			lastApplied: {
 				...state.lastApplied,
 				[scope]: { requestId: act.requestId, revision },
@@ -665,9 +860,9 @@ const builtAtSeq = function builtAtSeq(
 
 /**
  * Folds an act's GPC absence: a lifted binding becomes clear only when the
- * act was built at or after the lift's resulting revision, never from an
- * older queued act and never by `occurredAt` (§10.6). Returns the bindings
- * this absence cleared.
+ * act observed the lift's resulting revision in that signal's own scope,
+ * never from an older queued act and never by `occurredAt` (§10.6). Returns
+ * the bindings this absence cleared.
  */
 const markAbsence = function markAbsence(
 	state: SessionState,
@@ -685,8 +880,12 @@ const markAbsence = function markAbsence(
 		if (s.liftedAt === undefined || s.absentAfterLift === true) {
 			return s;
 		}
+		const seen =
+			act.scope === s.scope
+				? built
+				: revisionSeq(act.observed.revisions[s.scope]);
 		const lifted = revisionSeq(s.liftedRevision ?? ROOT_REVISION);
-		if (built === null || lifted === null || built < lifted) {
+		if (seen === null || lifted === null || seen < lifted) {
 			return s;
 		}
 		const next = { ...s, absentAfterLift: true };
@@ -822,6 +1021,7 @@ const applyRestrictive = function applyRestrictive(
 			const record: SignalRestriction = {
 				...binding,
 				firstSeenAt: act.occurredAt,
+				requestId: act.requestId,
 				scope: 'device',
 				seq,
 				signal: 'gpc',
@@ -1024,6 +1224,8 @@ const liftRight = function liftRight(
 			at: receivedAt,
 			authority: authorityOf(act),
 			expectedSeq: expectedSeq(state, act),
+			observedPending: [...act.observed.pending],
+			observedSeq: observedSeq(act.observed),
 			requestId: act.requestId,
 			resultingRevision: `r${state.seq + 1}`,
 			right,
@@ -1073,29 +1275,38 @@ const liftRight = function liftRight(
 };
 
 /**
- * The covering-restriction checks every expanding write path runs (§3):
- * no covering restriction newer than the expected revision, and, when the
- * act carries a context token, one issued after every covering restriction.
+ * The covering-restriction check every expanding write path runs (§3):
+ * `expectedRevision` must resolve, no covering restriction may be newer than
+ * it, and every covering restriction must either sit at or below the view's
+ * server-confirmed revision for that restriction's own scope or carry a
+ * `requestId` listed in `observed.pending`.
  */
 const restrictionCheck = function restrictionCheck(
 	state: SessionState,
 	act: Act,
-	policy: ResolvedPolicy,
-	options: { needsContext: boolean }
+	policy: ResolvedPolicy
 ): IneffectiveReason | null {
 	const pending = pendingStep(state, act);
 	const expected =
 		pending === undefined ? expectedSeq(state, act) : pending.expectedSeq;
-	const covering = coveringRestrictions(state, act, policy);
-	if (expected === null || covering.some((r) => r.seq > expected)) {
+	const observed =
+		pending === undefined ? observedSeq(act.observed) : pending.observedSeq;
+	const observedPending =
+		pending === undefined ? act.observed.pending : pending.observedPending;
+	if (expected === null) {
 		return 'revision-conflict';
 	}
-	const issued = act.contextIssuedAt;
-	if (issued === null) {
-		return options.needsContext ? 'context-stale' : null;
-	}
-	return covering.some((r) => compareInstants(issued, r.at) <= 0)
-		? 'context-stale'
+	const covering = coveringRestrictions(state, act, policy);
+	return covering.some((r) => {
+		if (r.seq > expected) {
+			return true;
+		}
+		const seen = observed[r.scope];
+		const seenByRevision = seen !== null && r.seq <= seen;
+		const seenByPending = observedPending.includes(r.requestId);
+		return !seenByRevision && !seenByPending;
+	})
+		? 'revision-conflict'
 		: null;
 };
 
@@ -1109,9 +1320,7 @@ const checkExpanding = function checkExpanding(
 	if (legacy) {
 		// Accepted legacy grants skip verification and the actor rule (§10.6),
 		// never the revision check against newer restrictions (§3).
-		return (
-			restrictionCheck(state, act, policy, { needsContext: false }) ?? 'subject'
-		);
+		return restrictionCheck(state, act, policy) ?? 'subject';
 	}
 	if (act.verification !== 'verified') {
 		return 'unverified';
@@ -1120,7 +1329,7 @@ const checkExpanding = function checkExpanding(
 	if (by !== 'subject' && by !== 'guardian' && by !== 'agent') {
 		return by;
 	}
-	return restrictionCheck(state, act, policy, { needsContext: true }) ?? by;
+	return restrictionCheck(state, act, policy) ?? by;
 };
 
 const liftObjection = function liftObjection(
@@ -1258,9 +1467,9 @@ const applyReceiptPresence = function applyReceiptPresence(
 		{
 			action: 'signal',
 			actor: { type: 'system' },
-			contextIssuedAt: null,
 			expectedRevision: state.revisions.device,
 			idempotencyKey: requestId,
+			observed: { pending: [], revisions: { ...state.revisions } },
 			observedSignals: ['gpc'],
 			occurredAt: act.occurredAt,
 			requestId,

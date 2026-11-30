@@ -55,7 +55,7 @@ Server-side `resolveConsent` has no error callback. If a runtime manifest fetch 
 
 Use `onChoiceRecorded` for consent analytics and audit trails because it fires only when the visitor acts. Use `onPermissionsChanged` to start or stop app code, never as proof of consent and never to save consent. See [how consent works](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice).
 
-Dismissing a notice records no choice and changes no permission; read it with `useNoticeDismissal()`. For reactive UI inside components, use [hooks](/docs/frameworks/tanstack-start/hooks).
+Dismissing a notice records no choice and changes no permission. For reactive UI inside components, use [hooks](/docs/frameworks/tanstack-start/hooks).
 
 ## Before a revocation reload
 

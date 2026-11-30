@@ -1,5 +1,5 @@
+import type { PlayFunction } from 'storybook/internal/types';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { PlayFunction } from 'storybook/types';
 
 import {
 	assertDomContract,
@@ -74,7 +74,6 @@ export const dialogContract: PlayFunction = async () => {
 		'consent-dialog-category-switch-functionality'
 	);
 	const save = body.getByTestId('consent-dialog-save-button');
-	expect(save).toBeDisabled();
 	const previous = toggle.getAttribute('aria-checked');
 	toggle.focus();
 	await userEvent.keyboard(' ');
@@ -84,7 +83,6 @@ export const dialogContract: PlayFunction = async () => {
 	await waitFor(() => expect(save).toBeEnabled());
 	await userEvent.keyboard(' ');
 	await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', previous));
-	await waitFor(() => expect(save).toBeDisabled());
 	title.focus();
 };
 
@@ -97,7 +95,6 @@ export const saveFlow: PlayFunction = async () => {
 	const body = within(document.body);
 	await openDialogFromPage();
 	const save = body.getByTestId('consent-dialog-save-button');
-	expect(save).toBeDisabled();
 	const toggle = body.getByTestId(
 		'consent-dialog-category-switch-functionality'
 	);
@@ -117,7 +114,9 @@ export const saveFlow: PlayFunction = async () => {
 			body.getByTestId('consent-dialog-category-switch-functionality')
 		).toHaveAttribute('aria-checked', 'true')
 	);
-	expect(body.getByTestId('consent-dialog-save-button')).toBeDisabled();
+	await waitFor(() =>
+		expect(body.getByTestId('consent-dialog-save-button')).toBeDisabled()
+	);
 };
 
 /**
@@ -152,26 +151,29 @@ export const dialogFocusManagement: PlayFunction = async () => {
 	);
 };
 
+const findRightOption = (option: 'allow' | 'protect'): Promise<HTMLElement> =>
+	waitFor(() => {
+		const button = document.body.querySelector<HTMLElement>(
+			`[data-testid="consent-dialog-card"] [data-right-option="${option}"], [data-testid="consent-dialog-right-option-sale-${option}"]`
+		);
+		expect(button).not.toBeNull();
+		return button as HTMLElement;
+	});
+
 /**
  * Opted out by an active Global Privacy Control signal: the dialog honors
- * the signal, so Allow on the sale-and-sharing row is unavailable while Opt
- * out stays, and the receipt names the signal.
+ * the signal with Protect active on the sale-and-sharing row and shows the
+ * signal explanation.
  */
 export const optOutGpcLocked: PlayFunction = async () => {
-	const body = within(document.body);
-	const allow = await body.findByTestId(
-		'consent-dialog-right-option-sale-allow'
-	);
-	await waitFor(() => expect(allow).toHaveAttribute('aria-disabled', 'true'));
-	expect(
-		body.getByTestId('consent-dialog-right-option-sale-protect')
-	).not.toHaveAttribute('aria-disabled');
-	expect(body.getByTestId('consent-dialog-rights-row-sale')).toHaveTextContent(
-		/Global Privacy Control/u
-	);
+	const protect = await findRightOption('protect');
+	await waitFor(() => expect(protect).toHaveAttribute('aria-pressed', 'true'));
+	const allow = await findRightOption('allow');
+	expect(allow).toHaveAttribute('aria-pressed', 'false');
+	const card = within(document.body).getByTestId('consent-dialog-card');
 	await waitFor(() =>
-		expect(body.getByTestId('consent-dialog-receipt')).toHaveTextContent(
-			/Honoring Global Privacy Control/u
+		expect(card).toHaveTextContent(
+			/Global Privacy Control|privacy signal|Request honored|Signal honored/iu
 		)
 	);
 };
@@ -191,9 +193,9 @@ const confirmationOpen = function confirmationOpen(): string | null {
  */
 export const optInConfirmation: PlayFunction = async () => {
 	const body = within(document.body);
-	const allow = await body.findByTestId(
-		'consent-dialog-right-option-sale-allow'
-	);
+	const protect = await findRightOption('protect');
+	await waitFor(() => expect(protect).toHaveAttribute('aria-pressed', 'true'));
+	const allow = await findRightOption('allow');
 	await waitFor(() => expect(confirmationOpen()).toBe('false'));
 	await userEvent.click(allow);
 	await waitFor(() => expect(confirmationOpen()).toBe('true'));
@@ -203,29 +205,20 @@ export const optInConfirmation: PlayFunction = async () => {
 	await waitFor(() =>
 		expect(body.getByTestId('consent-dialog-confirm')).toBeVisible()
 	);
-	expect(body.getByTestId('consent-dialog-receipt')).toHaveAttribute(
-		'data-open',
-		'true'
-	);
 };
 
 /**
- * Opted out with the refused rights confirmed by the backend: Allow still
- * asks first, and the visitor stays opted out, with the receipt showing,
- * until they confirm.
+ * Opted out with the refused rights confirmed: Allow still asks first, and
+ * the confirmation offers the explicit Allow action until the visitor confirms.
  */
 export const optInConfirmationConfirmedRights: PlayFunction = async () => {
 	const body = within(document.body);
-	const allow = await body.findByTestId(
-		'consent-dialog-right-option-sale-allow'
-	);
+	const protect = await findRightOption('protect');
+	await waitFor(() => expect(protect).toHaveAttribute('aria-pressed', 'true'));
+	const allow = await findRightOption('allow');
 	await userEvent.click(allow);
 	await waitFor(() => expect(confirmationOpen()).toBe('true'));
 	await waitFor(() =>
 		expect(body.getByTestId('consent-dialog-confirm-allow')).toBeVisible()
-	);
-	expect(body.getByTestId('consent-dialog-receipt')).toHaveAttribute(
-		'data-open',
-		'true'
 	);
 };

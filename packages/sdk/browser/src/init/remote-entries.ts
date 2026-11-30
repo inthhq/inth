@@ -7,12 +7,11 @@
  * @internal
  */
 
-import type { AllConsentNames, Script } from '@inth/sdk-core';
+import type { AllConsentNames, Script, SSRInitialData } from '@inth/sdk-core';
 import {
 	categoryConditionNames,
 	MANIFEST_RUNTIME_LEVEL,
 } from '@inth/sdk-core/manifest-runtime';
-import type { SSRInitialData } from '@inth/sdk-core/runtime/deferred-snapshot';
 import { runsAtManifestLevel } from '@inth/sdk-schema/types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

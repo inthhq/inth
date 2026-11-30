@@ -1,5 +1,5 @@
 // #region docs:callbacks title="app/consent-callbacks.ts"
-import type { InthNuxtConfig } from '@inth/nuxt';
+import type { InthNuxtAppConfig } from '@inth/nuxt';
 
 export const callbacks = {
 	// The visitor clicked Accept all, Reject all or Save.
@@ -14,5 +14,5 @@ export const callbacks = {
 	onPermissionsChanged: ({ previous, snapshot }) => {
 		console.info('Permissions', previous, snapshot.effectivePermissions);
 	},
-} satisfies NonNullable<InthNuxtConfig['callbacks']>;
+} satisfies NonNullable<InthNuxtAppConfig['callbacks']>;
 // #endregion docs:callbacks

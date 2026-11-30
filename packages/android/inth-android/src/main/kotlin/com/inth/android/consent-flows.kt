@@ -118,6 +118,22 @@ suspend fun ConsentCore.awaitOptOut(): OptOutResult =
 suspend fun ConsentCore.awaitOptIn(): OptInResult =
 	withContext(Dispatchers.IO) { optIn() }
 
+/** [ConsentCore.press] as a suspend function, run on [Dispatchers.IO]. */
+suspend fun ConsentCore.awaitPress(
+	control: String,
+	options: com.inth.core.session.PressOptions = com.inth.core.session.PressOptions(),
+): com.inth.core.session.PressResult = withContext(Dispatchers.IO) { press(control, options) }
+
+/** [ConsentCore.confirmLift] as a suspend function, run on [Dispatchers.IO]. */
+suspend fun ConsentCore.awaitConfirmLift(
+	requestId: String,
+	options: com.inth.core.session.ConfirmOptions = com.inth.core.session.ConfirmOptions(),
+): com.inth.core.session.PressResult = withContext(Dispatchers.IO) { confirmLift(requestId, options) }
+
+/** The session's current UI [com.inth.core.policies.Envelope] as a [StateFlow]. */
+val ConsentCore.envelopeFlow: StateFlow<com.inth.core.policies.Envelope?>
+	get() = SnapshotFlows.of(this).envelope
+
 /**
  * The hot flows for one core, created on first use and kept for the core's lifetime.
  *
@@ -126,14 +142,16 @@ suspend fun ConsentCore.awaitOptIn(): OptInResult =
  * lifetime. [byCore] holds this object only while the core is reachable, so an
  * uninstalled core and its flows are collected together.
  */
-internal class SnapshotFlows private constructor(initial: ConsentSnapshot) {
+internal class SnapshotFlows private constructor(private val core: ConsentCore, initial: ConsentSnapshot) {
 	private val mutableSnapshot = MutableStateFlow(initial)
+	private val mutableEnvelope = MutableStateFlow(core.envelope())
 	private val mutableDecisions: Map<ConsentCategory, MutableStateFlow<ConsentDecision>> =
 		ConsentCategory.entries.associateWith { MutableStateFlow(initial.decision(it)) }
 	private val decisions: Map<ConsentCategory, StateFlow<ConsentDecision>> =
 		mutableDecisions.mapValues { (_, flow) -> flow.asStateFlow() }
 
 	val snapshot: StateFlow<ConsentSnapshot> = mutableSnapshot.asStateFlow()
+	val envelope: StateFlow<com.inth.core.policies.Envelope?> = mutableEnvelope.asStateFlow()
 
 	fun decision(category: ConsentCategory): StateFlow<ConsentDecision> = decisions.getValue(category)
 
@@ -150,6 +168,7 @@ internal class SnapshotFlows private constructor(initial: ConsentSnapshot) {
 	private fun publish(next: ConsentSnapshot) = synchronized(this) {
 		if (next.revision < mutableSnapshot.value.revision) return
 		mutableSnapshot.value = next
+		mutableEnvelope.value = core.envelope()
 		for ((category, flow) in mutableDecisions) {
 			flow.value = next.decision(category)
 		}
@@ -160,7 +179,7 @@ internal class SnapshotFlows private constructor(initial: ConsentSnapshot) {
 
 		fun of(core: ConsentCore): SnapshotFlows = synchronized(byCore) {
 			byCore.getOrPut(core) {
-				SnapshotFlows(core.snapshot()).also { flows ->
+				SnapshotFlows(core, core.snapshot()).also { flows ->
 					// Register before the second read: a change that lands between the
 					// two reaches the observer, and the read below cannot step back
 					// past it because of the revision guard.

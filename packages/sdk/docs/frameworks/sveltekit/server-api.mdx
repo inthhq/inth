@@ -197,12 +197,9 @@ looks like a language tag; the visitor's other parameters never reach the
 backend. When the manifest cannot be read and `projectUrl` is set, `init` asks
 the backend's own `/v1/consent/init`, which covers backends without `/v1/consent/manifest`.
 
-These handlers are built on the consent route handler in `@inth/sdk/server`,
-shared with the Next.js, TanStack Start, Astro and Nuxt adapters. `init`
-answers with `x-inth-policy-contract: 1`. A browser that declares another
-policy contract gets a failed `unsupported-contract` resolution, and a
-resolution that did not match carries no snapshot token, vendor list, CMP ID
-or custom vendors.
+The route serves schema-3 `/v1/consent/manifest`, `/v1/consent/wording`, and
+`/v1/consent/init`, and with `proxy: true` forwards `/v1/consent/state`,
+`/v1/consent/commands`, and `/v1/consent/impressions` to your backend.
 
 ### Trace consent requests
 
@@ -253,7 +250,7 @@ In your collector, check these requests:
 | --- | --- | --- | --- |
 | `GET /api/inth/v1/consent/init` | `init` | `200` | Unchanged |
 | `GET /api/inth/v1/consent/manifest` | `manifest` | `200`, or `304` for a cached copy | Unchanged |
-| `POST /api/inth/v1/consent/records` | `proxy` | The backend's status | Error for `500` or higher |
+| `POST /api/inth/v1/consent/commands` | `proxy` | The backend's status | Error for `500` or higher |
 | A proxy request with an unreachable backend | `proxy` | `502` | Error |
 | A proxy request that times out | `proxy` | `504` | Error |
 

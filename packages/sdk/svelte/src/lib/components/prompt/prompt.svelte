@@ -2,36 +2,29 @@
 	/**
 	 * `ConsentBanner`: the stock consent prompt, a Card, Banner or Drawer.
 	 *
-	 * It reads the policy to choose its buttons, and renders the prompt for
-	 * the resolved container once a choice is owed, keeping it mounted after,
-	 * so its exit, the page announcement and the focus return outlive the
-	 * prompt. Only the resolved container's stylesheet reaches the page; a
-	 * page that never owes a choice inserts none of them.
+	 * Driven exclusively by the policies session envelope. Renders once a first
+	 * layer is owed for a non-IAB policy, keeping itself mounted after so its
+	 * exit, page announcement, and focus return outlive the prompt.
 	 */
-	import {
-		actionAppearanceFromTheme,
-		resolveConsentPresentation,
-	} from '@inth/sdk/engine';
 	import type {
 		ConsentContainer,
 		ConsentEdgeStyle,
 		LegalLinks as LegalLinksType,
-		Model,
 	} from '@inth/sdk/engine';
+	import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 	import { untrack } from 'svelte';
 
-	import { getConsentContext } from '../../get-consent-context.svelte';
+	import {
+		getConsentContext,
+		isSessionIAB,
+	} from '../../get-consent-context.svelte';
 	import { getThemeContext } from '../../get-theme-context';
 	import {
 		getSessionSurface,
 		ignoreHostProp,
 		setSessionSource,
 	} from '../../session-binding';
-	import DeferredOptInConfirmation from '../confirmation/deferred-opt-in-confirmation.svelte';
 	import Surface from './surface.svelte';
-
-	type ConsentBannerButton = 'reject' | 'accept' | 'customize' | 'dismiss';
-	type ConsentBannerLayout = (ConsentBannerButton | ConsentBannerButton[])[];
 
 	let {
 		noStyle: localNoStyle,
@@ -44,8 +37,6 @@
 		dismissButtonText,
 		hideBranding = false,
 		legalLinks,
-		layout,
-		models,
 		container,
 		edgeStyle,
 		blockUntilChoice,
@@ -55,13 +46,17 @@
 		noStyle?: boolean;
 		/** Skip the enter and exit animations. Defaults to the provider's. */
 		disableAnimation?: boolean;
+		/** @deprecated Ignored: banner wording comes from the policy. */
 		title?: string;
+		/** @deprecated Ignored: banner wording comes from the policy. */
 		description?: string;
+		/** @deprecated Ignored: banner wording comes from the policy. */
 		rejectButtonText?: string;
-		/** The label of the button that opens the options in place. */
+		/** @deprecated Ignored: banner wording comes from the policy. */
 		customizeButtonText?: string;
+		/** @deprecated Ignored: banner wording comes from the policy. */
 		acceptButtonText?: string;
-		/** Only rendered when the active policy requires a notice prompt. */
+		/** @deprecated Ignored: banner wording comes from the policy. */
 		dismissButtonText?: string;
 		/** Hide the "Consent by" tag. */
 		hideBranding?: boolean;
@@ -70,38 +65,13 @@
 		 * keys to show. Set the links in the provider options.
 		 */
 		legalLinks?: (keyof LegalLinksType)[] | null;
-		/**
-		 * The order and grouping of the buttons. Actions the policy does not
-		 * allow are dropped, and required ones restored.
-		 */
-		layout?: ConsentBannerLayout;
-		/**
-		 * Which consent models this banner responds to.
-		 * @default ['opt-in', 'opt-out']
-		 */
-		models?: Model[];
-		/**
-		 * A Card, Banner or Drawer, and where it sits. Overrides
-		 * `presentation.prompt.container` and the policy's
-		 * `surface.container`. Positions are logical: `start` and `end`
-		 * follow the writing direction. Ignored under a contract-2 session,
-		 * where the project config picks the container.
-		 * @default { type: 'card', position: 'start' }
-		 */
+		/** @deprecated Ignored: the container comes from the policy. */
 		container?: ConsentContainer;
-		/**
-		 * `inset` floats a Banner or Drawer off the viewport edges; `flush`
-		 * pins it to them. A Card is always inset. Overrides
-		 * `presentation.prompt.edgeStyle`. Ignored under a contract-2 session.
-		 * @default 'inset'
-		 */
+		/** @deprecated Ignored: the edge style comes from the policy. */
 		edgeStyle?: ConsentEdgeStyle;
 		/**
-		 * Block the page until the visitor makes a choice: backdrop, scroll
-		 * lock, focus trap and no outside dismissal. Overrides
-		 * `presentation.prompt.blockUntilChoice`. A centred Card always
-		 * blocks. A notice never does, nor a prompt under an opt-out model
-		 * or a policy that forbids blocking.
+		 * @deprecated Ignored on the policies session: set page blocking with
+		 * the policy's scroll lock, per region or as the site default.
 		 */
 		blockUntilChoice?: boolean;
 		/** Merged into the root's `consentBanner` slot. */
@@ -111,31 +81,16 @@
 	const consent = getConsentContext();
 	const theme = getThemeContext();
 	setSessionSource('banner');
-	// Contract 2: the envelope's container, from the project config. Only
-	// `blockUntilChoice` reaches the controller, within the pack's limits;
-	// the host's container, edge style and text are ignored.
 	const envelopeSurface = getSessionSurface();
-	const hostBlocking = $derived(
-		blockUntilChoice ?? consent.state.presentation?.prompt?.blockUntilChoice
-	);
+
 	if (envelopeSurface) {
-		let applied: boolean | undefined | null = null;
-		const apply = (next: boolean | undefined) => {
-			if (next !== applied) {
-				applied = next;
-				envelopeSurface.store.controller.setPresentation({
-					blockUntilChoice: next,
-				});
-			}
-		};
-		// Before the first render, so server and browser paint the same container.
-		untrack(() => apply(hostBlocking));
-		$effect.pre(() => {
-			const next = hostBlocking;
-			untrack(() => apply(next));
-		});
 		$effect(() => {
-			const layoutProps = { container, edgeStyle };
+			const promptPres = consent.state.presentation?.prompt;
+			warnIgnoredPresentation({
+				blockUntilChoice: blockUntilChoice ?? promptPres?.blockUntilChoice,
+				container: container ?? promptPres?.container,
+				edgeStyle: edgeStyle ?? promptPres?.edgeStyle,
+			});
 			const textProps = {
 				acceptButtonText,
 				customizeButtonText,
@@ -144,11 +99,6 @@
 				rejectButtonText,
 				title,
 			};
-			for (const [prop, value] of Object.entries(layoutProps)) {
-				if (value !== undefined) {
-					ignoreHostProp('ConsentBanner', prop, 'layout');
-				}
-			}
 			for (const [prop, value] of Object.entries(textProps)) {
 				if (value !== undefined) {
 					ignoreHostProp('ConsentBanner', prop, 'text');
@@ -162,38 +112,13 @@
 		localDisableAnimation ?? theme.disableAnimation ?? false
 	);
 
-	const presentation = $derived(
-		resolveConsentPresentation({
-			actionAppearance: actionAppearanceFromTheme(theme.theme),
-			override: { blockUntilChoice, container, edgeStyle, layout },
-			policy: consent.snapshot.policyRule,
-			presentation: consent.state.presentation,
-			surface: 'prompt',
-		})
-	);
-
-	$effect(() => {
-		if (
-			typeof process === 'undefined' ||
-			process.env?.NODE_ENV !== 'production'
-		) {
-			for (const diagnostic of presentation.diagnostics) {
-				console.warn(`inth presentation: ${diagnostic.message}`);
-			}
-			// The container's findings are the same on both viewports but a
-			// side Drawer's phone fallback, which is not a misconfiguration.
-			for (const diagnostic of presentation.container?.desktop.diagnostics ??
-				[]) {
-				console.warn(`inth presentation: ${diagnostic.message}`);
-			}
-		}
-	});
-
-	// Mounted once a choice is owed, then kept.
+	// Mounted once a non-IAB first layer is due, then kept.
 	const due = $derived(
-		envelopeSurface
-			? envelopeSurface.state.banner !== null
-			: consent.state.activeUI === 'banner'
+		Boolean(
+			envelopeSurface &&
+			!isSessionIAB(consent.snapshot) &&
+			envelopeSurface.state.banner !== null
+		)
 	);
 	let owed = $state(untrack(() => due));
 	$effect.pre(() => {
@@ -201,33 +126,16 @@
 			owed = true;
 		}
 	});
-	const resolvedContainer = $derived(
-		envelopeSurface ? envelopeSurface.state.layout : presentation.container
-	);
+	const resolvedContainer = $derived(envelopeSurface?.state.layout ?? null);
 </script>
-
-<!-- The banner hosts the opt-in confirmation: it claims the host, so no
-     other surface renders it. -->
-<DeferredOptInConfirmation
-	{noStyle}
-	{disableAnimation}
-/>
 
 {#if owed && resolvedContainer}
 	<Surface
 		container={resolvedContainer}
-		actionGroups={presentation.actionGroups}
 		class={className}
 		{noStyle}
 		{disableAnimation}
 		{legalLinks}
 		{hideBranding}
-		{models}
-		{title}
-		{description}
-		{rejectButtonText}
-		{acceptButtonText}
-		{customizeButtonText}
-		{dismissButtonText}
 	/>
 {/if}

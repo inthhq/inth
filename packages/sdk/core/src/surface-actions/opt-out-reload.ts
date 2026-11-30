@@ -9,11 +9,35 @@
 
 import type { ConsentKernel } from '../consent-kernel.model';
 import { resolveOptOutState } from '../libs/opt-out-state.model';
+import {
+	isSessionIABPolicy,
+	resolveSessionOptOut,
+} from '../session/client-state';
+import type { ConsentSession } from '../session/session';
+import { getKernelSession } from '../session/session-kernel-bridge';
 import { openOptOutConfirmation } from './opt-out';
 import {
 	clearPendingOptOutConfirmation,
 	hasPendingOptOutConfirmation,
 } from './opt-out-reload.store';
+
+const isKernelOptOutHonored = (
+	kernel: ConsentKernel,
+	snapshot: ReturnType<ConsentKernel['getSnapshot']>
+): boolean =>
+	snapshot.contract === 2
+		? resolveSessionOptOut(
+				getKernelSession(kernel) as ConsentSession | null,
+				snapshot
+			).honored
+		: resolveOptOutState(snapshot).honored;
+
+const isKernelIAB = (
+	snapshot: ReturnType<ConsentKernel['getSnapshot']>
+): boolean =>
+	snapshot.contract === 2
+		? isSessionIABPolicy(snapshot)
+		: snapshot.policyRule.model === 'iab';
 
 /**
  * Kernels whose page came back from an opt-out reload and found no opt-out
@@ -38,11 +62,12 @@ export const isOptOutReloadSpent = function isOptOutReloadSpent(
 
 /** Whether `snapshot` can show the confirmation: an opt-out is held and neither the dialog nor an IAB model is active. */
 const canShowConfirmation = (
+	kernel: ConsentKernel,
 	snapshot: ReturnType<ConsentKernel['getSnapshot']>
 ): boolean =>
 	snapshot.activeUI !== 'dialog' &&
-	snapshot.policyRule.model !== 'iab' &&
-	resolveOptOutState(snapshot).honored;
+	!isKernelIAB(snapshot) &&
+	isKernelOptOutHonored(kernel, snapshot);
 
 /**
  * Drop the post-reload marker when the reload it waited for will not happen,
@@ -61,7 +86,7 @@ export const releasePendingOptOutConfirmation =
 			return;
 		}
 		clearPendingOptOutConfirmation();
-		if (open && canShowConfirmation(kernel.getSnapshot())) {
+		if (open && canShowConfirmation(kernel, kernel.getSnapshot())) {
 			openOptOutConfirmation(kernel, null);
 		}
 	};
@@ -107,12 +132,12 @@ export const watchPendingOptOutConfirmation =
 			}
 			stop();
 			clearPendingOptOutConfirmation();
-			if (!resolveOptOutState(snapshot).honored) {
+			if (!isKernelOptOutHonored(kernel, snapshot)) {
 				// The reload did not keep the opt-out. Do not reload for one again
 				// on this page.
 				reloadSpent.add(kernel.events);
 			}
-			if (canShowConfirmation(snapshot)) {
+			if (canShowConfirmation(kernel, snapshot)) {
 				openOptOutConfirmation(kernel, null);
 			}
 		};

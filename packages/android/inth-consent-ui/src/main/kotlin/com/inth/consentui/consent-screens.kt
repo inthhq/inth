@@ -269,7 +269,7 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
                 },
                 actions = { if (page == "root" && saveInBar(p)) SaveInBar(p) })
         },
-        bottomBar = { if (page == "root" && (!p.snapshot.policyPending || p.core.bundledPolicyInfo != null)) DecisionFooter(p, first = false) },
+        bottomBar = { if (page == "root" && (!p.snapshot.policyPending || p.envelope != null)) DecisionFooter(p, first = false) },
     ) { padding ->
         val depth = { name: String -> when { name == "root" -> 0; name.startsWith("vendor:") || name.startsWith("custom-vendor:") -> 2; else -> 1 } }
         AnimatedContent(targetState = page, modifier = Modifier.padding(padding), label = "consent-page", transitionSpec = {
@@ -1704,8 +1704,9 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     val context = LocalContext.current
     if (control.kind == "signal-status") { Body(screen.label(control), style = footnoteStyle()); return }
     val icon = control.rights.firstOrNull()?.let { screen.rights[it]?.icon } ?: control.icon
+    val text = if (surface == ConsentEnvelopeSurface.PERSISTENT_LINKS) screen.persistentLinkLabel(control) else screen.label(control)
     Column(deliveredWhenVisible(session, surface, control.id)) {
-        EnvelopeLinkButton(screen.label(control), "inth.link.${control.id}", icon, !session.busy) {
+        EnvelopeLinkButton(text, "inth.link.${control.id}", icon, !session.busy) {
             when (control.kind) {
                 "settings-link" -> session.openSettings()
                 "notice-at-collection-link" -> { session.press(control, source); openPolicy(context, screen.privacyPolicyUrl) }
@@ -1849,13 +1850,21 @@ private val CloseRoom = 32.dp
             horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
             if (!theme.brand.hidden && chrome != FirstLayerChrome.Prompt) IdentityHeader(p.copy.brandPlaceholder, chrome)
             val title = MaterialTheme.typography.titleLarge
+            val titleSlot = theme.slot(ConsentTheme.Slot.ConsentBannerTitle)
+            val baseTitleStyle = when (chrome) {
+                FirstLayerChrome.Sheet -> title.copy(fontWeight = FontWeight.Bold)
+                FirstLayerChrome.Prompt -> title.copy(fontSize = title.fontSize * (20f / 22f), lineHeight = title.lineHeight * (20f / 22f), fontWeight = FontWeight.SemiBold)
+                FirstLayerChrome.System -> headlineStyle(theme).copy(fontWeight = FontWeight.Bold)
+                FirstLayerChrome.Standard -> headlineStyle(theme)
+            }
             Box(Modifier.padding(start = if (centered) room else 0.dp, end = room)) {
-                Heading(screen.string("firstLayer.title"), "inth.first-layer.title", when (chrome) {
-                    FirstLayerChrome.Sheet -> title.copy(fontWeight = FontWeight.Bold)
-                    FirstLayerChrome.Prompt -> title.copy(fontSize = title.fontSize * (20f / 22f), lineHeight = title.lineHeight * (20f / 22f), fontWeight = FontWeight.SemiBold)
-                    FirstLayerChrome.System -> headlineStyle(theme).copy(fontWeight = FontWeight.Bold)
-                    FirstLayerChrome.Standard -> headlineStyle(theme)
-                }, color = theme.slot(ConsentTheme.Slot.ConsentBannerTitle).color ?: theme.colors.text, textAlign = if (centered) TextAlign.Center else null)
+                Heading(
+                    screen.string("firstLayer.title"),
+                    "inth.first-layer.title",
+                    titleSlot.fontSize?.let { baseTitleStyle.copy(fontSize = it) } ?: baseTitleStyle,
+                    color = titleSlot.color ?: theme.colors.text,
+                    textAlign = if (centered) TextAlign.Center else null,
+                )
             }
             Text(screen.string("firstLayer.body"), style = if (card) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                 color = (theme.slot(ConsentTheme.Slot.ConsentBannerDescription).color ?: if (centered) theme.colors.textMuted else theme.colors.text).color(),

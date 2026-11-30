@@ -7,9 +7,9 @@ import {
 } from '@angular/core';
 import {
 	ConsentManager,
+	ConsentSession,
 	HeadlessConsent,
 	resolveActionLabels,
-	resolvePromptCopy,
 } from '@inth/angular';
 
 @Component({
@@ -35,10 +35,10 @@ import {
 		@if (headless.banner().isVisible) {
 			<section
 				class="custom-consent-banner"
-				[attr.aria-label]="copy().title"
+				[attr.aria-label]="title()"
 			>
-				<h2>{{ copy().title }}</h2>
-				<p>{{ copy().description }}</p>
+				<h2>{{ title() }}</h2>
+				<p>{{ description() }}</p>
 				<!-- The policy decides which actions this visitor gets, and in what order. -->
 				@for (group of headless.banner().actionGroups; track $index) {
 					<div>
@@ -62,14 +62,16 @@ import {
 export class CustomConsentBanner {
 	protected readonly headless = inject(HeadlessConsent);
 	readonly #consent = inject(ConsentManager);
+	readonly #session = inject(ConsentSession);
 
-	// The active language, with English for any missing key.
-	readonly #bundle = computed(() => this.#consent.translations()?.translations);
-	protected readonly copy = computed(() =>
-		resolvePromptCopy(this.#bundle(), this.#consent.policyRule().prompt)
+	protected readonly title = computed(
+		() => this.#session.text('banner.title')?.text ?? ''
+	);
+	protected readonly description = computed(
+		() => this.#session.text('banner.body')?.text ?? ''
 	);
 	protected readonly labels = computed(() =>
-		resolveActionLabels(this.#bundle())
+		resolveActionLabels(this.#consent.translations()?.translations)
 	);
 }
 // #endregion docs:custom-banner

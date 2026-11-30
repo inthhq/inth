@@ -166,6 +166,19 @@ class ConsentEnvelopeScreen private constructor(
     /** A control's label as the session words it. */
     fun label(control: Control): String = wording.controls[control.id]?.label.orEmpty()
 
+    /**
+     * A persistent link's label: a right link carrying the California privacy options icon
+     * reads `link.privacy-choices` when present and non-empty, falling back to [label].
+     */
+    fun persistentLinkLabel(control: Control): String {
+        val resolvedIcon = control.rights.firstOrNull()?.let { rights[it]?.icon } ?: control.icon
+        if (control.kind == "right-link" && resolvedIcon == "ca-privacy-options") {
+            val privacyChoices = string("link.privacy-choices")
+            if (privacyChoices.isNotEmpty()) return privacyChoices
+        }
+        return label(control)
+    }
+
     /** The words shown under a control's label: the settings link's `settingsLink.*` lines. */
     fun lines(control: Control): List<String> = wording.controls[control.id]?.lines.orEmpty()
 
@@ -492,6 +505,10 @@ class ConsentEnvelopeSession(
     private fun closeLocally() {
         settings = false
         onChange?.invoke()
+    }
+
+    internal fun resetSettings() {
+        if (settings) settings = false
     }
 
     /** A surface's body, or the link or objection row [control], was at least half inside its window and scroll container. Sent once per element and view. */

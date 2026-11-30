@@ -1,36 +1,17 @@
 <script lang="ts">
 	/**
-	 * `PrivacyChoicesLink`: the footer link for US state opt-out regions that
-	 * opens the preference dialog.
-	 *
-	 * It renders the title resolved from `presentation.optOutLink` (or the
-	 * `variant` prop), with the California Privacy Protection Agency opt-out
-	 * icon beside both Privacy Choices titles and no icon beside the
-	 * statutory "Do Not Sell or Share My Personal Information" title.
-	 * Activating it always opens the preference dialog and never records an
-	 * opt-out on its own.
-	 *
-	 * It is also the way back into the dialog under an opt-in policy, in the
-	 * US or the EU: it reads "Your Privacy Choices" there, with no opt-out
-	 * icon, since no opt-out right is offered.
-	 *
-	 * Renders nothing when no policy has resolved yet, or when an external
-	 * consent source owns consent.
-	 *
-	 * Under a contract-2 session the rights come from the envelope: the
-	 * link shows while settings or a right link are offered, takes the
-	 * text and the CPPA icon of a right that asks for it, and opens the
-	 * Privacy Choices dialog, whose rights section presses them.
+	 * `PrivacyChoicesLink`: the footer link that opens the Privacy Choices
+	 * dialog. Reads the policy's rights and wording from the session envelope,
+	 * showing the CPPA opt-out icon when a right requests it.
 	 */
 	import type { OptOutLinkVariant } from '@inth/sdk/surface-state';
-	import { resolvePrivacyChoicesLink } from '@inth/sdk/surface-state';
 	import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 	import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+	import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 	import type { Snippet } from 'svelte';
 
-	import { getConsentContext } from '../get-consent-context.svelte';
 	import { getThemeContext } from '../get-theme-context';
-	import { getSessionSurface, ignoreHostProp } from '../session-binding';
+	import { getSessionSurface } from '../session-binding';
 	import ConsentButton from './action-button.svelte';
 	import OptOutIcon from './icons/opt-out-icon.svelte';
 
@@ -40,16 +21,9 @@
 		noStyle = true,
 		...restProps
 	}: {
-		/**
-		 * Custom link content. Defaults to the title resolved for the
-		 * configured `presentation.optOutLink` or the `variant` prop.
-		 */
+		/** @deprecated Ignored on the policies session: the active policy decides the link's label and icon. */
 		children?: Snippet;
-		/**
-		 * Override `presentation.optOutLink` for this link:
-		 * `'privacy-choices'`, `'california-privacy-choices'`, or
-		 * `'do-not-sell'`.
-		 */
+		/** @deprecated Ignored on the policies session: the active policy decides the link's label and icon. */
 		variant?: OptOutLinkVariant;
 		noStyle?: boolean;
 		onclick?: (e: MouseEvent) => void;
@@ -58,17 +32,9 @@
 		[key: string]: unknown;
 	} = $props();
 
-	const consent = getConsentContext();
 	const theme = getThemeContext();
-
 	const surface = getSessionSurface();
 
-	const resolved = $derived(
-		resolvePrivacyChoicesLink(consent.snapshot, consent.state.copy, {
-			variant: variant ?? consent.state.presentation?.optOutLink,
-		})
-	);
-	// Contract 2: the envelope's rights, not `snapshot.optOut`.
 	const sessionLink = $derived.by(() => {
 		if (!surface) {
 			return null;
@@ -83,39 +49,33 @@
 		}
 		return {
 			icon: iconRight !== undefined,
-			// The pack's text alone (§5): the right's label, else `link.privacy-choices`.
-			label:
-				(iconRight && state.text.labelOf(iconRight)?.text) ||
-				state.slots['link.privacy-choices'],
+			label: iconRight
+				? state.text.persistentLinkLabel(iconRight)
+				: state.slots['link.privacy-choices'],
 			variant: iconRight ? ('privacy-choices' as const) : ('choices' as const),
 		};
 	});
-	const optOutLink = $derived(surface ? sessionLink : resolved);
-	// Contract 2: the pack's words, whatever the host passes (§5).
+
 	$effect(() => {
-		if (surface && children) {
-			ignoreHostProp('PrivacyChoicesLink', 'children', 'text');
-		}
-		if (surface && variant !== undefined) {
-			ignoreHostProp('PrivacyChoicesLink', 'variant', 'text');
+		if (surface) {
+			warnIgnoredPrivacyChoicesLinkProps({
+				children: Boolean(children),
+				variant: variant !== undefined,
+			});
 		}
 	});
 </script>
 
-{#if optOutLink}
+{#if sessionLink}
 	<ConsentButton
 		action="open-consent-dialog"
 		{noStyle}
 		data-testid="privacy-choices-link"
-		data-inth-rights={consent.snapshot.policyRule.rights.join(' ')}
-		data-opt-out-variant={optOutLink.variant === 'choices'
-			? undefined
-			: optOutLink.variant}
 		{...restProps}
 	>
-		{#if optOutLink.icon}<OptOutIcon
+		{#if sessionLink.icon}<OptOutIcon
 				class={theme.noStyle ? '' : legalLinkStyles.optOutIcon || ''}
 				sized={!theme.noStyle}
-			/>{/if}{#if children && !surface}{@render children()}{:else}{optOutLink.label}{/if}
+			/>{/if}{sessionLink.label}
 	</ConsentButton>
 {/if}

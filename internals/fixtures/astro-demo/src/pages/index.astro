@@ -17,9 +17,9 @@ const { inth } = Astro.locals;
 		<h2>What the server decided</h2>
 		<pre>{JSON.stringify(
 			{
+				firstLayer: inth.firstPaint?.envelope?.firstLayer ?? null,
 				inputs: inth.inputs,
-				model: inth.snapshot.model,
-				policy: inth.snapshot.policyRule.id ?? null,
+				policy: inth.firstPaint?.view?.policy.hash ?? null,
 				shouldShowBanner: inth.shouldShowBanner,
 			},
 			null,

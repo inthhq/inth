@@ -1,4 +1,5 @@
 import type { AstroConsentClient } from '../astro-consent-client.model';
+import { isIabPolicy } from '../libs/iab-unavailable.model';
 import type { ConsentDialogKind } from '../ui/register-dialog-adapter';
 import { preloadDialogChunks } from './load-dialog';
 import { readPageNonce } from './read-page-nonce';
@@ -14,11 +15,10 @@ export const warmDialogTarget = function warmDialogTarget(
 	client: AstroConsentClient
 ): { kind: ConsentDialogKind } {
 	return {
-		kind: client.getConsent().model === 'iab' ? 'iab' : 'preferences',
+		kind: isIabPolicy(client.getConsent()) ? 'iab' : 'preferences',
 	};
 };
 
-/** A dialog warm-up in flight or done, so repeated hovers cost nothing. */
 let warming: Promise<void> | null = null;
 
 /** Forget the warm-up, so the next intent downloads again. @internal */
@@ -27,10 +27,8 @@ export const resetDialogWarming = function resetDialogWarming(): void {
 };
 
 /**
- * Download the dialog for `client` without mounting it. A failed download
- * is forgotten, so the next hover, focus or open tries again.
+ * Download the dialog for `client` without mounting it.
  *
- * @returns Resolves once the download settles.
  * @internal
  */
 export const warmDialog = function warmDialog(
@@ -43,7 +41,6 @@ export const warmDialog = function warmDialog(
 				const { kind } = warmDialogTarget(client);
 				await preloadDialogChunks(client.options.ui, kind, readPageNonce());
 			} catch {
-				// The open reports its own failure.
 				warming = null;
 			}
 		})();

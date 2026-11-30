@@ -15,13 +15,10 @@ import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prom
 import {
 	BannerDemoPage,
 	containerConfig,
-	regionInit,
+	regionSessionOptions,
 } from './consent-ui-stories';
 import type { Region } from './consent-ui-stories';
-import {
-	storybookNoticeInit,
-	useStorybookConsent as setupStorybookConsent,
-} from './storybook-consent-fixtures';
+import { useStorybookConsent as setupStorybookConsent } from './storybook-consent-fixtures';
 
 const meta = {
 	component: ConsentBanner,
@@ -45,12 +42,12 @@ export const Default: Story = {
 	}),
 };
 
-/** Opt-out notice: an underlined opt-out link beside the primary Accept All. */
+/** Opt-out notice: an underlined opt-out link beside the primary dismiss button. */
 export const Notice: Story = {
 	render: () => ({
 		components: { ConsentBanner, ConsentDialog },
 		setup() {
-			setupStorybookConsent('banner', undefined, storybookNoticeInit);
+			setupStorybookConsent('banner', undefined, { place: 'US-CA' });
 		},
 		template: '<ConsentBanner /><ConsentDialog />',
 	}),
@@ -94,9 +91,17 @@ export const BannerFocusManagement: Story = {
 	render: () => ({
 		components: { ConsentBanner },
 		setup() {
-			setupStorybookConsent('banner');
+			setupStorybookConsent('banner', undefined, {
+				place: 'DE',
+				presentation: {
+					block: true,
+					close: false,
+					container: { position: 'start', type: 'card' },
+					edgeStyle: 'inset',
+				},
+			});
 		},
-		template: '<ConsentBanner block-until-choice />',
+		template: '<ConsentBanner />',
 	}),
 };
 
@@ -108,7 +113,7 @@ export const OptOutLink: Story = {
 			setupStorybookConsent(
 				'banner',
 				{ presentation: { optOutLink: 'do-not-sell' } },
-				storybookNoticeInit
+				{ place: 'US-CA' }
 			);
 		},
 		template:
@@ -124,7 +129,7 @@ export const PrivacyChoicesLink: Story = {
 			setupStorybookConsent(
 				'banner',
 				{ presentation: { optOutLink: 'privacy-choices' } },
-				storybookNoticeInit
+				{ place: 'US-CA' }
 			);
 		},
 		template:
@@ -132,12 +137,6 @@ export const PrivacyChoicesLink: Story = {
 	}),
 };
 
-/*
- * Every Card, Banner and Drawer placement for the EU choice, the US opt-in
- * request and the US notice, plus the blocking and flush variants, by the
- * same names as React's. Each story resolves its policy offline, so the
- * static build works without a backend.
- */
 const containerStory = function containerStory(
 	region: Region,
 	container: ConsentContainer,
@@ -149,8 +148,8 @@ const containerStory = function containerStory(
 			setup() {
 				setupStorybookConsent(
 					'banner',
-					containerConfig(container, options),
-					regionInit(region, 'banner')
+					containerConfig(),
+					regionSessionOptions(region, container, options)
 				);
 			},
 			template: '<BannerDemoPage /><ConsentBanner /><ConsentDialog />',

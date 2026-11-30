@@ -1,16 +1,12 @@
 'use client';
 
 import type { PolicyBenchFixtureName } from '@inth/benchmarking/policy-fixtures';
-import {
-	ConsentBanner,
-	ConsentDialog,
-	InthProvider,
-	hosted,
-} from '@inth/react';
-import type { InthProviderOptions, WithProjectUrl } from '@inth/react';
+import { ConsentBanner, InthProvider, hosted } from '@inth/react';
+import type { InthProviderOptions } from '@inth/react';
 import { createConsentKernel, createV1HostedTransport } from '@inth/sdk/engine';
 import type { InitResponse } from '@inth/sdk/engine';
 import { createPersistence } from '@inth/sdk/modules/persistence';
+import type { WithProjectUrl } from '@inth/sdk/runtime';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 
@@ -218,7 +214,6 @@ export const PolicyBenchmarkProvider = ({
 				scenario={scenario}
 			/>
 			<ConsentBanner disableAnimation />
-			<ConsentDialog disableAnimation />
 			{children}
 		</InthProvider>
 	);

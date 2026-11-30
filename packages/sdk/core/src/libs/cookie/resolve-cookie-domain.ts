@@ -78,9 +78,11 @@ export const getRootDomain = function getRootDomain(): string {
  * @internal
  */
 export const resolveCookieDomain = function resolveCookieDomain(
-	config?: StorageConfig
+	config?: StorageConfig,
+	hostname?: string
 ): string {
-	return config?.crossSubdomain
-		? getRootDomain()
-		: (config?.defaultDomain ?? '');
+	if (config?.crossSubdomain) {
+		return hostname === undefined ? getRootDomain() : rootDomainOf(hostname);
+	}
+	return config?.defaultDomain ?? '';
 };

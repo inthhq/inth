@@ -155,9 +155,9 @@ export const IABConsentDialog: FC<IABConsentDialogProps> = ({
 	const {
 		iab: iabState,
 		activeUI,
+		model,
 		policyDialog,
 		language,
-		model,
 	} = useIABConsentManager({
 		preferences: {
 			blocking: useFocusBlocking(
@@ -186,11 +186,8 @@ export const IABConsentDialog: FC<IABConsentDialogProps> = ({
 	const [isMounted, setIsMounted] = useState(false);
 
 	const sheetsReady = useSurfaceSheetsReady(IAB_DIALOG_SHEETS, localNoStyle);
-	const isOpen =
-		sheetsReady &&
-		model !== null &&
-		models.includes(model) &&
-		(open ?? activeUI === 'dialog');
+	const modelMatches = model === 'iab' && models.includes('iab');
+	const isOpen = sheetsReady && modelMatches && (open ?? activeUI === 'dialog');
 
 	const config = useComponentConfig({
 		disableAnimation: localDisableAnimation,

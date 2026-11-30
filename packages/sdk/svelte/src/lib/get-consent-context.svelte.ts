@@ -1,11 +1,7 @@
 import {
-	allConsentNames,
 	applyExperimentAssignment,
 	applyExperimentTheme,
-	consentTypes as defaultConsentTypes,
 	contractTwoHas,
-	has as evaluateHas,
-	vendorsListedUnder,
 } from '@inth/sdk/engine';
 import type {
 	ActiveUI,
@@ -16,22 +12,23 @@ import type {
 	HasCondition,
 	HasTarget,
 	KernelActiveUI,
+	Model,
 	SaveUISource,
 } from '@inth/sdk/engine';
 import {
-	getOptOutReceiptData,
-	hasConsentPreferences,
-	hasConsentUI,
-	isSnapshotVendorAllowed,
+	displayedConsentTypes,
+	getKernelSession,
+	isSessionIABPolicy,
+	resolveSessionOptOut,
+} from '@inth/sdk/session';
+import {
 	optOutConsentSurface,
-	saveConsentSurface,
-	saveConsentSurfaceWithOptInCheck,
 	showConsentSurface,
 } from '@inth/sdk/surface-actions';
-import {
-	resolveOptOut,
-	resolveSurfaceTranslations,
-} from '@inth/sdk/surface-state';
+import { resolveSurfaceTranslations } from '@inth/sdk/surface-state';
+import { mergePolicyAppearanceTheme } from '@inth/sdk/ui/theme';
+import type { PolicyAppearance } from '@inth/sdk/ui/theme';
+import { BROWSER } from 'esm-env';
 import { getContext, setContext } from 'svelte';
 
 import type {
@@ -40,26 +37,22 @@ import type {
 	ConsentManagerState,
 	SaveType,
 } from './consent-context.model';
+import { sessionSurface } from './session-binding';
 
 const CONSENT_CONTEXT_KEY = Symbol('inth-v3-consent');
+const surfaceActionTokens = new WeakMap<ConsentKernel, number>();
+
+const bumpSurfaceToken = (kernel: ConsentKernel): number => {
+	const next = (surfaceActionTokens.get(kernel) ?? 0) + 1;
+	surfaceActionTokens.set(kernel, next);
+	return next;
+};
+
+/** Whether the resolved policies session carries the `iab-tcf` adapter. */
+export const isSessionIAB = isSessionIABPolicy;
 
 const toActiveUI = function toActiveUI(ui: KernelActiveUI): ActiveUI {
 	return (ui ?? 'none') as ActiveUI;
-};
-
-/** Metadata for the displayed categories, in the draft's order. */
-const displayedConsentTypes = function displayedConsentTypes(
-	categories: readonly AllConsentNames[]
-) {
-	const names =
-		categories.length > 0
-			? categories
-			: (allConsentNames as readonly AllConsentNames[]);
-	return names.flatMap((name) =>
-		defaultConsentTypes
-			.filter((type) => type.name === name)
-			.map((type) => ({ ...type, display: true }))
-	);
 };
 
 const createConsentState = function createConsentState(
@@ -68,20 +61,27 @@ const createConsentState = function createConsentState(
 ): ConsentManagerState {
 	const getSnapshotLocal = options.getSnapshot;
 
-	// oxlint-disable-next-line sort-keys -- Preserve declaration order, interface shape, and public compatibility.
+	const sessionState = () => options.getSessionStore()?.state ?? null;
+
+	// oxlint-disable-next-line sort-keys -- Preserve declaration order, interface shape, and public API.
 	const controller: ConsentManagerState = {
 		get activeUI() {
-			return toActiveUI(getSnapshotLocal().activeUI);
+			const current = toActiveUI(getSnapshotLocal().activeUI);
+			if (
+				!BROWSER &&
+				current === 'none' &&
+				options.getIAB()?.config.enabled === true &&
+				sessionState()?.envelope?.firstLayer === 'choice'
+			) {
+				return 'banner';
+			}
+			return current;
 		},
 		get branding() {
 			return getSnapshotLocal().branding;
 		},
-		// The draft's displayed categories: `necessary` plus the choice scope.
 		get consentCategories(): AllConsentNames[] {
 			return options.getConsentCategories();
-		},
-		get draft() {
-			return options.getDraft();
 		},
 		get presentation() {
 			return applyExperimentAssignment(
@@ -94,10 +94,17 @@ const createConsentState = function createConsentState(
 			return getSnapshotLocal().experiment;
 		},
 		get theme() {
-			return applyExperimentTheme(
-				options.getTheme?.(),
-				options.getExperiment?.(),
-				getSnapshotLocal().experiment
+			const snapshot = getSnapshotLocal();
+			const appearance =
+				sessionState()?.appearance ??
+				(snapshot.policy?.appearance as PolicyAppearance | undefined);
+			return mergePolicyAppearanceTheme(
+				applyExperimentTheme(
+					options.getTheme?.(),
+					options.getExperiment?.(),
+					snapshot.experiment
+				),
+				appearance
 			);
 		},
 		get consentTypes() {
@@ -107,27 +114,15 @@ const createConsentState = function createConsentState(
 		getDisplayedConsents() {
 			return displayedConsentTypes(controller.consentCategories);
 		},
-		getDisplayedVendors(category: AllConsentNames) {
-			return vendorsListedUnder(getSnapshotLocal(), category);
-		},
 		has(target: HasTarget | HasCondition<AllConsentNames>) {
-			const snapshot = getSnapshotLocal();
-			if (snapshot.contract === 2) {
-				return contractTwoHas(snapshot, target);
+			const store = options.getSessionStore();
+			if (store?.state.envelope) {
+				return sessionSurface(store).has(target);
 			}
-			if (typeof target === 'object' && 'service' in target) {
-				return (
-					!('operation' in target) &&
-					isSnapshotVendorAllowed(snapshot, target.service)
-				);
-			}
-			return evaluateHas(target, snapshot.effectivePermissions as ConsentState);
+			return contractTwoHas(getSnapshotLocal(), target);
 		},
 		isVendorAllowed(vendorId: string) {
-			const snapshot = getSnapshotLocal();
-			return snapshot.contract === 2
-				? contractTwoHas(snapshot, { service: vendorId })
-				: isSnapshotVendorAllowed(snapshot, vendorId);
+			return controller.has({ service: vendorId });
 		},
 		dismissNotice() {
 			return getKernel().commands.dismissNotice();
@@ -135,31 +130,55 @@ const createConsentState = function createConsentState(
 		requestOptOut(context?: { uiSource?: SaveUISource }) {
 			return optOutConsentSurface(getKernel(), context);
 		},
+		get optOutState() {
+			const snapshot = getSnapshotLocal();
+			return resolveSessionOptOut(getKernelSession(getKernel()), snapshot);
+		},
 		get iab() {
 			return options.getIAB();
 		},
 		get legalLinks() {
 			return options.getLegalLinks();
 		},
-		get location() {
-			return getSnapshotLocal().location;
-		},
 		get manager() {
 			return null;
 		},
-		get model() {
-			return getSnapshotLocal().iab?.enabled
-				? 'iab'
-				: getSnapshotLocal().policyRule.model;
+		get model(): Model {
+			const snapshot = getSnapshotLocal();
+			if (isSessionIAB(snapshot) || options.getIAB()?.config.enabled === true) {
+				return 'iab';
+			}
+			return snapshot.model;
 		},
 		get hasPolicy() {
-			return getSnapshotLocal().resolution.status === 'matched';
-		},
-		get hasConsentPreferences() {
-			return hasConsentPreferences(getSnapshotLocal());
+			const snapshot = getSnapshotLocal();
+			const env = sessionState();
+			return snapshot.policy !== null || env?.envelope !== null;
 		},
 		get hasConsentUi() {
-			return hasConsentUI(getSnapshotLocal());
+			const snapshot = getSnapshotLocal();
+			if (snapshot.externalPermissions) {
+				return false;
+			}
+			if (isSessionIAB(snapshot) || options.getIAB()?.config.enabled === true) {
+				return true;
+			}
+			const env = sessionState();
+			if (env?.envelope) {
+				return (
+					env.banner !== null ||
+					env.rowViews.length > 0 ||
+					env.rightEntries.length > 0
+				);
+			}
+			return snapshot.firstLayer !== 'none';
+		},
+		get hasConsentPreferences() {
+			const snapshot = getSnapshotLocal();
+			if (snapshot.externalPermissions) {
+				return true;
+			}
+			return controller.hasConsentUi;
 		},
 
 		get explicitChoice() {
@@ -168,28 +187,32 @@ const createConsentState = function createConsentState(
 		get effectivePermissions() {
 			return getSnapshotLocal().effectivePermissions;
 		},
+		get firstLayer() {
+			return getSnapshotLocal().firstLayer;
+		},
+		get gates() {
+			return getSnapshotLocal().gates;
+		},
+		get policy() {
+			return getSnapshotLocal().policy;
+		},
+		get session() {
+			return getSnapshotLocal().session;
+		},
+		get wording() {
+			return getSnapshotLocal().wording;
+		},
+		get signals() {
+			return getSnapshotLocal().signals;
+		},
 		get promptRequirement() {
 			return getSnapshotLocal().promptRequirement;
 		},
 		get noticeDismissal() {
 			return getSnapshotLocal().noticeDismissal;
 		},
-		get optOut() {
-			return getSnapshotLocal().optOut;
-		},
-		get optOutState() {
-			const local =
-				options.getOptOutReceiptData?.() ?? getOptOutReceiptData(getKernel());
-			return resolveOptOut(getSnapshotLocal(), local);
-		},
 		get privacySignals() {
 			return getSnapshotLocal().privacySignals;
-		},
-		get resolution() {
-			return getSnapshotLocal().resolution;
-		},
-		get policyRule() {
-			return getSnapshotLocal().policyRule;
 		},
 		get restrictions() {
 			return getSnapshotLocal().restrictions;
@@ -203,105 +226,94 @@ const createConsentState = function createConsentState(
 		get evaluatedAt() {
 			return getSnapshotLocal().evaluatedAt;
 		},
-		get evaluationPolicy() {
-			return getSnapshotLocal().evaluationPolicy;
-		},
 		get overrides() {
 			return getSnapshotLocal().overrides;
 		},
-
 		get policyPending() {
 			return getSnapshotLocal().policyPending;
 		},
-
 		get revision() {
 			return getSnapshotLocal().revision;
 		},
 		async saveConsents(type: SaveType) {
-			// The kernel this action started on, even if `enabled` swaps it.
 			const kernel = getKernel();
-			const draft = options.getDraft();
-			// The surface closes in this task once the kernel has recorded the
-			// choice; see `saveConsentSurface`. The draft follows the record,
-			// so edits staged while the request runs stay staged. A stale
-			// draft rejects before recording and leaves the surface open.
-			if (type !== 'custom') {
-				const input = type === 'all' ? 'all' : 'none';
-				const categories =
-					controller.consentCategories.length > 0
-						? controller.consentCategories
-						: undefined;
-				const result = draft.saveBulk
-					? await draft.saveBulk(input)
-					: await saveConsentSurfaceWithOptInCheck(
-							kernel,
-							input,
-							() => {
-								// No category list: the kernel narrows a bulk choice to its own
-								// choice scope, the categories the draft displays.
-								const pending = kernel.commands.save(input);
-								// A bulk choice supersedes every staged edit, even one that
-								// records nothing new.
-								draft.reset();
-								return pending;
-							},
-							{ categories }
-						);
-				if (!result.ok) {
-					throw new Error('Unable to save preferences.');
+			const beforeUI = kernel.getSnapshot().activeUI;
+			const wasOpen = beforeUI === 'banner' || beforeUI === 'dialog';
+			const token = bumpSurfaceToken(kernel);
+			const restoreIfStillClosed = () => {
+				if (
+					wasOpen &&
+					surfaceActionTokens.get(kernel) === token &&
+					kernel.getSnapshot().activeUI === 'none'
+				) {
+					if (beforeUI === 'banner') {
+						options.getSessionStore()?.controller.showBanner();
+					}
+					showConsentSurface(kernel, beforeUI);
+				}
+			};
+			let input: 'all' | 'none' | undefined;
+			if (type === 'all') {
+				input = 'all';
+			} else if (type === 'necessary') {
+				input = 'none';
+			}
+			if (wasOpen) {
+				options.getSessionStore()?.controller.hideBanner();
+				showConsentSurface(kernel, 'none');
+			}
+			if (input) {
+				try {
+					const result = await kernel.commands.save(input);
+					if (!result.ok) {
+						restoreIfStillClosed();
+						throw new Error('Unable to save preferences.');
+					}
+					options.getSessionStore()?.controller.hideBanner();
+				} catch (error) {
+					restoreIfStillClosed();
+					throw error;
 				}
 				return;
 			}
-			const result = await saveConsentSurface(kernel, async () => {
-				await draft.save(controller.consentCategories);
-				return { ok: true };
-			});
-			if (!result.ok) {
-				throw new Error('Unable to save preferences.');
+			const store = options.getSessionStore();
+			if (store) {
+				const surface = sessionSurface(store);
+				const ok = await surface
+					.actions('dialog')
+					.as('custom-ui')
+					.acted('save', {
+						closeSettings: () => {
+							if (surfaceActionTokens.get(kernel) === token) {
+								showConsentSurface(kernel, 'none');
+							}
+						},
+						openSettings: () => surface.host.openSettings(),
+					});
+				if (!ok) {
+					restoreIfStillClosed();
+					throw new Error('Unable to save preferences.');
+				}
 			}
 		},
-		get selectedConsents() {
-			return options.getDraft().values;
-		},
-		get selectedConsentTypes() {
-			return options.getDraft().values;
-		},
-		get selectedVendors() {
-			return options.getDraft().vendors;
-		},
 		setActiveUI(ui: ActiveUI) {
-			showConsentSurface(getKernel(), ui as KernelActiveUI);
-		},
-		setConsent(name: AllConsentNames, value: boolean) {
-			options.getDraft().set(name, value);
+			const kernel = getKernel();
+			bumpSurfaceToken(kernel);
+			showConsentSurface(kernel, ui as KernelActiveUI);
 		},
 		setLanguage(code: string) {
 			options.setLanguage(code);
 		},
-		setSelectedConsent(name: AllConsentNames, value: boolean) {
-			options.getDraft().set(name, value);
-		},
-		setSelectedVendor(vendorId: string, granted: boolean) {
-			options.getDraft().setVendor(vendorId, granted);
-		},
-
 		subscribeToConsentChanges(listener: (state: ConsentState) => void) {
 			return getKernel().subscribe((snapshot: ConsentSnapshot) =>
 				listener(snapshot.effectivePermissions as ConsentState)
 			);
 		},
-
 		get copy() {
 			return resolveSurfaceTranslations(getSnapshotLocal());
 		},
 		get translations() {
 			return getSnapshotLocal().translations;
-		},
-		get vendorChoice() {
-			return getSnapshotLocal().vendorChoice;
-		},
-		get vendors() {
-			return getSnapshotLocal().vendors;
 		},
 		get user() {
 			return getSnapshotLocal().user;
@@ -328,7 +340,6 @@ export const setConsentContext = function setConsentContext(
 		get manager() {
 			return getKernel();
 		},
-		provideDraft: options.provideDraft,
 		runtime: options.runtime,
 		get snapshot() {
 			return options.getSnapshot();
@@ -346,7 +357,7 @@ export const getConsentContext =
 		);
 		if (!context) {
 			throw new Error(
-				'inth: no v3 consent context. Wrap your app with <InthProvider options={...}> from @inth/svelte.'
+				'inth: no consent context. Wrap your app with <InthProvider> from @inth/svelte.'
 			);
 		}
 		return context;

@@ -14,7 +14,7 @@ Check for an active policy before rendering custom surfaces. `useModel()` from `
 
 ## Minimal example
 
-Headless hooks read the runtime from the nearest `InthProvider` from `@inth/react`. Render this banner inside `InthProvider` instead of `ConsentBanner`, keeping `ConsentDialog` and a persistent preferences link mounted:
+Headless hooks read the runtime from the nearest `InthProvider` from `@inth/react`. Render this banner inside `InthProvider` with `<ConsentBanner showPrompt={false} />` and a persistent preferences link mounted. `showPrompt={false}` hands the first layer to your banner, and the stock banner still shows settings when `openDialog()` or the link reopens it:
 
 <include src="../../shared/examples/react/headless-banner.mdx" />
 

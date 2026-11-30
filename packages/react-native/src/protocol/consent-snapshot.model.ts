@@ -759,6 +759,7 @@ export interface Envelope {
 	 */
 	readonly container: PolicyContainer;
 	readonly edgeStyle: (typeof POLICY_EDGE_STYLES)[number];
+	readonly blocking: boolean;
 	readonly rejectOnFirstLayer: boolean;
 	readonly equalProminence: boolean;
 	readonly onClose: 'nothing' | 'refuse';

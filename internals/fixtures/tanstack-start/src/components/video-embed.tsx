@@ -1,5 +1,5 @@
 /* oxlint-disable react/iframe-missing-sandbox -- The cross-origin YouTube player requires scripts and its own origin. */
-import { ConsentDialogLink, ConsentGate } from '@inth/tanstack-start';
+import { ConsentGate } from '@inth/tanstack-start';
 
 export const VideoEmbed = () => (
 	<ConsentGate
@@ -10,7 +10,9 @@ export const VideoEmbed = () => (
 					Allow measurement to load this YouTube video. No video request is sent
 					before permission.
 				</p>
-				<ConsentDialogLink>Open privacy settings</ConsentDialogLink>
+				<ConsentGate.Button category="measurement">
+					Open privacy settings
+				</ConsentGate.Button>
 			</div>
 		}
 	>

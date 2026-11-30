@@ -8,10 +8,7 @@
  */
 
 // oxlint-disable-next-line oxc/no-barrel-file -- The subpath's public interface.
-export {
-	DeferredConsentBanner,
-	DeferredConsentDialog,
-} from './surface-with-parts';
+export { DeferredConsentBanner } from './surface-with-parts';
 export { DeferredOptOutConfirmation } from './deferred-opt-out-confirmation';
 export type { ConsentBoot, RootEngineInputs } from './boot';
 export type {
@@ -27,6 +24,7 @@ export {
 	readConsentBoot,
 	rootNeedsEngine,
 	storedChoiceCurrent,
+	streamsSurfaces,
 } from './boot';
 export {
 	engineNeededAtLoad,
@@ -47,3 +45,12 @@ export type {
 	DeferredShellOptions,
 } from './deferred-consent-shell';
 export { DeferredConsentShell } from './deferred-consent-shell';
+export type {
+	FirstPaintRootPlan,
+	FirstPaintRootShellProps,
+} from './use-consent-boot-plan';
+export {
+	extractFirstPaint,
+	commitConfigOf,
+	planFirstPaintRoot,
+} from './use-consent-boot-plan';

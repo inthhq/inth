@@ -418,7 +418,9 @@ export const withConsentManifest =
 				envNames: [BACKEND_URL_ENV],
 				importSource: '@inth/nextjs/static',
 				label: '@inth/nextjs/build',
-				mode: userConfig?.mode,
+				mode: userConfig?.mode as Parameters<
+					typeof writeManifestCacheModule
+				>[1]['mode'],
 				skipReason:
 					resolved.output === 'export'
 						? "a static export (`output: 'export'`) has no server to use it"

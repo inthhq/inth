@@ -41,18 +41,13 @@
 	"type": "module",
 	"sideEffects": [
 		"**/*.css",
-		"./lib/browser/dist/inth.choices-dialog.js",
-		"./lib/browser/dist/inth.choices.js",
 		"./lib/browser/dist/inth.devtools.js",
 		"./lib/browser/dist/inth.gpp.js",
 		"./lib/browser/dist/inth.headless.js",
 		"./lib/browser/dist/inth.hosted.js",
 		"./lib/browser/dist/inth.iab.js",
 		"./lib/browser/dist/inth.js",
-		"./lib/browser/dist/inth.local.js",
 		"./lib/browser/dist/inth.manifests.js",
-		"./lib/browser/dist/inth.offline.js",
-		"./lib/browser/dist/inth.records.js",
 		"./lib/browser/dist/inth.session.js",
 		"./lib/dev-tools/**",
 		"./lib/iab/**",
@@ -87,9 +82,6 @@
 		"./styles.css": "./lib/browser/dist/inth.css",
 		"./inth.js": "./lib/browser/dist/inth.js",
 		"./inth.hosted.js": "./lib/browser/dist/inth.hosted.js",
-		"./inth.records.js": "./lib/browser/dist/inth.records.js",
-		"./inth.choices.js": "./lib/browser/dist/inth.choices.js",
-		"./inth.choices-dialog.js": "./lib/browser/dist/inth.choices-dialog.js",
 		"./inth.manifests.js": "./lib/browser/dist/inth.manifests.js",
 		"./inth.testing.js": "./lib/browser/dist/inth.testing.js",
 		"./inth.headless.js": "./lib/browser/dist/inth.headless.js",
@@ -107,11 +99,6 @@
 			"types": "./lib/browser/dist-types/postcss-tailwind3.d.ts",
 			"import": "./lib/browser/dist/postcss-tailwind3.js",
 			"default": "./lib/browser/dist/postcss-tailwind3.js"
-		},
-		"./prefetch": {
-			"types": "./lib/browser/dist-types/prefetch.d.ts",
-			"import": "./lib/browser/dist/prefetch.js",
-			"default": "./lib/browser/dist/prefetch.js"
 		},
 		"./engine": {
 			"types": "./lib/core/dist-types/index.d.ts",
@@ -158,11 +145,6 @@
 			"import": "./lib/core/dist/surface-actions/instant-commit.js",
 			"default": "./lib/core/dist/surface-actions/instant-commit.js"
 		},
-		"./surface-actions/stored-records": {
-			"types": "./lib/core/dist-types/surface-actions/stored-records.d.ts",
-			"import": "./lib/core/dist/surface-actions/stored-records.js",
-			"default": "./lib/core/dist/surface-actions/stored-records.js"
-		},
 		"./surface-actions/plain-scripts": {
 			"types": "./lib/core/dist-types/surface-actions/plain-scripts.d.ts",
 			"import": "./lib/core/dist/surface-actions/plain-scripts.js",
@@ -188,11 +170,6 @@
 			"import": "./lib/core/dist/transports.js",
 			"default": "./lib/core/dist/transports.js"
 		},
-		"./transports/hosted-factory": {
-			"types": "./lib/core/dist-types/transports/hosted-factory.d.ts",
-			"import": "./lib/core/dist/transports/hosted-factory.js",
-			"default": "./lib/core/dist/transports/hosted-factory.js"
-		},
 		"./transports/manifest": {
 			"types": "./lib/core/dist-types/transports/v1/manifest.d.ts",
 			"import": "./lib/core/dist/transport-manifest.js",
@@ -208,25 +185,10 @@
 			"import": "./lib/core/dist/transports/manifest-browser.js",
 			"default": "./lib/core/dist/transports/manifest-browser.js"
 		},
-		"./transports/manifest-location": {
-			"types": "./lib/core/dist-types/transports/manifest-browser-location.d.ts",
-			"import": "./lib/core/dist/transports/manifest-browser-location.js",
-			"default": "./lib/core/dist/transports/manifest-browser-location.js"
-		},
-		"./transports/manifest-cache": {
-			"types": "./lib/core/dist-types/transports/manifest-cache.d.ts",
-			"import": "./lib/core/dist/transport-manifest-cache.js",
-			"default": "./lib/core/dist/transport-manifest-cache.js"
-		},
 		"./modules/clear-on-revocation": {
 			"types": "./lib/core/dist-types/modules/clear-on-revocation/index.d.ts",
 			"import": "./lib/core/dist/clear-on-revocation.js",
 			"default": "./lib/core/dist/clear-on-revocation.js"
-		},
-		"./internal/catalogue-rule": {
-			"types": "./lib/core/dist-types/modules/catalogue-rule.d.ts",
-			"import": "./lib/core/dist/modules/catalogue-rule.js",
-			"default": "./lib/core/dist/modules/catalogue-rule.js"
 		},
 		"./modules/script-loader": {
 			"types": "./lib/core/dist-types/modules/script-loader/index.d.ts",
@@ -273,11 +235,6 @@
 			"import": "./lib/core/dist/message.js",
 			"default": "./lib/core/dist/message.js"
 		},
-		"./static": {
-			"types": "./lib/core/dist-types/static.d.ts",
-			"import": "./lib/core/dist/static.js",
-			"default": "./lib/core/dist/static.js"
-		},
 		"./modules/window-debug": {
 			"types": "./lib/core/dist-types/modules/window-debug/index.d.ts",
 			"import": "./lib/core/dist/window-debug.js",
@@ -288,20 +245,10 @@
 			"import": "./lib/core/dist/runtime.js",
 			"default": "./lib/core/dist/runtime.js"
 		},
-		"./runtime/client-mode": {
-			"types": "./lib/core/dist-types/runtime/client-mode.d.ts",
-			"import": "./lib/core/dist/runtime/client-mode.js",
-			"default": "./lib/core/dist/runtime/client-mode.js"
-		},
 		"./runtime/deferred-boot": {
 			"types": "./lib/core/dist-types/runtime/deferred-boot.d.ts",
 			"import": "./lib/core/dist/runtime/deferred-boot.js",
 			"default": "./lib/core/dist/runtime/deferred-boot.js"
-		},
-		"./runtime/deferred-snapshot": {
-			"types": "./lib/core/dist-types/runtime/deferred-snapshot.d.ts",
-			"import": "./lib/core/dist/runtime/deferred-snapshot.js",
-			"default": "./lib/core/dist/runtime/deferred-snapshot.js"
 		},
 		"./runtime/import-chunk": {
 			"types": "./lib/core/dist-types/runtime/import-chunk.d.ts",
@@ -318,16 +265,6 @@
 			"import": "./lib/core/dist/runtime/stand-in-kernel.js",
 			"default": "./lib/core/dist/runtime/stand-in-kernel.js"
 		},
-		"./runtime/storage-for": {
-			"types": "./lib/core/dist-types/libs/storage-for.d.ts",
-			"import": "./lib/core/dist/libs/storage-for.js",
-			"default": "./lib/core/dist/libs/storage-for.js"
-		},
-		"./runtime/save-preload": {
-			"types": "./lib/core/dist-types/runtime/save-preload.d.ts",
-			"import": "./lib/core/dist/runtime/save-preload.js",
-			"default": "./lib/core/dist/runtime/save-preload.js"
-		},
 		"./runtime/controls": {
 			"types": "./lib/core/dist-types/runtime/controls.d.ts",
 			"import": "./lib/core/dist/runtime/controls.js",
@@ -337,6 +274,11 @@
 			"types": "./lib/core/dist-types/runtime/on-demand.d.ts",
 			"import": "./lib/core/dist/runtime/on-demand.js",
 			"default": "./lib/core/dist/runtime/on-demand.js"
+		},
+		"./runtime/session": {
+			"types": "./lib/core/dist-types/runtime/session-runtime.d.ts",
+			"import": "./lib/core/dist/runtime/session-runtime.js",
+			"default": "./lib/core/dist/runtime/session-runtime.js"
 		},
 		"./runtime/on-demand-factories": {
 			"types": "./lib/core/dist-types/runtime/on-demand-factories.d.ts",
@@ -348,20 +290,10 @@
 			"import": "./lib/core/dist/runtime/provider.js",
 			"default": "./lib/core/dist/runtime/provider.js"
 		},
-		"./runtime/script-loader-preload": {
-			"types": "./lib/core/dist-types/runtime/script-loader-preload.d.ts",
-			"import": "./lib/core/dist/runtime/script-loader-preload.js",
-			"default": "./lib/core/dist/runtime/script-loader-preload.js"
-		},
 		"./runtime/script-server-start": {
 			"types": "./lib/core/dist-types/runtime/script-server-start.d.ts",
 			"import": "./lib/core/dist/runtime/script-server-start.js",
 			"default": "./lib/core/dist/runtime/script-server-start.js"
-		},
-		"./runtime/streamed-init": {
-			"types": "./lib/core/dist-types/runtime/streamed-init.d.ts",
-			"import": "./lib/core/dist/runtime/streamed-init.js",
-			"default": "./lib/core/dist/runtime/streamed-init.js"
 		},
 		"./build": {
 			"types": "./lib/core/dist-types/build.d.ts",
@@ -418,10 +350,10 @@
 			"import": "./lib/schema/dist/api/v1/index.js",
 			"default": "./lib/schema/dist/api/v1/index.js"
 		},
-		"./schema/v2": {
-			"types": "./lib/schema/dist-types/api/v2/index.d.ts",
-			"import": "./lib/schema/dist/api/v2/index.js",
-			"default": "./lib/schema/dist/api/v2/index.js"
+		"./schema/v3": {
+			"types": "./lib/schema/dist-types/api/v3/index.d.ts",
+			"import": "./lib/schema/dist/api/v3/index.js",
+			"default": "./lib/schema/dist/api/v3/index.js"
 		},
 		"./translations": {
 			"types": "./lib/translations/dist-types/index.d.ts",
@@ -797,6 +729,42 @@
 			"import": "./lib/ui/dist/styles/components/*.js",
 			"default": "./lib/ui/dist/styles/components/*.js"
 		},
+		"./ui/styles/components/consent-banner": {
+			"types": "./lib/ui/dist/styles/components/prompt.d.ts",
+			"style": "./lib/ui/dist/styles/components/prompt.css",
+			"node": "./lib/ui/dist/styles/components/prompt.node.js",
+			"import": "./lib/ui/dist/styles/components/prompt.js",
+			"default": "./lib/ui/dist/styles/components/prompt.js"
+		},
+		"./ui/styles/components/consent-banner.module.css": {
+			"types": "./lib/ui/dist/styles/components/prompt.d.ts",
+			"style": "./lib/ui/dist/styles/components/prompt.css",
+			"node": "./lib/ui/dist/styles/components/prompt.node.js",
+			"import": "./lib/ui/dist/styles/components/prompt.js",
+			"default": "./lib/ui/dist/styles/components/prompt.js"
+		},
+		"./ui/styles/components/consent-banner.css": "./lib/ui/dist/styles/components/prompt.css",
+		"./ui/styles/components/consent-banner.js": "./lib/ui/dist/styles/components/prompt.js",
+		"./ui/styles/components/consent-banner.node.js": "./lib/ui/dist/styles/components/prompt.node.js",
+		"./ui/styles/components/consent-banner.d.ts": "./lib/ui/dist/styles/components/prompt.d.ts",
+		"./ui/styles/components/consent-dialog": {
+			"types": "./lib/ui/dist/styles/components/panel.d.ts",
+			"style": "./lib/ui/dist/styles/components/panel.css",
+			"node": "./lib/ui/dist/styles/components/panel.node.js",
+			"import": "./lib/ui/dist/styles/components/panel.js",
+			"default": "./lib/ui/dist/styles/components/panel.js"
+		},
+		"./ui/styles/components/consent-dialog.module.css": {
+			"types": "./lib/ui/dist/styles/components/panel.d.ts",
+			"style": "./lib/ui/dist/styles/components/panel.css",
+			"node": "./lib/ui/dist/styles/components/panel.node.js",
+			"import": "./lib/ui/dist/styles/components/panel.js",
+			"default": "./lib/ui/dist/styles/components/panel.js"
+		},
+		"./ui/styles/components/consent-dialog.css": "./lib/ui/dist/styles/components/panel.css",
+		"./ui/styles/components/consent-dialog.js": "./lib/ui/dist/styles/components/panel.js",
+		"./ui/styles/components/consent-dialog.node.js": "./lib/ui/dist/styles/components/panel.node.js",
+		"./ui/styles/components/consent-dialog.d.ts": "./lib/ui/dist/styles/components/panel.d.ts",
 		"./ui/styles/components/consent-dialog-trigger": {
 			"types": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
 			"style": "./lib/ui/dist/styles/components/panel-trigger.css",

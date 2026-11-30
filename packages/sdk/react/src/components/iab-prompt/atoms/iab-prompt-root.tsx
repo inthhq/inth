@@ -8,12 +8,13 @@ import type { CSSProperties, FC, HTMLAttributes, ReactNode } from 'react';
 
 import { ConsentTrackingContext } from '~/context/consent-tracking-context';
 import { LocalThemeContext } from '~/context/theme-context';
-import { useActiveUI, useModel, useTranslations } from '~/hooks';
+import { useActiveUI } from '~/hooks';
 import { useFocusBlocking } from '~/hooks/use-focus-blocking';
 import { useIABConsentManager } from '~/hooks/use-iab-manager';
 import { useLateEntry } from '~/hooks/use-late-entry';
 import { useTextDirection } from '~/hooks/use-text-direction';
 import type { CSSPropertiesWithVars } from '~/types/theme';
+import { useKernelSelector } from '~/use-kernel-selector';
 import { useUIConfig } from '~/use-ui-config';
 import { mergeSlotProps } from '~/utils/merge-slot-props';
 
@@ -25,6 +26,20 @@ import {
 import { IABConsentBannerOverlay } from './iab-prompt-overlay';
 
 const DEFAULT_MODELS: CoreTypes.Model[] = ['iab'];
+
+/**
+ * Whether the IAB banner owns the first layer: under an IAB TCF policy, when
+ * the session owes a first-layer choice, or when the IAB module has to ask
+ * the visitor again (`askAgain`), though the session owes none.
+ */
+const matchesBannerModel = (
+	snapshot: CoreTypes.ConsentSnapshot,
+	models: readonly CoreTypes.Model[],
+	asksAgain: boolean
+): boolean =>
+	snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+	(snapshot.firstLayer === 'choice' || asksAgain) &&
+	models.includes('iab');
 
 interface IABConsentBannerRootProps extends HTMLAttributes<HTMLDivElement> {
 	children: ReactNode;
@@ -66,15 +81,23 @@ const IABConsentBannerRootChildren = createForwardRef<
 	) => {
 		const activeUI = useActiveUI();
 		const { components } = useUIConfig();
-		const model = useModel();
-		const translations = useTranslations();
-		const textDirection = useTextDirection(translations?.language ?? 'en');
+		const { iab } = useIABConsentManager();
+		const asksAgain = iab?.askAgain === true;
+		const matchesModel = useKernelSelector((snapshot) =>
+			matchesBannerModel(snapshot, models, asksAgain)
+		);
+		const language = useKernelSelector(
+			(snapshot) =>
+				(snapshot.wording as { language?: string } | null | undefined)
+					?.language ??
+				snapshot.overrides.language ??
+				snapshot.translations?.language ??
+				'en'
+		);
+		const textDirection = useTextDirection(language);
 		const sheetsReady = useSurfaceSheetsReady(IAB_FIRST_PAINT_SHEETS, noStyle);
 		const shouldShowBanner =
-			sheetsReady &&
-			model !== null &&
-			activeUI === 'banner' &&
-			models.includes(model);
+			sheetsReady && activeUI === 'banner' && matchesModel;
 		// A banner that arrives after the page painted fades in.
 		const lateEntry = useLateEntry(shouldShowBanner) && !disableAnimation;
 		const contentStyle = mergeSlotProps(components?.['iab-banner']?.root, {

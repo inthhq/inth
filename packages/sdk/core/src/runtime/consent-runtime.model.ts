@@ -18,8 +18,10 @@ import type {
 	ConsentKernel,
 	ConsentSnapshot,
 	ConsentState,
+	FirstPaintPayload,
 	GlobalVendorList,
 	KernelConfig,
+	KernelIABState,
 	KernelOverrides,
 	KernelUser,
 	Unsubscribe,
@@ -215,6 +217,13 @@ export interface ConsentRuntimeIABHandle {
 	/** Generate the TC string, commit it, and run the kernel save flow. */
 	save: () => Promise<void>;
 	/**
+	 * Current TCF store state on a contract-2 policies session (or `null` when
+	 * not applicable). Avoids reading or writing `kernel.getSnapshot().iab`.
+	 */
+	getState?: () => Readonly<KernelIABState> | null;
+	/** Subscribe to TCF store state changes on a contract-2 policies session. */
+	subscribe?: (listener: () => void) => () => void;
+	/**
 	 * Resolves once this handle's methods are real.
 	 *
 	 * Present only on a lazily-loaded handle (see `createLazyIABFactory`),
@@ -267,14 +276,6 @@ export interface RuntimeGPPOptions {
 	 * the IAB Multi-State Privacy Agreement.
 	 */
 	mspaMode?: 'opt-out-option' | 'service-provider';
-	/**
-	 * Override which categories opt the visitor out of sale, sharing and
-	 * targeted advertising when no opt-out record is held. Defaults to the
-	 * active policy's opt-out categories (`marketing` and `measurement` in
-	 * scope). A held opt-out record always reports opted out regardless of
-	 * this override.
-	 */
-	optOutCategories?: readonly AllConsentNames[];
 	/** Add the TCF EU section under an `iab` policy. Default: `true`. */
 	tcf?: boolean;
 }
@@ -469,15 +470,26 @@ export interface ExperimentalScriptRegistryOptions {
  */
 /**
  * The kernel a runtime runs instead of the contract-1 one: `policyPacks()`
- * from `@inth/sdk-core/session`. It asks `/init` for contract 2 and loads
- * the contract-1 kernel only when the backend answers contract 1.
+ * from `@inth/sdk-core/session`. It asks `/v1/consent/init` for wire schema 3
+ * and fails start with closed gates if the backend answers anything else.
  */
 export interface RuntimeContract {
 	readonly contract: 2;
 	readonly createKernel: (
 		config: KernelConfig,
-		context: { readonly projectUrl?: string }
+		context: {
+			readonly experiment?: ConsentExperiment;
+			readonly persistence?: boolean | { readonly sync?: boolean };
+			readonly projectUrl?: string;
+			readonly storageConfig?: StorageConfig;
+		}
 	) => ConsentKernel;
+	/** Whether the contract already carries its own backend URL, transport or offline policy. */
+	readonly hasOwnBackend?: boolean;
+	/** Explicit backend URL configured on `policyPacks({ backendURL })`, if any. */
+	readonly backendURL?: string;
+	/** True when `policyPacks({ policy })` runs purely offline without asking `/init`. */
+	readonly hasOfflinePolicy?: boolean;
 }
 
 export interface ConsentRuntimeOptions {
@@ -513,9 +525,10 @@ export interface ConsentRuntimeOptions {
 	 */
 	mode?: ProviderTransportFactory | HostedMode | ConsentTesting;
 	/**
-	 * `policyPacks()` from `@inth/sdk-core/session`: negotiate the policy
-	 * contract with `/init` (impl/sdk.md §3.2). Omitted, the runtime runs
-	 * contract 1. Initial-only.
+	 * `policyPacks()` from `@inth/sdk-core/session`: negotiate the policies
+	 * contract with `/init` (impl/sdk.md §3.2). Session options such as
+	 * `onIdentityTokenExpired` pass through `policyPacks({ ... })`. Omitted,
+	 * the runtime runs contract 1. Initial-only.
 	 */
 	contract?: RuntimeContract;
 	/** Cookie/localStorage naming and lifetime for stored consent. */
@@ -581,6 +594,12 @@ export interface ConsentRuntimeOptions {
 	 * the `/v1/consent/init` request. The provider runtime also accepts a promise.
 	 */
 	prefetch?: RuntimePrefetch;
+	/**
+	 * Server-resolved first paint from `resolveFirstPaint()` /
+	 * `firstPaintForRequest()` so SSR and first client render agree before
+	 * `/v1/consent/init` completes.
+	 */
+	firstPaint?: FirstPaintPayload;
 	/** Host presentation, separate from policy semantics. */
 	presentation?: ConsentPresentation;
 	/**
@@ -729,6 +748,7 @@ export type WithProjectUrl<T, TTesting = ConsentTesting> = T &
 		| { projectUrl: string }
 		| { mode: TTesting | ProviderTransportFactory }
 		| { enabled: false }
+		| { contract: RuntimeContract & { readonly hasOwnBackend: true } }
 	);
 
 /**

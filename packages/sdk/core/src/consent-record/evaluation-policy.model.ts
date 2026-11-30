@@ -15,7 +15,7 @@ import { compareCanonical } from '@inth/sdk-schema/types';
 import {
 	isNonEmptyString,
 	isOptionalConsentCategory,
-} from './consent-record-validation.model';
+} from '../session/legacy-read/record-validation.model';
 import type {
 	EvaluationPolicy,
 	OptionalConsentCategory,

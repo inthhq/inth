@@ -20,48 +20,39 @@ as `has()` and `isVendorAllowed()` read signals too, so a template or
 
 | Member | Value |
 | --- | --- |
-| `has(condition)` | `true` while a category, or a condition such as `{ and: ['measurement', 'marketing'] }`, `{ or: [...] }` or `{ not: ... }`, is allowed now. |
-| `effectivePermissions()` | What each category may do now, after the policy, stored choice and privacy signals. |
-| `explicitChoice()` | The visitor's recorded choice, or `null` before one. |
-| `noticeDismissal()` | The record of a dismissed notice. A dismissal is not a grant. |
-| `optOutState()` | Derived opt-out display state and receipt: status, lock reason, scope, source, recorded time, local reference and backend-confirmed rights. |
-| `privacySignals()` | Global Privacy Control and other signals. |
-| `isVendorAllowed(id)` | `true` while one vendor may load. See [vendor consent](./vendor-consent). |
-| `vendorChoice()` | The vendors the visitor turned off. |
-
-### Opt-out state fields
-
-`ConsentManager.optOutState()` returns an `OptOutState` object with these fields:
-
-<include src="../../shared/opt-out-state-fields.mdx" />
-
-`has()` and `effectivePermissions()` can be `true` before the visitor
-chooses under an opt-out policy, and Global Privacy Control can turn a
-recorded grant off. Use `explicitChoice()` to check whether the visitor
-actually chose, never `has()`.
+| `has(target)` | `true` while a purpose, `{ service }`, `{ service, operation }`, or boolean condition (`{ and }`, `{ or }`, `{ not }`) is allowed now. |
+| `effectivePermissions()` | What each purpose may do now, after the policy, stored choice and privacy signals. |
+| `gates()` | Per-operation gates evaluated by the policies session. |
+| `signals()` | Observed privacy signals (`{ gpc }`) in effect on the session. |
+| `privacySignals()` | Global Privacy Control and other privacy signals. |
+| `isVendorAllowed(id)` | `true` while one service or vendor may load. See [vendor consent](./vendor-consent). |
 
 ## Read the policy and the UI state
 
 | Member | Value |
 | --- | --- |
-| `hasPolicy()` | Whether a policy rule has resolved for this visitor. Stock components render nothing until it is `true`. |
+| `hasPolicy()` | Whether a policy has resolved for this visitor. Stock components render nothing until it is `true`. |
 | `policyPending()` | Whether a policy is still resolving. |
-| `policyRule()` | The resolved rule: `model`, `prompt`, `rights`, scope and more. |
-| `model()` | `'iab'` under an IAB policy, else the rule's model: `opt-in`, `opt-out` or `none`. |
-| `hasConsentUi()` | Whether the rule owes any consent UI. |
+| `policy()` | The resolved policies session policy, or `null` while pending. |
+| `session()` | Session view metadata (`status`, `firstLayer`, `revision`, `policy`), or `null`. |
+| `firstLayer()` | What the policy's first layer owes: `'none'`, `'notice'`, or `'choice'`. |
+| `isIabPolicy()` | Whether the resolved policy includes the IAB TCF adapter. |
+| `isIabActive()` | Whether IAB TCF is both required by the policy and configured on `provideInth()`. |
+| `hasConsentUi()` | Whether the policy owes or offers any consent UI. |
 | `hasConsentPreferences()` | Whether Inth or an external CMP offers a way back to preferences. `inthConsentDialogLink` hides its host while this is `false`. |
 | `activeUI()` | `'banner'`, `'dialog'` or `'none'`. |
-| `location()`, `resolution()` | The visitor's resolved location, and how the policy resolved. |
-| `consentCategories()`, `consentTypes()` | The categories the preference UI shows, and their metadata. |
+| `consentCategories()`, `consentTypes()` | The purposes the preference UI shows, and their metadata. |
 | `presentation()`, `theme()`, `experiment()` | The configured presentation and theme, with the assigned experiment arm merged in. |
-| `translations()`, `translationConfig()` | The resolved copy in the active language, and the full configuration components read. |
+| `wording()` | The resolved wording payload from the policy, or `null`. |
 | `legalLinks()` | The provider's `legalLinks`. |
 | `options()` | The provider's options, as changed by `updateOptions()`. |
 | `snapshot()` | The whole kernel snapshot. Each field above is a slice of it. |
 
 The other snapshot fields are signals too: `restrictions()`,
-`promptRequirement()`, `nextDeadline()`, `subject()`, `user()`, `vendors()`,
-`overrides()`, `revision()`, `evaluatedAt()` and `evaluationPolicy()`.
+`nextDeadline()`, `subject()`, `user()`, `overrides()`, `revision()`,
+`translations()` and `evaluatedAt()`. For direct access to controls,
+wording slots, and envelope state, inject `ConsentSession` (provided
+automatically by `provideInth()`).
 
 ## Record a choice
 
@@ -71,7 +62,7 @@ The other snapshot fields are signals too: `restrictions()`,
 | `saveConsents('necessary')` | Denies every optional category and closes the surface. |
 | `saveConsents('custom')` | Records the draft. Throws when the draft is stale. |
 | `dismissNotice()` | Records that the visitor dismissed a notice. |
-| `requestOptOut()` | Records an opt-out in one click and opens `<inth-opt-out-confirmation>` under an opt-out policy regardless of `presentation.optOutLink`, or opens the preference dialog under other models. |
+| `requestOptOut()` | Records an opt-out through the policies session, or opens the preference dialog when no opt-out right applies. |
 | `setActiveUI(ui)` | Opens `'banner'` or `'dialog'`, or closes with `'none'`. |
 | `setLanguage(code)` | Switches the copy and resolves the policy again. See [translations](./translations). |
 | `clearRecords()` | Clears receipts, identity and stored records, for tests and dev tools. |
@@ -120,6 +111,7 @@ is `true` when the resolved policy needs IAB and `provideInth()` has no
 | `gvl`, `isLoadingGVL` | The Global Vendor List, and whether it is still loading. |
 | `purposeConsents`, `vendorConsents`, `specialFeatureOptIns` | The visitor's TCF choices, staged or saved. |
 | `tcString` | The saved TC String, or `null`. |
+| `askAgain` | `true` when a returning visitor has to be asked again because the publisher restrictions changed. The saved TC String is withdrawn until they save, and the active UI opens as the banner. |
 | `nonIABVendors` | Custom vendors outside the IAB list. |
 | `acceptAll()`, `rejectAll()` | Stage every TCF signal on, or off. |
 | `setPurposeConsent(id, value)`, `setPurposeLegitimateInterest(id, value)` | Change one purpose. |

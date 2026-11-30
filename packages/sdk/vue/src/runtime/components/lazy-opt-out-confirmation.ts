@@ -13,8 +13,8 @@ const OptOutConfirmationView = defineChunkComponent(
 );
 /**
  * The standalone opt-out confirmation. It claims the host as soon as it
- * mounts, before its chunk arrives, so the dialog never opens on its
- * receipt in its place meanwhile.
+ * mounts, before its chunk arrives, so any fallback never takes its place
+ * meanwhile.
  */
 export const LazyOptOutConfirmation = defineComponent({
 	inheritAttrs: false,

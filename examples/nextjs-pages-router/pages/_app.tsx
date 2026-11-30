@@ -1,10 +1,5 @@
 // #region docs:pages-app title="pages/_app.tsx"
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/nextjs';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';
 import type { ConsentPageProps } from '@inth/nextjs/pages';
 import type { AppProps } from 'next/app';
 
@@ -15,9 +10,8 @@ const App = ({ Component, pageProps }: AppProps<ConsentPageProps>) => (
 	<InthProvider state={pageProps.consent}>
 		<Component {...pageProps} />
 		<ConsentBanner />
-		<ConsentDialog />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

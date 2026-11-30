@@ -5,9 +5,8 @@
  * @internal
  */
 
-import type { KernelConfig } from '@inth/sdk/engine';
-
 import type { AstroConsentClient } from '../astro-consent-client.model';
+import type { AstroServerConfig } from '../inth-options.model';
 
 /** Where the page's consent client lives. */
 export const GLOBAL_KEY = '__inthAstro';
@@ -22,18 +21,7 @@ export const ACTIONS_KEY = '__inthAstroActions';
 export type ClientWindow = Window &
 	typeof globalThis & {
 		[GLOBAL_KEY]?: AstroConsentClient;
-		[CONFIG_KEY]?: KernelConfig;
+		[CONFIG_KEY]?: AstroServerConfig;
 		[COLOR_SCHEME_KEY]?: () => void;
 		[ACTIONS_KEY]?: boolean;
 	};
-
-/**
- * The server-rendered banner roots, standard and IAB. A contract-2 banner
- * (`data-inth-session`) follows its session, not the snapshot.
- */
-export const BANNER_ROOT_SELECTOR =
-	'[data-testid="consent-banner-root"]:not([data-inth-session]), [data-testid="iab-consent-banner-root"]';
-
-/** The overlays a blocking banner renders. */
-export const BANNER_OVERLAY_SELECTOR =
-	'[data-testid="consent-banner-overlay"], [data-testid="iab-consent-banner-overlay"]';

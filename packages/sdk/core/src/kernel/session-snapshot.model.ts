@@ -4,29 +4,64 @@
  * `effectivePermissions[p]` is the gate of `purpose:p`, so every consumer
  * of permissions reads the session's gates.
  *
- * Imports none of the rule evaluator: the contract-1 fields that have no
- * contract-2 meaning (`policyRule`, `evaluationPolicy`, `resolution`)
- * keep the pending boot snapshot's stubs.
+ * Imports none of the rule evaluator. `policyRule` and `resolution` are
+ * what a site that draws its own UI reads, so a ready session fills them
+ * from its policy and the first layer it offers ({@link matchedPolicyOf}).
+ * Until then they keep the pending boot snapshot's stubs, and
+ * `evaluationPolicy` always does: it has no contract-2 meaning.
+ *
+ * Who reads `resolution` and `policyRule` on the policies session. Check
+ * each before changing what the fill puts there; they saw the stubs until
+ * the fill:
+ * - `modules/script-loader/loader.ts` and `modules/iframe-blocker/index.ts`
+ *   compare `policyRule.scope` and `scopeMode` by identity to tell a
+ *   consent change, so the filled rule is built once per policy.
+ * - `modules/script-loader/script-eligibility.model.ts`,
+ *   `modules/network-blocker/blocker.ts` and `derive-surface.ts` read
+ *   `resolution.status === 'failed'`, which the fill never sets.
+ * - `modules/has.ts` reads `resolution.status` for the IAB authority.
+ * - `surface-actions/rules.ts` (`hasConsentUI`), `surface-actions/opt-out.ts`
+ *   and `surface-actions/opt-out-reload.ts` read `status`, `prompt`,
+ *   `rights` and `model`.
+ * Framework packages and helpers a UI calls read them too (the browser
+ * client's action footer and copy, React's prompt surface and deferred
+ * shell, Svelte's IAB prompt and panel, the experiment assignment key).
  */
 
-import type { FirstLayer } from '@inth/policy-packs/envelope';
+import type { Control, FirstLayer } from '@inth/policy-packs/envelope';
 import type { OperationKey, Purpose } from '@inth/policy-packs/types';
-import { PURPOSES, syntheticKey } from '@inth/policy-packs/vocabulary';
-import type { V2InitOutput } from '@inth/sdk-schema/v2';
+import {
+	OPTIONAL_PURPOSES,
+	PURPOSES,
+	syntheticKey,
+} from '@inth/policy-packs/vocabulary';
+import type { V3InitOutput } from '@inth/sdk-schema/v3';
 
 import type {
 	ConsentSnapshot,
 	ConsentState,
+	FirstPaintPayload,
 	KernelActiveUI,
 	KernelPrivacySignals,
 	SignalObservations,
 } from '../consent-kernel.model';
 import type {
+	CategoryDecision,
+	ChoiceBasis,
+	ExplicitChoice,
+	NoticeDismissal,
 	OptionalConsentCategory,
 	PromptRequirement,
 	RestrictionReason,
 } from '../consent-record/types';
+import type { HasCondition } from '../libs/has';
+import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import type { ClientPolicy } from '../session/client-policy.model';
+import { externalPurposeGates } from '../session/external';
+import {
+	firstPaintGates,
+	firstPaintPolicy,
+} from '../session/first-paint-surface';
 import type { ConsentSession, SessionGateResult } from '../session/session';
 import type { SessionView } from '../session/view';
 
@@ -49,9 +84,9 @@ export interface SessionSnapshot extends Omit<
 	readonly firstLayer: FirstLayer;
 	readonly gates: ReadonlyMap<OperationKey, SessionGateResult>;
 	readonly signals: Readonly<SignalObservations>;
-	readonly wording: Readonly<V2InitOutput['wording']> | null;
+	readonly wording: Readonly<V3InitOutput['wording']> | null;
 	readonly registration: 'known' | 'unknown' | 'none' | null;
-	readonly codeServices: Readonly<Record<string, Purpose>> | null;
+	readonly codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
 }
 
 /** What the kernel holds next to the session. */
@@ -60,10 +95,18 @@ export interface SessionSnapshotInput {
 	session: ConsentSession | null;
 	/** The view the session last published. */
 	view: SessionView | null;
-	codeServices: Readonly<Record<string, Purpose>> | null;
+	codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
+	/** Services the visitor switched off on this device before policies; see `ConsentSnapshot.refusedServices`. */
+	refusedServices?: readonly string[] | null;
 	privacySignals: KernelPrivacySignals;
 	/** A surface an adapter opened; `undefined` derives it from the first layer. */
 	activeUI: KernelActiveUI | undefined;
+	/** External CMP permissions when an external source owns consent. */
+	externalPermissions?: Readonly<ConsentState>;
+	/** Server-resolved first paint, held until the browser session is ready. */
+	firstPaint?: FirstPaintPayload;
+	/** Whether the session has a backend or offline policy to load. */
+	hasPolicyBackend?: boolean;
 	now: number;
 }
 
@@ -114,7 +157,9 @@ const permissionsOf = function permissionsOf(
 ): ConsentState {
 	const permissions = {} as Record<Purpose, boolean>;
 	for (const purpose of PURPOSES) {
-		permissions[purpose] = gates.get(syntheticKey(purpose))?.open === true;
+		const gate = gates.get(syntheticKey(purpose));
+		permissions[purpose] =
+			gate === undefined ? purpose === 'necessary' : gate.open === true;
 	}
 	return permissions;
 };
@@ -219,27 +264,750 @@ const subjectOf = function subjectOf(
 	return Object.freeze({ ...current, subjectId });
 };
 
+const activeUIOf = (
+	activeUI: KernelActiveUI | undefined,
+	firstLayer: FirstLayer,
+	experimentPending: boolean,
+	external: boolean
+): KernelActiveUI => {
+	if (external) {
+		return 'none';
+	}
+	if (activeUI !== undefined) {
+		return activeUI;
+	}
+	return experimentPending || firstLayer === 'none' ? 'none' : 'banner';
+};
+
+const resolveSessionGates = (
+	input: SessionSnapshotInput
+): ReadonlyMap<OperationKey, SessionGateResult> => {
+	if (input.session !== null && input.session.status !== 'pending') {
+		return input.session.gates;
+	}
+	if (input.externalPermissions !== undefined && !input.hasPolicyBackend) {
+		return externalPurposeGates(input.externalPermissions);
+	}
+	if (
+		input.firstPaint !== undefined &&
+		input.externalPermissions === undefined
+	) {
+		return firstPaintGates(input.firstPaint);
+	}
+	if (input.session !== null) {
+		return input.session.gates;
+	}
+	return NO_GATES;
+};
+
+const OPTIONAL_PURPOSE_SET: ReadonlySet<string> = new Set(OPTIONAL_PURPOSES);
+
+const isOptionalCategory = (value: string): value is OptionalConsentCategory =>
+	OPTIONAL_PURPOSE_SET.has(value);
+
+const parseInstantMs = (value: string | undefined): number | null => {
+	if (!value) {
+		return null;
+	}
+	const parsed = Date.parse(value);
+	return Number.isFinite(parsed) ? parsed : null;
+};
+
+const revisionSeq = (
+	revision: string | undefined,
+	fallback: number
+): number => {
+	if (revision?.startsWith('r')) {
+		const digits = revision.slice(1);
+		if (/^\d+$/u.test(digits)) {
+			return Number(digits);
+		}
+	}
+	return fallback;
+};
+
+const directCategoryOf = (
+	target: OperationKey
+): OptionalConsentCategory | null => {
+	if (!target.startsWith('purpose:')) {
+		return null;
+	}
+	const purpose = target.slice('purpose:'.length);
+	return isOptionalCategory(purpose) ? purpose : null;
+};
+
+const decisionBasis = (legacy: boolean, fingerprint: string): ChoiceBasis =>
+	legacy
+		? Object.freeze({ kind: 'legacy-v2' as const })
+		: Object.freeze({ fingerprint, kind: 'choice-v1' as const });
+
+interface CategoryCandidate {
+	value: boolean;
+	at: number;
+	seq: number;
+	legacy: boolean;
+}
+
+interface RightCandidate {
+	at: number;
+	seq: number;
+}
+
+interface OpGrantCandidate {
+	at: number;
+	allLegacy: boolean;
+}
+
+interface CategoryEvidence {
+	direct: CategoryCandidate | null;
+	activeRight: RightCandidate | null;
+	opGrant: OpGrantCandidate | null;
+	opDenialAt: number | null;
+	liftedSignal: RightCandidate | null;
+}
+
+const isNewer = (
+	seq: number,
+	at: number,
+	prev: { seq: number; at: number } | null
+): boolean =>
+	prev === null || seq > prev.seq || (seq === prev.seq && at > prev.at);
+
+const emptyEvidence = (): Record<OptionalConsentCategory, CategoryEvidence> => {
+	const map = {} as Record<OptionalConsentCategory, CategoryEvidence>;
+	for (const category of OPTIONAL_PURPOSES) {
+		map[category] = {
+			activeRight: null,
+			direct: null,
+			liftedSignal: null,
+			opDenialAt: null,
+			opGrant: null,
+		};
+	}
+	return map;
+};
+
+const operationPurposeMap = (
+	policy: ClientPolicy | null
+): Map<OperationKey, readonly OptionalConsentCategory[]> => {
+	const map = new Map<OperationKey, readonly OptionalConsentCategory[]>();
+	for (const op of policy?.operations ?? []) {
+		const optional = op.purposes.filter(isOptionalCategory);
+		if (optional.length > 0) {
+			map.set(op.key, optional);
+		}
+	}
+	return map;
+};
+
+const rightPurposeMap = (
+	policy: ClientPolicy | null
+): Map<string, readonly OptionalConsentCategory[]> => {
+	const map = new Map<string, readonly OptionalConsentCategory[]>();
+	for (const right of policy?.rights ?? []) {
+		const optional = [
+			...new Set(
+				right.targets.map((target) => target.purpose).filter(isOptionalCategory)
+			),
+		];
+		if (optional.length > 0) {
+			map.set(right.id, optional);
+		}
+	}
+	return map;
+};
+
+const resolveCategoryDecision = (
+	evidence: CategoryEvidence,
+	policyHash: string
+): CategoryDecision | null => {
+	if (evidence.activeRight !== null) {
+		const { activeRight, direct } = evidence;
+		if (
+			direct !== null &&
+			!direct.value &&
+			isNewer(direct.seq, direct.at, activeRight)
+		) {
+			return Object.freeze({
+				basis: decisionBasis(false, policyHash),
+				confirmedAt: direct.at,
+				value: false,
+			});
+		}
+		return Object.freeze({
+			basis: decisionBasis(false, policyHash),
+			confirmedAt: activeRight.at,
+			value: false,
+		});
+	}
+	if (evidence.direct !== null) {
+		return Object.freeze({
+			basis: decisionBasis(evidence.direct.legacy, policyHash),
+			confirmedAt: evidence.direct.at,
+			value: evidence.direct.value,
+		});
+	}
+	if (evidence.opGrant !== null) {
+		return Object.freeze({
+			basis: decisionBasis(evidence.opGrant.allLegacy, policyHash),
+			confirmedAt: evidence.opGrant.at,
+			value: true,
+		});
+	}
+	if (evidence.opDenialAt !== null) {
+		return Object.freeze({
+			basis: decisionBasis(false, policyHash),
+			confirmedAt: evidence.opDenialAt,
+			value: false,
+		});
+	}
+	if (evidence.liftedSignal !== null) {
+		return Object.freeze({
+			basis: decisionBasis(false, policyHash),
+			confirmedAt: evidence.liftedSignal.at,
+			value: true,
+		});
+	}
+	return null;
+};
+
+const recordDirectDecision = (
+	slot: CategoryEvidence,
+	candidate: CategoryCandidate
+): void => {
+	if (isNewer(candidate.seq, candidate.at, slot.direct)) {
+		slot.direct = candidate;
+	}
+};
+
+const targetCategoriesFor = (
+	target: OperationKey,
+	purpose: Purpose | undefined,
+	opPurposes: Map<OperationKey, readonly OptionalConsentCategory[]>
+): readonly OptionalConsentCategory[] =>
+	purpose !== undefined && isOptionalCategory(purpose)
+		? [purpose]
+		: (opPurposes.get(target) ?? []);
+
+const collectGrantEvidence = (
+	grants: ConsentSession['state']['grants'],
+	evidence: Record<OptionalConsentCategory, CategoryEvidence>,
+	opPurposes: Map<OperationKey, readonly OptionalConsentCategory[]>
+): void => {
+	for (const grant of grants) {
+		const at = parseInstantMs(grant.at);
+		if (at === null) {
+			continue;
+		}
+		const legacy = grant.legacy === true;
+		const direct = directCategoryOf(grant.target);
+		if (direct !== null) {
+			recordDirectDecision(evidence[direct], {
+				at,
+				legacy,
+				seq: grant.seq,
+				value: true,
+			});
+			continue;
+		}
+		for (const category of targetCategoriesFor(
+			grant.target,
+			grant.purpose,
+			opPurposes
+		)) {
+			const slot = evidence[category];
+			slot.opGrant =
+				slot.opGrant === null
+					? { allLegacy: legacy, at }
+					: {
+							allLegacy: slot.opGrant.allLegacy && legacy,
+							at: Math.max(slot.opGrant.at, at),
+						};
+		}
+	}
+};
+
+const collectRefusalEvidence = (
+	refusals: ConsentSession['state']['refusals'],
+	evidence: Record<OptionalConsentCategory, CategoryEvidence>,
+	opPurposes: Map<OperationKey, readonly OptionalConsentCategory[]>
+): void => {
+	for (const refusal of refusals) {
+		const at = parseInstantMs(refusal.at);
+		if (at === null) {
+			continue;
+		}
+		const direct = directCategoryOf(refusal.target);
+		if (direct !== null) {
+			recordDirectDecision(evidence[direct], {
+				at,
+				legacy: false,
+				seq: refusal.seq,
+				value: false,
+			});
+			continue;
+		}
+		for (const category of targetCategoriesFor(
+			refusal.target,
+			refusal.purpose,
+			opPurposes
+		)) {
+			const slot = evidence[category];
+			slot.opDenialAt =
+				slot.opDenialAt === null ? at : Math.max(slot.opDenialAt, at);
+		}
+	}
+};
+
+const collectObjectionEvidence = (
+	objections: ConsentSession['state']['objections'],
+	evidence: Record<OptionalConsentCategory, CategoryEvidence>,
+	opPurposes: Map<OperationKey, readonly OptionalConsentCategory[]>
+): void => {
+	for (const objection of objections) {
+		const at = parseInstantMs(objection.at);
+		if (at === null) {
+			continue;
+		}
+		const direct = directCategoryOf(objection.operation);
+		if (direct !== null) {
+			recordDirectDecision(evidence[direct], {
+				at,
+				legacy: false,
+				seq: objection.seq,
+				value: false,
+			});
+			continue;
+		}
+		for (const category of opPurposes.get(objection.operation) ?? []) {
+			const slot = evidence[category];
+			slot.opDenialAt =
+				slot.opDenialAt === null ? at : Math.max(slot.opDenialAt, at);
+		}
+	}
+};
+
+const collectRightEvidence = (
+	rights: ConsentSession['state']['rights'],
+	evidence: Record<OptionalConsentCategory, CategoryEvidence>,
+	rightPurposes: Map<string, readonly OptionalConsentCategory[]>
+): void => {
+	for (const right of rights) {
+		const at = parseInstantMs(right.at);
+		if (at === null) {
+			continue;
+		}
+		for (const category of rightPurposes.get(right.right) ?? []) {
+			const slot = evidence[category];
+			if (isNewer(right.seq, at, slot.activeRight)) {
+				slot.activeRight = { at, seq: right.seq };
+			}
+		}
+	}
+};
+
+const collectSignalEvidence = (
+	signals: ConsentSession['state']['signals'],
+	evidence: Record<OptionalConsentCategory, CategoryEvidence>,
+	rightPurposes: Map<string, readonly OptionalConsentCategory[]>
+): void => {
+	for (const signal of signals) {
+		if (signal.liftedAt === undefined) {
+			continue;
+		}
+		const at = parseInstantMs(signal.liftedAt);
+		if (at === null) {
+			continue;
+		}
+		const seq = revisionSeq(signal.liftedRevision, signal.seq);
+		for (const category of rightPurposes.get(signal.right) ?? []) {
+			const slot = evidence[category];
+			if (isNewer(seq, at, slot.liftedSignal)) {
+				slot.liftedSignal = { at, seq };
+			}
+		}
+	}
+};
+
+const collectChoiceEvidence = (
+	session: ConsentSession
+): Record<OptionalConsentCategory, CategoryEvidence> => {
+	const { policy, state } = session;
+	const evidence = emptyEvidence();
+	const opPurposes = operationPurposeMap(policy);
+	const rightPurposes = rightPurposeMap(policy);
+	collectGrantEvidence(state.grants, evidence, opPurposes);
+	collectRefusalEvidence(state.refusals, evidence, opPurposes);
+	collectObjectionEvidence(state.objections, evidence, opPurposes);
+	collectRightEvidence(state.rights, evidence, rightPurposes);
+	collectSignalEvidence(state.signals, evidence, rightPurposes);
+	return evidence;
+};
+
+const explicitChoiceOf = function explicitChoiceOf(
+	session: ConsentSession | null,
+	external: boolean
+): Readonly<ExplicitChoice> | null {
+	if (session?.state === undefined || external) {
+		return null;
+	}
+	const { state } = session;
+	const hasVisitorAct =
+		state.grants.length > 0 ||
+		state.refusals.length > 0 ||
+		state.objections.length > 0 ||
+		state.rights.length > 0 ||
+		// A lifted opt-out is not counted: the server keeps no record of the
+		// lift, so it would be a choice here and none after the next sync.
+		state.cleared.refusals.length > 0 ||
+		state.cleared.objections.length > 0 ||
+		state.signals.some((signal) => signal.liftedAt !== undefined);
+	if (!hasVisitorAct) {
+		return null;
+	}
+	const policyHash = session.policy?.hash ?? session.view?.hashes.policy ?? '';
+	const evidence = collectChoiceEvidence(session);
+	const categories: Partial<Record<OptionalConsentCategory, CategoryDecision>> =
+		{};
+	for (const category of OPTIONAL_PURPOSES) {
+		const decision = resolveCategoryDecision(evidence[category], policyHash);
+		if (decision !== null) {
+			categories[category] = decision;
+		}
+	}
+	return Object.freeze({
+		categories: Object.freeze(categories),
+		version: 3 as const,
+	});
+};
+
+const noticeDismissalOf = function noticeDismissalOf(
+	session: ConsentSession | null,
+	external: boolean
+): Readonly<NoticeDismissal> | null {
+	if (session?.state === undefined || external) {
+		return null;
+	}
+	let bestAt: number | null = null;
+	let bestFingerprint = '';
+	for (const ack of session.state.acknowledgements) {
+		const at = parseInstantMs(ack.at);
+		if (at !== null && (bestAt === null || at >= bestAt)) {
+			bestAt = at;
+			bestFingerprint = ack.version;
+		}
+	}
+	if (bestAt === null) {
+		return null;
+	}
+	return Object.freeze({
+		dismissedAt: bestAt,
+		fingerprint: bestFingerprint,
+		version: 1 as const,
+	});
+};
+
+const sameChoiceBasis = (a: ChoiceBasis, b: ChoiceBasis): boolean => {
+	if (a.kind !== b.kind) {
+		return false;
+	}
+	if (a.kind === 'choice-v1' && b.kind === 'choice-v1') {
+		return a.fingerprint === b.fingerprint;
+	}
+	if (a.kind === 'legacy-v2' && b.kind === 'legacy-v2') {
+		return a.materialFingerprint === b.materialFingerprint;
+	}
+	return false;
+};
+
+const sameCategoryDecision = (
+	a: CategoryDecision | undefined,
+	b: CategoryDecision | undefined
+): boolean =>
+	a === b ||
+	(a !== undefined &&
+		b !== undefined &&
+		a.value === b.value &&
+		a.confirmedAt === b.confirmedAt &&
+		a.expiresAt === b.expiresAt &&
+		sameChoiceBasis(a.basis, b.basis));
+
+const sameExplicitChoice = (
+	a: Readonly<ExplicitChoice> | null,
+	b: Readonly<ExplicitChoice> | null
+): boolean => {
+	if (a === b) {
+		return true;
+	}
+	if (a === null || b === null || a.version !== b.version) {
+		return false;
+	}
+	const aKeys = Object.keys(a.categories) as OptionalConsentCategory[];
+	const bKeys = Object.keys(b.categories) as OptionalConsentCategory[];
+	return (
+		aKeys.length === bKeys.length &&
+		aKeys.every((key) =>
+			sameCategoryDecision(a.categories[key], b.categories[key])
+		)
+	);
+};
+
+const stableExplicitChoice = (
+	previous: Readonly<ExplicitChoice> | null,
+	fresh: Readonly<ExplicitChoice> | null
+): Readonly<ExplicitChoice> | null =>
+	sameExplicitChoice(previous, fresh) ? previous : fresh;
+
+const sameNoticeDismissal = (
+	a: Readonly<NoticeDismissal> | null,
+	b: Readonly<NoticeDismissal> | null
+): boolean =>
+	a === b ||
+	(a !== null &&
+		b !== null &&
+		a.version === b.version &&
+		a.dismissedAt === b.dismissedAt &&
+		a.fingerprint === b.fingerprint);
+
+const stableNoticeDismissal = (
+	previous: Readonly<NoticeDismissal> | null,
+	fresh: Readonly<NoticeDismissal> | null
+): Readonly<NoticeDismissal> | null =>
+	sameNoticeDismissal(previous, fresh) ? previous : fresh;
+
+type PolicyRule = ConsentSnapshot['policyRule'];
+type PromptAction = PolicyRule['actions']['allowed'][number];
+type MatchedResolution = Extract<
+	ConsentSnapshot['resolution'],
+	{ status: 'matched' }
+>;
+
+/** The first-layer controls a prompt action stands for. */
+const PROMPT_ACTIONS: Partial<Record<Control['kind'], PromptAction>> = {
+	'accept-all': 'accept',
+	acknowledge: 'dismiss',
+	'reject-all': 'reject',
+	'settings-link': 'customize',
+};
+
+/** Requirements the visitor decides: asked first, or on until switched off. */
+const VISITOR_DECIDES: ReadonlySet<string> = new Set([
+	'consent',
+	'objectable',
+	'opt-out',
+]);
+
+let bootFields: Pick<ConsentSnapshot, 'policyRule' | 'resolution'> | undefined;
+
+/** The stubs a snapshot holds before its session is ready. */
+const bootFieldsOf = (): Pick<ConsentSnapshot, 'policyRule' | 'resolution'> => {
+	bootFields ??= pendingBootSnapshot({});
+	return bootFields;
+};
+
+/** Built resolutions per policy, so an unchanged one stays `===`. */
+const matchedPolicies = new WeakMap<
+	ClientPolicy,
+	Map<string, MatchedResolution>
+>();
+
+const sortedCategories = (
+	values: Iterable<string>
+): OptionalConsentCategory[] =>
+	[...new Set(values)].filter(isOptionalCategory).sort();
+
+const modelOf = function modelOf(policy: ClientPolicy): PolicyRule['model'] {
+	if (policy.adapters?.some((adapter) => adapter.kind === 'iab-tcf')) {
+		return 'iab';
+	}
+	const requirements = new Set(
+		(policy.constraints ?? []).map((c) => c.requirement)
+	);
+	// A policy that asks first for anything is ask-first: the stricter reading.
+	if (requirements.has('consent')) {
+		return 'opt-in';
+	}
+	return requirements.has('opt-out') ||
+		requirements.has('objectable') ||
+		(policy.rights ?? []).length > 0
+		? 'opt-out'
+		: 'none';
+};
+
+/** How specific the place the policy was resolved for is. */
+const matchedByOf = (
+	territory: string | null | undefined
+): MatchedResolution['matchedBy'] => {
+	if (!territory) {
+		return 'default';
+	}
+	return territory.includes('-') ? 'region' : 'country';
+};
+
+/**
+ * `resolution` and its `policy` (the snapshot's `policyRule`) for a ready
+ * session: what the session's policy and first layer say, in the shape a
+ * site that draws its own UI reads.
+ *
+ * - `prompt`: the first layer the session shows this visitor now.
+ * - `actions`: the first layer's buttons. Required and equally weighted
+ *   as the session's envelope marks them.
+ * - `scope`: the optional purposes the visitor decides under this policy.
+ *   The rest are not asked about, so `scopeMode` is `permissive`.
+ * - `rights`: `opt-out` when the policy has a right to exercise;
+ *   `disclosure` and `preferences` when there is anything to decide.
+ * - `privacySignals.gpc.denyCategories`: what the rights a GPC signal is
+ *   bound to hold back.
+ *
+ * No policies equivalent, so not derived: `validity` and `proof` keep the
+ * boot stub's values, `copyRevision` is `null`, `surface` and `i18n` are
+ * absent, and the choice and notice fingerprints are empty.
+ */
+const matchedPolicyOf = function matchedPolicyOf(
+	session: ConsentSession,
+	policy: ClientPolicy,
+	firstLayer: FirstLayer
+): MatchedResolution {
+	const first = (session.envelope?.controls ?? []).filter(
+		(control) =>
+			control.layer === 'first' && PROMPT_ACTIONS[control.kind] !== undefined
+	);
+	// A transport of a site's own may answer init without a `resolution`.
+	const territory = (
+		session.view?.resolution as
+			| { place?: { territory?: string | null } }
+			| undefined
+	)?.place?.territory;
+	const key = [
+		firstLayer,
+		territory ?? '',
+		...first.map(
+			(control) => `${control.kind}:${control.required}:${control.weight ?? ''}`
+		),
+	].join('|');
+	const built = matchedPolicies.get(policy) ?? new Map();
+	matchedPolicies.set(policy, built);
+	const known = built.get(key);
+	if (known) {
+		return known;
+	}
+	const actionOf = (control: Control): PromptAction =>
+		PROMPT_ACTIONS[control.kind] as PromptAction;
+	const equal = first
+		.filter((control) => control.weight === 'equal')
+		.map(actionOf)
+		.sort();
+	// A transport of a site's own may answer with a policy that leaves
+	// lists out. A snapshot is built on every change and must not throw.
+	const policyRights = policy.rights ?? [];
+	const scope = sortedCategories(
+		(policy.constraints ?? [])
+			.filter((c) => VISITOR_DECIDES.has(c.requirement))
+			.map((c) => c.purpose)
+	);
+	const rights: PolicyRule['rights'] =
+		scope.length > 0 ? ['disclosure', 'preferences'] : [];
+	if (policyRights.length > 0) {
+		rights.unshift('opt-out');
+		rights.sort();
+	}
+	const signalRights = new Set(
+		(policy.signals ?? []).map((binding) => binding.right)
+	);
+	const boot = bootFieldsOf().policyRule;
+	const rule: PolicyRule = {
+		actions: {
+			allowed: [...new Set(first.map(actionOf))].sort(),
+			equivalent: equal.length > 1 ? [equal] : [],
+			required: [
+				...new Set(first.filter((c) => c.required).map(actionOf)),
+			].sort(),
+		},
+		copyRevision: null,
+		id: policy.hash ?? '',
+		model: modelOf(policy),
+		preselectedCategories: sortedCategories(policy.preselected ?? []),
+		privacySignals: {
+			gpc: {
+				denyCategories: sortedCategories(
+					policyRights
+						.filter((right) => signalRights.has(right.id))
+						.flatMap((right) =>
+							(right.targets ?? []).map((target) => target.purpose)
+						)
+				),
+			},
+		},
+		prompt: firstLayer,
+		proof: boot.proof,
+		rights,
+		scope,
+		scopeMode: 'permissive',
+		validity: boot.validity,
+	};
+	const matched: MatchedResolution = Object.freeze({
+		fingerprints: { choice: '', notice: '', policy: policy.hash ?? '' },
+		matchedBy: matchedByOf(territory),
+		policy: Object.freeze(rule),
+		policyId: policy.hash ?? '',
+		status: 'matched',
+	});
+	built.set(key, matched);
+	return matched;
+};
+
 /**
  * The next contract-2 snapshot. Fields whose value did not change keep
  * their reference, so `===` stays a valid change check.
  */
+// oxlint-disable-next-line complexity -- Maps every session snapshot field in one place.
 export const nextSessionSnapshot = function nextSessionSnapshot(
 	current: ConsentSnapshot,
 	input: SessionSnapshotInput,
 	patch: Patch = {}
 ): ConsentSnapshot {
-	const { session } = input;
+	const { externalPermissions, firstPaint, session } = input;
+	const external = externalPermissions !== undefined;
 	const status = session?.status ?? 'pending';
-	const gates = session?.gates ?? NO_GATES;
-	const firstLayer: FirstLayer =
-		status === 'ready' && session ? session.firstLayer : 'none';
+	const usingFirstPaint =
+		!external &&
+		firstPaint !== undefined &&
+		(session === null || status === 'pending');
+	const gates = resolveSessionGates(input);
+	let firstLayer: FirstLayer = 'none';
+	if (!external) {
+		if (status === 'ready' && session) {
+			({ firstLayer } = session);
+		} else if (usingFirstPaint) {
+			({ firstLayer } = firstPaint);
+		}
+	}
 	const view = session?.view ?? null;
 	const sessionView = sessionViewOf(input, firstLayer);
 	const gpc = input.privacySignals.gpc.active;
+	const experimentPending =
+		patch.experimentPending ?? current.experimentPending;
+	const policyPending =
+		(external && !input.hasPolicyBackend) || usingFirstPaint
+			? false
+			: status === 'pending';
+	// A ready session of its own says what the policy is. Any other state
+	// reads as it did at boot, also after a ready session starts over.
+	const matched =
+		!external && status === 'ready' && session?.policy
+			? matchedPolicyOf(session, session.policy, firstLayer)
+			: null;
+	const unmatched =
+		current.resolution.status === 'matched' ? bootFieldsOf() : current;
 	const next: ConsentSnapshot = {
 		...current,
 		...patch,
-		activeUI: input.activeUI ?? (firstLayer === 'none' ? 'none' : 'banner'),
+		activeUI: activeUIOf(
+			input.activeUI,
+			firstLayer,
+			experimentPending,
+			external
+		),
 		codeServices: input.codeServices,
 		contract: 2,
 		effectivePermissions: stable(
@@ -247,21 +1015,48 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 			permissionsOf(gates)
 		),
 		evaluatedAt: input.now,
+		explicitChoice: stableExplicitChoice(
+			current.explicitChoice,
+			explicitChoiceOf(session, external)
+		),
+		externalPermissions,
 		firstLayer,
 		gates,
+		iabVendorCheck: session?.iabVendorCheck ?? null,
 		model: 'policy-packs',
 		nextDeadline: nextDeadlineOf(gates),
-		policy: session?.policy ?? null,
-		policyPending: status === 'pending',
+		noticeDismissal: stableNoticeDismissal(
+			current.noticeDismissal,
+			noticeDismissalOf(session, external)
+		),
+		policy:
+			session?.policy ??
+			(usingFirstPaint ? firstPaintPolicy(firstPaint) : null),
+		policyPending,
+		policyRule: matched?.policy ?? unmatched.policyRule,
 		privacySignals: input.privacySignals,
 		promptRequirement: PROMPTS[firstLayer],
-		registration: view?.registration ?? null,
+		// Set on every build: a snapshot is patched over the last, and a
+		// forgotten list must not stay behind.
+		refusedServices: input.refusedServices ?? undefined,
+		registration:
+			view?.registration ??
+			(usingFirstPaint ? (firstPaint.registration ?? null) : null),
+		resolution: matched ?? unmatched.resolution,
 		restrictions: stable(current.restrictions, restrictionsOf(gates)),
 		revision: current.revision + 1,
+		scriptRegistry:
+			view?.scriptRegistry ??
+			(usingFirstPaint ? (firstPaint.scriptRegistry ?? null) : null),
 		session: sessionView && stable(current.session, sessionView),
 		signals: stable(current.signals, { gpc }),
 		subject: subjectOf(current.subject, session?.subjectId),
-		wording: view?.wording ?? null,
+		wording:
+			view?.wording ??
+			((usingFirstPaint
+				? firstPaint.surface?.view?.wording
+				: null) as ConsentSnapshot['wording']) ??
+			null,
 	};
 	return Object.freeze(next);
 };

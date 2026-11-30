@@ -49,8 +49,8 @@ export interface StaticBannerRenderer {
  * Sheets `@inth/react` imports that a page with the static banner or a
  * server-rendered banner already holds (`tokens`, `button`, `surface` and
  * the containers `card`, `banner` and `drawer`), or that only a surface
- * rendered later needs (`trigger`, `consent-gate`); `first-paint` is the
- * one earlier `@inth/react` releases rendered for the IAB banner. A client
+ * rendered later needs (`trigger`, `consent-gate`, `links`); `first-paint` is
+ * the one earlier `@inth/react` releases rendered for the IAB banner. A client
  * build gets each one's `-deferred` module: the same `id`, no text, and a
  * `load()` used only when the page lacks the sheet. A sheet the installed
  * `@inth/sdk/ui` has no deferred module for keeps its text.
@@ -65,6 +65,7 @@ export const DEFERRED_SHEET_SPECIFIERS: readonly string[] = [
 	'drawer',
 	'trigger',
 	'consent-gate',
+	'links',
 ].map((name) => `@inth/sdk/ui/styles/sheets/${name}`);
 const DEFERRED_SHEETS: ReadonlySet<string> = new Set(DEFERRED_SHEET_SPECIFIERS);
 

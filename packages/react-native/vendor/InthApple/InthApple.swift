@@ -14,6 +14,8 @@ public enum InthAppleInstallationError: Error, Equatable, Sendable, LocalizedErr
     case dryRunInReleaseBuild
     /// The IAB settings are outside the TCF ranges. No CMP ID is written for them.
     case invalidIABConfiguration
+    /// The experiment definition is invalid or attempts to vary fields beyond look (`theme`).
+    case invalidExperiment(SessionExperimentError)
     case protectedStorageUnavailable
     case unbootstrappedCore
 
@@ -23,6 +25,7 @@ public enum InthAppleInstallationError: Error, Equatable, Sendable, LocalizedErr
         case .dryRunInReleaseBuild: return InthBuild.dryRunRefusal()
         case .invalidIABConfiguration:
             return "The IAB settings are outside the TCF ranges. InthApple.iabIssue(_:) names the field."
+        case let .invalidExperiment(error): return error.message
         case .protectedStorageUnavailable:
             return "Consent storage is not available yet. Retry after protected data is available."
         case .unbootstrappedCore:
@@ -90,6 +93,17 @@ public struct InthAppleConfiguration: Sendable {
     /// Turns on the IAB GPP string and the `IABGPP_*` keys in standard `UserDefaults`.
     /// `nil`, the default, writes no GPP signal.
     public var gpp: GPPOptions?
+    /// Called once when the backend rejects the current identity token with HTTP 401
+    /// (`identity_token_invalid`). Return a fresh token to retry once, or `nil` to
+    /// drop signed-in state and keep device scope.
+    public var onIdentityTokenExpired: (@Sendable () async throws -> String?)?
+    /// Optional A/B experiment on consent UI look (`theme` tokens and action styles).
+    public var experiment: SessionExperiment?
+    /// Optional user known at launch. Pair with ``identityToken`` so the first
+    /// `/v1/consent/state` read starts signed in.
+    public var user: KernelUser?
+    /// Optional identity token known at launch for ``user``.
+    public var identityToken: String?
 
     /// The host reported as `x-inth-platform: <platform>-><version>` on hosted
     /// requests. `apple` for a Swift app; the React Native bridge sets `rn`, so the
@@ -110,7 +124,11 @@ public struct InthAppleConfiguration: Sendable {
         policy: ConsentPolicy? = nil,
         policyError: String? = nil,
         iab: IABConfiguration? = nil,
-        gpp: GPPOptions? = nil
+        gpp: GPPOptions? = nil,
+        onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
+        experiment: SessionExperiment? = nil,
+        user: KernelUser? = nil,
+        identityToken: String? = nil
     ) {
         self.backendURL = backendURL
         self.dryRun = dryRun
@@ -125,6 +143,10 @@ public struct InthAppleConfiguration: Sendable {
         self.policyError = policyError
         self.iab = iab
         self.gpp = gpp
+        self.onIdentityTokenExpired = onIdentityTokenExpired
+        self.experiment = experiment
+        self.user = user
+        self.identityToken = identityToken
     }
 
     /// The checked project URL in its normal form: `https://<host>`, no trailing slash.
@@ -142,6 +164,24 @@ public struct InthAppleConfiguration: Sendable {
         }
     }
 
+    /// Build the hosted schema-3 policies session transport for the checked project URL.
+    @_spi(InthInternal) public func makeSessionTransport(
+        client: any HTTPTransport = URLSession.shared
+    ) throws -> any SessionTransport {
+        HostedSessionTransport(
+            baseURL: try normalizedBackendURL(),
+            property: resolvedPropertyName(),
+            extraHeaders: ["x-inth-platform": "\(platform)->\(InthApple.version)"],
+            client: client
+        )
+    }
+
+    private func resolvedPropertyName() -> String? {
+        let trimmed = property?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let trimmed, !trimmed.isEmpty { return trimmed.lowercased() }
+        return Bundle.main.bundleIdentifier?.lowercased()
+    }
+
     /// Build the hosted transport for the checked project URL. Internal API.
     @_spi(InthInternal) public func makeTransport(
         client: any HTTPTransport = URLSession.shared
@@ -154,12 +194,51 @@ public struct InthAppleConfiguration: Sendable {
         )
     }
 
-    /// Configure one core with protected storage and the native platform key projection.
+    /// Configure one core with protected storage and the schema-3 policies session transport.
     /// Internal API: `InthApple.install(InthAppleConfiguration)` calls it.
     /// - Throws: ``InthAppleInstallationError/invalidIABConfiguration`` when ``iab`` is out of range,
     ///   and the errors of ``normalizedBackendURL()``, before any store is built.
     @_spi(InthInternal) public func makeCoreConfiguration() throws -> CoreConfig {
-        try makeCoreConfiguration(transport: try makeTransport())
+        if bundledPolicy != nil || policy != nil || policyError != nil {
+            return try makeCoreConfiguration(transport: try makeTransport())
+        }
+        return try makeCoreConfiguration(sessionTransport: try makeSessionTransport())
+    }
+
+    /// Configure one core on the schema-3 policies session with a custom `sessionTransport`.
+    @_spi(InthInternal) public func makeCoreConfiguration(
+        sessionTransport: (any SessionTransport)?
+    ) throws -> CoreConfig {
+        if let iab, InthApple.iabIssue(iab) != nil {
+            throw InthAppleInstallationError.invalidIABConfiguration
+        }
+        if let experiment {
+            do {
+                try experiment.validate()
+            } catch let error as SessionExperimentError {
+                throw InthAppleInstallationError.invalidExperiment(error)
+            }
+        }
+        _ = try normalizedBackendURL()
+        return CoreConfig(
+            store: try storage.makeStore(),
+            dryRun: dryRun,
+            consentCategories: consentCategories,
+            vendors: vendors,
+            iab: iab,
+            overrides: overrides,
+            user: user,
+            gpc: gpc,
+            storageBus: UserDefaultsStorageBus(),
+            gpp: gpp,
+            sessionTransport: sessionTransport,
+            property: resolvedPropertyName(),
+            initialLanguage: overrides.language,
+            hydrateCachedInit: true,
+            onIdentityTokenExpired: onIdentityTokenExpired,
+            experiment: experiment,
+            identityToken: identityToken
+        )
     }
 
     /// ``makeCoreConfiguration()`` with `transport` in place of the hosted one. Every

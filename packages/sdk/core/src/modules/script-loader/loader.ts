@@ -4,7 +4,6 @@
  * `index.ts` is the public entry and passes the shared implementations.
  */
 import type { ConsentSnapshot } from '../../consent-kernel.model';
-import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import { createDebugEmitter } from './create-debug-emitter';
 import { registerScriptDiagnostics } from './diagnostics';
 import type { ScriptDiagnostic, ScriptDiagnosticStatus } from './diagnostics';
@@ -235,11 +234,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				.map(remoteDeclaration),
 		];
 		kernel.set.registerConsentCategories(
-			all.flatMap((script) =>
-				categoriesOf(
-					CONTRACT_TWO_BUILD ? legacyCategoryOf(script) : script.category
-				)
-			)
+			all.flatMap((script) => categoriesOf(legacyCategoryOf(script)))
 		);
 		declareOwners(kernel, all, ownerSource);
 	};
@@ -303,9 +298,15 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				? snapshot
 				: { ...snapshot, policyPending: false }
 		);
+		// Under contract 2, nothing loads without a policy in hand: a failed
+		// init with no policy must not consult or pin from the remembered list.
+		if (snapshot.contract === 2 && snapshot.policy === null) {
+			return state;
+		}
 		const remembered =
 			state.status === 'failed' &&
-			(isUnreadableInitFailure(snapshot.resolution) ||
+			(snapshot.session?.status === 'failed' ||
+				isUnreadableInitFailure(snapshot.resolution) ||
 				registryUnavailable(snapshot.scriptRegistry))
 				? memory?.read()
 				: undefined;
@@ -399,18 +400,28 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	const refusedIds = new Set<string>();
 	/** When each script resolved from a signed registry entry stops being valid. */
 	const signatureExpiry = new WeakMap<Script, number>();
+	const REMOTE_SCRIPT_SYMBOL = Symbol.for('inth.remoteScript');
+	const markRemoteScript = (script: Script): void => {
+		Object.defineProperty(script, REMOTE_SCRIPT_SYMBOL, {
+			configurable: true,
+			enumerable: false,
+			value: true,
+		});
+	};
+
 	/** Resolve a list and keep what it holds back; returns what mounts. */
 	const resolveSources = (scripts: readonly Script[]): Script[] => {
 		const resolved = withSources(scripts);
-		// A copy pointed at its source keeps the catalogue's loader rule.
-		const contractTwo = CONTRACT_TWO_BUILD ? tools.contractTwo() : null;
-		if (CONTRACT_TWO_BUILD && contractTwo) {
-			const byId = new Map(scripts.map((script) => [script.id, script]));
-			for (const copy of resolved.scripts) {
-				const from = byId.get(copy.id);
-				if (from !== undefined && from !== copy) {
-					contractTwo.inheritLoaderRule(from, copy);
+		// A copy pointed at its source keeps the catalogue's loader rule and remote marker.
+		const contractTwo = tools.contractTwo();
+		const byId = new Map(scripts.map((script) => [script.id, script]));
+		for (const copy of resolved.scripts) {
+			const from = byId.get(copy.id);
+			if (from !== undefined && from !== copy) {
+				if (remoteObjects.has(from)) {
+					markRemoteScript(copy);
 				}
+				contractTwo?.inheritLoaderRule(from, copy);
 			}
 		}
 		// Only a site that requires signatures refuses an expired one, so
@@ -477,13 +488,25 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	// for the pass. Idempotent: nothing missing means no commit.
 	const declareMissingVendors = (snapshot: ConsentSnapshot): void => {
 		const declared = new Set(
-			snapshot.vendors?.declared.map((vendor) => vendor.id)
+			snapshot.contract === 2
+				? Object.keys(snapshot.codeServices ?? {})
+				: (snapshot.vendors?.declared.map((vendor) => vendor.id) ?? [])
 		);
 		const missing =
-			normalized.some(
-				({ vendor }) => vendor !== null && !declared.has(vendor)
-			) ||
-			held.some(({ script }) => script.vendor && !declared.has(script.vendor));
+			normalized.some(({ script, vendor }) => {
+				const id =
+					snapshot.contract === 2
+						? (script.service ?? script.vendor ?? null)
+						: vendor;
+				return id !== null && !declared.has(id);
+			}) ||
+			held.some(({ script }) => {
+				const id =
+					snapshot.contract === 2
+						? (script.service ?? script.vendor)
+						: script.vendor;
+				return Boolean(id && !declared.has(id));
+			});
 		if (missing) {
 			declareOwners(
 				kernel,
@@ -634,21 +657,39 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	let lastModel: unknown = null;
 	let lastEvaluationPolicy: unknown = null;
 	let lastVendorChoice: unknown = null;
+	let lastRefusedServices: ConsentSnapshot['refusedServices'] = null;
 	let lastVendors: unknown = null;
 	let lastContract: unknown = null;
 	let lastGates: ConsentSnapshot['gates'] | null = null;
 	let lastPolicy: unknown = null;
+	// Under a TCF policy a vendor-gated script also reads the vendor check,
+	// which a save can replace while every gate stays as it was.
+	let lastVendorCheck: unknown = null;
 	// The kernel may build a new gate map with every snapshot; only a gate
 	// that opened or closed is a consent change for `onConsentChange`.
-	const gatesUnchanged = (gates: ConsentSnapshot['gates']): boolean =>
-		gates === lastGates ||
-		(gates !== undefined &&
-			lastGates !== null &&
-			lastGates !== undefined &&
+	const gatesUnchanged = (gates: ConsentSnapshot['gates']): boolean => {
+		if (gates === lastGates) {
+			return true;
+		}
+		if (gates === undefined || lastGates === null || lastGates === undefined) {
+			return false;
+		}
+		// When the first policy arrives after boot (empty gates -> policy gates),
+		// only gates other than the already-assumed `purpose:necessary` opening
+		// represent a change in consent state.
+		if (lastGates.size === 0) {
+			for (const [key, gate] of gates) {
+				if (key !== 'purpose:necessary' && gate.open) {
+					return false;
+				}
+			}
+			return true;
+		}
+		return (
 			gates.size === lastGates.size &&
-			[...gates].every(
-				([key, gate]) => lastGates?.get(key)?.open === gate.open
-			));
+			[...gates].every(([key, gate]) => lastGates?.get(key)?.open === gate.open)
+		);
+	};
 	let lastConsentPending: boolean | null = null;
 	let lastInitFailed: boolean | null = null;
 
@@ -658,10 +699,10 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	const isConsentStateUnchanged = (snapshot: ConsentSnapshot): boolean => {
 		const effective = gateState(snapshot);
 		return (
-			(!CONTRACT_TWO_BUILD ||
-				(snapshot.contract === lastContract &&
-					gatesUnchanged(snapshot.gates) &&
-					snapshot.policy === lastPolicy)) &&
+			snapshot.contract === lastContract &&
+			gatesUnchanged(snapshot.gates) &&
+			snapshot.policy === lastPolicy &&
+			(snapshot.iabVendorCheck ?? null) === lastVendorCheck &&
 			effective.effectivePermissions === lastConsents &&
 			snapshot.policyRule.scope === lastPolicyCategories &&
 			snapshot.policyRule.scopeMode === lastScopeMode &&
@@ -670,6 +711,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			snapshot.model === lastModel &&
 			snapshot.evaluationPolicy === lastEvaluationPolicy &&
 			snapshot.vendorChoice === lastVendorChoice &&
+			(snapshot.refusedServices ?? null) === lastRefusedServices &&
 			snapshot.vendors === lastVendors &&
 			isConsentPending(snapshot) === lastConsentPending &&
 			isInitFailed(snapshot) === lastInitFailed
@@ -714,7 +756,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		}
 	};
 
-	// oxlint-disable-next-line complexity -- `CONTRACT_TWO_BUILD` branches, which the script-tag builds drop.
+	// oxlint-disable-next-line complexity -- Coordinates reconcile across consent, gates, and signatures.
 	const reconcile = function reconcile(force = false): void {
 		let snapshot: ConsentSnapshot = kernel.getSnapshot();
 		if (snapshot.vendors !== lastVendors) {
@@ -724,17 +766,17 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		const effective = gateState(snapshot);
 		const permissionsChanged =
 			effective.effectivePermissions !== lastConsents ||
-			(CONTRACT_TWO_BUILD && !gatesUnchanged(snapshot.gates));
+			!gatesUnchanged(snapshot.gates);
 
 		if (!force && isConsentStateUnchanged(snapshot)) {
 			return;
 		}
-		if (CONTRACT_TWO_BUILD) {
-			lastContract = snapshot.contract;
-			lastGates = snapshot.gates;
-			lastPolicy = snapshot.policy;
-		}
+		lastContract = snapshot.contract;
+		lastGates = snapshot.gates;
+		lastPolicy = snapshot.policy;
+		lastVendorCheck = snapshot.iabVendorCheck ?? null;
 		lastVendorChoice = snapshot.vendorChoice;
+		lastRefusedServices = snapshot.refusedServices ?? null;
 		lastVendors = snapshot.vendors;
 		lastConsents = effective.effectivePermissions;
 		lastRestrictions = effective.restrictions;
@@ -747,7 +789,6 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		lastInitFailed = isInitFailed(snapshot);
 
 		const pass = buildReconcilePass(snapshot, tools);
-		const contractTwo = CONTRACT_TWO_BUILD && snapshot.contract === 2;
 		// A script resolved while its signature was current may first mount
 		// later, once consent arrives. Past the expiry the list is resolved
 		// again before anything mounts, and the verifier holds it back
@@ -755,8 +796,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			normalized.some(
 				(entry) =>
 					signatureExpiredBeforeMount(entry.script) &&
-					((entry.script.alwaysLoad === true && !contractTwo) ||
-						hasScriptConsent(entry, pass))
+					(entry.script.alwaysLoad === true || hasScriptConsent(entry, pass))
 			)
 		) {
 			pendingScripts ??= configured;
@@ -767,8 +807,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		for (const entry of normalized) {
 			const { script } = entry;
 			const hasConsent = hasScriptConsent(entry, pass);
-			const eligible =
-				(script.alwaysLoad === true && !contractTwo) || hasConsent;
+			const eligible = script.alwaysLoad === true || hasConsent;
 			const previousEligibility = eligibilityByScriptId.get(script.id);
 			const previousConsent = consentByScriptId.get(script.id);
 			eligibilityByScriptId.set(script.id, eligible);
@@ -839,9 +878,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				return {
 					alwaysLoad: script.alwaysLoad ?? false,
 					callbackOnly: isCallbackOnly(script),
-					category: CONTRACT_TWO_BUILD
-						? legacyCategoryOf(script)
-						: script.category,
+					category: legacyCategoryOf(script),
 					elementId,
 					eligible,
 					hasConsent: hasScriptConsent(
@@ -1155,6 +1192,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			category: fresh.category as NonNullable<Script['category']>,
 		};
 		remoteObjects.add(kept);
+		markRemoteScript(kept);
 		copiedFrom.set(kept, copyRoot(earlier));
 		const key = sharedKeys.get(earlier);
 		if (key !== undefined) {
@@ -1181,6 +1219,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 					sharedKeys.set(fresh, manifest);
 					heldKeys.add(manifest);
 					remoteObjects.add(fresh);
+					markRemoteScript(fresh);
 					remoteEntryIds.set(fresh, entry.id);
 					script = keepStarted(cached?.script, fresh);
 				} else {

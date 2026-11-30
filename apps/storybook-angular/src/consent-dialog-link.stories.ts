@@ -38,7 +38,7 @@ export const Default: Story = {
 					inthConsentDialogLink
 					[action]="'customize'"
 					[noStyle]="false"
-				>Privacy preferences</button>
+				>Privacy settings</button>
 				<inth-consent-dialog />
 			</div>
 		`,

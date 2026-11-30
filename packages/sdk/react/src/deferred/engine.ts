@@ -22,10 +22,23 @@ export { read } from './server-render';
 export type { Recorded, ScriptServerStartModule } from './server-render.model';
 // The stock surfaces load with the engine, in one chunk group: imported
 // apart, each group would carry its own copy of the modules they share.
-export { ConsentDialog, OptOutConfirmation } from '../aggregate-components';
+export { OptOutConfirmation } from '../aggregate-components';
 // The banner waits for the container the server rendered before it
 // hydrates (`surface-with-parts.tsx`).
 export {
 	ConsentBanner,
 	preloadServerContainer,
 } from '../components/prompt/index';
+export {
+	createStreamedStateContract,
+	shouldPreloadScriptLoader,
+} from './first-paint-root.model';
+export {
+	FirstPaintAfterPage,
+	firstPaintOf,
+	preloadScriptLoader,
+	readFulfilledState,
+} from './first-paint-after-page';
+export type { FirstPaintAdapterState } from './first-paint-after-page';
+// The streamed surfaces wait for this on the server (`StreamedConsentSurface`).
+export { StreamedFirstPaintContext } from '../context';

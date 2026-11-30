@@ -17,7 +17,7 @@ import com.inth.core.model.ConsentModel
 import com.inth.core.model.ConsentSnapshot
 import com.inth.core.policy.OptOutLock
 import com.inth.core.policy.OptOutVia
-import com.inth.core.policy.PolicyEvaluator
+import com.inth.core.policy.RestrictionReasons
 import com.inth.core.policy.ResolvedOptOutState
 import com.inth.core.policy.resolveCategoryOptOutLock
 import kotlinx.coroutines.CoroutineDispatcher
@@ -220,7 +220,7 @@ class ConsentDraft internal constructor(
         }
         val optOutLock = categoryOptOutLock(category)
         val gpcLocked = optOutLock == OptOutLock.GPC_ACTIVE
-        val strictScope = PolicyEvaluator.RESTRICTION_STRICT_SCOPE in snapshot.restrictions[category.wireName].orEmpty()
+        val strictScope = RestrictionReasons.STRICT_SCOPE in snapshot.restrictions[category.wireName].orEmpty()
         val locked = !category.optional || gpcLocked || strictScope
         val optOutText = resolveOptOutCopy(snapshot)
         val note = when {
@@ -244,7 +244,7 @@ class ConsentDraft internal constructor(
     /** A restriction such as Global Privacy Control or a strict scope holds this category off. */
     fun isRestricted(category: ConsentCategory): Boolean =
         categoryOptOutLock(category) == OptOutLock.GPC_ACTIVE ||
-            PolicyEvaluator.RESTRICTION_STRICT_SCOPE in snapshot.restrictions[category.wireName].orEmpty()
+            RestrictionReasons.STRICT_SCOPE in snapshot.restrictions[category.wireName].orEmpty()
 
     /** Stage one optional category. Ignored for `necessary`, while saving, while stale, and for a restricted category. */
     fun setCategory(category: ConsentCategory, enabled: Boolean) {
@@ -295,7 +295,7 @@ class ConsentDraft internal constructor(
 
     private fun seededCategoryValue(category: ConsentCategory): Boolean {
         val reasons = snapshot.restrictions[category.wireName].orEmpty()
-        if (PolicyEvaluator.RESTRICTION_OPT_OUT in reasons || PolicyEvaluator.RESTRICTION_GPC in reasons) {
+        if (RestrictionReasons.OPT_OUT in reasons || RestrictionReasons.GPC in reasons) {
             return false
         }
         return snapshot.effectivePermissions[category]

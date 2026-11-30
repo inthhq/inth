@@ -39,10 +39,10 @@ export default defineConsentConfig({
 check `useVendorAllowed('youtube')`. For raw iframes, use `data-vendor` with
 the iframe blocker in [Embeds](/docs/frameworks/next/embeds).
 
-## What the preference dialog shows
+## What the settings show
 
-`ConsentDialog` and `ConsentWidget` list each declared vendor with its own
-toggle under its category.
+The banner's settings and `ConsentWidget` list each declared vendor with its
+own toggle under its category.
 
 <import src="../../shared/scripts/vendor-consent.mdx#dialog" />
 
@@ -70,10 +70,9 @@ const xPixelAllowed = useVendorAllowed('x-pixel');
 ```
 
 `save()` resolves `{ ok: false }` if the policy or vendor list changed mid-edit
-(call `reset()` to retry). Use `useDeclaredVendors()` and `useVendorChoice()`
-to inspect declared vendors and saved decisions, and
-`useVendorsListedUnder(category)` from `@inth/nextjs/headless` to list a
-category's vendors in a custom preference center.
+(call `reset()` to retry). Use `useVendorAllowed(id)` to check whether one
+vendor is allowed, and `useVendorDraft()` to inspect and toggle vendors in a
+custom preference center.
 
 <import src="../../shared/scripts/vendor-consent.mdx#undeclared" />
 

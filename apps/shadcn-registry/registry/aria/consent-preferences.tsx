@@ -12,8 +12,8 @@ import {
 import {
   useConsentLabels,
   useHeadlessConsentUI,
+  useSessionSurface,
   useTranslations,
-  useVendorsListedUnder,
 } from "@inth/react/headless"
 
 import { Button } from "@/components/ui/button"
@@ -37,7 +37,11 @@ const defaultVendorCopy = {
  * the category lists no vendors.
  */
 function ConsentVendors({ category }: { category: AllConsentNames }) {
-  const vendors = useVendorsListedUnder(category)
+  const surface = useSessionSurface()
+  const categoryRow = surface?.rowViews.find(
+    (row) => row.id === `purpose:${category}`
+  )
+  const vendors = categoryRow?.children ?? []
   const { values, vendors: granted, setVendor } = useConsentDraft()
   const { consentManagerDialog } = useTranslations()
   const id = React.useId()
@@ -68,8 +72,9 @@ function ConsentVendors({ category }: { category: AllConsentNames }) {
           </p>
         )}
         {vendors.map((vendor) => {
-          const name = vendor.name ?? vendor.id
+          const name = vendor.title || vendor.id
           const nameId = `${id}-${vendor.id}-name`
+          const privacyPolicyUrl = surface?.vendorPolicies[vendor.id]
 
           return (
             <div key={vendor.id} className="grid gap-1">
@@ -94,9 +99,9 @@ function ConsentVendors({ category }: { category: AllConsentNames }) {
                   {vendor.description}
                 </p>
               )}
-              {vendor.privacyPolicyUrl && (
+              {privacyPolicyUrl && (
                 <a
-                  href={vendor.privacyPolicyUrl}
+                  href={privacyPolicyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-fit text-xs underline underline-offset-4 hover:text-foreground"

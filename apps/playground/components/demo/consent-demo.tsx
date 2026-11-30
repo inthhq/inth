@@ -2,8 +2,7 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogTriggerToolbar,
+	ConsentBannerTriggerToolbar,
 	InthProvider,
 	hosted,
 } from '@inth/react';
@@ -19,6 +18,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
 
 import { createDemoScripts } from '../../lib/demo-scripts';
+import { testingTerritoryForModel } from '../../lib/policy-playground';
 import { demoExperiment, parseSurfaceParams } from '../../lib/prompt-surface';
 import {
 	DEFAULT_SCENARIO_ID,
@@ -30,7 +30,6 @@ import {
 	demoI18nMessages,
 	demoScenarios,
 	getScenarioById,
-	getScenarioPolicyRules,
 } from '../../lib/scenarios';
 import { cn } from '../../lib/utils';
 import {
@@ -213,7 +212,12 @@ export const ConsentDemo = () => {
 		mounted: themeMounted,
 	} = useThemePreset();
 
-	const params = parseParams(searchParams);
+	const params = useMemo(() => parseParams(searchParams), [searchParams]);
+	const {
+		country: paramCountry,
+		mode: paramMode,
+		region: paramRegion,
+	} = params;
 	const scenario = getScenarioById(params.scenarioId);
 	// `?experiment=1` swaps the scenario presentation for the banner-shape
 	// experiment; `&arm=bar` sets the arm the way a flag provider would.
@@ -260,22 +264,22 @@ export const ConsentDemo = () => {
 		};
 		// A backend serves its own providers on /init; only offline mode
 		// lists them in the browser.
-		if (params.mode !== 'hosted') {
+		if (paramMode !== 'hosted') {
 			config.additionalConsent = DEMO_ADDITIONAL_CONSENT;
 		}
 		return config;
-	}, [params.mode]);
+	}, [paramMode]);
 
 	const overrides = useMemo(() => {
 		const nextOverrides: { country?: string; region?: string } = {};
-		if (params.country) {
-			nextOverrides.country = params.country;
+		if (paramCountry) {
+			nextOverrides.country = paramCountry;
 		}
-		if (params.region) {
-			nextOverrides.region = params.region;
+		if (paramRegion) {
+			nextOverrides.region = paramRegion;
 		}
 		return nextOverrides;
-	}, [params.country, params.region]);
+	}, [paramCountry, paramRegion]);
 
 	// Remount the provider whenever the simulated environment changes so the
 	// consent manager re-initializes from scratch.
@@ -335,7 +339,8 @@ export const ConsentDemo = () => {
 				}
 			: {
 					mode: testing({
-						policy: getScenarioPolicyRules(params.scenarioId),
+						iab: scenario.policy.model === 'iab',
+						territory: testingTerritoryForModel(scenario.policy.model),
 					}),
 					...sharedOptions,
 				};
@@ -501,12 +506,11 @@ export const ConsentDemo = () => {
 					</div>
 
 					<ConsentBanner />
-					<ConsentDialog />
 					<DevelopmentDevTools />
 					{/* The IAB banner carries its own resurface control, and a none
 					    rule with no added rights owes no control at all. */}
 					{scenario.showsTriggerToolbar ? (
-						<ConsentDialogTriggerToolbar
+						<ConsentBannerTriggerToolbar
 							ariaLabel="Privacy controls"
 							defaultPosition="bottom-right"
 							persistPosition={false}

@@ -1,8 +1,7 @@
 /**
  * Snapshot-to-ref mappings shared by the consent runtime
  * (`create-vue-consent-kernel-context.ts`) and the Nuxt plugin's deferred
- * context (`deferred/create-deferred-context.ts`). Kept apart from the
- * runtime, which imports all of it, so the first-load chunk can use them.
+ * context (`deferred/create-deferred-context.ts`).
  *
  * @packageDocumentation
  * @internal
@@ -10,8 +9,9 @@
 import type { ConsentSnapshot, KernelActiveUI } from '@inth/sdk/engine';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
 import type { InitOutput } from '@inth/sdk/schema/types';
+import { resolveSessionLocation } from '@inth/sdk/session';
 
-/** Translation, location and branding data for Vue components. Policy lives in the kernel snapshot. */
+/** Translation, location, IAB and branding data derived from the policies session snapshot. */
 export type VueConsentDisplayData = Pick<
 	InitOutput,
 	| 'branding'
@@ -56,7 +56,7 @@ const DISPLAY_DATA_KEYS = [
 /**
  * Keep the previous display data when every field is the same reference, so
  * components reading `useConsentInit()` don't re-render on kernel changes
- * that leave it alone (opening the dialog, a save, a privacy signal).
+ * that leave it alone.
  *
  * @internal
  */
@@ -74,20 +74,91 @@ export const reuseDisplayData = function reuseDisplayData(
 	return next;
 };
 
+const EMPTY_LOCATION: VueConsentDisplayData['location'] = {
+	countryCode: null,
+	regionCode: null,
+};
+
+const EMPTY_TRANSLATIONS: VueConsentDisplayData['translations'] = {
+	language: 'en',
+	translations: {} as VueConsentDisplayData['translations']['translations'],
+};
+
+const translationsByLanguage = new Map<
+	string,
+	VueConsentDisplayData['translations']
+>([['en', EMPTY_TRANSLATIONS]]);
+
+const wrappedTranslationsCache = new WeakMap<
+	object,
+	Map<string, VueConsentDisplayData['translations']>
+>();
+
+const translationsFor = (
+	language: string | undefined
+): VueConsentDisplayData['translations'] => {
+	if (!language) {
+		return EMPTY_TRANSLATIONS;
+	}
+	let cached = translationsByLanguage.get(language);
+	if (!cached) {
+		cached = { ...EMPTY_TRANSLATIONS, language };
+		translationsByLanguage.set(language, cached);
+	}
+	return cached;
+};
+
+const reuseSnapshotTranslations = (
+	snapshotTranslations: NonNullable<ConsentSnapshot['translations']>,
+	language: string | undefined
+): VueConsentDisplayData['translations'] => {
+	const resolvedLanguage = language ?? snapshotTranslations.language;
+	if (resolvedLanguage === snapshotTranslations.language) {
+		return snapshotTranslations as unknown as VueConsentDisplayData['translations'];
+	}
+	let byLanguage = wrappedTranslationsCache.get(snapshotTranslations);
+	if (!byLanguage) {
+		byLanguage = new Map();
+		wrappedTranslationsCache.set(snapshotTranslations, byLanguage);
+	}
+	let cached = byLanguage.get(resolvedLanguage);
+	if (!cached) {
+		cached = Object.freeze({
+			language: resolvedLanguage,
+			translations:
+				snapshotTranslations.translations as VueConsentDisplayData['translations']['translations'],
+		});
+		byLanguage.set(resolvedLanguage, cached);
+	}
+	return cached;
+};
+
 /** @internal */
 export const snapshotToDisplayData = function snapshotToDisplayData(
-	snapshot: ConsentSnapshot
+	snapshot: ConsentSnapshot,
+	iabState?: ConsentSnapshot['iab'],
+	territory?: string | null
 ): VueConsentDisplayData | undefined {
-	if (!snapshot.location || !snapshot.translations) {
+	const wording = snapshot.wording as { language?: string } | null;
+	const language =
+		wording?.language ??
+		snapshot.overrides.language ??
+		snapshot.translations?.language;
+	const hasPolicy = snapshot.policy !== null;
+	const location = resolveSessionLocation(territory, snapshot.location);
+	if (!hasPolicy && !location && !iabState?.gvl && !snapshot.wording) {
 		return undefined;
 	}
+	const translations = snapshot.translations?.translations
+		? reuseSnapshotTranslations(snapshot.translations, language)
+		: translationsFor(language);
 	return {
 		branding: snapshot.branding,
-		cmpId: snapshot.iab?.cmpId ?? undefined,
-		customVendors: snapshot.iab?.customVendors,
-		gvl: snapshot.iab?.gvl ?? undefined,
-		gvlReference: snapshot.iab?.gvlReference,
-		location: snapshot.location,
-		translations: snapshot.translations,
+		cmpId: iabState?.cmpId ?? undefined,
+		customVendors: iabState?.customVendors,
+		gvl: iabState?.gvl ?? undefined,
+		gvlReference: iabState?.gvlReference,
+		location: location ?? EMPTY_LOCATION,
+		translations,
 	};
 };

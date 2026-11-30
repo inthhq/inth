@@ -159,8 +159,8 @@ Taps before the engine loads still respond immediately:
   policies). A ~9 KB compressed chunk then persists the choice, queues the save
   and fires `onChoiceRecorded` and `onPermissionsChanged` before the full
   engine loads.
-- **Customize** prefetches the dialog chunk on pointer down, hides the banner
-  and opens the dialog without waiting for the engine. The floating trigger
+- **Customize** starts loading the engine on pointer down. Once it arrives,
+  the banner shows the choices in its own container. The floating trigger
   loads separately.
 
 | Visitor | When the engine loads |

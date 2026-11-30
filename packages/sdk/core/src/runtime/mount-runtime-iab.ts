@@ -6,6 +6,7 @@
  * this.
  */
 import type { ConsentKernel } from '../consent-kernel.model';
+import { openBannerWhenIABAsksAgain } from '../session/ask-again-iab';
 import type {
 	ConsentRuntimeIABFactory,
 	ConsentRuntimeIABFactoryOptions,
@@ -24,6 +25,51 @@ export interface RuntimeIABMountOptions {
 	onHandle: (handle: ConsentRuntimeIABHandle | null) => void;
 }
 
+interface TcfAdapterOptions {
+	cmpId?: number;
+	cmpVersion?: number;
+	publisherCountryCode?: string;
+	vendors?: number[];
+	publisherRestrictions?: ConsentRuntimeIABFactoryOptions['publisherRestrictions'];
+	additionalConsent?: ConsentRuntimeIABFactoryOptions['additionalConsent'];
+}
+
+const readTcfAdapterOptions = (
+	snapshot: ReturnType<ConsentKernel['getSnapshot']>
+): TcfAdapterOptions =>
+	(snapshot.policy?.adapters?.find((a) => a.kind === 'iab-tcf')?.options as
+		| TcfAdapterOptions
+		| undefined) ?? {};
+
+const parseCmpVersion = (
+	value: number | string | undefined
+): number | undefined => (typeof value === 'string' ? Number(value) : value);
+
+const normalizeContractTwoIABOptions = function normalizeContractTwoIABOptions(
+	snapshot: ReturnType<ConsentKernel['getSnapshot']>,
+	iab: Exclude<RuntimeIABOptions, false>
+): Omit<ConsentRuntimeIABFactoryOptions, 'kernel'> | null {
+	const adapterOpts = readTcfAdapterOptions(snapshot);
+	const cmpId = adapterOpts.cmpId ?? iab.cmpId;
+	if (snapshot.policy === null && typeof cmpId !== 'number') {
+		return null;
+	}
+	return {
+		additionalConsent: adapterOpts.additionalConsent ?? iab.additionalConsent,
+		cmpId: typeof cmpId === 'number' ? cmpId : 0,
+		cmpVersion: adapterOpts.cmpVersion ?? parseCmpVersion(iab.cmpVersion),
+		customVendors: iab.customVendors,
+		gvl: iab.gvl ?? undefined,
+		gvlUrl: iab.gvlUrl,
+		isServiceSpecific: iab.isServiceSpecific,
+		publisherCountryCode:
+			adapterOpts.publisherCountryCode ?? iab.publisherCountryCode,
+		publisherRestrictions:
+			adapterOpts.publisherRestrictions ?? iab.publisherRestrictions,
+		vendors: adapterOpts.vendors ?? iab.vendors,
+	};
+};
+
 const normalizeIABOptions = function normalizeIABOptions(
 	kernel: ConsentKernel,
 	iab: RuntimeIABOptions | undefined
@@ -31,7 +77,11 @@ const normalizeIABOptions = function normalizeIABOptions(
 	if (iab === false || !iab || iab.enabled === false) {
 		return null;
 	}
-	const currentIab = kernel.getSnapshot().iab;
+	const snapshot = kernel.getSnapshot();
+	if (snapshot.contract === 2) {
+		return normalizeContractTwoIABOptions(snapshot, iab);
+	}
+	const currentIab = snapshot.iab;
 	const cmpId = iab.cmpId ?? currentIab?.cmpId;
 	if (typeof cmpId !== 'number') {
 		return null;
@@ -65,6 +115,7 @@ export const mountRuntimeIAB = function mountRuntimeIAB({
 	onHandle,
 }: RuntimeIABMountOptions): () => void {
 	let handle: ConsentRuntimeIABHandle | null = null;
+	let stopAskingAgain: (() => void) | null = null;
 	// `createIAB` seeds the kernel synchronously, which calls this listener
 	// again before `handle` is set.
 	let mounting = false;
@@ -80,6 +131,9 @@ export const mountRuntimeIAB = function mountRuntimeIAB({
 			} finally {
 				mounting = false;
 			}
+			// The runtime owns the kernel's active UI, so it opens the banner
+			// when the CMP has to ask a returning visitor again.
+			stopAskingAgain = openBannerWhenIABAsksAgain(kernel, handle);
 			onHandle(handle);
 		}
 	};
@@ -89,6 +143,8 @@ export const mountRuntimeIAB = function mountRuntimeIAB({
 	const unsubscribe = kernel.subscribe(mountWhenReady);
 	return () => {
 		unsubscribe();
+		stopAskingAgain?.();
+		stopAskingAgain = null;
 		if (handle) {
 			handle.dispose();
 			handle = null;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { contractTwoHas, evaluateConsent } from '@inth/sdk/engine';
-import type { AllConsentNames } from '@inth/sdk/engine';
+import { contractTwoHas } from '@inth/sdk/engine';
+import type { AllConsentNames, HasTarget } from '@inth/sdk/engine';
 import gateStyles from '@inth/sdk/ui/styles/components/consent-gate';
 
 import '@inth/sdk/ui/styles/components/consent-gate.css';
@@ -17,59 +17,60 @@ import { useSessionSurface } from '../session-surface';
 import { slotAttrs } from '../utils/slot-attrs';
 import ConsentButton from './button.vue';
 
-const props = defineProps<{ category: AllConsentNames }>();
+const props = defineProps<{
+	category?: AllConsentNames;
+	target?: HasTarget;
+}>();
 const snapshot = useConsentSnapshot();
 const kernel = useConsentKernel();
 const activeUI = useConsentActiveUI();
 const translations = useSurfaceTranslations();
 const config = useConsentConfig();
-// Contract 2: the session's gate, so the gate and the banner agree (§3.5).
 const session = useSessionSurface();
+
+const effectiveTarget = computed<HasTarget>(
+	() => props.target ?? props.category ?? 'necessary'
+);
+
 const allowed = computed(() => {
 	if (session.value) {
-		return session.value.session.has(props.category);
+		return session.value.session.has(effectiveTarget.value);
 	}
-	if (snapshot.value.contract === 2) {
-		return contractTwoHas(snapshot.value, props.category);
-	}
-	return evaluateConsent(
-		{ category: props.category },
-		snapshot.value,
-		snapshot.value.evaluatedAt
-	);
+	return contractTwoHas(snapshot.value, effectiveTarget.value);
 });
 
-// The preferences the button opens list this category, as React's gate
-// registers it.
 watch(
 	() => props.category,
 	(category) => {
-		kernel.set.registerConsentCategories([category]);
+		if (category) {
+			kernel.set.registerConsentCategories([category]);
+		}
 	},
 	{ immediate: true }
 );
 
 const categoryTitle = computed(() => {
+	const name =
+		props.category ??
+		(typeof props.target === 'string'
+			? props.target
+			: (props.target?.service ?? ''));
 	const { consentTypes } = translations.value;
-	const category = props.category as keyof typeof consentTypes;
-	return consentTypes[category]?.title ?? props.category;
-});
-
-/**
- * Under a strict policy that leaves this category out, no choice can allow
- * the content, so the placeholder says so and offers no button.
- */
-const policyBlocked = computed(() => {
-	const { scope, scopeMode } = snapshot.value.policyRule;
 	return (
-		scopeMode === 'strict' &&
-		props.category !== 'necessary' &&
-		!(scope as readonly string[]).includes('*') &&
-		!scope.includes(props.category)
+		consentTypes[name as keyof typeof consentTypes]?.title ??
+		(name || 'this content')
 	);
 });
 
-// The same `consentGate.*` copy the React and Svelte gates show.
+const policyBlocked = computed(() => {
+	const { category } = props;
+	if (!category || category === 'necessary') {
+		return false;
+	}
+	const gate = snapshot.value.gates?.get(`purpose:${category}`);
+	return gate?.reasons?.some((r) => r.kind === 'prohibited') === true;
+});
+
 const title = computed(() => {
 	const { consentGate } = translations.value;
 	if (policyBlocked.value) {

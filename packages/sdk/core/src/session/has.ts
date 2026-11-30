@@ -11,7 +11,6 @@
 
 import type { ConsentSnapshot } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
-import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type { HasCondition } from '../libs/has';
 import { contractOneHas } from '../modules/contract-one-has';
 import { contractTwoHas } from './contract-two-gates';
@@ -39,8 +38,16 @@ export interface GateSource {
 	readonly available: boolean;
 	/** `/init`'s registration; `unknown` lets code-only services fall back (§10.5). */
 	readonly registration?: 'known' | 'unknown' | 'none';
-	/** Code-held services and their resolved purpose (unattested `necessary` is `functionality`). */
-	readonly codeServices?: Readonly<Record<string, AllConsentNames>>;
+	/** Code-declared services and their purpose or category condition. */
+	readonly codeServices?: Readonly<
+		Record<string, HasCondition<AllConsentNames>>
+	>;
+	/** Code-declared legacy `vendor` slugs and their purpose or category condition. */
+	readonly codeVendors?: Readonly<
+		Record<string, HasCondition<AllConsentNames>>
+	>;
+	/** Services the visitor switched off on this device; see `ConsentSnapshot.refusedServices`. */
+	readonly refusedServices?: readonly string[] | null;
 	readonly warn?: (message: string) => void;
 	/** The gate a purpose leaf of a category tree reads; `purpose:${purpose}` by default. */
 	readonly leafKey?: (purpose: AllConsentNames) => string;
@@ -58,7 +65,7 @@ export const hasIn = function hasIn(
 	target: HasTarget | LegacyCondition,
 	now?: number
 ): boolean {
-	return CONTRACT_TWO_BUILD && input.contract === 2
+	return input.contract === 2
 		? contractTwoHas(input, target)
 		: contractOneHas(input as ConsentSnapshot, target, now);
 };

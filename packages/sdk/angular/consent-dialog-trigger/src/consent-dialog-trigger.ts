@@ -19,6 +19,7 @@ import {
 import type { ElementRef } from '@angular/core';
 import {
 	ConsentManager,
+	ConsentSession,
 	ConsentStyles,
 	ConsentTheme,
 	holdIdleDialogWarming,
@@ -29,14 +30,9 @@ import {
 	ɵBrandMarkIcon as BrandMarkIcon,
 	ɵNoStyleScope as NoStyleScope,
 	ɵresolveNoStyle as resolveNoStyle,
-	ɵSESSION_BINDER as SESSION_BINDER,
 } from '@inth/angular';
 import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
-import { activateOptOutLink, isOptOutTrigger } from '@inth/sdk/surface-actions';
-import {
-	resolveOptOutLink,
-	resolveTriggerLabels,
-} from '@inth/sdk/surface-state';
+import { resolveTriggerLabels } from '@inth/sdk/surface-state';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
 import type { ClassNameStyle } from '@inth/sdk/ui/theme';
 import {
@@ -87,11 +83,6 @@ const joinStyles = function joinStyles(
  * A floating button that opens the consent dialog, so visitors can change
  * their choice later. Drag it to another corner; it remembers the corner.
  *
- * It shows once a policy rule that keeps a route to preferences is
- * resolved, and hides while the dialog is open. With
- * `<inth-consent-dev-tools>` mounted it becomes a two-button toolbar that
- * also opens DevTools.
- *
  * @example
  * ```html
  * <inth-consent-dialog-trigger defaultPosition="bottom-left" size="sm" />
@@ -100,7 +91,6 @@ const joinStyles = function joinStyles(
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [BrandMarkIcon, DevToolsIcon, NgTemplateOutlet, Portal],
-	// Its parts resolve `noStyle` through this surface.
 	providers: [NoStyleScope],
 	selector: 'inth-consent-dialog-trigger',
 	template: `<ng-template #brandingIcon>
@@ -167,7 +157,6 @@ const joinStyles = function joinStyles(
 									[attr.style]="styleOf(preferencesItemStyle())"
 									[attr.tabindex]="tabStopItem() === item ? 0 : -1"
 									[attr.aria-label]="resolvedLabel()"
-									[attr.data-inth-rights]="rights()"
 									data-inth-trigger-action="preferences"
 									data-inth-trigger-item="preferences"
 									(click)="openDialog($event)"
@@ -198,7 +187,6 @@ const joinStyles = function joinStyles(
 						[class]="triggerStyle().className || ''"
 						[attr.style]="buttonStyle()"
 						data-inth-trigger="true"
-						[attr.data-inth-rights]="rights()"
 						[attr.data-disable-animation]="theme.disableAnimation() ? '' : null"
 						[attr.aria-label]="resolvedLabel()"
 						(click)="openDialog($event)"
@@ -225,6 +213,7 @@ const joinStyles = function joinStyles(
 export class ConsentDialogTrigger {
 	/** @internal */
 	protected readonly consent = inject(ConsentManager);
+	readonly #session = inject(ConsentSession);
 	/** @internal */
 	protected readonly brandMark = computed(() =>
 		resolveBrandMark(this.consent.branding())
@@ -233,39 +222,20 @@ export class ConsentDialogTrigger {
 	protected readonly theme = inject(ConsentTheme);
 	readonly #styles = inject(ConsentStyles);
 
-	/** The corner the trigger starts in. */
 	readonly defaultPosition =
 		input<ConsentDialogTriggerPosition>('bottom-right');
-	/** Remember the corner the visitor dragged it to, in local storage. */
 	readonly persistPosition = input(true);
-	/**
-	 * `'always'` shows the trigger whenever the dialog is closed,
-	 * `'after-consent'` once no prompt is owed, and `'never'` hides it.
-	 */
 	readonly showWhen = input<ConsentDialogTriggerVisibility>('always');
 	readonly size = input<ConsentDialogTriggerSize>('md');
-	/**
-	 * The button's accessible name. Defaults to the `trigger.label`
-	 * translation.
-	 */
 	readonly label = input<string | undefined>(undefined);
-	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
 	readonly noStyle = input<boolean | undefined>(undefined);
-	/** Extra class for the button. */
 	readonly rootClass = input<string | undefined>(undefined);
 	readonly #resolvedNoStyle = resolveNoStyle(this.noStyle);
 
-	/**
-	 * Emits on a click that is not the end of a drag, before the dialog
-	 * opens. Call `preventDefault()` on the event to keep it closed.
-	 */
 	readonly triggerClick = output<MouseEvent>();
-	/** Emits the corner the visitor dragged the trigger to. */
 	readonly positionChange = output<ConsentDialogTriggerPosition>();
 
 	/** @internal */
-	// Follows `defaultPosition` until a drag or the persisted corner moves
-	// it.
 	protected readonly corner = linkedSignal<CornerPosition>(() =>
 		this.defaultPosition()
 	);
@@ -286,46 +256,29 @@ export class ConsentDialogTrigger {
 	/** @internal */
 	protected readonly isDragging = computed(() => this.#dragState().isDragging);
 
-	/** @internal */
-	protected readonly rights = computed(() =>
-		this.consent.snapshot().policyRule.rights.join(' ')
-	);
-
 	readonly #translations = this.consent.copy;
-	/** Contract 2: the session whose pack names the trigger. */
-	readonly #session = inject(SESSION_BINDER, { optional: true });
 	/** @internal */
 	protected readonly labels = computed(() =>
 		resolveTriggerLabels(this.#translations())
 	);
-	readonly #isOptOut = computed(() => isOptOutTrigger(this.consent.snapshot()));
-	readonly #optOutLink = computed(() =>
-		resolveOptOutLink(
-			this.#translations(),
-			this.consent.presentation()?.optOutLink
-		)
-	);
 	/** @internal */
 	protected readonly resolvedLabel = computed(() => {
-		// Contract 2: the pack's `trigger.label`; the `label` input is ignored.
-		const session = this.#session;
-		if (session) {
-			return session.surfaceText().ui('trigger.label');
-		}
-		return (
-			this.label() ??
-			(this.#isOptOut() ? this.#optOutLink().label : this.labels().label)
-		);
+		const fromSession = this.#session.surfaceText().ui('trigger.label');
+		return fromSession || this.label() || this.labels().label;
 	});
 
 	/** @internal */
 	protected readonly visible = computed(() =>
 		isTriggerVisible({
 			dialogOpen:
-				this.consent.snapshot().activeUI === 'dialog' ||
+				this.consent.activeUI() === 'dialog' ||
 				this.consent.optOutConfirmationOpen(),
-			hasConsentPreferences: this.consent.hasConsentPreferences(),
-			promptOwed: this.consent.promptRequirement().kind !== 'none',
+			hasConsentPreferences:
+				this.consent.hasConsentPreferences() ||
+				this.#session.state().settings !== null,
+			promptOwed:
+				this.#session.state().banner !== null ||
+				this.consent.firstLayer() !== 'none',
 			showWhen: this.showWhen(),
 		})
 	);
@@ -339,7 +292,6 @@ export class ConsentDialogTrigger {
 	protected readonly showToolbar = computed(
 		() => this.visible() && this.launcher().instance !== null
 	);
-	// The first visible trigger owns the launcher; others render without it.
 	readonly #devTools = computed<DevToolsLauncherTarget | null>(() => {
 		const launcher = this.launcher();
 		return launcher.owner === this.#launcherClaim ? launcher.instance : null;
@@ -472,16 +424,12 @@ export class ConsentDialogTrigger {
 			}
 		});
 
-		// Load the deferred dialog before the first click, but only while the
-		// button is shown: a hidden trigger can't open the dialog.
 		effect((onCleanup) => {
 			if (this.visible()) {
 				onCleanup(holdIdleDialogWarming(this.theme.preloadDialog()));
 			}
 		});
 
-		// With ConsentDevTools mounted for this kernel, the trigger becomes a
-		// two-item toolbar that carries the DevTools launcher.
 		effect((onCleanup) => {
 			const kernel = this.consent.kernel();
 			const read = () => {
@@ -491,9 +439,6 @@ export class ConsentDialogTrigger {
 			onCleanup(subscribeDevToolsLauncher(kernel, read));
 		});
 
-		// Claim the launcher only while the toolbar is on screen. Releasing
-		// it, for example when the trigger hides, gives DevTools its launcher
-		// back.
 		effect((onCleanup) => {
 			if (this.showToolbar()) {
 				onCleanup(
@@ -505,7 +450,6 @@ export class ConsentDialogTrigger {
 			}
 		});
 
-		// Ends the snap once the new corner's transition has run.
 		afterRenderEffect((onCleanup) => {
 			if (!this.isSnapping()) {
 				return;
@@ -523,8 +467,6 @@ export class ConsentDialogTrigger {
 			);
 		});
 
-		// Keep the docked panel beside the toolbar as it changes corner or
-		// size. Skip mid-drag; the drop re-runs this.
 		effect((onCleanup) => {
 			const target = this.#devTools();
 			const element = this.toolbar()?.nativeElement;
@@ -609,14 +551,7 @@ export class ConsentDialogTrigger {
 		}
 		this.triggerClick.emit(event);
 		if (!event.defaultPrevented) {
-			if (this.#isOptOut()) {
-				void activateOptOutLink(
-					this.consent.kernel(),
-					this.#optOutLink().variant
-				);
-			} else {
-				this.consent.setActiveUI('dialog');
-			}
+			this.consent.setActiveUI('dialog');
 		}
 	}
 

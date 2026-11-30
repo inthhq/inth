@@ -1,0 +1,499 @@
+{
+	"ageBounds": [],
+	"artifact": {
+		"config": "config:4606dc7c6ee5f1d315178f4a2d24502b33f473cddbada7b951990d5431dc2507",
+		"digest": "artifact:71b00a345ca85871266f9c72149756d2dfbb0454194d1ed6ec553d110e61cefc",
+		"engine": "0.0.0+e1",
+		"registration": null,
+		"release": "release:test"
+	},
+	"envelopeInputs": {
+		"adapters": [],
+		"agentOptOutRequiresSignedPermission": false,
+		"legalLinks": {},
+		"services": []
+	},
+	"issuedAt": "2026-06-01T00:00:00Z",
+	"policies": {
+		"policy:9a95601d9ffad04ed4c162251927fb457fac036b4b0b188a179feb4bc0473a00": {
+			"adapters": [
+				{
+					"kind": "iab-gpp",
+					"version": "1"
+				}
+			],
+			"constraints": [
+				{
+					"activity": "device-access",
+					"grantBy": "person",
+					"operation": "purpose:experience",
+					"pack": "fallback",
+					"purpose": "experience",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["product"]
+				},
+				{
+					"activity": "processing",
+					"grantBy": "person",
+					"operation": "purpose:experience",
+					"pack": "fallback",
+					"purpose": "experience",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["product"]
+				},
+				{
+					"activity": "device-access",
+					"grantBy": "person",
+					"operation": "purpose:functionality",
+					"pack": "fallback",
+					"purpose": "functionality",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["product"]
+				},
+				{
+					"activity": "processing",
+					"grantBy": "person",
+					"operation": "purpose:functionality",
+					"pack": "fallback",
+					"purpose": "functionality",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["product"]
+				},
+				{
+					"activity": "device-access",
+					"grantBy": "person",
+					"operation": "purpose:marketing",
+					"pack": "fallback",
+					"purpose": "marketing",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["product"]
+				},
+				{
+					"activity": "processing",
+					"grantBy": "person",
+					"operation": "purpose:marketing",
+					"pack": "fallback",
+					"purpose": "marketing",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["product"]
+				},
+				{
+					"activity": "device-access",
+					"grantBy": "person",
+					"operation": "purpose:measurement",
+					"pack": "fallback",
+					"purpose": "measurement",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["product"]
+				},
+				{
+					"activity": "processing",
+					"grantBy": "person",
+					"operation": "purpose:measurement",
+					"pack": "fallback",
+					"purpose": "measurement",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["product"]
+				},
+				{
+					"activity": "device-access",
+					"grantBy": "person",
+					"operation": "purpose:necessary",
+					"pack": "fallback",
+					"purpose": "necessary",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["product"]
+				}
+			],
+			"coverage": {
+				"status": "fallback",
+				"territory": null
+			},
+			"duties": {},
+			"hash": "policy:9a95601d9ffad04ed4c162251927fb457fac036b4b0b188a179feb4bc0473a00",
+			"notices": [],
+			"operations": [
+				{
+					"id": "purpose:experience",
+					"purpose": "experience",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				},
+				{
+					"id": "purpose:functionality",
+					"purpose": "functionality",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				},
+				{
+					"id": "purpose:marketing",
+					"purpose": "marketing",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				},
+				{
+					"id": "purpose:measurement",
+					"purpose": "measurement",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				},
+				{
+					"id": "purpose:necessary",
+					"purpose": "necessary",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				}
+			],
+			"presentation": {
+				"block": false,
+				"close": false,
+				"container": {
+					"position": "start",
+					"type": "card"
+				},
+				"edgeStyle": "inset",
+				"preselected": []
+			},
+			"rights": [],
+			"signals": [],
+			"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
+		},
+		"policy:0551da0a6067e4914a74da2ba5cabc882c16e535f576670d6c711cfabc198ffa": {
+			"adapters": [
+				{
+					"kind": "iab-gpp",
+					"version": "1"
+				}
+			],
+			"constraints": [
+				{
+					"activity": "processing",
+					"grantBy": "person",
+					"operation": "purpose:experience",
+					"pack": "eu-opt-in",
+					"purpose": "experience",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["law"]
+				},
+				{
+					"activity": "processing",
+					"grantBy": "person",
+					"operation": "purpose:functionality",
+					"pack": "eu-opt-in",
+					"purpose": "functionality",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["law"]
+				},
+				{
+					"activity": "processing",
+					"grantBy": "person",
+					"operation": "purpose:marketing",
+					"pack": "eu-opt-in",
+					"purpose": "marketing",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["law"]
+				},
+				{
+					"activity": "processing",
+					"grantBy": "person",
+					"operation": "purpose:measurement",
+					"pack": "eu-opt-in",
+					"purpose": "measurement",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["law"]
+				}
+			],
+			"coverage": {
+				"status": "active",
+				"territory": "FR",
+				"entry": {
+					"from": "2026-01-01T00:00:00Z"
+				}
+			},
+			"duties": {
+				"rejectOnFirstLayer": true,
+				"equalProminence": true,
+				"languagesOffer": ["en"],
+				"languageDefault": "en"
+			},
+			"hash": "policy:0551da0a6067e4914a74da2ba5cabc882c16e535f576670d6c711cfabc198ffa",
+			"notices": [],
+			"operations": [
+				{
+					"id": "purpose:experience",
+					"purpose": "experience",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				},
+				{
+					"id": "purpose:functionality",
+					"purpose": "functionality",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				},
+				{
+					"id": "purpose:marketing",
+					"purpose": "marketing",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				},
+				{
+					"id": "purpose:measurement",
+					"purpose": "measurement",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				},
+				{
+					"id": "purpose:necessary",
+					"purpose": "necessary",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				}
+			],
+			"presentation": {
+				"block": false,
+				"close": false,
+				"container": {
+					"position": "start",
+					"type": "card"
+				},
+				"edgeStyle": "inset",
+				"preselected": []
+			},
+			"rights": [],
+			"signals": [],
+			"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
+		},
+		"policy:c8bd16b1c0a8f7bdb166436b3adc9dc6d09a32e526450b1e9a1a319bc946cfaf": {
+			"adapters": [
+				{
+					"kind": "iab-gpp",
+					"version": "1"
+				}
+			],
+			"constraints": [
+				{
+					"activity": "sale",
+					"grantBy": "person",
+					"operation": "purpose:marketing",
+					"pack": "us-ca",
+					"purpose": "marketing",
+					"requirement": "opt-out",
+					"separate": false,
+					"sources": ["law"]
+				},
+				{
+					"activity": "share",
+					"grantBy": "person",
+					"operation": "purpose:marketing",
+					"pack": "us-ca",
+					"purpose": "marketing",
+					"requirement": "opt-out",
+					"separate": false,
+					"sources": ["law"]
+				}
+			],
+			"coverage": {
+				"status": "active",
+				"territory": "US-CA",
+				"entry": {
+					"from": "2026-01-01T00:00:00Z"
+				}
+			},
+			"duties": {
+				"noticeAtCollection": true,
+				"signalStatus": true,
+				"languagesOffer": ["en"],
+				"languageDefault": "en",
+				"gpc": [
+					{
+						"activity": "sale",
+						"handling": "required"
+					},
+					{
+						"activity": "share",
+						"handling": "required"
+					}
+				]
+			},
+			"hash": "policy:c8bd16b1c0a8f7bdb166436b3adc9dc6d09a32e526450b1e9a1a319bc946cfaf",
+			"notices": [
+				{
+					"id": "us-ca:gpc",
+					"operations": [
+						"purpose:experience",
+						"purpose:functionality",
+						"purpose:marketing",
+						"purpose:measurement",
+						"purpose:necessary"
+					],
+					"placement": "persistent-link",
+					"scope": "device",
+					"version": "notice:8eb5cfee796f5b2fd9c7093c3f212479dbd508f6da6a9afddea5ffbdfdae0cfd"
+				},
+				{
+					"id": "us-ca:gpc",
+					"operations": [
+						"purpose:experience",
+						"purpose:functionality",
+						"purpose:marketing",
+						"purpose:measurement",
+						"purpose:necessary"
+					],
+					"placement": "persistent-link",
+					"scope": "known-person",
+					"version": "notice:969824d18fcfaac4f3f78a3fb2ca0d00012891607cc212f88aa3225f7afee4fc"
+				}
+			],
+			"operations": [
+				{
+					"id": "purpose:experience",
+					"purpose": "experience",
+					"service": null,
+					"synthetic": false,
+					"vendor": null,
+					"requires": ["notice-at-collection"]
+				},
+				{
+					"id": "purpose:functionality",
+					"purpose": "functionality",
+					"service": null,
+					"synthetic": false,
+					"vendor": null,
+					"requires": ["notice-at-collection"]
+				},
+				{
+					"id": "purpose:marketing",
+					"purpose": "marketing",
+					"service": null,
+					"synthetic": false,
+					"vendor": null,
+					"requires": ["notice-at-collection", "two-step-lift"]
+				},
+				{
+					"id": "purpose:measurement",
+					"purpose": "measurement",
+					"service": null,
+					"synthetic": false,
+					"vendor": null,
+					"requires": ["notice-at-collection"]
+				},
+				{
+					"id": "purpose:necessary",
+					"purpose": "necessary",
+					"service": null,
+					"synthetic": false,
+					"vendor": null,
+					"requires": ["notice-at-collection"]
+				}
+			],
+			"presentation": {
+				"block": false,
+				"close": true,
+				"container": {
+					"edge": "bottom",
+					"type": "banner"
+				},
+				"edgeStyle": "flush",
+				"preselected": []
+			},
+			"rights": [
+				{
+					"activities": ["sale", "share"],
+					"id": "us-ca:opt-out-sale-share",
+					"pack": "us-ca",
+					"placement": ["persistent-link"],
+					"scope": "both",
+					"targets": [
+						{
+							"activity": "sale",
+							"operation": "purpose:marketing",
+							"purpose": "marketing"
+						},
+						{
+							"activity": "share",
+							"operation": "purpose:marketing",
+							"purpose": "marketing"
+						}
+					],
+					"titles": {
+						"en": "Do Not Sell or Share My Personal Information"
+					},
+					"agentPermissionMayBeRequired": true,
+					"icon": "ca-privacy-options",
+					"twoStepLift": true
+				}
+			],
+			"signals": [
+				{
+					"activity": "sale",
+					"handling": "required",
+					"right": "us-ca:opt-out-sale-share",
+					"signal": "gpc"
+				},
+				{
+					"activity": "share",
+					"handling": "required",
+					"right": "us-ca:opt-out-sale-share",
+					"signal": "gpc"
+				}
+			],
+			"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
+		}
+	},
+	"schema": 3,
+	"table": [
+		[
+			"*fallback",
+			"unknown",
+			"policy:9a95601d9ffad04ed4c162251927fb457fac036b4b0b188a179feb4bc0473a00"
+		],
+		[
+			"FR",
+			"unknown",
+			"policy:0551da0a6067e4914a74da2ba5cabc882c16e535f576670d6c711cfabc198ffa"
+		],
+		[
+			"US-CA",
+			"unknown",
+			"policy:c8bd16b1c0a8f7bdb166436b3adc9dc6d09a32e526450b1e9a1a319bc946cfaf"
+		]
+	],
+	"territories": {
+		"FR": {
+			"parent": "EU"
+		},
+		"US-CA": {
+			"parent": "US"
+		}
+	},
+	"validUntil": null,
+	"wording": {
+		"default": "en",
+		"offer": ["en"],
+		"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
+	}
+}

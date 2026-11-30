@@ -335,6 +335,8 @@ const pressOptions = function pressOptions(
 /** A view this side sent, as an intent names it. */
 interface SentView extends NativeShownView {
 	readonly capture: SessionCapture;
+	/** The capture of `layer` when a kept first layer came from an earlier view. */
+	readonly layerCapture: SessionCapture | null;
 }
 
 /** The first-layer control a banner press names on the view it was made on. */
@@ -350,9 +352,8 @@ const firstLayerControl = (
 
 /**
  * What a native press names as its view: the capture it was made in; its
- * revision alone for a view this side no longer holds; nothing for a first
- * layer kept on screen after the session moved on, which is not the view it
- * captured.
+ * revision alone for a view this side no longer holds; the kept layer's own
+ * capture when a first layer stayed on screen after the session moved on.
  */
 const namedView = function namedView(
 	intent: NativePress,
@@ -364,7 +365,10 @@ const namedView = function namedView(
 	const kept =
 		firstLayerControl(intent, shown) !== undefined &&
 		shown.layer?.hash !== shown.capture.envelope.hash;
-	return kept ? {} : { view: shown.capture };
+	if (kept) {
+		return shown.layerCapture === null ? {} : { view: shown.layerCapture };
+	}
+	return { view: shown.capture };
 };
 
 /** What makes two views one: the capture's fields and the first layer drawn. */
@@ -372,6 +376,7 @@ const viewKey = (capture: SessionCapture, layer: Envelope | null): string =>
 	JSON.stringify([
 		capture.envelope.hash,
 		capture.expected,
+		capture.observed,
 		capture.restrictions,
 		capture.policy,
 		capture.templateSet,
@@ -409,6 +414,7 @@ export const connectNativeScreens = function connectNativeScreens(
 	let show: NativeSessionScreen['show'] = 'first-layer';
 	let closedFor: string | null = null;
 	let held: {
+		readonly capture: SessionCapture;
 		readonly envelope: Envelope;
 		readonly policy: string | null;
 		readonly seq: number;
@@ -427,27 +433,34 @@ export const connectNativeScreens = function connectNativeScreens(
 	 * delivered, until anything is recorded meanwhile; none once Close put
 	 * it away.
 	 */
-	const currentLayer = (): Envelope | null => {
-		const { envelope } = session;
+	const currentLayer = (
+		capture: SessionCapture | null = session.capture()
+	): { envelope: Envelope; capture: SessionCapture } | null => {
 		const policy = session.policy?.hash ?? null;
 		const { seq } = session.state;
 		const live =
-			envelope !== null && envelope.firstLayer !== 'none' ? envelope : null;
-		if (
-			live !== null &&
-			(held?.envelope !== live || held.policy !== policy || held.seq !== seq)
-		) {
-			held = { envelope: live, policy, seq };
+			capture !== null && capture.envelope.firstLayer !== 'none'
+				? { capture, envelope: capture.envelope }
+				: null;
+		if (live !== null) {
+			if (
+				held?.envelope !== live.envelope ||
+				held.policy !== policy ||
+				held.seq !== seq
+			) {
+				held = { ...live, policy, seq };
+			}
 		}
 		const kept =
-			held !== null &&
-			held.envelope.firstLayer === 'notice' &&
+			held?.envelope.firstLayer === 'notice' &&
 			held.policy === policy &&
 			held.seq === seq
-				? held.envelope
+				? held
 				: null;
 		const layer = live ?? kept;
-		return layer !== null && closedFor === layerKey(layer) ? null : layer;
+		return layer !== null && closedFor === layerKey(layer.envelope)
+			? null
+			: layer;
 	};
 
 	/** The person acted on the first layer on screen: put it away. */
@@ -494,7 +507,8 @@ export const connectNativeScreens = function connectNativeScreens(
 			}
 			return;
 		}
-		const layer = currentLayer();
+		const layerEntry = currentLayer(capture);
+		const layer = layerEntry?.envelope ?? null;
 		const key = viewKey(capture, layer);
 		if (key !== lastKey) {
 			lastKey = key;
@@ -502,7 +516,12 @@ export const connectNativeScreens = function connectNativeScreens(
 		}
 		const view = `view-${count}`;
 		views.delete(view);
-		views.set(view, { capture, envelope: capture.envelope, layer });
+		views.set(view, {
+			capture,
+			envelope: capture.envelope,
+			layer,
+			layerCapture: layerEntry?.capture ?? null,
+		});
 		while (views.size > KEPT_VIEWS) {
 			views.delete(views.keys().next().value as string);
 		}
@@ -514,6 +533,12 @@ export const connectNativeScreens = function connectNativeScreens(
 			view,
 		});
 		if (screen === null) {
+			// No envelope to draw. While an age change waits for its policy the
+			// session still has a capture, for the old age: take that screen down,
+			// as the JS banner and dialog hide themselves.
+			if (sent !== null) {
+				void close();
+			}
 			return;
 		}
 		const json = JSON.stringify(screen);
@@ -572,11 +597,8 @@ export const connectNativeScreens = function connectNativeScreens(
 				layerControl?.kind === 'acknowledge' && shown !== undefined
 					? session.acknowledge({
 							source: intent.source,
-							// The notice layer drawn, which stays on screen after the session moved on.
-							view: {
-								...shown.capture,
-								envelope: shown.layer ?? shown.capture.envelope,
-							},
+							// The notice layer drawn, with the capture it was built from.
+							view: shown.layerCapture ?? shown.capture,
 						})
 					: session.press(
 							control,
@@ -619,7 +641,7 @@ export const connectNativeScreens = function connectNativeScreens(
 			session.dismiss(how, { source: 'banner' })
 		);
 		if (result?.ok === true) {
-			actedOn(shown?.layer ?? currentLayer());
+			actedOn(shown?.layer ?? currentLayer()?.envelope ?? null);
 		}
 	};
 

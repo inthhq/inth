@@ -3,8 +3,8 @@
  * (impl/sdk.md §4.4, React Native column).
  *
  * Each reads the session `<InthProvider session>` publishes. Without one, or
- * when the session's `/init` answered contract 1, `useHas` reads the native
- * snapshot as `useConsent` does and the others read nothing.
+ * when an older native binary holds the session on contract 1, `useHas` reads
+ * the native snapshot as `useConsent` does and the others read nothing.
  */
 
 import {
@@ -93,6 +93,12 @@ const draftBound = function draftBound(draft: SessionDraft): ConsentSession {
 	if (session === undefined) {
 		const { session: base } = draft;
 		session = Object.create(base, {
+			canSave: {
+				value: (options: SaveOptions = {}) =>
+					options.draft === undefined
+						? draft.canSave(options)
+						: (base.canSave?.(options) ?? false),
+			},
 			save: {
 				value: (options: SaveOptions = {}) =>
 					options.draft === undefined

@@ -5,8 +5,11 @@
 import type {
 	Activity,
 	Actor,
+	AdapterKind,
 	AgeInput,
 	BannerEdge,
+	ButtonEmphasis,
+	ButtonStyle,
 	CardPosition,
 	Container,
 	DataCategory,
@@ -14,6 +17,7 @@ import type {
 	EdgeStyle,
 	Id,
 	OperationKey,
+	OptionalPurpose,
 	Purpose,
 	Requirement,
 } from './types';
@@ -22,6 +26,13 @@ export const ENGINE_VERSION = '0.0.0+e1';
 
 export const PURPOSES: readonly Purpose[] = [
 	'necessary',
+	'functionality',
+	'experience',
+	'measurement',
+	'marketing',
+];
+
+export const OPTIONAL_PURPOSES: readonly OptionalPurpose[] = [
 	'functionality',
 	'experience',
 	'measurement',
@@ -49,6 +60,18 @@ export const REQUIREMENTS: readonly Requirement[] = [
 
 export const ACTORS: readonly Actor[] = ['person', 'guardian', 'self'];
 
+export const ADAPTER_KINDS: readonly AdapterKind[] = [
+	'google-consent-mode',
+	'iab-gpp',
+	'iab-tcf',
+];
+
+/**
+ * An adapter record's version: a short token (`1`, `2.2`). Stored on events
+ * and state that outlive erasure, so it is never free text.
+ */
+export const ADAPTER_VERSION_PATTERN = /^[A-Za-z0-9._-]{1,32}$/u;
+
 export const DATA_CATEGORIES: readonly DataCategory[] = [
 	'standard',
 	'sensitive',
@@ -73,6 +96,18 @@ export const DRAWER_SIDES: readonly DrawerSide[] = [
 	'end',
 ];
 export const EDGE_STYLES: readonly EdgeStyle[] = ['inset', 'flush'];
+/** Lowercase `#rrggbb` hex colour pattern for policy appearance tokens. */
+export const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/u;
+/** Minimum corner radius in px for policy appearance tokens. */
+export const APPEARANCE_RADIUS_MIN = 0;
+/** Maximum corner radius in px for policy appearance tokens (`9999` means fully round / pill). */
+export const APPEARANCE_RADIUS_MAX = 9999;
+export const BUTTON_STYLES: readonly ButtonStyle[] = [
+	'filled',
+	'outlined',
+	'ghost',
+];
+export const BUTTON_EMPHASES: readonly ButtonEmphasis[] = ['equal', 'accept'];
 
 /**
  * The container when no presentation entry matches the place: a Card in the

@@ -4,7 +4,7 @@
  * Every scenario pairs a location with a policy pack so the demo can show
  * how Inth resolves policies by geography. The same definitions drive:
  *
- * - The client demo in offline mode (`testing({ policyRules })`)
+ * - The client demo in offline mode (`testing({ territory })`)
  */
 
 import { policyRulePresets, recommendedPolicyRules } from '@inth/sdk/engine';

@@ -24,7 +24,6 @@ import {
 import { WIDGET_SHEETS } from '@inth/angular/consent-widget';
 import {
 	closeOptOutConfirmation,
-	isOptOutConfirmationOpen,
 	takeOptOutConfirmationOpener,
 } from '@inth/sdk/surface-actions';
 import {
@@ -38,32 +37,17 @@ import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import styles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
 import type { ClassNameStyle } from '@inth/sdk/ui/theme';
 import {
-	findFocusRestoreEquivalent,
+	formatOptOutRecordedAt,
 	getTextDirection,
+	resolveOptOutConfirmationOpen,
+	resolveOptOutStatusText,
 	resolveStyles,
+	restoreOptOutConfirmationOpener,
 	toStyleAttributeValue,
 } from '@inth/sdk/ui/utils';
 
-const formatRecordedAt = function formatRecordedAt(
-	at: number,
-	language: string
-): string {
-	try {
-		return new Intl.DateTimeFormat(language, {
-			dateStyle: 'medium',
-			timeStyle: 'short',
-		}).format(at);
-	} catch {
-		return new Intl.DateTimeFormat(undefined, {
-			dateStyle: 'medium',
-			timeStyle: 'short',
-		}).format(at);
-	}
-};
-
 /**
- * The opt-out confirmation view body, loaded lazily by `<inth-opt-out-confirmation>`
- * and `<inth-consent-dialog>`.
+ * The opt-out confirmation view body, loaded lazily by `<inth-opt-out-confirmation>`.
  *
  * @internal
  */
@@ -260,33 +244,35 @@ export class OptOutConfirmationPanel {
 	/** @internal */
 	protected readonly controlled = computed(() => this.open() !== undefined);
 	/** @internal */
-	protected readonly isOpen = computed(() => {
-		const explicit = this.open();
-		if (explicit !== undefined) {
-			return explicit;
-		}
-		if (this.embedded() && this.#consent.ɵhasStandaloneOptOutConfirmation()) {
-			return false;
-		}
-		return (
-			this.#consent.optOutConfirmationOpen() &&
-			this.#consent.activeUI() !== 'dialog' &&
-			this.#consent.model() !== 'iab' &&
-			this.#consent.optOutState().honored
-		);
-	});
+	protected readonly isOpen = computed(() =>
+		resolveOptOutConfirmationOpen({
+			activeUI: this.#consent.activeUI(),
+			confirmationOpen: this.#consent.optOutConfirmationOpen(),
+			embedded: this.embedded(),
+			hasStandaloneHost: this.#consent.ɵhasStandaloneOptOutConfirmation(),
+			honored: this.#consent.optOutState().honored,
+			isIab: this.#consent.isIabPolicy(),
+			openProp: this.open(),
+		})
+	);
 
 	/** @internal */
 	protected readonly styles = styles;
 	/** @internal */
 	protected readonly receipt = this.#consent.optOutState;
 	/** @internal */
-	protected readonly language = computed(
-		() => this.#consent.translations()?.language ?? 'en'
-	);
+	protected readonly language = computed(() => {
+		const wording = this.#consent.wording() as { language?: string } | null;
+		return (
+			wording?.language ??
+			this.#consent.overrides().language ??
+			this.#consent.translations()?.language ??
+			'en'
+		);
+	});
 	/** @internal */
 	protected readonly textDirection = computed(() =>
-		getTextDirection(this.#consent.translations()?.language)
+		getTextDirection(this.language())
 	);
 	/** @internal */
 	protected readonly optOutCopy = computed(() =>
@@ -308,7 +294,7 @@ export class OptOutConfirmationPanel {
 			return null;
 		}
 		return {
-			formatted: formatRecordedAt(at, this.language()),
+			formatted: formatOptOutRecordedAt(at, this.language()),
 			iso: new Date(at).toISOString(),
 		};
 	});
@@ -325,9 +311,7 @@ export class OptOutConfirmationPanel {
 	);
 	/** @internal */
 	protected readonly statusText = computed(() =>
-		this.#consent.optOutState().via === 'signal'
-			? this.optOutCopy().statusSignal
-			: this.optOutCopy().statusRequest
+		resolveOptOutStatusText(this.optOutCopy(), this.#consent.optOutState().via)
 	);
 
 	/** @internal */
@@ -469,20 +453,7 @@ export class OptOutConfirmationPanel {
 				return;
 			}
 			clearTimeout(this.#restoreTimer);
-			this.#restoreTimer = setTimeout(() => {
-				const active = document.activeElement;
-				const focusLost =
-					!active ||
-					active === document.body ||
-					active === document.documentElement;
-				if (
-					focusLost &&
-					!isOptOutConfirmationOpen(kernel) &&
-					kernel.getSnapshot().activeUI !== 'dialog'
-				) {
-					findFocusRestoreEquivalent(previous)?.focus({ preventScroll: true });
-				}
-			}, 0);
+			this.#restoreTimer = restoreOptOutConfirmationOpener(kernel, previous);
 		});
 
 		inject(DestroyRef).onDestroy(() => {

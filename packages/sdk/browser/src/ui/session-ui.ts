@@ -1,20 +1,16 @@
 // Promise chains, not async functions, as in `./prompt/prompt.ts`.
 /* oxlint-disable promise/prefer-await-to-then, promise/prefer-await-to-callbacks, promise/prefer-catch */
 /**
- * The contract-2 stock UI (impl/sdk.md §4.2) on the Privacy Choices
- * surfaces: the banner in the container the session's layout resolves
- * (Card, Banner or Drawer) with its choices in place on Customize, the
- * "Your Privacy Choices" dialog, and the links required on every page.
- * The banner and the dialog are drawn with contract 1's parts from the
- * envelope (`envelopePanel`): the rights rows, the category group with
- * its vendor tables, the notice's action, the inline legal links and the
+ * The stock UI on the Privacy Choices surfaces: the banner in the container
+ * the session's layout resolves (Card, Banner or Drawer) with its choices in
+ * place on Customize, the "Your Privacy Choices" dialog, and the links
+ * required on every page. The banner and the dialog are drawn from the
+ * envelope (`envelopePanel`): the rights rows, the category group with its
+ * vendor tables, the notice's action, the inline legal links and the
  * optional Close.
  *
- * The container's class names and stylesheets load with its prompt module
- * (`./parts/load.ts`), the choices' parts with the options module, and the
- * dialog's with the dialog: on a script tag, from `inth.choices.js` and
- * its chunk `inth.choices-dialog.js`, which `inth.session.js` loads as
- * `inth.hosted.js` does, so neither carries any contract-2 code.
+ * On a script tag, `inth.session.js` bundles the session UI and is loaded on
+ * demand by `inth.hosted.js` (or `inth.iab.js`) when a surface needs to render.
  *
  * @packageDocumentation
  */
@@ -31,13 +27,23 @@ import {
 	attachPageBlock,
 	attachScrollFades,
 	attachTopLayerTrap,
+	deepActiveElement,
 } from '@inth/sdk-ui/primitives/surface';
 import type { LiveRegion, ScrollFades } from '@inth/sdk-ui/primitives/surface';
-import { generateThemeCSS } from '@inth/sdk-ui/theme';
-import type { Theme } from '@inth/sdk-ui/theme';
+import * as linksSheet from '@inth/sdk-ui/styles/sheets/links';
+import {
+	generatePolicyAppearanceCSS,
+	generateThemeCSS,
+	mergePolicyAppearanceTheme,
+	withDefaultTokenFallbacks,
+} from '@inth/sdk-ui/theme';
+import type { PolicyAppearance, Theme } from '@inth/sdk-ui/theme';
 import { tabbableElements } from '@inth/sdk-ui/utils';
 import { CONTROL_ATTRIBUTE } from '@inth/sdk-ui/utils/envelope-binding';
-import { createSurfaceController } from '@inth/sdk-ui/utils/envelope-controller';
+import {
+	createSurfaceController,
+	warnIgnoredPresentation,
+} from '@inth/sdk-ui/utils/envelope-controller';
 import type {
 	ControllerSession,
 	SurfaceBanner,
@@ -54,13 +60,18 @@ import type {
 	CarrierId,
 	SurfaceAction,
 } from '@inth/sdk-ui/utils/envelope-surface';
+import { RETURN_TARGETS } from '@inth/sdk-ui/utils/surface-parts';
 
 import type { ConsentBannerOptions } from '../consent-client.model';
 import { dropRejection } from '../drop-rejection';
 import { stylesheet } from '../generated/styles';
 import { classes as surfaceStyles } from '../generated/ui/surface';
 import { createSlotApplier } from './create-slot-applier';
-import { createStyle, createUIRoot } from './create-ui-root';
+import {
+	appendStylesheetLinks,
+	createStyle,
+	createUIRoot,
+} from './create-ui-root';
 import type { PartSheet } from './dialog/options-sheets';
 import { cx, el } from './parts/el';
 import type { PartRef } from './parts/el';
@@ -90,19 +101,21 @@ import type {
 	SessionPanelModule,
 } from './session/session-parts';
 import { buildSessionBanner } from './session/session-prompt';
+import { mergeSessionTheme } from './session/session-theme';
 
 /** The session members the stock surfaces use. */
 export type SurfaceSession = ControllerSession;
 
 /**
- * The banner's options. Its container and edge style are the site's, from
- * the project config the envelope carries; only `blockUntilChoice` is the
- * page's.
+ * The banner's options. Its container, edge style and page blocking are the
+ * site's, from the policy the envelope carries.
  */
-export type SessionBannerOptions = Pick<
-	ConsentBannerOptions,
-	'blockUntilChoice' | 'legalLinks'
-> & {
+export type SessionBannerOptions = Pick<ConsentBannerOptions, 'legalLinks'> & {
+	/**
+	 * @deprecated Ignored: set page blocking with the policy's scroll lock,
+	 * per region or as the site default.
+	 */
+	blockUntilChoice?: ConsentBannerOptions['blockUntilChoice'];
 	/** @deprecated Ignored: the envelope carries the site's container. */
 	container?: ConsentBannerOptions['container'];
 	/** @deprecated Ignored: the envelope carries the site's edge style. */
@@ -118,28 +131,41 @@ interface SessionUIBaseOptions {
 	theme?: Theme;
 	/** Extra CSS for the UI root. */
 	css?: string;
+	/** Stylesheet URLs linked into the UI root after the stock stylesheet. */
+	stylesheetUrls?: string[];
 	/** Add the stock stylesheet. Defaults to `true`; class names stay either way. */
 	styles?: boolean;
 	noStyle?: boolean;
 	nonce?: string;
 	/**
-	 * The banner, or whether it blocks the page (`blockUntilChoice`).
-	 * `false` leaves it to the page; the required links (§4.2) still
-	 * render. Its container is the site's, from the envelope.
+	 * The banner. `false` leaves it to the page; the required links (§4.2) still
+	 * render. Its container, edge style and blocking come from the policy.
 	 */
 	banner?: boolean | SessionBannerOptions;
 	/**
-	 * @deprecated Ignored. Every word comes from the policy pack; the
+	 * @deprecated Ignored. Every word comes from the resolved policy; the
 	 * site's own text goes in the project config's wording.
 	 */
 	text?: Readonly<Record<string, string>>;
 	/**
 	 * The site's legal links' URLs, when `/init` sends none. Their labels
-	 * are the pack's (`link.*`). The banner shows the Privacy and Cookie
+	 * come from the resolved policy (`link.*`). The banner shows the Privacy and Cookie
 	 * Policy in its description (`banner.legalLinks` picks), the dialog
 	 * its regime's one in its footer.
 	 */
 	legalLinks?: LegalLinks;
+	/** Called whenever the active rendered surface changes (`'none' | 'banner' | 'dialog'`). */
+	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void;
+	/** Called when the settings surface is opened, before its dialog chunk finishes loading. @internal */
+	onSettingsOpen?: () => void;
+	/**
+	 * When true, suppresses the ordinary session banner while keeping
+	 * required links and dialog active (used when an IAB surface owns the
+	 * first layer).
+	 *
+	 * @internal
+	 */
+	suppressBanner?: () => boolean;
 }
 
 export type SessionUIOptions = SessionUIBaseOptions &
@@ -156,17 +182,25 @@ export type SessionUIOptions = SessionUIBaseOptions &
 				 * Opens the page's own settings, which must render every
 				 * objection switch (§4.6). The settings link and the banner's
 				 * settings button call it; without it the settings link
-				 * delivers nothing.
+				 * delivers nothing and attempting to open preferences warns once.
 				 */
-				onOpenSettings: () => void;
+				onOpenSettings?: () => void;
 		  }
 	);
 
 export interface SessionUIHandle {
 	host: HTMLElement;
 	controller: SurfaceController;
+	/** Current active surface rendered by this UI (`'none' | 'banner' | 'dialog'`). */
+	getActiveUI: () => 'none' | 'banner' | 'dialog';
 	/** Opens the "Your Privacy Choices" dialog. */
 	openSettings: () => void;
+	/** Closes the "Your Privacy Choices" dialog and drops its draft. */
+	closeSettings: () => void;
+	/** Closes both the dialog and any open banner immediately. */
+	closeSurfaces: () => void;
+	/** Reopens the banner when the envelope owes a first layer; returns whether it opened. */
+	showBanner: () => boolean;
 	destroy: () => void;
 }
 
@@ -201,22 +235,6 @@ const resolveContainer = (container: SessionUIOptions['container']) => {
 		return found;
 	}
 	return container ?? document.body;
-};
-
-/** Where focus goes when the dialog's opener is gone (FOC-03). */
-const RETURN_TARGETS = [
-	'[data-testid="privacy-choices-link"]:not([hidden])',
-	'[data-testid="consent-dialog-trigger"]',
-	`[${CONTROL_ATTRIBUTE}="links:settings"]`,
-];
-
-/** The focused element, inside any shadow root on the way. */
-const deepActiveElement = function deepActiveElement(): Element | null {
-	let active = document.activeElement;
-	while (active?.shadowRoot?.activeElement) {
-		active = active.shadowRoot.activeElement;
-	}
-	return active;
 };
 
 /** A selector for `element` by its test id or control, or `null`. */
@@ -276,10 +294,10 @@ const reportLoadError = (what: string) => (error: unknown) => {
 
 /**
  * Renders the stock banner, the Privacy Choices dialog and the required
- * links from a contract-2 session (impl/sdk.md §4.2). The required links
+ * links from a policies session. The required links
  * (rights, the notice at collection, the signal line and the settings
  * link carrying an objectable notice) mount whatever `banner` and
- * `dialog` say. Contract 1 keeps `mountConsentUI`.
+ * `dialog` say.
  *
  * @example
  * ```ts
@@ -300,55 +318,100 @@ export const mountSessionUI = function mountSessionUI(
 	if (options.text !== undefined) {
 		warnIgnored(
 			'text',
-			"[inth] A contract-2 session takes every word from the policy pack; the `text` you passed is ignored. Put the site's own wording in the project config."
+			"[inth] A policies session takes every word from the resolved policy; the `text` you passed is ignored. Put the site's own wording in the project config."
 		);
 	}
 	const bannerOptions =
 		typeof options.banner === 'object' ? options.banner : {};
-	if (
-		bannerOptions.container !== undefined ||
-		bannerOptions.edgeStyle !== undefined
-	) {
-		warnIgnored(
-			'container',
-			'[inth] A contract-2 session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
-		);
-	}
+	warnIgnoredPresentation({
+		blockUntilChoice: bannerOptions.blockUntilChoice,
+		container: bannerOptions.container,
+		edgeStyle: bannerOptions.edgeStyle,
+	});
 	const legalKeys =
 		bannerOptions.legalLinks === undefined
 			? CARD_LINKS
 			: bannerOptions.legalLinks;
-	// Only `blockUntilChoice` is the page's: the envelope lays the banner out.
 	const controller = createSurfaceController(session, {
-		presentation: { blockUntilChoice: bannerOptions.blockUntilChoice },
 		viewportWidth: window.innerWidth,
 	});
 	const openOwn = ownSettings ? undefined : options.onOpenSettings;
-	if (!(ownSettings || openOwn)) {
-		console.error(
-			'@inth/sdk: mountSessionUI with dialog: false needs onOpenSettings; the settings link delivers nothing without it.'
+	let warnedNoSettings = false;
+	const warnNoSettings = (): void => {
+		if (warnedNoSettings) {
+			return;
+		}
+		warnedNoSettings = true;
+		// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
+		console.warn(
+			'@inth/sdk: `dialog: false` has no `onOpenSettings` handler; preferences cannot be opened.'
 		);
-	}
-	const styleText = [
-		stylesOn ? `${stylesheet}\n${SESSION_CSS}` : '',
-		options.theme ? generateThemeCSS(options.theme) : '',
-		options.css ?? '',
-	]
-		.filter(Boolean)
-		.join('\n');
+	};
+	const buildStyleText = (
+		theme: Theme | undefined,
+		appearance: PolicyAppearance | undefined
+	) =>
+		[
+			stylesOn ? `${stylesheet}\n${SESSION_CSS}` : '',
+			noStyle
+				? ''
+				: generatePolicyAppearanceCSS(appearance, options.colorScheme),
+			theme ? generateThemeCSS(theme) : '',
+			options.css ?? '',
+		]
+			.filter(Boolean)
+			.join('\n');
+	const resolveActiveTheme = (
+		armTheme: Readonly<Record<string, unknown>> | undefined,
+		appearance: PolicyAppearance | undefined
+	): Theme | undefined =>
+		mergePolicyAppearanceTheme(
+			mergeSessionTheme(options.theme, armTheme),
+			appearance
+		);
+	let renderedArmTheme = session.experimentTheme;
+	let renderedAppearance = session.view?.policy.appearance;
+	let activeTheme = resolveActiveTheme(renderedArmTheme, renderedAppearance);
+	const styleText = buildStyleText(activeTheme, renderedAppearance);
 	const ui = createUIRoot(
 		resolveContainer(options.container),
 		{ colorScheme: options.colorScheme, shadow: options.shadow },
 		styleText,
-		options.nonce
+		options.nonce,
+		(created) => {
+			appendStylesheetLinks(created, options.stylesheetUrls, options.nonce);
+		}
 	);
+	let styleEl = ui.style;
 	// The parts contract 1 draws with take the page's `theme.slots` here too.
 	const viewEnv: ViewEnv = {
 		ctx: {
-			client: { theme: options.theme },
-			slot: createSlotApplier(options.theme?.slots),
+			client: { theme: activeTheme },
+			slot: createSlotApplier(activeTheme?.slots),
 		},
 		noStyle,
+	};
+	const syncTheme = function syncTheme(): void {
+		const nextArmTheme = session.experimentTheme;
+		const nextAppearance = session.view?.policy.appearance;
+		if (
+			nextArmTheme === renderedArmTheme &&
+			nextAppearance === renderedAppearance
+		) {
+			return;
+		}
+		renderedArmTheme = nextArmTheme;
+		renderedAppearance = nextAppearance;
+		activeTheme = resolveActiveTheme(renderedArmTheme, renderedAppearance);
+		viewEnv.ctx.client.theme = activeTheme;
+		viewEnv.ctx.slot = createSlotApplier(activeTheme?.slots);
+		const text = buildStyleText(activeTheme, renderedAppearance);
+		if (styleEl) {
+			styleEl.textContent = text;
+		} else if (text) {
+			styleEl = createStyle(text, options.nonce);
+			ui.root.prepend(styleEl);
+		}
 	};
 	const addedSheets = new Set<string>();
 	/** A part's own rules, once each, before the stock sheet's host rules. */
@@ -361,7 +424,10 @@ export const mountSessionUI = function mountSessionUI(
 				continue;
 			}
 			addedSheets.add(sheet.id);
-			const style = createStyle(sheet.css, options.nonce);
+			const style = createStyle(
+				withDefaultTokenFallbacks(sheet.css),
+				options.nonce
+			);
 			style.setAttribute('data-inth-styles', sheet.id);
 			ui.root.insertBefore(
 				style,
@@ -430,7 +496,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		load(
 			`container:${type}`,
-			() => importPresentation(type),
+			() => importPresentation(type, options.nonce),
 			(part) => containers.set(type, part.presentation.classes),
 			'consent banner'
 		);
@@ -441,7 +507,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		load(
 			'choices',
-			importPanel,
+			() => importPanel(options.nonce),
 			(part) => {
 				panelModule = part;
 			},
@@ -454,7 +520,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		load(
 			'dialog',
-			importDialog,
+			() => importDialog(options.nonce),
 			(part) => {
 				dialogModule = part;
 			},
@@ -498,8 +564,12 @@ export const mountSessionUI = function mountSessionUI(
 	let surfaceToken = 0;
 	const phoneLayout = watchPhoneLayout(() => repaint.render());
 
+	const bannerAllowed = () => showBanner && options.suppressBanner?.() !== true;
 	const bannerShown = (state: SurfaceState) =>
-		showBanner && state.banner !== null && state.layout !== null && !dialogOpen;
+		bannerAllowed() &&
+		state.banner !== null &&
+		state.layout !== null &&
+		!dialogOpen;
 
 	const cancelPendingOpen = () => {
 		if (pendingOpen !== null) {
@@ -520,19 +590,28 @@ export const mountSessionUI = function mountSessionUI(
 			repaint.render();
 		},
 		openSettings() {
+			if (session.openPreferences) {
+				dropRejection(Promise.resolve(session.openPreferences()));
+				return;
+			}
 			if (!ownSettings) {
-				openOwn?.();
+				if (openOwn) {
+					openOwn();
+				} else {
+					warnNoSettings();
+				}
 				return;
 			}
 			if (dialogOpen) {
 				return;
 			}
-			opener = deepActiveElement();
+			opener = deepActiveElement(document);
 			openerKey = keyOf(opener);
 			// Opening the dialog sends the banner away (PERM-05).
 			expanded = false;
 			cancelPendingOpen();
 			dialogOpen = true;
+			options.onSettingsOpen?.();
 			controller.settingsOpened();
 			loadDialog();
 			repaint.render();
@@ -567,8 +646,16 @@ export const mountSessionUI = function mountSessionUI(
 			repaint.render();
 		},
 		openSettings() {
+			if (session.openPreferences) {
+				dropRejection(Promise.resolve(session.openPreferences()));
+				return;
+			}
 			if (!ownSettings) {
-				openOwn?.();
+				if (openOwn) {
+					openOwn();
+				} else {
+					warnNoSettings();
+				}
 				return;
 			}
 			const state = controller.getState();
@@ -603,7 +690,7 @@ export const mountSessionUI = function mountSessionUI(
 		now,
 		session,
 		state,
-		theme: options.theme,
+		theme: activeTheme,
 		view: viewEnv,
 	});
 
@@ -690,15 +777,17 @@ export const mountSessionUI = function mountSessionUI(
 			out.push(ownSettings || openOwn ? carrying('settingsLink', link) : link);
 		}
 		for (const right of persistent.rights) {
+			const label = text.persistentLinkLabelOf(right);
 			out.push(
 				rightEntry(env, {
 					className: surfaceStyles.rightLink,
 					control: right,
 					exercised: (right.exercised?.length ?? 0) > 0,
+					label,
 					onClick: () =>
 						now().persistent.actions.pressRight(right.id, dialogHost),
 					testId: `consent-control-${right.id}`,
-					text: text.label(right),
+					text: label?.text ?? '',
 				})
 			);
 		}
@@ -739,6 +828,7 @@ export const mountSessionUI = function mountSessionUI(
 		if (out.length === 0) {
 			return el('div');
 		}
+		addSheets([linksSheet]);
 		return el(
 			'nav',
 			{
@@ -811,7 +901,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		cancelPendingOpen();
 		const started: Hold = {
-			pressed: deepActiveElement(),
+			pressed: deepActiveElement(document),
 			shown: lastShown,
 			timer: setTimeout(() => {
 				if (hold === started) {
@@ -876,9 +966,10 @@ export const mountSessionUI = function mountSessionUI(
 	// oxlint-disable-next-line complexity -- The phase follows contract 1's prompt.
 	const renderBanner = function renderBanner(state: SurfaceState): boolean {
 		const live = state.banner;
+		const allowed = bannerAllowed();
 		if (
 			hold &&
-			(!showBanner ||
+			(!allowed ||
 				dialogOpen ||
 				(live !== null && live.policy !== hold.shown.banner.policy))
 		) {
@@ -886,7 +977,7 @@ export const mountSessionUI = function mountSessionUI(
 			// one the choice was made on: that is another prompt.
 			releaseHold(false);
 		}
-		if (!showBanner || dialogOpen) {
+		if (!allowed || dialogOpen) {
 			bannerPhase = 'hidden';
 		} else if (live && state.layout && !hold) {
 			bannerPhase = 'shown';
@@ -1288,8 +1379,35 @@ export const mountSessionUI = function mountSessionUI(
 
 	let rendering = false;
 	let renderAgain = false;
+	let batching = false;
+	let lastActiveUI: 'none' | 'banner' | 'dialog' | null = null;
+	const activeUIOf = (state: SurfaceState): 'none' | 'banner' | 'dialog' => {
+		if (
+			ownSettings &&
+			dialogOpen &&
+			state.envelope !== null &&
+			dialogEl?.isConnected === true
+		) {
+			return 'dialog';
+		}
+		if (
+			showBanner &&
+			!dialogOpen &&
+			(bannerPhase === 'shown' || bannerPhase === 'leaving') &&
+			bannerEl?.isConnected === true
+		) {
+			return 'banner';
+		}
+		return 'none';
+	};
+	const notifyActiveUI = (next: 'none' | 'banner' | 'dialog'): void => {
+		if (next !== lastActiveUI) {
+			lastActiveUI = next;
+			options.onActiveUIChange?.(next);
+		}
+	};
 	const render = function render(): void {
-		if (destroyed) {
+		if (destroyed || batching) {
 			return;
 		}
 		if (rendering) {
@@ -1297,7 +1415,9 @@ export const mountSessionUI = function mountSessionUI(
 			return;
 		}
 		rendering = true;
+		let renderedUI: 'none' | 'banner' | 'dialog' = 'none';
 		try {
+			syncTheme();
 			const state = controller.getState();
 			views.reset();
 			linksEl = patch(linksEl, renderLinks(state), linksRegion);
@@ -1326,13 +1446,16 @@ export const mountSessionUI = function mountSessionUI(
 			}
 			sync();
 			effects(state, banner, dialog);
+			renderedUI = activeUIOf(state);
 		} finally {
 			rendering = false;
 		}
 		if (renderAgain) {
 			renderAgain = false;
 			render();
+			return;
 		}
+		notifyActiveUI(renderedUI);
 	};
 
 	// Escape closes a rights row's open question first; then it folds the
@@ -1376,9 +1499,60 @@ export const mountSessionUI = function mountSessionUI(
 	const unsubscribe = controller.subscribe(render);
 	render();
 
+	const closeSurfaces = (): void => {
+		if (destroyed) {
+			return;
+		}
+		batching = true;
+		try {
+			dialogOpen = false;
+			sheet = null;
+			bannerPhase = 'hidden';
+			lastShown = null;
+			controller.hideBanner();
+			releaseHold(false);
+			controller.closeSettings(dialogHost);
+		} finally {
+			batching = false;
+		}
+		render();
+	};
+	const showBannerSurface = (): boolean => {
+		if (destroyed) {
+			return false;
+		}
+		if (showBanner) {
+			batching = true;
+			let opened = false;
+			try {
+				opened = controller.showBanner();
+				if (opened) {
+					dialogOpen = false;
+					sheet = null;
+					bannerPhase = 'shown';
+				}
+			} finally {
+				batching = false;
+			}
+			if (opened) {
+				render();
+				return true;
+			}
+		}
+		// No first layer is owed (or banner: false): open settings so sites'
+		// "Manage cookies" links still let the visitor change their choice.
+		dialogHost.openSettings();
+		return false;
+	};
+
 	return {
+		closeSettings: () => controller.closeSettings(dialogHost),
+		closeSurfaces,
 		controller,
 		destroy() {
+			if (destroyed) {
+				return;
+			}
 			destroyed = true;
 			document.removeEventListener('keydown', onKeyDown);
 			unsubscribe();
@@ -1406,8 +1580,13 @@ export const mountSessionUI = function mountSessionUI(
 			controller.dispose();
 			ui.releaseScheme();
 			ui.host.remove();
+			bannerEl = null;
+			dialogEl = null;
+			notifyActiveUI('none');
 		},
+		getActiveUI: () => (destroyed ? 'none' : activeUIOf(controller.getState())),
 		host: ui.host,
 		openSettings: () => dialogHost.openSettings(),
+		showBanner: showBannerSurface,
 	};
 };

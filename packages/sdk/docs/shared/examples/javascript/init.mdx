@@ -6,6 +6,7 @@ import { init, manifest } from '@inth/sdk';
 
 init({
 	mode: manifest(),
+	projectUrl: import.meta.env.VITE_INTH_PROJECT_URL,
 	scripts: [
 		posthog({
 			id: 'phc_your_project_key',

@@ -17,13 +17,6 @@ import type {
 } from '@inth/sdk-schema/types';
 
 import type { KernelUser, VendorChoice } from '../consent-kernel.model';
-import {
-	isNonEmptyString,
-	isOptionalConsentCategory,
-	isPlainRecord,
-	ownKeys,
-	ownValue,
-} from '../consent-record/consent-record-validation.model';
 import { isChoiceBasisCompatible } from '../consent-record/evaluate';
 import { unionOptOutCategories } from '../consent-record/opt-out-rules.model';
 import { OPTIONAL_CONSENT_CATEGORIES } from '../consent-record/types';
@@ -35,6 +28,13 @@ import type {
 	OptionalConsentCategory,
 } from '../consent-record/types';
 import { isValidVendorId } from '../libs/vendors';
+import {
+	isNonEmptyString,
+	isOptionalConsentCategory,
+	isPlainRecord,
+	ownKeys,
+	ownValue,
+} from '../session/legacy-read/record-validation.model';
 
 /** Largest epoch millisecond value `Date` can represent. */
 const MAX_DATE_MS = 8_640_000_000_000_000;

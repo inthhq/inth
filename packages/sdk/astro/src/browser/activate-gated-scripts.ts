@@ -1,74 +1,34 @@
 /**
  * Consent gating for scripts already present in the HTML.
  *
- * Astro renders a lot of third-party embeds inline, and the core script
- * loader only knows about scripts declared in configuration. This scanner
- * covers the other half: mark a tag as inert and label it, and it runs the
- * moment consent allows it.
- *
- * ```astro
- * <script data-inth-category="measurement" is:inline type="text/plain">
- *   console.log('only with measurement consent');
- * </script>
- * ```
- *
- * `is:inline` matters: without it Astro hoists the tag into a bundled
- * module and runs it regardless of consent.
- *
- * `data-inth-category` accepts one category name. The tag is left alone
- * until consent is granted, then replaced by a live `<script>` in the same
- * position. Add `data-inth-vendor` with a vendor id to also wait until the
- * visitor has not turned that vendor off. Revoking consent does not un-run a script that already
- * executed, so the element is marked and skipped instead.
- *
- * Under a contract-2 policy a tag names `data-inth-service` (and
- * optionally `data-inth-operation`) or `data-inth-purpose`, with the two
- * attributes above as aliases, and runs when that operation's gate opens.
- * A tag whose service the policy does not name, or whose purpose its
- * service does not serve, never runs.
+ * Mark an inline script tag as inert (`type="text/plain"`) and label it with
+ * `data-inth-service` (and optionally `data-inth-operation`),
+ * `data-inth-purpose`, or the legacy `data-inth-category` / `data-inth-vendor`
+ * attributes. It runs as soon as the policies session opens its gate.
  *
  * Under a nonce-based Content Security Policy, put the page's nonce on the
- * tag (`nonce={Astro.locals.inth.nonce}`). Activation creates a new
- * script, which a policy with `'strict-dynamic'` runs without checking a
- * nonce, so a tag injected into the page would otherwise run once its
- * category is granted. With a page nonce, tags without it are skipped.
+ * tag (`nonce={Astro.locals.inth.nonce}`). With a page nonce, tags without it
+ * are skipped and marked `untrusted`.
  */
 
-import { allConsentNames, has, isVendorDenied } from '@inth/sdk/engine';
-import type { AllConsentNames, ConsentSnapshot } from '@inth/sdk/engine';
+import type { ConsentSnapshot } from '@inth/sdk/engine';
 import {
 	isTagAllowedUnderPolicy,
 	SCRIPT_TAG_GATE_ATTRIBUTES,
 } from '@inth/sdk/surface-actions/plain-scripts';
 
-/** Attribute that marks a script for consent gating. */
+/** Legacy category attribute alias for `data-inth-purpose`. */
 export const CATEGORY_ATTRIBUTE = 'data-inth-category';
 
-/**
- * Attribute naming the vendor a gated script belongs to. The script runs
- * once its category is allowed and the visitor has not turned the vendor
- * off. Only read alongside {@link CATEGORY_ATTRIBUTE}.
- */
+/** Legacy vendor attribute alias for `data-inth-service`. */
 export const VENDOR_ATTRIBUTE = 'data-inth-vendor';
 
 /**
- * Set once a gated script has been activated (`true`), rejected for an
- * unknown category (`invalid`), or refused for lacking the page nonce
- * (`untrusted`).
+ * Set once a gated script has been activated (`true`) or refused for lacking
+ * the page nonce (`untrusted`).
  */
 export const ACTIVATED_ATTRIBUTE = 'data-inth-activated';
 
-/**
- * Whether an inert tag is the page's own under its nonce.
- *
- * Without a page nonce every tag qualifies, as before. With one, only tags
- * carrying it do. The property is compared because browsers hide a
- * connected element's nonce attribute. A refused tag is marked, so it is
- * reported once and never retried.
- *
- * @param element - The inert tag.
- * @param nonce - The page's CSP nonce.
- */
 const isTrusted = function isTrusted(
 	element: HTMLScriptElement,
 	nonce: string | undefined
@@ -76,9 +36,8 @@ const isTrusted = function isTrusted(
 	if (!nonce || element.nonce === nonce) {
 		return true;
 	}
-	// biome-ignore lint/suspicious/noConsole: security diagnostic for the page author.
 	console.warn(
-		`@inth/astro: skipped a ${CATEGORY_ATTRIBUTE} script without the page's CSP nonce. Add nonce={Astro.locals.inth.nonce} to your own gated tags.`,
+		`@inth/astro: skipped a gated script without the page's CSP nonce. Add nonce={Astro.locals.inth.nonce} to your own gated tags.`,
 		element
 	);
 	element.setAttribute(ACTIVATED_ATTRIBUTE, 'untrusted');
@@ -106,9 +65,6 @@ const activate = function activate(
 			replacement.setAttribute(name, value);
 		}
 	}
-	// Through the property: browsers hide a checked nonce attribute's value,
-	// so copying the attribute would hand the replacement an empty nonce.
-	// Under a page nonce the tag already carries that same nonce.
 	const nonce = pageNonce ?? (element.nonce || element.getAttribute('nonce'));
 	if (nonce) {
 		replacement.nonce = nonce;
@@ -130,15 +86,16 @@ const activate = function activate(
 	element.remove();
 };
 
+const GATE_SELECTOR = SCRIPT_TAG_GATE_ATTRIBUTES.map(
+	(name) => `script[${name}]:not([${ACTIVATED_ATTRIBUTE}])`
+).join(', ');
+
 /**
- * Activate every gated script the current consent state allows.
+ * Activate every gated script the current session gates allow.
  *
  * Safe to call repeatedly — activated scripts are stamped and skipped, so
- * re-running it after a ClientRouter navigation only picks up new tags.
+ * re-running after a ClientRouter navigation only picks up new tags.
  *
- * @param root - Where to scan. Defaults to the whole document.
- * @param nonce - The page's CSP nonce. When set, only tags carrying it are
- * activated; the others are marked `untrusted` and skipped.
  * @returns The number of scripts activated by this pass.
  */
 export const activateGatedScripts = function activateGatedScripts(
@@ -146,57 +103,18 @@ export const activateGatedScripts = function activateGatedScripts(
 	root: ParentNode = document,
 	nonce?: string
 ): number {
-	// Contract 2 also reads `data-inth-service`, `data-inth-operation` and
-	// `data-inth-purpose`, and the tag's gate decides alone (impl/sdk.md §3.9).
-	const contractTwo = snapshot.contract === 2;
-	const selector = (
-		contractTwo ? SCRIPT_TAG_GATE_ATTRIBUTES : [CATEGORY_ATTRIBUTE]
-	)
-		.map((name) => `script[${name}]:not([${ACTIVATED_ATTRIBUTE}])`)
-		.join(', ');
 	const elements = Array.from(
-		root.querySelectorAll<HTMLScriptElement>(selector)
+		root.querySelectorAll<HTMLScriptElement>(GATE_SELECTOR)
 	);
 	let activated = 0;
 	for (const element of elements) {
 		if (!isTrusted(element, nonce)) {
 			continue;
 		}
-		if (contractTwo) {
-			if (isTagAllowedUnderPolicy(element, snapshot, '@inth/astro')) {
-				activate(element, nonce);
-				activated += 1;
-			}
-			continue;
+		if (isTagAllowedUnderPolicy(element, snapshot, '@inth/astro')) {
+			activate(element, nonce);
+			activated += 1;
 		}
-		const category = element.getAttribute(CATEGORY_ATTRIBUTE);
-		if (!category) {
-			continue;
-		}
-		if (!allConsentNames.includes(category as AllConsentNames)) {
-			// A typo here would otherwise silently keep the script inert
-			// forever, which reads as "the integration is broken".
-			// biome-ignore lint/suspicious/noConsole: authoring-time diagnostic.
-			console.warn(
-				`@inth/astro: unknown ${CATEGORY_ATTRIBUTE} "${category}". Expected one of ${allConsentNames.join(', ')}.`
-			);
-			element.setAttribute(ACTIVATED_ATTRIBUTE, 'invalid');
-			continue;
-		}
-		const vendor = element.getAttribute(VENDOR_ATTRIBUTE);
-		// Vendor denials are inert under an IAB policy, as at every other gate.
-		const vendorOff =
-			Boolean(vendor) &&
-			snapshot.model !== 'iab' &&
-			isVendorDenied(snapshot, vendor as string);
-		const allowed =
-			!vendorOff &&
-			has(category as AllConsentNames, snapshot.effectivePermissions);
-		if (!allowed) {
-			continue;
-		}
-		activate(element, nonce);
-		activated += 1;
 	}
 	return activated;
 };

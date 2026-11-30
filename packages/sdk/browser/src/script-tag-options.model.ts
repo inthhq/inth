@@ -7,15 +7,43 @@ import type {
 } from '@inth/sdk-core';
 
 import type {
-	ScriptTagClientOptions,
+	ConsentContractName,
 	ConsentDialogOptions,
 	ConsentModeName,
 	ConsentUIOptions,
+	ScriptTagClientOptions,
 } from './consent-client.model';
 
 /** Attribute that turns auto-init off so the page calls `inth.init()`. */
 export const MANUAL_ATTRIBUTE = 'data-manual';
 
+const CONTRACTS: ReadonlySet<string> = new Set<ConsentContractName>([
+	'policies',
+]);
+const WARNED_CONTRACT = Symbol.for('@inth/sdk/warned-contract');
+/** Marks `ui.dialog.legalLinks` copied from script-tag `data-*-url` attributes. @internal */
+export const SCRIPT_DIALOG_LEGAL_LINKS = Symbol.for(
+	'@inth/sdk/script-tag-dialog-legal-links'
+);
+/** Marks `ui.dialog.hideBranding` copied from `data-hide-branding`. @internal */
+export const SCRIPT_DIALOG_HIDE_BRANDING = Symbol.for(
+	'@inth/sdk/script-tag-dialog-hide-branding'
+);
+const markNonEnumerable = (
+	target: Element | ConsentDialogOptions,
+	key: symbol
+): void => {
+	Object.defineProperty(target, key, {
+		configurable: true,
+		enumerable: false,
+		value: true,
+	});
+};
+const hasMarker = (
+	target: Element | ConsentDialogOptions | undefined,
+	key: symbol
+): boolean =>
+	target !== undefined && (target as Record<symbol, unknown>)[key] === true;
 const MODES: ReadonlySet<string> = new Set<ConsentModeName>([
 	'hosted',
 	'manifest',
@@ -107,18 +135,12 @@ export const readNonce = function readNonce(
  * ```html
  * <script src="https://cdn.jsdelivr.net/npm/@inth/sdk/lib/browser/dist/inth.js"
  *   data-project-url="https://your-project.inth.app"
- *   data-categories="measurement,marketing"
  *   data-color-scheme="dark"
  *   data-privacy-policy-url="/privacy"
  *   defer></script>
  * ```
- *
- * A `nonce` on the tag (or `data-nonce`) becomes the `nonce` option, so the
- * UI's `<style>` element passes a nonce-based CSP.
- *
- * @param element - The script element, or `null` outside a classic script.
  */
-// oxlint-disable-next-line complexity -- One attribute per branch; a table would hide the shape.
+// oxlint-disable-next-line complexity -- One attribute per branch.
 export const readScriptOptions = function readScriptOptions(
 	element: Element | null
 ): ScriptTagClientOptions {
@@ -136,9 +158,17 @@ export const readScriptOptions = function readScriptOptions(
 	if (mode && MODES.has(mode)) {
 		options.mode = mode as ConsentModeName;
 	}
-	const manifestUrl = element.getAttribute('data-manifest-url');
-	if (manifestUrl) {
-		options.manifestUrl = manifestUrl;
+	const contract = element.getAttribute('data-contract');
+	if (contract !== null) {
+		if (CONTRACTS.has(contract)) {
+			options.contract = contract as ConsentContractName;
+		} else if (!hasMarker(element, WARNED_CONTRACT)) {
+			markNonEnumerable(element, WARNED_CONTRACT);
+			// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
+			console.warn(
+				`@inth/sdk: unknown data-contract=${JSON.stringify(contract)}; expected "policies". Running the policies session.`
+			);
+		}
 	}
 	const categories = readList(element.getAttribute('data-categories'));
 	if (categories) {
@@ -175,7 +205,6 @@ export const readScriptOptions = function readScriptOptions(
 	}
 	const scheme = element.getAttribute('data-color-scheme');
 	if (scheme === 'none') {
-		// An attribute cannot hold `null`; `none` is Astro's spelling of it.
 		ui.colorScheme = null;
 	} else if (scheme && SCHEMES.has(scheme)) {
 		ui.colorScheme = scheme as ConsentUIOptions['colorScheme'];
@@ -194,7 +223,13 @@ export const readScriptOptions = function readScriptOptions(
 	}
 	if (Object.keys(surfaceOptions).length > 0) {
 		ui.banner = { ...surfaceOptions };
-		ui.dialog = { ...surfaceOptions };
+		if (surfaceOptions.hideBranding !== undefined) {
+			const dialog: ConsentDialogOptions = {
+				hideBranding: surfaceOptions.hideBranding,
+			};
+			markNonEnumerable(dialog, SCRIPT_DIALOG_HIDE_BRANDING);
+			ui.dialog = dialog;
+		}
 	}
 	if (Object.keys(ui).length > 0) {
 		options.ui = ui;
@@ -217,7 +252,20 @@ const mergeUI = function mergeUI(
 		merged.banner = { ...base.banner, ...override.banner };
 	}
 	if (typeof base.dialog === 'object' && typeof override.dialog === 'object') {
-		merged.dialog = { ...base.dialog, ...override.dialog };
+		const dialog: ConsentDialogOptions = { ...base.dialog, ...override.dialog };
+		if (
+			override.dialog.legalLinks === undefined &&
+			hasMarker(base.dialog, SCRIPT_DIALOG_LEGAL_LINKS)
+		) {
+			markNonEnumerable(dialog, SCRIPT_DIALOG_LEGAL_LINKS);
+		}
+		if (
+			override.dialog.hideBranding === undefined &&
+			hasMarker(base.dialog, SCRIPT_DIALOG_HIDE_BRANDING)
+		) {
+			markNonEnumerable(dialog, SCRIPT_DIALOG_HIDE_BRANDING);
+		}
+		merged.dialog = dialog;
 	}
 	return merged;
 };
@@ -239,15 +287,6 @@ const mergePresentation = function mergePresentation(
 	return merged;
 };
 
-/**
- * Layer one options object over another. `ui`, `presentation` and their
- * nested surface option objects merge, so a queued `config` can change the
- * branding without discarding the script tag's legal links or opt-out link
- * variant. Booleans replace the corresponding UI or surface configuration.
- *
- * @param base - The options underneath.
- * @param override - The options on top.
- */
 export const mergeClientOptions = function mergeClientOptions(
 	base: ScriptTagClientOptions,
 	override: ScriptTagClientOptions
@@ -267,13 +306,6 @@ export const mergeClientOptions = function mergeClientOptions(
 	return merged;
 };
 
-/**
- * Resolve the page's options: the script tag's attributes first, then each
- * queued `config` call on top, in order.
- *
- * @param configs - Options queued as `['config', options]` before load.
- * @returns Options and whether the page asked to init itself.
- */
 export const readPageOptions = function readPageOptions(
 	script: Element | null,
 	configs: ScriptTagClientOptions[] = []

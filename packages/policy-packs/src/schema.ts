@@ -18,6 +18,7 @@ import { compareInstants, isPeriod } from './period';
 import type {
 	Activity,
 	Attestation,
+	HexColor,
 	Pack,
 	ProjectConfig,
 	Release,
@@ -26,12 +27,20 @@ import type {
 import {
 	ACTIVITIES,
 	ACTORS,
+	ADAPTER_KINDS,
+	ADAPTER_VERSION_PATTERN,
+	APPEARANCE_RADIUS_MAX,
+	APPEARANCE_RADIUS_MIN,
 	BANNER_EDGES,
+	BUTTON_EMPHASES,
+	BUTTON_STYLES,
 	CARD_POSITIONS,
 	DATA_CATEGORIES,
 	DRAWER_SIDES,
 	EDGE_STYLES,
+	HEX_COLOR_PATTERN,
 	ID_PATTERN,
+	OPTIONAL_PURPOSES,
 	PURPOSES,
 	REQUIREMENTS,
 } from './vocabulary';
@@ -128,6 +137,7 @@ export const IntervalSchema = v.pipe(
 );
 
 export const PurposeSchema = v.picklist(PURPOSES);
+export const OptionalPurposeSchema = v.picklist(OPTIONAL_PURPOSES);
 export const ActivitySchema = v.picklist(ACTIVITIES);
 export const RequirementSchema = v.picklist(REQUIREMENTS);
 export const DataCategorySchema = v.picklist(DATA_CATEGORIES);
@@ -322,6 +332,7 @@ export const DutiesSchema = strictObject({
 	recordFieldsForbidden: v.optional(
 		v.array(v.picklist(['ipAddress', 'userAgent']))
 	),
+	recordLanguage: v.optional(v.picklist(['required', 'optional'])),
 	recordRetentionMax: v.optional(PeriodSchema),
 	recordRetentionMin: v.optional(PeriodSchema),
 	refusalMin: v.optional(PeriodSchema),
@@ -379,6 +390,7 @@ export const CoverageEntrySchema = strictObject({
 	effective: IntervalSchema,
 	packs: v.array(IdSchema),
 	partial: v.optional(v.literal(true)),
+	projectOwned: v.optional(v.literal(true)),
 });
 
 export const ReleaseSchema = strictObject({
@@ -478,6 +490,38 @@ export const ContainerSchema = v.variant('type', [
 	strictObject({ side: v.picklist(DRAWER_SIDES), type: v.literal('drawer') }),
 ]);
 
+/** Lowercase `#rrggbb` hex colour. */
+export const HexColorSchema = v.pipe(
+	v.string(),
+	v.regex(HEX_COLOR_PATTERN, 'Expected a lowercase #rrggbb hex colour')
+) as v.GenericSchema<string, HexColor>;
+
+/** Complete colour palette for one colour scheme. */
+export const PaletteSchema = strictObject({
+	border: HexColorSchema,
+	button: HexColorSchema,
+	surface: HexColorSchema,
+	text: HexColorSchema,
+	textMuted: HexColorSchema,
+});
+
+const AppearanceRadiusSchema = v.pipe(
+	v.number(),
+	v.integer(),
+	v.minValue(APPEARANCE_RADIUS_MIN),
+	v.maxValue(APPEARANCE_RADIUS_MAX)
+);
+
+/** Fallback visual tokens for a place; every field is optional. */
+export const AppearanceSchema = strictObject({
+	buttonRadius: v.optional(AppearanceRadiusSchema),
+	buttonStyle: v.optional(v.picklist(BUTTON_STYLES)),
+	dark: v.optional(PaletteSchema),
+	emphasis: v.optional(v.picklist(BUTTON_EMPHASES)),
+	light: v.optional(PaletteSchema),
+	radius: v.optional(AppearanceRadiusSchema),
+});
+
 export const TightenSchema = strictObject({
 	activity: v.optional(ActivitySchema),
 	disableExceptions: v.optional(v.array(IdSchema)),
@@ -488,10 +532,25 @@ export const TightenSchema = strictObject({
 	where,
 });
 
-export const AdapterConfigSchema = strictObject({
-	kind: v.picklist(['google-consent-mode', 'iab-gpp', 'iab-tcf']),
-	options: v.optional(record(v.string(), v.unknown())),
-	version: v.string(),
+export const AdapterConfigSchema = v.pipe(
+	strictObject({
+		disabled: v.optional(v.literal(true)),
+		kind: v.picklist(ADAPTER_KINDS),
+		options: v.optional(record(v.string(), v.unknown())),
+		version: v.string(),
+		where: v.optional(where),
+	}),
+	v.check(
+		(a) => a.disabled !== true || a.options === undefined,
+		'A disabled adapter entry carries no options'
+	)
+);
+
+const WordingMapSchema = record(Bcp47Schema, record(v.string(), v.string()));
+
+export const WordingEntrySchema = strictObject({
+	where: v.optional(where),
+	wording: WordingMapSchema,
 });
 
 export const ProjectConfigSchema = strictObject({
@@ -522,9 +581,20 @@ export const ProjectConfigSchema = strictObject({
 	presentation: v.optional(
 		v.array(
 			strictObject({
+				appearance: v.optional(AppearanceSchema),
+				block: v.optional(v.boolean()),
 				close: v.optional(v.boolean()),
 				container: ContainerSchema,
 				edgeStyle: v.optional(v.picklist(EDGE_STYLES)),
+				preselected: v.optional(
+					v.pipe(
+						v.array(OptionalPurposeSchema),
+						v.check(
+							(list) => new Set(list).size === list.length,
+							'preselected must not contain duplicates'
+						)
+					)
+				),
 				where: v.optional(where),
 			})
 		)
@@ -538,7 +608,8 @@ export const ProjectConfigSchema = strictObject({
 	services: v.array(ServiceSchema),
 	tighten: v.array(TightenSchema),
 	vendors: v.optional(v.array(VendorSchema)),
-	wording: v.optional(record(Bcp47Schema, record(v.string(), v.string()))),
+	wording: v.optional(WordingMapSchema),
+	wordingOverrides: v.optional(v.array(WordingEntrySchema)),
 });
 
 // ---------------------------------------------------------------------------
@@ -591,11 +662,14 @@ export const DecisionsSchema = v.array(
 	})
 );
 
-const AdapterRecordSchema = strictObject({
-	kind: v.string(),
-	nativeInput: v.nullable(HashSchema),
-	output: HashSchema,
-	version: v.string(),
+export const AdapterRecordSchema = strictObject({
+	kind: v.picklist(ADAPTER_KINDS),
+	nativeInput: v.nullable(v.string()),
+	output: v.string(),
+	version: v.pipe(
+		v.string(),
+		v.regex(ADAPTER_VERSION_PATTERN, 'Expected a short version token')
+	),
 });
 
 const eventBase = {
@@ -703,114 +777,10 @@ export const ConsentEventSchema = v.union([
 	),
 ]);
 
-/** The wording block an interactive command carries (api.md §4.1). */
-export const CommandWordingSchema = strictObject({
-	codeLabels: v.array(
-		strictObject({
-			nfc: v.optional(v.literal(false)),
-			slot: v.string(),
-			source: v.literal('code'),
-			text: v.nullable(v.string()),
-		})
-	),
-	language: Bcp47Schema,
-	slots: v.array(v.string()),
-	templateSet: HashSchema,
-	variables: record(
-		v.string(),
-		v.variant('kind', [
-			strictObject({ kind: v.literal('text'), value: v.string() }),
-			strictObject({
-				kind: v.literal('count'),
-				plural: v.picklist(['zero', 'one', 'two', 'few', 'many', 'other']),
-				value: v.number(),
-			}),
-			strictObject({
-				formatted: v.string(),
-				kind: v.literal('date'),
-				value: InstantSchema,
-			}),
-		])
-	),
-});
-
-/**
- * One command as the client sends it (api.md §4.1). A `notice.acknowledged`
- * command, and only it, names the notice version it acknowledges (§5).
- */
-export const CommandSchema = v.pipe(
-	strictObject({
-		action: ActionSchema,
-		actor: strictObject({
-			authorization: v.optional(AuthorizationSchema),
-			confirmedBy: v.optional(v.picklist(['subject', 'guardian'])),
-			preparedBy: v.optional(v.literal('agent')),
-			type: ActorTypeSchema,
-		}),
-		adapters: v.optional(v.array(AdapterRecordSchema)),
-		bindings: v.optional(bindings),
-		control: v.optional(v.string()),
-		decisions: v.optional(DecisionsSchema),
-		envelope: v.optional(HashSchema),
-		expectedRevision: RevisionSchema,
-		idempotencyKey: v.string(),
-		kind: v.picklist([
-			'consent.saved',
-			'notice.acknowledged',
-			'prompt.dismissed',
-			'opt_out.recorded',
-			'opt_out.lifted',
-			'signal.applied',
-		]),
-		notice: v.optional(NoticeVersionSchema),
-		occurredAt: InstantSchema,
-		requestId: v.string(),
-		right: v.optional(IdSchema),
-		scope: ScopeSchema,
-		signal: v.optional(v.literal('gpc')),
-		source: v.optional(
-			v.picklist([
-				'banner',
-				'dialog',
-				'widget',
-				'custom-ui',
-				'agent-tool',
-				'api',
-				'migration',
-				'signal',
-			])
-		),
-		step: v.optional(v.picklist([1, 2])),
-		target: CommandTargetSchema,
-		viewRevision: v.optional(RevisionSchema),
-		wording: v.optional(CommandWordingSchema),
-	}),
-	v.check(
-		(command) =>
-			(command.kind === 'notice.acknowledged') ===
-			(command.notice !== undefined),
-		'notice.acknowledged names its notice version; no other command does'
-	)
-);
-
-/** The `POST /v1/consent/commands` body (§10.14). */
-export const CommandBatchSchema = strictObject({
-	commands: v.array(CommandSchema),
-	contextToken: v.nullable(v.string()),
-	envelopeBody: v.optional(v.unknown()),
-	identityToken: v.optional(v.string()),
-	observedSignals: v.array(v.literal('gpc')),
-	property: v.nullable(v.string()),
-	sdk: v.string(),
-	subjectId: v.string(),
-});
-
 // ---------------------------------------------------------------------------
 // Parse helpers
 
 export type ConsentEvent = v.InferOutput<typeof ConsentEventSchema>;
-export type WireCommand = v.InferOutput<typeof CommandSchema>;
-export type CommandBatch = v.InferOutput<typeof CommandBatchSchema>;
 
 export const parsePack = (input: unknown): Pack => v.parse(PackSchema, input);
 export const parseRelease = (input: unknown): Release =>

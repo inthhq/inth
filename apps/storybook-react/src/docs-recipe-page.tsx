@@ -1,7 +1,23 @@
-import { ConsentDialogLink } from '@inth/react';
+import { useHeadlessConsentUI } from '@inth/react/headless';
 
 import '../../docs-recipe-page.css';
 import type { ReactNode } from 'react';
+
+/**
+ * The site's own footer button. It reopens the banner with its settings;
+ * the stock Privacy Choices link reads the pack's own label instead.
+ */
+const PrivacySettingsButton = () => {
+	const { openDialog } = useHeadlessConsentUI();
+	return (
+		<button
+			type="button"
+			onClick={openDialog}
+		>
+			Privacy settings
+		</button>
+	);
+};
 
 /**
  * A plain site page the design recipes render over, so screenshots show the
@@ -40,7 +56,7 @@ export const RecipePage = ({ children }: { children?: ReactNode }) => (
 		</main>
 		<footer>
 			<span>© Northwind Coffee</span>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacySettingsButton />
 		</footer>
 		{children}
 	</div>

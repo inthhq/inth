@@ -8,31 +8,33 @@ import type {
 import type * as CoreTypes from '@inth/sdk/engine';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
-import { Suspense, createContext, useContext, useRef, useState } from 'react';
+import { showConsentSurface } from '@inth/sdk/surface-actions';
+import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
+import {
+	Suspense,
+	createContext,
+	useContext,
+	useEffect,
+	useState,
+} from 'react';
 import type { ComponentType, FC, ReactNode } from 'react';
 
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
+import { StreamedConsentSurface } from '~/components/shared/streamed-consent-surface';
 import { useSessionSurface } from '~/context/session-surface-context';
-import { ignoreHostText } from '~/context/session-text';
 import { useActiveUI, useResolvedPresentation } from '~/hooks';
-import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useComponentConfig } from '~/hooks/use-component-config';
 import { useIABPolicyGuard } from '~/hooks/use-iab-policy-guard';
-import { useOptInConfirmationHost } from '~/hooks/use-opt-out';
+import {
+	useHasOptOutConfirmationHost,
+	useOptOutConfirmationOpen,
+} from '~/hooks/use-opt-out';
+import { useKernel } from '~/use-kernel';
 import { createDeferredModule } from '~/utils/create-deferred-module';
 
-import { StreamedConsentSurface } from '../shared/streamed-consent-surface';
 import { ErrorBoundary } from './error-boundary';
 import type { PromptSurfaceOptions } from './prompt-surface';
-
-const LazyOptInConfirmation = createDeferredModule(() =>
-	importChunk(
-		() => import('~/components/opt-in-confirmation'),
-		(module) =>
-			typeof module.OptInConfirmation === 'function' ? module : undefined
-	)
-).component((module) => module.OptInConfirmation);
 
 /** Loads of a container's chunk in the browser before its failure stays. */
 const CONTAINER_LOADS = 3;
@@ -348,65 +350,38 @@ export interface ConsentBannerProps {
 	uiSource?: string;
 
 	/**
-	 * A Card, Banner or Drawer, and where it sits. Overrides
-	 * `presentation.prompt.container` and the policy's `surface.container`.
-	 * Positions are logical: `start` and `end` follow the writing direction.
-	 * @remarks Ignored under a contract-2 session: the project config's
-	 * presentation chooses the container, through the envelope.
+	 * Show the first layer when the policy owes a choice. Set `false` when
+	 * your own headless prompt asks first: the banner then shows only when a
+	 * link, the trigger, a ConsentGate or `openDialog()` reopens it.
+	 * @default true
+	 */
+	showPrompt?: boolean;
+
+	/**
+	 * A Card, Banner or Drawer, and where it sits.
+	 * @deprecated Ignored on the policies session: the policy supplies the
+	 * container.
 	 * @default { type: 'card', position: 'start' }
 	 */
 	container?: ConsentContainer;
 
 	/**
 	 * `inset` floats a Banner or Drawer off the viewport edges; `flush`
-	 * pins it to them. A Card is always inset. Overrides
-	 * `presentation.prompt.edgeStyle`.
-	 * @remarks Ignored under a contract-2 session, like `container`.
+	 * pins it to them. A Card is always inset.
+	 * @deprecated Ignored on the policies session: the policy supplies the
+	 * edge style.
 	 * @default 'inset'
 	 */
 	edgeStyle?: ConsentEdgeStyle;
 
 	/**
 	 * Block the page until the visitor makes a choice: backdrop, scroll lock,
-	 * focus trap and no outside dismissal. Overrides
-	 * `presentation.prompt.blockUntilChoice`.
-	 * @remarks A centred Card always blocks. A notice never does, nor a
-	 * prompt under an opt-out model or a policy that forbids blocking.
+	 * focus trap and no outside dismissal.
+	 * @deprecated Ignored on the policies session: set page blocking with the
+	 * policy's scroll lock, per region or as the site default.
 	 */
 	blockUntilChoice?: boolean;
 }
-
-/**
- * Contract 2: the banner's own `blockUntilChoice` goes to the session's
- * controller over the provider's `presentation.prompt`. The container and
- * edge style are the project config's, through the envelope: the
- * `container` and `edgeStyle` props do not change them (§4.3).
- */
-const useSessionPresentation = function useSessionPresentation(
-	own: Pick<ConsentBannerProps, 'blockUntilChoice'>
-): void {
-	const controller = useSessionSurface()?.controller;
-	const prompt = useResolvedPresentation()?.prompt;
-	const blockUntilChoice = own.blockUntilChoice ?? prompt?.blockUntilChoice;
-	// Set only when the value changes: setting notifies every session surface.
-	const applied = useRef<{
-		controller: unknown;
-		blockUntilChoice: boolean | undefined;
-	} | null>(null);
-	useBrowserLayoutEffect(() => {
-		if (
-			!controller ||
-			(applied.current?.controller === controller &&
-				applied.current.blockUntilChoice === blockUntilChoice)
-		) {
-			return;
-		}
-		applied.current = { blockUntilChoice, controller };
-		controller.setPresentation(
-			blockUntilChoice === undefined ? {} : { blockUntilChoice }
-		);
-	});
-};
 
 type ContainerOptions = PromptSurfaceOptions & {
 	actionGroups: readonly (readonly PresentationAction[])[];
@@ -419,10 +394,12 @@ type ContainerOptions = PromptSurfaceOptions & {
  */
 const PromptContainer = (props: ContainerOptions) => {
 	const containers = useContext(PromptContainersContext);
-	const activeUI = useActiveUI();
-	// Contract 2: the session's banner lifecycle decides (§4.3).
 	const session = useSessionSurface();
-	const due = session ? session.banner !== null : activeUI === 'banner';
+	// A first layer is owed, or an opener asked for settings, which a
+	// returning visitor who owes nothing can do too.
+	const activeUI = useActiveUI();
+	const due =
+		session !== null && (session.banner !== null || activeUI === 'dialog');
 	const [owed, setOwed] = useState(due);
 	if (due && !owed) {
 		setOwed(true);
@@ -451,63 +428,71 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	container,
 	edgeStyle,
 	blockUntilChoice,
+	showPrompt,
 }) => {
 	// Outside the banner's own error boundary, which would swallow it.
 	useIABPolicyGuard();
-	const optInConfirmationActive = useOptInConfirmationHost();
+	// The banner confirms an opt-out in its settings, as the dialog did: the
+	// opt-out confirmation (after a revocation reload, or from a one-click
+	// opt-out link) reopens the banner. A standalone `OptOutConfirmation` the
+	// host mounted still shows it itself.
+	const kernel = useKernel();
+	const confirmationOpen = useOptOutConfirmationOpen();
+	const hasStandaloneConfirmation = useHasOptOutConfirmationHost();
+	const adoptConfirmation = confirmationOpen && !hasStandaloneConfirmation;
+	useEffect(() => {
+		if (adoptConfirmation) {
+			showConsentSurface(kernel, 'dialog');
+		}
+	}, [adoptConfirmation, kernel]);
 	const { banner } = useHeadlessConsentUI({
 		prompt: { blockUntilChoice, container, edgeStyle, layout },
 	});
-	useSessionPresentation({ blockUntilChoice });
-	const contract2 = useSessionSurface() !== null;
-	if (contract2) {
-		ignoreHostText('ConsentBanner', { container, edgeStyle });
+	const promptPresentation = useResolvedPresentation()?.prompt;
+	if (useSessionSurface() !== null) {
+		warnIgnoredPresentation({
+			blockUntilChoice:
+				blockUntilChoice ?? promptPresentation?.blockUntilChoice,
+			container: container ?? promptPresentation?.container,
+			edgeStyle: edgeStyle ?? promptPresentation?.edgeStyle,
+		});
 	}
 	const config = useComponentConfig({
 		disableAnimation: localDisableAnimation,
 		noStyle: localNoStyle,
 	});
-	// The banner hosts the opt-in confirmation: it claimed the host above, so
-	// no other surface renders it.
-	const optInConfirmation = optInConfirmationActive ? (
-		<LazyOptInConfirmation
-			disableAnimation={config.disableAnimation}
-			noStyle={config.noStyle}
-		/>
+	return banner.container ? (
+		<ErrorBoundary
+			fallback={<div>Something went wrong with the Consent Banner.</div>}
+		>
+			<PromptContainer
+				container={banner.container}
+				actionGroups={banner.actionGroups}
+				noStyle={config.noStyle}
+				disableAnimation={config.disableAnimation}
+				legalLinks={legalLinks}
+				hideBranding={hideBranding}
+				models={models}
+				uiSource={uiSource}
+				title={title}
+				description={description}
+				rejectButtonText={rejectButtonText}
+				acceptButtonText={acceptButtonText}
+				customizeButtonText={customizeButtonText}
+				dismissButtonText={dismissButtonText}
+				showPrompt={showPrompt}
+			/>
+		</ErrorBoundary>
 	) : null;
-	return (
-		<>
-			{optInConfirmation}
-			{banner.container ? (
-				<ErrorBoundary
-					fallback={<div>Something went wrong with the Consent Banner.</div>}
-				>
-					<PromptContainer
-						container={banner.container}
-						actionGroups={banner.actionGroups}
-						noStyle={config.noStyle}
-						disableAnimation={config.disableAnimation}
-						legalLinks={legalLinks}
-						hideBranding={hideBranding}
-						models={models}
-						uiSource={uiSource}
-						title={title}
-						description={description}
-						rejectButtonText={rejectButtonText}
-						acceptButtonText={acceptButtonText}
-						customizeButtonText={customizeButtonText}
-						dismissButtonText={dismissButtonText}
-					/>
-				</ErrorBoundary>
-			) : null}
-		</>
-	);
 };
 
 /**
- * The stock consent banner: a Card, Banner or Drawer. It reads the policy
- * to choose its buttons, so all of it renders where the server can stream
- * it: see `StreamedConsentSurface`.
+ * The stock consent banner: a Card, Banner or Drawer, driven by the policies
+ * session envelope.
+ *
+ * While the provider's `state` is a promise, the server streams the banner
+ * in a later chunk of the same response, before hydration: see
+ * `StreamedConsentSurface`.
  *
  * @public
  */

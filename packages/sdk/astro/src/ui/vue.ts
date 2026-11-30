@@ -39,6 +39,7 @@ export const vueDialogAdapter: ConsentDialogAdapter = {
 		);
 		const app = createApp(surface.default as never, {
 			kind: context.kind,
+			session: context.session?.session,
 			tab: context.tab,
 		});
 		// The Vue dialog reads its link list from the plugin config rather

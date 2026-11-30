@@ -16,7 +16,7 @@ consent allows them.
   3. Set `NEXT_PUBLIC_INTH_PROJECT_URL` in `.env.local`. Ask me for my project URL. `NEXT_PUBLIC_INTH_PROJECT_URL` wins over any legacy `NEXT_PUBLIC_C15T_BACKEND_URL`.
   4. Wrap the Next.js config in `withConsentManifest` from `@inth/nextjs/build`. Add nothing to `.gitignore`.
   5. Create `inth.config.ts` at the project root. Move every analytics and marketing script into it with the matching helper from `@inth/integrations`, carry over vendor settings such as PostHog's `region` or `apiHost`, and remove old loaders (`next/script`, `@next/third-parties`, tag managers). If a vendor has no helper, tell me.
-  6. In the root layout, render `InthProvider` with `state={resolveConsent()}` (not awaited), plus `ConsentBanner`, `ConsentDialog` and a footer `ConsentDialogLink`. Do not add `'use client'`, and mount a single `InthProvider` in the root layout.
+  6. In the root layout, render `InthProvider` with `state={resolveConsent()}` (not awaited), plus `ConsentBanner` and a footer `PrivacyChoicesLink`. Do not add `'use client'`, and mount a single `InthProvider` in the root layout.
   7. Run `next build` and `next start`. In a browser, verify no vendor request fires before consent, rejecting survives a reload, and granting analytics loads PostHog.
 
   List the files changed, any script still outside consent, and how you checked the requests.
@@ -73,7 +73,7 @@ Run `next build && next start` and open a private window with DevTools Network o
 
 1. Under an opt-in policy, the banner shows with no PostHog or `/v1/consent/init` request.
 2. Click **Reject All** and reload. The banner stays closed and PostHog stays blocked.
-3. Open **Privacy settings**, enable **Analytics**, and save. PostHog loads and `POST /v1/consent/records` succeeds.
+3. Open **Your Privacy Choices** in the footer, enable **Analytics**, and save. PostHog loads and `POST /v1/consent/records` succeeds.
 4. Disable **Analytics** and save. The page reloads without PostHog.
 
 No banner? Test EU rules locally with `resolveConsent({ country: 'DE' })`, then remove it. See [why is there no banner](/docs/guides/troubleshooting#why-is-there-no-banner), [Next.js troubleshooting](/docs/frameworks/next/troubleshooting) and [verify consent](/docs/guides/verify-consent).

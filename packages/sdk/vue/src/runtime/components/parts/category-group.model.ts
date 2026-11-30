@@ -80,31 +80,13 @@ export interface CategoryGroupCopy {
  */
 export type VendorMode = 'accordion' | 'sheet' | 'inline' | 'none';
 
+export {
+	rightsRowTestIds,
+	type RightsRowTestIds,
+} from '@inth/sdk/ui/utils/surface-parts';
+
 /** Surfaces that render the group and the rights row, by their test-id prefix. */
 export type PartSurface = 'consent-banner' | 'consent-dialog';
-
-/** The rights row's test ids: the contract-1 sale row's, or one right's under contract 2. */
-export interface RightsRowTestIds {
-	row: string;
-	protect: string;
-	allow: string;
-	confirm: string;
-	confirmAllow: string;
-	confirmCancel: string;
-}
-
-/** The test ids of the row for `right` on `surface` (`sale` for contract 1's sale row). */
-export const rightsRowTestIds = (
-	surface: PartSurface,
-	right: string
-): RightsRowTestIds => ({
-	allow: `${surface}-right-option-${right}-allow`,
-	confirm: `${surface}-confirm`,
-	confirmAllow: `${surface}-confirm-allow`,
-	confirmCancel: `${surface}-confirm-cancel`,
-	protect: `${surface}-right-option-${right}-protect`,
-	row: `${surface}-rights-row-${right}`,
-});
 
 /** The confirmation that opting back in needs, as the rights row shows it. */
 export interface RightsRowConfirm {

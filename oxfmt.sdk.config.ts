@@ -18,8 +18,13 @@ export const fmtConfig: FormatConfig = {
 		// A copy of the backend's document, replaced whole when it changes.
 		'packages/sdk/schema/vendor/backend-openapi/openapi.json',
 		// Generated; a test compares it byte for byte with the generator's output.
+		'packages/native-protocol/iab/core-save-cases.json',
 		'packages/native-protocol/policy-gate/cases.json',
+		// The platform's files, copied whole; `source.json` records their hashes.
+		'internals/fixtures/platform-default-project/**',
+		'packages/native-protocol/session/cases.json',
 		'packages/native-protocol/session/gate-state.json',
+		'packages/native-protocol/session/parity.json',
 		'packages/native-protocol/session/screens.json',
 	],
 	jsxSingleQuote: false,

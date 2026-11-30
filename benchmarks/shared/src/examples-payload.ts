@@ -161,7 +161,7 @@ export const examplesPayloadBudgetsFor = function examplesPayloadBudgetsFor(
 			? {
 					...absent(
 						'policyV1Bytes',
-						'Under contract 2 the contract-1 rule evaluator loads only when /init answers contract 1.'
+						'Under contract 2 the first-load bundle carries none of the contract-1 rule evaluator.'
 					),
 					knownFailure: CONTRACT_TWO_V1_FOLLOW_UP,
 				}

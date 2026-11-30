@@ -139,8 +139,8 @@ export interface InthProviderBaseProps {
 	 * contract 2 the provider shows the stock native screens rendering the
 	 * session's envelope (a binary whose module has `showSessionScreen`),
 	 * and they record through the session too; with `autoPresent={false}`,
-	 * render `<ConsentBanner />` instead. Without a session, or once its
-	 * `/init` answers contract 1,
+	 * render `<ConsentBanner />` instead. Without a session, or when an older
+	 * native binary holds the session on contract 1,
 	 * everything runs on the native core as before, auto-presentation and
 	 * its `privacyPolicyUrl` check included. A nested provider inherits the
 	 * ancestor's session.
@@ -309,7 +309,7 @@ export const InthProvider = ({
 		);
 	}
 
-	// A session that negotiated contract 1 leaves presenting to native again.
+	// A session held on contract 1 by an older binary leaves presenting to native.
 	const contract = useSyncExternalStore(
 		session === null ? noSubscription : sessionStore(session).subscribe,
 		() => session?.contract ?? 1

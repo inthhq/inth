@@ -596,23 +596,22 @@ export const defineCompatSuite = function defineCompatSuite({
 			});
 			await page.goto(`${baseURL}${scenario.path}`, { waitUntil: 'load' });
 			await waitForInit(page);
-			// Customize expands the banner in place; the page's dialog link
-			// opens the dialog. Focus and Enter, so the banner covering the
-			// footer cannot intercept a click.
-			const dialogLink = page.locator('[data-testid="consent-dialog-link"]');
+			// Focus and Enter on the footer link so the banner covering the footer
+			// cannot intercept a click; this reopens the banner in settings and
+			// loads the deferred panel stylesheets.
+			const dialogLink = page.locator('[data-testid="privacy-choices-link"]');
 			await dialogLink.focus();
 			await dialogLink.press('Enter');
-			const card = page.locator('[data-testid="consent-dialog-card"]');
-			await card.waitFor({ state: 'visible', timeout: 30_000 });
+			const panel = page.locator(
+				'[data-testid="consent-banner-expand-panel"][data-open="true"]'
+			);
+			await panel.waitFor({ state: 'visible', timeout: 30_000 });
 
-			// `.card` in the dialog's rules: `position: relative; display: flex`.
-			// An unstyled card is a static block.
+			// `.panel` in `inth-expand` sets `display: grid`.
+			// An unstyled panel is a plain block.
 			expect(
-				await card.evaluate((element) => {
-					const style = getComputedStyle(element);
-					return { display: style.display, position: style.position };
-				})
-			).toEqual({ display: 'flex', position: 'relative' });
+				await panel.evaluate((element) => getComputedStyle(element).display)
+			).toBe('grid');
 			if (styles === 'automatic') {
 				const nonces = await page
 					.locator('style[data-inth-styles="inth-dialog"]')

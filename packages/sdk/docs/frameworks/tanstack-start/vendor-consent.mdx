@@ -49,9 +49,9 @@ Pass `vendors` as a top-level prop on `InthProvider`:
 
 `ConsentGate` checks a category only. To gate a component on one vendor, check `useVendorAllowed('youtube')` and render when it returns `true`. See [Embeds](/docs/frameworks/tanstack-start/embeds) for the iframe blocker's `data-vendor` attribute.
 
-## What the preference dialog shows
+## What the settings show
 
-`ConsentDialog` and `ConsentWidget` list each declared vendor under its category with its own switch.
+The banner's settings and `ConsentWidget` list each declared vendor under its category with its own switch.
 
 <import src="../../shared/scripts/vendor-consent.mdx#dialog" />
 
@@ -75,7 +75,7 @@ const xPixelAllowed = useVendorAllowed('x-pixel');
 <button type="button" onClick={() => save()}>Save</button>
 ```
 
-`save()` resolves `{ ok: false }` without recording anything if the policy or vendor list changed during editing; call `reset()` to reseed. `useDeclaredVendors()` returns the declared list, and `useVendorChoice()` returns the recorded vendor denials or `null` before a choice is recorded. To list vendors under each category in a custom preference center, call `useVendorsListedUnder(category)` from `@inth/tanstack-start/headless`. A vendor known only from a script slug stays listed after being turned off so the visitor can turn it back on.
+`save()` resolves `{ ok: false }` without recording anything if the policy or vendor list changed during editing; call `reset()` to reseed. Use `useVendorAllowed(id)` to check whether one vendor is allowed, and `useVendorDraft()` to inspect and toggle vendors in a custom preference center. A vendor known only from a script slug stays listed after being turned off so the visitor can turn it back on.
 
 <import src="../../shared/scripts/vendor-consent.mdx#undeclared" />
 

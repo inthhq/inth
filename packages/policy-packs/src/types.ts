@@ -32,6 +32,7 @@ export type Purpose =
 	| 'experience'
 	| 'measurement'
 	| 'marketing';
+export type OptionalPurpose = Exclude<Purpose, 'necessary'>;
 export type Activity =
 	| 'device-access'
 	| 'processing'
@@ -227,6 +228,7 @@ export interface Duties {
 	recordRetentionMin?: Period;
 	recordRetentionMax?: Period;
 	recordFieldsForbidden?: readonly ('ipAddress' | 'userAgent')[];
+	recordLanguage?: 'required' | 'optional';
 	gpc?: readonly {
 		activity: Activity;
 		handling: 'ignored' | 'honored' | 'required';
@@ -285,12 +287,15 @@ export interface Pack {
 
 /**
  * `packs: []` = covered, no duties. `partial`: sub-territory rules unknown,
- * so fallback joins (a country without its state).
+ * so fallback joins (a country without its state). `projectOwned`: the
+ * project takes responsibility for this territory in this window, so the
+ * entry may omit other authority packs that claim it.
  */
 export interface CoverageEntry {
 	packs: readonly Id[];
 	effective: Interval;
 	partial?: true;
+	projectOwned?: true;
 }
 export interface Release {
 	id: string;
@@ -378,8 +383,20 @@ export interface Tighten {
 	duties?: Duties;
 	disableExceptions?: readonly Id[];
 }
+export type AdapterKind = 'google-consent-mode' | 'iab-gpp' | 'iab-tcf';
+
 export interface AdapterConfig {
-	kind: 'google-consent-mode' | 'iab-gpp' | 'iab-tcf';
+	kind: AdapterKind;
+	version: string;
+	where?: readonly (Territory | 'world')[];
+	options?: Record<string, unknown>;
+	/** Disables this adapter kind for the places `where` covers; carries no `options`. */
+	disabled?: true;
+}
+
+/** One adapter entry resolved for a place (without `where`). */
+export interface ResolvedAdapter {
+	kind: AdapterKind;
 	version: string;
 	options?: Record<string, unknown>;
 }
@@ -397,6 +414,42 @@ export type DrawerSide = 'top' | 'bottom' | 'start' | 'end';
  * with rounded corners; `flush` runs it edge to edge. A Card is always inset.
  */
 export type EdgeStyle = 'inset' | 'flush';
+/** Lowercase `#rrggbb` hex colour. */
+export type HexColor = `#${string}`;
+/** Complete colour palette for one colour scheme; all five tokens are required. */
+export interface Palette {
+	/** The banner's background. */
+	surface: HexColor;
+	/** Titles and body text. */
+	text: HexColor;
+	/** Secondary text. */
+	textMuted: HexColor;
+	/** The banner's edge and dividers. */
+	border: HexColor;
+	/** Filled buttons and switches that are on. */
+	button: HexColor;
+}
+/** Visual treatment for consent buttons. */
+export type ButtonStyle = 'filled' | 'outlined' | 'ghost';
+/** Whether Accept stands out over Reject or carries equal visual weight. */
+export type ButtonEmphasis = 'equal' | 'accept';
+/**
+ * Fallback visual tokens for a place: the SDK applies a field only where the
+ * site's own code sets nothing. Every field is optional; absent means the
+ * policy says nothing and the SDK's stock look applies. `emphasis: 'accept'`
+ * is overruled to `'equal'` wherever the resolved `equalProminence` duty is
+ * `true`.
+ */
+export interface Appearance {
+	light?: Palette;
+	dark?: Palette;
+	/** Banner corners, px (`0..9999`; `9999` means fully round). */
+	radius?: number;
+	/** Button corners, px (`0..9999`; `9999` means a pill). */
+	buttonRadius?: number;
+	buttonStyle?: ButtonStyle;
+	emphasis?: ButtonEmphasis;
+}
 /**
  * The consent prompt's container: the stock UI's Card, Banner or Drawer,
  * every field set. It is exactly the `container` the SDK's layout resolver
@@ -425,6 +478,28 @@ export interface PresentationEntry {
 	 * records is the pack's (`onClose`), never the site's.
 	 */
 	close?: boolean;
+	/**
+	 * `true` asks the prompt to block the page until the visitor answers.
+	 * Absent = `false`. Has effect only where the resolved `pageBlocking`
+	 * duty is `allowed`; where it is `forbidden` (or absent), the resolved
+	 * value is `false`.
+	 */
+	block?: boolean;
+	/**
+	 * Optional purposes whose unanswered switches start on as a display default.
+	 * `necessary` is not allowed and duplicates are refused; stored sorted.
+	 * Absent or empty = none. Has effect only where the resolved `preselected`
+	 * duty is `allowed`; where it is `forbidden` or absent, the resolved value
+	 * is `[]`. Never grants consent or opens a gate.
+	 */
+	preselected?: readonly OptionalPurpose[];
+	/**
+	 * Fallback visual tokens for the place; absent means the policy says
+	 * nothing and the SDK's stock look applies. `emphasis: 'accept'` is
+	 * overruled to `'equal'` where the resolved `equalProminence` duty is
+	 * `true`.
+	 */
+	appearance?: Appearance;
 }
 
 /** §10.9: an approved fallback mode. */
@@ -437,6 +512,22 @@ export type FallbackConfig =
 			approvedBy: string;
 			approvedAt: Instant;
 	  };
+
+/** Per-language wording slot overrides (`[language][slot] -> text`). */
+export type WordingMap = Readonly<
+	Record<Bcp47, Readonly<Record<string, string>>>
+>;
+
+/**
+ * Per-place wording overrides for the places `where` names (none = every
+ * place). The most specific entry for a place wins (D15); any slot it does
+ * not set falls back to `ProjectConfig.wording`, then the stock template.
+ * Locked slots stay locked.
+ */
+export interface WordingEntry {
+	where?: readonly (Territory | 'world')[];
+	wording: WordingMap;
+}
 
 export interface ProjectConfig {
 	schema: 2;
@@ -452,7 +543,9 @@ export interface ProjectConfig {
 	reaskAfter?: Period;
 	/** Absent = withhold (D6). */
 	fallback?: FallbackConfig;
-	wording?: Readonly<Record<Bcp47, Readonly<Record<string, string>>>>;
+	wording?: WordingMap;
+	/** Per-place wording overrides layered over `wording` (most specific `where` wins). */
+	wordingOverrides?: readonly WordingEntry[];
 	adapters?: readonly AdapterConfig[];
 	/** Only rights with `agentPermissionMayBeRequired`. */
 	agentOptOutRequiresSignedPermission?: {
@@ -571,8 +664,16 @@ export interface ResolvedPolicy {
 	edgeStyle: EdgeStyle;
 	/** That entry's `close`, else `false`: the first layer offers a Close control. */
 	close: boolean;
+	/** That entry's `block` when `pageBlocking` is `allowed`, else `false`. */
+	block: boolean;
+	/** That entry's sorted `preselected` purposes when `preselected` duty is `allowed`, else `[]`. */
+	preselected: readonly OptionalPurpose[];
+	/** That entry's fallback visual tokens (with `emphasis` overruled to `'equal'` under `equalProminence`), absent when none. */
+	appearance?: Appearance;
 	/** `terms` of the most specific authority by territory containment (D15). */
 	terms?: Pack['terms'];
+	/** Resolved adapter entries for the place, sorted by kind; absent when none apply. */
+	adapters?: readonly ResolvedAdapter[];
 	/** Over everything above except `explain`; excludes `at`. */
 	hash: Hash;
 	explain?: Explanation;

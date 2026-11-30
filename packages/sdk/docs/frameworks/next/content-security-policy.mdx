@@ -27,7 +27,7 @@ Read `x-nonce` in your root layout and pass it to `InthProvider` as
 {/* example: fragment */}
 
 ```tsx title="app/layout.tsx"
-import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/nextjs';
+import { ConsentBanner, InthProvider } from '@inth/nextjs';
 import { resolveConsent } from '@inth/nextjs/server';
 import { headers } from 'next/headers';
 import { Suspense } from 'react';
@@ -43,7 +43,6 @@ async function ResolvedConsent({ children }: { children: ReactNode }) {
 		<InthProvider state={state} options={{ nonce }}>
 			{children}
 			<ConsentBanner />
-			<ConsentDialog />
 		</InthProvider>
 	);
 }
@@ -72,8 +71,8 @@ Inth stamps `options.nonce` onto:
 
 - Every `<script>` created by the script loader for `scripts` entries (an
   entry's own `nonce` overrides `options.nonce`).
-- Inline `<style>` tags rendered by `ConsentBanner`, `ConsentDialog` and other
-  stock components (rendered inline beside each component instead of hoisted to
+- Inline `<style>` tags rendered by `ConsentBanner` and other stock
+  components (rendered inline beside each component instead of hoisted to
   `<head>` so React preserves the nonce).
 - The `<style id="inth-theme">` element from `ConsentTheme` when you pass
   `<ConsentTheme theme={theme} nonce={nonce} />`.

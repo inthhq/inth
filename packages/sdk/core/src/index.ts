@@ -41,7 +41,6 @@ export {
 } from './consent-record';
 export { consentPending } from './consent-pending';
 export { createConsentKernel } from './kernel';
-export { CONTRACT_TWO_BUILD } from './libs/contract-two-build';
 export { hasIn } from './session/has';
 export { contractTwoHas } from './session/contract-two-gates';
 export type { HasTarget, LegacyCondition } from './session/has';
@@ -542,6 +541,8 @@ export {
 	IABUnavailableError,
 	policyNeedsIAB,
 } from './libs/iab-unavailable-error';
+export type { IABGateNeeds, IABVendorGateCheck } from './modules/gate-key';
+export type { SnapshotAdapter } from './consent-kernel.model';
 export type {
 	WebViewConsentSource,
 	WebViewConsentState,

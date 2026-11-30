@@ -14,11 +14,14 @@ import type {
 } from '../artifact';
 import { canonicalize } from '../digest';
 import type {
+	AdapterConfig,
+	Appearance,
 	Attestation,
 	Clause,
 	Duties,
 	Facts,
 	Operation,
+	Palette,
 	PresentationEntry,
 	ProjectConfig,
 	Right,
@@ -26,8 +29,11 @@ import type {
 	Service,
 	Tighten,
 	When,
+	WordingEntry,
+	WordingMap,
 } from '../types';
 import { compareStrings, uniqueSorted } from './order';
+import { canonicalIabTcfOptions } from './tcf-options';
 
 /** A sorted, de-duplicated copy of a set, ordered by canonical element. */
 export const canonicalOrder = function canonicalOrder<T>(
@@ -134,16 +140,126 @@ const canonicalTighten = (t: Tighten): Tighten => ({
 const canonicalAttestation = (a: Attestation): Attestation =>
 	a.kind === 'facts' ? { ...a, facts: canonicalFacts(a.facts) } : a;
 
-const canonicalPresentation = (p: PresentationEntry): PresentationEntry => ({
-	...p,
-	where: optionalSet(p.where),
+const canonicalPalette = (palette: Palette): Palette => ({
+	border: palette.border,
+	button: palette.button,
+	surface: palette.surface,
+	text: palette.text,
+	textMuted: palette.textMuted,
 });
+
+/** Normalizes an appearance object, dropping absent fields and turning an empty object into `undefined`. */
+export const canonicalAppearance = (
+	appearance: Appearance | undefined
+): Appearance | undefined => {
+	if (appearance === undefined) {
+		return undefined;
+	}
+	const out: Appearance = {};
+	if (appearance.light !== undefined) {
+		out.light = canonicalPalette(appearance.light);
+	}
+	if (appearance.dark !== undefined) {
+		out.dark = canonicalPalette(appearance.dark);
+	}
+	if (appearance.radius !== undefined) {
+		out.radius = appearance.radius;
+	}
+	if (appearance.buttonRadius !== undefined) {
+		out.buttonRadius = appearance.buttonRadius;
+	}
+	if (appearance.buttonStyle !== undefined) {
+		out.buttonStyle = appearance.buttonStyle;
+	}
+	if (appearance.emphasis !== undefined) {
+		out.emphasis = appearance.emphasis;
+	}
+	return Object.keys(out).length > 0 ? out : undefined;
+};
+
+const canonicalPresentation = (p: PresentationEntry): PresentationEntry => {
+	const { appearance, block, close, preselected, ...rest } = p;
+	const out: PresentationEntry = {
+		...rest,
+		where: optionalSet(p.where),
+	};
+	const cleanAppearance = canonicalAppearance(appearance);
+	if (cleanAppearance !== undefined) {
+		out.appearance = cleanAppearance;
+	}
+	if (close === true) {
+		out.close = true;
+	}
+	if (block === true) {
+		out.block = true;
+	}
+	if (preselected !== undefined && preselected.length > 0) {
+		out.preselected = uniqueSorted(preselected);
+	}
+	return out;
+};
+
+const canonicalAdapter = (a: AdapterConfig): AdapterConfig => {
+	const { disabled, options, where, ...rest } = a;
+	const out: AdapterConfig = { ...rest };
+	if (disabled === true) {
+		out.disabled = true;
+	}
+	if (where !== undefined) {
+		out.where = uniqueSorted(where);
+	}
+	if (options !== undefined && Object.keys(options).length > 0) {
+		out.options =
+			a.kind === 'iab-tcf' ? canonicalIabTcfOptions(options) : options;
+	}
+	return out;
+};
+
+/** Drops empty language maps so `{ en: {} }` and `{}` canonicalize identically. */
+export const canonicalWordingMap = (wording: WordingMap): WordingMap => {
+	const out: Record<string, Record<string, string>> = {};
+	for (const lang of Object.keys(wording).sort(compareStrings)) {
+		if (!Object.hasOwn(wording, lang)) {
+			continue;
+		}
+		const slots = wording[lang];
+		if (slots === undefined) {
+			continue;
+		}
+		const clean: Record<string, string> = {};
+		for (const slot of Object.keys(slots).sort(compareStrings)) {
+			if (Object.hasOwn(slots, slot)) {
+				const text = slots[slot];
+				if (text !== undefined) {
+					clean[slot] = text;
+				}
+			}
+		}
+		if (Object.keys(clean).length > 0) {
+			out[lang] = clean;
+		}
+	}
+	return out;
+};
+
+const canonicalWordingEntry = (entry: WordingEntry): WordingEntry => {
+	const out: WordingEntry = {
+		wording: canonicalWordingMap(entry.wording),
+	};
+	const where = optionalSet(entry.where);
+	if (where !== undefined) {
+		out.where = where;
+	}
+	return out;
+};
 
 /** The config's sets: services, tighten, presentation, adapters, holds, attestations. */
 export const canonicalConfig = (config: ProjectConfig): ProjectConfig => ({
 	...config,
 	adapters:
-		config.adapters === undefined ? undefined : canonicalOrder(config.adapters),
+		config.adapters === undefined
+			? undefined
+			: canonicalOrder(config.adapters.map(canonicalAdapter)),
 	attestations: canonicalOrder(config.attestations.map(canonicalAttestation)),
 	holds: config.holds === undefined ? undefined : canonicalOrder(config.holds),
 	presentation:
@@ -158,6 +274,10 @@ export const canonicalConfig = (config: ProjectConfig): ProjectConfig => ({
 		config.vendors === undefined
 			? undefined
 			: [...config.vendors].sort((a, b) => compareStrings(a.id, b.id)),
+	wordingOverrides:
+		config.wordingOverrides === undefined
+			? undefined
+			: canonicalOrder(config.wordingOverrides.map(canonicalWordingEntry)),
 });
 
 export const canonicalTerritories = (
@@ -227,7 +347,9 @@ export const canonicalCodeConfig = (
 ): RegisteredCodeConfig => ({
 	...code,
 	adapters:
-		code.adapters === undefined ? undefined : canonicalOrder(code.adapters),
+		code.adapters === undefined
+			? undefined
+			: canonicalOrder(code.adapters.map(canonicalAdapter)),
 	presentation:
 		code.presentation === undefined
 			? undefined
@@ -246,4 +368,8 @@ export const canonicalCodeConfig = (
 		code.vendors === undefined
 			? undefined
 			: [...code.vendors].sort((a, b) => compareStrings(a.id, b.id)),
+	wordingOverrides:
+		code.wordingOverrides === undefined
+			? undefined
+			: canonicalOrder(code.wordingOverrides.map(canonicalWordingEntry)),
 });

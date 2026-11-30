@@ -8,8 +8,6 @@
 
 import {
 	afterRenderEffect,
-	ChangeDetectionStrategy,
-	Component,
 	computed,
 	Directive,
 	ElementRef,
@@ -20,22 +18,7 @@ import {
 	viewChild,
 } from '@angular/core';
 import type { Signal } from '@angular/core';
-import {
-	confirmSaleRightThen,
-	pressSaleRight,
-	resolveSaleRight,
-} from '@inth/sdk/engine';
-import type {
-	ConsentSnapshot,
-	RightOption,
-	SaveUISource,
-} from '@inth/sdk/engine';
-import {
-	resolvePrivacyChoicesCopy,
-	resolveSaleAnnouncement,
-	resolveSaleRightCopy,
-} from '@inth/sdk/surface-state';
-import type { SaleAnnouncementOutcome } from '@inth/sdk/surface-state';
+import type { RightOption } from '@inth/sdk/engine';
 import {
 	revealInScrollBody,
 	scheduleReveal,
@@ -43,82 +26,24 @@ import {
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import type { AllThemeKeys } from '@inth/sdk/ui/theme';
+import { rightsRowTestIds } from '@inth/sdk/ui/utils/surface-parts';
+import type {
+	RightsRowSurface,
+	RightsRowTestIds,
+} from '@inth/sdk/ui/utils/surface-parts';
 
-import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
 import { resolveNoStyle } from '../core/no-style-scope';
 import type { RowText } from './category-group';
 import { CheckIcon } from './check-icon';
 import { ChoiceButton } from './choice-button';
-import { injectSurfaceSession, rightsBundleOf } from './inject-surface-session';
+import { injectSurfaceSession } from './inject-surface-session';
 import { bool, cx, slotPart } from './part-class-names.model';
 
-/** Surfaces that render the rights row, by their test-id prefix. */
-export type RightsRowSurface = 'consent-banner' | 'consent-dialog';
-
-/**
- * The row's test ids on each surface, spelled out so each one matches
- * `internals/conformance/src/contract/test-ids.ts`.
- */
-const ROW_TEST_IDS = {
-	'consent-banner': {
-		allow: 'consent-banner-right-option-sale-allow',
-		confirm: 'consent-banner-confirm',
-		confirmAllow: 'consent-banner-confirm-allow',
-		confirmCancel: 'consent-banner-confirm-cancel',
-		protect: 'consent-banner-right-option-sale-protect',
-		row: 'consent-banner-rights-row-sale',
-	},
-	'consent-dialog': {
-		allow: 'consent-dialog-right-option-sale-allow',
-		confirm: 'consent-dialog-confirm',
-		confirmAllow: 'consent-dialog-confirm-allow',
-		confirmCancel: 'consent-dialog-confirm-cancel',
-		protect: 'consent-dialog-right-option-sale-protect',
-		row: 'consent-dialog-rights-row-sale',
-	},
-} as const satisfies Record<RightsRowSurface, Record<string, string>>;
+export { rightsRowTestIds };
+export type { RightsRowSurface, RightsRowTestIds };
 
 const OPTIONS: readonly RightOption[] = ['protect', 'allow'];
-
-/**
- * Whether a surface renders the sale row: the policy has a category that
- * decides sale.
- *
- * @internal
- */
-export const hasSaleRight = function hasSaleRight(
-	snapshot: ConsentSnapshot
-): boolean {
-	const right = resolveSaleRight(snapshot);
-	return right.available && right.category !== null;
-};
-
-/** The row's test ids: the contract-1 sale row's, or one right's under contract 2. */
-export interface RightsRowTestIds {
-	readonly row: string;
-	readonly protect: string;
-	readonly allow: string;
-	readonly confirm: string;
-	readonly confirmAllow: string;
-	readonly confirmCancel: string;
-}
-
-/** The test ids of the row for `right` on `surface` (`sale` for contract 1's sale row). */
-export const rightsRowTestIds = (
-	surface: RightsRowSurface,
-	right: string
-): RightsRowTestIds =>
-	right === 'sale'
-		? ROW_TEST_IDS[surface]
-		: {
-				allow: `${surface}-right-option-${right}-allow`,
-				confirm: `${surface}-confirm`,
-				confirmAllow: `${surface}-confirm-allow`,
-				confirmCancel: `${surface}-confirm-cancel`,
-				protect: `${surface}-right-option-${right}-protect`,
-				row: `${surface}-rights-row-${right}`,
-			};
 
 /** What the rights row shows. */
 export interface RightsRowModel {
@@ -432,119 +357,6 @@ export abstract class RightsRowBase {
 		return this.#host.nativeElement.querySelector<HTMLElement>(
 			'[data-right-option="allow"]'
 		);
-	}
-}
-
-/**
- * The sale row (LAW-01, RIGHT-01..06, GPC-03, GPC-04). Refusing applies in
- * one press; allowing a refusal, or any grant under opt-in, opens the
- * confirmation in place and records nothing until the visitor confirms
- * (LAW-02). Pressing Allow again while it is open nudges (RIGHT-04).
- *
- * The host is the row's `<section>`. Render it only while
- * {@link hasSaleRight} holds: with no category that decides sale there is
- * no row.
- *
- * @internal
- */
-@Component({
-	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: RIGHTS_ROW_HOST,
-	imports: RIGHTS_ROW_IMPORTS,
-	selector: 'section[inth-rights-row]',
-	template: RIGHTS_ROW_TEMPLATE,
-})
-export class SaleRightsRow extends RightsRowBase {
-	readonly #consent = inject(ConsentManager);
-
-	/** The surface it renders on, which prefixes its test ids. */
-	readonly testIdPrefix = input.required<RightsRowSurface>();
-	/** The site's name for `{business}`. */
-	readonly business = input<string | undefined>(undefined);
-	/** Surface the recorded choice is attributed to. */
-	readonly uiSource = input<SaveUISource | undefined>(undefined);
-
-	readonly #right = computed(() => resolveSaleRight(this.#consent.snapshot()));
-	readonly #bundle = computed(() =>
-		rightsBundleOf(this.#consent.snapshot(), this.#consent.ɵoptOutReceiptData())
-	);
-
-	/** @internal */
-	protected readonly model = computed((): RightsRowModel => {
-		const right = this.#right();
-		const { confirmation } = this.surfaceSession.state();
-		const open = confirmation?.right === 'sale';
-		const copy = resolveSaleRightCopy(this.#consent.copy(), {
-			bundle: this.#bundle(),
-			business: this.business(),
-			locked: right.locked,
-			model: this.#consent.snapshot().evaluationPolicy.model,
-			selected: right.selected,
-			source: right.source,
-		});
-		return {
-			allowLabel: copy.allow,
-			confirm: {
-				allow: copy.confirmAllow,
-				cancel: copy.confirmCancel,
-				description: copy.confirmDescription,
-				nudges: open ? (confirmation?.nudges ?? 0) : 0,
-				open,
-				title: copy.confirmTitle,
-			},
-			description: { text: copy.description },
-			groupLabel: copy.groupLabel,
-			idKey: 'sale',
-			locked: right.locked,
-			protectLabel: copy.protect,
-			selected: right.selected,
-			testIds: ROW_TEST_IDS[this.testIdPrefix()],
-			title: { text: copy.title },
-		};
-	});
-
-	/** Say what was recorded, ending in "Saved." (LAW-04). */
-	#recorded(outcome: SaleAnnouncementOutcome): void {
-		this.session().announce(
-			resolveSaleAnnouncement(this.#consent.copy(), {
-				bundle: this.#bundle(),
-				model: this.#consent.snapshot().evaluationPolicy.model,
-				outcome,
-			})
-		);
-		this.recorded.emit();
-	}
-
-	/** @internal */
-	protected press(option: RightOption): void {
-		const { outcome } = pressSaleRight(this.#consent.kernel(), option, {
-			uiSource: this.uiSource(),
-		});
-		if (outcome === 'nudge') {
-			this.session().announce(
-				resolvePrivacyChoicesCopy(this.#consent.copy()).nudge
-			);
-		} else if (outcome === 'apply-protect') {
-			this.#recorded('protect');
-		} else if (outcome === 'apply-allow') {
-			this.#recorded('allow');
-		} else if (outcome === 'record-default') {
-			this.#recorded('recorded');
-		}
-	}
-
-	/** @internal */
-	protected confirmAllow(): void {
-		confirmSaleRightThen(
-			this.#consent.kernel(),
-			{ translations: this.#consent.copy(), uiSource: this.uiSource() },
-			() => this.#recorded('allow')
-		);
-	}
-
-	/** @internal */
-	protected cancelConfirm(): void {
-		this.session().closeConfirmation();
 	}
 }
 

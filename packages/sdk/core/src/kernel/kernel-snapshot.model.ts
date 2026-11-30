@@ -22,7 +22,6 @@ import type {
 	PromptSurface,
 } from '../consent-kernel.model';
 import { DEFAULT_BRANDING } from '../consent-kernel.model';
-import { stripOptOutDevice } from '../consent-record/consent-record-validation.model';
 import { evaluateConsentRecord } from '../consent-record/evaluate';
 import { OPTIONAL_CONSENT_CATEGORIES } from '../consent-record/types';
 import type {
@@ -34,6 +33,7 @@ import { deepFreeze, ownScriptRegistry } from '../libs/freeze-data.model';
 import { buildEvaluationPolicy, resolveEffectivePolicy } from '../policy';
 import { deriveModel } from '../policy-choice.model';
 import type { PresentedSelection } from '../policy-choice.model';
+import { stripOptOutDevice } from '../session/legacy-read/record-validation.model';
 import { applyTranslationOverrides } from '../translations';
 import {
 	applyLiftFloorToIncoming,

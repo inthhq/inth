@@ -37,11 +37,7 @@ import {
 	resolveIABDialogDisplayModel,
 } from '@inth/sdk/iab/headless';
 import type { HeadlessIABVendorId } from '@inth/sdk/iab/headless';
-import { saveIABConsentSurface } from '@inth/sdk/surface-actions';
-import {
-	resolveConsentPresentation,
-	resolveIABCopy,
-} from '@inth/sdk/surface-state';
+import { resolveIABCopy } from '@inth/sdk/surface-state';
 import { isDialogDismissKey } from '@inth/sdk/ui/primitives/dialog';
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
 import styles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
@@ -62,6 +58,7 @@ import { IABVendorList } from './iab-vendor-list';
 import type { IABAdTechProviderChoice } from './iab-vendor-list';
 import { InfoIcon } from './info-icon';
 import { LockIcon } from './lock-icon';
+import { saveSessionIABSurface } from './save-session-iab';
 
 type IABBannerSummary = ReturnType<typeof resolveIABBannerSummary>;
 
@@ -546,12 +543,18 @@ export class IABConsentDialogBody {
 	/** @internal */
 	protected readonly coreTranslations = this.#consent.copy;
 	/** @internal */
-	protected readonly textDirection = computed(() =>
-		getTextDirection(this.#consent.translations()?.language)
-	);
+	protected readonly language = computed(() => {
+		const wording = this.#consent.wording() as { language?: string } | null;
+		return (
+			wording?.language ??
+			this.#consent.overrides().language ??
+			this.#consent.options().i18n?.locale ??
+			this.#consent.translations()?.language
+		);
+	});
 	/** @internal */
-	protected readonly language = computed(
-		() => this.#consent.translations()?.language
+	protected readonly textDirection = computed(() =>
+		getTextDirection(this.language())
 	);
 	/** @internal */
 	protected readonly showBranding = computed(() =>
@@ -559,24 +562,23 @@ export class IABConsentDialogBody {
 	);
 
 	/** @internal */
-	protected readonly preferences = computed(() =>
-		resolveConsentPresentation({
-			override: {
-				blocking: focusBlocking(
+	protected readonly preferences = computed(() => {
+		const pres = this.#consent.presentation();
+		return {
+			blocking:
+				pres?.preferences?.blocking ??
+				focusBlocking(
 					'preferences',
-					this.#consent.presentation(),
+					pres,
 					{},
 					{
 						scrollLock: this.#theme.scrollLock(),
 						trapFocus: this.#theme.trapFocus(),
 					}
-				),
-			},
-			policy: this.#consent.snapshot().policyRule,
-			presentation: this.#consent.presentation(),
-			surface: 'preferences',
-		})
-	);
+				) ??
+				true,
+		};
+	});
 
 	/** @internal */
 	protected readonly rootStyle = computed(() =>
@@ -794,7 +796,11 @@ export class IABConsentDialogBody {
 			return;
 		}
 		const kernel = this.#consent.kernel();
-		await saveIABConsentSurface(kernel, () => state.save());
+		await saveSessionIABSurface(
+			kernel,
+			() => this.iab()?.tcString,
+			() => state.save()
+		);
 		// The save closed the surface: a parent that owns `open` hears it.
 		// A save that recorded nothing brings the dialog back instead.
 		if (kernel.getSnapshot().activeUI !== 'dialog') {

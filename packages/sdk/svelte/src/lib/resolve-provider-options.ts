@@ -1,13 +1,13 @@
 /**
  * How the two `InthProvider` components, from `@inth/svelte` and
- * `@inth/svelte/kit`, read their props: top-level
- * options merged over `options`, and the runtime options they hand core.
+ * `@inth/svelte/kit`, read their props: top-level options merged over
+ * `options`, and the runtime options they hand the session runtime.
  *
  * @packageDocumentation
  * @internal
  */
 
-import type { ConsentRuntime } from '@inth/sdk/runtime/provider';
+import type { ConsentRuntime } from '@inth/sdk/runtime';
 import type { Snippet } from 'svelte';
 
 import { isIABConfigured, lazyCreateIAB, loadGPP } from './lazy-create-iab';
@@ -24,11 +24,8 @@ export interface ProviderRuntimeProps {
 	/**
 	 * An externally owned runtime to render instead of creating one.
 	 *
-	 * A SvelteKit root layout or an Astro page can create a single
-	 * runtime with `createConsentRuntime()` and share it across
-	 * component trees that cannot see each other's context. The
-	 * provider neither starts nor disposes a runtime it did not
-	 * create — the owner does both.
+	 * The provider neither starts nor disposes a runtime it did not create —
+	 * the owner does both.
 	 */
 	runtime?: ConsentRuntime;
 }
@@ -69,8 +66,8 @@ export const resolveProviderOptions = function resolveProviderOptions(
 };
 
 /**
- * The options a provider hands the runtime: its own, with the lazy IAB
- * and GPP loaders and the package name.
+ * The options a provider hands `createOwnedRuntime`: its own, with the lazy
+ * session IAB and GPP loaders and the package name.
  *
  * @internal
  */
@@ -79,12 +76,8 @@ export const runtimeOptionsFor = function runtimeOptionsFor(
 ) {
 	return {
 		...options,
-		// Only an app that configured IAB reaches for `@inth/sdk/iab`, and even
-		// then the module arrives through a dynamic import.
 		createIAB: isIABConfigured(options.iab) ? lazyCreateIAB : undefined,
-		// Called only when `gpp` is set, so other apps never fetch the chunk.
 		loadGPP,
-		mode: options.mode as ConsentManagerOptions['mode'],
 		pkg: '@inth/svelte',
 	};
 };

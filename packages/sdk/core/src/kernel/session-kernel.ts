@@ -4,41 +4,49 @@
  * carries the session's policy, view and gates; the contract-1 fields are
  * derived from them (`session-snapshot.model.ts`).
  *
- * Its static graph holds none of the rule evaluator. When `/init`
- * answers contract 1 (a TCF project, a c15t backend), it loads the
- * contract-1 kernel (`./contract-one`), which adopts that answer, takes
- * every input set while `/init` was in flight, and answers every call
- * from then on.
- *
- * Like `createConsentKernel`, construction has no side effects: the
- * session, which reads storage and listens to other tabs, is created by
+ * Its static graph holds none of the rule evaluator. Like
+ * `createConsentKernel`, construction has no side effects: the session,
+ * which reads storage and listens to other tabs, is created by
  * `commands.init()`.
  */
-import { isPurpose } from '@inth/policy-packs/vocabulary';
-import { isV2AgeRange } from '@inth/sdk-schema/v2';
+import type { Control } from '@inth/policy-packs/envelope';
+import { migratedDenial } from '@inth/policy-packs/gate';
+import { restrictionCovers } from '@inth/policy-packs/state';
+import type { OperationKey, Purpose } from '@inth/policy-packs/types';
+import { isPurpose, syntheticKey } from '@inth/policy-packs/vocabulary';
+import { isV3AgeRange } from '@inth/sdk-schema/v3';
 
 import type {
 	ConsentSnapshot,
 	ConsentState,
 	HydrationRecords,
-	InitResponse,
 	InitResult,
 	KernelActiveUI,
 	KernelConfig,
-	KernelEvent,
 	KernelPrivacySignals,
-	Listener,
+	KernelTranslations,
 	OptInResult,
 	OptOutRecord,
 	OptOutResult,
+	RecordIssue,
+	SaveResult,
 	SaveUISource,
 	SiteAge,
+	TranslationsResponse,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
-import { EMPTY_OPT_OUT_RECEIPT_DATA } from '../libs/opt-out-state.model';
+import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
+import type { HasCondition } from '../libs/has';
+import { sharedPropertyForConfig } from '../libs/property.model';
+import { serviceDeclaredIdsOf } from '../libs/vendors';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import { registerContractTwoHas } from '../session/contract-two-has';
-import { gateHas } from '../session/gate-has';
+import {
+	seedSessionExperiment,
+	validateSessionExperiment,
+} from '../session/experiment';
+import { normalizeSessionExternalPermissions } from '../session/external';
+import { attachCodeVendors, gateHas } from '../session/gate-has';
 import type { V3OptOutRecord, V3Records } from '../session/legacy-import.model';
 import type {
 	ConsentSession,
@@ -48,42 +56,27 @@ import type {
 	SessionView,
 } from '../session/session';
 import { createConsentSession } from '../session/session';
+import { registerSessionKernel } from '../session/session-kernel-bridge';
 import { readGpc } from '../session/signals/gpc';
 import { registerContractTwoTap } from '../surface-actions/contract-two-tap';
 import { contractTwoTapApplies } from '../surface-actions/contract-two-tap-applies';
-import type { BrowserConsentRecords } from './account-layer';
-import type * as ContractOne from './contract-one';
 import { createDispatcher, createListenerSet } from './create-dispatcher';
 import { createEventBus } from './create-event-bus';
-import type { InternalKernel } from './kernel-internals.model';
+import type { SharedInternalKernel } from './kernel-internals.model';
 import {
 	nextSessionSnapshot,
 	sessionSnapshotChanged,
 } from './session-snapshot.model';
 
 export interface SessionKernelConfig extends KernelConfig {
-	/**
-	 * The session's options (`contract: 2` is implied). `transport` above
-	 * is the contract-1 transport, used only when `/init` answers contract
-	 * 1; without it the contract-1 kernel uses the `/v1` routes at
-	 * `session.backendURL`.
-	 */
+	/** The session's options (`contract: 2` is implied). */
 	session: Omit<ConsentSessionOptions, 'contract'>;
 }
 
 /** @internal */
 export interface SessionKernelSeams {
 	createSession?: (options: ConsentSessionOptions) => ConsentSession;
-	/** Loads the contract-1 chunk. Defaults to a dynamic import of `./contract-one`. */
-	loadContractOne?: () => Promise<typeof ContractOne>;
 }
-
-/** A session keeps no contract-1 browser records apart from an account layer. */
-const EMPTY_BROWSER_RECORDS: BrowserConsentRecords = Object.freeze({
-	choice: null,
-	optOut: null,
-	vendorChoice: null,
-});
 
 const privacySignalsOf = function privacySignalsOf(
 	detected: boolean,
@@ -107,19 +100,566 @@ const sortedCategories = (
 ): AllConsentNames[] | null =>
 	categories.length > 0 ? [...new Set(categories)].sort() : null;
 
-type CarriedCall = (kernel: InternalKernel) => void;
+const sameCategories = (
+	left: readonly AllConsentNames[] | null,
+	right: readonly AllConsentNames[] | null
+): boolean =>
+	left === right ||
+	(left !== null &&
+		right !== null &&
+		left.length === right.length &&
+		left.every((category, index) => category === right[index]));
+
+const STOCK_TRANSLATIONS_KEY = Symbol.for('inth.stockTranslations');
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const normalizeLanguageKey = (language: string): string =>
+	language.trim().toLowerCase().split('-')[0] ?? language.trim().toLowerCase();
+
+const mergeTranslationObjects = (
+	base: Record<string, unknown>,
+	override: Record<string, unknown>
+): Record<string, unknown> => {
+	const merged: Record<string, unknown> = { ...base };
+	for (const [key, value] of Object.entries(override)) {
+		if (value === undefined) {
+			continue;
+		}
+		const current = merged[key];
+		merged[key] =
+			isPlainObject(current) && isPlainObject(value)
+				? mergeTranslationObjects(current, value)
+				: value;
+	}
+	return merged;
+};
+
+const sameTranslationValue = (left: unknown, right: unknown): boolean => {
+	if (left === right) {
+		return true;
+	}
+	if (isPlainObject(left) && isPlainObject(right)) {
+		const leftKeys = Object.keys(left);
+		if (leftKeys.length !== Object.keys(right).length) {
+			return false;
+		}
+		return leftKeys.every(
+			(key) =>
+				Object.hasOwn(right, key) && sameTranslationValue(left[key], right[key])
+		);
+	}
+	return false;
+};
+
+const freezeTranslationTree = (value: Record<string, unknown>): void => {
+	for (const entry of Object.values(value)) {
+		if (isPlainObject(entry)) {
+			freezeTranslationTree(entry);
+		}
+	}
+	Object.freeze(value);
+};
+
+const migrateLegacyFrameKey = (
+	source: Record<string, unknown>
+): Record<string, unknown> => {
+	if (!isPlainObject(source.frame)) {
+		return source;
+	}
+	const { frame, ...rest } = source;
+	rest.consentGate = isPlainObject(rest.consentGate)
+		? { ...frame, ...rest.consentGate }
+		: { ...frame };
+	return rest;
+};
+
+type WordingLike = {
+	readonly language?: string;
+	readonly slots?: unknown;
+} | null;
+
+/**
+ * Policy wording slot → `@inth/sdk-translations` target paths.
+ *
+ * Mirrors `STOCK_ENGLISH`, `STOCK_PANEL_ENGLISH`, and `STOCK_PURPOSES` in
+ * `@inth/policy-packs`. Only slots whose language matches the active language
+ * are folded into `snapshot.translations`.
+ */
+const WORDING_SLOT_TARGETS: ReadonlyMap<
+	string,
+	readonly (readonly string[])[]
+> = new Map([
+	['announce.expanded', [['privacyChoices', 'panelExpanded']]],
+	['confirm.lift.description', [['optOut', 'optInDescription']]],
+	[
+		'control.accept-all',
+		[
+			['common', 'acceptAll'],
+			['privacyChoices', 'acceptAll'],
+		],
+	],
+	['control.acknowledge', [['common', 'acknowledge']]],
+	['control.cancel', [['privacyChoices', 'confirmKeepOptedOut']]],
+	[
+		'control.close',
+		[
+			['common', 'close'],
+			['privacyChoices', 'close'],
+		],
+	],
+	['control.purpose:experience', [['consentTypes', 'experience', 'title']]],
+	[
+		'control.purpose:experience.description',
+		[['consentTypes', 'experience', 'description']],
+	],
+	[
+		'control.purpose:functionality',
+		[['consentTypes', 'functionality', 'title']],
+	],
+	[
+		'control.purpose:functionality.description',
+		[['consentTypes', 'functionality', 'description']],
+	],
+	['control.purpose:marketing', [['consentTypes', 'marketing', 'title']]],
+	[
+		'control.purpose:marketing.description',
+		[['consentTypes', 'marketing', 'description']],
+	],
+	['control.purpose:measurement', [['consentTypes', 'measurement', 'title']]],
+	[
+		'control.purpose:measurement.description',
+		[['consentTypes', 'measurement', 'description']],
+	],
+	['control.purpose:necessary', [['consentTypes', 'necessary', 'title']]],
+	[
+		'control.purpose:necessary.description',
+		[['consentTypes', 'necessary', 'description']],
+	],
+	[
+		'control.reject-all',
+		[
+			['common', 'rejectAll'],
+			['privacyChoices', 'rejectAll'],
+		],
+	],
+	[
+		'control.save',
+		[
+			['common', 'save'],
+			['privacyChoices', 'saveChoices'],
+		],
+	],
+	['control.settings-link', [['common', 'customize']]],
+	['dialog.close', [['privacyChoices', 'close']]],
+	['dialog.done', [['privacyChoices', 'done']]],
+	['dialog.intro', [['consentManagerDialog', 'description']]],
+	['dialog.saved-cue', [['privacyChoices', 'savedCue']]],
+	['dialog.sheet-note', [['privacyChoices', 'saveInSettings']]],
+	[
+		'dialog.title',
+		[
+			['consentManagerDialog', 'title'],
+			['privacyChoices', 'euDialogTitle'],
+		],
+	],
+	['firstLayer.body', [['cookieBanner', 'description']]],
+	[
+		'firstLayer.title',
+		[
+			['cookieBanner', 'title'],
+			['privacyChoices', 'optInTitle'],
+		],
+	],
+	['link.cookie-policy', [['legalLinks', 'cookiePolicy']]],
+	['link.privacy-choices', [['rights', 'privacyChoices']]],
+	['link.privacy-policy', [['legalLinks', 'privacyPolicy']]],
+	['necessary.description', [['consentTypes', 'necessary', 'description']]],
+	['necessary.title', [['consentTypes', 'necessary', 'title']]],
+	['note.signal-active', [['optOut', 'lockedByGpc']]],
+	['right.option.allow', [['privacyChoices', 'allow']]],
+	['right.option.protect', [['privacyChoices', 'optOutOption']]],
+	['status.always-on', [['privacyChoices', 'alwaysOn']]],
+	['trigger.label', [['trigger', 'label']]],
+	['vendors.close', [['privacyChoices', 'vendorsClose']]],
+	['vendors.column.policy', [['privacyChoices', 'policyColumn']]],
+	['vendors.column.purpose', [['privacyChoices', 'purposeColumn']]],
+	['vendors.column.switch', [['privacyChoices', 'switchColumn']]],
+	['vendors.column.vendor', [['privacyChoices', 'vendorColumn']]],
+	['vendors.for', [['privacyChoices', 'vendorsFor']]],
+	['vendors.hide', [['privacyChoices', 'vendorsHide']]],
+	['vendors.hide-one', [['privacyChoices', 'vendorsHideOne']]],
+	['vendors.on-count', [['privacyChoices', 'vendorsOnCount']]],
+	['vendors.policy', [['privacyChoices', 'vendorPolicy']]],
+	['vendors.sheet-intro', [['privacyChoices', 'nestedSheetNote']]],
+	['vendors.table', [['privacyChoices', 'vendorsTable']]],
+	['vendors.view', [['privacyChoices', 'vendorsView']]],
+	['vendors.view-one', [['privacyChoices', 'vendorsViewOne']]],
+]);
+
+const setNestedTranslation = (
+	out: Record<string, unknown>,
+	path: readonly string[],
+	value: string
+): void => {
+	let cursor = out;
+	for (let i = 0; i < path.length - 1; i += 1) {
+		const segment = path[i] as string;
+		const existing = cursor[segment];
+		if (isPlainObject(existing)) {
+			cursor = existing;
+		} else {
+			const next: Record<string, unknown> = {};
+			cursor[segment] = next;
+			cursor = next;
+		}
+	}
+	const leaf = path.at(-1);
+	if (leaf !== undefined) {
+		cursor[leaf] = value;
+	}
+};
+
+/**
+ * Fold server policy wording slots into a partial `Translations` object for
+ * `activeLanguage`. Tuple rows `[slot, text, locked, slotLang]` are included
+ * only when `slotLang` matches `activeLanguage` (so English fallback rows on a
+ * non-English request never overwrite local or stock copy for that language).
+ */
+// oxlint-disable-next-line complexity -- Handles tuple-form wire slots and plain-record fixtures in one pass.
+const wordingToTranslations = (
+	wording: WordingLike,
+	activeLanguage: string
+): Record<string, unknown> | undefined => {
+	const slots = wording?.slots;
+	if (!slots) {
+		return undefined;
+	}
+	const targetLang = normalizeLanguageKey(activeLanguage);
+	const out: Record<string, unknown> = {};
+	let matched = false;
+	const applySlot = (key: string, text: string) => {
+		const paths = WORDING_SLOT_TARGETS.get(key);
+		if (!paths) {
+			return;
+		}
+		for (const path of paths) {
+			setNestedTranslation(out, path, text);
+		}
+		matched = true;
+	};
+	if (Array.isArray(slots)) {
+		const fallbackMatches =
+			typeof wording?.language === 'string' &&
+			normalizeLanguageKey(wording.language) === targetLang;
+		for (const entry of slots) {
+			if (
+				!Array.isArray(entry) ||
+				typeof entry[0] !== 'string' ||
+				typeof entry[1] !== 'string'
+			) {
+				continue;
+			}
+			const slotLang = typeof entry[3] === 'string' ? entry[3] : undefined;
+			const langMatches =
+				slotLang === undefined
+					? fallbackMatches
+					: normalizeLanguageKey(slotLang) === targetLang;
+			if (langMatches) {
+				applySlot(entry[0], entry[1]);
+			}
+		}
+		return matched ? out : undefined;
+	}
+	if (
+		isPlainObject(slots) &&
+		typeof wording?.language === 'string' &&
+		normalizeLanguageKey(wording.language) === targetLang
+	) {
+		for (const [key, entry] of Object.entries(slots)) {
+			if (typeof entry === 'string') {
+				applySlot(key, entry);
+			} else if (
+				isPlainObject(entry) &&
+				typeof (entry as { text?: unknown }).text === 'string'
+			) {
+				applySlot(key, (entry as { text: string }).text);
+			}
+		}
+		return matched ? out : undefined;
+	}
+	return undefined;
+};
+
+const findTranslationOverride = (
+	overrides: KernelConfig['translationOverrides'],
+	language: string
+): Record<string, unknown> | undefined => {
+	if (!overrides) {
+		return undefined;
+	}
+	if (
+		Object.hasOwn(overrides, language) &&
+		isPlainObject(overrides[language])
+	) {
+		return migrateLegacyFrameKey(
+			overrides[language] as Record<string, unknown>
+		);
+	}
+	const lower = language.trim().toLowerCase();
+	if (Object.hasOwn(overrides, lower) && isPlainObject(overrides[lower])) {
+		return migrateLegacyFrameKey(overrides[lower] as Record<string, unknown>);
+	}
+	const base = normalizeLanguageKey(language);
+	if (Object.hasOwn(overrides, base) && isPlainObject(overrides[base])) {
+		return migrateLegacyFrameKey(overrides[base] as Record<string, unknown>);
+	}
+	return undefined;
+};
+
+const findRegisteredStockTranslations = (
+	language: string
+): Record<string, unknown> | undefined => {
+	const registry = (
+		globalThis as Record<symbol, Map<string, unknown> | undefined>
+	)[STOCK_TRANSLATIONS_KEY];
+	if (!(registry instanceof Map)) {
+		return undefined;
+	}
+	const lower = language.trim().toLowerCase();
+	const base = normalizeLanguageKey(language);
+	const found =
+		registry.get(language) ?? registry.get(lower) ?? registry.get(base);
+	return isPlainObject(found) ? found : undefined;
+};
+
+const hasOwnKeys = (value: Record<string, unknown>): boolean =>
+	Object.keys(value).length > 0;
+
+const resolveActiveLanguage = (
+	wording: WordingLike,
+	overrideLanguage: string | undefined,
+	i18nLocale: string | undefined
+): string => wording?.language ?? overrideLanguage ?? i18nLocale ?? 'en';
+
+const extractPrefetchCopy = (
+	initialTranslations: KernelTranslations | undefined,
+	language: string
+): Record<string, unknown> | undefined => {
+	if (
+		!initialTranslations ||
+		normalizeLanguageKey(initialTranslations.language) !==
+			normalizeLanguageKey(language) ||
+		!isPlainObject(initialTranslations.translations)
+	) {
+		return undefined;
+	}
+	const raw = initialTranslations.translations as unknown as Record<
+		string,
+		unknown
+	>;
+	return hasOwnKeys(raw) ? migrateLegacyFrameKey(raw) : undefined;
+};
+
+const combineServerCopy = (
+	wordingCopy: Record<string, unknown> | undefined,
+	prefetchCopy: Record<string, unknown> | undefined
+): Record<string, unknown> | undefined => {
+	if (prefetchCopy && wordingCopy) {
+		return mergeTranslationObjects(prefetchCopy, wordingCopy);
+	}
+	return wordingCopy ?? prefetchCopy;
+};
+
+const firstPaintWordingOf = (
+	config: SessionKernelConfig,
+	externalPermissions: Readonly<ConsentState> | undefined
+): WordingLike =>
+	(externalPermissions === undefined
+		? (config.initialFirstPaint?.surface?.view?.wording ?? null)
+		: null) as WordingLike;
+
+const currentWordingOf = (
+	session: ConsentSession | null,
+	config: SessionKernelConfig,
+	externalPermissions: Readonly<ConsentState> | undefined
+): WordingLike => {
+	if (session?.view?.wording) {
+		return session.view.wording as WordingLike;
+	}
+	const usingFirstPaint =
+		externalPermissions === undefined &&
+		config.initialFirstPaint !== undefined &&
+		(session === null || session.status === 'pending');
+	return (
+		usingFirstPaint
+			? (config.initialFirstPaint?.surface?.view?.wording ?? null)
+			: null
+	) as WordingLike;
+};
+
+const createSessionTranslationTracker = (
+	config: SessionKernelConfig,
+	initialWording: WordingLike
+) => {
+	const { initialTranslations, translationOverrides } = config;
+	const i18nLocale = config.i18nLocale ?? initialTranslations?.language;
+	const resolve = (input: {
+		current: KernelTranslations | null;
+		overrideLanguage: string | undefined;
+		usePrefetchInitial: boolean;
+		wording: WordingLike;
+	}): KernelTranslations | null => {
+		const { current, overrideLanguage, usePrefetchInitial, wording } = input;
+		const language = resolveActiveLanguage(
+			wording,
+			overrideLanguage,
+			i18nLocale
+		);
+		const appOverride = findTranslationOverride(translationOverrides, language);
+		const serverCopy = combineServerCopy(
+			wordingToTranslations(wording, language),
+			usePrefetchInitial
+				? extractPrefetchCopy(initialTranslations, language)
+				: undefined
+		);
+		const stockCopy = findRegisteredStockTranslations(language);
+		const hasCopy =
+			appOverride !== undefined ||
+			serverCopy !== undefined ||
+			stockCopy !== undefined ||
+			normalizeLanguageKey(language) === 'en';
+		if (!hasCopy) {
+			// Setting a language with no copy keeps the current copy (and identity).
+			return current;
+		}
+		let combined: Record<string, unknown> = stockCopy ? { ...stockCopy } : {};
+		if (serverCopy) {
+			combined = mergeTranslationObjects(combined, serverCopy);
+		}
+		if (appOverride) {
+			combined = mergeTranslationObjects(combined, appOverride);
+		}
+		if (
+			current !== null &&
+			current.language === language &&
+			sameTranslationValue(current.translations, combined)
+		) {
+			return current;
+		}
+		freezeTranslationTree(combined);
+		return Object.freeze({
+			language,
+			translations: combined as unknown as TranslationsResponse,
+		});
+	};
+
+	let lastWording: WordingLike = initialWording;
+	let lastLanguage: string | undefined = resolveActiveLanguage(
+		initialWording,
+		config.initialOverrides?.language,
+		i18nLocale
+	);
+	let lastStock = findRegisteredStockTranslations(lastLanguage);
+	let currentTranslations: KernelTranslations | null = resolve({
+		current: null,
+		overrideLanguage: config.initialOverrides?.language,
+		usePrefetchInitial: true,
+		wording: initialWording,
+	});
+
+	return {
+		initial: currentTranslations,
+		patch(
+			currentPatch: NonNullable<Parameters<typeof nextSessionSnapshot>[2]>,
+			currentWording: WordingLike,
+			nextOverrideLanguage: string | undefined,
+			hasLiveSession: boolean
+		): NonNullable<Parameters<typeof nextSessionSnapshot>[2]> {
+			const nextLanguage = resolveActiveLanguage(
+				currentWording,
+				nextOverrideLanguage,
+				i18nLocale
+			);
+			const nextStock = findRegisteredStockTranslations(nextLanguage);
+			if (currentPatch.translations !== undefined) {
+				currentTranslations = currentPatch.translations;
+				lastWording = currentWording;
+				lastLanguage = nextLanguage;
+				lastStock = nextStock;
+				return currentPatch;
+			}
+			if (
+				currentWording === lastWording &&
+				nextLanguage === lastLanguage &&
+				nextStock === lastStock
+			) {
+				return currentPatch;
+			}
+			lastWording = currentWording;
+			lastLanguage = nextLanguage;
+			lastStock = nextStock;
+			const nextTranslations = resolve({
+				current: currentTranslations,
+				overrideLanguage: nextOverrideLanguage,
+				usePrefetchInitial: !hasLiveSession,
+				wording: currentWording,
+			});
+			if (nextTranslations === currentTranslations) {
+				return currentPatch;
+			}
+			currentTranslations = nextTranslations;
+			return { ...currentPatch, translations: nextTranslations };
+		},
+	};
+};
 
 /** The records a contract-2 kernel hydrates may also hold a v3 opt-out record (§3.8). */
 type SessionHydrationRecords = HydrationRecords & {
 	optOut?: V3OptOutRecord | null;
 };
 
-interface ForwardedListener {
-	readonly type: KernelEvent['type'];
-	readonly listener: Listener<KernelEvent>;
-	/** Removes it from the contract-1 kernel, once there is one. */
-	off: (() => void) | null;
+/** Internal kernel returned by {@link createSessionKernel}. @internal */
+export interface SessionInternalKernel extends SharedInternalKernel {
+	getSession: () => ConsentSession | null;
 }
+
+const sameCodeServiceTarget = (
+	left: HasCondition<Purpose> | undefined,
+	right: HasCondition<Purpose> | undefined
+): boolean => {
+	if (left === right) {
+		return true;
+	}
+	if (typeof left === 'object' && typeof right === 'object') {
+		return JSON.stringify(left) === JSON.stringify(right);
+	}
+	return false;
+};
+
+const sameCodeServiceMap = (
+	left: Readonly<Record<string, HasCondition<Purpose>>> | null,
+	right: Readonly<Record<string, HasCondition<Purpose>>> | null
+): boolean => {
+	if (left === right) {
+		return true;
+	}
+	if (left === null || right === null) {
+		return false;
+	}
+	const leftKeys = Object.keys(left);
+	const rightKeys = Object.keys(right);
+	if (leftKeys.length !== rightKeys.length) {
+		return false;
+	}
+	return leftKeys.every((key) => sameCodeServiceTarget(left[key], right[key]));
+};
+
+/** Whether the page starts with a Global Privacy Control signal, from the browser or the server's first paint. */
+const initialGpc = (config: SessionKernelConfig): boolean =>
+	config.initialPrivacySignals?.gpc === true ||
+	config.initialFirstPaint?.gpc === true;
 
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
@@ -128,46 +668,88 @@ interface ForwardedListener {
 export const createSessionKernel = function createSessionKernel(
 	config: SessionKernelConfig,
 	seams: SessionKernelSeams = {}
-): InternalKernel {
+): SessionInternalKernel {
 	registerContractTwoHas(gateHas);
 	registerContractTwoTap(contractTwoTapApplies);
+	if (config.session.experiment !== undefined) {
+		validateSessionExperiment(config.session.experiment);
+	}
+	const seededExperiment =
+		config.session.experiment === undefined
+			? null
+			: seedSessionExperiment(
+					config.session.experiment,
+					config.session.initialExperiment ?? config.initialExperiment
+				);
 	const createSession = seams.createSession ?? createConsentSession;
-	const loadContractOne =
-		seams.loadContractOne ?? (() => import('./contract-one'));
 	const dispatcher = createDispatcher();
 	const listeners = createListenerSet<ConsentSnapshot>();
 	const eventBus = createEventBus(dispatcher);
-	const forwarded = new Set<ForwardedListener>();
-	const codeServices = config.session.codeServices ?? null;
-	/** Calls made before the contract is known, replayed in order on the contract-1 kernel. */
-	const carried: CarriedCall[] = [];
+	const explicitCodeServices = config.session.codeServices ?? null;
+	let declaredCodeServices: Record<string, HasCondition<Purpose>> = {};
+	let declaredCodeVendors: Record<string, HasCondition<Purpose>> = {};
+	let codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null =
+		explicitCodeServices ? Object.freeze({ ...explicitCodeServices }) : null;
+	let codeVendors: Readonly<Record<string, HasCondition<Purpose>>> | null =
+		null;
+	// Vendors the visitor switched off before the site moved to policies. The
+	// session imports those the policy holds an operation for; the rest have
+	// no place in its state, so the gates read them from here.
+	let refusedServices: readonly string[] | null = null;
 
 	let privacySignals = privacySignalsOf(
-		config.initialPrivacySignals?.gpc === true,
+		initialGpc(config),
 		config.initialOverrides?.gpc
+	);
+	let externalPermissions: Readonly<ConsentState> | undefined =
+		config.initialExternalPermissions === undefined
+			? undefined
+			: normalizeSessionExternalPermissions(config.initialExternalPermissions);
+	const hasPolicyBackend = Boolean(
+		config.session.backendURL ||
+		config.session.transport ||
+		config.session.policy
 	);
 	let session: ConsentSession | null = null;
 	let view: SessionView | null = null;
 	let activeUI: KernelActiveUI | undefined;
 	let starting: Promise<void> | null = null;
-	let delegate: InternalKernel | null = null;
-	let handingOver: Promise<InitResult> | null = null;
 	let unsubscribeSession: (() => void) | null = null;
-	let provisionalSubject: string | null = null;
 	/** An age set before `init()` created the session. */
 	let pendingAge: SiteAge | undefined;
 	/** v3 records hydrated before `init()` created the session, which imports them (§3.8). */
 	const pendingV3: V3Records = {};
 	/** A recorded subject id hydrated or set before `init()` created the session. */
 	let pendingSubjectId: string | undefined;
+	/**
+	 * Identity token queued before `init()` created the session: `undefined`
+	 * keeps `config.session.identityToken`, `null` stays on device scope, and a
+	 * non-empty string starts the session signed in.
+	 */
+	let pendingIdentityToken: string | null | undefined =
+		config.initialUser === undefined
+			? undefined
+			: config.initialUser.identityToken || null;
 	let disposed = false;
+	let commandsUnconfigured = false;
 	let now = config.now ?? Date.now();
+	const translationTracker = createSessionTranslationTracker(
+		config,
+		firstPaintWordingOf(config, externalPermissions)
+	);
+	const revocationListeners = new Set<
+		(flushing: Promise<void> | null) => void
+	>();
 
 	const input = () => ({
 		activeUI,
 		codeServices,
+		externalPermissions,
+		firstPaint: config.initialFirstPaint,
+		hasPolicyBackend,
 		now,
 		privacySignals,
+		refusedServices,
 		session,
 		view,
 	});
@@ -181,78 +763,77 @@ export const createSessionKernel = function createSessionKernel(
 	});
 	let snapshot: ConsentSnapshot = Object.freeze({
 		...nextSessionSnapshot(boot, input(), {
+			experiment: seededExperiment,
+			experimentPending:
+				config.session.experiment !== undefined && seededExperiment === null,
+			translations: translationTracker.initial,
 			user: config.initialUser ? { ...config.initialUser } : null,
 		}),
 		revision: 0,
 	});
 	const serverSnapshot = snapshot;
-
+	let bannerShown = false;
 	const commit = function commit(
 		patch: Parameters<typeof nextSessionSnapshot>[2] = {}
 	): void {
-		if (delegate) {
-			return;
-		}
-		const next = nextSessionSnapshot(snapshot, input(), patch);
+		const previous = snapshot;
+		const nextOverrideLanguage =
+			patch.overrides === undefined
+				? snapshot.overrides.language
+				: patch.overrides.language;
+		const next = nextSessionSnapshot(
+			snapshot,
+			input(),
+			translationTracker.patch(
+				patch,
+				currentWordingOf(session, config, externalPermissions),
+				nextOverrideLanguage,
+				session !== null
+			)
+		);
 		if (sessionSnapshotChanged(snapshot, next)) {
 			snapshot = next;
 			dispatcher.deliver(listeners, snapshot);
-		}
-	};
-
-	/** Contract 2 is settled once the session holds a contract-2 view. */
-	const contractTwo = (): boolean => session !== null && session.view !== null;
-
-	/** Keeps a call for the contract-1 kernel while the contract is not known. */
-	const carry = function carry(call: CarriedCall): void {
-		if (!contractTwo()) {
-			carried.push(call);
+			if (previous.effectivePermissions !== next.effectivePermissions) {
+				eventBus.emit({
+					previous: previous.effectivePermissions,
+					snapshot: next,
+					type: 'permissions:changed',
+				});
+			}
+			let shownSurface: 'banner' | 'dialog' | null = null;
+			if (
+				!bannerShown &&
+				previous.activeUI !== 'banner' &&
+				next.activeUI === 'banner'
+			) {
+				shownSurface = 'banner';
+				bannerShown = true;
+			} else if (previous.activeUI !== 'dialog' && next.activeUI === 'dialog') {
+				shownSurface = 'dialog';
+			}
+			if (shownSurface !== null) {
+				const shownEvent: Extract<
+					Parameters<typeof eventBus.emit>[0],
+					{ type: 'surface:shown' }
+				> = {
+					shownAt:
+						config.now !== undefined && config.now > 0
+							? config.now
+							: Date.now(),
+					snapshot: next,
+					surface: shownSurface,
+					type: 'surface:shown',
+				};
+				if (next.experiment) {
+					shownEvent.experiment = next.experiment;
+				}
+				eventBus.emit(shownEvent);
+			}
 		}
 	};
 
 	/** Gates read the signal again before the flag is published, so both change in one snapshot. */
-	/**
-	 * Listeners for contract-1 state the session has no equivalent of (the
-	 * opt-out receipt, GPC report and opt-out requests): held until a
-	 * contract-1 kernel takes over, then attached to it.
-	 */
-	const relays: ((kernel: InternalKernel) => void)[] = [];
-	const createRelay = function createRelay<L>(
-		attach: (kernel: InternalKernel, listener: L) => () => void
-	): (listener: L) => () => void {
-		const entries = new Set<{ listener: L; off: (() => void) | null }>();
-		relays.push((kernel) => {
-			for (const entry of entries) {
-				entry.off = attach(kernel, entry.listener);
-			}
-		});
-		return (listener) => {
-			const entry = {
-				listener,
-				off: delegate ? attach(delegate, listener) : null,
-			};
-			entries.add(entry);
-			return () => {
-				entries.delete(entry);
-				entry.off?.();
-			};
-		};
-	};
-	const onOptOutGpcReportedChange = createRelay<(reported: boolean) => void>(
-		(kernel, listener) => kernel.onOptOutGpcReportedChange(listener)
-	);
-	const onOptOutReceiptDataChange = createRelay<
-		Parameters<InternalKernel['onOptOutReceiptDataChange']>[0]
-	>((kernel, listener) => kernel.onOptOutReceiptDataChange(listener));
-	const onOptOutRequestsChange = createRelay<(inFlight: number) => void>(
-		(kernel, listener) => kernel.onOptOutRequestsChange(listener)
-	);
-	// A signed-in user's account consent layer (`userConsent`) is contract-1
-	// state: the session has none, so these follow the contract-1 kernel.
-	const onAccountLayerChange = createRelay<
-		Parameters<InternalKernel['onAccountLayerChange']>[0]
-	>((kernel, listener) => kernel.onAccountLayerChange(listener));
-
 	const observeSignals = function observeSignals(): void {
 		if (session) {
 			session.observeSignals();
@@ -261,10 +842,73 @@ export const createSessionKernel = function createSessionKernel(
 		}
 	};
 
-	const purposeSwitches = () =>
-		(session?.envelope?.controls ?? []).filter(
-			(c) => c.kind === 'purpose-switch' && c.purposes?.length === 1
+	const purposeSwitches = (current: ConsentSession | null = session) =>
+		(current?.envelope?.controls ?? []).filter(
+			(c) =>
+				c.kind === 'purpose-switch' &&
+				c.purposes?.length === 1 &&
+				c.disabled !== true
 		);
+
+	const hasOperation = (current: ConsentSession, op: OperationKey): boolean => {
+		const slash = op.indexOf('/');
+		if (slash !== -1) {
+			return current.has({
+				operation: op.slice(slash + 1),
+				service: op.slice(0, slash),
+			});
+		}
+		return current.has({ service: op });
+	};
+
+	/** Resolve a vendor key against offered enabled switches by operation key or vendor id. */
+	const resolveVendorControls = (
+		current: ConsentSession,
+		vendorKey: string
+	):
+		| { ok: true; controls: Control[]; operation: OperationKey }
+		| { ok: false; code: RecordIssue['code']; message: string } => {
+		const enabled = (current.envelope?.controls ?? []).filter(
+			(c) =>
+				(c.kind === 'operation-switch' || c.kind === 'objection-switch') &&
+				c.disabled !== true &&
+				c.operation !== undefined
+		);
+		const seen = new Set<string>();
+		const matched: Control[] = [];
+		for (const control of enabled) {
+			if (
+				(control.operation === vendorKey || control.vendor === vendorKey) &&
+				!seen.has(control.id)
+			) {
+				seen.add(control.id);
+				matched.push(control);
+			}
+		}
+		if (matched.length === 0) {
+			return {
+				code: 'out-of-scope',
+				message: `Cannot save decision for vendor "${vendorKey}": the active policy has no individual control for it.`,
+				ok: false,
+			};
+		}
+		const operations = [
+			...new Set(
+				matched
+					.map((c) => c.operation)
+					.filter((op): op is OperationKey => op !== undefined)
+			),
+		];
+		const [onlyOperation] = operations;
+		if (!onlyOperation || operations.length > 1) {
+			return {
+				code: 'invalid-value',
+				message: `Cannot save decision for vendor "${vendorKey}": ambiguous across multiple controls (${operations.join(', ')}).`,
+				ok: false,
+			};
+		}
+		return { controls: matched, ok: true, operation: onlyOperation };
+	};
 
 	/** Stages purpose values on the envelope's purpose switches. */
 	const stage = function stage(values: Partial<ConsentState>): void {
@@ -280,69 +924,267 @@ export const createSessionKernel = function createSessionKernel(
 		}
 	};
 
+	type PlannedSave =
+		| {
+				ok: true;
+				draft: Map<string, boolean>;
+				overlappingObjectOff: Control[];
+				expectedPurposes: Map<Purpose, boolean>;
+				expectedVendors: Map<
+					string,
+					{ operation: OperationKey; value: boolean }
+				>;
+				deniedOperations: Set<OperationKey>;
+		  }
+		| { ok: false; error: Error; issues: RecordIssue[] };
+
+	/**
+	 * Validate and translate purpose and vendor decisions into a save plan
+	 * before anything is staged. Fails atomically with issues naming every key
+	 * that cannot take effect.
+	 */
+	// oxlint-disable-next-line complexity, max-lines-per-function -- Validates purposes, vendors, conflicts and objection ordering atomically.
+	const planSaveDraft = function planSaveDraft(
+		current: ConsentSession,
+		values: Partial<ConsentState> | undefined,
+		vendors: Readonly<Record<string, boolean>> | undefined
+	): PlannedSave {
+		const issues: RecordIssue[] = [];
+		const messages: string[] = [];
+		const draft = new Map<string, boolean>();
+		const expectedPurposes = new Map<Purpose, boolean>();
+		const expectedVendors = new Map<
+			string,
+			{ operation: OperationKey; value: boolean }
+		>();
+		const deniedOperations = new Set<OperationKey>();
+		const refusedPurposes = new Set<Purpose>();
+		const grantedPurposes = new Set<Purpose>();
+		const { policy } = current;
+
+		if (values) {
+			const switches = purposeSwitches(current);
+			for (const [key, value] of Object.entries(values)) {
+				if (key === 'vendors' || value === undefined) {
+					continue;
+				}
+				if (typeof value !== 'boolean') {
+					issues.push({ code: 'invalid-boolean', path: key });
+					messages.push(`Invalid boolean for purpose "${key}".`);
+					continue;
+				}
+				if (!isPurpose(key)) {
+					issues.push({ code: 'unknown-key', path: key });
+					messages.push(`Unknown purpose "${key}".`);
+					continue;
+				}
+				if (key === 'necessary') {
+					if (value && current.has('necessary')) {
+						expectedPurposes.set('necessary', true);
+						continue;
+					}
+					issues.push({ code: 'out-of-scope', path: 'necessary' });
+					messages.push('Cannot turn off strictly necessary purpose.');
+					continue;
+				}
+				const control = switches.find((c) => c.purposes?.[0] === key);
+				if (!control) {
+					issues.push({ code: 'out-of-scope', path: key });
+					messages.push(
+						`Cannot save decision for purpose "${key}": the active policy has no enabled switch for it.`
+					);
+					continue;
+				}
+				draft.set(control.id, value);
+				expectedPurposes.set(key, value);
+				if (value) {
+					grantedPurposes.add(key);
+				} else {
+					refusedPurposes.add(key);
+				}
+			}
+		}
+
+		const vendorControlTargets = new Map<
+			string,
+			{ control: Control; value: boolean; vendorKey: string }
+		>();
+		const objectionOffControls: Control[] = [];
+		const expandingVendorOps: OperationKey[] = [];
+
+		if (vendors) {
+			for (const [vendorKey, value] of Object.entries(vendors)) {
+				if (value === undefined) {
+					continue;
+				}
+				if (typeof value !== 'boolean') {
+					issues.push({
+						code: 'invalid-boolean',
+						path: `vendors.${vendorKey}`,
+					});
+					messages.push(`Invalid boolean for vendor "${vendorKey}".`);
+					continue;
+				}
+				const resolved = resolveVendorControls(current, vendorKey);
+				if (!resolved.ok) {
+					issues.push({ code: resolved.code, path: `vendors.${vendorKey}` });
+					messages.push(resolved.message);
+					continue;
+				}
+				let blockedByPurpose = false;
+				if (value) {
+					for (const control of resolved.controls) {
+						const { operation } = control;
+						if (control.kind !== 'operation-switch' || !operation) {
+							continue;
+						}
+						const covered = [...refusedPurposes].some((p) =>
+							policy
+								? restrictionCovers(policy, syntheticKey(p), operation)
+								: control.purposes?.includes(p) === true
+						);
+						if (covered) {
+							blockedByPurpose = true;
+							break;
+						}
+					}
+				}
+				if (blockedByPurpose) {
+					issues.push({ code: 'invalid-value', path: `vendors.${vendorKey}` });
+					messages.push(
+						`Cannot grant vendor "${vendorKey}" while its purpose is refused in the same save.`
+					);
+					continue;
+				}
+				let conflict = false;
+				for (const control of resolved.controls) {
+					const existing = vendorControlTargets.get(control.id);
+					if (existing && existing.value !== value) {
+						conflict = true;
+						break;
+					}
+				}
+				if (conflict) {
+					issues.push({ code: 'invalid-value', path: `vendors.${vendorKey}` });
+					messages.push(`Conflicting decisions for vendor "${vendorKey}".`);
+					continue;
+				}
+				expectedVendors.set(vendorKey, {
+					operation: resolved.operation,
+					value,
+				});
+				if (!value) {
+					deniedOperations.add(resolved.operation);
+				}
+				for (const control of resolved.controls) {
+					vendorControlTargets.set(control.id, { control, value, vendorKey });
+					draft.set(control.id, value);
+					if (control.kind === 'objection-switch' && !value) {
+						objectionOffControls.push(control);
+					}
+					if (
+						control.kind === 'operation-switch' &&
+						value &&
+						control.operation
+					) {
+						expandingVendorOps.push(control.operation);
+					}
+				}
+			}
+		}
+
+		if (issues.length > 0) {
+			return {
+				error: new Error(messages.join(' ')),
+				issues,
+				ok: false,
+			};
+		}
+
+		// Order an objection before an overlapping grant of the same purpose so
+		// the grant sees the objection in `observed.pending` / revision instead
+		// of failing locally with `revision-conflict`. Keep non-overlapping work
+		// in one request.
+		const overlappingObjectOff: Control[] = [];
+		if (policy && objectionOffControls.length > 0) {
+			const expandingTargets: OperationKey[] = [
+				...[...grantedPurposes].map((p) => syntheticKey(p)),
+				...expandingVendorOps,
+			];
+			for (const control of objectionOffControls) {
+				const { operation } = control;
+				if (
+					operation === undefined ||
+					control.value === false ||
+					expandingTargets.length === 0
+				) {
+					continue;
+				}
+				const overlaps = expandingTargets.some((target) =>
+					restrictionCovers(policy, operation, target)
+				);
+				if (overlaps) {
+					overlappingObjectOff.push(control);
+					draft.delete(control.id);
+				}
+			}
+		}
+
+		return {
+			deniedOperations,
+			draft,
+			expectedPurposes,
+			expectedVendors,
+			ok: true,
+			overlappingObjectOff,
+		};
+	};
+
+	/**
+	 * "Accept all" and "Reject all" each forgot the stored vendor list on the
+	 * older path, so a refusal kept from it ends with either.
+	 */
+	const forgettingRefusedServices = async function forgettingRefusedServices(
+		pressed: Promise<PressResult>
+	): Promise<PressResult> {
+		const result = await pressed;
+		if (result.ok && refusedServices !== null) {
+			refusedServices = null;
+			commit();
+		}
+		return result;
+	};
+
 	/**
 	 * `save('all' | 'none')`: the first layer's accept-all or reject-all
-	 * while it shows, else every purpose switch on or off, as the settings
-	 * layer saves them.
+	 * while it shows, else every enabled purpose switch on or off using its
+	 * own draft (never the session's shared draft). Fails when there are no
+	 * switches at all.
 	 */
 	const saveAll = function saveAll(
 		current: ConsentSession,
 		value: boolean,
 		options: PressOptions
 	): Promise<PressResult> {
-		const control = value ? 'accept-all' : 'reject-all';
-		if (current.envelope?.controls.some((c) => c.kind === control)) {
-			return current.press(control, options);
+		const kind = value ? 'accept-all' : 'reject-all';
+		const control = current.envelope?.controls.find(
+			(c) => c.kind === kind && c.disabled !== true
+		);
+		if (control) {
+			return current.press(control.id, options);
 		}
-		for (const c of purposeSwitches()) {
-			current.set(c.id, value);
+		const switches = purposeSwitches(current);
+		if (switches.length === 0) {
+			return Promise.resolve({ ok: false, reason: 'not-in-envelope' });
 		}
-		return current.save(options);
+		const draft = new Map<string, boolean>();
+		for (const c of switches) {
+			draft.set(c.id, value);
+		}
+		return forgettingRefusedServices(current.save({ ...options, draft }));
 	};
 
-	const handOver = async function handOver(
-		answer: { body: unknown } | { response: InitResponse }
-	): Promise<InitResult> {
-		const contractOne = await loadContractOne();
-		if (disposed) {
-			return { error: new Error('The kernel was disposed'), ok: false };
-		}
-		if (contractTwo()) {
-			handingOver = null;
-			// oxlint-disable-next-line no-use-before-define -- Runs only after the kernel is assembled.
-			return init();
-		}
-		const { backendURL, fetch } = config.session;
-		const kernel = contractOne.createKernel({
-			...config,
-			transport: contractOne.contractOneTransport(
-				answer,
-				config.transport,
-				backendURL ? { fetch, projectUrl: backendURL } : null
-			),
-		});
-		delegate = kernel;
-		unsubscribeSession?.();
-		unsubscribeSession = null;
-		// A contract-1 answer adopted while the session's `/init` was in flight.
-		session?.dispose();
-		for (const entry of forwarded) {
-			entry.off = kernel.events.on(entry.type, entry.listener);
-		}
-		for (const attach of relays) {
-			attach(kernel);
-		}
-		kernel.subscribe((next) => {
-			dispatcher.deliver(listeners, next);
-		});
-		for (const call of carried.splice(0)) {
-			call(kernel);
-		}
-		dispatcher.deliver(listeners, kernel.getSnapshot());
-		// Served from `answer`: no second `/init`.
-		return kernel.commands.init();
-	};
-
+	let notifySessionCreated: ((created: ConsentSession) => void) | null = null;
 	const ensureSession = function ensureSession(): ConsentSession {
 		if (session) {
 			return session;
@@ -350,51 +1192,187 @@ export const createSessionKernel = function createSessionKernel(
 		if (config.initialPrivacySignals?.gpc === undefined && readGpc()) {
 			privacySignals = privacySignalsOf(true, privacySignals.gpc.override);
 		}
-		const created = createSession({
+		const sessionConfig: ConsentSessionOptions = {
 			...config.session,
 			age: pendingAge ?? config.session.age,
+			codeServices: codeServices ?? undefined,
 			contract: 2,
-			language: config.session.language ?? config.initialOverrides?.language,
+			cookieDomain:
+				config.session.cookieDomain ??
+				(resolveCookieDomain(config.session.storageConfig) || undefined),
+			identityToken:
+				pendingIdentityToken === undefined
+					? config.session.identityToken
+					: pendingIdentityToken,
+			initialExperiment:
+				config.session.initialExperiment ??
+				config.initialExperiment ??
+				seededExperiment,
+			language:
+				config.session.language ??
+				config.initialOverrides?.language ??
+				config.i18nLocale,
+			onDiagnostic: (code, detail) => {
+				config.session.onDiagnostic?.(code, detail);
+				if (disposed) {
+					return;
+				}
+				if (code === 'act-rejected') {
+					if (commandsUnconfigured) {
+						return;
+					}
+					const reason =
+						typeof (detail as { code?: unknown } | undefined)?.code === 'string'
+							? (detail as { code: string }).code
+							: 'rejected';
+					eventBus.emit({
+						command: 'save',
+						error: new Error(`Consent command rejected: ${reason}`),
+						type: 'command:error',
+					});
+				} else if (code === 'act-undelivered') {
+					const reason =
+						typeof (detail as { reason?: unknown } | undefined)?.reason ===
+						'string'
+							? (detail as { reason: string }).reason
+							: 'undelivered';
+					eventBus.emit({
+						command: 'save',
+						error: new Error(`Consent command undelivered: ${reason}`),
+						type: 'command:error',
+					});
+				} else if (code === 'revocation-not-durable') {
+					eventBus.emit({
+						command: 'save',
+						error: new Error(
+							'Consent revocation could not be stored locally or delivered to the server.'
+						),
+						type: 'command:error',
+					});
+				} else if (
+					code === 'policies-not-configured' &&
+					(detail as { route?: unknown } | undefined)?.route === 'commands'
+				) {
+					commandsUnconfigured = true;
+					const message =
+						typeof (detail as { message?: unknown } | undefined)?.message ===
+						'string'
+							? (detail as { message: string }).message
+							: 'policies-not-configured';
+					eventBus.emit({
+						command: 'save',
+						error: new Error(message),
+						type: 'command:error',
+					});
+				}
+			},
+			onRevocation: (flushing) => {
+				config.session.onRevocation?.(flushing);
+				if (disposed) {
+					return;
+				}
+				commit();
+				for (const listener of revocationListeners) {
+					listener(flushing);
+				}
+			},
 			readGpc: config.session.readGpc ?? (() => privacySignals.gpc.active),
+			sharedProperty:
+				config.session.sharedProperty ??
+				sharedPropertyForConfig(config.session.storageConfig),
 			subjectId: pendingSubjectId ?? config.session.subjectId,
 			v3: { ...config.session.v3, ...pendingV3 },
-		});
+		};
+		if (externalPermissions !== undefined) {
+			sessionConfig.externalPermissions = externalPermissions;
+		}
+		const created = createSession(sessionConfig);
+		// The banner presses the session directly, so "Accept all" and "Reject
+		// all" are seen here and not only in `save('all' | 'none')`.
+		const { press } = created;
+		created.press = (id, options) => {
+			const kind = created.envelope?.controls.find((c) => c.id === id)?.kind;
+			const pressed = press(id, options);
+			return kind === 'accept-all' || kind === 'reject-all'
+				? forgettingRefusedServices(pressed)
+				: pressed;
+		};
 		session = created;
 		unsubscribeSession = created.subscribe((next) => {
-			if (next.firstLayer !== view?.firstLayer) {
+			// An open dialog survives the first layer arriving after `/init`, and
+			// a notice being delivered behind it. A choice answered from the
+			// dialog still closes it.
+			const keepsDialog =
+				activeUI === 'dialog' &&
+				(view === null ||
+					(view.firstLayer === 'notice' && next.firstLayer === 'none'));
+			if (next.firstLayer !== view?.firstLayer && !keepsDialog) {
 				activeUI = undefined;
 			}
 			view = next;
 			now = Date.now();
 			commit();
 		});
-		commit();
+		commit({
+			experiment: created.experiment,
+			experimentPending: false,
+		});
+		notifySessionCreated?.(created);
 		return created;
 	};
 
 	const init = async function init(): Promise<InitResult> {
-		if (delegate) {
-			return delegate.commands.init();
-		}
-		if (handingOver) {
-			return handingOver;
-		}
 		if (disposed) {
 			return { error: new Error('The kernel was disposed'), ok: false };
 		}
+		if (externalPermissions !== undefined && !hasPolicyBackend) {
+			commit();
+			eventBus.emit({ snapshot, type: 'init:applied' });
+			return { ok: true };
+		}
+		if (
+			!seams.createSession &&
+			!config.session.backendURL &&
+			!config.session.transport &&
+			!config.session.policy
+		) {
+			const error = new Error(
+				'Inth: `projectUrl` is required for a policies session.'
+			);
+			eventBus.emit({ command: 'init', error, type: 'command:error' });
+			return { error, ok: false };
+		}
 		const current = ensureSession();
-		starting ??= current.start();
-		await starting;
-		if (handingOver) {
-			return handingOver;
+		let run = starting;
+		if (run === null) {
+			let attempt: Promise<void> | null = null;
+			attempt = (async () => {
+				try {
+					await current.start();
+				} finally {
+					if (starting === attempt && current.status === 'failed') {
+						starting = null;
+					}
+				}
+				if (disposed) {
+					return;
+				}
+				now = Date.now();
+				commit();
+				if (current.status === 'failed') {
+					eventBus.emit({
+						command: 'init',
+						error: new Error('Consent init failed'),
+						type: 'command:error',
+					});
+				} else {
+					eventBus.emit({ snapshot, type: 'init:applied' });
+				}
+			})();
+			starting = attempt;
+			run = attempt;
 		}
-		if (current.contract === 1) {
-			handingOver ??= handOver({ body: current.contractOneAnswer });
-			return handingOver;
-		}
-		if (contractTwo()) {
-			carried.length = 0;
-		}
+		await run;
 		now = Date.now();
 		commit();
 		return current.status === 'failed'
@@ -424,6 +1402,11 @@ export const createSessionKernel = function createSessionKernel(
 		uiSource?: SaveUISource;
 		actionAt?: number;
 	}): Promise<OptOutResult> {
+		if (externalPermissions !== undefined) {
+			throw new Error(
+				'Consent is owned by an external CMP. Save through that provider.'
+			);
+		}
 		const links = rightLinks();
 		if (!session || links.length === 0) {
 			return { ok: false, reason: 'not-available' };
@@ -444,8 +1427,17 @@ export const createSessionKernel = function createSessionKernel(
 			}
 		}
 		commit();
+		const activeRights = session?.state.rights ?? [];
+		const hasPerson = activeRights.some((r) => r.scope === 'known-person');
+		const hasDevice = activeRights.some((r) => r.scope === 'device');
+		let heldBy: OptOutRecord['heldBy'] = 'device';
+		if (hasPerson && hasDevice) {
+			heldBy = 'both';
+		} else if (hasPerson) {
+			heldBy = 'person';
+		}
 		const optOut: OptOutRecord = {
-			heldBy: 'device',
+			heldBy,
 			method: 'button',
 			recordedAt: context.actionAt ?? Date.now(),
 			rights: [],
@@ -462,11 +1454,24 @@ export const createSessionKernel = function createSessionKernel(
 		uiSource?: SaveUISource;
 		actionAt?: number;
 	}): Promise<OptInResult> {
+		if (externalPermissions !== undefined) {
+			throw new Error(
+				'Consent is owned by an external CMP. Save through that provider.'
+			);
+		}
 		const held = rightLinks().filter((c) => (c.exercised?.length ?? 0) > 0);
 		if (!session || held.length === 0) {
 			return { ok: false, reason: 'not-opted-out' };
 		}
-		if (held.some((c) => c.lockReason === 'signal-active')) {
+		// The session's rule, one right at a time: a right a live signal
+		// holds is not lifted, and `optIn()` lifts all or none.
+		if (
+			held.some((c) =>
+				(c.exercised ?? []).some(
+					(right) => session?.liftRefusal(right) === 'signal-active'
+				)
+			)
+		) {
 			return { ok: false, reason: 'gpc-active' };
 		}
 		const options: PressOptions = {
@@ -475,15 +1480,30 @@ export const createSessionKernel = function createSessionKernel(
 		};
 		for (const link of held) {
 			for (const right of link.exercised ?? []) {
-				// oxlint-disable-next-line no-await-in-loop -- Acts are ordered.
-				const result = await session.press(link.id, {
-					...options,
-					lift: true,
-					right,
-				});
-				if (result.ok && result.confirmationRequired) {
-					// oxlint-disable-next-line no-await-in-loop -- Step 2 follows step 1.
-					await session.confirm(result.confirmationRequired.requestId, options);
+				for (let attempt = 0; attempt < 2; attempt += 1) {
+					const current = rightLinks().find((c) => c.id === link.id);
+					if (!current?.exercised?.includes(right)) {
+						break;
+					}
+					// oxlint-disable-next-line no-await-in-loop -- Acts are ordered.
+					const result = await session.press(link.id, {
+						...options,
+						lift: true,
+						right,
+					});
+					if (!result.ok) {
+						break;
+					}
+					if (result.confirmationRequired) {
+						// oxlint-disable-next-line no-await-in-loop -- Step 2 follows step 1.
+						const confirmed = await session.confirm(
+							result.confirmationRequired.requestId,
+							options
+						);
+						if (!confirmed.ok) {
+							break;
+						}
+					}
 				}
 			}
 		}
@@ -493,46 +1513,131 @@ export const createSessionKernel = function createSessionKernel(
 			: { ok: true, optOut: null };
 	};
 
-	const pressResult = function pressResult(result: PressResult) {
-		commit();
-		return result.ok
-			? { ok: true, subjectId: session?.subjectId }
-			: { ok: false, subjectId: session?.subjectId };
+	const localRefusalReason = (result: PressResult): string | null => {
+		if (!result.ok) {
+			return result.reason ?? 'unknown';
+		}
+		for (const act of result.acts) {
+			if (act.effective === false || act.localReason !== undefined) {
+				return act.localReason ?? 'rejected';
+			}
+		}
+		return null;
 	};
 
-	return {
-		adoptInit(response, afterStart) {
-			if (delegate) {
-				delegate.adoptInit(response, afterStart);
-				return;
+	const unmetSaveIssues = (
+		current: ConsentSession | null,
+		planned: Extract<PlannedSave, { ok: true }>
+	): RecordIssue[] => {
+		if (!current) {
+			return [];
+		}
+		const issues: RecordIssue[] = [];
+		const { policy } = current;
+		const controls = current.envelope?.controls ?? [];
+		for (const [vendorKey, { operation, value }] of planned.expectedVendors) {
+			if (hasOperation(current, operation) !== value) {
+				issues.push({ code: 'invalid-value', path: `vendors.${vendorKey}` });
 			}
-			// Only the answer to `sem=2.0` decides the contract; a plain v1 prefetch does not.
-			if (response.contract === 1 && !contractTwo()) {
-				handingOver ??= handOver({ response });
+		}
+		for (const [purpose, value] of planned.expectedPurposes) {
+			if (purpose === 'necessary') {
+				if (current.has('necessary') !== value) {
+					issues.push({ code: 'invalid-value', path: 'necessary' });
+				}
+				continue;
 			}
-		},
-		bumpAccountSyncGeneration() {
-			if (delegate) {
-				return delegate.bumpAccountSyncGeneration();
+			const parentId = syntheticKey(purpose);
+			const nestedOps = controls.filter(
+				(c) =>
+					c.kind === 'operation-switch' &&
+					c.parent === parentId &&
+					c.disabled !== true &&
+					c.operation !== undefined
+			);
+			if (!value) {
+				const openNested = nestedOps.some(
+					(c) => c.operation !== undefined && hasOperation(current, c.operation)
+				);
+				if (current.has(purpose) || openNested) {
+					issues.push({ code: 'invalid-value', path: purpose });
+				}
+				continue;
 			}
-			carry((kernel) => kernel.bumpAccountSyncGeneration());
-			return 0;
-		},
+			if (nestedOps.length > 0) {
+				const missed = nestedOps.some((c) => {
+					const op = c.operation;
+					if (op === undefined || planned.deniedOperations.has(op)) {
+						return false;
+					}
+					if (policy) {
+						const resolved = policy.operations.find((o) => o.key === op);
+						if (
+							resolved &&
+							migratedDenial(
+								current.state,
+								resolved,
+								policy.constraints.filter((x) => x.operation === op)
+							)
+						) {
+							return false;
+						}
+					}
+					if (hasOperation(current, op)) {
+						return false;
+					}
+					const reasons = current.gates.get(op)?.reasons;
+					return !(
+						reasons !== undefined &&
+						reasons.length > 0 &&
+						reasons.every((r) => r.kind === 'objected')
+					);
+				});
+				if (missed) {
+					issues.push({ code: 'invalid-value', path: purpose });
+				}
+			} else if (!current.has(purpose)) {
+				issues.push({ code: 'invalid-value', path: purpose });
+			}
+		}
+		return issues;
+	};
+
+	const currentSubjectId = (): string | undefined => session?.subjectId;
+
+	const failSave = (reason: string, issues?: RecordIssue[]): SaveResult => {
+		commit();
+		const error = new Error(`Consent save rejected: ${reason}`);
+		eventBus.emit({ command: 'save', error, type: 'command:error' });
+		return issues && issues.length > 0
+			? { error, issues, ok: false, subjectId: session?.subjectId }
+			: { error, ok: false, subjectId: session?.subjectId };
+	};
+
+	const pressResult = function pressResult(
+		result: PressResult,
+		issues?: RecordIssue[]
+	): SaveResult {
+		const refused = localRefusalReason(result);
+		if (refused !== null) {
+			return failSave(refused, issues);
+		}
+		commit();
+		return { ok: true, subjectId: session?.subjectId };
+	};
+
+	const kernel: SessionInternalKernel = {
 		clearIdentity() {
-			if (delegate) {
-				delegate.clearIdentity();
-				return;
-			}
-			carry((kernel) => kernel.clearIdentity());
+			pendingIdentityToken = null;
+			session?.clearIdentity();
 			if (snapshot.user) {
 				commit({ user: null });
+			} else if (session) {
+				commit();
 			}
 		},
 		commands: {
 			async dismissNotice(context = {}) {
-				if (delegate) {
-					return delegate.commands.dismissNotice(context);
-				}
 				if (!session || snapshot.firstLayer !== 'notice') {
 					return { ok: false, reason: 'not-required' };
 				}
@@ -553,33 +1658,34 @@ export const createSessionKernel = function createSessionKernel(
 					: { ok: false, reason: 'not-required' };
 			},
 			async identify(user) {
-				if (delegate) {
-					return delegate.commands.identify(user);
+				if (externalPermissions !== undefined) {
+					return;
 				}
-				carry((kernel) => {
-					void kernel.commands.identify(user);
-				});
 				commit({ user: { ...user } });
-				if (session && user.identityToken) {
-					await session.identify(user.identityToken);
+				if (session) {
+					if (user.identityToken) {
+						await session.identify(user.identityToken);
+					} else {
+						session.clearIdentity();
+					}
 					commit();
+				} else {
+					pendingIdentityToken = user.identityToken || null;
 				}
 			},
 			init,
-			optIn(context = {}) {
-				return delegate ? delegate.commands.optIn(context) : optInAll(context);
-			},
-			optOut(context = {}) {
-				return delegate
-					? delegate.commands.optOut(context)
-					: optOutAll(context);
-			},
+			optIn: (context = {}) => optInAll(context),
+			optOut: (context = {}) => optOutAll(context),
 			async save(saveInput, context = {}) {
-				if (delegate) {
-					return delegate.commands.save(saveInput, context);
+				if (externalPermissions !== undefined) {
+					throw new Error(
+						'Consent is owned by an external CMP. Save through that provider.'
+					);
 				}
 				if (!session) {
-					return { ok: false };
+					const error = new Error('Consent save rejected: policy-pending');
+					eventBus.emit({ command: 'save', error, type: 'command:error' });
+					return { error, ok: false };
 				}
 				const options: PressOptions = {
 					actionAt: context.actionAt,
@@ -590,67 +1696,76 @@ export const createSessionKernel = function createSessionKernel(
 						await saveAll(session, saveInput === 'all', options)
 					);
 				}
-				if (saveInput) {
-					stage(saveInput);
+				const vendors =
+					saveInput?.vendors || context.vendors
+						? { ...saveInput?.vendors, ...context.vendors }
+						: undefined;
+				if (saveInput || vendors) {
+					const planned = planSaveDraft(session, saveInput, vendors);
+					if (!planned.ok) {
+						eventBus.emit({
+							command: 'save',
+							error: planned.error,
+							type: 'command:error',
+						});
+						return {
+							error: planned.error,
+							issues: planned.issues,
+							ok: false,
+							subjectId: session.subjectId,
+						};
+					}
+					for (const control of planned.overlappingObjectOff) {
+						// oxlint-disable-next-line no-await-in-loop -- Objections land before overlapping grants.
+						const step = await session.press(control.id, {
+							...options,
+							value: false,
+						});
+						const refused = localRefusalReason(step);
+						if (refused !== null) {
+							return failSave(refused, unmetSaveIssues(session, planned));
+						}
+					}
+					if (planned.overlappingObjectOff.length > 0) {
+						await flushQuietly();
+					}
+					if (planned.draft.size > 0) {
+						const main = await session.save({
+							...options,
+							draft: planned.draft,
+						});
+						const refused = localRefusalReason(main);
+						if (refused !== null) {
+							return failSave(refused, unmetSaveIssues(session, planned));
+						}
+					}
+					commit();
+					const unmet = unmetSaveIssues(session, planned);
+					if (unmet.length > 0) {
+						return failSave(unmet.map((issue) => issue.path).join(', '), unmet);
+					}
+					return { ok: true, subjectId: currentSubjectId() };
 				}
 				return pressResult(await session.save(options));
 			},
 		},
 		dispose() {
 			disposed = true;
+			revocationListeners.clear();
 			unsubscribeSession?.();
 			unsubscribeSession = null;
 			session?.dispose();
-			delegate?.dispose();
+			session = null;
 		},
 		events: {
-			emit(event) {
-				(delegate?.events ?? eventBus).emit(event);
-			},
-			on(type, listener) {
-				const entry: ForwardedListener = {
-					listener: listener as Listener<KernelEvent>,
-					off: delegate?.events.on(type, listener) ?? null,
-					type,
-				};
-				forwarded.add(entry);
-				const off = eventBus.on(type, listener);
-				return () => {
-					forwarded.delete(entry);
-					off();
-					entry.off?.();
-				};
-			},
+			emit: (event) => eventBus.emit(event),
+			on: (type, listener) => eventBus.on(type, listener),
 		},
-		getAccountLayer: () => delegate?.getAccountLayer() ?? null,
-		getAccountLayerSource: () =>
-			delegate?.getAccountLayerSource() ?? 'incoming',
-		getAccountSyncGeneration: () => delegate?.getAccountSyncGeneration() ?? 0,
-		getBrowserRecords: () =>
-			delegate?.getBrowserRecords() ?? EMPTY_BROWSER_RECORDS,
-		getOptOutReceiptData: () =>
-			delegate?.getOptOutReceiptData() ?? EMPTY_OPT_OUT_RECEIPT_DATA,
-		getOptOutRequestsInFlight: () => delegate?.getOptOutRequestsInFlight() ?? 0,
-		getProvisionalSubject: () =>
-			delegate ? delegate.getProvisionalSubject() : provisionalSubject,
-		getRecordsGeneration: () => delegate?.getRecordsGeneration() ?? 0,
-		getSavesHold: () => delegate?.getSavesHold(),
-		getServerOptOutReceiptData: () =>
-			delegate?.getServerOptOutReceiptData() ?? EMPTY_OPT_OUT_RECEIPT_DATA,
-		getServerSnapshot: () => delegate?.getServerSnapshot() ?? serverSnapshot,
-		getSnapshot: () => (delegate ? delegate.getSnapshot() : snapshot),
-		holdSaves(until) {
-			if (delegate) {
-				delegate.holdSaves(until);
-				return;
-			}
-			carry((kernel) => kernel.holdSaves(until));
-		},
+		getRecordsGeneration: () => 0,
+		getServerSnapshot: () => serverSnapshot,
+		getSession: () => session,
+		getSnapshot: () => snapshot,
 		hydrate(records: SessionHydrationRecords) {
-			if (delegate) {
-				return delegate.hydrate(records);
-			}
-			carry((kernel) => kernel.hydrate(records));
 			// The session imports v3 records once, when it is created; later reads also see the v3 projection it writes.
 			if (session) {
 				return { changed: false, ok: true };
@@ -660,130 +1775,88 @@ export const createSessionKernel = function createSessionKernel(
 			}
 			if (records.vendorChoice !== undefined) {
 				pendingV3.vendors = records.vendorChoice;
+				const denied = records.vendorChoice?.denied ?? [];
+				refusedServices = denied.length > 0 ? Object.freeze([...denied]) : null;
 			}
 			if (records.optOut !== undefined) {
 				pendingV3.optOut = records.optOut;
 			}
 			const id = records.subject?.subjectId;
-			// A provisional id is not recorded: a new device asks no `/state` (§2.3 case 1).
-			if (records.subject !== undefined && id !== provisionalSubject) {
+			if (records.subject !== undefined && id !== undefined) {
 				pendingSubjectId = id;
 			}
 			return { changed: false, ok: true };
 		},
-		isOptOutGpcReported: () => delegate?.isOptOutGpcReported() ?? false,
-		markLive(at) {
-			if (delegate) {
-				delegate.markLive(at);
-				return;
-			}
-			carry((kernel) => kernel.markLive(at));
-			// The runtime marks a kernel live in place of `init()` when a server
-			// prefetch answered it. That is a contract-1 answer, not the one
-			// `sem=2.0` gets: ask `/init`.
-			void init();
+		onSessionRevocation(listener) {
+			revocationListeners.add(listener);
+			return () => {
+				revocationListeners.delete(listener);
+			};
 		},
-		markProvisionalSubject(id) {
-			if (delegate) {
-				delegate.markProvisionalSubject(id);
-				return;
-			}
-			provisionalSubject = id;
-			carry((kernel) => kernel.markProvisionalSubject(id));
-		},
-		onAccountLayerChange,
-		onOptOutGpcReportedChange,
-		onOptOutReceiptDataChange,
-		onOptOutRequestsChange,
 		refresh(at = Date.now()) {
-			if (delegate) {
-				return delegate.refresh(at);
-			}
 			now = at;
 			observeSignals();
 			return snapshot;
 		},
 		replaySaves() {
-			if (delegate) {
-				delegate.replaySaves();
-				return;
-			}
 			void flushQuietly();
 		},
 		set: {
 			activeUI(ui) {
-				if (delegate) {
-					return delegate.set.activeUI(ui);
+				if (externalPermissions !== undefined) {
+					if (ui === 'dialog') {
+						eventBus.emit({ type: 'preferences:requested' });
+					}
+					return;
 				}
-				carry((kernel) => kernel.set.activeUI(ui));
 				activeUI = ui ?? undefined;
 				commit();
 			},
 			age(age) {
-				if (age !== 'unknown' && !isV2AgeRange(age)) {
+				if (age !== 'unknown' && !isV3AgeRange(age)) {
 					throw new RangeError('Age must be whole years with a bound');
-				}
-				if (delegate) {
-					return;
 				}
 				pendingAge = age;
 				void session?.setAge(age);
 			},
 			consentCategories(categories) {
-				if (delegate) {
-					return delegate.set.consentCategories(categories);
+				const next = sortedCategories(categories ?? []);
+				if (!sameCategories(snapshot.consentCategories, next)) {
+					commit({ consentCategories: next });
 				}
-				carry((kernel) => kernel.set.consentCategories(categories));
-				commit({ consentCategories: sortedCategories(categories ?? []) });
 			},
 			draft(values) {
-				if (delegate) {
-					return delegate.set.draft(values);
-				}
-				carry((kernel) => kernel.set.draft(values));
 				stage(values);
 			},
-			experiment(assignment, gate) {
-				if (delegate) {
-					return delegate.set.experiment(assignment, gate);
-				}
-				carry((kernel) => kernel.set.experiment(assignment, gate));
+			experiment(assignment) {
 				commit({
 					experiment: assignment ? { ...assignment } : null,
 					experimentPending: false,
 				});
 			},
 			externalPermissions(permissions) {
-				if (delegate) {
-					return delegate.set.externalPermissions(permissions);
-				}
-				if (contractTwo()) {
-					throw new TypeError(
-						'External CMP permissions are not available under contract 2.'
+				if (config.initialExternalPermissions === undefined) {
+					throw new Error(
+						'Configure external consent authority before updating its permissions.'
 					);
 				}
-				carry((kernel) => kernel.set.externalPermissions(permissions));
-			},
-			iab(patch) {
-				if (delegate) {
-					return delegate.set.iab(patch);
+				externalPermissions = normalizeSessionExternalPermissions(permissions);
+				if (session) {
+					session.setExternalPermissions(permissions);
+				} else {
+					commit();
 				}
-				// TCF runs on contract 1 only (impl/sdk.md §3.11).
-				carry((kernel) => kernel.set.iab(patch));
+			},
+			iab() {
+				// TCF is owned by `@inth/sdk/iab`'s session store, not the kernel.
 			},
 			language(code) {
-				if (delegate) {
-					return delegate.set.language(code);
-				}
-				carry((kernel) => kernel.set.language(code));
-				commit({ overrides: { ...snapshot.overrides, language: code } });
+				commit({
+					overrides: { ...snapshot.overrides, language: code },
+				});
 				void session?.setLanguage(code);
 			},
 			overrides(overrides) {
-				if (delegate) {
-					return delegate.set.overrides(overrides);
-				}
-				carry((kernel) => kernel.set.overrides(overrides));
 				const languageChanged =
 					overrides.language !== undefined &&
 					overrides.language !== snapshot.overrides.language;
@@ -798,10 +1871,6 @@ export const createSessionKernel = function createSessionKernel(
 				}
 			},
 			privacySignals(signals) {
-				if (delegate) {
-					return delegate.set.privacySignals(signals);
-				}
-				carry((kernel) => kernel.set.privacySignals(signals));
 				privacySignals = privacySignalsOf(
 					signals.gpc === true,
 					privacySignals.gpc.override
@@ -809,75 +1878,100 @@ export const createSessionKernel = function createSessionKernel(
 				observeSignals();
 			},
 			registerConsentCategories(categories) {
-				if (delegate) {
-					return delegate.set.registerConsentCategories(categories);
+				if (categories.length === 0) {
+					return;
 				}
-				carry((kernel) => kernel.set.registerConsentCategories(categories));
-				commit({
-					consentCategories: sortedCategories([
-						...(snapshot.consentCategories ?? []),
-						...categories,
-					]),
-				});
+				const next = sortedCategories([
+					...(snapshot.consentCategories ?? []),
+					...categories,
+				]);
+				if (!sameCategories(snapshot.consentCategories, next)) {
+					commit({ consentCategories: next });
+				}
 			},
 			subjectId(id) {
-				if (delegate) {
-					return delegate.set.subjectId(id);
-				}
-				carry((kernel) => kernel.set.subjectId(id));
 				// The session owns the subject id once it is created.
 				if (!session) {
 					pendingSubjectId = id ?? undefined;
 				}
 			},
 			user(user) {
-				if (delegate) {
-					return delegate.set.user(user);
+				if (!session) {
+					pendingIdentityToken = user?.identityToken || null;
+				} else if (!user) {
+					session.clearIdentity();
 				}
-				carry((kernel) => kernel.set.user(user));
 				if (user !== snapshot.user) {
 					commit({ user: user ? { ...user } : null });
 				}
 			},
 			vendors(patch, options) {
-				if (delegate) {
-					return delegate.set.vendors(patch, options);
+				const declared = patch?.declared;
+				if (!declared) {
+					return;
 				}
-				// Services come from the policy under contract 2.
-				carry((kernel) => kernel.set.vendors(patch, options));
+				const serviceIds = serviceDeclaredIdsOf(declared);
+				const nextDeclaredServices: Record<
+					string,
+					HasCondition<Purpose>
+				> = options?.replaceSource === 'script'
+					? {}
+					: { ...declaredCodeServices };
+				const nextDeclaredVendors: Record<
+					string,
+					HasCondition<Purpose>
+				> = options?.replaceSource === 'script'
+					? {}
+					: { ...declaredCodeVendors };
+				for (const entry of declared) {
+					nextDeclaredServices[entry.id] = entry.category;
+					if (serviceIds?.has(entry.id)) {
+						Reflect.deleteProperty(nextDeclaredVendors, entry.id);
+					} else {
+						nextDeclaredVendors[entry.id] = entry.category;
+					}
+				}
+				declaredCodeServices = nextDeclaredServices;
+				declaredCodeVendors = nextDeclaredVendors;
+				const nextServices: Record<string, HasCondition<Purpose>> = {
+					...declaredCodeServices,
+				};
+				const nextVendors: Record<string, HasCondition<Purpose>> = {
+					...declaredCodeVendors,
+				};
+				if (explicitCodeServices) {
+					for (const [key, target] of Object.entries(explicitCodeServices)) {
+						nextServices[key] = target;
+						Reflect.deleteProperty(nextVendors, key);
+					}
+				}
+				const frozenServices =
+					Object.keys(nextServices).length > 0
+						? Object.freeze(nextServices)
+						: null;
+				const frozenVendors =
+					Object.keys(nextVendors).length > 0
+						? Object.freeze(nextVendors)
+						: null;
+				if (
+					sameCodeServiceMap(codeServices, frozenServices) &&
+					sameCodeServiceMap(codeVendors, frozenVendors)
+				) {
+					return;
+				}
+				if (frozenServices !== null && frozenVendors !== null) {
+					attachCodeVendors(frozenServices, frozenVendors);
+				}
+				codeServices = frozenServices;
+				codeVendors = frozenVendors;
+				session?.setCodeServices?.(codeServices);
+				commit();
 			},
 		},
-		setUserConsentPending(pending) {
-			if (delegate) {
-				delegate.setUserConsentPending(pending);
-				return;
-			}
-			carry((kernel) => kernel.setUserConsentPending(pending));
-		},
-		setUserWithPending(user, options) {
-			if (delegate) {
-				delegate.setUserWithPending(user, options);
-				return;
-			}
-			carry((kernel) => kernel.setUserWithPending(user, options));
-			if (user !== snapshot.user) {
-				commit({ user: user ? { ...user } : null });
-			}
-		},
-		settleUserConsent(value, options) {
-			if (delegate) {
-				return delegate.settleUserConsent(value, options);
-			}
-			carry((kernel) => kernel.settleUserConsent(value, options));
-			return false;
-		},
 		subscribe: (listener) => listeners.add(listener),
-		syncUserConsent(value) {
-			if (delegate) {
-				return delegate.syncUserConsent(value);
-			}
-			carry((kernel) => kernel.syncUserConsent(value));
-			return false;
-		},
+		syncUserConsent: () => false,
 	};
+
+	notifySessionCreated = registerSessionKernel(kernel, () => session);
+	return kernel;
 };

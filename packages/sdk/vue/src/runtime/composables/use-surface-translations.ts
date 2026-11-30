@@ -6,9 +6,9 @@ import type { ComputedRef } from 'vue';
 import { useConsentInit } from './use-consent-init';
 
 /**
- * The copy a consent surface renders: the init translations for the
- * active language with English filling every key they leave out, so a
- * surface has text before init has delivered any.
+ * The copy a consent surface renders: the active kernel translations for the
+ * active language and English filling every key they leave out, so a surface
+ * has text before init has delivered any.
  *
  * @internal
  */

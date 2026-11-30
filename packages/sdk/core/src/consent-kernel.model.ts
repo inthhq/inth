@@ -20,7 +20,6 @@ import type {
 } from '@inth/sdk-schema/types';
 import type { Translations } from '@inth/sdk-translations';
 
-import type { RecordIssue } from './consent-record/consent-record-validation.model';
 import type {
 	ConsentSubject,
 	EvaluationPolicy,
@@ -46,10 +45,14 @@ import type {
  */
 import type { AllConsentNames } from './consent/consent-types';
 import type { AccountConsentLayer } from './kernel/account-layer';
+import type { StorageConfig } from './libs/cookie/cookie.model';
 import type { ExperimentAssignment, ExperimentGate } from './libs/experiment';
 import type { HasCondition } from './libs/has';
 import type { VendorDetails } from './libs/script-loader/script.model';
+import type { IABVendorGateCheck } from './modules/gate-key';
 import type { PublisherRestriction } from './options/iab-tcf-options.model';
+import type { RecordIssue } from './session/legacy-read/record-validation.model';
+import type { VendorChoice } from './session/legacy-read/types';
 import type { SessionView } from './session/view';
 
 // Re-export schema types that consumers need so they don't have to
@@ -142,6 +145,36 @@ export interface SnapshotGate {
 	readonly nextChangeAt: string | null;
 }
 
+/** JSON-serializable value safe across RSC and TanStack Start server-function boundaries. */
+export type FirstPaintJson =
+	| string
+	| number
+	| boolean
+	| null
+	| readonly FirstPaintJson[]
+	| { readonly [key: string]: FirstPaintJson | undefined };
+
+/**
+ * Serializable surface data a server first paint carries so a framework
+ * can project the envelope without waiting for the browser's `/init`.
+ */
+export interface FirstPaintSurfaceData {
+	readonly envelope: FirstPaintJson;
+	readonly view: {
+		readonly policy: {
+			readonly adapters?: readonly FirstPaintJson[];
+			readonly appearance?: FirstPaintJson;
+			readonly hash?: string;
+			readonly notices: readonly FirstPaintJson[];
+			readonly duties?: Readonly<Record<string, FirstPaintJson | undefined>>;
+			readonly rights?: readonly FirstPaintJson[];
+		};
+		readonly wording: FirstPaintJson;
+		readonly legalLinks: Readonly<Record<string, string>>;
+		readonly services?: readonly FirstPaintJson[];
+	} | null;
+}
+
 /**
  * A server render's contract-2 first paint as the page payload carries it
  * (impl/sdk.md §2.2, §2.5 rule 2); structural, like {@link SnapshotGate}.
@@ -159,10 +192,20 @@ export interface FirstPaintPayload {
 	>;
 	/** Every operation the policy declares, so a declaration finds its gate key. */
 	readonly operations: readonly string[];
+	/** `/init`'s code registration (`'known'`, `'unknown'` or `'none'`). */
+	readonly registration?: 'known' | 'unknown' | 'none';
 	/** The record v4 cookie the render read; a later value means the browser holds newer acts. */
 	readonly cookie: { readonly name: string; readonly value: string | null };
 	/** Whether the page request carried `Sec-GPC`. */
 	readonly gpc: boolean;
+	/** The property resolved for this request, matching the browser session. */
+	readonly property?: string | null;
+	/** Experiment arm resolved on the server for first paint, when any. */
+	readonly experiment?: { readonly id: string; readonly arm: string };
+	/** Serializable envelope and view for server/hydration surface rendering. */
+	readonly surface?: FirstPaintSurfaceData;
+	/** Script registry sources carried by `/init` or the manifest, when present. */
+	readonly scriptRegistry?: Readonly<ScriptRegistryWire> | null;
 }
 
 declare const VERIFIED_STATE: unique symbol;
@@ -186,6 +229,8 @@ export type FirstPaintAge =
 export interface FirstPaintInput {
 	/** Sent as `/init`'s `age`; `'unknown'` when omitted. Never a birth date. */
 	readonly age?: FirstPaintAge;
+	/** Explicit property override; wins over the host / shared cookie domain rule. */
+	readonly property?: string | null;
 	/** Hex part of the build's `code-registration:` digest, sent as `/init`'s `b`. */
 	readonly registration?: string;
 	/** The only source of grants at first paint; without it no gate opens on a grant. */
@@ -208,35 +253,70 @@ export interface FirstPaintRequest extends FirstPaintInput {
 	) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 	/** Headers for `/init`: language, place and forwarding; never the cookie or a signal. */
 	readonly headers: Readonly<Record<string, string>>;
+	/** Page hostname (without port), used to resolve the shared cookie domain property. */
+	readonly hostname?: string;
 	/** Reads the page request's headers, the cookie included. */
 	readonly request: { get: (name: string) => string | null };
 	readonly language?: string;
 	readonly now?: number;
+	/** Shared cookie domain override, matching `ConsentSessionOptions.sharedProperty`. */
+	readonly sharedProperty?: string;
+	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) matching the browser. */
+	readonly storageConfig?: StorageConfig;
 	/**
 	 * Manifest mode: read the visitor's row from the contract-2 manifest
 	 * table (impl/sdk.md §3.10) before relaying `/init`. `territory` is the
 	 * CDN's place; without it the table answers only when every territory
-	 * gets the same row.
+	 * gets the same row. `snapshot` supplies a build-time manifest so the
+	 * server does not fetch `/v1/consent/manifest`.
 	 */
-	readonly manifest?: { readonly territory?: string };
+	readonly manifest?: {
+		readonly snapshot?: unknown;
+		readonly territory?: string;
+	};
 }
 
 /**
- * Relays a contract-2 `/init` and computes the first paint, or answers the
- * `/init` body when the project answers contract 1, so the render maps it
- * without asking again. `firstPaintForRequest` from `@inth/sdk-core/session`
- * is one.
+ * Relays a contract-2 `/init` and computes the first paint.
+ * `firstPaintForRequest` from `@inth/sdk-core/session` is one.
  */
 export type FirstPaintResolver = (
 	request: FirstPaintRequest
-) => Promise<
-	FirstPaintPayload | { readonly contract: 1; readonly body: unknown }
->;
+) => Promise<FirstPaintPayload>;
+
+/** One resolved adapter entry on a contract-2 policy. */
+export interface SnapshotAdapter {
+	readonly kind: string;
+	readonly version: string;
+	readonly options?: Readonly<Record<string, unknown>>;
+}
+
+/** Structural colour palette carried on a snapshot's resolved policy appearance. */
+export interface SnapshotPolicyPalette {
+	readonly border: string;
+	readonly button: string;
+	readonly surface: string;
+	readonly text: string;
+	readonly textMuted: string;
+}
+
+/** Structural appearance carried on a snapshot's resolved policy. */
+export interface SnapshotPolicyAppearance {
+	readonly buttonRadius?: number;
+	readonly buttonStyle?: 'filled' | 'outlined' | 'ghost';
+	readonly dark?: SnapshotPolicyPalette;
+	readonly emphasis?: 'equal' | 'accept';
+	readonly light?: SnapshotPolicyPalette;
+	readonly radius?: number;
+}
 
 /** The contract-2 policy as every snapshot types it; see {@link SnapshotGate}. */
 export interface SnapshotPolicy {
 	/** The engine semantics the policy was resolved with (`e<n>`). */
 	readonly engine: string;
+	readonly adapters?: readonly SnapshotAdapter[];
+	/** Fallback visual tokens from the resolved policy, when any. */
+	readonly appearance?: SnapshotPolicyAppearance;
 	readonly operations: readonly {
 		readonly key: string;
 		readonly service: string | null;
@@ -411,6 +491,13 @@ export interface KernelIABState {
 	/** Latest TC string, set after `save()` encodes one. */
 	tcString: string | null;
 	/**
+	 * The visitor has to be asked again: what they agreed to no longer
+	 * stands, because the publisher restrictions changed since. The stored TC
+	 * string is withdrawn until they save. An IAB UI treats this as an owed
+	 * first-layer choice, though the session itself owes none.
+	 */
+	askAgain?: boolean;
+	/**
 	 * Publisher restrictions configured on the CMP. Preference UIs list each
 	 * vendor under the legal basis these leave it. Gates enforce the ones in
 	 * the confirmed `authority`, not these.
@@ -464,24 +551,7 @@ export interface KernelVendorsState {
 	readonly listVersion: string | null;
 }
 
-/**
- * Vendors the subject turned off. A denial list keeps storage empty in the
- * common case and decodes without the vendor list. It has no policy basis
- * and does not expire with the category choice: a denial is protective and
- * stays until the subject changes it or a bulk action clears it.
- */
-export interface VendorChoice {
-	readonly version: 1;
-	/** Epoch milliseconds when the vendor grants were last confirmed. */
-	readonly confirmedAt: number;
-	/**
-	 * Sorted, de-duplicated ids of denied vendors. Empty once every denial
-	 * was lifted; the record keeps its time so a newer "nothing denied"
-	 * decision still wins a merge against an older denial. `null` on the
-	 * snapshot means no vendor decision was ever made.
-	 */
-	readonly denied: readonly string[];
-}
+export type { VendorChoice } from './session/legacy-read/types';
 
 /**
  * Records a hydration boundary can apply without creating a choice.
@@ -586,8 +656,18 @@ export interface ConsentSnapshot {
 	readonly wording?: Readonly<object> | null;
 	/** Contract 2: `/init`'s code registration; `null` before init. */
 	readonly registration?: 'known' | 'unknown' | 'none' | null;
-	/** Contract 2: services declared in code, with their resolved purpose. */
-	readonly codeServices?: Readonly<Record<string, AllConsentNames>> | null;
+	/** Contract 2: services declared in code, with their purpose or category condition. */
+	readonly codeServices?: Readonly<
+		Record<string, HasCondition<AllConsentNames>>
+	> | null;
+	/**
+	 * Contract 2: services the visitor switched off on this device before the
+	 * site moved to policies, kept from the stored vendor list. It closes only
+	 * a name the policy holds no gate for; `null` when none is kept.
+	 */
+	readonly refusedServices?: readonly string[] | null;
+	/** Contract 2: TCF vendor check registered by the IAB module, or `null`. */
+	readonly iabVendorCheck?: IABVendorGateCheck | null;
 
 	/** Volatile external CMP authority, when configured. Never persisted as a receipt. */
 	readonly externalPermissions?: Readonly<ConsentState>;
@@ -757,6 +837,8 @@ export interface KernelConfig {
 	 * built-in assignment, which only runs in the browser.
 	 */
 	initialExperimentPending?: boolean;
+	/** Explicit locale configured via `options.i18n?.locale`, if any. */
+	i18nLocale?: string;
 	/** Initial translation bundle (e.g. from prefetch). */
 	initialTranslations?: KernelTranslations;
 	/**
@@ -867,7 +949,7 @@ export interface KernelJourney {
  */
 export interface InitResponse {
 	/**
-	 * `1` only on a contract-1 body that `/init?sem=2.0` returned. A
+	 * `1` only on a contract-1 body that contract-2 `/init` returned. A
 	 * contract-2 kernel hands over to the contract-1 kernel for no other
 	 * answer: a v1 prefetch says nothing about the contract.
 	 */
@@ -1299,6 +1381,8 @@ export interface SaveResult {
 	/** Authoritative effective opt-out returned by the backend, when valid. */
 	optOut?: OptOutAnswer;
 	issues?: RecordIssue[];
+	/** Failure detail when a save is rejected before or during submission. */
+	error?: Error;
 }
 
 /** Result returned by `commands.dismissNotice()`. */

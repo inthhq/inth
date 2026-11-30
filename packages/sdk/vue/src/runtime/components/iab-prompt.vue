@@ -5,7 +5,6 @@ import {
 	resolveIABBannerSummary,
 } from '@inth/sdk/iab/headless';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-import { saveIABConsentSurface } from '@inth/sdk/surface-actions';
 
 import '@inth/sdk/ui/styles/components/iab-consent-banner.css';
 import bannerStyles from '@inth/sdk/ui/styles/components/iab-consent-banner';
@@ -22,6 +21,7 @@ import {
 
 import {
 	useConsentKernel,
+	useConsentKernelContext,
 	useConsentSnapshot,
 	useHasConsentUi,
 } from '../composables/use-consent-kernel';
@@ -33,6 +33,7 @@ import { useConsentScrollLock } from '../composables/use-consent-scroll-lock';
 import { useIabPreferenceTab } from '../composables/use-iab-preference-tab';
 import { useLateEntry } from '../composables/use-late-entry';
 import { useFocusTrap } from '../primitives/use-focus-trap';
+import { saveSessionIABSurface } from '../save-session-iab';
 import { slotAttrs } from '../utils/slot-attrs';
 import ConsentActions from './actions.vue';
 import ConsentTag from './tag.vue';
@@ -42,7 +43,6 @@ const IAB_BANNER_LAYOUT: (PresentationAction | PresentationAction[])[] = [
 	'customize',
 ];
 
-/** Canonical contract test-ids (parity with the React/Svelte IAB banners). */
 const IAB_BANNER_ACTION_TEST_IDS: Partial<Record<PresentationAction, string>> =
 	{
 		accept: 'iab-consent-banner-accept-button',
@@ -53,17 +53,8 @@ const IAB_BANNER_ACTION_TEST_IDS: Partial<Record<PresentationAction, string>> =
 const props = withDefaults(
 	defineProps<{
 		primaryButton?: 'reject' | 'accept' | 'customize';
-		/** Skip the enter and exit animations. Defaults to the config's. */
 		disableAnimation?: boolean;
-		/**
-		 * Locks page scroll while the banner is open. With `trapFocus`, it
-		 * sets one blocking mode (backdrop, scroll lock and focus trap), and
-		 * `false` in either turns blocking off. Defaults to the config's
-		 * `scrollLock` and `trapFocus`, then the presentation's. An explicit
-		 * `presentation.prompt.blockUntilChoice` wins over both.
-		 */
 		scrollLock?: boolean;
-		/** Traps keyboard focus in the banner. See `scrollLock`. */
 		trapFocus?: boolean;
 	}>(),
 	{
@@ -78,37 +69,49 @@ const activeUI = useConsentActiveUI();
 const config = useConsentConfig();
 const init = useConsentInit();
 const snapshot = useConsentSnapshot();
+const kernelContext = useConsentKernelContext();
 const preferenceTab = useIabPreferenceTab();
 const kernel = useConsentKernel();
 const saveIab = useConsentIabSave();
-// The banner closes in the click task; see `saveIABConsentSurface`.
 const save = (...args: Parameters<typeof saveIab>) =>
-	saveIABConsentSurface(kernel, () => saveIab(...args));
+	saveSessionIABSurface(
+		kernel,
+		() => kernelContext.iabState.value?.tcString,
+		() => saveIab(...args)
+	);
 
 const initValue = computed(() => toValue(init));
 const textDirection = computed(() =>
 	getTextDirection(initValue.value?.translations?.language)
 );
-const gvl = computed(() => initValue.value?.gvl ?? null);
-const customVendors = computed(() => initValue.value?.customVendors ?? []);
+const iabState = computed(() => kernelContext.iabState.value);
+const gvl = computed(() => iabState.value?.gvl ?? initValue.value?.gvl ?? null);
+const customVendors = computed(
+	() => iabState.value?.customVendors ?? initValue.value?.customVendors ?? []
+);
 
 const hasConsentUi = useHasConsentUi();
-const isOpen = computed(() => {
-	if (!hasConsentUi.value) {
-		return false;
-	}
+// The IAB module has to ask the visitor again: what they agreed to no longer
+// stands. The session owes no first layer then. The runtime opens the active
+// UI for it.
+const asksAgain = computed(() => iabState.value?.askAgain === true);
+const isIabBannerPolicy = () => {
+	const current = snapshot.value;
 	const models = config.value.iabBannerModels;
-	const { model } = snapshot.value.policyRule;
-	const matchesModel =
-		!models?.length ||
-		(model !== undefined && model !== 'none' && models.includes(model));
 	return (
-		activeUI.value === 'banner' &&
-		snapshot.value.policyRule.model === 'iab' &&
-		Boolean(gvl.value || initValue.value?.gvlReference) &&
-		matchesModel
+		current.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+		(current.firstLayer === 'choice' || asksAgain.value) &&
+		(!models?.length || models.includes('iab'))
 	);
-});
+};
+
+const isOpen = computed(
+	() =>
+		hasConsentUi.value &&
+		activeUI.value === 'banner' &&
+		isIabBannerPolicy() &&
+		Boolean(gvl.value || initValue.value?.gvlReference)
+);
 const disableAnimation = computed(() =>
 	Boolean(props.disableAnimation ?? toValue(config).disableAnimation)
 );
@@ -121,12 +124,9 @@ const labels = computed(() => ({
 	reject: iabT.value.common.rejectAll,
 }));
 
-// The summary — which purposes, stacks and special features the banner
-// names, and how many it leaves out — comes from the shared model in
-// `@inth/sdk/iab/headless`, so the four banners list the same things.
 const bannerSummary = computed(() =>
 	resolveIABBannerSummary({
-		adTechProviders: snapshot.value.iab?.adTechProviders,
+		adTechProviders: iabState.value?.adTechProviders,
 		customVendors: customVendors.value,
 		gvl: gvl.value,
 		gvlReference: initValue.value?.gvlReference,
@@ -139,7 +139,6 @@ const showBanner = computed(
 		Boolean(gvl.value || initValue.value?.gvlReference) &&
 		bannerSummary.value.isReady
 );
-// A banner that opens after the page painted fades in.
 const lateEntry = useLateEntry(showBanner);
 const entryAttribute = computed(() =>
 	lateEntry.value && !disableAnimation.value ? 'late' : undefined
@@ -169,8 +168,6 @@ const openVendors = function openVendors() {
 	activeUI.value = 'dialog';
 };
 
-// The footer *is* the action root, the way it is in React: one element
-// carrying both class sets, not a wrapper around another one.
 const footerAttrs = computed(() => ({
 	...((config.value.components?.['iab-banner']?.footer as object | undefined) ??
 		{}),
@@ -203,10 +200,10 @@ useFocusTrap(bannerCard, () => shouldTrapFocus.value);
 	<Teleport to="body">
 		<Transition
 			:css="!disableAnimation"
-			:enter-from-class="''"
-			:enter-active-class="bannerStyles.overlayVisible"
-			:enter-to-class="bannerStyles.overlayVisible"
-			:leave-from-class="bannerStyles.overlayVisible"
+			enter-from-class=""
+			enter-active-class=""
+			enter-to-class=""
+			leave-from-class=""
 			:leave-active-class="bannerStyles.overlayHidden"
 			:leave-to-class="bannerStyles.overlayHidden"
 		>
@@ -215,7 +212,7 @@ useFocusTrap(bannerCard, () => shouldTrapFocus.value);
 				v-bind="
 					slotAttrs(config.components?.['iab-banner']?.overlay, [
 						bannerStyles.overlay,
-						bannerStyles.overlayVisible,
+						disableAnimation ? undefined : bannerStyles.overlayVisible,
 						disableAnimation ? undefined : bannerStyles.overlayEntering,
 					])
 				"
@@ -226,10 +223,10 @@ useFocusTrap(bannerCard, () => shouldTrapFocus.value);
 		</Transition>
 		<Transition
 			:css="!disableAnimation"
-			:enter-from-class="''"
-			:enter-active-class="bannerStyles.bannerVisible"
-			:enter-to-class="bannerStyles.bannerVisible"
-			:leave-from-class="bannerStyles.bannerVisible"
+			enter-from-class=""
+			enter-active-class=""
+			enter-to-class=""
+			leave-from-class=""
 			:leave-active-class="bannerStyles.bannerHidden"
 			:leave-to-class="bannerStyles.bannerHidden"
 		>

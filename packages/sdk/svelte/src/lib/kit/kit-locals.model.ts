@@ -1,9 +1,8 @@
-import type { ExperimentState, KernelConfig } from '@inth/sdk/engine';
-import type { ConsentMode } from '@inth/sdk/modes';
-import type {
-	ConsentManifest,
-	ConsentRequestHeaderInputs,
-} from '@inth/sdk/schema/types';
+import type { StorageConfig } from '@inth/sdk/engine';
+import type { ConsentRequestHeaderInputs } from '@inth/sdk/schema/types';
+import type { V3Manifest } from '@inth/sdk/schema/v3';
+
+import type { SvelteConsentMode } from '../manager-options.model';
 
 /**
  * How the request is read: the consent cookie name and explicit
@@ -11,9 +10,7 @@ import type {
  */
 export interface ConsentRequestOptions {
 	/**
-	 * Cookie name holding persisted consent. Defaults to `inth`, the
-	 * persistence module's storage key. Set this only if you customized
-	 * `storageConfig.storageKey` client-side; it must match.
+	 * Cookie name holding persisted consent. Defaults to `inth_v4`.
 	 */
 	cookieName?: string;
 	/** Force the resolved country, ignoring geo headers. */
@@ -22,35 +19,25 @@ export interface ConsentRequestOptions {
 	region?: string;
 	/** Force the resolved language, ignoring `Accept-Language`. */
 	language?: string;
+	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) matching the browser. */
+	storageConfig?: StorageConfig;
 }
-
-/**
- * The visitor's resolved consent state: the JSON-serializable subset of
- * `KernelConfig` the server helpers return and the provider's `prefetch`
- * prop accepts. `transport` is omitted because it holds functions, which a
- * SvelteKit `load` cannot serialize.
- */
-export type ConsentState = Omit<KernelConfig, 'transport'> & ExperimentState;
 
 /**
  * How a visitor is resolved: `manifest()` (a handle with no mode),
  * `hosted()` or `testing()`. @internal
  */
-export type KitMode = ConsentMode;
+export type KitMode = SvelteConsentMode;
 
 /**
  * What {@link inthHandle} stores on `event.locals.inth`.
  *
- * `config` is the serializable {@link ConsentState} read from the cookie
- * and the request alone; `inputs` is the normalized geo/language/GPC
- * context the handle derived from the request, kept so downstream loads
- * and route handlers do not re-parse headers. `mode`, `projectUrl`,
- * `proxy`, `routePrefix` and `snapshot` are the handle's options, for
- * `loadConsent` and `createConsentRoute`.
+ * `inputs` is the normalized geo/language/GPC context the handle derived from
+ * the request, kept so downstream loads and route handlers do not re-parse
+ * headers. `mode`, `projectUrl`, `proxy`, `routePrefix` and `snapshot` are
+ * the handle's options, for `loadConsent` and `createConsentRoute`.
  */
 export interface InthLocals {
-	/** Consent state seeded from the consent cookie and request inputs. */
-	config: ConsentState;
 	/** Normalized country / region / language / GPC for this request. */
 	inputs: ConsentRequestInputs;
 	/** How `loadConsent` resolves the visitor. */
@@ -61,14 +48,14 @@ export interface InthLocals {
 	routePrefix?: string;
 	/** The browser saves consent through the consent route. */
 	proxy?: true;
-	/** A manifest that replaces the one the build downloaded. */
-	snapshot?: ConsentManifest;
+	/** A schema-3 manifest that replaces the one the build downloaded. */
+	snapshot?: V3Manifest;
 	/**
-	 * The cookie name the handle actually read, when it was given one.
-	 * `loadConsent` falls back to it so a per-call geo override does not
-	 * silently re-read the default `inth` key and lose persisted consent.
+	 * The cookie name the handle read, when it was given one.
 	 */
 	cookieName?: string;
+	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) from the handle. */
+	storageConfig?: StorageConfig;
 	/**
 	 * Set while SvelteKit prerenders: the page is shared between visitors,
 	 * so `loadConsent` makes no upstream call and carries no visitor state.

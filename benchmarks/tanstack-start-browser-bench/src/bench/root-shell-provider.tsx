@@ -1,10 +1,12 @@
 import { consentLoaderOptions } from '@inth/tanstack-start/server';
 import type { ConsentState } from '@inth/tanstack-start/server';
-import { Outlet, useLoaderData } from '@tanstack/react-router';
+import { getRouteApi, Outlet } from '@tanstack/react-router';
 
 import { BenchDocument } from './document';
 import { getManifestConsentState } from './loaders';
 import { TanstackManifestBenchmarkProvider } from './provider';
+
+const rootRoute = getRouteApi('__root__');
 
 /**
  * Root-mounted variant (`INTH_BENCH_ROOT_PROVIDER=1`): the root route runs
@@ -21,8 +23,7 @@ export const rootConsentRouteOptions = {
 };
 
 export const RootComponent = () => {
-	// The root match is the closest match while the root component renders.
-	const state = useLoaderData({ strict: false }) as ConsentState;
+	const state = rootRoute.useLoaderData() as ConsentState;
 
 	return (
 		<BenchDocument>

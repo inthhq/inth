@@ -9,10 +9,12 @@
  * reactivity and render its state, calling the actions each state carries.
  */
 
+import type { PolicyAppearance } from '../theme/policy-appearance';
 import { bindControl, createDomAdapter } from './envelope-binding';
 import type { BindingSession, SurfaceAdapter } from './envelope-binding';
 import {
 	carrierTargets,
+	controlInitiallyChecked,
 	createSurfaceText,
 	isPhoneWidth,
 	NOTICE_SLOTS,
@@ -121,11 +123,17 @@ export type SurfaceWordingFormatter = (
 /** The contract-2 session members the controller uses. */
 export interface ControllerSession extends BindingSession {
 	readonly envelope: SurfaceEnvelope | null;
+	/**
+	 * True while the session waits for the first answer about a visitor it
+	 * holds no record of; its envelope then knows no grant of theirs.
+	 */
+	readonly awaitingFirstState?: boolean;
 	readonly view: {
 		readonly wording:
 			| (SurfaceWording & { readonly templateSet?: string })
 			| null;
 		readonly policy: {
+			readonly appearance?: PolicyAppearance;
 			readonly hash?: string;
 			readonly notices: readonly SurfaceNotice[];
 			/** The pack's `pageBlocking` duty decides whether the banner may block. */
@@ -133,6 +141,8 @@ export interface ControllerSession extends BindingSession {
 			readonly rights?: readonly {
 				readonly id: string;
 				readonly placement: readonly string[];
+				/** Core asks for the confirmation itself (§10.7). */
+				readonly twoStepLift?: boolean;
 			}[];
 		};
 		readonly legalLinks: Readonly<Record<string, string>>;
@@ -143,12 +153,27 @@ export interface ControllerSession extends BindingSession {
 		}[];
 	} | null;
 	readonly subjectId?: string;
+	/** Assigned experiment arm, when the session runs an experiment. */
+	readonly experiment?: {
+		readonly id: string;
+		readonly arm: string;
+	} | null;
+	/** Theme overrides of the assigned experiment arm, if any. */
+	readonly experimentTheme?: Readonly<Record<string, unknown>>;
+	/** Opens an external CMP's preferences UI when external authority owns consent. */
+	openPreferences?: () => void | Promise<void>;
 	/**
 	 * The last Close or Continue core accepted on this page load, for the
 	 * current policy: a new object for each. One the controller did not
 	 * make (a host's own `session.dismiss`) ends the banner as its × does.
 	 */
 	readonly dismissed?: { readonly policy: string } | null;
+	/**
+	 * Non-restrictive acts the server refused as `stale-view` on this page
+	 * load. When it rises, the controller rebases and reopens a banner it
+	 * ended with an answer while a first layer is still due.
+	 */
+	readonly staleRejections?: number;
 	/** What the person sees now, to pass with the choice they make in it. */
 	capture: () => SurfaceCapture | null;
 	/**
@@ -168,6 +193,8 @@ export interface ControllerSession extends BindingSession {
 	setWordingFormatter?: (format: SurfaceWordingFormatter) => void;
 	// Methods, so core's session fits: the `view` sent is always an envelope it published.
 	// oxlint-disable-next-line typescript/method-signature-style
+	canSave?(options?: SurfaceSaveOptions): boolean;
+	// oxlint-disable-next-line typescript/method-signature-style
 	press(
 		control: string,
 		options?: SurfacePressOptions
@@ -183,7 +210,8 @@ export interface ControllerSession extends BindingSession {
 		container?: SurfaceContainer;
 		actionAt?: number;
 	}): Promise<SurfacePressResult>;
-	dismiss: (
+	// oxlint-disable-next-line typescript/method-signature-style
+	dismiss(
 		how: 'close' | 'continue',
 		options?: {
 			source?: SurfaceSource;
@@ -191,7 +219,7 @@ export interface ControllerSession extends BindingSession {
 			container?: SurfaceContainer;
 			actionAt?: number;
 		}
-	) => Promise<SurfacePressResult>;
+	): Promise<SurfacePressResult>;
 	markDelivered: (target: string) => void;
 	subscribe: (listener: () => void) => () => void;
 	/** Step 2 of the two-step lift `requestId` names (§10.7). */
@@ -201,6 +229,12 @@ export interface ControllerSession extends BindingSession {
 	) => Promise<SurfacePressResult>;
 	/** Drops that lift: a later confirm is refused and the next lift starts at step 1. */
 	cancel: (requestId: string) => void;
+	/**
+	 * Why a lift of `right` would be refused now, in the engine's lock reason
+	 * names, or `undefined` (core's `session.liftRefusal`).
+	 */
+	// oxlint-disable-next-line typescript/method-signature-style
+	liftRefusal?(right: string): string | undefined;
 }
 
 /** What opens and closes the framework's settings surface. */
@@ -233,6 +267,15 @@ export interface SurfaceRightEntry {
 	readonly right: string;
 	readonly label: string;
 	readonly exercised: boolean;
+	/**
+	 * Why "allow again" is refused right now, in the engine's lock reason
+	 * names: `signal-active` while the browser sends Global Privacy Control.
+	 * `undefined` when the lift would go ahead. A surface shows the control
+	 * disabled, with `liftNote` beside it and as its accessible description.
+	 */
+	readonly liftRefusal?: string | undefined;
+	/** The reason in the visitor's words (`note.signal-active`), when refused. */
+	readonly liftNote?: string | undefined;
 }
 
 /** A carrier's deliveries and the copy it waits for. */
@@ -332,6 +375,8 @@ export interface SurfaceConfirm {
 }
 
 export interface SurfaceState {
+	/** Fallback visual appearance from the active policy, when any. */
+	readonly appearance: PolicyAppearance | undefined;
 	readonly envelope: SurfaceEnvelope | null;
 	/** The view this state rendered; `actions` are bound to it. */
 	readonly view: SurfaceView | null;
@@ -348,6 +393,8 @@ export interface SurfaceState {
 	readonly slots: Readonly<Record<SurfaceSlot, string>>;
 	/** The banner while it is open: from the first time a first layer is due until answered. */
 	readonly banner: SurfaceBanner | null;
+	/** Whether a mounted banner surface is currently showing an open first layer. */
+	readonly bannerOpen: boolean;
 	/** The banner's footer, `banner?.footer`. */
 	readonly first: SurfaceActions | null;
 	/** The banner's `firstLayer.title` and `firstLayer.body` text. */
@@ -395,8 +442,10 @@ export interface SurfaceState {
 	readonly confirm: SurfaceConfirm | null;
 	/** `note.stale-view`, shown after core refused a choice made in a view that has since changed. */
 	readonly staleNote: string | undefined;
-	/** Whether the settings draft changes a control, so Save has something to record. */
+	/** Whether the draft has a staged edit changing a control, or an unanswered preselected switch. */
 	readonly dirty: boolean;
+	/** Whether pressing Save would record at least one act (staged edits, preselected switches, or untouched unanswered consent switches). */
+	readonly canSave: boolean;
 	/**
 	 * Each operation's vendor privacy policy, by operation key, where the
 	 * session's services give one: the link in a vendor table's row.
@@ -473,6 +522,12 @@ export interface SurfaceController {
 	) => void;
 	/** Escape or Cancel on settings: closes them and drops the draft; nothing is recorded. */
 	closeSettings: (host: SurfaceHost) => void;
+	/** Hide the open banner locally without recording a dismissal. */
+	hideBanner: () => void;
+	/** Register a mounted banner surface that is showing the first layer; returns an unregister callback. */
+	mountBanner: () => () => void;
+	/** Reopen the banner when the current envelope owes a first layer; returns whether it opened. */
+	showBanner: () => boolean;
 	/**
 	 * Call when the settings surface first opens: loads the ICU wording
 	 * formatter with the settings code and hands it to the session (§2.5).
@@ -497,10 +552,9 @@ export interface SurfaceController {
 	/** The viewport width, for hosts without `matchMedia`; it only decides the container an act records. */
 	setViewportWidth: (width: number) => void;
 	/**
-	 * The host's prompt presentation. Under contract 2 only
-	 * `blockUntilChoice` is read: the envelope's container and edge style
-	 * decide the layout, and a host `container` or `edgeStyle` logs a
-	 * one-time development warning.
+	 * @deprecated Ignored on the policies session: the envelope decides the
+	 * container, edge style and page blocking. Passing `container`, `edgeStyle`
+	 * or `blockUntilChoice` logs a one-time development warning.
 	 */
 	setPresentation: (presentation: SurfaceLayoutInput['presentation']) => void;
 	/** Stops every observer, timer and subscription. */
@@ -524,6 +578,7 @@ const changedSince = function changedSince(
 	return (
 		after === undefined ||
 		before?.value !== after.value ||
+		before?.preselected !== after.preselected ||
 		before?.disabled !== after.disabled ||
 		before?.lockReason !== after.lockReason
 	);
@@ -543,24 +598,35 @@ const isProduction = (): boolean => {
 let warnedPresentation = false;
 
 /**
- * The host's `blockUntilChoice`. Contract 2 takes the container and edge
- * style from the envelope, so a host that passes either hears it once.
+ * The request id of a confirmation the controller asks itself: for a right
+ * core lifts in one step, so every "allow again" is confirmed.
  */
-const hostBlocking = function hostBlocking(
+const OWN_CONFIRM = 'own:';
+/** How long that confirmation stays open: core's two-step window. */
+const OWN_CONFIRM_MS = 15 * 60 * 1000;
+const isOwnConfirm = (requestId: string): boolean =>
+	requestId.startsWith(OWN_CONFIRM);
+
+/**
+ * A policies session takes container, edge style and page blocking from
+ * the policy; a host that passes any of them hears it once in development.
+ */
+export const warnIgnoredPresentation = function warnIgnoredPresentation(
 	presentation: SurfaceLayoutInput['presentation']
-): boolean | undefined {
+): void {
 	if (
-		!warnedPresentation &&
-		(presentation?.container !== undefined ||
-			presentation?.edgeStyle !== undefined) &&
-		!isProduction()
+		warnedPresentation ||
+		(presentation?.container === undefined &&
+			presentation?.edgeStyle === undefined &&
+			presentation?.blockUntilChoice === undefined) ||
+		isProduction()
 	) {
-		warnedPresentation = true;
-		console.warn(
-			'[inth] A contract-2 session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
-		);
+		return;
 	}
-	return presentation?.blockUntilChoice;
+	warnedPresentation = true;
+	console.warn(
+		"[inth] A policies session takes its container, edge style and page blocking from the policy; `container`, `edgeStyle` and `blockUntilChoice` are ignored. Set page blocking with the policy's scroll lock, per region or as the site default."
+	);
 };
 
 const loadFormatter = async (): Promise<SurfaceWordingFormatter> => {
@@ -577,7 +643,10 @@ export const createSurfaceController = function createSurfaceController(
 		viewportWidth?: number;
 		/** Loads the formatter `settingsOpened` hands the session; the ICU one by default. */
 		loadFormatter?: () => Promise<SurfaceWordingFormatter>;
-		/** The host's prompt presentation; only `blockUntilChoice` is read (see {@link SurfaceController.setPresentation}). */
+		/**
+		 * @deprecated Ignored on the policies session: the envelope decides the
+		 * container, edge style and page blocking (see {@link SurfaceController.setPresentation}).
+		 */
 		presentation?: SurfaceLayoutInput['presentation'];
 	} = {}
 ): SurfaceController {
@@ -589,7 +658,7 @@ export const createSurfaceController = function createSurfaceController(
 	const draft = new Map<string, boolean>();
 	let draftView: SurfaceView | null = null;
 	let width = options.viewportWidth ?? FIRST_PAINT_WIDTH;
-	let blockUntilChoice = hostBlocking(options.presentation);
+	warnIgnoredPresentation(options.presentation);
 	let confirm: SurfaceConfirm | null = null;
 	/** The surface the open question was last asked on: a prompt's ends with it. */
 	let confirmFrom: SurfaceSource | undefined;
@@ -612,12 +681,24 @@ export const createSurfaceController = function createSurfaceController(
 		phase: 'unseen' | 'open' | 'done';
 		policy: string | undefined;
 		shown: Shown | null;
+		by?: 'answered' | 'dismissed';
 	} = { phase: 'unseen', policy: undefined, shown: null };
 	let local = 0;
+	/** The view a lift waiting for the controller's own confirmation was asked in. */
+	let ownLiftView: SurfaceView | null | undefined;
+	/** Takes a step back in core. The controller's own question has none there. */
+	const cancelStep = (requestId: string): void => {
+		if (!isOwnConfirm(requestId)) {
+			session.cancel(requestId);
+		}
+	};
+	let mountedBanners = 0;
 	let cached: SurfaceState | null = null;
 	let cachedFrom: {
+		awaiting: boolean;
 		envelope: unknown;
 		dismissed: unknown;
+		staleRejections: number;
 		view: unknown;
 		local: number;
 		lifts: string;
@@ -627,6 +708,7 @@ export const createSurfaceController = function createSurfaceController(
 	/** Dismissals this controller has in flight, and core's last one it has followed. */
 	let dismissing = 0;
 	let seenDismissal: unknown = null;
+	let seenStaleRejections = session.staleRejections ?? 0;
 
 	interface Watch {
 		readonly carrier: CarrierId;
@@ -682,10 +764,9 @@ export const createSurfaceController = function createSurfaceController(
 		wording: session.view?.wording?.templateSet,
 	});
 
-	/** The layout `env` renders with: its own container, blocking as the host asks and the pack allows. */
+	/** The layout `env` renders with: its own container, edge style and blocking, within the policy's limits. */
 	const layoutOf = (env: SurfaceEnvelope): SurfaceLayout =>
 		resolveSurfaceLayout(env, {
-			blockUntilChoice,
 			pageBlocking: session.view?.policy.duties?.pageBlocking,
 		});
 
@@ -786,9 +867,29 @@ export const createSurfaceController = function createSurfaceController(
 			queueMicrotask(() => {
 				// Unless another surface has asked for it since.
 				if (!disposed && confirm?.requestId !== requestId) {
-					session.cancel(requestId);
+					cancelStep(requestId);
 				}
 			});
+		}
+	};
+
+	const rebaseDraft = function rebaseDraft(env: SurfaceEnvelope | null): void {
+		if (!draftView || !env) {
+			return;
+		}
+		for (const id of [...draft.keys()]) {
+			// Against the view the switch itself was staged in: one made
+			// after the change it is refused for has seen it.
+			const seen = stagedAt.get(id)?.view ?? draftView;
+			if (changedSince(seen.envelope, env, id)) {
+				draft.delete(id);
+				stagedAt.delete(id);
+			}
+		}
+		draftView = draft.size > 0 ? viewOf(env, textNow()) : null;
+		// What is left was shown again in this view.
+		for (const edit of stagedAt.values()) {
+			edit.view = draftView;
 		}
 	};
 
@@ -808,11 +909,13 @@ export const createSurfaceController = function createSurfaceController(
 			return;
 		}
 		seenDismissal = dismissal;
-		if (
-			dismissal === null ||
-			dismissal.policy !== policy ||
-			banner.phase === 'done'
-		) {
+		if (dismissal === null || dismissal.policy !== policy) {
+			return;
+		}
+		if (banner.phase === 'done') {
+			if (banner.by !== 'dismissed') {
+				banner = { ...banner, by: 'dismissed' };
+			}
 			return;
 		}
 		if (banner.phase === 'open') {
@@ -822,7 +925,41 @@ export const createSurfaceController = function createSurfaceController(
 			draftView = null;
 			staleNote = false;
 		}
-		banner = { phase: 'done', policy, shown: null };
+		banner = { by: 'dismissed', phase: 'done', policy, shown: null };
+	};
+
+	/**
+	 * Follows a server `422 stale-view` rejection of a non-restrictive act:
+	 * rebases as a locally refused press does, and opens a banner this
+	 * controller ended with an answer (not a dismissal) while a first layer
+	 * is still due.
+	 */
+	const followStaleRejections = function followStaleRejections(
+		env: SurfaceEnvelope | null,
+		policy: string | undefined
+	): void {
+		const count = session.staleRejections ?? 0;
+		if (count <= seenStaleRejections) {
+			return;
+		}
+		seenStaleRejections = count;
+		if (banner.phase === 'open') {
+			if (env === null || env.firstLayer === 'none') {
+				endBannerInRead();
+				banner = { ...banner, phase: 'done', shown: null };
+			} else {
+				banner = { ...banner, shown: snapshotBanner(env) };
+			}
+		} else if (
+			banner.phase === 'done' &&
+			banner.by === 'answered' &&
+			env !== null &&
+			env.firstLayer !== 'none'
+		) {
+			banner = { phase: 'open', policy, shown: snapshotBanner(env) };
+		}
+		rebaseDraft(env);
+		staleNote = true;
 	};
 
 	/** Opens the banner the first time a first layer is due, once per page and policy. */
@@ -836,11 +973,18 @@ export const createSurfaceController = function createSurfaceController(
 			banner = { phase: 'unseen', policy, shown: null };
 		}
 		followDismissal(policy);
+		followStaleRejections(env, policy);
 		if (
 			env === null ||
 			env.firstLayer === 'none' ||
 			banner.phase !== 'unseen'
 		) {
+			return;
+		}
+		// Not yet: the session is still asking the server what this visitor
+		// chose. An open banner is never taken from under a visitor, so one
+		// opened now would stay up when the answer is that nothing is owed.
+		if (session.awaitingFirstState === true) {
 			return;
 		}
 		banner = { phase: 'open', policy, shown: snapshotBanner(env) };
@@ -879,20 +1023,45 @@ export const createSurfaceController = function createSurfaceController(
 		};
 	};
 
-	const rightEntriesOf = (text: SurfaceText, links: SurfaceLinks | null) =>
+	/** Why a lift of `right` is refused now: the session's rule, never a copy. */
+	const liftRefusalOf = (right: string): string | undefined =>
+		session.liftRefusal?.(right);
+
+	const rightEntriesOf = (
+		text: SurfaceText,
+		links: SurfaceLinks | null
+	): SurfaceRightEntry[] =>
 		(links?.rights ?? []).flatMap((control) =>
-			(control.rights ?? []).map((right) => ({
-				control,
-				exercised: control.exercised?.includes(right) ?? false,
-				label:
-					(control.rights?.length ?? 0) > 1
-						? (text.slot(`control.right:${right}`)?.text ?? text.label(control))
-						: text.label(control),
-				right,
-			}))
+			(control.rights ?? []).map((right) => {
+				const exercised = control.exercised?.includes(right) ?? false;
+				const liftRefusal = exercised ? liftRefusalOf(right) : undefined;
+				// The entry's control reads as locked, so every surface that
+				// shows a locked right with its note shows this one.
+				const shown: SurfaceControl =
+					liftRefusal === undefined
+						? control
+						: { ...control, disabled: true, lockReason: liftRefusal };
+				return {
+					control: shown,
+					exercised,
+					label:
+						(control.rights?.length ?? 0) > 1
+							? (text.slot(`control.right:${right}`)?.text ??
+								text.label(control))
+							: text.label(control),
+					liftNote:
+						liftRefusal === undefined ? undefined : text.noteOf(shown)?.text,
+					liftRefusal,
+					right,
+				};
+			})
 		);
 
 	const confirmNow = function confirmNow(): SurfaceConfirm | null {
+		if (confirm && isOwnConfirm(confirm.requestId)) {
+			// The controller's own question, open for the same window as core's.
+			return Date.now() < confirm.deadline ? confirm : null;
+		}
 		// Core lists a step 1 only inside its window on the session clock.
 		return confirm &&
 			session.pendingLifts.some((p) => p.requestId === confirm?.requestId)
@@ -979,11 +1148,36 @@ export const createSurfaceController = function createSurfaceController(
 					),
 				}
 			: null;
+		const dirty =
+			(env?.controls.some(
+				(c) =>
+					c.disabled !== true &&
+					c.value === 'unanswered' &&
+					c.preselected === true
+			) ??
+				false) ||
+			[...draft].some(([id, value]) => {
+				const control = env?.controls.find((c) => c.id === id);
+				return (
+					control !== undefined && value !== controlInitiallyChecked(control)
+				);
+			});
+		const canSave =
+			session.canSave === undefined
+				? dirty
+				: session.canSave({
+						draft,
+						view: (draftView ?? view)?.capture ?? undefined,
+					});
+		const rightEntries = rightEntriesOf(text, links);
 		return {
 			// oxlint-disable-next-line no-use-before-define -- As above.
 			actions: makeActions('settings', () => view, 'dialog'),
+			appearance: session.view?.policy.appearance,
 			banner: shownBanner,
+			bannerOpen: shownBanner !== null && mountedBanners > 0,
 			blocking: layout?.desktop.blocking ?? false,
+			canSave,
 			cancelText: slots['control.cancel'],
 			carriers,
 			closeText: slots['control.close'],
@@ -992,10 +1186,7 @@ export const createSurfaceController = function createSurfaceController(
 			confirmYesText: slots['confirm.lift.yes'],
 			container: layoutEnv?.container ?? null,
 			description: shown?.body?.text,
-			dirty: [...draft].some(([id, value]) => {
-				const control = env?.controls.find((c) => c.id === id);
-				return control !== undefined && value !== (control.value === true);
-			}),
+			dirty,
 			envelope: env,
 			errors,
 			exercisedText: slots['status.exercised'],
@@ -1015,9 +1206,15 @@ export const createSurfaceController = function createSurfaceController(
 				noticeAtCollection: links?.noticeAtCollection,
 				rights: (links?.rights ?? []).filter(placedPersistent),
 				settings: links?.settings,
-				signalStatus: links?.signalStatus,
+				// "Opt-Out Request Honored" is true while a right is held. After a
+				// lift none is, whatever the browser still sends.
+				signalStatus:
+					rightEntries.length === 0 ||
+					rightEntries.some((entry) => entry.exercised)
+						? links?.signalStatus
+						: undefined,
 			},
-			rightEntries: rightEntriesOf(text, links),
+			rightEntries,
 			rowViews: [
 				...rows.map((row) => rowView(text, row)),
 				...(links?.objections ?? []).map((c) => ({
@@ -1052,10 +1249,15 @@ export const createSurfaceController = function createSurfaceController(
 	const getState = (): SurfaceState => {
 		const { envelope, view } = session;
 		const dismissed = session.dismissed ?? null;
+		const staleRejections = session.staleRejections ?? 0;
+		// The end of the wait opens a held banner with no other change.
+		const awaiting = session.awaitingFirstState === true;
 		if (
 			cached === null ||
-			cachedFrom?.envelope !== envelope ||
+			cachedFrom?.awaiting !== awaiting ||
+			cachedFrom.envelope !== envelope ||
 			cachedFrom.dismissed !== dismissed ||
+			cachedFrom.staleRejections !== staleRejections ||
 			cachedFrom.view !== view ||
 			cachedFrom.local !== local ||
 			cachedFrom.lifts !== (confirm ? liftsKey() : '')
@@ -1066,7 +1268,15 @@ export const createSurfaceController = function createSurfaceController(
 			// built leaves a key that is behind, so the next read builds again.
 			const lifts = confirm ? liftsKey() : '';
 			cached = compute();
-			cachedFrom = { dismissed, envelope, lifts, local, view };
+			cachedFrom = {
+				awaiting,
+				dismissed,
+				envelope,
+				lifts,
+				local,
+				staleRejections,
+				view,
+			};
 			for (const error of cached.errors) {
 				if (!reported.has(error)) {
 					reported.add(error);
@@ -1128,15 +1338,20 @@ export const createSurfaceController = function createSurfaceController(
 		}
 	};
 
-	const answered = function answered(): void {
+	const answered = function answered(
+		by: 'answered' | 'dismissed' = 'answered'
+	): void {
 		if (banner.phase !== 'done') {
 			prompts += 1;
 			banner = {
+				by,
 				phase: 'done',
 				policy: session.view?.policy.hash,
 				shown: null,
 			};
 			notify();
+		} else if (by === 'dismissed' && banner.by !== 'dismissed') {
+			banner = { ...banner, by: 'dismissed' };
 		}
 	};
 
@@ -1145,7 +1360,7 @@ export const createSurfaceController = function createSurfaceController(
 		if (!confirm) {
 			return false;
 		}
-		session.cancel(confirm.requestId);
+		cancelStep(confirm.requestId);
 		confirm = null;
 		confirmFrom = undefined;
 		return true;
@@ -1170,22 +1385,7 @@ export const createSurfaceController = function createSurfaceController(
 				banner = { ...banner, shown: snapshotBanner(env) };
 			}
 		}
-		if (draftView && env) {
-			for (const id of [...draft.keys()]) {
-				// Against the view the switch itself was staged in: one made
-				// after the change it is refused for has seen it.
-				const seen = stagedAt.get(id)?.view ?? draftView;
-				if (changedSince(seen.envelope, env, id)) {
-					draft.delete(id);
-					stagedAt.delete(id);
-				}
-			}
-			draftView = draft.size > 0 ? viewOf(env, textNow()) : null;
-			// What is left was shown again in this view.
-			for (const edit of stagedAt.values()) {
-				edit.view = draftView;
-			}
-		}
+		rebaseDraft(env);
 		staleNote = true;
 		notify();
 	};
@@ -1294,15 +1494,34 @@ export const createSurfaceController = function createSurfaceController(
 		}
 	};
 
+	const dropStagedUpTo = function dropStagedUpTo(pressedAt: number): void {
+		let dropped = false;
+		for (const [id, edit] of stagedAt) {
+			if (edit.at <= pressedAt) {
+				draft.delete(id);
+				stagedAt.delete(id);
+				dropped = true;
+			}
+		}
+		if (draft.size === 0) {
+			discardDraft();
+		} else if (dropped) {
+			const [first] = [...stagedAt.values()].sort((a, b) => a.at - b.at);
+			draftView = first?.view ?? null;
+			notify();
+		}
+	};
+
 	const settle = async function settle(
 		result: Promise<SurfacePressResult>,
 		host: SurfaceHost
 	): Promise<boolean> {
+		const pressedAt = edits;
 		const { ok } = await result;
 		if (!ok || disposed) {
 			return false;
 		}
-		discardDraft();
+		dropStagedUpTo(pressedAt);
 		host.closeSettings();
 		answered();
 		// The host may end the session as it closes its settings.
@@ -1327,7 +1546,8 @@ export const createSurfaceController = function createSurfaceController(
 	// Acknowledge and close only end the prompt (§4.6): once delivery has
 	// answered the first layer they have nothing to record, and still close it.
 	const after = async function after(
-		result: Promise<SurfacePressResult>
+		result: Promise<SurfacePressResult>,
+		by: 'answered' | 'dismissed' = 'answered'
 	): Promise<boolean> {
 		const pressedAt = edits;
 		const out = await settled(result);
@@ -1359,7 +1579,7 @@ export const createSurfaceController = function createSurfaceController(
 			const [first] = [...stagedAt.values()].sort((a, b) => a.at - b.at);
 			draftView = first?.view ?? null;
 		}
-		answered();
+		answered(by);
 		if (asked || dropped) {
 			notify();
 		}
@@ -1464,6 +1684,18 @@ export const createSurfaceController = function createSurfaceController(
 		view: SurfaceView | null | undefined,
 		source: SurfaceSource
 	): void {
+		const rights =
+			right === undefined
+				? getState()
+						.rightEntries.filter(
+							(entry) => entry.control.id === control && entry.exercised
+						)
+						.map((entry) => entry.right)
+				: [right];
+		if (rights.some((id) => liftRefusalOf(id) !== undefined)) {
+			// Shown disabled with its reason. The session refuses it too.
+			return;
+		}
 		const step = session.pendingLifts.find(
 			(p) => p.control === control && (right === undefined || p.right === right)
 		);
@@ -1472,10 +1704,32 @@ export const createSurfaceController = function createSurfaceController(
 			openConfirm(control, right, step, source);
 			return;
 		}
-		void press(
+		const policyRights = session.view?.policy.rights ?? [];
+		const coreAsks =
+			rights.length > 0 &&
+			rights.every((id) =>
+				policyRights.some((r) => r.id === id && r.twoStepLift === true)
+			);
+		if (coreAsks) {
+			// Core records step 1 and asks for the confirmation (§10.7).
+			void press(
+				control,
+				right ? { lift: true, right, source } : { lift: true, source },
+				view
+			);
+			return;
+		}
+		// Every "allow again" is confirmed. Core does not ask for this right,
+		// so the controller does, and sends the lift on the confirmation.
+		ownLiftView = view;
+		openConfirm(
 			control,
-			right ? { lift: true, right, source } : { lift: true, source },
-			view
+			right,
+			{
+				expiresAt: new Date(Date.now() + OWN_CONFIRM_MS).toISOString(),
+				requestId: `${OWN_CONFIRM}${control}:${right ?? ''}`,
+			},
+			source
 		);
 	};
 
@@ -1486,15 +1740,47 @@ export const createSurfaceController = function createSurfaceController(
 		source: SurfaceSource
 	): void {
 		const shownIn = view ?? getState().view;
-		const kind = shownIn?.envelope.controls.find((c) => c.id === control)?.kind;
-		if (kind !== undefined && PRESSES_AT_ONCE.has(kind)) {
+		const controls = shownIn?.envelope.controls ?? [];
+		const toggled = controls.find((c) => c.id === control);
+		if (toggled !== undefined && PRESSES_AT_ONCE.has(toggled.kind)) {
 			void press(control, { source, value }, shownIn);
 			return;
 		}
+		// A site operation that serves two purposes has a row under each, and
+		// a save records it for all of them at once. So its rows move together.
+		const rows =
+			toggled?.kind === 'operation-switch' && toggled.operation !== undefined
+				? controls
+						.filter(
+							(c) =>
+								c.kind === 'operation-switch' &&
+								c.operation === toggled.operation &&
+								(c.id === control || c.disabled !== true)
+						)
+						.map((c) => c.id)
+				: [control];
+		const initial = toggled ? controlInitiallyChecked(toggled) : undefined;
+		if (
+			initial !== undefined &&
+			value === initial &&
+			rows.every((id) => draft.has(id))
+		) {
+			for (const id of rows) {
+				draft.delete(id);
+				stagedAt.delete(id);
+			}
+			if (draft.size === 0) {
+				draftView = null;
+			}
+			notify();
+			return;
+		}
 		draftView ??= shownIn;
-		draft.set(control, value);
 		edits += 1;
-		stagedAt.set(control, { at: edits, view: shownIn });
+		for (const id of rows) {
+			draft.set(id, value);
+			stagedAt.set(id, { at: edits, view: shownIn });
+		}
 		notify();
 	};
 
@@ -1507,7 +1793,8 @@ export const createSurfaceController = function createSurfaceController(
 		dismissing += 1;
 		try {
 			return await after(
-				session.dismiss(how, { source, ...stamp(bannerView(view)) })
+				session.dismiss(how, { source, ...stamp(bannerView(view)) }),
+				'dismissed'
 			);
 		} catch {
 			return false;
@@ -1585,11 +1872,7 @@ export const createSurfaceController = function createSurfaceController(
 	const setPresentation = function setPresentation(
 		next: SurfaceLayoutInput['presentation']
 	): void {
-		const blocking = hostBlocking(next);
-		if (blocking !== blockUntilChoice) {
-			blockUntilChoice = blocking;
-			notify();
-		}
+		warnIgnoredPresentation(next);
 	};
 
 	return {
@@ -1610,6 +1893,21 @@ export const createSurfaceController = function createSurfaceController(
 			const open = confirmNow();
 			if (disposed || !open) {
 				return { ok: false, reason: 'not-in-envelope' };
+			}
+			if (isOwnConfirm(open.requestId)) {
+				// The controller's own question: the lift is sent now.
+				const view = ownLiftView;
+				confirm = null;
+				confirmFrom = undefined;
+				ownLiftView = undefined;
+				notify();
+				return press(
+					open.control,
+					open.right === undefined
+						? { lift: true, source }
+						: { lift: true, right: open.right, source },
+					view
+				);
 			}
 			const result = await session.confirm(open.requestId, { source });
 			if (
@@ -1637,9 +1935,43 @@ export const createSurfaceController = function createSurfaceController(
 			listeners.clear();
 		},
 		getState,
+		hideBanner: live(() => {
+			if (banner.phase === 'open') {
+				endBannerInRead();
+				banner = {
+					by: 'dismissed',
+					phase: 'done',
+					policy: banner.policy,
+					shown: null,
+				};
+				notify();
+			}
+		}),
 		lift: live((control, right, view, source) =>
 			lift(control, right, view, source ?? 'dialog')
 		),
+		mountBanner() {
+			if (disposed) {
+				return () => undefined;
+			}
+			const wasMounted = mountedBanners > 0;
+			mountedBanners += 1;
+			let released = false;
+			if (!wasMounted) {
+				notify();
+			}
+			return () => {
+				if (released) {
+					return;
+				}
+				released = true;
+				const prevMounted = mountedBanners > 0;
+				mountedBanners = Math.max(0, mountedBanners - 1);
+				if (!disposed && prevMounted && mountedBanners === 0) {
+					notify();
+				}
+			};
+		},
 		observe(carrier, element, observeOptions = {}) {
 			if (disposed) {
 				return () => undefined;
@@ -1724,6 +2056,22 @@ export const createSurfaceController = function createSurfaceController(
 			};
 			void load();
 		}),
+		showBanner() {
+			if (disposed) {
+				return false;
+			}
+			const env = session.envelope;
+			if (env === null || env.firstLayer === 'none') {
+				return false;
+			}
+			const policy = session.view?.policy.hash;
+			if (banner.phase === 'open' && banner.policy === policy) {
+				return true;
+			}
+			banner = { phase: 'open', policy, shown: snapshotBanner(env) };
+			notify();
+			return true;
+		},
 		subscribe(listener) {
 			if (disposed) {
 				return () => undefined;
@@ -1763,7 +2111,10 @@ export interface FirstPaintInput {
 	readonly subjectId?: string;
 	/** Formatted slot text; defaults to the `/init` wording with no substitution. */
 	readonly slotText?: (slot: string) => SurfaceLabel | null;
-	/** The host's prompt presentation, as the browser's controller gets it: only `blockUntilChoice` is read. */
+	/**
+	 * @deprecated Ignored on the policies session: the envelope decides the
+	 * container, edge style and page blocking.
+	 */
 	readonly presentation?: SurfaceLayoutInput['presentation'];
 }
 

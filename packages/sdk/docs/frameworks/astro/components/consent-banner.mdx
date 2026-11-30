@@ -45,12 +45,6 @@ or hides to match the visitor's state.
 
 | Prop | Type | Default | Effect |
 | --- | --- | --- | --- |
-| `title` | `string` | `cookieBanner.title`, or `cookieBanner.noticeTitle` under a notice | Banner heading |
-| `description` | `string` | `cookieBanner.description`, or `cookieBanner.noticeDescription` under a notice | Banner body text |
-| `acceptButtonText` | `string` | `common.acceptAll` | Accept button label |
-| `rejectButtonText` | `string` | `common.rejectAll` | Reject button label |
-| `customizeButtonText` | `string` | `common.customize` | Customize button label |
-| `dismissButtonText` | `string` | `common.acknowledge` | Label of the button that acknowledges a notice |
 | `legalLinks` | `('privacyPolicy' \| 'cookiePolicy' \| 'termsOfService')[] \| null` | `['privacyPolicy', 'cookiePolicy']` | Which links from the integration's `legalLinks` render after the description. A Banner shows only the Privacy Policy. `null` shows none |
 | `hideBranding` | `boolean` | `false` | Removes the "Consent by" tag |
 | `disableAnimation` | `boolean` | The integration's `disableAnimation` | Skips the enter and exit animations |
@@ -59,9 +53,10 @@ or hides to match the visitor's state.
 | `force` | `boolean` | `false` | Renders the banner even when the server decided to hide it, for visual tests |
 | `nonce` | `string` | `Astro.locals.inth.nonce` | Content Security Policy nonce for this banner's inline scripts and style. See [Content Security Policy](/docs/frameworks/astro/content-security-policy#allow-inth-with-a-nonce) |
 
-A prop wins over the translation for the visitor's language, which wins over
-the English default. For wording on every page, set `i18n.messages` in the
-integration instead. See [Translations](/docs/frameworks/astro/translations).
+Banner copy comes from the resolved policy in the Inth Dashboard; host text
+props (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
+`customizeButtonText`, `dismissButtonText`) are ignored by the policies
+session. See [Translations](/docs/frameworks/astro/translations).
 
 `force` does not create a policy. With no resolved policy, or under a rule that
 owes no consent interface, the banner still renders nothing. On a prerendered
@@ -81,11 +76,9 @@ produces the same actions on every framework:
   (by default "Do not sell or share my data"). **OK** records that the
   visitor saw the notice. It records no consent and changes no permission.
 
-Under an opt-out rule, the prompt's opt-out link opens the sale-and-sharing
-rights row inside the prompt, where the visitor can opt out. The link never
-records an opt-out on its own and does not open the dialog. Programmatic calls
-to `client.optOut()` still opt out in one step and open the opt-out
-confirmation view (`OptOutConfirmation`) with its receipt.
+Under an opt-out policy, the prompt's opt-out link opens the sale-and-sharing
+rights row inside the prompt, where the visitor can opt out. Programmatic calls
+to `client.optOut()` press the policy envelope's opt-out right links directly.
 
 Under an opt-out rule while an opt-out is held, clicking **Accept All** on a
 choice banner opens the separate two-step opt-in confirmation dialog instead of
@@ -98,8 +91,10 @@ and recorded choices.
 
 ## Containers
 
-The integration's `presentation.prompt` option places the prompt for every
-page. The policy still decides the actions:
+Configure the prompt's container, edge style, and blocking per region or as
+the site default in your policy in the Inth Dashboard. Host
+`presentation.prompt.container`, `edgeStyle`, and `blockUntilChoice` options
+are ignored by the policies session.
 
 | Container | Positions | Default | Shape |
 | --- | --- | --- | --- |
@@ -107,34 +102,15 @@ page. The policy still decides the actions:
 | `{ type: 'banner', edge }` | `bottom`, `top` | `bottom` | A full-width banner along one edge |
 | `{ type: 'drawer', side }` | `bottom`, `top`, `start`, `end` | `bottom` | A panel along one side that shows every choice at once on desktop |
 
-```js title="astro.config.mjs (partial)"
-inth({
-	presentation: {
-		prompt: {
-			container: { type: 'banner', edge: 'bottom' },
-			edgeStyle: 'flush',
-		},
-	},
-});
-```
-
 `start` and `end` are logical: on a right-to-left page, `start` is the
 bottom-right corner. On phones, a `start` or `end` Drawer becomes a bottom
-Drawer. `edgeStyle: 'inset'` (the default) floats a Banner or Drawer 12px off
-the viewport edges with rounded corners; `'flush'` runs it edge to edge.
+Drawer. `inset` floats a Banner or Drawer 12px off the viewport edges with
+rounded corners; `flush` runs it edge to edge.
 
-Without `presentation.prompt.container`, the policy rule's
-`surface.container`, set in the dashboard, places the prompt. `edgeStyle`
-follows the same order.
-
-**Blocking.** `blockUntilChoice: true` dims the page, locks scroll, and keeps
-focus inside the prompt until the visitor chooses. A centred Card always
-blocks. A notice never blocks, and neither does a prompt under an opt-out
-model. The policy's `surface.blocking` is a hard rule: `forbidden` never
-blocks, and `required` always blocks a choice prompt.
-
-The prompt has no per-page container prop. Every prompt on the site shares
-`presentation.prompt`. See the [design gallery](/docs/customization/recipes).
+**Blocking.** When the policy enables scroll lock, the prompt dims the page,
+locks scroll, and keeps focus inside the prompt until the visitor chooses. A
+centred Card always blocks. A notice never blocks, and neither does a prompt
+under an opt-out model. See the [design gallery](/docs/customization/recipes).
 
 ## Legal links
 

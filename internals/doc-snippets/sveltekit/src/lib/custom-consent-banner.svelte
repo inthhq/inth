@@ -1,28 +1,33 @@
 <!-- #region docs:custom-banner -->
 <script lang="ts">
-	import {
-		getConsentManager,
-		getHeadlessConsent,
-		resolveActionLabels,
-		resolvePromptCopy,
-	} from '@inth/svelte';
+	import { getConsentSession, getHeadlessConsent } from '@inth/svelte';
+	import type { PresentationAction } from '@inth/svelte';
 
 	const consent = getHeadlessConsent();
-	const manager = getConsentManager();
+	const session = getConsentSession();
 
-	// The active language, with English for any missing key.
-	const bundle = $derived(manager.translations?.translations);
-	const copy = $derived(resolvePromptCopy(bundle, manager.policyRule.prompt));
-	const labels = $derived(resolveActionLabels(bundle));
+	const title = $derived(session?.text('banner.title')?.text ?? '');
+	const description = $derived(session?.text('banner.body')?.text ?? '');
+
+	const ACTION_SLOTS: Record<PresentationAction, string> = {
+		accept: 'control.accept-all',
+		customize: 'control.settings-link',
+		dismiss: 'control.acknowledge',
+		reject: 'control.reject-all',
+		save: 'control.save',
+	};
+
+	const labelFor = (action: PresentationAction): string =>
+		session?.text(ACTION_SLOTS[action])?.text ?? action;
 </script>
 
 {#if consent.banner.isVisible}
 	<section
 		class="custom-consent-banner"
-		aria-label={copy.title}
+		aria-label={title}
 	>
-		<h2>{copy.title}</h2>
-		<p>{copy.description}</p>
+		<h2>{title}</h2>
+		<p>{description}</p>
 		<!-- The policy decides which actions this visitor gets, and in what order. -->
 		{#each consent.banner.actionGroups as group, index (index)}
 			<div>
@@ -33,7 +38,7 @@
 							undefined}
 						onclick={() => consent.performAction(action)}
 					>
-						{labels[action]}
+						{labelFor(action)}
 					</button>
 				{/each}
 			</div>

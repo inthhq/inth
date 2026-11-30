@@ -1,14 +1,10 @@
 import {
 	applyExperimentAssignment,
 	applyExperimentTheme,
-	CONTRACT_TWO_BUILD,
 	contractTwoHas,
-	evaluateConsent,
 	declareOwnedVendors,
 	forgetOwnedVendors,
 	IABUnavailableError,
-	isVendorAllowed,
-	resolveOptOut,
 	resolveOptOutLink,
 } from '@inth/sdk-core';
 import type {
@@ -21,51 +17,53 @@ import type {
 	KernelOverrides,
 	KernelUser,
 	OptOutResult,
-	OptOutState,
-	SaveResult,
-	SaveInput,
-	ProviderTransportFactory,
 	ResolvedVendor,
+	SaveInput,
+	SaveResult,
 } from '@inth/sdk-core';
-import { isIABConfigured } from '@inth/sdk-core/runtime';
 import type {
 	ConsentRuntimeIABFactory,
 	GPPModuleLoader,
+	RuntimeContract,
 	RuntimeGPPOptions,
 } from '@inth/sdk-core/runtime';
 import {
-	activateOptOutLink,
-	getOptOutReceiptData,
-	optOutConsentSurface,
-	saveConsentSurface,
-	saveConsentSurfaceWithOptInCheck,
-	saveIABConsentSurface,
-	showConsentSurface,
-	subscribeOptOutReceiptData,
-} from '@inth/sdk-core/surface-actions';
-import { hosted } from '@inth/sdk-core/transports';
+	assertRemovedOptionsAbsent,
+	createManifestTransport,
+	isRuntimeContract,
+	isSessionIABPolicy,
+	policyPacks,
+	resolveManifestTerritory,
+	resolveSessionDeclaredVendors,
+	resolveSessionOptOut,
+	resolveSessionVendorChoice,
+	sameOptOutState,
+	sameVendorChoice,
+	saveSessionIABSurface,
+} from '@inth/sdk-core/session';
+import type { FetchLike } from '@inth/sdk-core/session';
 import type { Theme } from '@inth/sdk-ui/theme';
 
 import { createGatedScriptActivator } from './activate-gated-scripts';
 import type {
 	ConsentClient,
 	ConsentClientEventMap,
-	ScriptTagClientOptions,
 	ConsentModeName,
 	ConsentSaveInput,
-	ConsentUIHandle,
-	ConsentUIMounter,
 	ConsentUIOptions,
+	ScriptTagClientOptions,
 } from './consent-client.model';
 import type { PublishDevToolsLauncher } from './create-browser-dev-tools';
 import { createDeferred } from './create-deferred';
 import { createBrowserRuntime } from './create-runtime';
-import { hasDecided } from './has-decided';
 import { ACTION_ATTRIBUTE, PREFERENCES_HASH } from './page-actions.model';
-import {
-	closeOptInConfirmation,
-	closeOptOutConfirmation,
-} from './ui/opt-out-confirmation-state';
+import type { BrowserManifestMode } from './transports/manifest';
+import { mountClientSessionUI, sessionOf } from './ui/mount-client-session-ui';
+import type {
+	ClientSessionUIHandle,
+	MountClientSessionUIHooks,
+	SessionUILoader,
+} from './ui/mount-client-session-ui';
 
 export { ACTION_ATTRIBUTE, PREFERENCES_HASH } from './page-actions.model';
 
@@ -99,61 +97,32 @@ export interface CreateConsentClientContext {
 	loadGPP?: GPPModuleLoader;
 	/** The `gpp` option when the page sets none. Off unless an entry sets it. */
 	defaultGPP?: RuntimeGPPOptions | boolean;
-	/** Mounts the prebuilt UI. Absent in the headless build. */
-	mountUI?: ConsentUIMounter;
-	/**
-	 * The launcher slot the prebuilt UI's trigger reads. Only the
-	 * script-tag global uses it; see `GlobalApiBase.publishDevToolsLauncher`.
-	 */
+	/** Mounts the prebuilt IAB UI. Absent in ordinary and headless builds. */
+	mountUI?: (
+		client: ConsentClient,
+		options?: ConsentUIOptions,
+		hooks?: MountClientSessionUIHooks
+	) => ClientSessionUIHandle;
+	/** Loads the session UI (`mountSessionUI`). Absent in headless builds. */
+	loadSessionUI?: SessionUILoader;
+	/** DevTools launcher slot published on the script-tag global. */
 	publishDevToolsLauncher?: PublishDevToolsLauncher;
 	/** Package name reported on `window.inth`. */
 	pkg?: string;
-	/**
-	 * Set by the script-tag global. Script-tag files are always production
-	 * builds, so their development diagnostics key off the page's host.
-	 */
+	/** Set by the script-tag global. */
 	scriptTag?: boolean;
 }
 
-/** Transport already selected by an entry point. */
+/** Resolved mode selected by an entry point. */
 export interface ResolvedMode {
-	factory: ProviderTransportFactory;
 	name: ConsentModeName | 'testing' | 'custom';
+	/** Optional manifest options when running in manifest mode. */
+	manifest?: BrowserManifestMode;
+	/** Optional pre-resolved session contract (for example from testing mode). */
+	contract?: RuntimeContract;
+	/** Project URL resolved from the mode if omitted at top level. */
+	projectUrl?: string;
 }
-
-/**
- * The mode a transport factory such as `hosted()` or `manifest()` names.
- *
- * @internal
- */
-export const factoryMode = function factoryMode(
-	factory: ProviderTransportFactory
-): ResolvedMode {
-	const { kind } = factory;
-	return {
-		factory,
-		name: kind === 'hosted' || kind === 'manifest' ? kind : 'custom',
-	};
-};
-
-/**
- * The hosted backend at `projectUrl`.
- *
- * @param pkg - The entry, for the error.
- * @throws {Error} Without a `projectUrl`.
- * @internal
- */
-export const hostedMode = function hostedMode(
-	projectUrl: string | undefined,
-	pkg: string
-): ResolvedMode {
-	if (!projectUrl) {
-		throw new Error(
-			`${pkg}: \`projectUrl\` is required. Set it to your Inth project URL (data-project-url on a script tag), or use testing() from @inth/sdk/testing in tests.`
-		);
-	}
-	return { factory: hosted({ projectUrl }), name: 'hosted' };
-};
 
 const dispatchDocumentEvent = function dispatchDocumentEvent(
 	name: keyof ConsentClientEventMap,
@@ -165,10 +134,6 @@ const dispatchDocumentEvent = function dispatchDocumentEvent(
 	document.dispatchEvent(new CustomEvent(`inth:${name}`, { detail }));
 };
 
-/**
- * Run one `on()` listener so a throw is reported instead of stopping the
- * listeners after it and the matching `inth:*` document event.
- */
 const callListener = function callListener<PayloadType>(
 	event: keyof ConsentClientEventMap,
 	listener: (payload: PayloadType) => void,
@@ -203,38 +168,98 @@ const resolvePageAction = function resolvePageAction(
 	return href.endsWith(PREFERENCES_HASH) ? 'customize' : null;
 };
 
-const sameOptOutState = function sameOptOutState(
-	left: OptOutState,
-	right: OptOutState
+const sameGates = function sameGates(
+	left: ConsentSnapshot['gates'],
+	right: ConsentSnapshot['gates']
 ): boolean {
+	if (left === right) {
+		return true;
+	}
+	if (!(left && right) || left.size !== right.size) {
+		return false;
+	}
+	for (const [key, gate] of left) {
+		if (right.get(key)?.open !== gate.open) {
+			return false;
+		}
+	}
+	return true;
+};
+
+const hasSessionChoice = function hasSessionChoice(
+	kernel: ConsentClient['kernel']
+): boolean {
+	const session = sessionOf(kernel);
+	if (!session) {
+		return false;
+	}
+	const { state } = session;
 	return (
-		left.at === right.at &&
-		left.available === right.available &&
-		left.decidingCategory === right.decidingCategory &&
-		left.honored === right.honored &&
-		left.lock === right.lock &&
-		left.optInPromptAllowedAt === right.optInPromptAllowedAt &&
-		left.optedOut === right.optedOut &&
-		left.reference === right.reference &&
-		left.scope === right.scope &&
-		left.source === right.source &&
-		left.via === right.via &&
-		left.categories.length === right.categories.length &&
-		left.categories.every(
-			(category, index) => category === right.categories[index]
-		) &&
-		left.rights.length === right.rights.length &&
-		left.rights.every((rightName, index) => rightName === right.rights[index])
+		state.grants.length > 0 ||
+		state.refusals.length > 0 ||
+		state.objections.length > 0 ||
+		state.rights.length > 0
+	);
+};
+
+const hasSessionConsented = function hasSessionConsented(
+	kernel: ConsentClient['kernel']
+): boolean {
+	const session = sessionOf(kernel);
+	if (!session) {
+		return false;
+	}
+	return hasSessionChoice(kernel) || session.state.acknowledgements.length > 0;
+};
+
+const resolveClientContract = function resolveClientContract(
+	options: Omit<ScriptTagClientOptions, 'mode'>,
+	mode: ResolvedMode,
+	pkg: string,
+	resolvedProjectUrl: string | undefined
+): RuntimeContract {
+	const { contract, onIdentityTokenExpired } = options;
+	if (contract !== undefined && contract !== 'policies') {
+		if (isRuntimeContract(contract)) {
+			return contract;
+		}
+		throw new Error(
+			`${pkg}: invalid \`contract\` option ${JSON.stringify(contract)}. Pass 'policies' on a script tag or policyPacks() in ES modules.`
+		);
+	}
+	if (mode.contract) {
+		return mode.contract;
+	}
+	if (mode.manifest && resolvedProjectUrl) {
+		const territory = resolveManifestTerritory(
+			mode.manifest,
+			options.overrides
+		);
+		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
+			backendURL: resolvedProjectUrl,
+			fetch: mode.manifest.fetch as FetchLike | undefined,
+			headers: mode.manifest.headers,
+		};
+		if (territory !== undefined) {
+			manifestOptions.territory = territory;
+		}
+		const transport = createManifestTransport(manifestOptions);
+		const sessionOptions: Parameters<typeof policyPacks>[0] = { transport };
+		if (onIdentityTokenExpired) {
+			sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
+		}
+		return policyPacks(sessionOptions);
+	}
+	return policyPacks(
+		onIdentityTokenExpired ? { onIdentityTokenExpired } : undefined
 	);
 };
 
 /**
- * Create the page's consent client without starting it.
+ * Create the page's policies consent client without starting it.
  *
  * Construction has no DOM or storage effects. Call {@link ConsentClient.start}
- * to hydrate stored records, resolve the policy and mount the UI.
- *
- * @throws {Error} When `options.iab` is on in an entry without IAB.
+ * to hydrate legacy stored records, resolve the policy and mount the UI.
  */
 // oxlint-disable-next-line max-lines-per-function -- One cohesive lifecycle: construct, start, dispose.
 export const createConsentClientWith = function createConsentClientWith(
@@ -242,9 +267,30 @@ export const createConsentClientWith = function createConsentClientWith(
 	mode: ResolvedMode,
 	context: CreateConsentClientContext = {}
 ): ConsentClient {
+	const pkg = options.pkg ?? context.pkg ?? '@inth/sdk';
+	assertRemovedOptionsAbsent(options, pkg);
+
+	const resolvedProjectUrl = options.projectUrl ?? mode.projectUrl;
+	const resolvedContract = resolveClientContract(
+		options,
+		mode,
+		pkg,
+		resolvedProjectUrl
+	);
+	if (
+		options.enabled !== false &&
+		!resolvedProjectUrl &&
+		!resolvedContract.hasOwnBackend
+	) {
+		throw new Error(
+			`${pkg}: \`projectUrl\` is required. Set it to your Inth project URL (data-project-url on a script tag), or use policyPacks({ transport | policy | backendURL }) or testing() in tests.`
+		);
+	}
 	if (options.iab && options.iab.enabled !== false && !context.createIAB) {
 		throw new Error('@inth/sdk: IAB requires the @inth/sdk/iab-client entry.');
 	}
+
+	const iabMountsSessionUI = Boolean(context.createIAB && context.mountUI);
 	const runtime = createBrowserRuntime(
 		{
 			callbacks: options.callbacks,
@@ -260,13 +306,11 @@ export const createConsentClientWith = function createConsentClientWith(
 			iab: context.createIAB ? (options.iab ?? { enabled: true }) : undefined,
 			iframeBlocker: options.iframeBlocker,
 			loadGPP: context.loadGPP,
-			mode: mode.factory,
 			networkBlocker: options.networkBlocker,
 			nonce: options.nonce,
 			overrides: options.overrides,
 			persistence: options.persistence,
-			pkg: options.pkg ?? context.pkg ?? '@inth/sdk',
-			prefetch: options.prefetch,
+			pkg,
 			presentation: options.presentation,
 			reloadOnConsentRevoked: options.reloadOnConsentRevoked,
 			remoteScripts: options.remoteScripts,
@@ -275,18 +319,16 @@ export const createConsentClientWith = function createConsentClientWith(
 			storageConfig: options.storageConfig,
 			theme: options.ui === false ? undefined : options.ui?.theme,
 			user: options.user,
-			userConsent: options.userConsent,
 			vendors: options.vendors,
 		},
-		options
+		{ contract: resolvedContract, projectUrl: resolvedProjectUrl }
 	);
 	const { kernel } = runtime;
-	// Inert tags own the vendor slugs they name, the way scripts, rules and
-	// iframes do, so a stored denial holds before a backend declares them.
-	const gatedVendorSource = Symbol('gated-scripts');
+	const gatedScriptsOwnerSource = Symbol('gated-scripts');
 	const gatedScripts = createGatedScriptActivator(() => kernel.getSnapshot(), {
-		declareVendors: (owners) =>
-			declareOwnedVendors(kernel, owners, gatedVendorSource),
+		declareOwners: (owners) => {
+			declareOwnedVendors(kernel, owners, gatedScriptsOwnerSource);
+		},
 		nonce: options.nonce,
 		registerCategories: kernel.set.registerConsentCategories,
 	});
@@ -324,41 +366,54 @@ export const createConsentClientWith = function createConsentClientWith(
 		dispatch(event, payload);
 	};
 
-	const ready = createDeferred<ConsentSnapshot>();
+	let ui: ClientSessionUIHandle | null = null;
+	let started = false;
+	let disposed = false;
+	let detachPageActions: (() => void) | null = null;
+
+	let readyDeferred: ReturnType<typeof createDeferred<ConsentSnapshot>> | null =
+		null;
 	let readySnapshot: ConsentSnapshot | null = null;
+	let readyError: Error | null = null;
 	const completeReady = function completeReady(
 		snapshot: ConsentSnapshot
 	): void {
+		if (readySnapshot || disposed) {
+			return;
+		}
+		readyError = null;
+		readySnapshot = snapshot;
+		const pending = readyDeferred;
+		readyDeferred = null;
+		pending?.resolve(snapshot);
+		dispatch('ready', snapshot);
+	};
+	const failReady = function failReady(error: Error): void {
 		if (readySnapshot) {
 			return;
 		}
-		readySnapshot = snapshot;
-		ready.resolve(snapshot);
-		dispatch('ready', snapshot);
+		readyError = error;
+		const pending = readyDeferred;
+		readyDeferred = null;
+		pending?.reject(error);
 	};
 	const markReady = function markReady(snapshot: ConsentSnapshot): void {
 		if (startingRuntime || drainingRuntimeEvents) {
-			// A ready listener may dispose the client. Let the runtime finish
-			// registering its own resources before notifying browser listeners.
 			pendingRuntimeEvents.push(() => completeReady(snapshot));
 			return;
 		}
 		completeReady(snapshot);
 	};
 
-	let ui: ConsentUIHandle | null = null;
-	let started = false;
-	let disposed = false;
-	let detachPageActions: (() => void) | null = null;
+	const isSnapshotIAB = isSessionIABPolicy;
 
-	// IAB is opt-in. The stock banner and dialog stand aside for an `iab`
-	// policy, so a page without the IAB UI would leave the visitor with no
-	// banner at all, whatever vendor data the backend sent. Report it as an
-	// `error` event and throw it outside the kernel's listener loop, so it
-	// reaches the console as an uncaught error. Once per client.
+	// IAB is opt-in. When a policy resolves `iab-tcf` on a page without IAB
+	// configured, report `IABUnavailableError` on `'error'` and throw it outside
+	// the kernel's listener loop once per client.
 	const iabOn =
 		context.createIAB !== undefined &&
-		isIABConfigured(options.iab ?? { enabled: true });
+		options.iab !== false &&
+		options.iab?.enabled !== false;
 	let iabReported = false;
 	const reportIABUnavailable = function reportIABUnavailable(
 		snapshot: ConsentSnapshot
@@ -366,8 +421,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		if (
 			iabOn ||
 			iabReported ||
-			snapshot.resolution.status !== 'matched' ||
-			snapshot.policyRule.model !== 'iab' ||
+			!isSnapshotIAB(snapshot) ||
 			snapshot.externalPermissions !== undefined
 		) {
 			return;
@@ -391,127 +445,213 @@ export const createConsentClientWith = function createConsentClientWith(
 	const initial = kernel.getSnapshot();
 	let lastActiveUI: KernelActiveUI = initial.activeUI;
 	let lastConsents = initial.effectivePermissions;
-	let lastHasConsented = initial.explicitChoice;
-	let lastOptOutState = resolveOptOut(initial, getOptOutReceiptData(kernel));
-	let lastVendorChoice = initial.vendorChoice;
+	let lastGates = initial.gates;
+	let lastSessionDecided = hasSessionChoice(kernel);
+	let lastOptOutState = resolveSessionOptOut(sessionOf(kernel), initial);
+	let lastVendorChoice = resolveSessionVendorChoice(sessionOf(kernel), initial);
 	let lastVendors = initial.vendors;
+
 	const notifyConsentIfChanged = function notifyConsentIfChanged(
 		snapshot: ConsentSnapshot
 	): void {
-		const optOutState = resolveOptOut(snapshot, getOptOutReceiptData(kernel));
+		const session = sessionOf(kernel);
+		const optOutState = resolveSessionOptOut(session, snapshot);
+		const vendorChoice = resolveSessionVendorChoice(session, snapshot);
+		const sessionDecided = hasSessionChoice(kernel);
 		if (
 			snapshot.effectivePermissions === lastConsents &&
-			snapshot.explicitChoice === lastHasConsented &&
+			sameGates(snapshot.gates, lastGates) &&
+			sessionDecided === lastSessionDecided &&
 			sameOptOutState(optOutState, lastOptOutState) &&
-			snapshot.vendorChoice === lastVendorChoice &&
+			sameVendorChoice(vendorChoice, lastVendorChoice) &&
 			snapshot.vendors === lastVendors
 		) {
 			return;
 		}
 		lastConsents = snapshot.effectivePermissions;
-		lastHasConsented = snapshot.explicitChoice;
+		lastGates = snapshot.gates;
+		lastSessionDecided = sessionDecided;
 		lastOptOutState = optOutState;
-		lastVendorChoice = snapshot.vendorChoice;
+		lastVendorChoice = vendorChoice;
 		lastVendors = snapshot.vendors;
 		if (started && !startingRuntime) {
 			gatedScripts.scan();
 		}
 		emit('consent', snapshot);
 	};
+
 	const disposers: (() => void)[] = [
-		gatedScripts.dispose,
-		() => forgetOwnedVendors(kernel, gatedVendorSource),
+		() => {
+			gatedScripts.dispose();
+			forgetOwnedVendors(kernel, gatedScriptsOwnerSource);
+		},
 		kernel.events.on('init:applied', ({ snapshot }) => {
 			markReady(snapshot);
 		}),
-		kernel.events.on('command:error', ({ error }) => {
+		kernel.events.on('command:error', ({ command, error }) => {
 			emit('error', error);
+			if (command === 'init') {
+				failReady(error instanceof Error ? error : new Error(String(error)));
+			}
 		}),
 		kernel.events.on('surface:shown', ({ type: _type, ...impression }) => {
 			emit('surfaceShown', impression);
 		}),
-		subscribeOptOutReceiptData(kernel, () => {
-			notifyConsentIfChanged(kernel.getSnapshot());
-		}),
-		// Saves and hydration can change permissions, opt-out state or receipts;
-		// one subscription observes every path.
 		kernel.subscribe((snapshot) => {
 			reportIABUnavailable(snapshot);
 			notifyConsentIfChanged(snapshot);
-			if (snapshot.activeUI !== lastActiveUI) {
-				lastActiveUI = snapshot.activeUI;
-				emit('ui', snapshot.activeUI);
+			const nextUI = ui?.getActiveUI?.() ?? snapshot.activeUI;
+			if (nextUI !== lastActiveUI) {
+				lastActiveUI = nextUI;
+				emit('ui', nextUI);
 			}
 		}),
 	];
 
-	// The categories the dialog offers: `necessary` plus the choice scope,
-	// in core's fixed display order, as in the preference draft and every
-	// framework.
 	const categories = (): AllConsentNames[] => runtime.consentCategories;
+	let surfaceActionToken = 0;
 
-	// Surfaces close and follow through core's surface actions: a save
-	// closes on the local record, explicit navigation supersedes it.
+	const syncSessionActiveUI = (next: KernelActiveUI): void => {
+		if (disposed) {
+			return;
+		}
+		if (next !== 'none' && next !== lastActiveUI) {
+			surfaceActionToken += 1;
+		}
+		if (kernel.getSnapshot().activeUI !== next) {
+			kernel.set.activeUI(next);
+		}
+		if (next !== lastActiveUI) {
+			lastActiveUI = next;
+			emit('ui', next);
+		}
+	};
+
 	const closeSurfaces = (): void => {
-		closeOptInConfirmation(kernel);
-		closeOptOutConfirmation(kernel);
-		showConsentSurface(kernel, 'none');
+		if (disposed) {
+			return;
+		}
+		surfaceActionToken += 1;
+		if (ui?.closeSurfaces) {
+			ui.closeSurfaces();
+			return;
+		}
+		kernel.set.activeUI('none');
 	};
+
 	const openDialog = (): void => {
-		closeOptInConfirmation(kernel);
-		closeOptOutConfirmation(kernel);
-		showConsentSurface(kernel, 'dialog');
+		if (disposed) {
+			return;
+		}
+		if (kernel.getSnapshot().externalPermissions !== undefined) {
+			kernel.set.activeUI('dialog');
+			return;
+		}
+		surfaceActionToken += 1;
+		if (ui?.openSettings) {
+			ui.openSettings();
+			return;
+		}
+		kernel.set.activeUI('dialog');
 	};
+
 	const showBanner = (): void => {
-		closeOptInConfirmation(kernel);
-		closeOptOutConfirmation(kernel);
-		showConsentSurface(kernel, 'banner');
+		if (disposed) {
+			return;
+		}
+		surfaceActionToken += 1;
+		if (ui?.showBanner) {
+			ui.showBanner();
+			return;
+		}
+		if (kernel.getSnapshot().firstLayer === 'none') {
+			kernel.set.activeUI('dialog');
+			return;
+		}
+		kernel.set.activeUI('banner');
 	};
-	const optOut = (): Promise<OptOutResult> => optOutConsentSurface(kernel);
+
+	const optOut = async (): Promise<OptOutResult> => {
+		if (disposed) {
+			return { ok: false, reason: 'not-available' };
+		}
+		const snapshot = kernel.getSnapshot();
+		if (snapshot.externalPermissions !== undefined) {
+			openDialog();
+			return { ok: false, reason: 'not-available' };
+		}
+		const result = await kernel.commands.optOut({
+			uiSource: snapshot.activeUI,
+		});
+		if (!result.ok && result.reason === 'not-available') {
+			openDialog();
+		}
+		return result;
+	};
+
 	const saveSelection = (input: SaveInput): Promise<SaveResult> => {
-		closeOptOutConfirmation(kernel);
-		return saveConsentSurface(kernel, () =>
-			kernel.commands.save(input, { categories: categories() })
-		);
+		if (disposed) {
+			return Promise.resolve({ ok: false });
+		}
+		const token = surfaceActionToken;
+		return kernel.commands
+			.save(input, { categories: categories() })
+			.then((result) => {
+				if (result.ok && !disposed && surfaceActionToken === token) {
+					closeSurfaces();
+				}
+				return result;
+			});
 	};
-	/**
-	 * Save an IAB choice through the CMP, applying a blanket first. The IAB
-	 * UI has no opt-in fallback: without the CMP and its vendor list it shows
-	 * the error, so this reports one and confirms nothing.
-	 */
+
 	const emitError = (error: unknown): void => {
 		emit('error', error instanceof Error ? error : new Error(String(error)));
 	};
-	const saveIAB = async (blanket?: 'acceptAll' | 'rejectAll') => {
-		const handle = runtime.iab;
-		const snapshot = kernel.getSnapshot();
-		try {
-			if (
-				!(handle && snapshot.iab?.gvl && snapshot.policyRule.model === 'iab')
-			) {
-				throw new Error('IAB privacy settings are not ready.');
-			}
-			return await saveIABConsentSurface(
-				kernel,
-				() => {
-					if (blanket) {
-						handle[blanket]();
-					}
-					return handle.save();
-				},
-				emitError
-			);
-		} catch (error) {
-			emitError(error);
-			return { ok: false };
+
+	const restoreIABSurface = (surface: KernelActiveUI): void => {
+		if (surface === 'dialog') {
+			openDialog();
+		} else {
+			showBanner();
 		}
 	};
+
+	const saveIAB = (blanket?: 'acceptAll' | 'rejectAll') => {
+		const handle = runtime.iab;
+		const snapshot = kernel.getSnapshot();
+		const beforeState = handle?.getState?.();
+		if (!(handle && beforeState?.gvl && isSnapshotIAB(snapshot))) {
+			emitError(new Error('IAB privacy settings are not ready.'));
+			return Promise.resolve({ ok: false });
+		}
+		let closeToken = surfaceActionToken;
+		return saveSessionIABSurface({
+			closeSurface: () => {
+				closeSurfaces();
+				closeToken = surfaceActionToken;
+			},
+			getState: () => handle.getState?.(),
+			kernel,
+			onError: emitError,
+			restoreSurface: restoreIABSurface,
+			save: async () => {
+				if (blanket) {
+					handle[blanket]();
+				}
+				await handle.save();
+				return undefined;
+			},
+			shouldRestore: () => !disposed && surfaceActionToken === closeToken,
+		});
+	};
+
 	const acceptAll = (): Promise<SaveResult> =>
-		kernel.getSnapshot().policyRule.model === 'iab'
+		isSnapshotIAB(kernel.getSnapshot())
 			? saveIAB('acceptAll')
 			: saveSelection('all');
+
 	const rejectAll = (): Promise<SaveResult> =>
-		kernel.getSnapshot().policyRule.model === 'iab'
+		isSnapshotIAB(kernel.getSnapshot())
 			? saveIAB('rejectAll')
 			: saveSelection('none');
 
@@ -522,6 +662,18 @@ export const createConsentClientWith = function createConsentClientWith(
 			kernel.getSnapshot().experiment
 		);
 
+	const dismissNotice = async () => {
+		if (disposed) {
+			return { ok: false as const, reason: 'not-required' as const };
+		}
+		const token = surfaceActionToken;
+		const result = await kernel.commands.dismissNotice();
+		if (result.ok && !disposed && surfaceActionToken === token) {
+			closeSurfaces();
+		}
+		return result;
+	};
+
 	const onPageClick = function onPageClick(event: MouseEvent): void {
 		const action = resolvePageAction(event.target);
 		if (!action) {
@@ -530,16 +682,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		event.preventDefault();
 		switch (action) {
 			case 'accept': {
-				if (kernel.getSnapshot().policyRule.model === 'iab') {
-					void saveIAB('acceptAll');
-				} else {
-					void saveConsentSurfaceWithOptInCheck(
-						kernel,
-						'all',
-						() => kernel.commands.save('all', { categories: categories() }),
-						{ categories: categories() }
-					);
-				}
+				void acceptAll();
 				break;
 			}
 			case 'reject': {
@@ -555,11 +698,15 @@ export const createConsentClientWith = function createConsentClientWith(
 					undefined,
 					resolvedPresentation()?.optOutLink
 				);
-				void activateOptOutLink(kernel, variant);
+				if (variant === 'privacy-choices') {
+					openDialog();
+				} else {
+					void optOut();
+				}
 				break;
 			}
 			case 'dismiss': {
-				void kernel.commands.dismissNotice();
+				void dismissNotice();
 				break;
 			}
 			case 'banner': {
@@ -578,15 +725,20 @@ export const createConsentClientWith = function createConsentClientWith(
 		get consentCategories() {
 			return categories();
 		},
-		dismissNotice: () => kernel.commands.dismissNotice(),
+		dismissNotice,
 		dispose() {
 			if (disposed) {
 				return;
 			}
 			disposed = true;
 			started = false;
-			closeOptInConfirmation(kernel);
-			closeOptOutConfirmation(kernel);
+			if (!readySnapshot && !readyError) {
+				const disposedError = new Error(
+					`${pkg}: client was disposed before ready.`
+				);
+				disposedError.name = 'ClientDisposedError';
+				failReady(disposedError);
+			}
 			detachPageActions?.();
 			detachPageActions = null;
 			ui?.destroy();
@@ -599,73 +751,82 @@ export const createConsentClientWith = function createConsentClientWith(
 		},
 		getDeclaredVendors() {
 			const snapshot = kernel.getSnapshot();
-			return snapshot.model === 'iab'
+			return isSnapshotIAB(snapshot)
 				? NO_VENDORS
-				: (snapshot.vendors?.declared ?? NO_VENDORS);
+				: resolveSessionDeclaredVendors(sessionOf(kernel), snapshot);
 		},
 		getOptOutState() {
-			return resolveOptOut(kernel.getSnapshot(), getOptOutReceiptData(kernel));
+			return resolveSessionOptOut(sessionOf(kernel), kernel.getSnapshot());
 		},
 		getSnapshot() {
 			return kernel.getSnapshot();
 		},
 		getVendorChoice() {
-			return kernel.getSnapshot().vendorChoice;
-		},
-		has(target: HasTarget | HasCondition<AllConsentNames>) {
-			const snapshot = kernel.getSnapshot();
-			if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
-				return contractTwoHas(snapshot, target);
-			}
-			// The script-tag builds answer categories only, as before contract 2.
-			if (
-				CONTRACT_TWO_BUILD &&
-				typeof target === 'object' &&
-				'service' in target
-			) {
-				return (
-					!('operation' in target) && isVendorAllowed(snapshot, target.service)
-				);
-			}
-			return evaluateConsent(
-				{ category: target as HasCondition<AllConsentNames> },
-				snapshot
+			return resolveSessionVendorChoice(
+				sessionOf(kernel),
+				kernel.getSnapshot()
 			);
 		},
-		hasConsented() {
-			return hasDecided(kernel.getSnapshot());
+		has(target: HasTarget | HasCondition<AllConsentNames>) {
+			return contractTwoHas(kernel.getSnapshot(), target);
 		},
-		async identify(user: KernelUser) {
-			await runtime.identify(user);
+		hasConsented() {
+			return hasSessionConsented(kernel);
+		},
+		async identify(user?: KernelUser | null) {
+			await runtime.identify(user ?? undefined);
 		},
 		isVendorAllowed(vendorId: string) {
-			const snapshot = kernel.getSnapshot();
-			return CONTRACT_TWO_BUILD && snapshot.contract === 2
-				? contractTwoHas(snapshot, { service: vendorId })
-				: isVendorAllowed(snapshot, vendorId);
+			return contractTwoHas(kernel.getSnapshot(), { service: vendorId });
 		},
 		kernel,
 		mode: mode.name,
 		mountUI(uiOptions?: ConsentUIOptions) {
-			if (!context.mountUI) {
+			if (disposed) {
 				throw new Error(
-					'@inth/sdk: this build is headless. Load inth.js, or import `mountConsentUI` from "@inth/sdk".'
+					`${pkg}: cannot mount UI after the client has been disposed.`
+				);
+			}
+			const resolvedUIOptions =
+				uiOptions ?? (options.ui === false ? undefined : options.ui);
+			let createdUI: ClientSessionUIHandle | null = null;
+			const uiHooks: MountClientSessionUIHooks = {
+				onActiveUIChange: syncSessionActiveUI,
+				onDestroy: () => {
+					if (ui === createdUI) {
+						ui = null;
+					}
+					syncSessionActiveUI('none');
+				},
+				onError: emitError,
+				onSettingsOpen: () => {
+					surfaceActionToken += 1;
+				},
+			};
+			if (iabMountsSessionUI && context.mountUI) {
+				ui?.destroy();
+				createdUI = context.mountUI(client, resolvedUIOptions, uiHooks);
+				ui = createdUI;
+				return ui;
+			}
+			if (!context.loadSessionUI) {
+				throw new Error(
+					'@inth/sdk: this build is headless. Load inth.js, or import `mountSessionUI` from "@inth/sdk".'
 				);
 			}
 			ui?.destroy();
-			ui = context.mountUI(
+			createdUI = mountClientSessionUI(
 				client,
-				uiOptions ?? (options.ui === false ? undefined : options.ui)
+				resolvedUIOptions,
+				context.loadSessionUI,
+				uiHooks
 			);
+			ui = createdUI;
 			return ui;
 		},
 		on(event, listener) {
 			const set = listeners[event] as Set<typeof listener>;
 			set.add(listener);
-			// A listener attached after the fact still learns the runtime is
-			// ready, the way a resolved promise would tell it; a `ui` listener
-			// learns which surface is already up, so a custom banner wired
-			// after a fast offline init does not miss its cue.
 			if (event === 'ready' && readySnapshot) {
 				callListener(
 					event,
@@ -677,7 +838,7 @@ export const createConsentClientWith = function createConsentClientWith(
 				callListener(
 					event,
 					listener as (payload: KernelActiveUI) => void,
-					kernel.getSnapshot().activeUI
+					ui?.getActiveUI?.() ?? kernel.getSnapshot().activeUI
 				);
 			}
 			return function unsubscribe() {
@@ -694,20 +855,28 @@ export const createConsentClientWith = function createConsentClientWith(
 			runtime.processIframes();
 		},
 		ready() {
-			return ready.promise;
+			if (readySnapshot) {
+				return Promise.resolve(readySnapshot);
+			}
+			if (readyError) {
+				return Promise.reject(readyError);
+			}
+			readyDeferred ??= createDeferred<ConsentSnapshot>();
+			return readyDeferred.promise;
 		},
 		rejectAll,
 		runtime,
 		save(consents: ConsentSaveInput) {
-			if (kernel.getSnapshot().policyRule.model === 'iab') {
+			if (disposed) {
+				return Promise.resolve({ ok: false });
+			}
+			const snapshot = kernel.getSnapshot();
+			if (isSnapshotIAB(snapshot)) {
 				emit('error', new Error('Use saveIAB() to confirm IAB preferences.'));
 				return Promise.resolve({ ok: false });
 			}
 			const { vendors, ...rest } = consents;
-			const allowed = new Set<string>(categories());
-			const selection: Exclude<SaveInput, string> = Object.fromEntries(
-				Object.entries(rest).filter(([name]) => allowed.has(name))
-			);
+			const selection: Exclude<SaveInput, string> = { ...rest };
 			if (vendors) {
 				selection.vendors = { ...vendors };
 			}
@@ -715,9 +884,15 @@ export const createConsentClientWith = function createConsentClientWith(
 		},
 		saveIAB: () => saveIAB(),
 		setLanguage(code: string) {
+			if (disposed) {
+				return;
+			}
 			runtime.setLanguage(code);
 		},
 		setOverrides(overrides: KernelOverrides) {
+			if (disposed) {
+				return;
+			}
 			runtime.setOverrides(overrides);
 		},
 		showBanner,
@@ -735,11 +910,9 @@ export const createConsentClientWith = function createConsentClientWith(
 			} finally {
 				startingRuntime = false;
 			}
-			// A prefetch can carry the policy before any snapshot changes.
 			reportIABUnavailable(kernel.getSnapshot());
 			drainingRuntimeEvents = true;
 			try {
-				// Listener-triggered events follow notifications already queued.
 				for (const notify of pendingRuntimeEvents) {
 					if (disposed) {
 						break;
@@ -753,8 +926,6 @@ export const createConsentClientWith = function createConsentClientWith(
 			if (disposed) {
 				return;
 			}
-			// Inert `<script type="text/plain" data-inth-category>` tags a
-			// returning visitor already consented to run straight away.
 			gatedScripts.scan();
 			if (disposed) {
 				return;
@@ -766,8 +937,6 @@ export const createConsentClientWith = function createConsentClientWith(
 			});
 			disposers.push(() => observer.disconnect());
 			if (options.enabled === false) {
-				// Nothing will ever resolve a policy; do not leave `ready()`
-				// hanging for callers that gate analytics on it.
 				markReady(kernel.getSnapshot());
 				if (disposed) {
 					return;
@@ -777,11 +946,12 @@ export const createConsentClientWith = function createConsentClientWith(
 			detachPageActions = () => {
 				document.removeEventListener('click', onPageClick);
 			};
-			if (options.ui === false || !context.mountUI) {
+			if (
+				options.ui === false ||
+				(iabMountsSessionUI ? !context.mountUI : !context.loadSessionUI)
+			) {
 				return;
 			}
-			// A script in `<head>` runs before `<body>` exists; the runtime can
-			// start now, the UI has to wait for somewhere to mount.
 			const mount = function mount(): void {
 				if (!(disposed || ui)) {
 					ui = client.mountUI();
@@ -802,23 +972,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		subscribe(listener) {
 			return kernel.subscribe(listener);
 		},
-		async syncUserConsent(value) {
-			runtime.syncUserConsent(value);
-			if (
-				value !== null &&
-				value !== undefined &&
-				typeof (value as PromiseLike<unknown>).then === 'function'
-			) {
-				try {
-					await value;
-				} catch {
-					// Rejection already releases the pending hold.
-				}
-			}
-		},
 		get theme(): Theme | undefined {
-			// A headless client renders nothing, so an arm's theme has nothing
-			// to override; the getter stays `undefined` whatever is assigned.
 			if (options.ui === false) {
 				return undefined;
 			}

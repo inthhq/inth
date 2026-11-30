@@ -1,7 +1,7 @@
 /**
- * The mocked v2 backend: `/init`, `/state` and `/commands` (plus manifest
- * mode's `/manifest` and `/context`) for each scenario, answered by the
- * conformance fixture transport, which applies every command with the
+ * The mocked schema-3 backend: `/init`, `/state` and `/commands` (plus
+ * manifest mode's `/manifest` and `/wording`) for each scenario, answered by
+ * the conformance fixture transport, which applies every command with the
  * policy-packs engine. State lives in this process, so choices survive a
  * page reload and are lost when the dev server restarts.
  *
@@ -11,13 +11,13 @@
 import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
 import type { MockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
 import type {
-	V2CommandBatch,
-	V2InitQuery,
-	V2StateRequest,
-} from '@inth/sdk-schema/v2';
+	V3CommandBatch,
+	V3InitQuery,
+	V3StateRequest,
+} from '@inth/sdk-schema/v3';
 import type { V2View } from '@inth/sdk/session';
 
-import { sandboxManifest } from '../src/manifest';
+import { sandboxManifest, sandboxWording } from '../src/manifest';
 import { scenarioById } from '../src/scenarios';
 import type { Scenario, ScenarioId } from '../src/scenarios';
 
@@ -30,7 +30,7 @@ interface Backend {
 	transport: MockV2Transport;
 	/** `policy-update` only: 1 before the update is published, 2 after. */
 	policyVersion: 1 | 2;
-	/** Every v2 route the page called, in order. */
+	/** Every consent route the page called, in order. */
 	calls: string[];
 }
 
@@ -53,8 +53,9 @@ const MEASUREMENT_ONLY = new Set(['posthog']);
 
 /**
  * The policy before the update: the DE fixture with only its measurement
- * service and the purpose gates the engine always compiles. Publishing the update serves the full fixture, whose marketing
- * services the visitor has not decided.
+ * service and the purpose gates the engine always compiles. Publishing the
+ * update serves the full fixture, whose marketing services the visitor has
+ * not decided.
  */
 const beforeUpdate = function beforeUpdate(init: V2View): V2View {
 	const { policy, envelopeInputs } = init;
@@ -83,18 +84,17 @@ const beforeUpdate = function beforeUpdate(init: V2View): V2View {
 
 const init = async function init(
 	scenario: Scenario,
-	query: V2InitQuery
+	query: V3InitQuery
 ): Promise<V2View> {
 	const backend = backendFor(scenario);
 	const body = await backend.transport.init(query);
 	return backend.policyVersion === 1 ? beforeUpdate(body) : body;
 };
 
-const initQuery = (search: URLSearchParams): V2InitQuery => ({
+const initQuery = (search: URLSearchParams): V3InitQuery => ({
 	age: search.get('age') ?? undefined,
 	b: search.get('b') ?? undefined,
 	lang: search.get('lang') ?? undefined,
-	sem: (search.get('sem') ?? '2.0') as V2InitQuery['sem'],
 });
 
 const ok = (body: unknown): MockResponse => ({ body, status: 200 });
@@ -131,27 +131,21 @@ export const handleMockRequest = async function handleMockRequest(
 			return ok(await init(scenario, initQuery(url.searchParams)));
 		case 'POST v1/consent/state':
 			return ok({
-				state: await backend.transport.state(body as V2StateRequest),
+				state: await backend.transport.state(body as V3StateRequest),
 			});
 		case 'POST v1/consent/commands':
-			return ok(await backend.transport.commands(body as V2CommandBatch));
+			return ok(await backend.transport.commands(body as V3CommandBatch));
 		case 'GET v1/consent/manifest':
 			return ok(sandboxManifest());
-		case 'GET v1/consent/context': {
-			const fresh = await init(scenario, initQuery(url.searchParams));
-			return ok({
-				ageBounds: fresh.ageBounds,
-				context: fresh.context,
-				policyHash: fresh.policy.hash,
-				resolution: fresh.resolution,
-				serverTime: fresh.serverTime,
-			});
-		}
+		case 'GET v1/consent/wording':
+			return ok(
+				sandboxWording(url.searchParams.get('lang') === 'es' ? 'es' : 'en')
+			);
 		case 'GET _sandbox/state':
 			return ok({
 				calls: backend.calls,
 				policyVersion: backend.policyVersion,
-				state: await backend.transport.state({} as V2StateRequest),
+				state: await backend.transport.state({} as V3StateRequest),
 			});
 		case 'POST _sandbox/reset':
 			backends.delete(scenario.id);

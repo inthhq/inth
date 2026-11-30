@@ -64,6 +64,7 @@ import { ConsentButton } from '~/components/shared/primitives/consent-button';
 import { InlineLegalLinks } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import { BrandMarkIcon } from '~/components/shared/ui/brand-mark-icon';
+import { CloseIcon } from '~/components/shared/ui/close-icon';
 import { toSaveUISource } from '~/context/consent-tracking-context';
 import {
 	SessionSurfaceContext,
@@ -80,6 +81,10 @@ import {
 	useSnapshot,
 	useTranslations as useKernelTranslations,
 } from '~/hooks';
+import {
+	matchesSessionModels,
+	toSessionSource,
+} from '~/hooks/session-model-match.model';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useIsHydrated } from '~/hooks/use-is-hydrated';
 import { useReducedMotion } from '~/hooks/use-reduced-motion';
@@ -101,22 +106,6 @@ import { EarlyTapScript } from './early-tap-script';
 import { PromptCloseButton } from './prompt-close-button';
 import { removeStaticBanner } from './static-banner-shell';
 
-/**
- * The options, loaded when Customize first opens them, or at once in a
- * side Drawer, which shows them from the start.
- */
-const panelModule = createDeferredModule(() =>
-	importChunk(
-		() => import('./prompt-options-panel'),
-		(module) =>
-			typeof module.PromptOptionsPanel === 'function' ? module : undefined
-	)
-);
-const LazyPanel = panelModule.component((module) => module.PromptOptionsPanel);
-/**
- * A contract-2 session's options: the envelope's rows with the same
- * stylesheets, loaded the same way.
- */
 const sessionPanelModule = createDeferredModule(() =>
 	importChunk(
 		() => import('./prompt-session-panel'),
@@ -170,6 +159,8 @@ export interface PromptSurfaceOptions {
 	acceptButtonText?: ReactNode;
 	customizeButtonText?: ReactNode;
 	dismissButtonText?: ReactNode;
+	/** Show the first layer when a choice is owed. `false`: only when reopened. */
+	showPrompt?: boolean;
 	/**
 	 * The first-layer actions the policy allows, in the host's order and
 	 * groups. Absent, every action shows in the default order.
@@ -308,12 +299,14 @@ const SurfaceContent = ({
 	acceptButtonText,
 	customizeButtonText,
 	dismissButtonText,
+	showPrompt = true,
 	actionGroups = DEFAULT_ACTION_GROUPS,
 }: SurfaceProps) => {
 	const kernel = useKernel();
 	const snapshot = useSnapshot();
 	const hasConsentUI = useHasConsentUI();
-	const model = useModel() ?? 'opt-in';
+	const rawModel = useModel();
+	const model = rawModel ?? 'opt-in';
 	const translations = useTranslations();
 	const kernelTranslations = useKernelTranslations();
 	const textDirection = useTextDirection(
@@ -325,6 +318,15 @@ const SurfaceContent = ({
 	// Contract 2: the envelope controller decides what shows (impl/sdk.md §4.2).
 	const liveEnvelope = useSessionSurface();
 	const liveBanner = liveEnvelope?.banner ?? null;
+	// The banner is the only consent UI. An opener (the Privacy Choices link,
+	// the trigger, a ConsentGate, `openDialog()`) asks for the session's
+	// settings, the kernel's `dialog` surface, and the banner answers it: it
+	// shows in its own container with the choices open, whether or not a
+	// first layer is still owed.
+	const reopened =
+		(liveEnvelope?.settings ?? null) !== null && snapshot.activeUI === 'dialog';
+	// Closes reopened settings: the session's host leaves the `dialog` surface.
+	const closeSettingsHost = liveEnvelope?.host ?? null;
 	// The prompt keeps what it shows while it animates out, as contract 1's
 	// does (BNR-06). The controller drops its banner the moment the first
 	// layer is answered, so the exit renders the last state that had one.
@@ -339,9 +341,12 @@ const SurfaceContent = ({
 	const [choice, setChoice] = useState<{
 		envelope: typeof liveEnvelope;
 		expanded: boolean;
+		/** Made in reopened settings: the exit keeps showing them. */
+		reopened: boolean;
 	} | null>(null);
 	const held =
 		!liveBanner &&
+		!reopened &&
 		heldEnvelope?.banner &&
 		heldEnvelope.controller === liveEnvelope?.controller
 			? heldEnvelope
@@ -351,8 +356,7 @@ const SurfaceContent = ({
 			? choice.envelope
 			: held;
 	const shownBanner = envelope?.banner ?? null;
-	// The options chunk this prompt shows: the envelope's rows under contract 2.
-	const optionsModule = envelope ? sessionPanelModule : panelModule;
+	const optionsModule = sessionPanelModule;
 	const receiptData = useOptOutReceiptData();
 	const dismissNotice = useDismissNotice();
 	const draft = useConsentDraftStore();
@@ -380,9 +384,13 @@ const SurfaceContent = ({
 			});
 	const activeUI = snapshot.activeUI ?? 'none';
 	// Under a session the banner shows from the first time a first layer is
-	// due until it is answered, and gives way to the dialog (§4.3).
+	// due until it is answered (§4.3), and again whenever settings are asked
+	// for. `showPrompt={false}` leaves the first layer to a headless prompt.
+	const modelMatches = matchesSessionModels(models, snapshot, rawModel);
 	const wantsShow = envelope
-		? sheetsReady && liveBanner !== null && activeUI !== 'dialog'
+		? sheetsReady &&
+			modelMatches &&
+			((liveBanner !== null && activeUI !== 'dialog' && showPrompt) || reopened)
 		: sheetsReady &&
 			hasConsentUI &&
 			activeUI === 'banner' &&
@@ -464,7 +472,7 @@ const SurfaceContent = ({
 	// (BNR-06). Recording a choice folds them in the surface session, and
 	// under contract 2 it does so a moment before the banner is answered,
 	// so a choice made here keeps how they stood when it was pressed.
-	const liveExpanded = !allInOne && state.expanded;
+	const liveExpanded = !allInOne && (state.expanded || reopened);
 	const [heldExpanded, setHeldExpanded] = useState(liveExpanded);
 	if (wantsShow && heldExpanded !== liveExpanded) {
 		setHeldExpanded(liveExpanded);
@@ -474,9 +482,11 @@ const SurfaceContent = ({
 	// banner that replaced it without leaving first, or a session that was
 	// replaced, starts clean and takes input. The same banner redrawn (an
 	// earlier press of it came back stale) keeps a later press's hold.
+	// A hold made on the first layer gives way when settings open over it.
 	if (
 		choice !== null &&
 		((wantsShow && phase === 'leaving') ||
+			(reopened && !choice.reopened) ||
 			(choice.envelope !== null &&
 				(choice.envelope.controller !== liveEnvelope?.controller ||
 					(liveBanner !== null &&
@@ -484,6 +494,9 @@ const SurfaceContent = ({
 	) {
 		setChoice(null);
 	}
+	// What the banner draws: settings while reopened, and through the exit
+	// of a choice made in them.
+	const asSettings = choice?.reopened ?? reopened;
 	// A session or a banner that was replaced says nothing for a press the
 	// old one never answered here.
 	const liveController = liveEnvelope?.controller;
@@ -559,19 +572,14 @@ const SurfaceContent = ({
 	const [panelWanted, setPanelWanted] = useState(allInOne);
 	const wantPanel = panelWanted || optionsOpen;
 
-	// Follow the kernel, while rendering. Opening the dialog removes the
-	// prompt at once, even mid-exit (PERM-05); any other end plays the exit,
-	// unless there is no motion to play.
+	// Follow the kernel, while rendering. Any end plays the exit, unless
+	// there is no motion to play.
 	let nextPhase: Phase = phase;
 	if (wantsShow) {
 		nextPhase = 'shown';
 	} else if (phase === 'shown') {
 		nextPhase =
-			activeUI === 'dialog' || disableAnimation === true || reducedMotion
-				? 'hidden'
-				: 'leaving';
-	} else if (phase === 'leaving' && activeUI === 'dialog') {
-		nextPhase = 'hidden';
+			disableAnimation === true || reducedMotion ? 'hidden' : 'leaving';
 	}
 	if (nextPhase !== phase) {
 		setPhase(nextPhase);
@@ -597,6 +605,15 @@ const SurfaceContent = ({
 			removeStaticBanner();
 		}
 	}, [wantsShow]);
+
+	const bannerController = liveEnvelope?.controller ?? null;
+	const bannerShowing = phase === 'shown' && !asSettings;
+	useBrowserLayoutEffect(() => {
+		if (!(bannerShowing && bannerController)) {
+			return;
+		}
+		return bannerController.mountBanner();
+	}, [bannerController, bannerShowing]);
 
 	// All-in-one has nothing to fold. An expansion left from the phone
 	// Drawer would reopen when the viewport narrows again, and Escape would
@@ -646,7 +663,7 @@ const SurfaceContent = ({
 
 	// After a choice: the page is released, the outcome is announced in the
 	// page's status region, and focus moves to "Your Privacy Choices"
-	// (BNR-06). Not when the dialog took over.
+	// (BNR-06).
 	useEffect(() => {
 		if (
 			phase === 'shown' ||
@@ -660,9 +677,6 @@ const SurfaceContent = ({
 		const message = committed.current;
 		committed.current = null;
 		committedBy.current = null;
-		if (activeUI === 'dialog') {
-			return;
-		}
 		if (message) {
 			pageRegion.current?.announce(message);
 		}
@@ -674,7 +688,7 @@ const SurfaceContent = ({
 		) {
 			focusReturnTarget();
 		}
-	}, [phase, activeUI, pageRegion, recordedBy]);
+	}, [phase, pageRegion, recordedBy]);
 
 	// Blocking (BNR-13): the shell, card and tag together, is the modal
 	// boundary (PERM-08). Focus moves to the card and stays in the shell.
@@ -723,6 +737,13 @@ const SurfaceContent = ({
 				event.preventDefault();
 				return;
 			}
+			// Reopened settings close, as the dialog did: back to the first
+			// layer while a choice is still owed, else away.
+			if (reopened && (layout.blocking || focusInside)) {
+				closeSettingsHost?.closeSettings();
+				event.preventDefault();
+				return;
+			}
 			const outcome = session.escape({
 				blocking: layout.blocking,
 				focusInside,
@@ -737,7 +758,16 @@ const SurfaceContent = ({
 		};
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, [phase, frozen, session, layout.blocking, confirmOpen, controller]);
+	}, [
+		phase,
+		frozen,
+		session,
+		layout.blocking,
+		confirmOpen,
+		controller,
+		reopened,
+		closeSettingsHost,
+	]);
 
 	// The options load with Customize; warm them on intent and with the
 	// dialog's idle warming while the prompt shows.
@@ -746,9 +776,44 @@ const SurfaceContent = ({
 			return;
 		}
 		return registerDialogChunkWarmer(() => {
-			void optionsModule.preload();
+			void sessionPanelModule.preload();
 		});
-	}, [phase, allInOne, optionsModule]);
+	}, [phase, allInOne]);
+
+	// Reopened settings take focus at their first control, as the dialog's did.
+	useEffect(() => {
+		if (reopened) {
+			pendingPanelFocus.current = true;
+		}
+	}, [reopened]);
+
+	// Closed without a choice, settings give focus back as the dialog did
+	// (FOC-03): to the first layer if it is still owed, else to what opened
+	// them, or a Privacy Choices link or trigger. A choice made in them
+	// returns focus with the prompt's exit instead.
+	const settingsOpener = useRef<Element | null>(null);
+	const wasReopened = useRef(false);
+	useEffect(() => {
+		if (reopened && !wasReopened.current) {
+			settingsOpener.current = deepActiveElement(document);
+		} else if (!reopened && wasReopened.current) {
+			const opener = settingsOpener.current;
+			settingsOpener.current = null;
+			const active = deepActiveElement(document);
+			const lost =
+				active === null ||
+				active === document.body ||
+				Boolean(rootRef.current?.contains(active));
+			if (lost && committed.current === null) {
+				if (wantsShow) {
+					cardRef.current?.focus({ preventScroll: true });
+				} else {
+					restoreFocus({ fallbacks: RETURN_TARGETS, opener });
+				}
+			}
+		}
+		wasReopened.current = reopened;
+	}, [reopened, wantsShow]);
 
 	// The first control of the options takes focus once they render.
 	useEffect(() => {
@@ -808,7 +873,7 @@ const SurfaceContent = ({
 	const hold = () => {
 		pendingOpen.current = false;
 		clearTimeout(openDeadline.current);
-		const made = { envelope, expanded };
+		const made = { envelope, expanded, reopened };
 		setChoice(made);
 		return made;
 	};
@@ -985,12 +1050,18 @@ const SurfaceContent = ({
 		if (!envelope) {
 			return;
 		}
-		const actions =
+		const baseActions =
 			layer === 'first'
 				? (shownBanner?.actions ?? envelope.actions)
-				: envelope.actions.as('banner');
+				: envelope.actions;
+		// Reopened settings record as settings did, and a choice closes them.
+		const actions = baseActions.as(
+			toSessionSource(uiSource, reopened ? 'dialog' : 'banner')
+		);
+		const host =
+			reopened && closeSettingsHost ? closeSettingsHost : inPlaceHost;
 		if (action === 'customize') {
-			actions.act(action, inPlaceHost);
+			actions.act(action, host);
 			return;
 		}
 		let said = envelope.slots['announce.saved'];
@@ -999,7 +1070,7 @@ const SurfaceContent = ({
 		} else if (action === 'dismiss') {
 			said = '';
 		}
-		heldUntil(said, () => actions.acted(action, inPlaceHost));
+		heldUntil(said, () => actions.acted(action, host));
 	};
 	// Contract 2: Close, only when the site's presentation asks for it. It
 	// ends the prompt as the pack says closing does, with nothing to
@@ -1304,23 +1375,59 @@ const SurfaceContent = ({
 	const descriptionText = envelope
 		? envelope.parts.bannerText(envelope, 'body')
 		: null;
-	const shownTitle = titleText ? titleText.content : (title ?? copy.title);
-	const shownDescription = (stock: string) =>
-		descriptionText ? descriptionText.content : (description ?? stock);
-	const descriptionProps = envelope
-		? {
-				'data-inth-carrier': carries ? 'firstLayer' : undefined,
-				dir: descriptionText?.dir,
-				lang: descriptionText?.lang,
-				ref: firstLayerRef,
-			}
-		: undefined;
-	const titleProps = envelope
-		? { dir: titleText?.dir, lang: titleText?.lang }
-		: undefined;
+	// Reopened, the banner reads as settings: the pack's settings title and
+	// intro. US settings with a locked right show no intro, as the dialog's.
+	const settingsEU =
+		envelope?.settings?.orderedActions.includes('save') === true;
+	const rightLocked =
+		envelope?.rightEntries.some(
+			({ control }) =>
+				control.disabled === true && envelope.text.noteOf(control) !== null
+		) ?? false;
+	let shownTitle: ReactNode = titleText
+		? titleText.content
+		: (title ?? copy.title);
+	if (asSettings && envelope) {
+		shownTitle = envelope.slots['dialog.title'];
+	}
+	const shownDescription = (stock: string): ReactNode => {
+		if (asSettings && envelope) {
+			return !settingsEU && rightLocked ? null : envelope.slots['dialog.intro'];
+		}
+		return descriptionText ? descriptionText.content : (description ?? stock);
+	};
+	const descriptionProps =
+		envelope && !asSettings
+			? {
+					'data-inth-carrier': carries ? 'firstLayer' : undefined,
+					dir: descriptionText?.dir,
+					lang: descriptionText?.lang,
+					ref: firstLayerRef,
+				}
+			: undefined;
+	const titleProps =
+		envelope && !asSettings
+			? { dir: titleText?.dir, lang: titleText?.lang }
+			: undefined;
 
+	const closeReopened = () => closeSettingsHost?.closeSettings();
 	let footerContent: ReactNode;
-	if (envelope) {
+	if (envelope && asSettings && !settingsEU) {
+		// US settings apply as they are pressed: Done only closes.
+		footerContent = (
+			<ConsentButton
+				action="custom-consent"
+				performDefaultAction={false}
+				isPrimary
+				data-testid="consent-banner-done-button"
+				onClick={closeReopened}
+			>
+				{envelope.slots['dialog.done']}
+			</ConsentButton>
+		);
+	} else if (envelope && asSettings) {
+		footerContent = sessionGroups('settings', false);
+	} else if (envelope) {
 		// A notice keeps its first layer's footer (OK) with its options open,
 		// as contract 1 does; choices take the settings footer.
 		footerContent =
@@ -1365,8 +1472,6 @@ const SurfaceContent = ({
 	);
 	let panel: ReactNode = null;
 	if (envelope && wantPanel) {
-		// Contract 1's options, from the envelope: the rights rows, then the
-		// category group with its vendor tables.
 		panel = (
 			<LazySessionPanel
 				noStyle={noStyle}
@@ -1375,28 +1480,18 @@ const SurfaceContent = ({
 				<envelope.parts.RightsRows
 					surface="consent-banner"
 					idPrefix={`inth-pc-${id}`}
-					source="banner"
+					source={asSettings ? 'dialog' : 'banner'}
 					slotKey="banner.rightsRow"
 					noStyle={noStyle}
 				/>
 				<envelope.parts.CategoryGroup
 					surface="consent-banner"
 					idPrefix={`inth-pc-${id}`}
-					source="banner"
+					source={asSettings ? 'dialog' : 'banner'}
 					noStyle={noStyle}
 					stale
 				/>
 			</LazySessionPanel>
-		);
-	} else if (wantPanel) {
-		panel = (
-			<LazyPanel
-				variant={variant}
-				idPrefix={`inth-pc-${id}`}
-				uiSource={saveSource}
-				noStyle={noStyle}
-				onReady={onPanelReady}
-			/>
 		);
 	}
 	const scroll = (
@@ -1421,13 +1516,30 @@ const SurfaceContent = ({
 
 	// The × in the container's top corner: after the text in the head, and
 	// at the end of a collapsed Banner's row.
-	const closeButton = sessionClose ? (
-		<PromptCloseButton
-			close={sessionClose}
-			noStyle={noStyle}
-			onClose={closeNow}
-		/>
-	) : null;
+	let closeButton: ReactNode = null;
+	if (asSettings && envelope) {
+		// Reopened settings can always close without a choice, as the dialog
+		// could.
+		closeButton = (
+			<button
+				type="button"
+				className={cx(noStyle, surfaceStyles.close)}
+				aria-label={envelope.slots['dialog.close']}
+				data-testid="consent-banner-settings-close"
+				onClick={closeReopened}
+			>
+				<CloseIcon />
+			</button>
+		);
+	} else if (sessionClose) {
+		closeButton = (
+			<PromptCloseButton
+				close={sessionClose}
+				noStyle={noStyle}
+				onClose={closeNow}
+			/>
+		);
+	}
 
 	let body: ReactNode;
 	if (barCollapsed) {
@@ -1602,8 +1714,9 @@ const SurfaceContent = ({
 					data-edge-style={layout.edgeStyle}
 					data-blocking={layout.blocking ? 'true' : undefined}
 					// The envelope offers Close: the text leaves room for its ×.
-					data-close={sessionClose ? 'true' : undefined}
+					data-close={sessionClose || asSettings ? 'true' : undefined}
 					data-expanded={expanded ? 'true' : undefined}
+					data-reopened={asSettings ? 'true' : undefined}
 					data-state={phase === 'leaving' ? 'closed' : 'open'}
 					data-variant={variant}
 					data-animation={disableAnimation ? 'off' : undefined}

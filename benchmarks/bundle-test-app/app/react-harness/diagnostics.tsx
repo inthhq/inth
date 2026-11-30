@@ -1,7 +1,7 @@
 'use client';
 
 import {
-	ConsentDialogLink,
+	PrivacyChoicesLink,
 	useConsent,
 	useConsentDraft,
 	useEffectivePermissions,
@@ -318,7 +318,7 @@ const Diagnostics = ({ scripts }: HarnessDiagnosticsProps) => (
 		<LoadedScripts scripts={scripts} />
 		<SnapshotDebug />
 		<div style={{ color: '#64748b', fontSize: 13, marginTop: '2rem' }}>
-			<ConsentDialogLink>Change your privacy preferences</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</div>
 	</>
 );

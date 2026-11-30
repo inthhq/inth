@@ -1,5 +1,5 @@
+import type { PlayFunction } from 'storybook/internal/types';
 import { expect, userEvent, within } from 'storybook/test';
-import type { PlayFunction } from 'storybook/types';
 
 /**
  * Clicks the IAB banner customize button and verifies the IAB dialog opens.

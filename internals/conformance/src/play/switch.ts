@@ -1,5 +1,5 @@
+import type { PlayFunction } from 'storybook/internal/types';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { PlayFunction } from 'storybook/types';
 
 /**
  * Verifies switch toggle: click toggles checked state and ARIA attributes.

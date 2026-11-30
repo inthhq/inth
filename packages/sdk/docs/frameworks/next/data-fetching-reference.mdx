@@ -103,8 +103,7 @@ and remove the consent route unless `proxy: true` uses it.
 `resolveConsent` throws only if `request` rejects or `onError` throws. Network,
 timeout, non-2xx and URL errors return baseline state (records, geography,
 language and GPC, no policy) so the page renders with optional categories
-denied and the browser retries. A 200 response with
-`policyResolution.status: 'failed'` is preserved and keeps UI hidden.
+denied and the browser retries. A resolved failure state keeps UI hidden.
 
 ### Caching, self-fetch protection and headers
 
@@ -188,14 +187,13 @@ exports `POST`, `PATCH`, `PUT`, `DELETE` and `OPTIONS` to forward `/v1/consent/r
 
 Handler behavior:
 
-- `GET ${routePrefix}/v1/consent/init` sends `cache-control: private, no-store` and
-  `x-inth-policy-contract: 1`. Query params (`country`, `region`, `gpc`,
-  `contract`) override `x-inth-*` headers. Mismatched contracts return
-  `policyResolution.status: 'failed'` (`reason: 'unsupported-contract'`).
-- `GET ${routePrefix}/v1/consent/manifest` returns `200` JSON directly from a snapshot;
-  under runtime fetching it forwards `cache-control`, `etag`, `last-modified`,
-  `content-language`, computes `age`, supports `If-None-Match` (`304`) and
-  forwards only a valid lower-cased `language` query param.
+- `GET ${routePrefix}/v1/consent/init` serves the policies session `/v1/consent/init`
+  response (`cache-control: private, no-store`). Query params (`country`,
+  `region`, `gpc`) override `x-inth-*` headers.
+- `GET ${routePrefix}/v1/consent/manifest` returns `200` JSON for the schema-3
+  manifest snapshot; under runtime fetching it forwards `cache-control`, `etag`,
+  `last-modified`, `content-language`, computes `age`, supports `If-None-Match`
+  (`304`) and forwards only a valid lower-cased `language` query param.
 - On runtime manifest `404` or initial failure, `/v1/consent/init` falls back to
   `${projectUrl}/v1/consent/init`. Filter IAB vendors on the server so banners do not wait
   for the full GVL.
@@ -215,12 +213,9 @@ resolves locally from headers and cookies, (3) `InthProvider` hydrates with that
 
 ## Static manifest helpers
 
-`@inth/nextjs/static` exports `createStaticManifestModule({ manifestUrl })`,
-`loadStaticManifest`, `createStaticConsentResolver({ manifest, geo, geoUrl })`
-and `resolveUnknownLocationInit(manifest, { language, gpc })` for custom
-`output: 'export'` transports. Unknown locations use the manifest's fallback or
-default rule (failing with `insufficient-inputs` if neither exists). Never bake
-build-machine cookies or location into static HTML. For standard static exports,
+`@inth/nextjs/static` exports `createStaticManifestModule({ manifestUrl })` and
+`loadStaticManifest` for schema-3 manifest snapshots in `output: 'export'` apps.
+Never bake build-machine cookies or location into static HTML. For standard static exports,
 follow [Static export](/docs/frameworks/next/static-export) or set
 `mode: manifest({ resolve: 'browser', manifestUrl })`.
 

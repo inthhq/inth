@@ -1,6 +1,6 @@
 /**
  * `<inth-consent-gate>`: keeps an embed out of the page until its consent
- * category is allowed.
+ * purpose (and optional service/vendor) is allowed by the policies session.
  *
  * @packageDocumentation
  */
@@ -38,31 +38,14 @@ import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 
 /** What a gate's placeholder template receives. */
 export interface ConsentGatePlaceholderContext {
-	/** The gate's category. */
 	readonly $implicit: AllConsentNames;
-	/** The gate's category. */
 	readonly category: AllConsentNames;
-	/** Opens the consent dialog. */
 	readonly openDialog: () => void;
 }
 
 /**
- * Marks the gated content as a template, so it is created only while the
- * category is allowed and destroyed when the visitor withdraws it.
- *
- * Without it, the gate projects its children. Projected nodes are created
- * with the parent view even while they are kept out of the document, so
- * an `<iframe>` loads nothing but a component inside still runs. Use the
- * template for content with side effects of its own.
- *
- * @example
- * ```html
- * <inth-consent-gate category="marketing">
- *   <ng-template inthConsentGateContent>
- *     <app-video-player />
- *   </ng-template>
- * </inth-consent-gate>
- * ```
+ * Marks the gated content as a template so it is created only while the
+ * purpose is allowed and destroyed when consent is withdrawn.
  */
 @Directive({ selector: 'ng-template[inthConsentGateContent]' })
 export class ConsentGateContent {
@@ -71,18 +54,7 @@ export class ConsentGateContent {
 }
 
 /**
- * Replaces the gate's built-in placeholder while the category is denied.
- *
- * The template's context carries the category and an `openDialog()`
- * function.
- *
- * @example
- * ```html
- * <ng-template inthConsentGatePlaceholder let-category let-open="openDialog">
- *   <p>Allow {{ category }} to load this video.</p>
- *   <button type="button" (click)="open()">Choose video permissions</button>
- * </ng-template>
- * ```
+ * Replaces the gate's built-in placeholder while the purpose is denied.
  */
 @Directive({ selector: 'ng-template[inthConsentGatePlaceholder]' })
 export class ConsentGatePlaceholder {
@@ -101,41 +73,19 @@ export class ConsentGatePlaceholder {
 }
 
 /**
- * Renders its content only while one consent category is allowed, and a
- * placeholder otherwise.
- *
- * The permission is `ConsentManager.effectivePermissions()[category]`, the
- * value `has(category)` reads: it can be granted before the visitor
- * chooses, under an opt-out policy, and a privacy signal such as Global
- * Privacy Control can override a recorded grant. With `vendor` set, the
- * content also waits for `isVendorAllowed(vendor)`.
- *
- * The host element is the wrapper and stays in the page in every state.
- * Until the gate has rendered in the browser it is empty, so the server
- * HTML holds neither the content nor the placeholder, and the browser
- * fills it one frame after the first render.
- *
- * The built-in placeholder shows the `consentGate.title` copy and a button
- * labelled with `consentGate.actionButton`, which opens the consent
- * dialog. It reads the `consentGate`, `consentGateTitle` and
- * `consentGateButton` theme slots; `consentGateButton` goes on top of
- * `buttonPrimary`.
+ * Renders its content only while one consent purpose (and optional service)
+ * is allowed by the policies session, and a placeholder otherwise.
  *
  * @example
  * ```html
  * <inth-consent-gate category="measurement" class="video">
  *   <iframe title="YouTube video" src="https://www.youtube-nocookie.com/embed/…"></iframe>
- *   <ng-template inthConsentGatePlaceholder>
- *     <p>Allow measurement to load this video.</p>
- *     <button type="button" inthConsentDialogLink>Choose video permissions</button>
- *   </ng-template>
  * </inth-consent-gate>
  * ```
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [ConsentButton, NgTemplateOutlet],
-	// Its parts resolve `noStyle` through this surface.
 	providers: [NoStyleScope],
 	selector: 'inth-consent-gate',
 	styles: ':host { display: block; }',
@@ -148,7 +98,6 @@ export class ConsentGatePlaceholder {
 					<ng-content />
 				}
 			} @else if (placeholderTemplate()) {
-				<!-- No \`as\` alias: Angular 20 allows it only on the primary @if. -->
 				<ng-container
 					[ngTemplateOutlet]="placeholderTemplate()!.template"
 					[ngTemplateOutletContext]="placeholderContext()"
@@ -190,18 +139,11 @@ export class ConsentGate {
 	readonly #consent = inject(ConsentManager);
 	readonly #theme = inject(ConsentTheme);
 	readonly #styles = inject(ConsentStyles);
-	readonly #session = inject(ConsentSession, { optional: true });
+	readonly #session = inject(ConsentSession);
 
-	/**
-	 * The category whose permission the content needs, such as
-	 * `'measurement'` or `'marketing'`.
-	 */
+	/** The purpose whose permission the content needs. */
 	readonly category = input.required<AllConsentNames>();
-	/**
-	 * A vendor id the content also needs, as declared in `vendors`, on a
-	 * script or by the backend. The content waits for both the category and
-	 * `isVendorAllowed(vendor)`.
-	 */
+	/** Optional service/vendor id the content also needs (`has({ service })`). */
 	readonly vendor = input<string | undefined>(undefined);
 	/** Drop Inth's classes from the built-in placeholder. Defaults to the provider's `noStyle`. */
 	readonly noStyle = input<boolean | undefined>(undefined);
@@ -219,13 +161,16 @@ export class ConsentGate {
 
 	/** @internal */
 	protected readonly allowed = computed(() => {
-		// Contract 2: the session's gate, so the gate and the banner agree (§3.5).
-		const granted = this.#session
-			? this.#session.has(this.category())
-			: (this.#consent.effectivePermissions()[this.category()] ?? false);
+		const category = this.category();
 		const vendor = this.vendor();
+		if (this.#session.envelope() !== null) {
+			return vendor === undefined
+				? this.#session.has(category)
+				: this.#session.has({ service: vendor });
+		}
 		return (
-			granted && (vendor === undefined || this.#consent.isVendorAllowed(vendor))
+			this.#consent.has(category) &&
+			(vendor === undefined || this.#consent.isVendorAllowed(vendor))
 		);
 	});
 
@@ -240,20 +185,30 @@ export class ConsentGate {
 	});
 
 	/**
-	 * Under a strict policy that leaves this category out, no choice can
-	 * allow the content, so the built-in placeholder says so and offers no
-	 * button, as the React and Vue gates do.
+	 * True when the resolved policy prohibits this purpose (no control can grant
+	 * it), so the built-in placeholder omits the preferences button.
 	 *
 	 * @internal
 	 */
 	protected readonly policyBlocked = computed(() => {
-		const { scope, scopeMode } = this.#consent.policyRule();
 		const category = this.category();
+		if (category === 'necessary') {
+			return false;
+		}
+		this.#session.state();
+		const sessionGates = (
+			this.#session.session as {
+				readonly gates?: ReadonlyMap<
+					string,
+					{ readonly reasons: readonly { readonly kind: string }[] }
+				>;
+			}
+		).gates;
+		const gate =
+			sessionGates?.get(`purpose:${category}`) ??
+			this.#consent.gates().get(`purpose:${category}`);
 		return (
-			scopeMode === 'strict' &&
-			category !== 'necessary' &&
-			!(scope as readonly string[]).includes('*') &&
-			!(scope as readonly string[]).includes(category)
+			gate?.reasons?.some((reason) => reason.kind === 'prohibited') === true
 		);
 	});
 
@@ -311,12 +266,7 @@ export class ConsentGate {
 		() => toStyleAttributeValue(this.titleStyle().style) ?? null
 	);
 
-	/**
-	 * The `consentGateButton` slot. The button applies `buttonPrimary`
-	 * itself; Angular merges this slot's class and style over it.
-	 *
-	 * @internal
-	 */
+	/** @internal */
 	protected readonly buttonStyle = computed(() => {
 		const noStyle = this.resolvedNoStyle();
 		return resolveStyles(
@@ -344,8 +294,6 @@ export class ConsentGate {
 	constructor() {
 		const destroyRef = inject(DestroyRef);
 		const view = inject(DOCUMENT).defaultView;
-		// The built-in placeholder brings its rules, as Svelte's gate renders
-		// its `SurfaceStyles` inside that branch.
 		effect(() => {
 			if (this.ready() && !this.allowed() && !this.placeholderTemplate()) {
 				this.#styles.ensure(
@@ -356,9 +304,6 @@ export class ConsentGate {
 			}
 		});
 		afterNextRender(() => {
-			// One frame after the first render, as the other adapters do, so
-			// a hydrated page does not flash the placeholder before the
-			// visitor's stored choice applies.
 			if (!view?.requestAnimationFrame) {
 				this.ready.set(true);
 				return;

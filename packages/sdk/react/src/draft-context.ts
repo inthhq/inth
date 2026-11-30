@@ -67,6 +67,14 @@ const saveFreshDraft = async function saveFreshDraft(
 	categories: readonly AllConsentNames[] | undefined,
 	uiSource: SaveUISource | undefined
 ): Promise<SaveResult> {
+	if (kernel.getSnapshot().contract === 2) {
+		const { createSessionPreferenceDraft } =
+			await import('./session-draft.model');
+		return createSessionPreferenceDraft(kernel, { defaults }).save({
+			categories,
+			uiSource,
+		});
+	}
 	const { createPreferenceDraft } = await import('@inth/sdk/preference-draft');
 	return createPreferenceDraft(kernel, { defaults }).save({
 		categories,

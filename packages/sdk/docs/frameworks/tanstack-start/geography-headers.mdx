@@ -104,7 +104,7 @@ curl -s -H 'x-inth-country: DE' http://localhost:3000/ | grep -c consent-banner-
 curl -s -H 'x-inth-country: US' -H 'x-inth-region: CA' http://localhost:3000/ | grep -c consent-banner-root
 ```
 
-The first command outputs `1` under an EU opt-in policy; the second matches your California rule. With the consent route mounted, send the same headers to `/api/inth/v1/consent/init` to inspect the JSON `location` and `policyResolution`.
+The first command outputs `1` under an EU opt-in policy; the second matches your California rule. With the consent route mounted, send the same headers to `/api/inth/v1/consent/init` to inspect the resolved policy and location.
 
 ## Verify
 

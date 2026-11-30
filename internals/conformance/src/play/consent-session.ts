@@ -1,5 +1,5 @@
+import type { PlayFunction } from 'storybook/internal/types';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { PlayFunction } from 'storybook/types';
 
 /**
  * Plays for the contract-2 session stories (`Core/Consent Session

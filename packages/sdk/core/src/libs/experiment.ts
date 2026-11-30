@@ -45,8 +45,12 @@ export interface ExperimentActionStyle {
  * replaces that colour and keeps the rest of the host palette. Arrays are
  * replaced, not concatenated. `consentActions` is typed because
  * {@link validateExperiment} reads it for the prominence check.
+ *
+ * A type alias, not an interface: the UI layer takes a theme as a record of
+ * unknown values, and an interface has no index signature to satisfy it.
  */
-export interface ExperimentArmTheme {
+// oxlint-disable-next-line typescript/consistent-type-definitions -- See above.
+export type ExperimentArmTheme = {
 	/** Light-mode colour tokens. */
 	colors?: object;
 	/** Dark-mode colour tokens. */
@@ -67,7 +71,7 @@ export interface ExperimentArmTheme {
 	>;
 	/** Component slot overrides. */
 	slots?: object;
-}
+};
 
 /** One arm: a presentation fragment plus optional theme overrides. */
 export interface ExperimentArm extends ConsentPresentation {

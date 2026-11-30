@@ -8,6 +8,10 @@
 			"types": "./src/base-config.ts",
 			"import": "./src/base-config.ts"
 		},
+		"./browser-isolation": {
+			"types": "./src/browser-isolation.ts",
+			"import": "./src/browser-isolation.ts"
+		},
 		"./ui": {
 			"types": "./src/ui-config.ts",
 			"import": "./src/ui-config.ts"

@@ -1,10 +1,5 @@
 // #region docs:shopify-layout
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/nextjs';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';
 import { resolveConsent } from '@inth/nextjs/server';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
@@ -46,9 +41,8 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
 						{children}
 					</StoreProviders>
 					<ConsentBanner />
-					<ConsentDialog />
 					<footer className="site-footer">
-						<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+						<PrivacyChoicesLink />
 					</footer>
 				</InthProvider>
 			</body>

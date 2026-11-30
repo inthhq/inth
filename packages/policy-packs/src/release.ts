@@ -31,7 +31,7 @@ import { activePacks } from './internal/packs';
 import { activityWitnesses, isPeriodValue } from './internal/witness';
 import type { WitnessRow } from './internal/witness';
 import { atMostHolds, compareInstants } from './period';
-import { lookupCoverage, resolve } from './resolve';
+import { effectiveWordingForPlace, lookupCoverage, resolve } from './resolve';
 import { initialState } from './state';
 import type { Grant, Refusal, SessionState, SignalRestriction } from './state';
 import type {
@@ -212,8 +212,7 @@ const LEVELS: Readonly<Record<string, readonly string[]>> = {
 	objectionPlacement: ['settings', 'first-layer'],
 	onClose: ['nothing', 'refuse'],
 	onContinue: ['nothing', 'refuse'],
-	pageBlocking: ['allowed', 'forbidden'],
-	preselected: ['allowed', 'forbidden'],
+	recordLanguage: ['optional', 'required'],
 	vendors: ['none', 'named', 'choice'],
 };
 const FLAGS = [
@@ -243,6 +242,13 @@ const dutyAtoms = function dutyAtoms(d: ResolvedDuties): Set<string> {
 	// Absent agentsGrant means needs-person (D17).
 	if (d.agentsGrant !== 'allowed') {
 		out.add('agentsGrant=needs-person');
+	}
+	// Absent pageBlocking and preselected do not allow them; only explicit 'allowed' permits.
+	if (d.pageBlocking !== 'allowed') {
+		out.add('pageBlocking=forbidden');
+	}
+	if (d.preselected !== 'allowed') {
+		out.add('preselected=forbidden');
 	}
 	for (const field of d.recordFieldsForbidden ?? []) {
 		out.add(`recordFieldsForbidden:${field}`);
@@ -373,18 +379,32 @@ const classifyDuties = function classifyDuties(
 /** Envelope inputs with no strictness order: any change is unproven. */
 const unorderedEnvelopeInputs = (
 	policy: ResolvedPolicy,
-	artifact: Artifact
-) => ({
-	adapters: artifact.config.adapters ?? null,
-	close: policy.close,
-	container: policy.container,
-	templateSet: policy.templateSet,
-	wording: artifact.config.wording ?? null,
-});
+	artifact: Artifact,
+	place: Territory | null
+) => {
+	const out: Record<string, unknown> = {
+		adapters: policy.adapters ?? [],
+		block: policy.block,
+		close: policy.close,
+		container: policy.container,
+		edgeStyle: policy.edgeStyle,
+		preselected: policy.preselected,
+		templateSet: policy.templateSet,
+		wording: effectiveWordingForPlace(artifact, place) ?? null,
+	};
+	if (policy.appearance !== undefined) {
+		out.appearance = policy.appearance;
+	}
+	return out;
+};
 
 /** Every envelope input, for the case's before and after hashes. */
-const envelopeInputs = (policy: ResolvedPolicy, artifact: Artifact) => ({
-	...unorderedEnvelopeInputs(policy, artifact),
+const envelopeInputs = (
+	policy: ResolvedPolicy,
+	artifact: Artifact,
+	place: Territory | null
+) => ({
+	...unorderedEnvelopeInputs(policy, artifact, place),
 	notices: policy.notices,
 	reaskAfter: policy.reaskAfter ?? null,
 	signedPermission: policy.agentOptOutRequiresSignedPermission,
@@ -448,7 +468,8 @@ const classifyEnvelope = function classifyEnvelope(
 	a: ResolvedPolicy,
 	b: ResolvedPolicy,
 	previous: Artifact,
-	next: Artifact
+	next: Artifact,
+	place: Territory | null
 ): ReleaseClass {
 	const out: Strictness = { looser: false, tighter: false, unordered: false };
 	compareReask(a.reaskAfter, b.reaskAfter, out);
@@ -458,8 +479,8 @@ const classifyEnvelope = function classifyEnvelope(
 	out.looser ||= !before && after;
 	out.tighter ||= before && !after;
 	out.unordered ||=
-		canonicalize(unorderedEnvelopeInputs(a, previous)) !==
-		canonicalize(unorderedEnvelopeInputs(b, next));
+		canonicalize(unorderedEnvelopeInputs(a, previous, place)) !==
+		canonicalize(unorderedEnvelopeInputs(b, next, place));
 	return combine(out.looser, out.tighter, out.unordered);
 };
 
@@ -1093,6 +1114,7 @@ const signalProbes = function signalProbes(
 	return [...a.signals, ...b.signals].map((binding, i) => ({
 		activity: binding.activity,
 		firstSeenAt: at,
+		requestId: `probe-signal-${i}`,
 		right: binding.right,
 		scope: 'device',
 		seq: i + 1,
@@ -1215,6 +1237,15 @@ const universeOf = function universeOf(
 		[previous, next].flatMap((art) => [
 			...Object.keys(art.coverage),
 			...Object.keys(art.territories.parents),
+			...(art.config.adapters ?? [])
+				.flatMap((a) => a.where ?? [])
+				.filter((t): t is Territory => t !== 'world'),
+			...(art.config.presentation ?? [])
+				.flatMap((p) => p.where ?? [])
+				.filter((t): t is Territory => t !== 'world'),
+			...(art.config.wordingOverrides ?? [])
+				.flatMap((w) => w.where ?? [])
+				.filter((t): t is Territory => t !== 'world'),
 		])
 	);
 	const extraPlaces = (extra.places ?? []).filter(
@@ -1290,9 +1321,9 @@ const compareAt = function compareAt(
 		);
 		push(
 			'envelope',
-			classifyEnvelope(a, b, variant.previous, variant.next),
-			digest('policy', envelopeInputs(a, variant.previous)),
-			digest('policy', envelopeInputs(b, variant.next))
+			classifyEnvelope(a, b, variant.previous, variant.next, territory),
+			digest('policy', envelopeInputs(a, variant.previous, territory)),
+			digest('policy', envelopeInputs(b, variant.next, territory))
 		);
 		for (const lang of changedTerms(a, b)) {
 			push(

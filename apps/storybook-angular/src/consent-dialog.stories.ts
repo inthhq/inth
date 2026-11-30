@@ -1,12 +1,5 @@
 /**
- * The stock `<inth-consent-dialog>`: the core stories the conformance plays
- * drive and the opt-out and opt-in confirmation states, then the "Your
- * Privacy Choices" dialog for the US opt-out and opt-in regimes, the US
- * with a Global Privacy Control signal, the EU, and the phone sheets. The
- * "full flow" stories start on the banner; its page link opens the
- * dialog. The story names match React's, so the parity runner pairs them.
- * Each story resolves its policy offline, so the static build works
- * without a backend.
+ * The stock `<inth-consent-dialog>` on the policies session.
  */
 import type { Meta, StoryObj } from '@analogjs/storybook-angular';
 import { ConsentBanner, PrivacyChoicesLink } from '@inth/angular';
@@ -19,23 +12,14 @@ import {
 	optOutGpcLocked,
 	saveFlow,
 } from '@inth/conformance/play/consent-dialog';
-import type { ConsentContainer, PolicyRule } from '@inth/sdk/engine';
+import type { ConsentContainer } from '@inth/sdk/engine';
 import { expect, waitFor, within } from 'storybook/test';
 
-import {
-	STORYBOOK_OPT_OUT_REFERENCE,
-	storybookMode,
-	storybookOptOutPolicy,
-	storybookOptOutPolicyResolution,
-	storybookOptOutRecords,
-	storybookPolicy,
-	storybookVendors,
-} from '../../storybook-consent-policy';
+import { storybookPlaceForRegion } from '../../storybook-session-policy';
 import {
 	demoPage,
 	StorybookOpenDialog,
 	StorybookSettingsLink,
-	US_GPC,
 } from './story-page';
 import {
 	consentApplication,
@@ -53,40 +37,6 @@ const openDialogTemplate = `<inth-consent-dialog [disableAnimation]="true" [open
 
 type Region = 'eu' | 'us-opt-in' | 'us-notice' | 'us-opt-out';
 
-const US_RIGHTS: PolicyRule['rights'] = [
-	'disclosure',
-	'preferences',
-	'opt-out',
-];
-
-/** One offline rule per regime (§2). */
-const POLICIES: Record<Region, PolicyRule> = {
-	eu: { ...storybookPolicy, id: 'storybook-privacy-choices-dialog-eu' },
-	'us-notice': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-dialog-us-notice',
-		model: 'opt-out',
-		privacySignals: US_GPC,
-		prompt: 'notice',
-		rights: US_RIGHTS,
-	},
-	'us-opt-in': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-dialog-us-opt-in',
-		privacySignals: US_GPC,
-		rights: US_RIGHTS,
-	},
-	'us-opt-out': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-dialog-us-opt-out',
-		model: 'opt-out',
-		privacySignals: US_GPC,
-		prompt: 'none',
-		rights: US_RIGHTS,
-	},
-};
-
-/** The page links each region shows. */
 const pageLinks = (region: Region): string => {
 	if (region === 'eu') {
 		return '<storybook-settings-link label="Privacy settings" />';
@@ -119,8 +69,6 @@ const meta = {
 			imports: [ConsentBanner, ConsentDialog, PrivacyChoicesLink],
 		},
 		props: args,
-		// With the banner, the page's "Your Privacy Choices" link opens the
-		// dialog.
 		template: `
 			@if (withBanner) {
 				<inth-privacy-choices-link />
@@ -149,17 +97,19 @@ const dialogStory = function dialogStory(
 						cookiePolicy: { href: '#cookies' },
 						privacyPolicy: { href: '#privacy' },
 					},
-					mode: storybookMode([POLICIES[region]]),
+				},
+				sessionOptions: {
+					gpc: options.gpc,
+					place: storybookPlaceForRegion(region),
 					presentation: {
-						prompt: {
-							container: options.container ?? {
-								position: 'start',
-								type: 'card',
-							},
-							edgeStyle: options.edgeStyle,
+						block: false,
+						close: false,
+						container: options.container ?? {
+							position: 'start',
+							type: 'card',
 						},
+						edgeStyle: options.edgeStyle ?? 'inset',
 					},
-					vendors: storybookVendors,
 				},
 			}),
 			moduleMetadata: {
@@ -176,26 +126,6 @@ const dialogStory = function dialogStory(
 			}`,
 		}),
 	};
-	if (options.gpc) {
-		// The signal must be on before the provider reads it.
-		story.beforeEach = () => {
-			const previous = Object.getOwnPropertyDescriptor(
-				navigator,
-				'globalPrivacyControl'
-			);
-			Object.defineProperty(navigator, 'globalPrivacyControl', {
-				configurable: true,
-				value: true,
-			});
-			return () => {
-				if (previous) {
-					Object.defineProperty(navigator, 'globalPrivacyControl', previous);
-				} else {
-					Reflect.deleteProperty(navigator, 'globalPrivacyControl');
-				}
-			};
-		};
-	}
 	if (options.phone) {
 		story.globals = { viewport: { isRotated: false, value: 'mobile2' } };
 	}
@@ -236,19 +166,14 @@ export const DialogEscapeCloses: Story = {
 	play: dialogEscapeCloses,
 };
 
-/** Opt-out policy before the visitor opts out. */
 export const OptOutNotOptedOut: Story = {
 	render: () => ({
 		applicationConfig: consentApplication({
 			options: {
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: {
 			imports: [ConsentDialog],
@@ -257,23 +182,15 @@ export const OptOutNotOptedOut: Story = {
 	}),
 };
 
-/** Opted out by a click before backend rights confirmation. */
 export const OptOutHonoredByRequest: Story = {
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'request',
 			options: {
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: {
-						...storybookOptOutRecords('request'),
-						optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-					},
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: {
 			imports: [ConsentDialog],
@@ -282,24 +199,15 @@ export const OptOutHonoredByRequest: Story = {
 	}),
 };
 
-/** Opted out with sale and sharing confirmed by the backend. */
 export const OptOutConfirmedSaleAndShare: Story = {
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'confirmed',
 			options: {
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: {
-						...storybookOptOutRecords('request'),
-						optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-						optOutRightsConfirmed: true,
-					},
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: {
 			imports: [ConsentDialog],
@@ -308,22 +216,16 @@ export const OptOutConfirmedSaleAndShare: Story = {
 	}),
 };
 
-/** Opted out by an active GPC signal; Allow is unavailable while it is on. */
 export const OptOutGpcLocked: Story = {
 	play: optOutGpcLocked,
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'gpc',
 			options: {
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: true, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialPrivacySignals: { gpc: true },
-					initialRecords: storybookOptOutRecords('gpc'),
-				},
 				presentation: { optOutLink: 'privacy-choices' },
 			},
+			sessionOptions: { gpc: true, place: 'US-CA' },
 		}),
 		moduleMetadata: {
 			imports: [ConsentDialog],
@@ -332,24 +234,16 @@ export const OptOutGpcLocked: Story = {
 	}),
 };
 
-/** Two-step opt-in: Allow on the sale-and-sharing row asks first. */
 export const OptInConfirmation: Story = {
 	play: optInConfirmation,
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'request',
 			options: {
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: {
-						...storybookOptOutRecords('request'),
-						optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-					},
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: {
 			imports: [ConsentDialog],
@@ -358,25 +252,16 @@ export const OptInConfirmation: Story = {
 	}),
 };
 
-/** Two-step opt-in confirmation dialog when the backend confirmed the refused rights. */
 export const OptInConfirmationConfirmedRights: Story = {
 	play: optInConfirmationConfirmedRights,
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'confirmed',
 			options: {
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: {
-						...storybookOptOutRecords('request'),
-						optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-						optOutRightsConfirmed: true,
-					},
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: {
 			imports: [ConsentDialog],

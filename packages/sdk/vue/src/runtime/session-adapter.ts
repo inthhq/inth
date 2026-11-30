@@ -17,6 +17,9 @@ import type { SessionRef } from './session-surface';
 export const createVueSurfaceAdapter = (): SurfaceAdapter => createDomAdapter();
 
 const elementOf = (value: unknown): Element | null => {
+	if (typeof Element === 'undefined') {
+		return null;
+	}
 	if (value instanceof Element) {
 		return value;
 	}

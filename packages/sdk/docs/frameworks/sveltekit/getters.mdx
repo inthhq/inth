@@ -8,11 +8,12 @@ group: frameworks
 
 ## Read consent on the server
 
-Getters run in components. On the server there is no provider, only the
-state `loadConsent` returns, or `event.locals.inth.config` when `inthHandle`
-is installed. That state is the input the provider starts from. It holds the
-stored records, the request's location and GPC, and the resolved policy when
-the backend answered. It holds no computed permissions, so gate vendors in the browser
-through `scripts` and the getters on this page.
+Getters run in components. On the server there is no browser session; `loadConsent`
+resolves first paint with `resolveFirstPaint()` and returns `{ consent }`
+containing `firstPaint`, `mode`, `projectUrl`, and request `overrides`. Pass
+`firstPaintInput: { state }` from `readVerifiedState()` when the server should
+open gates on verified grants for a signed-in or known visitor; otherwise the
+unsigned record v4 cookie only restricts gates and suppresses the first-layer
+banner for returning visitors.
 [Rendering and deployment](/docs/frameworks/sveltekit/rendering#resolve-request-context-once-with-inthhandle)
 covers `inthHandle`.

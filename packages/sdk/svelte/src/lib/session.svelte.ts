@@ -1,8 +1,8 @@
-import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-import type { ConsentActionKey } from '@inth/sdk/ui/theme';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
+	SurfaceController,
 	SurfaceHost,
+	SurfacePressResult,
 	SurfaceRowView,
 	SurfaceSource,
 } from '@inth/sdk/ui/utils/envelope-controller';
@@ -12,12 +12,12 @@ import {
 	panelNoticeAction,
 	panelVendorSheet,
 } from '@inth/sdk/ui/utils/envelope-primitives';
-import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	SurfaceControl,
 	SurfaceEnvelope,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import { equalWeight, NO_SURFACE_HOST } from '@inth/sdk/ui/utils/surface-parts';
 import { onDestroy } from 'svelte';
 import { createSubscriber } from 'svelte/reactivity';
 
@@ -42,7 +42,7 @@ export type { SvelteConsentSession } from './session-binding';
 /** One envelope control with its text and the actions a custom part needs. */
 export interface SessionControl {
 	readonly control: SurfaceControl;
-	/** The pack's text; `null` for a locked control the pack sent none for. */
+	/** The policy's text; `null` for a locked control with none. */
 	readonly label: SurfaceLabel | null;
 	/** For a switch: on, counting an edit staged in settings. */
 	readonly checked: boolean | undefined;
@@ -57,9 +57,8 @@ export interface SessionControl {
 }
 
 /**
- * Levels 0 and 1 (impl/sdk.md §4.4): the live contract-2 session with
- * reactive reads. Reading a field in a template, `$derived` or `$effect`
- * re-runs it on every session change.
+ * The live policies session with reactive reads. Reading a field in a
+ * template, `$derived` or `$effect` re-runs it on every session change.
  */
 export interface ConsentSessionStore {
 	readonly session: SvelteConsentSession;
@@ -97,46 +96,43 @@ const findRow = function findRow(
 	return undefined;
 };
 
-/** A `weight: 'equal'` group's one look (§4.6): the lead action's appearance for every action in it. */
-const equalWeight: SessionParts['equalWeight'] = (actions, theme) => {
-	const equal = actions.equal ?? [];
-	const [lead] = equal;
-	if (lead === undefined) {
-		return { groupClass: () => undefined, shared: () => undefined };
-	}
-	const appearance = resolveActionAppearance(
-		theme,
-		lead as ConsentActionKey,
-		actions.primaryActions.includes(lead)
-	);
-	const look = {
-		mode: appearance.mode,
-		variant: appearance.variant === 'primary' ? 'primary' : 'neutral',
-	} as const;
-	return {
-		groupClass: (group) =>
-			group.some((a) => equal.includes(a))
-				? SESSION_CLASSES.equalWeight
-				: undefined,
-		shared: (action) => (equal.includes(action) ? look : undefined),
-	};
-};
-
 const PARTS: SessionParts = {
 	CategoryGroup: SessionCategoryGroup,
 	Links: SessionLinks,
 	RequiredLinks: SessionRequiredLinks,
 	RightsRows: SessionRightsRows,
 	close: panelClose,
-	equalWeight,
+	equalWeight: (actions, theme) =>
+		equalWeight(actions as Parameters<typeof equalWeight>[0], theme),
 	legalLinks: panelLegalLinks,
 	noticeAction: panelNoticeAction,
 	vendorSheet: panelVendorSheet,
 };
 
-const NO_HOST: SurfaceHost = {
-	closeSettings: () => undefined,
-	openSettings: () => undefined,
+const NO_HOST: SurfaceHost = NO_SURFACE_HOST;
+
+const PENDING_PRESS: Promise<SurfacePressResult> = Promise.resolve({
+	ok: false,
+	reason: 'policy-pending',
+});
+
+/** Empty session standing in before `runtime.start()` creates the live `ConsentSession`. */
+const EMPTY_SESSION: SvelteConsentSession = {
+	acknowledge: () => PENDING_PRESS,
+	bind: () => () => undefined,
+	cancel: () => undefined,
+	capture: () => null,
+	confirm: () => PENDING_PRESS,
+	dismiss: () => PENDING_PRESS,
+	envelope: null,
+	has: () => false,
+	markDelivered: () => undefined,
+	pendingLifts: [],
+	press: () => PENDING_PRESS,
+	save: () => PENDING_PRESS,
+	slotText: () => null,
+	subscribe: () => () => undefined,
+	view: null,
 };
 
 const stores = new WeakMap<SessionStore, ConsentSessionStore>();
@@ -213,14 +209,101 @@ const publicStore = function publicStore(
 };
 
 /**
- * Renders the stock components below the calling component from a
- * contract-2 session's envelope (impl/sdk.md §4.2), and has the provider
- * render the links the envelope requires on every page, whatever else the
- * page mounts. Call it while a component initialises, inside or around
- * `InthProvider`. The behaviour is the shared `createSurfaceController`;
- * this makes its state reactive and binds rendered parts to it. First
- * paint renders at the controller's fixed width, so server and browser
- * agree; the viewport applies after mount.
+ * Dynamic session store owned by `ProviderView`. Starts with an optional
+ * initial session (for SSR / first-paint) or an empty stand-in, and swaps
+ * cleanly onto the live `ConsentSession` once the kernel creates it.
+ *
+ * @internal
+ */
+export interface DynamicSessionStore {
+	readonly store: SessionStore;
+	attach: (next: SvelteConsentSession | null) => void;
+	dispose: () => void;
+}
+
+/** @internal */
+export const createDynamicSessionStore = function createDynamicSessionStore(
+	initialSession: SvelteConsentSession | null = null,
+	fallbackHas?: (target: unknown) => boolean
+): DynamicSessionStore {
+	let activeSession: SvelteConsentSession =
+		initialSession ??
+		(fallbackHas ? { ...EMPTY_SESSION, has: fallbackHas } : EMPTY_SESSION);
+	let controller: SurfaceController = createSurfaceController(activeSession);
+	let notify: (() => void) | null = null;
+	let unsubController: (() => void) | null = null;
+	let rendered = controller.getState();
+
+	const subscribeInner = () => {
+		unsubController?.();
+		unsubController = notify ? controller.subscribe(notify) : null;
+	};
+
+	const track = createSubscriber((update) => {
+		notify = update;
+		subscribeInner();
+		return () => {
+			unsubController?.();
+			unsubController = null;
+			notify = null;
+		};
+	});
+
+	const store: SessionStore = {
+		get controller() {
+			return controller;
+		},
+		host: NO_HOST,
+		parts: PARTS,
+		get rendered() {
+			return rendered;
+		},
+		get session() {
+			return activeSession;
+		},
+		get state() {
+			track();
+			return controller.getState();
+		},
+	};
+
+	$effect(() => {
+		rendered = store.state;
+	});
+
+	const attach = (next: SvelteConsentSession | null): void => {
+		const target: SvelteConsentSession =
+			next ??
+			(fallbackHas ? { ...EMPTY_SESSION, has: fallbackHas } : EMPTY_SESSION);
+		if (target === activeSession) {
+			return;
+		}
+		unsubController?.();
+		unsubController = null;
+		controller.dispose();
+		activeSession = target;
+		controller = createSurfaceController(activeSession);
+		rendered = controller.getState();
+		subscribeInner();
+		notify?.();
+	};
+
+	const dispose = (): void => {
+		unsubController?.();
+		unsubController = null;
+		controller.dispose();
+	};
+
+	return { attach, dispose, store };
+};
+
+/**
+ * Renders the stock components below the calling component from a custom
+ * policies session's envelope (impl/sdk.md §4.2). Call it while a component
+ * initialises, inside or around `InthProvider`.
+ *
+ * `<InthProvider>` automatically wires its own policies session, so most apps
+ * do not need to call `setConsentSession` manually.
  *
  * @example
  * ```svelte
@@ -264,8 +347,8 @@ export const setConsentSession = function setConsentSession(
 };
 
 /**
- * Level 0 (impl/sdk.md §4.4): the session set by `setConsentSession`, or
- * `null` outside one (contract 1).
+ * Level 0 (impl/sdk.md §4.4): the active policies session store, or `null`
+ * outside `<InthProvider>` / `setConsentSession`.
  */
 export const getConsentSession =
 	function getConsentSession(): ConsentSessionStore | null {

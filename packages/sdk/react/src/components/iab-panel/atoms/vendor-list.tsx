@@ -18,8 +18,8 @@ import type { FC } from 'react';
 
 import * as PreferenceItem from '~/components/shared/ui/preference-item';
 import * as Switch from '~/components/shared/ui/switch';
-import { useTranslations as useKernelTranslations } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
+import { useKernelSelector } from '~/use-kernel-selector';
 import { useUIConfig } from '~/use-ui-config';
 import { mergeSlotProps } from '~/utils/merge-slot-props';
 
@@ -164,7 +164,12 @@ export const VendorList: FC<VendorListProps> = ({
 		new Set()
 	);
 	const iab = useIABTranslations();
-	const language = useKernelTranslations()?.language;
+	const language = useKernelSelector(
+		(snap) =>
+			(snap.wording as { language?: string } | null | undefined)?.language ??
+			snap.overrides.language ??
+			snap.translations?.language
+	);
 
 	const vendors: ProcessedVendor[] = [
 		...(vendorData

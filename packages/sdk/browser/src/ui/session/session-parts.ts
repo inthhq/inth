@@ -186,8 +186,17 @@ export const langOf = (
 const labelSpan = (
 	state: SurfaceState,
 	control: SurfaceControl,
-	text: string
-) => el('span', langOf(state.text.labelOf(control), state.text.language), text);
+	text: string,
+	label?: SurfaceLabel | null
+) =>
+	el(
+		'span',
+		langOf(
+			label === undefined ? state.text.labelOf(control) : label,
+			state.text.language
+		),
+		text
+	);
 
 /** The CPPA icon beside "Your Privacy Choices" (§4.6 icon), as #145 draws it. */
 const optOutIcon = function optOutIcon(noStyle: boolean): SVGSVGElement {
@@ -208,6 +217,7 @@ export const linkButton = function linkButton(
 	params: {
 		control: SurfaceControl;
 		text: string;
+		label?: SurfaceLabel | null;
 		testId: string;
 		className: string | undefined;
 		onClick: () => void;
@@ -227,7 +237,7 @@ export const linkButton = function linkButton(
 		on: { click: params.onClick },
 	};
 	const children = [
-		labelSpan(env.state, control, params.text),
+		labelSpan(env.state, control, params.text, params.label),
 		control.icon === OPT_OUT_ICON_KIND ? optOutIcon(env.noStyle) : null,
 	];
 	return bound(
@@ -253,6 +263,7 @@ export const rightEntry = function rightEntry(
 	params: {
 		control: SurfaceControl;
 		text: string;
+		label?: SurfaceLabel | null;
 		testId: string;
 		className: string | undefined;
 		onClick: () => void;
@@ -346,7 +357,10 @@ export const actionGroups = function actionGroups(
 	const { noStyle } = env;
 	const primary = (action: SurfaceAction) =>
 		params.primary?.(action) ?? actions.primaryActions.includes(action);
-	const lead = actions.orderedActions.find((a) => actions.equal.includes(a));
+	const lead =
+		actions.orderedActions.find(
+			(a) => actions.equal.includes(a) && a !== 'accept'
+		) ?? actions.orderedActions.find((a) => actions.equal.includes(a));
 	const shared = lead
 		? resolveActionAppearance(env.theme, lead, primary(lead))
 		: undefined;

@@ -3,7 +3,7 @@ import {
 	recipeRejects,
 	recipeRenders,
 } from '@inth/conformance/play/docs-recipes';
-import { ConsentDialog } from '@inth/react';
+import { ConsentBanner } from '@inth/react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentType } from 'react';
 
@@ -28,18 +28,19 @@ const themedOptions = { ...editableConsentOptions, theme: brandTheme };
 const Recipe = ({
 	recipe: RecipeComponent,
 	themed = false,
-	withDialog = true,
+	settingsBanner = false,
 }: {
 	recipe: ComponentType;
 	themed?: boolean;
-	withDialog?: boolean;
+	/** A headless recipe's Preferences reopens the stock banner, which shows no prompt. */
+	settingsBanner?: boolean;
 }) => (
 	<StorybookConsentProvider
 		options={themed ? themedOptions : editableConsentOptions}
 	>
 		<RecipePage>
 			<RecipeComponent />
-			{withDialog ? <ConsentDialog /> : null}
+			{settingsBanner ? <ConsentBanner showPrompt={false} /> : null}
 		</RecipePage>
 	</StorybookConsentProvider>
 );
@@ -54,9 +55,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const bottomBar = { recipe: BottomBar };
-const brandCard = { recipe: BrandCard, themed: true, withDialog: false };
+const brandCard = { recipe: BrandCard, themed: true };
 const choiceWall = { recipe: ChoiceWall };
-const headlessBar = { recipe: HeadlessBar };
+const headlessBar = { recipe: HeadlessBar, settingsBanner: true };
 
 /** Stock banner as a bottom Banner (`container={{ type: 'banner' }}`). */
 export const BottomBarDesign: Story = { args: bottomBar, play: recipeRenders };

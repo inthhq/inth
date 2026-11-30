@@ -6,14 +6,19 @@
  * the revision the one before it produced.
  */
 
-import type { Act, Action, CommandTarget } from '@inth/policy-packs/state';
+import type {
+	Act,
+	Action,
+	CommandTarget,
+	Observed,
+} from '@inth/policy-packs/state';
 import type { Activity, OperationKey, Purpose } from '@inth/policy-packs/types';
 import type {
-	V2CommandKind,
-	V2CommandTarget,
-	V2Decision,
-	V2WireCommand,
-} from '@inth/sdk-schema/v2';
+	V3CommandKind,
+	V3CommandTarget,
+	V3Decision,
+	V3WireCommand,
+} from '@inth/sdk-schema/v3';
 
 const PURPOSE_PREFIX = 'purpose:';
 const OPERATION_PREFIX = 'operation:';
@@ -26,9 +31,9 @@ const RIGHT_PREFIX = 'right:';
  */
 export const commandKind = function commandKind(
 	action: Action,
-	target: V2CommandTarget,
+	target: V3CommandTarget,
 	control?: string
-): V2CommandKind {
+): V3CommandKind {
 	switch (action) {
 		case 'acknowledge':
 			return 'notice.acknowledged';
@@ -56,9 +61,9 @@ export const commandKind = function commandKind(
 /** `purpose:<p>` or `operation:<key>` for one operation key (synthetic keys name their purpose). */
 export const operationTarget = function operationTarget(
 	key: OperationKey
-): V2CommandTarget {
+): V3CommandTarget {
 	return key.startsWith(PURPOSE_PREFIX)
-		? (key as V2CommandTarget)
+		? (key as V3CommandTarget)
 		: `operation:${key}`;
 };
 
@@ -67,8 +72,8 @@ export const operationTarget = function operationTarget(
  * it, else `prompt` (§3.4 "Mapping controls to acts").
  */
 export const decisionsTarget = function decisionsTarget(
-	decisions: readonly V2Decision[]
-): V2CommandTarget {
+	decisions: readonly V3Decision[]
+): V3CommandTarget {
 	const operations = new Set(decisions.map((d) => d.operation));
 	const [only] = [...operations];
 	if (operations.size === 1 && only !== undefined) {
@@ -91,8 +96,7 @@ export const targetKey = function targetKey(
 };
 
 export interface ActCapture {
-	/** `issuedAt` of the context token captured for the act; null without one. */
-	contextIssuedAt: string | null;
+	observed: Observed;
 	observedSignals: readonly 'gpc'[];
 	/** Qualified id of the notice an `acknowledge` names (§10.12). */
 	noticeId?: string | null;
@@ -100,7 +104,7 @@ export interface ActCapture {
 
 /** Engine targets for a command's decisions, grouped as the engine applies them. */
 const decisionTargets = function decisionTargets(
-	decisions: readonly V2Decision[]
+	decisions: readonly V3Decision[]
 ): CommandTarget[] {
 	const purposes: Purpose[] = [];
 	const operations: OperationKey[] = [];
@@ -130,7 +134,7 @@ const decisionTargets = function decisionTargets(
 };
 
 const plainTarget = function plainTarget(
-	command: V2WireCommand,
+	command: V3WireCommand,
 	capture: ActCapture
 ): CommandTarget[] {
 	const { target } = command;
@@ -182,7 +186,7 @@ const plainTarget = function plainTarget(
  * the local revision (or `pending:<requestId>`) the first act expects.
  */
 export const localActs = function localActs(
-	command: V2WireCommand,
+	command: V3WireCommand,
 	capture: ActCapture,
 	expected: string
 ): Act[] {
@@ -195,12 +199,12 @@ export const localActs = function localActs(
 		const act: Act = {
 			action: command.action,
 			actor: command.actor,
-			contextIssuedAt: capture.contextIssuedAt,
 			expectedRevision: index === 0 ? expected : `pending:${command.requestId}`,
 			idempotencyKey:
 				targets.length === 1
 					? command.idempotencyKey
 					: `${command.idempotencyKey}#${index}`,
+			observed: capture.observed,
 			observedSignals: capture.observedSignals,
 			occurredAt: command.occurredAt,
 			requestId: command.requestId,
@@ -211,6 +215,13 @@ export const localActs = function localActs(
 		};
 		if (command.step !== undefined) {
 			act.step = command.step;
+		}
+		if (
+			index === targets.length - 1 &&
+			command.adapters !== undefined &&
+			command.adapters.length > 0
+		) {
+			act.adapters = command.adapters;
 		}
 		return act;
 	});

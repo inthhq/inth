@@ -1,25 +1,18 @@
 ---
 /**
- * Inlines the server-resolved consent config for the browser.
- *
- * Put this in your layout's `<head>`. It hands the client boot script the
- * decision the server already made — consents, policy, translations — so
- * the page boots with no `/v1/consent/init` roundtrip and no banner flicker, and it
- * writes the colour-scheme class before the stylesheet paints, so a
- * system-dark visitor does not get a light banner for a frame.
- *
- * `<ConsentBanner />` renders both itself if they have not been emitted
- * yet, so a site with a banner in every layout does not need this
- * explicitly — but `<head>` is where the colour-scheme script belongs.
+ * Inlines the server-resolved consent config and first-paint boot data for
+ * the browser. Put this in your layout's `<head>`.
  */
 import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
 import { applyExperimentTheme } from '@inth/sdk/engine';
 import {
 	buildColorSchemeScript,
+	buildPolicyAppearanceCSS,
 	buildThemeCSS,
 	buildConfigJSON,
 	buildLocalsBootJSON,
 	markConfigEmitted,
+	POLICY_APPEARANCE_STYLE_ID,
 } from '@inth/astro/server';
 import ComponentStyles from './component-styles.astro';
 
@@ -28,13 +21,18 @@ const shouldEmit = inth !== undefined && markConfigEmitted(Astro.locals);
 const colorSchemeScript = shouldEmit
 	? buildColorSchemeScript(inth.options.colorScheme)
 	: '';
-// An arm's theme overrides ride on the host theme, like its presentation.
+const policyAppearanceCSS = shouldEmit
+	? buildPolicyAppearanceCSS(
+			inth.firstPaint?.view?.policy.appearance,
+			inth.options.colorScheme
+		)
+	: '';
 const themeCSS = shouldEmit
 	? buildThemeCSS(
 			applyExperimentTheme(
 				inth.options.theme,
 				inth.options.experiment,
-				inth.snapshot.experiment
+				inth.experiment
 			)
 		)
 	: '';
@@ -52,6 +50,17 @@ const themeCSS = shouldEmit
 }
 
 <ComponentStyles />
+
+{
+	policyAppearanceCSS && (
+		<style
+			is:inline
+			id={POLICY_APPEARANCE_STYLE_ID}
+			nonce={inth?.nonce}
+			set:html={policyAppearanceCSS}
+		/>
+	)
+}
 
 {
 	themeCSS && (

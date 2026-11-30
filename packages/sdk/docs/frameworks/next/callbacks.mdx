@@ -5,7 +5,7 @@ group: frameworks
 ---
 
 Subscribe to consent lifecycle events in `inth.config.ts` and report server
-prefetch failures from `resolveConsent()`.
+first-paint resolution failures from `resolveConsent()`.
 
 ## Put callbacks in inth.config.ts
 
@@ -58,8 +58,7 @@ Use `onChoiceRecorded` for audit trails and consent analytics. Use
 `onPermissionsChanged` to start or stop features (never treat it as proof of
 consent or call save inside it; see
 [a permission is not a recorded choice](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice)).
-Track notice dismissals with `useNoticeDismissal()`, and use
-[hooks](/docs/frameworks/next/hooks) inside individual components.
+Use [hooks](/docs/frameworks/next/hooks) inside individual components.
 
 ## Report server-side failures
 

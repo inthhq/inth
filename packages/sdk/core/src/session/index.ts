@@ -1,14 +1,13 @@
 /**
  * The contract-2 consent session (impl/sdk.md §3): opt in with
  * `createConsentSession({ contract: 2, … })`. It reads the policy from
- * `/v1/consent/init?sem=2.0`, mirrors subject state with the policy-packs
+ * `/v1/consent/init`, mirrors subject state with the policy-packs
  * engine, sends every act through the append-only outbox to
  * `/v1/consent/commands`, stores record v4 and answers `has()` from its
  * gates. Contract 1 (today's runtime) is untouched.
  *
  * `createSessionKernel` puts the session behind the `ConsentKernel` shape
- * framework adapters read, and loads the contract-1 kernel only when
- * `/init` answers contract 1.
+ * framework adapters read.
  *
  * @packageDocumentation
  */
@@ -18,8 +17,16 @@ export {
 	type SessionKernelConfig,
 	createSessionKernel,
 } from '../kernel/session-kernel';
+export { getKernelSession, onKernelSession } from './session-kernel-bridge';
+export type { IABGateNeeds, IABVendorGateCheck } from '../modules/gate-key';
 export type { SessionSnapshot } from '../kernel/session-snapshot.model';
 export { type PolicyPacksOptions, policyPacks } from './policy-packs';
+export {
+	assignSessionExperiment,
+	experimentThemeFor,
+	seedSessionExperiment,
+	validateSessionExperiment,
+} from './experiment';
 export {
 	type ConsentSession,
 	type ConsentSessionOptions,
@@ -49,6 +56,7 @@ export {
 	toClientPolicy,
 	toPolicyView,
 } from './client-policy.model';
+export { acceptedSessionExperiment } from './accepted-experiment';
 export {
 	type GateSource,
 	type HasTarget,
@@ -79,13 +87,28 @@ export {
 	type V2Transport,
 	type V2TransportOptions,
 	type V2View,
-	ContractOneAnswer,
+	ConsentRequestError,
 	TEST_CONTEXT_HEADER,
-	V2RequestError,
+	UnsupportedInitSchemaError,
 	V2_ROUTES,
 	createV2Transport,
 } from './transport';
 export { type V3Records, importV3 } from './legacy-import.model';
+export type {
+	FirstPaintPayload,
+	FirstPaintSurfaceData,
+} from '../consent-kernel.model';
+export {
+	firstPaintGateView,
+	firstPaintHas,
+	firstPaintScriptGate,
+	isFirstPaintScriptOpen,
+} from '../modules/first-paint-gate';
+export {
+	firstPaintGates,
+	firstPaintPolicy,
+	firstPaintSurfaceOf,
+} from './first-paint-surface';
 export {
 	type FirstPaint,
 	type FirstPaintOptions,
@@ -111,3 +134,46 @@ export {
 	manifestAgeCell,
 	offlinePolicyFromManifest,
 } from './manifest';
+export {
+	EMPTY_OPT_OUT_STATE,
+	assertRemovedOptionsAbsent,
+	displayedConsentTypes,
+	isRuntimeContract,
+	isSessionIABPolicy,
+	resolveManifestTerritory,
+	resolveSessionDeclaredVendors,
+	resolveSessionLocation,
+	resolveSessionOptOut,
+	resolveSessionVendorChoice,
+	sameOptOutState,
+	sameVendorChoice,
+	trimTrailingSlash,
+} from './client-state';
+export {
+	type CreateOwnedSessionRuntimeConfig,
+	type OwnedSessionRuntime,
+	type OwnedSessionRuntimeOptions,
+	createOwnedSessionRuntime,
+} from './owned-runtime';
+export {
+	type StaticManifestModuleOptions,
+	createStaticV3ManifestModule,
+	loadStaticV3Manifest,
+} from './static-manifest';
+export {
+	type IABAskAgainSource,
+	openBannerWhenIABAsksAgain,
+} from './ask-again-iab';
+export {
+	type SaveSessionIABSurfaceOptions,
+	type SessionIABSaveBefore,
+	type SessionIABSaveState,
+	iabSaveRecorded,
+	saveSessionIABSurface,
+	supersedePendingIABSave,
+} from './save-iab';
+export {
+	liftRefusalOf,
+	type LiftRefusal,
+	type LiftRefusalInput,
+} from './lift-refusal';

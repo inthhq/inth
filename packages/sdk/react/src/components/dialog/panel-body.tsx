@@ -8,24 +8,11 @@
  * two layers; desktop uses accordions only.
  */
 
-import {
-	commitDialogChoice,
-	MAIN_LAYER,
-	resolveSaleRight,
-} from '@inth/sdk/engine';
-import type { AllConsentNames, BannerCommitAction } from '@inth/sdk/engine';
+import { MAIN_LAYER } from '@inth/sdk/engine';
+import type { AllConsentNames } from '@inth/sdk/engine';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
-import {
-	announcementText,
-	defaultTranslationConfig,
-	resolveCategoryTitle,
-	resolveConsentPresentation,
-	resolvePreferencesRowCopy,
-	resolvePrivacyChoicesDialogCopy,
-	resolvePrivacyChoicesRegime,
-	resolveVendorTableCopy,
-} from '@inth/sdk/surface-state';
+import { announcementText } from '@inth/sdk/surface-state';
 import {
 	attachBackdropGuard,
 	attachLiveRegion,
@@ -34,13 +21,10 @@ import {
 	attachTopLayerTrap,
 	deepActiveElement,
 	restoreFocus,
-	revealDisclosure,
-	scheduleReveal,
 } from '@inth/sdk/ui/primitives/surface';
 import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
-import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
 import type { SurfaceAction } from '@inth/sdk/ui/utils/envelope-surface';
 import {
 	useCallback,
@@ -52,45 +36,24 @@ import {
 } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 
-import { useTranslations } from '~/component-hooks/use-translations';
-import {
-	AdvertisingRow,
-	CategoryGroup,
-} from '~/components/parts/category-group';
-import { takeReceiptFocus } from '~/components/parts/receipt-focus.model';
-import { RightsReceipt } from '~/components/parts/rights-receipt';
-import { SaleRightsRow } from '~/components/parts/sale-rights-row';
 import { usePhoneLayout } from '~/components/parts/use-phone-layout';
 import { useSurfaceSession } from '~/components/parts/use-surface-session';
 import { useComposedRefs } from '~/components/shared/libs/compose-refs';
 import { ConsentButton } from '~/components/shared/primitives/consent-button';
-import {
-	useLegalLinksConfig,
-	useLegalLinkTranslations,
-} from '~/components/shared/primitives/legal-links/inline-legal-links';
+import { useLegalLinksConfig } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import { CloseIcon } from '~/components/shared/ui/close-icon';
-import { toSaveUISource } from '~/context/consent-tracking-context';
 import { useSessionSurface } from '~/context/session-surface-context';
 import type { SessionSurface } from '~/context/session-surface-context';
 import { sessionLegalLinkEntries } from '~/context/session-text';
 import { LocalThemeContext } from '~/context/theme-context';
+import { useModel, useSnapshot } from '~/hooks';
 import {
-	ConsentDraftProvider,
-	useConsentDraftSlice,
-	useConsentDraftStore,
-} from '~/draft';
-import {
-	useHasConsentUI,
-	useModel,
-	usePolicyRule,
-	useSnapshot,
-	useTranslations as useKernelTranslations,
-} from '~/hooks';
+	matchesSessionModels,
+	toSessionSource,
+} from '~/hooks/session-model-match.model';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useReducedMotion } from '~/hooks/use-reduced-motion';
-import { useResolvedPresentation } from '~/hooks/use-resolved-presentation';
-import { useTextDirection } from '~/hooks/use-text-direction';
 import { useTheme } from '~/hooks/use-theme';
 import type { ReactSlotProps } from '~/types/react-slots.model';
 import { useKernel } from '~/use-kernel';
@@ -108,9 +71,6 @@ type SlotWithNoStyle = (ReactSlotProps & { noStyle?: boolean }) | undefined;
 const CUE_MS = 1700;
 /** A closing sheet animates out this long, inert (NEST-03). */
 const SHEET_EXIT_MS = 160;
-/** The opener key of the Preferences row. */
-const PREFERENCES_OPENER = 'preferences';
-const PREFERENCES_SHEET = 'preferences';
 const VENDOR_SHEET_PREFIX = 'vendors:';
 
 /** Props for the dialog body the lazy `ConsentDialog` renders. */
@@ -154,22 +114,6 @@ const Check = () => (
 		aria-hidden="true"
 	>
 		<path d="M20 6 9 17l-5-5" />
-	</svg>
-);
-
-const Chevron = ({ direction }: { direction: 'down' | 'end' }) => (
-	<svg
-		width="14"
-		height="14"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		strokeWidth="2"
-		strokeLinecap="round"
-		strokeLinejoin="round"
-		aria-hidden="true"
-	>
-		<path d={direction === 'down' ? 'm6 9 6 6 6-6' : 'm9 6 6 6-6 6'} />
 	</svg>
 );
 
@@ -448,9 +392,11 @@ const SESSION_ACTION_TEST_IDS: Partial<Record<SurfaceAction, string>> = {
 const SessionDialogActions = ({
 	surface,
 	noStyle,
+	uiSource,
 }: {
 	surface: SessionSurface;
 	noStyle?: boolean;
+	uiSource?: string;
 }) => {
 	const { theme } = useTheme();
 	const footer = surface.settings;
@@ -459,6 +405,7 @@ const SessionDialogActions = ({
 	}
 	const { ActionButton } = surface.parts;
 	const weight = surface.parts.equalWeight(footer, theme);
+	const actions = surface.actions.as(toSessionSource(uiSource, 'dialog'));
 	return (
 		<div className={cx(noStyle, styles.footerActions)}>
 			{footer.actionGroups.map((group) => {
@@ -477,10 +424,10 @@ const SessionDialogActions = ({
 									: { mode: 'stroke', variant: 'neutral' })
 							}
 							slotKey={action === 'save' ? 'dialog.saveButton' : undefined}
-							// Enabled only once the draft changes a choice (EU-03).
-							disabled={action === 'save' ? !surface.dirty : undefined}
+							// Enabled whenever pressing Save would record at least one act.
+							disabled={action === 'save' ? !surface.canSave : undefined}
 							data-testid={SESSION_ACTION_TEST_IDS[action]}
-							onClick={() => surface.actions.act(action, surface.host)}
+							onClick={() => actions.act(action, surface.host)}
 						/>
 					));
 				const groupClass = weight.groupClass(group);
@@ -569,35 +516,19 @@ const DialogContent = ({
 }: ConsentDialogBodyProps) => {
 	const kernel = useKernel();
 	const snapshot = useSnapshot();
-	const hasConsentUI = useHasConsentUI();
 	const model = useModel();
-	const translations = useTranslations();
 	const { components } = useUIConfig();
-	const presentation = useResolvedPresentation();
-	const policy = usePolicyRule();
-	const kernelTranslations = useKernelTranslations();
-	const textDirection = useTextDirection(
-		kernelTranslations?.language ?? defaultTranslationConfig.defaultLanguage
-	);
 	const { session, state } = useSurfaceSession();
-	// Contract 2: the envelope controller decides what shows (impl/sdk.md §4.2).
 	const envelope = useSessionSurface();
 	const bindRef = envelope?.bindRef;
 	const surfaceRef = useMemo(() => bindRef?.('surface'), [bindRef]);
 	const sessionController = envelope?.controller;
 	const confirmOpen = Boolean(envelope?.confirm);
-	const draft = useConsentDraftStore();
-	const hasChanges = useConsentDraftSlice(
-		draft,
-		(draftState) => draftState.hasEffectiveChanges
-	);
 	const phone = usePhoneLayout();
 	const reducedMotion = useReducedMotion() || disableAnimation === true;
 	const sheetsReady = useSurfaceSheetsReady(DIALOG_SHEETS, noStyle);
 	const legalLinks = useLegalLinksConfig();
-	const legalTranslations = useLegalLinkTranslations();
 	const [cue, showCue] = useSavedCue();
-	const [preferencesOpen, setPreferencesOpen] = useState(false);
 	const id = useId().replace(/:/gu, '');
 	const prefix = `inth-pcd-${id}`;
 
@@ -609,38 +540,22 @@ const DialogContent = ({
 	const sheetRef = useRef<HTMLElement>(null);
 	const sheetTitleRef = useRef<HTMLHeadingElement>(null);
 	const sheetBodyRef = useRef<HTMLDivElement>(null);
-	const preferencesTriggerRef = useRef<HTMLButtonElement>(null);
-	const preferencesPanelRef = useRef<HTMLDivElement>(null);
 	const opener = useRef<Element | null>(null);
 
-	// The model and the US markers decide the body, never the prompt: an EU
-	// opt-in policy that shows no banner still gets the EU dialog.
-	// Under a session, settings that save staged choices read as the EU's;
-	// rights alone, applied one by one, as the US's.
-	const eu = envelope
-		? envelope.settings?.orderedActions.includes('save') === true
-		: resolvePrivacyChoicesRegime(snapshot.policyRule) === 'eu';
+	const eu = envelope?.settings?.orderedActions.includes('save') === true;
 	const activeUI = snapshot.activeUI ?? 'none';
-	// A contract-2 kernel resolves no contract-1 rule: its session decides.
-	const modelAllowed =
-		envelope !== null || !models || model === null || models.includes(model);
-	const manages = envelope !== null || hasConsentUI;
-	// A controlled `open` goes through the consent manager, so the session,
-	// sheets and Escape follow this dialog and the banner hands over to it.
-	// It asks once each time it turns true; Close and Escape then close the
-	// dialog as usual.
+	const manages =
+		envelope?.envelope !== null &&
+		envelope !== null &&
+		matchesSessionModels(models, snapshot, model);
 	const openRequested = useRef(false);
-	// Whether the consent manager's dialog is this one's: asked for by a
-	// controlled `open`, or shown. It is held from the request, not from the
-	// first paint, so `open` turning false while the deferred styles still
-	// load closes the dialog too, and the banner comes back.
 	const claimed = useRef(false);
 	useBrowserLayoutEffect(() => {
 		if (openProp !== true) {
 			openRequested.current = false;
 			return;
 		}
-		if (openRequested.current || !manages || !modelAllowed) {
+		if (openRequested.current || !manages) {
 			return;
 		}
 		openRequested.current = true;
@@ -648,18 +563,9 @@ const DialogContent = ({
 		if (kernel.getSnapshot().activeUI !== 'dialog') {
 			showConsentSurface(kernel, 'dialog');
 		}
-	}, [openProp, manages, modelAllowed, kernel]);
+	}, [openProp, manages, kernel]);
 	const open =
-		openProp !== false &&
-		activeUI === 'dialog' &&
-		manages &&
-		modelAllowed &&
-		sheetsReady;
-	// A controlled `open` turning false closes the dialog it asked for or
-	// showed through the consent manager, as Close does, so an unanswered
-	// banner comes back and no sheet stays pushed under a hidden dialog. A
-	// dialog the consent manager opened while `open` was already false
-	// stays its own.
+		openProp !== false && activeUI === 'dialog' && manages && sheetsReady;
 	useBrowserLayoutEffect(() => {
 		if (open) {
 			claimed.current = true;
@@ -677,47 +583,12 @@ const DialogContent = ({
 			focusReturningBanner();
 		}
 	}, [open, openProp, activeUI, kernel]);
-	// Phone sheets take the prompt's resolved phone edge style, which the
-	// policy and a Card's own rule (always inset) have already settled.
-	const container = useMemo(
-		() =>
-			resolveConsentPresentation({
-				policy,
-				presentation,
-				surface: 'prompt',
-			}).container,
-		[policy, presentation]
-	);
-	// Contract 2: the envelope's layout, from the project config.
-	const edgeStyle =
-		(envelope
-			? envelope.layout?.phone.edgeStyle
-			: container?.phone.edgeStyle) ?? 'inset';
-	const saveSource = toSaveUISource(uiSource ?? 'dialog');
-	const copy = resolvePrivacyChoicesDialogCopy(translations, { eu });
-	const sale = resolveSaleRight(snapshot);
-	const gpcLocked = sale.available && sale.lock === 'gpc-active';
-	// The categories on under Preferences, outside the sale right's.
-	const preferencesCount = useConsentDraftSlice(
-		draft,
-		(draftState) =>
-			draftState.displayedCategories.filter(
-				(name) =>
-					name !== 'necessary' &&
-					name !== sale.category &&
-					draftState.values[name]
-			).length
-	);
+	const edgeStyle = envelope?.layout?.phone.edgeStyle ?? 'inset';
 
-	// The sheet on top, kept for its exit while it animates out (NEST-03).
 	const topSheet = state.sheets[state.sheets.length - 1] ?? null;
 	const [shownSheet, setShownSheet] = useState<ShownSheet | null>(null);
-	// Nothing is left to animate under reduced motion, on desktop or in a
-	// closed dialog, so a sheet leaves at once there (NEST-06).
 	const exitsAtOnce = reducedMotion || !phone || !open;
 	if (topSheet && (shownSheet?.id !== topSheet.id || shownSheet.closing)) {
-		// A sheet reopened while it animates out shows again at once, and
-		// its exit timer goes with the closing state (NEST-03).
 		setShownSheet({ closing: false, id: topSheet.id });
 	} else if (!topSheet && shownSheet && (exitsAtOnce || !shownSheet.closing)) {
 		setShownSheet(exitsAtOnce ? null : { ...shownSheet, closing: true });
@@ -727,7 +598,6 @@ const DialogContent = ({
 		if (!exitingSheet) {
 			return;
 		}
-		// Clears only the exit it was set for, never a sheet shown since.
 		const timer = setTimeout(
 			() =>
 				setShownSheet((current) => (current === exitingSheet ? null : current)),
@@ -736,52 +606,29 @@ const DialogContent = ({
 		return () => clearTimeout(timer);
 	}, [exitingSheet]);
 
-	// Keep the draft in step with the dialog: unsaved EU edits are dropped
-	// whenever it closes (EU-02).
-	useEffect(() => session.attachDraft(draft), [session, draft]);
-
-	// Desktop never nests, and a viewport change drops open sheets
-	// (NEST-01, NEST-06).
 	useEffect(() => {
 		if (!phone && state.sheets.length > 0) {
 			session.popSheet();
 		}
 	}, [phone, state.sheets.length, session]);
 
-	// Open: the page is inert, focus moves to the title and is trapped in
-	// the top layer, and returns to the opener on close (FOC-01..03).
 	useBrowserLayoutEffect(() => {
 		const backdrop = backdropRef.current;
 		const main = mainRef.current;
 		if (!(open && backdrop && main)) {
 			return;
 		}
-		// The focused control itself, not the host of the shadow root it is
-		// in, so focus can go back to a button inside a web component.
 		opener.current = deepActiveElement(document);
 		const release = attachPageBlock(backdrop);
-		// Back from an opt-out (after its revocation reload, or from a
-		// one-click opt-out link), the dialog opens on the receipt that
-		// confirms it.
-		const receipt = takeReceiptFocus(kernel)
-			? main.querySelector<HTMLElement>(
-					'[data-testid="consent-dialog-receipt"][data-open="true"]'
-				)
-			: null;
 		const untrap = attachTopLayerTrap(main, {
-			initialFocus: receipt ?? mainTitleRef.current,
+			initialFocus: mainTitleRef.current,
 			returnFocus: () => {
 				const target = opener.current;
 				opener.current = null;
-				// Closing without a decision brings the banner back; focus
-				// moves to it once it renders (BNR-05, FOC-03).
 				const bannerReturns = kernel.getSnapshot().activeUI === 'banner';
 				if (bannerReturns) {
 					focusReturningBanner();
 				}
-				// The page is released by now, so an opener that cannot take
-				// focus is skipped: one that unmounted while the dialog was
-				// open, such as the floating trigger, or one the page hides.
 				const returned = restoreFocus({
 					fallbacks: RETURN_TARGETS,
 					opener: target,
@@ -794,14 +641,11 @@ const DialogContent = ({
 			},
 		});
 		return () => {
-			// Release the page first: focus can't return to an inert opener.
 			release();
 			untrap();
 		};
 	}, [open, kernel]);
 
-	// A sheet is the top layer while it shows: it holds focus, and closing
-	// it returns focus to the row that opened it (NEST-04).
 	const sheetOpen = Boolean(shownSheet && !shownSheet.closing);
 	useBrowserLayoutEffect(() => {
 		const sheet = sheetRef.current;
@@ -819,9 +663,6 @@ const DialogContent = ({
 		});
 	}, [open, sheetOpen, session]);
 
-	// Escape: the top sheet, then an open confirmation, then the dialog
-	// (FOC-04). Attached with the focus trap, so an Escape pressed as soon
-	// as focus lands in the dialog is not lost before passive effects run.
 	useBrowserLayoutEffect(() => {
 		if (!open) {
 			return;
@@ -830,9 +671,6 @@ const DialogContent = ({
 			if (event.key !== 'Escape' || event.defaultPrevented) {
 				return;
 			}
-			// Contract 2: with no sheet on top, the rights row's open
-			// confirmation closes first, as contract 1's does (FOC-04). The
-			// lift stays unconfirmed.
 			if (
 				confirmOpen &&
 				sessionController &&
@@ -851,8 +689,6 @@ const DialogContent = ({
 		return () => document.removeEventListener('keydown', onKeyDown);
 	}, [open, session, confirmOpen, sessionController]);
 
-	// A tap on the dimmed parent closes only the sheet, and the tap's click
-	// never lands on what is under it (NEST-04, NEST-05).
 	useEffect(() => {
 		const backdrop = backdropRef.current;
 		if (!(open && backdrop)) {
@@ -868,7 +704,6 @@ const DialogContent = ({
 		});
 	}, [open, session]);
 
-	// Scroll-edge fades on each body (LAY-08).
 	useEffect(() => {
 		const body = bodyRef.current;
 		if (!(open && body)) {
@@ -884,30 +719,6 @@ const DialogContent = ({
 		return attachScrollFades(body);
 	}, [open, shownSheet]);
 
-	// Opening Preferences reveals as much of it as fits without scrolling
-	// its row out (LAY-05).
-	useEffect(() => {
-		if (!(open && preferencesOpen)) {
-			return;
-		}
-		const { token } = session.getState();
-		return scheduleReveal(
-			() => {
-				const trigger = preferencesTriggerRef.current;
-				const panel = preferencesPanelRef.current;
-				if (trigger && panel) {
-					revealDisclosure(trigger, panel, { body: bodyRef.current });
-				}
-			},
-			{ isCurrent: () => session.isCurrent(token) }
-		);
-	}, [open, preferencesOpen, session]);
-
-	// A closed dialog starts over: Preferences folded.
-	if (!open && preferencesOpen) {
-		setPreferencesOpen(false);
-	}
-
 	const close = () => showConsentSurface(kernel, 'none');
 	const popSheet = () => {
 		session.popSheet();
@@ -915,11 +726,8 @@ const DialogContent = ({
 	const pushSheet = (sheet: string, openerKey: string) => {
 		session.pushSheet(sheet, openerKey);
 	};
-	const commit = (action: BannerCommitAction) => {
-		commitDialogChoice(kernel, action, { draft, uiSource: saveSource });
-	};
 
-	if (!open) {
+	if (!(open && envelope)) {
 		return null;
 	}
 
@@ -928,18 +736,9 @@ const DialogContent = ({
 		allowedLegalLinks === undefined
 			? [legalKey]
 			: (allowedLegalLinks?.filter((key) => key === legalKey) ?? []);
-	// Contract 2: the link's label is the pack's (`link.*`).
-	const [legal] = envelope
-		? sessionLegalLinkEntries(envelope, legalLinks, legalKeys)
-		: resolveLegalLinkEntries(legalLinks, legalKeys, legalTranslations);
-	// Contract 2: contract 1's rights rows first (Opt out / Allow, the
-	// two-step lift as their confirmation), then its category group with
-	// the vendor tables, from the envelope (§4.2). With both, each section
-	// takes the pack's heading.
+	const [legal] = sessionLegalLinkEntries(envelope, legalLinks, legalKeys);
 	const sections =
-		envelope !== null &&
-		envelope.rightEntries.length > 0 &&
-		envelope.rowViews.length > 0;
+		envelope.rightEntries.length > 0 && envelope.rowViews.length > 0;
 	const sectionHeading = (slot: 'rights' | 'choices') =>
 		sections ? (
 			<h3
@@ -949,7 +748,7 @@ const DialogContent = ({
 				{envelope.slots[`dialog.heading.${slot}`]}
 			</h3>
 		) : null;
-	const sessionBody = envelope ? (
+	const sessionBody = (
 		<>
 			{sectionHeading('rights')}
 			<envelope.parts.RightsRows
@@ -973,7 +772,7 @@ const DialogContent = ({
 				vendorTableSlotKey="dialog.vendorTable"
 			/>
 		</>
-	) : null;
+	);
 	const legalLink = legal ? (
 		<a
 			className={cx(noStyle, styles.quietLink)}
@@ -992,171 +791,12 @@ const DialogContent = ({
 		<span />
 	);
 
-	const saleCategory = sale.category;
-	const usExclude: AllConsentNames[] = saleCategory ? [saleCategory] : [];
-	const advertising = sale.available ? (
-		<AdvertisingRow
-			on={sale.selected === 'allow'}
-			idPrefix={prefix}
-			noStyle={noStyle}
-			testId="consent-dialog-advertising-row"
-		/>
-	) : null;
-	const usCategories = (idPrefix: string) => (
-		<CategoryGroup
-			idPrefix={idPrefix}
-			testIdPrefix="consent-dialog"
-			exclude={usExclude}
-			apply="immediate"
-			uiSource={saveSource}
-			vendors="accordion"
-			footer={advertising}
-			noStyle={noStyle}
-			onApplied={showCue}
-			slotKey="dialog.categoryGroup"
-			vendorTableSlotKey="dialog.vendorTable"
-		/>
-	);
-
-	const preferencesCopy = resolvePreferencesRowCopy(
-		translations,
-		preferencesCount
-	);
-	const preferencesPanelId = `${prefix}-preferences`;
-	const preferencesRow = (
-		<>
-			<button
-				ref={preferencesTriggerRef}
-				type="button"
-				{...mergeSlotProps(getSlotProps(components, 'dialog.preferencesRow'), {
-					baseClassName: styles.navRow,
-					noStyle,
-				})}
-				aria-expanded={phone ? undefined : preferencesOpen}
-				aria-controls={phone ? undefined : preferencesPanelId}
-				aria-haspopup={phone ? 'dialog' : undefined}
-				data-opener={PREFERENCES_OPENER}
-				data-testid="consent-dialog-preferences-row"
-				onClick={() => {
-					if (phone) {
-						pushSheet(PREFERENCES_SHEET, PREFERENCES_OPENER);
-					} else {
-						setPreferencesOpen((value) => !value);
-					}
-				}}
-			>
-				<span className={cx(noStyle, styles.navRowLabel)}>
-					{preferencesCopy.title}
-					<span className={cx(noStyle, styles.navRowMeta)}>
-						{preferencesCopy.summary} · {preferencesCopy.onCount}
-					</span>
-				</span>
-				<span
-					className={cx(noStyle, styles.chevron)}
-					data-direction={phone ? 'end' : 'down'}
-				>
-					<Chevron direction={phone ? 'end' : 'down'} />
-				</span>
-			</button>
-			{phone ? null : (
-				<div
-					ref={preferencesPanelRef}
-					className={cx(noStyle, styles.disclosure)}
-					id={preferencesPanelId}
-					data-open={preferencesOpen}
-					{...inertProps(!preferencesOpen)}
-					data-testid="consent-dialog-preferences-panel"
-				>
-					<div className={cx(noStyle, styles.disclosureInner)}>
-						<div className={cx(noStyle, styles.preferencesPanel)}>
-							{usCategories(`${prefix}-main`)}
-						</div>
-					</div>
-				</div>
-			)}
-		</>
-	);
-
-	const usBody = (
-		<>
-			<SaleRightsRow
-				idPrefix={`${prefix}-main`}
-				testIdPrefix="consent-dialog"
-				uiSource={saveSource}
-				slotKey="dialog.rightsRow"
-				noStyle={noStyle}
-				onRecorded={showCue}
-			/>
-			<RightsReceipt
-				idPrefix={`${prefix}-main`}
-				slotKey="dialog.receipt"
-				noStyle={noStyle}
-			/>
-			{preferencesRow}
-		</>
-	);
-	const euBody = (
-		<CategoryGroup
-			idPrefix={`${prefix}-main`}
-			testIdPrefix="consent-dialog"
-			vendors={phone ? 'sheet' : 'accordion'}
-			onOpenVendors={(category, openerKey) =>
-				pushSheet(`${VENDOR_SHEET_PREFIX}${category}`, openerKey)
-			}
-			noStyle={noStyle}
-			slotKey="dialog.categoryGroup"
-			vendorTableSlotKey="dialog.vendorTable"
-		/>
-	);
-
-	const euActions = (
-		<div className={cx(noStyle, styles.footerActions)}>
-			<ConsentButton
-				action="custom-consent"
-				performDefaultAction={false}
-				consentAction="reject"
-				variant="neutral"
-				mode="stroke"
-				data-action="reject"
-				data-testid="consent-dialog-reject-all"
-				onClick={() => commit('refuse')}
-			>
-				{copy.rejectAll}
-			</ConsentButton>
-			<ConsentButton
-				action="custom-consent"
-				performDefaultAction={false}
-				consentAction="accept"
-				variant="neutral"
-				mode="stroke"
-				data-action="accept"
-				data-testid="consent-dialog-accept-all"
-				onClick={() => commit('allow')}
-			>
-				{copy.acceptAll}
-			</ConsentButton>
-			<ConsentButton
-				action="custom-consent"
-				performDefaultAction={false}
-				consentAction="save"
-				isPrimary
-				slotKey="dialog.saveButton"
-				// Enabled only once what would run differs from the record (EU-03).
-				{...{ disabled: !hasChanges }}
-				data-action="save"
-				data-testid="consent-dialog-save-button"
-				onClick={() => commit('save')}
-			>
-				{copy.save}
-			</ConsentButton>
-		</div>
-	);
 	const usActions = (
 		<div className={cx(noStyle, styles.footerActions)}>
 			<DoneButton
 				cue={shownSheet ? 0 : cue}
-				label={envelope ? envelope.slots['dialog.done'] : copy.done}
-				cueLabel={envelope ? envelope.slots['dialog.saved-cue'] : copy.savedCue}
+				label={envelope.slots['dialog.done']}
+				cueLabel={envelope.slots['dialog.saved-cue']}
 				noStyle={noStyle}
 				testId="consent-dialog-done"
 				onClick={close}
@@ -1164,8 +804,6 @@ const DialogContent = ({
 		</div>
 	);
 
-	// The phone sheet on top: Preferences in the US, a category's vendors
-	// in the EU. Its ids carry their own prefix (SR-05).
 	let sheet: ReactNode = null;
 	if (shownSheet) {
 		const sheetPrefix = `${prefix}-sheet`;
@@ -1173,28 +811,11 @@ const DialogContent = ({
 		const vendorCategory = shownSheet.id.startsWith(VENDOR_SHEET_PREFIX)
 			? (shownSheet.id.slice(VENDOR_SHEET_PREFIX.length) as AllConsentNames)
 			: null;
-		const sheetFooter = (
-			<>
-				<span className={cx(noStyle, styles.footerNote)}>{copy.sheetNote}</span>
-				<div className={cx(noStyle, styles.footerActions)}>
-					<DoneButton
-						cue={eu ? 0 : cue}
-						label={copy.done}
-						cueLabel={copy.savedCue}
-						noStyle={noStyle}
-						testId="consent-dialog-sheet-done"
-						onClick={popSheet}
-					/>
-				</div>
-			</>
-		);
 		const status =
 			state.announcement && state.announcement.layer === shownSheet.id
 				? announcementText(state.announcement)
 				: '';
-		if (vendorCategory && envelope) {
-			// Contract 2: the same sheet, worded from the pack, over the
-			// envelope's rows for that category.
+		if (vendorCategory) {
 			const sheetCopy = envelope.parts.vendorSheet(envelope, vendorCategory);
 			sheet = (
 				<Layer
@@ -1243,111 +864,30 @@ const DialogContent = ({
 					/>
 				</Layer>
 			);
-		} else if (vendorCategory) {
-			const categoryTitle = resolveCategoryTitle(translations, vendorCategory);
-			const vendorCopy = resolveVendorTableCopy(translations, {
-				category: categoryTitle,
-				count: 0,
-				onCount: 0,
-				open: true,
-			});
-			sheet = (
-				<Layer
-					layerRef={sheetRef}
-					titleRef={sheetTitleRef}
-					bodyRef={sheetBodyRef}
-					idPrefix={sheetPrefix}
-					title={vendorCopy.table}
-					intro={copy.vendorSheetIntro}
-					closeLabel={vendorCopy.close}
-					onClose={popSheet}
-					footer={sheetFooter}
-					status={status}
-					nested
-					top
-					closing={closing}
-					depth={0}
-					eu={eu}
-					sheetId={shownSheet.id}
-					noStyle={noStyle}
-				>
-					<CategoryGroup
-						idPrefix={sheetPrefix}
-						testIdPrefix="consent-dialog"
-						only={vendorCategory}
-						vendors="inline"
-						noStyle={noStyle}
-						slotKey="dialog.categoryGroup"
-						vendorTableSlotKey="dialog.vendorTable"
-					/>
-				</Layer>
-			);
-		} else {
-			sheet = (
-				<Layer
-					layerRef={sheetRef}
-					titleRef={sheetTitleRef}
-					bodyRef={sheetBodyRef}
-					idPrefix={sheetPrefix}
-					title={copy.preferencesTitle}
-					intro={copy.preferencesIntro}
-					closeLabel={copy.preferencesClose}
-					onClose={popSheet}
-					footer={sheetFooter}
-					status={status}
-					nested
-					top
-					closing={closing}
-					depth={0}
-					eu={eu}
-					sheetId={shownSheet.id}
-					noStyle={noStyle}
-				>
-					{usCategories(sheetPrefix)}
-				</Layer>
-			);
 		}
 	}
 
-	// Contract 2: the envelope's settings footer; Done alone when it saves nothing.
-	let footerActions: ReactNode = eu ? euActions : usActions;
-	if (envelope && eu) {
-		footerActions = (
-			<SessionDialogActions
-				surface={envelope}
-				noStyle={noStyle}
-			/>
-		);
-	}
+	const footerActions: ReactNode = eu ? (
+		<SessionDialogActions
+			surface={envelope}
+			noStyle={noStyle}
+			uiSource={uiSource}
+		/>
+	) : (
+		usActions
+	);
 	const mainStatus =
 		state.announcement?.layer === MAIN_LAYER && state.sheets.length === 0
 			? announcementText(state.announcement)
 			: '';
-	// The GPC note replaces the intro, never both (LAY-04). Contract 2: the
-	// dialog's title, intro and close are the pack's (`dialog.*`).
-	const rightLocked =
-		envelope?.rightEntries.some(
-			({ control }) =>
-				control.disabled === true && envelope.text.noteOf(control) !== null
-		) === true;
-	const { closeLabel, intro, title } = envelope
-		? {
-				closeLabel: envelope.slots['dialog.close'],
-				// A locked right's note replaces the intro, as the GPC note does.
-				intro: !eu && rightLocked ? null : envelope.slots['dialog.intro'],
-				title: envelope.slots['dialog.title'],
-			}
-		: {
-				closeLabel: copy.close,
-				intro: !eu && gpcLocked ? null : copy.intro,
-				title: copy.title,
-			};
+	const rightLocked = envelope.rightEntries.some(
+		({ control }) =>
+			control.disabled === true && envelope.text.noteOf(control) !== null
+	);
+	const closeLabel = envelope.slots['dialog.close'];
+	const intro = !eu && rightLocked ? null : envelope.slots['dialog.intro'];
+	const title = envelope.slots['dialog.title'];
 
-	// The root is the backdrop and the dialog's surface. `dialog.root` and
-	// the `consentDialog` theme slot (`dialog.container`) both style it, and
-	// either one's `noStyle` drops the stock backdrop.
-	// `dialog.overlay`, which styled the backdrop element of earlier
-	// releases, styles it too.
 	const rootSlot = getSlotProps(components, 'dialog.root') as SlotWithNoStyle;
 	const containerSlot = getSlotProps(
 		components,
@@ -1392,9 +932,8 @@ const DialogContent = ({
 				data-animation={disableAnimation ? 'off' : undefined}
 				data-testid="consent-dialog-root"
 				{...{ [SURFACE_ROOT_ATTRIBUTE]: 'dialog' }}
-				dir={envelope ? envelope.text.dir : textDirection}
-				// Contract 2: the surface is in the session's language (§5.4).
-				lang={envelope?.text.language}
+				dir={envelope.text.dir}
+				lang={envelope.text.language}
 			>
 				<Layer
 					layerRef={mainRef}
@@ -1418,7 +957,7 @@ const DialogContent = ({
 					eu={eu}
 					noStyle={noStyle}
 				>
-					{sessionBody ?? (eu ? euBody : usBody)}
+					{sessionBody}
 				</Layer>
 				{sheet}
 			</div>
@@ -1427,23 +966,19 @@ const DialogContent = ({
 };
 
 /**
- * The Privacy Choices dialog with its own preference draft, so the EU's
- * switches stay staged until Save (EU-02) and the US's apply one by one.
+ * The Privacy Choices dialog, rendered from the policies session envelope.
  *
  * @internal
  */
 export const ConsentDialogBody = (props: ConsentDialogBodyProps) => {
 	const { noStyle, disableAnimation } = props;
-	// The stock buttons read `noStyle` from here.
 	const theme = useMemo(
 		() => ({ disableAnimation, noStyle }),
 		[disableAnimation, noStyle]
 	);
 	return (
 		<LocalThemeContext.Provider value={theme}>
-			<ConsentDraftProvider>
-				<DialogContent {...props} />
-			</ConsentDraftProvider>
+			<DialogContent {...props} />
 		</LocalThemeContext.Provider>
 	);
 };

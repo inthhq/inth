@@ -17,7 +17,6 @@
 import { benchPolicy } from '@inth/benchmarking/bench-policy';
 import {
 	ConsentBanner,
-	ConsentDialog,
 	ConsentDraftProvider,
 	InthProvider,
 	ConsentWidget,
@@ -127,7 +126,6 @@ const ReactHarnessPage = () => (
 				title="We value your privacy"
 				description="Click a button below to commit immediately, or Customize to open the preference dialog."
 			/>
-			<ConsentDialog />
 			<ConsentWidget />
 		</ConsentDraftProvider>
 	</InthProvider>

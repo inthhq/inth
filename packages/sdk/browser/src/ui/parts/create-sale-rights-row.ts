@@ -8,21 +8,16 @@
  * @internal
  */
 
-import {
-	resolvePrivacyChoicesCopy,
-	resolveSaleAnnouncement,
-	resolveSaleRight,
-	resolveSaleRightCopy,
-} from '@inth/sdk-core';
-import type {
-	RightOption,
-	SaleAnnouncementOutcome,
-	SaveUISource,
-} from '@inth/sdk-core';
+import type { RightOption } from '@inth/sdk-core';
 import {
 	revealInScrollBody,
 	scheduleReveal,
 } from '@inth/sdk-ui/primitives/surface';
+import { rightsRowTestIds } from '@inth/sdk-ui/utils/surface-parts';
+import type {
+	RightsRowSurface,
+	RightsRowTestIds,
+} from '@inth/sdk-ui/utils/surface-parts';
 
 import { classes as styles } from '../../generated/ui/dialog';
 import { classes as expandStyles } from '../../generated/ui/expand';
@@ -31,39 +26,11 @@ import { checkIcon } from './check-icon';
 import { consentButton } from './consent-button';
 import { cx, el } from './el';
 import type { PartProps, PartRef } from './el';
-import {
-	confirmSaleRightThen,
-	getOptOutReceiptData,
-	pressSaleRight,
-} from './engine';
 import { activeElementOf } from './focus-first-in';
-import { rightsBundleOf } from './part-env.model';
-import type { PartEnv } from './part-env.model';
 import type { ViewEnv } from './view-env.model';
 
-/** Surfaces that render the rights row, by their test-id prefix. */
-export type RightsRowSurface = 'consent-banner' | 'consent-dialog';
-
-/** What {@link createSaleRightsRow} renders each time. */
-export interface SaleRightsRowProps {
-	/** Prefix for the row's element ids, one per layer (SR-05). */
-	idPrefix: string;
-	testIdPrefix: RightsRowSurface;
-	/** The site's name for `{business}`. */
-	business?: string;
-	uiSource?: SaveUISource;
-	slotKey?: BrowserSlotKey;
-	/** Called after the row recorded a choice, for the dialog's "Saved" cue. */
-	onRecorded?: () => void;
-}
-
-/** One mounted rights row: render, then run its effects. */
-export interface SaleRightsRow {
-	render: (env: PartEnv, props: SaleRightsRowProps) => HTMLElement | null;
-	/** Focus and reveal after the render is mounted. */
-	after: (env: PartEnv) => void;
-	dispose: () => void;
-}
+export { rightsRowTestIds };
+export type { RightsRowSurface, RightsRowTestIds };
 
 const OPTIONS: readonly RightOption[] = ['protect', 'allow'];
 
@@ -73,29 +40,6 @@ export interface RightsRowText {
 	lang?: string;
 	dir?: string;
 }
-
-/** The row's test ids: the contract-1 sale row's, or one right's under contract 2. */
-export interface RightsRowTestIds {
-	row: string;
-	protect: string;
-	allow: string;
-	confirm: string;
-	confirmAllow: string;
-	confirmCancel: string;
-}
-
-/** The test ids of the row for `right` on `surface` (`sale` for contract 1's sale row). */
-export const rightsRowTestIds = (
-	surface: RightsRowSurface,
-	right: string
-): RightsRowTestIds => ({
-	allow: `${surface}-right-option-${right}-allow`,
-	confirm: `${surface}-confirm`,
-	confirmAllow: `${surface}-confirm-allow`,
-	confirmCancel: `${surface}-confirm-cancel`,
-	protect: `${surface}-right-option-${right}-protect`,
-	row: `${surface}-rights-row-${right}`,
-});
 
 /** What {@link createRightsRowView} renders each time. */
 export interface RightsRowViewProps {
@@ -380,103 +324,6 @@ export const createRightsRowView =
 			dispose() {
 				cancelReveal?.();
 			},
-			render,
-		};
-	};
-
-/**
- * The sale row (LAW-01, RIGHT-01..06, GPC-03, GPC-04). Refusing applies in
- * one press; allowing a refusal, or any grant under opt-in, opens the
- * confirmation in place and records nothing until the visitor confirms
- * (LAW-02). Pressing Allow again while it is open nudges (RIGHT-04).
- * Renders nothing when the policy has no category that decides sale.
- */
-export const createSaleRightsRow =
-	function createSaleRightsRow(): SaleRightsRow {
-		const view = createRightsRowView();
-
-		const render = function render(
-			env: PartEnv,
-			props: SaleRightsRowProps
-		): HTMLElement | null {
-			const { kernel, snapshot, t, session, state } = env;
-			const right = resolveSaleRight(snapshot);
-			if (!right.available || right.category === null) {
-				return null;
-			}
-			const open = state.confirmation?.right === 'sale';
-			const nudges = open ? (state.confirmation?.nudges ?? 0) : 0;
-			const { model } = snapshot.evaluationPolicy;
-			const bundle = rightsBundleOf(snapshot, getOptOutReceiptData(kernel));
-			const copy = resolveSaleRightCopy(t, {
-				bundle,
-				business: props.business,
-				locked: right.locked,
-				model,
-				selected: right.selected,
-				source: right.source,
-			});
-			const { nudge } = resolvePrivacyChoicesCopy(t);
-			/** Say what was recorded, ending in "Saved." (LAW-04). */
-			const recorded = (outcome: SaleAnnouncementOutcome) => {
-				session.announce(
-					resolveSaleAnnouncement(t, { bundle, model, outcome })
-				);
-				props.onRecorded?.();
-			};
-			const press = (option: RightOption) => {
-				const { outcome } = pressSaleRight(kernel, option, {
-					uiSource: props.uiSource,
-				});
-				if (outcome === 'nudge') {
-					session.announce(nudge);
-				} else if (outcome === 'apply-protect') {
-					recorded('protect');
-				} else if (outcome === 'apply-allow') {
-					recorded('allow');
-				} else if (outcome === 'record-default') {
-					recorded('recorded');
-				}
-			};
-			return view.render(env, {
-				allowLabel: copy.allow,
-				confirm: {
-					allow: copy.confirmAllow,
-					cancel: copy.confirmCancel,
-					description: copy.confirmDescription,
-					nudges,
-					onAllow: () => {
-						confirmSaleRightThen(
-							kernel,
-							{ translations: t, uiSource: props.uiSource },
-							() => recorded('allow')
-						);
-					},
-					onCancel: () => session.closeConfirmation(),
-					open,
-					title: copy.confirmTitle,
-				},
-				description: { text: copy.description },
-				groupLabel: copy.groupLabel,
-				idKey: 'sale',
-				idPrefix: props.idPrefix,
-				locked: right.locked,
-				onPress: press,
-				protectLabel: copy.protect,
-				selected: right.selected,
-				slotKey: props.slotKey,
-				testIds: rightsRowTestIds(props.testIdPrefix, 'sale'),
-				title: { text: copy.title },
-			});
-		};
-
-		return {
-			after(env) {
-				const { session } = env;
-				const { token } = session.getState();
-				view.after({ isCurrent: () => session.isCurrent(token) });
-			},
-			dispose: view.dispose,
 			render,
 		};
 	};

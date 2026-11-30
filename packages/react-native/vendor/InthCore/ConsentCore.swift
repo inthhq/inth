@@ -113,6 +113,32 @@ public struct CoreConfig: @unchecked Sendable {
     /// Makes each save's idempotency key: a UUIDv7 from the same generator as the
     /// subject id. Internal API, so a fixture can pin the key it expects.
     @_spi(InthInternal) public let makeIdempotencyKey: @Sendable () -> String
+    /// Schema-3 policies session transport. When set, `ConsentCore` runs on `ConsentSession`.
+    @_spi(InthInternal) public let sessionTransport: (any SessionTransport)?
+    /// Property identifier sent on schema-3 state and command payloads.
+    public let property: String?
+    /// Optional test-context header value (also isolates storage keys when non-nil).
+    public let testContext: String?
+    /// Initial visitor age input for `/v1/consent/init`.
+    public let initialAge: Policy.AgeInput
+    /// Initial preferred wording language for `/v1/consent/init`.
+    public let initialLanguage: String?
+    /// Whether to hydrate the cached `/v1/consent/init` view synchronously on cold launch.
+    public let hydrateCachedInit: Bool
+    /// Optional pre-loaded Global Vendor List for policies session IAB TCF mode.
+    public let gvl: GlobalVendorList?
+    /// Optional pre-loaded Google Additional Consent providers for policies session IAB TCF mode.
+    public let adTechProviders: [AdTechProvider]?
+    /// Optional non-IAB custom vendors for policies session IAB TCF mode.
+    public let customVendors: [IABCustomVendor]
+    /// Called once when the backend answers HTTP 401 (`identity_token_invalid`) on
+    /// `/v1/consent/state` or `/v1/consent/commands`. Return a fresh token to retry
+    /// once, or `nil` to drop signed-in state and keep device scope.
+    public let onIdentityTokenExpired: (@Sendable () async throws -> String?)?
+    /// Optional A/B experiment on consent UI look (`theme` tokens and action styles).
+    public let experiment: SessionExperiment?
+    /// Optional identity token known at launch so the policies session starts signed in.
+    public let identityToken: String?
 
     /// Internal API for tests and first-party fixtures. Apps install through
     /// `InthApple.install(InthAppleConfiguration(backendURL:))`.
@@ -135,7 +161,19 @@ public struct CoreConfig: @unchecked Sendable {
         flushPendingOnBootstrap: Bool = true,
         storageBus: (any TcStorageBusWriting)? = nil,
         gpp: GPPOptions? = nil,
-        makeIdempotencyKey: (@Sendable () -> String)? = nil
+        makeIdempotencyKey: (@Sendable () -> String)? = nil,
+        sessionTransport: (any SessionTransport)? = nil,
+        property: String? = nil,
+        testContext: String? = nil,
+        initialAge: Policy.AgeInput = .unknown,
+        initialLanguage: String? = nil,
+        hydrateCachedInit: Bool = true,
+        gvl: GlobalVendorList? = nil,
+        adTechProviders: [AdTechProvider]? = nil,
+        customVendors: [IABCustomVendor] = [],
+        onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
+        experiment: SessionExperiment? = nil,
+        identityToken: String? = nil
     ) {
         self.store = store
         precondition(
@@ -159,6 +197,18 @@ public struct CoreConfig: @unchecked Sendable {
         self.storageBus = storageBus
         self.gpp = gpp
         self.makeIdempotencyKey = makeIdempotencyKey ?? { SubjectId.generate() }
+        self.sessionTransport = sessionTransport
+        self.property = property
+        self.testContext = testContext
+        self.initialAge = initialAge
+        self.initialLanguage = initialLanguage
+        self.hydrateCachedInit = hydrateCachedInit
+        self.gvl = gvl
+        self.adTechProviders = adTechProviders
+        self.customVendors = customVendors
+        self.onIdentityTokenExpired = onIdentityTokenExpired
+        self.experiment = experiment
+        self.identityToken = identityToken
     }
 }
 
@@ -178,10 +228,10 @@ public struct CoreConfig: @unchecked Sendable {
 public final class ConsentCore: @unchecked Sendable {
     // MARK: - Mutable state, guarded by `lock`
 
-    private let lock = Lock()
+    let lock = Lock()
     private let mutationGate = MutationGate()
     private var needsGrantCleanup = false
-    private var currentSnapshot = ConsentSnapshot.coldStart {
+    var currentSnapshot = ConsentSnapshot.coldStart {
         // Every installed state passes here, in order and under `lock`, so this is where the
         // owed prompt is named. Assigning inside `didSet` does not run it again.
         didSet {
@@ -189,8 +239,22 @@ public final class ConsentCore: @unchecked Sendable {
             if currentSnapshot.promptOwedSince != since { currentSnapshot.promptOwedSince = since }
         }
     }
-    private var bootstrapped = false
-    private var config: CoreConfig?
+    var bootstrapped = false
+    var config: CoreConfig?
+    var activeSession: ConsentSession?
+    var sessionUnsubscribe: (@Sendable () -> Void)?
+    var sessionDiagnosticError: CoreErrorInfo?
+    var sessionIabAdapter: SessionTCFAdapter?
+    var sessionIabConfig: IABConfiguration?
+    var sessionBaseGvl: GlobalVendorList?
+    var sessionGvl: GlobalVendorList?
+    var sessionGvlFromCache = true
+    var sessionGvlLoadingKey: String?
+    var sessionAdTechProvidersList: AdditionalConsentList?
+    var sessionCustomVendors: [IABCustomVendor] = []
+    var sessionCommittedIAB: IABCommittedConsent?
+    var sessionPendingCommittedIAB: IABCommittedConsent?
+    var sessionIabLastRestoreKey: String?
     private var queue: PendingSaveQueue?
     private var identity: SubjectIdentity?
     /// Ids this subject had before a response named its canonical id. A queued body or
@@ -216,6 +280,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// The last native decision. The bridge does not receive the full draft.
     public func iabConsent() -> IABCommittedConsent? {
         lock.withLock {
+            if let session = activeSession {
+                return sessionIABConsentLocked(session)
+            }
             guard listIsUsableLocked(), let saved = committedIAB,
                 saved.adTechProvidersID == nil || currentAdditionalConsentListLocked() != nil, let resolved = resolvedPolicy, resolved.policy.model == .iab,
                 !currentSnapshot.policyPending,
@@ -228,6 +295,9 @@ public final class ConsentCore: @unchecked Sendable {
     public func isIABAllowed(vendorId: Int, purposeId: Int, basis: IABLegalBasis) -> Bool {
         // Read authority and its disclosure under the same lock as the commit.
         lock.withLock {
+            if let session = activeSession {
+                return sessionIsIABAllowedLocked(session, vendorId: vendorId, purposeId: purposeId, basis: basis)
+            }
             guard listIsUsableLocked(), let saved = committedIAB,
                 saved.adTechProvidersID == nil || currentAdditionalConsentListLocked() != nil, let gvl = currentSnapshot.iab?.gvl,
                 let resolved = resolvedPolicy, !currentSnapshot.policyPending,
@@ -249,6 +319,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// List state and disclosure versions without a full-GVL bridge payload.
     public func iabStatus() -> IABLifecycleStatus {
         lock.withLock {
+            if let session = activeSession {
+                return sessionIABStatusLocked(session)
+            }
             let gvl = currentSnapshot.iab?.gvl
             let availability: IABListAvailability = config?.iab == nil ? .unavailable
                 : gvl == nil ? .missing : !listIsUsableLocked() ? .stale
@@ -307,15 +380,34 @@ public final class ConsentCore: @unchecked Sendable {
 
     /// Last readable provider disclosures, including stale copy. Check additionalConsentStatus
     /// before offering a new grant. Reading does not renew list authority.
-    public func adTechProviderDisclosures() -> [AdTechProvider]? { lock.withLock { additionalConsentList?.providers } }
+    public func adTechProviderDisclosures() -> [AdTechProvider]? {
+        lock.withLock {
+            if activeSession != nil {
+                return sessionIabAdapter != nil ? sessionAdTechProvidersList?.providers : nil
+            }
+            return additionalConsentList?.providers
+        }
+    }
 
     /// Read ATP disclosures once when opening native preferences, without a JS fetch.
     public func adTechProviders() -> [AdTechProvider]? {
-        lock.withLock { currentAdditionalConsentListLocked()?.providers }
+        lock.withLock {
+            if activeSession != nil {
+                return sessionIabAdapter != nil ? sessionAdTechProvidersList?.providers : nil
+            }
+            return currentAdditionalConsentListLocked()?.providers
+        }
     }
 
     /// The custom (non-IAB) vendors `/init` served, in the order served. Empty when none.
-    public func iabCustomVendors() -> [IABCustomVendor] { lock.withLock { customVendors } }
+    public func iabCustomVendors() -> [IABCustomVendor] {
+        lock.withLock {
+            if activeSession != nil {
+                return sessionIabAdapter != nil ? sessionCustomVendors : []
+            }
+            return customVendors
+        }
+    }
 
     /// Check committed custom vendor consent without a JS runtime. ATT remains a separate gate.
     public func isCustomVendorAllowed(_ id: String) -> Bool {
@@ -343,6 +435,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// Distinguish an unavailable ATP list from a deliberately empty configured list.
     public func additionalConsentStatus() -> IABListAvailability {
         lock.withLock {
+            if activeSession != nil {
+                return sessionAdditionalConsentStatusLocked()
+            }
             guard config?.iab != nil else { return .unavailable }
             guard additionalConsentList != nil else { return .missing }
             guard currentAdditionalConsentListLocked() != nil else { return .stale }
@@ -353,6 +448,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// Open a draft on the current disclosed list. Retry after a missing or stale list.
     public func openIABDraft() -> IABDraft? {
         lock.withLock {
+            if let session = activeSession {
+                return sessionOpenIABDraftLocked(session)
+            }
             guard iabDraftOpenableLocked() else { return nil }
             return IABDraft(revision: currentSnapshot.revision, choices: committedIAB?.choices ?? IABChoices())
         }
@@ -362,7 +460,12 @@ public final class ConsentCore: @unchecked Sendable {
     /// shows the served list as it is discloses the wrong legal bases while any are set; the core's
     /// own projection is in ``iabPresentation()``.
     public var iabPublisherRestrictions: [IABPublisherRestriction] {
-        lock.withLock { config?.iab?.publisherRestrictions ?? [] }
+        lock.withLock {
+            if activeSession != nil {
+                return sessionIabAdapter != nil ? (sessionIabConfig?.publisherRestrictions ?? []) : []
+            }
+            return config?.iab?.publisherRestrictions ?? []
+        }
     }
 
     /// What Accept all saves on the current disclosed list: every live partner's bases under the
@@ -370,6 +473,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// for ``CommitIntent/all``. `nil` whenever ``openIABDraft()`` is.
     public func iabAcceptAllChoices() -> IABChoices? {
         lock.withLock {
+            if let session = activeSession {
+                return sessionIABAcceptAllChoicesLocked(session)
+            }
             guard iabDraftOpenableLocked(), let configuration = config?.iab, let gvl = currentSnapshot.iab?.gvl else { return nil }
             return IABAuthority.accepting(
                 gvl, configuration: configuration,
@@ -389,6 +495,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// Capture retained disclosure and a draft atomically. Check `canEdit` before offering grants.
     public func iabPresentation() -> IABPresentation? {
         lock.withLock {
+            if let session = activeSession {
+                return sessionIABPresentationLocked(session)
+            }
             guard let configuration = config?.iab, resolvedPolicy?.policy.model == .iab,
                   let list = currentSnapshot.iab?.gvl else { return nil }
             let canEdit = !currentSnapshot.policyPending && listIsUsableLocked()
@@ -412,8 +521,8 @@ public final class ConsentCore: @unchecked Sendable {
         save(.iab(draft.choices, categories: categories), expectedRevision: draft.revision)
     }
 
-    private var user: KernelUser?
-    private var overrides = ConsentOverrides.default()
+    var user: KernelUser?
+    var overrides = ConsentOverrides.default()
     /// The overrides the host configured, as opposed to the ones the snapshot carries.
     ///
     /// They stop being the same value the moment an init lands: ``applyInit(_:)`` folds the
@@ -422,14 +531,14 @@ public final class ConsentCore: @unchecked Sendable {
     /// and the host's own pin only survives on its own here. ``reset()`` needs the
     /// distinction: a wipe deletes the policy resolution, and a location that came out of
     /// it goes with it, while a country pinned for QA has to stay.
-    private var configuredOverrides = ConsentOverrides.default()
+    var configuredOverrides = ConsentOverrides.default()
     private var detectedGPC = false
     /// Highest revision already written to the store, so a slow write of an older
     /// envelope cannot land on top of a newer one.
-    private var persistedRevision = 0
+    var persistedRevision = 0
     /// Whether the last ``hydrate()`` found an envelope on disk. Backs
     /// ``hasStoredSnapshot``, which a binding layer reports in its handshake.
-    private var restoredFromStore = false
+    var restoredFromStore = false
     private var inFlightWork = 0
     private var idleWaiters: [CheckedContinuation<Void, Never>] = []
     /// Whether a delivery pass currently holds this core, and whether another has
@@ -442,8 +551,8 @@ public final class ConsentCore: @unchecked Sendable {
 
     // MARK: - Collaborators
 
-    private let events = EventHub()
-    private let observers = ObserverSet()
+    let events = EventHub()
+    let observers = ObserverSet()
 
     public init() {}
 
@@ -482,6 +591,11 @@ public final class ConsentCore: @unchecked Sendable {
         // A second call is a no-op, not an error: re-adopting a store mid-session
         // would silently orphan the subject id.
         guard adopted else { return }
+
+        if config.sessionTransport != nil {
+            bootstrapSession(config)
+            return
+        }
 
         hydrate(mutation: mutation)
         if let selection = config.bundledPolicy?.resolve(overrides: config.overrides, now: config.now()),
@@ -615,6 +729,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// only while the committed consent still authorizes vendors, which is the same
     /// condition under which the readable view keeps its IAB permissions.
     private func publishedSnapshotLocked() -> ConsentSnapshot {
+        if activeSession != nil {
+            return currentSnapshot
+        }
         let readable = readableSnapshotLocked()
         let gppString = GPPResolver.resolve(
             readable,
@@ -845,6 +962,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// `concurrent-change`, and changes nothing.
     @discardableResult
     public func save(_ intent: CommitIntent, expectedRevision: Int? = nil) -> CommitResult {
+        if lock.withLock({ activeSession }) != nil {
+            return saveOnSession(intent, expectedRevision: expectedRevision)
+        }
         // Captured first: a save that took 40 ms to build a body must still report
         // the instant the subject acted.
         let wallActionAt = (lock.withLock { config }?.now ?? Self.wallClock)()
@@ -1297,6 +1417,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// - Returns: True only after durable local storage accepts the acknowledgement.
     @discardableResult
     public func dismissNotice() -> Bool {
+        if let session = lock.withLock({ activeSession }) {
+            return dismissNoticeOnSession(session)
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         let at = (lock.withLock { config }?.now ?? Self.wallClock)()
@@ -1339,6 +1462,13 @@ public final class ConsentCore: @unchecked Sendable {
     /// Re-run init. The contract's refresh, called on foreground or after a reachability
     /// change, and it is also what re-resolves policy after an override change.
     public func refresh() {
+        if let session = lock.withLock({ activeSession }) {
+            scheduleSessionWork { [weak self] in
+                await session.refresh()
+                self?.handleSessionDidChange(emitRefreshEvent: true)
+            }
+            return
+        }
         scheduleInit(attempt: 1)
     }
 
@@ -1348,6 +1478,14 @@ public final class ConsentCore: @unchecked Sendable {
     /// pass to finish its requested replay before starting init. An unreachable replay
     /// still permits the refresh to try fetching policy and disclosure.
     public func replayThenRefresh() {
+        if let session = lock.withLock({ activeSession }) {
+            scheduleSessionWork { [weak self] in
+                await session.flush()
+                await session.refresh()
+                self?.handleSessionDidChange(emitRefreshEvent: true)
+            }
+            return
+        }
         schedule {
             await self.requestDeliveryPass(ownSend: nil)
             await self.runInit(attempt: 1)
@@ -1365,6 +1503,10 @@ public final class ConsentCore: @unchecked Sendable {
     /// identity; the host calls `identify` again with a fresh token. Under `dryRun`
     /// nothing is sent.
     public func identify(_ user: KernelUser, identityToken: String? = nil) {
+        if let session = lock.withLock({ activeSession }) {
+            identifyOnSession(session, user: user, identityToken: identityToken)
+            return
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         let transition = transitionIAB(user: user, reset: false)
@@ -1463,6 +1605,10 @@ public final class ConsentCore: @unchecked Sendable {
     /// subject's decisions belong to the device's subject, not to the account that
     /// happened to be signed in when they were made.
     public func logout() {
+        if let session = lock.withLock({ activeSession }) {
+            logoutOnSession(session)
+            return
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         if let changed = transitionIAB(user: nil, reset: false) {
@@ -1493,6 +1639,10 @@ public final class ConsentCore: @unchecked Sendable {
     /// local re-evaluation happens immediately so a caller sees the override on the
     /// next read; the re-resolve refines it.
     public func setOverrides(_ overrides: ConsentOverrides) {
+        if let session = lock.withLock({ activeSession }) {
+            setOverridesOnSession(session, overrides: overrides)
+            return
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         let changed = lock.withLock { () -> Bool in
@@ -1517,6 +1667,13 @@ public final class ConsentCore: @unchecked Sendable {
     /// an entry waiting on the running pass is still owed, still counted by
     /// ``pendingSaveCount()``, and still announced by exactly one delivered event.
     public func flushPending() {
+        if let session = lock.withLock({ activeSession }) {
+            scheduleSessionWork { [weak self] in
+                await session.flush()
+                self?.handleSessionDidChange()
+            }
+            return
+        }
         schedule { await self.requestDeliveryPass(ownSend: nil) }
     }
 
@@ -1556,6 +1713,10 @@ public final class ConsentCore: @unchecked Sendable {
     /// queued grants are dropped. Nothing here waits for it. Frozen withdrawals remain
     /// owed under their original owner; reset creates no new consent decision.
     public func reset() {
+        if let session = lock.withLock({ activeSession }) {
+            resetOnSession(session)
+            return
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         if let changed = transitionIAB(user: lock.withLock { user }, reset: true) {
@@ -1643,7 +1804,10 @@ public final class ConsentCore: @unchecked Sendable {
 
     /// Everything waiting to reach the backend.
     public func pendingSaveCount() -> Int {
-        lock.withLock { queue }.map { $0.count() } ?? 0
+        if let session = lock.withLock({ activeSession }) {
+            return session.currentOutbox.open().count
+        }
+        return lock.withLock { queue }.map { $0.count() } ?? 0
     }
 
     /// The queued bodies, oldest action first. A replay must resend these bytes
@@ -1666,6 +1830,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// morning just because the network is not available yet.
     @discardableResult
     public func hydrate() -> ConsentSnapshot {
+        if lock.withLock({ activeSession }) != nil {
+            return snapshot()
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         return hydrate(mutation: mutation)
@@ -1813,6 +1980,10 @@ public final class ConsentCore: @unchecked Sendable {
     /// Repair vendor storage from current native authority and its validity clock.
     /// Never restore a raw stored grant or treat the vendor mirror as consent.
     public func rebuildTcStorageBus() {
+        if let session = lock.withLock({ activeSession }) {
+            rebuildSessionTcStorageBus(session)
+            return
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         writeTcStorageBus()
@@ -2276,6 +2447,10 @@ public final class ConsentCore: @unchecked Sendable {
     }
 
     // MARK: - Async work
+
+    func scheduleSessionWork(_ work: @escaping @Sendable () async -> Void) {
+        schedule(work)
+    }
 
     private func schedule(_ work: @escaping @Sendable () async -> Void) {
         beginWork()

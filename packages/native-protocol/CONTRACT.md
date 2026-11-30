@@ -2734,7 +2734,7 @@ Contract 2
 Policy packs v2 (impl/sdk.md §4.7) is opt-in through
 `createNativeConsentSession` in `@inth/react-native/session`. Under it the
 consent session from `@inth/sdk/session` runs in JavaScript (Hermes) with the
-`@inth/policy-packs` engine: it reads `/v1/consent/init?sem=2.0`, sends every
+`@inth/policy-packs` engine: it reads `/v1/consent/init`, sends every
 act to `/v1/consent/commands`, and keeps record v4 and the outbox in an app
 store. Contract 1 stays the default, and the native core keeps running beside
 the session for everything else (tracking, WebView, IAB).

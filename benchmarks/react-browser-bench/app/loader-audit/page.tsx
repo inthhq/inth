@@ -5,7 +5,7 @@ const Page = async ({
 }: {
 	searchParams: Promise<{ variant?: string }>;
 }) => {
-	const { variant = 'compound' } = await searchParams;
+	const { variant = 'widget' } = await searchParams;
 	return <LoaderAudit variant={variant} />;
 };
 export default Page;

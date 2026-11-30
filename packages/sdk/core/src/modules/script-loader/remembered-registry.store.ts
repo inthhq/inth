@@ -55,15 +55,18 @@ export const isUnreadableInitFailure = (
 export const createRegistryRememberer = (
 	memory: RegistryMemory
 ): ((snapshot: {
+	readonly contract?: number;
 	readonly explicitChoice: unknown;
 	readonly policyPending: boolean;
 	readonly resolution?: { readonly reason?: string; readonly status: string };
 	readonly scriptRegistry: unknown;
+	readonly session?: { readonly status?: string } | null;
 }) => void) => {
 	let remembered: unknown = Symbol('nothing remembered yet');
 	return (snapshot) => {
 		if (
 			snapshot.policyPending ||
+			(snapshot.contract === 2 && snapshot.session?.status !== 'ready') ||
 			(snapshot.scriptRegistry === null &&
 				isUnreadableInitFailure(snapshot.resolution)) ||
 			snapshot.scriptRegistry === remembered ||

@@ -6,7 +6,6 @@
 	import type { Model } from '@inth/sdk/engine';
 	import { resolveIABBannerCopy } from '@inth/sdk/iab/headless';
 	import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-	import { saveIABConsentSurface } from '@inth/sdk/surface-actions';
 	import { resolveIABCopy } from '@inth/sdk/surface-state';
 	import buttonStyles from '@inth/sdk/ui/styles/components/button';
 	import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
@@ -28,6 +27,7 @@
 	import Overlay from '../overlay.svelte';
 	import SurfaceStyles from '../surface-styles.svelte';
 	import { IAB_FIRST_PAINT_SHEETS } from './iab-first-paint-sheets';
+	import { saveSessionIABSurface } from './save-session-iab';
 
 	let {
 		noStyle: localNoStyle,
@@ -77,14 +77,24 @@
 	const iabState = $derived(consent.state.iab);
 
 	const iabT = $derived(resolveIABCopy(consent.state.copy));
-	const textDirection = $derived(
-		getTextDirection(consent.state.translations?.language)
+	const activeLanguage = $derived(
+		(consent.snapshot.wording as { readonly language?: string } | null)
+			?.language ??
+			consent.snapshot.overrides?.language ??
+			consent.state.translations?.language
 	);
+	const textDirection = $derived(getTextDirection(activeLanguage));
 
+	const iabMatches = $derived(
+		consent.state.model === 'iab' &&
+			(consent.snapshot.firstLayer === 'choice' ||
+				consent.state.activeUI === 'banner') &&
+			models.includes('iab')
+	);
 	const shouldShowBanner = $derived(
 		consent.state.hasConsentUi &&
 			consent.state.activeUI === 'banner' &&
-			models.includes(consent.state.model) &&
+			iabMatches &&
 			iabState?.config.enabled === true
 	);
 
@@ -105,7 +115,9 @@
 			return;
 		}
 		const state = iabState;
-		await saveIABConsentSurface(consent.kernel, () => state.save());
+		await saveSessionIABSurface(consent.kernel, consent.runtime.iab, () =>
+			state.save()
+		);
 	};
 
 	const handleAcceptAll = function handleAcceptAll() {

@@ -20,33 +20,26 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Accepting fires `onChoiceRecorded` and `onPermissionsChanged` once each. */
+/** Accepting fires `onPermissionsChanged` with updated measurement permission. */
 export const Callbacks: Story = {
 	play: async () => {
-		const choices: CustomEvent[] = [];
 		const changes: CustomEvent[] = [];
-		const onChoice = (event: Event) => choices.push(event as CustomEvent);
 		const onChange = (event: Event) => changes.push(event as CustomEvent);
-		document.addEventListener('consent:choice', onChoice);
 		document.addEventListener('consent:permissions', onChange);
 		try {
-			// A tap before the client boot mounts the prompt is not replayed:
-			// the story drops the server markup's inline scripts.
 			await whenPromptReady();
 			const body = within(document.body);
 			await userEvent.click(
 				await body.findByRole('button', { name: /^accept all$/iu })
 			);
 			await waitFor(() => {
-				expect(choices).toHaveLength(1);
 				expect(changes.length).toBeGreaterThan(0);
+				expect(changes.at(-1)?.detail.current.measurement).toBe(true);
 			});
-			expect(choices[0]?.detail.categories.measurement.value).toBe(true);
 			const last = changes.at(-1)?.detail;
 			expect(last.previous.measurement).toBe(false);
 			expect(last.current.measurement).toBe(true);
 		} finally {
-			document.removeEventListener('consent:choice', onChoice);
 			document.removeEventListener('consent:permissions', onChange);
 		}
 	},

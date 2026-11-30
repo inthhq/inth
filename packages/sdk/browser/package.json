@@ -53,12 +53,7 @@
 	"sideEffects": [
 		"./dist/inth.js",
 		"./dist/inth.hosted.js",
-		"./dist/inth.records.js",
-		"./dist/inth.choices.js",
-		"./dist/inth.choices-dialog.js",
 		"./dist/inth.manifests.js",
-		"./dist/inth.local.js",
-		"./dist/inth.offline.js",
 		"./dist/inth.iab.js",
 		"./dist/inth.headless.js",
 		"./dist/inth.devtools.js",
@@ -104,9 +99,6 @@
 		"./styles.css": "./dist/inth.css",
 		"./inth.js": "./dist/inth.js",
 		"./inth.hosted.js": "./dist/inth.hosted.js",
-		"./inth.records.js": "./dist/inth.records.js",
-		"./inth.choices.js": "./dist/inth.choices.js",
-		"./inth.choices-dialog.js": "./dist/inth.choices-dialog.js",
 		"./inth.manifests.js": "./dist/inth.manifests.js",
 		"./inth.testing.js": "./dist/inth.testing.js",
 		"./inth.headless.js": "./dist/inth.headless.js",
@@ -124,15 +116,10 @@
 			"types": "./dist-types/postcss-tailwind3.d.ts",
 			"import": "./dist/postcss-tailwind3.js",
 			"default": "./dist/postcss-tailwind3.js"
-		},
-		"./prefetch": {
-			"types": "./dist-types/prefetch.d.ts",
-			"import": "./dist/prefetch.js",
-			"default": "./dist/prefetch.js"
 		}
 	},
 	"scripts": {
-		"build": "pnpm run prebuild && rslib build && bun scripts/copy-styles.ts && node ../../../scripts/normalize-dist-types.mjs",
+		"build": "pnpm run prebuild && rslib build && bun scripts/copy-styles.ts && node ../../../scripts/normalize-dist-types.mjs && vpx scripts/verify-dist-chunks.ts dist",
 		"check-types": "pnpm run prebuild && tsrs --noEmit",
 		"dev": "sh -c 'pnpm run prebuild && rslib build --no-dts --no-clean && rslib build --watch --no-dts --no-clean'",
 		"fmt": "vp fmt -c ../../../oxfmt.sdk.config.ts .",

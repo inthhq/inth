@@ -1,27 +1,16 @@
 /**
  * Every selector hook uses `useSyncExternalStore` to subscribe to the
- * kernel. Hydration reads the immutable server snapshot. After hydration,
- * consumers read live state, including browser-only privacy signals.
- *
- * The selectors follow the "useSyncExternalStore with selector" pattern:
- * subscribe to all kernel changes, but narrow the returned value to the
- * slice we care about. React only schedules a re-render if the slice
- * `Object.is`-differs. A child reading `useConsent('marketing')` does
- * not re-render when `useConsent('measurement')` flips elsewhere.
- *
- * Action hooks return stable references (the kernel's own methods).
- * Consumers do not need `useCallback`. Under React Compiler this is
- * safe because actions don't produce values — they cause state changes
- * observed through the selector hooks, whose subscription model handles
- * invalidation correctly.
+ * policies session kernel (and `IABContext` for IAB TCF selectors).
+ * Hydration reads the server snapshot (seeded from server first paint when
+ * provided). After hydration, consumers read live session state.
  */
 
 import type {
 	AllConsentNames,
 	ConsentKernel,
-	ExperimentAssignment,
 	ConsentSnapshot,
 	ConsentState,
+	ExperimentAssignment,
 	KernelActiveUI,
 	KernelBranding,
 	KernelIABState,
@@ -30,21 +19,77 @@ import type {
 	KernelTranslations,
 	KernelUser,
 	LocationResponse,
-	PolicyScopeMode,
-	ResolvedVendor,
-	VendorChoice,
 } from '@inth/sdk/engine';
+import { isSessionIABPolicy, resolveSessionLocation } from '@inth/sdk/session';
+import { showConsentSurface } from '@inth/sdk/surface-actions';
 import {
-	hasConsentPreferences,
-	hasConsentUI,
-	showConsentSurface,
-} from '@inth/sdk/surface-actions';
-import { useCallback, useContext, useSyncExternalStore } from 'react';
+	useCallback,
+	useContext,
+	useMemo,
+	useRef,
+	useSyncExternalStore,
+} from 'react';
 
 import { ProviderServicesContext } from './context';
+import { IABContext } from './context/iab-context';
+import { useSessionSurface } from './context/session-surface-context';
 import { useKernel } from './use-kernel';
 import { useKernelSelector } from './use-kernel-selector';
 import { useServerSnapshot } from './use-server-snapshot';
+
+const EMPTY_CATEGORIES: readonly AllConsentNames[] = Object.freeze([]);
+const ALL_PURPOSES = new Set<string>([
+	'necessary',
+	'functionality',
+	'experience',
+	'measurement',
+	'marketing',
+]);
+
+const getServerIAB = (): Readonly<KernelIABState> | null => null;
+
+const useSessionIABState = (): Readonly<KernelIABState> | null => {
+	const kernel = useKernel();
+	const iabContext = useContext(IABContext);
+	const handle = iabContext?.handle ?? null;
+	const subscribe = useCallback(
+		(listener: () => void) => {
+			const unsubHandle = handle?.subscribe?.(listener);
+			const unsubKernel = kernel.subscribe(listener);
+			return () => {
+				unsubHandle?.();
+				unsubKernel();
+			};
+		},
+		[handle, kernel]
+	);
+	const cachedRef = useRef<Readonly<KernelIABState> | null>(null);
+	const getSnapshot = useCallback((): Readonly<KernelIABState> | null => {
+		const next = handle?.getState?.() ?? null;
+		const prev = cachedRef.current;
+		if (
+			prev &&
+			next &&
+			prev.enabled === next.enabled &&
+			prev.cmpId === next.cmpId &&
+			prev.gvl === next.gvl &&
+			prev.tcString === next.tcString &&
+			prev.purposeConsents === next.purposeConsents &&
+			prev.purposeLegitimateInterests === next.purposeLegitimateInterests &&
+			prev.vendorConsents === next.vendorConsents &&
+			prev.vendorLegitimateInterests === next.vendorLegitimateInterests &&
+			prev.specialFeatureOptIns === next.specialFeatureOptIns &&
+			prev.adTechProviders === next.adTechProviders &&
+			prev.adTechProviderConsents === next.adTechProviderConsents
+		) {
+			return prev;
+		}
+		cachedRef.current = next;
+		return next;
+	}, [handle]);
+
+	return useSyncExternalStore(subscribe, getSnapshot, getServerIAB);
+};
 
 /**
  * Full snapshot accessor. Escape hatch for consumers that genuinely need
@@ -61,8 +106,8 @@ export const useSnapshot = function useSnapshot(): ConsentSnapshot {
 };
 
 /**
- * Effective permission for one category. This can be true under an opt-out
- * policy without an explicit grant. Re-renders only when that permission changes.
+ * Effective permission for one category/purpose from the session's gates.
+ * Re-renders only when that permission changes.
  */
 export const useConsent = function useConsent(
 	category: AllConsentNames
@@ -71,8 +116,9 @@ export const useConsent = function useConsent(
 };
 
 /**
- * Effective permissions for all categories. Use `useExplicitChoice` for recorded
- * choices. Re-renders when permissions change.
+ * Effective permissions for all categories/purposes from the session's gates.
+ * Use `useExplicitChoice` for recorded choices. Re-renders when permissions
+ * change.
  */
 export const useConsents = function useConsents(): Readonly<ConsentState> {
 	return useKernelSelector((snap) => snap.effectivePermissions);
@@ -92,15 +138,20 @@ export const useUser = function useUser(): Readonly<KernelUser> | null {
 	return useKernelSelector((snap) => snap.user);
 };
 
-// -- Rich-init selectors ---------------------------------------------------
-
-/** Geographic context reported by the backend. */
+/** Geographic context resolved by the policies session, or null before init. */
 export const useLocation =
 	function useLocation(): Readonly<LocationResponse> | null {
-		return useKernelSelector((snap) => snap.location);
+		const surface = useSessionSurface();
+		const territory = (
+			surface?.session.view as
+				| { resolution?: { place?: { territory?: string | null } } }
+				| null
+				| undefined
+		)?.resolution?.place?.territory;
+		return useMemo(() => resolveSessionLocation(territory), [territory]);
 	};
 
-/** Active translation bundle. */
+/** Active translation bundle or null. */
 export const useTranslations =
 	function useTranslations(): Readonly<KernelTranslations> | null {
 		return useKernelSelector((snap) => snap.translations);
@@ -112,152 +163,133 @@ export const useBranding = function useBranding(): KernelBranding {
 };
 
 /**
- * Whether the kernel holds a resolved policy rule.
- *
- * `false` while resolution is unconfigured, failed, or matched nothing, and
- * while a pending init has not answered yet. Without a policy there is
- * nothing to consent to, so every prebuilt consent surface renders nothing;
- * headless hosts should do the same.
+ * Whether the policies session holds a resolved policy (or server first paint).
  */
 export const useHasConsentPolicy = function useHasConsentPolicy(): boolean {
-	return useKernelSelector((snap) => snap.resolution.status === 'matched');
+	return useKernelSelector((snap) => snap.policy !== null);
 };
 
 /**
- * Whether any prebuilt consent surface has something to show: a policy rule
- * is resolved and it either owes a first-layer prompt or keeps a right
- * reachable. A `none` rule without rights owes nothing, so every surface
- * renders nothing; give it `rights: ['preferences']` to keep a settings
- * route. Every other model always carries rights, so for them this equals
- * {@link useHasConsentPolicy}.
+ * Whether any prebuilt consent surface has something to show on the policies
+ * session: a policy is resolved and either a first layer is owed or the
+ * envelope offers settings/rights controls.
  */
 export const useHasConsentUI = function useHasConsentUI(): boolean {
-	return useKernelSelector(hasConsentUI);
+	const surface = useSessionSurface();
+	const kernelHas = useKernelSelector(
+		(snap) =>
+			snap.externalPermissions === undefined &&
+			snap.policy !== null &&
+			snap.firstLayer !== 'none'
+	);
+	if (surface) {
+		return (
+			surface.banner !== null ||
+			surface.settings !== null ||
+			surface.rightEntries.length > 0 ||
+			surface.rowViews.length > 0
+		);
+	}
+	return kernelHas;
 };
 
 /** Whether Inth or an external CMP offers a preferences control. */
 export const useHasConsentPreferences =
 	function useHasConsentPreferences(): boolean {
-		return useKernelSelector(hasConsentPreferences);
+		const surface = useSessionSurface();
+		const external = useKernelSelector(
+			(snap) => snap.externalPermissions !== undefined
+		);
+		const hasUI = useHasConsentUI();
+		if (external) {
+			return true;
+		}
+		if (surface) {
+			return (
+				surface.settings !== null ||
+				surface.rightEntries.length > 0 ||
+				surface.rowViews.length > 0
+			);
+		}
+		return hasUI;
 	};
 
 /**
- * Derived consent model (opt-in / opt-out / iab), or `null` while no policy
- * rule is resolved. The kernel keeps a safe fallback rule internally; this
- * hook hides it so hosts can key "no consent UI" on `null`.
+ * Active model on the policies session: `'iab'` when the policy includes the
+ * `iab-tcf` adapter, `'policy-packs'` when a policy is resolved, or `null`
+ * before a policy arrives.
  */
 export const useModel = function useModel(): KernelModel | null {
-	return useKernelSelector((snap) =>
-		snap.resolution.status === 'matched' ? snap.model : null
-	);
+	return useKernelSelector((snap) => {
+		if (snap.policy === null) {
+			return null;
+		}
+		return isSessionIABPolicy(snap) ? 'iab' : 'policy-packs';
+	});
 };
 
-/** Which UI surface to render (none / banner / dialog). */
+/** Which UI surface to render (`'none'` / `'banner'` / `'dialog'`). */
 export const useActiveUI = function useActiveUI(): KernelActiveUI {
 	return useKernelSelector((snap) => snap.activeUI);
 };
 
-/** Category allowlist from `policy.consent.categories`. */
+/** Distinct purposes declared by the resolved policy's operations. */
 export const usePolicyCategories =
 	function usePolicyCategories(): readonly AllConsentNames[] {
-		return useKernelSelector((snap) => snap.policyRule.scope);
+		const policy = useKernelSelector((snap) => snap.policy);
+		return useMemo(() => {
+			if (!policy) {
+				return EMPTY_CATEGORIES;
+			}
+			const found = new Set<AllConsentNames>();
+			for (const op of policy.operations) {
+				for (const purpose of op.purposes) {
+					if (ALL_PURPOSES.has(purpose)) {
+						found.add(purpose as AllConsentNames);
+					}
+				}
+			}
+			return found.size > 0 ? [...found] : EMPTY_CATEGORIES;
+		}, [policy]);
 	};
 
-/** `strict` or `permissive` — from `policy.consent.scopeMode`. */
-export const usePolicyScopeMode =
-	function usePolicyScopeMode(): PolicyScopeMode {
-		return useKernelSelector((snap) => snap.policyRule.scopeMode);
-	};
-
-/** Full IAB state slice (null when IAB is not enabled). */
+/** Full IAB state slice from `IABProvider` (`null` when IAB is not mounted/active). */
 export const useIABSnapshot =
 	function useIABSnapshot(): Readonly<KernelIABState> | null {
-		return useKernelSelector((snap) => snap.iab);
+		return useSessionIABState();
 	};
 
 /** Is IAB active? */
 export const useIABEnabled = function useIABEnabled(): boolean {
-	return useKernelSelector((snap) => snap.iab?.enabled ?? false);
+	return useSessionIABState()?.enabled ?? false;
 };
 
-/**
- * The preference centre's consent selection for one IAB vendor, including
- * changes the visitor has not saved yet. Use it to render a control, not to
- * gate a vendor: the saved choice is the TC string that `__tcfapi` serves,
- * and `useIABSnapshot()?.authority` holds its decoded signals.
- *
- * @param vendorId - Numeric or string ID. IAB vendors are numeric; the
- * kernel stores IDs as strings so custom vendors fit the same map.
- * @returns Whether the vendor is selected.
- */
+/** The preference centre's consent selection for one IAB vendor. */
 export const useVendorConsent = function useVendorConsent(
 	vendorId: string | number
 ): boolean {
 	const key = String(vendorId);
-	return useKernelSelector((snap) => snap.iab?.vendorConsents[key] ?? false);
+	return useSessionIABState()?.vendorConsents[key] ?? false;
 };
 
-/**
- * The preference centre's consent selection for one IAB purpose (1-11),
- * including changes the visitor has not saved yet. Use it to render a
- * control, not to gate a vendor: see {@link useVendorConsent}.
- *
- * @returns Whether the purpose is selected.
- */
+/** The preference centre's consent selection for one IAB purpose (1-11). */
 export const usePurposeConsent = function usePurposeConsent(
 	purposeId: number
 ): boolean {
-	return useKernelSelector(
-		(snap) => snap.iab?.purposeConsents[purposeId] ?? false
-	);
+	return useSessionIABState()?.purposeConsents[purposeId] ?? false;
 };
 
-/**
- * The preference centre's opt-in selection for one special feature
- * (1 = geolocation, 2 = device ID), including changes the visitor has not
- * saved yet. Use it to render a control, not to gate a vendor: see
- * {@link useVendorConsent}.
- *
- * @returns Whether the special feature is selected.
- */
+/** The preference centre's opt-in selection for one special feature (1 or 2). */
 export const useSpecialFeatureOptIn = function useSpecialFeatureOptIn(
 	featureId: number
 ): boolean {
-	return useKernelSelector(
-		(snap) => snap.iab?.specialFeatureOptIns[featureId] ?? false
-	);
+	return useSessionIABState()?.specialFeatureOptIns[featureId] ?? false;
 };
 
 /** Latest TCF string. `null` until the IAB module encodes one. */
 export const useTCString = function useTCString(): string | null {
-	return useKernelSelector((snap) => snap.iab?.tcString ?? null);
+	return useSessionIABState()?.tcString ?? null;
 };
-
-const NO_VENDORS: readonly ResolvedVendor[] = [];
-
-/**
- * Vendors declared for vendor-level consent outside IAB, merged from the
- * provider's `vendors` option, the backend and script slugs. Empty under an
- * `iab` policy, where the TC string decides and vendor rows are not shown.
- */
-export const useDeclaredVendors =
-	function useDeclaredVendors(): readonly ResolvedVendor[] {
-		return useKernelSelector((snap) =>
-			snap.model === 'iab' ? NO_VENDORS : (snap.vendors?.declared ?? NO_VENDORS)
-		);
-	};
-
-/**
- * The visitor's recorded vendor decision.
- *
- * @returns The decision, whose `denied` list may be empty after a bulk
- * action lifted every denial, or `null` when no vendor decision was ever
- * recorded.
- */
-export const useVendorChoice =
-	function useVendorChoice(): Readonly<VendorChoice> | null {
-		return useKernelSelector((snap) => snap.vendorChoice);
-	};
 
 /** Register categories used by scripts, frames, or other integrations. */
 export const useRegisterConsentCategories =
@@ -278,21 +310,7 @@ export const useSetOverrides = function useSetOverrides(): (
 };
 
 /**
- * Switch the consent language and load its copy.
- *
- * Stores the language override and runs init again, so the banner and
- * dialog show copy in that language: a hosted backend returns it, and
- * offline mode takes it from the bundled translations and `i18n.messages`.
- * Setting the current language does nothing. A disabled provider stores
- * the language without running init.
- *
- * @returns A setter that takes a language code such as `'de'`.
- *
- * @example
- * ```tsx
- * const setLanguage = useSetLanguage();
- * <button onClick={() => setLanguage('de')}>Deutsch</button>
- * ```
+ * Switch the consent language and load its wording from the policies session.
  */
 export const useSetLanguage = function useSetLanguage(): (
 	code: string
@@ -309,7 +327,6 @@ export const useSetLanguage = function useSetLanguage(): (
 				return;
 			}
 			kernel.set.language(code);
-			void kernel.commands.init();
 		},
 		[kernel, services]
 	);
@@ -317,9 +334,6 @@ export const useSetLanguage = function useSetLanguage(): (
 
 /**
  * Sync mutation: set the active UI surface (banner/dialog/none).
- *
- * Explicit navigation: a pending save on this kernel can no longer close or
- * restore a surface once the visitor navigated.
  */
 export const useSetActiveUI = function useSetActiveUI(): (
 	ui: KernelActiveUI
@@ -332,8 +346,7 @@ export const useSetActiveUI = function useSetActiveUI(): (
 };
 
 /**
- * Async command: persist current or given consents. Returns the kernel's
- * own save() method so identity is stable across renders.
+ * Async command: persist current or given consents through the policies session.
  */
 export const useSaveConsents =
 	function useSaveConsents(): ConsentKernel['commands']['save'] {
@@ -342,8 +355,8 @@ export const useSaveConsents =
 	};
 
 /**
- * Subscribe to consent changes. The callback receives the full consent record
- * whenever the kernel emits a snapshot.
+ * Subscribe to consent changes. The callback receives the effective permissions
+ * whenever gates change.
  */
 export const useSubscribeToConsentChanges =
 	function useSubscribeToConsentChanges(): (
@@ -360,7 +373,7 @@ export const useSubscribeToConsentChanges =
 	};
 
 /**
- * Async command: identify a user.
+ * Async command: identify a user (`{ externalId, identityToken }`).
  */
 export const useIdentify =
 	function useIdentify(): ConsentKernel['commands']['identify'] {
@@ -369,88 +382,70 @@ export const useIdentify =
 	};
 
 /**
- * Async command: run the kernel's `init()` through its transport.
+ * Async command: run the kernel's `init()` through the policies session.
  */
 export const useInit = function useInit(): ConsentKernel['commands']['init'] {
 	const kernel = useKernel();
 	return kernel.commands.init;
 };
 
-/** Read explicitChoice from the kernel without a competing projection. */
+/**
+ * The visitor's recorded choice from the policies session, or `null` until
+ * the visitor acts (defaults and browser signals such as Global Privacy
+ * Control leave this `null`).
+ */
 export const useExplicitChoice =
 	function useExplicitChoice(): ConsentSnapshot['explicitChoice'] {
 		return useKernelSelector((snapshot) => snapshot.explicitChoice);
 	};
 
-/** Read effectivePermissions from the kernel without a competing projection. */
+/** Read effectivePermissions from the session kernel. */
 export const useEffectivePermissions =
 	function useEffectivePermissions(): ConsentSnapshot['effectivePermissions'] {
 		return useKernelSelector((snapshot) => snapshot.effectivePermissions);
 	};
 
-/** Read promptRequirement from the kernel without a competing projection. */
+/** Read promptRequirement from the session kernel (derived from `firstLayer`). */
 export const usePromptRequirement =
 	function usePromptRequirement(): ConsentSnapshot['promptRequirement'] {
 		return useKernelSelector((snapshot) => snapshot.promptRequirement);
 	};
 
-/** Read noticeDismissal from the kernel without a competing projection. */
+/**
+ * The stored record that the visitor dismissed a notice (`dismissedAt` and
+ * notice version fingerprint), or `null` until a notice is dismissed.
+ */
 export const useNoticeDismissal =
 	function useNoticeDismissal(): ConsentSnapshot['noticeDismissal'] {
 		return useKernelSelector((snapshot) => snapshot.noticeDismissal);
 	};
 
-/** Read privacySignals from the kernel without a competing projection. */
+/** Read privacySignals from the session kernel. */
 export const usePrivacySignals =
 	function usePrivacySignals(): ConsentSnapshot['privacySignals'] {
 		return useKernelSelector((snapshot) => snapshot.privacySignals);
 	};
 
-/** Read resolution from the kernel without a competing projection. */
-export const usePolicyResolution =
-	function usePolicyResolution(): ConsentSnapshot['resolution'] {
-		return useKernelSelector((snapshot) => snapshot.resolution);
-	};
-
-/** Read policyRule from the kernel without a competing projection. */
-export const usePolicyRule =
-	function usePolicyRule(): ConsentSnapshot['policyRule'] {
-		return useKernelSelector((snapshot) => snapshot.policyRule);
-	};
-
-/** Read restrictions from the kernel without a competing projection. */
+/** Read restrictions from the session kernel (derived from session gates). */
 export const useRestrictions =
 	function useRestrictions(): ConsentSnapshot['restrictions'] {
 		return useKernelSelector((snapshot) => snapshot.restrictions);
 	};
 
-/** Dismiss the current local notice without recording a category choice. */
+/** Dismiss the current notice without recording a category choice. */
 export const useDismissNotice =
 	function useDismissNotice(): ConsentKernel['commands']['dismissNotice'] {
 		return useKernel().commands.dismissNotice;
 	};
 
 /**
- * The presentation experiment arm this visitor runs. Built-in assignment
- * lands after mount; a host-resolved `variant` is known at once.
- *
- * @returns The assignment, or `null` while no experiment is configured, the
- * arm is not assigned yet, or the visitor's policy rejects it.
- *
- * @example
- * ```tsx
- * const arm = useExperiment();
- * return arm ? <p>{arm.id}: {arm.variant}</p> : null;
- * ```
+ * The presentation experiment arm this visitor runs, or `null` when none.
  */
 export const useExperiment =
 	function useExperiment(): Readonly<ExperimentAssignment> | null {
 		return useKernelSelector((snapshot) => snapshot.experiment);
 	};
 
-// In modules of their own, so a bundler that keeps whole modules leaves
-// their imports (experiment arms, vendor evaluation) out of a page that
-// only reads consent.
 export { useOptOut } from './hooks/use-opt-out';
 export { useOptOutState } from './hooks/use-opt-out-state';
 export {
@@ -461,3 +456,11 @@ export {
 } from './hooks/use-resolved-presentation';
 export { useHas } from './hooks/use-has';
 export { useVendorAllowed } from './hooks/use-vendor-allowed';
+export {
+	type SessionControl,
+	useConsentSession,
+	useControl,
+	useEnvelope,
+	useFirstLayer,
+	useText,
+} from './session/hooks';

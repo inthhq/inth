@@ -1,27 +1,23 @@
 import { InjectionToken, makeStateKey } from '@angular/core';
-import type { RuntimePrefetch } from '@inth/sdk/runtime';
+
+import type { SessionFirstPaintBoot } from './session-first-paint';
 
 /**
- * The `TransferState` key the visitor's server-resolved consent travels
- * under, from the server render to the browser.
+ * The `TransferState` key the visitor's server-resolved policies first paint
+ * travels under, from the server render to the browser.
  *
  * `provideInthServer()` from `@inth/angular/ssr` sets it before the server
- * renders. {@link ConsentManager} reads it on both sides and hands it to
- * the runtime as `prefetch`, unless the app passed its own, so the browser
- * starts from the state the server rendered with and hydration matches.
+ * renders. {@link ConsentManager} and {@link ConsentSession} read it on both
+ * sides so the first HTML carries the resolved surface and hydration matches
+ * with zero banner flash.
  *
  * @internal
  */
-export const SERVER_STATE_KEY = makeStateKey<RuntimePrefetch>('inth');
+export const SERVER_STATE_KEY = makeStateKey<SessionFirstPaintBoot>('inth');
 
 /**
  * Opens once `provideInthServer()` has set {@link SERVER_STATE_KEY} for
  * the request, or found it has nothing to set.
- *
- * Angular runs every app initializer before it awaits any, so another
- * initializer can build {@link ConsentManager} before the state is set.
- * On the server the manager waits here before it builds the engine; the
- * render waits for the engine, so the state is in the HTML either way.
  *
  * @internal
  */

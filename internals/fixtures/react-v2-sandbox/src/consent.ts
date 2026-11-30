@@ -18,7 +18,7 @@ import {
 } from '@inth/sdk/session';
 import type { ConsentSession, ConsentSessionOptions } from '@inth/sdk/session';
 
-import { sandboxManifest } from './manifest';
+import { sandboxManifest, sandboxWording } from './manifest';
 import { backendURLFor } from './scenarios';
 import type { Scenario } from './scenarios';
 
@@ -51,6 +51,10 @@ const sessionOptions = function sessionOptions(
 		return {
 			policy: offlinePolicyFromManifest(sandboxManifest(), {
 				territory: scenario.place,
+				wording: {
+					en: sandboxWording('en'),
+					es: sandboxWording('es'),
+				},
 			}),
 			readGpc,
 		};

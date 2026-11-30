@@ -25,9 +25,6 @@ const compactJsOptions =
  * language it needs.
  */
 const selfContainedEntries = {
-	'runtime/lazy-hosted': './src/runtime/lazy-hosted.ts',
-	'runtime/lazy-manifest-browser': './src/runtime/lazy-manifest-browser.ts',
-	'runtime/lazy-offline': './src/runtime/lazy-offline.ts',
 	'runtime/script-server-start': './src/runtime/script-server-start.ts',
 };
 
@@ -104,7 +101,6 @@ export default defineConfig({
 					'script-loader.js': './modules/script-loader/index.js',
 					'server.js': './server/index.js',
 					'session.js': './session/index.js',
-					'transport-manifest-cache.js': './transports/manifest-cache.js',
 					'transport-manifest.js': './transports/v1/manifest.js',
 					'transports.js': './transports/index.js',
 					'window-debug.js': './modules/window-debug/index.js',

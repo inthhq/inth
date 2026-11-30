@@ -28,6 +28,7 @@ import {
 	resolveBrandingTag,
 	resolveLegalLinkEntries,
 } from '@inth/sdk/ui/utils';
+import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	panelClose,
@@ -233,16 +234,15 @@ const join = (...names: (string | undefined)[]): string =>
 	names.filter(Boolean).join(' ');
 
 /**
- * What the host may still ask of a contract-2 layout: only
- * `presentation.prompt.blockUntilChoice`, within the pack's limits. The
- * container and edge style come from the project config through the
- * envelope, so the integration's are not passed on.
+ * @deprecated Ignored on the policies session: the envelope decides the
+ * container, edge style and page blocking. Logs a one-time development
+ * warning when any of them is passed, and returns `undefined`.
  */
 export const sessionPresentation = function sessionPresentation(
 	presentation: ConsentPresentation | undefined
 ): ConsentLayoutOptions | undefined {
-	const blockUntilChoice = presentation?.prompt?.blockUntilChoice;
-	return blockUntilChoice === undefined ? undefined : { blockUntilChoice };
+	warnIgnoredPresentation(presentation?.prompt);
+	return undefined;
 };
 
 /** The text's `lang`, when it is kept in another language than the banner's (§5.4). */
@@ -255,7 +255,7 @@ const linkOf = function linkOf(
 	kind: PromptSessionLink['kind'],
 	extra: Partial<PromptSessionLink> = {}
 ): PromptSessionLink {
-	const label = state.text.labelOf(control);
+	const label = state.text.persistentLinkLabelOf(control);
 	return {
 		control: control.id,
 		kind,
@@ -451,7 +451,8 @@ const footerGroups = function footerGroups(
 		return [];
 	}
 	const noStyle = props.noStyle === true;
-	const [lead] = footer.equal;
+	const lead =
+		footer.equal.find((action) => action !== 'accept') ?? footer.equal[0];
 	const envelope =
 		layer === 'first' ? state.banner?.view.envelope : state.envelope;
 	const skip: SurfaceAction = layer === 'first' ? 'save' : 'customize';
@@ -658,7 +659,6 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 			requiredLabel: state.persistent.label,
 			titleLang: langOf(title, text.language),
 		},
-		summaryGroups: [],
 		tag: tagOf(input, classNames, presentation, theme),
 		textDirection: text.dir,
 		variant,

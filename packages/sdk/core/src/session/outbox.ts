@@ -33,9 +33,20 @@
 
 import { utf8Encode } from '@inth/policy-packs/digest';
 import { classifyAction } from '@inth/policy-packs/state';
-import type { V2WireCommand } from '@inth/sdk-schema/v2';
-import { V2_BATCH_MAX_BYTES, V2_BATCH_MAX_COMMANDS } from '@inth/sdk-schema/v2';
+import type { Observed } from '@inth/policy-packs/state';
+import type {
+	V3CommandBatchExperiment,
+	V3Shown,
+	V3WireCommand,
+} from '@inth/sdk-schema/v3';
+import {
+	safeParseV3CommandAdapters,
+	V3_BATCH_MAX_BYTES,
+	V3_BATCH_MAX_COMMANDS,
+	V3_EXPERIMENT_MAX_CHARS,
+} from '@inth/sdk-schema/v3';
 
+import { isValidObserved } from './record-v4.model';
 import type { TabLock } from './sender-lock';
 
 export type QueuedActStatus =
@@ -45,17 +56,23 @@ export type QueuedActStatus =
 	| 'rejected'
 	| 'undelivered';
 
+/** Policy and presentation coordinates of the view an act was built from. */
+export type QueuedActView = Omit<V3Shown, 'pending' | 'revisions'>;
+
 export interface QueuedAct {
-	v: 1;
-	command: V2WireCommand;
+	v: 2;
+	command: V3WireCommand;
 	/** `command:` digest, computed once when the act is built (§3.6 rule 1). */
 	digest: string;
-	/** Captured when the act was built; sent unchanged, even after expiry. */
-	contextToken: string | null;
-	/** `issuedAt` of that token, for the mirror's freshness check. */
-	contextIssuedAt: string | null;
-	/** `expiresAt` of that token: an expanding act stops counting after it (§3.7 rule 4). */
-	contextExpiresAt?: string | null;
+	/**
+	 * Server-confirmed revisions per scope and queued unconfirmed requestIds
+	 * in the view the act was built from.
+	 */
+	observed: Observed;
+	/** What the visitor was shown (policy, artifact, territory, age, language). */
+	shown: QueuedActView;
+	/** Experiment arm active when this act was built, carried on the batch wrapper. */
+	experiment?: V3CommandBatchExperiment;
 	observedSignals: readonly 'gpc'[];
 	envelopeHash: string | null;
 	/**
@@ -170,6 +187,14 @@ interface OriginMarks extends Watermark {
 	at: number;
 }
 
+/** A replacement subject id claimed on 409 `subject_conflict`. */
+export interface SubjectReplacement {
+	to: string;
+	at: number;
+}
+
+const OUTBOX_MAX_REPLACEMENTS = 64;
+
 export interface OutboxDoc {
 	v: 3;
 	/** Bumped by every `clear()` (§3.7 rule 7). */
@@ -191,6 +216,11 @@ export interface OutboxDoc {
 	fromPending?: Record<string, number>;
 	/** Shared document: acts a tab stored that its pending key still lists, while it does. */
 	listedStored?: string[];
+	/**
+	 * Subject replacements claimed on 409 `subject_conflict`, keyed by the
+	 * dead subject id and cleared on `clear()`.
+	 */
+	replacements?: Record<string, SubjectReplacement>;
 }
 
 const emptyDoc = (): OutboxDoc => ({
@@ -261,9 +291,135 @@ const marksOf = (value: unknown): Record<string, OriginMarks> => {
 	return out;
 };
 
+const isValidShownView = (value: unknown): value is QueuedActView => {
+	if (typeof value !== 'object' || value === null) {
+		return false;
+	}
+	const s = value as Partial<QueuedActView>;
+	return (
+		typeof s.artifact === 'string' &&
+		typeof s.policy === 'string' &&
+		(s.territory === null || typeof s.territory === 'string') &&
+		typeof s.age === 'string' &&
+		typeof s.language === 'string' &&
+		s.language.length > 0
+	);
+};
+
+const isValidExperimentRef = (
+	value: unknown
+): value is V3CommandBatchExperiment => {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+		return false;
+	}
+	const ref = value as Record<string, unknown>;
+	return (
+		typeof ref.id === 'string' &&
+		ref.id.length > 0 &&
+		ref.id.length <= V3_EXPERIMENT_MAX_CHARS &&
+		typeof ref.arm === 'string' &&
+		ref.arm.length > 0 &&
+		ref.arm.length <= V3_EXPERIMENT_MAX_CHARS
+	);
+};
+
+const isValidQueuedAct = (a: unknown): a is QueuedAct => {
+	if (typeof a !== 'object' || a === null) {
+		return false;
+	}
+	const act = a as Partial<QueuedAct>;
+	if (
+		act.v !== 2 ||
+		typeof act.command?.idempotencyKey !== 'string' ||
+		!isValidObserved(act.observed) ||
+		!isValidShownView(act.shown) ||
+		(act.experiment !== undefined && !isValidExperimentRef(act.experiment))
+	) {
+		return false;
+	}
+	return (
+		act.command.adapters === undefined ||
+		safeParseV3CommandAdapters(act.command.adapters).success
+	);
+};
+
+const parseReplacements = (
+	value: unknown
+): Record<string, SubjectReplacement> | undefined => {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+		return undefined;
+	}
+	const out: Record<string, SubjectReplacement> = {};
+	let count = 0;
+	for (const [from, entry] of Object.entries(value)) {
+		if (typeof entry !== 'object' || entry === null) {
+			continue;
+		}
+		const { to, at } = entry as Partial<SubjectReplacement>;
+		if (
+			from.length > 0 &&
+			typeof to === 'string' &&
+			to.length > 0 &&
+			to !== from &&
+			typeof at === 'number' &&
+			Number.isFinite(at)
+		) {
+			out[from] = { at, to };
+			count += 1;
+		}
+	}
+	return count > 0 ? out : undefined;
+};
+
+/** Deterministic tie-breaker across per-tab claims without Web Locks: earliest timestamp, then lexicographically smallest id. */
+const betterReplacement = (
+	candidate: SubjectReplacement,
+	existing: SubjectReplacement
+): boolean =>
+	candidate.at < existing.at ||
+	(candidate.at === existing.at && candidate.to < existing.to);
+
+const mergeReplacements = (
+	target: Record<string, SubjectReplacement>,
+	source: Readonly<Record<string, SubjectReplacement>> | undefined
+): void => {
+	if (source === undefined) {
+		return;
+	}
+	for (const [from, entry] of Object.entries(source)) {
+		const current = target[from];
+		if (current === undefined || betterReplacement(entry, current)) {
+			target[from] = { ...entry };
+		}
+	}
+};
+
+const resolveReplacement = (
+	replacements: Readonly<Record<string, SubjectReplacement>> | undefined,
+	from: string
+): string | undefined => {
+	if (replacements === undefined) {
+		return undefined;
+	}
+	let current = from;
+	const seen = new Set<string>([from]);
+	for (;;) {
+		const next = replacements[current]?.to;
+		if (next === undefined || seen.has(next)) {
+			return current === from ? undefined : current;
+		}
+		seen.add(next);
+		current = next;
+	}
+};
+
 const keyOf = (act: QueuedAct): string => act.command.idempotencyKey;
 
-/** A stored document; empty when absent or unreadable. Settled or repeated acts are never read in. */
+/**
+ * A stored document; empty when absent or unreadable. Settled, repeated, or
+ * pre-schema-3 acts (v: 1, token-based, or lacking valid `observed`/`shown`)
+ * are safely discarded on read.
+ */
 const parse = function parse(raw: string | null): OutboxDoc {
 	if (raw === null) {
 		return emptyDoc();
@@ -284,11 +440,11 @@ const parse = function parse(raw: string | null): OutboxDoc {
 		const seen = new Set<string>();
 		const acts = (Array.isArray(value.acts) ? value.acts : [])
 			.filter((a): a is QueuedAct => {
-				if (typeof a !== 'object' || a === null || a.v !== 1) {
+				if (!isValidQueuedAct(a)) {
 					return false;
 				}
-				const k = a.command?.idempotencyKey;
-				if (typeof k !== 'string' || seen.has(k)) {
+				const k = a.command.idempotencyKey;
+				if (seen.has(k)) {
 					return false;
 				}
 				seen.add(k);
@@ -313,6 +469,10 @@ const parse = function parse(raw: string | null): OutboxDoc {
 				)
 			);
 		}
+		const replacements = parseReplacements(value.replacements);
+		if (replacements !== undefined) {
+			doc.replacements = replacements;
+		}
 		if (typeof value.tab === 'string') {
 			doc.tab = value.tab;
 			doc.beat = num(value.beat);
@@ -336,6 +496,8 @@ export interface OutboxTx {
 	readonly clearGen: number;
 	/** Stored acts in order, then this tab's unsaved ones. */
 	acts: () => readonly QueuedAct[];
+	/** Appends one act inside this transaction so it commits with the transaction's other changes. */
+	append: (act: QueuedAct, prepare?: () => void) => void;
 	/** Acts this tab built whose own append runs later: the mirror applies them, nothing else sees them. */
 	appending: () => readonly QueuedAct[];
 	find: (idempotencyKey: string) => QueuedAct | undefined;
@@ -349,6 +511,16 @@ export interface OutboxTx {
 	/** The generation of a stream's last known-person acknowledgement. */
 	personGen: (stream: string) => number;
 	setPersonGen: (stream: string, gen: number) => void;
+	/** The replacement subject id recorded for `from` (following chains), if any. */
+	replacement: (from: string) => string | undefined;
+	/**
+	 * Records `proposed` as the replacement for `from` if none is recorded
+	 * yet, returning the winning replacement and whether this call claimed it.
+	 */
+	claimReplacement: (
+		from: string,
+		proposed: string
+	) => { to: string; claimed: boolean };
 	/** Whether this tab may send the act: it is stored for every tab to send, its own, or a stale tab's. */
 	claimable: (act: QueuedAct) => boolean;
 	/** Whether no other tab can see the act yet: its write failed, or this transaction stores it. */
@@ -400,6 +572,8 @@ export interface Outbox {
 	clearedGen: (stream: string) => number;
 	/** The generation of a stream's last known-person acknowledgement, as last read. */
 	personGen: (stream: string) => number;
+	/** The replacement subject id recorded for `from` (following chains), as last read. */
+	replacement: (from: string) => string | undefined;
 	/** Whether a stored act of this stream and sequence was settled, as last read (shared document). */
 	settled: (stream: string, seq: number) => boolean;
 	/** Whether this tab may send the act, as last read. */
@@ -447,7 +621,7 @@ export interface Outbox {
 	 * storage holds, since the clear never got one (rule 7): the next clear
 	 * any tab stores is above it. Holds still need their `release`.
 	 */
-	detach: () => number;
+	detach: (subjectId?: string) => number;
 	/**
 	 * Whether a clear this tab asked for is not yet stored and has no
 	 * authority's generation: it takes one above whatever storage holds then.
@@ -547,6 +721,8 @@ interface OtherDoc {
 
 /** Storage as one transaction reads it. */
 interface World {
+	/** The raw JSON read from `ownKey`, or `null` when absent. */
+	raw: string | null;
 	/** The document this tab writes: the shared one, or its own. */
 	doc: OutboxDoc;
 	others: OtherDoc[];
@@ -572,13 +748,7 @@ const parsePending = function parsePending(raw: string): PendingDoc {
 		const value = JSON.parse(raw) as Partial<PendingDoc> | null;
 		const acts = Array.isArray(value?.acts) ? value.acts : [];
 		return {
-			acts: acts.filter(
-				(a): a is QueuedAct =>
-					typeof a === 'object' &&
-					a !== null &&
-					a.v === 1 &&
-					typeof a.command?.idempotencyKey === 'string'
-			),
+			acts: acts.filter(isValidQueuedAct),
 			at: num(value?.at),
 		};
 	} catch {
@@ -814,6 +984,7 @@ export const createOutbox = function createOutbox(
 			return;
 		}
 		w.doc.clearGen = target;
+		delete w.doc.replacements;
 		for (const ledger of Object.values(w.doc.streams)) {
 			ledger.gen += 1;
 			ledger.clearedGen = ledger.gen;
@@ -840,6 +1011,7 @@ export const createOutbox = function createOutbox(
 		// Generations from before the newest clear are not this clear's: a late answer stored under an older
 		// one, or this tab's own from before it saw the clear, never counts after it.
 		if (doc.clearGen < stored) {
+			delete doc.replacements;
 			for (const ledger of Object.values(doc.streams)) {
 				ledger.gen = 0;
 				ledger.personGen = 0;
@@ -848,6 +1020,8 @@ export const createOutbox = function createOutbox(
 		}
 		const origins = doc.origins ?? {};
 		doc.origins = origins;
+		const mergedReplacements: Record<string, SubjectReplacement> = {};
+		mergeReplacements(mergedReplacements, doc.replacements);
 		for (const other of others) {
 			for (const [origin, marks] of Object.entries(other.doc.origins ?? {})) {
 				const mine = origins[origin] ?? { at: 0, exceptions: [], settled: 0 };
@@ -859,6 +1033,7 @@ export const createOutbox = function createOutbox(
 			if (other.doc.clearGen < stored) {
 				continue;
 			}
+			mergeReplacements(mergedReplacements, other.doc.replacements);
 			for (const [stream, l] of Object.entries(other.doc.streams)) {
 				const mine = doc.streams[stream] ?? {
 					...l,
@@ -870,6 +1045,11 @@ export const createOutbox = function createOutbox(
 				mine.clearedGen = Math.max(mine.clearedGen ?? 0, l.clearedGen ?? 0);
 				doc.streams[stream] = mine;
 			}
+		}
+		if (Object.keys(mergedReplacements).length > 0) {
+			doc.replacements = mergedReplacements;
+		} else {
+			delete doc.replacements;
 		}
 	};
 
@@ -980,6 +1160,7 @@ export const createOutbox = function createOutbox(
 			others,
 			pending: [],
 			pendingKeys: [],
+			raw,
 			stalePending: new Set(),
 			stored,
 		};
@@ -1216,7 +1397,31 @@ export const createOutbox = function createOutbox(
 			afterCommit(run) {
 				commits.push(run);
 			},
+			append(act, prepare) {
+				const k = keyOf(act);
+				try {
+					prepare?.();
+				} catch {
+					// Its act is stored all the same.
+				}
+				if (visibleOf(w).some((a) => keyOf(a) === k)) {
+					return;
+				}
+				place(without(act));
+				moved.add(k);
+				ownStored.add(k);
+			},
 			appending: () => unsaved.filter((a) => appending.has(keyOf(a))),
+			claimReplacement(from, proposed) {
+				const existing = resolveReplacement(doc.replacements, from);
+				if (existing !== undefined) {
+					return { claimed: false, to: existing };
+				}
+				const replacements = doc.replacements ?? {};
+				replacements[from] = { at: now(), to: proposed };
+				doc.replacements = replacements;
+				return { claimed: true, to: proposed };
+			},
 			claimable: (act) => claimableIn(w, act),
 			get clearGen() {
 				return w.stored;
@@ -1237,6 +1442,7 @@ export const createOutbox = function createOutbox(
 				}
 				unsaved = unsaved.filter((a) => keyOf(a) !== k);
 			},
+			replacement: (from) => resolveReplacement(doc.replacements, from),
 			setGen(stream, gen) {
 				const ledger = ledgerFor(w, stream);
 				ledger.gen = Math.max(ledger.gen, gen);
@@ -1354,8 +1560,30 @@ export const createOutbox = function createOutbox(
 				delete doc.fromPending;
 			}
 		}
+		if (doc.replacements !== undefined) {
+			const kept = Object.entries(doc.replacements)
+				.filter(([, entry]) => now() - entry.at <= EXPANDING_RETRY_WINDOW_MS)
+				.sort(([, a], [, b]) => b.at - a.at)
+				.slice(0, OUTBOX_MAX_REPLACEMENTS);
+			if (kept.length > 0) {
+				doc.replacements = Object.fromEntries(kept);
+			} else {
+				delete doc.replacements;
+			}
+		}
 		const clearing = pendingClear;
-		const stored = write(JSON.stringify(doc));
+		const emptyUnwritten =
+			w.raw === null &&
+			writable &&
+			clearing === null &&
+			doc.acts.length === 0 &&
+			doc.clearGen === 0 &&
+			Object.keys(doc.streams).length === 0 &&
+			Object.keys(doc.origins ?? {}).length === 0 &&
+			doc.fromPending === undefined &&
+			doc.listedStored === undefined &&
+			doc.replacements === undefined;
+		const stored = emptyUnwritten ? true : write(JSON.stringify(doc));
 		writable = stored;
 		// A gone tab's key, unchanged since read, whose acts storage recorded before this write.
 		for (const { key: k, raw } of stored && layout === 'shared'
@@ -1594,7 +1822,7 @@ export const createOutbox = function createOutbox(
 			return pendingClear !== null && pendingClear.target === 0;
 		},
 		clearedGen: (stream) => view.doc.streams[stream]?.clearedGen ?? 0,
-		detach() {
+		detach(subjectId) {
 			if (!detached) {
 				const gen = load().stored;
 				// No other tab can tell whether a clear dropped its acts (rule 6): they stay in this page's memory.
@@ -1623,7 +1851,11 @@ export const createOutbox = function createOutbox(
 				}
 				highestClear = gen;
 				memory = JSON.stringify({ ...emptyDoc(), clearGen: gen, tab });
-				unsaved = kept.map((a) => ({ ...a, clearGen: gen }));
+				unsaved = kept.map((a) =>
+					subjectId === undefined
+						? { ...a, clearGen: gen }
+						: { ...a, clearGen: gen, subjectId }
+				);
 				for (const act of unsaved) {
 					if (!reported.has(keyOf(act))) {
 						reported.add(keyOf(act));
@@ -1760,6 +1992,7 @@ export const createOutbox = function createOutbox(
 		reload() {
 			view = load();
 		},
+		replacement: (from) => resolveReplacement(view.doc.replacements, from),
 		retire() {
 			if (
 				layout !== 'tab' ||
@@ -1789,6 +2022,14 @@ export const createOutbox = function createOutbox(
 					(stream) =>
 						!carried((d) => d.streams[stream]?.gen ?? 0) ||
 						!carried((d) => d.streams[stream]?.personGen ?? 0)
+				) ||
+				Object.entries(own.replacements ?? {}).some(
+					([from, entry]) =>
+						!w.others.some(
+							(o) =>
+								o.doc.clearGen >= own.clearGen &&
+								o.doc.replacements?.[from]?.to === entry.to
+						)
 				)
 			) {
 				return;
@@ -1871,10 +2112,18 @@ const captureKey = (
 	sendAs: (act: QueuedAct) => string | null
 ): string =>
 	JSON.stringify([
-		act.contextToken,
+		act.shown.artifact,
+		act.shown.policy,
+		act.shown.territory,
+		act.shown.age,
+		act.shown.language,
+		act.observed.revisions.device,
+		act.observed.revisions['known-person'],
+		act.observed.pending,
 		[...act.observedSignals].sort(),
 		act.subjectId,
 		act.property,
+		act.experiment ? [act.experiment.id, act.experiment.arm] : null,
 		sendAs(act),
 	]);
 
@@ -2003,7 +2252,7 @@ export const planBatch = function planBatch(
 	const joins = (act: QueuedAct): boolean => {
 		const needs = bodyOf(act);
 		return (
-			batch.length < V2_BATCH_MAX_COMMANDS &&
+			batch.length < V3_BATCH_MAX_COMMANDS &&
 			!alone(first) &&
 			!alone(act) &&
 			act.nextAt <= now &&
@@ -2012,7 +2261,7 @@ export const planBatch = function planBatch(
 			!dependsOn(act, head.passed) &&
 			captureKey(act, sendAs) === capture &&
 			(needs === null || bodyHash === null || needs === bodyHash) &&
-			size([...batch, act]) <= V2_BATCH_MAX_BYTES
+			size([...batch, act]) <= V3_BATCH_MAX_BYTES
 		);
 	};
 	for (const act of queue.slice(head.index + 1)) {

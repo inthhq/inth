@@ -17,8 +17,6 @@ import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import type { ComponentType, ReactNode } from 'react';
 import { Suspense, createElement, useContext } from 'react';
 
-import type * as DialogModuleNamespace from '../aggregate-components';
-import type { ConsentDialogProps } from '../components/dialog/panel.model';
 import type * as BannerModuleNamespace from '../components/prompt/index';
 import type { ConsentBannerProps } from '../components/prompt/index';
 import { DeferredSessionContext } from './deferred-session-context';
@@ -34,7 +32,6 @@ type SurfaceProps = Record<string, unknown>;
 /** What a deferred root's engine module offers the surfaces. */
 interface EngineSurfaces {
 	ConsentBanner: AnyComponent;
-	ConsentDialog: AnyComponent;
 	OptOutConfirmation: AnyComponent;
 	/** Loads the container the server rendered the banner in. */
 	preloadServerContainer?: () => Promise<void>;
@@ -54,15 +51,22 @@ const deferredSurface = function deferredSurface<Module>(
 		loadDirect();
 	}
 	const fromEngine = async (engine: unknown): Promise<AnyComponent> => {
-		const surfaces = engine as EngineSurfaces;
-		// The banner hydrates over the server's markup: its container must be
-		// in before it renders, or the container suspends inside a boundary
-		// that is still hydrating, and an update there makes React replace
-		// the server's banner with a client render.
-		if (engineKey === 'ConsentBanner') {
-			await surfaces.preloadServerContainer?.();
+		const surfaces = engine as Partial<EngineSurfaces>;
+		if (surfaces[engineKey]) {
+			// The banner hydrates over the server's markup: its container must be
+			// in before it renders, or the container suspends inside a boundary
+			// that is still hydrating, and an update there makes React replace
+			// the server's banner with a client render.
+			if (engineKey === 'ConsentBanner') {
+				await surfaces.preloadServerContainer?.();
+			}
+			return pick(
+				surfaces[engineKey] as unknown as Record<string, AnyComponent>
+			);
 		}
-		return pick(surfaces[engineKey] as unknown as Record<string, AnyComponent>);
+		return pick(
+			root(await loadDirect()) as unknown as Record<string, AnyComponent>
+		);
 	};
 	const Gate = (props: SurfaceProps): ReactNode => {
 		const session = useContext(DeferredSessionContext);
@@ -144,23 +148,3 @@ export const DeferredConsentBanner = surfaceWithParts(
 	(module) => module.ConsentBanner,
 	[]
 ) as ComponentType<ConsentBannerProps>;
-
-type DialogModule = typeof DialogModuleNamespace;
-
-/**
- * `ConsentDialog` whose wrapper loads with a deferred root's engine. The
- * dialog itself loads when it opens, as before.
- *
- * @internal
- */
-export const DeferredConsentDialog = surfaceWithParts(
-	'ConsentDialog',
-	(): Promise<DialogModule> =>
-		importChunk(
-			() => import('../aggregate-components'),
-			(module) =>
-				typeof module.ConsentDialog === 'function' ? module : undefined
-		),
-	(module) => module.ConsentDialog,
-	[]
-) as ComponentType<ConsentDialogProps>;

@@ -1,0 +1,3953 @@
+package com.inth.core.session
+
+import com.inth.core.SubjectIdGenerator
+import com.inth.core.Subscription
+import com.inth.core.policies.Act
+import com.inth.core.policies.ActAdapterRecord
+import com.inth.core.policies.ActSource
+import com.inth.core.policies.Action
+import com.inth.core.policies.Activity
+import com.inth.core.policies.Actor
+import com.inth.core.policies.ActorInfo
+import com.inth.core.policies.ActorType
+import com.inth.core.policies.AgeInput
+import com.inth.core.policies.Authorization
+import com.inth.core.policies.AuthorizationKind
+import com.inth.core.policies.CommandTarget
+import com.inth.core.policies.Control
+import com.inth.core.policies.ControlLayer
+import com.inth.core.policies.Deliveries
+import com.inth.core.policies.ENGINE_VERSION
+import com.inth.core.policies.Envelope
+import com.inth.core.policies.EnvelopeInput
+import com.inth.core.policies.FirstLayer
+import com.inth.core.policies.GateInput
+import com.inth.core.policies.GateReason
+import com.inth.core.policies.NoticePlacement
+import com.inth.core.policies.Observed
+import com.inth.core.policies.Purpose
+import com.inth.core.policies.ROOT_REVISION
+import com.inth.core.policies.Requirement
+import com.inth.core.policies.ResolvedPolicy
+import com.inth.core.policies.RightScope
+import com.inth.core.policies.SETTINGS_LINK_NOTICE
+import com.inth.core.policies.Scope
+import com.inth.core.policies.ScopeRevisions
+import com.inth.core.policies.SessionState
+import com.inth.core.policies.SignalKind
+import com.inth.core.policies.SignalTargetBinding
+import com.inth.core.policies.SwitchValue
+import com.inth.core.policies.TransitionContext
+import com.inth.core.policies.ViewContext
+import com.inth.core.policies.allows as engineAllows
+import com.inth.core.policies.applyCommand
+import com.inth.core.policies.canonicalize
+import com.inth.core.policies.compareCodeUnits
+import com.inth.core.policies.compareInstants
+import com.inth.core.policies.coveringRestrictions
+import com.inth.core.policies.digest
+import com.inth.core.policies.encodeEnvelope
+import com.inth.core.policies.envelope as buildEnvelope
+import com.inth.core.policies.firstLayer as engineFirstLayer
+import com.inth.core.policies.gate as engineGate
+import com.inth.core.policies.syntheticKey
+import com.inth.core.spi.KeyValueStore
+import com.inth.core.spi.TaskExecutor
+import com.inth.core.store.InthStoreKeys
+import com.inth.core.transport.InthProtocol
+import kotlinx.serialization.json.JsonObject
+import java.text.Normalizer
+import java.util.IdentityHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** Lifecycle status of a [ConsentSession]. */
+public enum class SessionStatus(public val wire: String) {
+	PENDING("pending"),
+	READY("ready"),
+	REFRESHING("refreshing"),
+	FAILED("failed"),
+}
+
+/** Lightweight status summary emitted to session subscribers. */
+public data class SessionView(
+	val status: SessionStatus,
+	val contract: Int = 2,
+	val revision: String,
+	val pending: Int,
+	val firstLayer: FirstLayer,
+	val policy: String?,
+	val held: Boolean,
+)
+
+/** Gate reason: either an engine [GateReason] or session-level [PolicyPending]. */
+public sealed class SessionGateReason {
+	public data class Engine(val reason: GateReason) : SessionGateReason()
+	public data object PolicyPending : SessionGateReason()
+
+	public val kind: String
+		get() = when (this) {
+			is Engine -> reason.kind
+			PolicyPending -> "policy-pending"
+		}
+}
+
+/** Gate outcome for one operation or purpose. */
+public data class SessionGateResult(
+	val open: Boolean,
+	val reasons: List<SessionGateReason>,
+	val nextChangeAt: String?,
+)
+
+/** Why a press, save, confirm, dismiss, or acknowledge was refused before queuing. */
+public enum class PressFailure(public val wire: String) {
+	STALE_VIEW("stale-view"),
+	NOT_IN_ENVELOPE("not-in-envelope"),
+	LOCKED("locked"),
+	NEEDS_PERSON("needs-person"),
+	NEEDS_GUARDIAN("needs-guardian"),
+	NEEDS_SELF("needs-self"),
+	POLICY_PENDING("policy-pending"),
+	STEP_EXPIRED("step-expired"),
+}
+
+/** One act queued by a press or save. */
+public data class PressedAct(
+	val requestId: String,
+	val action: Action,
+	/** `null` when pending server confirmation (hosted mode); boolean in offline/local-only mode. */
+	val effective: Boolean?,
+) {
+	public val isPending: Boolean get() = effective == null
+}
+
+/** Two-step lift step-2 confirmation metadata returned by step 1. */
+public data class ConfirmationRequired(
+	val control: String,
+	val step: Int = 2,
+	val requestId: String,
+	val expiresAt: String,
+)
+
+/** Pending two-step lift waiting for [ConsentSession.confirm]. */
+public data class PendingLiftRequest(
+	val requestId: String,
+	val control: String?,
+	val right: String,
+	val scope: Scope,
+	val expiresAt: String,
+)
+
+/** Outcome of [ConsentSession.press], [ConsentSession.save], [ConsentSession.dismiss], [ConsentSession.acknowledge], or [ConsentSession.confirm]. */
+public sealed class PressResult {
+	public data class Ok(
+		val acts: List<PressedAct>,
+		val confirmationRequired: ConfirmationRequired? = null,
+	) : PressResult()
+
+	public data class Failed(val reason: PressFailure) : PressResult()
+
+	public val ok: Boolean get() = this is Ok
+}
+
+/** Snapshot of what the visitor saw when making a choice. */
+public data class SessionCapture(
+	val envelope: Envelope,
+	val expected: String,
+	val observed: Observed,
+	val restrictions: List<String>,
+	val policy: String?,
+	val templateSet: String?,
+	val language: String?,
+	val account: String?,
+	val authority: String?,
+	val subjectId: String,
+	val resets: Int,
+)
+
+/** One formatted wording slot as shown to the visitor. */
+public data class SessionSlotText(
+	val text: String,
+	val locked: Boolean,
+	val lang: String,
+)
+
+/** Accepted Close or Continue dismissal on this process launch. */
+public data class SessionDismissal(
+	val policy: String,
+	val firstLayer: FirstLayer,
+	val how: String,
+)
+
+/** Options passed to [ConsentSession.press]. */
+public data class PressOptions(
+	val source: ActSource = ActSource.CUSTOM_UI,
+	val actionAt: Long? = null,
+	val value: Boolean? = null,
+	val right: String? = null,
+	val lift: Boolean = false,
+	val viewRevision: String? = null,
+	val view: SessionCapture? = null,
+	val adapters: List<ActAdapterRecord>? = null,
+)
+
+/** Options passed to [ConsentSession.save]. */
+public data class SaveOptions(
+	val source: ActSource = ActSource.CUSTOM_UI,
+	val actionAt: Long? = null,
+	val viewRevision: String? = null,
+	val view: SessionCapture? = null,
+	val draft: Map<String, Boolean>? = null,
+	val views: Map<String, SessionCapture>? = null,
+	val adapters: List<ActAdapterRecord>? = null,
+)
+
+/** Options passed to [ConsentSession.acknowledge]. */
+public data class AcknowledgeOptions(
+	val source: ActSource = ActSource.CUSTOM_UI,
+	val actionAt: Long? = null,
+	val viewRevision: String? = null,
+	val view: SessionCapture? = null,
+	val notice: String? = null,
+)
+
+/** Options passed to [ConsentSession.dismiss]. */
+public data class DismissOptions(
+	val source: ActSource = ActSource.CUSTOM_UI,
+	val actionAt: Long? = null,
+	val view: SessionCapture? = null,
+)
+
+/** Options passed to [ConsentSession.confirm]. */
+public data class ConfirmOptions(
+	val source: ActSource = ActSource.CUSTOM_UI,
+	val actionAt: Long? = null,
+	val adapters: List<ActAdapterRecord>? = null,
+)
+
+/** Guardian actor passed to [ConsentSession.asActor]. */
+public data class GuardianActor(
+	val ref: String,
+) {
+	internal fun toActorInfo(): ActorInfo =
+		ActorInfo(
+			type = ActorType.GUARDIAN,
+			authorization = Authorization(kind = AuthorizationKind.GUARDIAN, ref = ref),
+		)
+}
+
+/** Query target for [ConsentSession.gate] and [ConsentSession.has]. */
+public sealed class GateTarget {
+	public data class ByPurpose(val purpose: Purpose) : GateTarget()
+	public data class ByService(val service: String) : GateTarget()
+	public data class ByOperation(val service: String, val operation: String) : GateTarget()
+	public data class ByKey(val key: String) : GateTarget()
+
+	internal fun toOperationKey(): String =
+		when (this) {
+			is ByPurpose -> syntheticKey(purpose)
+			is ByService -> service
+			is ByOperation -> "$service/$operation"
+			is ByKey -> key
+		}
+}
+
+/** Configuration for [ConsentSession]. */
+public data class ConsentSessionConfig(
+	val transport: PolicyTransport? = null,
+	val offlinePolicy: ((V3InitQuery) -> V3InitOutput)? = null,
+	val property: String? = null,
+	val subjectId: String? = null,
+	val registration: String? = null,
+	val age: AgeInput = AgeInput.Unknown,
+	val language: String? = null,
+	val storage: KeyValueStore? = null,
+	val readGpc: () -> Boolean = { false },
+	val clock: SessionClock = SessionClock(),
+	val uuid: () -> String = { SubjectIdGenerator.generate() },
+	val sdk: String = "@inth/android@${InthProtocol.DEFAULT_SDK_VERSION}+${ENGINE_VERSION.substringAfter('+', "e1")}",
+	val autoFlush: Boolean = true,
+	val executor: TaskExecutor? = null,
+	val onDiagnostic: (String, Any?) -> Unit = { _, _ -> },
+	val formatWording: ((template: String, variables: Map<String, V3WordingVariable>, lang: String) -> String)? = null,
+	val dryRun: Boolean = false,
+	/** Hydrate the cached `/init` synchronously on construction so gates answer before first frame. */
+	val hydrateCachedInit: Boolean = true,
+	/**
+	 * Called at most once per request when `/v1/consent/state` or `/v1/consent/commands`
+	 * rejects `identityToken` with HTTP 401 (`identity_token_invalid`). Return a fresh
+	 * token to retry once, or `null`/empty to drop signed-in state and keep device scope.
+	 */
+	val onIdentityTokenExpired: (() -> String?)? = null,
+	/** Optional A/B experiment on look (`theme`); invalid configurations throw at init. */
+	val experiment: ConsentExperiment? = null,
+	/** Injectable random source in `[0.0, 1.0)` for deterministic experiment arm assignment. */
+	val random: () -> Double = { Math.random() },
+	/** Signed test context header (`x-inth-test-context`); when non-empty, skips experiment persistence. */
+	val testContext: String? = null,
+)
+
+private data class LiftMemory(
+	val requestId: String,
+	val at: Long,
+	val scope: Scope,
+	val actor: ActorType,
+	val authority: String?,
+	val observed: Observed,
+	var resultingRevision: String? = null,
+)
+
+private data class DraftView(
+	val env: Envelope,
+	val expectedRevision: String,
+	val observed: Observed,
+)
+
+private data class SubmittedDraft(
+	val draft: ActDraft,
+	val view: DraftView? = null,
+)
+
+private data class ViewCheck(
+	val capture: SessionCapture,
+	val drafts: List<ActDraft>? = null,
+)
+
+private data class PressedView(
+	val policy: String?,
+	val templateSet: String?,
+	val language: String?,
+	val account: String?,
+	val resets: Int,
+	val subjectId: String,
+)
+
+private data class BuildContext(
+	val actor: ActorInfo,
+	val scope: Scope,
+	val env: Envelope?,
+	val source: ActSource,
+	val actionAt: Long? = null,
+	val requestId: String? = null,
+	val expectedRevision: String? = null,
+	val observed: Observed? = null,
+	val notice: Pair<String, String>? = null,
+	val pressed: Control? = null,
+	val surface: ControlLayer? = null,
+	val views: List<ViewCheck> = emptyList(),
+	val expiresAt: Long? = null,
+	val stepOnePending: (() -> Boolean)? = null,
+	val adapters: List<ActAdapterRecord>? = null,
+	val explicitNotExpanding: List<SubmittedDraft>? = null,
+	val gpc: Boolean = false,
+)
+
+private val TERMINAL_BATCH_STATUSES = setOf(400, 401, 404, 409, 413, 422)
+private const val MAX_STALE_VIEW_RETRIES = 2
+private const val MAX_BODY_RETRIES = 1
+private const val PREVIEW_UUID = "00000000-0000-0000-0000-000000000000"
+
+/**
+ * Inth's policy-driven consent session for Kotlin / Android.
+ *
+ * Mirrors `packages/sdk/core/src/session/session.ts`:
+ * - Hydrates synchronously from persisted Record v4 and cached `/v1/consent/init` so
+ *   [gate] and [has] can answer before the first frame.
+ * - Imports old Android SDK choices (`com.inth.snapshot`) once on first upgrade.
+ * - Turns presses and saves into immutable schema-3 wire commands, applies them to the
+ *   local mirror at once via [applyCommand], stores them in a persistent [SessionOutbox],
+ *   and delivers them to `/v1/consent/commands` with retry/backoff and error handling.
+ */
+public class ConsentSession(
+	private val config: ConsentSessionConfig,
+) {
+	private val stateLock = Any()
+	private val flushLock = Any()
+
+	private val transport: PolicyTransport? = if (config.dryRun) null else config.transport
+	private val clock: SessionClock = config.clock
+	private val store: KeyValueStore? = config.storage
+	private val isTestSession: Boolean = !config.testContext.isNullOrEmpty()
+	private val experimentAssignmentValue: ExperimentAssignment?
+	private val experimentThemeValue: Map<String, Any?>?
+	private val experimentReported = LinkedHashSet<String>()
+	private var experimentImpressionWarned: Boolean = false
+	private var experimentStored: Boolean = false
+	private val pendingImpressions = ArrayDeque<V3ImpressionRequest>()
+
+	public val outbox: SessionOutbox = SessionOutbox(store).also { ob ->
+		ob.onDrop = { act, reason -> diagnostic(reason, act.command.idempotencyKey) }
+	}
+
+	private val listeners = CopyOnWriteArrayList<(SessionView) -> Unit>()
+
+	@Volatile
+	private var disposed: Boolean = false
+
+	private var statusValue: SessionStatus = SessionStatus.PENDING
+	private var viewValue: PolicyView? = null
+	private var initAgeKey: String? = null
+	private var initLanguage: String? = null
+	private var age: AgeInput = config.age
+	private var language: String? = config.language
+
+	private var subjectIdValue: String = ""
+	private var mintedSubject: Boolean = false
+	private var externalId: String? = null
+	private var identityProvider: String? = null
+	private var identityToken: String? = null
+	private var account: String? = null
+	private var knownPersonUnavailable: Boolean = false
+	private var policiesUnconfigured: Boolean = false
+
+	private var deviceState: V3State? = null
+	private var personState: V3State? = null
+	private var serverState: V3State? = null
+	private var stateConfirmed: Boolean = true
+	private val awaiting: MutableSet<Scope> = LinkedHashSet()
+
+	private var mirrorState: SessionState = SessionState.initial()
+	private var mirrorPending: List<String> = emptyList()
+	private var gatesMap: Map<String, SessionGateResult> = emptyMap()
+	private val envelopes = LinkedHashMap<Scope, Envelope>()
+	private val envelopeObserved = IdentityHashMap<Envelope, Observed>()
+
+	private var recordValue: StoredStateV4 = StoredStateV4.empty()
+	private var importRestrictions: MutableList<Act> = ArrayList()
+	private var legacyDecisions: MutableMap<String, StoredDecision> = LinkedHashMap()
+	private var legacyRecordsPendingImport: LegacyRecords? = null
+	private var legacyImported: Boolean = false
+	private var serverDiscarded: Boolean = false
+	private var subjectOnlyFromLegacySlot: Boolean = false
+
+	private val deliveredNotices = LinkedHashMap<String, String>()
+	private val deliveredRoutes = LinkedHashSet<String>()
+	private val lifts = LinkedHashMap<String, LiftMemory>()
+	private val cancelledLifts = LinkedHashMap<String, Long>()
+	private val resulting = LinkedHashMap<String, String>()
+	private val events = LinkedHashMap<String, String>()
+	private val receipts = LinkedHashMap<String, String>()
+	private val actReceipts = LinkedHashMap<String, String>()
+	private val localEffective = LinkedHashMap<String, Boolean>()
+	private val sentBodies = LinkedHashSet<String>()
+	private val alone = LinkedHashSet<String>()
+	private val draft = LinkedHashMap<String, Boolean>()
+
+	private var dismissedValue: SessionDismissal? = null
+	private var staleRejectionsValue: Int = 0
+	private var resets: Int = 0
+	private var stateSeq: Int = 0
+	private var formatWording: ((String, Map<String, V3WordingVariable>, String) -> String)? = config.formatWording
+	private var onIdentityTokenExpiredHandler: (() -> String?)? = config.onIdentityTokenExpired
+
+	init {
+		if (config.experiment != null) {
+			validateSessionExperiment(config.experiment)
+			experimentAssignmentValue = assignSessionExperiment(config.experiment, store, config.random)
+			experimentThemeValue = experimentThemeFor(config.experiment, experimentAssignmentValue)
+		} else {
+			experimentAssignmentValue = null
+			experimentThemeValue = null
+		}
+		restoreFromStorage()
+	}
+
+	// -----------------------------------------------------------------------
+	// Public read-only properties
+
+	public val status: SessionStatus get() = synchronized(stateLock) { statusValue }
+	public val contract: Int get() = 2
+	public val policy: ResolvedPolicy? get() = synchronized(stateLock) { viewValue?.policy }
+	public val view: PolicyView? get() = synchronized(stateLock) { viewValue }
+	public val state: SessionState get() = synchronized(stateLock) { mirrorState }
+	public val subjectId: String get() = synchronized(stateLock) { subjectIdValue }
+	public val record: StoredStateV4 get() = synchronized(stateLock) { recordValue }
+	public val staleRejections: Int get() = synchronized(stateLock) { staleRejectionsValue }
+	/** Assigned experiment arm for this session, or `null` when no experiment is configured. */
+	public val experiment: ExperimentAssignment? get() = experimentAssignmentValue
+	/** Theme overrides of the assigned experiment arm, or `null` for `control` or unset. */
+	public val experimentTheme: Map<String, Any?>? get() = experimentThemeValue
+
+	public val firstLayer: FirstLayer
+		get() = synchronized(stateLock) { currentFirstLayerLocked() }
+
+	public val envelope: Envelope?
+		get() = synchronized(stateLock) { if (ageHeldLocked()) null else envelopeForLocked(Scope.DEVICE) }
+
+	public val dismissed: SessionDismissal?
+		get() = synchronized(stateLock) {
+			val d = dismissedValue
+			if (d != null && d.policy == viewValue?.policy?.hash) d else null
+		}
+
+	public val gates: Map<String, SessionGateResult>
+		get() = synchronized(stateLock) { gatesMap }
+
+	public val pendingLifts: List<PendingLiftRequest>
+		get() = synchronized(stateLock) {
+			if (identityToken != null) {
+				pendingLiftsLocked(Scope.DEVICE) + pendingLiftsLocked(Scope.KNOWN_PERSON)
+			} else {
+				pendingLiftsLocked(Scope.DEVICE)
+			}
+		}
+
+	/** True when a stored record v4 (or imported legacy record) was hydrated on startup. */
+	public val hasStoredState: Boolean
+		get() = synchronized(stateLock) {
+			recordValue.server != null ||
+				recordValue.decisions.isNotEmpty() ||
+				recordValue.context != null ||
+				importRestrictions.isNotEmpty() ||
+				outbox.all().isNotEmpty()
+		}
+
+	// -----------------------------------------------------------------------
+	// Scoped / Guardian view
+
+	public class ScopedSession internal constructor(
+		private val session: ConsentSession,
+		private val actor: ActorInfo,
+		private val scope: Scope,
+	) {
+		public val envelope: Envelope?
+			get() = session.synchronizedEnvelope(scope)
+
+		public val pendingLifts: List<PendingLiftRequest>
+			get() = session.synchronizedPendingLifts(scope)
+
+		public fun capture(): SessionCapture? = session.captureFor(actor, scope)
+
+		public fun allows(activity: Activity): Boolean = session.allowsFor(activity, scope)
+
+		public fun press(control: String, options: PressOptions = PressOptions()): PressResult =
+			session.pressFor(actor, scope, control, options)
+
+		public fun save(options: SaveOptions = SaveOptions()): PressResult =
+			session.saveFor(actor, scope, options)
+
+		public fun dismiss(how: String, options: DismissOptions = DismissOptions()): PressResult =
+			session.dismissFor(actor, scope, how, options)
+
+		public fun acknowledge(options: AcknowledgeOptions = AcknowledgeOptions()): PressResult =
+			session.acknowledgeFor(actor, scope, options)
+
+		public fun confirm(requestId: String, options: ConfirmOptions = ConfirmOptions()): PressResult =
+			session.confirmFor(actor, scope, requestId, options)
+	}
+
+	/** Returns a view bound to [actor] in `known-person` scope, matching `session.as(guardian)`. */
+	public fun asActor(actor: GuardianActor): ScopedSession =
+		ScopedSession(this, actor.toActorInfo(), Scope.KNOWN_PERSON)
+
+	// -----------------------------------------------------------------------
+	// Hydration & lifecycle
+
+	private fun restoreFromStorage() {
+		synchronized(stateLock) {
+			val rawRecord = readStore(SessionStoreKeys.RECORD)
+			val stored = StoredStateV4.decode(rawRecord)
+			val legacy = if (stored?.legacyImported == true) null else store?.let(::readLegacyAndroidRecords)
+
+			// Subject id priority: explicit config -> stored record -> legacy subject/snapshot -> minted UUIDv7.
+			// Do not write the subject id to storage here: a fresh visitor who has not acted leaves no identifier behind.
+			val storedSubjectId = stored?.subject?.subjectId?.takeIf { it.isNotBlank() }
+			val legacySubjectId = legacy?.subjectId?.takeIf { it.isNotBlank() }
+			subjectIdValue = config.subjectId
+				?: storedSubjectId
+				?: legacySubjectId
+				?: config.uuid().also { mintedSubject = true }
+			externalId = stored?.subject?.externalId ?: legacy?.externalId
+			identityProvider = stored?.subject?.identityProvider
+			subjectOnlyFromLegacySlot = stored == null && legacySubjectId != null && legacy?.hasChoices != true
+
+			if (stored != null && (stored.property == null || stored.property == config.property)) {
+				recordValue = stored
+				if (stored.serverDiscardedOnDecode) {
+					serverDiscarded = true
+				}
+				legacyImported = stored.legacyImported
+				deviceState = stored.server
+				refreshServerLocked()
+				stateConfirmed = stored.server != null
+				importRestrictions.clear()
+				importRestrictions.addAll(stored.imported)
+				legacyDecisions.clear()
+				for ((k, d) in stored.decisions) {
+					if (d.status == StoredDecisionStatus.LEGACY) {
+						legacyDecisions[k] = d
+					}
+				}
+				deliveredNotices.clear()
+				for ((_, d) in stored.deliveries) {
+					deliveredNotices[d.version] = d.at
+				}
+				deliveredRoutes.clear()
+				deliveredRoutes.addAll(stored.objectionRoutes)
+				events.clear()
+				events.putAll(stored.events)
+				receipts.clear()
+				receipts.putAll(stored.receipts)
+				actReceipts.clear()
+				actReceipts.putAll(stored.receipts)
+				lifts.clear()
+				cancelledLifts.clear()
+				for ((k, entry) in stored.lifts) {
+					when (entry) {
+						is StoredLiftEntry.Cancelled -> cancelledLifts[entry.requestId] = entry.at
+						is StoredLiftEntry.Active -> lifts[k] = LiftMemory(
+							requestId = entry.requestId,
+							at = entry.at,
+							scope = entry.scope,
+							actor = entry.actor,
+							authority = entry.authority,
+							observed = entry.observed,
+							resultingRevision = entry.resultingRevision,
+						)
+					}
+				}
+			} else if (rawRecord != null && stored == null) {
+				serverDiscarded = true
+			}
+
+			if (!legacyImported && legacy != null && legacy.hasChoices) {
+				legacyRecordsPendingImport = legacy
+			}
+
+			// Reclaim any acts left SENT from a killed process
+			outbox.reclaimSent()
+
+			// Synchronously hydrate cached /init so gates answer before first frame!
+			if (config.hydrateCachedInit) {
+				val rawInit = readStore(SessionStoreKeys.CACHED_INIT)
+				if (!rawInit.isNullOrBlank()) {
+					try {
+						val cachedInit = V3InitOutput.decode(rawInit)
+						viewValue = toPolicyView(cachedInit)
+						initAgeKey = ageKey(cachedInit.resolution.age.input)
+						initLanguage = cachedInit.wording.language
+						applyPendingLegacyImportLocked()
+						recomputeLocked(persist = false)
+					} catch (_: Exception) {
+						// Corrupt cached init: stay policy-pending until start() fetches /init
+					}
+				}
+			}
+		}
+	}
+
+	/** Starts the session: fetches `/v1/consent/init`, restores `/v1/consent/state` if needed, imports legacy once, and flushes queued acts. */
+	public fun start() {
+		var needState: Boolean
+		var currentSubjectId: String
+		synchronized(stateLock) {
+			policiesUnconfigured = false
+			val withoutMirror = recordValue.server == null
+			val knownWithoutMirror = withoutMirror && (
+				config.subjectId != null ||
+					legacyRecordsPendingImport != null ||
+					subjectOnlyFromLegacySlot ||
+					(!mintedSubject && serverDiscarded)
+				)
+			needState = knownWithoutMirror && transport != null
+			if (needState) {
+				awaiting.add(Scope.DEVICE)
+				stateConfirmed = false
+			}
+			currentSubjectId = subjectIdValue
+		}
+
+		// 1. Fetch /state if known subject without stored mirror (started before /init, matching TS session.ts)
+		if (needState) {
+			fetchState(Scope.DEVICE, currentSubjectId, null)
+		}
+
+		// 2. Fetch /init
+		var notifyView: SessionView? = null
+		try {
+			runInit()
+		} catch (error: Exception) {
+			synchronized(stateLock) {
+				if (isPoliciesUnconfiguredError(error)) {
+					markPoliciesUnconfiguredLocked("init", error as ConsentRequestError)
+				} else {
+					diagnostic("init-failed", error)
+					// Preserve a hydrated cached policy when relaunching offline.
+					statusValue = if (viewValue == null) SessionStatus.FAILED else SessionStatus.READY
+				}
+				notifyView = recomputeLocked(persist = true)
+			}
+			notifyListeners(notifyView)
+			return
+		}
+
+		// 3. One-time legacy import & recompute
+		synchronized(stateLock) {
+			applyPendingLegacyImportLocked()
+			notifyView = recomputeLocked(persist = true)
+		}
+		notifyListeners(notifyView)
+
+		var unconfigured: Boolean
+		synchronized(stateLock) {
+			unconfigured = policiesUnconfigured
+			if (unconfigured) {
+				statusValue = SessionStatus.FAILED
+				notifyView = recomputeLocked(persist = true)
+			} else {
+				queueSignalsLocked()
+				statusValue = SessionStatus.READY
+				notifyView = recomputeLocked(persist = true)
+			}
+		}
+		notifyListeners(notifyView)
+		dispatchPendingImpressions()
+		if (unconfigured) return
+
+		// 4. Auto-flush any queued acts (including startup signal observations)
+		if (transport != null && config.autoFlush && openActs().isNotEmpty()) {
+			runFlush(async = false)
+		}
+	}
+
+	/** Refreshes `/v1/consent/init` for the current age and language. */
+	public fun refresh() {
+		val v1 = synchronized(stateLock) {
+			if (viewValue == null && statusValue != SessionStatus.FAILED) return
+			statusValue = SessionStatus.REFRESHING
+			recomputeLocked(persist = false)
+		}
+		notifyListeners(v1)
+		val v2 = try {
+			runInit()
+			synchronized(stateLock) {
+				policiesUnconfigured = false
+				if (awaiting.isEmpty()) {
+					queueSignalsLocked()
+				}
+				statusValue = SessionStatus.READY
+				recomputeLocked(persist = true)
+			}
+		} catch (error: Exception) {
+			synchronized(stateLock) {
+				if (isPoliciesUnconfiguredError(error)) {
+					markPoliciesUnconfiguredLocked("init", error as ConsentRequestError)
+				} else {
+					diagnostic("init-failed", error)
+					statusValue = if (viewValue == null) SessionStatus.FAILED else SessionStatus.READY
+				}
+				recomputeLocked(persist = true)
+			}
+		}
+		notifyListeners(v2)
+		dispatchPendingImpressions()
+	}
+
+	// -----------------------------------------------------------------------
+	// Gates, allows, wording, capture
+
+	public fun gate(target: GateTarget): SessionGateResult =
+		synchronized(stateLock) {
+			val key = target.toOperationKey()
+			gatesMap[key] ?: SessionGateResult(
+				open = false,
+				reasons = listOf(SessionGateReason.Engine(GateReason.UnknownOperation(key))),
+				nextChangeAt = null,
+			)
+		}
+
+	public fun gate(purpose: Purpose): SessionGateResult = gate(GateTarget.ByPurpose(purpose))
+
+	public fun gate(operationKey: String): SessionGateResult = gate(GateTarget.ByKey(operationKey))
+
+	public fun has(target: GateTarget): Boolean =
+		synchronized(stateLock) {
+			if (viewValue == null || ageHeldLocked()) return@synchronized false
+			gate(target).open
+		}
+
+	public fun has(purpose: Purpose): Boolean = has(GateTarget.ByPurpose(purpose))
+
+	public fun allows(activity: Activity): Boolean = allowsFor(activity, Scope.DEVICE)
+
+	internal fun allowsFor(activity: Activity, scope: Scope): Boolean =
+		synchronized(stateLock) {
+			val p = viewValue?.policy ?: return@synchronized false
+			if (ageHeldLocked() || policiesUnconfigured) return@synchronized false
+			engineAllows(activity, gateInputLocked(p, scope))
+		}
+
+	public fun slotText(slot: String): SessionSlotText? =
+		synchronized(stateLock) { slotTextLocked(slot) }
+
+	public fun setWordingFormatter(formatter: (String, Map<String, V3WordingVariable>, String) -> String) {
+		synchronized(stateLock) {
+			formatWording = formatter
+			notifyLocked()
+		}
+	}
+
+	public fun capture(): SessionCapture? = captureFor(ActorInfo(type = ActorType.SUBJECT), Scope.DEVICE)
+
+	internal fun captureFor(actor: ActorInfo, scope: Scope): SessionCapture? =
+		synchronized(stateLock) { captureLocked(actor, scope) }
+
+	internal fun synchronizedEnvelope(scope: Scope): Envelope? =
+		synchronized(stateLock) { if (ageHeldLocked()) null else envelopeForLocked(scope) }
+
+	internal fun synchronizedPendingLifts(scope: Scope): List<PendingLiftRequest> =
+		synchronized(stateLock) { pendingLiftsLocked(scope) }
+
+	// -----------------------------------------------------------------------
+	// Interactive operations
+
+	public fun press(control: String, options: PressOptions = PressOptions()): PressResult =
+		pressFor(ActorInfo(type = ActorType.SUBJECT), Scope.DEVICE, control, options)
+
+	public fun set(control: String, value: Boolean) {
+		synchronized(stateLock) {
+			draft[control] = value
+		}
+	}
+
+	public fun save(options: SaveOptions = SaveOptions()): PressResult =
+		saveFor(ActorInfo(type = ActorType.SUBJECT), Scope.DEVICE, options)
+
+	public fun dismiss(how: String, options: DismissOptions = DismissOptions()): PressResult =
+		dismissFor(ActorInfo(type = ActorType.SUBJECT), Scope.DEVICE, how, options)
+
+	public fun acknowledge(options: AcknowledgeOptions = AcknowledgeOptions()): PressResult =
+		acknowledgeFor(ActorInfo(type = ActorType.SUBJECT), Scope.DEVICE, options)
+
+	public fun confirm(requestId: String, options: ConfirmOptions = ConfirmOptions()): PressResult {
+		val targetScope = synchronized(stateLock) {
+			if (
+				identityToken != null &&
+				pendingLiftsLocked(Scope.DEVICE).none { it.requestId == requestId } &&
+				pendingLiftsLocked(Scope.KNOWN_PERSON).any { it.requestId == requestId }
+			) {
+				Scope.KNOWN_PERSON
+			} else {
+				Scope.DEVICE
+			}
+		}
+		return confirmFor(ActorInfo(type = ActorType.SUBJECT), targetScope, requestId, options)
+	}
+
+	public fun cancel(requestId: String) {
+		synchronized(stateLock) {
+			val pending = mirrorState.pendingLifts.firstOrNull { it.requestId == requestId }
+			var at = pending?.let { parseIsoToEpochMs(it.at) } ?: clock.nowMs()
+			val it = lifts.entries.iterator()
+			while (it.hasNext()) {
+				val entry = it.next()
+				if (entry.value.requestId == requestId) {
+					at = entry.value.at
+					it.remove()
+				}
+			}
+			cancelledLifts[requestId] = at
+			recomputeLocked(persist = true)
+		}
+	}
+
+	public fun markDelivered(target: String) {
+		synchronized(stateLock) {
+			val p = viewValue?.policy
+			val at = clock.now()
+			when {
+				target.startsWith("notice:") -> deliveredNotices.putIfAbsent(target, at)
+				target.startsWith("operation:") -> deliveredRoutes.add(target.removePrefix("operation:"))
+				p != null -> {
+					for (n in p.notices) {
+						if (n.id == target) deliveredNotices.putIfAbsent(n.version, at)
+					}
+				}
+			}
+			recomputeLocked(persist = true)
+		}
+	}
+
+	public fun setAge(nextAge: AgeInput) {
+		if (nextAge is AgeInput.Range && !isValidAgeRange(nextAge)) {
+			throw IllegalArgumentException("Age must be whole years with a bound")
+		}
+		val shouldRefresh: Boolean
+		synchronized(stateLock) {
+			age = nextAge
+			shouldRefresh = statusValue != SessionStatus.PENDING
+			if (!shouldRefresh) {
+				recomputeLocked(persist = false)
+			}
+		}
+		if (shouldRefresh) refresh()
+	}
+
+	public fun setLanguage(tag: String?) {
+		val shouldRefresh: Boolean
+		synchronized(stateLock) {
+			language = tag
+			shouldRefresh = statusValue != SessionStatus.PENDING
+		}
+		if (shouldRefresh) refresh()
+	}
+
+	/** Identifies the visitor with [identityToken], fetches known-person `/v1/consent/state`, and attaches the token to batches. */
+	public fun identify(identityToken: String, externalId: String? = null, identityProvider: String? = null) {
+		val currentSubjectId: String
+		val sentResets: Int
+		val beforeView: SessionView?
+		synchronized(stateLock) {
+			if (policiesUnconfigured) return
+			if (knownPersonUnavailable) {
+				diagnostic("known-person-not-available", null)
+				return
+			}
+			val nextAccount = accountOf(identityToken)
+			if (nextAccount != account && personState != null) {
+				personState = V3State.empty().copy(revision = personState!!.revision)
+				refreshServerLocked()
+			}
+			this.identityToken = identityToken
+			this.account = nextAccount
+			if (externalId != null) this.externalId = externalId
+			if (identityProvider != null) this.identityProvider = identityProvider
+			awaiting.add(Scope.KNOWN_PERSON)
+			beforeView = recomputeLocked(persist = true)
+			currentSubjectId = subjectIdValue
+			sentResets = resets
+		}
+		notifyListeners(beforeView)
+		fetchState(Scope.KNOWN_PERSON, currentSubjectId, identityToken)
+		val afterView = synchronized(stateLock) {
+			if (resets != sentResets) return
+			recomputeLocked(persist = true)
+		}
+		notifyListeners(afterView)
+		dispatchPendingImpressions()
+	}
+
+	/** Detaches the signed-in identity locally and returns to device scope. */
+	public fun signOut() {
+		val notifyView = synchronized(stateLock) {
+			if (identityToken == null && personState == null && externalId == null && identityProvider == null) {
+				return
+			}
+			externalId = null
+			identityProvider = null
+			clearIdentityStateLocked()
+			recomputeLocked(persist = true)
+		}
+		notifyListeners(notifyView)
+		dispatchPendingImpressions()
+	}
+
+	/**
+	 * Registers or replaces the callback invoked when `/v1/consent/state` or
+	 * `/v1/consent/commands` rejects `identityToken` with HTTP 401.
+	 */
+	public fun setOnIdentityTokenExpired(handler: (() -> String?)?) {
+		synchronized(stateLock) {
+			onIdentityTokenExpiredHandler = handler
+		}
+	}
+
+	/** Re-reads GPC signal; closes gates immediately and queues `signal.applied` if ready. */
+	public fun observeSignals() {
+		val shouldFlush: Boolean
+		synchronized(stateLock) {
+			recomputeLocked(persist = true)
+			val queued = if (statusValue == SessionStatus.READY && awaiting.isEmpty()) {
+				queueSignalsLocked()
+			} else {
+				emptySet()
+			}
+			shouldFlush = queued.isNotEmpty() && transport != null && config.autoFlush
+		}
+		if (shouldFlush) autoFlush()
+	}
+
+	/** Sends all due batches in the outbox to `/v1/consent/commands`. */
+	public fun flush() {
+		if (transport == null) return
+		runFlush(async = false)
+	}
+
+	/**
+	 * Drops queued acts and local stored state, rotating to a new provisional subject id
+	 * when the app did not supply a fixed [ConsentSessionConfig.subjectId] and the current
+	 * subject had any stored, synced, or acted state.
+	 */
+	public fun clear() {
+		val notifyView = synchronized(stateLock) {
+			val hadUsedSubject = hasUsedSubjectLocked()
+			resets += 1
+			stateSeq += 1
+			if (config.subjectId == null && hadUsedSubject) {
+				subjectIdValue = config.uuid()
+				mintedSubject = true
+			}
+			outbox.clear()
+			deviceState = null
+			personState = null
+			serverState = null
+			serverDiscarded = false
+			subjectOnlyFromLegacySlot = false
+			stateConfirmed = true
+			awaiting.clear()
+			importRestrictions.clear()
+			legacyDecisions.clear()
+			legacyRecordsPendingImport = null
+			legacyImported = true
+			deliveredNotices.clear()
+			deliveredRoutes.clear()
+			lifts.clear()
+			cancelledLifts.clear()
+			resulting.clear()
+			events.clear()
+			receipts.clear()
+			actReceipts.clear()
+			localEffective.clear()
+			sentBodies.clear()
+			alone.clear()
+			draft.clear()
+			dismissedValue = null
+			staleRejectionsValue = 0
+			recordValue = StoredStateV4.empty().copy(
+				property = config.property,
+				legacyImported = true,
+			)
+			writeStore(SessionStoreKeys.RECORD, null)
+			writeStore(InthStoreKeys.SUBJECT, null)
+			writeStore(InthStoreKeys.SNAPSHOT, null)
+			recomputeLocked(persist = false)
+		}
+		notifyListeners(notifyView)
+		dispatchPendingImpressions()
+	}
+
+	private fun hasStateToPersistLocked(): Boolean =
+		!mintedSubject ||
+			identityToken != null ||
+			personState != null ||
+			deviceState != null ||
+			importRestrictions.isNotEmpty() ||
+			legacyDecisions.isNotEmpty() ||
+			deliveredNotices.isNotEmpty() ||
+			deliveredRoutes.isNotEmpty() ||
+			lifts.isNotEmpty() ||
+			cancelledLifts.isNotEmpty() ||
+			actReceipts.isNotEmpty() ||
+			receipts.isNotEmpty() ||
+			mirrorState.grants.isNotEmpty() ||
+			mirrorState.refusals.isNotEmpty() ||
+			mirrorState.objections.isNotEmpty() ||
+			mirrorState.rights.isNotEmpty() ||
+			mirrorState.signals.isNotEmpty() ||
+			mirrorState.pendingLifts.isNotEmpty() ||
+			outbox.all().any { isMirrored(it) && belongsLocked(it) }
+
+	private fun hasUsedSubjectLocked(): Boolean =
+		hasStateToPersistLocked() ||
+			serverState != null ||
+			outbox.all().isNotEmpty()
+
+	public fun subscribe(listener: (SessionView) -> Unit): Subscription {
+		listeners.add(listener)
+		return Subscription { listeners.remove(listener) }
+	}
+
+	public fun dispose() {
+		disposed = true
+		listeners.clear()
+	}
+
+	// -----------------------------------------------------------------------
+	// Internal press / save / confirm / dismiss / acknowledge implementations
+
+	private fun pressFor(
+		actor: ActorInfo,
+		scope: Scope,
+		controlId: String,
+		options: PressOptions,
+	): PressResult {
+		val p: ResolvedPolicy
+		val env: Envelope
+		val control: Control
+		val capturedObserved: Observed?
+		synchronized(stateLock) {
+			p = viewValue?.policy ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
+			val current = envelopeForLocked(scope) ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
+			val rev = serverState?.revision ?: ROOT_REVISION
+			if (options.viewRevision != null && options.viewRevision != rev) {
+				return PressResult.Failed(PressFailure.STALE_VIEW)
+			}
+			capturedObserved = options.view?.let { v -> envelopeObserved[v.envelope] ?: v.observed }
+			env = options.view?.envelope ?: current
+			control = findControl(env, controlId) ?: return PressResult.Failed(PressFailure.NOT_IN_ENVELOPE)
+			if (isControlDisabled(control)) {
+				return PressResult.Failed(PressFailure.LOCKED)
+			}
+		}
+
+		val views = if (options.view != null) {
+			listOf(
+				if (control is Control.AcceptAll) {
+					ViewCheck(capture = options.view, drafts = acceptAllActs(p, control))
+				} else {
+					ViewCheck(capture = options.view)
+				},
+			)
+		} else {
+			emptyList()
+		}
+
+		val base = BuildContext(
+			actor = actor,
+			scope = scope,
+			env = env,
+			source = options.source,
+			actionAt = options.actionAt,
+			expectedRevision = options.view?.expected,
+			observed = capturedObserved,
+			pressed = control,
+			views = views,
+			adapters = options.adapters,
+		)
+
+		return when (control) {
+			is Control.AcceptAll -> submit(acceptAllActs(p, control).map { SubmittedDraft(it) }, base)
+			is Control.RejectAll -> {
+				val drafts = synchronized(stateLock) { rejectAllActs(p, mirrorState, env, control) }
+				submit(drafts.map { SubmittedDraft(it) }, base)
+			}
+			is Control.ObjectionSwitch -> {
+				val v = options.value ?: !control.value
+				submit(objectionActs(control, v).map { SubmittedDraft(it) }, base)
+			}
+			is Control.ConsentStep -> {
+				val wrong = wrongActor(control.actor, actor)
+				if (wrong != null) return PressResult.Failed(wrong)
+				submit(consentStepActs(p, control, options.value ?: true).map { SubmittedDraft(it) }, base)
+			}
+			is Control.PurposeSwitch,
+			is Control.OperationSwitch,
+			is Control.SeparateSwitch,
+			-> {
+				val curVal = when (control) {
+					is Control.PurposeSwitch -> control.value == SwitchValue.On || (control.value == SwitchValue.Unanswered && control.preselected == true)
+					is Control.OperationSwitch -> control.value == SwitchValue.On || (control.value == SwitchValue.Unanswered && control.preselected == true)
+					is Control.SeparateSwitch -> control.value == SwitchValue.On
+					else -> false
+				}
+				val nextVal = options.value ?: !curVal
+				if (control is Control.SeparateSwitch && nextVal) {
+					val wrong = wrongActor(control.actor, actor)
+					if (wrong != null) return PressResult.Failed(wrong)
+				}
+				val drafts = synchronized(stateLock) {
+					saveActs(p, mirrorState, env, mapOf(control.id to nextVal), controlId = control.id, includeUntouched = false)
+				}
+				submit(drafts.map { SubmittedDraft(it) }, base)
+			}
+			is Control.RightLink -> pressRight(p, env, control, options, base)
+			is Control.Close -> {
+				val drafts = synchronized(stateLock) { dismissActs(p, mirrorState, env, "close") }
+				dismissing(env, "close", submit(drafts.map { SubmittedDraft(it) }, base))
+			}
+			is Control.Acknowledge -> submit(
+				listOf(SubmittedDraft(ActDraft(action = Action.ACKNOWLEDGE, target = "notice:${scope.wire}", control = control.id))),
+				base.copy(notice = control.notice.id to control.notice.version),
+			)
+			else -> {
+				synchronized(stateLock) {
+					if (ageHeldLocked()) return PressResult.Failed(PressFailure.POLICY_PENDING)
+					noteDeliveredLocked(env, control)
+					recomputeLocked(persist = true)
+				}
+				PressResult.Ok(acts = emptyList())
+			}
+		}
+	}
+
+	/**
+	 * Chooses the scope for a right opt-out/limit/lift press:
+	 * - explicit `known-person` facade stays `known-person`;
+	 * - anonymous sessions and `device`-only rights stay `device`;
+	 * - signed-in sessions exercise `both`/`known-person` rights at `known-person` scope
+	 *   so opt-outs follow the person;
+	 * - signed-in lifts target `known-person` when exercised or pending there, and fall
+	 *   back to `device` when only the device right/signal/pending lift is active.
+	 */
+	private fun rightActionScopeLocked(
+		policy: ResolvedPolicy,
+		baseScope: Scope,
+		right: String,
+		lift: Boolean,
+	): Scope {
+		if (baseScope == Scope.KNOWN_PERSON) return Scope.KNOWN_PERSON
+		if (identityToken == null) return Scope.DEVICE
+		val def = policy.rights.firstOrNull { it.id == right }
+		if (def == null || def.scope == RightScope.DEVICE) return Scope.DEVICE
+		if (lift) {
+			val hasKnownPerson =
+				mirrorState.rights.any { it.right == right && it.scope == Scope.KNOWN_PERSON } ||
+					mirrorState.pendingLifts.any { it.right == right && it.scope == Scope.KNOWN_PERSON }
+			if (hasKnownPerson) return Scope.KNOWN_PERSON
+			val hasDevice =
+				mirrorState.rights.any { it.right == right && it.scope == Scope.DEVICE } ||
+					mirrorState.signals.any { it.right == right && it.scope == Scope.DEVICE && it.liftedAt == null } ||
+					mirrorState.pendingLifts.any { it.right == right && it.scope == Scope.DEVICE }
+			if (hasDevice) return Scope.DEVICE
+		}
+		return Scope.KNOWN_PERSON
+	}
+
+	private fun pressRight(
+		policy: ResolvedPolicy,
+		env: Envelope,
+		control: Control.RightLink,
+		options: PressOptions,
+		base: BuildContext,
+	): PressResult {
+		val right = if (options.right != null && options.right in control.rights) {
+			options.right
+		} else {
+			control.rights.firstOrNull()
+		} ?: return PressResult.Failed(PressFailure.NOT_IN_ENVELOPE)
+
+		val targetScope = synchronized(stateLock) {
+			rightActionScopeLocked(policy, base.scope, right, options.lift)
+		}
+		val scopedBase = if (targetScope == base.scope) {
+			base
+		} else {
+			val (promotedAuthority, currentAccount) = synchronized(stateLock) {
+				authorityForLocked(base.actor, targetScope) to account
+			}
+			base.copy(
+				scope = targetScope,
+				views = base.views.map { entry ->
+					if (
+						entry.capture.authority == null &&
+						entry.capture.account != null &&
+						entry.capture.account == currentAccount
+					) {
+						entry.copy(capture = entry.capture.copy(authority = promotedAuthority))
+					} else {
+						entry
+					}
+				},
+			)
+		}
+
+		if (!options.lift) {
+			synchronized(stateLock) {
+				lifts.remove(liftKey(right, targetScope))
+			}
+			return submit(exerciseRightActs(policy, control, right).map { SubmittedDraft(it) }, scopedBase)
+		}
+
+		val waiting = synchronized(stateLock) { stepOneOfLocked(right, targetScope) }
+		if (waiting != null && clock.nowMs() - waiting.at <= TWO_STEP_WINDOW_MS) {
+			return PressResult.Ok(
+				acts = emptyList(),
+				confirmationRequired = confirmationOf(control, waiting),
+			)
+		}
+
+		val definition = policy.rights.firstOrNull { it.id == right }
+		if (definition?.twoStepLift != true) {
+			return submit(liftRightActs(control, right).map { SubmittedDraft(it) }, scopedBase)
+		}
+
+		val requestId = config.uuid()
+		val now = clock.nowMs()
+		val fallbackObserved = synchronized(stateLock) {
+			scopedBase.observed ?: envelopeObserved[env] ?: currentObservedLocked()
+		}
+		val result = submit(
+			liftRightActs(control, right, step = 1).map { SubmittedDraft(it) },
+			scopedBase.copy(requestId = requestId),
+		)
+		if (result !is PressResult.Ok) return result
+
+		val memory = synchronized(stateLock) {
+			val queuedStepOne = outbox.all().firstOrNull {
+				it.command.requestId == requestId && it.command.action == Action.LIFT && it.command.step == 1
+			}
+			val mem = LiftMemory(
+				requestId = requestId,
+				at = now,
+				scope = targetScope,
+				actor = scopedBase.actor.type,
+				authority = authorityForLocked(scopedBase.actor, targetScope),
+				observed = queuedStepOne?.observed ?: fallbackObserved,
+			)
+			lifts[liftKey(right, targetScope)] = mem
+			recomputeLocked(persist = true)
+			mem
+		}
+		return result.copy(confirmationRequired = confirmationOf(control, memory))
+	}
+
+	private fun confirmFor(
+		actor: ActorInfo,
+		scope: Scope,
+		requestId: String,
+		options: ConfirmOptions,
+	): PressResult {
+		val env: Envelope
+		val pending: PendingLiftRequest
+		val memory: LiftMemory
+		val control: Control
+		val viewed: PressedView
+		synchronized(stateLock) {
+			if (viewValue == null) return PressResult.Failed(PressFailure.POLICY_PENDING)
+			env = envelopeForLocked(scope) ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
+			pending = pendingLiftsLocked(scope).firstOrNull { it.requestId == requestId }
+				?: return PressResult.Failed(PressFailure.STEP_EXPIRED)
+			memory = stepOneOfLocked(pending.right, scope)
+				?: return PressResult.Failed(PressFailure.STEP_EXPIRED)
+			if (memory.actor != actor.type || memory.authority != authorityForLocked(actor, scope)) {
+				return PressResult.Failed(PressFailure.STALE_VIEW)
+			}
+			control = pending.control?.let { findControl(env, it) }
+				?: return PressResult.Failed(PressFailure.NOT_IN_ENVELOPE)
+			viewed = viewAtPressLocked()
+		}
+
+		val expectedRevision = resolveStepTwoRevision(memory)
+
+		synchronized(stateLock) {
+			if (!stillViewedLocked(viewed)) return PressResult.Failed(PressFailure.STALE_VIEW)
+			if (stepOneOfLocked(pending.right, scope)?.requestId != requestId) {
+				return PressResult.Failed(PressFailure.STEP_EXPIRED)
+			}
+		}
+
+		val result = submit(
+			liftRightActs(control, pending.right, step = 2).map { SubmittedDraft(it) },
+			BuildContext(
+				actor = actor,
+				scope = scope,
+				env = env,
+				source = options.source,
+				actionAt = options.actionAt,
+				requestId = requestId,
+				expectedRevision = expectedRevision,
+				observed = memory.observed,
+				pressed = control,
+				expiresAt = memory.at + TWO_STEP_WINDOW_MS,
+				stepOnePending = { synchronized(stateLock) { stepOneOfLocked(pending.right, scope)?.requestId == requestId } },
+				adapters = options.adapters,
+			),
+		)
+		if (result is PressResult.Ok) {
+			synchronized(stateLock) {
+				lifts.remove(liftKey(pending.right, scope))
+				recomputeLocked(persist = true)
+			}
+		}
+		return result
+	}
+
+	private fun saveFor(
+		actor: ActorInfo,
+		scope: Scope,
+		options: SaveOptions,
+	): PressResult {
+		val p: ResolvedPolicy
+		val current: Envelope
+		val submitted: Map<String, Boolean>
+		synchronized(stateLock) {
+			p = viewValue?.policy ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
+			current = envelopeForLocked(scope) ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
+			val rev = serverState?.revision ?: ROOT_REVISION
+			if (options.viewRevision != null && options.viewRevision != rev) {
+				return PressResult.Failed(PressFailure.STALE_VIEW)
+			}
+			submitted = (options.draft ?: draft).toMap()
+			for ((id, value) in submitted) {
+				if (!value) continue
+				val seenEnv = (options.views?.get(id) ?: options.view)?.envelope ?: current
+				val ctrl = findControl(seenEnv, id)
+				if (ctrl is Control.SeparateSwitch) {
+					val wrong = wrongActor(ctrl.actor, actor)
+					if (wrong != null) return PressResult.Failed(wrong)
+				}
+			}
+		}
+
+		// Group switches by captured view
+		val groups = LinkedHashMap<SessionCapture?, MutableMap<String, Boolean>>()
+		for ((id, value) in submitted) {
+			val seen = options.views?.get(id) ?: options.view
+			groups.getOrPut(seen) { LinkedHashMap() }[id] = value
+		}
+
+		val plannedDrafts: List<SubmittedDraft>
+		val plannedExplicitNotExpanding: List<SubmittedDraft>
+		val env: Envelope
+		val expectedRevision: String?
+		val observed: Observed?
+		val views: List<ViewCheck>
+
+		synchronized(stateLock) {
+			if (groups.size > 1 || (groups.size == 1 && !groups.containsKey(options.view))) {
+				val restrictive = ArrayList<SubmittedDraft>()
+				val explicitNotExpanding = ArrayList<SubmittedDraft>()
+				val expanding = ArrayList<SubmittedDraft>()
+				val offDecisions = ArrayList<V3Decision>()
+				val entries = ArrayList<Pair<SessionCapture?, Map<String, Boolean>>>()
+				for ((k, v) in groups) entries.add(k to v)
+				if (!groups.containsKey(options.view)) {
+					entries.add(options.view to emptyMap())
+				}
+				for ((seen, groupDraft) in entries) {
+					val dv = seen?.let { s ->
+						DraftView(
+							env = s.envelope,
+							expectedRevision = s.expected,
+							observed = envelopeObserved[s.envelope] ?: s.observed,
+						)
+					}
+					val groupEnv = seen?.envelope ?: current
+					val includeUntouched = seen == options.view && (seen == null || stillViewedLocked(seen))
+					if (groupDraft.isNotEmpty()) {
+						for (d in saveActs(p, mirrorState, groupEnv, groupDraft, "save", includeUntouched = false)) {
+							if (!isExpandingAction(d.action)) {
+								explicitNotExpanding.add(SubmittedDraft(d, dv))
+							}
+						}
+					}
+					for (d in saveActs(p, mirrorState, groupEnv, groupDraft, "save", includeUntouched, submitted.keys, at = clock.now())) {
+						val tagged = SubmittedDraft(d, dv)
+						if (isExpandingAction(d.action)) {
+							expanding.add(tagged)
+						} else {
+							offDecisions.addAll(d.decisions.orEmpty())
+							restrictive.add(tagged)
+						}
+					}
+				}
+				val filtered = expanding.mapNotNull { sd ->
+					val decs = sd.draft.decisions ?: return@mapNotNull sd
+					val kept = dropCoveredByRefusals(p, decs, offDecisions)
+					if (kept.isEmpty()) null else sd.copy(draft = sd.draft.copy(decisions = kept))
+				}
+				val viewChecks = ArrayList<ViewCheck>()
+				for ((seen, _) in entries) {
+					if (seen == null) continue
+					val groupExp = filtered.filter { it.view?.env == seen.envelope }.map { it.draft }
+					if (groupExp.isNotEmpty()) viewChecks.add(ViewCheck(seen, groupExp))
+				}
+				plannedDrafts = restrictive + filtered
+				plannedExplicitNotExpanding = explicitNotExpanding
+				env = current
+				expectedRevision = null
+				observed = null
+				views = viewChecks
+			} else {
+				val only = groups.keys.firstOrNull()
+				val seen = only ?: if (submitted.isEmpty()) options.view else null
+				if (submitted.isEmpty() && seen != null && !stillViewedLocked(seen)) {
+					return PressResult.Failed(PressFailure.STALE_VIEW)
+				}
+				env = seen?.envelope ?: current
+				val includeUntouched = seen == null || stillViewedLocked(seen)
+				plannedExplicitNotExpanding =
+					if (submitted.isEmpty()) {
+						emptyList()
+					} else {
+						saveActs(p, mirrorState, env, submitted, "save", includeUntouched = false)
+							.filter { !isExpandingAction(it.action) }
+							.map { SubmittedDraft(it) }
+					}
+				val drafts = saveActs(p, mirrorState, env, submitted, "save", includeUntouched, at = clock.now())
+				val exp = drafts.filter { isExpandingAction(it.action) }
+				plannedDrafts = drafts.map { SubmittedDraft(it) }
+				expectedRevision = seen?.expected
+				observed = seen?.let { envelopeObserved[it.envelope] ?: it.observed }
+				views = if (seen != null && exp.isNotEmpty()) listOf(ViewCheck(seen, exp)) else emptyList()
+			}
+		}
+
+		val result = submit(
+			plannedDrafts,
+			BuildContext(
+				actor = actor,
+				scope = scope,
+				env = env,
+				source = options.source,
+				actionAt = options.actionAt,
+				expectedRevision = expectedRevision,
+				observed = observed,
+				surface = ControlLayer.SETTINGS,
+				views = views,
+				adapters = options.adapters,
+				explicitNotExpanding = plannedExplicitNotExpanding,
+			),
+		)
+
+		if (result is PressResult.Ok && options.draft == null) {
+			synchronized(stateLock) {
+				for ((id, value) in submitted) {
+					if (draft[id] == value) draft.remove(id)
+				}
+			}
+		}
+		return result
+	}
+
+	private fun dismissFor(
+		actor: ActorInfo,
+		scope: Scope,
+		how: String,
+		options: DismissOptions,
+	): PressResult {
+		val p: ResolvedPolicy
+		val env: Envelope
+		val capturedObserved: Observed?
+		val drafts: List<ActDraft>
+		synchronized(stateLock) {
+			p = viewValue?.policy ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
+			val current = envelopeForLocked(scope) ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
+			capturedObserved = options.view?.let { envelopeObserved[it.envelope] ?: it.observed }
+			env = options.view?.envelope ?: current
+			drafts = dismissActs(p, mirrorState, env, how)
+		}
+		val result = submit(
+			drafts.map { SubmittedDraft(it) },
+			BuildContext(
+				actor = actor,
+				scope = scope,
+				env = env,
+				source = options.source,
+				actionAt = options.actionAt,
+				expectedRevision = options.view?.expected,
+				observed = capturedObserved,
+				surface = if (options.source == ActSource.DIALOG) ControlLayer.SETTINGS else ControlLayer.FIRST,
+			),
+		)
+		return dismissing(env, how, result)
+	}
+
+	private fun acknowledgeFor(
+		actor: ActorInfo,
+		scope: Scope,
+		options: AcknowledgeOptions,
+	): PressResult {
+		val env: Envelope
+		val control: Control.Acknowledge
+		val notice: Pair<String, String>
+		val capturedObserved: Observed?
+		synchronized(stateLock) {
+			val current = envelopeForLocked(scope) ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
+			val rev = serverState?.revision ?: ROOT_REVISION
+			if (options.viewRevision != null && options.viewRevision != rev) {
+				return PressResult.Failed(PressFailure.STALE_VIEW)
+			}
+			capturedObserved = options.view?.let { envelopeObserved[it.envelope] ?: it.observed }
+			env = options.view?.envelope ?: current
+			control = env.controls.filterIsInstance<Control.Acknowledge>().firstOrNull()
+				?: return PressResult.Failed(PressFailure.NOT_IN_ENVELOPE)
+			notice = noticeForLocked(env, scope, options.notice)
+				?: return PressResult.Failed(PressFailure.NOT_IN_ENVELOPE)
+			if (notice.second != control.notice.version) {
+				return PressResult.Failed(PressFailure.NOT_IN_ENVELOPE)
+			}
+			val validNotice = viewValue?.policy?.notices?.any {
+				it.scope == scope && it.id == notice.first && it.version == notice.second
+			} == true
+			if (!validNotice) {
+				return PressResult.Failed(PressFailure.STALE_VIEW)
+			}
+		}
+		return submit(
+			listOf(SubmittedDraft(ActDraft(action = Action.ACKNOWLEDGE, target = "notice:${scope.wire}", control = control.id))),
+			BuildContext(
+				actor = actor,
+				scope = scope,
+				env = env,
+				source = options.source,
+				actionAt = options.actionAt,
+				expectedRevision = options.view?.expected,
+				observed = capturedObserved,
+				notice = notice,
+				pressed = control,
+			),
+		)
+	}
+
+	private fun dismissing(env: Envelope, how: String, result: PressResult): PressResult {
+		if (result is PressResult.Ok && !disposed) {
+			synchronized(stateLock) {
+				val policyHash = viewValue?.policy?.hash
+				if (policyHash != null) {
+					dismissedValue = SessionDismissal(policy = policyHash, firstLayer = env.firstLayer, how = how)
+					notifyLocked()
+				}
+			}
+		}
+		return result
+	}
+
+	// -----------------------------------------------------------------------
+	// Submit & enqueue
+
+	private fun submit(drafts: List<SubmittedDraft>, ctx: BuildContext): PressResult {
+		val observed: Observed
+		val expanding: Boolean
+		val notExpanding: List<SubmittedDraft>
+		val remaining: List<SubmittedDraft>
+		val viewed: PressedView
+		val pressedIn: SessionCapture?
+		val waits: Boolean
+		synchronized(stateLock) {
+			if (viewValue == null) return PressResult.Failed(PressFailure.POLICY_PENDING)
+			observed = ctx.observed ?: ctx.env?.let { envelopeObserved[it] } ?: currentObservedLocked()
+			expanding = drafts.any { isExpandingAction(it.draft.action) }
+			notExpanding = drafts.filter { !isExpandingAction(it.draft.action) }
+			remaining = drafts.filter { isExpandingAction(it.draft.action) }
+			if (ageHeldLocked()) {
+				return refuseForAgeLocked(drafts, ctx.copy(observed = observed))
+			}
+			if (ctx.scope == Scope.KNOWN_PERSON && identityToken == null) {
+				val deviceCtx = ctx.copy(scope = Scope.DEVICE, observed = observed)
+				if (notExpanding.size == drafts.size) {
+					return PressResult.Ok(enqueueLocked(notExpanding, deviceCtx))
+				}
+				enqueueLocked(ctx.explicitNotExpanding ?: notExpanding, deviceCtx)
+				return PressResult.Failed(
+					if (ctx.actor.type == ActorType.GUARDIAN) PressFailure.NEEDS_GUARDIAN else PressFailure.NEEDS_PERSON,
+				)
+			}
+			viewed = viewAtPressLocked()
+			pressedIn = captureLocked(ctx.actor, ctx.scope, ctx.env)
+			waits = expanding && transport != null && openActsLocked().isNotEmpty()
+		}
+
+		fun checkStale(): Boolean = synchronized(stateLock) {
+			queueSignalsLocked()
+			val checks = ArrayList<ViewCheck>(ctx.views.size + 1)
+			checks.addAll(ctx.views)
+			if (pressedIn != null) checks.add(ViewCheck(pressedIn))
+			val expDrafts = remaining.map { it.draft }
+			checks.any { check -> overtakenLocked(check.drafts ?: expDrafts, check.capture, ctx) }
+		}
+
+		fun checkExpired(): Boolean {
+			if (ctx.expiresAt != null && clock.nowMs() > ctx.expiresAt) return true
+			return ctx.stepOnePending?.invoke() == false
+		}
+
+		val preRefusal = if (expanding) {
+			when {
+				checkStale() -> PressFailure.STALE_VIEW
+				checkExpired() -> PressFailure.STEP_EXPIRED
+				else -> null
+			}
+		} else {
+			null
+		}
+
+		if (!waits || preRefusal != null) {
+			if (preRefusal != null) {
+				val refused = ctx.explicitNotExpanding ?: notExpanding
+				val shouldFlush = synchronized(stateLock) {
+					if (draftsFitBatchLocked(refused, ctx, observed)) {
+						enqueueLocked(refused, ctx.copy(observed = observed)).isNotEmpty()
+					} else {
+						false
+					}
+				}
+				if (shouldFlush) autoFlush()
+				return PressResult.Failed(preRefusal)
+			}
+			val fits = synchronized(stateLock) { draftsFitBatchLocked(drafts, ctx, observed) }
+			if (!fits) {
+				runFlushQuietly()
+				return PressResult.Failed(PressFailure.STALE_VIEW)
+			}
+			val viewAfter = synchronized(stateLock) {
+				val acts = enqueueLocked(drafts, ctx.copy(observed = observed))
+				acts to currentSessionViewLocked()
+			}
+			notifyListeners(viewAfter.second)
+			autoFlush()
+			return PressResult.Ok(viewAfter.first)
+		}
+
+		// Wait path: enqueue explicit restrictive part immediately (deferring implicit refusals when
+		// no explicit non-expanding edits exist), flush open acts, then re-verify and enqueue remaining acts.
+		val deferImplicit = ctx.explicitNotExpanding != null && ctx.explicitNotExpanding.isEmpty()
+		val earlyDrafts = if (deferImplicit) emptyList() else notExpanding
+		val deferredDrafts = if (deferImplicit) drafts else remaining
+		val earlyFits = synchronized(stateLock) { draftsFitBatchLocked(earlyDrafts, ctx, observed) }
+		if (!earlyFits) {
+			runFlushQuietly()
+			return PressResult.Failed(PressFailure.STALE_VIEW)
+		}
+		val earlyPair = synchronized(stateLock) {
+			val acts = enqueueLocked(earlyDrafts, ctx.copy(observed = observed))
+			acts to currentSessionViewLocked()
+		}
+		val early = earlyPair.first
+		if (early.isNotEmpty()) notifyListeners(earlyPair.second)
+		val expected = ctx.expectedRevision ?: early.lastOrNull()?.let { "pending:${it.requestId}" } ?: pressedIn?.expected
+		runFlushQuietly()
+
+		val afterWaitFailure: PressResult? = synchronized(stateLock) {
+			if (ageHeldLocked()) return@synchronized refuseForAgeLocked(remaining, ctx.copy(observed = observed))
+			if (!stillViewedLocked(viewed)) return@synchronized PressResult.Failed(PressFailure.STALE_VIEW)
+			null
+		}
+		if (afterWaitFailure != null) return afterWaitFailure
+		if (checkStale()) return PressResult.Failed(PressFailure.STALE_VIEW)
+		if (checkExpired()) return PressResult.Failed(PressFailure.STEP_EXPIRED)
+
+		val nextCtx = ctx.copy(expectedRevision = expected, observed = observed)
+		val remFits = synchronized(stateLock) { draftsFitBatchLocked(deferredDrafts, nextCtx, observed) }
+		if (!remFits) return PressResult.Failed(PressFailure.STALE_VIEW)
+
+		val latePair = synchronized(stateLock) {
+			val acts = enqueueLocked(deferredDrafts, nextCtx)
+			acts to currentSessionViewLocked()
+		}
+		notifyListeners(latePair.second)
+		autoFlush()
+		return PressResult.Ok(early + latePair.first)
+	}
+
+	private fun refuseForAgeLocked(drafts: List<SubmittedDraft>, ctx: BuildContext): PressResult {
+		val restrictive = drafts.filter { isRestrictiveAction(it.draft.action) }
+		val scoped = ctx.copy(
+			scope = if (ctx.scope == Scope.KNOWN_PERSON && identityToken == null) Scope.DEVICE else ctx.scope,
+		)
+		if (restrictive.size == drafts.size) {
+			return PressResult.Ok(enqueueLocked(restrictive, scoped))
+		}
+		val explicit = (ctx.explicitNotExpanding ?: restrictive).filter { isRestrictiveAction(it.draft.action) }
+		enqueueLocked(explicit, scoped)
+		return PressResult.Failed(PressFailure.POLICY_PENDING)
+	}
+
+	private fun enqueueLocked(drafts: List<SubmittedDraft>, ctx: BuildContext): List<PressedAct> {
+		if (drafts.isEmpty()) return emptyList()
+		queueSignalsLocked()
+		val gpc = readGpcSafe()
+		if (ctx.env != null && !ageHeldLocked()) {
+			noteDeliveredLocked(ctx.env, ctx.pressed, ctx.surface ?: ctx.pressed?.layer ?: ControlLayer.FIRST)
+		}
+		val built = ArrayList<QueuedAct>(drafts.size)
+		for ((index, item) in drafts.withIndex()) {
+			val itemCtx = if (index == drafts.lastIndex) ctx.copy(gpc = gpc) else ctx.copy(gpc = gpc, adapters = null)
+			val act = buildActLocked(item, itemCtx, preview = false)
+			val envBody = item.view?.env ?: ctx.env
+			outbox.append(act, if (act.envelopeHash != null) envBody else null)
+			built.add(act)
+		}
+		recomputeLocked(persist = true)
+		val hosted = transport != null
+		return built.map { act ->
+			PressedAct(
+				requestId = act.command.requestId,
+				action = act.command.action,
+				effective = if (hosted) null else (localEffective[act.command.idempotencyKey] == true),
+			)
+		}
+	}
+
+	private fun buildActLocked(
+		submitted: SubmittedDraft,
+		ctx: BuildContext,
+		preview: Boolean,
+	): QueuedAct {
+		val draft = submitted.draft
+		val actCtx = if (submitted.view == null) {
+			ctx
+		} else {
+			ctx.copy(
+				env = submitted.view.env,
+				expectedRevision = submitted.view.expectedRevision,
+				observed = submitted.view.observed,
+			)
+		}
+		val requestId = actCtx.requestId ?: if (preview) PREVIEW_UUID else config.uuid()
+		val occurredAt = if (actCtx.actionAt == null) clock.now() else formatIsoMillis(actCtx.actionAt)
+		val actObserved = actCtx.observed ?: actCtx.env?.let { envelopeObserved[it] } ?: currentObservedLocked()
+		val expectedRaw = actCtx.expectedRevision ?: expectedRevisionForLocked(draft.action)
+		val expected = resolveExpectedLocked(expectedRaw, actObserved.revisions[actCtx.scope])
+
+		val env = actCtx.env
+		val isInteractive = actCtx.source != ActSource.SIGNAL && env != null
+		val viewRevision = if (isInteractive) {
+			(findControl(env!!, draft.control) ?: env.controls.firstOrNull())?.viewRevision
+				?: serverState?.revision
+				?: ROOT_REVISION
+		} else {
+			null
+		}
+		val wording = if (isInteractive) wordingForLocked(draft.control, env!!) else null
+		if (isInteractive && !preview) {
+			outbox.putBody(env!!.hash, env)
+		}
+
+		val command = V3WireCommand(
+			kind = commandKind(draft.action, draft.target, draft.control),
+			action = draft.action,
+			target = draft.target,
+			scope = actCtx.scope,
+			idempotencyKey = if (preview) PREVIEW_UUID else config.uuid(),
+			requestId = requestId,
+			expectedRevision = expected,
+			occurredAt = occurredAt,
+			actor = actCtx.actor,
+			source = actCtx.source,
+			control = if (isInteractive) draft.control else null,
+			envelope = if (isInteractive) env!!.hash else null,
+			viewRevision = viewRevision,
+			decisions = draft.decisions,
+			wording = wording,
+			notice = if (draft.action == Action.ACKNOWLEDGE) actCtx.notice?.second else null,
+			right = draft.right,
+			step = draft.step,
+			signal = if (draft.bindings != null) SignalKind.GPC else null,
+			bindings = draft.bindings,
+			adapters = actCtx.adapters?.takeIf { it.isNotEmpty() },
+		)
+
+		val view = requireNotNull(viewValue) { "Cannot build an act without a policy view" }
+		val shown = QueuedActView(
+			artifact = view.hashes.artifact,
+			policy = view.hashes.policy,
+			territory = view.resolution.place.territory,
+			age = shownAgeParam(view),
+			language = view.wording.language,
+		)
+
+		return QueuedAct(
+			v = 2,
+			command = command,
+			digest = if (preview) "command:preview" else digest("command", command.toJsonElement()),
+			observed = actObserved,
+			shown = shown,
+			observedSignals = if (actCtx.gpc) listOf(SignalKind.GPC) else emptyList(),
+			envelopeHash = command.envelope,
+			noticeId = if (draft.action == Action.ACKNOWLEDGE) actCtx.notice?.first else null,
+			localOnly = transport == null,
+			subjectId = subjectIdValue,
+			property = config.property,
+			account = account,
+			experiment = experimentAssignmentValue?.let { V3CommandBatchExperiment(id = it.id, arm = it.arm) },
+			createdAt = clock.nowMs(),
+			attempts = 0,
+			nextAt = 0L,
+			status = QueuedActStatus.QUEUED,
+		)
+	}
+
+	private fun draftsFitBatchLocked(
+		drafts: List<SubmittedDraft>,
+		ctx: BuildContext,
+		observed: Observed,
+	): Boolean {
+		if (transport == null || drafts.isEmpty()) return true
+		val gpc = readGpcSafe()
+		for (draft in drafts) {
+			val act = buildActLocked(draft, ctx.copy(gpc = gpc, observed = observed), preview = true)
+			if (act.observed.pending.size > V3_SHOWN_MAX_PENDING) return false
+			val (req, _) = batchRequestLocked(listOf(act), act)
+			val env = draft.view?.env ?: ctx.env
+			val withBody = if (req.envelopeBody == null && env != null && (needsBodyLocked(env.hash) || act.observed.pending.isNotEmpty())) {
+				req.copy(envelopeBody = encodeEnvelope(env))
+			} else {
+				req
+			}
+			if (jsonBytes(withBody.toJsonElement()) > V3_BATCH_MAX_BYTES) return false
+		}
+		return true
+	}
+
+	// -----------------------------------------------------------------------
+	// Sending & response handling
+
+	private fun autoFlush() {
+		if (transport == null || !config.autoFlush) return
+		val exec = config.executor
+		if (exec != null) {
+			exec.execute { runFlushQuietly() }
+		} else {
+			runFlushQuietly()
+		}
+	}
+
+	private fun runFlushQuietly() {
+		try {
+			runFlush(async = false)
+		} catch (error: Exception) {
+			diagnostic("flush-failed", error)
+		}
+	}
+
+	private fun runFlush(@Suppress("UNUSED_PARAMETER") async: Boolean) {
+		val t = transport ?: return
+		synchronized(flushLock) {
+			val bodyRetries = LinkedHashMap<String, Int>()
+			val refreshedArtifacts = LinkedHashSet<String>()
+			var staleRetries = 0
+			var subjectRotations = 0
+			var tokenRefreshes = 0
+			var first = true
+
+			while (true) {
+				val taken: Pair<List<QueuedAct>, Pair<V3CommandBatch, String?>>?
+				val sentIdentity: String?
+				val sentResets: Int
+				synchronized(stateLock) {
+					if (policiesUnconfigured || disposed) return
+					if (first) {
+						outbox.reclaimSent()
+						val present = outbox.all().map { it.command.idempotencyKey }.toHashSet()
+						alone.retainAll(present)
+						first = false
+					}
+					taken = takeBatchLocked()
+					sentIdentity = taken?.second?.first?.identityToken
+					sentResets = resets
+				}
+				if (taken == null) return
+				val (batch, pair) = taken
+				val (request, bodyHash) = pair
+
+				val response: V3CommandsResponse = try {
+					t.commands(request)
+				} catch (error: Exception) {
+					val outcome = handleSendError(
+						batch = batch,
+						bodyHash = bodyHash,
+						sentIdentity = sentIdentity,
+						sentResets = sentResets,
+						error = error,
+						staleRetries = staleRetries,
+						subjectRotations = subjectRotations,
+						tokenRefreshes = tokenRefreshes,
+					)
+					when (outcome) {
+						SendErrorOutcome.CONTINUE -> continue
+						SendErrorOutcome.CONTINUE_STALE -> {
+							staleRetries += 1
+							continue
+						}
+						SendErrorOutcome.CONTINUE_SUBJECT -> {
+							subjectRotations += 1
+							continue
+						}
+						SendErrorOutcome.CONTINUE_TOKEN_REFRESH -> {
+							tokenRefreshes += 1
+							continue
+						}
+						SendErrorOutcome.DONE -> return
+					}
+				}
+
+				var staleRefusedInBatch = 0
+				val viewAfterSettle = synchronized(stateLock) {
+					if (resets != sentResets || request.subjectId != subjectIdValue) {
+						diagnostic("response-dropped", null)
+						return
+					}
+					val (staleRefused, staleNonRestrictive) = settleBatchLocked(batch, bodyHash, sentIdentity, response, bodyRetries)
+					staleRefusedInBatch = staleRefused
+					if (staleNonRestrictive > 0) {
+						staleRejectionsValue += staleNonRestrictive
+					}
+					recomputeLocked(persist = true)
+				}
+				notifyListeners(viewAfterSettle)
+				dispatchPendingImpressions()
+				refreshMovedRelease(response.currentArtifact, refreshedArtifacts)
+				if (staleRefusedInBatch > 0 && response.currentArtifact == null) {
+					val shouldRefresh = synchronized(stateLock) {
+						!disposed && resets == sentResets && staleRetries < MAX_STALE_VIEW_RETRIES
+					}
+					if (shouldRefresh) {
+						staleRetries += 1
+						transport?.invalidate()
+						refresh()
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * When a kept late save answers with `currentArtifact` different from the
+	 * session's artifact, invalidates any cached policy and refetches `/init` once
+	 * per advertised digest while keeping the saved choice.
+	 */
+	private fun refreshMovedRelease(
+		currentArtifact: String?,
+		refreshedArtifacts: MutableSet<String>,
+	) {
+		if (currentArtifact == null) return
+		val shouldRefresh = synchronized(stateLock) {
+			!disposed &&
+				viewValue != null &&
+				currentArtifact != viewValue!!.hashes.artifact &&
+				refreshedArtifacts.add(currentArtifact)
+		}
+		if (!shouldRefresh) return
+		transport?.invalidate()
+		refresh()
+	}
+
+	private enum class SendErrorOutcome { CONTINUE, CONTINUE_STALE, CONTINUE_SUBJECT, CONTINUE_TOKEN_REFRESH, DONE }
+
+	private fun takeBatchLocked(): Pair<List<QueuedAct>, Pair<V3CommandBatch, String?>>? {
+		while (true) {
+			val planned = planBatch(
+				acts = outbox.all(),
+				nowMs = clock.nowMs(),
+				needsBody = ::needsBodyLocked,
+				sendable = ::sendableLocked,
+				queued = ::belongsLocked,
+				requestBytes = { acts ->
+					if (acts.isEmpty()) 0 else jsonBytes(batchRequestLocked(acts, acts[0]).first.toJsonElement())
+				},
+				sendAs = ::sendAsLocked,
+				alone = { it.command.idempotencyKey in alone },
+			)
+			val batch = planned.acts
+			val first = batch.firstOrNull() ?: return null
+			val (request, bodyHash) = batchRequestLocked(batch, first)
+			if (first.observed.pending.size > V3_SHOWN_MAX_PENDING ||
+				jsonBytes(request.toJsonElement()) > V3_BATCH_MAX_BYTES
+			) {
+				rejectActLocked(first, "too_large")
+				outbox.releaseUnusedBodies(listOf(first.envelopeHash))
+				continue
+			}
+			for (act in batch) {
+				outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.SENT) }
+			}
+			return batch to (request to bodyHash)
+		}
+	}
+
+	private fun batchRequestLocked(
+		batch: List<QueuedAct>,
+		first: QueuedAct,
+	): Pair<V3CommandBatch, String?> {
+		val bodyHash = batch.mapNotNull { it.envelopeHash }.firstOrNull(::needsBodyLocked)
+		val token = if (identityToken != null && sendAsLocked(first) != null) identityToken else null
+		val envBody = bodyHash?.let { outbox.bodyOf(it) }?.let(::encodeEnvelope)
+		val request = V3CommandBatch(
+			subjectId = first.subjectId,
+			property = first.property,
+			shown = V3Shown(
+				age = first.shown.age,
+				artifact = first.shown.artifact,
+				language = first.shown.language,
+				pending = first.observed.pending.toList(),
+				policy = first.shown.policy,
+				revisions = first.observed.revisions,
+				territory = first.shown.territory,
+			),
+			sdk = config.sdk,
+			identityToken = token,
+			experiment = first.experiment,
+			observedSignals = first.observedSignals.toList(),
+			envelopeBody = envBody,
+			commands = batch.map { it.command },
+		)
+		return request to bodyHash
+	}
+
+	private fun settleBatchLocked(
+		batch: List<QueuedAct>,
+		bodyHash: String?,
+		sentIdentity: String?,
+		response: V3CommandsResponse,
+		bodyRetries: MutableMap<String, Int>,
+	): Pair<Int, Int> {
+		if (bodyHash != null) {
+			sentBodies.add(bodyHash)
+		}
+		val retryHashes = LinkedHashSet<String>()
+		for (res in response.results) {
+			if (res is V3CommandResult.Refused && res.code == "envelope_required") {
+				val hash = batch.firstOrNull { it.command.idempotencyKey == res.idempotencyKey }?.envelopeHash
+				if (hash != null && outbox.bodyOf(hash) != null && (bodyRetries[hash] ?: 0) < MAX_BODY_RETRIES) {
+					retryHashes.add(hash)
+				}
+			}
+		}
+		for (h in retryHashes) {
+			bodyRetries[h] = (bodyRetries[h] ?: 0) + 1
+			sentBodies.remove(h)
+		}
+
+		var staleRefused = 0
+		var staleNonRestrictive = 0
+		for (res in response.results) {
+			val act = batch.firstOrNull { it.command.idempotencyKey == res.idempotencyKey } ?: continue
+			when (res) {
+				is V3CommandResult.Refused -> {
+					if (res.code == "stale-view") {
+						staleRefused += 1
+						if (!isRestrictive(act)) {
+							staleNonRestrictive += 1
+						}
+					}
+					val wantsBody = res.code == "envelope_required" && act.envelopeHash != null
+					if (wantsBody && act.envelopeHash in retryHashes) {
+						outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
+					} else {
+						rejectActLocked(act, res.code)
+					}
+				}
+				is V3CommandResult.Recorded -> {
+					outbox.update(act.command.idempotencyKey) {
+						it.copy(
+							status = QueuedActStatus.ACKNOWLEDGED,
+							effective = res.effective,
+							eventId = res.eventId,
+							receipt = res.receipt,
+							resultingRevision = res.resultingRevision,
+						)
+					}
+					resulting[act.command.requestId] = res.resultingRevision
+					events[res.eventId] = act.command.requestId
+					rememberStepOneLocked(act, res.resultingRevision)
+					if (res.receipt != null) {
+						receipts[act.command.requestId] = res.receipt
+						receipts[res.eventId] = res.receipt
+						actReceipts[act.command.idempotencyKey] = res.receipt
+					}
+				}
+			}
+		}
+
+		// Supersede any refused restrictive acts answered by effective acknowledgements
+		dropSupersededRejectionsLocked()
+
+		// Any command omitted from results goes back to QUEUED
+		for (act in batch) {
+			val current = outbox.find(act.command.idempotencyKey)
+			if (current?.status == QueuedActStatus.SENT) {
+				outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
+			}
+		}
+
+		commitStateLocked(response.state, sentIdentity)
+		stateConfirmed = true
+		awaiting.remove(Scope.DEVICE)
+		if (sentIdentity != null && sentIdentity == identityToken) {
+			awaiting.remove(Scope.KNOWN_PERSON)
+		}
+
+		outbox.prune { isMirrored(it) }
+		outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
+		return staleRefused to staleNonRestrictive
+	}
+
+	private fun handleSendError(
+		batch: List<QueuedAct>,
+		bodyHash: String?,
+		sentIdentity: String?,
+		sentResets: Int,
+		error: Exception,
+		staleRetries: Int,
+		subjectRotations: Int,
+		tokenRefreshes: Int,
+	): SendErrorOutcome {
+		// 1. 422 stale-view (e.g. moved release)
+		if (isStaleViewError(error)) {
+			var rejectedNonRestrictive = 0
+			var staleShown: QueuedActView? = null
+			synchronized(stateLock) {
+				if (resets != sentResets) return SendErrorOutcome.DONE
+				diagnostic("batch-stale-view", error)
+				for (act in batch) {
+					rejectActLocked(act, "stale-view")
+					alone.remove(act.command.idempotencyKey)
+					if (!isRestrictive(act)) rejectedNonRestrictive += 1
+				}
+				outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
+				staleShown = batch.firstOrNull()?.shown
+				recomputeLocked(persist = true)
+			}
+			if (staleShown == null || disposed) {
+				synchronized(stateLock) {
+					if (rejectedNonRestrictive > 0) {
+						staleRejectionsValue += rejectedNonRestrictive
+						notifyLocked()
+					}
+				}
+				return SendErrorOutcome.DONE
+			}
+			transport?.invalidate()
+			refresh()
+			var shouldContinue = false
+			synchronized(stateLock) {
+				if (resets != sentResets) return SendErrorOutcome.DONE
+				val v = viewValue
+				val refreshed = v != null && !policiesUnconfigured &&
+					(v.hashes.artifact != staleShown!!.artifact || v.hashes.policy != staleShown!!.policy)
+				if (refreshed && staleRetries < MAX_STALE_VIEW_RETRIES && !disposed) {
+					shouldContinue = true
+				}
+				if (rejectedNonRestrictive > 0) {
+					staleRejectionsValue += rejectedNonRestrictive
+					notifyLocked()
+				}
+			}
+			return if (shouldContinue) SendErrorOutcome.CONTINUE_STALE else SendErrorOutcome.DONE
+		}
+
+		// 1b. 401 identity_token_invalid: refresh once via callback and retry once; else drop signed-in state
+		if (isIdentityTokenError(error)) {
+			return handleIdentityTokenBatch(batch, sentIdentity, sentResets, error as ConsentRequestError, tokenRefreshes)
+		}
+
+		// 2. 404 policies not configured
+		if (isPoliciesUnconfiguredError(error)) {
+			synchronized(stateLock) {
+				if (resets == sentResets) {
+					val cre = error as ConsentRequestError
+					markPoliciesUnconfiguredLocked("commands", cre)
+					for (act in batch) {
+						rejectActLocked(act, cre.code ?: "not_found")
+						alone.remove(act.command.idempotencyKey)
+					}
+					outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
+					recomputeLocked(persist = true)
+				}
+			}
+			return SendErrorOutcome.DONE
+		}
+
+		// 3. 422 known-person-not-available
+		if (isKnownPersonUnavailableError(error)) {
+			var shouldContinue = false
+			val notifyView = synchronized(stateLock) {
+				if (resets != sentResets) return SendErrorOutcome.DONE
+				val clearedAccount = account
+				markKnownPersonUnavailableLocked(error as ConsentRequestError)
+				val (requeued, rebuilt) = settleAccountUnavailableLocked(
+					batch = batch,
+					sentIdentity = sentIdentity,
+					code = "known-person-not-available",
+					sweepAccount = true,
+					clearedAccount = clearedAccount,
+				)
+				shouldContinue = requeued || rebuilt
+				recomputeLocked(persist = true)
+			}
+			notifyListeners(notifyView)
+			return if (shouldContinue) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
+		}
+
+		// 4. 409 subject_conflict
+		if (isSubjectConflictError(error)) {
+			var shouldContinue = false
+			synchronized(stateLock) {
+				if (resets == sentResets) {
+					val restrictive = batch.filter(::isRestrictive)
+					val restrictiveBodies = captureBodiesLocked(restrictive)
+					for (act in batch) {
+						rejectActLocked(act, "subject_conflict")
+						alone.remove(act.command.idempotencyKey)
+					}
+					outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
+					rotateDeadSubjectLocked(error as ConsentRequestError)
+					if (subjectRotations < 1 && restrictive.isNotEmpty() && !disposed) {
+						rebuildRestrictiveActsLocked(restrictive, freshSubject = true, bodies = restrictiveBodies)
+						shouldContinue = true
+					}
+					recomputeLocked(persist = true)
+				}
+			}
+			return if (shouldContinue) SendErrorOutcome.CONTINUE_SUBJECT else SendErrorOutcome.DONE
+		}
+
+		// 5. 409 identity_conflict
+		if (isIdentityConflictError(error)) {
+			synchronized(stateLock) {
+				if (resets == sentResets) {
+					diagnostic("identity-conflict", error)
+					for (act in batch) {
+						rejectActLocked(act, "identity_conflict")
+						alone.remove(act.command.idempotencyKey)
+					}
+					outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
+					recomputeLocked(persist = true)
+				}
+			}
+			return SendErrorOutcome.DONE
+		}
+
+		// 6. Other terminal 4xx vs retryable error
+		val terminal = error is ConsentRequestError && error.status in TERMINAL_BATCH_STATUSES
+		val needStateRefetch: Boolean
+		val currentSubjectId: String
+		val currentToken: String?
+		synchronized(stateLock) {
+			if (resets != sentResets) return SendErrorOutcome.DONE
+			if (terminal) {
+				val cre = error as ConsentRequestError
+				val code = cre.reason ?: cre.code ?: "http_${cre.status}"
+				diagnostic("batch-rejected", cre)
+				val body = bodyHash?.let { outbox.bodyOf(it) }
+				val oversized = cre.reason == "envelope-body-too-large" ||
+					(body != null && jsonBytes(encodeEnvelope(body)) > V3_ENVELOPE_BODY_MAX_BYTES)
+				for (act in batch) {
+					val key = act.command.idempotencyKey
+					if (batch.size == 1 || (oversized && act.envelopeHash == bodyHash)) {
+						rejectActLocked(act, code)
+						alone.remove(key)
+					} else {
+						if (!oversized) alone.add(key)
+						outbox.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
+					}
+				}
+				outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
+			} else {
+				diagnostic("send-failed", error)
+				val now = clock.nowMs()
+				for (act in batch) {
+					val nextAttempts = act.attempts + 1
+					if (!isRestrictive(act) && now - act.createdAt > EXPANDING_RETRY_WINDOW_MS) {
+						outbox.update(act.command.idempotencyKey) {
+							it.copy(attempts = nextAttempts, status = QueuedActStatus.UNDELIVERED)
+						}
+						outbox.releaseUnusedBodies(listOf(act.envelopeHash))
+					} else {
+						val nextAt = now + backoffMs(nextAttempts)
+						outbox.update(act.command.idempotencyKey) {
+							it.copy(attempts = nextAttempts, nextAt = nextAt, status = QueuedActStatus.QUEUED)
+						}
+					}
+				}
+			}
+			recomputeLocked(persist = true)
+			needStateRefetch = isKeyConflictError(error) && batch.size == 1
+			currentSubjectId = subjectIdValue
+			currentToken = identityToken
+		}
+		if (needStateRefetch) {
+			fetchState(if (currentToken == null) Scope.DEVICE else Scope.KNOWN_PERSON, currentSubjectId, currentToken)
+			synchronized(stateLock) {
+				if (resets == sentResets) {
+					recomputeLocked(persist = true)
+				}
+			}
+		}
+		return if (terminal) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
+	}
+
+	private fun handleIdentityTokenBatch(
+		batch: List<QueuedAct>,
+		sentIdentity: String?,
+		sentResets: Int,
+		error: ConsentRequestError,
+		tokenRefreshes: Int,
+	): SendErrorOutcome {
+		val canRefresh = synchronized(stateLock) {
+			sentIdentity != null && tokenRefreshes < 1 && resets == sentResets && !disposed
+		}
+		if (canRefresh) {
+			val fresh = tryRefreshIdentityToken(sentIdentity)
+			if (fresh != null && !disposed) {
+				val notifyView = synchronized(stateLock) {
+					if (resets != sentResets) return SendErrorOutcome.DONE
+					for (act in batch) {
+						outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
+					}
+					recomputeLocked(persist = true)
+				}
+				notifyListeners(notifyView)
+				return SendErrorOutcome.CONTINUE_TOKEN_REFRESH
+			}
+		}
+
+		var shouldContinue = false
+		val notifyView = synchronized(stateLock) {
+			if (resets != sentResets) return SendErrorOutcome.DONE
+			val clearedIdentity = sentIdentity != null && sentIdentity == identityToken
+			val clearedAccount = if (clearedIdentity) account else null
+			if (clearedIdentity) {
+				failIdentityTokenLocked(error)
+			}
+			val code = error.code ?: "identity_token_invalid"
+			val (requeued, rebuilt) = settleAccountUnavailableLocked(
+				batch = batch,
+				sentIdentity = sentIdentity,
+				code = code,
+				sweepAccount = clearedIdentity,
+				clearedAccount = clearedAccount,
+			)
+			shouldContinue = requeued || rebuilt
+			recomputeLocked(persist = true)
+		}
+		notifyListeners(notifyView)
+		return if (shouldContinue) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
+	}
+
+	private fun settleAccountUnavailableLocked(
+		batch: List<QueuedAct>,
+		sentIdentity: String?,
+		code: String,
+		sweepAccount: Boolean,
+		clearedAccount: String?,
+	): Pair<Boolean, Boolean> {
+		val batchKeys = batch.map { it.command.idempotencyKey }.toHashSet()
+		var requeued = false
+		val restrictiveKnownPerson = ArrayList<QueuedAct>()
+		val extraBodies = ArrayList<String?>()
+		val rejectedKeys = ArrayList<String>()
+		val rebuilt = outbox.transact { tx ->
+			for (act in batch) {
+				val key = act.command.idempotencyKey
+				if (act.command.scope == Scope.DEVICE && sentIdentity != null) {
+					tx.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
+					requeued = true
+				} else {
+					tx.update(key) { it.copy(status = QueuedActStatus.REJECTED, code = code) }
+					rejectedKeys.add(key)
+					alone.remove(key)
+					if (act.command.scope == Scope.KNOWN_PERSON && isRestrictive(act)) {
+						restrictiveKnownPerson.add(act)
+					}
+				}
+			}
+			if (sweepAccount) {
+				for (act in tx.all()) {
+					val key = act.command.idempotencyKey
+					if (
+						key in batchKeys ||
+						!isOpen(act) ||
+						act.command.scope != Scope.KNOWN_PERSON ||
+						act.account != clearedAccount ||
+						!belongsLocked(act)
+					) {
+						continue
+					}
+					tx.update(key) { it.copy(status = QueuedActStatus.REJECTED, code = code) }
+					rejectedKeys.add(key)
+					alone.remove(key)
+					extraBodies.add(act.envelopeHash)
+					if (isRestrictive(act)) {
+						restrictiveKnownPerson.add(act)
+					}
+				}
+			}
+			val restrictiveBodies = captureBodiesLocked(restrictiveKnownPerson)
+			val didRebuild = restrictiveKnownPerson.isNotEmpty() && !disposed
+			if (didRebuild) {
+				val revisions = confirmedRevisionsLocked()
+				for (act in restrictiveKnownPerson) {
+					val rebuiltAct = buildRebuiltRestrictiveActLocked(
+						act = act,
+						revisions = revisions,
+						freshSubject = false,
+						scopeOverride = Scope.DEVICE,
+					)
+					val body = rebuiltAct.envelopeHash?.let { restrictiveBodies[it] ?: outbox.bodyOf(it) }
+					tx.append(rebuiltAct, body)
+				}
+			}
+			if (!requeued) {
+				tx.releaseUnusedBodies(batch.map { it.envelopeHash })
+			}
+			if (extraBodies.isNotEmpty()) {
+				tx.releaseUnusedBodies(extraBodies)
+			}
+			didRebuild
+		}
+		for (key in rejectedKeys) {
+			diagnostic("act-rejected", mapOf("code" to code, "idempotencyKey" to key))
+		}
+		return requeued to rebuilt
+	}
+
+	private fun captureBodiesLocked(acts: List<QueuedAct>): Map<String, Envelope> {
+		val captured = LinkedHashMap<String, Envelope>()
+		for (act in acts) {
+			val hash = act.envelopeHash ?: continue
+			if (hash !in captured) {
+				outbox.bodyOf(hash)?.let { captured[hash] = it }
+			}
+		}
+		return captured
+	}
+
+	private fun buildRebuiltRestrictiveActLocked(
+		act: QueuedAct,
+		revisions: ScopeRevisions,
+		freshSubject: Boolean,
+		scopeOverride: Scope? = null,
+	): QueuedAct {
+		val scope = scopeOverride ?: act.command.scope
+		val actor = if (scope == Scope.DEVICE && act.command.actor.authorization?.kind == AuthorizationKind.ACCOUNT) {
+			act.command.actor.copy(authorization = null)
+		} else {
+			act.command.actor
+		}
+		val requestId = config.uuid()
+		val idempotencyKey = config.uuid()
+		val expectedRevision = if (freshSubject) ROOT_REVISION else (serverState?.revision ?: ROOT_REVISION)
+		val observed = Observed(revisions = revisions, pending = emptyList())
+		val command = act.command.copy(
+			scope = scope,
+			actor = actor,
+			idempotencyKey = idempotencyKey,
+			requestId = requestId,
+			expectedRevision = expectedRevision,
+		)
+		return QueuedAct(
+			v = 2,
+			command = command,
+			digest = digest("command", command.toJsonElement()),
+			observed = observed,
+			shown = act.shown,
+			observedSignals = act.observedSignals,
+			envelopeHash = act.envelopeHash,
+			noticeId = act.noticeId,
+			localOnly = transport == null,
+			subjectId = subjectIdValue,
+			property = config.property,
+			account = account,
+			experiment = act.experiment,
+			createdAt = clock.nowMs(),
+			attempts = 0,
+			nextAt = 0L,
+			status = QueuedActStatus.QUEUED,
+		)
+	}
+
+	private fun rebuildRestrictiveActsLocked(
+		acts: List<QueuedAct>,
+		freshSubject: Boolean,
+		scopeOverride: Scope? = null,
+		recompute: Boolean = true,
+		bodies: Map<String, Envelope> = emptyMap(),
+	) {
+		if (acts.isEmpty()) return
+		val revisions = if (freshSubject) ScopeRevisions() else confirmedRevisionsLocked()
+		for (act in acts) {
+			val rebuilt = buildRebuiltRestrictiveActLocked(
+				act = act,
+				revisions = revisions,
+				freshSubject = freshSubject,
+				scopeOverride = scopeOverride,
+			)
+			val body = rebuilt.envelopeHash?.let { bodies[it] ?: outbox.bodyOf(it) }
+			outbox.append(rebuilt, body)
+		}
+		if (recompute) {
+			recomputeLocked(persist = true)
+		}
+	}
+
+	// -----------------------------------------------------------------------
+	// Init & state requests
+
+	private fun runInit() {
+		val query: V3InitQuery
+		val requestedAgeKey: String
+		val requestedLang: String?
+		synchronized(stateLock) {
+			val ageBounds = viewValue?.ageBounds ?: recordValue.context?.ageBounds
+			query = V3InitQuery(
+				b = config.registration,
+				age = encodeAgeParam(wireAge(age, ageBounds)),
+				lang = language,
+			)
+			requestedAgeKey = ageKey(age)
+			requestedLang = language
+		}
+		val init: V3InitOutput = if (transport != null) {
+			transport.init(query)
+		} else {
+			val offline = config.offlinePolicy ?: throw IllegalStateException("An offline session needs offlinePolicy")
+			offline(query)
+		}
+		synchronized(stateLock) {
+			val anchor = transport != null || viewValue == null
+			if (anchor) {
+				clock.anchor(init.serverTime)
+			}
+			val nextView = toPolicyView(init)
+			viewValue = nextView
+			initAgeKey = requestedAgeKey
+			initLanguage = requestedLang
+			val cov = nextView.policy.coverage
+			if (cov.status == com.inth.core.policies.CoverageKind.FALLBACK ||
+				cov.status == com.inth.core.policies.CoverageKind.UNKNOWN
+			) {
+				diagnostic("coverage-gap", cov)
+			}
+			// Persist cached init for synchronous cold-start gate evaluation before first frame
+			writeStore(SessionStoreKeys.CACHED_INIT, canonicalize(init.toJsonElement()))
+		}
+	}
+
+	private fun fetchState(scope: Scope, subjectId: String, token: String?) {
+		val t = transport
+		if (t == null) {
+			synchronized(stateLock) { awaiting.remove(scope) }
+			return
+		}
+		val (seq, sentResets) = synchronized(stateLock) {
+			stateSeq += 1
+			stateSeq to resets
+		}
+		var body = V3StateRequest(
+			subjectId = subjectId,
+			property = config.property,
+			identityToken = if (scope == Scope.KNOWN_PERSON) token else null,
+		)
+		var attempt = 1
+		var tokenRefreshed = false
+		while (attempt <= 3) {
+			if (disposed || policiesUnconfigured) return
+			try {
+				val state = t.state(body)
+				synchronized(stateLock) {
+					if (seq != stateSeq || resets != sentResets || body.subjectId != subjectIdValue) {
+						diagnostic("state-superseded", null)
+						return
+					}
+					commitStateLocked(state, body.identityToken)
+					stateConfirmed = true
+					awaiting.remove(scope)
+					if (scope == Scope.KNOWN_PERSON) {
+						awaiting.remove(Scope.DEVICE)
+					}
+				}
+				return
+			} catch (error: Exception) {
+				if (isIdentityTokenError(error)) {
+					val failedIdentity = body.identityToken
+					val canRefresh = synchronized(stateLock) {
+						!tokenRefreshed && failedIdentity != null && seq == stateSeq && resets == sentResets && !disposed
+					}
+					if (canRefresh) {
+						val fresh = tryRefreshIdentityToken(failedIdentity)
+						if (fresh != null && synchronized(stateLock) { seq == stateSeq && resets == sentResets && !disposed }) {
+							body = body.copy(identityToken = fresh)
+							tokenRefreshed = true
+							continue
+						}
+					}
+					val notifyView = synchronized(stateLock) {
+						if (seq != stateSeq || resets != sentResets || body.subjectId != subjectIdValue) {
+							diagnostic("state-superseded", null)
+							return
+						}
+						if (failedIdentity != null && failedIdentity == identityToken) {
+							failIdentityTokenLocked(error as ConsentRequestError)
+						} else {
+							awaiting.remove(Scope.KNOWN_PERSON)
+						}
+						recomputeLocked(persist = true)
+					}
+					notifyListeners(notifyView)
+					return
+				}
+				val retryable = synchronized(stateLock) {
+					if (seq != stateSeq || resets != sentResets || body.subjectId != subjectIdValue) {
+						diagnostic("state-superseded", null)
+						return
+					}
+					when {
+						isPoliciesUnconfiguredError(error) -> {
+							markPoliciesUnconfiguredLocked("state", error as ConsentRequestError)
+							recomputeLocked(persist = true)
+							false
+						}
+						isKnownPersonUnavailableError(error) -> {
+							markKnownPersonUnavailableLocked(error as ConsentRequestError)
+							recomputeLocked(persist = true)
+							false
+						}
+						isSubjectConflictError(error) -> {
+							rotateDeadSubjectLocked(error as ConsentRequestError)
+							recomputeLocked(persist = true)
+							false
+						}
+						isIdentityConflictError(error) -> {
+							diagnostic("identity-conflict", error)
+							false
+						}
+						else -> {
+							diagnostic("state-failed", error)
+							isRetryableStateError(error)
+						}
+					}
+				}
+				if (!retryable || attempt >= 3 || synchronized(stateLock) { seq != stateSeq || resets != sentResets }) return
+				attempt += 1
+			}
+		}
+	}
+
+	// -----------------------------------------------------------------------
+	// Mirror recompute, gates, envelope, signals
+
+	private fun recomputeLocked(persist: Boolean): SessionView? {
+		val p = viewValue?.policy
+		if (p == null) {
+			gatesMap = emptyMap()
+			envelopes.clear()
+			if (persist && hasStateToPersistLocked()) {
+				persistRecordLocked()
+			}
+			return currentSessionViewLocked()
+		}
+
+		val stepOnes = lifts.values.associate { m ->
+			m.requestId to StepOneSeed(
+				actor = m.actor,
+				authority = m.authority,
+				observed = m.observed,
+				resultingRevision = m.resultingRevision,
+			)
+		}
+		var st = seedFromServer(serverState ?: V3State.empty(), stepOnes)
+
+		if (stateConfirmed) {
+			importRestrictions.removeAll { importAnswered(serverState, it) }
+		}
+		for (act in importRestrictions) {
+			val narrowed = narrowImport(p, serverState, act).copy(
+				expectedRevision = st.revisions.device,
+				observed = Observed(revisions = st.revisions, pending = emptyList()),
+			)
+			st = applyCommand(st, narrowed, TransitionContext(policy = p)).state
+		}
+
+		val applied = HashSet<String>()
+		val pendingApplied = ArrayList<String>()
+		val pendingSeen = HashSet<String>()
+		localEffective.clear()
+
+		for (queued in overlayLocked()) {
+			var effective = false
+			for (act in overlayActsLocked(st, queued, applied)) {
+				val res = applyCommand(st, act, TransitionContext(policy = p))
+				st = res.state
+				if (res.effective) effective = true
+			}
+			val reqId = queued.command.requestId
+			applied.add(reqId)
+			if (effective && isRestrictive(queued) && isOpen(queued) && pendingSeen.add(reqId)) {
+				pendingApplied.add(reqId)
+			}
+			localEffective[queued.command.idempotencyKey] = effective
+		}
+
+		mirrorState = st
+		mirrorPending = pendingApplied
+		computeGatesLocked(p)
+		envelopes.clear()
+		if (persist && hasStateToPersistLocked()) {
+			persistRecordLocked()
+		}
+		prepareExperimentFirstLayerLocked()
+		return currentSessionViewLocked()
+	}
+
+	private fun prepareExperimentFirstLayerLocked() {
+		val assignment = experimentAssignmentValue ?: return
+		val view = viewValue ?: return
+		if (statusValue != SessionStatus.READY) return
+		val key = "${assignment.id}\u0000${assignment.arm}"
+		if (key in experimentReported || currentFirstLayerLocked() == FirstLayer.NONE) return
+		experimentReported.add(key)
+		if (!experimentStored && !isTestSession && !config.dryRun) {
+			experimentStored = true
+			persistSessionExperimentArm(assignment, store)
+		}
+		pendingImpressions.addLast(
+			V3ImpressionRequest(
+				subjectId = subjectIdValue,
+				property = config.property,
+				experiment = V3CommandBatchExperiment(id = assignment.id, arm = assignment.arm),
+				shown = V3ImpressionShown(
+					age = shownAgeParam(view),
+					artifact = view.hashes.artifact,
+					language = view.wording.language,
+					policy = view.hashes.policy,
+					territory = view.resolution.place.territory,
+				),
+				sdk = config.sdk.takeIf { it.isNotEmpty() },
+			),
+		)
+	}
+
+	private fun dispatchPendingImpressions() {
+		val t = transport ?: run {
+			synchronized(stateLock) { pendingImpressions.clear() }
+			return
+		}
+		val toSend = synchronized(stateLock) {
+			if (pendingImpressions.isEmpty()) return
+			val copy = ArrayList<V3ImpressionRequest>(pendingImpressions.size)
+			while (pendingImpressions.isNotEmpty()) copy.add(pendingImpressions.removeFirst())
+			copy
+		}
+		for (impression in toSend) {
+			val exec = config.executor
+			if (exec != null) {
+				exec.execute { sendExperimentImpression(t, impression) }
+			} else {
+				sendExperimentImpression(t, impression)
+			}
+		}
+	}
+
+	private fun sendExperimentImpression(transport: PolicyTransport, impression: V3ImpressionRequest) {
+		for (attempt in 0 until 2) {
+			if (attempt > 0 && disposed) return
+			try {
+				transport.impressions(impression)
+				return
+			} catch (error: Exception) {
+				if (error is ConsentRequestError) {
+					if (error.status in WARNED_IMPRESSION_STATUSES) {
+						val shouldWarn = synchronized(stateLock) {
+							if (disposed || experimentImpressionWarned) {
+								false
+							} else {
+								experimentImpressionWarned = true
+								true
+							}
+						}
+						if (shouldWarn) {
+							diagnostic(
+								"impression-rejected",
+								mapOf(
+									"code" to error.code,
+									"experiment" to mapOf("arm" to impression.experiment.arm, "id" to impression.experiment.id),
+									"reason" to error.reason,
+									"status" to error.status,
+								),
+							)
+						}
+					}
+					return
+				}
+			}
+		}
+	}
+
+	private fun overlayLocked(): List<QueuedAct> =
+		outbox.all().filter { act ->
+			if (act.eventId != null) {
+				events[act.eventId] = act.command.requestId
+			}
+			mirrorableLocked(act) && isMirrored(act) && !answeredAllLocked(act)
+		}
+
+	private fun overlayActsLocked(
+		state: SessionState,
+		act: QueuedAct,
+		open: Set<String>,
+	): List<Act> {
+		val cmd = act.command
+		var expected = builtAtLocked(cmd.expectedRevision, open)
+		if (cmd.step == 2 && expectsStepOneLocked(cmd)) {
+			val pendingLift = state.pendingLifts.firstOrNull {
+				it.right == cmd.right && it.scope == cmd.scope && it.requestId == cmd.requestId
+			}
+			if (pendingLift != null) expected = pendingLift.resultingRevision
+		}
+		val acts = localActs(
+			command = cmd,
+			capture = ActCapture(
+				observed = act.observed,
+				observedSignals = act.observedSignals,
+				noticeId = act.noticeId,
+			),
+			expected = expected,
+		)
+		return acts.map { a ->
+			if (a.scope == Scope.KNOWN_PERSON && identityToken != null && a.actor.authorization == null) {
+				a.copy(
+					actor = a.actor.copy(
+						authorization = Authorization(kind = AuthorizationKind.ACCOUNT, ref = IDENTITY_TOKEN_REF),
+					),
+				)
+			} else {
+				a
+			}
+		}
+	}
+
+	private fun builtAtLocked(revision: String, open: Set<String>): String {
+		if (!revision.startsWith("pending:")) return revision
+		val ref = revision.removePrefix("pending:")
+		if (ref in open) return revision
+		resulting[ref]?.let { return it }
+		val seq = serverSeqOf(serverState, ref)
+		return if (seq == null) ROOT_REVISION else "r$seq"
+	}
+
+	private fun expectsStepOneLocked(command: V3WireCommand): Boolean {
+		val expected = command.expectedRevision
+		if (expected == "pending:${command.requestId}") return true
+		val known = lifts.values.firstOrNull { it.requestId == command.requestId }?.resultingRevision
+			?: resulting[command.requestId]
+		return expected == (known ?: serverState?.revision ?: ROOT_REVISION)
+	}
+
+	private fun deliveriesLocked(): Deliveries {
+		val notices = LinkedHashMap<String, String>()
+		notices.putAll(serverDeliveries(serverState))
+		notices.putAll(deliveredNotices)
+		return Deliveries(notices = notices, objectionRoutes = deliveredRoutes.toList())
+	}
+
+	private fun gateInputLocked(policy: ResolvedPolicy, scope: Scope = Scope.DEVICE): GateInput {
+		val at = clock.now()
+		val baseState = if (awaiting.isEmpty()) {
+			mirrorState
+		} else {
+			mirrorState.copy(grants = mirrorState.grants.filter { it.scope !in awaiting })
+		}
+		return GateInput(
+			policy = policy,
+			state = withObservedSignalsLocked(policy, baseState, at),
+			delivered = deliveriesLocked(),
+			at = at,
+			scope = scope,
+			semantics = SUPPORTED_SEMANTICS,
+		)
+	}
+
+	private fun withObservedSignalsLocked(
+		policy: ResolvedPolicy,
+		state: SessionState,
+		at: String,
+	): SessionState {
+		val apps = signalApplications(mirrorState, readGpcSafe(), policy)
+		var next = state
+		for (app in apps) {
+			next = applyCommand(
+				next,
+				Act(
+					requestId = "observed:${app.first}",
+					action = Action.SIGNAL,
+					target = CommandTarget.Signal(signal = SignalKind.GPC, bindings = app.second),
+					scope = Scope.DEVICE,
+					expectedRevision = next.revisions.device,
+					observed = Observed(revisions = next.revisions, pending = emptyList()),
+					actor = ActorInfo(type = ActorType.SUBJECT),
+					verification = com.inth.core.policies.Verification.VERIFIED,
+					source = ActSource.SIGNAL,
+					occurredAt = at,
+				),
+				TransitionContext(policy = policy),
+			).state
+		}
+		return next
+	}
+
+	private fun computeGatesLocked(policy: ResolvedPolicy) {
+		val input = gateInputLocked(policy, Scope.DEVICE)
+		val failed = statusValue == SessionStatus.FAILED
+		val held = ageHeldLocked()
+		val out = LinkedHashMap<String, SessionGateResult>(policy.operations.size * 2)
+		for (op in policy.operations) {
+			val r = engineGate(op.key, input)
+			val reasons = r.reasons.map { SessionGateReason.Engine(it) }
+			if (held || (failed && !exemptOnly(policy, op.key))) {
+				out[op.key] = SessionGateResult(
+					open = false,
+					reasons = reasons + SessionGateReason.PolicyPending,
+					nextChangeAt = r.nextChangeAt,
+				)
+			} else {
+				out[op.key] = SessionGateResult(
+					open = r.open,
+					reasons = reasons,
+					nextChangeAt = r.nextChangeAt,
+				)
+			}
+		}
+		gatesMap = out
+	}
+
+	private fun exemptOnly(policy: ResolvedPolicy, key: String): Boolean =
+		policy.constraints.filter { it.operation == key }.all { it.requirement == Requirement.EXEMPT }
+
+	private fun currentFirstLayerLocked(): FirstLayer {
+		val p = viewValue?.policy
+		if (p == null || statusValue == SessionStatus.FAILED || ageHeldLocked()) return FirstLayer.NONE
+		return engineFirstLayer(gateInputLocked(p, Scope.DEVICE))
+	}
+
+	private fun envelopeForLocked(scope: Scope): Envelope? {
+		val p = viewValue?.policy ?: return null
+		envelopes[scope]?.let { return it }
+		val observed = currentObservedLocked()
+		val env = buildEnvelope(
+			EnvelopeInput(
+				policy = p,
+				state = gateInputLocked(p, scope).state,
+				delivered = deliveriesLocked(),
+				at = clock.now(),
+				view = ViewContext(
+					scope = scope,
+					viewRevision = serverState?.revision ?: ROOT_REVISION,
+					signalsPresent = readGpcSafe(),
+				),
+				semantics = SUPPORTED_SEMANTICS,
+			),
+		)
+		envelopes[scope] = env
+		envelopeObserved[env] = observed
+		return env
+	}
+
+	private fun queueSignalsLocked(): Set<String> {
+		val queued = LinkedHashSet<String>()
+		val p = viewValue?.policy ?: return queued
+		val gpc = readGpcSafe()
+		val apps = signalApplications(mirrorState, gpc, p)
+		for ((right, bindings) in apps) {
+			val act = buildActLocked(
+				SubmittedDraft(
+					ActDraft(
+						action = Action.SIGNAL,
+						target = "right:$right",
+						control = "signal",
+						bindings = bindings,
+					),
+				),
+				BuildContext(
+					actor = ActorInfo(type = ActorType.SUBJECT),
+					scope = Scope.DEVICE,
+					env = null,
+					source = ActSource.SIGNAL,
+					observed = Observed(revisions = confirmedRevisionsLocked(), pending = emptyList()),
+					gpc = gpc,
+				),
+				preview = false,
+			)
+			outbox.append(act, null)
+			queued.add(act.command.idempotencyKey)
+			recomputeLocked(persist = true)
+		}
+		return queued
+	}
+
+	private fun signalApplications(
+		state: SessionState,
+		gpc: Boolean,
+		policy: ResolvedPolicy,
+	): List<Pair<String, List<SignalTargetBinding>>> {
+		if (!gpc) return emptyList()
+		val eligible = policy.signals.filter { binding ->
+			val existing = state.signals.firstOrNull { it.activity == binding.activity && it.right == binding.right }
+			existing == null || (existing.liftedAt != null && existing.absentAfterLift == true)
+		}.map { SignalTargetBinding(activity = it.activity, right = it.right) }
+			.sortedWith { a, b -> compareCodeUnits("${a.activity.wire}${a.right}", "${b.activity.wire}${b.right}") }
+
+		val byRight = LinkedHashMap<String, MutableList<SignalTargetBinding>>()
+		for (b in eligible) {
+			byRight.getOrPut(b.right) { ArrayList() }.add(b)
+		}
+		return byRight.entries
+			.sortedWith { a, b -> compareCodeUnits(a.key, b.key) }
+			.map { it.key to it.value }
+	}
+
+	// -----------------------------------------------------------------------
+	// State merging, legacy import & persistence
+
+	private fun applyPendingLegacyImportLocked() {
+		val legacy = legacyRecordsPendingImport ?: return
+		val v = viewValue ?: return
+		if (legacyImported) return
+		val imported = importLegacyRecords(legacy, v.policy)
+		val existingIds = importRestrictions.map { it.requestId }.toHashSet()
+		if (recordValue.decisions.isEmpty()) {
+			legacyDecisions.putAll(imported.legacyDecisions)
+		}
+		for (act in imported.restrictions) {
+			if (act.requestId !in existingIds) {
+				importRestrictions.add(act)
+			}
+		}
+		if (legacy.noticeDismissedAt != null) {
+			val at = formatIsoMillis(legacy.noticeDismissedAt)
+			for (n in v.policy.notices) {
+				if (n.scope == Scope.DEVICE && n.placement == NoticePlacement.FIRST_LAYER) {
+					deliveredNotices.putIfAbsent(n.version, at)
+				}
+			}
+		}
+		legacyImported = true
+		legacyRecordsPendingImport = null
+	}
+
+	private fun ofScope(state: V3State, scope: Scope): V3State =
+		V3State(
+			adapters = V3StateAdapters(
+				device = if (scope == Scope.DEVICE) state.adapters.device else emptyList(),
+				knownPerson = if (scope == Scope.KNOWN_PERSON) state.adapters.knownPerson else emptyList(),
+			),
+			grants = state.grants.filter { it.scope == scope },
+			notices = state.notices.filter { it.scope == scope },
+			objections = state.objections.filter { it.scope == scope },
+			pendingLifts = state.pendingLifts.filter { it.scope == scope },
+			refusals = state.refusals.filter { it.scope == scope },
+			revision = state.revision,
+			revisions = ScopeRevisions(
+				device = if (scope == Scope.DEVICE) state.revisions.device else ROOT_REVISION,
+				knownPerson = if (scope == Scope.KNOWN_PERSON) state.revisions.knownPerson else ROOT_REVISION,
+			),
+			rights = state.rights.filter { it.scope == scope },
+			signals = state.signals.filter { it.scope == scope },
+		)
+
+	private fun commitStateLocked(state: V3State, identity: String?) {
+		deviceState = ofScope(state, Scope.DEVICE)
+		if (identity != null && identity == identityToken) {
+			personState = ofScope(state, Scope.KNOWN_PERSON)
+		}
+		refreshServerLocked()
+	}
+
+	private fun refreshServerLocked() {
+		val dev = deviceState
+		val per = personState
+		if (dev == null && per == null) {
+			serverState = null
+			return
+		}
+		val d = dev ?: V3State.empty()
+		val p = per ?: V3State.empty()
+		val devNum = revisionNumber(d.revision) ?: 0
+		val perNum = revisionNumber(p.revision) ?: 0
+		val rev = if (per != null && (dev == null || perNum > devNum)) p.revision else d.revision
+		serverState = V3State(
+			adapters = V3StateAdapters(device = d.adapters.device, knownPerson = p.adapters.knownPerson),
+			grants = d.grants + p.grants,
+			notices = d.notices + p.notices,
+			objections = d.objections + p.objections,
+			pendingLifts = d.pendingLifts + p.pendingLifts,
+			refusals = d.refusals + p.refusals,
+			revision = rev,
+			revisions = ScopeRevisions(device = d.revisions.device, knownPerson = p.revisions.knownPerson),
+			rights = d.rights + p.rights,
+			signals = d.signals + p.signals,
+		)
+	}
+
+	private fun persistRecordLocked() {
+		if (!hasStateToPersistLocked()) return
+		val p = viewValue?.policy
+		val pendingIds = openActsLocked().map { it.command.requestId }.toHashSet()
+		val currentDecisions = if (p != null) {
+			decisionsFromState(mirrorState, p, pendingIds, recordValue.decisions)
+		} else {
+			recordValue.decisions
+		}
+		val mergedDecisions = LinkedHashMap<String, StoredDecision>(legacyDecisions)
+		mergedDecisions.putAll(currentDecisions)
+
+		val deliveriesOut = LinkedHashMap<String, StoredDelivery>()
+		for ((version, at) in deliveredNotices) {
+			deliveriesOut[version] = StoredDelivery(version = version, at = at)
+		}
+
+		val signalsOut = LinkedHashMap<String, StoredSignal>()
+		for (s in mirrorState.signals) {
+			val key = "${s.activity.wire}|${s.right}|${s.scope.wire}"
+			signalsOut[key] = StoredSignal(
+				firstSeenAt = s.firstSeenAt,
+				liftedAt = s.liftedAt,
+				absentSinceLift = if (s.liftedAt != null) s.absentAfterLift == true else null,
+			)
+		}
+
+		val now = clock.nowMs()
+		val liftsOut = LinkedHashMap<String, StoredLiftEntry>()
+		for ((k, mem) in lifts) {
+			if (now - mem.at <= TWO_STEP_WINDOW_MS) {
+				liftsOut[k] = StoredLiftEntry.Active(
+					requestId = mem.requestId,
+					at = mem.at,
+					scope = mem.scope,
+					actor = mem.actor,
+					authority = mem.authority,
+					observed = mem.observed,
+					resultingRevision = mem.resultingRevision,
+				)
+			}
+		}
+		for ((reqId, at) in cancelledLifts) {
+			if (now - at <= TWO_STEP_WINDOW_MS) {
+				liftsOut[reqId] = StoredLiftEntry.Cancelled(requestId = reqId, at = at)
+			}
+		}
+
+		val v = viewValue
+		val context = v?.let {
+			StoredContext(
+				artifact = it.hashes.artifact,
+				policy = it.hashes.policy,
+				release = it.hashes.release,
+				config = it.hashes.config,
+				issuedAt = it.resolution.at,
+				ageBounds = it.ageBounds,
+			)
+		} ?: recordValue.context
+
+		recordValue = StoredStateV4(
+			v = 4,
+			subject = StoredSubject(subjectId = subjectIdValue, externalId = externalId, identityProvider = identityProvider),
+			property = config.property,
+			revision = deviceState?.revision ?: ROOT_REVISION,
+			context = context,
+			decisions = mergedDecisions,
+			server = deviceState,
+			deliveries = deliveriesOut,
+			objectionRoutes = deliveredRoutes.toList(),
+			signals = signalsOut,
+			hashes = StoredHashes(
+				envelope = envelopes[Scope.DEVICE]?.hash ?: recordValue.hashes.envelope,
+				templateSet = v?.hashes?.templateSet ?: recordValue.hashes.templateSet,
+			),
+			receipts = actReceipts.toMap(),
+			imported = importRestrictions.toList(),
+			legacyImported = legacyImported,
+			lifts = liftsOut,
+			events = events.toMap(),
+		)
+		if (writeStore(SessionStoreKeys.RECORD, recordValue.encode())) {
+			mintedSubject = false
+			persistSubjectSlotLocked()
+		}
+	}
+
+	private fun persistSubjectSlotLocked() {
+		if (store == null || subjectIdValue.isBlank()) return
+		// Keep com.inth.subject populated so SubjectPreservingStore preserves identity across keystore resets
+		val raw = canonicalize(
+			kotlinx.serialization.json.buildJsonObject {
+				put("id", kotlinx.serialization.json.JsonPrimitive(subjectIdValue))
+				externalId?.let { put("externalId", kotlinx.serialization.json.JsonPrimitive(it)) }
+			},
+		)
+		if (readStore(InthStoreKeys.SUBJECT) != raw) {
+			writeStore(InthStoreKeys.SUBJECT, raw)
+		}
+	}
+
+	// -----------------------------------------------------------------------
+	// Small helpers
+
+	private fun confirmedRevisionsLocked(): ScopeRevisions =
+		ScopeRevisions(
+			device = deviceState?.revisions?.device ?: ROOT_REVISION,
+			knownPerson = personState?.revisions?.knownPerson ?: ROOT_REVISION,
+		)
+
+	private fun currentObservedLocked(): Observed =
+		Observed(revisions = confirmedRevisionsLocked(), pending = mirrorPending.toList())
+
+	private fun belongsLocked(act: QueuedAct): Boolean =
+		act.subjectId == subjectIdValue &&
+			act.property == config.property &&
+			act.localOnly == (transport == null)
+
+	private fun mirrorableLocked(act: QueuedAct): Boolean =
+		belongsLocked(act) &&
+			(act.command.scope != Scope.KNOWN_PERSON || act.account == account)
+
+	private fun sendableLocked(act: QueuedAct): Boolean =
+		mirrorableLocked(act) &&
+			(act.command.scope != Scope.KNOWN_PERSON || account != null)
+
+	private fun sendAsLocked(act: QueuedAct): String? =
+		if (act.account == null || act.account == account) account else null
+
+	private fun openActs(): List<QueuedAct> = synchronized(stateLock) { openActsLocked() }
+
+	private fun openActsLocked(): List<QueuedAct> =
+		outbox.all().filter { isOpen(it) && belongsLocked(it) }
+
+	private fun expectedRevisionForLocked(action: Action): String {
+		val last = openActsLocked().lastOrNull(::mirrorableLocked)
+		return if (last != null && (!isRestrictiveAction(action) || isRestrictive(last))) {
+			"pending:${last.command.requestId}"
+		} else {
+			serverState?.revision ?: ROOT_REVISION
+		}
+	}
+
+	private fun resolveExpectedLocked(expected: String, fallback: String): String {
+		if (!expected.startsWith("pending:")) return expected
+		val ref = expected.removePrefix("pending:")
+		if (openActsLocked().any { it.command.requestId == ref }) return expected
+		resulting[ref]?.let { return it }
+		val seq = serverSeqOf(serverState, ref)
+		return if (seq == null) fallback else "r$seq"
+	}
+
+	private fun needsBodyLocked(hash: String): Boolean =
+		hash !in sentBodies && outbox.bodyOf(hash) != null
+
+	private fun rejectActLocked(act: QueuedAct, code: String) {
+		outbox.update(act.command.idempotencyKey) { it.copy(code = code, status = QueuedActStatus.REJECTED) }
+		diagnostic("act-rejected", mapOf("code" to code, "idempotencyKey" to act.command.idempotencyKey))
+	}
+
+	private fun rememberStepOneLocked(act: QueuedAct, resultingRevision: String) {
+		val cmd = act.command
+		if (cmd.action != Action.LIFT || cmd.step != 1 || cmd.requestId in cancelledLifts) return
+		val key = liftKey(cmd.right.orEmpty(), cmd.scope)
+		val mem = lifts[key] ?: LiftMemory(
+			requestId = cmd.requestId,
+			at = act.createdAt,
+			scope = cmd.scope,
+			actor = cmd.actor.type,
+			authority = authorityForLocked(cmd.actor, cmd.scope),
+			observed = act.observed,
+		)
+		if (mem.requestId == cmd.requestId) {
+			mem.resultingRevision = resultingRevision
+			lifts[key] = mem
+		}
+	}
+
+	private fun decisionIds(command: V3WireCommand): List<String> =
+		if (!command.decisions.isNullOrEmpty()) {
+			command.decisions.map { d ->
+				"decision|${d.operation}|${d.activity?.wire.orEmpty()}|${if (d.activity == null) "" else d.purpose.wire}|${command.scope.wire}"
+			}
+		} else {
+			listOf("decision|${targetKey(command.target) ?: command.target}|||${command.scope.wire}")
+		}
+
+	private fun restrictionKeys(command: V3WireCommand): List<String> =
+		when (command.action) {
+			Action.REFUSE, Action.WITHDRAW -> decisionIds(command)
+			Action.OBJECT -> listOf("object|${command.target}|${command.scope.wire}")
+			Action.OPT_OUT, Action.LIMIT, Action.SIGNAL -> listOf("right|${command.target}|${command.scope.wire}")
+			else -> emptyList()
+		}
+
+	private fun answeredKeys(command: V3WireCommand): List<String> =
+		when (command.action) {
+			Action.GRANT, Action.REFUSE, Action.WITHDRAW -> decisionIds(command)
+			Action.OBJECT -> listOf("object|${command.target}|${command.scope.wire}")
+			Action.OPT_OUT, Action.LIMIT, Action.SIGNAL -> listOf("right|${command.target}|${command.scope.wire}")
+			Action.LIFT -> when {
+				!command.target.startsWith("right:") -> listOf("object|${command.target}|${command.scope.wire}")
+				command.step == 1 -> emptyList()
+				else -> listOf("right|${command.target}|${command.scope.wire}")
+			}
+			else -> emptyList()
+		}
+
+	private fun ofAccount(act: QueuedAct, keys: List<String>): List<String> =
+		if (act.command.scope == Scope.KNOWN_PERSON) keys.map { "$it|${act.account.orEmpty()}" } else keys
+
+	private fun answeredAllLocked(act: QueuedAct): Boolean {
+		if (act.status != QueuedActStatus.REJECTED || !isRestrictive(act)) return false
+		val keys = ofAccount(act, restrictionKeys(act.command))
+		val known = act.answered.orEmpty().toHashSet()
+		return keys.isNotEmpty() && keys.all { it in known }
+	}
+
+	private fun dropSupersededRejectionsLocked() {
+		val all = outbox.all().filter(::belongsLocked)
+		for ((index, rejected) in all.withIndex()) {
+			if (rejected.status != QueuedActStatus.REJECTED || !isRestrictive(rejected)) continue
+			val later = all.subList(index + 1, all.size)
+				.filter { it.status == QueuedActStatus.ACKNOWLEDGED && it.effective == true }
+			val answers = later.flatMap { ofAccount(it, answeredKeys(it.command)) }.toHashSet()
+			val stored = rejected.answered.orEmpty().toHashSet()
+			val keys = ofAccount(rejected, restrictionKeys(rejected.command))
+			val heard = keys.filter { it in stored || it in answers }
+			if (keys.isNotEmpty() && heard.size == keys.size) {
+				outbox.remove(rejected.command.idempotencyKey)
+			} else if (heard.size > stored.size) {
+				outbox.update(rejected.command.idempotencyKey) { it.copy(answered = heard) }
+			}
+		}
+	}
+
+	private fun liftKey(right: String, scope: Scope): String = "$right|${scope.wire}"
+
+	private fun authorityForLocked(actor: ActorInfo, scope: Scope): String? {
+		actor.authorization?.let { return "${it.kind.wire}:${it.ref}" }
+		return if (scope == Scope.KNOWN_PERSON && identityToken != null) "account:$IDENTITY_TOKEN_REF" else null
+	}
+
+	private fun stepOneOfLocked(right: String, scope: Scope): LiftMemory? {
+		val key = liftKey(right, scope)
+		val mem = lifts[key]
+		if (mem != null && mem.requestId !in cancelledLifts && mirrorState.pendingLifts.any { it.requestId == mem.requestId }) {
+			return mem
+		}
+		lifts.remove(key)
+		val pending = mirrorState.pendingLifts.firstOrNull {
+			it.right == right && it.scope == scope && it.requestId !in cancelledLifts
+		} ?: return null
+		val queued = outbox.all().firstOrNull {
+			it.command.requestId == pending.requestId && it.command.action == Action.LIFT && it.command.step == 1
+		}
+		return LiftMemory(
+			requestId = pending.requestId,
+			at = parseIsoToEpochMs(pending.at),
+			scope = scope,
+			actor = pending.actor,
+			authority = pending.authority,
+			observed = queued?.observed ?: Observed(
+				revisions = confirmedRevisionsLocked(),
+				pending = pending.observedPending.toList(),
+			),
+			resultingRevision = resulting[pending.requestId],
+		)
+	}
+
+	private fun resolveStepTwoRevision(memory: LiftMemory): String? {
+		val needsFlush: Boolean
+		synchronized(stateLock) {
+			val open = openActsLocked()
+			val stepOneOpen = open.any { it.command.requestId == memory.requestId && it.command.step == 1 }
+			if (stepOneOpen) {
+				if (open.lastOrNull()?.command?.requestId == memory.requestId) {
+					return "pending:${memory.requestId}"
+				}
+				needsFlush = transport != null
+			} else {
+				needsFlush = false
+			}
+		}
+		if (needsFlush) runFlushQuietly()
+		synchronized(stateLock) {
+			memory.resultingRevision?.let { return it }
+			resulting[memory.requestId]?.let { return it }
+			val stepOneOpen = openActsLocked().any { it.command.requestId == memory.requestId && it.command.step == 1 }
+			return if (stepOneOpen) {
+				mirrorState.pendingLifts.firstOrNull { it.requestId == memory.requestId }?.resultingRevision
+			} else {
+				null
+			}
+		}
+	}
+
+	private fun pendingLiftsLocked(scope: Scope): List<PendingLiftRequest> {
+		val p = viewValue?.policy ?: return emptyList()
+		val env = envelopeForLocked(scope)
+		val now = clock.nowMs()
+		val out = ArrayList<PendingLiftRequest>()
+		for (definition in p.rights) {
+			val mem = stepOneOfLocked(definition.id, scope) ?: continue
+			if (now - mem.at > TWO_STEP_WINDOW_MS) continue
+			val control = env?.controls?.filterIsInstance<Control.RightLink>()?.firstOrNull { definition.id in it.rights }
+			out.add(
+				PendingLiftRequest(
+					requestId = mem.requestId,
+					control = control?.id,
+					right = definition.id,
+					scope = scope,
+					expiresAt = formatIsoMillis(mem.at + TWO_STEP_WINDOW_MS),
+				),
+			)
+		}
+		return out
+	}
+
+	private fun confirmationOf(control: Control, memory: LiftMemory): ConfirmationRequired =
+		ConfirmationRequired(
+			control = control.id,
+			step = 2,
+			requestId = memory.requestId,
+			expiresAt = formatIsoMillis(memory.at + TWO_STEP_WINDOW_MS),
+		)
+
+	private fun viewAtPressLocked(): PressedView =
+		PressedView(
+			policy = viewValue?.hashes?.policy,
+			templateSet = viewValue?.hashes?.templateSet,
+			language = viewValue?.wording?.language,
+			account = account,
+			resets = resets,
+			subjectId = subjectIdValue,
+		)
+
+	private fun stillViewedLocked(viewed: PressedView): Boolean =
+		viewValue?.hashes?.policy == viewed.policy &&
+			viewValue?.hashes?.templateSet == viewed.templateSet &&
+			viewValue?.wording?.language == viewed.language &&
+			account == viewed.account &&
+			subjectIdValue == viewed.subjectId &&
+			resets == viewed.resets
+
+	private fun stillViewedLocked(seen: SessionCapture): Boolean =
+		stillViewedLocked(
+			PressedView(
+				policy = seen.policy,
+				templateSet = seen.templateSet,
+				language = seen.language,
+				account = seen.account,
+				resets = seen.resets,
+				subjectId = seen.subjectId,
+			),
+		)
+
+	private fun captureLocked(
+		actor: ActorInfo,
+		scope: Scope,
+		env: Envelope? = envelopeForLocked(scope),
+	): SessionCapture? {
+		if (env == null) return null
+		val restrictions = LinkedHashSet<String>()
+		for (id in restrictionIdsOf(mirrorState)) {
+			restrictions.add(id)
+			events[id]?.let { restrictions.add(it) }
+		}
+		val vp = viewAtPressLocked()
+		return SessionCapture(
+			envelope = env,
+			expected = expectedRevisionForLocked(Action.GRANT),
+			observed = envelopeObserved[env] ?: currentObservedLocked(),
+			restrictions = restrictions.toList(),
+			policy = vp.policy,
+			templateSet = vp.templateSet,
+			language = vp.language,
+			account = vp.account,
+			authority = authorityForLocked(actor, scope),
+			subjectId = vp.subjectId,
+			resets = vp.resets,
+		)
+	}
+
+	private fun restrictionIdsOf(state: SessionState): List<String> {
+		val out = ArrayList<String>()
+		for (r in state.refusals) out.add(r.requestId)
+		for (r in state.cleared.refusals) out.add(r.requestId)
+		for (o in state.objections) out.add(o.requestId)
+		for (o in state.cleared.objections) out.add(o.requestId)
+		for (r in state.rights) out.add(r.requestId)
+		for (r in state.cleared.rights) out.add(r.requestId)
+		for (s in state.signals) out.add("signal:${s.activity.wire}|${s.right}|${s.scope.wire}|${s.firstSeenAt}")
+		return out
+	}
+
+	private fun overtakenLocked(
+		drafts: List<ActDraft>,
+		seen: SessionCapture,
+		ctx: BuildContext,
+	): Boolean {
+		val p = viewValue?.policy ?: return true
+		val viewed = PressedView(seen.policy, seen.templateSet, seen.language, seen.account, seen.resets, seen.subjectId)
+		if (!stillViewedLocked(viewed) || seen.authority != authorityForLocked(ctx.actor, ctx.scope)) {
+			return true
+		}
+		val shown = seen.restrictions.toHashSet()
+		fun unseen(id: String): Boolean {
+			val req = events[id]
+			return id !in shown && (req == null || req !in shown)
+		}
+		val revision = mirrorState.revisions[ctx.scope]
+		return drafts.any { draft ->
+			if (!isExpandingAction(draft.action) || draft.step == 2) return@any false
+			val cmd = V3WireCommand(
+				kind = commandKind(draft.action, draft.target, draft.control),
+				action = draft.action,
+				target = draft.target,
+				scope = ctx.scope,
+				idempotencyKey = "view-check",
+				requestId = "view-check",
+				expectedRevision = revision,
+				occurredAt = clock.now(),
+				actor = ctx.actor,
+				decisions = draft.decisions,
+				right = draft.right,
+				step = draft.step,
+				signal = if (draft.bindings != null) SignalKind.GPC else null,
+				bindings = draft.bindings,
+			)
+			localActs(cmd, ActCapture(currentObservedLocked(), emptyList()), revision).any { act ->
+				coveringRestrictions(mirrorState, act, p).any { r -> unseen(r.id) }
+			}
+		}
+	}
+
+	private fun labelSlot(control: Control?): String =
+		when {
+			control is Control.NoticeAtCollectionLink -> "noticeAtCollection.title"
+			control?.id == "links:settings" -> "settingsLink.label"
+			control != null -> "control.${control.id}"
+			else -> "control."
+		}
+
+	private fun wordingForLocked(controlId: String, env: Envelope): V3CommandWording? {
+		val wording = viewValue?.wording ?: return null
+		val ctrl = findControl(env, controlId)
+		val own = if (ctrl != null) labelSlot(ctrl) else "control.$controlId"
+		return V3CommandWording(
+			codeLabels = emptyList(),
+			language = wording.language,
+			slots = wording.slots.map { it.slot }.filter { it.startsWith("firstLayer.") || it == own },
+			templateSet = wording.templateSet,
+			variables = emptyMap(),
+		)
+	}
+
+	private fun slotTextLocked(slot: String): SessionSlotText? {
+		val row = viewValue?.wording?.slots?.firstOrNull { it.slot == slot } ?: return null
+		return try {
+			val fmt = formatWording
+			val text = if (fmt != null) {
+				fmt(row.text, emptyMap(), row.lang)
+			} else {
+				substituteWording(row.text, emptyMap())
+			}
+			SessionSlotText(text = text, locked = row.locked, lang = row.lang)
+		} catch (error: Exception) {
+			diagnostic("wording-invalid", mapOf("slot" to slot, "error" to error))
+			null
+		}
+	}
+
+	private fun substituteWording(template: String, variables: Map<String, V3WordingVariable>): String {
+		val regex = Regex("""\{\s*[^\s,{}]+\s*\}""")
+		val replaced = regex.replace(template) { m ->
+			val name = m.value.substring(1, m.value.length - 1).trim()
+			when (val v = variables[name]) {
+				null -> throw IllegalArgumentException("No variable '$name'")
+				is V3WordingVariable.Text -> v.value
+				is V3WordingVariable.Count -> v.value.toString()
+				is V3WordingVariable.Date -> v.formatted
+			}
+		}
+		if ('{' in replaced || '}' in replaced) {
+			throw IllegalArgumentException("Needs the ICU formatter")
+		}
+		return Normalizer.normalize(replaced, Normalizer.Form.NFC)
+	}
+
+	private fun lockedTextMissingLocked(control: Control): Boolean {
+		if (!control.locked) return false
+		val wording = viewValue?.wording ?: return true
+		val titles = (control as? Control.RightLink)?.titles
+		if (titles != null && (wording.language in titles || wording.default in titles)) return false
+		return slotTextLocked(labelSlot(control)) == null
+	}
+
+	private fun showsLockedTextLocked(env: Envelope, pressed: Control?, surface: ControlLayer): Boolean {
+		val onSurface = if (pressed is Control.NoticeAtCollectionLink) {
+			listOf(pressed)
+		} else {
+			env.controls.filter { it.layer == surface }
+		}
+		return onSurface.none(::lockedTextMissingLocked)
+	}
+
+	private fun noteDeliveredLocked(
+		env: Envelope,
+		pressed: Control?,
+		surface: ControlLayer = pressed?.layer ?: ControlLayer.FIRST,
+	) {
+		if (!showsLockedTextLocked(env, pressed, surface)) return
+		val at = clock.now()
+		if (pressed is Control.ObjectionSwitch) {
+			deliveredRoutes.add(pressed.operation)
+		}
+		val notices = viewValue?.policy?.notices.orEmpty()
+		val linked = notices.filter { it.placement == NoticePlacement.PERSISTENT_LINK }.map { it.version }.toHashSet()
+		val settingsLink = notices.filter { it.id == SETTINGS_LINK_NOTICE }.map { it.version }.toHashSet()
+		val shownAck = env.controls.filterIsInstance<Control.Acknowledge>().firstOrNull()?.notice?.version
+		val predicate: (String) -> Boolean = when {
+			pressed is Control.NoticeAtCollectionLink -> { n -> n in linked && n !in settingsLink }
+			surface == ControlLayer.FIRST && pressed?.group != "links" -> { n -> n == shownAck || n !in linked }
+			else -> return
+		}
+		for (n in env.notices) {
+			if (predicate(n)) deliveredNotices.putIfAbsent(n, at)
+		}
+	}
+
+	private fun noticeForLocked(env: Envelope, scope: Scope, requested: String?): Pair<String, String>? {
+		val notices = viewValue?.policy?.notices?.filter { it.scope == scope }.orEmpty()
+		if (requested != null) {
+			val match = notices.firstOrNull { it.id == requested }
+			return match?.let { it.id to it.version }
+		}
+		val ack = env.controls.filterIsInstance<Control.Acknowledge>().firstOrNull()
+		if (ack != null) return ack.notice.id to ack.notice.version
+		val shown = notices.firstOrNull { it.placement == NoticePlacement.FIRST_LAYER } ?: notices.firstOrNull()
+		return shown?.let { it.id to it.version }
+	}
+
+	private fun findControl(env: Envelope, id: String): Control? =
+		env.controls.firstOrNull { it.id == id }
+
+	private fun isControlDisabled(control: Control): Boolean =
+		when (control) {
+			is Control.OperationSwitch -> control.disabled
+			is Control.SeparateSwitch -> control.disabled
+			is Control.ConsentStep -> control.disabled
+			else -> false
+		}
+
+	private fun wrongActor(required: Actor, actor: ActorInfo): PressFailure? =
+		when {
+			required == Actor.GUARDIAN && actor.type != ActorType.GUARDIAN -> PressFailure.NEEDS_GUARDIAN
+			required == Actor.SELF && actor.type != ActorType.SUBJECT -> PressFailure.NEEDS_SELF
+			else -> null
+		}
+
+	private fun ageHeldLocked(): Boolean {
+		val v = viewValue ?: return false
+		if (transport != null && initAgeKey == ageKey(age)) return false
+		val cell = if (age is AgeInput.Unknown) AgeInput.Unknown else ageCell(age, v.ageBounds)
+		return ageKey(cell) != ageKey(v.policy.age.input)
+	}
+
+	private fun ageKey(input: AgeInput): String =
+		when (input) {
+			AgeInput.Unknown -> "unknown"
+			is AgeInput.Range -> "${input.atLeast?.toString().orEmpty()}-${input.below?.toString().orEmpty()}"
+		}
+
+	private fun shownAgeParam(view: PolicyView): String =
+		encodeAgeParam(view.resolution.age.input)
+
+	private fun readGpcSafe(): Boolean =
+		try {
+			config.readGpc()
+		} catch (_: Exception) {
+			false
+		}
+
+	private fun importAnswered(server: V3State?, act: Act): Boolean {
+		if (server == null) return false
+		val keys = when (val t = act.target) {
+			is CommandTarget.Operations -> t.operations
+			is CommandTarget.Purposes -> t.purposes.map(::syntheticKey)
+			is CommandTarget.Right -> listOf("right:${t.right}")
+			else -> emptyList()
+		}
+		return keys.all { key ->
+			if (key.startsWith("right:")) {
+				server.rights.any { "right:${it.right}" == key }
+			} else {
+				server.refusals.any { it.operation == key } ||
+					server.grants.any { g ->
+						g.operation == key && g.activity == null && compareInstants(g.at, act.occurredAt) > 0
+					}
+			}
+		}
+	}
+
+	private fun narrowImport(policy: ResolvedPolicy, server: V3State?, act: Act): Act {
+		val t = act.target
+		if (server == null || act.action != Action.REFUSE || t !is CommandTarget.Purposes) return act
+		val later = server.grants
+			.filter { it.activity == null && compareInstants(it.at, act.occurredAt) > 0 }
+			.map { it.operation }
+			.toHashSet()
+		val ofPurpose = policy.operations.filter { o -> !o.synthetic && o.purposes.any { it in t.purposes } }
+		if (ofPurpose.none { it.key in later }) return act
+		return act.copy(
+			target = CommandTarget.Operations(ofPurpose.filter { it.key !in later }.map { it.key }),
+		)
+	}
+
+	private fun markPoliciesUnconfiguredLocked(route: String, error: ConsentRequestError) {
+		val first = !policiesUnconfigured
+		policiesUnconfigured = true
+		statusValue = SessionStatus.FAILED
+		if (first) {
+			diagnostic("policies-not-configured", mapOf("route" to route, "status" to error.status, "code" to error.code))
+		}
+	}
+
+	private fun clearIdentityStateLocked() {
+		stateSeq += 1
+		identityToken = null
+		account = null
+		personState = null
+		awaiting.remove(Scope.KNOWN_PERSON)
+		lifts.entries.removeAll { it.value.scope == Scope.KNOWN_PERSON }
+		refreshServerLocked()
+	}
+
+	private fun tryRefreshIdentityToken(failedToken: String?): String? {
+		val handler = synchronized(stateLock) {
+			val h = onIdentityTokenExpiredHandler
+			if (h == null || failedToken == null || disposed || identityToken != failedToken) {
+				null
+			} else {
+				h
+			}
+		} ?: return null
+
+		val next = try {
+			handler()
+		} catch (error: Exception) {
+			diagnostic("identity-token-refresh-failed", error)
+			return null
+		}
+
+		return synchronized(stateLock) {
+			if (disposed || identityToken != failedToken || next.isNullOrEmpty()) {
+				return@synchronized null
+			}
+			val nextAccount = accountOf(next)
+			if (nextAccount != account && personState != null) {
+				personState = V3State.empty().copy(revision = personState!!.revision)
+				refreshServerLocked()
+			}
+			identityToken = next
+			account = nextAccount
+			next
+		}
+	}
+
+	private fun failIdentityTokenLocked(error: ConsentRequestError) {
+		clearIdentityStateLocked()
+		diagnostic(
+			"identity-token-invalid",
+			mapOf("code" to error.code, "status" to error.status),
+		)
+	}
+
+	private fun markKnownPersonUnavailableLocked(error: ConsentRequestError) {
+		knownPersonUnavailable = true
+		clearIdentityStateLocked()
+		diagnostic("known-person-not-available", error)
+	}
+
+	private fun rotateDeadSubjectLocked(error: ConsentRequestError) {
+		val previous = subjectIdValue
+		val next = config.uuid()
+		subjectIdValue = next
+		mintedSubject = false
+		serverState = null
+		deviceState = null
+		personState = null
+		stateConfirmed = true
+		awaiting.clear()
+		importRestrictions.clear()
+		legacyDecisions.clear()
+		deliveredNotices.clear()
+		deliveredRoutes.clear()
+		lifts.clear()
+		cancelledLifts.clear()
+		receipts.clear()
+		actReceipts.clear()
+		resulting.clear()
+		events.clear()
+		recordValue = StoredStateV4.empty().copy(
+			subject = StoredSubject(subjectId = next),
+			property = config.property,
+			legacyImported = true,
+		)
+		writeStore(SessionStoreKeys.RECORD, null)
+		writeStore(
+			InthStoreKeys.SUBJECT,
+			canonicalize(kotlinx.serialization.json.buildJsonObject { put("id", kotlinx.serialization.json.JsonPrimitive(next)) }),
+		)
+		diagnostic("subject-conflict", mapOf("previousSubjectId" to previous, "subjectId" to next, "code" to error.code))
+	}
+
+	private fun reportInitFailureLocked(error: Exception) {
+		if (isPoliciesUnconfiguredError(error)) {
+			markPoliciesUnconfiguredLocked("init", error as ConsentRequestError)
+		} else {
+			diagnostic("init-failed", error)
+		}
+	}
+
+	private fun isIdentityTokenError(e: Exception): Boolean =
+		e is ConsentRequestError &&
+			e.status == 401 &&
+			(e.code == "identity_token_invalid" || e.code == "identity_token_required" || e.code == null)
+
+	private fun isStaleViewError(e: Exception): Boolean =
+		e is ConsentRequestError && e.status == 422 && e.reason == "stale-view"
+
+	private fun isKnownPersonUnavailableError(e: Exception): Boolean =
+		e is ConsentRequestError && e.status == 422 && e.reason == "known-person-not-available"
+
+	private fun isPoliciesUnconfiguredError(e: Exception): Boolean =
+		e is ConsentRequestError && e.status == 404
+
+	private fun isSubjectConflictError(e: Exception): Boolean =
+		e is ConsentRequestError && e.status == 409 && e.code == "subject_conflict"
+
+	private fun isIdentityConflictError(e: Exception): Boolean =
+		e is ConsentRequestError && e.status == 409 && e.code == "identity_conflict"
+
+	private fun isKeyConflictError(e: Exception): Boolean =
+		e is ConsentRequestError && e.status == 409 && e.code == "conflict"
+
+	private fun isRetryableStateError(e: Exception): Boolean =
+		e !is ConsentRequestError || e.status >= 500 || e.status == 408 || e.status == 429
+
+	private fun currentSessionViewLocked(): SessionView? {
+		if (disposed) return null
+		return SessionView(
+			status = statusValue,
+			contract = 2,
+			revision = serverState?.revision ?: ROOT_REVISION,
+			pending = openActsLocked().size,
+			firstLayer = currentFirstLayerLocked(),
+			policy = viewValue?.hashes?.policy,
+			held = ageHeldLocked(),
+		)
+	}
+
+	private fun notifyListeners(view: SessionView?) {
+		if (view == null || disposed) return
+		for (listener in listeners) {
+			listener(view)
+		}
+	}
+
+	private fun notifyLocked() {
+		notifyListeners(currentSessionViewLocked())
+	}
+
+	private fun diagnostic(code: String, detail: Any?) {
+		try {
+			config.onDiagnostic(code, detail)
+		} catch (_: Exception) {
+			// Diagnostics never fail consent operations
+		}
+	}
+
+	private fun readStore(key: String): String? =
+		try {
+			store?.read(key)
+		} catch (_: Exception) {
+			null
+		}
+
+	private fun writeStore(key: String, value: String?): Boolean {
+		val s = store ?: return true
+		return try {
+			if (s.writeDurably(key, value)) true
+			else {
+				s.write(key, value)
+				true
+			}
+		} catch (_: Exception) {
+			false
+		}
+	}
+}

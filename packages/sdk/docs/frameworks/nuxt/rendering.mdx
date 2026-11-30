@@ -196,12 +196,6 @@ On static hosts, use the [static hosting](#deploy-to-static-hosting) setup
 above (`examples/nuxt-static` demonstrates this). With a Nuxt server, default
 `manifest()` also works by calling `/api/inth/v1/consent/init` from the browser.
 
-In `hosted()` mode, the module injects a small inline `<head>` script on
-`ssr: false` pages to start `/v1/consent/init` while HTML parses. Disable it globally
-with `initPrefetch: false` or per route with
-`routeRules: { '/path': { inth: { initPrefetch: false } } }` if a client
-plugin modifies Inth options on that route.
-
 ## Module options
 
 See [Nuxt module](/docs/frameworks/nuxt/module#backend-and-rendering) for

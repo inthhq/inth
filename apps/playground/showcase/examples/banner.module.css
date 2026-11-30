@@ -1,0 +1,43 @@
+/* Unlayered rules beat Inth's @layer components rules. */
+.card {
+	border: 3px solid #0f766e;
+	border-radius: 4px;
+	background: #f0fdfa;
+	box-shadow: 0 0 0 6px rgb(15 118 110 / 0.12);
+}
+
+.title {
+	color: #134e4a;
+	font-size: 1.25rem;
+	letter-spacing: -0.01em;
+}
+
+.title::before {
+	content: '🍪 ';
+}
+
+.footer {
+	background: #ccfbf1;
+}
+
+/* Style buttons by role with data-action. Reject and Accept get the same
+   weight, which consent law expects. */
+.footer [data-action='reject'],
+.footer [data-action='accept'] {
+	background: #0f766e;
+	color: #fff;
+	border-color: #0f766e;
+}
+
+:global(.dark) .card {
+	background: #042f2e;
+	border-color: #2dd4bf;
+}
+
+:global(.dark) .title {
+	color: #ccfbf1;
+}
+
+:global(.dark) .footer {
+	background: #134e4a;
+}

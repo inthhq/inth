@@ -22,27 +22,7 @@ import {
 	untracked,
 } from '@angular/core';
 import type { Signal } from '@angular/core';
-import {
-	applyDialogCategories,
-	planCategorySwitch,
-	planVendorSwitch,
-	vendorsListedUnder,
-} from '@inth/sdk/engine';
-import type {
-	AllConsentNames,
-	CategorySwitchPlan,
-	ResolvedVendor,
-	SaveUISource,
-} from '@inth/sdk/engine';
 import type { VendorTableCopy } from '@inth/sdk/surface-state';
-import {
-	consentTypes,
-	resolveAdvertisingRowCopy,
-	resolveCategoryTitle,
-	resolvePrivacyChoicesCopy,
-	resolveSwitchAnnouncement,
-	resolveVendorTableCopy,
-} from '@inth/sdk/surface-state';
 import {
 	revealDisclosure,
 	scheduleReveal,
@@ -51,8 +31,11 @@ import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import type { AllThemeKeys } from '@inth/sdk/ui/theme';
 import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
+import {
+	isToggleClick,
+	vendorOpenerKey,
+} from '@inth/sdk/ui/utils/surface-parts';
 
-import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
 import { resolveNoStyle } from '../core/no-style-scope';
 import { SessionBinding } from '../shared/session-binding';
@@ -61,7 +44,6 @@ import { ChoiceSwitch } from './choice-switch';
 import { ExternalIcon } from './external-icon';
 import { injectSurfaceSession } from './inject-surface-session';
 import { bool, cx, slotPart } from './part-class-names.model';
-import { SurfaceDraft } from './surface-draft';
 
 /** Surfaces that render the category group, by their test-id prefix. */
 export type CategoryGroupSurface = 'consent-banner' | 'consent-dialog';
@@ -110,25 +92,7 @@ export interface OpenVendorsRequest {
 	readonly opener: string;
 }
 
-const NO_CATEGORIES: readonly AllConsentNames[] = [];
-
-/**
- * Whether a click on a row's text should toggle its switch (CAT-10): not
- * on a link or control, nor while the visitor selected text.
- */
-const isToggleClick = function isToggleClick(event: MouseEvent): boolean {
-	const target = event.target as Element | null;
-	if (target?.closest('a, button, input')) {
-		return false;
-	}
-	const current = event.currentTarget as Element | null;
-	const selection = current?.ownerDocument.getSelection();
-	return !selection || selection.isCollapsed;
-};
-
-/** The opener key for a category's vendor trigger, where focus returns (NEST-04). */
-export const vendorOpenerKey = (category: string): string =>
-	`vendors:${category}`;
+export { vendorOpenerKey };
 
 /** Text a row shows, with `lang` and `dir` when it is in another language than the surface (§5.4). */
 export interface RowText {
@@ -357,59 +321,6 @@ export class VendorTable {
  *
  * @internal
  */
-@Component({
-	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: {
-		'[attr.class]': 'cx(styles.category)',
-		'[attr.data-testid]': 'testId() ?? null',
-		'data-category': 'advertising',
-	},
-	selector: 'div[inth-advertising-row]',
-	template: `<div [attr.class]="cx(styles.categoryRow)">
-		<div [attr.class]="cx(styles.categoryText)">
-			<span
-				[attr.class]="cx(styles.categoryName)"
-				[attr.id]="idPrefix() + '-advertising'"
-				>{{ copy().title }}</span
-			>
-			<span
-				[attr.class]="cx(styles.categoryDescription)"
-				[attr.id]="idPrefix() + '-advertising-description'"
-				>{{ copy().description }}</span
-			>
-		</div>
-		<span
-			[attr.class]="cx(styles.categoryState)"
-			[attr.aria-describedby]="idPrefix() + '-advertising-description'"
-			>{{ copy().state }}</span
-		>
-	</div>`,
-})
-export class AdvertisingRow {
-	readonly #consent = inject(ConsentManager);
-
-	readonly on = input.required<boolean>();
-	readonly idPrefix = input.required<string>();
-	readonly testId = input<'consent-dialog-advertising-row' | undefined>(
-		undefined
-	);
-	readonly noStyle = input<boolean | undefined>(undefined);
-
-	/** @internal */
-	protected readonly styles = styles;
-	readonly #noStyle = resolveNoStyle(this.noStyle);
-
-	/** @internal */
-	protected readonly copy = computed(() =>
-		resolveAdvertisingRowCopy(this.#consent.copy(), this.on())
-	);
-
-	/** @internal */
-	protected cx(...names: (string | undefined)[]): string | null {
-		return cx(this.#noStyle(), ...names);
-	}
-}
-
 /** One category row as the template draws it. */
 interface CategoryRowView {
 	readonly model: CategoryRowModel;
@@ -753,195 +664,6 @@ export abstract class CategoryGroupBase {
 			this.#revealing.set(row.key);
 		}
 		this.#openVendors.update((state) => ({ ...state, [row.key]: !row.open }));
-	}
-}
-
-/**
- * One row per displayed category: its name and one-sentence description
- * inline, and a switch named by both (SR-06). `necessary` shows "Always
- * on". The switches stage into the surface's draft, or apply at once in
- * the US dialog. Content between the tags, such as the advertising row,
- * follows the categories. The host is the group's element.
- *
- * A category's switch gates its vendors (CAT-02): turning it on with no
- * vendor on turns them all on, and turning off its last vendor turns it
- * off. A vendor switch is never disabled: turning one on under an off
- * category turns the category on with only that vendor (CAT-03). Changes
- * the visitor did not press are announced (CAT-04).
- *
- * @internal
- */
-@Component({
-	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: CATEGORY_GROUP_HOST,
-	imports: CATEGORY_GROUP_IMPORTS,
-	selector: 'div[inth-category-group]',
-	template: CATEGORY_GROUP_TEMPLATE,
-})
-export class CategoryGroup extends CategoryGroupBase {
-	readonly #consent = inject(ConsentManager);
-	readonly #draft = inject(SurfaceDraft);
-
-	/** The surface it renders on, which prefixes its test ids. */
-	readonly testIdPrefix = input.required<CategoryGroupSurface>();
-	/**
-	 * Categories to leave out, such as the one that decides sale in the US,
-	 * which follows the rights row instead (LAW-05, CAT-08).
-	 */
-	readonly exclude = input<readonly AllConsentNames[]>(NO_CATEGORIES);
-	/** Show only this category, as a vendor sheet does (NEST-07). */
-	readonly only = input<AllConsentNames | undefined>(undefined);
-	/**
-	 * `'draft'` stages each switch until a Save (EU, every banner panel).
-	 * `'immediate'` applies each switch at once, as the US dialog does
-	 * (LAW-04).
-	 */
-	readonly apply = input<'draft' | 'immediate'>('draft');
-	/** Surface to attribute an immediate change to. */
-	readonly uiSource = input<SaveUISource | undefined>(undefined);
-	/** Emits after an immediate change applied, for the dialog's "Saved" cue. */
-	readonly applied = output();
-
-	/** @internal */
-	protected readonly surfaceName = this.testIdPrefix;
-
-	/** @internal */
-	protected readonly groupCopy = computed((): CategoryGroupCopy => {
-		const translations = this.#consent.copy();
-		return {
-			alwaysOn: resolvePrivacyChoicesCopy(translations).alwaysOn,
-			vendors: (request) => resolveVendorTableCopy(translations, request),
-		};
-	});
-
-	/** @internal */
-	protected readonly rowModels = computed((): CategoryRowModel[] => {
-		const translations = this.#consent.copy();
-		const draft = this.#draft.state();
-		const exclude = this.exclude();
-		const only = this.only();
-		return draft.displayedCategories
-			.filter(
-				(name) =>
-					!exclude.includes(name) && (only === undefined || name === only)
-			)
-			.map((name) => {
-				const required = name === 'necessary';
-				const checked = required || draft.values[name] === true;
-				const listed = this.#vendorsOf(name);
-				const title = resolveCategoryTitle(translations, name);
-				const description =
-					translations.consentTypes[name]?.description ??
-					consentTypes.find((type) => type.name === name)?.description;
-				return {
-					alwaysOn: required,
-					checked,
-					description: description ? { text: description } : null,
-					key: name,
-					onToggle: (on: boolean) => this.#toggleCategory(name, listed, on),
-					title: { text: title },
-					titleText: title,
-					vendors: listed.map((vendor) => ({
-						checked: checked && this.#granted(vendor),
-						description: vendor.description,
-						id: vendor.id,
-						name: { text: vendor.name ?? vendor.id },
-						onToggle: (on: boolean) =>
-							this.#toggleVendor(name, listed, vendor, on),
-						privacyPolicyUrl: vendor.privacyPolicyUrl,
-						toggleable: vendor.disabled !== true,
-					})),
-				};
-			});
-	});
-
-	#vendorsOf(category: AllConsentNames): ResolvedVendor[] {
-		if (this.vendorMode() === 'none') {
-			return [];
-		}
-		const snapshot = this.#consent.snapshot();
-		return vendorsListedUnder(
-			{
-				model: snapshot.model,
-				vendorChoice: this.#consent.vendorChoice(),
-				vendors: snapshot.vendors,
-			},
-			category
-		);
-	}
-
-	#granted(vendor: ResolvedVendor): boolean {
-		return this.#draft.state().vendors[vendor.id] ?? true;
-	}
-
-	/** Stage a plan, apply it in the US dialog, and announce it. */
-	#commit(
-		category: AllConsentNames,
-		plan: CategorySwitchPlan,
-		changes: { name: string; on: boolean }[]
-	): void {
-		const draft = this.#draft.draft();
-		draft.set(category, plan.on);
-		for (const [id, value] of Object.entries(plan.vendors)) {
-			draft.setVendor(id, value);
-		}
-		const applied = this.apply() === 'immediate';
-		if (applied) {
-			void applyDialogCategories(this.#consent.kernel(), draft, [category], {
-				uiSource: this.uiSource(),
-			});
-			this.applied.emit();
-		}
-		if (applied || changes.length > 1) {
-			this.surfaceSession
-				.session()
-				.announce(
-					resolveSwitchAnnouncement(this.#consent.copy(), { applied, changes })
-				);
-		}
-	}
-
-	#stateOf(category: AllConsentNames, listed: readonly ResolvedVendor[]) {
-		return {
-			on: this.#draft.state().values[category] === true,
-			vendors: Object.fromEntries(
-				listed
-					.filter((vendor) => vendor.disabled !== true)
-					.map((vendor) => [vendor.id, this.#granted(vendor)])
-			),
-		};
-	}
-
-	#toggleCategory(
-		category: AllConsentNames,
-		listed: readonly ResolvedVendor[],
-		on: boolean
-	): void {
-		const plan = planCategorySwitch(this.#stateOf(category, listed), on);
-		this.#commit(category, plan, [
-			{ name: resolveCategoryTitle(this.#consent.copy(), category), on },
-		]);
-	}
-
-	#toggleVendor(
-		category: AllConsentNames,
-		listed: readonly ResolvedVendor[],
-		vendor: ResolvedVendor,
-		on: boolean
-	): void {
-		const plan = planVendorSwitch(
-			this.#stateOf(category, listed),
-			vendor.id,
-			on
-		);
-		const changes = [{ name: vendor.name ?? vendor.id, on }];
-		if (plan.categoryChanged) {
-			changes.push({
-				name: resolveCategoryTitle(this.#consent.copy(), category),
-				on: plan.on,
-			});
-		}
-		this.#commit(category, plan, changes);
 	}
 }
 

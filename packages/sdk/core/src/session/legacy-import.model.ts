@@ -19,11 +19,11 @@ import type {
 } from '@inth/policy-packs/types';
 import type { OptOutRecord } from '@inth/sdk-schema/types';
 
-import type { ConsentSubject } from '../consent-record/types';
 import type {
 	StoredConsentEnvelope,
 	StoredVendorChoice,
-} from '../modules/persistence/record-codec.model';
+} from './legacy-read/record-codec.model';
+import type { ConsentSubject } from './legacy-read/types';
 import type { StoredDecision } from './record-v4.model';
 import { decisionKey } from './record-v4.model';
 
@@ -60,6 +60,16 @@ const RIGHT_ACTIVITIES: Readonly<Record<string, Activity>> = {
 };
 
 /**
+ * The old SDK stored an opt-out locally with `rights: []` until the backend
+ * answered, treating an empty list as all three opt-out rights.
+ */
+const DEFAULT_OPT_OUT_RIGHTS: readonly string[] = [
+	'sale',
+	'share',
+	'targeted_ads',
+];
+
+/**
  * A v3 instant; one a Date cannot hold reads as the epoch, so its
  * restriction still applies and a grant at it has long expired.
  */
@@ -75,8 +85,11 @@ const migrationAct = function migrationAct(
 ): Act {
 	return {
 		actor: { type: 'system' },
-		contextIssuedAt: null,
 		expectedRevision: 'pending:none',
+		observed: {
+			pending: [],
+			revisions: { device: 'root', 'known-person': 'root' },
+		},
 		scope: 'device',
 		source: 'migration',
 		verification: 'legacy',
@@ -169,8 +182,10 @@ export const importV3 = function importV3(
 	}
 	const { optOut } = records;
 	if (optOut) {
+		const rights =
+			optOut.rights.length > 0 ? optOut.rights : DEFAULT_OPT_OUT_RIGHTS;
 		const activities = new Set(
-			optOut.rights.map((r) => RIGHT_ACTIVITIES[r]).filter(Boolean)
+			rights.map((r) => RIGHT_ACTIVITIES[r]).filter(Boolean)
 		);
 		for (const right of policy.rights) {
 			if (right.activities.some((a) => activities.has(a))) {

@@ -1,30 +1,19 @@
 ---
 /**
- * `<ConsentDialogLink>`: the "Privacy settings" control that opens a
- * consent dialog, for the footer every site needs.
- *
- * Ships no JavaScript of its own — it carries `data-inth-action` and the
- * one delegated listener the banner already installed picks it up.
- *
- * ```astro
- * <ConsentDialogLink>Privacy settings</ConsentDialogLink>
- * <ConsentDialogLink kind="iab">Ad partners</ConsentDialogLink>
- * ```
+ * `<ConsentDialogLink>`: the "Privacy settings" control that opens a consent
+ * dialog, bound to the policies session's `links:settings` control in the
+ * browser.
  */
-import { applyExperimentAssignment, resolveOptOutLink } from '@inth/sdk/engine';
-import {
-	privacyChoicesLinkIconSvg,
-	promptClassNames,
-} from '@inth/astro/server';
+import { projectFirstPaint } from '@inth/sdk/ui/utils/envelope-controller';
+import { sessionPresentation } from '@inth/astro/server';
 import ComponentStyles from './component-styles.astro';
 
 interface Props {
 	/** Which dialog to open. */
 	kind?: 'preferences' | 'iab';
 	/**
-	 * Which visitor right this link fulfills. Pass `'opt-out'` to record an
-	 * opt-out in one click and open the confirmation view under an opt-out
-	 * rule, falling back to the preference dialog under other models.
+	 * Which visitor right this link fulfills. Pass `'opt-out'` to exercise
+	 * opt-out rights through the session or open the preference dialog.
 	 */
 	right?: 'opt-out' | 'preferences';
 	/** Extra class names. */
@@ -40,44 +29,23 @@ const {
 	right,
 	class: className,
 	as = 'button',
-	noStyle = false,
 } = Astro.props;
 const Tag = as;
 const { inth } = Astro.locals;
-// Hidden until a resolved rule owes consent UI: nothing to manage before a
-// rule resolves, and nothing owed under a `none` rule with no rights. The
-// browser client toggles `hidden` as the snapshot changes.
 const hasConsentUi = inth?.hasConsentUi ?? true;
 const isOptOut = right === 'opt-out';
-const presentation = inth
-	? applyExperimentAssignment(
-			inth.options.presentation,
-			inth.options.experiment,
-			inth.snapshot.experiment
-		)
-	: undefined;
-const optOutLink = isOptOut
-	? resolveOptOutLink(
-			inth?.snapshot.translations?.translations,
-			presentation?.optOutLink
-		)
+const state = inth?.firstPaint
+	? projectFirstPaint({
+			...inth.firstPaint,
+			presentation: sessionPresentation(inth.options.presentation),
+		})
 	: null;
-const showOptOutIcon = optOutLink?.variant === 'privacy-choices';
-// Without children the link reads as the dialog's title, as React's does,
-// so it is never an empty, zero-size button.
-const defaultLabel = optOutLink
-	? optOutLink.label
-	: (inth?.snapshot.translations?.translations?.consentManagerDialog?.title ??
-		'');
-// The `legal-links` sheet's `.optOutIcon` rule sizes it, as React's link.
-// A page that loads no such sheet still gets a 14px icon, as on
-// `<PrivacyChoicesLink />`, unless the host asked for no styling.
-const optOutIconClass = noStyle
-	? undefined
-	: promptClassNames.legalLinks.optOutIcon;
-const policyRights = inth ? inth.snapshot.policyRule.rights.join(' ') : undefined;
-// Marks the default label, which a contract-2 session replaces with the
-// pack's settings link label; slotted content is the host's own.
+const settingsControl = state?.persistent.settings;
+const defaultLabel = state
+	? (settingsControl
+			? state.text.labelOf(settingsControl)?.text
+			: state.text.uiOf('settingsLink.label')?.text) ?? ''
+	: '';
 const hasSlot = Astro.slots.has('default');
 ---
 
@@ -88,15 +56,13 @@ const hasSlot = Astro.slots.has('default');
 	data-inth-action={isOptOut ? 'opt-out' : 'customize'}
 	data-inth-default-label={hasSlot ? undefined : ''}
 	data-inth-dialog={kind}
-	data-inth-rights={policyRights}
 	data-inth-surface="trigger"
-	data-opt-out-variant={optOutLink?.variant}
 	data-right={isOptOut ? 'opt-out' : undefined}
 	data-testid="consent-dialog-link"
 	hidden={hasConsentUi ? undefined : true}
 	href={as === 'a' ? '#inth-preferences' : undefined}
 	type={as === 'button' ? 'button' : undefined}
->{showOptOutIcon && <Fragment set:html={privacyChoicesLinkIconSvg(optOutIconClass, !noStyle)} />}<slot>{defaultLabel}</slot></Tag>
+><slot>{defaultLabel}</slot></Tag>
 
 <script>
 	import { attachBannerActions } from '@inth/astro/client';

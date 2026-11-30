@@ -1,0 +1,574 @@
+import type { ConsentActionStyle, Theme } from './types';
+import { defaultDarkColors, defaultTheme, getContrastColor } from './utils';
+
+/** Complete five-token colour palette carried by a policy's appearance. */
+export interface PolicyPalette {
+	readonly border: string;
+	readonly button: string;
+	readonly surface: string;
+	readonly text: string;
+	readonly textMuted: string;
+}
+
+/** Button fill style carried by a policy's appearance. */
+export type PolicyButtonStyle = 'filled' | 'outlined' | 'ghost';
+
+/** Action prominence carried by a policy's appearance. */
+export type PolicyButtonEmphasis = 'equal' | 'accept';
+
+/**
+ * Fallback visual tokens resolved onto a policy (`policy.presentation.appearance`).
+ * Structural counterpart of `@inth/policy-packs/types`'s `Appearance` so UI
+ * modules stay independent of engine code.
+ */
+export interface PolicyAppearance {
+	readonly buttonRadius?: number;
+	readonly buttonStyle?: PolicyButtonStyle;
+	readonly dark?: PolicyPalette;
+	readonly emphasis?: PolicyButtonEmphasis;
+	readonly light?: PolicyPalette;
+	readonly radius?: number;
+}
+
+/**
+ * `id` of the `<style>` element that carries a policy's fallback appearance
+ * variables in light-DOM framework adapters.
+ */
+export const POLICY_APPEARANCE_STYLE_ID = 'inth-policy-appearance';
+
+/** Maps a policy's `buttonStyle` onto the stock button `data-mode` vocabulary. */
+export const POLICY_BUTTON_STYLE_TO_MODE: Readonly<
+	Record<PolicyButtonStyle, NonNullable<ConsentActionStyle['mode']>>
+> = Object.freeze({
+	filled: 'filled',
+	ghost: 'ghost',
+	outlined: 'stroke',
+});
+
+/**
+ * Single source of truth for how every `PolicyAppearance` field maps onto the
+ * stock UI's theme tokens, CSS variables, fallback custom properties, and
+ * `consentActions`.
+ */
+export const POLICY_APPEARANCE_MAPPING = Object.freeze({
+	buttonRadius: {
+		cssVar: '--inth-radius-md',
+		fallbackVar: '--_p-radius-md',
+		token: 'radius.md',
+	},
+	buttonStyle: {
+		modes: POLICY_BUTTON_STYLE_TO_MODE,
+		token: 'consentActions.default.mode',
+	},
+	'dark.border': {
+		cssVar: '--inth-border',
+		derivedCssVar: '--inth-border-strong',
+		derivedFallbackVar: '--_p-border-strong',
+		fallbackVar: '--_p-border',
+		token: 'dark.border',
+	},
+	'dark.button': {
+		cssVar: '--inth-primary',
+		darkTextCssVar: '--inth-primary-text',
+		darkTextFallbackVar: '--_p-primary-text',
+		derivedCssVar: '--inth-text-on-primary',
+		derivedFallbackVar: '--_p-text-on-primary',
+		fallbackVar: '--_p-primary',
+		token: 'dark.primary',
+	},
+	'dark.surface': {
+		cssVar: '--inth-surface',
+		fallbackVar: '--_p-surface',
+		token: 'dark.surface',
+	},
+	'dark.text': {
+		cssVar: '--inth-text',
+		fallbackVar: '--_p-text',
+		token: 'dark.text',
+	},
+	'dark.textMuted': {
+		cssVar: '--inth-text-muted',
+		fallbackVar: '--_p-text-muted',
+		token: 'dark.textMuted',
+	},
+	emphasis: {
+		token: 'consentActions.accept',
+	},
+	'light.border': {
+		cssVar: '--inth-border',
+		derivedCssVar: '--inth-border-strong',
+		derivedFallbackVar: '--_p-border-strong',
+		fallbackVar: '--_p-border',
+		token: 'colors.border',
+	},
+	'light.button': {
+		cssVar: '--inth-primary',
+		derivedCssVar: '--inth-text-on-primary',
+		derivedFallbackVar: '--_p-text-on-primary',
+		fallbackVar: '--_p-primary',
+		token: 'colors.primary',
+	},
+	'light.surface': {
+		cssVar: '--inth-surface',
+		fallbackVar: '--_p-surface',
+		token: 'colors.surface',
+	},
+	'light.text': {
+		cssVar: '--inth-text',
+		fallbackVar: '--_p-text',
+		token: 'colors.text',
+	},
+	'light.textMuted': {
+		cssVar: '--inth-text-muted',
+		fallbackVar: '--_p-text-muted',
+		token: 'colors.textMuted',
+	},
+	radius: {
+		cssVar: '--inth-radius-lg',
+		fallbackVar: '--_p-radius-lg',
+		token: 'radius.lg',
+	},
+} as const);
+
+/**
+ * Policy fallback custom property for each light-mode `--inth-*` token name
+ * (without leading `--`), for token-table builders such as Vue's
+ * `generateTokensCSS`.
+ *
+ * @internal
+ */
+export const POLICY_FALLBACK_VAR_BY_TOKEN_KEY: Readonly<
+	Record<string, string>
+> = Object.freeze({
+	'inth-border': '--_p-border',
+	'inth-border-strong': '--_p-border-strong',
+	'inth-primary': '--_p-primary',
+	'inth-radius-lg': '--_p-radius-lg',
+	'inth-radius-md': '--_p-radius-md',
+	'inth-surface': '--_p-surface',
+	'inth-text': '--_p-text',
+	'inth-text-muted': '--_p-text-muted',
+	'inth-text-on-primary': '--_p-text-on-primary',
+});
+
+/**
+ * Wraps the policy-mappable stock tokens in `var(--_p-*,<stock>)` so a policy
+ * appearance applies as a fallback when code sets nothing, while any
+ * `--inth-*` value set by the site overrides it directly.
+ *
+ * @internal
+ */
+export const policyDefaultFallbackTokens = {
+	colors: {
+		border: `var(--_p-border,${defaultTheme.colors.border})`,
+		borderStrong: `var(--_p-border-strong,${defaultTheme.colors.borderStrong})`,
+		primary: `var(--_p-primary,${defaultTheme.colors.primary})`,
+		surface: `var(--_p-surface,${defaultTheme.colors.surface})`,
+		text: `var(--_p-text,${defaultTheme.colors.text})`,
+		textMuted: `var(--_p-text-muted,${defaultTheme.colors.textMuted})`,
+		textOnPrimary: `var(--_p-text-on-primary,${defaultTheme.colors.textOnPrimary})`,
+	},
+	dark: {
+		border: `var(--_p-border,${defaultDarkColors.border})`,
+		borderStrong: `var(--_p-border-strong,${defaultDarkColors.borderStrong})`,
+		primary: `var(--_p-primary,${defaultDarkColors.primary})`,
+		primaryText: `var(--_p-primary-text,${defaultDarkColors.primaryText})`,
+		surface: `var(--_p-surface,${defaultDarkColors.surface})`,
+		text: `var(--_p-text,${defaultDarkColors.text})`,
+		textMuted: `var(--_p-text-muted,${defaultDarkColors.textMuted})`,
+		textOnPrimary: `var(--_p-text-on-primary,${defaultDarkColors.textOnPrimary})`,
+	},
+	radius: {
+		lg: `var(--_p-radius-lg,${defaultTheme.radius.lg})`,
+		md: `var(--_p-radius-md,${defaultTheme.radius.md})`,
+	},
+} as const satisfies Theme;
+
+const POLICY_ROOT_SELECTOR = ':root,:host,.inth-theme-root';
+const POLICY_DARK_SELECTOR =
+	':root.dark,:host(.dark),.dark .inth-theme-root,:root.inth-dark,:host(.inth-dark),.inth-dark .inth-theme-root';
+
+const PALETTE_RESET_CSS = [
+	'--_p-surface:initial;',
+	'--_p-text:initial;',
+	'--_p-text-muted:initial;',
+	'--_p-border:initial;',
+	'--_p-border-strong:initial;',
+	'--_p-primary:initial;',
+	'--_p-primary-text:initial;',
+	'--_p-text-on-primary:initial;',
+].join('');
+
+const serializePaletteFallbacks = function serializePaletteFallbacks(
+	palette: PolicyPalette,
+	isDark: boolean
+): string {
+	const parts = [
+		`--_p-surface:${palette.surface};`,
+		`--_p-text:${palette.text};`,
+		`--_p-text-muted:${palette.textMuted};`,
+		`--_p-border:${palette.border};`,
+		// Follow any site `--inth-border` override on the card border too, while
+		// falling back to `palette.border` inside isolated shadow roots.
+		`--_p-border-strong:var(--inth-border,${palette.border});`,
+		`--_p-primary:${palette.button};`,
+		`--_p-text-on-primary:${getContrastColor(palette.button)};`,
+	];
+	if (isDark) {
+		parts.push(`--_p-primary-text:var(--inth-primary,${palette.button});`);
+	}
+	return parts.join('');
+};
+
+const serializeRadiusFallbacks = function serializeRadiusFallbacks(
+	appearance: PolicyAppearance
+): string {
+	const parts: string[] = [];
+	if (appearance.radius !== undefined) {
+		parts.push(`--_p-radius-lg:${appearance.radius}px;`);
+	}
+	if (appearance.buttonRadius !== undefined) {
+		parts.push(`--_p-radius-md:${appearance.buttonRadius}px;`);
+	}
+	return parts.join('');
+};
+
+const policyConsentActions = function policyConsentActions(
+	appearance: PolicyAppearance
+): Theme['consentActions'] | undefined {
+	const mode =
+		appearance.buttonStyle === undefined
+			? undefined
+			: POLICY_BUTTON_STYLE_TO_MODE[appearance.buttonStyle];
+	const emphasizeAccept = appearance.emphasis === 'accept';
+	if (mode === undefined && !emphasizeAccept) {
+		return undefined;
+	}
+	const actions: NonNullable<Theme['consentActions']> = {};
+	if (mode !== undefined) {
+		actions.default = { mode };
+	}
+	if (emphasizeAccept) {
+		// When the policy sets no buttonStyle, fill Accept so it stands out
+		// visually from neutral stroked Reject and primary stroked Customize.
+		actions.accept =
+			mode === undefined
+				? { mode: 'filled', variant: 'primary' }
+				: { variant: 'primary' };
+	}
+	return actions;
+};
+
+/**
+ * Converts a {@link PolicyAppearance} into the equivalent partial {@link Theme}
+ * using {@link POLICY_APPEARANCE_MAPPING}.
+ */
+export const policyAppearanceToTheme = function policyAppearanceToTheme(
+	appearance: PolicyAppearance | undefined
+): Theme | undefined {
+	if (!appearance) {
+		return undefined;
+	}
+	const theme: Theme = {};
+	if (appearance.light) {
+		theme.colors = {
+			border: appearance.light.border,
+			borderStrong: appearance.light.border,
+			primary: appearance.light.button,
+			surface: appearance.light.surface,
+			text: appearance.light.text,
+			textMuted: appearance.light.textMuted,
+			textOnPrimary: getContrastColor(appearance.light.button),
+		};
+	}
+	if (appearance.dark) {
+		theme.dark = {
+			border: appearance.dark.border,
+			borderStrong: appearance.dark.border,
+			primary: appearance.dark.button,
+			primaryText: appearance.dark.button,
+			surface: appearance.dark.surface,
+			text: appearance.dark.text,
+			textMuted: appearance.dark.textMuted,
+			textOnPrimary: getContrastColor(appearance.dark.button),
+		};
+	}
+	if (
+		appearance.radius !== undefined ||
+		appearance.buttonRadius !== undefined
+	) {
+		const radius: NonNullable<Theme['radius']> = {};
+		if (appearance.radius !== undefined) {
+			radius.lg = `${appearance.radius}px`;
+		}
+		if (appearance.buttonRadius !== undefined) {
+			radius.md = `${appearance.buttonRadius}px`;
+		}
+		theme.radius = radius;
+	}
+	const actions = policyConsentActions(appearance);
+	if (actions) {
+		theme.consentActions = actions;
+	}
+	return Object.keys(theme).length > 0 ? theme : undefined;
+};
+
+const mergeAcceptAction = function mergeAcceptAction(
+	hostActions: Theme['consentActions'] | undefined,
+	policyAccept: ConsentActionStyle
+): ConsentActionStyle {
+	const mode =
+		hostActions?.accept?.mode ??
+		hostActions?.default?.mode ??
+		policyAccept.mode;
+	const variant =
+		hostActions?.accept?.variant ??
+		hostActions?.default?.variant ??
+		policyAccept.variant;
+	const acceptStyle: ConsentActionStyle = {};
+	if (mode !== undefined) {
+		acceptStyle.mode = mode;
+	}
+	if (variant !== undefined) {
+		acceptStyle.variant = variant;
+	}
+	return acceptStyle;
+};
+
+/**
+ * Merges a policy's action appearance (`buttonStyle`, `emphasis`) underneath a
+ * resolved site/experiment theme so anything set in code (or an experiment arm)
+ * wins field by field.
+ *
+ * Colour and radius tokens travel as CSS fallback custom properties through
+ * {@link generatePolicyAppearanceCSS}, so they are deliberately omitted here
+ * and never trigger `warnOnUnappliedThemeTokens`.
+ */
+export const mergePolicyAppearanceTheme = function mergePolicyAppearanceTheme(
+	theme: Theme | undefined,
+	appearance: PolicyAppearance | undefined
+): Theme | undefined {
+	if (!appearance) {
+		return theme;
+	}
+	const policyActions = policyConsentActions(appearance);
+	if (!policyActions) {
+		return theme;
+	}
+	const hostActions = theme?.consentActions;
+	const mergedActions: NonNullable<Theme['consentActions']> = {
+		...hostActions,
+	};
+	if (
+		policyActions.default !== undefined ||
+		hostActions?.default !== undefined
+	) {
+		mergedActions.default = {
+			...policyActions.default,
+			...hostActions?.default,
+		};
+	}
+	if (policyActions.accept !== undefined) {
+		// Any mode or variant set on the site's `accept` or `default` beats the
+		// policy's `emphasis: 'accept'` fallback, field by field.
+		mergedActions.accept = mergeAcceptAction(hostActions, policyActions.accept);
+	}
+	return {
+		...theme,
+		consentActions: mergedActions,
+	};
+};
+
+type PolicyColorScheme = 'light' | 'dark' | 'system' | null | undefined;
+
+/**
+ * Generates CSS that sets the internal `--_p-*` fallback custom properties
+ * for a policy's `light`, `dark`, `radius` and `buttonRadius` tokens.
+ *
+ * Because it never writes `--inth-*` directly, any `--inth-*` token set by the
+ * site (via `theme`, `ConsentTheme`, `generateThemeCSS`, `ui.css`, or custom
+ * properties on `:root`, a parent, or the host) wins structurally without
+ * `!important`. A policy with only `light` resets `--_inth-p-*` to `initial`
+ * under dark selectors so dark mode stays stock.
+ *
+ * `<` is escaped as `\3c `, so the result is safe inside a `<style>` element.
+ */
+export const generatePolicyAppearanceCSS = function generatePolicyAppearanceCSS(
+	appearance: PolicyAppearance | undefined,
+	colorScheme?: PolicyColorScheme
+): string {
+	if (!appearance) {
+		return '';
+	}
+	const radii = serializeRadiusFallbacks(appearance);
+	const lightPalette = appearance.light
+		? serializePaletteFallbacks(appearance.light, false)
+		: '';
+	const darkPalette = appearance.dark
+		? serializePaletteFallbacks(appearance.dark, true)
+		: '';
+	if (!(radii || lightPalette || darkPalette)) {
+		return '';
+	}
+	const rules: string[] = [];
+	const rootBody =
+		colorScheme === 'dark'
+			? `${radii}${darkPalette}`
+			: `${radii}${lightPalette}`;
+	if (rootBody) {
+		rules.push(`${POLICY_ROOT_SELECTOR}{${rootBody}}`);
+	}
+	// When only `light` is set, dark mode resets the palette fallbacks to
+	// `initial` (guaranteed-invalid) so stock dark defaults apply instead.
+	const darkBlock = darkPalette || (lightPalette ? PALETTE_RESET_CSS : '');
+	if (colorScheme === 'system' && darkBlock) {
+		rules.push(
+			`@media(prefers-color-scheme:dark){${POLICY_ROOT_SELECTOR}{${darkBlock}}}`
+		);
+	}
+	if (darkBlock) {
+		rules.push(`${POLICY_DARK_SELECTOR}{${darkBlock}}`);
+	}
+	return rules.join('\n').replace(/</gu, '\\3c ');
+};
+
+/**
+ * Syncs `<style id="inth-policy-appearance">` in `doc.head` for light-DOM
+ * framework adapters. Reuses a server-rendered element when present, updates
+ * it in place when the policy changes, and removes it when the policy has no
+ * appearance CSS.
+ *
+ * @internal
+ */
+export const syncPolicyAppearanceStyle = function syncPolicyAppearanceStyle(
+	doc: Document | undefined,
+	css: string,
+	nonce?: string
+): void {
+	if (!doc?.head) {
+		return;
+	}
+	const existing = doc.getElementById(POLICY_APPEARANCE_STYLE_ID);
+	if (!css) {
+		existing?.remove();
+		return;
+	}
+	const style =
+		existing && existing.tagName.toLowerCase() === 'style'
+			? existing
+			: doc.createElement('style');
+	if (!existing) {
+		style.id = POLICY_APPEARANCE_STYLE_ID;
+		doc.head.appendChild(style);
+	}
+	if (nonce) {
+		style.setAttribute('nonce', nonce);
+	}
+	if (style.textContent !== css) {
+		style.textContent = css;
+	}
+};
+
+/** Removes `<style id="inth-policy-appearance">` if present. @internal */
+export const removePolicyAppearanceStyle = function removePolicyAppearanceStyle(
+	doc: Document | undefined
+): void {
+	doc?.getElementById(POLICY_APPEARANCE_STYLE_ID)?.remove();
+};
+
+const VAR_INTH_START = /var\(\s*--inth-(?<name>[a-z0-9-]+)/gu;
+
+const findClosingParen = function findClosingParen(
+	css: string,
+	start: number
+): number {
+	let depth = 1;
+	for (let end = start; end < css.length; end += 1) {
+		const char = css[end];
+		if (char === '(') {
+			depth += 1;
+		} else if (char === ')') {
+			depth -= 1;
+			if (depth === 0) {
+				return end;
+			}
+		}
+	}
+	return -1;
+};
+
+/**
+ * Rewrites `var(--inth-<name>)` and `var(--inth-<name>, <fallback>)` to read
+ * `var(--_inth-d-<name>)` as a fallback before any existing fallback. Used by
+ * isolated UI hosts (`@inth/sdk` browser shadow/light root) so stock defaults
+ * live on `--_inth-d-*` and never block `--inth-*` inheritance from the host
+ * or an ancestor.
+ *
+ * @internal
+ */
+export const withDefaultTokenFallbacks = function withDefaultTokenFallbacks(
+	css: string
+): string {
+	let output = '';
+	let cursor = 0;
+	for (let index = 0; index < css.length; index += 1) {
+		if (!css.startsWith('var(', index)) {
+			continue;
+		}
+		VAR_INTH_START.lastIndex = index;
+		const match = VAR_INTH_START.exec(css);
+		const name = match?.index === index ? match.groups?.name : undefined;
+		if (!(match && name)) {
+			continue;
+		}
+		const afterName = match.index + match[0].length;
+		let pos = afterName;
+		while (pos < css.length && /\s/u.test(css[pos] ?? '')) {
+			pos += 1;
+		}
+		const nextChar = css[pos];
+		const end =
+			nextChar === ')' || nextChar === ','
+				? findClosingParen(css, afterName)
+				: -1;
+		if (end === -1) {
+			continue;
+		}
+		const defaultVar = `--_inth-d-${name}`;
+		output += css.slice(cursor, index);
+		if (nextChar === ')') {
+			output += `var(--inth-${name},var(${defaultVar}))`;
+		} else {
+			const rest = css.slice(pos + 1, end);
+			output += rest.trimStart().startsWith(`var(${defaultVar}`)
+				? css.slice(index, end + 1)
+				: `var(--inth-${name},var(${defaultVar},${withDefaultTokenFallbacks(rest)}))`;
+		}
+		cursor = end + 1;
+		index = end;
+	}
+	return cursor === 0 ? css : output + css.slice(cursor);
+};
+
+/**
+ * Rewrites stock default `--inth-*:` declarations inside `:root` / `:host` /
+ * `.inth-theme-root` blocks to `--_inth-d-*:` and updates every `var(--inth-*)`
+ * reference in `css` to fall back to `var(--_inth-d-*)`.
+ *
+ * Inside an isolated UI host (such as the browser client's shadow root), this
+ * lets site CSS custom properties on `:root`, `body`, `[data-inth-ui]`, or
+ * `ui.css` inherit directly without being shadowed by stock defaults on
+ * `:host` or `.inth-theme-root`.
+ *
+ * @internal
+ */
+export const rewriteTokensToFallbackDefaults =
+	function rewriteTokensToFallbackDefaults(css: string): string {
+		// Declarations `--inth-<name>:` appear only in the default token blocks
+		// (component rules read `--inth-*` via `var()`, never declare them).
+		const renamed = css.replace(
+			/(?<prefix>[{;\s])--inth-(?<name>[a-z0-9-]+)(?=\s*:)/gu,
+			'$<prefix>--_inth-d-$<name>'
+		);
+		return withDefaultTokenFallbacks(renamed);
+	};

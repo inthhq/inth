@@ -2,9 +2,9 @@
 	import type { ConsentContainer, ConsentEdgeStyle } from '@inth/sdk/engine';
 	import { ConsentBanner } from '@inth/svelte';
 
-	import { storybookMode } from '../../storybook-consent-policy';
+	import { storybookPlaceForRegion } from '../../storybook-session-policy';
 	import ConsentBannerDemoPage from './consent-banner-demo-page.svelte';
-	import { BANNER_POLICIES } from './consent-story-policies';
+	import type { StoryRegion } from './consent-story-policies';
 	import { editableConsentOptions } from './storybook-consent-fixtures';
 	import StorybookConsentProvider from './storybook-consent-provider.svelte';
 
@@ -17,7 +17,7 @@
 		blockUntilChoice = undefined,
 		edgeStyle = undefined,
 	}: {
-		region?: keyof typeof BANNER_POLICIES;
+		region?: Exclude<StoryRegion, 'us-opt-out'>;
 		container?: ConsentContainer;
 		blockUntilChoice?: boolean;
 		edgeStyle?: ConsentEdgeStyle;
@@ -25,15 +25,20 @@
 </script>
 
 <StorybookConsentProvider
+	sessionOptions={{
+		place: storybookPlaceForRegion(region),
+		presentation: {
+			block: blockUntilChoice ?? false,
+			close: false,
+			container,
+			edgeStyle: edgeStyle ?? 'inset',
+		},
+	}}
 	options={{
 		...editableConsentOptions,
 		legalLinks: {
 			cookiePolicy: { href: '#cookies' },
 			privacyPolicy: { href: '#privacy' },
-		},
-		mode: storybookMode([BANNER_POLICIES[region]]),
-		presentation: {
-			prompt: { blockUntilChoice, container, edgeStyle },
 		},
 	}}
 >

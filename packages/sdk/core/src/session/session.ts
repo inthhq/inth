@@ -37,14 +37,19 @@ import type {
 	Act,
 	Action,
 	ActorInfo,
+	IneffectiveReason,
+	Observed,
 	Scope,
 	SessionState,
+	StoredAdapterRecord,
 } from '@inth/policy-packs/state';
 import type {
 	Activity,
+	AdapterKind,
 	AgeInput,
 	OperationKey,
 	Purpose,
+	ResolvedPolicy,
 } from '@inth/policy-packs/types';
 import {
 	ageCell,
@@ -53,31 +58,45 @@ import {
 	syntheticKey,
 } from '@inth/policy-packs/vocabulary';
 import type {
-	V2CommandBatch,
-	V2CommandsResponse,
-	V2CommandTarget,
-	V2Context,
-	V2InitOutput,
-	V2InitQuery,
-	V2State,
-	V2WireCommand,
-} from '@inth/sdk-schema/v2';
+	V3Adapter,
+	V3AdapterRecord,
+	V3CommandBatch,
+	V3CommandsResponse,
+	V3CommandTarget,
+	V3Decision,
+	V3InitQuery,
+	V3State,
+	V3WireCommand,
+} from '@inth/sdk-schema/v3';
 import {
-	emptyV2State,
+	emptyV3State,
 	encodeAgeParam,
-	isV2AgeRange,
-	V2_BATCH_MAX_BYTES,
-	V2_ENVELOPE_BODY_MAX_BYTES,
-	V2_SEMANTICS,
-} from '@inth/sdk-schema/v2';
+	isV3AgeRange,
+	V3_BATCH_MAX_BYTES,
+	V3_ENVELOPE_BODY_MAX_BYTES,
+	V3_SHOWN_MAX_PENDING,
+} from '@inth/sdk-schema/v3';
 
+import type { ConsentState } from '../consent-kernel.model';
+import type { StorageConfig } from '../libs/cookie';
+import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
+import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
+import type {
+	ConsentExperiment,
+	ExperimentArmTheme,
+	ExperimentAssignment,
+} from '../libs/experiment';
+import type { HasCondition } from '../libs/has';
 import { warnInDevelopment } from '../libs/is-production';
-import { STORAGE_KEY_V2 } from '../libs/storage-keys';
-import type { StoredConsentEnvelope } from '../modules/persistence/record-codec.model';
+import { resolveProperty } from '../libs/property.model';
 import {
-	encodeStoredConsentEnvelopeCompact,
-	encodeStoredConsentEnvelopeJson,
-} from '../modules/persistence/writer/record-encode.model';
+	resolveStorageKeys,
+	STORAGE_KEY_V2,
+	storageKeyFamilies,
+} from '../libs/storage-keys';
+import { generateUuidV7 } from '../libs/subject-uuid.model';
+import type { IABVendorGateCheck } from '../modules/gate-key';
+import type { ExternalConsentSource } from '../runtime/consent-runtime.model';
 import { version as sdkVersion } from '../version';
 import type { ClientPolicy, PolicyView } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toPolicyView } from './client-policy.model';
@@ -86,12 +105,15 @@ import { createSessionClock } from './clock';
 import type { ActDraft } from './commands.model';
 import {
 	acceptAllActs,
+	attachAdapters,
 	consentStepActs,
 	dismissActs,
+	dropCoveredByRefusals,
 	exerciseRightActs,
 	liftRightActs,
 	objectionActs,
 	rejectAllActs,
+	repeatSaveActs,
 	saveActs,
 } from './commands.model';
 import { registerContractTwoHas } from './contract-two-has';
@@ -102,17 +124,46 @@ import {
 	EPOCH_STORE,
 	TEST_EPOCH_STORE,
 } from './epoch';
-import { gateHas } from './gate-has';
+import {
+	buildSessionExperimentImpression,
+	commandBatchExperimentOf,
+	initSessionExperiment,
+	persistSessionExperimentArm,
+	sendSessionExperimentImpression,
+} from './experiment';
+import {
+	applyExternalGateDenial,
+	connectSessionExternalSource,
+	externalDeliveries,
+	externalEnvelope,
+	initSessionExternalPermissions,
+	normalizeSessionExternalPermissions,
+	withExternalPermissions,
+} from './external';
+import { codeVendorsOf, gateHas } from './gate-has';
 import type { HasTarget, LegacyCondition } from './has';
 import { accountOf } from './identity';
+import { dropKeptInit, readKeptInit, writeKeptInit } from './kept-init';
 import type { V3Records } from './legacy-import.model';
 import { importV3 } from './legacy-import.model';
+import {
+	encodeStoredConsentEnvelopeCompact,
+	encodeStoredConsentEnvelopeJson,
+} from './legacy-read/envelope-encode.model';
+import type { StoredConsentEnvelope } from './legacy-read/record-codec.model';
+import {
+	decodeStoredConsentCandidate,
+	parseRawCookieCandidate,
+} from './legacy-read/record-storage.store';
+import { liftRefusalOf } from './lift-refusal';
+import type { LiftRefusal } from './lift-refusal';
 import type {
 	KeyValueStore,
 	Outbox,
 	OutboxHold,
 	OutboxTx,
 	QueuedAct,
+	QueuedActView,
 } from './outbox';
 import {
 	backoffMs,
@@ -132,10 +183,14 @@ import {
 } from './outbox';
 import type { StoredLift, StoredStateV4 } from './record-v4.model';
 import {
+	cookieRestrictions,
 	decisionsFromState,
 	decodeRecordV4,
 	emptyRecordV4,
 	encodeRecordV4Cookie,
+	hadDiscardedServer,
+	isValidObserved,
+	readRecordV4Cookie,
 	RECORD_V4_KEY,
 	TEST_RECORD_V4_KEY,
 } from './record-v4.model';
@@ -143,14 +198,15 @@ import type { Fence, LockManagerLike, TabLock } from './sender-lock';
 import {
 	createTabLock,
 	defaultLocks,
+	SENDER_CONTENTION_MS,
 	SENDER_LEASE_MS,
 	STORE_LEASE_MS,
 } from './sender-lock';
 import {
 	IDENTITY_TOKEN_REF,
-	localRevision,
 	seedFromServer,
 	serverDeliveries,
+	serverSeqOf,
 } from './session-state.model';
 import {
 	observedSignalsOf,
@@ -159,11 +215,7 @@ import {
 	signalMemory,
 } from './signals/gpc';
 import type { V2Transport, V2View, FetchLike } from './transport';
-import {
-	ContractOneAnswer,
-	createV2Transport,
-	V2RequestError,
-} from './transport';
+import { ConsentRequestError, createV2Transport } from './transport';
 import type { SessionStatus, SessionView } from './view';
 import { commandKind, localActs, targetKey } from './wire-command.model';
 
@@ -196,13 +248,16 @@ export type PressFailure =
 	| 'needs-guardian'
 	| 'needs-self'
 	| 'policy-pending'
-	| 'context-expired'
-	| 'step-expired';
+	| 'step-expired'
+	/** A lift refused while a live signal holds the right; see `liftRefusalOf`. */
+	| LiftRefusal;
 
 export interface PressedAct {
 	requestId: string;
 	action: Action;
 	effective: boolean | 'pending';
+	/** Reason the local engine refused this act during mirror replay, if any. */
+	localReason?: IneffectiveReason;
 }
 
 /**
@@ -252,6 +307,8 @@ export interface PressOptions {
 	 * after the view is never overridden by it (§3.4 rule 3).
 	 */
 	view?: SessionCapture;
+	/** Adapter records (e.g. TCF TC/AC strings) carried on the final command. */
+	adapters?: readonly V3AdapterRecord[];
 }
 
 /**
@@ -264,6 +321,11 @@ export interface SessionCapture {
 	readonly envelope: Envelope;
 	/** The revision (or `pending:<requestId>`) an expansion from this view expects. */
 	readonly expected: string;
+	/**
+	 * Server-confirmed per-scope revisions and effective pending restrictive
+	 * requestIds the view was built from.
+	 */
+	readonly observed: Observed;
 	/**
 	 * Every restriction the mirror held: requestIds (and the server's
 	 * eventIds) of refusals, objections and rights, and signal bindings with
@@ -335,9 +397,15 @@ export interface SessionDismissal {
 
 export interface ConsentSession {
 	readonly status: SessionStatus;
+	/**
+	 * True while a start waits for the first answer to its state read about
+	 * a visitor the device holds no record of, or an older one than the
+	 * shared cookie names. The envelope then knows no grant of theirs, so a
+	 * surface holds its banner until this is false: the read answered, failed
+	 * or timed out. Retries after that do not count.
+	 */
+	readonly awaitingFirstState: boolean;
 	readonly contract: 1 | 2;
-	/** The `/init` body when it answered contract 1, else `null`. */
-	readonly contractOneAnswer: unknown;
 	readonly policy: ClientPolicy | null;
 	readonly view: PolicyView | null;
 	readonly envelope: Envelope | null;
@@ -349,6 +417,12 @@ export interface ConsentSession {
 	 * dismissal leaves it as it was.
 	 */
 	readonly dismissed: SessionDismissal | null;
+	/**
+	 * Non-restrictive acts the server refused as `stale-view` on this page
+	 * load. Starts at 0 and rises by one for each refused act; subscribers
+	 * hear of it when it rises.
+	 */
+	readonly staleRejections: number;
 	readonly gates: ReadonlyMap<OperationKey, SessionGateResult>;
 	/** The input `gates` were evaluated from, `null` before a policy. */
 	readonly gateInput: SessionGateInput | null;
@@ -367,10 +441,33 @@ export interface ConsentSession {
 	 * own bundle (impl/sdk.md §1.2, §2.5). Subscribers hear of it once.
 	 */
 	setWordingFormatter: (format: WordingFormatter) => void;
-	/** What the person sees now, to pass with the choice they make in it; `null` before a policy. */
+	/**
+	 * What the person sees now, to pass with the choice they make in it; `null`
+	 * before a policy. While `setAge()` waits for the new age's policy this
+	 * still describes the old age's view, though `envelope` is `null` and
+	 * nothing is drawn: use `envelope`, not this, to decide whether
+	 * there is something to show.
+	 */
 	capture: () => SessionCapture | null;
 	/** The mirror (server state plus unacknowledged acts). */
 	readonly state: SessionState;
+	/** Resolved adapters for the visitor's place (`view?.adapters ?? []`). */
+	readonly adapters: readonly V3Adapter[];
+	/** Latest stored adapter records for this session's scope. */
+	readonly adapterRecords: Readonly<
+		Partial<Record<AdapterKind, StoredAdapterRecord>>
+	>;
+	/** Vendor check registered by the IAB TCF module, or `null`. */
+	readonly iabVendorCheck: IABVendorGateCheck | null;
+	/**
+	 * Registers (or replaces) the TCF vendor check and notifies subscribers
+	 * so gates re-evaluate. Returns an unregister callback.
+	 */
+	registerIABVendorCheck: (check: IABVendorGateCheck | null) => () => void;
+	/** Updates the code-registered services map read by `has({ service })`. */
+	setCodeServices?: (
+		services: Readonly<Record<string, HasCondition<Purpose>>> | null
+	) => void;
 	readonly subjectId: string;
 	start: () => Promise<void>;
 	has: (target: HasTarget | LegacyCondition) => boolean;
@@ -378,14 +475,24 @@ export interface ConsentSession {
 	gate: (target: HasTarget) => SessionGateResult;
 	press: (control: string, options?: PressOptions) => Promise<PressResult>;
 	set: (control: string, value: boolean) => void;
+	/** Whether `save(options)` would record at least one act. */
+	canSave: (
+		options?: Pick<SaveOptions, 'adapters' | 'draft' | 'view' | 'views'>
+	) => boolean;
 	save: (options?: SaveOptions) => Promise<PressResult>;
 	dismiss: (
 		how: 'close' | 'continue',
-		options?: Pick<PressOptions, 'source' | 'actionAt'>
+		options?: Pick<PressOptions, 'source' | 'actionAt' | 'view'>
 	) => Promise<PressResult>;
 	acknowledge: (options?: AcknowledgeOptions) => Promise<PressResult>;
 	/** Two-step lifts of this scope waiting for `confirm`, inside their window. */
 	readonly pendingLifts: readonly PendingLiftRequest[];
+	/**
+	 * Why a lift of `right` would be refused now, in the engine's lock
+	 * reason names: `signal-active` while the browser sends a signal the
+	 * policy binds to that right. `undefined` when the lift would go ahead.
+	 */
+	liftRefusal: (right: string) => LiftRefusal | undefined;
 	/**
 	 * Step 2 of the lift `requestId` names. `step-expired` when that request
 	 * is no longer pending (expired, cancelled, completed or replaced by a
@@ -398,9 +505,24 @@ export interface ConsentSession {
 	/** Drops the lift `requestId` names: a later confirm of it is refused, and the next lift starts at step 1. */
 	cancel: (requestId: string) => void;
 	markDelivered: (target: string) => void;
+	/**
+	 * Tells the session the visitor's age, and resolves once the policy for
+	 * it has arrived. When the new age falls in another of the release's age
+	 * bands, nothing runs under the old age's policy while that request is
+	 * out: every gate is closed with the reason `policy-pending`, no first
+	 * layer is offered, `envelope` is `null`, and a choice that would open
+	 * anything is refused. If the request fails, the gates stay closed.
+	 */
 	setAge: (age: AgeInput) => Promise<void>;
 	setLanguage: (tag: string) => Promise<void>;
-	identify: (identityToken: string) => Promise<void>;
+	/**
+	 * Identifies the signed-in account with a backend-signed `identityToken`,
+	 * or clears signed-in state (keeping device scope) when called with no
+	 * token (`null` / `undefined` / `''`).
+	 */
+	identify: (identityToken?: string | null) => Promise<void>;
+	/** Signs out: drops known-person state from this session while keeping device state. */
+	clearIdentity: () => void;
 	/**
 	 * Reads `readGpc` again: gates close at once for a signal now present,
 	 * and once the mirror holds the server's bindings its `signal.applied`
@@ -416,11 +538,22 @@ export interface ConsentSession {
 	as: (actor: GuardianActor) => ConsentSession;
 	readonly outbox: Outbox;
 	readonly record: StoredStateV4;
+	/** Assigned experiment arm, or `null` when no experiment is configured. */
+	readonly experiment: Readonly<ExperimentAssignment> | null;
+	/** Theme overrides of the assigned experiment arm, or `undefined` for control / none. */
+	readonly experimentTheme: ExperimentArmTheme | undefined;
+	/** Normalized permissions supplied by an external CMP, or `null` when Inth owns consent. */
+	readonly externalPermissions: Readonly<ConsentState> | null;
+	/** Update in-memory permissions from an external CMP; throws unless configured for external authority. */
+	setExternalPermissions: (permissions: Partial<ConsentState>) => void;
+	/** Open the external CMP's preferences UI, when configured with a `consentSource`. */
+	openPreferences?: () => void | Promise<void>;
 }
 
 export interface CookieWriter {
 	write: (name: string, value: string) => void;
 	remove?: (name: string) => void;
+	read?: (name: string) => string | null;
 }
 
 /**
@@ -449,10 +582,24 @@ export interface ConsentSessionOptions {
 	 * Offline and testing modes: the policy to use (no backend, nothing
 	 * sent). A function is asked again for each `/init` query, after
 	 * `setAge()` and `setLanguage()` too, and its view stops counting once its
-	 * context expires.
+	 * `validUntil` passes (when non-null).
 	 */
-	policy?: V2InitOutput | ((query: V2InitQuery) => V2InitOutput);
+	policy?: V2View | ((query: V3InitQuery) => V2View);
+	/**
+	 * Site host name or app ID this session reads and records under. In a
+	 * browser, defaults to the page's host name normalised as a property
+	 * (lower-case, without a trailing dot), or the shared cookie domain when
+	 * `sharedProperty` or `storageConfig` (`crossSubdomain` / `defaultDomain`)
+	 * covers the page's host; outside a browser, defaults to `null`. Pass
+	 * `null` explicitly to ask for project-wide state.
+	 */
 	property?: string | null;
+	/**
+	 * Shared cookie domain (for example `example.com` or `.example.com`) to
+	 * use as the session's property when the page's host is that domain or
+	 * under it. An explicit `property` still wins.
+	 */
+	sharedProperty?: string;
 	subjectId?: string;
 	/** Hex part of the build's `code-registration:` digest. */
 	registration?: string;
@@ -462,6 +609,8 @@ export interface ConsentSessionOptions {
 	testContext?: string | null;
 	storage?: KeyValueStore | null;
 	cookie?: CookieWriter | null;
+	/** Shared cookie domain (e.g. `.example.com`); omitted or empty writes host-only. */
+	cookieDomain?: string;
 	/** v3 records to import on the first contract-2 load. */
 	v3?: V3Records;
 	readGpc?: () => boolean;
@@ -472,8 +621,10 @@ export interface ConsentSessionOptions {
 	setTimer?: ((run: () => void, ms: number) => unknown) | null;
 	/** Send queued acts after each press (default true). */
 	autoFlush?: boolean;
-	codeServices?: Readonly<Record<string, Purpose>>;
+	codeServices?: Readonly<Record<string, HasCondition<Purpose>>>;
 	onDiagnostic?: (code: string, detail?: unknown) => void;
+	/** Fired after a visitor's act closes an open gate, once the act is queued and stored. @internal */
+	onRevocation?: (flushing: Promise<void> | null) => void;
 	/** Cross-tab locks (§3.7 rule 6); default `navigator.locks`, `null` uses the storage lease. */
 	locks?: LockManagerLike | null;
 	/** Without Web Locks, where the clear generation lives (§3.7 rule 6); default `indexedDB`. */
@@ -489,6 +640,34 @@ export interface ConsentSessionOptions {
 	writeV3Projection?: boolean;
 	/** The v3 consent key the projection writes (the site's `storageKey`). */
 	v3StorageKey?: string;
+	/** A/B experiment on theme and action style; invalid arms are refused at init. */
+	experiment?: ConsentExperiment;
+	/** Server-resolved experiment arm carried into browser hydration. */
+	initialExperiment?: ExperimentAssignment | null;
+	/** Cookie domain/path options for experiment arm storage fallback. */
+	storageConfig?: StorageConfig;
+	/** Injectable random source in `[0, 1)` for deterministic experiment tests. */
+	random?: () => number;
+	/** External consent authority (another CMP or `webViewConsentSource()`). */
+	consentSource?: ExternalConsentSource;
+	/** Initial external permissions when external updates arrive via `setExternalPermissions`. */
+	externalPermissions?: Partial<ConsentState>;
+	/**
+	 * Backend-signed identity token to start the session signed in with.
+	 * When set, the first `/v1/consent/state` read carries the token.
+	 */
+	identityToken?: string | null;
+	/**
+	 * Called at most once per request when `/state` or `/commands` rejects
+	 * `identityToken` with HTTP 401 (`identity_token_invalid`). Return a fresh
+	 * token to retry once, or `null`/`undefined` to fail cleanly and keep
+	 * device scope.
+	 */
+	onIdentityTokenExpired?: () =>
+		| Promise<string | null | undefined>
+		| string
+		| null
+		| undefined;
 }
 
 const defaultStorage = (): KeyValueStore | null => {
@@ -501,32 +680,27 @@ const defaultStorage = (): KeyValueStore | null => {
 	}
 };
 
-const defaultCookie = (): CookieWriter | null => {
+const resolveSessionCookieDomain = (options: ConsentSessionOptions): string =>
+	options.cookieDomain ?? resolveCookieDomain(options.storageConfig);
+
+const defaultCookie = (cookieDomain?: string): CookieWriter | null => {
 	const doc = (globalThis as { document?: { cookie: string } }).document;
 	if (doc === undefined) {
 		return null;
 	}
+	const domain = cookieDomain ? `; domain=${cookieDomain}` : '';
 	return {
+		read(name) {
+			return readCookieValueFromHeader(doc.cookie, name) ?? null;
+		},
 		remove(name) {
-			doc.cookie = `${name}=; path=/; max-age=0; samesite=lax`;
+			doc.cookie = `${name}=; path=/; max-age=0; samesite=lax${domain}`;
 		},
 		// Values are already cookie-safe; the v4 writer measures them as written (§3.8).
 		write(name, value) {
-			doc.cookie = `${name}=${value}; path=/; max-age=34560000; samesite=lax`;
+			doc.cookie = `${name}=${value}; path=/; max-age=34560000; samesite=lax${domain}`;
 		},
 	};
-};
-
-const defaultUuid = (): string => {
-	const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-	if (c?.randomUUID) {
-		return c.randomUUID();
-	}
-	const hex = Array.from({ length: 32 }, () =>
-		Math.floor(Math.random() * 16).toString(16)
-	);
-	hex[12] = '4';
-	return `${hex.slice(0, 8).join('')}-${hex.slice(8, 12).join('')}-${hex.slice(12, 16).join('')}-${hex.slice(16, 20).join('')}-${hex.slice(20).join('')}`;
 };
 
 const TWO_STEP_WINDOW_MS = 15 * 60 * 1000;
@@ -545,18 +719,27 @@ interface LiftMemory {
 	/** Step 1's actor and authority (`kind:ref`); step 2 must carry the same (api.md §4.6). */
 	actor: ActorInfo['type'];
 	authority: string | null;
+	/** What step 1's view observed (server-confirmed revisions plus pending requestIds); step 2 carries the same. */
+	observed: Observed;
 	/** Step 1's resulting revision once acknowledged; step 2 expects it (§10.12). */
 	resultingRevision?: string;
 }
 
 interface Core {
 	options: ConsentSessionOptions;
+	codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
+	property: string | null;
+	/** True when `property` defaulted from the browser's host name, so an older `null` record carries over. */
+	defaultedProperty: boolean;
+	/** True when `property` came from a shared cookie domain covering this host. */
+	sharedProperty: boolean;
 	test: boolean;
 	clock: SessionClock;
 	uuid: () => string;
 	transport: V2Transport | null;
 	store: KeyValueStore | null;
 	cookie: CookieWriter | null;
+	cookieDomain: string;
 	recordKey: string;
 	outbox: Outbox;
 	/** The sender lock: one batch in flight across tabs (§3.7 rules 2 and 6). */
@@ -630,6 +813,7 @@ interface Core {
 	events: Map<string, string>;
 	/** Formats wording slots; `null` for plain `{name}` substitution. */
 	formatWording: WordingFormatter | null;
+	iabVendorCheck: IABVendorGateCheck | null;
 	bodies: Map<string, Envelope>;
 	bodiesKey: string;
 	sentBodies: Set<string>;
@@ -637,16 +821,33 @@ interface Core {
 	requested: Set<string>;
 	/** Acts of a batch the server rejected whole: each goes in a batch of its own. */
 	alone: Set<string>;
+	/** Backend returned 422 `known-person-not-available`: signed-in consent is not supported yet. */
+	knownPersonUnavailable: boolean;
+	/** Backend returned 404 on init, manifest, state or commands: project has no Inth policies enabled. */
+	policiesUnconfigured: boolean;
+	/** Assigned experiment arm for this session, or `null` when none. */
+	experimentAssignment: Readonly<ExperimentAssignment> | null;
+	/** Theme overrides of the assigned experiment arm, or `undefined`. */
+	experimentTheme: ExperimentArmTheme | undefined;
+	/** `(experimentId, arm)` pairs whose first-layer impression was sent on this page load. */
+	experimentReported: Set<string>;
+	/** Whether a rejected experiment impression warning has been reported once. */
+	experimentImpressionWarned: boolean;
+	/** Whether an Inth-assigned arm has been persisted once on first-layer display. */
+	experimentStored: boolean;
+	/** Current normalized external permissions, or `null` when Inth owns consent. */
+	externalPermissions: Readonly<ConsentState> | null;
+	/** Unsubscribe handle for `options.consentSource`, if connected. */
+	disconnectExternal: (() => void) | null;
 	status: SessionStatus;
-	contract: 1 | 2;
-	/** The `/init` body that answered contract 1, for the contract-1 kernel to adopt. */
-	contractOneBody: unknown;
+	contract: 2;
 	view: PolicyView | null;
-	context: V2Context | null;
-	/** A manifest table's view: when the table stops holding (§3.10). */
+	/** A manifest table's view: when the table stops holding (§3.10), or `null` when unbounded. */
 	viewValidUntil: string | null;
-	/** Tokens minted for the view's resolution: its `/init` and answers to batches sent with one of them (api.md §4.5). */
-	resolutionTokens: Set<string>;
+	/** The last hosted `/init` answer and the clock offset it arrived with, kept for the next page once the visitor has a stored choice (D7). */
+	lastInit: { offsetMs: number; view: V2View } | null;
+	/** Whether `lastInit` is in storage. */
+	lastInitKept: boolean;
 	/** Bumped per `clear()`: a retry of an earlier clear's generation commit stops once a later clear runs. */
 	clearSeq: number;
 	/** Bumped each time a clear, this tab's or another's, resets the session. */
@@ -657,6 +858,8 @@ interface Core {
 	epochPending: boolean;
 	/** Holds this tab's writes until IndexedDB stores the latest clear's generation. */
 	clearHold: OutboxHold | null;
+	/** Pre-clear subject id kept while an IndexedDB clear commit is still pending (restored if IndexedDB is given up). */
+	clearPendingSubject: string | null;
 	/** Without timers: the failed clear commit the next press or flush retries. */
 	clearRetry: (() => void) | null;
 	/** Presses and flushes waiting on writes, which the clear's hold may keep back. */
@@ -664,12 +867,12 @@ interface Core {
 	/** Clear-generation commits to IndexedDB that failed in a row. */
 	epochFailures: number;
 	/** The confirmed state: the device part with this session's known-person part. */
-	server: V2State | null;
+	server: V3State | null;
 	/** Device-scope state, shared by every tab of this subject, and its stream generation. */
-	deviceState: V2State | null;
+	deviceState: V3State | null;
 	stateGen: number;
 	/** Known-person state this session's identity read, and its generation; never shared. */
-	personState: V2State | null;
+	personState: V3State | null;
 	personGen: number;
 	/** Acknowledged acts a confirmed state of an older generation does not hold yet. */
 	retained: Map<string, QueuedAct>;
@@ -681,19 +884,33 @@ interface Core {
 	unconfirmed: Map<string, Scope>;
 	record: StoredStateV4;
 	subjectId: string;
+	/** The dead subject id this session rotated from on 409 `subject_conflict`, if any (used to converge without Web Locks). */
+	rotatedFrom: string | null;
 	/** The subject id was minted by this tab (no site, v3 or stored id). */
 	minted: boolean;
+	/** The stored record's `server` state was discarded as incompatible on restore. */
+	serverDiscarded: boolean;
 	importRestrictions: Act[];
 	/** The v3 records the site supplied predate a clear (one whose cleanup never finished, or one made since): never imported. */
 	v3Void: boolean;
 	legacyDecisions: StoredStateV4['decisions'];
 	stateConfirmed: boolean;
 	awaiting: Set<Scope>;
+	/**
+	 * The state read a start makes for a visitor it holds no record of:
+	 * `out` until its first attempt answers, fails or times out. Later
+	 * attempts do not set it back.
+	 */
+	firstStateAttempt: 'none' | 'out' | 'settled';
 	mirror: SessionState;
+	/** RequestIds of unconfirmed outbox acts applied in `mirror`. */
+	mirrorPending: readonly string[];
 	localEffective: Map<string, boolean>;
+	localReasons: Map<string, IneffectiveReason>;
 	gates: Map<OperationKey, SessionGateResult>;
 	gateInput: SessionGateInput | null;
 	envelopes: Map<string, Envelope>;
+	envelopeObserved: WeakMap<Envelope, Observed>;
 	deliveredNotices: Record<string, string>;
 	routes: Set<OperationKey>;
 	draft: Map<string, boolean>;
@@ -724,6 +941,8 @@ interface Core {
 	disposed: boolean;
 	/** The last dismissal core accepted on this page load (`ConsentSession.dismissed`). */
 	dismissed: SessionDismissal | null;
+	/** Non-restrictive acts the server refused as `stale-view` on this page load. */
+	staleRejections: number;
 	/** Stops listening to other tabs. */
 	unlisten: (() => void) | null;
 }
@@ -740,17 +959,67 @@ export interface StorageEventTarget {
 		listener: StorageEventListener
 	) => void;
 }
+/**
+ * The property a session uses: an explicit `property` (including `null` for
+ * project-wide) wins; when a shared cookie domain is configured via
+ * `sharedProperty` or `storageConfig` (`crossSubdomain` / `defaultDomain`) and
+ * the page's host is that domain or under it, uses that domain; otherwise
+ * defaults in a browser to the page's host name normalised with `toProperty`;
+ * outside a browser, `null`.
+ */
+const resolveSessionProperty = function resolveSessionProperty(
+	explicit: string | null | undefined,
+	sharedProperty?: string,
+	storageConfig?: StorageConfig
+): {
+	defaultedFromHost: boolean;
+	property: string | null;
+	sharedDomain: boolean;
+} {
+	const hostname =
+		typeof window === 'undefined' ? undefined : window.location?.hostname;
+	return resolveProperty({
+		hostname,
+		property: explicit,
+		sharedProperty,
+		storageConfig,
+	});
+};
+
+/** Whether a stored record's property matches this session (carrying over `null` when defaulted from host). */
+const matchesSessionProperty = (
+	core: Core,
+	stored: string | null | undefined
+): boolean =>
+	core.sharedProperty
+		? stored === core.property
+		: stored === undefined ||
+			stored === core.property ||
+			(stored === null && core.defaultedProperty);
+
 /** This session's stream: its subject on its property (§3.7 rule 2). */
 const ownStream = (core: Core): string =>
-	streamOf(core.subjectId, core.options.property ?? null);
+	streamOf(core.subjectId, core.property);
 
-const ofScope = (state: V2State, scope: Scope): V2State => ({
+const ofScope = (state: V3State, scope: Scope): V3State => ({
+	adapters: {
+		device: scope === 'device' ? [...(state.adapters?.device ?? [])] : [],
+		'known-person':
+			scope === 'known-person'
+				? [...(state.adapters?.['known-person'] ?? [])]
+				: [],
+	},
 	grants: state.grants.filter((g) => g.scope === scope),
 	notices: state.notices.filter((n) => n.scope === scope),
 	objections: state.objections.filter((o) => o.scope === scope),
 	pendingLifts: state.pendingLifts.filter((p) => p.scope === scope),
 	refusals: state.refusals.filter((r) => r.scope === scope),
 	revision: state.revision,
+	revisions: {
+		device: scope === 'device' ? state.revisions.device : 'root',
+		'known-person':
+			scope === 'known-person' ? state.revisions['known-person'] : 'root',
+	},
 	rights: state.rights.filter((r) => r.scope === scope),
 	signals: state.signals.filter((s) => s.scope === scope),
 });
@@ -763,23 +1032,43 @@ const refreshServer = function refreshServer(core: Core): void {
 		core.server = null;
 		return;
 	}
-	const d = device ?? emptyV2State();
-	const p = person ?? emptyV2State();
+	const d = device ?? emptyV3State();
+	const p = person ?? emptyV3State();
 	const revision =
 		person !== null && (device === null || core.personGen > core.stateGen)
 			? p.revision
 			: d.revision;
 	core.server = {
+		adapters: {
+			device: [...(d.adapters?.device ?? [])],
+			'known-person': [...(p.adapters?.['known-person'] ?? [])],
+		},
 		grants: [...d.grants, ...p.grants],
 		notices: [...d.notices, ...p.notices],
 		objections: [...d.objections, ...p.objections],
 		pendingLifts: [...d.pendingLifts, ...p.pendingLifts],
 		refusals: [...d.refusals, ...p.refusals],
 		revision,
+		revisions: {
+			device: d.revisions.device,
+			'known-person': p.revisions['known-person'],
+		},
 		rights: [...d.rights, ...p.rights],
 		signals: [...d.signals, ...p.signals],
 	};
 };
+
+/** Last revision the server confirmed per scope (`'root'` before any, including `known-person` when anonymous). */
+const confirmedRevisions = (core: Core): Readonly<Record<Scope, string>> => ({
+	device: core.deviceState?.revisions.device ?? 'root',
+	'known-person': core.personState?.revisions['known-person'] ?? 'root',
+});
+
+/** Current observation of the session: server-confirmed per-scope revisions plus unconfirmed outbox requestIds. */
+const currentObserved = (core: Core): Observed => ({
+	pending: [...core.mirrorPending],
+	revisions: confirmedRevisions(core),
+});
 
 /**
  * Takes a server state committed at stream generation `gen`: its device
@@ -788,7 +1077,7 @@ const refreshServer = function refreshServer(core: Core): void {
  */
 const commitState = function commitState(
 	core: Core,
-	state: V2State,
+	state: V3State,
 	gen: number,
 	identity: string | null
 ): void {
@@ -1044,7 +1333,7 @@ const transact = function transact<T>(
 	});
 };
 
-const EMPTY_STATE = seedFromServer(emptyV2State());
+const EMPTY_STATE = seedFromServer(emptyV3State());
 
 /** A signed test context selects the test namespace (§3.4 rule 10). */
 const isTestSession = (options: ConsentSessionOptions): boolean =>
@@ -1079,12 +1368,35 @@ const transportFor = function transportFor(
 	});
 };
 
+const initialIdentity = (
+	token: string | null | undefined
+): { account: string | null; identityToken: string | null } =>
+	typeof token === 'string' && token.length > 0
+		? { account: accountOf(token), identityToken: token }
+		: { account: null, identityToken: null };
+
+const initialCodeServices = (
+	options: ConsentSessionOptions
+): Readonly<Record<string, HasCondition<Purpose>>> | null =>
+	options.codeServices ?? null;
+
 export const createConsentSession = function createConsentSession(
 	options: ConsentSessionOptions
 ): ConsentSession {
 	if (options.contract !== 2) {
 		throw new TypeError('createConsentSession needs contract: 2');
 	}
+	const externalPermissions = initSessionExternalPermissions(options);
+	const { assignment: experimentAssignment, theme: experimentTheme } =
+		initSessionExperiment(
+			externalPermissions === null ? options.experiment : undefined,
+			{
+				initialExperiment: options.initialExperiment,
+				random: options.random,
+				storage: options.storage,
+				storageConfig: options.storageConfig,
+			}
+		);
 	registerContractTwoHas(gateHas);
 	const test = isTestSession(options);
 	// A test session reads no production record, v3 keys included (§3.4 rule 10, §3.8).
@@ -1097,7 +1409,7 @@ export const createConsentSession = function createConsentSession(
 	const recordKey = test ? TEST_RECORD_V4_KEY : RECORD_V4_KEY;
 	const transport = transportFor(options);
 	const clock = options.clock ?? createSessionClock();
-	const uuid = options.uuid ?? defaultUuid;
+	const uuid = options.uuid ?? generateUuidV7;
 	const pause =
 		options.pause ??
 		((ms: number) =>
@@ -1118,8 +1430,15 @@ export const createConsentSession = function createConsentSession(
 		setTimer,
 		store,
 	};
+	const { defaultedFromHost, property, sharedDomain } = resolveSessionProperty(
+		sessionOptions.property,
+		sessionOptions.sharedProperty,
+		sessionOptions.storageConfig
+	);
+	const cookieDomain = resolveSessionCookieDomain(sessionOptions);
+	const initial = initialIdentity(options.identityToken);
 	const core: Core = {
-		account: null,
+		account: initial.account,
 		actReceipts: new Map(),
 		age: options.age ?? 'unknown',
 		aheadOf: null,
@@ -1131,40 +1450,59 @@ export const createConsentSession = function createConsentSession(
 		cancelledLifts: new Map(),
 		clearGen: 0,
 		clearHold: null,
+		clearPendingSubject: null,
 		clearRetry: null,
 		clearSeq: 0,
 		clock,
-		context: null,
+		codeServices: initialCodeServices(sessionOptions),
 		contract: 2,
-		contractOneBody: null,
-		cookie: options.cookie === undefined ? defaultCookie() : options.cookie,
+		cookie:
+			options.cookie === undefined
+				? defaultCookie(cookieDomain)
+				: options.cookie,
+		cookieDomain,
 		deadline: null,
+		defaultedProperty: defaultedFromHost,
 		deliveredNotices: {},
 		deviceState: null,
+		disconnectExternal: null,
 		dismissed: null,
 		disposed: false,
 		draft: new Map(),
+		envelopeObserved: new WeakMap(),
 		envelopes: new Map(),
 		epoch,
 		epochFailures: 0,
 		epochPending: false,
 		events: new Map(),
+		experimentAssignment,
+		experimentImpressionWarned: false,
+		experimentReported: new Set(),
+		experimentStored: false,
+		experimentTheme,
+		externalPermissions,
+		firstStateAttempt: 'none',
 		flushing: null,
 		formatWording: options.formatWording ?? null,
 		gateInput: null,
 		gates: new Map(),
-		identityToken: null,
+		iabVendorCheck: null,
+		identityToken: initial.identityToken,
 		importRestrictions: [],
 		initAge: null,
 		initLanguage: undefined,
 		initSeq: 0,
+		knownPersonUnavailable: false,
 		language: options.language,
+		lastInit: null,
+		lastInitKept: false,
 		legacyDecisions: {},
 		lifts: new Map(),
 		listeners: new Set(),
 		localAhead: false,
 		localEffective: new Map(),
 		localGen: 0,
+		localReasons: new Map(),
 		lock: createTabLock({
 			...lockOptions,
 			leaseMs: SENDER_LEASE_MS,
@@ -1172,6 +1510,7 @@ export const createConsentSession = function createConsentSession(
 		}),
 		minted: false,
 		mirror: EMPTY_STATE,
+		mirrorPending: [],
 		options: sessionOptions,
 		// Without Web Locks no store lock exists: each tab writes only its own document (§3.7 rule 6).
 		outbox: createOutbox({
@@ -1197,6 +1536,8 @@ export const createConsentSession = function createConsentSession(
 		personAhead: false,
 		personGen: 0,
 		personState: null,
+		policiesUnconfigured: false,
+		property,
 		receiptKeys: new Set(),
 		receipts: new Map(),
 		record: emptyRecordV4(),
@@ -1207,12 +1548,15 @@ export const createConsentSession = function createConsentSession(
 		refetchScheduled: false,
 		requested: new Set(),
 		resets: 0,
-		resolutionTokens: new Set(),
 		resulting: new Map(),
 		retained: new Map(),
+		rotatedFrom: null,
 		routes: new Set(),
 		sentBodies: new Set(),
 		server: null,
+		serverDiscarded: false,
+		sharedProperty: sharedDomain,
+		staleRejections: 0,
 		stateConfirmed: true,
 		stateGen: 0,
 		statePending: 0,
@@ -1241,12 +1585,21 @@ export const createConsentSession = function createConsentSession(
 	core.outbox.onUnsaved = (act) =>
 		diagnostic(core, 'act-not-durable', act.command.idempotencyKey);
 	core.clearGen = core.outbox.clearGen();
+	if (core.externalPermissions === null) {
+		initSessionStorage(core, outboxKey);
+	}
+	return facade(core, { type: 'subject' }, 'device');
+};
+
+const initSessionStorage = function initSessionStorage(
+	core: Core,
+	outboxKey: string
+): void {
 	if (restoreRecord(core)) {
 		core.v3Void = true;
 		finishClear(core);
 	}
 	listenForOtherTabs(core, outboxKey);
-	return facade(core, { type: 'subject' }, 'device');
 };
 
 /** A record from before the last clear: that clear's cleanup did not finish, so this page finishes it. */
@@ -1275,13 +1628,13 @@ const knownSubjectId = function knownSubjectId(
 
 /** Whether a stored record is this subject's on this property. */
 const recordFits = function recordFits(
+	core: Core,
 	found: StoredStateV4,
-	subjectId: string | undefined,
-	property: string | null
+	subjectId: string | undefined
 ): boolean {
 	return (
 		(subjectId === undefined || found.subject?.subjectId === subjectId) &&
-		(found.property === undefined || found.property === property)
+		matchesSessionProperty(core, found.property)
 	);
 };
 
@@ -1294,8 +1647,8 @@ const warnOtherProperty = function warnOtherProperty(
 	core: Core,
 	found: StoredStateV4
 ): void {
-	const property = core.options.property ?? null;
-	if (found.property === undefined || found.property === property) {
+	const { property } = core;
+	if (matchesSessionProperty(core, found.property)) {
 		return;
 	}
 	diagnostic(core, 'property-mismatch', { property, stored: found.property });
@@ -1309,23 +1662,104 @@ const warnOtherProperty = function warnOtherProperty(
  * this mirror, nor one from before the last clear (§3.7 rule 7). Returns
  * true when storage holds such a stale record.
  */
+const resolveRestoredSubject = (
+	core: Core,
+	rawSubjectId: string | undefined,
+	subjectId: string | undefined,
+	stored: StoredStateV4 | null
+): {
+	effectiveStored: StoredStateV4 | null;
+	minted: boolean;
+	rotatedFrom: string | null;
+	subjectId: string;
+} => {
+	const storedSubject = stored?.subject?.subjectId;
+	const replacedStored =
+		storedSubject === undefined
+			? undefined
+			: core.outbox.replacement(storedSubject);
+	const storedRotated =
+		replacedStored !== undefined && replacedStored !== storedSubject;
+	let rotatedFrom: string | null = null;
+	if (rawSubjectId !== undefined && subjectId !== rawSubjectId) {
+		rotatedFrom = rawSubjectId;
+	} else if (storedRotated) {
+		rotatedFrom = storedSubject ?? null;
+	}
+	return {
+		effectiveStored: storedRotated ? null : stored,
+		minted:
+			subjectId === undefined &&
+			storedSubject === undefined &&
+			replacedStored === undefined,
+		rotatedFrom,
+		subjectId: subjectId ?? replacedStored ?? storedSubject ?? core.uuid(),
+	};
+};
+
+/**
+ * Reads a subject id from the shared domain's projection or legacy c15t cookie
+ * when this hostname has no local record and a shared cookie domain is active.
+ */
+const readSharedCookieSubjectId = function readSharedCookieSubjectId(
+	core: Core
+): string | undefined {
+	if (core.test || core.cookieDomain === '' || !core.cookie?.read) {
+		return undefined;
+	}
+	const config: StorageConfig | undefined =
+		core.options.v3StorageKey === undefined
+			? core.options.storageConfig
+			: {
+					...core.options.storageConfig,
+					storageKey: core.options.v3StorageKey,
+				};
+	const now = core.clock.wallMs();
+	for (const family of storageKeyFamilies(resolveStorageKeys(config))) {
+		const raw = core.cookie.read(family.consent);
+		const candidate = decodeStoredConsentCandidate(
+			parseRawCookieCandidate(raw, family.consent, 'cookie'),
+			now
+		);
+		if (candidate.status === 'valid' && candidate.record.subject?.subjectId) {
+			return candidate.record.subject.subjectId;
+		}
+	}
+	return undefined;
+};
+
 const restoreRecord = function restoreRecord(core: Core): boolean {
-	const subjectId = knownSubjectId(core.options);
+	const explicitSubjectId = knownSubjectId(core.options);
 	const found = readRecord(core);
 	if (found !== null) {
 		warnOtherProperty(core, found);
 	}
 	const stale = found !== null && (found.clearGen ?? 0) < core.clearGen;
+	const rawSubjectId =
+		explicitSubjectId ?? (stale ? undefined : readSharedCookieSubjectId(core));
+	const subjectId =
+		rawSubjectId === undefined
+			? undefined
+			: (core.outbox.replacement(rawSubjectId) ?? rawSubjectId);
 	const stored =
-		found !== null &&
-		!stale &&
-		recordFits(found, subjectId, core.options.property ?? null)
+		found !== null && !stale && recordFits(core, found, subjectId)
 			? found
 			: null;
-	const storedSubject = stored?.subject?.subjectId;
-	core.minted = subjectId === undefined && storedSubject === undefined;
-	core.subjectId = subjectId ?? storedSubject ?? core.uuid();
-	adoptRecord(core, stored ?? emptyRecordV4(), { fenced: stale });
+	const restored = resolveRestoredSubject(
+		core,
+		rawSubjectId,
+		subjectId,
+		stored
+	);
+	core.minted = restored.minted;
+	core.serverDiscarded =
+		restored.effectiveStored !== null &&
+		hadDiscardedServer(restored.effectiveStored);
+	core.subjectId = restored.subjectId;
+	core.rotatedFrom = restored.rotatedFrom;
+	adoptRecord(core, restored.effectiveStored ?? emptyRecordV4(), {
+		fenced: stale,
+	});
 	return stale;
 };
 
@@ -1584,8 +2018,7 @@ const storedRevisionAt = (
 		: null;
 
 const recordOfProperty = (core: Core, stored: StoredStateV4): boolean =>
-	stored.property === undefined ||
-	stored.property === (core.options.property ?? null);
+	matchesSessionProperty(core, stored.property);
 
 /**
  * Joins what other tabs stored (§3.7 rule 6) before the mirror is computed:
@@ -1628,6 +2061,46 @@ const latestClear = function latestClear(
  * the record first, so a settled act never leaves the view before the state
  * that holds it arrives. Returns true when a clear reset the session.
  */
+const syncRotatedSubject = function syncRotatedSubject(core: Core): void {
+	if (core.outbox.detached) {
+		return;
+	}
+	const outbox = core.tx ?? core.outbox;
+	const replaced =
+		outbox.replacement(core.subjectId) ??
+		(core.rotatedFrom === null
+			? undefined
+			: outbox.replacement(core.rotatedFrom));
+	if (replaced !== undefined && replaced !== core.subjectId) {
+		const origin = core.rotatedFrom ?? core.subjectId;
+		applyRotatedSubject(core, core.subjectId, replaced);
+		core.rotatedFrom = origin;
+	}
+};
+
+const adoptSubjectFromOutbox = function adoptSubjectFromOutbox(
+	core: Core
+): void {
+	if (!core.minted) {
+		return;
+	}
+	const acts = actsOf(core);
+	if (acts.some((a) => a.subjectId === core.subjectId)) {
+		return;
+	}
+	const sharedAct = acts.find(
+		(a) =>
+			(a.clearGen ?? 0) >= core.clearGen &&
+			a.property === core.property &&
+			(a.localOnly === true) === (core.transport === null) &&
+			a.subjectId !== core.subjectId
+	);
+	if (sharedAct !== undefined) {
+		core.subjectId = sharedAct.subjectId;
+		core.minted = false;
+	}
+};
+
 const syncStored = function syncStored(
 	core: Core,
 	clearGen: number,
@@ -1643,6 +2116,7 @@ const syncStored = function syncStored(
 		}
 		resetSession(core, latest);
 	}
+	syncRotatedSubject(core);
 	if (found !== null && (found.clearGen ?? 0) < clearGen && core.tx !== null) {
 		removeStale(core, found);
 		return reset;
@@ -1652,6 +2126,7 @@ const syncStored = function syncStored(
 		(found.clearGen ?? 0) < core.clearGen ||
 		!recordOfProperty(core, found)
 	) {
+		adoptSubjectFromOutbox(core);
 		return reset;
 	}
 	const storedSubject = found.subject?.subjectId;
@@ -1660,9 +2135,13 @@ const syncStored = function syncStored(
 		if (core.minted && storedSubject !== undefined && !ownActs) {
 			core.subjectId = storedSubject;
 			core.minted = false;
-			adoptRecord(core, found);
-			core.stateConfirmed = true;
-			core.awaiting.delete('device');
+			if (core.outbox.layout === 'tab') {
+				adoptShared(core, found);
+			} else {
+				adoptRecord(core, found);
+				core.stateConfirmed = true;
+				core.awaiting.delete('device');
+			}
 		}
 		return reset;
 	}
@@ -1673,7 +2152,9 @@ const syncStored = function syncStored(
 /** The v3 key the projection writes, or `null` when this session writes none (§3.8). */
 const v3KeyOf = (core: Core): string | null =>
 	!core.test && core.options.writeV3Projection !== false
-		? (core.options.v3StorageKey ?? STORAGE_KEY_V2)
+		? (core.options.v3StorageKey ??
+			core.options.storageConfig?.storageKey ??
+			STORAGE_KEY_V2)
 		: null;
 
 /** Removes a key (and its cookie); false when storage refused the removal. */
@@ -1752,6 +2233,19 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.localAhead = false;
 	core.personAhead = false;
 	core.aheadOf = null;
+	core.rotatedFrom = null;
+	if (
+		core.options.subjectId === undefined &&
+		!core.outbox.detached &&
+		(!core.minted ||
+			core.server !== null ||
+			core.deviceState !== null ||
+			core.stateGen > 0 ||
+			actsOf(core).length > 0)
+	) {
+		core.subjectId = core.uuid();
+		core.minted = true;
+	}
 	core.bodies.clear();
 	core.server = null;
 	core.deviceState = null;
@@ -1780,6 +2274,8 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.importRestrictions = [];
 	core.legacyDecisions = {};
 	core.localEffective.clear();
+	core.localReasons.clear();
+	core.mirrorPending = [];
 };
 
 /** Another tab's outbox or record writes join this tab's mirror (§3.7 rule 6). */
@@ -1831,7 +2327,7 @@ const belongs = (core: Core, act: QueuedAct): boolean =>
 		? core.outbox.awaitsClear(act)
 		: (act.clearGen ?? 0) >= core.clearGen) &&
 	act.subjectId === core.subjectId &&
-	act.property === (core.options.property ?? null) &&
+	act.property === core.property &&
 	(act.localOnly === true) === (core.transport === null);
 
 /** Whether the mirror applies an act: this session's, and a known-person one only for its account. */
@@ -1998,6 +2494,8 @@ const writeRecordSoon = async function writeRecordSoon(
 			recompute(core, { persist: false });
 			prune(core, tx, persistAfter(core, tx, stored));
 		});
+		// The visitor's first stored choice: the next page may start from this answer (D7).
+		keepInit(core);
 	} catch (error) {
 		diagnostic(core, 'record-write-failed', error);
 	}
@@ -2182,6 +2680,25 @@ const storeReceipts = function storeReceipts(
 	return inline;
 };
 
+/** Whether `core.server` holds temporary restriction rows overlaid from a shared record cookie. */
+const hasCookieOverlay = (core: Core): boolean =>
+	core.server !== null &&
+	(core.server.rights.some((r) => r.requestId === 'cookie') ||
+		core.server.objections.some((o) => o.requestId === 'cookie') ||
+		core.server.signals.some((s) => s.requestId === 'cookie'));
+
+/** Whether the shared record cookie must be left untouched until `/state` answers. */
+const keepSharedRecordCookie = (core: Core): boolean =>
+	core.cookieDomain !== '' &&
+	openActs(core).length === 0 &&
+	(!core.stateConfirmed || core.awaiting.size > 0 || hasCookieOverlay(core));
+
+/** Whether a detached outbox session has no confirmed state yet. */
+const detachedWithoutState = (core: Core): boolean =>
+	core.outbox.detached &&
+	core.deviceState === null &&
+	core.personState === null;
+
 /**
  * Inside a transaction: writes receipts not yet stored (each under its own
  * key; one that doesn't fit goes inline in the record), then the record
@@ -2210,7 +2727,7 @@ const writeRecordTx = function writeRecordTx(
 		core.localAhead ||
 		storedGen(core, stored) > core.stateGen ||
 		collides(core, stored) ||
-		(core.outbox.detached && core.server === null)
+		detachedWithoutState(core)
 	) {
 		return kept();
 	}
@@ -2229,17 +2746,20 @@ const writeRecordTx = function writeRecordTx(
 		diagnostic(core, 'record-write-failed');
 		return kept();
 	}
+	core.minted = false;
 	core.record = withReceipts(core, record);
-	try {
-		core.cookie?.write(
-			core.recordKey,
-			encodeRecordV4Cookie(
-				cookieView(record, policy, core.clock.now()),
-				core.mirror
-			)
-		);
-	} catch {
-		diagnostic(core, 'cookie-write-failed');
+	if (!keepSharedRecordCookie(core)) {
+		try {
+			core.cookie?.write(
+				core.recordKey,
+				encodeRecordV4Cookie(
+					cookieView(record, policy, core.clock.now()),
+					core.mirror
+				)
+			);
+		} catch {
+			diagnostic(core, 'cookie-write-failed');
+		}
 	}
 	writeV3Projection(core, policy);
 	return { gen: record.stateGen ?? 0, receipts: receiptsIn(record) };
@@ -2305,17 +2825,16 @@ const buildRecord = function buildRecord(
 	}
 	return {
 		clearGen: core.clearGen,
-		context:
-			core.view && core.context
-				? {
-						ageBounds: core.view.ageBounds,
-						artifact: core.view.hashes.artifact,
-						config: core.view.hashes.config,
-						issuedAt: core.context.issuedAt,
-						policy: core.view.hashes.policy,
-						release: core.view.hashes.release,
-					}
-				: core.record.context,
+		context: core.view
+			? {
+					ageBounds: core.view.ageBounds,
+					artifact: core.view.hashes.artifact,
+					config: core.view.hashes.config,
+					issuedAt: core.view.resolution.at,
+					policy: core.view.hashes.policy,
+					release: core.view.hashes.release,
+				}
+			: core.record.context,
 		decisions,
 		deliveries: Object.fromEntries(
 			Object.entries(core.deliveredNotices).map(([notice, at]) => [
@@ -2331,7 +2850,7 @@ const buildRecord = function buildRecord(
 		},
 		imported: core.importRestrictions,
 		lifts: liftMemory(core),
-		property: core.options.property ?? null,
+		property: core.property,
 		receiptKeys,
 		revision: core.server?.revision ?? 'root',
 		server: core.deviceState,
@@ -2371,6 +2890,25 @@ const cookieView = function cookieView(
 			Object.entries(record.decisions).filter(([key, d]) => counts(key, d))
 		),
 	};
+};
+
+/**
+ * A click's instant on the session clock.
+ *
+ * `actionAt` is read from the page's clock at the tap. Acts are stamped on
+ * the session clock, which is anchored to the server, and on a device whose
+ * clock is wrong the two differ by that error. What carries over is how long
+ * ago the click was, measured on the page's clock, where the error cancels.
+ *
+ * Before the first `/init` answer the session clock is still the device's,
+ * for every act: this keeps a click on the same timeline as the rest, and
+ * adds no device-time path of its own.
+ */
+const clickInstant = function clickInstant(
+	clock: SessionClock,
+	actionAt: number
+): string {
+	return new Date(clock.nowMs() - (clock.wallMs() - actionAt)).toISOString();
 };
 
 /** `core.events` for the restrictions the mirror holds; the rest are pruned. */
@@ -2451,7 +2989,7 @@ const answeredPurposes = function answeredPurposes(
  * is the latest decision's.
  */
 const projectionInstant = function projectionInstant(
-	server: V2State | null,
+	server: V3State | null,
 	q: Purpose,
 	value: boolean,
 	latest: number,
@@ -2479,6 +3017,16 @@ const projectionInstant = function projectionInstant(
 		: Math.min(latest, Math.min(...standing) - 1);
 };
 
+/** Whether a shared-domain session should write a subject-only v3 projection cookie. */
+const shouldShareSubjectProjection = (core: Core): boolean =>
+	core.cookieDomain !== '' &&
+	!hasCookieOverlay(core) &&
+	(core.mirror.rights.length > 0 ||
+		core.mirror.objections.length > 0 ||
+		core.mirror.signals.length > 0 ||
+		Object.keys(core.deliveredNotices).length > 0 ||
+		(core.server?.notices.length ?? 0) > 0);
+
 /**
  * The v3 projection (§3.8): a category is true only when `has(purpose)` is
  * open and every site operation of that purpose is open; otherwise false.
@@ -2492,13 +3040,27 @@ const writeV3Projection = function writeV3Projection(
 	policy: ClientPolicy
 ): void {
 	const answered = answeredPurposes(core.record);
-	if (
-		core.test ||
-		core.options.writeV3Projection === false ||
-		!core.stateConfirmed ||
-		core.awaiting.size > 0 ||
-		answered.size === 0
-	) {
+	const v3Key = v3KeyOf(core);
+	if (v3Key === null || !core.stateConfirmed || core.awaiting.size > 0) {
+		return;
+	}
+	if (answered.size === 0 && !shouldShareSubjectProjection(core)) {
+		if (
+			core.importRestrictions.length === 0 &&
+			Object.keys(core.legacyDecisions).length === 0 &&
+			openActs(core).length === 0
+		) {
+			let hasStored = false;
+			try {
+				const existing = core.store?.getItem(v3Key);
+				hasStored = existing !== null && existing !== undefined;
+			} catch {
+				hasStored = false;
+			}
+			if (hasStored) {
+				removeKey(core, v3Key, true);
+			}
+		}
 		return;
 	}
 	const open = (key: OperationKey) => core.gates.get(key)?.open === true;
@@ -2529,10 +3091,9 @@ const writeV3Projection = function writeV3Projection(
 		subject: { subjectId: core.subjectId },
 		version: 3,
 	};
-	const key = core.options.v3StorageKey ?? STORAGE_KEY_V2;
 	try {
-		core.store?.setItem(key, encodeStoredConsentEnvelopeJson(envelope));
-		core.cookie?.write(key, encodeStoredConsentEnvelopeCompact(envelope));
+		core.store?.setItem(v3Key, encodeStoredConsentEnvelopeJson(envelope));
+		core.cookie?.write(v3Key, encodeStoredConsentEnvelopeCompact(envelope));
 	} catch {
 		diagnostic(core, 'v3-projection-write-failed');
 	}
@@ -2549,38 +3110,42 @@ const diagnostic = function diagnostic(
 // ---------------------------------------------------------------------------
 // Mirror and gates
 
-const capture = (act: QueuedAct, identified: boolean) => ({
-	contextIssuedAt: act.contextIssuedAt,
+const capture = (act: QueuedAct, identified: boolean, observed: Observed) => ({
 	identified,
 	noticeId: act.noticeId ?? null,
+	observed,
 	observedSignals: act.observedSignals,
 });
 
 /**
  * The revision a queued act was built at, as the seeded mirror reads it:
  * its own captured `expectedRevision`, never the mirror's current one
- * (§3.4 rule 1, §3.9). A `pending:` reference to an act applied in this
- * overlay stays as it is; to an acknowledged act it is that act's
- * resulting revision; to anything else it reads as built before the seed.
+ * (§3.4 rule 1, §3.9). Non-`pending:` revisions use the server's sequence
+ * numbering directly (every seeded row carries its server `seq`). A
+ * `pending:` reference to an act applied in this overlay stays as it is;
+ * once that act settled on the server, `V3State` does not carry
+ * `lastApplied`, so the mirror resolves it to that act's resulting revision
+ * (from this tab's acknowledgement or from the row's server `seq`), else
+ * `'root'`.
  */
 const builtAt = function builtAt(
 	core: Core,
-	seed: SessionState,
 	revision: string,
 	open: Set<string>
 ): string {
-	const server = core.server ?? emptyV2State();
 	if (!revision.startsWith('pending:')) {
-		return localRevision(server, seed, revision);
+		return revision;
 	}
 	const ref = revision.slice('pending:'.length);
 	if (open.has(ref)) {
 		return revision;
 	}
 	const resulting = core.resulting.get(ref);
-	return resulting === undefined
-		? 'root'
-		: localRevision(server, seed, resulting);
+	if (resulting !== undefined) {
+		return resulting;
+	}
+	const seq = serverSeqOf(core.server, ref);
+	return seq === null ? 'root' : `r${seq}`;
 };
 
 /**
@@ -2591,7 +3156,7 @@ const builtAt = function builtAt(
  */
 const expectsStepOne = function expectsStepOne(
 	core: Core,
-	command: V2WireCommand
+	command: V3WireCommand
 ): boolean {
 	const expected = command.expectedRevision;
 	if (expected === `pending:${command.requestId}`) {
@@ -2603,16 +3168,20 @@ const expectsStepOne = function expectsStepOne(
 	return expected === (known ?? core.server?.revision ?? 'root');
 };
 
-/** Engine acts for a queued act, expecting the revision it was built at. */
+/**
+ * Engine acts for a queued act, expecting the revision and observation it
+ * was built at. Seeded rows carry the server's `seq` and `requestId`, so
+ * `act.observed` passes straight through without remapping and `pending`
+ * matches by `requestId`.
+ */
 const overlayActs = function overlayActs(
 	core: Core,
-	seed: SessionState,
 	state: SessionState,
 	act: QueuedAct,
 	open: Set<string>
 ): Act[] {
 	const { command } = act;
-	let expected = builtAt(core, seed, command.expectedRevision, open);
+	let expected = builtAt(core, command.expectedRevision, open);
 	if (command.step === 2 && expectsStepOne(core, command)) {
 		// Step 2 expects step 1's resulting revision (§10.12).
 		const pendingLift = state.pendingLifts.find(
@@ -2625,7 +3194,7 @@ const overlayActs = function overlayActs(
 	}
 	const acts = localActs(
 		command,
-		capture(act, core.identityToken !== null),
+		capture(act, core.identityToken !== null, act.observed),
 		expected
 	);
 	return acts.map((a) =>
@@ -2669,7 +3238,7 @@ const namedKeys = function namedKeys(act: Act): string[] {
  * answered (`projectionInstant`).
  */
 const importAnswered = function importAnswered(
-	server: V2State | null,
+	server: V3State | null,
 	act: Act
 ): boolean {
 	if (server === null) {
@@ -2699,7 +3268,7 @@ const importAnswered = function importAnswered(
  */
 const narrowImport = function narrowImport(
 	policy: ClientPolicy,
-	server: V2State | null,
+	server: V3State | null,
 	act: Act
 ): Act {
 	const { target } = act;
@@ -2732,15 +3301,6 @@ const narrowImport = function narrowImport(
 		},
 	};
 };
-
-/** Whether an unacknowledged expanding act's captured token has expired (§3.7 rule 4). */
-const expansionExpired = (core: Core, act: QueuedAct): boolean =>
-	core.transport !== null &&
-	act.status !== 'rejected' &&
-	!isRestrictive(act) &&
-	act.contextExpiresAt !== undefined &&
-	act.contextExpiresAt !== null &&
-	core.clock.nowMs() >= Date.parse(act.contextExpiresAt);
 
 /**
  * Whether the device state is older than a settlement or commit of this
@@ -2892,6 +3452,50 @@ const refetch = async function refetch(
 	}
 };
 
+/**
+ * Whether this session holds anything to persist in record v4: a prior stored
+ * or explicit subject, signed-in state, confirmed server state, queued or
+ * mirrored acts, imported/legacy restrictions, delivered notices, pending or
+ * cancelled two-step lifts, or receipts. A fresh visitor who has made no
+ * choice and sent no signal leaves no identifier in storage or cookies.
+ */
+const hasStateToPersist = (core: Core): boolean =>
+	!core.minted ||
+	core.identityToken !== null ||
+	core.personState !== null ||
+	core.deviceState !== null ||
+	core.stateGen > 0 ||
+	core.importRestrictions.length > 0 ||
+	Object.keys(core.legacyDecisions).length > 0 ||
+	Object.keys(core.deliveredNotices).length > 0 ||
+	core.lifts.size > 0 ||
+	core.cancelledLifts.size > 0 ||
+	core.actReceipts.size > 0 ||
+	core.receiptKeys.size > 0 ||
+	core.mirror.grants.length > 0 ||
+	core.mirror.refusals.length > 0 ||
+	core.mirror.objections.length > 0 ||
+	core.mirror.rights.length > 0 ||
+	core.mirror.signals.length > 0 ||
+	core.mirror.pendingLifts.length > 0 ||
+	actsOf(core).some((a) => isMirrored(a) && belongs(core, a));
+
+/**
+ * Whether a recompute writes the stored record: never when the caller asked
+ * not to, after a reset from another tab, while an external platform owns
+ * consent (its permissions are never stored), or before there is any state to
+ * remember.
+ */
+const shouldPersistAfterRecompute = (
+	core: Core,
+	options: { persist?: boolean },
+	reset: boolean
+): boolean =>
+	options.persist !== false &&
+	!reset &&
+	core.externalPermissions === null &&
+	hasStateToPersist(core);
+
 const recompute = function recompute(
 	core: Core,
 	options: { persist?: boolean } = {}
@@ -2906,7 +3510,7 @@ const recompute = function recompute(
 		return;
 	}
 	const seed = seedFromServer(
-		core.server ?? emptyV2State(),
+		core.server ?? emptyV3State(),
 		new Map([...core.lifts.values()].map((m) => [m.requestId, m]))
 	);
 	let state = seed;
@@ -2919,34 +3523,106 @@ const recompute = function recompute(
 			{
 				...narrowImport(policy, core.server, act),
 				expectedRevision: state.revisions.device,
+				observed: { pending: [], revisions: { ...state.revisions } },
 			},
 			{ policy }
 		));
 	}
 	const applied = new Set<string>();
+	const pendingApplied: string[] = [];
+	const pendingSeen = new Set<string>();
 	core.localEffective.clear();
+	core.localReasons.clear();
+	// Replay unacknowledged acts against the server-seeded mirror. Because the
+	// server's state answer does not list cleared restrictions, the mirror's
+	// covering-restriction check is best effort; the server decides when the
+	// batch arrives.
 	for (const queued of overlay(core)) {
-		if (expansionExpired(core, queued)) {
-			continue;
-		}
 		let effective = false;
-		for (const act of overlayActs(core, seed, state, queued, applied)) {
+		let reason: IneffectiveReason | undefined;
+		for (const act of overlayActs(core, state, queued, applied)) {
 			const result = applyCommand(state, act, { policy });
 			({ state } = result);
 			effective ||= result.effective;
+			reason ??= result.effective ? undefined : result.reason;
 		}
-		applied.add(queued.command.requestId);
-		core.localEffective.set(queued.command.idempotencyKey, effective);
+		const { idempotencyKey, requestId } = queued.command;
+		applied.add(requestId);
+		if (
+			effective &&
+			isRestrictive(queued) &&
+			(isOpen(queued) || core.retained.has(idempotencyKey)) &&
+			!pendingSeen.has(requestId)
+		) {
+			pendingSeen.add(requestId);
+			pendingApplied.push(requestId);
+		}
+		core.localEffective.set(idempotencyKey, effective);
+		if (!effective && reason !== undefined) {
+			core.localReasons.set(idempotencyKey, reason);
+		}
 	}
 	core.mirror = state;
+	core.mirrorPending = pendingApplied;
 	computeGates(core, policy);
 	core.envelopes.clear();
-	if (options.persist !== false && !reset) {
+	if (shouldPersistAfterRecompute(core, options, reset)) {
 		persistRecord(core);
 	}
 	scheduleDeadline(core);
 	watchOpenActs(core);
+	reportExperimentFirstLayer(core);
 	notify(core);
+};
+
+/** Persist an Inth-picked arm and send one detached impression per (experiment, arm) on first-layer display. */
+const reportExperimentFirstLayer = function reportExperimentFirstLayer(
+	core: Core
+): void {
+	const assignment = core.experimentAssignment;
+	if (assignment === null || core.status !== 'ready' || core.view === null) {
+		return;
+	}
+	const key = `${assignment.id}\u0000${assignment.arm}`;
+	if (core.experimentReported.has(key) || currentFirstLayer(core) === 'none') {
+		return;
+	}
+	core.experimentReported.add(key);
+	if (!core.experimentStored && !core.test) {
+		core.experimentStored = true;
+		persistSessionExperimentArm(assignment, {
+			storage: core.options.storage,
+			storageConfig: core.options.storageConfig,
+		});
+	}
+	sendSessionExperimentImpression(
+		core.transport,
+		buildSessionExperimentImpression({
+			assignment,
+			property: core.property,
+			sdk: sdkName(core),
+			shown: shownFor(core),
+			subjectId: core.subjectId,
+		}),
+		{
+			isDisposed: () => core.disposed,
+			onWarn: (error) => {
+				if (core.disposed || core.experimentImpressionWarned) {
+					return;
+				}
+				core.experimentImpressionWarned = true;
+				diagnostic(core, 'impression-rejected', {
+					code: error.code,
+					experiment: { arm: assignment.arm, id: assignment.id },
+					reason: error.reason,
+					status: error.status,
+				});
+				warnInDevelopment(
+					`[inth] Experiment impression for "${assignment.id}" (${assignment.arm}) was rejected (HTTP ${error.status}${error.code ? ` ${error.code}` : ''}).`
+				);
+			},
+		}
+	);
 };
 
 /** Device-local delivery (§4.6): what this device showed, and what the server counted from its events. */
@@ -2980,14 +3656,26 @@ const gateInput = function gateInput(
 					...core.mirror,
 					grants: core.mirror.grants.filter((g) => !hidden(g.scope)),
 				};
+	const observed = withObservedSignals(core, policy, state, at);
 	return {
 		at,
-		delivered: deliveries(core),
+		delivered:
+			core.externalPermissions === null
+				? deliveries(core)
+				: externalDeliveries(policy, at),
 		policy,
 		scope,
 		// Operations requiring a flag this SDK lacks stay closed (D11, §10.12).
 		semantics: SUPPORTED_SEMANTICS,
-		state: withObservedSignals(core, policy, state, at),
+		state:
+			core.externalPermissions === null
+				? observed
+				: withExternalPermissions(
+						policy,
+						observed,
+						core.externalPermissions,
+						at
+					),
 	};
 };
 
@@ -3015,8 +3703,8 @@ const withObservedSignals = function withObservedSignals(
 			{
 				action: 'signal',
 				actor: { type: 'subject' },
-				contextIssuedAt: null,
 				expectedRevision: next.revisions.device,
+				observed: { pending: [], revisions: { ...next.revisions } },
 				occurredAt: at,
 				requestId: `observed:${app.right}`,
 				scope: 'device',
@@ -3035,18 +3723,10 @@ const exemptOnly = (policy: ClientPolicy, key: OperationKey): boolean =>
 		.filter((c) => c.operation === key)
 		.every((c) => c.requirement === 'exempt');
 
-/** A manifest table's view past its `validUntil` (§3.10). */
-const manifestViewExpired = (core: Core): boolean =>
+/** A manifest or offline table's view past its `validUntil` (§3.10). */
+const tableExpired = (core: Core): boolean =>
 	core.viewValidUntil !== null &&
 	core.clock.nowMs() > Date.parse(core.viewValidUntil);
-
-/** An offline or manifest table's view past its validity (§3.10). */
-const tableExpired = (core: Core): boolean =>
-	manifestViewExpired(core) ||
-	(core.transport === null &&
-		typeof core.options.policy === 'function' &&
-		core.context !== null &&
-		core.clock.nowMs() > Date.parse(core.context.expiresAt));
 
 /**
  * The view is for another age cell than the site's current input, or is an
@@ -3071,7 +3751,11 @@ const computeGates = function computeGates(
 	}
 	core.gateInput = { hold, input };
 	for (const op of policy.operations) {
-		const result: SessionGateResult = gate(op.key, input);
+		const rawResult = gate(op.key, input);
+		const result: SessionGateResult =
+			core.externalPermissions === null
+				? rawResult
+				: applyExternalGateDenial(op, rawResult, core.externalPermissions);
 		if (ageHold || (failed && !exemptOnly(policy, op.key))) {
 			gates.set(op.key, {
 				...result,
@@ -3085,21 +3769,13 @@ const computeGates = function computeGates(
 	core.gates = gates;
 };
 
-/** When an offline context or a manifest view stops holding. */
+/** When an offline or manifest table view stops holding. */
 const tableDeadlines = function tableDeadlines(core: Core): string[] {
-	const deadlines: string[] = [];
-	if (
-		typeof core.options.policy === 'function' &&
-		core.context !== null &&
-		!tableExpired(core)
-	) {
-		deadlines.push(core.context.expiresAt);
-	}
-	if (core.viewValidUntil !== null && !manifestViewExpired(core)) {
+	if (core.viewValidUntil !== null && !tableExpired(core)) {
 		// Just past it: the table holds through `validUntil` itself.
-		deadlines.push(new Date(Date.parse(core.viewValidUntil) + 1).toISOString());
+		return [new Date(Date.parse(core.viewValidUntil) + 1).toISOString()];
 	}
-	return deadlines;
+	return [];
 };
 
 const scheduleDeadline = function scheduleDeadline(core: Core): void {
@@ -3121,12 +3797,6 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 		}
 	}
 	candidates.push(...tableDeadlines(core));
-	// A pending expansion stops counting when its captured token expires.
-	for (const act of openActs(core)) {
-		if (!isRestrictive(act) && !expansionExpired(core, act)) {
-			candidates.push(act.contextExpiresAt ?? null);
-		}
-	}
 	// A deadline already passed was recomputed when its timer fired; scheduling it again would spin.
 	// One at this instant still holds (a step 1 is listed through its last instant), so it stays.
 	const now = core.clock.nowMs();
@@ -3157,7 +3827,11 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 			if (core.deadline?.token === token) {
 				core.deadline = null;
 				recompute(core);
-				if (manifestViewExpired(core) && core.status === 'ready') {
+				if (
+					core.transport !== null &&
+					tableExpired(core) &&
+					core.status === 'ready'
+				) {
 					void refresh(core);
 				}
 			}
@@ -3187,8 +3861,13 @@ const sessionView = function sessionView(core: Core): SessionView {
 
 const currentFirstLayer = function currentFirstLayer(core: Core): FirstLayer {
 	const policy = core.view?.policy;
-	// No first layer is offered for another age's view (§3.3).
-	if (policy === undefined || core.status === 'failed' || ageHeld(core)) {
+	// No first layer is offered for another age's view (§3.3), or while an external source owns consent.
+	if (
+		policy === undefined ||
+		core.status === 'failed' ||
+		ageHeld(core) ||
+		core.externalPermissions !== null
+	) {
 		return 'none';
 	}
 	return engineFirstLayer(gateInput(core, policy));
@@ -3206,7 +3885,8 @@ const envelopeFor = function envelopeFor(
 	if (cached) {
 		return cached;
 	}
-	const env = buildEnvelope({
+	const observed = currentObserved(core);
+	const built = buildEnvelope({
 		...gateInput(core, policy, scope),
 		view: {
 			scope,
@@ -3214,7 +3894,10 @@ const envelopeFor = function envelopeFor(
 			viewRevision: core.server?.revision ?? 'root',
 		},
 	});
+	const env =
+		core.externalPermissions === null ? built : externalEnvelope(built);
 	core.envelopes.set(scope, env);
+	core.envelopeObserved.set(env, observed);
 	return env;
 };
 
@@ -3243,17 +3926,11 @@ const wireAge = function wireAge(
 		: cell;
 };
 
-const initQuery = function initQuery(core: Core) {
+const initQuery = function initQuery(core: Core): V3InitQuery {
 	const ageBounds =
 		core.view?.ageBounds ?? core.record.context?.ageBounds ?? null;
-	const query: {
-		sem: typeof V2_SEMANTICS;
-		b?: string;
-		age?: string;
-		lang?: string;
-	} = {
+	const query: V3InitQuery = {
 		age: encodeAgeParam(wireAge(core.age, ageBounds)),
-		sem: V2_SEMANTICS,
 	};
 	if (core.options.registration) {
 		query.b = core.options.registration;
@@ -3275,15 +3952,65 @@ const applyInit = function applyInit(
 		core.deadline = null;
 	}
 	core.view = toPolicyView(init);
-	core.contract = 2;
-	// A view without a token sends its acts with `contextToken: null` and refreshes before an expansion.
-	core.context = init.context;
 	core.viewValidUntil = init.validUntil ?? null;
-	core.resolutionTokens = new Set(init.context ? [init.context.token] : []);
 	const { coverage } = core.view.policy;
 	if (coverage.status === 'fallback' || coverage.status === 'unknown') {
 		diagnostic(core, 'coverage-gap', coverage);
 	}
+};
+
+const keptInitKey = (core: Core): string =>
+	`${core.options.backendURL ?? ''}|${core.property ?? ''}`;
+
+const hasStoredChoice = (core: Core): boolean =>
+	Object.keys(core.record.decisions).length > 0;
+
+/** Keeps the last `/init` answer in storage once the visitor has a stored choice (D7). */
+const keepInit = function keepInit(core: Core): void {
+	if (
+		core.lastInit === null ||
+		core.lastInitKept ||
+		core.test ||
+		!hasStoredChoice(core)
+	) {
+		return;
+	}
+	core.lastInitKept = true;
+	writeKeptInit(
+		core.store,
+		keptInitKey(core),
+		core.lastInit.view,
+		core.lastInit.offsetMs,
+		core.clock.wallMs()
+	);
+};
+
+/**
+ * A returning visitor's session starts from the answer the last page kept
+ * (D7), before `/init` answers: its view, and its clock on the server's
+ * timeline from the kept offset, so a consent that expired while the
+ * visitor was away is expired now. A copy past its `validUntil` is not
+ * used. Returns whether the session started from one.
+ */
+const startFromKeptInit = function startFromKeptInit(core: Core): boolean {
+	if (
+		core.transport === null ||
+		core.test ||
+		core.view !== null ||
+		!hasStoredChoice(core)
+	) {
+		return false;
+	}
+	const kept = readKeptInit(core.store, keptInitKey(core), core.clock.wallMs());
+	if (kept === undefined) {
+		return false;
+	}
+	applyInit(core, kept.view, false);
+	core.clock.anchor(
+		new Date(core.clock.wallMs() + kept.offsetMs).toISOString()
+	);
+	core.deadline = null;
+	return true;
 };
 
 /**
@@ -3324,6 +4051,12 @@ const runInit = async function runInit(core: Core): Promise<boolean> {
 		return false;
 	}
 	applyInit(core, init);
+	core.lastInit = {
+		offsetMs: Date.parse(init.serverTime) - core.clock.wallMs(),
+		view: init,
+	};
+	core.lastInitKept = false;
+	keepInit(core);
 	core.initAge = age;
 	core.initLanguage = language;
 	return true;
@@ -3378,7 +4111,7 @@ const fetchState = async function fetchState(
 		property: string | null;
 		identityToken?: string;
 	} = {
-		property: core.options.property ?? null,
+		property: core.property,
 		subjectId: core.subjectId,
 	};
 	if (scope === 'known-person' && core.identityToken) {
@@ -3431,15 +4164,119 @@ const STALE_STATE_RETRIES = 4;
  * is still current); otherwise it may predate that change, so it is
  * dropped and read again.
  */
+/** Handles a `/state` failure and returns whether the caller may retry it. */
+const handleStateError = function handleStateError(
+	core: Core,
+	error: unknown
+): boolean {
+	if (isPoliciesUnconfiguredError(error)) {
+		markPoliciesUnconfigured(core, 'state', error);
+		recompute(core);
+		return false;
+	}
+	if (isKnownPersonUnavailableError(error)) {
+		markKnownPersonUnavailable(core, error);
+		recompute(core);
+		return false;
+	}
+	if (isIdentityConflictError(error)) {
+		diagnostic(core, 'identity-conflict', {
+			code: error.code,
+			status: error.status,
+		});
+		warnInDevelopment(
+			'Inth: this person was erased and can no longer read or record consent.'
+		);
+		return false;
+	}
+	diagnostic(core, 'state-failed', error);
+	return isRetryableStateError(error);
+};
+
+const handleStateTokenError = async function handleStateTokenError(
+	core: Core,
+	scope: Scope,
+	body: { subjectId: string; property: string | null; identityToken?: string },
+	attempt: number,
+	seq: number,
+	stale: number,
+	tokenRefreshed: boolean,
+	identity: string | null,
+	error: ConsentRequestError
+): Promise<void> {
+	if (!tokenRefreshed && identity !== null && seq === core.stateSeq) {
+		const fresh = await tryRefreshIdentityToken(core, identity);
+		if (fresh !== null && seq === core.stateSeq && !core.disposed) {
+			await requestState(
+				core,
+				scope,
+				{ ...body, identityToken: fresh },
+				attempt,
+				seq,
+				stale,
+				true
+			);
+			return;
+		}
+	}
+	if (identity !== null && identity === core.identityToken) {
+		failIdentityToken(core, error);
+	} else {
+		core.awaiting.delete('known-person');
+	}
+	recompute(core);
+};
+
+const handleStateCatch = async function handleStateCatch(
+	core: Core,
+	scope: Scope,
+	body: { subjectId: string; property: string | null; identityToken?: string },
+	ctx: {
+		attempt: number;
+		clearGen: number;
+		identity: string | null;
+		seq: number;
+		stale: number;
+		tokenRefreshed: boolean;
+	},
+	error: unknown
+): Promise<boolean> {
+	if (isIdentityTokenError(error)) {
+		await handleStateTokenError(
+			core,
+			scope,
+			body,
+			ctx.attempt,
+			ctx.seq,
+			ctx.stale,
+			ctx.tokenRefreshed,
+			ctx.identity,
+			error
+		);
+		return false;
+	}
+	if (isSubjectConflictError(error)) {
+		await rotateDeadSubject(core, body.subjectId, ctx.clearGen, error);
+		recompute(core);
+		return false;
+	}
+	return (
+		handleStateError(core, error) &&
+		ctx.attempt < 3 &&
+		ctx.seq === core.stateSeq
+	);
+};
+
 const requestState = async function requestState(
 	core: Core,
 	scope: Scope,
 	body: { subjectId: string; property: string | null; identityToken?: string },
 	attempt: number,
 	seq = core.stateSeq + 1,
-	stale = 0
+	stale = 0,
+	tokenRefreshed = false
 ): Promise<void> {
-	if (core.transport === null) {
+	if (core.transport === null || core.policiesUnconfigured) {
 		return;
 	}
 	core.stateSeq = seq;
@@ -3450,29 +4287,53 @@ const requestState = async function requestState(
 	const gen = sharedGen(core);
 	const base = storedRevisionAt(core, readRecord(core), gen);
 	const identity = body.identityToken ?? null;
-	let state: V2State;
+	let state: V3State;
 	core.statePending += 1;
 	try {
 		state = await core.transport.state(body);
 	} catch (error) {
-		diagnostic(core, 'state-failed', error);
-		if (attempt < 3 && seq === core.stateSeq) {
+		// The envelope until now knew no grant of this visitor. Surfaces held
+		// their banner for this answer; they stop waiting, whatever a retry
+		// brings.
+		if (core.firstStateAttempt === 'out') {
+			core.firstStateAttempt = 'settled';
+			notify(core);
+		}
+		const retry = await handleStateCatch(
+			core,
+			scope,
+			body,
+			{ attempt, clearGen, identity, seq, stale, tokenRefreshed },
+			error
+		);
+		if (retry) {
 			await wait(core, backoffMs(attempt));
 			if (seq === core.stateSeq && !core.disposed) {
-				await requestState(core, scope, body, attempt + 1, seq, stale);
+				await requestState(
+					core,
+					scope,
+					body,
+					attempt + 1,
+					seq,
+					stale,
+					tokenRefreshed
+				);
 			}
 		}
 		return;
 	} finally {
 		core.statePending -= 1;
 	}
+	// Answered: the commit below publishes the envelope the answer gives.
+	core.firstStateAttempt = 'settled';
 	if (seq !== core.stateSeq) {
 		diagnostic(core, 'state-superseded');
 		return;
 	}
+	let reset = false;
 	const outcome = await transact(core, (tx) => {
 		const stored = readRecord(core);
-		syncStored(core, tx.clearGen, stored);
+		reset = syncStored(core, tx.clearGen, stored);
 		if (
 			tx.clearGen > clearGen ||
 			core.clearGen !== clearGen ||
@@ -3530,6 +4391,9 @@ const requestState = async function requestState(
 	});
 	if (outcome === 'dropped') {
 		diagnostic(core, 'state-superseded');
+		if (reset) {
+			recompute(core, { persist: false });
+		}
 	} else if (outcome === 'stale') {
 		diagnostic(core, 'state-stale');
 		if (stale < STALE_STATE_RETRIES && seq === core.stateSeq) {
@@ -3538,34 +4402,287 @@ const requestState = async function requestState(
 	}
 };
 
-const start = async function start(core: Core): Promise<void> {
-	// Read before `/state` answers: its commit stores the record.
-	const withoutMirror = core.record.server === null;
-	const knownWithoutMirror =
-		withoutMirror &&
-		(core.options.subjectId !== undefined || hasV3(core.options.v3));
-	let statePromise: Promise<void> | null = null;
-	if (knownWithoutMirror && core.transport !== null) {
+const reportInitFailure = function reportInitFailure(
+	core: Core,
+	error: unknown
+): void {
+	if (isPoliciesUnconfiguredError(error)) {
+		markPoliciesUnconfigured(core, 'init', error);
+	} else {
+		diagnostic(core, 'init-failed', error);
+	}
+};
+
+const connectExternalIfConfigured = function connectExternalIfConfigured(
+	core: Core
+): boolean {
+	if (
+		core.options.consentSource !== undefined &&
+		core.disconnectExternal === null
+	) {
+		core.disconnectExternal = connectSessionExternalSource(
+			core.options.consentSource,
+			{
+				onFailure: (error) => diagnostic(core, 'external-source-failed', error),
+				onPermissions: (permissions) => {
+					core.externalPermissions = permissions;
+					recompute(core, { persist: false });
+				},
+			}
+		);
+	}
+	return core.externalPermissions !== null;
+};
+
+const readSharedRecordCookie = function readSharedRecordCookie(
+	core: Core
+): string | null {
+	if (core.options.cookie === null) {
+		return null;
+	}
+	if (core.cookie?.read) {
+		return core.cookie.read(core.recordKey)?.trim() ?? null;
+	}
+	if (core.options.cookie !== undefined) {
+		return null;
+	}
+	const doc = (globalThis as { document?: { cookie?: string } }).document;
+	return readCookieValueFromHeader(doc?.cookie, core.recordKey)?.trim() ?? null;
+};
+
+const sharedCookieNeedsStateFetch = function sharedCookieNeedsStateFetch(
+	core: Core,
+	withoutMirror: boolean
+): boolean {
+	if (!core.sharedProperty) {
+		return false;
+	}
+	const raw = readSharedRecordCookie(core);
+	if (raw === null || raw === '') {
+		return false;
+	}
+	if (withoutMirror) {
+		return true;
+	}
+	const read = readRecordV4Cookie(raw);
+	return read.kind !== 'read' || read.cookie.revision !== core.record.revision;
+};
+
+const needsInitialStateFetch = (
+	core: Core,
+	external: boolean,
+	withoutMirror: boolean
+): boolean =>
+	!external &&
+	core.transport !== null &&
+	((withoutMirror &&
+		(core.options.subjectId !== undefined ||
+			hasV3(core.options.v3) ||
+			(!core.minted && core.serverDiscarded))) ||
+		sharedCookieNeedsStateFetch(core, withoutMirror));
+
+const startInitialStateFetch = (
+	core: Core,
+	external: boolean,
+	withoutMirror: boolean
+): Promise<void> | null => {
+	const initialDeviceFetch = needsInitialStateFetch(
+		core,
+		external,
+		withoutMirror
+	);
+	const initialPersonFetch =
+		!external &&
+		core.transport !== null &&
+		core.identityToken !== null &&
+		!core.knownPersonUnavailable;
+	if (!initialDeviceFetch && !initialPersonFetch) {
+		return null;
+	}
+	if (initialDeviceFetch) {
 		core.awaiting.add('device');
 		core.stateConfirmed = false;
-		statePromise = fetchState(core, 'device');
 	}
+	if (initialPersonFetch) {
+		core.awaiting.add('known-person');
+	}
+	core.firstStateAttempt = 'out';
+	return fetchState(core, initialPersonFetch ? 'known-person' : 'device');
+};
+
+const needsDeviceStateFallback = (core: Core): boolean =>
+	core.awaiting.has('device') &&
+	!core.policiesUnconfigured &&
+	!core.disposed &&
+	core.identityToken === null;
+
+/**
+ * After the first `/init` failed: whether the session stays on the answer
+ * the last page kept (an outage, D7). Otherwise it fails as before; a 404
+ * (the project has no policies now) drops the kept answer too.
+ */
+const staysOnKeptInit = function staysOnKeptInit(
+	core: Core,
+	kept: boolean,
+	error: unknown
+): boolean {
+	if (kept && !isPoliciesUnconfiguredError(error)) {
+		diagnostic(core, 'init-failed', error);
+		return true;
+	}
+	if (kept) {
+		core.view = null;
+		core.viewValidUntil = null;
+		dropKeptInit(core.store);
+	}
+	core.status = 'failed';
+	reportInitFailure(core, error);
+	recompute(core);
+	return false;
+};
+
+/**
+ * Applies restriction codes from the shared record v4 cookie (`x=`) before
+ * gates are first computed whenever this hostname has no local record or a
+ * local record at another revision. Nothing is opened from grant bits; once
+ * `/state` answers, `commitState` replaces `core.server`.
+ */
+const applySharedCookieRestrictions = function applySharedCookieRestrictions(
+	core: Core
+): void {
+	if (
+		core.externalPermissions !== null ||
+		core.cookieDomain === '' ||
+		core.view === null ||
+		core.v3Void ||
+		!core.cookie?.read
+	) {
+		return;
+	}
+	const read = readRecordV4Cookie(core.cookie.read(core.recordKey));
+	if (read.kind === 'absent') {
+		return;
+	}
+	const cookie = read.kind === 'read' ? read.cookie : null;
+	if (
+		cookie !== null &&
+		core.deviceState !== null &&
+		core.record.revision === cookie.revision
+	) {
+		return;
+	}
+	const restrictions = cookieRestrictions(cookie, core.view.policy);
+	if (restrictions.length === 0) {
+		return;
+	}
+	const base = core.server ?? emptyV3State();
+	const at = core.clock.now();
+	const rights = [...base.rights];
+	const objections = [...base.objections];
+	const signals = [...base.signals];
+	// Called at a kept start and again after `/init`: an entry this already
+	// added is not added twice.
+	const fromCookie = (
+		entry: { requestId: string; scope: string },
+		scope: string
+	) => entry.requestId === 'cookie' && entry.scope === scope;
+	for (const restriction of restrictions) {
+		if (restriction.kind === 'right') {
+			if (
+				rights.some(
+					(r) =>
+						r.right === restriction.right && fromCookie(r, restriction.scope)
+				)
+			) {
+				continue;
+			}
+			rights.push({
+				eventId: 'cookie',
+				exercisedAt: at,
+				requestId: 'cookie',
+				right: restriction.right,
+				scope: restriction.scope,
+				seq: 0,
+			});
+		} else if (restriction.kind === 'object') {
+			if (
+				objections.some(
+					(o) =>
+						o.target === restriction.operation &&
+						fromCookie(o, restriction.scope)
+				)
+			) {
+				continue;
+			}
+			objections.push({
+				at,
+				eventId: 'cookie',
+				requestId: 'cookie',
+				scope: restriction.scope,
+				seq: 0,
+				target: restriction.operation,
+			});
+		} else {
+			if (
+				signals.some(
+					(g) =>
+						g.activity === restriction.activity &&
+						g.right === restriction.right &&
+						fromCookie(g, restriction.scope)
+				)
+			) {
+				continue;
+			}
+			signals.push({
+				activity: restriction.activity,
+				firstSeenAt: at,
+				liftedAt: null,
+				liftedRevision: null,
+				requestId: 'cookie',
+				right: restriction.right,
+				scope: restriction.scope,
+				seq: 0,
+				signal: 'gpc',
+				status: 'active',
+			});
+		}
+	}
+	core.server = {
+		...base,
+		objections,
+		rights,
+		signals,
+	};
+};
+
+const start = async function start(core: Core): Promise<void> {
+	// A retry starts clean: a 404 from an earlier attempt must not fail this one. A 404 now sets it again.
+	core.policiesUnconfigured = false;
+	const external = connectExternalIfConfigured(core);
+	// Read before `/state` answers: its commit stores the record.
+	const withoutMirror = core.record.server === null;
+	const statePromise = startInitialStateFetch(core, external, withoutMirror);
 	// Without Web Locks a clear may be in IndexedDB that storage does not show (its tab died before writing it).
-	const epochRead = observeEpoch(core);
+	const epochRead = external ? Promise.resolve() : observeEpoch(core);
+	// A returning visitor's gates act on the last page's answer until this one's arrives (D7).
+	const kept = !external && startFromKeptInit(core);
+	if (kept) {
+		core.status = 'refreshing';
+		// The gates a kept start computes are the first the page acts on: a
+		// restriction another hostname left in the shared cookie holds in them.
+		applySharedCookieRestrictions(core);
+		recompute(core);
+	}
 	try {
 		await runInit(core);
 		await epochRead;
 		// setAge() or setLanguage() while the first /init was in flight: gates wait for that answer.
 		await initForCurrentInputs(core);
 	} catch (error) {
-		core.status = 'failed';
-		if (error instanceof ContractOneAnswer) {
-			core.contract = 1;
-			core.contractOneBody = error.body;
+		if (!staysOnKeptInit(core, kept, error)) {
+			return;
 		}
-		diagnostic(core, 'init-failed', error);
-		recompute(core);
-		return;
+		await epochRead;
 	}
 	// The import runs once per subject: its restrictions persist with the record until the server answers them.
 	if (core.options.v3 && core.view && withoutMirror && !core.v3Void) {
@@ -3579,24 +4696,38 @@ const start = async function start(core: Core): Promise<void> {
 			...imported.restrictions.filter((a) => !known.has(a.requestId)),
 		];
 	}
+	applySharedCookieRestrictions(core);
 	// The first `ready` shows the server's answer and the observed signals together; until then
 	// gates count no grant of the subject and apply every restriction known here.
 	recompute(core);
 	if (statePromise) {
 		await statePromise;
-		try {
-			// An input the site changed while `/state` was pending: no refresh ran for it.
-			await initForCurrentInputs(core);
-		} catch (error) {
-			// As after a failed refresh: the view stays, and gates stay closed if it is another age's.
-			diagnostic(core, 'init-failed', error);
+		if (needsDeviceStateFallback(core)) {
+			await fetchState(core, 'device');
+		}
+		if (!core.policiesUnconfigured) {
+			try {
+				// An input the site changed while `/state` was pending: no refresh ran for it.
+				await initForCurrentInputs(core);
+			} catch (error) {
+				// As after a failed refresh: the view stays, and gates stay closed if it is another age's.
+				reportInitFailure(core, error);
+			}
 		}
 		recompute(core);
 	}
+	if (core.policiesUnconfigured) {
+		core.status = 'failed';
+		recompute(core);
+		return;
+	}
 	// Writer rule (§3.9): decide on `signal.applied` only once the mirror holds the server's bindings.
-	const signals = queueSignals(core);
+	const signals = external ? new Set<string>() : queueSignals(core);
 	core.status = 'ready';
 	recompute(core);
+	if (external) {
+		return;
+	}
 	await core.outbox.idle();
 	const settling = settleStartUp(core, signals);
 	if (settling !== null) {
@@ -3665,25 +4796,25 @@ const refresh = async function refresh(core: Core): Promise<void> {
 			// A later refresh owns the status.
 			return;
 		}
+		core.policiesUnconfigured = false;
 		if (core.awaiting.size === 0) {
 			// A binding the new policy requires applies before the view is published (§3.9).
 			queueSignals(core);
 		}
 		core.status = 'ready';
 	} catch (error) {
-		diagnostic(core, 'init-failed', error);
-		core.status = core.view === null ? 'failed' : 'ready';
+		if (isPoliciesUnconfiguredError(error)) {
+			markPoliciesUnconfigured(core, 'init', error);
+		} else {
+			diagnostic(core, 'init-failed', error);
+			core.status = core.view === null ? 'failed' : 'ready';
+		}
 	}
 	recompute(core);
 };
 
 // ---------------------------------------------------------------------------
 // Acts
-
-const contextExpired = (core: Core): boolean =>
-	core.transport !== null &&
-	(core.context === null ||
-		core.clock.nowMs() >= Date.parse(core.context.expiresAt));
 
 /**
  * The variables wording is formatted with, on screen and in an act's
@@ -3783,6 +4914,7 @@ interface BuildContext {
 	actionAt?: number;
 	requestId?: string;
 	expectedRevision?: string;
+	observed?: Observed;
 	/** `acknowledge`: the notice it names (§10.4, §10.12). */
 	notice?: { id: string; version: string };
 	/** The control pressed, when there was one: where the press was made shows what was visible (§4.6). */
@@ -3795,6 +4927,12 @@ interface BuildContext {
 	expiresAt?: number;
 	/** Whether a step 2's step 1 is still the pending one, or was cancelled, replaced or completed. */
 	stepOnePending?: () => boolean;
+	/**
+	 * Explicit non-expanding drafts staged by the caller (excluding implicit
+	 * refusals of untouched switches). Used when the save itself is rejected
+	 * so untouched refusals never commit while the visitor must review again.
+	 */
+	explicitNotExpanding?: readonly SubmittedDraft[];
 	gpc: boolean;
 }
 
@@ -3822,14 +4960,26 @@ const expectedRevisionFor = function expectedRevisionFor(
 		: (core.server?.revision ?? 'root');
 };
 
+/** Per-draft captured view override for saves spanning multiple views. */
+interface DraftView {
+	env: Envelope;
+	expectedRevision: string;
+	observed: Observed;
+}
+
+type SubmittedDraft = ActDraft & { view?: DraftView };
+
 /**
  * `pending:<requestId>` is valid only while that act is unacknowledged
  * (§10.6); once the server answered it, an act built now expects the
- * revision it produced (step 2 expects step 1's, api.md §4.6).
+ * revision it produced (from this tab's acknowledgement or from the row's
+ * server `seq`), else `fallback` (the view's own server-confirmed revision
+ * for its scope, never a newer revision).
  */
 const resolveExpected = function resolveExpected(
 	core: Core,
-	expected: string
+	expected: string,
+	fallback: string
 ): string {
 	if (!expected.startsWith('pending:')) {
 		return expected;
@@ -3838,15 +4988,21 @@ const resolveExpected = function resolveExpected(
 	if (openActs(core).some((a) => a.command.requestId === ref)) {
 		return expected;
 	}
-	return core.resulting.get(ref) ?? core.server?.revision ?? 'root';
+	const resulting = core.resulting.get(ref);
+	if (resulting !== undefined) {
+		return resulting;
+	}
+	const seq = serverSeqOf(core.server, ref);
+	return seq === null ? fallback : `r${seq}`;
 };
 
 /** Interactive fields (api.md §4.1): source, control, envelope, view revision, wording. */
 const addInteractive = function addInteractive(
 	core: Core,
-	command: V2WireCommand,
+	command: V3WireCommand,
 	control: string,
-	ctx: BuildContext
+	ctx: BuildContext,
+	storeBody = true
 ): void {
 	if (ctx.source === 'signal' || ctx.env === null) {
 		command.source = 'signal';
@@ -3864,11 +5020,13 @@ const addInteractive = function addInteractive(
 	if (wording) {
 		command.wording = wording;
 	}
-	core.bodies.set(ctx.env.hash, ctx.env);
+	if (storeBody) {
+		core.bodies.set(ctx.env.hash, ctx.env);
+	}
 };
 
 const addDraftFields = function addDraftFields(
-	command: V2WireCommand,
+	command: V3WireCommand,
 	draft: ActDraft
 ): void {
 	if (draft.decisions !== undefined) {
@@ -3884,37 +5042,86 @@ const addDraftFields = function addDraftFields(
 		command.signal = 'gpc';
 		command.bindings = draft.bindings;
 	}
+	if (draft.adapters !== undefined && draft.adapters.length > 0) {
+		command.adapters = draft.adapters.map((record) => ({ ...record }));
+	}
 };
+
+const observedFor = (
+	core: Core,
+	ctx: Pick<BuildContext, 'env' | 'observed'>
+): Observed =>
+	ctx.observed ??
+	(ctx.env ? core.envelopeObserved.get(ctx.env) : undefined) ??
+	currentObserved(core);
+
+const shownAgeParam = (view: PolicyView): string => {
+	const { input } = view.resolution.age;
+	if (input === 'unknown') {
+		return 'unknown';
+	}
+	return input.atLeast === undefined && input.below === undefined
+		? '0-'
+		: encodeAgeParam(input);
+};
+
+const shownFor = (core: Core): QueuedActView => {
+	const { view } = core;
+	if (view === null) {
+		throw new Error('Cannot build an act without a policy view');
+	}
+	return {
+		age: shownAgeParam(view),
+		artifact: view.hashes.artifact,
+		language: view.wording.language,
+		policy: view.hashes.policy,
+		territory: view.resolution.place.territory,
+	};
+};
+
+const PREVIEW_UUID = '00000000-0000-0000-0000-000000000000';
 
 /** Builds one act; its digest is computed once here and never again (§3.6 rule 1). */
 const buildAct = function buildAct(
 	core: Core,
-	draft: ActDraft,
-	ctx: BuildContext
+	draft: SubmittedDraft,
+	ctx: BuildContext,
+	preview = false
 ): QueuedAct {
-	const requestId = ctx.requestId ?? core.uuid();
+	const actCtx: BuildContext =
+		draft.view === undefined
+			? ctx
+			: {
+					...ctx,
+					env: draft.view.env,
+					expectedRevision: draft.view.expectedRevision,
+					observed: draft.view.observed,
+				};
+	const requestId = actCtx.requestId ?? (preview ? PREVIEW_UUID : core.uuid());
 	const occurredAt =
-		ctx.actionAt === undefined
+		actCtx.actionAt === undefined
 			? core.clock.now()
-			: new Date(ctx.actionAt).toISOString();
-	const command: V2WireCommand = {
+			: clickInstant(core.clock, actCtx.actionAt);
+	const actObserved = observedFor(core, actCtx);
+	const command: V3WireCommand = {
 		action: draft.action,
-		actor: ctx.actor,
+		actor: actCtx.actor,
 		expectedRevision: resolveExpected(
 			core,
-			ctx.expectedRevision ?? expectedRevisionFor(core, draft.action)
+			actCtx.expectedRevision ?? expectedRevisionFor(core, draft.action),
+			actObserved.revisions[actCtx.scope]
 		),
-		idempotencyKey: core.uuid(),
+		idempotencyKey: preview ? PREVIEW_UUID : core.uuid(),
 		kind: commandKind(draft.action, draft.target, draft.control),
 		occurredAt,
 		requestId,
-		scope: ctx.scope,
+		scope: actCtx.scope,
 		target: draft.target,
 	};
-	addInteractive(core, command, draft.control, ctx);
+	addInteractive(core, command, draft.control, actCtx, !preview);
 	addDraftFields(command, draft);
-	if (draft.action === 'acknowledge' && ctx.notice !== undefined) {
-		command.notice = ctx.notice.version;
+	if (draft.action === 'acknowledge' && actCtx.notice !== undefined) {
+		command.notice = actCtx.notice.version;
 	}
 	const backendFree = core.transport === null;
 	const act: QueuedAct = {
@@ -3922,24 +5129,24 @@ const buildAct = function buildAct(
 		attempts: 0,
 		clearGen: core.clearGen,
 		command,
-		contextExpiresAt: backendFree ? null : (core.context?.expiresAt ?? null),
-		// Backend-free modes check covering restrictions against the act's own time (§3.4 rule 3).
-		contextIssuedAt: backendFree
-			? new Date(Date.parse(occurredAt) - 1).toISOString()
-			: (core.context?.issuedAt ?? null),
-		contextToken: backendFree ? null : (core.context?.token ?? null),
 		createdAt: core.clock.nowMs(),
-		digest: digest('command', command),
+		digest: preview ? 'command:preview' : digest('command', command),
 		envelopeHash: command.envelope ?? null,
 		nextAt: 0,
-		observedSignals: observedSignalsOf(ctx.gpc),
-		property: core.options.property ?? null,
+		observed: actObserved,
+		observedSignals: observedSignalsOf(actCtx.gpc),
+		property: core.property,
+		shown: shownFor(core),
 		status: 'queued',
 		subjectId: core.subjectId,
-		v: 1,
+		v: 2,
 	};
-	if (draft.action === 'acknowledge' && ctx.notice !== undefined) {
-		act.noticeId = ctx.notice.id;
+	const experimentRef = commandBatchExperimentOf(core.experimentAssignment);
+	if (experimentRef !== undefined) {
+		act.experiment = experimentRef;
+	}
+	if (draft.action === 'acknowledge' && actCtx.notice !== undefined) {
+		act.noticeId = actCtx.notice.id;
 	}
 	if (backendFree) {
 		// Offline and testing modes send nothing, now or on a later hosted visit (§3.10).
@@ -3961,6 +5168,24 @@ const joinSeenClears = function joinSeenClears(core: Core): void {
 			(core.outbox.clearPending && seen === core.clearGen))
 	) {
 		recompute(core, { persist: false });
+		return;
+	}
+	if (core.minted && core.store !== null && !core.epochPending) {
+		const found = core.outbox.detached ? null : readRecord(core);
+		const storedSubject =
+			found !== null &&
+			(found.clearGen ?? 0) >= core.clearGen &&
+			recordOfProperty(core, found)
+				? found.subject?.subjectId
+				: undefined;
+		if (
+			storedSubject !== undefined &&
+			storedSubject !== core.subjectId &&
+			!actsOf(core).some((a) => a.subjectId === core.subjectId)
+		) {
+			core.subjectId = storedSubject;
+			core.minted = false;
+		}
 	}
 };
 
@@ -3991,6 +5216,8 @@ const queueSignals = function queueSignals(core: Core): Set<string> {
 				actor: { type: 'subject' },
 				env: null,
 				gpc,
+				// Restrictive system signal never needs shown.pending and must never be blocked by a full queue.
+				observed: { pending: [], revisions: confirmedRevisions(core) },
 				scope: 'device',
 				source: 'signal',
 			}
@@ -4140,16 +5367,21 @@ const captureOf = function captureOf(
 		authority: authorityFor(core, actor, scope),
 		envelope: env,
 		expected: expectedRevisionFor(core, 'grant'),
+		observed: core.envelopeObserved.get(env) ?? currentObserved(core),
 		restrictions: [...restrictions],
 	};
 };
+
+/** The observation a captured view carries, or `null` when it cannot be honoured. */
+const observedOfCapture = (core: Core, view: SessionCapture): Observed | null =>
+	core.envelopeObserved.get(view.envelope) ??
+	(isValidObserved(view.observed) ? view.observed : null);
 
 /**
  * §3.4 rule 3: whether an expansion chosen in `seen` no longer stands. It
  * does not when the session's policy, wording, account or authority moved
  * on since that view, or the mirror holds a restriction covering one of its
- * targets that the view did not show, whatever the switch shows now. A
- * restriction is the same one once acknowledged, under the server's eventId.
+ * targets that the view did not show, whatever the switch shows now.
  */
 const overtaken = function overtaken(
 	core: Core,
@@ -4175,7 +5407,7 @@ const overtaken = function overtaken(
 		if (classifyAction(draft.action) !== 'expanding' || draft.step === 2) {
 			return false;
 		}
-		const command: V2WireCommand = {
+		const command: V3WireCommand = {
 			action: draft.action,
 			actor: ctx.actor,
 			expectedRevision: revision,
@@ -4189,7 +5421,7 @@ const overtaken = function overtaken(
 		addDraftFields(command, draft);
 		return localActs(
 			command,
-			{ contextIssuedAt: null, observedSignals: [] },
+			{ observed: currentObserved(core), observedSignals: [] },
 			revision
 		).some((act) =>
 			coveringRestrictions(core.mirror, act, policy).some((r) => unseen(r.id))
@@ -4210,10 +5442,10 @@ const submitWithoutAccount = async function submitWithoutAccount(
 	const restrictive = drafts.filter(
 		(d) => classifyAction(d.action) !== 'expanding'
 	);
-	const acts = await enqueue(core, restrictive, device);
 	if (restrictive.length === drafts.length) {
-		return { acts, ok: true };
+		return { acts: await enqueue(core, restrictive, device), ok: true };
 	}
+	await enqueue(core, ctx.explicitNotExpanding ?? restrictive, device);
 	return {
 		ok: false,
 		reason: ctx.actor.type === 'guardian' ? 'needs-guardian' : 'needs-person',
@@ -4241,51 +5473,161 @@ const staleCheck = function staleCheck(
 };
 
 /**
- * Waits for a fresh context and for this tab's earlier acts to be answered
- * before an expansion is built; the failure when it may not be.
+ * Whether every draft can be serialized into a valid single-act wire batch
+ * without exceeding `V3_SHOWN_MAX_PENDING` or `V3_BATCH_MAX_BYTES`. Pure:
+ * never mutates `core.bodies` or consumes `core.uuid()`.
  */
-const waitToExpand = async function waitToExpand(
+const draftsFitBatch = function draftsFitBatch(
 	core: Core,
-	viewed: PressedView
-): Promise<'stale-view' | 'context-expired' | null> {
-	if (contextExpired(core)) {
-		await refresh(core);
-		if (!stillViewed(core, viewed)) {
-			// Fresh context or wording never joins an act built under the old view (§3.10).
-			return 'stale-view';
+	drafts: readonly SubmittedDraft[],
+	ctx: Omit<BuildContext, 'gpc'>,
+	observed: Observed
+): boolean {
+	if (core.transport === null || drafts.length === 0) {
+		return true;
+	}
+	const gpc = (core.options.readGpc ?? readGpc)();
+	for (const draft of drafts) {
+		const act = buildAct(core, draft, { ...ctx, gpc, observed }, true);
+		if (act.observed.pending.length > V3_SHOWN_MAX_PENDING) {
+			return false;
 		}
-		if (contextExpired(core)) {
-			return 'context-expired';
+		const { request } = batchRequest(core, [act], act);
+		const env = draft.view?.env ?? ctx.env;
+		if (
+			request.envelopeBody === undefined &&
+			env !== null &&
+			(needsBody(core, env.hash) || act.observed.pending.length > 0)
+		) {
+			request.envelopeBody = env;
+		}
+		if (jsonBytes(request) > V3_BATCH_MAX_BYTES) {
+			return false;
 		}
 	}
-	if (core.transport !== null && openActs(core).length > 0) {
-		// A fresh token after our own restrictive acts keeps a re-grant from reading stale (api.md §4.5).
-		await flush(core).catch(() => undefined);
-	}
-	return null;
+	return true;
 };
 
-const submit = async function submit(
+const flushStale = async function flushStale(core: Core): Promise<PressResult> {
+	await flush(core).catch(() => undefined);
+	return { ok: false, reason: 'stale-view' };
+};
+
+const submitImmediate = async function submitImmediate(
 	core: Core,
-	drafts: readonly ActDraft[],
+	drafts: readonly SubmittedDraft[],
+	notExpanding: readonly SubmittedDraft[],
+	ctx: Omit<BuildContext, 'gpc'>,
+	observed: Observed,
+	refusal: PressFailure | null
+): Promise<PressResult> {
+	if (refusal !== null) {
+		if (draftsFitBatch(core, notExpanding, ctx, observed)) {
+			await enqueue(core, notExpanding, { ...ctx, observed });
+		}
+		return { ok: false, reason: refusal };
+	}
+	if (!draftsFitBatch(core, drafts, ctx, observed)) {
+		return flushStale(core);
+	}
+	return {
+		acts: await enqueue(core, drafts, { ...ctx, observed }),
+		ok: true,
+	};
+};
+
+const submitAfterFlush = async function submitAfterFlush(
+	core: Core,
+	drafts: readonly SubmittedDraft[],
+	remaining: readonly SubmittedDraft[],
+	ctx: Omit<BuildContext, 'gpc'>,
+	observed: Observed,
+	viewed: PressedView,
+	pressedIn: SessionCapture | null,
+	stale: () => boolean,
+	expired: () => boolean
+): Promise<PressResult> {
+	const deferImplicit =
+		ctx.explicitNotExpanding !== undefined &&
+		ctx.explicitNotExpanding.length === 0;
+	const earlyDrafts = deferImplicit
+		? []
+		: drafts.filter((d) => classifyAction(d.action) !== 'expanding');
+	const deferredDrafts = deferImplicit ? drafts : remaining;
+	if (!draftsFitBatch(core, earlyDrafts, ctx, observed)) {
+		return flushStale(core);
+	}
+	// The restrictive part goes now, under the view and account pressed (§3.4 rule 2); only the expansion waits.
+	const early = await enqueue(core, earlyDrafts, { ...ctx, observed });
+	// The expansion keeps the revision it was chosen at, so the server sees what was recorded since (§3.4 rule 1).
+	const last = early.at(-1);
+	const expected =
+		ctx.expectedRevision ??
+		(last === undefined ? pressedIn?.expected : `pending:${last.requestId}`);
+	await flush(core).catch(() => undefined);
+	if (ageHeld(core)) {
+		// setAge() while this press waited: nothing expanding is built under the old age's view.
+		return refuseForAge(core, remaining, { ...ctx, observed });
+	}
+	if (!stillViewed(core, viewed) || stale()) {
+		// A refresh, another language or account, or a restriction recorded while this press waited.
+		return { ok: false, reason: 'stale-view' };
+	}
+	if (expired()) {
+		return { ok: false, reason: 'step-expired' };
+	}
+	const nextCtx = { ...ctx, expectedRevision: expected };
+	if (!draftsFitBatch(core, deferredDrafts, nextCtx, observed)) {
+		return { ok: false, reason: 'stale-view' };
+	}
+	return {
+		acts: [
+			...early,
+			...(await enqueue(core, deferredDrafts, { ...nextCtx, observed })),
+		],
+		ok: true,
+	};
+};
+
+const submitRefusal = (
+	expanding: boolean,
+	stale: () => boolean,
+	expired: () => boolean
+): PressFailure | null => {
+	if (!expanding) {
+		return null;
+	}
+	if (stale()) {
+		return 'stale-view';
+	}
+	return expired() ? 'step-expired' : null;
+};
+
+const submit = function submit(
+	core: Core,
+	drafts: readonly SubmittedDraft[],
 	ctx: Omit<BuildContext, 'gpc'>
 ): Promise<PressResult> {
 	if (core.view === null) {
-		return { ok: false, reason: 'policy-pending' };
+		return Promise.resolve({ ok: false, reason: 'policy-pending' });
 	}
+	joinSeenClears(core);
+	// Capture the view's observation once before any enqueue or flush; it is
+	// never recomputed afterwards.
+	const observed = observedFor(core, ctx);
 	const expanding = drafts.some(
 		(d) => classifyAction(d.action) === 'expanding'
 	);
 	const notExpanding = () =>
 		drafts.filter((d) => classifyAction(d.action) !== 'expanding');
+	const refusedNotExpanding = () => ctx.explicitNotExpanding ?? notExpanding();
 	if (ageHeld(core)) {
-		return refuseForAge(core, drafts, ctx);
+		return refuseForAge(core, drafts, { ...ctx, observed });
 	}
 	if (ctx.scope === 'known-person' && core.identityToken === null) {
-		return submitWithoutAccount(core, drafts, ctx);
+		return submitWithoutAccount(core, drafts, { ...ctx, observed });
 	}
 	const viewed = viewAtPress(core);
-	const sameView = () => stillViewed(core, viewed);
 	const remaining = drafts.filter(
 		(d) => classifyAction(d.action) === 'expanding'
 	);
@@ -4293,63 +5635,32 @@ const submit = async function submit(
 	const pressedIn = captureOf(core, ctx.actor, ctx.scope, ctx.env);
 	const stale = staleCheck(core, remaining, pressedIn, ctx);
 	const waits =
-		expanding &&
-		(contextExpired(core) ||
-			(core.transport !== null && openActs(core).length > 0));
+		expanding && core.transport !== null && openActs(core).length > 0;
 	const expired = () =>
 		(ctx.expiresAt !== undefined && core.clock.nowMs() > ctx.expiresAt) ||
 		ctx.stepOnePending?.() === false;
-	const refused = (): PressFailure | null => {
-		if (stale()) {
-			return 'stale-view';
-		}
-		return expired() ? 'step-expired' : null;
-	};
-	if (!waits) {
-		const refusal = expanding ? refused() : null;
-		if (refusal !== null) {
-			await enqueue(core, notExpanding(), ctx);
-			return { ok: false, reason: refusal };
-		}
-		return { acts: await enqueue(core, drafts, ctx), ok: true };
+	const preRefusal = submitRefusal(expanding, stale, expired);
+	if (!waits || preRefusal !== null) {
+		return submitImmediate(
+			core,
+			drafts,
+			preRefusal === null ? notExpanding() : refusedNotExpanding(),
+			ctx,
+			observed,
+			preRefusal
+		);
 	}
-	// The restrictive part goes now, under the view, context and account pressed (§3.4 rule 2); only the expansion waits.
-	const early = await enqueue(core, notExpanding(), ctx);
-	// The expansion keeps the revision it was chosen at, so the server sees what was recorded since (§3.4 rule 1).
-	const last = early.at(-1);
-	const expected =
-		last === undefined
-			? (ctx.expectedRevision ?? pressedIn?.expected)
-			: `pending:${last.requestId}`;
-	const failed = await waitToExpand(core, viewed);
-	if (failed !== null) {
-		return { ok: false, reason: failed };
-	}
-	if (ageHeld(core)) {
-		// setAge() while this press waited: nothing expanding is built under the old age's view.
-		return refuseForAge(core, remaining, ctx);
-	}
-	if (!sameView() || stale()) {
-		// A refresh, another language or account, or a restriction recorded while this press waited.
-		return { ok: false, reason: 'stale-view' };
-	}
-	if (contextExpired(core)) {
-		// The token ran out while the flush ran, and the flush brought no new one.
-		return { ok: false, reason: 'context-expired' };
-	}
-	if (expired()) {
-		return { ok: false, reason: 'step-expired' };
-	}
-	return {
-		acts: [
-			...early,
-			...(await enqueue(core, remaining, {
-				...ctx,
-				expectedRevision: expected,
-			})),
-		],
-		ok: true,
-	};
+	return submitAfterFlush(
+		core,
+		drafts,
+		remaining,
+		ctx,
+		observed,
+		viewed,
+		pressedIn,
+		stale,
+		expired
+	);
 };
 
 /**
@@ -4359,7 +5670,7 @@ const submit = async function submit(
  */
 const refuseForAge = async function refuseForAge(
 	core: Core,
-	drafts: readonly ActDraft[],
+	drafts: readonly SubmittedDraft[],
 	ctx: Omit<BuildContext, 'gpc'>
 ): Promise<PressResult> {
 	const restrictive = drafts.filter(
@@ -4372,25 +5683,110 @@ const refuseForAge = async function refuseForAge(
 				? ('device' as const)
 				: ctx.scope,
 	};
-	const acts = await enqueue(core, restrictive, scoped);
-	return restrictive.length === drafts.length
-		? { acts, ok: true }
-		: { ok: false, reason: 'policy-pending' };
+	if (restrictive.length === drafts.length) {
+		return { acts: await enqueue(core, restrictive, scoped), ok: true };
+	}
+	const explicit = (ctx.explicitNotExpanding ?? restrictive).filter(
+		(d) => classifyAction(d.action) === 'restrictive'
+	);
+	await enqueue(core, explicit, scoped);
+	return { ok: false, reason: 'policy-pending' };
+};
+
+const actDurableLocally = (core: Core, act: QueuedAct): boolean =>
+	core.store !== null &&
+	!core.outbox.detached &&
+	!core.outbox
+		.unsaved()
+		.some((u) => u.command.idempotencyKey === act.command.idempotencyKey);
+
+const actSurvived = (core: Core, act: QueuedAct): boolean =>
+	actDurableLocally(core, act) || core.resulting.has(act.command.requestId);
+
+const notifyRevocationIfDurable = function notifyRevocationIfDurable(
+	core: Core,
+	restrictiveBuilt: readonly QueuedAct[]
+): void {
+	const flushing =
+		core.transport !== null && core.options.autoFlush !== false
+			? core.flushing
+			: null;
+	if (restrictiveBuilt.every((act) => actDurableLocally(core, act))) {
+		core.options.onRevocation?.(flushing);
+		return;
+	}
+	if (flushing === null) {
+		diagnostic(core, 'revocation-not-durable', {
+			idempotencyKeys: restrictiveBuilt.map(
+				(act) => act.command.idempotencyKey
+			),
+		});
+		return;
+	}
+	// Storage did not keep the refusal; reload only if the server accepts it.
+	void (async () => {
+		try {
+			await flushing;
+		} catch {
+			// Flush failures leave the refusal unconfirmed below.
+		}
+		if (core.disposed) {
+			return;
+		}
+		if (restrictiveBuilt.every((act) => actSurvived(core, act))) {
+			core.options.onRevocation?.(null);
+			return;
+		}
+		const alreadyRejected = restrictiveBuilt.some(
+			(act) =>
+				core.outbox
+					.all()
+					.find((a) => a.command.idempotencyKey === act.command.idempotencyKey)
+					?.status === 'rejected'
+		);
+		if (!alreadyRejected) {
+			diagnostic(core, 'revocation-not-durable', {
+				idempotencyKeys: restrictiveBuilt.map(
+					(act) => act.command.idempotencyKey
+				),
+			});
+		}
+	})();
 };
 
 const enqueue = async function enqueue(
 	core: Core,
-	drafts: readonly ActDraft[],
+	drafts: readonly SubmittedDraft[],
 	ctx: Omit<BuildContext, 'gpc'>
 ): Promise<PressedAct[]> {
 	if (drafts.length === 0) {
 		return [];
 	}
+	const hasRestrictive = drafts.some(
+		(draft) => classifyAction(draft.action) === 'restrictive'
+	);
 	queueSignals(core);
+	const openBefore = hasRestrictive
+		? new Set(
+				[...core.gates.entries()]
+					.filter(
+						([key, entry]) => key !== 'purpose:necessary' && entry.open === true
+					)
+					.map(([key]) => key)
+			)
+		: null;
 	const gpc = (core.options.readGpc ?? readGpc)();
 	// Another age's envelope is not offered (§3.3): an act may name it, but nothing in it was delivered.
 	if (ctx.env && !ageHeld(core)) {
 		noteDelivered(core, ctx.env, ctx.pressed, ctx.surface);
+		for (const draft of drafts) {
+			if (draft.action === 'object' || draft.action === 'lift') {
+				const control = findControl(ctx.env, draft.control);
+				if (control?.kind === 'objection-switch' && control !== ctx.pressed) {
+					noteDelivered(core, ctx.env, control, ctx.surface);
+				}
+			}
+		}
 	}
 	const built: QueuedAct[] = [];
 	const appends: Promise<void>[] = [];
@@ -4403,20 +5799,36 @@ const enqueue = async function enqueue(
 		built.push(act);
 	}
 	recompute(core);
+	const revoked =
+		openBefore !== null &&
+		[...openBefore].some((key) => core.gates.get(key)?.open !== true);
 	const hosted = core.transport !== null;
-	const pressed = built.map((act) => ({
-		action: act.command.action,
-		effective: hosted
-			? ('pending' as const)
-			: (core.localEffective.get(act.command.idempotencyKey) ?? false),
-		requestId: act.command.requestId,
-	}));
+	const pressed = built.map((act) => {
+		const locallyEffective =
+			core.localEffective.get(act.command.idempotencyKey) ?? false;
+		const localReason = locallyEffective
+			? undefined
+			: core.localReasons.get(act.command.idempotencyKey);
+		const entry: PressedAct = {
+			action: act.command.action,
+			effective: hosted ? ('pending' as const) : locallyEffective,
+			requestId: act.command.requestId,
+		};
+		if (localReason !== undefined) {
+			entry.localReason = localReason;
+		}
+		return entry;
+	});
 	// The press resolves once its acts are queued in storage (or kept in memory if it is full).
 	await whileWaiting(core, async () => {
 		await Promise.all(appends);
 		await core.outbox.idle();
 	});
 	autoFlush(core);
+	const restrictiveBuilt = built.filter(isRestrictive);
+	if (revoked && !core.disposed && restrictiveBuilt.length > 0) {
+		notifyRevocationIfDurable(core, restrictiveBuilt);
+	}
 	return pressed;
 };
 
@@ -4635,20 +6047,37 @@ const batchRequest = function batchRequest(
 	core: Core,
 	batch: readonly QueuedAct[],
 	first: QueuedAct
-): { request: V2CommandBatch; bodyHash: string | undefined } {
+): { request: V3CommandBatch; bodyHash: string | undefined } {
 	const bodyHash = batch
 		.map((a) => a.envelopeHash)
 		.find((h): h is string => h !== null && needsBody(core, h));
-	const request: V2CommandBatch = {
+	const request: V3CommandBatch = {
 		commands: batch.map((a) => a.command),
-		contextToken: first.contextToken,
 		observedSignals: [...first.observedSignals],
 		property: first.property,
 		sdk: sdkName(core),
+		shown: {
+			age: first.shown.age,
+			artifact: first.shown.artifact,
+			language: first.shown.language,
+			pending: [...first.observed.pending],
+			policy: first.shown.policy,
+			revisions: {
+				device: first.observed.revisions.device,
+				'known-person': first.observed.revisions['known-person'],
+			},
+			territory: first.shown.territory,
+		},
 		subjectId: first.subjectId,
 	};
 	if (core.identityToken && sendAs(core, first) !== null) {
 		request.identityToken = core.identityToken;
+	}
+	if (first.experiment !== undefined) {
+		request.experiment = {
+			arm: first.experiment.arm,
+			id: first.experiment.id,
+		};
 	}
 	if (bodyHash !== undefined) {
 		request.envelopeBody = bodyOf(core, bodyHash);
@@ -4678,7 +6107,7 @@ const rejectAct = function rejectAct(
 const bodyRetryHashes = function bodyRetryHashes(
 	core: Core,
 	batch: readonly QueuedAct[],
-	response: V2CommandsResponse,
+	response: V3CommandsResponse,
 	bodyRetries: Map<string, number>
 ): Set<string> {
 	const hashes = new Set<string>();
@@ -4724,6 +6153,7 @@ const rememberStepOne = function rememberStepOne(
 		actor: command.actor.type,
 		at: act.createdAt,
 		authority: authorityFor(core, command.actor, command.scope),
+		observed: act.observed,
 		requestId: command.requestId,
 		scope: command.scope,
 	};
@@ -4734,7 +6164,7 @@ const rememberStepOne = function rememberStepOne(
 };
 
 /** A decision's identity: operation, and activity with its purpose for a separate one (D23). */
-const decisionIds = (command: V2WireCommand): string[] =>
+const decisionIds = (command: V3WireCommand): string[] =>
 	command.decisions && command.decisions.length > 0
 		? command.decisions.map(
 				(d) =>
@@ -4746,7 +6176,7 @@ const decisionIds = (command: V2WireCommand): string[] =>
 
 /** What a refused restrictive act restricts, one key per restriction. */
 const restrictionKeys = function restrictionKeys(
-	command: V2WireCommand
+	command: V3WireCommand
 ): string[] {
 	switch (command.action) {
 		case 'refuse':
@@ -4769,7 +6199,7 @@ const restrictionKeys = function restrictionKeys(
  * objection of that target, and a right only by an opt-out, limit, signal
  * or completed lift of that right (step 1 of a two-step lift lifts nothing).
  */
-const answeredKeys = function answeredKeys(command: V2WireCommand): string[] {
+const answeredKeys = function answeredKeys(command: V3WireCommand): string[] {
 	switch (command.action) {
 		case 'grant':
 		case 'refuse':
@@ -4943,7 +6373,7 @@ const dropSupersededRejections = function dropSupersededRejections(
 /** A batch on the wire, with what storage held when it went out. */
 interface InFlight {
 	batch: QueuedAct[];
-	request: V2CommandBatch;
+	request: V3CommandBatch;
 	bodyHash: string | undefined;
 	identity: string | null;
 	clearGen: number;
@@ -4971,7 +6401,7 @@ const clearedSince = (core: Core, sent: InFlight): boolean =>
 
 /** What starting a batch's request came to. */
 type Posted =
-	| { kind: 'sent'; response: Promise<V2CommandsResponse> }
+	| { kind: 'sent'; response: Promise<V3CommandsResponse> }
 	/** A clear ran first: nothing was sent. */
 	| { kind: 'dropped' }
 	/** The lease is no longer this tab's: nothing was sent. */
@@ -4986,7 +6416,7 @@ const storeGen = function storeGen(
 	core: Core,
 	tx: OutboxTx,
 	batch: readonly QueuedAct[],
-	response: V2CommandsResponse,
+	response: V3CommandsResponse,
 	gen: number
 ): void {
 	tx.setGen(ownStream(core), gen);
@@ -4998,7 +6428,7 @@ const storeGen = function storeGen(
 /** Whether a response acknowledged a known-person act of the batch. */
 const settlesPerson = (
 	batch: readonly QueuedAct[],
-	response: V2CommandsResponse
+	response: V3CommandsResponse
 ): boolean =>
 	response.results.some(
 		(r) =>
@@ -5009,27 +6439,6 @@ const settlesPerson = (
 					a.command.scope === 'known-person'
 			)
 	);
-
-/**
- * A command response's token has the resolution claims of the token the
- * batch was sent with (api.md §4.5): it becomes the context only when that
- * one was minted for the view's resolution, and only if it is newer.
- */
-const adoptContext = function adoptContext(
-	core: Core,
-	sentWith: string | null,
-	context: V2CommandsResponse['context']
-): void {
-	if (
-		sentWith !== null &&
-		core.resolutionTokens.has(sentWith) &&
-		(core.context === null ||
-			compareInstants(context.issuedAt, core.context.issuedAt) >= 0)
-	) {
-		core.context = context;
-		core.resolutionTokens.add(context.token);
-	}
-};
 
 /**
  * Settles a batch from its response, inside a transaction. Nothing is
@@ -5057,14 +6466,45 @@ const adoptContext = function adoptContext(
  * rule 8).
  * Returns whether it settled.
  */
+const countStaleRefusals = function countStaleRefusals(
+	batch: readonly QueuedAct[],
+	response: V3CommandsResponse
+): {
+	readonly staleRefused: number;
+	readonly staleRefusedNonRestrictive: number;
+} {
+	let staleRefused = 0;
+	let staleRefusedNonRestrictive = 0;
+	for (const result of response.results) {
+		if (result.status !== 'refused' || result.code !== 'stale-view') {
+			continue;
+		}
+		const act = batch.find(
+			(a) => a.command.idempotencyKey === result.idempotencyKey
+		);
+		if (act === undefined) {
+			continue;
+		}
+		staleRefused += 1;
+		if (!isRestrictive(act)) {
+			staleRefusedNonRestrictive += 1;
+		}
+	}
+	return { staleRefused, staleRefusedNonRestrictive };
+};
+
 const settleBatch = function settleBatch(
 	core: Core,
 	tx: OutboxTx,
 	fence: Fence,
 	sent: InFlight,
-	response: V2CommandsResponse,
+	response: V3CommandsResponse,
 	bodyRetries: Map<string, number>
-): boolean {
+): {
+	readonly settled: boolean;
+	readonly staleRefused: number;
+	readonly staleRefusedNonRestrictive: number;
+} {
 	const stored = readRecord(core);
 	syncStored(core, tx.clearGen, stored);
 	if (
@@ -5073,7 +6513,11 @@ const settleBatch = function settleBatch(
 		clearedSince(core, sent)
 	) {
 		diagnostic(core, 'response-dropped');
-		return false;
+		return {
+			settled: false,
+			staleRefused: 0,
+			staleRefusedNonRestrictive: 0,
+		};
 	}
 	const { batch } = sent;
 	if (sent.bodyHash !== undefined) {
@@ -5083,6 +6527,10 @@ const settleBatch = function settleBatch(
 	for (const hash of retryHashes) {
 		core.sentBodies.delete(hash);
 	}
+	const { staleRefused, staleRefusedNonRestrictive } = countStaleRefusals(
+		batch,
+		response
+	);
 	const current = currentGen(core, tx, stored);
 	const { detached } = core.outbox;
 	// An answer only this tab holds takes no generation of its own: one above storage's would hide the next
@@ -5104,7 +6552,6 @@ const settleBatch = function settleBatch(
 		}
 	}
 	settleResults(core, tx, batch, response, retryHashes, { alone, fresh, gen });
-	adoptContext(core, sent.request.contextToken, response.context);
 	if (fresh) {
 		if (shared) {
 			shareCommit(core, tx, current, sent.base);
@@ -5139,7 +6586,7 @@ const settleBatch = function settleBatch(
 		core,
 		batch.map((a) => a.envelopeHash)
 	);
-	return true;
+	return { settled: true, staleRefused, staleRefusedNonRestrictive };
 };
 
 /**
@@ -5151,7 +6598,7 @@ const settleResults = function settleResults(
 	core: Core,
 	tx: OutboxTx,
 	batch: readonly QueuedAct[],
-	response: V2CommandsResponse,
+	response: V3CommandsResponse,
 	retryHashes: ReadonlySet<string>,
 	settlement: { alone: boolean; fresh: boolean; gen: number }
 ): void {
@@ -5294,7 +6741,7 @@ const settleResult = function settleResult(
 	core: Core,
 	tx: OutboxTx,
 	batch: readonly QueuedAct[],
-	result: V2CommandsResponse['results'][number],
+	result: V3CommandsResponse['results'][number],
 	retryHashes: ReadonlySet<string>,
 	gen: number
 ): void {
@@ -5399,7 +6846,10 @@ const takeBatch = function takeBatch(
 		if (first === undefined) {
 			return null;
 		}
-		if (requestBytes(core, batch) > V2_BATCH_MAX_BYTES) {
+		if (
+			first.observed.pending.length > V3_SHOWN_MAX_PENDING ||
+			requestBytes(core, batch) > V3_BATCH_MAX_BYTES
+		) {
 			rejectAct(core, tx, first, 'too_large');
 			releaseBodies(core, [first.envelopeHash]);
 			continue;
@@ -5428,6 +6878,63 @@ const takeBatch = function takeBatch(
 };
 
 /**
+ * When a kept late save answers with `currentArtifact` different from the
+ * view's artifact, invalidates any cached manifest and refetches `/init` once
+ * per advertised digest while keeping the saved state.
+ */
+const refreshMovedRelease = async function refreshMovedRelease(
+	core: Core,
+	currentArtifact: string | undefined,
+	refreshedArtifacts: Set<string>
+): Promise<void> {
+	if (
+		currentArtifact === undefined ||
+		core.disposed ||
+		core.view === null ||
+		currentArtifact === core.view.hashes.artifact ||
+		refreshedArtifacts.has(currentArtifact)
+	) {
+		return;
+	}
+	refreshedArtifacts.add(currentArtifact);
+	core.transport?.invalidate?.();
+	await refresh(core);
+};
+
+const refreshAfterBatch = async function refreshAfterBatch(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	response: V3CommandsResponse,
+	outcome: {
+		readonly staleRefused: number;
+		readonly staleRefusedNonRestrictive: number;
+	},
+	loop: SendErrorLoop,
+	refreshedArtifacts: Set<string>
+): Promise<void> {
+	if (outcome.staleRefusedNonRestrictive > 0) {
+		core.staleRejections += outcome.staleRefusedNonRestrictive;
+		if (!core.disposed) {
+			notify(core);
+		}
+	}
+	await refreshMovedRelease(core, response.currentArtifact, refreshedArtifacts);
+	if (
+		outcome.staleRefused > 0 &&
+		response.currentArtifact === undefined &&
+		loop.staleRetries < MAX_STALE_VIEW_RETRIES &&
+		!clearedSince(core, sent) &&
+		!core.disposed &&
+		fence.held()
+	) {
+		loop.staleRetries += 1;
+		core.transport?.invalidate?.();
+		await refresh(core);
+	}
+};
+
+/**
  * Sends this session's due batches one at a time, in queue order (FIFO per
  * stream, §3.7 rule 2). Acts of another subject, property or mode wait for
  * that session: a batch never carries this session's identity token or
@@ -5441,12 +6948,21 @@ const sendAll = async function sendAll(
 	fence: Fence
 ): Promise<boolean> {
 	const { transport } = core;
-	if (transport === null) {
+	if (transport === null || core.policiesUnconfigured) {
 		return true;
 	}
 	const bodyRetries = new Map<string, number>();
+	const loop: SendErrorLoop = {
+		staleRetries: 0,
+		subjectRotations: 0,
+		tokenRefreshes: 0,
+	};
+	const refreshedArtifacts = new Set<string>();
 	let first = true;
 	for (;;) {
+		if (core.policiesUnconfigured) {
+			return true;
+		}
 		const reclaim = first;
 		first = false;
 		// oxlint-disable-next-line no-await-in-loop -- One batch in flight (§3.7 rule 2).
@@ -5483,30 +6999,37 @@ const sendAll = async function sendAll(
 			recompute(core, { persist: false });
 			continue;
 		}
-		let response: V2CommandsResponse;
+		let response: V3CommandsResponse;
 		try {
 			// oxlint-disable-next-line no-await-in-loop -- One batch in flight (§3.7 rule 2).
 			response = await posted.response;
 		} catch (error) {
-			// oxlint-disable-next-line no-await-in-loop -- The failure is stored before the next try.
-			const held = await transact(core, (tx) =>
-				failBatch(core, tx, fence, sent, error)
-			);
-			recompute(core, { persist: false });
-			if (!held || !rejectsWhole(error)) {
-				return held;
+			// oxlint-disable-next-line no-await-in-loop -- Each failure is stored and recovered before the next try.
+			const next = await handleSendError(core, fence, sent, error, loop);
+			if (next === 'continue') {
+				continue;
 			}
-			continue;
+			return next === 'done';
 		}
 		// oxlint-disable-next-line no-await-in-loop -- One batch in flight (§3.7 rule 2).
 		const outcome = await transact(core, (tx) => ({
 			held: fence.held(),
-			settled: settleBatch(core, tx, fence, sent, response, bodyRetries),
+			...settleBatch(core, tx, fence, sent, response, bodyRetries),
 		}));
 		recompute(core, { persist: false });
 		if (!outcome.settled) {
 			return outcome.held;
 		}
+		// oxlint-disable-next-line no-await-in-loop -- Wait for the moved release before sending any next batch.
+		await refreshAfterBatch(
+			core,
+			fence,
+			sent,
+			response,
+			outcome,
+			loop,
+			refreshedArtifacts
+		);
 	}
 };
 
@@ -5564,7 +7087,7 @@ const post = function post(
 		for (const act of sent.batch) {
 			core.requested.add(act.command.idempotencyKey);
 		}
-		let response: Promise<V2CommandsResponse>;
+		let response: Promise<V3CommandsResponse>;
 		try {
 			response = transport.commands(sent.request);
 		} catch (error) {
@@ -5752,10 +7275,940 @@ const recordAgain = function recordAgain(core: Core, tx: OutboxTx): boolean {
 };
 
 /** Statuses with which the server refuses a batch whole and would refuse it again unchanged (api.md §3.9, §4.8). */
-const TERMINAL_BATCH_STATUSES: ReadonlySet<number> = new Set([400, 413, 422]);
+const TERMINAL_BATCH_STATUSES: ReadonlySet<number> = new Set([
+	400, 401, 404, 409, 413, 422,
+]);
 
-const rejectsWhole = (error: unknown): error is V2RequestError =>
-	error instanceof V2RequestError && TERMINAL_BATCH_STATUSES.has(error.status);
+const MAX_STALE_VIEW_RETRIES = 2;
+
+const isIdentityTokenError = (error: unknown): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 401 &&
+	(error.code === 'identity_token_invalid' ||
+		error.code === 'identity_token_required' ||
+		error.code === null);
+
+const isStaleViewError = (error: unknown): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 422 &&
+	error.reason === 'stale-view';
+
+const isKnownPersonUnavailableError = (
+	error: unknown
+): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 422 &&
+	error.reason === 'known-person-not-available';
+
+const isPoliciesUnconfiguredError = (
+	error: unknown
+): error is ConsentRequestError =>
+	error instanceof ConsentRequestError && error.status === 404;
+
+const isSubjectConflictError = (error: unknown): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 409 &&
+	error.code === 'subject_conflict';
+
+const isIdentityConflictError = (
+	error: unknown
+): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 409 &&
+	error.code === 'identity_conflict';
+
+const isKeyConflictError = (error: unknown): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 409 &&
+	error.code === 'conflict';
+
+/** Errors on `/state` that may succeed on a retry (network, 5xx, 408, 429). */
+const isRetryableStateError = (error: unknown): boolean =>
+	!(error instanceof ConsentRequestError) ||
+	error.status >= 500 ||
+	error.status === 408 ||
+	error.status === 429;
+
+const rejectsWhole = (error: unknown): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	TERMINAL_BATCH_STATUSES.has(error.status);
+
+const markPoliciesUnconfigured = function markPoliciesUnconfigured(
+	core: Core,
+	route: 'init' | 'state' | 'commands',
+	error: ConsentRequestError
+): void {
+	const first = !core.policiesUnconfigured;
+	core.policiesUnconfigured = true;
+	core.status = 'failed';
+	if (first) {
+		diagnostic(core, 'policies-not-configured', {
+			code: error.code,
+			message:
+				'This project has no Inth policies enabled (HTTP 404); optional operations stay closed.',
+			route,
+			status: error.status,
+		});
+		warnInDevelopment(
+			'Inth: this project has no Inth policies enabled (HTTP 404); optional operations stay closed.'
+		);
+	}
+};
+
+const clearIdentityState = function clearIdentityState(core: Core): void {
+	core.stateSeq += 1;
+	core.identityToken = null;
+	core.account = null;
+	core.personState = null;
+	core.personGen = 0;
+	core.personAhead = false;
+	core.awaiting.delete('known-person');
+	for (const [key, memory] of core.lifts) {
+		if (memory.scope === 'known-person') {
+			core.lifts.delete(key);
+		}
+	}
+	refreshServer(core);
+};
+
+const tryRefreshIdentityToken = async function tryRefreshIdentityToken(
+	core: Core,
+	failedToken: string | null
+): Promise<string | null> {
+	const refreshToken = core.options.onIdentityTokenExpired;
+	if (
+		refreshToken === undefined ||
+		failedToken === null ||
+		core.disposed ||
+		core.identityToken !== failedToken
+	) {
+		return null;
+	}
+	let next: string | null | undefined;
+	try {
+		next = await refreshToken();
+	} catch (error) {
+		diagnostic(core, 'identity-token-refresh-failed', error);
+		return null;
+	}
+	if (
+		core.disposed ||
+		core.identityToken !== failedToken ||
+		typeof next !== 'string' ||
+		next.length === 0
+	) {
+		return null;
+	}
+	const nextAccount = accountOf(next);
+	if (nextAccount !== core.account && core.personState !== null) {
+		core.personState = {
+			...emptyV3State(),
+			revision: core.personState.revision,
+		};
+		refreshServer(core);
+	}
+	core.identityToken = next;
+	core.account = nextAccount;
+	return next;
+};
+
+const failIdentityToken = function failIdentityToken(
+	core: Core,
+	error: ConsentRequestError
+): void {
+	clearIdentityState(core);
+	diagnostic(core, 'identity-token-invalid', {
+		code: error.code,
+		status: error.status,
+	});
+	warnInDevelopment(
+		'Inth: identityToken was rejected by the backend (HTTP 401); dropped signed-in state and kept device scope.'
+	);
+};
+
+const markKnownPersonUnavailable = function markKnownPersonUnavailable(
+	core: Core,
+	error?: ConsentRequestError
+): void {
+	core.knownPersonUnavailable = true;
+	clearIdentityState(core);
+	diagnostic(
+		core,
+		'known-person-not-available',
+		error
+			? { code: error.code, reason: error.reason, status: error.status }
+			: undefined
+	);
+	warnInDevelopment(
+		'Inth: signed-in (known-person) consent is not available on this backend yet; only device-scope consent is supported.'
+	);
+};
+
+const reportSubjectConflict = function reportSubjectConflict(
+	core: Core,
+	previous: string,
+	next: string,
+	error: ConsentRequestError
+): void {
+	diagnostic(core, 'subject-conflict', {
+		code: error.code,
+		previousSubjectId: previous,
+		status: error.status,
+		subjectId: next,
+	});
+	warnInDevelopment(
+		`Inth: subject ID ${previous} can no longer record consent; minted new subject ID ${next}.`
+	);
+};
+
+const applyRotatedSubject = function applyRotatedSubject(
+	core: Core,
+	previous: string,
+	next: string,
+	error?: ConsentRequestError
+): void {
+	core.subjectId = next;
+	core.minted = false;
+	core.rotatedFrom = previous;
+	core.server = null;
+	core.deviceState = null;
+	core.personState = null;
+	core.stateConfirmed = true;
+	core.awaiting.delete('device');
+	core.awaiting.delete('known-person');
+	core.stateGen = 0;
+	core.personGen = 0;
+	core.localGen += 1;
+	core.localAhead = false;
+	core.personAhead = false;
+	core.aheadOf = null;
+	core.importRestrictions = [];
+	core.legacyDecisions = {};
+	core.deliveredNotices = {};
+	core.routes.clear();
+	core.lifts.clear();
+	core.cancelledLifts.clear();
+	core.receipts.clear();
+	core.actReceipts.clear();
+	core.resulting.clear();
+	core.events.clear();
+	core.retained.clear();
+	core.unconfirmed.clear();
+	core.unrecorded.clear();
+	core.superseded.clear();
+	core.answered.clear();
+	core.receiptKeys.clear();
+	core.record = emptyRecordV4();
+	core.record.subject = { subjectId: next };
+	const stored = readRecord(core);
+	if (stored === null || stored.subject?.subjectId === previous) {
+		removeKey(core, core.recordKey, true);
+		const v3Key = v3KeyOf(core);
+		if (v3Key !== null) {
+			removeKey(core, v3Key, true);
+		}
+	}
+	if (error !== undefined) {
+		reportSubjectConflict(core, previous, next, error);
+	}
+};
+
+/**
+ * Claims or adopts the replacement subject id for `deadSubject` across tabs.
+ * With Web Locks the shared outbox store lock serialises the claim; without
+ * Web Locks each tab writes its own outbox document, waits out a contention
+ * window, and merges claims with a deterministic winner.
+ */
+const settleReplacementClaim = async function settleReplacementClaim(
+	core: Core,
+	deadSubject: string,
+	claim: { claimed: boolean; to: string }
+): Promise<string> {
+	if (
+		core.outbox.layout !== 'tab' ||
+		!claim.claimed ||
+		core.store === null ||
+		core.outbox.detached
+	) {
+		return claim.to;
+	}
+	await wait(core, SENDER_CONTENTION_MS);
+	return transact(core, (tx) => {
+		syncStored(core, tx.clearGen, readRecord(core));
+		return tx.replacement(deadSubject) ?? claim.to;
+	});
+};
+
+const rotateDeadSubject = async function rotateDeadSubject(
+	core: Core,
+	deadSubject: string,
+	expectedClearGen: number,
+	error: ConsentRequestError
+): Promise<string | null> {
+	if (core.store === null || core.outbox.detached) {
+		if (core.clearGen !== expectedClearGen || core.subjectId !== deadSubject) {
+			return null;
+		}
+		const next = core.uuid();
+		applyRotatedSubject(core, deadSubject, next, error);
+		return next;
+	}
+	const claim = await transact(core, (tx) => {
+		syncStored(core, tx.clearGen, readRecord(core));
+		if (core.clearGen !== expectedClearGen) {
+			return null;
+		}
+		const existing = tx.replacement(deadSubject);
+		if (existing !== undefined) {
+			return { claimed: false, to: existing };
+		}
+		if (core.subjectId !== deadSubject) {
+			return null;
+		}
+		return tx.claimReplacement(deadSubject, core.uuid());
+	});
+	if (claim === null) {
+		return null;
+	}
+	const winner = await settleReplacementClaim(core, deadSubject, claim);
+	if (core.clearGen !== expectedClearGen) {
+		return null;
+	}
+	if (core.subjectId === winner) {
+		reportSubjectConflict(core, deadSubject, winner, error);
+	} else {
+		applyRotatedSubject(core, deadSubject, winner, error);
+	}
+	return winner;
+};
+
+const captureBodies = function captureBodies(
+	core: Core,
+	acts: readonly QueuedAct[]
+): Map<string, Envelope> {
+	const captured = new Map<string, Envelope>();
+	for (const act of acts) {
+		if (act.envelopeHash !== null && !captured.has(act.envelopeHash)) {
+			const body = bodyOf(core, act.envelopeHash);
+			if (body !== undefined) {
+				captured.set(act.envelopeHash, body);
+			}
+		}
+	}
+	return captured;
+};
+
+/**
+ * Rebuilds one restrictive act keeping what was shown (shown coordinates,
+ * wording, control, envelope hash, view revision, occurredAt, source,
+ * observedSignals, experiment) and rebuilding only who and where in the
+ * sequence (scope, actor, expectedRevision, observed, keys, digest, subject).
+ */
+const rebuildRestrictiveAct = function rebuildRestrictiveAct(
+	core: Core,
+	act: QueuedAct,
+	revisions: Readonly<Record<Scope, string>>,
+	options: { freshSubject?: boolean; scope?: Scope }
+): QueuedAct {
+	const scope = options.scope ?? act.command.scope;
+	let actor: ActorInfo = act.command.actor;
+	if (scope === 'device' && actor.authorization?.kind === 'account') {
+		const { authorization: _, ...rest } = actor;
+		actor = rest;
+	}
+	const requestId = core.uuid();
+	const idempotencyKey = core.uuid();
+	const expectedRevision = options.freshSubject
+		? 'root'
+		: (core.server?.revision ?? 'root');
+	const observed: Observed = {
+		pending: [],
+		revisions: { ...revisions },
+	};
+	const command: V3WireCommand = {
+		...act.command,
+		actor,
+		expectedRevision,
+		idempotencyKey,
+		requestId,
+		scope,
+	};
+	if (act.command.wording !== undefined) {
+		command.wording = structuredClone(act.command.wording);
+	}
+	if (act.command.adapters !== undefined) {
+		command.adapters = act.command.adapters.map((record) => ({ ...record }));
+	}
+	const rebuilt: QueuedAct = {
+		account: core.account,
+		attempts: 0,
+		clearGen: core.clearGen,
+		command,
+		createdAt: core.clock.nowMs(),
+		digest: digest('command', command),
+		envelopeHash: act.envelopeHash,
+		nextAt: 0,
+		observed,
+		observedSignals: [...act.observedSignals],
+		property: core.property,
+		shown: { ...act.shown },
+		status: 'queued',
+		subjectId: core.subjectId,
+		v: 2,
+	};
+	if (act.experiment !== undefined) {
+		rebuilt.experiment = { ...act.experiment };
+	}
+	if (act.noticeId !== undefined) {
+		rebuilt.noticeId = act.noticeId;
+	}
+	if (core.transport === null) {
+		rebuilt.localOnly = true;
+	}
+	return rebuilt;
+};
+
+/**
+ * Rebuilds restrictive acts inside an existing outbox transaction so their
+ * queueing commits atomically with the rejection of the original acts.
+ */
+const rebuildRestrictiveActsTx = function rebuildRestrictiveActsTx(
+	core: Core,
+	tx: OutboxTx,
+	acts: readonly QueuedAct[],
+	options: {
+		bodies?: ReadonlyMap<string, Envelope>;
+		freshSubject?: boolean;
+		scope?: Scope;
+	} = {}
+): boolean {
+	if (acts.length === 0) {
+		return false;
+	}
+	const revisions = options.freshSubject
+		? { device: 'root', 'known-person': 'root' }
+		: confirmedRevisions(core);
+	for (const act of acts) {
+		const rebuilt = rebuildRestrictiveAct(core, act, revisions, options);
+		const body =
+			rebuilt.envelopeHash === null
+				? undefined
+				: options.bodies?.get(rebuilt.envelopeHash);
+		if (rebuilt.envelopeHash !== null && body !== undefined) {
+			core.bodies.set(rebuilt.envelopeHash, body);
+		}
+		tx.append(rebuilt, () => {
+			if (rebuilt.envelopeHash !== null && body !== undefined) {
+				core.bodies.set(rebuilt.envelopeHash, body);
+			}
+			persistBodies(core, [rebuilt.envelopeHash]);
+		});
+	}
+	return true;
+};
+
+/**
+ * Rebuilds restrictive acts from a rejected batch for the target scope or
+ * freshly minted subject while preserving each act's original shown view and
+ * wording, and appends them to the outbox with fresh keys.
+ */
+const rebuildRestrictiveActs = async function rebuildRestrictiveActs(
+	core: Core,
+	acts: readonly QueuedAct[],
+	options: {
+		bodies?: ReadonlyMap<string, Envelope>;
+		freshSubject?: boolean;
+		scope?: Scope;
+	} = {}
+): Promise<void> {
+	if (acts.length === 0) {
+		return;
+	}
+	const appends: Promise<void>[] = [];
+	const revisions = options.freshSubject
+		? { device: 'root', 'known-person': 'root' }
+		: confirmedRevisions(core);
+	for (const act of acts) {
+		const rebuilt = rebuildRestrictiveAct(core, act, revisions, options);
+		const body =
+			rebuilt.envelopeHash === null
+				? undefined
+				: options.bodies?.get(rebuilt.envelopeHash);
+		if (rebuilt.envelopeHash !== null && body !== undefined) {
+			core.bodies.set(rebuilt.envelopeHash, body);
+		}
+		appends.push(
+			core.outbox.append(rebuilt, () => {
+				if (rebuilt.envelopeHash !== null && body !== undefined) {
+					core.bodies.set(rebuilt.envelopeHash, body);
+				}
+				persistBodies(core, [rebuilt.envelopeHash]);
+			})
+		);
+	}
+	recompute(core);
+	await Promise.all(appends);
+	await core.outbox.idle();
+};
+
+const settleFailedBatchTx = function settleFailedBatchTx(
+	core: Core,
+	tx: OutboxTx,
+	sent: InFlight
+): void {
+	const waiting = sent.batch
+		.filter((a) => inStorage(tx, a))
+		.map((a) => tx.find(a.command.idempotencyKey))
+		.filter((a): a is QueuedAct => a !== undefined);
+	tx.afterAbort(() => unrecord(core, waiting, true));
+	for (const act of sent.batch) {
+		releaseAfter(core, tx, act.command.idempotencyKey, { wrote: true });
+	}
+};
+
+const rejectWholeWithoutSplit = function rejectWholeWithoutSplit(
+	core: Core,
+	tx: OutboxTx,
+	sent: InFlight,
+	code: string
+): void {
+	for (const act of sent.batch) {
+		const key = act.command.idempotencyKey;
+		rejectAct(core, tx, act, code);
+		core.alone.delete(key);
+	}
+	releaseBodies(
+		core,
+		sent.batch.map((a) => a.envelopeHash)
+	);
+};
+
+interface SendErrorLoop {
+	staleRetries: number;
+	subjectRotations: number;
+	tokenRefreshes: number;
+}
+
+const handleStaleViewBatch = async function handleStaleViewBatch(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	error: ConsentRequestError,
+	loop: SendErrorLoop
+): Promise<'continue' | 'done' | 'lost'> {
+	let staleShown: QueuedActView | null = null;
+	let rejectedNonRestrictive = 0;
+	const held = await transact(core, (tx) => {
+		staleShown = null;
+		rejectedNonRestrictive = 0;
+		syncStored(core, tx.clearGen, readRecord(core));
+		const stillHeld = fence.held();
+		if (stillHeld && !clearedSince(core, sent)) {
+			diagnostic(core, 'batch-stale-view', {
+				code: error.code,
+				idempotencyKeys: sent.batch.map((a) => a.command.idempotencyKey),
+				reason: error.reason,
+				status: error.status,
+			});
+			for (const act of sent.batch) {
+				const key = act.command.idempotencyKey;
+				rejectAct(core, tx, act, 'stale-view');
+				core.alone.delete(key);
+				if (!isRestrictive(act)) {
+					rejectedNonRestrictive += 1;
+				}
+			}
+			releaseBodies(
+				core,
+				sent.batch.map((a) => a.envelopeHash)
+			);
+			settleFailedBatchTx(core, tx, sent);
+			staleShown = sent.batch[0]?.shown ?? null;
+		}
+		return stillHeld;
+	});
+	recompute(core, { persist: false });
+	if (!held) {
+		return 'lost';
+	}
+	if (staleShown === null || core.disposed) {
+		if (rejectedNonRestrictive > 0) {
+			core.staleRejections += rejectedNonRestrictive;
+			if (!core.disposed) {
+				notify(core);
+			}
+		}
+		return 'done';
+	}
+	core.transport?.invalidate?.();
+	await refresh(core);
+	const refreshed =
+		core.view !== null &&
+		!core.policiesUnconfigured &&
+		(core.view.hashes.artifact !== (staleShown as QueuedActView).artifact ||
+			core.view.hashes.policy !== (staleShown as QueuedActView).policy);
+	let next: 'continue' | 'done' = 'done';
+	if (
+		refreshed &&
+		loop.staleRetries < MAX_STALE_VIEW_RETRIES &&
+		!clearedSince(core, sent) &&
+		!core.disposed &&
+		fence.held()
+	) {
+		loop.staleRetries += 1;
+		next = 'continue';
+	}
+	if (rejectedNonRestrictive > 0) {
+		core.staleRejections += rejectedNonRestrictive;
+		if (!core.disposed) {
+			notify(core);
+		}
+	}
+	return next;
+};
+
+const handleSubjectConflictBatch = async function handleSubjectConflictBatch(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	error: ConsentRequestError,
+	loop: SendErrorLoop
+): Promise<'continue' | 'done' | 'lost'> {
+	const deadSubject = sent.batch[0]?.subjectId ?? core.subjectId;
+	let restrictive: QueuedAct[] = [];
+	let restrictiveBodies = new Map<string, Envelope>();
+	let applied = false;
+	let claim: { claimed: boolean; to: string } | null = null;
+	const held = await transact(core, (tx) => {
+		syncStored(core, tx.clearGen, readRecord(core));
+		const stillHeld = fence.held();
+		if (stillHeld && !clearedSince(core, sent)) {
+			applied = true;
+			restrictive = sent.batch.filter(isRestrictive);
+			const batchKeys = new Set(
+				sent.batch.map((a) => a.command.idempotencyKey)
+			);
+			const extraBodies: (string | null)[] = [];
+			for (const act of tx.acts()) {
+				const key = act.command.idempotencyKey;
+				if (
+					batchKeys.has(key) ||
+					!isOpen(act) ||
+					!tx.claimable(act) ||
+					act.subjectId !== deadSubject ||
+					act.property !== core.property ||
+					(act.clearGen ?? 0) < core.clearGen ||
+					(act.localOnly === true) !== (core.transport === null)
+				) {
+					continue;
+				}
+				rejectAct(core, tx, act, 'subject_conflict');
+				core.alone.delete(key);
+				extraBodies.push(act.envelopeHash);
+				if (isRestrictive(act)) {
+					restrictive.push(act);
+				}
+			}
+			restrictiveBodies = captureBodies(core, restrictive);
+			rejectWholeWithoutSplit(core, tx, sent, 'subject_conflict');
+			if (extraBodies.length > 0) {
+				releaseBodies(core, extraBodies);
+			}
+			settleFailedBatchTx(core, tx, sent);
+			claim = tx.claimReplacement(deadSubject, core.uuid());
+		}
+		return stillHeld;
+	});
+	if (!held) {
+		return 'lost';
+	}
+	if (applied && claim !== null) {
+		const winner = await settleReplacementClaim(core, deadSubject, claim);
+		if (clearedSince(core, sent)) {
+			return 'done';
+		}
+		if (core.subjectId === winner) {
+			reportSubjectConflict(core, deadSubject, winner, error);
+		} else {
+			applyRotatedSubject(core, deadSubject, winner, error);
+		}
+		recompute(core);
+		if (
+			loop.subjectRotations < 1 &&
+			restrictive.length > 0 &&
+			!core.disposed &&
+			fence.held()
+		) {
+			loop.subjectRotations += 1;
+			await rebuildRestrictiveActs(core, restrictive, {
+				bodies: restrictiveBodies,
+				freshSubject: true,
+			});
+			return 'continue';
+		}
+	}
+	return 'done';
+};
+
+/**
+ * Rejects the account-scoped acts that cannot be sent once the account is
+ * unavailable, requeuing device-scope acts from `sent.batch` and appending
+ * device-scope replacements for restrictive known-person acts (both in
+ * `sent.batch` and queued behind it for `clearedAccount`) in the same outbox
+ * transaction so rejection and replacement commit together.
+ */
+const settleAccountUnavailableBatch = function settleAccountUnavailableBatch(
+	core: Core,
+	tx: OutboxTx,
+	sent: InFlight,
+	code: string,
+	sweepAccount: { active: boolean; account: string | null }
+): {
+	rebuilt: boolean;
+	requeued: boolean;
+} {
+	let requeued = false;
+	const restrictive: QueuedAct[] = [];
+	const batchKeys = new Set(sent.batch.map((a) => a.command.idempotencyKey));
+	const extraBodies: (string | null)[] = [];
+	for (const act of sent.batch) {
+		const key = act.command.idempotencyKey;
+		if (act.command.scope === 'device' && sent.identity !== null) {
+			tx.update(key, { status: 'queued' });
+			requeued = true;
+		} else {
+			rejectAct(core, tx, act, code);
+			core.alone.delete(key);
+			if (act.command.scope === 'known-person' && isRestrictive(act)) {
+				restrictive.push(act);
+			}
+		}
+	}
+	if (sweepAccount.active) {
+		for (const act of tx.acts()) {
+			const key = act.command.idempotencyKey;
+			if (
+				batchKeys.has(key) ||
+				!isOpen(act) ||
+				!tx.claimable(act) ||
+				act.command.scope !== 'known-person' ||
+				(act.account ?? null) !== sweepAccount.account ||
+				!belongs(core, act)
+			) {
+				continue;
+			}
+			rejectAct(core, tx, act, code);
+			core.alone.delete(key);
+			extraBodies.push(act.envelopeHash);
+			if (isRestrictive(act)) {
+				restrictive.push(act);
+			}
+		}
+	}
+	const bodies = captureBodies(core, restrictive);
+	const rebuilt =
+		restrictive.length > 0 && !core.disposed
+			? rebuildRestrictiveActsTx(core, tx, restrictive, {
+					bodies,
+					scope: 'device',
+				})
+			: false;
+	if (!requeued) {
+		releaseBodies(
+			core,
+			sent.batch.map((a) => a.envelopeHash)
+		);
+	}
+	if (extraBodies.length > 0) {
+		releaseBodies(core, extraBodies);
+	}
+	settleFailedBatchTx(core, tx, sent);
+	return { rebuilt, requeued };
+};
+
+const finishAccountUnavailableBatch = function finishAccountUnavailableBatch(
+	core: Core,
+	held: boolean,
+	outcome: {
+		rebuilt: boolean;
+		requeued: boolean;
+	}
+): 'continue' | 'done' | 'lost' {
+	if (!held) {
+		recompute(core, { persist: false });
+		return 'lost';
+	}
+	recompute(core, { persist: outcome.rebuilt });
+	return outcome.requeued || outcome.rebuilt ? 'continue' : 'done';
+};
+
+const handleKnownPersonBatch = async function handleKnownPersonBatch(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	error: ConsentRequestError
+): Promise<'continue' | 'done' | 'lost'> {
+	let outcome: {
+		rebuilt: boolean;
+		requeued: boolean;
+	} = {
+		rebuilt: false,
+		requeued: false,
+	};
+	const held = await transact(core, (tx) => {
+		outcome = { rebuilt: false, requeued: false };
+		syncStored(core, tx.clearGen, readRecord(core));
+		const stillHeld = fence.held();
+		if (stillHeld && !clearedSince(core, sent)) {
+			const clearedAccount = core.account;
+			markKnownPersonUnavailable(core, error);
+			outcome = settleAccountUnavailableBatch(
+				core,
+				tx,
+				sent,
+				'known-person-not-available',
+				{ account: clearedAccount, active: true }
+			);
+		}
+		return stillHeld;
+	});
+	return finishAccountUnavailableBatch(core, held, outcome);
+};
+
+const handleIdentityTokenBatch = async function handleIdentityTokenBatch(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	error: ConsentRequestError,
+	loop: SendErrorLoop
+): Promise<'continue' | 'done' | 'lost'> {
+	if (
+		sent.identity !== null &&
+		loop.tokenRefreshes < 1 &&
+		!clearedSince(core, sent) &&
+		!core.disposed &&
+		fence.held()
+	) {
+		const fresh = await tryRefreshIdentityToken(core, sent.identity);
+		if (fresh !== null && !core.disposed) {
+			loop.tokenRefreshes += 1;
+			const held = await transact(core, (tx) => {
+				syncStored(core, tx.clearGen, readRecord(core));
+				const stillHeld = fence.held();
+				if (stillHeld && !clearedSince(core, sent)) {
+					for (const act of sent.batch) {
+						tx.update(act.command.idempotencyKey, { status: 'queued' });
+					}
+					settleFailedBatchTx(core, tx, sent);
+				}
+				return stillHeld;
+			});
+			recompute(core, { persist: false });
+			return held ? 'continue' : 'lost';
+		}
+	}
+
+	let outcome: {
+		rebuilt: boolean;
+		requeued: boolean;
+	} = {
+		rebuilt: false,
+		requeued: false,
+	};
+	const held = await transact(core, (tx) => {
+		outcome = { rebuilt: false, requeued: false };
+		syncStored(core, tx.clearGen, readRecord(core));
+		const stillHeld = fence.held();
+		if (stillHeld && !clearedSince(core, sent)) {
+			const clearedIdentity =
+				sent.identity !== null && sent.identity === core.identityToken;
+			const clearedAccount = clearedIdentity ? core.account : null;
+			if (clearedIdentity) {
+				failIdentityToken(core, error);
+			}
+			outcome = settleAccountUnavailableBatch(
+				core,
+				tx,
+				sent,
+				error.code ?? 'identity_token_invalid',
+				{ account: clearedAccount, active: clearedIdentity }
+			);
+		}
+		return stillHeld;
+	});
+	return finishAccountUnavailableBatch(core, held, outcome);
+};
+
+const handleSendError = async function handleSendError(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	error: unknown,
+	loop: SendErrorLoop
+): Promise<'continue' | 'done' | 'lost'> {
+	if (isStaleViewError(error)) {
+		return handleStaleViewBatch(core, fence, sent, error, loop);
+	}
+	if (isIdentityTokenError(error)) {
+		return handleIdentityTokenBatch(core, fence, sent, error, loop);
+	}
+	if (isPoliciesUnconfiguredError(error)) {
+		const held = await transact(core, (tx) => {
+			syncStored(core, tx.clearGen, readRecord(core));
+			const stillHeld = fence.held();
+			if (stillHeld && !clearedSince(core, sent)) {
+				markPoliciesUnconfigured(core, 'commands', error);
+				rejectWholeWithoutSplit(core, tx, sent, error.code ?? 'not_found');
+				settleFailedBatchTx(core, tx, sent);
+			}
+			return stillHeld;
+		});
+		recompute(core);
+		return held ? 'done' : 'lost';
+	}
+	if (isKnownPersonUnavailableError(error)) {
+		return handleKnownPersonBatch(core, fence, sent, error);
+	}
+	if (isSubjectConflictError(error)) {
+		return handleSubjectConflictBatch(core, fence, sent, error, loop);
+	}
+	if (isIdentityConflictError(error)) {
+		const held = await transact(core, (tx) => {
+			syncStored(core, tx.clearGen, readRecord(core));
+			const stillHeld = fence.held();
+			if (stillHeld && !clearedSince(core, sent)) {
+				diagnostic(core, 'identity-conflict', {
+					code: error.code,
+					idempotencyKeys: sent.batch.map((a) => a.command.idempotencyKey),
+					status: error.status,
+				});
+				warnInDevelopment(
+					'Inth: this person was erased and can no longer record consent.'
+				);
+				rejectWholeWithoutSplit(core, tx, sent, 'identity_conflict');
+				settleFailedBatchTx(core, tx, sent);
+			}
+			return stillHeld;
+		});
+		recompute(core, { persist: false });
+		return held ? 'done' : 'lost';
+	}
+	const held = await transact(core, (tx) =>
+		failBatch(core, tx, fence, sent, error)
+	);
+	recompute(core, { persist: false });
+	if (held && isKeyConflictError(error) && sent.batch.length === 1) {
+		await fetchState(
+			core,
+			core.identityToken === null ? 'device' : 'known-person'
+		);
+		recompute(core);
+	}
+	if (!held) {
+		return 'lost';
+	}
+	return rejectsWhole(error) ? 'continue' : 'done';
+};
 
 /**
  * Inside a transaction: a batch the server refused whole is never sent
@@ -5768,18 +8221,28 @@ const rejectBatch = function rejectBatch(
 	core: Core,
 	tx: OutboxTx,
 	sent: InFlight,
-	error: V2RequestError
+	error: ConsentRequestError
 ): void {
-	const code = error.code ?? `http_${error.status}`;
-	diagnostic(core, 'batch-rejected', {
-		code,
+	const code = error.reason ?? error.code ?? `http_${error.status}`;
+	const detail: {
+		code: string;
+		idempotencyKeys: string[];
+		reason?: string;
+		status: number;
+	} = {
+		code: error.code ?? `http_${error.status}`,
 		idempotencyKeys: sent.batch.map((a) => a.command.idempotencyKey),
 		status: error.status,
-	});
+	};
+	if (error.reason !== null) {
+		detail.reason = error.reason;
+	}
+	diagnostic(core, 'batch-rejected', detail);
 	const body =
 		sent.bodyHash === undefined ? undefined : bodyOf(core, sent.bodyHash);
 	const oversized =
-		body !== undefined && jsonBytes(body) > V2_ENVELOPE_BODY_MAX_BYTES;
+		error.reason === 'envelope-body-too-large' ||
+		(body !== undefined && jsonBytes(body) > V3_ENVELOPE_BODY_MAX_BYTES);
 	for (const act of sent.batch) {
 		const key = act.command.idempotencyKey;
 		if (
@@ -5821,15 +8284,7 @@ const failBatch = function failBatch(
 		} else {
 			retryLater(core, tx, sent.batch, error);
 		}
-		// Each act keeps its backoff in this tab while storage does not take it (§3.7 rule 4).
-		const waiting = sent.batch
-			.filter((a) => inStorage(tx, a))
-			.map((a) => tx.find(a.command.idempotencyKey))
-			.filter((a): a is QueuedAct => a !== undefined);
-		tx.afterAbort(() => unrecord(core, waiting, true));
-		for (const act of sent.batch) {
-			releaseAfter(core, tx, act.command.idempotencyKey, { wrote: true });
-		}
+		settleFailedBatchTx(core, tx, sent);
 	}
 	return held;
 };
@@ -5852,6 +8307,10 @@ const retryLater = function retryLater(
 			tx.update(act.command.idempotencyKey, {
 				attempts,
 				status: 'undelivered',
+			});
+			diagnostic(core, 'act-undelivered', {
+				idempotencyKey: act.command.idempotencyKey,
+				reason: error instanceof Error ? error.message : String(error),
 			});
 			releaseBodies(core, [act.envelopeHash]);
 			continue;
@@ -5927,6 +8386,14 @@ const stepTwoRevision = async function stepTwoRevision(
 
 const liftKey = (right: string, scope: Scope): string => `${right}|${scope}`;
 
+/** {@link liftRefusalOf} with the signal this session reads. */
+const liftRefusalNow = (
+	core: Core,
+	policy: Pick<ResolvedPolicy, 'signals'>,
+	right: string
+): LiftRefusal | undefined =>
+	liftRefusalOf({ gpc: (core.options.readGpc ?? readGpc)(), policy }, right);
+
 /**
  * Step 1 of this right and scope: the session's memory, or a pending lift
  * the mirror holds (from the server or the outbox) after a reload.
@@ -5953,16 +8420,27 @@ const stepOneOf = function stepOneOf(
 			p.scope === scope &&
 			!core.cancelledLifts.has(p.requestId)
 	);
-	return pending === undefined
-		? undefined
-		: {
-				actor: pending.actor,
-				at: Date.parse(pending.at),
-				authority: pending.authority,
-				requestId: pending.requestId,
-				resultingRevision: core.resulting.get(pending.requestId),
-				scope,
-			};
+	if (pending === undefined) {
+		return undefined;
+	}
+	const queued = viewActs(core).find(
+		(a) =>
+			a.command.requestId === pending.requestId &&
+			a.command.action === 'lift' &&
+			a.command.step === 1
+	);
+	return {
+		actor: pending.actor,
+		at: Date.parse(pending.at),
+		authority: pending.authority,
+		observed: queued?.observed ?? {
+			pending: [...pending.observedPending],
+			revisions: confirmedRevisions(core),
+		},
+		requestId: pending.requestId,
+		resultingRevision: core.resulting.get(pending.requestId),
+		scope,
+	};
 };
 
 /** The authority an act of this actor carries, as the mirror reads it (`kind:ref`). */
@@ -6033,13 +8511,14 @@ const liftDrafts = async function liftDrafts(
 	control: Control,
 	right: string,
 	scope: Scope,
-	actor: ActorInfo
+	actor: ActorInfo,
+	observed: Observed
 ): Promise<{
 	drafts: ActDraft[];
 	requestId?: string;
 	step?: 1;
 	/** Records the step in the session's memory once it was submitted. */
-	commit?: () => LiftMemory;
+	commit?: (actualObserved?: Observed) => LiftMemory;
 }> {
 	const definition = core.view?.policy.rights.find((r) => r.id === right);
 	if (definition?.twoStepLift !== true) {
@@ -6048,11 +8527,12 @@ const liftDrafts = async function liftDrafts(
 	const requestId = core.uuid();
 	const now = core.clock.nowMs();
 	return {
-		commit: () => {
+		commit: (actualObserved) => {
 			const memory: LiftMemory = {
 				actor: actor.type,
 				at: now,
 				authority: authorityFor(core, actor, scope),
+				observed: actualObserved ?? observed,
 				requestId,
 				scope,
 			};
@@ -6063,6 +8543,24 @@ const liftDrafts = async function liftDrafts(
 		requestId,
 		step: 1,
 	};
+};
+
+/**
+ * The adapter records the session holds for `scope`, to carry on a lift.
+ * The engine drops a scope's records when its decisions change under a
+ * command that carries none. A lift expands what an opt-out held back and
+ * withdraws nothing, so the records the visitor confirmed go with it.
+ */
+const heldAdapterRecords = function heldAdapterRecords(
+	core: Core,
+	scope: Scope
+): V3AdapterRecord[] {
+	return Object.entries(core.mirror.adapters[scope]).map(([kind, record]) => ({
+		kind: kind as V3AdapterRecord['kind'],
+		nativeInput: record.nativeInput,
+		output: record.output,
+		version: record.version,
+	}));
 };
 
 const confirmationOf = (control: Control, memory: LiftMemory) => ({
@@ -6111,7 +8609,12 @@ const pressStep = function pressStep(p: PressContext): Promise<PressResult> {
 const pressSwitch = function pressSwitch(
 	p: PressContext
 ): Promise<PressResult> {
-	const value = p.options.value ?? p.control.value !== true;
+	const value =
+		p.options.value ??
+		!(
+			p.control.value === true ||
+			(p.control.value === 'unanswered' && p.control.preselected === true)
+		);
 	// A separate step for a guardian (or the person only) grants only in that actor's session.
 	const wrong =
 		p.control.kind === 'separate-switch' && value
@@ -6123,9 +8626,67 @@ const pressSwitch = function pressSwitch(
 	const draft = new Map([[p.control.id, value]]);
 	return submit(
 		p.core,
-		saveActs(p.policy, p.core.mirror, p.env, draft, p.control.id),
+		attachAdapters(
+			saveActs(p.policy, p.core.mirror, p.env, draft, p.control.id, false),
+			p.options.adapters
+		),
 		p.base
 	);
+};
+
+/**
+ * Chooses the scope for a right opt-out/limit/lift press:
+ * - explicit `known-person` facade stays `known-person`;
+ * - anonymous sessions and `device`-only rights stay `device`;
+ * - signed-in sessions exercise `both`/`known-person` rights at `known-person`
+ *   scope so opt-outs follow the account across domains;
+ * - signed-in lifts target `known-person` when exercised or pending there, and
+ *   fall back to `device` when only the device right/signal is active.
+ */
+const rightActionScope = function rightActionScope(
+	core: Core,
+	policy: ResolvedPolicy,
+	baseScope: Scope,
+	right: string,
+	lift: boolean
+): Scope {
+	if (baseScope === 'known-person') {
+		return 'known-person';
+	}
+	if (core.identityToken === null) {
+		return 'device';
+	}
+	const def = policy.rights.find((r) => r.id === right);
+	if (def === undefined || def.scope === 'device') {
+		return 'device';
+	}
+	if (lift) {
+		const hasKnownPerson =
+			core.mirror.rights.some(
+				(r) => r.right === right && r.scope === 'known-person'
+			) ||
+			core.mirror.pendingLifts.some(
+				(pl) => pl.right === right && pl.scope === 'known-person'
+			);
+		if (hasKnownPerson) {
+			return 'known-person';
+		}
+		const hasDevice =
+			core.mirror.rights.some(
+				(r) => r.right === right && r.scope === 'device'
+			) ||
+			core.mirror.signals.some(
+				(s) =>
+					s.right === right && s.scope === 'device' && s.liftedAt === undefined
+			) ||
+			core.mirror.pendingLifts.some(
+				(pl) => pl.right === right && pl.scope === 'device'
+			);
+		if (hasDevice) {
+			return 'device';
+		}
+	}
+	return 'known-person';
 };
 
 const pressRight = async function pressRight(
@@ -6135,16 +8696,49 @@ const pressRight = async function pressRight(
 	if (right === undefined) {
 		return { ok: false, reason: 'not-in-envelope' };
 	}
+	const targetScope = rightActionScope(
+		p.core,
+		p.policy,
+		p.base.scope,
+		right,
+		p.options.lift === true
+	);
+	const scopedBase =
+		targetScope === p.base.scope
+			? p.base
+			: {
+					...p.base,
+					scope: targetScope,
+					views: p.base.views?.map((entry) =>
+						entry.capture.authority === null &&
+						entry.capture.account !== null &&
+						entry.capture.account === p.core.account
+							? {
+									...entry,
+									capture: {
+										...entry.capture,
+										authority: authorityFor(p.core, p.actor, targetScope),
+									},
+								}
+							: entry
+					),
+				};
 	if (p.options.lift !== true) {
 		// A restrictive act on the right between the steps cancels step 1.
-		p.core.lifts.delete(liftKey(right, p.base.scope));
+		p.core.lifts.delete(liftKey(right, targetScope));
 		return submit(
 			p.core,
 			exerciseRightActs(p.policy, p.control, right),
-			p.base
+			scopedBase
 		);
 	}
-	const waiting = stepOneOf(p.core, right, p.base.scope);
+	const refused = liftRefusalNow(p.core, p.policy, right);
+	if (refused !== undefined) {
+		// Any step 1 of this right goes too: its step 2 would be refused.
+		p.core.lifts.delete(liftKey(right, targetScope));
+		return { ok: false, reason: refused };
+	}
+	const waiting = stepOneOf(p.core, right, targetScope);
 	if (
 		waiting !== undefined &&
 		p.core.clock.nowMs() - waiting.at <= TWO_STEP_WINDOW_MS
@@ -6157,26 +8751,41 @@ const pressRight = async function pressRight(
 		};
 	}
 	const viewed = viewAtPress(p.core);
+	const observed =
+		scopedBase.observed ??
+		p.core.envelopeObserved.get(p.env) ??
+		currentObserved(p.core);
 	const lift = await liftDrafts(
 		p.core,
 		p.control,
 		right,
-		p.base.scope,
-		p.actor
+		targetScope,
+		p.actor,
+		observed
 	);
 	joinSeenClears(p.core);
 	if (!stillViewed(p.core, viewed)) {
 		// A clear, refresh or account change while the lift was prepared.
 		return { ok: false, reason: 'stale-view' };
 	}
-	const result = await submit(p.core, lift.drafts, {
-		...p.base,
-		requestId: lift.requestId,
-	});
+	const result = await submit(
+		p.core,
+		attachAdapters(lift.drafts, heldAdapterRecords(p.core, targetScope)),
+		{
+			...scopedBase,
+			requestId: lift.requestId,
+		}
+	);
 	if (!result.ok || lift.commit === undefined) {
 		return result;
 	}
-	const memory = lift.commit();
+	const queuedStepOne = viewActs(p.core).find(
+		(a) =>
+			a.command.requestId === lift.requestId &&
+			a.command.action === 'lift' &&
+			a.command.step === 1
+	);
+	const memory = lift.commit(queuedStepOne?.observed);
 	recompute(p.core);
 	return {
 		...result,
@@ -6204,6 +8813,13 @@ const confirmLift = async function confirmLift(
 	if (pending === undefined || memory === undefined) {
 		return { ok: false, reason: 'step-expired' };
 	}
+	const refused =
+		core.view === null
+			? undefined
+			: liftRefusalNow(core, core.view.policy, pending.right);
+	if (refused !== undefined) {
+		return { ok: false, reason: refused };
+	}
 	if (
 		memory.actor !== actor.type ||
 		memory.authority !== authorityFor(core, actor, scope)
@@ -6225,19 +8841,27 @@ const confirmLift = async function confirmLift(
 		// Cancelled, replaced or overtaken while step 2 was prepared.
 		return { ok: false, reason: 'step-expired' };
 	}
-	const result = await submit(core, liftRightActs(control, pending.right, 2), {
-		actionAt: options.actionAt,
-		actor,
-		env,
-		expectedRevision,
-		expiresAt: memory.at + TWO_STEP_WINDOW_MS,
-		pressed: control,
-		requestId,
-		scope,
-		source: options.source ?? 'custom-ui',
-		stepOnePending: () =>
-			stepOneOf(core, pending.right, scope)?.requestId === requestId,
-	});
+	const result = await submit(
+		core,
+		attachAdapters(
+			liftRightActs(control, pending.right, 2),
+			heldAdapterRecords(core, scope)
+		),
+		{
+			actionAt: options.actionAt,
+			actor,
+			env,
+			expectedRevision,
+			expiresAt: memory.at + TWO_STEP_WINDOW_MS,
+			observed: memory.observed,
+			pressed: control,
+			requestId,
+			scope,
+			source: options.source ?? 'custom-ui',
+			stepOnePending: () =>
+				stepOneOf(core, pending.right, scope)?.requestId === requestId,
+		}
+	);
 	if (result.ok) {
 		core.lifts.delete(liftKey(pending.right, scope));
 		recompute(core);
@@ -6271,11 +8895,18 @@ const pressControl = function pressControl(
 	const { core, policy, env, control } = p;
 	switch (control.kind) {
 		case 'accept-all':
-			return submit(core, acceptAllActs(policy, control), p.base);
+			return submit(
+				core,
+				attachAdapters(acceptAllActs(policy, control), p.options.adapters),
+				p.base
+			);
 		case 'reject-all':
 			return submit(
 				core,
-				rejectAllActs(policy, core.mirror, env, control),
+				attachAdapters(
+					rejectAllActs(policy, core.mirror, env, control),
+					p.options.adapters
+				),
 				p.base
 			);
 		case 'objection-switch':
@@ -6309,7 +8940,7 @@ const pressControl = function pressControl(
 							{
 								action: 'acknowledge',
 								control: control.id,
-								target: `notice:${p.base.scope}` as V2CommandTarget,
+								target: `notice:${p.base.scope}` as V3CommandTarget,
 							},
 						],
 						{ ...p.base, notice: { ...control.notice } }
@@ -6333,14 +8964,24 @@ const press = function press(
 	options: PressOptions = {}
 ): Promise<PressResult> {
 	const policy = core.view?.policy;
-	const env = envelopeFor(core, scope);
-	if (policy === undefined || env === null) {
+	const current = envelopeFor(core, scope);
+	if (policy === undefined || current === null) {
 		return Promise.resolve({ ok: false, reason: 'policy-pending' });
 	}
 	const revision = core.server?.revision ?? 'root';
 	if (options.viewRevision !== undefined && options.viewRevision !== revision) {
 		return Promise.resolve({ ok: false, reason: 'stale-view' });
 	}
+	const { view } = options;
+	let capturedObserved: Observed | undefined;
+	if (view !== undefined) {
+		const resolved = observedOfCapture(core, view);
+		if (resolved === null) {
+			return Promise.resolve({ ok: false, reason: 'stale-view' });
+		}
+		capturedObserved = resolved;
+	}
+	const env = view?.envelope ?? current;
 	const control = findControl(env, controlId);
 	if (control === undefined) {
 		return Promise.resolve({ ok: false, reason: 'not-in-envelope' });
@@ -6352,17 +8993,18 @@ const press = function press(
 		actionAt: options.actionAt,
 		actor,
 		env,
+		expectedRevision: view?.expected,
+		observed: capturedObserved,
 		pressed: control,
 		scope,
 		source: options.source ?? 'custom-ui',
 	};
-	if (options.view !== undefined) {
+	if (view !== undefined) {
 		// Accept-all is checked for what the one the person saw grants.
-		const seen = findControl(options.view.envelope, control.id);
 		base.views = [
-			control.kind === 'accept-all' && seen !== undefined
-				? { capture: options.view, drafts: acceptAllActs(policy, seen) }
-				: { capture: options.view },
+			control.kind === 'accept-all'
+				? { capture: view, drafts: acceptAllActs(policy, control) }
+				: { capture: view },
 		];
 	}
 	return pressControl({ actor, base, control, core, env, options, policy });
@@ -6499,6 +9141,9 @@ const clearSession = async function clearSession(core: Core): Promise<void> {
 		throw new Error('epoch-failed');
 	}
 	const floor = Math.max(core.clearGen, core.outbox.clearGen());
+	if (core.epoch !== null && core.clearPendingSubject === null) {
+		core.clearPendingSubject = core.subjectId;
+	}
 	// Before any await, so an act pressed after `clear()` was called is not taken for an older one.
 	startCleared(core, floor + 1);
 	if (core.epoch !== null) {
@@ -6556,6 +9201,7 @@ const commitClear = async function commitClear(
 			throw new Error('epoch-failed');
 		}
 		core.epochFailures = 0;
+		core.clearPendingSubject = null;
 		from = target;
 		if (current()) {
 			// Acts built since this clear was asked for were built under it, whatever generation it took.
@@ -6640,7 +9286,13 @@ const withoutIndexedDB = function withoutIndexedDB(core: Core): void {
 		setTimer: null,
 		store: null,
 	});
-	core.clearGen = core.outbox.detach();
+	const restoredSubject = core.clearPendingSubject;
+	core.clearPendingSubject = null;
+	if (restoredSubject !== null) {
+		core.subjectId = restoredSubject;
+		core.minted = false;
+	}
+	core.clearGen = core.outbox.detach(restoredSubject ?? undefined);
 	core.clearHold?.release();
 	core.clearHold = null;
 	diagnostic(core, 'indexeddb-unavailable');
@@ -6670,28 +9322,267 @@ const retryClearQuietly = async function retryClearQuietly(
 // ---------------------------------------------------------------------------
 // Facade
 
-/** Each switch turned on, checked against the view it was set in for what it grants alone. */
-const switchViews = function switchViews(
+type SavePlan =
+	| { ok: false; reason: 'stale-view' }
+	| {
+			ok: true;
+			drafts: SubmittedDraft[];
+			explicitNotExpanding: SubmittedDraft[];
+			env: Envelope;
+			expectedRevision?: string;
+			observed?: Observed;
+			views: ViewCheck[];
+	  };
+
+const draftViewOf = (
 	core: Core,
-	policy: ClientPolicy,
-	env: Envelope,
-	draft: ReadonlyMap<string, boolean>,
+	seen: SessionCapture | undefined
+): DraftView | undefined => {
+	if (seen === undefined) {
+		return undefined;
+	}
+	const observed = observedOfCapture(core, seen);
+	return observed === null
+		? undefined
+		: { env: seen.envelope, expectedRevision: seen.expected, observed };
+};
+
+const groupSaveByCapture = function groupSaveByCapture(
+	core: Core,
+	submitted: ReadonlyMap<string, boolean>,
 	options: SaveOptions
-): ViewCheck[] {
-	const views: ViewCheck[] = [];
-	for (const [id, value] of draft) {
+): Map<SessionCapture | undefined, Map<string, boolean>> | null {
+	if (
+		options.view !== undefined &&
+		observedOfCapture(core, options.view) === null
+	) {
+		return null;
+	}
+	const groups = new Map<SessionCapture | undefined, Map<string, boolean>>();
+	for (const [id, value] of submitted) {
 		const seen = options.views?.get(id) ?? options.view;
-		const grants = saveActs(
-			policy,
-			core.mirror,
-			env,
-			new Map([[id, value]])
-		).filter((d) => classifyAction(d.action) === 'expanding');
-		if (seen !== undefined && grants.length > 0) {
-			views.push({ capture: seen, drafts: grants });
+		if (seen !== undefined && observedOfCapture(core, seen) === null) {
+			return null;
+		}
+		const group = groups.get(seen) ?? new Map<string, boolean>();
+		group.set(id, value);
+		groups.set(seen, group);
+	}
+	return groups;
+};
+
+/** Drops, from each expanding draft, the decisions a refusal of the same save covers. */
+const filterOutOffDecisions = (
+	policy: ClientPolicy,
+	expanding: readonly SubmittedDraft[],
+	offDecisions: readonly V3Decision[]
+): SubmittedDraft[] => {
+	const out: SubmittedDraft[] = [];
+	for (const draft of expanding) {
+		if (draft.decisions === undefined) {
+			out.push(draft);
+			continue;
+		}
+		const kept = dropCoveredByRefusals(policy, draft.decisions, offDecisions);
+		if (kept.length > 0) {
+			out.push({ ...draft, decisions: kept });
 		}
 	}
-	return views;
+	return out;
+};
+
+const EMPTY_DRAFT: ReadonlyMap<string, boolean> = new Map();
+
+const planMultiViewSave = function planMultiViewSave(
+	core: Core,
+	policy: ClientPolicy,
+	current: Envelope,
+	groups: ReadonlyMap<SessionCapture | undefined, Map<string, boolean>>,
+	submitted: ReadonlyMap<string, boolean>,
+	fallbackView?: SessionCapture
+): SavePlan {
+	const restrictive: SubmittedDraft[] = [];
+	const explicitNotExpanding: SubmittedDraft[] = [];
+	const expanding: SubmittedDraft[] = [];
+	const offDecisions: V3Decision[] = [];
+	const entries: [SessionCapture | undefined, ReadonlyMap<string, boolean>][] =
+		[...groups.entries()];
+	if (!groups.has(fallbackView)) {
+		entries.push([fallbackView, EMPTY_DRAFT]);
+	}
+	for (const [seen, groupDraft] of entries) {
+		const view = draftViewOf(core, seen);
+		const groupEnv = seen?.envelope ?? current;
+		const includeUntouched =
+			seen === fallbackView && (seen === undefined || stillViewed(core, seen));
+		if (groupDraft.size > 0) {
+			for (const draft of saveActs(
+				policy,
+				core.mirror,
+				groupEnv,
+				groupDraft,
+				'save',
+				false
+			)) {
+				if (classifyAction(draft.action) !== 'expanding') {
+					explicitNotExpanding.push(
+						view === undefined ? draft : { ...draft, view }
+					);
+				}
+			}
+		}
+		for (const draft of saveActs(
+			policy,
+			core.mirror,
+			groupEnv,
+			groupDraft,
+			'save',
+			includeUntouched,
+			submitted,
+			core.clock.now()
+		)) {
+			const tagged = view === undefined ? draft : { ...draft, view };
+			if (classifyAction(draft.action) === 'expanding') {
+				expanding.push(tagged);
+			} else {
+				for (const d of draft.decisions ?? []) {
+					offDecisions.push(d);
+				}
+				restrictive.push(tagged);
+			}
+		}
+	}
+	const filtered = filterOutOffDecisions(policy, expanding, offDecisions);
+	const views: ViewCheck[] = [];
+	for (const [seen] of entries) {
+		if (seen === undefined) {
+			continue;
+		}
+		const groupExpanding = filtered.filter(
+			(d) => d.view?.env === seen.envelope
+		);
+		if (groupExpanding.length > 0) {
+			views.push({ capture: seen, drafts: groupExpanding });
+		}
+	}
+	return {
+		drafts: [...restrictive, ...filtered],
+		env: current,
+		explicitNotExpanding,
+		ok: true,
+		views,
+	};
+};
+
+const planSingleViewSave = function planSingleViewSave(
+	core: Core,
+	policy: ClientPolicy,
+	current: Envelope,
+	submitted: ReadonlyMap<string, boolean>,
+	options: SaveOptions,
+	seen: SessionCapture | undefined
+): SavePlan {
+	if (submitted.size === 0 && seen !== undefined && !stillViewed(core, seen)) {
+		return { ok: false, reason: 'stale-view' };
+	}
+	const env = seen?.envelope ?? current;
+	const includeUntouched = seen === undefined || stillViewed(core, seen);
+	const explicitNotExpanding =
+		submitted.size === 0
+			? []
+			: saveActs(policy, core.mirror, env, submitted, 'save', false).filter(
+					(d) => classifyAction(d.action) !== 'expanding'
+				);
+	let drafts = saveActs(
+		policy,
+		core.mirror,
+		env,
+		submitted,
+		'save',
+		includeUntouched,
+		undefined,
+		core.clock.now()
+	);
+	if (
+		drafts.length === 0 &&
+		(options.adapters?.length ?? 0) > 0 &&
+		submitted.size > 0
+	) {
+		drafts = repeatSaveActs(policy, core.mirror, env, submitted);
+	}
+	const expanding = drafts.filter(
+		(d) => classifyAction(d.action) === 'expanding'
+	);
+	return {
+		drafts,
+		env,
+		expectedRevision: seen?.expected,
+		explicitNotExpanding,
+		observed:
+			seen === undefined
+				? undefined
+				: (observedOfCapture(core, seen) ?? undefined),
+		ok: true,
+		views:
+			seen !== undefined && expanding.length > 0
+				? [{ capture: seen, drafts: expanding }]
+				: [],
+	};
+};
+
+/**
+ * Plans the acts and view checks for a `save()`, honouring each switch's
+ * captured view (`views.get(id) ?? view`). Switches from distinct views emit
+ * separate acts stamped with their own view's envelope, observation and
+ * expected revision; an unhonourable capture fails with `stale-view`.
+ */
+const planSave = function planSave(
+	core: Core,
+	policy: ClientPolicy,
+	current: Envelope,
+	submitted: ReadonlyMap<string, boolean>,
+	options: SaveOptions
+): SavePlan {
+	const groups = groupSaveByCapture(core, submitted, options);
+	if (groups === null) {
+		return { ok: false, reason: 'stale-view' };
+	}
+	if (groups.size > 1 || (groups.size === 1 && !groups.has(options.view))) {
+		return planMultiViewSave(
+			core,
+			policy,
+			current,
+			groups,
+			submitted,
+			options.view
+		);
+	}
+	const [only] = groups.keys();
+	const seen = only ?? (submitted.size === 0 ? options.view : undefined);
+	return planSingleViewSave(core, policy, current, submitted, options, seen);
+};
+
+const wrongSaveActor = function wrongSaveActor(
+	draft: ReadonlyMap<string, boolean>,
+	current: Envelope,
+	actor: ActorInfo,
+	options: SaveOptions
+): 'needs-guardian' | 'needs-self' | null {
+	for (const [id, value] of draft) {
+		if (!value) {
+			continue;
+		}
+		const seenEnv =
+			(options.views?.get(id) ?? options.view)?.envelope ?? current;
+		const control = findControl(seenEnv, id);
+		if (control?.kind === 'separate-switch') {
+			const wrong = wrongActor(control, actor);
+			if (wrong !== null) {
+				return wrong;
+			}
+		}
+	}
+	return null;
 };
 
 const facade = function facade(
@@ -6730,6 +9621,14 @@ const facade = function facade(
 			) {
 				return Promise.resolve({ ok: false, reason: 'stale-view' });
 			}
+			let capturedObserved: Observed | undefined;
+			if (options.view !== undefined) {
+				const resolved = observedOfCapture(core, options.view);
+				if (resolved === null) {
+					return Promise.resolve({ ok: false, reason: 'stale-view' });
+				}
+				capturedObserved = resolved;
+			}
 			// A notice.acknowledged comes only from an acknowledge control (api.md §4.3 step 5): the
 			// envelope's, or the one the view showed, which stays on screen once delivered (§4.6).
 			const env = options.view?.envelope ?? current;
@@ -6758,51 +9657,108 @@ const facade = function facade(
 					{
 						action: 'acknowledge',
 						control: control.id,
-						target: `notice:${scope}` as V2CommandTarget,
+						target: `notice:${scope}` as V3CommandTarget,
 					},
 				],
 				{
 					actionAt: options.actionAt,
 					actor,
 					env,
+					expectedRevision: options.view?.expected,
 					notice,
+					observed: capturedObserved,
 					pressed: control,
 					scope,
 					source: options.source ?? 'custom-ui',
 				}
 			);
 		},
+		get adapterRecords() {
+			return core.mirror.adapters[scope];
+		},
+		get adapters() {
+			return core.view?.adapters ?? [];
+		},
 		allows(activity) {
 			const policy = policyOf();
 			return (
 				policy !== null &&
 				!ageHeld(core) &&
+				!core.policiesUnconfigured &&
 				engineAllows(activity, gateInput(core, policy, scope))
 			);
 		},
 		as(next) {
 			return facade(core, next, 'known-person');
 		},
+		get awaitingFirstState() {
+			// Whatever the status: a start from the kept `/init` answer reports
+			// `refreshing` while this read is still out.
+			return core.firstStateAttempt === 'out';
+		},
+		canSave(options = {}) {
+			const policy = policyOf();
+			const current = envelopeFor(core, scope);
+			if (policy === null || current === null) {
+				return false;
+			}
+			const draft = options.draft ?? core.draft;
+			if (wrongSaveActor(draft, current, actor, options) !== null) {
+				return false;
+			}
+			const submitted = new Map(draft);
+			const planned = planSave(core, policy, current, submitted, options);
+			return planned.ok && planned.drafts.length > 0;
+		},
 		cancel: (requestId) => cancelLift(core, requestId),
 		capture: () => captureOf(core, actor, scope),
 		clear: () => clearSession(core),
-		confirm: (requestId, options = {}) =>
-			confirmLift(core, actor, scope, requestId, options),
+		clearIdentity() {
+			if (core.identityToken === null && core.personState === null) {
+				return;
+			}
+			clearIdentityState(core);
+			recompute(core);
+		},
+		confirm: (requestId, options = {}) => {
+			if (
+				scope === 'device' &&
+				core.identityToken !== null &&
+				!pendingLiftsOf(core, 'device').some(
+					(p) => p.requestId === requestId
+				) &&
+				pendingLiftsOf(core, 'known-person').some(
+					(p) => p.requestId === requestId
+				)
+			) {
+				return confirmLift(core, actor, 'known-person', requestId, options);
+			}
+			return confirmLift(core, actor, scope, requestId, options);
+		},
 		get contract() {
 			return core.contract;
 		},
-		get contractOneAnswer() {
-			return core.contractOneBody;
-		},
 		dismiss: (how, options = {}) => {
 			const policy = policyOf();
-			const env = envelopeFor(core, scope);
-			if (policy === null || env === null) {
+			const current = envelopeFor(core, scope);
+			if (policy === null || current === null) {
 				return Promise.resolve({
 					ok: false,
 					reason: 'policy-pending',
 				} as const);
 			}
+			let capturedObserved: Observed | undefined;
+			if (options.view !== undefined) {
+				const resolved = observedOfCapture(core, options.view);
+				if (resolved === null) {
+					return Promise.resolve({
+						ok: false,
+						reason: 'stale-view',
+					} as const);
+				}
+				capturedObserved = resolved;
+			}
+			const env = options.view?.envelope ?? current;
 			return dismissing(
 				core,
 				env,
@@ -6811,6 +9767,8 @@ const facade = function facade(
 					actionAt: options.actionAt,
 					actor,
 					env,
+					expectedRevision: options.view?.expected,
+					observed: capturedObserved,
 					scope,
 					source: options.source ?? 'custom-ui',
 					surface: options.source === 'dialog' ? 'settings' : 'first',
@@ -6825,6 +9783,8 @@ const facade = function facade(
 		},
 		dispose() {
 			core.disposed = true;
+			core.disconnectExternal?.();
+			core.disconnectExternal = null;
 			core.unlisten?.();
 			core.unlisten = null;
 			core.listeners.clear();
@@ -6832,6 +9792,15 @@ const facade = function facade(
 		get envelope() {
 			// None for another age's view (§3.3); restrictive presses still build from it.
 			return ageHeld(core) ? null : envelopeFor(core, scope);
+		},
+		get experiment() {
+			return core.experimentAssignment;
+		},
+		get experimentTheme() {
+			return core.experimentTheme;
+		},
+		get externalPermissions() {
+			return core.externalPermissions;
 		},
 		get firstLayer() {
 			return currentFirstLayer(core);
@@ -6845,10 +9814,12 @@ const facade = function facade(
 			return core.gates;
 		},
 		has(target) {
+			const codeServices = core.codeServices ?? undefined;
 			return gateHas(
 				{
 					available: core.view !== null && !ageHeld(core),
-					codeServices: core.options.codeServices,
+					codeServices,
+					codeVendors: codeServices ? codeVendorsOf(codeServices) : undefined,
 					contract: 2,
 					gates: core.gates,
 					registration: core.view?.registration,
@@ -6857,12 +9828,36 @@ const facade = function facade(
 				target
 			);
 		},
+		get iabVendorCheck() {
+			return core.iabVendorCheck;
+		},
 		async identify(identityToken) {
+			if (
+				identityToken === undefined ||
+				identityToken === null ||
+				identityToken === ''
+			) {
+				if (core.identityToken !== null || core.personState !== null) {
+					clearIdentityState(core);
+					recompute(core);
+				}
+				return;
+			}
+			if (core.policiesUnconfigured) {
+				return;
+			}
+			if (core.knownPersonUnavailable) {
+				diagnostic(core, 'known-person-not-available');
+				warnInDevelopment(
+					'Inth: signed-in (known-person) consent is not available on this backend yet; only device-scope consent is supported.'
+				);
+				return;
+			}
 			const account = accountOf(identityToken);
 			if (account !== core.account && core.personState !== null) {
 				// Another account's known-person state is never this one's; its revision still stands.
 				core.personState = {
-					...emptyV2State(),
+					...emptyV3State(),
 					revision: core.personState.revision,
 				};
 				refreshServer(core);
@@ -6875,20 +9870,37 @@ const facade = function facade(
 			recompute(core);
 			await core.outbox.idle();
 		},
+		liftRefusal: (right) => {
+			const policy = policyOf();
+			return policy === null ? undefined : liftRefusalNow(core, policy, right);
+		},
 		markDelivered: (target) => markDelivered(core, target),
 		observeSignals() {
-			recompute(core);
 			// Writer rule (§3.9): no `signal.applied` before the mirror holds the server's bindings.
-			if (core.status === 'ready' && core.awaiting.size === 0) {
-				queueSignals(core);
+			if (
+				core.externalPermissions === null &&
+				core.status === 'ready' &&
+				core.awaiting.size === 0
+			) {
+				const queued = queueSignals(core);
+				if (queued.size === 0) {
+					recompute(core);
+				}
 				autoFlush(core);
+				return;
 			}
+			recompute(core);
 		},
 		get outbox() {
 			return core.outbox;
 		},
 		get pendingLifts() {
-			return pendingLiftsOf(core, scope);
+			return scope === 'device' && core.identityToken !== null
+				? [
+						...pendingLiftsOf(core, 'device'),
+						...pendingLiftsOf(core, 'known-person'),
+					]
+				: pendingLiftsOf(core, scope);
 		},
 		get policy() {
 			return policyOf();
@@ -6897,10 +9909,20 @@ const facade = function facade(
 		get record() {
 			return core.record;
 		},
+		registerIABVendorCheck(check) {
+			core.iabVendorCheck = check;
+			notify(core);
+			return () => {
+				if (core.iabVendorCheck === check) {
+					core.iabVendorCheck = null;
+					notify(core);
+				}
+			};
+		},
 		async save(options = {}) {
 			const policy = policyOf();
-			const env = envelopeFor(core, scope);
-			if (policy === null || env === null) {
+			const current = envelopeFor(core, scope);
+			if (policy === null || current === null) {
 				return { ok: false, reason: 'policy-pending' };
 			}
 			const revision = core.server?.revision ?? 'root';
@@ -6911,28 +9933,31 @@ const facade = function facade(
 				return { ok: false, reason: 'stale-view' };
 			}
 			const draft = options.draft ?? core.draft;
-			for (const [id, value] of draft) {
-				const control = findControl(env, id);
-				const wrong =
-					control?.kind === 'separate-switch' && value
-						? wrongActor(control, actor)
-						: null;
-				if (wrong !== null) {
-					return { ok: false, reason: wrong };
-				}
+			const wrong = wrongSaveActor(draft, current, actor, options);
+			if (wrong !== null) {
+				return { ok: false, reason: wrong };
 			}
 			const submitted = new Map(draft);
-			const views = switchViews(core, policy, env, submitted, options);
-			const drafts = saveActs(policy, core.mirror, env, submitted);
-			const result = await submit(core, drafts, {
-				actionAt: options.actionAt,
-				actor,
-				env,
-				scope,
-				source: options.source ?? 'custom-ui',
-				surface: 'settings',
-				views,
-			});
+			const planned = planSave(core, policy, current, submitted, options);
+			if (!planned.ok) {
+				return planned;
+			}
+			const result = await submit(
+				core,
+				attachAdapters(planned.drafts, options.adapters),
+				{
+					actionAt: options.actionAt,
+					actor,
+					env: planned.env,
+					expectedRevision: planned.expectedRevision,
+					explicitNotExpanding: planned.explicitNotExpanding,
+					observed: planned.observed,
+					scope,
+					source: options.source ?? 'custom-ui',
+					surface: 'settings',
+					views: planned.views,
+				}
+			);
 			// The staged draft survives a save that did not go through, so the person
 			// can retry; an edit made while this save waited stays for the next one.
 			if (result.ok && options.draft === undefined) {
@@ -6948,7 +9973,7 @@ const facade = function facade(
 			core.draft.set(control, value);
 		},
 		async setAge(age) {
-			if (age !== 'unknown' && !isV2AgeRange(age)) {
+			if (age !== 'unknown' && !isV3AgeRange(age)) {
 				throw new RangeError('Age must be whole years with a bound');
 			}
 			core.age = age;
@@ -6958,6 +9983,19 @@ const facade = function facade(
 			} else {
 				await refresh(core);
 			}
+		},
+		setCodeServices(services) {
+			core.codeServices = services;
+		},
+		setExternalPermissions(permissions) {
+			if (core.externalPermissions === null) {
+				throw new Error(
+					'Configure external consent authority before updating its permissions.'
+				);
+			}
+			core.externalPermissions =
+				normalizeSessionExternalPermissions(permissions);
+			recompute(core, { persist: false });
 		},
 		async setLanguage(tag) {
 			core.language = tag;
@@ -6970,6 +10008,9 @@ const facade = function facade(
 			notify(core);
 		},
 		slotText: (slot) => slotText(core, slot),
+		get staleRejections() {
+			return core.staleRejections;
+		},
 		start: () => start(core),
 		get state() {
 			return core.mirror;
@@ -6988,5 +10029,9 @@ const facade = function facade(
 			return core.view;
 		},
 	};
+	if (core.options.consentSource !== undefined) {
+		session.openPreferences = () =>
+			core.options.consentSource?.openPreferences();
+	}
 	return session;
 };

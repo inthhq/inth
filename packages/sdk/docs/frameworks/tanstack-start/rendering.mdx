@@ -81,11 +81,10 @@ Prerendered HTML is shared across all visitors, so it cannot embed one visitor's
 
 - `state={{}}` renders without consent UI and denies optional categories until the browser resolves the policy. Without `consentManifest()`, an empty state throws unless you pass `state={{ mode: testing() }}`.
 - The browser calls `/v1/consent/init` and `/v1/consent/records` directly on your Inth project URL, requiring no server routes. Add your site's origin to your Inth project's trusted origins.
-- `consentPrefetchHead` is optional: it injects an inline script in `<head>` that starts `/v1/consent/init` before app JavaScript downloads. If Inth assigns a banner experiment arm, pass `consentPrefetchHead({ projectUrl, experiment })` so `InthProvider` does not send a second `/v1/consent/init`.
 
 If a root loader remains during `tanstackStart({ prerender: { enabled: true } })`, `resolveConsent` detects `TSS_PRERENDERING` and treats the render as shared, reading no cookies or geo headers and baking no visitor state into static HTML. Pass `shared: true` to force the same behavior for any cached HTML response.
 
-`@inth/tanstack-start/static` provides lower-level build-time manifest helpers such as `createStaticConsentResolver({ manifest, geoUrl })` if you need custom browser-side resolution backed by a `geoUrl` endpoint.
+`@inth/tanstack-start/static` provides lower-level schema-3 manifest helpers (`loadStaticManifest` and `createStaticManifestModule`) for build-time snapshots.
 
 ## Know when InthProvider loads its engine
 
@@ -94,7 +93,7 @@ If a root loader remains during `tanstackStart({ prerender: { enabled: true } })
 Until the engine loads, hooks return the server-rendered state and actions such as `useSetActiveUI()` queue until the engine arrives. Taps on the server-rendered banner work immediately:
 
 - **Accept or Reject** hides the banner immediately, inserts plain allowed `scripts` entries during the tap, then loads a small chunk to persist the choice, queue `/v1/consent/records`, and fire callbacks before the full engine loads.
-- **Customize** hides the banner immediately and opens the dialog from its own chunk, preloaded on pointer down. With `consentManifest()` in Vite, dialog code bundles cleanly into a minimal round trip, and the engine loads once the dialog opens.
+- **Customize** starts loading the engine. Once it arrives, the banner shows the choices in its own container.
 
 | Visitor | Engine loads |
 | --- | --- |

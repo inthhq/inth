@@ -7,5 +7,5 @@
 import { createConsentRoute } from '@inth/svelte/kit';
 
 export const { GET } = createConsentRoute({
-	manifestUrl: '/api/bench-consent/v1/consent/manifest',
+	projectUrl: '/api/bench-consent',
 });

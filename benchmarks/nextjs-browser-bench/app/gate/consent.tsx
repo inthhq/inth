@@ -7,9 +7,8 @@ import {
 } from '@inth/benchmarking/consent-gate-page';
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 	useScriptLoader,
 	useSnapshot,
 } from '@inth/nextjs';
@@ -51,8 +50,7 @@ export const GateConsent = ({
 		{children}
 		<GateBridge />
 		<ConsentBanner />
-		<ConsentDialog />
 		{/* The gate reopens the choice here to replay a change of mind. */}
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</InthProvider>
 );

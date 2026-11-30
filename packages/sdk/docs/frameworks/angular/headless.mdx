@@ -50,7 +50,7 @@ if you want the stock dialog to handle Customize and preferences links:
 | `activeUI()` | `'banner'`, `'dialog'` or `'none'`. |
 | `performAction(action)` | `accept`, `reject`, `dismiss`, `save` or `customize`. `customize` opens the dialog, since a custom banner has no choices of its own to unfold. |
 | `openBanner()`, `openDialog()`, `closeUI()` | Show or hide a surface. |
-| `optOut()` | Under an opt-out policy, record an opt-out in one click and show its receipt in `<inth-consent-dialog>` (or a standalone `<inth-opt-out-confirmation>`). Under other models, open the dialog. |
+| `optOut()` | Under a policy with an opt-out right, exercise the right through the policies session. Otherwise, open the preference dialog. |
 | `saveCustomPreferences()` | Record the dialog's draft. |
 
 Render from `actionGroups` or `orderedActions` instead of a fixed button

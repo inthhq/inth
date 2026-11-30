@@ -22,27 +22,12 @@ import {
 	resolveStorageKeys,
 } from '../../libs/storage-keys';
 import { generateUuidV7 } from '../../libs/subject-uuid.model';
-import { accountStorageKeysFor } from './account-keys';
-import {
-	clearStoredAccountLayer,
-	clearStoredRecords,
-} from './persistence-clear.store';
 import {
 	choiceSinceEpoch,
 	noticeSinceEpoch,
 	optOutSinceEpoch,
 	vendorChoiceSinceEpoch,
-} from './persistence-epoch.model';
-import {
-	hydrateFromStorage,
-	readStoredRecordsForReconcile,
-	readStoredRecordsFromCookieHeader,
-} from './persistence-hydrate.store';
-import type { StoredRecords } from './persistence-hydrate.store';
-import type {
-	PersistenceHandle,
-	PersistenceOptions,
-} from './persistence.model';
+} from '../../session/legacy-read/epoch.model';
 import {
 	isNewerDenial,
 	readLegacyClearEpoch,
@@ -53,7 +38,22 @@ import {
 	readStoredOptOutRecordFromCookieHeader,
 	readStoredVendorChoice,
 	readStoredVendorChoiceFromCookieHeader,
-} from './record-storage.store';
+} from '../../session/legacy-read/record-storage.store';
+import { accountStorageKeysFor } from './account-keys';
+import {
+	clearStoredAccountLayer,
+	clearStoredRecords,
+} from './persistence-clear.store';
+import {
+	hydrateFromStorage,
+	readStoredRecordsForReconcile,
+	readStoredRecordsFromCookieHeader,
+} from './persistence-hydrate.store';
+import type { StoredRecords } from './persistence-hydrate.store';
+import type {
+	PersistenceHandle,
+	PersistenceOptions,
+} from './persistence.model';
 import { persistenceTools } from './tools';
 import { pageWriterLoader, preloadWriter } from './writer-loader';
 import type { WriterLoader, WriterModule } from './writer-loader';
@@ -185,6 +185,23 @@ export const mountPersistence = function mountPersistence(
 	options: PersistenceOptions,
 	loader: WriterLoader = pageWriterLoader
 ): PersistenceHandle {
+	if (options.kernel.getSnapshot().contract === 2) {
+		return {
+			clear() {
+				const session = (
+					options.kernel as {
+						getSession?: () => { clear?: () => Promise<void> } | null;
+					}
+				).getSession?.();
+				void session?.clear?.();
+			},
+			dispose() {
+				// Policies sessions own their own persistence lifecycle.
+			},
+			hydrate: () => false,
+			reconcile: () => false,
+		};
+	}
 	const { storageConfig } = options;
 	const kernel = options.kernel as InternalKernel;
 	const now = options.now ?? (() => Date.now());

@@ -49,8 +49,22 @@ export const buildNativeGateState = function buildNativeGateState(
 	session: ConsentSession,
 	context: NativeGateContext
 ): NativeSessionGateState {
-	const { policy, record } = session;
+	const { policy } = session;
 	const input = session.gateInput?.input;
+	// Adapter records (a TC string, say) are no gate input: native keeps
+	// this state on disk for the pre-JS gate, which never reads them, so
+	// they are left out. The buckets stay, empty, so the shape does not move.
+	const state = {
+		...(input?.state ?? session.state),
+		adapters: { device: {}, 'known-person': {} },
+	};
+	const record = {
+		...session.record,
+		server: session.record.server && {
+			...session.record.server,
+			adapters: { device: [], 'known-person': [] },
+		},
+	};
 	const gates: Record<string, NativeSessionGate> = {};
 	for (const [key, result] of session.gates) {
 		gates[key] = {
@@ -72,7 +86,7 @@ export const buildNativeGateState = function buildNativeGateState(
 		record,
 		scope: 'device',
 		semantics: input?.semantics ?? context.semantics,
-		state: input?.state ?? session.state,
+		state,
 		status: session.status,
 		subjectId: session.subjectId,
 		v: 1,
@@ -87,7 +101,7 @@ const MAX_RETRY_MS = 60_000;
 export interface NativeGateWriter {
 	/** Told when the native side rejects a write; the write is retried. */
 	readonly report?: (failure: unknown) => void;
-	/** Told once when a contract-1 downgrade finds no `clear` to call. */
+	/** Told once when a session on contract 1 finds no `clear` to call. */
 	readonly reportUnclearable?: () => void;
 	/** Schedules a retry. Default: `setTimeout`. */
 	readonly setTimer?: (run: () => void, ms: number) => () => void;
@@ -278,8 +292,8 @@ export const writeNativeGateOnce = function writeNativeGateOnce(
  * write is retried with backoff, and a state is skipped only when native
  * already acknowledged that same state. A state that closes a gate the last
  * acknowledged one left open does not wait for a retry's backoff: it goes
- * as soon as the write in flight settles. When the session falls back to
- * contract 1, native's contract-2 state is cleared.
+ * as soon as the write in flight settles. When a session is on contract 1,
+ * native's contract-2 state is cleared.
  *
  * @param session - The session.
  * @param sink - The native module's `setSessionGateState`.

@@ -1,14 +1,7 @@
 <script lang="ts">
 	import { ConsentDialog } from '@inth/svelte';
 
-	import type { ConsentManagerOptions } from '../../../packages/sdk/svelte/src/lib/manager-options.model';
-	import {
-		STORYBOOK_OPT_OUT_REFERENCE,
-		storybookMode,
-		storybookOptOutPolicy,
-		storybookOptOutPolicyResolution,
-		storybookOptOutRecords,
-	} from '../../storybook-consent-policy';
+	import type { StorybookOptOutSeedKind } from '../../storybook-session-policy';
 	import { editableConsentOptions } from './storybook-consent-fixtures';
 	import StorybookConsentProvider from './storybook-consent-provider.svelte';
 
@@ -16,53 +9,26 @@
 
 	const { kind }: { kind: OptOutDialogKind } = $props();
 
-	const buildOptions = function buildOptions(
-		current: OptOutDialogKind
-	): Partial<ConsentManagerOptions> {
-		if (current === 'not-opted-out') {
-			return {
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-				},
-				presentation: { optOutLink: 'do-not-sell' },
-			};
-		}
-		if (current === 'gpc') {
-			return {
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: true, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialPrivacySignals: { gpc: true },
-					initialRecords: storybookOptOutRecords('gpc'),
-				},
-				presentation: { optOutLink: 'privacy-choices' },
-			};
-		}
-		return {
-			...editableConsentOptions,
-			mode: storybookMode([storybookOptOutPolicy]),
-			overrides: { country: 'US', gpc: false, region: 'CA' },
-			prefetch: {
-				initialPolicyResolution: storybookOptOutPolicyResolution,
-				initialRecords: {
-					...storybookOptOutRecords('request'),
-					optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-					optOutRightsConfirmed: current === 'confirmed',
-				},
-			},
-			presentation: { optOutLink: 'do-not-sell' },
-		};
-	};
-
-	const options = $derived(buildOptions(kind));
+	const optOutSeed = $derived<StorybookOptOutSeedKind>(
+		kind === 'not-opted-out' ? 'none' : kind
+	);
+	const optOutLink = $derived(
+		kind === 'gpc' ? 'privacy-choices' : 'do-not-sell'
+	);
 </script>
 
-<StorybookConsentProvider {options}>
+<StorybookConsentProvider
+	sessionOptions={{
+		gpc: kind === 'gpc',
+		optOut: optOutSeed,
+		place: 'US-CA',
+	}}
+	optOut={optOutSeed}
+	options={{
+		...editableConsentOptions,
+		presentation: { optOutLink },
+	}}
+>
 	<ConsentDialog
 		disableAnimation
 		open

@@ -7,6 +7,7 @@ import {
 	symbolConsent,
 	symbolInit,
 	symbolKernelContext,
+	symbolSessionSurface,
 	symbolSnapshot,
 } from '../utils/consent-symbols.model';
 import type { ConsentBannerView } from '../vue-consent-kernel-context.model';
@@ -17,8 +18,8 @@ const deferredBanners = new WeakMap<ConsentBannerView, Component>();
 
 /**
  * The banner under the Nuxt plugin's deferred context: its chunk loads
- * once the consent engine attached (the engine's chunk brings it), and it
- * hydrates against the server's snapshot, then reads the live one.
+ * once the consent engine attached, and it hydrates against the server's
+ * first paint, then reads the live session surface.
  */
 const deferredBanner = function deferredBanner(
 	view: ConsentBannerView
@@ -60,6 +61,7 @@ export const ConsentBannerHost = defineComponent({
 		provide(symbolInit, view.init);
 		provide(symbolActiveUI, view.activeUI);
 		provide(symbolConsent, view.storedConsent);
+		provide(symbolSessionSurface, view.sessionSurface);
 		const banner = deferredBanner(view);
 		return () => h(banner);
 	},

@@ -8,7 +8,7 @@
 import { registerContractTwoGates } from '../libs/page-globals';
 import type { DeclarationSnapshot } from '../libs/page-globals';
 import { inheritCatalogueLoaderRule } from '../modules/catalogue-rule';
-import { declarationGate } from '../modules/gate-key';
+import { declarationGate, iabNeedsFrom } from '../modules/gate-key';
 import type { GateDeclaration } from '../modules/gate-key';
 import {
 	frameOpen,
@@ -17,7 +17,7 @@ import {
 } from '../modules/iframe-blocker/contract-two';
 import { registerFrameGates } from '../modules/iframe-blocker/gates';
 import { registerRuleGate } from '../modules/network-blocker/gates';
-import { scriptDeclaration } from '../modules/script-loader/contract-two';
+import { contractTwoScriptGate } from '../modules/script-loader/contract-two';
 import { isTagAllowedUnderPolicy } from '../modules/tag-gate';
 import { registerHasAnswer } from './contract-two-gates';
 import type { ContractTwoHas } from './contract-two-gates';
@@ -25,7 +25,10 @@ import { gateHas, snapshotSource } from './gate-has';
 
 const declaration = (gated: GateDeclaration, snapshot: DeclarationSnapshot) =>
 	declarationGate(gated, snapshot, (condition, leafKey) =>
-		gateHas({ ...snapshotSource(snapshot), leafKey }, condition)
+		gateHas(
+			{ ...snapshotSource(snapshot), leafKey, warn: undefined },
+			condition
+		)
 	);
 
 /**
@@ -44,7 +47,12 @@ export const registerContractTwoHas = function registerContractTwoHas(
 		frameOpen,
 		inheritLoaderRule: inheritCatalogueLoaderRule,
 		script: (script, snapshot) =>
-			declaration(scriptDeclaration(script), snapshot),
+			contractTwoScriptGate(script, snapshot, (condition, leafKey) =>
+				gateHas(
+					{ ...snapshotSource(snapshot), leafKey, warn: undefined },
+					condition
+				)
+			),
 		scriptTag: isTagAllowedUnderPolicy,
 	});
 	registerFrameGates({ reconcileFrame, watchFrames });
@@ -53,6 +61,7 @@ export const registerContractTwoHas = function registerContractTwoHas(
 		declaration(
 			{
 				category: rule.category,
+				iab: iabNeedsFrom(rule),
 				operation: rule.operation,
 				purpose: rule.purpose,
 				service: rule.service,

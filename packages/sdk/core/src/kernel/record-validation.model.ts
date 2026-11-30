@@ -15,17 +15,6 @@ import type {
 	VendorChoice,
 } from '../consent-kernel.model';
 import {
-	checkTimestamp,
-	isNonEmptyString,
-	isPlainRecord,
-	ownKeys,
-	ownValue,
-	validateExplicitChoice,
-	validateNoticeDismissal,
-	validateOptOutAnswer,
-} from '../consent-record/consent-record-validation.model';
-import type { RecordIssue } from '../consent-record/consent-record-validation.model';
-import {
 	answersHeldOptOut,
 	carryOptOutCategories,
 } from '../consent-record/opt-out-rules.model';
@@ -37,6 +26,17 @@ import type {
 } from '../consent-record/types';
 import type { OptOutLocalAct } from '../libs/opt-out-state.model';
 import { isValidVendorId } from '../libs/vendors';
+import {
+	checkTimestamp,
+	isNonEmptyString,
+	isPlainRecord,
+	ownKeys,
+	ownValue,
+	validateExplicitChoice,
+	validateNoticeDismissal,
+	validateOptOutAnswer,
+} from '../session/legacy-read/record-validation.model';
+import type { RecordIssue } from '../session/legacy-read/record-validation.model';
 import { validateAccountConsentLayer } from './account-layer';
 import type { AccountConsentLayer } from './account-layer';
 

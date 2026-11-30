@@ -38,7 +38,6 @@ export * from '@inth/react';
 // Their code loads with the deferred root's engine; see `./inth-provider`.
 export {
 	DeferredConsentBanner as ConsentBanner,
-	DeferredConsentDialog as ConsentDialog,
 	DeferredOptOutConfirmation as OptOutConfirmation,
 } from '@inth/react/deferred';
 export type { InthProviderProps } from './inth-provider';

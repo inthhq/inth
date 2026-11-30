@@ -575,11 +575,8 @@ export const ConsentSessionContent = ({
 	if (panel === null || envelope === null) {
 		return null;
 	}
-	// Save stays off until the draft changes a switch from what it shows.
-	const dirty = [...staged].some(([id, value]) => {
-		const control = envelope.controls.find((each) => each.id === id);
-		return control !== undefined && (control.value === true) !== value;
-	});
+	// Enabled whenever pressing Save would record at least one act.
+	const canSave = draft.canSave();
 	const rights = panel.rights.map(renderRight);
 	const categories = panel.categories.map(renderCategory);
 	// Headings only when the sheet shows both kinds of choice, as the web dialog does.
@@ -653,7 +650,7 @@ export const ConsentSessionContent = ({
 					))}
 				</View>
 				<ConsentButton
-					disabled={busy || !dirty}
+					disabled={busy || !canSave}
 					label={uiText(text, 'control.save')}
 					testID="inth.prefs.save"
 					onPress={() => {

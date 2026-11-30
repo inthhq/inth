@@ -22,6 +22,7 @@ import type {
 import { allConsentNames } from '../consent/consent-types';
 import { accountOrderingTime } from '../kernel/account-layer';
 import type { AccountConsentLayer } from '../kernel/account-layer';
+import type { StorageConfig } from '../libs/cookie/cookie.model';
 import {
 	ENDED_RENDERS_KEY,
 	LOADER_RAN_KEY,
@@ -42,9 +43,11 @@ import {
 	v3RecordNames,
 } from '../libs/storage-keys';
 import { vendorAxisActive } from '../libs/vendors';
-import { loaderRuleOf } from '../modules/catalogue-rule';
-import type { GateDeclaration, LoaderRule } from '../modules/gate-key';
-import { declarationGate } from '../modules/gate-key';
+import {
+	firstPaintGateView,
+	firstPaintScriptGate,
+	isFirstPaintScriptOpen,
+} from '../modules/first-paint-gate';
 import {
 	deniedVendorIds,
 	evaluateConsent,
@@ -402,13 +405,34 @@ const sharedResources = function sharedResources(
 /** The registry's list as the prefetched init carries it. */
 const prefetchedRegistry = (
 	prefetch: RuntimePrefetch | undefined
-): ScriptRegistryState =>
-	readScriptRegistry({
-		policyPending:
-			prefetch?.initialPolicyPending ?? !prefetch?.initialPolicyResolution,
+): ScriptRegistryState => {
+	const firstPaint = prefetch?.initialFirstPaint;
+	return readScriptRegistry({
+		policyPending: firstPaint
+			? false
+			: (prefetch?.initialPolicyPending ?? !prefetch?.initialPolicyResolution),
 		resolution: prefetch?.initialPolicyResolution,
-		scriptRegistry: prefetch?.initialScriptRegistry ?? null,
+		scriptRegistry:
+			firstPaint?.scriptRegistry ?? prefetch?.initialScriptRegistry ?? null,
 	});
+};
+
+const defersIntegrationsForRegistry = (
+	signatures: ReturnType<typeof scriptRegistrySignatures>,
+	registry: ScriptRegistryState | undefined,
+	prefetch: RuntimePrefetch | undefined
+): boolean => {
+	const pinsFiles =
+		registry?.status === 'listed' &&
+		Object.keys(registry.files ?? {}).length > 0;
+	const unavailable =
+		Boolean(signatures) &&
+		registryUnavailable(
+			prefetch?.initialFirstPaint?.scriptRegistry ??
+				prefetch?.initialScriptRegistry
+		);
+	return pinsFiles || unavailable;
+};
 
 /**
  * The scripts a server start considers: every element script when one of
@@ -452,13 +476,13 @@ const serverStartCandidates = function serverStartCandidates(
 	// An integration started from the HTML runs before the loader pins the
 	// files its loader downloads (`script-files.ts`) or reads the browser's
 	// remembered list after an unavailable prefetch: wait for the loader.
-	const pinsFiles =
-		registry?.status === 'listed' &&
-		Object.keys(registry.files ?? {}).length > 0;
-	const unavailable =
-		Boolean(signatures) && registryUnavailable(prefetch?.initialScriptRegistry);
+	const deferIntegrations = defersIntegrationsForRegistry(
+		signatures,
+		registry,
+		prefetch
+	);
 	return scripts.filter((script) => {
-		if ((pinsFiles || unavailable) && script.integration) {
+		if (deferIntegrations && script.integration) {
 			return false;
 		}
 		try {
@@ -657,8 +681,6 @@ const startsFor = function startsFor(
 	return { preludes: [...preludes], startedKeys, starts };
 };
 
-const OPEN_GATE = { nextChangeAt: null, open: true, reasons: [] } as const;
-
 /**
  * Inline code setting `z()` true when the browser holds something the
  * contract-2 render did not read: another record v4 cookie value, a GPC
@@ -683,10 +705,11 @@ const contractTwoCheck = function contractTwoCheck(
 };
 
 /**
- * Contract 2: a script starts only when its declaration's gate is open at
- * first paint, which no grant opens without verified state; `alwaysLoad`
- * and categories decide nothing (impl/sdk.md §3.9). Nothing starts while
- * the first layer asks for anything.
+ * Contract 2: starts scripts with `alwaysLoad` or whose declaration's gate is
+ * open at first paint, matching the loader's rule while passing the real
+ * `hasConsent` state to `serverStart`. Nothing starts while the first layer
+ * asks for a choice (the banner needs the main thread then; the loader starts
+ * `alwaysLoad` scripts once it mounts).
  */
 const contractTwoStartPlan = function contractTwoStartPlan(
 	options: ServerScriptOptions,
@@ -701,36 +724,14 @@ const contractTwoStartPlan = function contractTwoStartPlan(
 		return nothingStarted(renderId);
 	}
 	const failedPredicates = new Set<Script>();
-	const view = {
-		gates: new Map(paint.open.map((key) => [key, OPEN_GATE])),
-		policy: {
-			engine: '',
-			operations: paint.operations.map((key) => ({
-				key,
-				purposes: [],
-				service: null,
-			})),
-		},
-	};
-	// No native signal adapter runs on the server, so a catalogue `anyOf` reads as `allOf`.
-	const loaderRule = (script: Script): LoaderRule | undefined => {
-		const load = loaderRuleOf(script);
-		return load && 'anyOf' in load ? { allOf: load.anyOf } : load;
-	};
-	const declaration = (script: Script): GateDeclaration => ({
-		alwaysLoad: script.alwaysLoad,
-		category: script.category,
-		load: loaderRule(script),
-		operation: script.operation,
-		purpose: script.purpose,
-		service: script.service,
-		vendor: script.vendor,
-	});
+	const view = firstPaintGateView(paint);
 	const scripts = serverStartCandidates(options, failedPredicates).flatMap(
-		(script) =>
-			declarationGate(declaration(script), view, () => false).open
-				? [{ hasConsent: true, script }]
-				: []
+		(script) => {
+			const hasConsent = firstPaintScriptGate(script, view).open;
+			return script.alwaysLoad === true || hasConsent
+				? [{ hasConsent, script }]
+				: [];
+		}
 	);
 	const consents = Object.fromEntries(
 		allConsentNames.map((name) => [
@@ -950,4 +951,184 @@ export const storedChoiceCheckScript = function storedChoiceCheckScript(
 	// this one's. A pending post-reload opt-out confirmation also wakes the
 	// engine at once so the confirmation view opens without waiting.
 	return `(function(){${pageRenderFor(renderId)}${newerStoredDecision(snapshot, resolveStorageKeys(storageFor(options)), true, accountLayer)}var o=function(){try{return sessionStorage.getItem(${inlineJSON(OPT_OUT_CONFIRMATION_STORAGE_KEY)})!==null}catch(e){return false}};g.current=function(){try{return!z()&&!o()}catch(x){return false}}})()`;
+};
+
+const FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES = [
+	'inth',
+	'c15t',
+	'privacy-consent-storage',
+] as const;
+
+const FIRST_PAINT_LOADER_FIELDS: readonly (keyof Script)[] = [
+	'alwaysLoad',
+	'anonymizeId',
+	'callbackOnly',
+	'iabLegIntPurposes',
+	'iabPurposes',
+	'iabSpecialFeatures',
+	'integration',
+	'observeConsentBeforeLoad',
+	'onBeforeLoad',
+	'onConsentChange',
+	'onDispose',
+	'onError',
+	'onLoad',
+	'persistAfterConsentRevoked',
+	'persistAfterDispose',
+	'serverStart',
+	'textContent',
+	'validate',
+	'vendor',
+	'vendorDetails',
+	'vendorId',
+	'operation',
+	'purpose',
+	'service',
+];
+
+const FIRST_PAINT_SERVER_STARTED_ENGINE_FIELDS: readonly (keyof Script)[] = [
+	'onDispose',
+	'onError',
+	'onLoad',
+	'persistAfterDispose',
+];
+
+const isFirstPaintPlainScript = (script: Script): boolean =>
+	typeof script.src === 'string' &&
+	script.src !== '' &&
+	FIRST_PAINT_LOADER_FIELDS.every((field) => script[field] === undefined);
+
+const firstPaintObservesConsent = (script: Script): boolean =>
+	script.observeConsentBeforeLoad === true &&
+	typeof script.onConsentChange === 'function';
+
+const firstPaintV3NamesFor = (
+	storageConfig: StorageConfig | undefined
+): string[] => {
+	const custom = storageConfig?.storageKey;
+	if (
+		!custom ||
+		(FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES as readonly string[]).includes(custom)
+	) {
+		return [...FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES];
+	}
+	return [custom, ...FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES];
+};
+
+const firstPaintScriptsNeedEngine = (
+	scripts: readonly Script[] | undefined,
+	paint: FirstPaintPayload,
+	serverStart: boolean,
+	plainStart: boolean,
+	started: (script: Script) => boolean
+): boolean => {
+	if (!scripts?.length) {
+		return false;
+	}
+	const view = firstPaintGateView(paint);
+	return scripts.some((script) =>
+		isFirstPaintScriptOpen(script, view)
+			? FIRST_PAINT_SERVER_STARTED_ENGINE_FIELDS.some(
+					(field) => script[field] !== undefined && script[field] !== false
+				) ||
+				(!(
+					serverStart &&
+					script.serverStart &&
+					script.src &&
+					started(script)
+				) &&
+					!(plainStart && isFirstPaintPlainScript(script)))
+			: firstPaintObservesConsent(script)
+	);
+};
+
+/** @internal */
+export interface FirstPaintStoredChoiceCheckOptions {
+	clearOnRevocation?: unknown;
+	consentSource?: unknown;
+	enabled?: boolean;
+	experiment?: unknown;
+	firstPaint?: FirstPaintPayload;
+	networkBlocker?: { enabled?: boolean } | false;
+	now?: number;
+	persistence?:
+		| boolean
+		| { skipHydration?: boolean; storageConfig?: StorageConfig };
+	renderId: string;
+	scriptLoader?: { serverStart?: boolean };
+	scripts?: readonly Script[];
+	startedKeys?: ReadonlySet<string>;
+	storageConfig?: StorageConfig;
+}
+
+const canDeferFirstPaintRoot = (
+	options: FirstPaintStoredChoiceCheckOptions
+): boolean => {
+	const { firstPaint, now } = options;
+	if (
+		!firstPaint ||
+		now === undefined ||
+		firstPaint.firstLayer !== 'none' ||
+		options.consentSource ||
+		(typeof options.persistence === 'object' &&
+			options.persistence.skipHydration === false)
+	) {
+		return false;
+	}
+	return !(
+		options.clearOnRevocation ||
+		options.experiment ||
+		options.enabled === false ||
+		(options.networkBlocker && options.networkBlocker.enabled !== false)
+	);
+};
+
+/**
+ * Contract-2 stored-choice check inline script for a returning visitor whose
+ * engine can wait for the page's priority images. Returns `undefined` when
+ * the browser must load the engine at once.
+ *
+ * @internal
+ */
+export const firstPaintStoredChoiceCheck = function firstPaintStoredChoiceCheck(
+	options: FirstPaintStoredChoiceCheckOptions
+): string | undefined {
+	if (!canDeferFirstPaintRoot(options)) {
+		return undefined;
+	}
+	const { firstPaint, startedKeys } = options;
+	if (!firstPaint) {
+		return undefined;
+	}
+	const serverStart = Boolean(
+		options.scripts?.length && options.scriptLoader?.serverStart !== false
+	);
+	if (
+		firstPaintScriptsNeedEngine(
+			options.scripts,
+			firstPaint,
+			serverStart,
+			options.persistence !== false && !options.consentSource,
+			(script) => startedKeys?.has(script.resourceKey ?? script.id) === true
+		)
+	) {
+		return undefined;
+	}
+	const storageConfig =
+		(typeof options.persistence === 'object'
+			? options.persistence.storageConfig
+			: undefined) ?? options.storageConfig;
+	const deadline =
+		firstPaint.nextChangeAt === null
+			? null
+			: Date.parse(firstPaint.nextChangeAt);
+	const gpc = firstPaint.gpc
+		? ''
+		: 'try{if(navigator.globalPrivacyControl===true)return true}catch(x){}';
+	const v3 =
+		firstPaint.cookie.name === TEST_RECORD_V4_KEY
+			? []
+			: firstPaintV3NamesFor(storageConfig);
+	const check = `var K=${inlineJSON(firstPaint.cookie.name)},P=${inlineJSON(firstPaint.cookie.value)},D=${inlineJSON(deadline)},Q=${inlineJSON(v3)},H=${STORED_NAMES_CHECK},z=function(){${gpc}if(D!==null&&!(Date.now()<D))return true;try{for(var a=document.cookie.split(/;\\s*/),j=0,v=null;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===K)v=a[j].slice(m+1)}if(v!==P)return true}catch(x){return true}if(P===null){try{if(localStorage.getItem(K)!==null)return true}catch(x){}return H(Q)}try{var ls=localStorage.getItem(K);if(ls){var rec=JSON.parse(ls),rm=('&'+P+'&').match(/&r=([^&]*)/),tm=('&'+P+'&').match(/&t=([^&]*)/);if(rm&&rec&&typeof rec.revision==='string'&&encodeURIComponent(rec.revision)!==rm[1])return true;if(tm&&tm[1]&&rec&&rec.decisions){var ct=parseInt(tm[1],36);for(var dk in rec.decisions){var at=Date.parse(rec.decisions[dk]&&rec.decisions[dk].at);if(at>ct)return true}}}}catch(x){return true}return false};`;
+	return `(function(){${pageRenderFor(options.renderId)}${check}g.current=function(){try{return!z()}catch(x){return false}}})()`;
 };

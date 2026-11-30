@@ -60,14 +60,11 @@ regime:
 Categories come from the provider's `consentCategories`, limited to the
 policy's scope. `necessary` is always on and shows no switch.
 
-An opt-out recorded elsewhere, from a one-click opt-out link or after a
-revocation reload, opens the dialog on its receipt. A standalone
-`OptOutConfirmation` you render still shows it itself.
+Rights and two-step lift confirmations are rendered inline inside the dialog's
+rights section directly from the policies session envelope.
 
 While Global Privacy Control is active under a policy that maps it, the
-signal-restricted categories stay off and their switches are disabled with
-the GPC note. Read the same state and receipt from
-`getConsentManager().optOutState`.
+signal-restricted controls stay off and disabled with the policy's GPC note.
 
 ## Open and close the dialog
 

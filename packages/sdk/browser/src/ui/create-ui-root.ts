@@ -106,6 +106,28 @@ export const applyColorScheme = function applyColorScheme(
 };
 
 /**
+ * Add the `stylesheetUrls` links to the UI root.
+ *
+ * A nonce-based `style-src` blocks an unnonced `<link>`, even in a shadow
+ * root, so each link carries the client's nonce. Call it after the stock
+ * `<style>` is in place, so that sheet's `@layer` order statement comes
+ * first: a Tailwind 4 sheet's utilities then outrank the stock components.
+ */
+export const appendStylesheetLinks = function appendStylesheetLinks(
+	root: ShadowRoot | HTMLElement,
+	stylesheetUrls: readonly string[] | undefined,
+	nonce: string | undefined
+): void {
+	for (const href of stylesheetUrls ?? []) {
+		const link = h('link', { href, rel: 'stylesheet' });
+		if (nonce) {
+			link.nonce = nonce;
+		}
+		root.append(link);
+	}
+};
+
+/**
  * Build the UI root and append it to `container`.
  *
  * @param styleText - The stock sheet; empty for none.

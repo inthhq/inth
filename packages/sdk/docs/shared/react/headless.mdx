@@ -57,7 +57,7 @@ group: reference
 
   Granted content never appears in server HTML. When the server snapshot grants the category, `state` is `'pending'` in server HTML and during hydration, then turns `'granted'`, so an iframe inside a streamed `Suspense` boundary loads once. Server rendering and hydration evaluate the snapshot at its own evaluation time without reading the clock, so the gate works in statically prerendered pages.
 
-  `requestConsent` does not grant the category because the visitor still has to save. It opens the preference center on its default view. Mount a `ConsentDialog` inside the same provider so it has a dialog to open. The built-in gate button preloads the dialog chunk on hover, focus, and idle time. `requestConsent` does not, so without a banner or dialog trigger on the page, the first open waits for that download.
+  `requestConsent` does not grant the category because the visitor still has to save. It reopens `ConsentBanner` in settings, so keep a `ConsentBanner` mounted inside the same provider. Pass it `showPrompt={false}` if your own markup draws the first layer.
 
   When it mounts, the hook registers the category with the provider just like `ConsentGate` so the preference center lists it. If you set `options.consentCategories` on the provider, include the category there too so the preference center shows it before any gate mounts.
 

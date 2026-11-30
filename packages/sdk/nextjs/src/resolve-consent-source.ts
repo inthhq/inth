@@ -80,7 +80,7 @@ const modeFor = function modeFor(
 	options: ConsentSourceOptions,
 	config: ConsentConfig | undefined
 ): ConsentMode | undefined {
-	const mode = config?.mode;
+	const mode = config?.mode as ConsentMode | undefined;
 	if (options.manifestUrl === undefined && options.snapshot === undefined) {
 		return mode;
 	}

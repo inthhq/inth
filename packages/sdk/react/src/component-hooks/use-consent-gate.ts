@@ -7,7 +7,6 @@ import { useSessionSurface } from '../context/session-surface-context';
 import { useRegisterConsentCategories, useSetActiveUI } from '../hooks';
 import { useCategoryAllowed } from '../hooks/use-category-allowed';
 import { useIsHydrated } from '../hooks/use-is-hydrated';
-import { useKernelSelector } from '../use-kernel-selector';
 import { useTranslations } from './use-translations';
 
 /**
@@ -139,18 +138,9 @@ export const useConsentGate = function useConsentGate(
 	category: AllConsentNames
 ): UseConsentGateResult {
 	const kernelAllowed = useCategoryAllowed(category);
-	// Contract 2: the session's gate, so the gate and the banner agree (§3.5).
 	const session = useSessionSurface()?.session;
 	const isAllowed = session ? session.has(category) : kernelAllowed;
 	const isHydrated = useIsHydrated();
-	const isPolicyBlocked = useKernelSelector(
-		(snap) =>
-			snap.policyRule.scopeMode === 'strict' &&
-			category !== 'necessary' &&
-			// A normalized scope lists categories; a raw wildcard covers them all.
-			!(snap.policyRule.scope as readonly string[]).includes('*') &&
-			!snap.policyRule.scope.includes(category)
-	);
 	const registerConsentCategories = useRegisterConsentCategories();
 	const setActiveUI = useSetActiveUI();
 	const translations = useTranslations();
@@ -171,13 +161,9 @@ export const useConsentGate = function useConsentGate(
 
 	let state: ConsentGateState;
 	if (isAllowed) {
-		// Granted content mounts after hydration, never in the server HTML.
-		// When the gate streams inside a Suspense boundary, React parses that
-		// HTML into a hidden segment and then moves it into place, and moving
-		// an iframe reloads it: an embed in the server HTML would load twice.
 		state = isHydrated ? 'granted' : 'pending';
 	} else {
-		state = isPolicyBlocked ? 'policy-blocked' : 'denied';
+		state = 'denied';
 	}
 
 	return useMemo(

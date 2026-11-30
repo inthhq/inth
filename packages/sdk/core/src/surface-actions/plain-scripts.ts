@@ -16,7 +16,6 @@
  */
 
 import type { ConsentSnapshot } from '../consent-kernel.model';
-import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type { HasCondition } from '../libs/has';
 import {
 	readDeclarationGate,
@@ -53,6 +52,7 @@ export type RunnableSnapshot = Pick<ConsentSnapshot, 'effectivePermissions'> &
 			| 'contract'
 			| 'gates'
 			| 'policy'
+			| 'refusedServices'
 			| 'registration'
 			| 'session'
 		>
@@ -84,6 +84,7 @@ const gateOpen = function gateOpen(
 			codeServices: snapshot.codeServices ?? null,
 			gates,
 			policy: snapshot.policy ?? null,
+			refusedServices: snapshot.refusedServices ?? null,
 			registration: snapshot.registration ?? null,
 			session: snapshot.session,
 		}
@@ -125,11 +126,11 @@ const allows = function allows(
 
 /**
  * Whether the script loader would run `script` with `snapshot`:
- * `alwaysLoad`, or its category condition holds for the snapshot's
- * effective permissions. Under contract 2 its gate decides alone, as in
- * the loader, and nothing runs before a contract-2 kernel registered its
- * gate readers. Vendor and IAB checks are left to the loader; a deferred
- * page never stands in for an IAB visitor.
+ * `alwaysLoad`, or its gate / category condition holds for the snapshot.
+ * Under contract 2, `alwaysLoad` runs immediately and otherwise its gate
+ * decides, as in the loader; nothing runs before a contract-2 kernel
+ * registered its gate readers. Vendor and IAB checks are left to the
+ * loader; a deferred page never stands in for an IAB visitor.
  *
  * @param snapshot - The snapshot the page reads.
  * @returns `true` when waiting for the engine would hold the script back.
@@ -139,15 +140,11 @@ export const isRunnableNow = function isRunnableNow(
 	script: GatedScript,
 	snapshot: RunnableSnapshot
 ): boolean {
-	if (
-		CONTRACT_TWO_BUILD &&
-		snapshot.contract === 2 &&
-		snapshot.gates !== undefined
-	) {
-		return gateOpen(script, snapshot, snapshot.gates);
-	}
 	if (script.alwaysLoad === true) {
 		return true;
+	}
+	if (snapshot.contract === 2 && snapshot.gates !== undefined) {
+		return gateOpen(script, snapshot, snapshot.gates);
 	}
 	try {
 		return allows(
@@ -173,6 +170,9 @@ export const LOADER_FIELDS = [
 	// sets none.
 	'anonymizeId',
 	'callbackOnly',
+	// A script's IAB needs, in the one-object form or the four older
+	// fields: only the loader checks the vendor's consent.
+	'iab',
 	'iabLegIntPurposes',
 	'iabPurposes',
 	'iabSpecialFeatures',
@@ -197,8 +197,9 @@ export const LOADER_FIELDS = [
 	'vendor',
 	'vendorDetails',
 	'vendorId',
-	// Contract-2 gates need the engine's policy.
-	...(CONTRACT_TWO_BUILD ? (['operation', 'purpose', 'service'] as const) : []),
+	'operation',
+	'purpose',
+	'service',
 ] as const;
 
 /**

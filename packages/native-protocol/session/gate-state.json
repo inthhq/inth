@@ -70,6 +70,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+					"block": false,
 					"close": false,
 					"constraints": [
 						{
@@ -171,7 +172,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
+					"hash": "policy:423e72300aedc9b85d2a5664d9d21d87fa7e60e79de9fe6e24f76b043aea0c5d",
 					"notices": [],
 					"operations": [
 						{
@@ -273,6 +274,7 @@
 							"vendor": "acme"
 						}
 					],
+					"preselected": [],
 					"rights": [],
 					"signals": [],
 					"templateSet": "template-set:704d23be5a05d967a04bb2266cb5702ca28a51c2f93fadd4ca7b0f4f3b211299",
@@ -285,33 +287,16 @@
 					}
 				},
 				"record": {
-					"clearGen": 0,
-					"context": {
-						"ageBounds": [],
-						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
-						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
-						"release": "release:e0"
-					},
+					"context": null,
 					"decisions": {},
 					"deliveries": {},
-					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:704d23be5a05d967a04bb2266cb5702ca28a51c2f93fadd4ca7b0f4f3b211299"
+						"templateSet": null
 					},
-					"imported": [],
-					"lifts": {},
-					"property": "app.example",
-					"receiptKeys": [],
 					"revision": "root",
 					"server": null,
 					"signals": {},
-					"stateGen": 0,
-					"subject": {
-						"subjectId": "id-0002"
-					},
 					"v": 4,
 					"receipts": {}
 				},
@@ -327,6 +312,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -417,6 +406,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+					"block": false,
 					"close": false,
 					"constraints": [
 						{
@@ -518,7 +508,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
+					"hash": "policy:423e72300aedc9b85d2a5664d9d21d87fa7e60e79de9fe6e24f76b043aea0c5d",
 					"notices": [],
 					"operations": [
 						{
@@ -620,6 +610,7 @@
 							"vendor": "acme"
 						}
 					],
+					"preselected": [],
 					"rights": [],
 					"signals": [],
 					"templateSet": "template-set:704d23be5a05d967a04bb2266cb5702ca28a51c2f93fadd4ca7b0f4f3b211299",
@@ -637,8 +628,8 @@
 						"ageBounds": [],
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
+						"policy": "policy:423e72300aedc9b85d2a5664d9d21d87fa7e60e79de9fe6e24f76b043aea0c5d",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -671,6 +662,10 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [
 							{
 								"actor": "subject",
@@ -679,7 +674,9 @@
 								"legacy": false,
 								"operation": "purpose:marketing",
 								"purpose": "marketing",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							},
 							{
 								"actor": "subject",
@@ -688,7 +685,9 @@
 								"legacy": false,
 								"operation": "purpose:measurement",
 								"purpose": "measurement",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							}
 						],
 						"notices": [],
@@ -696,6 +695,10 @@
 						"pendingLifts": [],
 						"refusals": [],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
@@ -721,6 +724,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -732,16 +739,16 @@
 							"by": "subject",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:marketing",
-							"seq": 1
+							"seq": 1,
+							"target": "purpose:marketing"
 						},
 						{
 							"at": "2026-06-01T00:00:00.000Z",
 							"by": "subject",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:measurement",
-							"seq": 2
+							"seq": 1,
+							"target": "purpose:measurement"
 						}
 					],
 					"lastApplied": {
@@ -753,12 +760,12 @@
 					"pendingLifts": [],
 					"refusals": [],
 					"revisions": {
-						"device": "r2",
-						"known-person": "r2"
+						"device": "r1",
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
-					"seq": 2,
+					"seq": 1,
 					"signals": []
 				},
 				"status": "ready",
@@ -836,6 +843,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+					"block": false,
 					"close": false,
 					"constraints": [
 						{
@@ -937,7 +945,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
+					"hash": "policy:423e72300aedc9b85d2a5664d9d21d87fa7e60e79de9fe6e24f76b043aea0c5d",
 					"notices": [],
 					"operations": [
 						{
@@ -1039,6 +1047,7 @@
 							"vendor": "acme"
 						}
 					],
+					"preselected": [],
 					"rights": [],
 					"signals": [],
 					"templateSet": "template-set:704d23be5a05d967a04bb2266cb5702ca28a51c2f93fadd4ca7b0f4f3b211299",
@@ -1056,8 +1065,8 @@
 						"ageBounds": [],
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
+						"policy": "policy:423e72300aedc9b85d2a5664d9d21d87fa7e60e79de9fe6e24f76b043aea0c5d",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -1090,6 +1099,10 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [],
 						"notices": [],
 						"objections": [],
@@ -1101,7 +1114,9 @@
 								"migratedVendorDenial": false,
 								"operation": "purpose:marketing",
 								"purpose": "marketing",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							},
 							{
 								"at": "2026-06-01T00:00:00.000Z",
@@ -1109,10 +1124,16 @@
 								"migratedVendorDenial": false,
 								"operation": "purpose:measurement",
 								"purpose": "measurement",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							}
 						],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
@@ -1138,6 +1159,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -1156,24 +1181,24 @@
 							"at": "2026-06-01T00:00:00.000Z",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:marketing",
-							"seq": 1
+							"seq": 1,
+							"target": "purpose:marketing"
 						},
 						{
 							"at": "2026-06-01T00:00:00.000Z",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:measurement",
-							"seq": 2
+							"seq": 1,
+							"target": "purpose:measurement"
 						}
 					],
 					"revisions": {
-						"device": "r2",
-						"known-person": "r2"
+						"device": "r1",
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
-					"seq": 2,
+					"seq": 1,
 					"signals": []
 				},
 				"status": "ready",
@@ -1245,6 +1270,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
+					"block": false,
 					"close": false,
 					"constraints": [
 						{
@@ -1416,7 +1442,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
+					"hash": "policy:a2425fd4de96597ffe8451ee4e016e9d47c6680c68dfb55b75df8f5e6a2aba53",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -1591,6 +1617,7 @@
 							]
 						}
 					],
+					"preselected": [],
 					"rights": [
 						{
 							"activities": [
@@ -1665,7 +1692,7 @@
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
+						"policy": "policy:a2425fd4de96597ffe8451ee4e016e9d47c6680c68dfb55b75df8f5e6a2aba53",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -1710,6 +1737,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -1804,6 +1835,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
+					"block": false,
 					"close": false,
 					"constraints": [
 						{
@@ -1975,7 +2007,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
+					"hash": "policy:a2425fd4de96597ffe8451ee4e016e9d47c6680c68dfb55b75df8f5e6a2aba53",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -2150,6 +2182,7 @@
 							]
 						}
 					],
+					"preselected": [],
 					"rights": [
 						{
 							"activities": [
@@ -2223,8 +2256,8 @@
 						"ageBounds": [],
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
+						"policy": "policy:a2425fd4de96597ffe8451ee4e016e9d47c6680c68dfb55b75df8f5e6a2aba53",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -2251,19 +2284,29 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [],
 						"notices": [],
 						"objections": [
 							{
 								"at": "2026-06-01T00:00:00.000Z",
 								"eventId": "id-0003",
+								"requestId": "id-0003",
 								"scope": "device",
+								"seq": 1,
 								"target": "operation:chat"
 							}
 						],
 						"pendingLifts": [],
 						"refusals": [],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
@@ -2289,6 +2332,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -2313,7 +2360,7 @@
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
-						"known-person": "r1"
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
@@ -2395,6 +2442,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+					"block": false,
 					"close": false,
 					"constraints": [
 						{
@@ -2496,7 +2544,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
+					"hash": "policy:423e72300aedc9b85d2a5664d9d21d87fa7e60e79de9fe6e24f76b043aea0c5d",
 					"notices": [],
 					"operations": [
 						{
@@ -2598,6 +2646,7 @@
 							"vendor": "acme"
 						}
 					],
+					"preselected": [],
 					"rights": [],
 					"signals": [],
 					"templateSet": "template-set:704d23be5a05d967a04bb2266cb5702ca28a51c2f93fadd4ca7b0f4f3b211299",
@@ -2616,7 +2665,7 @@
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
+						"policy": "policy:423e72300aedc9b85d2a5664d9d21d87fa7e60e79de9fe6e24f76b043aea0c5d",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -2637,19 +2686,27 @@
 					"lifts": {},
 					"property": "app.example",
 					"receiptKeys": [],
-					"revision": "root",
+					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [],
 						"notices": [],
 						"objections": [],
 						"pendingLifts": [],
 						"refusals": [],
-						"revision": "root",
+						"revision": "r1",
+						"revisions": {
+							"device": "root",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
 					"signals": {},
-					"stateGen": 0,
+					"stateGen": 1,
 					"subject": {
 						"subjectId": "id-0002"
 					},
@@ -2668,6 +2725,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -2683,7 +2744,7 @@
 					"pendingLifts": [],
 					"refusals": [],
 					"revisions": {
-						"device": "r1",
+						"device": "root",
 						"known-person": "r1"
 					},
 					"rights": [],
@@ -2767,6 +2828,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:0fa02abab1d65e69b562240fba94c1f51fd8fc903f8380aceedea689f29ee26a",
+					"block": false,
 					"close": false,
 					"constraints": [
 						{
@@ -2856,7 +2918,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:eedbd9508ae195c7461b4a42a8afcbbf75541358f7c5adbb785b62e9e43bef35",
+					"hash": "policy:154d94ff212d76a6b5b2cb5924f35cf10c49a0da4e3f30cbb014cf724edfeb89",
 					"notices": [],
 					"operations": [
 						{
@@ -2944,6 +3006,7 @@
 							"vendor": null
 						}
 					],
+					"preselected": [],
 					"rights": [],
 					"signals": [],
 					"templateSet": "template-set:296fac1ccc771df66bd3311966882e4f1be1128a855a8f0039f71fef58caff83",
@@ -2964,8 +3027,8 @@
 						],
 						"artifact": "artifact:0fa02abab1d65e69b562240fba94c1f51fd8fc903f8380aceedea689f29ee26a",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:eedbd9508ae195c7461b4a42a8afcbbf75541358f7c5adbb785b62e9e43bef35",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
+						"policy": "policy:154d94ff212d76a6b5b2cb5924f35cf10c49a0da4e3f30cbb014cf724edfeb89",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -2991,6 +3054,10 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [
 							{
 								"actor": "subject",
@@ -2999,7 +3066,9 @@
 								"legacy": false,
 								"operation": "purpose:measurement",
 								"purpose": "measurement",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							}
 						],
 						"notices": [],
@@ -3007,6 +3076,10 @@
 						"pendingLifts": [],
 						"refusals": [],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
@@ -3032,6 +3105,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -3043,8 +3120,8 @@
 							"by": "subject",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:measurement",
-							"seq": 1
+							"seq": 1,
+							"target": "purpose:measurement"
 						}
 					],
 					"lastApplied": {
@@ -3057,7 +3134,7 @@
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
-						"known-person": "r1"
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
@@ -3131,6 +3208,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+					"block": false,
 					"close": false,
 					"constraints": [
 						{
@@ -3232,7 +3310,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
+					"hash": "policy:423e72300aedc9b85d2a5664d9d21d87fa7e60e79de9fe6e24f76b043aea0c5d",
 					"notices": [],
 					"operations": [
 						{
@@ -3334,6 +3412,7 @@
 							"vendor": "acme"
 						}
 					],
+					"preselected": [],
 					"rights": [],
 					"signals": [],
 					"templateSet": "template-set:704d23be5a05d967a04bb2266cb5702ca28a51c2f93fadd4ca7b0f4f3b211299",
@@ -3351,8 +3430,8 @@
 						"ageBounds": [],
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
+						"policy": "policy:423e72300aedc9b85d2a5664d9d21d87fa7e60e79de9fe6e24f76b043aea0c5d",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -3385,6 +3464,10 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [
 							{
 								"actor": "subject",
@@ -3393,7 +3476,9 @@
 								"legacy": false,
 								"operation": "purpose:marketing",
 								"purpose": "marketing",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							},
 							{
 								"actor": "subject",
@@ -3402,7 +3487,9 @@
 								"legacy": false,
 								"operation": "purpose:measurement",
 								"purpose": "measurement",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							}
 						],
 						"notices": [],
@@ -3410,6 +3497,10 @@
 						"pendingLifts": [],
 						"refusals": [],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
@@ -3435,6 +3526,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -3446,16 +3541,16 @@
 							"by": "subject",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:marketing",
-							"seq": 1
+							"seq": 1,
+							"target": "purpose:marketing"
 						},
 						{
 							"at": "2026-06-01T00:00:00.000Z",
 							"by": "subject",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:measurement",
-							"seq": 2
+							"seq": 1,
+							"target": "purpose:measurement"
 						}
 					],
 					"lastApplied": {
@@ -3467,12 +3562,12 @@
 					"pendingLifts": [],
 					"refusals": [],
 					"revisions": {
-						"device": "r2",
-						"known-person": "r2"
+						"device": "r1",
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
-					"seq": 2,
+					"seq": 1,
 					"signals": []
 				},
 				"status": "refreshing",
@@ -3520,6 +3615,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -3620,6 +3719,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
+					"block": false,
 					"close": false,
 					"constraints": [
 						{
@@ -3791,7 +3891,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
+					"hash": "policy:a2425fd4de96597ffe8451ee4e016e9d47c6680c68dfb55b75df8f5e6a2aba53",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -3966,6 +4066,7 @@
 							]
 						}
 					],
+					"preselected": [],
 					"rights": [
 						{
 							"activities": [
@@ -4040,7 +4141,7 @@
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
+						"policy": "policy:a2425fd4de96597ffe8451ee4e016e9d47c6680c68dfb55b75df8f5e6a2aba53",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -4080,6 +4181,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -4118,6 +4223,7 @@
 							"activity": "share",
 							"right": "xt:opt-out-share",
 							"firstSeenAt": "2026-06-01T00:00:00.000Z",
+							"requestId": "id-0003",
 							"scope": "device",
 							"seq": 1,
 							"signal": "gpc"
@@ -4201,6 +4307,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
+					"block": false,
 					"close": false,
 					"constraints": [
 						{
@@ -4372,7 +4479,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
+					"hash": "policy:a2425fd4de96597ffe8451ee4e016e9d47c6680c68dfb55b75df8f5e6a2aba53",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -4547,6 +4654,7 @@
 							]
 						}
 					],
+					"preselected": [],
 					"rights": [
 						{
 							"activities": [
@@ -4620,8 +4728,8 @@
 						"ageBounds": [],
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
+						"policy": "policy:a2425fd4de96597ffe8451ee4e016e9d47c6680c68dfb55b75df8f5e6a2aba53",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -4648,12 +4756,20 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [],
 						"notices": [],
 						"objections": [],
 						"pendingLifts": [],
 						"refusals": [],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": [
 							{
@@ -4661,8 +4777,10 @@
 								"firstSeenAt": "2026-06-01T00:00:00.000Z",
 								"liftedAt": null,
 								"liftedRevision": null,
+								"requestId": "id-0003",
 								"right": "xt:opt-out-share",
 								"scope": "device",
+								"seq": 1,
 								"signal": "gpc",
 								"status": "active"
 							}
@@ -4694,6 +4812,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -4710,7 +4832,7 @@
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
-						"known-person": "r1"
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
@@ -4719,10 +4841,11 @@
 						{
 							"activity": "share",
 							"firstSeenAt": "2026-06-01T00:00:00.000Z",
+							"requestId": "id-0003",
 							"right": "xt:opt-out-share",
 							"scope": "device",
-							"signal": "gpc",
-							"seq": 1
+							"seq": 1,
+							"signal": "gpc"
 						}
 					]
 				},

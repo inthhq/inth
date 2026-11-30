@@ -1,17 +1,21 @@
 /**
- * The persistent "Your Privacy Choices" link for the page's footer, as
- * `PrivacyChoicesLink` is in `@inth/react`.
+ * The persistent "Your Privacy Choices" link for the page's footer.
  *
  * @packageDocumentation
  */
 
-import { resolvePrivacyChoicesLink } from '@inth/sdk-core';
-import type { OptOutLinkVariant, Translations } from '@inth/sdk-core';
-import { CPPA_OPT_OUT_ICON } from '@inth/sdk-ui/utils/opt-out-icon';
+import type { OptOutLinkVariant } from '@inth/sdk-core';
+import { createSurfaceText } from '@inth/sdk-ui/utils/envelope-surface';
+import {
+	CPPA_OPT_OUT_ICON,
+	OPT_OUT_ICON_KIND,
+} from '@inth/sdk-ui/utils/opt-out-icon';
+import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk-ui/utils/privacy-choices-link-warning';
 
 import type { ConsentClient } from '../consent-client.model';
 import { classes } from '../generated/styles';
 import { createOptOutIcon } from './create-opt-out-icon';
+import { sessionOf } from './mount-client-session-ui';
 
 /** The opt-out icon's height in the link, in CSS pixels. */
 const OPT_OUT_ICON_HEIGHT = 14;
@@ -19,12 +23,20 @@ const OPT_OUT_ICON_HEIGHT = 14;
 /** Options for {@link createPrivacyChoicesLink}. */
 export interface PrivacyChoicesLinkOptions {
 	/**
-	 * Override `presentation.optOutLink` for this link: `'privacy-choices'`,
-	 * `'california-privacy-choices'`, or `'do-not-sell'`.
+	 * @deprecated Ignored on the policies session: the active policy decides
+	 * the link's label and icon.
 	 */
 	variant?: OptOutLinkVariant;
-	/** Link text instead of the resolved title. */
+	/**
+	 * @deprecated Ignored on the policies session: the active policy decides
+	 * the link's label and icon.
+	 */
 	label?: string;
+	/**
+	 * @deprecated Ignored on the policies session: the active policy decides
+	 * the link's label and icon.
+	 */
+	children?: string;
 	/** Class names for the button. */
 	className?: string;
 	/** Leave the opt-out icon unsized, for fully custom CSS. */
@@ -40,19 +52,11 @@ export interface PrivacyChoicesLinkHandle {
 }
 
 /**
- * A "Your Privacy Choices" button that opens the preference dialog. It
- * never records an opt-out on its own.
+ * A "Your Privacy Choices" button that opens the preference dialog.
  *
- * Under an opt-out policy with the `opt-out` right it reads the title for
- * the configured `presentation.optOutLink` (or `variant`), with the
- * California opt-out icon beside the Privacy Choices titles. It is also
- * the way back into the dialog under an opt-in policy, in the US or the
- * EU: it reads "Your Privacy Choices" there, with no opt-out icon, since
- * no opt-out right is offered.
- *
- * The button is `hidden` before a policy resolves and while an external
- * consent source owns consent. The dialog returns focus to it when the
- * element that opened the dialog is gone.
+ * Hidden before a policy resolves or while an external consent source owns
+ * consent. Shows the California opt-out icon when the active policy offers
+ * persistent opt-out rights.
  *
  * @example
  * ```ts
@@ -75,46 +79,65 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 	});
 
 	let rendered: string | null = null;
+	// oxlint-disable-next-line complexity -- Straightforward state-to-DOM projection.
 	const render = function render(): void {
 		const snapshot = client.getSnapshot();
-		const link = resolvePrivacyChoicesLink(
-			snapshot,
-			snapshot.translations?.translations as Partial<Translations> | undefined,
-			{ variant: options.variant ?? client.presentation?.optOutLink }
+		const session = sessionOf(client.kernel);
+		if (
+			snapshot.policyPending ||
+			snapshot.externalPermissions !== undefined ||
+			!session?.envelope
+		) {
+			if (rendered !== '') {
+				rendered = '';
+				element.hidden = true;
+				element.replaceChildren();
+				element.removeAttribute('data-inth-rights');
+				element.removeAttribute('data-opt-out-variant');
+			}
+			return;
+		}
+		warnIgnoredPrivacyChoicesLinkProps({
+			children: options.label !== undefined || options.children !== undefined,
+			childrenProp: options.label === undefined ? 'children' : 'label',
+			variant: options.variant !== undefined,
+		});
+		const rightLinks = session.envelope.controls.filter(
+			(control) => control.kind === 'right-link'
 		);
-		const rights = snapshot.policyRule.rights.join(' ');
-		const key = link
-			? `${link.variant}|${link.label}|${link.icon ? 1 : 0}|${rights}`
-			: '';
+		const rights = rightLinks
+			.flatMap((control) => control.rights ?? [])
+			.join(' ');
+		const marked = rightLinks.find(
+			(control) => control.icon === OPT_OUT_ICON_KIND
+		);
+		const hasOptOut = rightLinks.length > 0;
+		const showIcon = marked !== undefined;
+		const text = createSurfaceText({
+			language: session.view?.wording?.language ?? 'en',
+			slotText: (slot) => session.slotText(slot),
+		});
+		const label =
+			(marked
+				? text.persistentLinkLabel(marked)
+				: text.slot('link.privacy-choices')?.text) || 'Your Privacy Choices';
+		const key = `${hasOptOut ? 'opt-out' : 'choices'}|${label}|${showIcon ? 1 : 0}|${rights}`;
 		if (key === rendered) {
 			return;
 		}
 		rendered = key;
-		element.hidden = link === null;
-		if (!link) {
-			element.replaceChildren();
-			element.removeAttribute('data-inth-rights');
-			element.removeAttribute('data-opt-out-variant');
-			return;
-		}
+		element.hidden = false;
 		element.setAttribute('data-inth-rights', rights);
-		// A link that only reopens the dialog is not an opt-out link.
-		if (link.variant === 'choices') {
-			element.removeAttribute('data-opt-out-variant');
+		if (showIcon) {
+			element.setAttribute('data-opt-out-variant', 'privacy-choices');
 		} else {
-			element.setAttribute('data-opt-out-variant', link.variant);
+			element.removeAttribute('data-opt-out-variant');
 		}
-		const label = options.label ?? link.label;
-		if (link.icon) {
+		if (showIcon) {
 			const icon = createOptOutIcon(
 				options.noStyle ? undefined : classes.legalLinks.optOutIcon
 			);
 			if (!options.noStyle) {
-				// The legal links' `.optOutIcon` rule sizes it where the page
-				// loads `@inth/sdk/styles.css`. Without that sheet the icon
-				// still carries an intrinsic size from its glyph: 14px tall at
-				// the viewBox's ratio. Attributes, not a `style` attribute,
-				// which a strict CSP blocks.
 				const [, , width = 30, height = 14] = CPPA_OPT_OUT_ICON.viewBox
 					.split(/\s+/u)
 					.map(Number);

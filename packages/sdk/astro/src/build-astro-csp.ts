@@ -29,6 +29,7 @@
 
 import { applyExperimentTheme } from '@inth/sdk/engine';
 import { isIABConfigured } from '@inth/sdk/runtime';
+import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 
 import {
 	INLINE_IAB_STYLES_CSS,
@@ -38,7 +39,10 @@ import {
 import type { BrowserCsp, InthResolvedOptions } from './inth-options.model';
 import { hashSource } from './libs/csp-hash.model';
 import type { CspHashAlgorithm, CspHashSource } from './libs/csp-hash.model';
-import { promptFirstPaintSheets } from './prompt/render-prompt-html';
+import {
+	promptFirstPaintSheets,
+	sessionLinksSheets,
+} from './prompt/render-prompt-html';
 import {
 	buildBannerRevealScript,
 	buildColorSchemeScript,
@@ -101,9 +105,12 @@ export const buildInlineCodeHashes = async function buildInlineCodeHashes(
 					...(['card', 'banner', 'drawer'] as const).flatMap((container) =>
 						promptFirstPaintSheets(container).map((sheet) => sheet.css)
 					),
+					// A session page with required links and no banner inlines these.
+					...sessionLinksSheets().map((sheet) => sheet.css),
 				];
 	const styles = [
 		...new Set([
+			SESSION_CSS,
 			...firstPaint,
 			iab ? INLINE_PARTS_STYLES_CSS : '',
 			iab ? INLINE_IAB_STYLES_CSS : '',

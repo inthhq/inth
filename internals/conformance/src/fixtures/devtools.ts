@@ -27,6 +27,8 @@ export const devToolsPrefetch = {
 	initialPolicyResolution: readPolicyResolutionWire(
 		writePolicyResolutionWire(
 			resolvePolicyRules({
+				countryCode: 'CA',
+				regionCode: 'QC',
 				rules: [
 					{
 						categories: ['measurement', 'marketing'],
@@ -85,7 +87,6 @@ export const devToolsProviderOptions = {
 	consentCategories: [...devToolsCategories],
 	mode: customMode(transport),
 	persistence: false,
-	prefetch: devToolsPrefetch,
 	presentation: devToolsPresentation,
 	// Keep the accept/reject play sequence in one document.
 	reloadOnConsentRevoked: false,

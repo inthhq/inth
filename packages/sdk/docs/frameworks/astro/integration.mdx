@@ -11,7 +11,7 @@ Astro islands never share a component tree, so Inth on Astro has no provider com
 - A middleware that resolves consent for each request into `Astro.locals.inth`, which every component reads.
 - A page script that starts one consent runtime per page load, shared by every script and island.
 - Inth's styles: base and configured IAB banner rules inline in each page, and dialog rules linked before their surface mounts. On Tailwind CSS 3 sites, the full base and configured IAB stylesheets run through your CSS pipeline instead.
-- In `manifest()` mode, one route at `/api/inth/[...path]` that answers `/api/inth/v1/consent/init` and `/api/inth/v1/consent/manifest`.
+- In `manifest()` mode, one route at `/api/inth/[...path]` that answers `/api/inth/v1/consent/init`, `/api/inth/v1/consent/manifest`, and `/api/inth/v1/consent/wording`.
 
 <include src="../../shared/examples/astro/server-config.mdx" />
 
@@ -35,9 +35,8 @@ Where the visitor's policy comes from. Build it with one of the helpers from `@i
 
 | Helper | Resolves consent | Needs |
 | --- | --- | --- |
-| `manifest()` | On your server, from your project's public policy downloaded during the build | A server adapter and a project URL |
-| `manifest({ source: 'runtime' })` | On your server, from the policy fetched and cached at runtime | A server adapter and a project URL |
-| `manifest({ resolve: 'browser' })` | In the browser, from the manifest | A project URL. Works on static output: the integration prerenders `${routePrefix}/v1/consent/manifest` |
+| `manifest()` | On your server, from your project's public policy manifest downloaded during the build | A server adapter and a project URL |
+| `manifest({ source: 'runtime' })` | On your server, from the policy manifest fetched and cached at runtime | A server adapter and a project URL |
 | `hosted()` | At Inth's `/v1/consent/init`, from the server on request-rendered pages and from the browser otherwise | A project URL |
 | `testing()` | In the browser and on your server, with no backend | Nothing. Tests only; throws in production builds. |
 
@@ -46,10 +45,12 @@ Where the visitor's policy comes from. Build it with one of the helpers from `@i
 | Field | Type | Effect |
 | --- | --- | --- |
 | `source` | `'build' \| 'runtime'` | `'build'` (default) uses the snapshot downloaded at build time, or fetches at runtime when none exists. `'runtime'` always fetches at runtime. |
-| `snapshot` | `ConsentManifest` | A manifest you supply instead of downloading one. Not combined with `source`. |
-| `resolve` | `'server' \| 'browser'` | Where the policy resolves. `'server'` by default. |
+| `snapshot` | `V3Manifest` | A manifest snapshot you supply instead of downloading one. Not combined with `source`. |
+| `projectUrl` | `string` | Project base URL, overriding the top-level `projectUrl`. |
 | `manifestUrl` | `string` | Where the manifest is fetched. Defaults to `${projectUrl}/v1/consent/manifest`. |
-| `geoUrl`, `inputs` | `string`, `{ country?, region? }` | The visitor's location, for `resolve: 'browser'` only. |
+| `territory` | `string` | Fixed territory override, such as `'DE'` or `'US-CA'`. |
+| `inputs` | `{ country?, region? }` | Fallback visitor location when request headers omit geography. |
+| `headers` | `Record<string, string>` | Extra headers sent when fetching the manifest and wording. |
 
 `hosted()` accepts:
 
@@ -58,7 +59,7 @@ Where the visitor's policy comes from. Build it with one of the helpers from `@i
 | `projectUrl` | `string` | Project base URL, overriding the top-level `projectUrl`. Absolute, or same-origin such as `/api/consent-proxy` |
 | `headers` | `Record<string, string>` | Extra headers sent with `/v1/consent/init` from the server and the browser. From the server, only geography, language, and privacy-signal headers are sent |
 
-`testing()` from `@inth/astro/testing` accepts `policy`, the rules to resolve. Without it, `testing()` resolves the recommended rule pack. Choices persist in the visitor's cookie and localStorage only, with no remote consent records.
+`testing()` from `@inth/astro/testing` accepts `{ territory?, country?, region?, iab?, purposes? }` to simulate a visitor location and policy in memory. Without options, `testing()` simulates a German (`'DE'`) opt-in policy. Choices persist in the visitor's cookie and localStorage only, with no remote consent records.
 
 `manifest()` and `hosted()` stop `astro.config` from loading without a project URL, because the server would have no policy to read and the browser nowhere to save consent. A `manifest({ snapshot })` still needs a project URL for saving choices.
 
@@ -66,9 +67,9 @@ Where the visitor's policy comes from. Build it with one of the helpers from `@i
 
 ## `routePrefix`
 
-The path of the route the integration injects in `manifest()` mode (`'/api/inth'` by default). One catch-all, `${routePrefix}/[...path]`, answers `${routePrefix}/v1/consent/init` and `${routePrefix}/v1/consent/manifest`. Pages whose consent changes after load, such as after a language change, ask it again.
+The path of the route the integration injects in `manifest()` mode (`'/api/inth'` by default). One catch-all, `${routePrefix}/[...path]`, answers `${routePrefix}/v1/consent/init`, `${routePrefix}/v1/consent/manifest`, and `${routePrefix}/v1/consent/wording`. Pages whose consent changes after load, such as after a language change, ask it again.
 
-The route renders on demand, so `astro build` with `manifest()` needs a server adapter. `manifest({ resolve: 'browser' })` on static output prerenders only `${routePrefix}/v1/consent/manifest`. `hosted()` and `testing()` inject nothing. Set `routePrefix: false` to inject nothing in `manifest()` mode; the browser then asks Inth's `/v1/consent/init` directly. See [serve the routes yourself](/docs/frameworks/astro/server#serve-the-routes-yourself).
+The route renders on demand, so `astro build` with `manifest()` needs a server adapter. `hosted()` and `testing()` inject nothing. Set `routePrefix: false` to inject nothing in `manifest()` mode; the browser then asks Inth's `/v1/consent/init` directly. See [serve the routes yourself](/docs/frameworks/astro/server#serve-the-routes-yourself).
 
 ## Consent and scripts
 
@@ -77,11 +78,11 @@ The route renders on demand, so `astro build` with `manifest()` needs a server a
 | `onBuildError` | `'fail' \| 'runtime'` | `'runtime'` | Controls failed build-time manifest fetches in `manifest()` mode. By default (`'runtime'`), `astro build` and `astro dev` warn and the server fetches at runtime. `'fail'` stops both. A missing project URL counts as a failed fetch. `INTH_ON_BUILD_ERROR` overrides it. See [build-time manifests](/docs/frameworks/astro/rendering#bundle-the-manifest-during-builds). |
 | `consentCategories` | `AllConsentNames[]` | Inferred from scripts and the policy | Categories the banner and dialog offer |
 | `scripts` | `Script[]` | None | Scripts without callbacks, loaded when their category is allowed. See [Scripts](/docs/frameworks/astro/scripts) |
-| `vendors` | `Vendor[]` | None | Vendors listed in the dialog with their own switch inside a category, merged with vendors from the manifest. See [Vendor consent](/docs/frameworks/astro/vendor-consent) |
 | `networkBlocker` | `{ rules, enabled?, logBlockedRequests? } \| false` | Off | Blocks matching `fetch` and `XMLHttpRequest` calls until consent. See [Network blocker](/docs/frameworks/astro/network-blocker) |
 | `clearOnRevocation` | `ClearOnRevocationConfig` | None | Cookies and storage keys to remove when a category is withdrawn |
 | `reloadOnConsentRevoked` | `boolean` | `true` | Reloads the page after a save or one-click opt-out turns off a category that was allowed. Privacy signals and backend-synced opt-outs do not reload. With `persistence: false`, nothing reloads because a reload would discard the choice it was for. |
-| `storageConfig` | `StorageConfig` | `{ storageKey: 'inth' }` | Where the choice is stored |
+| `storageConfig` | `StorageConfig` | `{ storageKey: 'inth' }` | Cookie domain, cross-subdomain, and expiry settings |
+| `contract` | `PolicyPacksOptions` | Policies session (default) | Optional session options built with `policyPacks({...})`. The policies session is always active and requires no `contract` option. |
 
 `storageConfig` accepts `storageKey` (the cookie and localStorage name), `crossSubdomain` to share the cookie across subdomains, `defaultDomain` to set the cookie domain explicitly, and `defaultExpiryDays` (defaults to one year). The server reads the same cookie name, so configure it here rather than only in the browser.
 
@@ -91,7 +92,7 @@ The route renders on demand, so `astro build` with `manifest()` needs a server a
 | --- | --- | --- | --- |
 | `theme` | `Theme` | Stock tokens | Tokens rendered on the server into `<style id="inth-theme">`, plus `consentActions` button styles |
 | `colorScheme` | `'system' \| 'light' \| 'dark' \| 'none'` | `'system'` | Controls who sets the `inth-dark` class on `<html>` |
-| `presentation` | `{ prompt?, preferences?, optOutLink? }` | A Card at `start` | The prompt's `container`, `edgeStyle`, `blockUntilChoice` and action layout, plus dialog blocking and defaults |
+| `presentation` | `{ prompt?, preferences?, optOutLink? }` | Policy defaults | Presentation options for IAB surfaces and preferences defaults. Banner `container`, `edgeStyle`, and `blockUntilChoice` come from your policy in the Dashboard and are ignored on the policies session |
 | `legalLinks` | `{ privacyPolicy?, cookiePolicy?, termsOfService? }` | None | Each an `{ href, label? }`. Without `label`, renders the translated name for its type. `ConsentBanner` and `ConsentDialog` show keys listed in their `legalLinks` prop |
 | `i18n` | `{ locale?, messages?, detectLanguage? }` | Negotiated from `Accept-Language` | Language and wording. See [Translations](/docs/frameworks/astro/translations) |
 | `styles` | `boolean` | `true` | Inlines base and configured IAB banner rules once per page. Dialog rules load before mount; Tailwind CSS 3 uses external stylesheets. `false` delivers no styles so you import them yourself |

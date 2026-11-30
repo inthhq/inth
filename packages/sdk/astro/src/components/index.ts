@@ -1,24 +1,5 @@
 /**
  * `@inth/astro/components`: the consent components, by name.
- *
- * ```astro
- * ---
- * import {
- * 	ConsentBanner,
- * 	ConsentDialog,
- * 	ConsentDialogLink,
- * 	ConsentScript,
- * 	PrivacyChoicesLink,
- * } from '@inth/astro/components';
- * ---
- * ```
- *
- * Shipped as source: Astro compiles the `.astro` files it re-exports.
- *
- * `ConsentBannerDeferred` is not here. It renders a server island, and
- * Astro refuses to build a module with one on a site without an adapter,
- * even when no page renders it. Import it from
- * `@inth/astro/components/consent-banner-deferred.astro`.
  */
 
 export { default as ConsentBanner } from './prompt.astro';

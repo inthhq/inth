@@ -55,9 +55,8 @@ import { connectConsentSource } from './controls';
 import { lazyRuntimeModule } from './lazy-runtime-module';
 import { loadManifestRuntime } from './manifest-runtime-loader';
 import { mountRuntimeIAB } from './mount-runtime-iab';
+import { createSessionRuntimeWith } from './session-runtime';
 
-export { createConsentProviderRuntime } from './provider-runtime';
-export { streamPrefetch } from './stream-prefetch';
 export { connectConsentSource } from './controls';
 export type { ConsentControlOptions } from './controls';
 export { inferConsentCategories } from './create-runtime-kernel';
@@ -155,6 +154,29 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
 };
 
 /**
+ * Picks which runtime builder {@link createConsentRuntime} uses.
+ *
+ * - A `contract`, or a `projectUrl` with no `mode`: the policies session
+ *   runtime. That is a site reaching its hosted backend, which answers in
+ *   the policies shape only the session reads.
+ * - Any `mode` the caller passes (`testing()`, `offline()`, `manifest()`,
+ *   `hosted()`, a transport factory of its own): {@link assembleConsentRuntime},
+ *   the runtime it had. A caller that names its transport, as the React
+ *   Native web client does with `hosted()`, was written against that runtime.
+ * - No `contract`, no `projectUrl` and no `mode`: {@link assembleConsentRuntime}
+ *   too, which throws the missing-`projectUrl` error when enabled and keeps
+ *   the lazily rejecting runtime when `enabled: false`.
+ */
+const usesSessionRuntime = function usesSessionRuntime(
+	options: ConsentRuntimeOptions
+): boolean {
+	if (options.contract !== undefined) {
+		return true;
+	}
+	return options.mode === undefined && options.projectUrl !== undefined;
+};
+
+/**
  * Creates a consent runtime: a kernel plus every opt-in module, wired.
  *
  * For a page-level host that configures once: the script tag, an Astro
@@ -163,12 +185,16 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
  * its props uses `createConsentProviderRuntime`, which adds `update()`, the
  * `enabled` toggle, a streamed `prefetch` and a choice of module loading.
  *
+ * A site that passes a `projectUrl` and no `mode`, or a `contract`, runs on
+ * the policies session runtime. A caller that passes a `mode` keeps the
+ * runtime it had.
+ *
  * Construction preserves the prepared server snapshot. Storage hydration and
  * browser privacy-signal activation happen on start.
  *
  * Nothing else happens until {@link ConsentRuntime.start} is called.
  *
- * @throws {Error} When the options select no transport factory.
+ * @throws {Error} When enabled with no `contract` and no transport factory (`projectUrl` or `mode`).
  *
  * @example
  * ```ts
@@ -186,5 +212,7 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
 export const createConsentRuntime = function createConsentRuntime(
 	options: WithProjectUrl<ConsentRuntimeOptions>
 ): ConsentRuntime {
-	return assembleConsentRuntime(options, defaultRuntimeModules).runtime;
+	return usesSessionRuntime(options)
+		? createSessionRuntimeWith(options, defaultRuntimeModules)
+		: assembleConsentRuntime(options, defaultRuntimeModules);
 };

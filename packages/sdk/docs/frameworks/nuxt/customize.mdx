@@ -13,15 +13,15 @@ tokens, layout presentation, and component part attributes under `inth` in
 | You want to change | Use |
 | --- | --- |
 | Colors, fonts, radius, spacing, or motion | `tokens` |
-| Banner shape, position, button order, or blocking | `presentation` |
+| Banner shape, position, edge style, or blocking | Your policy in the Inth Dashboard |
 | Classes or attributes on a component part | `components` |
 | Light or dark palette | `colorScheme` and `theme.dark` |
-| Banner and dialog text | Your Inth project's translations |
+| Banner and dialog text | Your policy in the Inth Dashboard |
 | Full markup | [Headless](/docs/frameworks/nuxt/headless) |
 
 All of these options are plain data and work directly in `nuxt.config.ts`. See
 [customize the interface](/docs/customization/overview) and
-[banner designs](/docs/customization/recipes) for five ready-made designs
+[banner designs](/docs/customization/recipes) for ready-made designs
 (`examples/showcase-nuxt-theme` combines them in one Nuxt app).
 
 ## Set theme tokens
@@ -53,26 +53,10 @@ in your own stylesheet can lose on cascade order, set token values through
 
 ## Change the banner layout
 
-`presentation.prompt` configures the banner's `container`, `edgeStyle`,
-`blockUntilChoice`, `layout`, `primaryActions`, `direction`, and `uiProfile`.
-`presentation.preferences` sets the layout fields for the dialog:
-
-{/* example: fragment */}
-
-```ts title="nuxt.config.ts"
-export default defineNuxtConfig({
-	inth: {
-		presentation: { prompt: { container: { edge: 'bottom', type: 'banner' } } },
-	},
-});
-```
-
-`container` is a Card (`position`: `start`, `end`, or `center`), a Banner
-(`edge`: `bottom` or `top`), or a Drawer (`side`: `bottom`, `top`, `start`,
-or `end`). `start` and `end` follow the writing direction. A policy rule's
-`surface.container` applies when you set none. The policy keeps final
-authority: a centred Card always blocks, a notice never blocks, and the
-policy restores required buttons omitted from `layout`. See
+Configure the banner's container (Card, Banner, or Drawer), position, edge
+style, and blocking per region or as the site default in your policy in the
+Inth Dashboard. Host `container`, `edgeStyle`, and `blockUntilChoice` options
+are ignored by the policies session. See
 [containers](/docs/frameworks/nuxt/components/consent-banner#containers).
 
 ## Style one part of a component

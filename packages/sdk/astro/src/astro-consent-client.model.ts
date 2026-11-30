@@ -175,9 +175,10 @@ export interface AstroConsentClient {
 	 */
 	isVendorAllowed: (vendorId: string) => boolean;
 	/**
-	 * Associate this consent record with an external identity.
+	 * Associate this consent record with an external identity, or sign out by
+	 * passing `null` or `undefined`.
 	 */
-	identify: (user: KernelUser) => Promise<void>;
+	identify: (user?: KernelUser | null) => Promise<void>;
 	/** Tear the runtime down. Mainly for tests. */
 	dispose: () => void;
 }

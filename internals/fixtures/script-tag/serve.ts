@@ -50,21 +50,18 @@ const cdnPrefix =
 const backendPlaceholder = 'https://your-project.inth.app';
 const projectUrl = process.env.INTH_PROJECT_URL;
 
-// `inth.js` loads `inth.hosted.js`, `inth.records.js` and
-// `inth.manifests.js` from next to itself, the engine `inth.choices.js`,
-// and that file its dialog `inth.choices-dialog.js`, so the server
-// carries them too.
+// `inth.js` loads `inth.session.js` and `inth.manifests.js` from next to
+// itself, so the server carries them too.
 const bundles: Record<string, string> = Object.fromEntries(
 	[
-		'inth.choices-dialog.js',
-		'inth.choices.js',
 		'inth.devtools.js',
+		'inth.gpp.js',
 		'inth.headless.js',
 		'inth.hosted.js',
 		'inth.iab.js',
 		'inth.js',
 		'inth.manifests.js',
-		'inth.records.js',
+		'inth.session.js',
 		'inth.testing.js',
 	].map((file) => [
 		`/${file}`,

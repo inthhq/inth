@@ -58,6 +58,7 @@ import { dirname, join } from 'node:path';
 import { parse } from 'postcss';
 import type { AtRule, Rule } from 'postcss';
 
+import { policyDefaultFallbackTokens } from '../src/theme/policy-appearance';
 import {
 	defaultTheme,
 	defaultThemeReferences,
@@ -71,6 +72,7 @@ import {
 	IAB_PREFIX,
 	LATER_SHEETS,
 	LAYER_ORDER,
+	SOURCE_NAMES,
 	SURFACE_SHEETS,
 } from './stylesheet-parts';
 
@@ -389,12 +391,25 @@ const DEFAULT_THEME_CSS = [
 	DEFAULT_THEME_BANNER,
 	// Only the package defaults use references, so a CSS-only theme that sets
 	// --inth-primary, --inth-surface or the radius scale also moves the
-	// tokens derived from them, as `themeToVars` does for a JS theme.
+	// tokens derived from them, as `themeToVars` does for a JS theme, and
+	// policy appearance tokens act as fallbacks when code sets nothing.
 	generateDefaultThemeCSS({
 		...defaultTheme,
-		colors: { ...defaultTheme.colors, ...defaultThemeReferences.colors },
-		dark: { ...defaultTheme.dark, ...defaultThemeReferences.dark },
-		radius: { ...defaultTheme.radius, ...defaultThemeReferences.radius },
+		colors: {
+			...defaultTheme.colors,
+			...policyDefaultFallbackTokens.colors,
+			...defaultThemeReferences.colors,
+		},
+		dark: {
+			...defaultTheme.dark,
+			...defaultThemeReferences.dark,
+			...policyDefaultFallbackTokens.dark,
+		},
+		radius: {
+			...defaultTheme.radius,
+			...policyDefaultFallbackTokens.radius,
+			...defaultThemeReferences.radius,
+		},
 	}),
 	generatePrimaryTintSupportsCSS(),
 ].join('\n');
@@ -510,7 +525,9 @@ const nonIab = collectCssParts(
 		...ORDERED_COMPONENTS.map((name) => ({
 			// Rules are grouped per component, so each sheet takes its own.
 			group: name,
-			label: `components/${name}`,
+			// The comment above a component's rules keeps its source name, so
+			// a flat name changes no byte of the stylesheets.
+			label: `components/${SOURCE_NAMES[name] ?? name}`,
 			path: join(COMPONENTS_DIR, `${name}.css`),
 		})),
 	],
@@ -773,6 +790,73 @@ const writeComponentSheet = function writeComponentSheet(
 for (const [name, components] of Object.entries(SURFACE_SHEETS)) {
 	writeComponentSheet(name, components);
 }
+
+const readClassMapNames = function readClassMapNames(
+	component: string,
+	keys: readonly string[]
+): string[] {
+	const source = readFileSync(join(COMPONENTS_DIR, `${component}.js`), 'utf8');
+	const names: string[] = [];
+	for (const key of keys) {
+		const match = new RegExp(
+			`\\b${key}\\s*:\\s*["'](?<name>[^"']+)["']`,
+			'u'
+		).exec(source);
+		if (!match?.groups?.name) {
+			throw new Error(
+				`generate-css-entrypoints: could not find class "${key}" in components/${component}.js`
+			);
+		}
+		names.push(match.groups.name);
+	}
+	return names;
+};
+
+const extractClassRules = function extractClassRules(
+	css: string,
+	classNames: readonly string[]
+): string {
+	const root = parse(css);
+	const patterns = classNames.map(
+		(name) => new RegExp(`\\.${name}(?![\\w-])`, 'u')
+	);
+	root.walkRules((rule) => {
+		const kept = rule.selectors.filter((selector) =>
+			patterns.some((pattern) => pattern.test(selector))
+		);
+		if (kept.length === 0) {
+			rule.remove();
+		} else if (kept.length !== rule.selectors.length) {
+			rule.selectors = kept;
+		}
+	});
+	root.walkAtRules((atRule: AtRule) => {
+		if (atRule.nodes && atRule.nodes.length === 0) {
+			atRule.remove();
+		}
+	});
+	return root.toString().trim();
+};
+
+// Small sheet for the persistent required links (`rightLink`) and the
+// visually hidden status region (`visuallyHidden`), so pages with no banner
+// and no dialog style both without carrying the full `surface` sheet.
+const linkRules = extractClassRules(
+	rulesOf(['consent-surface']).join('\n'),
+	readClassMapNames('consent-surface', ['rightLink', 'visuallyHidden'])
+);
+if (!linkRules) {
+	throw new Error(
+		'generate-css-entrypoints: no rules collected for styles/sheets/links.js'
+	);
+}
+writeSheet(
+	'links',
+	[LAYER_ORDER, variablesFor(linkRules), `@layer components{${linkRules}}`]
+		.filter(Boolean)
+		.join('\n')
+);
+writeDeferredSheet('links');
 for (const [name, components] of Object.entries(LATER_SHEETS)) {
 	const text = writeComponentSheet(name, components);
 	// The same rules as a file, for hosts that link a later sheet when its

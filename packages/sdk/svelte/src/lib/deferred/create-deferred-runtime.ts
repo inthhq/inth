@@ -1,26 +1,14 @@
 /**
- * The SvelteKit `InthProvider`'s runtime in the browser before the consent
- * engine has loaded.
+ * The SvelteKit `InthProvider`'s runtime in the browser before the policies
+ * session engine chunk has loaded.
  *
- * A server render already put the banner, its first-paint styles and the
- * boot data (`read-consent-boot.ts`) in the HTML. The browser's first-load chunk holds
- * only this: a runtime over a stand-in kernel (`stand-in.ts`) that reads
- * the snapshot the server rendered with, so the page hydrates and every
- * component reads the server's state. The engine (`engine.ts`) loads after
- * the page's priority images, on the first input or scroll outside the
- * banner, or when page code needs it (`schedule-deferred-engine.ts`); at once for a
- * visitor the engine must serve now.
- *
- * A banner accept or reject, or a dialog save, made before the engine is
- * recorded in the tap's own task (`planInstantCommit`): the snapshot the
- * page reads changes and the allowed plain scripts start at once. One task
- * later the commit chunk (`commit.ts`) stores the record and queues the
- * backend save; then the engine loads, starts from the record and sends
- * the save without recording it again.
- *
- * The same design as `@inth/vue`'s Nuxt module (`runtime/deferred/
- * shell.ts`), shaped as the runtime `InthProvider` from
- * `@inth/svelte` renders.
+ * Hydrates from the server's `SerializedFirstPaint` boot data so the DOM,
+ * banner visibility, container, wording, and gates match the server HTML with
+ * zero flash and zero hydration mismatch. Loads `deferred/engine.ts` according
+ * to `scheduleDeferredEngine` (immediately when `!boot.d`, or after priority
+ * images / interaction / timeout when `boot.d === 1`), then attaches the live
+ * policies session kernel and notifies subscribers so `ProviderView` binds the
+ * live `ConsentSession`.
  *
  * @packageDocumentation
  * @internal
@@ -30,66 +18,41 @@ import { allConsentNames } from '@inth/sdk/engine';
 import type {
 	ConsentExperiment,
 	ConsentKernel,
-	SaveResult,
-	SaveUISource,
+	ConsentSnapshot,
+	ConsentState,
 } from '@inth/sdk/engine';
-import type { ConsentRuntimeIABHandle } from '@inth/sdk/runtime';
-import { importChunk } from '@inth/sdk/runtime/import-chunk';
-import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
 import type {
 	ConsentProviderRuntime,
+	ConsentRuntimeIABHandle,
 	ConsentRuntimeUpdate,
-} from '@inth/sdk/runtime/provider';
+} from '@inth/sdk/runtime';
+import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
 import { createStandInKernel } from '@inth/sdk/runtime/stand-in-kernel';
-import { storageFor } from '@inth/sdk/runtime/storage-for';
-import type * as CommitModule from '@inth/sdk/surface-actions/early-commit';
-import type {
-	CompleteCommitInput,
-	CompleteCommitResult,
-	DeferredCommitted,
-} from '@inth/sdk/surface-actions/early-commit';
-import {
-	generateUuidV7,
-	hasStoredClearEpoch,
-	pendingIsInert,
-	planInstantCommit,
-} from '@inth/sdk/surface-actions/instant-commit';
-import type { InstantCommit } from '@inth/sdk/surface-actions/instant-commit';
-import { startPlainScripts } from '@inth/sdk/surface-actions/plain-scripts';
 
+import type { SerializedFirstPaint } from '../first-paint.model';
 import type { ProviderOptionsInput } from '../resolve-provider-options';
 import type { RootBoot } from './consent-boot.model';
 import {
 	DIALOG_ROOT,
 	scheduleDeferredEngine,
-	whenIdle,
 } from './schedule-deferred-engine';
 
 /** The engine as the deferred runtime takes it over. @internal */
 export interface LoadedEngine {
 	runtime: ConsentProviderRuntime;
-	/** The options `update()` hands the engine: its own `mode` kept. */
 	updateOptions: (next: ConsentRuntimeUpdate) => ConsentRuntimeUpdate;
-	/** Loads the save's code ahead of the visitor's choice. */
-	preloadSavePath: () => Promise<void>;
 }
 
-/** Builds the engine, from a commit made before it, if any. @internal */
-export type EngineFactory = (
-	committed: DeferredCommitted | undefined
-) => LoadedEngine;
+/** Builds the live policies session engine. @internal */
+export type EngineFactory = () => LoadedEngine;
 
 /** @internal */
 export interface DeferredRuntimeOptions {
-	/** The boot the server rendered the page with. */
+	/** The first-paint boot the server rendered the page with. */
 	boot: RootBoot;
 	/** The root's current options. */
 	options: () => ProviderOptionsInput;
 	loadEngine: () => Promise<EngineFactory>;
-	/** Completes a commit; loads `commit.ts` by default. A test seam. */
-	completeCommit?: (
-		input: CompleteCommitInput
-	) => Promise<CompleteCommitResult | null>;
 	/** Decides when the engine loads. A test seam. */
 	schedule?: typeof scheduleDeferredEngine;
 }
@@ -100,83 +63,112 @@ export interface DeferredRuntime extends ConsentProviderRuntime {
 	readonly ready: Promise<ConsentProviderRuntime | undefined>;
 }
 
-/** Load the engine anyway this long after an early dialog opened. */
 const DIALOG_SHOWN_MS = 3000;
-
-/**
- * The commit chunk, loaded once. A failed load clears, so the next commit
- * imports it again.
- */
-let commitModule: Promise<typeof CommitModule> | undefined;
-const loadCommitModule = async (): Promise<typeof CommitModule> => {
-	commitModule ??= importChunk(
-		() => import('@inth/sdk/surface-actions/early-commit'),
-		(module) =>
-			typeof module.completeCommit === 'function' ? module : undefined
-	);
-	try {
-		return await commitModule;
-	} catch (error) {
-		commitModule = undefined;
-		throw error;
-	}
-};
-
-const loadCompleteCommit = async (
-	input: CompleteCommitInput
-): Promise<CompleteCommitResult | null> => {
-	const { completeCommit } = await loadCommitModule();
-	return completeCommit(input);
-};
-
-/** One task later: the tap's own task does only what the page sees. */
-const nextTask = (): Promise<void> =>
-	new Promise((resolve) => {
-		setTimeout(resolve, 0);
-	});
 
 type AnyFunction = (...args: unknown[]) => unknown;
 
-/**
- * The categories the draft displays, from the stand-in's snapshot:
- * `necessary` plus the choice scope, in display order. The rule of core's
- * `displayedCategories`, which the engine's runtime applies.
- */
-const displayedCategoriesOf = (
-	kernel: ConsentKernel
-): ConsentProviderRuntime['consentCategories'] => {
-	const snapshot = kernel.getSnapshot();
-	const scope: readonly string[] =
-		snapshot.evaluationPolicy?.choiceScope ?? snapshot.policyRule.scope;
-	return allConsentNames.filter(
-		(category) => category === 'necessary' || scope.includes(category)
-	);
+const OPEN_GATE = Object.freeze({
+	nextChangeAt: null,
+	open: true,
+	reasons: [] as const,
+});
+
+const buildFirstPaintSnapshot = function buildFirstPaintSnapshot(
+	firstPaint: SerializedFirstPaint
+): ConsentSnapshot {
+	const openSet = new Set<string>(firstPaint.payload.open);
+	const effectivePermissions = Object.fromEntries(
+		allConsentNames.map((name) => [name, openSet.has(`purpose:${name}`)])
+	) as ConsentState;
+	const gates = new Map(firstPaint.payload.open.map((key) => [key, OPEN_GATE]));
+	const { firstLayer } = firstPaint;
+	const promptRequirement =
+		firstLayer === 'none'
+			? { kind: 'none' as const }
+			: { kind: firstLayer, reason: 'missing' as const };
+	return {
+		activeUI: firstLayer === 'none' ? 'none' : 'banner',
+		branding: 'inth',
+		codeServices: null,
+		consentCategories: [...allConsentNames],
+		contract: 2,
+		effectivePermissions,
+		evaluatedAt: firstPaint.now,
+		evaluationPolicy: {
+			choice: { fingerprint: '' },
+			choiceScope: [...allConsentNames],
+			notice: { fingerprint: '' },
+		} as unknown as ConsentSnapshot['evaluationPolicy'],
+		experiment: firstPaint.experiment ?? null,
+		experimentPending: false,
+		explicitChoice: null,
+		firstLayer,
+		gates: gates as unknown as ConsentSnapshot['gates'],
+		hosting: 'hosted',
+		iab: null,
+		iabVendorCheck: null,
+		location: null,
+		model: 'policy-packs',
+		nextDeadline: firstPaint.payload.nextChangeAt
+			? Date.parse(firstPaint.payload.nextChangeAt)
+			: null,
+		noticeDismissal: null,
+		optOut: null,
+		overrides: firstPaint.overrides ?? {},
+		policy: null,
+		policyPending: false,
+		policyRule: {
+			id: firstPaint.init.policy.hash,
+			model: 'policy-packs',
+			prompt: firstLayer,
+			rights: [],
+			scope: [...allConsentNames],
+			scopeMode: 'permissive',
+		} as unknown as ConsentSnapshot['policyRule'],
+		privacySignals: {
+			gpc: {
+				active: firstPaint.payload.gpc,
+				detected: firstPaint.payload.gpc,
+			},
+		},
+		promptRequirement,
+		registration: firstPaint.init.resolution.registration,
+		resolution: {
+			policy: null,
+			status: 'pending',
+		} as unknown as ConsentSnapshot['resolution'],
+		restrictions: {},
+		revision: 0,
+		session: null,
+		signals: { gpc: firstPaint.payload.gpc },
+		subject: null,
+		translations: {
+			language: firstPaint.init.wording.language,
+			translations: {},
+		},
+		user: null,
+		vendorChoice: null,
+		vendors: null,
+		wording: firstPaint.init.wording,
+	} as unknown as ConsentSnapshot;
 };
 
 /**
- * Creates the deferred runtime. Render it like the engine's runtime: the
- * provider calls `start()` once mounted.
+ * Creates the deferred session runtime. Render it like the engine's runtime:
+ * the provider calls `start()` once mounted.
  *
  * @internal
  */
-// oxlint-disable-next-line max-lines-per-function, max-statements -- One runtime, its tap routing and its engine handover.
 export const createDeferredRuntime = function createDeferredRuntime(
 	options: DeferredRuntimeOptions
 ): DeferredRuntime {
 	const { boot } = options;
 	const defer = boot.d === 1;
 	let requestEngine: () => void = () => undefined;
-	const hooks: {
-		early?: (
-			name: string,
-			args: unknown[],
-			onEngine: () => Promise<unknown>
-		) => Promise<unknown> | undefined;
-	} = {};
+
 	const handle = createStandInKernel({
-		early: (name, args, onEngine) => hooks.early?.(name, args, onEngine),
 		requestEngine: () => requestEngine(),
-		snapshot: boot.s,
+		snapshot: buildFirstPaintSnapshot(boot.f),
 	});
 	const listeners = new Set<() => void>();
 	const notify = (): void => {
@@ -184,81 +176,38 @@ export const createDeferredRuntime = function createDeferredRuntime(
 			listener();
 		}
 	};
+
 	let engine: LoadedEngine | undefined;
-	// The account consent document the engine has yet to apply.
-	let { userConsent } = options.options();
 	let mounted = false;
 	let active = true;
 	let stopSchedule: (() => void) | undefined;
 	let stopDialogWatch: (() => void) | undefined;
-	let committed: DeferredCommitted | undefined;
-	let commitSettled: Promise<void> = Promise.resolve();
-	let routing = false;
-	/** Storage read ahead of a tap, so the tap's task reads none. */
-	let ahead: { clearEpoch: boolean; subjectId: string } | undefined;
-	const readAhead = () => {
-		ahead ??= {
-			clearEpoch: hasStoredClearEpoch(storageFor(options.options())),
-			subjectId: generateUuidV7(),
-		};
-		return ahead;
-	};
-
-	/** Waits for every commit started so far, including during the wait. */
-	const commitsSettled = async (): Promise<void> => {
-		const settled = commitSettled;
-		await settled;
-		if (settled !== commitSettled) {
-			await commitsSettled();
-		}
-	};
 
 	let settleReady: (runtime: ConsentProviderRuntime | undefined) => void = () =>
 		undefined;
-	/** Settles with the first load attempt. */
 	const ready = new Promise<ConsentProviderRuntime | undefined>((resolve) => {
 		settleReady = resolve;
 	});
-	/** The load in flight. A failed one clears, so the next request retries. */
 	let loading: Promise<ConsentProviderRuntime | undefined> | undefined;
 
 	const buildEngine = async (): Promise<ConsentProviderRuntime | undefined> => {
 		const create = await options.loadEngine();
-		// A commit started while the chunk loaded: the engine starts from it.
-		await commitsSettled();
 		if (!active) {
 			return undefined;
 		}
-		const loaded = create(committed);
+		const loaded = create();
 		engine = loaded;
 		const { runtime } = loaded;
 		if (mounted) {
 			runtime.start();
 		}
-		if (committed) {
-			// The commit queued its save; send it from the started runtime.
-			(runtime.kernel as { replaySaves?: () => void }).replaySaves?.();
-		}
 		handle.attach(runtime.kernel);
 		stopDialogWatch?.();
 		runtime.subscribe(notify);
 		notify();
-		// A visitor a surface asks then downloads nothing before the scripts
-		// their choice allows. One with nothing to answer downloads it only
-		// if they act, as persistence's own preload does.
-		if (handle.kernel.getSnapshot().activeUI !== 'none') {
-			whenIdle(() => {
-				void loaded.preloadSavePath();
-			});
-		}
 		return runtime;
 	};
 
-	/**
-	 * An attempt that never rejects. A failure leaves the page on the
-	 * stand-in until something asks for the engine again, and rejects the
-	 * commands waiting for it so their surface shows again.
-	 */
 	const attachEngine = async (): Promise<
 		ConsentProviderRuntime | undefined
 	> => {
@@ -277,8 +226,6 @@ export const createDeferredRuntime = function createDeferredRuntime(
 				// Half built: nothing more to undo.
 			}
 			loading = undefined;
-			// A banner the early-tap script hid for a tap the engine was to
-			// replay shows again, or it stays hidden for good.
 			if (typeof document !== 'undefined') {
 				document.getElementById(EARLY_TAP_STYLE_ID)?.remove();
 			}
@@ -315,126 +262,6 @@ export const createDeferredRuntime = function createDeferredRuntime(
 		) as Promise<Awaited<Result> | undefined>;
 	};
 
-	// -- Recording a choice -------------------------------------------------
-	/**
-	 * Commits a save on the stand-in in this task when it is the short case
-	 * `planInstantCommit` covers: the allowed plain `scripts` start, then
-	 * the stand-in's listeners (the page, script loaders) hear it.
-	 */
-	const commitInstantly = (
-		choice: unknown,
-		actionAt: number
-	): InstantCommit | null => {
-		const read = readAhead();
-		if (handle.attached() || !pendingIsInert(handle) || read.clearEpoch) {
-			return null;
-		}
-		const plan = planInstantCommit({
-			actionAt,
-			choice,
-			snapshot: handle.kernel.getSnapshot(),
-			subjectId: read.subjectId,
-		});
-		if (!plan) {
-			return null;
-		}
-		const current = options.options();
-		startPlainScripts(current.scripts ?? [], plan.snapshot, current.nonce);
-		return handle.commit(plan.snapshot, []) ? plan : null;
-	};
-
-	/**
-	 * Records a choice without the engine, then loads the engine. Resolves
-	 * `null` when the commit path declined it, including a commit the
-	 * stand-in already shows; the command that called this then runs the
-	 * save on the engine (`hooks.early`), so it records once.
-	 */
-	const commitChoice = (
-		choice: CompleteCommitInput['choice'],
-		actionAt: number,
-		uiSource: SaveUISource | undefined
-	): Promise<SaveResult | null> => {
-		routing = true;
-		const instant = commitInstantly(choice, actionAt);
-		const attempt = (async () => {
-			await nextTask();
-			try {
-				return await (options.completeCommit ?? loadCompleteCommit)({
-					actionAt,
-					choice,
-					config: options.options(),
-					handle,
-					instant,
-					uiSource,
-				});
-			} catch {
-				return null;
-			}
-		})();
-		commitSettled = (async () => {
-			const result = await attempt;
-			if (result) {
-				({ committed } = result);
-			}
-			routing = false;
-		})();
-		// oxlint-disable-next-line promise/prefer-await-to-then -- Never rejects.
-		void commitSettled.then(() => requestEngine());
-		// oxlint-disable-next-line promise/prefer-await-to-then -- The save's own result.
-		return attempt.then((result) => result?.result ?? null);
-	};
-
-	// A save called on the stand-in before the engine, from the stock
-	// banner or dialog or from page code, goes through the commit path
-	// when it is a category choice.
-	hooks.early = (name, args, onEngine) => {
-		if (name !== 'save' || routing || handle.attached()) {
-			return undefined;
-		}
-		const [input, context] = args as [
-			unknown,
-			(
-				| {
-						actionAt?: number;
-						categories?: readonly string[];
-						iabAuthority?: unknown;
-						uiSource?: SaveUISource;
-						vendors?: unknown;
-				  }
-				| undefined
-			),
-		];
-		const current = handle.kernel.getSnapshot();
-		const scope =
-			current.evaluationPolicy?.choiceScope ?? current.policyRule.scope;
-		const bulk = input === 'all' || input === 'none';
-		const selection =
-			typeof input === 'object' && input !== null && !('vendors' in input);
-		if (
-			!(bulk || selection) ||
-			context?.vendors !== undefined ||
-			context?.iabAuthority !== undefined ||
-			(bulk &&
-				!scope.every(
-					(category) => context?.categories?.includes(category) ?? true
-				))
-		) {
-			return undefined;
-		}
-		const instant = commitChoice(
-			input as CompleteCommitInput['choice'],
-			context?.actionAt ?? Date.now(),
-			context?.uiSource
-		);
-		// oxlint-disable-next-line promise/prefer-await-to-then -- The command's own promise.
-		return instant.then((result) => result ?? onEngine());
-	};
-
-	/**
-	 * A dialog opened before the engine (Customize, or page code): load the
-	 * engine once it is on screen. Before, the engine's chunks would share
-	 * the connection with the dialog's.
-	 */
 	const watchDialog = (): (() => void) => {
 		let frame = 0;
 		const unsubscribe = handle.kernel.subscribe((snapshot) => {
@@ -458,7 +285,6 @@ export const createDeferredRuntime = function createDeferredRuntime(
 		};
 	};
 
-	/** IAB calls before the engine wait for its handle, and replay in order. */
 	const earlyIAB = new Proxy({} as ConsentRuntimeIABHandle, {
 		get(_target, key) {
 			if (typeof key !== 'string' || key === 'then') {
@@ -484,9 +310,7 @@ export const createDeferredRuntime = function createDeferredRuntime(
 	const deferred: DeferredRuntime = {
 		clearRecords: forward('clearRecords'),
 		get consentCategories() {
-			return engine
-				? engine.runtime.consentCategories
-				: displayedCategoriesOf(handle.kernel);
+			return engine ? engine.runtime.consentCategories : [...allConsentNames];
 		},
 		dispose() {
 			active = false;
@@ -502,22 +326,21 @@ export const createDeferredRuntime = function createDeferredRuntime(
 				: options.options().enabled !== false;
 		},
 		get experiment(): ConsentExperiment | undefined {
-			return engine ? engine.runtime.experiment : boot.x;
+			return engine ? engine.runtime.experiment : options.options().experiment;
 		},
 		get iab() {
 			if (engine) {
 				return engine.runtime.iab;
 			}
-			return handle.kernel.getSnapshot().iab ? earlyIAB : null;
+			return boot.f.init.policy.adapters.some((a) => a.kind === 'iab-tcf')
+				? earlyIAB
+				: null;
 		},
 		identify: async (user) => {
 			await later((runtime) => runtime.identify(user));
 		},
 		get kernel(): ConsentKernel {
-			// The stand-in forwards to the kernel it attached to; `enabled`
-			// toggling swaps the engine's, which the provider then follows.
-			const current = engine?.runtime.kernel;
-			return current && current !== handle.engine() ? current : handle.kernel;
+			return engine ? engine.runtime.kernel : handle.kernel;
 		},
 		processIframes: forward('processIframes'),
 		ready,
@@ -543,7 +366,6 @@ export const createDeferredRuntime = function createDeferredRuntime(
 			if (engine) {
 				return;
 			}
-			readAhead();
 			stopDialogWatch = watchDialog();
 			if (!defer) {
 				requestEngine();
@@ -551,14 +373,6 @@ export const createDeferredRuntime = function createDeferredRuntime(
 			}
 			stopSchedule = (options.schedule ?? scheduleDeferredEngine)(() => {
 				requestEngine();
-				// A tap before the engine attaches downloads nothing either.
-				whenIdle(async () => {
-					try {
-						await loadCommitModule();
-					} catch {
-						// The tap loads it again.
-					}
-				});
 			});
 		},
 		get started() {
@@ -570,20 +384,12 @@ export const createDeferredRuntime = function createDeferredRuntime(
 				listeners.delete(listener);
 			};
 		},
-		syncUserConsent: forward('syncUserConsent'),
+		syncUserConsent() {
+			throw new Error(
+				'@inth/svelte: `userConsent` / `syncUserConsent()` has been removed. Use `readVerifiedState()` + `resolveFirstPaint()` (`firstPaintInput.state`) from "@inth/sdk/session" on the server, and `user: { externalId, identityToken }` on the client.'
+			);
+		},
 		async update(next) {
-			// Before the engine, it reads the options when it is created. Only
-			// the engine applies an account's consent document, so a new one
-			// loads it; one that did not load stays new for the next update.
-			const { userConsent: nextUserConsent } = next;
-			if (!engine && mounted && nextUserConsent !== userConsent) {
-				const previous = userConsent;
-				userConsent = nextUserConsent;
-				await later(() => undefined);
-				if (!engine) {
-					userConsent = previous;
-				}
-			}
 			if (engine) {
 				await engine.runtime.update(engine.updateOptions(next));
 			}

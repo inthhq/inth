@@ -28,7 +28,7 @@ import {
 	isPlainRecord,
 	ownValue,
 	validateOptOutAnswer,
-} from '../../consent-record/consent-record-validation.model';
+} from '../../session/legacy-read/record-validation.model';
 import { buildDecisionAssertion } from '../decision-inputs.model';
 import type { RememberedDecisionInputs } from '../decision-inputs.model';
 import { readApiError } from './inth-api-error';

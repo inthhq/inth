@@ -6,8 +6,9 @@ import type {
 	KernelIABState,
 	NonIABVendor,
 } from '@inth/sdk/engine';
-import { createIAB } from '@inth/sdk/iab';
-import type { CreateIABOptions, IABHandle } from '@inth/sdk/iab';
+import { createSessionIAB } from '@inth/sdk/iab';
+import type { CreateSessionIABOptions, IABHandle } from '@inth/sdk/iab';
+import { openBannerWhenIABAsksAgain } from '@inth/sdk/session';
 import {
 	useCallback,
 	useContext,
@@ -25,7 +26,7 @@ import type { IABContextValue } from './context/iab-context';
 import { useCommittedRef } from './hooks/use-committed-ref';
 import { markIABProviderLoaded } from './hooks/use-iab-policy-guard';
 
-// The standard surfaces throw for an `iab` policy in an app without IAB;
+// The standard surfaces throw for an IAB policy in an app without IAB;
 // an app that loads this module renders IAB itself.
 markIABProviderLoaded();
 
@@ -55,24 +56,16 @@ export interface ReactIABState extends KernelIABState {
 	save: () => Promise<void>;
 }
 
-/**
- * One period during which the provider renders a kernel. Switching away and
- * back to the same kernel starts a new selection, so an action taken for the
- * current selection is never confused with one left over from an earlier
- * selection of that kernel.
- */
 interface KernelSelection {
 	kernel: ConsentKernel;
 }
 
-/** An IAB action waiting for the handle of the selection it was taken in. */
 interface QueuedIABAction {
 	selection: KernelSelection;
 	run: (handle: IABHandle) => void;
 	cancel: () => void;
 }
 
-/** The current selection, replaced whenever the kernel in context changes. */
 const useKernelSelection = function useKernelSelection(
 	kernel: ConsentKernel
 ): KernelSelection {
@@ -82,18 +75,35 @@ const useKernelSelection = function useKernelSelection(
 	if (selection.kernel === kernel) {
 		return selection;
 	}
-	// Adjusting state during render: React re-renders before committing, so
-	// every commit sees the selection that matches its kernel.
 	const next = { kernel };
 	setSelection(next);
 	return next;
 };
 
+const narrowInitialGvl = (
+	gvl: GlobalVendorList,
+	vendors: readonly number[] | undefined
+): GlobalVendorList => {
+	if (!vendors?.length) {
+		return gvl;
+	}
+	const allowed = new Set(vendors.map(String));
+	const filtered: GlobalVendorList['vendors'] = {};
+	for (const [id, vendor] of Object.entries(gvl.vendors ?? {})) {
+		if (allowed.has(id)) {
+			filtered[id as unknown as number] = vendor;
+		}
+	}
+	return { ...gvl, vendors: filtered };
+};
+
 export interface IABProviderProps extends Omit<
-	CreateIABOptions,
-	'kernel' | 'gvl'
+	CreateSessionIABOptions,
+	'kernel' | 'session' | 'gvl'
 > {
 	children: ReactNode;
+	/** CMP ID; optional when the policy's `iab-tcf` adapter supplies it. */
+	cmpId?: number;
 	gvl?: GlobalVendorList | null;
 }
 
@@ -108,9 +118,6 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 	const [tab, setTab] = useState<'purposes' | 'vendors'>('purposes');
 	const selection = useKernelSelection(kernel);
 	const committedSelectionRef = useCommittedRef(selection);
-	// The handle is bound to the selection it was created for. After the
-	// provider switches kernels, the previous handle is disposed and must not
-	// be exposed for the render before the effect below creates the next one.
 	const [mountedHandle, setMountedHandle] = useState<{
 		handle: IABHandle;
 		selection: KernelSelection;
@@ -118,23 +125,12 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 	const handle =
 		mountedHandle?.selection === selection ? mountedHandle.handle : null;
 	const optionsRef = useRef(options);
-	// The imperative handle, tagged with its selection. During a switch it
-	// still holds the previous handle until the passive effect cleanup runs,
-	// and a child layout effect or a click can call `run` in between.
 	const handleRef = useRef<{
 		handle: IABHandle;
 		selection: KernelSelection;
 	} | null>(null);
-	// Selections whose handle this provider has torn down. An action still
-	// addressed to one of them is aborted, never applied to a newer handle.
-	// Returning to the same kernel starts a new selection, which is not.
 	const retiredRef = useRef(new WeakSet<KernelSelection>());
-	// Actions taken between hydration and the effect below creating the
-	// handle. A server-rendered banner is clickable in that window. Each
-	// action remembers its selection, so it never runs against another one.
 	const queuedRef = useRef<QueuedIABAction[]>([]);
-	// Whether the provider is mounted, and whether it has stayed unmounted
-	// long enough to abort its queue. No handle will drain a closed queue.
 	const mountedRef = useRef(false);
 	const closedRef = useRef(false);
 
@@ -147,10 +143,6 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 		closedRef.current = false;
 		return () => {
 			mountedRef.current = false;
-			// StrictMode, and a hidden Activity that is shown again, replay this
-			// cleanup and setup. Only a provider still unmounted once the
-			// current task's microtasks run aborts its queue, whichever
-			// selection each action belongs to.
 			queueMicrotask(() => {
 				if (mountedRef.current) {
 					return;
@@ -165,12 +157,18 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 
 	useEffect(() => {
 		const retired = retiredRef.current;
-		// StrictMode replays cleanup then setup for the same selection.
 		retired.delete(selection);
 		if (selection.kernel.getSnapshot().externalPermissions) {
 			return;
 		}
-		const next = createIAB({ ...optionsRef.current, kernel: selection.kernel });
+		const next = createSessionIAB({
+			...optionsRef.current,
+			kernel: selection.kernel,
+		});
+		// This provider owns the handle, so it opens the banner when the CMP
+		// has to ask a returning visitor again. A site's own banner that reads
+		// the active UI opens with it.
+		const stopAskingAgain = openBannerWhenIABAsksAgain(selection.kernel, next);
 		handleRef.current = { handle: next, selection };
 		setMountedHandle({ handle: next, selection });
 		const queued = queuedRef.current;
@@ -183,8 +181,7 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 			}
 		}
 		return () => {
-			// Cleanup always runs before the next selection's setup, so the ref
-			// still holds this effect's handle here.
+			stopAskingAgain();
 			handleRef.current = null;
 			retired.add(selection);
 			next.dispose();
@@ -193,10 +190,6 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 
 	const run = useCallback<NonNullable<IABContextValue['run']>>(
 		(action) => {
-			// An action from a result kept across a switch still carries the
-			// previous selection. Compare it with the selection last committed,
-			// which changes before any layout effect of the switch commit runs;
-			// `handleRef` only moves on in the passive effect.
 			const stale = committedSelectionRef.current !== selection;
 			const { current } = handleRef;
 			if (!stale && current?.selection === selection) {
@@ -222,9 +215,6 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 					cancel();
 					return;
 				}
-				// No handle exists yet, or the one that does belongs to the
-				// selection this provider is switching away from: wait for this
-				// selection's handle.
 				queuedRef.current.push({
 					cancel,
 					run: async (mounted) => {
@@ -238,9 +228,6 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 					selection,
 				});
 			});
-			// Void IAB actions have no promise consumer. Handle their
-			// cancellation, while returning the original promise so awaiting
-			// save still rejects.
 			// oxlint-disable-next-line promise/prefer-await-to-then
 			pending.catch(() => {
 				// Observed by the caller when it awaits.
@@ -250,20 +237,105 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 		[committedSelectionRef, selection]
 	);
 
+	const initialGvl = useMemo(() => {
+		if (options.gvl === undefined || options.gvl === null) {
+			return options.gvl;
+		}
+		return narrowInitialGvl(options.gvl, options.vendors);
+	}, [options.gvl, options.vendors]);
+
 	const value = useMemo<IABContextValue>(
 		() => ({
 			customVendors: options.customVendors,
 			filtered: Boolean(options.vendors?.length),
 			handle,
+			initialCmpId: options.cmpId,
+			initialGvl,
+			publisherRestrictions: options.publisherRestrictions,
 			run,
 			setTab,
 			tab,
+			vendors: options.vendors,
 		}),
-		[handle, run, tab, options.vendors?.length, options.customVendors]
+		[
+			handle,
+			run,
+			tab,
+			options.vendors,
+			options.customVendors,
+			options.cmpId,
+			initialGvl,
+			options.publisherRestrictions,
+		]
 	);
 
 	return <IABContext.Provider value={value}>{children}</IABContext.Provider>;
 };
+
+const EMPTY_RECORD = Object.freeze({});
+const EMPTY_CUSTOM_VENDORS: NonIABVendor[] = [];
+const EMPTY_RESTRICTIONS: NonNullable<KernelIABState['publisherRestrictions']> =
+	[];
+
+const buildFallbackIABState = (
+	snapshot: ReturnType<ConsentKernel['getSnapshot']>,
+	iabContext: IABContextValue | null
+): Readonly<KernelIABState> | null => {
+	if (!iabContext) {
+		return null;
+	}
+	const tcfAdapter = snapshot.policy?.adapters?.find(
+		(adapter) => adapter.kind === 'iab-tcf'
+	);
+	if (!tcfAdapter) {
+		return null;
+	}
+	const adapterCmpId =
+		typeof tcfAdapter.options?.cmpId === 'number'
+			? tcfAdapter.options.cmpId
+			: null;
+	const cmpId = iabContext.initialCmpId ?? adapterCmpId;
+	const disabled = iabContext.initialGvl === null;
+	const gvl = disabled ? null : (iabContext.initialGvl ?? null);
+	return Object.freeze({
+		adTechProviderConsents: EMPTY_RECORD,
+		adTechProviders: undefined,
+		authority: null,
+		cmpId,
+		customVendors: iabContext.customVendors ?? EMPTY_CUSTOM_VENDORS,
+		enabled: !disabled,
+		gvl,
+		publisherRestrictions:
+			iabContext.publisherRestrictions ?? EMPTY_RESTRICTIONS,
+		purposeConsents: EMPTY_RECORD,
+		purposeLegitimateInterests: EMPTY_RECORD,
+		specialFeatureOptIns: EMPTY_RECORD,
+		tcString: null,
+		vendorConsents: EMPTY_RECORD,
+		vendorLegitimateInterests: EMPTY_RECORD,
+	});
+};
+
+const sameIABState = (
+	prev: Readonly<KernelIABState>,
+	next: Readonly<KernelIABState>
+): boolean =>
+	prev.enabled === next.enabled &&
+	prev.cmpId === next.cmpId &&
+	prev.gvl === next.gvl &&
+	prev.gvlReference === next.gvlReference &&
+	prev.tcString === next.tcString &&
+	prev.authority === next.authority &&
+	prev.customVendors === next.customVendors &&
+	prev.publisherRestrictions === next.publisherRestrictions &&
+	prev.purposeConsents === next.purposeConsents &&
+	prev.purposeLegitimateInterests === next.purposeLegitimateInterests &&
+	prev.vendorConsents === next.vendorConsents &&
+	prev.vendorLegitimateInterests === next.vendorLegitimateInterests &&
+	prev.specialFeatureOptIns === next.specialFeatureOptIns &&
+	prev.adTechProviders === next.adTechProviders &&
+	prev.adTechProviderConsents === next.adTechProviderConsents &&
+	prev.askAgain === next.askAgain;
 
 export const useIAB = function useIAB(): ReactIABState | null {
 	const kernel = useContext(KernelContext);
@@ -274,27 +346,53 @@ export const useIAB = function useIAB(): ReactIABState | null {
 		);
 	}
 
+	const handle = iabContext?.handle ?? null;
+	const subscribeIAB = useCallback(
+		(listener: () => void) => {
+			const unsubHandle = handle?.subscribe?.(listener);
+			const unsubKernel = kernel.subscribe(listener);
+			return () => {
+				unsubHandle?.();
+				unsubKernel();
+			};
+		},
+		[handle, kernel]
+	);
+	const cachedStateRef = useRef<Readonly<KernelIABState> | null>(null);
+	const getIABSnapshot = useCallback((): Readonly<KernelIABState> | null => {
+		const next =
+			handle?.getState?.() ??
+			buildFallbackIABState(kernel.getSnapshot(), iabContext);
+		const prev = cachedStateRef.current;
+		if (prev && next && sameIABState(prev, next)) {
+			return prev;
+		}
+		cachedStateRef.current = next;
+		return next;
+	}, [handle, iabContext, kernel]);
+
+	const serverState = useMemo(
+		() => buildFallbackIABState(kernel.getServerSnapshot(), iabContext),
+		[iabContext, kernel]
+	);
+	const getServerIABSnapshot = useCallback(
+		(): Readonly<KernelIABState> | null => serverState,
+		[serverState]
+	);
+
 	const iab = useSyncExternalStore(
-		(listener) => kernel.subscribe(listener),
-		() => kernel.getSnapshot().iab,
-		() => kernel.getServerSnapshot().iab
+		subscribeIAB,
+		getIABSnapshot,
+		getServerIABSnapshot
 	);
 
 	return useMemo(() => {
 		if (!iab) {
 			return null;
 		}
-		const handle = iabContext?.handle;
 		const noop = () => {
 			// Intentionally empty.
 		};
-		// Rendering keys on kernel state so a server-resolved GVL renders the
-		// IAB surfaces into the first HTML. Every action goes through the
-		// provider's `run`, even when this render already has a handle: `run`
-		// acts at once on the current handle, queues until the provider creates
-		// one, and aborts an action from a result kept across a runtime switch
-		// instead of applying it to the previous runtime's handle. Outside any
-		// IAB provider there is no handle and actions are no-ops.
 		const deferred =
 			iabContext?.run ??
 			((action: (mounted: IABHandle) => void | Promise<void>) =>
@@ -339,7 +437,7 @@ export const useIAB = function useIAB(): ReactIABState | null {
 				(mounted) => mounted.setVendorLegitimateInterest
 			),
 		};
-	}, [iab, iabContext]);
+	}, [handle, iab, iabContext]);
 };
 
-export type { CreateIABOptions, IABHandle };
+export type { CreateSessionIABOptions as CreateIABOptions, IABHandle };

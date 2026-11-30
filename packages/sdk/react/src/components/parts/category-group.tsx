@@ -34,12 +34,15 @@ import {
 } from '@inth/sdk/ui/primitives/surface';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+import {
+	isToggleClick as isToggleClickBase,
+	vendorOpenerKey,
+} from '@inth/sdk/ui/utils/surface-parts';
 import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode, Ref } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
 import { useConsentDraftSlice, useConsentDraftStore } from '~/draft';
-import { useVendorChoice } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 import { useKernel } from '~/use-kernel';
 import { useKernelSelector } from '~/use-kernel-selector';
@@ -128,20 +131,8 @@ const NO_CATEGORIES: readonly AllConsentNames[] = [];
 const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
 	noStyle ? undefined : names.filter(Boolean).join(' ') || undefined;
 
-/**
- * Whether a click on a row's text should toggle its switch (CAT-10): not
- * on a link or control, nor while the visitor selected text.
- */
-const isToggleClick = function isToggleClick(
-	event: MouseEvent<HTMLElement>
-): boolean {
-	const target = event.target as Element | null;
-	if (target?.closest('a, button, input')) {
-		return false;
-	}
-	const selection = event.currentTarget.ownerDocument.getSelection();
-	return !selection || selection.isCollapsed;
-};
+const isToggleClick = (event: MouseEvent<HTMLElement>): boolean =>
+	isToggleClickBase(event.nativeEvent, event.currentTarget);
 
 const Chevron = ({ direction }: { direction: 'down' | 'end' }) => (
 	<svg
@@ -175,9 +166,7 @@ const ExternalIcon = () => (
 	</svg>
 );
 
-/** The opener key for a category's vendor trigger, where focus returns (NEST-04). */
-export const vendorOpenerKey = (category: string): string =>
-	`vendors:${category}`;
+export { vendorOpenerKey };
 
 /** Text a row shows, with `lang` and `dir` when it is in another language than the surface (§5.4). */
 export interface RowText {
@@ -726,7 +715,7 @@ export const CategoryGroup = ({
 	const grants = useConsentDraftSlice(draft, (state) => state.vendors);
 	const model = useKernelSelector((snapshot) => snapshot.model);
 	const declared = useKernelSelector((snapshot) => snapshot.vendors);
-	const vendorChoice = useVendorChoice();
+	const vendorChoice = useKernelSelector((snapshot) => snapshot.vendorChoice);
 	const names = displayed.filter(
 		(name) => !exclude.includes(name) && (only === undefined || name === only)
 	);

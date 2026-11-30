@@ -23,14 +23,9 @@ import {
 	ɵresolveNoStyle as resolveNoStyle,
 	ɵshouldShowBranding as shouldShowBranding,
 } from '@inth/angular';
-import type { Model } from '@inth/sdk/engine';
 import { resolveIABBannerSummary } from '@inth/sdk/iab-support';
 import { resolveIABBannerCopy } from '@inth/sdk/iab/headless';
-import { saveIABConsentSurface } from '@inth/sdk/surface-actions';
-import {
-	resolveConsentPresentation,
-	resolveIABCopy,
-} from '@inth/sdk/surface-state';
+import { resolveIABCopy } from '@inth/sdk/surface-state';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
 import styles from '@inth/sdk/ui/styles/components/iab-consent-banner';
@@ -41,6 +36,7 @@ import {
 } from '@inth/sdk/ui/utils';
 
 import { IAB_FIRST_PAINT_SHEETS } from './iab-first-paint-sheets';
+import { saveSessionIABSurface } from './save-session-iab';
 
 type IABBannerSummary = ReturnType<typeof resolveIABBannerSummary>;
 
@@ -241,8 +237,6 @@ export class IABConsentBanner {
 	readonly hideBranding = input(false);
 	/** The button drawn as the primary action. */
 	readonly primaryButton = input<IABBannerButton>('customize');
-	/** The policy models the banner renders for. */
-	readonly models = input<readonly Model[]>(['iab']);
 	/** Extra class for the banner root. */
 	readonly rootClass = input<string | undefined>(undefined);
 
@@ -260,38 +254,49 @@ export class IABConsentBanner {
 		() => this.disableAnimation() ?? this.#theme.disableAnimation()
 	);
 	/** @internal */
-	protected readonly presentation = computed(() =>
-		resolveConsentPresentation({
-			override: {
-				blockUntilChoice: focusBlocking(
-					'prompt',
-					this.#consent.presentation(),
-					{ scrollLock: this.scrollLock(), trapFocus: this.trapFocus() },
-					{
-						scrollLock: this.#theme.scrollLock(),
-						trapFocus: this.#theme.trapFocus(),
-					}
-				),
-			},
-			policy: this.#consent.snapshot().policyRule,
-			presentation: this.#consent.presentation(),
-			surface: 'prompt',
-		})
-	);
+	protected readonly presentation = computed(() => {
+		const pres = this.#consent.presentation();
+		const blocking =
+			pres?.prompt?.blockUntilChoice ??
+			focusBlocking(
+				'prompt',
+				pres,
+				{ scrollLock: this.scrollLock(), trapFocus: this.trapFocus() },
+				{
+					scrollLock: this.#theme.scrollLock(),
+					trapFocus: this.#theme.trapFocus(),
+				}
+			) ??
+			false;
+		return { blocking };
+	});
 	readonly #iab = this.#consent.iab;
 	/** @internal */
 	protected readonly translations = computed(() =>
 		resolveIABCopy(this.#consent.copy())
 	);
 	/** @internal */
-	protected readonly textDirection = computed(() =>
-		getTextDirection(this.#consent.translations()?.language)
-	);
+	protected readonly textDirection = computed(() => {
+		const wording = this.#consent.wording() as { language?: string } | null;
+		return getTextDirection(
+			wording?.language ??
+				this.#consent.overrides().language ??
+				this.#consent.options().i18n?.locale ??
+				this.#consent.translations()?.language
+		);
+	});
+	/**
+	 * The IAB module has to ask the visitor again: what they agreed to no
+	 * longer stands. The session owes no first layer then. The runtime
+	 * opens the active UI for it.
+	 */
+	readonly #asksAgain = computed(() => this.#iab()?.askAgain === true);
 	readonly #shouldShow = computed(
 		() =>
 			this.#consent.hasConsentUi() &&
 			this.#consent.activeUI() === 'banner' &&
-			this.models().includes(this.#consent.model()) &&
+			this.#consent.isIabPolicy() &&
+			(this.#consent.firstLayer() === 'choice' || this.#asksAgain()) &&
 			this.#iab()?.config.enabled === true
 	);
 	/** @internal */
@@ -436,6 +441,10 @@ export class IABConsentBanner {
 		if (!state) {
 			return;
 		}
-		await saveIABConsentSurface(this.#consent.kernel(), () => state.save());
+		await saveSessionIABSurface(
+			this.#consent.kernel(),
+			() => this.#iab()?.tcString,
+			() => state.save()
+		);
 	}
 }

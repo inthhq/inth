@@ -25,61 +25,73 @@ import type {
 	BrowserConsentRecords,
 } from './account-layer';
 
-/** @internal */
-export interface InternalKernel extends ConsentKernel {
+/**
+ * Kernel verbs shared by both the policies session kernel and the legacy
+ * kernel: session access, revocation notifications, one-time legacy hydration,
+ * identity clearing, save replay, and internal event emission.
+ *
+ * @internal
+ */
+export interface SharedInternalKernel extends ConsentKernel {
 	/**
-	 * Apply validated stored records without creating a choice. Emits
-	 * `permissions:changed` when permissions changed and nothing else. Marks
-	 * the lifecycle as started and installs the deadline timer. Hydration
-	 * does not write storage; the mounted adapter forwards browser detection
-	 * through `set.privacySignals` afterward.
+	 * The contract-2 consent session, or `null` before `init()` creates it.
+	 * Absent on contract-1 kernels.
+	 */
+	getSession?: () => unknown;
+	/**
+	 * Subscribe to visitor acts that close an open gate on a contract-2
+	 * session, fired once the refusal is queued and stored. Receives the
+	 * in-flight flush promise when a send was started, else `null`.
+	 */
+	onSessionRevocation?: (
+		listener: (flushing: Promise<void> | null) => void
+	) => () => void;
+	/**
+	 * Apply validated stored records without creating a choice.
 	 */
 	hydrate: (records: HydrationRecords) => HydrationResult;
 	/**
+	 * Sign the identified account out: `snapshot.user` becomes `null`.
+	 */
+	clearIdentity: () => void;
+	/**
+	 * Send queued saves now. Does nothing once disposed.
+	 */
+	replaySaves: () => void;
+	readonly events: ConsentKernel['events'] & {
+		/** Announce an event the kernel did not produce itself. */
+		emit: (event: KernelEvent) => void;
+	};
+}
+
+/**
+ * Legacy kernel verbs called by contract-1 persistence, account-layer sync,
+ * and `assembleConsentRuntime`.
+ *
+ * @internal
+ */
+export interface InternalKernel extends SharedInternalKernel {
+	/**
 	 * Apply an init response synchronously, in place of the attempt that
-	 * would have fetched it; an attempt in flight then applies nothing. The
-	 * provider runtime adopts a streamed prefetch this way, so the kernel
-	 * holds the policy a server-rendered surface shows by the time it
-	 * hydrates. Before the runtime started (`afterStart` false) it only
-	 * commits, as construction would; after, it announces `init:applied` as
-	 * a completed attempt does.
+	 * would have fetched it; an attempt in flight then applies nothing.
 	 */
 	adoptInit: (response: InitResponse, afterStart: boolean) => void;
 	/**
-	 * Mark the kernel live in a visitor's browser. `init()` does this on its
-	 * own; a runtime that renders from a server-resolved prefetch and never
-	 * calls `init()` calls it after hydration, so a visible surface is
-	 * stamped as an impression (`surface:shown`, `snapshot.surfaceShownAt`)
-	 * and a later choice can carry `timeToDecisionMs`. Idempotent.
+	 * Mark the kernel live in a visitor's browser.
 	 *
 	 * @param at - Impression time for a surface already visible. Defaults to now.
 	 */
 	markLive: (at?: number) => void;
 	/**
 	 * Mark `id` as an ID Inth generated that no record carries, or clear the
-	 * mark with `null`. It lives in memory only until a save records it, so
-	 * `identify()` keeps the identity for the first save instead of linking
-	 * an ID the next page load does not have. The first save, vendor save or
-	 * notice acknowledgement that carries it clears the mark.
+	 * mark with `null`.
 	 */
 	markProvisionalSubject: (id: string | null) => void;
-	/**
-	 * Sign the identified account out: `snapshot.user` becomes `null` and
-	 * the identification generation advances at once, so an answer to a
-	 * request made for that account (an opt-out lift, a link, a subject
-	 * read) no longer applies. IAB authority given under the account is
-	 * retired, as on `identify()`. The subject, its records and the held
-	 * opt-out stay. The runtime calls it for `identify(undefined)`.
-	 */
-	clearIdentity: () => void;
 	/** The ID {@link markProvisionalSubject} marked, `null` for none. */
 	getProvisionalSubject: () => string | null;
 	/**
 	 * Keep save requests from leaving until `until` settles, whether it
-	 * resolves or rejects. A request that already left is not held.
-	 * Persistence calls this from its `choice:recorded` listener while its
-	 * write code is still loading, with the promise of the write, so the
-	 * first save after page load is stored before it is sent.
+	 * resolves or rejects.
 	 */
 	holdSaves: (until: Promise<unknown>) => void;
 	/**
@@ -87,12 +99,6 @@ export interface InternalKernel extends ConsentKernel {
 	 * every local write hold has settled.
 	 */
 	getSavesHold: () => Promise<unknown> | undefined;
-	/**
-	 * Send the saves queued in the outbox now, as after a completed init.
-	 * A deferred root calls it when its engine starts after a banner tap
-	 * that queued its save without a kernel. Does nothing once disposed.
-	 */
-	replaySaves: () => void;
 	/**
 	 * Whether this browser has already handed a GPC opt-out request to the save
 	 * outbox for the currently held opt-out record.
@@ -179,8 +185,4 @@ export interface InternalKernel extends ConsentKernel {
 			fromHydration: boolean
 		) => void
 	) => () => void;
-	readonly events: ConsentKernel['events'] & {
-		/** Announce an event the kernel did not produce itself. */
-		emit: (event: KernelEvent) => void;
-	};
 }

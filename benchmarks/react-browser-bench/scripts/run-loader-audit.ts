@@ -11,7 +11,7 @@ import {
 	parseIterations,
 } from '../../shared/src/loader-audit';
 
-const variant = process.env.VARIANT ?? 'compound';
+const variant = process.env.VARIANT ?? 'widget';
 const nuxt = variant === 'nuxt';
 const warm = process.env.WARM === '1';
 const iterations = parseIterations(process.env.BENCH_ITERATIONS, 5);
@@ -25,7 +25,6 @@ const url =
 		: `http://localhost:3217/loader-audit?variant=${variant}`);
 const selectors: Record<string, string> = {
 	'astro-iab': '[data-testid="iab-consent-dialog-root"]',
-	compound: '[data-testid="consent-dialog-root"]',
 	external: '[data-testid="loader-probe"]',
 	nuxt: '[data-testid="consent-dialog-root"]',
 	widget: '[data-testid="consent-widget-root"]',
@@ -34,15 +33,13 @@ const rootSelector = selectors[variant];
 if (!rootSelector) {
 	throw new Error(`Unknown variant: ${variant}`);
 }
-// The banner's Customize expands in place and opens nothing; the dialog
-// opens from the page's link, or Nuxt's own Open Preferences button.
+// The banner's Customize expands in place and opens nothing; the audited
+// surface opens from the page's PrivacyChoicesLink, or Nuxt's own Open
+// Preferences button.
 const opener = nuxt
 	? '#open-preferences'
-	: '[data-testid="consent-dialog-link"]';
-const contentSelector =
-	variant === 'compound'
-		? '[data-testid="consent-dialog-title"]'
-		: rootSelector;
+	: '[data-testid="privacy-choices-link"]';
+const contentSelector = rootSelector;
 const output =
 	process.env.BENCH_OUTPUT ??
 	`/tmp/inth-loader-audit-${variant}${warm ? '-warm' : ''}.json`;

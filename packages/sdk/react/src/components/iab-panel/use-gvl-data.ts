@@ -4,8 +4,8 @@ import { processGVLForDialog } from '@inth/sdk/iab/headless';
 import type { HeadlessIABDialogData } from '@inth/sdk/iab/headless';
 import { useMemo } from 'react';
 
-import { useTranslations } from '~/hooks';
 import { useIAB } from '~/iab-provider';
+import { useKernelSelector } from '~/use-kernel-selector';
 
 /**
  * Processed GVL data for the IAB Consent Dialog.
@@ -23,7 +23,12 @@ export type GVLData = HeadlessIABDialogData;
  */
 export const useGVLData = function useGVLData(): GVLData {
 	const iabState = useIAB();
-	const language = useTranslations()?.language;
+	const language = useKernelSelector(
+		(snap) =>
+			(snap.wording as { language?: string } | null | undefined)?.language ??
+			snap.overrides.language ??
+			snap.translations?.language
+	);
 
 	return useMemo(
 		() => processGVLForDialog(iabState && { ...iabState, language }),

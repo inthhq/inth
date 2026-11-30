@@ -1,9 +1,7 @@
 /**
- * What the stock components read to find a contract-2 session, and the
+ * What the stock components read to find the policies session, and the
  * `use:sessionControl` action that binds a rendered part to its envelope
- * control and delivers the notices it carries (impl/sdk.md §4.6). The
- * renderers and the controller come from `setConsentSession`, so a
- * contract-1 page loads none of them.
+ * control and delivers the notices it carries (impl/sdk.md §4.6).
  */
 import type {
 	AllThemeKeys,
@@ -35,7 +33,7 @@ const SESSION_CONTEXT_KEY = Symbol('inth-consent-session');
 const SOURCE_CONTEXT_KEY = Symbol('inth-consent-session-source');
 const HOST_CONTEXT_KEY = Symbol('inth-consent-session-host');
 
-/** The contract-2 session members the stock components use. */
+/** The policies session members the stock components use. */
 export interface SvelteConsentSession extends ControllerSession {
 	// A method, so a session whose `has` takes the narrower `HasTarget` still fits.
 	// oxlint-disable-next-line typescript/method-signature-style
@@ -58,7 +56,7 @@ export interface EqualWeight {
 	) => ReturnType<typeof resolveActionAppearance> | undefined;
 }
 
-/** The contract-2 renderers `setConsentSession` hands the stock components. */
+/** The session renderers the store hands the stock components. */
 export interface SessionParts {
 	/** The envelope's links on the banner (`first`) or in settings. */
 	Links: Component<{
@@ -122,7 +120,7 @@ export interface SessionParts {
 	) => EqualWeight;
 }
 
-/** What `setConsentSession` puts in context. */
+/** What `InthProvider` or `setConsentSession` puts in context. */
 export interface SessionStore {
 	readonly session: SvelteConsentSession;
 	readonly controller: SurfaceController;
@@ -175,7 +173,7 @@ export const setSessionStore = function setSessionStore(
 	setContext(SESSION_CONTEXT_KEY, store);
 };
 
-/** The session set by `setConsentSession`, or `null` outside one (contract 1). */
+/** The session store in context, or `null` outside a provider / session. */
 export const getSessionStore = function getSessionStore(): SessionStore | null {
 	return getContext<SessionStore | undefined>(SESSION_CONTEXT_KEY) ?? null;
 };
@@ -207,7 +205,6 @@ export const sessionSurface = function sessionSurface(
 	if (known) {
 		return known;
 	}
-	const { controller } = store;
 	const host: SurfaceHost = {
 		closeSettings: () => store.host.closeSettings(),
 		openSettings: () => store.host.openSettings(),
@@ -226,11 +223,11 @@ export const sessionSurface = function sessionSurface(
 					return rendered.actions;
 			}
 		},
-		bind: (control, element) => controller.bind(control, element),
-		cancelLift: () => controller.cancelLift(),
-		closeSettings: () => controller.closeSettings(host),
+		bind: (control, element) => store.controller.bind(control, element),
+		cancelLift: () => store.controller.cancelLift(),
+		closeSettings: () => store.controller.closeSettings(host),
 		confirmLift: () => {
-			void controller.confirmLift();
+			void store.controller.confirmLift();
 		},
 		has(target) {
 			void store.state;
@@ -238,7 +235,7 @@ export const sessionSurface = function sessionSurface(
 		},
 		host,
 		observe: (carrier, element, options) =>
-			controller.observe(carrier, element, options),
+			store.controller.observe(carrier, element, options),
 		openSettings: host.openSettings,
 		get parts() {
 			return store.parts;
@@ -255,7 +252,7 @@ export const sessionSurface = function sessionSurface(
 	return surface;
 };
 
-/** The session surface for a stock component, or `null` outside a session. */
+/** The session surface for a stock component, or `null` outside a provider / session. */
 export const getSessionSurface =
 	function getSessionSurface(): SessionSurface | null {
 		const store = getSessionStore();
@@ -357,14 +354,14 @@ export const refuseOverride = function refuseOverride(what: string): void {
 	}
 	warned.add(key);
 	console.error(
-		`@inth/svelte: ${what} is locked; the pack's text stays and the override is ignored.`
+		`@inth/svelte: ${what} is locked; the policy's text stays and the override is ignored.`
 	);
 };
 
 /**
- * Reports, once per prop, host text or layout a component was given under a
- * contract-2 session: the pack supplies every word and the project config
- * the container, so the prop is ignored. A warning in development only.
+ * Reports, once per prop, host text or layout a component was given: the
+ * policy supplies every word and the project config the container, so the
+ * prop is ignored. A warning in development only.
  */
 export const ignoreHostProp = function ignoreHostProp(
 	component: string,
@@ -381,8 +378,8 @@ export const ignoreHostProp = function ignoreHostProp(
 	warned.add(key);
 	console.warn(
 		kind === 'text'
-			? `[inth] ${component}'s \`${prop}\` is ignored under a contract-2 session: every word comes from the policy pack. Change it with the project's wording instead.`
-			: `[inth] ${component}'s \`${prop}\` is ignored under a contract-2 session: the container and edge style come from the project config.`
+			? `[inth] ${component}'s \`${prop}\` is ignored: every word comes from the policy. Change it with the project's wording instead.`
+			: `[inth] ${component}'s \`${prop}\` is ignored: the container and edge style come from the project config.`
 	);
 };
 
@@ -398,7 +395,5 @@ export const warnSessionDeprecation = function warnSessionDeprecation(
 		return;
 	}
 	warned.add(api);
-	console.warn(
-		`@inth/svelte: ${api} is deprecated under a contract-2 session; use ${replacement}.`
-	);
+	console.warn(`@inth/svelte: ${api} is deprecated; use ${replacement}.`);
 };

@@ -1,10 +1,10 @@
 'use client';
 
 import { hosted } from '@inth/react';
-import type { WithProjectUrl } from '@inth/react';
 import { ConsentBanner } from '@inth/react/consent-banner';
 import { InthProvider } from '@inth/react/provider';
 import type { InthProviderOptions } from '@inth/react/provider';
+import type { WithProjectUrl } from '@inth/sdk/runtime';
 
 import { ReactBenchmarkProbe } from '../_bench/probe';
 import { getBenchState } from '../_bench/state';

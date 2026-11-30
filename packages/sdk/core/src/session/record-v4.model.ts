@@ -6,7 +6,12 @@
  */
 
 import { sha256Hex, utf8Encode } from '@inth/policy-packs/digest';
-import type { Act, ActorInfo, SessionState } from '@inth/policy-packs/state';
+import type {
+	Act,
+	ActorInfo,
+	Observed,
+	SessionState,
+} from '@inth/policy-packs/state';
 import type {
 	Activity,
 	OperationKey,
@@ -14,7 +19,8 @@ import type {
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
 import { PURPOSES } from '@inth/policy-packs/vocabulary';
-import type { V2State } from '@inth/sdk-schema/v2';
+import { safeParseV3StateAdapters } from '@inth/sdk-schema/v3';
+import type { V3State } from '@inth/sdk-schema/v3';
 
 export { RECORD_V4_KEY, TEST_RECORD_V4_KEY } from '../libs/storage-keys';
 export const RECORD_V4_COOKIE_MAX_BYTES = 1024;
@@ -60,7 +66,7 @@ export interface StoredStateV4 {
 		ageBounds: readonly number[];
 	} | null;
 	decisions: Record<DecisionKey, StoredDecision>;
-	server: V2State | null;
+	server: V3State | null;
 	deliveries: Record<string, { version: string; at: string }>;
 	signals: Record<string, StoredSignal>;
 	hashes: { envelope: string | null; templateSet: string | null };
@@ -103,6 +109,7 @@ export interface StoredLift {
 	scope: DecisionScope;
 	actor: ActorInfo['type'];
 	authority: string | null;
+	observed: Observed;
 	resultingRevision?: string;
 	cancelled?: never;
 }
@@ -222,7 +229,90 @@ export const emptyRecordV4 = function emptyRecordV4(): StoredStateV4 {
 	};
 };
 
-/** Reads the localStorage JSON; `null` when absent or not a v4 record. */
+/** Whether `value` is a schema-3 `Observed` `{ revisions: { device, 'known-person' }, pending: string[] }`. */
+export const isValidObserved = function isValidObserved(
+	value: unknown
+): value is Observed {
+	if (typeof value !== 'object' || value === null) {
+		return false;
+	}
+	const { revisions, pending } = value as Partial<Observed>;
+	if (
+		typeof revisions !== 'object' ||
+		revisions === null ||
+		typeof revisions.device !== 'string' ||
+		typeof revisions['known-person'] !== 'string' ||
+		!Array.isArray(pending)
+	) {
+		return false;
+	}
+	return pending.every((id) => typeof id === 'string' && id.length > 0);
+};
+
+const isValidStateRow = (row: unknown): boolean => {
+	if (typeof row !== 'object' || row === null) {
+		return false;
+	}
+	const { requestId, seq } = row as { requestId?: unknown; seq?: unknown };
+	return (
+		typeof requestId === 'string' &&
+		requestId.length > 0 &&
+		typeof seq === 'number' &&
+		Number.isInteger(seq) &&
+		seq >= 0
+	);
+};
+
+const hasValidStoredState = (server: unknown): server is V3State => {
+	if (typeof server !== 'object' || server === null) {
+		return false;
+	}
+	const s = server as Partial<V3State>;
+	const { revisions } = s;
+	if (
+		typeof revisions !== 'object' ||
+		revisions === null ||
+		typeof revisions.device !== 'string' ||
+		typeof revisions['known-person'] !== 'string'
+	) {
+		return false;
+	}
+	for (const key of [
+		'grants',
+		'objections',
+		'refusals',
+		'rights',
+		'signals',
+	] as const) {
+		const rows = s[key];
+		if (!Array.isArray(rows) || !rows.every(isValidStateRow)) {
+			return false;
+		}
+	}
+	if (
+		s.adapters !== undefined &&
+		!safeParseV3StateAdapters(s.adapters).success
+	) {
+		return false;
+	}
+	return true;
+};
+
+/** Records decoded by {@link decodeRecordV4} whose stored `server` was discarded. */
+const discardedServers = new WeakSet<StoredStateV4>();
+
+/** Whether {@link decodeRecordV4} discarded a stored server state on `record`. */
+export const hadDiscardedServer = (record: StoredStateV4): boolean =>
+	discardedServers.has(record);
+
+/**
+ * Reads the localStorage JSON; `null` when absent or not a v4 record.
+ * Safely migrates or discards pre-schema-3 nested shapes: a stored `server`
+ * lacking per-scope `revisions` or row `seq`/`requestId` is discarded (so
+ * `start()` fetches fresh state for a stored subject), non-cancelled stored
+ * lifts lacking `observed` are dropped, and imported migration acts with an
+ * older `observed` shape are normalized to root and lose any adapter data.
+ */
 export const decodeRecordV4 = function decodeRecordV4(
 	raw: string | null
 ): StoredStateV4 | null {
@@ -242,7 +332,39 @@ export const decodeRecordV4 = function decodeRecordV4(
 		) {
 			return null;
 		}
-		return { ...emptyRecordV4(), ...value } as StoredStateV4;
+		const merged = { ...emptyRecordV4(), ...value } as StoredStateV4;
+		if (merged.server !== null && !hasValidStoredState(merged.server)) {
+			merged.server = null;
+			merged.stateGen = 0;
+			discardedServers.add(merged);
+		}
+		if (merged.lifts !== undefined) {
+			const cleanLifts: Record<string, StoredLift | CancelledLift> = {};
+			for (const [k, entry] of Object.entries(merged.lifts)) {
+				if (entry.cancelled === true || isValidObserved(entry.observed)) {
+					cleanLifts[k] = entry;
+				}
+			}
+			merged.lifts = cleanLifts;
+		}
+		if (Array.isArray(merged.imported)) {
+			// A migration act never carries an adapter record: whatever is
+			// stored under that name is not the session's.
+			merged.imported = merged.imported.map((stored) => {
+				const act = { ...stored };
+				delete act.adapters;
+				return isValidObserved(act.observed)
+					? act
+					: {
+							...act,
+							observed: {
+								pending: [],
+								revisions: { device: 'root', 'known-person': 'root' },
+							},
+						};
+			});
+		}
+		return merged;
 	} catch {
 		return null;
 	}
@@ -263,7 +385,9 @@ const cookieDecisions = function cookieDecisions(
 	record: StoredStateV4
 ): [DecisionKey, boolean][] {
 	const confirmed = new Set(
-		(record.server?.grants ?? []).filter((g) => g.legacy).map((g) => g.eventId)
+		(record.server?.grants ?? [])
+			.filter((g) => g.legacy)
+			.map((g) => g.requestId)
 	);
 	return Object.entries(record.decisions)
 		.filter(([, d]) => d.status !== 'legacy' || confirmed.has(d.requestId))
@@ -470,3 +594,101 @@ export const decodeRecordV4Cookie = function decodeRecordV4Cookie(
 
 /** Short hash of a decision key, as the cookie writes it. */
 export const decisionDeltaKey = (key: DecisionKey): string => hash8(key);
+
+/** What a record v4 cookie says before a policy interprets its codes. */
+export type CookieRead =
+	| { kind: 'absent' }
+	| { kind: 'malformed' }
+	| { kind: 'read'; cookie: DecodedRecordV4Cookie };
+
+/**
+ * Reads a record v4 cookie value, unwrapping one URI-encoding layer as the
+ * browser's cookie reader does. Never throws.
+ */
+export const readRecordV4Cookie = function readRecordV4Cookie(
+	raw: string | null
+): CookieRead {
+	if (raw === null) {
+		return { kind: 'absent' };
+	}
+	// Each byte of the budget takes at most three once URI-encoded.
+	if (raw.length > RECORD_V4_COOKIE_MAX_BYTES * 3) {
+		return { kind: 'malformed' };
+	}
+	let value = raw;
+	if (!raw.startsWith('v=') && raw.includes('%')) {
+		try {
+			value = decodeURIComponent(raw);
+		} catch {
+			return { kind: 'malformed' };
+		}
+	}
+	const cookie = decodeRecordV4Cookie(value);
+	return cookie === null ? { kind: 'malformed' } : { cookie, kind: 'read' };
+};
+
+/** One restriction a record v4 cookie's `x=` field can name. */
+export type CookieRestriction =
+	| { kind: 'right'; right: string; scope: DecisionScope }
+	| { kind: 'object'; operation: OperationKey; scope: DecisionScope }
+	| {
+			kind: 'signal';
+			activity: Activity;
+			right: string;
+			scope: DecisionScope;
+	  };
+
+/**
+ * Every restriction code a policy's rights, objections and signal bindings
+ * can write, by short hash. Codes sharing a hash all apply.
+ */
+export const restrictionCodes = function restrictionCodes(
+	policy: Pick<ResolvedPolicy, 'operations' | 'rights' | 'signals'>
+): Map<string, CookieRestriction[]> {
+	const codes = new Map<string, CookieRestriction[]>();
+	const add = (code: string, restriction: CookieRestriction) => {
+		const short = decisionDeltaKey(code);
+		codes.set(short, [...(codes.get(short) ?? []), restriction]);
+	};
+	for (const scope of ['device', 'known-person'] as const) {
+		for (const right of policy.rights) {
+			add(`right:${right.id}|${scope}`, {
+				kind: 'right',
+				right: right.id,
+				scope,
+			});
+		}
+		for (const op of policy.operations) {
+			add(`object:${op.key}|${scope}`, {
+				kind: 'object',
+				operation: op.key,
+				scope,
+			});
+		}
+		for (const binding of policy.signals) {
+			add(`signal:${binding.activity}|${binding.right}|${scope}`, {
+				activity: binding.activity,
+				kind: 'signal',
+				right: binding.right,
+				scope,
+			});
+		}
+	}
+	return codes;
+};
+
+/**
+ * The restrictions a decoded cookie's `x=` field names, or every restriction
+ * the policy can name when the cookie is malformed, overflowed (`x=*`), or
+ * carries an unknown code.
+ */
+export const cookieRestrictions = function cookieRestrictions(
+	cookie: DecodedRecordV4Cookie | null,
+	policy: Pick<ResolvedPolicy, 'operations' | 'rights' | 'signals'>
+): CookieRestriction[] {
+	const codes = restrictionCodes(policy);
+	const named = cookie?.restrictions?.map((code) => codes.get(code)) ?? null;
+	return named === null || named.some((r) => r === undefined)
+		? [...codes.values()].flat()
+		: (named as CookieRestriction[][]).flat();
+};

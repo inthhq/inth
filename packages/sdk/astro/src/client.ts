@@ -1,27 +1,5 @@
 /**
- * `@inth/astro/client` — the page-level consent client.
- *
- * Astro is an MPA and islands do not share a component tree, so there is
- * nothing for a provider to hang off. Instead the integration injects a
- * page script that starts exactly one client per page; islands, plain
- * `<script>` tags and any framework on the page all read that one object.
- *
- * The consent engine loads after the page for a visitor the banner asks to
- * choose. Until then the client answers from the snapshot the server
- * rendered the banner with, and a banner choice is recorded at once.
- * `client.runtime` is set once `client.ready` resolves.
- *
- * ```ts
- * import { getConsentClient } from '@inth/astro/client';
- *
- * const Inth = getConsentClient();
- * Inth?.subscribe((snapshot) => console.log(snapshot.effectivePermissions));
- * ```
- *
- * Everything here is small and ships in the page's first load. The engine
- * (`boot()` and the `register*` hooks the page script calls) is re-exported
- * for compatibility; importing it statically puts it back in the first
- * load.
+ * `@inth/astro/client` — the page-level policies consent client.
  */
 
 import type { ConsentSnapshot, Unsubscribe } from '@inth/sdk/engine';
@@ -38,33 +16,18 @@ import { readPageNonce } from './browser/read-page-nonce';
 import { warmDialogTarget } from './browser/warm-dialog';
 import type { ConsentDialogKind } from './ui/register-dialog-adapter';
 
-/**
- * The page's consent client, once the page script has run.
- *
- * @returns The client, or `null` outside the browser, before the page
- * script ran, or, on a page that renders no Inth component, until the
- * consent engine has loaded.
- */
+/** The page's consent client, once the page script has run. */
 export const getConsentClient =
 	function getConsentClient(): AstroConsentClient | null {
 		return getWindow()?.[GLOBAL_KEY] ?? null;
 	};
 
-/**
- * The current consent snapshot.
- *
- * @returns The snapshot, or `null` before boot.
- */
+/** The current consent snapshot. */
 export const getConsent = function getConsent(): ConsentSnapshot | null {
 	return getConsentClient()?.getConsent() ?? null;
 };
 
-/**
- * Observe consent changes.
- *
- * @param listener - Called with every new snapshot.
- * @returns An unsubscribe function. A no-op before boot.
- */
+/** Observe consent changes. */
 export const subscribe = function subscribe(
 	listener: (snapshot: ConsentSnapshot) => void
 ): Unsubscribe {
@@ -77,12 +40,7 @@ export const subscribe = function subscribe(
 	return client.subscribe(listener);
 };
 
-/**
- * Open a consent dialog.
- *
- * @param kind - `'preferences'` (default) or `'iab'`.
- * @param tab - Which IAB preference-centre tab to open on.
- */
+/** Open a consent dialog (`'preferences'` or `'iab'`). */
 export const openDialog = async function openDialog(
 	kind: ConsentDialogKind = 'preferences',
 	tab?: 'purposes' | 'vendors'
@@ -91,8 +49,8 @@ export const openDialog = async function openDialog(
 };
 
 /**
- * Record an opt-out in one click and open the confirmation view under an
- * opt-out rule, or open the preference dialog under other models.
+ * Exercise the visitor's opt-out rights through the policies session, or open
+ * the preference dialog when no opt-out right is available.
  */
 export const optOut = async function optOut(
 	opener?: HTMLElement | null
@@ -107,29 +65,7 @@ type WithEvents = AstroConsentClient & {
 	[EVENTS_KEY]?: (options: RuntimeEventDispatcherOptions) => EventDispatcher;
 };
 
-/**
- * The page's event dispatcher.
- *
- * It delivers to the integration's `scripts`, plus any you pass, and checks
- * consent when it sends. The pageview history lives with the page runtime,
- * so it survives ClientRouter navigation and every dispatcher shares it.
- * Calls made before the consent engine loads are sent once it has; calls
- * before the page script ran are dropped.
- *
- * @param options - Extra `scripts`, SPA `pageviews` integrations and
- * injectable `globals`.
- * @returns A dispatcher with `track` and `pageview`.
- * @example
- * ```ts
- * import { getEventDispatcher } from '@inth/astro/client';
- *
- * const events = getEventDispatcher({ pageviews: ['posthog'] });
- * // Fires on the first load and after each ClientRouter navigation.
- * document.addEventListener('astro:page-load', () =>
- * 	events.pageview(location.pathname + location.search)
- * );
- * ```
- */
+/** The page's consent-checked event dispatcher. */
 export const getEventDispatcher = function getEventDispatcher(
 	options: RuntimeEventDispatcherOptions = {}
 ): EventDispatcher {
@@ -160,13 +96,7 @@ export const getEventDispatcher = function getEventDispatcher(
 	};
 };
 
-/**
- * Download the dialog surface's chunks without mounting it.
- *
- * Use it from an idle callback when the first open needs to feel instant;
- * skip it when you would rather not spend the bytes on visitors who never
- * open the preference centre. It does not load the consent engine.
- */
+/** Download the dialog surface's chunks without mounting it. */
 export const preloadDialog = async function preloadDialog(): Promise<void> {
 	const client = getConsentClient();
 	if (!client) {
@@ -196,8 +126,8 @@ export { activateGatedScripts } from './browser/activate-gated-scripts';
 export {
 	boot,
 	setIABPromptRendererLoaderForTest,
+	setSessionSurfacesLoaderForTest,
 	syncBannerVisibility,
-	syncSurfaceVisibility,
 } from './boot-client-engine';
 export { registerIAB } from './register-iab';
 export { registerRuntimeModules } from './register-runtime-modules';
@@ -219,7 +149,7 @@ export { registerDialogStyles } from './browser/load-dialog-styles';
 // The engine chunk registers one of these with `registerTransport()`.
 export {
 	hostedTransport,
-	lazyTransport,
+	manifestTransport,
 	testingTransport,
 } from './transport-resolvers.model';
 export type {

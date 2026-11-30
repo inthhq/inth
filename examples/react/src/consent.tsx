@@ -1,11 +1,6 @@
 // #region docs:consent
 import { posthog } from '@inth/integrations/posthog';
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/react';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/react';
 import type { ReactNode } from 'react';
 
 const options = {
@@ -24,9 +19,8 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 	<InthProvider options={options}>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

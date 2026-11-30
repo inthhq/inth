@@ -3,12 +3,7 @@
 import { gtag } from '@inth/integrations/google-tag';
 import { metaPixel } from '@inth/integrations/meta-pixel';
 import { tiktokPixel } from '@inth/integrations/tiktok-pixel';
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/nextjs';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';
 import type { InthProviderProps } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
@@ -97,9 +92,8 @@ export const TypicalInstallConsent = ({
 		<NextjsBenchmarkProbe scenario="typical-install" />
 		{children}
 		<ConsentBanner disableAnimation />
-		<ConsentDialog disableAnimation />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

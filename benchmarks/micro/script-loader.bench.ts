@@ -291,19 +291,25 @@ bench('setScripts - add 15 scripts', () => {
 // Per-script category evaluation
 bench('has() for each script - 3 simple', () => {
 	for (const script of simpleScripts) {
-		has(script.category, benchmarkConsents);
+		if (script.category) {
+			has(script.category, benchmarkConsents);
+		}
 	}
 });
 
 bench('has() for each script - 7 complex', () => {
 	for (const script of complexScripts) {
-		has(script.category, benchmarkConsents);
+		if (script.category) {
+			has(script.category, benchmarkConsents);
+		}
 	}
 });
 
 bench('has() for each script - 15 mixed', () => {
 	for (const script of manyScripts) {
-		has(script.category, benchmarkConsents);
+		if (script.category) {
+			has(script.category, benchmarkConsents);
+		}
 	}
 });
 

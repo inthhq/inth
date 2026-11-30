@@ -1,70 +1,80 @@
 ---
 /**
- * `<PrivacyChoicesLink>`: the persistent "Your Privacy Choices" link for
- * the footer, the same link React's `PrivacyChoicesLink` renders.
- *
- * Under an opt-out policy with the opt-out right it is the opt-out link
- * your `presentation.optOutLink` names, with the CPPA opt-out icon beside
- * the Privacy Choices titles. It is also the way back into the dialog
- * under an opt-in policy, in the US or the EU: it reads "Your Privacy
- * Choices" there, with no icon. Activating it opens the preference dialog
- * and never records an opt-out on its own. Once a choice is made, the
- * prompt moves focus here.
- *
- * Hidden while it has nothing to open: before a policy resolves, or while
- * an external consent source owns consent.
- *
- * ```astro
- * <PrivacyChoicesLink />
- * <PrivacyChoicesLink variant="do-not-sell" />
- * ```
+ * `<PrivacyChoicesLink>`: the persistent "Your Privacy Choices" link for the
+ * footer, driven by the policies session envelope.
  */
-import { applyExperimentAssignment } from '@inth/sdk/engine';
-import { resolvePrivacyChoicesLink } from '@inth/sdk/surface-state';
 import type { OptOutLinkVariant } from '@inth/sdk/surface-state';
-import type { Translations } from '@inth/sdk/translations';
+import { projectFirstPaint } from '@inth/sdk/ui/utils/envelope-controller';
+import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 import {
 	privacyChoicesLinkIconSvg,
 	promptClassNames,
+	sessionPresentation,
 } from '@inth/astro/server';
 import ComponentStyles from './component-styles.astro';
 
 interface Props {
-	/**
-	 * Override `presentation.optOutLink` for this link: `'privacy-choices'`,
-	 * `'california-privacy-choices'`, or `'do-not-sell'`.
-	 */
-	variant?: OptOutLinkVariant;
 	/** Extra class names. */
 	class?: string;
 	/** Render an `<a href="#">` instead of a `<button>`. */
 	as?: 'button' | 'a';
 	/** Leave the opt-out icon without the bundled stylesheet's class. */
 	noStyle?: boolean;
+	/**
+	 * @deprecated Ignored on the policies session: the active policy decides
+	 * the link's label and icon.
+	 */
+	children?: unknown;
+	/**
+	 * @deprecated Ignored on the policies session: the active policy decides
+	 * the link's label and icon.
+	 */
+	variant?: OptOutLinkVariant;
 }
 
-const { variant, class: className, as = 'button', noStyle = false } = Astro.props;
+const {
+	class: className,
+	as = 'button',
+	noStyle = false,
+	children,
+	variant,
+} = Astro.props;
 const Tag = as;
 const { inth } = Astro.locals;
-const presentation = inth
-	? applyExperimentAssignment(
-			inth.options.presentation,
-			inth.options.experiment,
-			inth.snapshot.experiment
-		)
-	: undefined;
-const state = inth
-	? resolvePrivacyChoicesLink(
-			inth.snapshot,
-			inth.snapshot.translations?.translations as
-				| Partial<Translations>
-				| undefined,
-			{ variant: variant ?? presentation?.optOutLink }
-		)
+const state = inth?.firstPaint
+	? projectFirstPaint({
+			...inth.firstPaint,
+			presentation: sessionPresentation(inth.options.presentation),
+		})
 	: null;
-// The `legal-links` sheet's `.optOutIcon` rule sizes it, as React's link.
+const rights = state
+	? [...state.persistent.rights, ...(state.banner?.rights ?? [])]
+	: [];
+const shows =
+	state !== null &&
+	state.envelope !== null &&
+	(state.persistent.settings !== undefined ||
+		state.settings !== null ||
+		rights.length > 0 ||
+		state.rightEntries.length > 0);
+const iconRight = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
+const showIcon = iconRight !== undefined;
+const label = state
+	? (iconRight
+			? state.text.persistentLinkLabel(iconRight)
+			: state.text.uiOf('link.privacy-choices')?.text) ?? ''
+	: '';
 const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
 const hasSlot = Astro.slots.has('default');
+const hasHostChildren = hasSlot || children !== undefined;
+const hasHostVariant = variant !== undefined;
+if (state?.envelope !== null && state !== null) {
+	warnIgnoredPrivacyChoicesLinkProps({
+		children: hasHostChildren,
+		variant: hasHostVariant,
+	});
+}
 ---
 
 <ComponentStyles />
@@ -72,17 +82,16 @@ const hasSlot = Astro.slots.has('default');
 <Tag
 	class={className}
 	data-inth-action="customize"
-	data-inth-default-label={hasSlot ? undefined : ''}
+	data-inth-default-label={hasHostChildren ? undefined : ''}
 	data-inth-dialog="preferences"
 	data-inth-icon-class={iconClass}
-	data-inth-privacy-choices-link={variant ?? ''}
-	data-inth-rights={inth ? inth.snapshot.policyRule.rights.join(' ') : undefined}
-	data-opt-out-variant={state && state.variant !== 'choices' ? state.variant : undefined}
-	data-testid={state ? 'privacy-choices-link' : undefined}
-	hidden={state ? undefined : true}
+	data-inth-ignored-variant={hasHostVariant ? '' : undefined}
+	data-inth-privacy-choices-link=""
+	data-testid={shows ? 'privacy-choices-link' : undefined}
+	hidden={shows ? undefined : true}
 	href={as === 'a' ? '#inth-preferences' : undefined}
 	type={as === 'button' ? 'button' : undefined}
->{state?.icon && <Fragment set:html={privacyChoicesLinkIconSvg(iconClass, !noStyle)} />}<slot>{state ? state.label : ''}</slot></Tag>
+>{showIcon && <Fragment set:html={privacyChoicesLinkIconSvg(iconClass, !noStyle)} />}{label}</Tag>
 
 <script>
 	import { attachBannerActions } from '@inth/astro/client';

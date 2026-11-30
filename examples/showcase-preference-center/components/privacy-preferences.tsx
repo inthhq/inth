@@ -10,7 +10,7 @@ import {
 	useTranslations,
 } from '@inth/nextjs';
 import type { AllConsentNames, CategoryDecision } from '@inth/nextjs';
-import { useVendorsListedUnder } from '@inth/nextjs/headless';
+import { useSessionSurface } from '@inth/nextjs/headless';
 
 const formatTime = (epochMs: number) =>
 	new Intl.DateTimeFormat(undefined, {
@@ -40,7 +40,11 @@ const CategoryRow = ({
 	decision,
 	onChange,
 }: CategoryRowProps) => {
-	const vendors = useVendorsListedUnder(category);
+	const surface = useSessionSurface();
+	const categoryRow = surface?.rowViews.find(
+		(row) => row.id === `purpose:${category}`
+	);
+	const vendors = categoryRow?.children ?? [];
 	const titleId = `category-${category}`;
 	const required = category === 'necessary';
 	const pending = !required && staged !== (decision?.value ?? live);
@@ -92,32 +96,36 @@ const CategoryRow = ({
 				<div className="vendors">
 					<h3 className="vendors-title">Used by</h3>
 					<ul className="vendor-list">
-						{vendors.map((vendor) => (
-							<li
-								key={vendor.id}
-								className="vendor"
-							>
-								<span className="vendor-name">{vendor.name ?? vendor.id}</span>
-								{vendor.description ? (
-									<span className="vendor-description">
-										{vendor.description}
-									</span>
-								) : null}
-								{vendor.privacyPolicyUrl ? (
-									<a
-										className="vendor-link"
-										href={vendor.privacyPolicyUrl}
-										rel="noreferrer"
-										target="_blank"
-									>
-										Privacy policy
-										<span className="visually-hidden">
-											{` for ${vendor.name ?? vendor.id}, opens in a new tab`}
+						{vendors.map((vendor) => {
+							const name = vendor.title || vendor.id;
+							const privacyPolicyUrl = surface?.vendorPolicies[vendor.id];
+							return (
+								<li
+									key={vendor.id}
+									className="vendor"
+								>
+									<span className="vendor-name">{name}</span>
+									{vendor.description ? (
+										<span className="vendor-description">
+											{vendor.description}
 										</span>
-									</a>
-								) : null}
-							</li>
-						))}
+									) : null}
+									{privacyPolicyUrl ? (
+										<a
+											className="vendor-link"
+											href={privacyPolicyUrl}
+											rel="noreferrer"
+											target="_blank"
+										>
+											Privacy policy
+											<span className="visually-hidden">
+												{` for ${name}, opens in a new tab`}
+											</span>
+										</a>
+									) : null}
+								</li>
+							);
+						})}
 					</ul>
 				</div>
 			) : null}

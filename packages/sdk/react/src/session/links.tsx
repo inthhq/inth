@@ -3,19 +3,18 @@
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
 import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
-import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-import type { ConsentActionKey, Theme } from '@inth/sdk/ui/theme';
+import type { Theme } from '@inth/sdk/ui/theme';
 import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	panelClose,
 	panelNoticeAction,
 	panelVendorSheet,
 } from '@inth/sdk/ui/utils/envelope-primitives';
-import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	SurfaceControl,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import { equalWeight as equalWeightBase } from '@inth/sdk/ui/utils/surface-parts';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import { forwardRef as createForwardRef, useMemo } from 'react';
 import type { MouseEvent, Ref } from 'react';
@@ -27,7 +26,6 @@ import {
 import { Slot } from '~/components/shared/libs/slot';
 import { Box } from '~/components/shared/primitives/box';
 import type { BoxProps } from '~/components/shared/primitives/box';
-import type { ConsentButtonProps } from '~/components/shared/primitives/consent-button.model';
 import * as PreferenceItem from '~/components/shared/ui/preference-item';
 import * as RadixSwitch from '~/components/shared/ui/switch';
 import { useConsentTracking } from '~/context/consent-tracking-context';
@@ -39,7 +37,6 @@ import type {
 	SessionRowProps,
 	SessionSurface,
 } from '~/context/session-surface-context';
-import { usePolicyRule } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 import { useUIConfig } from '~/use-ui-config';
 import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
@@ -77,7 +74,6 @@ const SessionRightLink = createForwardRef<
 		ref
 	) => {
 		const session = useSessionSurface();
-		const policy = usePolicyRule();
 		const { components } = useUIConfig();
 		const { noStyle: contextNoStyle } = useTheme();
 		const { uiSource } = useConsentTracking();
@@ -143,7 +139,11 @@ const SessionRightLink = createForwardRef<
 				data-action="right"
 				data-right={right}
 				data-inth-control={entry.id}
-				data-inth-rights={policy.rights.join(' ')}
+				data-inth-rights={
+					entry.rights && entry.rights.length > 0
+						? entry.rights.join(' ')
+						: undefined
+				}
 				data-testid={`consent-banner-right-link-${entry.id}`}
 				onClick={handleClick}
 				{...domProps}
@@ -259,9 +259,15 @@ const SessionLinks = createForwardRef<
 			? (shown?.rights ?? []).map((control) => ({
 					control,
 					exercised: (control.exercised?.length ?? 0) > 0,
-					right: undefined,
+					liftNote: undefined as string | undefined,
+					right: undefined as string | undefined,
 				}))
-			: session.rightEntries;
+			: session.rightEntries.map(({ control, exercised, liftNote, right }) => ({
+					control,
+					exercised,
+					liftNote,
+					right: right as string | undefined,
+				}));
 	const objections = shown?.objections ?? [];
 	const settings = layer === 'settings';
 	const stale =
@@ -285,7 +291,7 @@ const SessionLinks = createForwardRef<
 				slotKey="banner.rights"
 				{...props}
 			>
-				{rights.map(({ control: c, right, exercised }) => (
+				{rights.map(({ control: c, right, exercised, liftNote }) => (
 					<span
 						key={`${c.id}:${right ?? ''}`}
 						className={settings && !noStyle ? dialogStyles.right : undefined}
@@ -306,10 +312,25 @@ const SessionLinks = createForwardRef<
 								type="button"
 								className={noStyle ? undefined : dialogStyles.textButton}
 								data-testid={`consent-control-lift-${right ?? c.id}`}
+								// Held by a live signal: shown, not pressable, and it says why.
+								aria-disabled={liftNote ? true : undefined}
+								aria-describedby={
+									liftNote ? `consent-lift-note-${right ?? c.id}` : undefined
+								}
 								onClick={() => session.actions.lift(c.id, right)}
 							>
 								{session.liftText}
 							</button>
+						) : null}
+						{exercised && layer === 'settings' && liftNote ? (
+							<span
+								id={`consent-lift-note-${right ?? c.id}`}
+								className={noStyle ? undefined : dialogStyles.note}
+								data-testid={`consent-control-lift-note-${right ?? c.id}`}
+							>
+								{' '}
+								{liftNote}
+							</span>
 						) : null}
 					</span>
 				))}
@@ -431,27 +452,10 @@ const equalWeight = function equalWeight(
 	state: { equal?: readonly string[]; primaryActions: readonly string[] },
 	theme: Theme | undefined
 ): EqualWeight {
-	const equal = state.equal ?? [];
-	const [lead] = equal;
-	if (lead === undefined) {
-		return { groupClass: () => undefined, shared: () => undefined };
-	}
-	const appearance = resolveActionAppearance(
-		theme,
-		lead as ConsentActionKey,
-		state.primaryActions.includes(lead)
-	);
-	const look: Pick<ConsentButtonProps, 'mode' | 'variant'> = {
-		mode: appearance.mode as ConsentButtonProps['mode'],
-		variant: appearance.variant === 'primary' ? 'primary' : 'neutral',
-	};
-	return {
-		groupClass: (group) =>
-			group.some((a) => equal.includes(a))
-				? SESSION_CLASSES.equalWeight
-				: undefined,
-		shared: (action) => (equal.includes(action) ? look : undefined),
-	};
+	return equalWeightBase(
+		state as Parameters<typeof equalWeightBase>[0],
+		theme
+	) as EqualWeight;
 };
 
 /**

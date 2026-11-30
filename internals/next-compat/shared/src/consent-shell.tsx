@@ -2,14 +2,14 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
 	InthProvider,
+	PrivacyChoicesLink,
 	defineConsentConfig,
 	hosted,
+	manifest as manifestMode,
+	policyPacks,
 } from '@inth/nextjs';
 import type { ConsentConfig, InthProviderProps } from '@inth/nextjs';
-import { ConsentDialogLink } from '@inth/nextjs/components/consent-dialog-link';
-import { manifest as browserManifest } from '@inth/sdk/transports/manifest-browser';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 
@@ -22,10 +22,6 @@ import {
 import { CompatProbe, getCompatCounters } from './probe';
 import { createStaticTransport } from './static-transport';
 import type { CompatManifest } from './static-transport';
-
-/** A transport factory that hands the provider `transport`. */
-const customMode = <Transport,>(transport: Transport) =>
-	Object.assign(() => transport, { kind: 'custom' as const });
 
 export interface ConsentShellProps {
 	children?: ReactNode;
@@ -55,34 +51,39 @@ export interface ConsentShellProps {
 	styles?: boolean;
 }
 
-const createMode = function createMode({
+const createTransportOptions = function createTransportOptions({
 	projectUrl,
 	manifest,
 	transport,
 }: Required<Pick<ConsentShellProps, 'projectUrl' | 'transport'>> &
-	Pick<ConsentShellProps, 'manifest'>) {
+	Pick<ConsentShellProps, 'manifest'>): Pick<
+	NonNullable<InthProviderProps['options']>,
+	'contract' | 'mode'
+> {
 	switch (transport) {
 		case 'manifest-geo': {
 			// Selection comes from the root's `config`.
-			return undefined;
+			return {};
 		}
 		case 'manifest': {
-			// The scenario claims the backend never sees init, so a policy
-			// that depends on location resolves for an unknown one.
-			return browserManifest({
-				initFallback: false,
-				manifestUrl: COMPAT_MANIFEST_URL,
-				projectUrl,
-			});
+			return {
+				mode: manifestMode({
+					manifestUrl: COMPAT_MANIFEST_URL,
+				}),
+			};
 		}
 		case 'static': {
 			if (!manifest) {
 				throw new Error('ConsentShell: transport="static" needs a manifest');
 			}
-			return customMode(createStaticTransport({ manifest, projectUrl }));
+			return {
+				contract: policyPacks({
+					transport: createStaticTransport({ manifest, projectUrl }),
+				}),
+			};
 		}
 		default: {
-			return undefined;
+			return {};
 		}
 	}
 };
@@ -126,8 +127,8 @@ export const ConsentShell = ({
 	nonce,
 	styles = true,
 }: ConsentShellProps) => {
-	const mode = useMemo(
-		() => createMode({ manifest, projectUrl, transport }),
+	const transportOptions = useMemo(
+		() => createTransportOptions({ manifest, projectUrl, transport }),
 		[projectUrl, manifest, transport]
 	);
 	const config = useMemo(
@@ -156,7 +157,7 @@ export const ConsentShell = ({
 					},
 				},
 				consentCategories: ['necessary', 'measurement', 'marketing'],
-				mode,
+				...transportOptions,
 				nonce,
 				styles,
 				theme: {
@@ -168,7 +169,6 @@ export const ConsentShell = ({
 		>
 			<CompatProbe scenario={scenario} />
 			<ConsentBanner disableAnimation />
-			<ConsentDialog disableAnimation />
 			<main
 				data-scenario={scenario}
 				data-testid="compat-main"
@@ -177,7 +177,7 @@ export const ConsentShell = ({
 				{children}
 			</main>
 			<footer>
-				<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+				<PrivacyChoicesLink />
 			</footer>
 		</InthProvider>
 	);

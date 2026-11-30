@@ -2,7 +2,6 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
 	InthProvider,
 	hosted,
 	useInit,
@@ -29,9 +28,9 @@ import {
 	DEFAULT_DEMO_POLICY_EXAMPLE,
 	demoI18nMessages,
 } from '../../lib/policies';
+import { testingTerritoryForModel } from '../../lib/policy-playground';
 import {
 	getScenarioById,
-	getScenarioPolicyRules,
 	DEMO_CMP_ID,
 	DEMO_IAB_VENDOR_IDS,
 	HOSTED_DEMO_BACKEND_URL,
@@ -740,7 +739,11 @@ export const PolicyDemo = () => {
 											].translations,
 									},
 									mode: testing({
-										policy: getScenarioPolicyRules(resolvedExample),
+										iab:
+											getScenarioById(resolvedExample).policy.model === 'iab',
+										territory: testingTerritoryForModel(
+											getScenarioById(resolvedExample).policy.model
+										),
 									}),
 									overrides,
 									presentation: getScenarioById(resolvedExample).presentation,
@@ -900,7 +903,6 @@ export const PolicyDemo = () => {
 						<IABConsentBanner />
 						<IABConsentDialog />
 					</IABProvider>
-					<ConsentDialog />
 				</InthProvider>
 			</div>
 		</main>

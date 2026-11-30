@@ -7,7 +7,8 @@ group: frameworks
 ## Gate an embed behind consent
 
 `ConsentGate` mounts its children only while a consent category is granted and
-renders a placeholder with a button to open `ConsentDialog` otherwise. Wrap any
+renders a placeholder otherwise, with a button that reopens `ConsentBanner` in
+settings. Wrap any
 iframe or widget inside a Client Component under `InthProvider` from your
 [App Router](/docs/frameworks/next/app-router) or
 [Pages Router](/docs/frameworks/next/pages-router) setup:

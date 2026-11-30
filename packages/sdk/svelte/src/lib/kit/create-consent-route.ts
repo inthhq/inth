@@ -1,64 +1,88 @@
 /**
- * The same-origin consent route for SvelteKit.
+ * The same-origin schema-3 consent route for SvelteKit.
  *
- * A prerendered page carries no visitor's consent, so the browser resolves
- * it. With this route, it does so through the app's own origin: the route
- * resolves `/v1/consent/init` from the snapshot the build downloaded, and serves the
- * manifest for browser resolution. The routes themselves live in
- * `@inth/sdk/server` (`createConsentRouteHandler`), shared with the
- * Next.js, Nuxt, Astro and TanStack Start adapters; this module mounts them
- * as a SvelteKit `RequestHandler`. What it adds is SvelteKit's: the rest
- * parameter picks the route, `event.fetch` answers a relative backend
- * in-process, `event.getClientAddress()` and `event.url` vouch for the
- * proxy's hop chain, and `platform.context.waitUntil` keeps detached work
- * alive.
+ * Serves `/v1/consent/manifest`, `/v1/consent/wording`, and `/v1/consent/init`
+ * on the app's own origin (using the build-time schema-3 manifest snapshot or
+ * fetching & caching upstream). With `proxy: true`, also forwards schema-3
+ * `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions`
+ * writes to `projectUrl` with hop-chain headers.
  */
-import type { ConsentManifest } from '@inth/sdk/schema/types';
 import {
-	createConsentRouteHandlerCache,
+	parseV3Manifest,
+	parseV3Wording,
+	V3_ROUTES,
+} from '@inth/sdk/schema/v3';
+import type { V3InitQuery, V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
+import {
 	createConsentRouteMethodHandlers,
 	trimPathSlashes,
 } from '@inth/sdk/server';
 import type {
-	ConsentProxyForwarding,
 	ConsentProxyOptions,
-	ConsentRouteFetchGvl,
-	ConsentRouteHandler,
 	ConsentRouteMethodHandlersFor,
-	ConsentRouteName,
-	ConsentRouteRequestContext,
-	ManifestFetch,
 } from '@inth/sdk/server';
+import {
+	createManifestTransport,
+	TEST_CONTEXT_HEADER,
+	trimTrailingSlash,
+} from '@inth/sdk/session';
+import type { FetchLike } from '@inth/sdk/session';
+import { territoryOf } from '@inth/sdk/testing';
 import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
 
+import {
+	projectUrl as builtProjectUrl,
+	snapshot as builtSnapshot,
+} from '../generated';
 import type { InthLocals } from './kit-locals.model';
-import { readLocals, readServerMode } from './load-consent';
-import { waitUntilFromEvent } from './wait-until-from-event';
+import { readLocals } from './load-consent';
 
 export type { ConsentProxyOptions } from '@inth/sdk/server';
 
 const REST_PARAM = /\[\.\.\.(?<name>[^\]=]+)(?:=[^\]]+)?\]/u;
 
-/**
- * The path below the route's rest parameter (`[...path]` in
- * `src/routes/api/inth/[...path]/+server.ts`), or `undefined` when the route
- * has none.
- */
+const DEFAULT_PROXY_PATHS = new Set([
+	'v1/consent/init',
+	'v1/consent/manifest',
+	'v1/consent/wording',
+	'v1/consent/state',
+	'v1/consent/commands',
+	'v1/consent/impressions',
+	'v1/consent/health',
+	'v1/consent/status',
+]);
+
+const FORWARDED_IDENTITY_HEADERS = [
+	'accept',
+	'accept-language',
+	'content-type',
+	'origin',
+	'referer',
+	'sec-gpc',
+	'user-agent',
+	'x-inth-country',
+	'x-inth-region',
+	'x-inth-language',
+	'x-inth-test-context',
+	'x-vercel-ip-country',
+	'x-vercel-ip-country-region',
+	'cf-ipcountry',
+	'cf-region-code',
+];
+
 const readRestPath = function readRestPath(
 	event: RequestEvent
 ): string | undefined {
 	const name = REST_PARAM.exec(event.route?.id ?? '')?.groups?.name;
 	const value = name ? event.params?.[name] : undefined;
-	return value === undefined ? undefined : trimPathSlashes(value);
+	if (value !== undefined) {
+		return trimPathSlashes(value);
+	}
+	const pathname = trimPathSlashes(event.url.pathname);
+	const v1Index = pathname.indexOf('v1/consent/');
+	return v1Index >= 0 ? pathname.slice(v1Index) : pathname;
 };
 
-/**
- * Whether the handle's `projectUrl` names this route's own path, as
- * `inthHandle({ projectUrl: '/api/inth' })` does when saves go through the
- * proxy without `routePrefix`. The path is the request's, less the rest
- * parameter. Forwarding there would call the route itself. With
- * `routePrefix` set, the handle already dropped such a `projectUrl`.
- */
 const projectUrlIsRoute = function projectUrlIsRoute(
 	event: RequestEvent,
 	{ projectUrl, routePrefix }: InthLocals
@@ -72,16 +96,7 @@ const projectUrlIsRoute = function projectUrlIsRoute(
 	return trimPathSlashes(projectUrl) === mount;
 };
 
-/**
- * The proxy's hop chain, from what SvelteKit derived from its own
- * configuration (`ADDRESS_HEADER`, `XFF_DEPTH`, `paths.origin` or
- * SvelteKit 2's `ORIGIN`), never from the request's forwarding headers.
- * Without a configured origin, adapter-node takes the host from the `Host`
- * header, so the forwarded host is only as trustworthy as that.
- */
-const readForwarding = function readForwarding(
-	event: RequestEvent
-): ConsentProxyForwarding {
+const readForwarding = function readForwarding(event: RequestEvent) {
 	let clientAddress: string | undefined;
 	try {
 		clientAddress = event.getClientAddress();
@@ -95,185 +110,270 @@ const readForwarding = function readForwarding(
 	};
 };
 
+const isV3Manifest = (value: unknown): value is V3Manifest =>
+	typeof value === 'object' &&
+	value !== null &&
+	(value as { schema?: unknown }).schema === 3 &&
+	Array.isArray((value as { table?: unknown }).table);
+
+const unconfiguredResponse = (message: string): Response =>
+	Response.json({ error: message }, { status: 502 });
+
+const territoryFromEvent = (
+	event: RequestEvent,
+	locals: InthLocals | undefined
+): string | null => {
+	const country =
+		locals?.inputs.country ??
+		event.request.headers.get('x-inth-country') ??
+		event.request.headers.get('x-vercel-ip-country') ??
+		event.request.headers.get('cf-ipcountry');
+	const region =
+		locals?.inputs.region ??
+		event.request.headers.get('x-inth-region') ??
+		event.request.headers.get('x-vercel-ip-country-region') ??
+		event.request.headers.get('cf-region-code');
+	return territoryOf(country, region);
+};
+
+const initQueryFromUrl = (url: URL): V3InitQuery => {
+	const query: V3InitQuery = {};
+	const age = url.searchParams.get('age');
+	if (age) {
+		query.age = age;
+	}
+	const lang = url.searchParams.get('lang');
+	if (lang) {
+		query.lang = lang;
+	}
+	const b = url.searchParams.get('b');
+	if (b) {
+		query.b = b;
+	}
+	return query;
+};
+
 export interface ConsentRouteOptions {
-	/**
-	 * The Inth backend. Defaults to the handle's `projectUrl`, then the URL
-	 * `consentManifest()` read from `PUBLIC_INTH_PROJECT_URL`. The manifest
-	 * is read from `${projectUrl}/v1/consent/manifest` when there is no snapshot.
-	 */
 	projectUrl?: string;
-	/**
-	 * Full manifest URL. Takes precedence over `${projectUrl}/v1/consent/manifest`.
-	 * Defaults to the `manifestUrl` of the handle's `manifest()` mode,
-	 * unless that one is this route's own.
-	 */
-	manifestUrl?: string;
-	/**
-	 * A manifest to resolve with. Defaults to the handle's: the mode's
-	 * `snapshot`, then `inthHandle({ snapshot })`, then the one
-	 * `consentManifest()` downloaded. A mode that reads its manifest at
-	 * runtime (`source: 'runtime'`, an absolute `manifestUrl`) uses none.
-	 */
-	snapshot?: ConsentManifest;
-	/**
-	 * Fetch implementation for an absolute `projectUrl` or `manifestUrl`.
-	 * Defaults to the global `fetch`. A relative one, such as
-	 * `/api/self-host`, goes through `event.fetch` instead.
-	 */
-	fetch?: ManifestFetch;
-	/**
-	 * Fetches the Global Vendor List when the resolved policy is IAB.
-	 * Defaults to the shared server cache, with a deadline on the upstream
-	 * request.
-	 */
-	fetchGvl?: ConsentRouteFetchGvl;
-	/**
-	 * Receives the promise of a background manifest revalidation started by
-	 * this request, with the request event, so the host can keep it alive
-	 * past the response on runtimes that stop detached work once a response
-	 * is sent. Defaults to handing it to `event.platform.context.waitUntil`
-	 * when the adapter provides one (Netlify, and Cloudflare and Vercel edge
-	 * on SvelteKit 2); nothing is registered otherwise. SvelteKit 3's
-	 * Cloudflare and Vercel adapters provide none, so pass the platform's
-	 * `waitUntil` there. The promise never rejects. Not called when the
-	 * manifest is fresh or the request itself waits on the upstream.
-	 *
-	 * @example
-	 * ```ts
-	 * import { waitUntil } from 'cloudflare:workers';
-	 *
-	 * export const { GET } = createConsentRoute({
-	 *   onBackgroundRevalidate: (promise) => waitUntil(promise),
-	 * });
-	 * ```
-	 */
-	onBackgroundRevalidate?: (
-		revalidation: Promise<void>,
-		event: RequestEvent
-	) => void;
-	/**
-	 * Forward consent writes to `projectUrl` through this route, so the
-	 * browser only talks to this origin. Without it the route answers `GET`
-	 * only and a save gets `405`.
-	 *
-	 * When enabled the route gains `POST`, `PATCH`, `PUT`, `DELETE`, and
-	 * `OPTIONS`, and `GET` forwards every path below the route's rest
-	 * parameter other than `manifest` and `init`, which stay resolved
-	 * in-process. Only an allowlist of paths is forwarded (`subjects`,
-	 * `subjects/:id`, `init`, `manifest`, `health`, `status`, plus
-	 * {@link ConsentProxyOptions.paths}); anything else is a 404, so the
-	 * route is never an open proxy.
-	 *
-	 * The proxy forwards the browser's identity headers (`user-agent`,
-	 * `accept-language`, `origin`, `referer`, `sec-gpc`, the geo headers),
-	 * cookies only when {@link ConsentProxyOptions.cookieNames} names them,
-	 * and sets `x-forwarded-for` from `event.getClientAddress()`,
-	 * `x-forwarded-host` and `x-forwarded-proto` from `event.url`, the Inth
-	 * version header, and `x-inth-proxy: @inth/svelte`. The hosted backend
-	 * sits behind a firewall that scores a bare server-to-server request as a
-	 * bot; these give it the signals a direct browser request carries, and a
-	 * stable key for a bypass rule. It needs `projectUrl`, not a
-	 * `manifestUrl` alone. A path such as `/api/self-host` names a route in
-	 * this app: requests to it go through `event.fetch`, which SvelteKit
-	 * answers in-process, so the request's `Host` header never chooses
-	 * where they go.
-	 *
-	 * @defaultValue false
-	 */
+	snapshot?: V3Manifest;
+	fetch?: typeof globalThis.fetch;
 	proxy?: boolean | ConsentProxyOptions;
 }
 
-/**
- * The route's handlers: `GET`, which serves `manifest` and `init`, plus
- * `POST`, `PATCH`, `PUT`, `DELETE` and `OPTIONS` when `proxy` is set to
- * anything truthy.
- */
 export type ConsentRouteHandlersFor<Options extends ConsentRouteOptions> =
 	ConsentRouteMethodHandlersFor<Options, RequestHandler>;
 
+interface ResolvedUpstream {
+	fetchImpl: typeof globalThis.fetch;
+	locals: InthLocals | undefined;
+	projectUrl: string | undefined;
+	snapshot: V3Manifest | undefined;
+}
+
+const modeProjectUrlOf = (locals: InthLocals | undefined): string | undefined =>
+	locals?.mode && 'projectUrl' in locals.mode
+		? (locals.mode as { projectUrl?: string }).projectUrl
+		: undefined;
+
+const modeSnapshotOf = (
+	locals: InthLocals | undefined
+): V3Manifest | undefined =>
+	locals?.mode?.type === 'manifest' && locals.mode.source !== 'runtime'
+		? locals.mode.snapshot
+		: undefined;
+
 /**
- * Creates the catch-all consent route. Only prerendered pages need it: the
- * server resolves every other page in `loadConsent`.
- *
- * The route reads the snapshot, backend URL and mode `inthHandle()` was
- * given from `event.locals.inth`, so they are set once, on the handle, and
- * the route and `loadConsent` read the manifest from the same place.
- * Options passed here win.
- *
- * ```ts
- * // src/routes/api/inth/[...path]/+server.ts
- * import { createConsentRoute } from '@inth/svelte/kit';
- *
- * export const { GET } = createConsentRoute();
- * ```
- *
- * Then tell the browser where it is:
- *
- * ```ts
- * // src/hooks.server.ts
- * export const handle = inthHandle({ routePrefix: '/api/inth' });
- * ```
- *
- * With `proxy: true` the route also forwards consent writes to the
- * backend, and `inthHandle({ proxy: true, routePrefix })` points the
- * browser's saves at it:
- *
- * ```ts
- * export const { GET, POST, PATCH, PUT, DELETE, OPTIONS } =
- *   createConsentRoute({ proxy: true });
- * ```
- *
- * @returns `GET`; with `proxy` on, `POST`, `PATCH`, `PUT`, `DELETE` and
- * `OPTIONS` join.
+ * Creates the catch-all schema-3 consent route for SvelteKit.
  */
 export const createConsentRoute = function createConsentRoute<
 	Options extends ConsentRouteOptions = ConsentRouteOptions,
 >(routeOptions?: Options): ConsentRouteHandlersFor<Options> {
 	const options: ConsentRouteOptions = routeOptions ?? {};
-	// The handle passes the same values on every request, so the core
-	// handler is built once and rebuilt only if they change.
-	const cached = createConsentRouteHandlerCache();
-	const handlerFor = function handlerFor(
-		event: RequestEvent
-	): ConsentRouteHandler {
+	const manifestCache = new Map<string, V3Manifest>();
+	const wordingCache = new Map<string, V3Wording>();
+
+	const resolveUpstream = (event: RequestEvent): ResolvedUpstream => {
 		const locals = readLocals(event);
-		const { route } = readServerMode(
+		const safeLocals =
 			locals && projectUrlIsRoute(event, locals)
 				? { ...locals, projectUrl: undefined }
-				: locals
+				: locals;
+		const projectUrl =
+			options.projectUrl ??
+			safeLocals?.projectUrl ??
+			modeProjectUrlOf(safeLocals) ??
+			builtProjectUrl;
+		const snapshot =
+			options.snapshot ??
+			modeSnapshotOf(safeLocals) ??
+			safeLocals?.snapshot ??
+			(isV3Manifest(builtSnapshot) ? builtSnapshot : undefined);
+		const fetchImpl: typeof globalThis.fetch = projectUrl?.startsWith('/')
+			? event.fetch
+			: (options.fetch ?? globalThis.fetch);
+		return { fetchImpl, locals: safeLocals, projectUrl, snapshot };
+	};
+
+	const proxyRequest = async (
+		event: RequestEvent,
+		restPath: string
+	): Promise<Response> => {
+		const { fetchImpl, projectUrl } = resolveUpstream(event);
+		if (!projectUrl) {
+			return unconfiguredResponse(
+				'Consent backend projectUrl is not configured.'
+			);
+		}
+		const proxyConfig =
+			typeof options.proxy === 'object' ? options.proxy : undefined;
+		const extraPaths = new Set(
+			(proxyConfig?.paths ?? []).map((p) => trimPathSlashes(p))
 		);
-		return cached({
-			adapter: '@inth/svelte',
-			fetch: options.fetch,
-			fetchGvl: options.fetchGvl,
-			manifest: options.snapshot ?? route.manifest,
-			manifestUrl: options.manifestUrl ?? route.manifestUrl,
-			projectUrl: options.projectUrl ?? route.projectUrl,
-			proxy: options.proxy,
+		if (!(DEFAULT_PROXY_PATHS.has(restPath) || extraPaths.has(restPath))) {
+			return new Response(null, { status: 404 });
+		}
+		const headers = new Headers();
+		for (const name of [
+			...FORWARDED_IDENTITY_HEADERS,
+			...(proxyConfig?.forwardHeaders ?? []),
+		]) {
+			const val = event.request.headers.get(name);
+			if (val) {
+				headers.set(name, val);
+			}
+		}
+		const forwarding = readForwarding(event);
+		if (forwarding.for) {
+			headers.set('x-forwarded-for', forwarding.for);
+		}
+		headers.set('x-forwarded-host', forwarding.host);
+		headers.set('x-forwarded-proto', forwarding.proto);
+		headers.set('x-inth-proxy', '@inth/svelte');
+		const { method } = event.request;
+		const hasBody =
+			method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
+		const body = hasBody ? await event.request.arrayBuffer() : undefined;
+		return fetchImpl(
+			`${trimTrailingSlash(projectUrl)}/${restPath}${event.url.search}`,
+			{ body, headers, method }
+		);
+	};
+
+	const handleManifestGet = async (
+		upstream: ResolvedUpstream
+	): Promise<Response> => {
+		if (upstream.snapshot) {
+			return Response.json(upstream.snapshot, {
+				headers: { 'cache-control': 'public, max-age=60' },
+			});
+		}
+		if (!upstream.projectUrl) {
+			return unconfiguredResponse('Consent manifest source is not configured.');
+		}
+		const base = trimTrailingSlash(upstream.projectUrl);
+		const response = await upstream.fetchImpl(`${base}${V3_ROUTES.manifest}`, {
+			method: 'GET',
+		});
+		if (!response.ok) {
+			return response;
+		}
+		const parsed = parseV3Manifest(await response.json());
+		manifestCache.set(base, parsed);
+		const headers = new Headers({ 'content-type': 'application/json' });
+		const cc = response.headers.get('cache-control');
+		if (cc) {
+			headers.set('cache-control', cc);
+		}
+		return new Response(JSON.stringify(parsed), { headers });
+	};
+
+	const handleWordingGet = async (
+		event: RequestEvent,
+		upstream: ResolvedUpstream
+	): Promise<Response> => {
+		if (!upstream.projectUrl) {
+			return unconfiguredResponse(
+				'Consent backend projectUrl is not configured.'
+			);
+		}
+		const base = trimTrailingSlash(upstream.projectUrl);
+		const response = await upstream.fetchImpl(
+			`${base}${V3_ROUTES.wording}${event.url.search}`,
+			{ method: 'GET' }
+		);
+		if (!response.ok) {
+			return response;
+		}
+		return Response.json(parseV3Wording(await response.json()), {
+			headers: {
+				'cache-control':
+					response.headers.get('cache-control') ??
+					'public, max-age=31536000, immutable',
+			},
 		});
 	};
-	const onBackgroundRevalidate =
-		options.onBackgroundRevalidate ?? waitUntilFromEvent;
 
-	const contextFor = function contextFor(
+	const handleInitGet = async (
 		event: RequestEvent,
-		route: ConsentRouteName | undefined
-	): ConsentRouteRequestContext {
-		return {
-			forwarding: () => readForwarding(event),
-			// A relative backend such as `/api/self-host` is a route in this
-			// app: SvelteKit answers it in-process, so the request's `Host`
-			// never chooses where it goes.
-			localFetch: event.fetch,
-			path: readRestPath(event),
-			route,
-			waitUntil: (task) => onBackgroundRevalidate(task, event),
-		};
+		upstream: ResolvedUpstream
+	): Promise<Response> => {
+		if (!upstream.projectUrl) {
+			return unconfiguredResponse(
+				'Consent backend projectUrl is not configured.'
+			);
+		}
+		const base = trimTrailingSlash(upstream.projectUrl);
+		const cache = new Map(manifestCache);
+		if (upstream.snapshot) {
+			cache.set(base, upstream.snapshot);
+		}
+		const testContext = event.request.headers.get(TEST_CONTEXT_HEADER);
+		const transport = createManifestTransport({
+			backendURL: base,
+			cache: testContext ? undefined : cache,
+			fetch: upstream.fetchImpl as unknown as FetchLike,
+			territory: territoryFromEvent(event, upstream.locals),
+			testContext,
+			wordingCache: testContext ? undefined : wordingCache,
+		});
+		const init = await transport.init(initQueryFromUrl(event.url));
+		return Response.json(init, {
+			headers: { 'cache-control': 'private, no-store' },
+		});
+	};
+
+	const handleGet = (event: RequestEvent): Promise<Response> => {
+		const restPath = readRestPath(event) ?? '';
+		const upstream = resolveUpstream(event);
+		if (restPath === 'v1/consent/manifest' || restPath === 'manifest') {
+			return handleManifestGet(upstream);
+		}
+		if (restPath === 'v1/consent/wording' || restPath === 'wording') {
+			return handleWordingGet(event, upstream);
+		}
+		if (
+			restPath === '' ||
+			restPath === 'v1/consent/init' ||
+			restPath === 'init'
+		) {
+			return handleInitGet(event, upstream);
+		}
+		if (options.proxy) {
+			return proxyRequest(event, restPath);
+		}
+		return Promise.resolve(new Response(null, { status: 404 }));
 	};
 
 	return createConsentRouteMethodHandlers<Options, RequestHandler>(
 		options.proxy,
-		(route) => (event) =>
-			handlerFor(event)(event.request, contextFor(event, route))
+		() => (event) => {
+			if (event.request.method === 'GET') {
+				return handleGet(event);
+			}
+			if (!options.proxy) {
+				return new Response(null, { status: 405 });
+			}
+			return proxyRequest(event, readRestPath(event) ?? '');
+		}
 	);
 };

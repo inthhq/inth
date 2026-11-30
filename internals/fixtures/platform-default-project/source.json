@@ -1,0 +1,12 @@
+{
+	"commit": "b250dda06757524748845f678aadd5a9d9c607f3",
+	"files": {
+		"artifact.json": "d2f378e2d5c78dc1914ddd351dc32626b1b1cbb18f81577efbe956f37e7eb0f8",
+		"init.DE.json": "5bca22021ec8f2723a952bb5a04d85de8ac13e186c889a6b4f37cbe24a890c63",
+		"init.JP.json": "754eb0f1a096a346b8c2b157b818f32a092cf691e961391b9d8610c862b8cd00",
+		"init.US-CA.json": "f615c7aa864d0601489fd18271991db8beaad34edebfb4f2135f4b3988200273",
+		"manifest.json": "b9fbda8724a6f27d8cc5d4afaea6abd9e059ccc5b2d15cba181b61682df1ec3a"
+	},
+	"path": "packages/policy-release/fixtures/sdk-default-project",
+	"writtenBy": "pnpm policies:sdk-fixture:write"
+}

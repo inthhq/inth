@@ -89,16 +89,7 @@ export const IntegrationStatesDemo = () => (
 	<InthProvider
 		options={{
 			consentCategories: ['necessary', 'measurement', 'marketing'],
-			mode: testing({
-				policy: [
-					{
-						id: 'demo-integration-states',
-						match: { fallback: true, isDefault: true },
-						model: 'opt-in',
-						prompt: 'choice',
-					},
-				],
-			}),
+			mode: testing({ territory: 'DE' }),
 		}}
 	>
 		<Tabs

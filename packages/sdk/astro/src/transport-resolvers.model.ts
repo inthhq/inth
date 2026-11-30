@@ -1,120 +1,157 @@
 /**
- * How a page turns the serialized mode into the transport its runtime
- * uses.
- *
- * The integration knows the mode and whether the site has an adapter when
- * it writes the boot script, so the boot script imports exactly one of
- * these from `@inth/astro/client` and registers it with
- * `registerTransport()`. Each page ships only the code its mode runs.
+ * How a page turns the serialized mode into the policies session contract its
+ * runtime uses.
  *
  * @internal
  */
 
+import type { RuntimeContract } from '@inth/sdk/runtime';
+import { createManifestTransport, policyPacks } from '@inth/sdk/session';
 import type {
-	KernelTransport,
-	ProviderTransportContext,
-	ProviderTransportFactory,
-} from '@inth/sdk/engine';
-import { createV1HostedTransport } from '@inth/sdk/engine';
-import { testingOptionsOf } from '@inth/sdk/modes';
-import { clientMode } from '@inth/sdk/runtime/client-mode';
+	ManifestTransportOptions,
+	PolicyPacksOptions,
+	V2Transport,
+} from '@inth/sdk/session';
 
-import type { InthResolvedOptions } from './inth-options.model';
-
-/** The options a transport is built from. */
-type TransportOptions = Pick<
+import type {
+	AstroServerConfig,
 	InthResolvedOptions,
-	'projectUrl' | 'mode' | 'routePrefix'
+} from './inth-options.model';
+
+/** The options a contract resolver reads. */
+export type TransportOptions = Pick<
+	InthResolvedOptions,
+	'consentCategories' | 'i18n' | 'iab' | 'mode' | 'projectUrl' | 'routePrefix'
 >;
 
 /**
- * Turns the resolved options into the transport factory the page's runtime
- * uses.
+ * Turns the resolved integration options into the policies session contract
+ * passed to `createSessionRuntimeWith`.
  *
  * @internal
  */
 export type ResolveTransport = (
-	options: TransportOptions
-) => ProviderTransportFactory;
+	options: TransportOptions,
+	serverConfig?: AstroServerConfig
+) => RuntimeContract;
+
+const territoryFromInputs = function territoryFromInputs(
+	country?: string | null,
+	region?: string | null
+): string | null | undefined {
+	if (!country) {
+		return undefined;
+	}
+	const upper = country.toUpperCase();
+	return region ? `${upper}-${region.toUpperCase()}` : upper;
+};
 
 /**
- * `testing()`: resolve the test's policy, or the recommended pack, in the
- * browser with no network.
+ * `testing()`: resolve default policies in memory in the browser with no
+ * network requests. The testing transport loads lazily on first call and
+ * throws in production builds.
  *
- * The transport and the policy pack load on the first init, so a page the
- * server already resolved never loads them. The loaded transport throws in
- * production builds. Saves go nowhere: there is no server to acknowledge
- * them.
- *
- * @param options - The resolved integration options, in testing mode.
- * @returns A transport factory for `createConsentKernel`.
  * @internal
  */
-export const testingTransport: ResolveTransport = ({ mode }) =>
-	Object.assign(
-		(context: ProviderTransportContext): KernelTransport => {
-			let loading: Promise<KernelTransport> | undefined;
-			const load = function load(): Promise<KernelTransport> {
-				loading ??= (async () => {
-					try {
-						const { createTestingMode } = await import('./create-testing-mode');
-						return createTestingMode(
-							'@inth/astro/testing',
-							mode.type === 'testing' ? testingOptionsOf(mode) : {}
-						).transport(context);
-					} catch (error) {
-						// Let the kernel's retry make a fresh import attempt.
-						loading = undefined;
-						throw error;
-					}
-				})();
-				return loading;
-			};
-			return {
-				async init(ctx) {
-					const transport = await load();
-					return (await transport.init?.(ctx)) ?? {};
-				},
-				save: (payload) =>
-					Promise.resolve({ ok: true, subjectId: payload.subjectId }),
-			};
+export const testingTransport: ResolveTransport = (options, serverConfig) => {
+	const mode = options.mode.type === 'testing' ? options.mode : undefined;
+	const iab =
+		mode?.iab ??
+		(options.iab !== false &&
+			options.iab?.enabled !== false &&
+			Boolean(options.iab));
+	const territory =
+		mode?.territory !== undefined && mode.territory !== null
+			? mode.territory
+			: (serverConfig?.territory ??
+				territoryFromInputs(mode?.country, mode?.region) ??
+				null);
+	const purposes = mode?.purposes ?? options.consentCategories;
+	let loading: Promise<V2Transport> | undefined;
+	const load = (): Promise<V2Transport> => {
+		loading ??= (async () => {
+			try {
+				const { assertNotProduction, createSessionTestingTransport } =
+					await import('./create-testing-mode');
+				assertNotProduction('@inth/astro/testing');
+				return createSessionTestingTransport({
+					iab,
+					presentation: mode?.presentation,
+					purposes,
+					territory,
+				});
+			} catch (error) {
+				loading = undefined;
+				throw error;
+			}
+		})();
+		return loading;
+	};
+	const transport: V2Transport = {
+		async commands(batch) {
+			return (await load()).commands(batch);
 		},
-		{ kind: 'offline' as const }
-	);
+		async init(query) {
+			return (await load()).init(query);
+		},
+		async state(request) {
+			return (await load()).state(request);
+		},
+	};
+	const sessionOptions: PolicyPacksOptions = { transport };
+	if (options.i18n?.locale) {
+		sessionOptions.language = options.i18n.locale;
+	}
+	return policyPacks(sessionOptions);
+};
 
 /**
- * `manifest()`, and `hosted()` on a site that renders on demand.
+ * `manifest()`: resolve `/v1/consent/manifest` and `/v1/consent/wording`
+ * through `createManifestTransport`, falling back to `/v1/consent/init`.
  *
- * The server resolved the visitor, so the page ships only the record
- * transport that saves consent; the init path loads when the page inits
- * again, with the `/v1/consent/init` request sent alongside it. `manifest()` re-inits
- * through `${routePrefix}/v1/consent/init`, and `manifest({ resolve: 'browser' })`
- * loads the browser resolver with `import()`.
- *
- * @returns A transport factory for `createConsentKernel`.
- * @throws {Error} When the mode needs a backend URL and none is set.
  * @internal
  */
-export const lazyTransport: ResolveTransport = (options) =>
-	clientMode(options.mode, {
-		projectUrl: options.projectUrl,
-		routePrefix: options.routePrefix,
-	});
+export const manifestTransport: ResolveTransport = (options, serverConfig) => {
+	const mode = options.mode.type === 'manifest' ? options.mode : undefined;
+	const backendURL = mode?.projectUrl ?? options.projectUrl ?? '';
+	const territory =
+		mode?.territory === undefined
+			? (territoryFromInputs(mode?.inputs?.country, mode?.inputs?.region) ??
+				serverConfig?.territory)
+			: mode.territory;
+	const language = options.i18n?.locale;
+	if (!backendURL) {
+		return policyPacks(language ? { language } : undefined);
+	}
+	const manifestOptions: ManifestTransportOptions = {
+		backendURL,
+		headers: mode?.headers,
+	};
+	if (territory !== undefined) {
+		manifestOptions.territory = territory;
+	}
+	const sessionOptions: PolicyPacksOptions = {
+		transport: createManifestTransport(manifestOptions),
+	};
+	if (language) {
+		sessionOptions.language = language;
+	}
+	return policyPacks(sessionOptions);
+};
 
 /**
- * `hosted()` on a site with no adapter.
+ * `hosted()`: ask `${projectUrl}/v1/consent/init`, `/v1/consent/state`, and
+ * `/v1/consent/commands` directly.
  *
- * Every page is prerendered, so every first visit inits in the browser.
- * Splitting the init path into a chunk of its own would only add a
- * request, so the hosted transport ships whole with the page.
- *
- * @param options - The resolved integration options, in hosted mode.
- * @returns A transport factory for `createConsentKernel`.
  * @internal
  */
-export const hostedTransport: ResolveTransport = ({ projectUrl }) => {
-	const options = { projectUrl: projectUrl ?? '' };
-	return Object.assign(() => createV1HostedTransport(options), {
-		kind: 'hosted' as const,
-	});
+export const hostedTransport: ResolveTransport = (options) => {
+	const sessionOptions: PolicyPacksOptions = {};
+	if (options.projectUrl) {
+		sessionOptions.backendURL = options.projectUrl;
+	}
+	if (options.i18n?.locale) {
+		sessionOptions.language = options.i18n.locale;
+	}
+	return policyPacks(sessionOptions);
 };

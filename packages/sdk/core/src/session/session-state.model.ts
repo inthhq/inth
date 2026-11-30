@@ -3,6 +3,12 @@
  * server's `State` is the base; acts the server has not acknowledged are
  * re-applied on top with the engine's `applyCommand`, so client and server
  * run one transition function.
+ *
+ * Every row in `State` carries the server's `seq` and `requestId`, so the
+ * mirror seeds directly in the server's sequence numbering without
+ * renumbering. `State` does not list cleared restrictions: the mirror's
+ * covering-restriction check is therefore best effort, and the server
+ * decides when the batch arrives.
  */
 
 import { reduceState } from '@inth/policy-packs/state';
@@ -10,19 +16,23 @@ import type {
 	Act,
 	Grant,
 	Objection,
+	Observed,
 	PendingLift,
 	Refusal,
 	RightRestriction,
+	Scope,
 	SessionState,
 	SignalRestriction,
+	StoredAdapterRecord,
 } from '@inth/policy-packs/state';
 import type {
 	Activity,
+	AdapterKind,
 	Instant,
 	Purpose,
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
-import type { V2State } from '@inth/sdk-schema/v2';
+import type { V3State } from '@inth/sdk-schema/v3';
 
 /** The window between the two steps of a lift (§10.7). */
 const TWO_STEP_WINDOW_MS = 15 * 60 * 1000;
@@ -36,238 +46,8 @@ export const signalKey = (
 	scope: string
 ): string => `${activity}|${right}|${scope}`;
 
-/** `commit`: the item's commit order on the server, when `State` carries one. */
-type Seeded = { at: Instant; commit?: number } & (
-	| { kind: 'grant'; value: Omit<Grant, 'seq'> }
-	| { kind: 'refusal'; value: Omit<Refusal, 'seq'> }
-	| { kind: 'right'; value: Omit<RightRestriction, 'seq'> }
-	| { kind: 'objection'; value: Omit<Objection, 'seq'> }
-	| { kind: 'signal'; value: Omit<SignalRestriction, 'seq'> }
-);
-
 const objectionKey = (target: string): string =>
 	target.startsWith('operation:') ? target.slice('operation:'.length) : target;
-
-type StateItem = V2State[
-	| 'grants'
-	| 'refusals'
-	| 'rights'
-	| 'objections'
-	| 'signals'][number];
-
-/** A `seq` on a `State` item: its commit order, which api.md §4.11 does not send yet. */
-const commitOf = (item: StateItem): number | undefined => {
-	const { seq } = item as { seq?: unknown };
-	return typeof seq === 'number' && Number.isFinite(seq) ? seq : undefined;
-};
-
-const purposeTarget = (t: string) => t.startsWith('purpose:');
-
-/**
- * Whether a refusal and a grant may decide one constraint. Two purpose
- * targets meet only when they name one purpose; a purpose and an operation
- * may (the seed has no policy to tell which operations a purpose covers).
- */
-const overlaps = (
-	refusal: Omit<Refusal, 'seq'>,
-	grant: Omit<Grant, 'seq'>
-): boolean =>
-	refusal.target === grant.target ||
-	(purposeTarget(refusal.target) !== purposeTarget(grant.target) &&
-		(purposeTarget(refusal.target) || purposeTarget(grant.target)));
-
-/**
- * Within one scope a refusal removes the grants it covers and a grant the
- * refusal it answers, so a purpose refusal, or an operation refusal beside
- * a separate grant of that operation, is older than the grant: those keep
- * act order, which a person switching one service back on under a refused
- * purpose relies on.
- */
-const actOrdered = (
-	refusal: Omit<Refusal, 'seq'>,
-	grant: Omit<Grant, 'seq'>
-): boolean =>
-	overlaps(refusal, grant) &&
-	refusal.scope === grant.scope &&
-	(purposeTarget(refusal.target) ||
-		(refusal.activity === undefined && refusal.target === grant.target));
-
-/**
- * Whether a refusal and a grant both in `State` may decide one constraint
- * in an order `at` does not show: any overlap act order does not settle (an
- * operation refusal under a purpose grant, or the two in different scopes)
- * committed in either order.
- */
-const unordered = (
-	refusal: Omit<Refusal, 'seq'>,
-	grant: Omit<Grant, 'seq'>
-): boolean => overlaps(refusal, grant) && !actOrdered(refusal, grant);
-
-/**
- * Items by commit order when every one carries it. Otherwise by act
- * instant, a restriction after a grant at one instant, and a refusal after
- * every grant it is `unordered` with: the server may have committed it
- * last, and the mirror never opens what the server may have closed. A grant
- * act order puts after a refusal waits for it, at an equal or earlier
- * instant too, so neither moving the refusal nor the instants reverse an
- * order the two acts settle.
- */
-const order = function order(items: Seeded[]): Seeded[] {
-	const commits = items.map((i) => i.commit);
-	if (items.length > 0 && commits.every((c) => c !== undefined)) {
-		return items
-			.map((item, index) => ({ index, item }))
-			.sort(
-				(a, b) =>
-					(a.item.commit ?? 0) - (b.item.commit ?? 0) || a.index - b.index
-			)
-			.map(({ item }) => item);
-	}
-	const byAt = items
-		.map((item, index) => ({ index, item }))
-		.sort((a, b) => {
-			if (a.item.at !== b.item.at) {
-				return a.item.at < b.item.at ? -1 : 1;
-			}
-			const rank = (i: Seeded): number => (i.kind === 'grant' ? 0 : 1);
-			return rank(a.item) - rank(b.item) || a.index - b.index;
-		})
-		.map(({ item }) => item);
-	const grants = byAt.filter((i) => i.kind === 'grant');
-	const out: Seeded[] = [];
-	const placed = new Set<Seeded>();
-	let deferred: { item: Seeded; after: Seeded[] }[] = [];
-	const place = (item: Seeded) => {
-		out.push(item);
-		placed.add(item);
-	};
-	const release = () => {
-		let ready = deferred.find((d) => d.after.every((g) => placed.has(g)));
-		while (ready !== undefined) {
-			const next = ready;
-			deferred = deferred.filter((d) => d !== next);
-			place(next.item);
-			ready = deferred.find((d) => d.after.every((g) => placed.has(g)));
-		}
-	};
-	for (const item of byAt) {
-		let after: Seeded[] = [];
-		if (item.kind === 'refusal') {
-			const { value } = item;
-			after = grants.filter(
-				(g) => g.kind === 'grant' && !placed.has(g) && unordered(value, g.value)
-			);
-		} else if (item.kind === 'grant') {
-			// Both in `State`, so the grant committed after the refusal, whatever their instants say.
-			const { value } = item;
-			after = byAt.filter(
-				(r) =>
-					r.kind === 'refusal' && !placed.has(r) && actOrdered(r.value, value)
-			);
-		}
-		if (after.length > 0) {
-			deferred.push({ after, item });
-			continue;
-		}
-		place(item);
-		release();
-	}
-	// What still waits is a cycle of waits: its grants go before its refusals, so
-	// no grant opens past a refusal the server may have committed after it.
-	for (const kind of ['grant', 'refusal']) {
-		for (const { item } of deferred) {
-			if ((item.kind === 'grant') === (kind === 'grant')) {
-				place(item);
-			}
-		}
-	}
-	return out;
-};
-
-const collect = function collect(server: V2State): Seeded[] {
-	const items: Seeded[] = [];
-	const push = (source: StateItem, item: Seeded) => {
-		const commit = commitOf(source);
-		items.push(commit === undefined ? item : { ...item, commit });
-	};
-	for (const g of server.grants) {
-		const grant: Omit<Grant, 'seq'> = {
-			at: g.at,
-			by: g.actor,
-			requestId: g.eventId,
-			scope: g.scope,
-			target: g.operation,
-		};
-		if (g.activity !== undefined) {
-			grant.activity = g.activity;
-			grant.purpose = g.purpose;
-		}
-		if (g.legacy) {
-			grant.legacy = true;
-		}
-		push(g, { at: g.at, kind: 'grant', value: grant });
-	}
-	for (const r of server.refusals) {
-		const refusal: Omit<Refusal, 'seq'> = {
-			at: r.at,
-			requestId: r.eventId,
-			scope: r.scope,
-			target: r.operation,
-		};
-		if (r.activity !== undefined) {
-			refusal.activity = r.activity;
-			refusal.purpose = r.purpose;
-		}
-		if (r.migratedVendorDenial) {
-			refusal.migrated = true;
-		}
-		push(r, { at: r.at, kind: 'refusal', value: refusal });
-	}
-	for (const r of server.rights) {
-		push(r, {
-			at: r.exercisedAt,
-			kind: 'right',
-			value: {
-				at: r.exercisedAt,
-				kind: 'opt-out',
-				requestId: r.eventId,
-				right: r.right,
-				scope: r.scope,
-			},
-		});
-	}
-	for (const o of server.objections) {
-		push(o, {
-			at: o.at,
-			kind: 'objection',
-			value: {
-				at: o.at,
-				operation: objectionKey(o.target),
-				requestId: o.eventId,
-				scope: o.scope,
-			},
-		});
-	}
-	for (const s of server.signals) {
-		const { firstSeenAt } = s;
-		const signal: Omit<SignalRestriction, 'seq'> = {
-			activity: s.activity,
-			firstSeenAt,
-			right: s.right,
-			scope: s.scope,
-			signal: 'gpc',
-		};
-		if (s.status !== 'active') {
-			signal.liftedAt = s.liftedAt ?? firstSeenAt;
-			signal.absentAfterLift = s.status === 'clear';
-			if (s.liftedRevision !== null) {
-				signal.liftedRevision = s.liftedRevision;
-			}
-		}
-		push(s, { at: firstSeenAt, kind: 'signal', value: signal });
-	}
-	return order(items);
-};
 
 /** `n` of an engine revision (`root` is 0); null for any other string. */
 const revisionNumber = function revisionNumber(
@@ -280,108 +60,189 @@ const revisionNumber = function revisionNumber(
 	return /^\d+$/u.test(digits) ? Number(digits) : null;
 };
 
-/** The local revision both scopes have in a freshly seeded state. */
-export const seedRevision = (seed: SessionState): string =>
-	seed.seq === 0 ? 'root' : `r${seed.seq}`;
-
-/**
- * A server revision as the seeded mirror reads it (§10.6). The server's own
- * revision is the seed's. Any other revision reads as `root`, built before
- * every seeded item: `State` carries no per-item revisions (api.md §4.11),
- * so a seeded restriction may have been committed as late as the server's
- * revision, and the mirror never treats an older act as built after it.
- */
-export const localRevision = function localRevision(
-	server: V2State,
-	seed: SessionState,
-	revision: string
-): string {
-	return revision === server.revision ? seedRevision(seed) : 'root';
+/** Highest server sequence recorded for `requestId` across state rows, or `null` when absent. */
+export const serverSeqOf = function serverSeqOf(
+	server: V3State | null,
+	requestId: string
+): number | null {
+	if (server === null) {
+		return null;
+	}
+	let best: number | null = null;
+	for (const row of [
+		...server.grants,
+		...server.refusals,
+		...server.rights,
+		...server.objections,
+		...server.signals,
+	]) {
+		if (row.requestId === requestId && (best === null || row.seq > best)) {
+			best = row.seq;
+		}
+	}
+	return best;
 };
 
+/** Step-1 metadata this browser remembered for a server pending lift. */
+export interface StepOneSeed {
+	actor: PendingLift['actor'];
+	authority: string | null;
+	observed?: Observed;
+	resultingRevision?: string;
+}
+
 /**
- * The engine state for the server's `State`. Items are numbered in the
- * order `order` gives, so "later than" reads as on the server, or closes
- * where `State` cannot tell what the server decided. When the server's
- * revision is `r<n>`, the last item takes `n` and the ones before it the
- * numbers just below, so each seeded item is numbered at or after the
- * revision that recorded it and a stale check never misses a restriction.
+ * The engine state for the server's `State`. Every row keeps the server's
+ * `seq` and `requestId`, and the mirror's sequence counter continues from
+ * the server's highest sequence.
  */
 export const seedFromServer = function seedFromServer(
-	server: V2State,
-	stepOnes: ReadonlyMap<
-		string,
-		{ actor: PendingLift['actor']; authority: string | null }
-	> = new Map()
+	server: V3State,
+	stepOnes: ReadonlyMap<string, StepOneSeed> = new Map()
 ): SessionState {
-	const grants: Grant[] = [];
-	const refusals: Refusal[] = [];
-	const rights: RightRestriction[] = [];
-	const objections: Objection[] = [];
-	const signals: SignalRestriction[] = [];
-	const items = collect(server);
-	const serverSeq = revisionNumber(server.revision);
-	let seq =
-		serverSeq !== null && serverSeq >= items.length
-			? serverSeq - items.length
-			: 0;
-	for (const item of items) {
-		seq += 1;
-		switch (item.kind) {
-			case 'grant':
-				grants.push({ ...item.value, seq });
-				break;
-			case 'refusal':
-				refusals.push({ ...item.value, seq });
-				break;
-			case 'right':
-				rights.push({ ...item.value, seq });
-				break;
-			case 'objection':
-				objections.push({ ...item.value, seq });
-				break;
-			default:
-				signals.push({ ...item.value, seq });
+	const grants: Grant[] = server.grants.map((g) => {
+		const grant: Grant = {
+			at: g.at,
+			by: g.actor,
+			requestId: g.requestId,
+			scope: g.scope,
+			seq: g.seq,
+			target: g.operation,
+		};
+		if (g.activity !== undefined) {
+			grant.activity = g.activity;
+			grant.purpose = g.purpose;
+		}
+		if (g.legacy) {
+			grant.legacy = true;
+		}
+		return grant;
+	});
+	const refusals: Refusal[] = server.refusals.map((r) => {
+		const refusal: Refusal = {
+			at: r.at,
+			requestId: r.requestId,
+			scope: r.scope,
+			seq: r.seq,
+			target: r.operation,
+		};
+		if (r.activity !== undefined) {
+			refusal.activity = r.activity;
+			refusal.purpose = r.purpose;
+		}
+		if (r.migratedVendorDenial) {
+			refusal.migrated = true;
+		}
+		return refusal;
+	});
+	const rights: RightRestriction[] = server.rights.map((r) => ({
+		at: r.exercisedAt,
+		kind: 'opt-out',
+		requestId: r.requestId,
+		right: r.right,
+		scope: r.scope,
+		seq: r.seq,
+	}));
+	const objections: Objection[] = server.objections.map((o) => ({
+		at: o.at,
+		operation: objectionKey(o.target),
+		requestId: o.requestId,
+		scope: o.scope,
+		seq: o.seq,
+	}));
+	let seq = Math.max(
+		revisionNumber(server.revision) ?? 0,
+		revisionNumber(server.revisions.device) ?? 0,
+		revisionNumber(server.revisions['known-person']) ?? 0
+	);
+	for (const row of [
+		...grants,
+		...refusals,
+		...rights,
+		...objections,
+		...server.signals,
+	]) {
+		seq = Math.max(seq, row.seq);
+	}
+	for (const s of server.signals) {
+		if (s.liftedRevision !== null) {
+			const lifted = revisionNumber(s.liftedRevision);
+			if (lifted !== null && lifted > seq) {
+				seq = lifted;
+			}
 		}
 	}
 	const revision = seq === 0 ? 'root' : `r${seq}`;
-	// A server pending lift is step 1 already applied: locally it resulted in
-	// the seed revision, which a local step 2 expects (§10.12). Its actor and
-	// authority are step 1's as this browser recorded them, else the person's
-	// with the batch identity token as known-person authority.
+	const signals: SignalRestriction[] = server.signals.map((s) => {
+		const signal: SignalRestriction = {
+			activity: s.activity,
+			firstSeenAt: s.firstSeenAt,
+			requestId: s.requestId,
+			right: s.right,
+			scope: s.scope,
+			seq: s.seq,
+			signal: 'gpc',
+		};
+		if (s.status !== 'active') {
+			signal.liftedAt = s.liftedAt ?? s.firstSeenAt;
+			signal.absentAfterLift = s.status === 'clear';
+			if (s.status === 'lifted') {
+				signal.liftedRevision =
+					s.liftedRevision !== null && revisionNumber(s.liftedRevision) !== null
+						? s.liftedRevision
+						: revision;
+			} else if (s.liftedRevision !== null) {
+				signal.liftedRevision = s.liftedRevision;
+			}
+		}
+		return signal;
+	});
+	// A server pending lift is step 1 already applied. When this browser recorded
+	// step 1 it carries its exact resultingRevision and observed; otherwise
+	// another device's step 1 falls back to the server's current revisions.
 	const browserAuthority = (scope: string): string | null =>
 		scope === 'known-person' ? `account:${IDENTITY_TOKEN_REF}` : null;
 	const pendingLifts: PendingLift[] = server.pendingLifts.map((p) => {
 		const stepOne = stepOnes.get(p.requestId);
+		const stepObserved = stepOne?.observed;
 		return {
 			actor: stepOne?.actor ?? 'subject',
 			at: new Date(Date.parse(p.expiresAt) - TWO_STEP_WINDOW_MS).toISOString(),
 			authority:
 				stepOne === undefined ? browserAuthority(p.scope) : stepOne.authority,
 			expectedSeq: seq,
+			observedPending: stepObserved ? [...stepObserved.pending] : [],
+			observedSeq: {
+				device: revisionNumber(
+					stepObserved?.revisions.device ?? server.revisions.device
+				),
+				'known-person': revisionNumber(
+					stepObserved?.revisions['known-person'] ??
+						server.revisions['known-person']
+				),
+			},
 			requestId: p.requestId,
-			resultingRevision: revision,
+			resultingRevision: stepOne?.resultingRevision ?? revision,
 			right: p.right,
 			scope: p.scope,
 		};
 	});
-	// Absence counts against a lifted binding only from acts built at or
-	// after the lift's revision (§3.9); a lift revision outside the seed's
-	// numbering reads as the seed revision, so no older act counts.
-	const shared = serverSeq === seq;
-	const seededSignals = signals.map((sig) => {
-		if (sig.liftedAt === undefined || sig.absentAfterLift === true) {
-			return sig;
+	const adapters: Record<
+		Scope,
+		Partial<Record<AdapterKind, StoredAdapterRecord>>
+	> = { device: {}, 'known-person': {} };
+	for (const scope of ['device', 'known-person'] as const) {
+		const scopeSeq = revisionNumber(server.revisions[scope]) ?? 0;
+		for (const record of server.adapters?.[scope] ?? []) {
+			adapters[scope][record.kind] = {
+				nativeInput: record.nativeInput,
+				output: record.output,
+				requestId: '',
+				seq: scopeSeq,
+				version: record.version,
+			};
 		}
-		const lifted = sig.liftedRevision;
-		return {
-			...sig,
-			liftedRevision:
-				shared && lifted !== undefined && revisionNumber(lifted) !== null
-					? lifted
-					: revision,
-		};
-	});
+	}
 	return {
 		acknowledgements: server.notices.map((n) => ({
 			at: n.deliveredAt,
@@ -389,6 +250,7 @@ export const seedFromServer = function seedFromServer(
 			scope: n.scope,
 			version: n.version,
 		})),
+		adapters,
 		cleared: { objections: [], refusals: [], rights: [] },
 		grants,
 		lastApplied: { device: null, 'known-person': null },
@@ -396,11 +258,14 @@ export const seedFromServer = function seedFromServer(
 		objections,
 		pendingLifts,
 		refusals,
-		revisions: { device: revision, 'known-person': revision },
+		revisions: {
+			device: server.revisions.device,
+			'known-person': server.revisions['known-person'],
+		},
 		rights,
 		seen: [],
 		seq,
-		signals: seededSignals,
+		signals,
 	};
 };
 
@@ -418,7 +283,7 @@ export const mirrorState = function mirrorState(
 
 /** Delivery instants per notice version recorded in server state. */
 export const serverDeliveries = function serverDeliveries(
-	server: V2State | null
+	server: V3State | null
 ): Record<string, Instant> {
 	const out: Record<string, Instant> = {};
 	for (const n of server?.notices ?? []) {

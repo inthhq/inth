@@ -1,27 +1,21 @@
 // Vite resolves this through the adapter's own React dependency, preserving
 // the dependency graph used by baseline comparisons.
 import { IABProvider, IABConsentBanner } from '@inth/react/iab';
-import { hosted } from '@inth/sdk/engine';
-import { createV1ManifestTransport } from '@inth/sdk/transports/manifest';
 import {
 	ConsentBanner,
-	ConsentDialog,
 	InthProvider,
+	hosted,
+	manifest,
 } from '@inth/tanstack-start';
-import type { WithProjectUrl, InthProviderProps } from '@inth/tanstack-start';
+import type { InthProviderProps } from '@inth/tanstack-start';
 import { InthProvider as ReactProvider } from '@inth/tanstack-start/react';
 import type { InthProviderOptions as ReactProviderOptions } from '@inth/tanstack-start/react';
 import type { ConsentState } from '@inth/tanstack-start/server';
-import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 
 import { TanstackBenchmarkProbe } from './probe';
 import { getState } from './state';
 import type { TanstackBenchScenario } from './state';
-
-/** A transport factory that hands the provider `transport`. */
-const customMode = <Transport,>(transport: Transport) =>
-	Object.assign(() => transport, { kind: 'custom' as const });
 
 const BENCH_BACKEND_URL = '/api/bench-consent';
 
@@ -35,7 +29,7 @@ const consentCategories = [
 
 const createOptions = function createOptions(
 	scenario: TanstackBenchScenario
-): WithProjectUrl<ReactProviderOptions> {
+): ReactProviderOptions {
 	return {
 		callbacks: {
 			onChoiceRecorded() {
@@ -89,7 +83,6 @@ const BenchmarkContents = ({
 			</IABProvider>
 		)}
 		<ConsentBanner disableAnimation />
-		<ConsentDialog disableAnimation />
 		{children}
 	</>
 );
@@ -117,27 +110,18 @@ export const TanstackManifestClientBenchmarkProvider = ({
 }: {
 	children: ReactNode;
 	scenario: TanstackBenchScenario;
-}) => {
-	const transport = useMemo(
-		() =>
-			createV1ManifestTransport({
+}) => (
+	<ReactProvider
+		options={{
+			...createOptions(scenario),
+			mode: manifest({
 				manifestUrl: '/api/inth/v1/consent/manifest',
-				projectUrl: BENCH_BACKEND_URL,
 			}),
-		[]
-	);
-
-	return (
-		<ReactProvider
-			options={{
-				...createOptions(scenario),
-				mode: customMode(transport),
-			}}
-		>
-			<BenchmarkContents scenario={scenario}>{children}</BenchmarkContents>
-		</ReactProvider>
-	);
-};
+		}}
+	>
+		<BenchmarkContents scenario={scenario}>{children}</BenchmarkContents>
+	</ReactProvider>
+);
 
 /**
  * `ssr` arm: the loader already carries the init response and the backend

@@ -90,26 +90,24 @@ group: reference
 
   | Option | Type | Default | What it does |
   | --- | --- | --- | --- |
-  | `title` | `string` | translated title | Heading. A notice uses the notice title by default. |
-  | `description` | `string` | translated description | Body text. A notice uses the notice description by default. |
-  | `acceptButtonText` | `string` | "Accept All" | Label of the accept button. |
-  | `rejectButtonText` | `string` | "Reject All" | Label of the reject button. |
-  | `customizeButtonText` | `string` | "Customize" | Label of the button that opens the dialog. |
   | `legalLinks` | list of `privacyPolicy`, `cookiePolicy`, `termsOfService`, or `null` | none | Which configured legal links to show after the description. `null` or `[]` shows none. |
-  | `container` | `{ type: 'card', position }`, `{ type: 'banner', edge }` or `{ type: 'drawer', side }` | `presentation.prompt.container`, then the policy's | The Card, Banner or Drawer, and where it sits. See [containers](#containers). |
-  | `edgeStyle` | `'inset'` or `'flush'` | `'inset'` | `inset` floats a Banner or Drawer 12px off the viewport edges with rounded corners. `flush` runs it edge to edge. A Card is always inset. |
-  | `blockUntilChoice` | `boolean` | `false` | Block the page until the visitor chooses: backdrop, scroll lock, focus trap, and no outside dismissal. A centred Card always blocks. |
   | `hideBranding` | `boolean` | `false` | Hide the "Consent by" tag. The IAB banner always keeps it. |
-  | `scrollLock`, `trapFocus` | `boolean` | from `presentation` | IAB banner only. Block the page while it is up. `presentation.prompt.blockUntilChoice` wins over both. |
+  | `scrollLock`, `trapFocus` | `boolean` | from `presentation` | IAB banner only. Block the page while it is up. |
 
-  The dismiss button of a notice always uses the translated
-  `common.acknowledge` label. Change it through `i18n`.
+  Banner container, edge style, blocking, and copy come from your policy in the
+  Inth Dashboard. Host `container`, `edgeStyle`, `blockUntilChoice`, and text
+  options (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
+  `customizeButtonText`) on `ui.banner` or `presentation.prompt` are ignored by
+  the policies session with a one-time development warning.
 </section>
 
 <section id="containers">
   ## Containers
 
-  The policy decides which actions appear. The container decides where the banner sits. All three containers show the same copy and the same choices.
+  The policy decides which actions appear and where the banner sits. Configure
+  the container, edge style, and blocking per region or as the site default in
+  the Inth Dashboard. All three containers show the same copy and the same
+  choices.
 
   | Container | Positions | Default | Shape |
   | --- | --- | --- | --- |
@@ -119,13 +117,7 @@ group: reference
 
   `start` and `end` are logical, like CSS `inset-inline-start`. On a right-to-left page, `start` is the bottom-right corner. Customize opens the choices inside the same container. On phones, a `start` or `end` Drawer becomes a bottom Drawer.
 
-  Set a container in three places. The first one that is set wins:
-
-  1. `ui.banner.container`.
-  2. `presentation.prompt.container`.
-  3. The policy rule's `surface.container`, set in the dashboard.
-
-  `edgeStyle` and `blockUntilChoice` follow the same order. `blockUntilChoice` dims the page, locks scroll and keeps focus inside the banner until the visitor chooses. A centred Card always blocks. A notice never blocks, and neither does a banner under an opt-out model; where blocking is not possible, a centred Card moves to the `start` corner. The policy's `surface.blocking` is a hard rule: `forbidden` never blocks, and `required` always blocks a choice prompt.
+  `inset` floats a Banner or Drawer 12px off the viewport edges with rounded corners; `flush` runs it edge to edge. A Card is always inset. When the policy enables scroll lock, the banner dims the page, locks scroll and keeps focus inside the banner until the visitor chooses. A centred Card always blocks. A notice never blocks, and neither does a banner under an opt-out model; where blocking is not possible, a centred Card moves to the `start` corner.
 </section>
 
 <section id="dialog">

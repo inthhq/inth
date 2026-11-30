@@ -1,0 +1,75 @@
+name: InthSchema3Evidence
+options:
+  deploymentTarget:
+    iOS: '16.4'
+packages:
+  InthNative:
+    path: ../../../../../packages/swift
+settings:
+  base:
+    SWIFT_VERSION: '5.9'
+    CODE_SIGN_IDENTITY[sdk=iphonesimulator*]: '-'
+    IPHONEOS_DEPLOYMENT_TARGET: '16.4'
+    MARKETING_VERSION: '1.0.0'
+    CURRENT_PROJECT_VERSION: '1'
+    INFOPLIST_KEY_CFBundleShortVersionString: $(MARKETING_VERSION)
+    INFOPLIST_KEY_CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+targets:
+  InthSchema3Host:
+    type: application
+    platform: iOS
+    sources:
+      - path: Host
+      - path: ../../fixtures
+        buildPhase: resources
+    dependencies:
+      - package: InthNative
+        product: InthConsentUI
+      - package: InthNative
+        product: InthApple
+      - package: InthNative
+        product: InthCore
+    info:
+      path: Generated/Host-Info.plist
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.inth.evidence.schema3host
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Schema 3 Evidence Host
+  InthSchema3EvidenceTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [UnitTests]
+    dependencies:
+      - target: InthSchema3Host
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.inth.evidence.schema3tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/InthSchema3Host.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/InthSchema3Host
+        BUNDLE_LOADER: $(TEST_HOST)
+  InthSchema3EvidenceUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: InthSchema3Host
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.inth.evidence.schema3uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  InthSchema3Evidence:
+    build:
+      targets:
+        InthSchema3Host: all
+        InthSchema3EvidenceTests: [test]
+        InthSchema3EvidenceUITests: [test]
+    test:
+      targets:
+        - InthSchema3EvidenceTests
+        - InthSchema3EvidenceUITests

@@ -1,25 +1,20 @@
 import { InjectionToken } from '@angular/core';
-import type {
-	IABConfig,
-	LegalLinks,
-	ProviderTransportFactory,
-} from '@inth/sdk/engine';
+import type { IABConfig, LegalLinks } from '@inth/sdk/engine';
 import type { CreateIABOptions } from '@inth/sdk/iab';
-import type { HostedMode } from '@inth/sdk/modes';
 import type {
 	ConsentRuntime,
 	ConsentRuntimeOptions,
+	RuntimeContract,
 	RuntimeGPPOptions,
 	RuntimeNetworkBlockerOptions,
 	RuntimePersistenceOptions,
 	RuntimeScriptLoaderOptions,
-	WithProjectUrl,
 } from '@inth/sdk/runtime';
-import type { ConsentTesting } from '@inth/sdk/testing';
 import type { Theme, UIOptions } from '@inth/sdk/ui/theme';
 
 import { isIABConfigured, lazyCreateIAB, loadGPP } from './lazy-create-iab';
-import { selectedMode } from './provide-mode-transports';
+import { resolveSessionContract } from './session-contract';
+import type { AngularTestingMode, InthMode } from './session-contract';
 import type { DialogPreload } from './warm-dialog';
 
 /** IAB options the provider accepts, or `false` to leave IAB unmounted. */
@@ -46,8 +41,13 @@ export type InthCallbacks = NonNullable<ConsentRuntimeOptions['callbacks']>;
  *
  * Everything not declared here is the framework-agnostic
  * `ConsentRuntimeOptions` contract from `@inth/sdk/runtime`, forwarded
- * untouched to the runtime. `createIAB` and `loadGPP` are supplied by this
- * package and `pkg` is fixed to `'@inth/angular'`.
+ * untouched to the policies session runtime. `createIAB` and `loadGPP` are
+ * supplied by this package and `pkg` is fixed to `'@inth/angular'`.
+ *
+ * `prefetch` and `userConsent` are removed on the policies session: use
+ * `provideInthServer()` / `resolveFirstPaint()` for server first paint, and
+ * `user: { externalId, identityToken }` with `readVerifiedState()` for
+ * signed-in visitors.
  */
 export interface InthSharedOptions
 	extends
@@ -60,7 +60,8 @@ export interface InthSharedOptions
 			| 'loadGPP'
 			| 'mode'
 			| 'pkg'
-			| 'testing'
+			| 'prefetch'
+			| 'userConsent'
 		>,
 		Pick<
 			UIOptions,
@@ -76,10 +77,7 @@ export interface InthSharedOptions
 	 * IAB Global Privacy Platform (GPP 1.1). Installs `window.__gpp` once
 	 * the runtime starts and keeps the GPP string in step with the visitor's
 	 * choices. `true` or `{}` uses the defaults; omitted or `false` leaves
-	 * GPP off. The GPP code loads through a dynamic import of
-	 * `@inth/sdk/iab/gpp`, so apps that leave it off never download it.
-	 *
-	 * Ignored with an external `runtime`: set `gpp` on that runtime.
+	 * GPP off. Loads `createSessionGPP` lazily from `@inth/sdk/iab/gpp`.
 	 *
 	 * @default undefined
 	 */
@@ -98,10 +96,6 @@ export interface InthSharedOptions
 	/**
 	 * Whether the stock surfaces add their own stylesheets.
 	 *
-	 * Each surface inserts the rules it uses into `<head>` as `<style>`
-	 * elements, carrying `nonce`. On a server-rendered page the rules are in
-	 * the HTML, so no stylesheet `<link>` holds back the first paint.
-	 *
 	 * Set `false` when the app imports `@inth/angular/styles.css` itself.
 	 *
 	 * @default true
@@ -113,17 +107,14 @@ export interface InthSharedOptions
 	 */
 	nonce?: string;
 	/**
-	 * Slot styles and consent-action variants. Design tokens (colors, dark,
-	 * typography, spacing, radius, shadows, motion) are not applied in the
-	 * browser: put `generateThemeCSS(theme)` from `@inth/sdk/ui/theme` in a
-	 * stylesheet or a `<style id="inth-theme">`. In development the provider
-	 * warns when `theme` has tokens and the page has no `#inth-theme`.
+	 * Slot styles and consent-action variants. Put `generateThemeCSS(theme)`
+	 * from `@inth/sdk/ui/theme` in a stylesheet or a `<style id="inth-theme">`.
 	 */
 	theme?: Theme;
 }
 
 /**
- * Options for {@link provideInth} when it creates and owns the runtime.
+ * Options for {@link provideInth} when it creates and owns the session runtime.
  *
  * @example
  * ```ts
@@ -137,26 +128,20 @@ export interface InthSharedOptions
 export interface InthOptions extends InthSharedOptions {
 	/**
 	 * Backend URL, relative (`/api/inth`) or absolute: your Inth project
-	 * URL. Required unless `mode` is `testing()` or `enabled` is `false`.
-	 * Read once.
+	 * URL. Required unless `mode` is `testing()`, `contract` carries its own
+	 * backend, `consentSource` is set, or `enabled` is `false`. Read once.
 	 */
 	projectUrl?: string;
 	/**
 	 * How the visitor's policy is resolved. Read once.
 	 *
-	 * - Omitted: the browser asks `${projectUrl}/v1/consent/init`. With
-	 *   `provideInthServer()`, the server render resolves from the
-	 *   backend's consent manifest, falling back to `/v1/consent/init` with a warning
-	 *   when it is unavailable.
-	 * - `hosted()` from `@inth/angular`: ask `${projectUrl}/v1/consent/init`, on the
-	 *   server too.
-	 * - `manifest()` from `@inth/angular`: resolve from the manifest in the
-	 *   browser too.
-	 * - `testing()` from `@inth/angular/testing`: resolve a policy with no
-	 *   backend, for tests. It throws in production builds. To keep consent
-	 *   out of the way in an app's own tests instead, set `enabled: false`.
+	 * - Omitted or `hosted()`: the policies session asks `${projectUrl}/v1/consent/init`.
+	 * - `manifest()` from `@inth/angular`: reads schema-3 `/v1/consent/manifest`
+	 *   and `/v1/consent/wording` with fallback to `/v1/consent/init`.
+	 * - `testing()` from `@inth/angular/testing`: resolves default policies in
+	 *   memory with no backend, for tests. Throws in production builds.
 	 */
-	mode?: ProviderTransportFactory | HostedMode | ConsentTesting;
+	mode?: InthMode;
 	/** Not allowed together with these; see {@link InthRuntimeOptions}. */
 	runtime?: undefined;
 }
@@ -165,7 +150,6 @@ export interface InthOptions extends InthSharedOptions {
  * Options for {@link provideInth} with a runtime created elsewhere, such as
  * one shared between applications on the page with `createConsentRuntime()`.
  * Its owner configures, starts and disposes it; the provider only renders it.
- * `consentCategories` still applies.
  */
 export interface InthRuntimeOptions extends InthSharedOptions {
 	/** The runtime to render. Its owner starts and disposes it. */
@@ -177,10 +161,19 @@ export interface InthRuntimeOptions extends InthSharedOptions {
 
 /**
  * Either way of configuring {@link provideInth}. The first needs
- * `projectUrl` unless `mode` is `testing()` or `enabled` is `false`.
+ * `projectUrl` unless `mode` is `testing()`, `contract` brings its own
+ * backend, `consentSource` is set, or `enabled` is `false`.
  */
 export type InthProviderOptions =
-	| WithProjectUrl<InthOptions>
+	| (InthOptions &
+			(
+				| { projectUrl: string }
+				| { mode: AngularTestingMode }
+				| { mode: { projectUrl: string } }
+				| { enabled: false }
+				| { consentSource: NonNullable<InthSharedOptions['consentSource']> }
+				| { contract: RuntimeContract & { readonly hasOwnBackend: true } }
+			))
 	| InthRuntimeOptions;
 
 /**
@@ -196,26 +189,43 @@ export const INTH_OPTIONS = new InjectionToken<InthProviderOptions>(
 /** Options without the runtime, as `ConsentManager.options()` holds them. */
 export type InthResolvedOptions = Omit<InthSharedOptions, never> & {
 	projectUrl?: string;
-	mode?: ProviderTransportFactory | HostedMode | ConsentTesting;
+	mode?: InthMode;
 };
 
 /**
- * The options the provider hands the runtime: its own, with the lazy IAB
- * and GPP loaders and the package name.
+ * The options the provider hands the session runtime: its own, with the
+ * resolved policies `contract`, lazy IAB and GPP loaders, and package name.
  *
  * @internal
  */
 export const runtimeOptionsFor = function runtimeOptionsFor(
 	options: InthResolvedOptions
-) {
-	return {
-		...options,
-		// Only an app that configured IAB reaches for `@inth/sdk/iab`, and even
-		// then the module arrives through a dynamic import.
-		createIAB: isIABConfigured(options.iab) ? lazyCreateIAB : undefined,
-		// Called only when `gpp` is set, so other apps never fetch the chunk.
-		loadGPP,
-		mode: selectedMode(options),
+): ConsentRuntimeOptions {
+	const persistenceOff = options.persistence === false;
+	const storageKey =
+		typeof options.persistence === 'object'
+			? (options.persistence.storageConfig?.storageKey ??
+				options.storageConfig?.storageKey)
+			: options.storageConfig?.storageKey;
+	const { contract, projectUrl } = resolveSessionContract({
+		consentSource: options.consentSource,
+		contract: options.contract,
+		enabled: options.enabled,
+		iab: isIABConfigured(options.iab),
+		mode: options.mode,
+		overrides: options.overrides,
+		persistence: persistenceOff ? false : options.persistence,
 		pkg: '@inth/angular',
+		projectUrl: options.projectUrl,
+		storageKey,
+	});
+	const { mode: _mode, ...rest } = options;
+	return {
+		...rest,
+		contract,
+		createIAB: isIABConfigured(options.iab) ? lazyCreateIAB : undefined,
+		loadGPP,
+		pkg: '@inth/angular',
+		projectUrl,
 	};
 };

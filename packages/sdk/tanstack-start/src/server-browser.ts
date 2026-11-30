@@ -1,26 +1,18 @@
 /**
  * The browser build of `@inth/tanstack-start/server`, selected by the
- * `browser` export condition.
- *
- * Route definitions ship to the browser, and route files import
- * `consentLoaderOptions` from the server entry. Start strips the server
- * functions that call the other helpers, but the real entry's imports of
- * `@inth/sdk/engine` stayed in the client module graph. Rolldown assigns chunks
- * from that graph, so every core module the provider shares with a lazy
- * chunk got a chunk of its own: about 3 KB gzip and 5 extra files on each
- * consent route, and 5 extra files on routes without Inth.
- *
- * The helpers here keep the server entry's names, so client code that
- * survives the server-function transform still builds; calling one in the
- * browser throws.
+ * `browser` export condition. Keep export names in step with `server.ts`.
  *
  * @internal
  */
 import type {
 	ConsentState,
 	createConsentStateHandler as createConsentStateHandlerOnServer,
-	mergeInitIntoConsentState as mergeInitIntoConsentStateOnServer,
+	firstPaintForRequest as firstPaintForRequestOnServer,
+	firstPaintPayload as firstPaintPayloadOnServer,
+	readCookie as readCookieOnServer,
+	readVerifiedState as readVerifiedStateOnServer,
 	resolveConsent as resolveConsentOnServer,
+	resolveFirstPaint as resolveFirstPaintOnServer,
 } from './server';
 
 export { consentLoaderOptions } from './consent-loader-options';
@@ -37,14 +29,37 @@ export const resolveConsent: typeof resolveConsentOnServer =
 		return Promise.reject(serverOnly('resolveConsent'));
 	};
 
-/** Server only; throws in the browser. */
-export const mergeInitIntoConsentState: typeof mergeInitIntoConsentStateOnServer =
-	function mergeInitIntoConsentState(): ConsentState {
-		throw serverOnly('mergeInitIntoConsentState');
-	};
-
 /** Server only; the handler it returns rejects in the browser. */
 export const createConsentStateHandler: typeof createConsentStateHandlerOnServer =
 	function createConsentStateHandler() {
 		return resolveConsent;
+	};
+
+/** Server only; rejects in the browser. */
+export const firstPaintForRequest: typeof firstPaintForRequestOnServer =
+	function firstPaintForRequest() {
+		return Promise.reject(serverOnly('firstPaintForRequest'));
+	};
+
+/** Server only; throws in the browser. */
+export const firstPaintPayload: typeof firstPaintPayloadOnServer =
+	function firstPaintPayload() {
+		throw serverOnly('firstPaintPayload');
+	};
+
+/** Server only; throws in the browser. */
+export const readCookie: typeof readCookieOnServer = function readCookie() {
+	throw serverOnly('readCookie');
+};
+
+/** Server only; rejects in the browser. */
+export const readVerifiedState: typeof readVerifiedStateOnServer =
+	function readVerifiedState() {
+		return Promise.reject(serverOnly('readVerifiedState'));
+	};
+
+/** Server only; rejects in the browser. */
+export const resolveFirstPaint: typeof resolveFirstPaintOnServer =
+	function resolveFirstPaint() {
+		return Promise.reject(serverOnly('resolveFirstPaint'));
 	};

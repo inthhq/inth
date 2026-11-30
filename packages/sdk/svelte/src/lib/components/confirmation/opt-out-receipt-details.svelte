@@ -1,28 +1,12 @@
 <script lang="ts">
 	import { resolveOptOutCopy } from '@inth/sdk/surface-state';
 	import styles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
+	import { formatOptOutRecordedAt } from '@inth/sdk/ui/utils';
 
 	import { getConsentContext } from '../../get-consent-context.svelte';
 	import { getThemeContext } from '../../get-theme-context';
 
 	const DEFAULT_LANGUAGE = 'en';
-
-	const formatRecordedAt = function formatRecordedAt(
-		at: number,
-		language: string
-	): string {
-		try {
-			return new Intl.DateTimeFormat(language, {
-				dateStyle: 'medium',
-				timeStyle: 'short',
-			}).format(at);
-		} catch {
-			return new Intl.DateTimeFormat(undefined, {
-				dateStyle: 'medium',
-				timeStyle: 'short',
-			}).format(at);
-		}
-	};
 
 	const {
 		noStyle: localNoStyle,
@@ -62,7 +46,7 @@
 						datetime={new Date(receipt.at).toISOString()}
 						data-testid={recordedAtTestId}
 					>
-						{formatRecordedAt(receipt.at, language)}
+						{formatOptOutRecordedAt(receipt.at, language)}
 					</time>
 				</dd>
 			</div>

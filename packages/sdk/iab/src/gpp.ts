@@ -12,6 +12,10 @@
 
 export { createGPP } from './gpp/create-gpp';
 export type { CreateGPPOptions, GPPHandle } from './gpp/create-gpp';
+export {
+	createSessionGPP,
+	type CreateSessionGPPOptions,
+} from './session/create-session-gpp';
 export { destroyGPPStub, initializeGPPStub } from './gpp/initialize-gpp-stub';
 export {
 	encodeGPPString,

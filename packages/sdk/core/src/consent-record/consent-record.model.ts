@@ -19,8 +19,8 @@ import {
 	isOptionalConsentCategory,
 	isPlainRecord,
 	ownKeys,
-} from './consent-record-validation.model';
-import type { RecordIssue } from './consent-record-validation.model';
+} from '../session/legacy-read/record-validation.model';
+import type { RecordIssue } from '../session/legacy-read/record-validation.model';
 import type {
 	EvaluationPolicy,
 	ExplicitChoice,

@@ -22,10 +22,10 @@ import {
 	storageKeyFamilies,
 	resolveStorageKeys,
 } from '../../libs/storage-keys';
+import { EPOCH_CLOCK_TOLERANCE_MS } from '../../session/legacy-read/record-codec.model';
+import { readStoredClearEpoch } from '../../session/legacy-read/record-storage.store';
 import { resolveAccountStorageKeys } from './account-keys';
 import type { StorageConfig } from './persistence.model';
-import { EPOCH_CLOCK_TOLERANCE_MS } from './record-codec.model';
-import { readStoredClearEpoch } from './record-storage.store';
 
 /**
  * Removes, for the configured family and every legacy family it reads,

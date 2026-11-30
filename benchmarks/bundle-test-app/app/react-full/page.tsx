@@ -3,7 +3,6 @@
 import { benchPolicy } from '@inth/benchmarking/bench-policy';
 import {
 	ConsentBanner,
-	ConsentDialog,
 	ConsentDraftProvider,
 	InthProvider,
 	ConsentWidget,
@@ -79,7 +78,6 @@ const ReactFullPage = () => (
 				<TestComponent />
 			</main>
 			<ConsentBanner />
-			<ConsentDialog />
 			<ConsentWidget />
 		</ConsentDraftProvider>
 	</InthProvider>

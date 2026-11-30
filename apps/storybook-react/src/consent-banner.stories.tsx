@@ -5,6 +5,7 @@ import {
 	bannerToDialogFlow,
 } from '@inth/conformance/play/consent-banner';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
 
 import type {
 	ConsentContainer,
@@ -12,37 +13,15 @@ import type {
 } from '../../../packages/sdk/core/src/libs/consent-layout.model';
 import {
 	ConsentBanner,
-	ConsentDialog,
 	PrivacyChoicesLink as PrivacyChoicesFooterLink,
 } from '../../../packages/sdk/react/src/index';
-import type { PolicyRule } from '../../../packages/sdk/schema/src/types';
-import { storybookMode, storybookPolicy } from '../../storybook-consent-policy';
+import { storybookPlaceForRegion } from '../../storybook-session-policy';
 import {
 	editableConsentOptions,
 	StorybookConsentProvider,
 } from './storybook-consent-fixtures';
 
 type Region = 'eu' | 'us-opt-in' | 'us-notice';
-
-const US_GPC = { gpc: { denyCategories: ['marketing', 'measurement'] } };
-
-/** One offline rule per first layer (§2). */
-const POLICIES: Record<Region, PolicyRule> = {
-	eu: { ...storybookPolicy, id: 'storybook-privacy-choices-eu' },
-	'us-notice': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-us-notice',
-		model: 'opt-out',
-		privacySignals: US_GPC,
-		prompt: 'notice',
-		rights: ['disclosure', 'preferences', 'opt-out'],
-	},
-	'us-opt-in': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-us-opt-in',
-		privacySignals: US_GPC,
-	},
-};
 
 /** A plain page under the prompt, with the persistent "Your Privacy Choices" link. */
 const DemoPage = () => (
@@ -70,12 +49,52 @@ const DemoPage = () => (
 	</main>
 );
 
+const expectedContainer = function expectedContainer(
+	region: Region,
+	container: ConsentContainer
+): string {
+	switch (container.type) {
+		case 'card': {
+			const position = container.position ?? 'start';
+			if (position === 'center' && storybookPlaceForRegion(region) !== 'DE') {
+				return 'card-start';
+			}
+			return `card-${position}`;
+		}
+		case 'banner':
+			return `banner-${container.edge ?? 'bottom'}`;
+		default:
+			return `drawer-${container.side ?? 'bottom'}`;
+	}
+};
+
 const containerStory = function containerStory(
 	region: Region,
 	container: ConsentContainer,
 	options: { blockUntilChoice?: boolean; edgeStyle?: ConsentEdgeStyle } = {}
 ): Story {
+	const place = storybookPlaceForRegion(region);
+	const edgeStyle = options.edgeStyle ?? 'inset';
+	const expectedPlacement = expectedContainer(region, container);
+	const expectedEdgeStyle = container.type === 'card' ? 'inset' : edgeStyle;
+	const expectedBlocking =
+		place === 'DE' &&
+		(options.blockUntilChoice === true || expectedPlacement === 'card-center');
 	return {
+		play: async () => {
+			const root = await within(document.body).findByTestId(
+				'consent-banner-root'
+			);
+			await waitFor(() => {
+				expect(root).toHaveAttribute('data-container', expectedPlacement);
+				expect(root).toHaveAttribute('data-edge-style', expectedEdgeStyle);
+				if (expectedBlocking) {
+					expect(root).toHaveAttribute('data-blocking', 'true');
+				} else {
+					expect(root).not.toHaveAttribute('data-blocking');
+				}
+			});
+		},
 		render: () => (
 			<StorybookConsentProvider
 				options={{
@@ -84,13 +103,14 @@ const containerStory = function containerStory(
 						cookiePolicy: { href: '#cookies' },
 						privacyPolicy: { href: '#privacy' },
 					},
-					mode: storybookMode([POLICIES[region]]),
+				}}
+				sessionOptions={{
+					place,
 					presentation: {
-						prompt: {
-							blockUntilChoice: options.blockUntilChoice,
-							container,
-							edgeStyle: options.edgeStyle,
-						},
+						block: options.blockUntilChoice ?? false,
+						close: false,
+						container,
+						edgeStyle,
 					},
 				}}
 			>
@@ -126,7 +146,6 @@ export const BannerToDialogFlow: Story = {
 	render: () => (
 		<StorybookConsentProvider options={editableConsentOptions}>
 			<ConsentBanner />
-			<ConsentDialog />
 		</StorybookConsentProvider>
 	),
 };
@@ -137,10 +156,27 @@ export const BannerAcceptViaKeyboard: Story = {
 	play: bannerAcceptViaKeyboard,
 };
 export const BannerFocusManagement: Story = {
-	play: bannerFocusManagement,
+	play: async (context) => {
+		const root = await within(document.body).findByTestId(
+			'consent-banner-root'
+		);
+		await waitFor(() => expect(root).toHaveAttribute('data-blocking', 'true'));
+		await bannerFocusManagement(context);
+	},
 	render: () => (
-		<StorybookConsentProvider options={editableConsentOptions}>
-			<ConsentBanner blockUntilChoice />
+		<StorybookConsentProvider
+			options={editableConsentOptions}
+			sessionOptions={{
+				place: 'DE',
+				presentation: {
+					block: true,
+					close: false,
+					container: { position: 'start', type: 'card' },
+					edgeStyle: 'inset',
+				},
+			}}
+		>
+			<ConsentBanner />
 		</StorybookConsentProvider>
 	),
 };
@@ -163,19 +199,11 @@ export const Notice: Story = {
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([
-					{
-						...storybookPolicy,
-						id: 'storybook-notice',
-						model: 'opt-out',
-						prompt: 'notice',
-					},
-				]),
 				presentation: undefined,
 			}}
+			sessionOptions={{ place: 'US-CA' }}
 		>
 			<ConsentBanner />
-			<ConsentDialog />
 		</StorybookConsentProvider>
 	),
 };
@@ -186,20 +214,11 @@ export const OptOutLink: Story = {
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([
-					{
-						...storybookPolicy,
-						id: 'storybook-opt-out-link',
-						model: 'opt-out',
-						prompt: 'notice',
-						rights: ['opt-out', 'preferences'],
-					},
-				]),
 				presentation: { optOutLink: 'do-not-sell' },
 			}}
+			sessionOptions={{ place: 'US-CA' }}
 		>
 			<ConsentBanner disableAnimation />
-			<ConsentDialog disableAnimation />
 		</StorybookConsentProvider>
 	),
 };
@@ -210,20 +229,11 @@ export const PrivacyChoicesLink: Story = {
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([
-					{
-						...storybookPolicy,
-						id: 'storybook-privacy-choices-link',
-						model: 'opt-out',
-						prompt: 'notice',
-						rights: ['opt-out', 'preferences'],
-					},
-				]),
 				presentation: { optOutLink: 'privacy-choices' },
 			}}
+			sessionOptions={{ place: 'US-CA' }}
 		>
 			<ConsentBanner disableAnimation />
-			<ConsentDialog disableAnimation />
 		</StorybookConsentProvider>
 	),
 };

@@ -17,7 +17,7 @@ import { OPT_OUT_ICON } from '@inth/sdk/ui/utils/opt-out-icon';
 import { SESSION_BANNER_ATTRIBUTE } from '../banner/prompt-slot.model';
 import { h, raw } from '../parts/vnode.model';
 import type { VAttributes, VChild, VElement } from '../parts/vnode.model';
-import type { PromptButton, PromptView, SummaryAction } from './prompt.model';
+import type { PromptButton, PromptView } from './prompt.model';
 import type {
 	PromptSession,
 	PromptSessionLink,
@@ -238,7 +238,9 @@ const sessionLink = function sessionLink(
 	link: PromptSessionLink,
 	place: SessionPlace
 ): VElement {
-	const label = h('span', langAttributes(link.lang), link.label);
+	const label = link.lang
+		? h('span', langAttributes(link.lang), link.label)
+		: link.label;
 	const attrs = bound(model.parts.rightLink, {
 		'data-inth-carrier': link.carrier,
 		'data-inth-control': link.control,
@@ -287,7 +289,8 @@ const sessionLink = function sessionLink(
  * @param model - From `resolveSessionPromptModel`.
  */
 export const renderRequiredLinks = function renderRequiredLinks(
-	model: SessionPromptModel
+	model: SessionPromptModel,
+	bannerOpen: boolean = model.session.banner
 ): VElement | null {
 	const { session } = model;
 	if (session.required.length === 0) {
@@ -296,7 +299,7 @@ export const renderRequiredLinks = function renderRequiredLinks(
 	return h(
 		'nav',
 		{
-			[BANNER_OPEN_ATTRIBUTE]: flag(session.banner),
+			[BANNER_OPEN_ATTRIBUTE]: flag(bannerOpen),
 			[SESSION_BANNER_ATTRIBUTE]: 'true',
 			'aria-label': session.requiredLabel,
 			class: session.classes.required || undefined,
@@ -363,40 +366,9 @@ export const renderPrompt = function renderPrompt(
 		}
 		return consentButton(model, 'customize', label as string, aria);
 	};
-	const okButton = consentButton(model, 'dismiss', labels.ok);
-	const saveButton = consentButton(model, 'save', labels.save);
-	const actionGroup = (...children: VChild[]) =>
-		h(
-			'div',
-			bound(parts.actionGroup, {
-				'data-testid': 'consent-banner-footer-sub-group',
-			}),
-			...children
-		);
-	// The policy's first-layer actions, in the host's order (React's
-	// `summaryButton`). A notice's opt-out link and OK are not among them.
-	const summaryButton = (action: SummaryAction, inBar: boolean): VElement => {
-		if (action === 'reject') {
-			return consentButton(model, 'reject', labels.reject);
-		}
-		if (action === 'accept') {
-			return consentButton(model, 'accept', labels.accept);
-		}
-		return expandButton(inBar ? labels.expandBar : labels.expand, inBar);
-	};
 
-	// Every presentation, the collapsed Banner included, keeps the host's
-	// groups and their `consentBannerFooterSubGroup` slot.
-	const summaryRow = (inBar: boolean): VChild[] =>
-		model.summaryGroups.map((group) => {
-			const buttons = group.map((action) => summaryButton(action, inBar));
-			return group.length > 1 ? actionGroup(...buttons) : buttons[0];
-		});
-
-	// Contract 2: the envelope's footer, in its groups and order, each
-	// button bound to the control it presses; a `weight: 'equal'` group
-	// shares one look and size (§4.6). Customize opens the choices in
-	// place, and all-in-one shows them already.
+	// The envelope's footer, in its groups and order, each button bound to the
+	// control it presses; a `weight: 'equal'` group shares one look and size.
 	const sessionRow = (
 		current: PromptSession,
 		layer: 'first' | 'settings',
@@ -441,10 +413,10 @@ export const renderPrompt = function renderPrompt(
 			);
 		});
 
-	// Contract 2: the notice's action, labelled from the pack. It opens the
-	// rights in place, and leaves once they show.
+	// The notice's action, labelled from the policy. It opens the rights in
+	// place, and leaves once they show.
 	const noticeAction = (inBar: boolean): VChild => {
-		const action = session?.noticeAction;
+		const action = session.noticeAction;
 		if (!action || optionsOpen) {
 			return null;
 		}
@@ -458,29 +430,10 @@ export const renderPrompt = function renderPrompt(
 		return expandButton(label, inBar, action.control);
 	};
 
-	let footer: VChild;
-	if (session) {
-		// A notice keeps its first layer's footer (OK) with its options open,
-		// as contract 1 does; a choice takes the settings footer.
-		footer =
-			optionsOpen && !notice
-				? sessionRow(session, 'settings', false)
-				: [noticeAction(false), sessionRow(session, 'first', false)];
-	} else if (optionsOpen) {
-		footer = notice
-			? okButton
-			: [
-					actionGroup(
-						consentButton(model, 'reject', labels.rejectExpanded),
-						consentButton(model, 'accept', labels.acceptExpanded)
-					),
-					saveButton,
-				];
-	} else if (notice) {
-		footer = [expandButton(labels.expand, false), okButton];
-	} else {
-		footer = summaryRow(false);
-	}
+	const footer: VChild =
+		optionsOpen && !notice
+			? sessionRow(session, 'settings', false)
+			: [noticeAction(false), sessionRow(session, 'first', false)];
 
 	const tag = consentTag(model);
 	const scroll = h(
@@ -503,14 +456,10 @@ export const renderPrompt = function renderPrompt(
 	);
 
 	// The collapsed Banner's buttons.
-	let barActions: VChild;
-	if (session) {
-		barActions = [noticeAction(true), sessionRow(session, 'first', true)];
-	} else if (notice) {
-		barActions = [expandButton(labels.expandBar, true), okButton];
-	} else {
-		barActions = summaryRow(true);
-	}
+	const barActions: VChild = [
+		noticeAction(true),
+		sessionRow(session, 'first', true),
+	];
 
 	// Contract 2: Close, only when the site's presentation asks for it: the
 	// dialog's × with the pack's name, in the container's top corner (§11).

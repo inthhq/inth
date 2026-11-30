@@ -1,37 +1,65 @@
 /**
- * The transports a plain Vue app's `app.use(inth, …)` selects:
- * `manifest()` for `mode`, and the hosted backend for `projectUrl`.
+ * The policies session modes a plain Vue app's `app.use(inth, …)` selects:
+ * `manifest()`, `hosted()`, `testing()`, or an explicit `policyPacks()`
+ * contract.
  *
- * Each is the transport itself, imported statically: a single-page app has
- * one environment, so a bundler drops the code the app does not use. Both
- * read the backend URL, and `manifest()` the snapshot, from
+ * `projectUrl` and the schema-3 build `snapshot` default to
  * `@inth/sdk/generated`, which `consentManifest()` from `@inth/vue/vite`
  * fills in during the build.
  */
-import type {
-	HostedModeFactory,
-	ProviderTransportFactory,
-} from '@inth/sdk/engine';
 import {
 	projectUrl as builtProjectUrl,
 	snapshot as builtSnapshot,
 } from '@inth/sdk/generated';
 import type { HostedMode } from '@inth/sdk/modes';
-import type { ConsentTesting } from '@inth/sdk/testing';
-import { hosted as coreHosted } from '@inth/sdk/transports';
-import { manifest as browserManifest } from '@inth/sdk/transports/manifest-browser';
+import type { RuntimeContract } from '@inth/sdk/runtime';
+import type { V3InitOutput, V3Manifest } from '@inth/sdk/schema/v3';
+import {
+	createManifestTransport,
+	createV2Transport,
+	isRuntimeContract,
+	policyPacks,
+	resolveManifestTerritory,
+	trimTrailingSlash,
+} from '@inth/sdk/session';
 import type {
-	BrowserManifestModeFactory,
-	BrowserManifestOptions,
-} from '@inth/sdk/transports/manifest-browser';
+	FetchLike,
+	PolicyPacksOptions,
+	V2Transport,
+} from '@inth/sdk/session';
 
+import type { ConsentTesting, TestingContractContext } from '../testing';
 import { VITE_PROJECT_URL_ENV } from './env-names.model';
+import { withInitialInit } from './session-first-paint.model';
 
-export type {
-	HostedModeFactory,
-	ProviderTransportFactory,
-} from '@inth/sdk/engine';
-export type { BrowserManifestModeFactory } from '@inth/sdk/transports/manifest-browser';
+/** Options for {@link manifest}. */
+export interface ManifestModeOptions {
+	/** Project URL serving `/v1/consent/manifest` and `/v1/consent/wording`. */
+	projectUrl?: string;
+	/** Known visitor territory (`country` / `region`) for table lookups. */
+	inputs?: {
+		country?: string;
+		region?: string;
+	};
+	/** Explicit territory code such as `'DE'` or `'US-CA'`. */
+	territory?: string | null;
+	/** Custom fetch implementation. */
+	fetch?: typeof globalThis.fetch;
+	/** Extra headers sent with manifest and init requests. */
+	headers?: Record<string, string>;
+	/** Pre-loaded schema-3 manifest snapshot. */
+	snapshot?: V3Manifest;
+	/** `'runtime'` skips the build snapshot and fetches at runtime. */
+	source?: 'build' | 'runtime';
+}
+
+/** Serializable manifest mode descriptor consumed by `app.use(inth, { mode: manifest() })`. */
+export interface VueManifestMode extends ManifestModeOptions {
+	readonly type: 'manifest';
+}
+
+/** Values accepted by the `inth` plugin's `mode` option. */
+export type VueConsentMode = VueManifestMode | HostedMode | ConsentTesting;
 
 /**
  * Bundlers replace `process.env.NODE_ENV` at build time, so production
@@ -41,7 +69,8 @@ declare const process: { env: { NODE_ENV?: string } };
 
 /** The error for a mode with no backend URL, with the setup hint in dev. */
 const missingProjectUrl = function missingProjectUrl(
-	mode: 'hosted' | 'manifest'
+	mode: 'hosted' | 'manifest',
+	pkg = 'inth'
 ): Error {
 	let hint = '';
 	try {
@@ -53,86 +82,255 @@ const missingProjectUrl = function missingProjectUrl(
 	}
 	return new Error(
 		mode === 'hosted'
-			? `inth: \`projectUrl\` is required.${hint}`
-			: `inth: ${mode}() has no backend URL.${hint}`
+			? `${pkg}: \`projectUrl\` is required.${hint}`
+			: `${pkg}: ${mode}() has no backend URL.${hint}`
 	);
 };
 
 /**
- * Resolve the visitor's policy in the browser from the backend's consent
- * manifest, the default for single-page apps.
+ * Resolve the visitor's policy from `/v1/consent/manifest` and
+ * `/v1/consent/wording` on the policies session, falling back to
+ * `/v1/consent/init` when a territory or wording cannot be answered from the
+ * manifest table.
  *
- * Without options it uses the manifest and backend URL `consentManifest()`
- * downloaded during the build. With `manifestUrl` it fetches that URL when
- * the app starts and ignores the build's snapshot. With no build snapshot
- * (a dev server that could not reach the backend, or `source: 'runtime'`)
- * it fetches `${projectUrl}/v1/consent/manifest` when the app starts. With
- * `manifestUrl` or `source: 'runtime'`, also pass `source: 'runtime'` to
- * `consentManifest()`, so the build downloads no snapshot. English copy is
- * bundled; other languages load on demand.
+ * Without options it uses the backend URL (and schema-3 manifest snapshot,
+ * when bundled) that `consentManifest()` from `@inth/vue/vite` read during
+ * the build.
  *
- * The browser does not know where the visitor is, so when the policy
- * depends on location, the first visit asks the backend's `/v1/consent/init`, as in
- * every single-page app. Pass `inputs` when the page knows the location, or
- * `geoUrl` for a route that answers it. `initFallback: false` resolves as
- * for an unknown location instead, with no request.
- *
- * @param options - Overrides for the build's backend URL and snapshot.
- * @returns A transport factory for `mode`.
+ * @param options - Overrides for backend URL, territory, fetch and headers.
+ * @returns A manifest mode descriptor for `mode`.
  * @throws {Error} When no backend URL is set or derivable.
- * @example
- * ```ts
- * import { inth, manifest } from '@inth/vue/vue-plugin';
- *
- * app.use(inth, { mode: manifest() });
- * ```
  */
 export const manifest = function manifest(
-	options: Partial<BrowserManifestOptions> = {}
-): BrowserManifestModeFactory {
-	// Test the build's URL on its own: a build that baked one in folds the
-	// check, and its error message, away.
-	if (
-		builtProjectUrl === undefined &&
-		options.projectUrl === undefined &&
-		options.manifestUrl === undefined
-	) {
+	options: ManifestModeOptions = {}
+): VueManifestMode {
+	const resolvedProjectUrl = options.projectUrl ?? builtProjectUrl;
+	if (resolvedProjectUrl === undefined) {
 		throw missingProjectUrl('manifest');
 	}
-	return browserManifest({
-		snapshot:
-			options.manifestUrl || options.source === 'runtime'
-				? undefined
-				: builtSnapshot,
+	const snapshot =
+		options.source === 'runtime'
+			? undefined
+			: (options.snapshot ??
+				(builtSnapshot &&
+				typeof builtSnapshot === 'object' &&
+				'schema' in builtSnapshot &&
+				(builtSnapshot as { schema?: unknown }).schema === 3
+					? (builtSnapshot as unknown as V3Manifest)
+					: undefined));
+	const result: VueManifestMode = {
 		...options,
-		projectUrl: options.projectUrl ?? builtProjectUrl,
-	} as BrowserManifestOptions);
+		projectUrl: resolvedProjectUrl,
+		type: 'manifest',
+	};
+	if (snapshot) {
+		result.snapshot = snapshot;
+	}
+	return result;
+};
+
+/** Whether `value` is a valid policies session `RuntimeContract` (`policyPacks()`). */
+export { isRuntimeContract };
+
+/** Options for {@link resolveSessionContract}. @internal */
+export interface ResolveSessionContractOptions {
+	contract?: unknown;
+	mode?: VueConsentMode;
+	projectUrl?: string;
+	enabled?: boolean;
+	consentSource?: unknown;
+	overrides?: { country?: string; region?: string };
+	headers?: Record<string, string>;
+	fetch?: typeof globalThis.fetch;
+	onIdentityTokenExpired?: PolicyPacksOptions['onIdentityTokenExpired'];
+	testingContext?: TestingContractContext;
+	initialInit?: V3InitOutput;
+	pkg?: string;
+	/** Set `false` to skip reading `@inth/sdk/generated` (used by Nuxt). */
+	useGeneratedProjectUrl?: boolean;
+}
+
+const wrapInitialInit = (
+	transport: V2Transport,
+	initialInit: V3InitOutput | undefined
+): V2Transport =>
+	initialInit ? withInitialInit(transport, initialInit) : transport;
+
+const generatedFallbackUrl = (
+	useGeneratedProjectUrl: boolean | undefined
+): string | undefined =>
+	useGeneratedProjectUrl === false ? undefined : builtProjectUrl;
+
+const makePolicyPacks = (
+	base: PolicyPacksOptions,
+	onIdentityTokenExpired: PolicyPacksOptions['onIdentityTokenExpired']
+): RuntimeContract => {
+	if (onIdentityTokenExpired) {
+		return policyPacks({ ...base, onIdentityTokenExpired });
+	}
+	return policyPacks(base);
+};
+
+const resolveManifestContract = (
+	manifestOptions: VueManifestMode,
+	resolvedProjectUrl: string | undefined,
+	options: ResolveSessionContractOptions,
+	pkg: string
+): { contract: RuntimeContract; projectUrl: string } => {
+	if (!resolvedProjectUrl) {
+		throw missingProjectUrl('manifest', pkg);
+	}
+	const territory = resolveManifestTerritory(
+		manifestOptions,
+		options.overrides
+	);
+	const cache = manifestOptions.snapshot
+		? new Map<string, V3Manifest>([
+				[trimTrailingSlash(resolvedProjectUrl), manifestOptions.snapshot],
+			])
+		: undefined;
+	const mergedHeaders =
+		options.headers || manifestOptions.headers
+			? { ...options.headers, ...manifestOptions.headers }
+			: undefined;
+	const manifestTransportOptions: Parameters<
+		typeof createManifestTransport
+	>[0] = {
+		backendURL: resolvedProjectUrl,
+		cache,
+		fetch: (manifestOptions.fetch ?? options.fetch) as FetchLike | undefined,
+		headers: mergedHeaders,
+	};
+	if (territory !== undefined) {
+		manifestTransportOptions.territory = territory;
+	}
+	const transport = wrapInitialInit(
+		createManifestTransport(manifestTransportOptions),
+		options.initialInit
+	);
+	return {
+		contract: makePolicyPacks({ transport }, options.onIdentityTokenExpired),
+		projectUrl: resolvedProjectUrl,
+	};
+};
+
+const resolveHostedContract = (
+	hostedOptions:
+		| (HostedMode & {
+				projectUrl?: string;
+				headers?: Record<string, string>;
+				fetch?: typeof globalThis.fetch;
+		  })
+		| undefined,
+	resolvedProjectUrl: string | undefined,
+	options: ResolveSessionContractOptions,
+	pkg: string
+): { contract: RuntimeContract; projectUrl: string } => {
+	if (!resolvedProjectUrl) {
+		throw missingProjectUrl('hosted', pkg);
+	}
+	const mergedHeaders =
+		options.headers || hostedOptions?.headers
+			? { ...options.headers, ...hostedOptions?.headers }
+			: undefined;
+	const customFetch = hostedOptions?.fetch ?? options.fetch;
+	if (
+		(mergedHeaders && Object.keys(mergedHeaders).length > 0) ||
+		customFetch ||
+		options.initialInit
+	) {
+		const transport = wrapInitialInit(
+			createV2Transport({
+				backendURL: resolvedProjectUrl,
+				fetch: customFetch as FetchLike | undefined,
+				headers: mergedHeaders,
+			}),
+			options.initialInit
+		);
+		return {
+			contract: makePolicyPacks({ transport }, options.onIdentityTokenExpired),
+			projectUrl: resolvedProjectUrl,
+		};
+	}
+	return {
+		contract: makePolicyPacks(
+			{ backendURL: resolvedProjectUrl },
+			options.onIdentityTokenExpired
+		),
+		projectUrl: resolvedProjectUrl,
+	};
 };
 
 /**
- * The transport the plugin's options select: `mode` when it is a factory
- * or a `testing()` value, else the hosted backend at `projectUrl`, which
- * defaults to the URL `consentManifest()` read from
- * `VITE_INTH_PROJECT_URL`.
+ * Turns Vue/Nuxt plugin options into the policies session `RuntimeContract`
+ * and resolved `projectUrl`.
  *
- * @throws {Error} When none of them is set and the build set no URL.
+ * @throws {Error} When `contract` is invalid or `projectUrl` is missing when required.
  * @internal
  */
-export const selectedMode = function selectedMode(options: {
-	projectUrl?: string;
-	mode?: ProviderTransportFactory | HostedMode | ConsentTesting;
-}): ProviderTransportFactory {
-	const { mode } = options;
-	if (typeof mode === 'function') {
-		return mode;
+export const resolveSessionContract = function resolveSessionContract(
+	options: ResolveSessionContractOptions
+): { contract: RuntimeContract; projectUrl: string | undefined } {
+	const pkg = options.pkg ?? '@inth/vue';
+	const { contract, mode, onIdentityTokenExpired } = options;
+
+	if (contract !== undefined) {
+		if (isRuntimeContract(contract)) {
+			const fallbackUrl =
+				options.projectUrl ??
+				generatedFallbackUrl(options.useGeneratedProjectUrl);
+			return { contract, projectUrl: fallbackUrl };
+		}
+		throw new Error(
+			`${pkg}: invalid \`contract\` option ${JSON.stringify(contract)}. Pass \`policyPacks()\` from "@inth/vue".`
+		);
 	}
-	// A `testing()` value carries its transport, not enumerable.
-	if (mode && 'transport' in mode && mode.transport) {
-		return mode.transport;
+
+	if (mode && mode.type === 'testing') {
+		if (typeof mode.sessionContract !== 'function') {
+			throw new Error(
+				`${pkg}: testing() mode is missing its session contract builder. Import testing() from "@inth/vue/testing".`
+			);
+		}
+		return {
+			contract: mode.sessionContract({
+				...options.testingContext,
+				onIdentityTokenExpired,
+			}),
+			projectUrl: undefined,
+		};
 	}
-	const projectUrl = options.projectUrl ?? builtProjectUrl;
-	if (projectUrl === undefined) {
-		throw missingProjectUrl('hosted');
+
+	const hostedOptions =
+		mode && mode.type === 'hosted'
+			? (mode as HostedMode & {
+					projectUrl?: string;
+					headers?: Record<string, string>;
+					fetch?: typeof globalThis.fetch;
+				})
+			: undefined;
+	const manifestOptions = mode && mode.type === 'manifest' ? mode : undefined;
+	const resolvedProjectUrl =
+		options.projectUrl ??
+		manifestOptions?.projectUrl ??
+		hostedOptions?.projectUrl ??
+		generatedFallbackUrl(options.useGeneratedProjectUrl);
+
+	if (options.enabled === false || options.consentSource) {
+		return {
+			contract: makePolicyPacks({}, onIdentityTokenExpired),
+			projectUrl: resolvedProjectUrl,
+		};
 	}
-	return coreHosted({ projectUrl }) as HostedModeFactory;
+
+	if (manifestOptions) {
+		return resolveManifestContract(
+			manifestOptions,
+			resolvedProjectUrl,
+			options,
+			pkg
+		);
+	}
+
+	return resolveHostedContract(hostedOptions, resolvedProjectUrl, options, pkg);
 };

@@ -1,14 +1,14 @@
 ---
 title: PrivacyChoicesLink
-description: Add a PrivacyChoicesLink to your TanStack Start footer for US opt-out regions inside InthProvider.
+description: Add a PrivacyChoicesLink to your TanStack Start footer so visitors can reopen their privacy choices in ConsentBanner.
 group: frameworks
 ---
 
-Add a footer link for US opt-out regions that renders the configured opt-out title with the California Privacy Protection Agency opt-out icon when required and always opens `ConsentDialog`.
+Add a footer link that reopens `ConsentBanner` in settings. Its label comes from the visitor's policy, with the California Privacy Protection Agency opt-out icon where the policy asks for it.
 
 ## Add the link to your footer
 
-Mount `PrivacyChoicesLink` inside `InthProvider` with `ConsentDialog` mounted:
+Mount `PrivacyChoicesLink` inside `InthProvider` with `ConsentBanner` mounted:
 
 {/* example: fragment */}
 
@@ -25,19 +25,17 @@ export function SiteFooter() {
 }
 ```
 
-Pass `variant` to override `presentation.optOutLink` for one link, or `asChild` to render your own element:
+Pass `asChild` to render your own element. It keeps the policy's label and icon:
 
 ```tsx
-<PrivacyChoicesLink variant="california-privacy-choices" asChild>
-	<a href="#privacy-choices">Your California Privacy Choices</a>
+<PrivacyChoicesLink asChild>
+	<a href="#privacy-choices" className="footer-link" />
 </PrivacyChoicesLink>;
 ```
 
 <import src="../../../shared/react/components/privacy-choices-link.mdx#props" />
 
 <import src="../../../shared/react/components/privacy-choices-link.mdx#behavior" />
-
-See [ConsentDialogLink](./consent-dialog-link) for a link that shows under every policy that offers preferences.
 
 <import src="../../../shared/react/components/privacy-choices-link.mdx#accessibility" />
 

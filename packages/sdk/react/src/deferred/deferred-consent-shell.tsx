@@ -49,8 +49,11 @@ import {
 import {
 	KernelContext,
 	ProviderServicesContext,
+	StreamedFirstPaintContext,
 	StreamedPrefetchContext,
 } from '../context';
+import { SessionSurfaceContext } from '../context/session-surface-context';
+import type { SessionSurface } from '../context/session-surface-context';
 import { useColorScheme } from '../hooks/use-color-scheme';
 import type { InthProviderOptions } from '../provider';
 import { V3ThemeProvider } from '../theme-provider';
@@ -59,6 +62,7 @@ import {
 	endPageRender,
 	pageRender,
 	storedChoiceCurrent,
+	streamsSurfaces,
 	watchStoredChoice,
 } from './boot';
 import type { ConsentBoot } from './boot';
@@ -79,7 +83,10 @@ import {
 	setDeferredScriptStarter,
 } from './deferred-registry.model';
 import { DeferredSessionContext } from './deferred-session-context';
-import type { DeferredSession } from './deferred-session-context';
+import type {
+	DeferredSession,
+	DeferredSessionStyle,
+} from './deferred-session-context';
 import {
 	commitInstantly,
 	readAheadOfTap,
@@ -94,10 +101,7 @@ import {
 	isPlainScript,
 	isRunnableNow,
 } from './runnable-script.model';
-import {
-	importDialog,
-	scheduleDeferredEngine,
-} from './schedule-deferred-engine';
+import { scheduleDeferredEngine } from './schedule-deferred-engine';
 
 /** The provider options the shell itself reads. @internal */
 export type DeferredShellOptions = Pick<
@@ -106,6 +110,7 @@ export type DeferredShellOptions = Pick<
 	| 'components'
 	| 'consentCategories'
 	| 'disableAnimation'
+	| 'firstPaint'
 	| 'legalLinks'
 	| 'noStyle'
 	| 'nonce'
@@ -205,12 +210,6 @@ const settle = async function settle(
 
 /** The same `<style>` once the root handles the tap. */
 const COMMITTED_STYLE_ID = 'inth-early-commit';
-
-/** The stock dialog's root. */
-const DIALOG_ROOT = '[data-testid="consent-dialog-root"]';
-
-/** Load the engine anyway this long after an early dialog's code arrived. */
-const DIALOG_SHOWN_MS = 3000;
 
 /** Longest wait for the engine to replace the tapped banner's markup. */
 const BANNER_LEAVE_MS = 10_000;
@@ -320,10 +319,7 @@ const createSession = function createSession<EngineModule>(
 		presentation: options.presentation,
 		requestEngine: () => requestEngine(),
 		serverSnapshot: boot.s,
-		settled:
-			isPromiseLike(prefetch) && options.streamBanner !== false
-				? record(settle(prefetch))
-				: undefined,
+		settled: isPromiseLike(prefetch) ? record(settle(prefetch)) : undefined,
 		snapshot: boot.r ?? boot.s,
 	});
 	const scriptNonce = commitConfig?.nonce ?? options.nonce;
@@ -627,45 +623,21 @@ const createSession = function createSession<EngineModule>(
 		keepHidden();
 	};
 
-	const loadDialog = recordOnce(importDialog);
-	let resolveEarlyDialog: (surfaces: unknown) => void = () => undefined;
-	const earlyDialog = new Promise<unknown>((resolve) => {
-		resolveEarlyDialog = resolve;
-	});
-	let dialogOpening = false;
+	let settingsOpening = false;
 	/**
-	 * Renders the stock dialog before the engine, from its own module, and
-	 * loads the engine once the dialog is on screen: before, its chunks
-	 * would share the connection with the dialog's.
+	 * Settings asked for before the engine: the banner draws them, so the
+	 * engine loads at once (a save before it is in goes through the commit
+	 * path).
 	 */
 	const openDialog = (): void => {
-		if (dialogOpening || handle.attached() || engineRendering) {
+		if (settingsOpening || handle.attached() || engineRendering) {
 			return;
 		}
-		dialogOpening = true;
-		void (async () => {
-			try {
-				const module = await loadDialog();
-				resolveEarlyDialog({ ConsentDialog: module.ConsentDialog });
-			} catch {
-				start();
-				return;
-			}
-			const deadline = Date.now() + DIALOG_SHOWN_MS;
-			const check = (): void => {
-				if (document.querySelector(DIALOG_ROOT) || Date.now() > deadline) {
-					// A save from the dialog goes through the commit path
-					// until the engine is in.
-					if (commitConfig) {
-						void loadCommit();
-					}
-					start();
-					return;
-				}
-				requestAnimationFrame(check);
-			};
-			requestAnimationFrame(check);
-		})();
+		settingsOpening = true;
+		if (commitConfig) {
+			void loadCommit();
+		}
+		start();
 	};
 	if (commitConfig) {
 		handle.kernel.subscribe((snapshot) => {
@@ -958,15 +930,7 @@ const createSession = function createSession<EngineModule>(
 			let value = surfaces.get(key) as Recorded<Value> | undefined;
 			if (!value) {
 				// oxlint-disable-next-line promise/prefer-await-to-then -- See above.
-				const fromEngine = handle.ready.then(async () => pick(await engine()));
-				value = record(
-					// The dialog may open before the engine (`openDialog`): the
-					// same component, from its own module.
-					key.startsWith('ConsentDialog')
-						? // oxlint-disable-next-line promise/prefer-await-to-then -- See above.
-							Promise.race([fromEngine, earlyDialog.then(pick)])
-						: fromEngine
-				);
+				value = record(handle.ready.then(async () => pick(await engine())));
 				surfaces.set(key, value);
 			}
 			return value;
@@ -1000,6 +964,7 @@ const subscribeHydrated = (onStoreChange: () => void) => {
 };
 const hydratedOnClient = () => true;
 const notHydratedOnServer = () => false;
+const EMPTY_HTML = { __html: '' };
 
 /**
  * Renders `children` once the root has hydrated: the server HTML it
@@ -1057,6 +1022,14 @@ export const DeferredConsentShell = <EngineModule,>(
 		}
 		return created;
 	});
+	// What the server's streamed surfaces waited for: the same boundary
+	// hydrates over their markup.
+	// oxlint-disable-next-line react/hook-use-state -- Read once, at mount.
+	const [streamedState] = useState(() =>
+		streamsSurfaces(prefetch, options)
+			? session.handle.streamed?.settled
+			: undefined
+	);
 	const routes = Boolean(commit);
 	useEffect(() => {
 		if (!defer) {
@@ -1107,28 +1080,37 @@ export const DeferredConsentShell = <EngineModule,>(
 
 	useColorScheme(options.colorScheme);
 
+	const [attached, setAttached] = useState<{
+		surface: SessionSurface | null;
+		theme?: DeferredShellOptions['theme'];
+	}>({ surface: null });
+	const [attachedStyle, setAttachedStyle] = useState<
+		DeferredSessionStyle | null | undefined
+	>(undefined);
+	const effectiveTheme = attached.theme ?? options.theme;
+
 	const themeConfig = useMemo(
 		() => ({
 			colorScheme: options.colorScheme,
 			disableAnimation: options.disableAnimation,
 			noStyle: options.noStyle,
 			scrollLock: options.scrollLock,
-			theme: options.theme,
+			theme: effectiveTheme,
 			trapFocus: options.trapFocus,
 		}),
 		[
+			effectiveTheme,
 			options.colorScheme,
 			options.disableAnimation,
 			options.noStyle,
 			options.scrollLock,
-			options.theme,
 			options.trapFocus,
 		]
 	);
 	const uiConfig = useMemo<V3UIConfigValue>(
 		() => ({
 			components: applyThemeSlots(
-				options.theme?.slots,
+				effectiveTheme?.slots,
 				options.components,
 				'className'
 			),
@@ -1137,19 +1119,30 @@ export const DeferredConsentShell = <EngineModule,>(
 			preloadDialog: options.preloadDialog,
 			presentation: options.presentation,
 			styles: options.styles,
-			theme: options.theme,
+			theme: effectiveTheme,
 		}),
 		[
+			effectiveTheme,
 			options.components,
 			options.legalLinks,
 			options.nonce,
 			options.preloadDialog,
 			options.presentation,
 			options.styles,
-			options.theme,
 		]
 	);
 
+	const deferredSession = useMemo(
+		() => ({
+			...session,
+			setStyle: setAttachedStyle,
+			setSurface: (
+				surface: SessionSurface | null,
+				theme?: DeferredShellOptions['theme']
+			) => setAttached({ surface, theme }),
+		}),
+		[session]
+	);
 	const slot = (
 		<Suspense fallback={null}>
 			<EngineSlot
@@ -1159,8 +1152,36 @@ export const DeferredConsentShell = <EngineModule,>(
 		</Suspense>
 	);
 
+	const hasFirstPaintSurface = Boolean(
+		options.firstPaint &&
+		'surface' in options.firstPaint &&
+		options.firstPaint.surface
+	);
+	let sessionStyleNode: ReactNode = null;
+	if (attachedStyle === undefined) {
+		if (hasFirstPaintSurface) {
+			sessionStyleNode = (
+				<style
+					// oxlint-disable-next-line react/no-danger -- Empty: keeps the server's `<style>` across hydration.
+					dangerouslySetInnerHTML={EMPTY_HTML}
+					nonce={options.nonce}
+					suppressHydrationWarning
+				/>
+			);
+		}
+	} else if (attachedStyle !== null) {
+		sessionStyleNode = (
+			<style
+				id={attachedStyle.id}
+				nonce={options.nonce}
+				// oxlint-disable-next-line react/no-danger -- generatePolicyAppearanceCSS escapes `<`.
+				dangerouslySetInnerHTML={{ __html: attachedStyle.css }}
+			/>
+		);
+	}
+
 	return (
-		<DeferredSessionContext.Provider value={session}>
+		<DeferredSessionContext.Provider value={deferredSession}>
 			<KernelContext.Provider value={session.handle.kernel}>
 				<ProviderServicesContext.Provider value={session.handle.services}>
 					<V3ThemeProvider
@@ -1168,7 +1189,14 @@ export const DeferredConsentShell = <EngineModule,>(
 						uiConfig={uiConfig}
 					>
 						<StreamedPrefetchContext.Provider value={session.handle.streamed}>
-							{children}
+							<StreamedFirstPaintContext.Provider value={streamedState}>
+								<SessionSurfaceContext.Provider value={attached.surface}>
+									{/* Keep the server's session/policy-appearance `<style>`
+									across hydration until the engine's own surface pushes its live CSS. */}
+									{sessionStyleNode}
+									{children}
+								</SessionSurfaceContext.Provider>
+							</StreamedFirstPaintContext.Provider>
 						</StreamedPrefetchContext.Provider>
 						{/* Where the server rendered the boot data and script starts.
 						It stays server HTML until the engine loads. */}

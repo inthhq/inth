@@ -2,7 +2,6 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
 	InthProvider,
 	ConsentWidget,
 	useConsentDraft,
@@ -10,12 +9,10 @@ import {
 } from '@inth/react';
 import { useHeadlessConsentUI, useTranslations } from '@inth/react/headless';
 import { testing } from '@inth/react/testing';
-import { policyRulePresets } from '@inth/sdk/engine';
 import type {
 	ConsentContainerType,
 	PresentationAction,
 } from '@inth/sdk/engine';
-import type { PolicyRule } from '@inth/sdk/schema/types';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import * as React from 'react';
 
@@ -24,8 +21,8 @@ import {
 	CONTAINER_TYPES,
 	parseSurfaceParams,
 	setSurfaceContainer,
+	surfaceContainer,
 	surfacePositionOptions,
-	withSurface,
 } from '../../lib/prompt-surface';
 import type { SurfaceParams } from '../../lib/prompt-surface';
 import { getScenarioById } from '../../lib/scenarios';
@@ -286,10 +283,7 @@ const HeadlessPreferences = ({ variant }: { variant: DemoVariant }) => {
 
 const DemoSurface = ({ variant }: { variant: DemoVariant }) =>
 	variant === 'default' ? (
-		<>
-			<ConsentBanner legalLinks={['privacyPolicy', 'termsOfService']} />
-			<ConsentDialog />
-		</>
+		<ConsentBanner legalLinks={['privacyPolicy', 'termsOfService']} />
 	) : (
 		<>
 			<HeadlessBanner variant={variant} />
@@ -660,15 +654,6 @@ const PolicyActionsDemoContent = ({
 	);
 };
 
-const spainSplitStackPolicy = getScenarioById('custom-es-split-stack').policy;
-
-const offlinePolicies = [
-	spainSplitStackPolicy,
-	policyRulePresets.europeOptIn(),
-	policyRulePresets.californiaOptIn(),
-	policyRulePresets.worldOptOutNoPrompt(),
-] satisfies PolicyRule[];
-
 export const PolicyActionsDemo = () => {
 	const router = useRouter();
 	const pathname = usePathname();
@@ -677,12 +662,29 @@ export const PolicyActionsDemo = () => {
 	const region = searchParams.get('region')?.toUpperCase() ?? undefined;
 	const surface = parseSurfaceParams(searchParams);
 	const providerKey = `${country}:${region ?? 'none'}:${surface.container}:${surface.position}:${surface.blocking}`;
-	const presentation = withSurface(
-		getScenarioById(
-			country === 'ES' ? 'custom-es-split-stack' : 'custom-de-strict'
-		).presentation,
-		surface
-	);
+	const scenarioPresentation = getScenarioById(
+		country === 'ES' ? 'custom-es-split-stack' : 'custom-de-strict'
+	).presentation;
+	const container = surfaceContainer(surface);
+	let policyContainer:
+		| { edge: 'top' | 'bottom'; type: 'banner' }
+		| { side: 'top' | 'bottom' | 'start' | 'end'; type: 'drawer' }
+		| { position: 'start' | 'end' | 'center'; type: 'card' }
+		| undefined;
+	if (container?.type === 'banner') {
+		policyContainer = { edge: container.edge ?? 'bottom', type: 'banner' };
+	} else if (container?.type === 'drawer') {
+		policyContainer = { side: container.side ?? 'end', type: 'drawer' };
+	} else if (container) {
+		policyContainer = { position: container.position ?? 'start', type: 'card' };
+	}
+	const policyPresentation =
+		policyContainer || surface.blocking
+			? {
+					block: surface.blocking,
+					container: policyContainer,
+				}
+			: undefined;
 	const setSurface = (next: SurfaceParams) => {
 		const params = applySurfaceParams(
 			new URLSearchParams(searchParams.toString()),
@@ -706,12 +708,12 @@ export const PolicyActionsDemo = () => {
 						href: '/legal/terms-of-service',
 					},
 				},
-				mode: testing({ policy: offlinePolicies }),
+				mode: testing({ presentation: policyPresentation }),
 				overrides: {
 					country,
 					region,
 				},
-				presentation,
+				presentation: scenarioPresentation,
 			}}
 		>
 			<PolicyActionsDemoContent

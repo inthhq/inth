@@ -12,6 +12,7 @@ import {
 import { useSessionSurface } from '~/context/session-surface-context';
 import { useConsentSaveAction } from '~/draft-context';
 import { useSetActiveUI, useDismissNotice } from '~/hooks';
+import { toSessionSource } from '~/hooks/session-model-match.model';
 import { useTheme } from '~/hooks/use-theme';
 import type { CSSPropertiesWithVars, CSSVariables } from '~/types/theme';
 import { useIdleDialogWarming } from '~/use-idle-dialog-warming';
@@ -90,16 +91,21 @@ const useSessionButton = function useSessionButton(
 		() => ({
 			act:
 				surface && sessionAction
-					? () =>
-							(onBanner
+					? () => {
+							const base = onBanner
 								? (surface.banner?.actions ?? surface.actions)
-								: surface.actions
-							).act(sessionAction, surface.host)
+								: surface.actions;
+							const source = toSessionSource(
+								uiSource,
+								onBanner ? 'banner' : 'dialog'
+							);
+							base.as(source).act(sessionAction, surface.host);
+						}
 					: undefined,
 			control: control || undefined,
 			ref: composedRef,
 		}),
-		[surface, sessionAction, onBanner, control, composedRef]
+		[surface, sessionAction, onBanner, uiSource, control, composedRef]
 	);
 };
 

@@ -17,6 +17,7 @@
 	import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 	import type {
 		SurfaceControl,
+		SurfaceLabel,
 		SurfaceText,
 	} from '@inth/sdk/ui/utils/envelope-surface';
 	import {
@@ -86,7 +87,11 @@
 	const confirmDeadline = $derived(
 		state.confirm ? new Date(state.confirm.deadline) : null
 	);
-	const rightsOfPolicy = $derived(consent.snapshot.policyRule.rights.join(' '));
+	const rightsOfPolicy = $derived(
+		(surface.session.view?.policy.rights ?? [])
+			.map((right) => right.id)
+			.join(' ')
+	);
 	// The banner keeps showing what it opened with after delivery ends the first layer.
 	const current = (id: string) =>
 		state.envelope?.controls.find((c) => c.id === id) ??
@@ -94,8 +99,12 @@
 </script>
 
 <!-- A control's label, with `lang` and `dir` when it is in another language than the surface (§5.4). -->
-{#snippet controlLabel(text: SurfaceText, control: SurfaceControl)}
-	{@const label = text.labelOf(control)}
+{#snippet controlLabel(
+	text: SurfaceText,
+	control: SurfaceControl,
+	resolved?: SurfaceLabel | null
+)}
+	{@const label = resolved === undefined ? text.labelOf(control) : resolved}
 	{#if label && label.lang === text.language}
 		{label.text}
 	{:else if label}
@@ -191,8 +200,7 @@
 						>{' '}{state.exercisedText}</output
 					>{/if}{#if exercised && layer === 'settings'}<button
 						type="button"
-						class={rightLinkPart.class}
-						style={rightLinkPart.style}
+						class={noStyle ? undefined : dialogStyles.textButton}
 						data-testid={`consent-control-lift-${right ?? c.id}`}
 						onclick={() => actions().lift(c.id, right)}
 					>

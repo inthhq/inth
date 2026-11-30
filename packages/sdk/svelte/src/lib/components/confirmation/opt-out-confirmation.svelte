@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
+	import { isSessionIABPolicy } from '@inth/sdk/session';
 	import {
 		claimOptOutConfirmationHost,
 		closeOptOutConfirmation,
-		isOptOutConfirmationOpen,
 		takeOptOutConfirmationOpener,
 	} from '@inth/sdk/surface-actions';
 	import {
@@ -17,10 +17,12 @@
 	import styles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
 	import {
 		getTextDirection,
+		resolveOptOutConfirmationOpen,
+		resolveOptOutStatusText,
 		resolveStyles,
+		restoreOptOutConfirmationOpener,
 		toStyleAttributeValue,
 	} from '@inth/sdk/ui/utils';
-	import { findFocusRestoreEquivalent } from '@inth/sdk/ui/utils/dom';
 
 	import { getConsentContext } from '../../get-consent-context.svelte';
 	import { getThemeContext } from '../../get-theme-context';
@@ -66,10 +68,8 @@
 		localDisableAnimation ?? theme.disableAnimation ?? false
 	);
 	const translations = $derived(consent.state.copy);
-	const textDirection = $derived(
-		getTextDirection(consent.state.translations?.language)
-	);
 	const language = $derived(consent.state.translations?.language ?? 'en');
+	const textDirection = $derived(getTextDirection(language));
 	const optOutCopy = $derived(resolveOptOutCopy(translations));
 	const optOutLink = $derived(
 		resolveOptOutLink(translations, consent.state.presentation?.optOutLink)
@@ -79,20 +79,20 @@
 	);
 	const controls = $derived(resolvePreferenceControlLabels(translations));
 	const statusText = $derived(
-		consent.state.optOutState.via === 'signal'
-			? optOutCopy.statusSignal
-			: optOutCopy.statusRequest
+		resolveOptOutStatusText(optOutCopy, consent.state.optOutState.via)
 	);
 
 	const controlled = $derived(openProp !== undefined);
 	const isOpen = $derived(
-		openProp === undefined
-			? confirmation.open &&
-					(!embedded || !confirmation.hasStandaloneHost) &&
-					consent.state.activeUI !== 'dialog' &&
-					consent.state.model !== 'iab' &&
-					consent.state.optOutState.honored
-			: openProp
+		resolveOptOutConfirmationOpen({
+			activeUI: consent.state.activeUI,
+			confirmationOpen: confirmation.open,
+			embedded,
+			hasStandaloneHost: confirmation.hasStandaloneHost,
+			honored: consent.state.optOutState.honored,
+			isIab: isSessionIABPolicy(consent.snapshot),
+			openProp,
+		})
 	);
 
 	let dialogOpen = $state(false);
@@ -119,20 +119,7 @@
 		}
 		const previous = opener;
 		opener = null;
-		const timer = setTimeout(() => {
-			const active = document.activeElement;
-			const focusLost =
-				!active ||
-				active === document.body ||
-				active === document.documentElement;
-			if (
-				focusLost &&
-				!isOptOutConfirmationOpen(consent.kernel) &&
-				consent.kernel.getSnapshot().activeUI !== 'dialog'
-			) {
-				findFocusRestoreEquivalent(previous)?.focus({ preventScroll: true });
-			}
-		}, 0);
+		const timer = restoreOptOutConfirmationOpener(consent.kernel, previous);
 		return () => clearTimeout(timer);
 	});
 

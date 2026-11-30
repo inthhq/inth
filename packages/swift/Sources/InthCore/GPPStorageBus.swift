@@ -53,8 +53,7 @@ public enum GPPStorageBusKeys {
         gppSID,
         tcfEUTCString,
         sectionString(gppTCFEUSectionID),
-        sectionString(GPPUSNational.id),
-    ] + tcfEUKeys.values.sorted()
+    ] + GPPUSSectionDefinition.allSectionIDs.map(sectionString) + tcfEUKeys.values.sorted()
 }
 
 /// Egress only: the in-app projection of a ``GPPSignal``. Never read back as consent.

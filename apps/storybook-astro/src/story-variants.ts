@@ -44,6 +44,8 @@ export interface AstroStoryVariant {
 	id: string;
 	/** Which `.astro` component to render. */
 	component: AstroComponentName;
+	/** Policy presentation asks to block the page until a choice. */
+	policyBlock?: boolean;
 	/** Props handed to the component. */
 	props?: Record<string, unknown>;
 	/** Slot content, by slot name. */
@@ -376,8 +378,8 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		options: {
 			colorScheme: 'light',
 			consentCategories: CATEGORIES,
-			presentation: { prompt: { blockUntilChoice: true } },
 		},
+		policyBlock: true,
 		props: { force: true },
 	},
 	{
@@ -471,9 +473,7 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		props: { disableAnimation: true },
 	},
 	{
-		// React's story renders `<ConsentDialog />`, not
-		// `<OptOutConfirmation />`, so the dialog confirms on its receipt.
-		component: 'consent-dialog',
+		component: 'opt-out-confirmation',
 		id: 'opt-out-confirmation--signal-honored',
 		openOptOutConfirmation: 'signal',
 		optOutState: 'signal',
@@ -485,12 +485,11 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 			reloadOnConsentRevoked: false,
 		},
 		props: { disableAnimation: true },
+		withDialog: true,
 		withOptOutLink: true,
 	},
 	{
-		// React's story renders `<ConsentDialog />`, not
-		// `<OptOutConfirmation />`, so the dialog confirms on its receipt.
-		component: 'consent-dialog',
+		component: 'opt-out-confirmation',
 		id: 'opt-out-confirmation--account-adopted',
 		openOptOutConfirmation: 'request',
 		optOutState: 'account-adopted',
@@ -502,6 +501,7 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 			reloadOnConsentRevoked: false,
 		},
 		props: { disableAnimation: true },
+		withDialog: true,
 		withOptOutLink: true,
 	},
 	{

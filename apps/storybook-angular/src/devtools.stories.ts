@@ -1,20 +1,27 @@
 import type { Meta, StoryObj } from '@analogjs/storybook-angular';
-import { provideInth } from '@inth/angular';
-import type { InthProviderOptions } from '@inth/angular';
 import { ConsentDevTools } from '@inth/angular/devtools';
 import {
-	devToolsProviderOptions,
+	devToolsPresentation,
+	devToolsScripts,
 	getDevToolsCategories,
 } from '@inth/conformance/fixtures/devtools';
 import { devToolsFlow, devToolsReady } from '@inth/conformance/play/devtools';
 
-/** The DevTools panel the React and Svelte Storybooks show, for parity. */
+import { consentApplication } from './storybook-consent-fixtures';
+
+/** The DevTools panel on the policies session. */
 const meta = {
 	parameters: { layout: 'fullscreen' },
 	render: () => ({
-		applicationConfig: {
-			providers: [provideInth(devToolsProviderOptions as InthProviderOptions)],
-		},
+		applicationConfig: consentApplication({
+			options: {
+				consentCategories: [...getDevToolsCategories()],
+				presentation: devToolsPresentation,
+				reloadOnConsentRevoked: false,
+				scripts: devToolsScripts,
+			},
+			sessionOptions: { place: 'DE' },
+		}),
 		moduleMetadata: { imports: [ConsentDevTools] },
 		props: { getConsentCategories: getDevToolsCategories },
 		template: `<inth-consent-dev-tools

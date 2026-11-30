@@ -30,33 +30,33 @@ The banner adapts to the active policy rule:
 - A rule with `prompt: 'none'` renders nothing.
 
 Acknowledging a notice records dismissal only. It does not record consent or
-change permissions. Change the label with `common.acknowledge` in
-translations, or with `dismissButtonText` for one banner.
+change permissions. Edit notice wording in your policy in the Inth Dashboard.
 
 ## Inputs
 
 | Input | Type | Default | Behavior |
 | --- | --- | --- | --- |
-| `container` | `ConsentContainer` | `{ type: 'card', position: 'start' }` | The Card, Banner or Drawer, and where it sits. See [containers](#containers). |
-| `edgeStyle` | `'inset'` or `'flush'` | `'inset'` | `inset` floats a Banner or Drawer off the viewport edges with rounded corners. `flush` runs it edge to edge. A Card is always inset. |
-| `blockUntilChoice` | `boolean` | `false` | Blocks the page until the visitor chooses: backdrop, scroll lock, focus trap and no outside dismissal. A centred Card always blocks. |
-| `layout` | `ConsentBannerLayout` | from policy | Button order and grouping, such as `[['reject', 'accept'], 'customize']`. Actions the policy does not allow are dropped, and required ones restored. |
-| `heading`, `description` | `string` | translated copy | Replace the heading and description for this banner. |
-| `acceptButtonText`, `rejectButtonText`, `customizeButtonText`, `dismissButtonText` | `string` | translated copy | Replace one button label. |
 | `legalLinks` | array of `LegalLinks` keys, or `null` | privacy and cookie policies | Legal links shown after the description. `null` hides them. |
 | `hideBranding` | `boolean` | `false` | Hides the "Consent by" tag. |
 | `models` | `Model[]` | `['opt-in', 'opt-out']` | Policy models this banner renders for. IAB uses `<inth-iab-consent-banner>`. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes while keeping markup and behavior. |
 | `disableAnimation` | `boolean` | provider value | Skips the enter and exit motion. |
 
-The text inputs replace copy in every language. For site-wide copy, see
+Banner container, edge style, blocking, action layout, and copy come from the
+resolved policy in the Inth Dashboard. Host `container`, `edgeStyle`,
+`blockUntilChoice`, and text inputs (`heading`, `description`,
+`acceptButtonText`, `rejectButtonText`, `customizeButtonText`,
+`dismissButtonText`) are ignored by the policies session with a one-time
+development warning. For site-wide languages, see
 [translations](../translations).
 
 ## Containers
 
-The policy decides which actions appear. The container decides where the
-prompt sits. All three containers show the same copy and the same choices, so
-you can change the container without changing what a visitor agrees to.
+The policy decides which actions appear and where the prompt sits. Configure
+the container, edge style, and blocking per region or as the site default in
+the Inth Dashboard. All three containers show the same copy and the same
+choices, so you can change the container without changing what a visitor
+agrees to.
 
 | Container | Positions | Default | Shape |
 | --- | --- | --- | --- |
@@ -64,29 +64,19 @@ you can change the container without changing what a visitor agrees to.
 | `{ type: 'banner', edge }` | `bottom`, `top` | `bottom` | A full-width banner along one edge. |
 | `{ type: 'drawer', side }` | `bottom`, `top`, `start`, `end` | `bottom` | A panel that slides in from one side and shows every choice at once on desktop. |
 
-<include src="../../../shared/examples/angular/bottom-bar.mdx" />
-
 `start` and `end` are logical, like CSS `inset-inline-start`. On a
 right-to-left page, `start` is the bottom-right corner. A `start` or `end`
 Drawer has no room beside the page on a phone, so at 640px and narrower it
 becomes a bottom Drawer.
 
-Set a container in three places. The first one that is set wins:
-
-1. The `container` input on `<inth-consent-banner>`.
-2. `presentation.prompt.container` in `provideInth()`.
-3. The policy rule's `surface.container`, set in the dashboard.
-
-`edgeStyle` follows the same order, with `presentation.prompt.edgeStyle` and
-then `surface.edgeStyle`. Use the input for one page, the provider option for
-the whole app, and the policy when the placement belongs to a region rather
-than to your code.
+`inset` floats a Banner or Drawer off the viewport edges with rounded corners;
+`flush` runs it edge to edge. A Card is always inset.
 
 ## Block the page until a choice
 
-`blockUntilChoice` dims the page, locks scroll and keeps focus inside the
-prompt until the visitor chooses. Set it on the banner or as
-`presentation.prompt.blockUntilChoice`.
+When the policy enables scroll lock, the banner dims the page, locks scroll
+and keeps focus inside the prompt until the visitor chooses. Configure scroll
+lock per region or as the site default in your policy in the Inth Dashboard.
 
 Some prompts cannot block, because blocking would force a choice the law
 does not ask for:
@@ -94,28 +84,13 @@ does not ask for:
 - A notice never blocks, and neither does a prompt under an opt-out model.
 - A centred Card always blocks. Where blocking is not allowed, a centred Card
   moves to the `start` corner.
-- The policy's `surface.blocking` is a hard rule: `forbidden` never blocks,
-  and `required` always blocks a choice prompt, whatever your inputs say.
 
 ## Per-policy layouts
 
-`layout` controls action grouping. Any required action that `layout` leaves
-out is restored, and Accept and Reject keep equal prominence. To change the
-container or the button order by region, read the active rule from
-`ConsentManager.policyRule()` and bind the inputs to it. Here `consent` is the
-`ConsentManager` your component injects:
-
-{/* example: fragment */}
-
-```html
-<inth-consent-banner
-	[container]="
-		consent.policyRule().prompt === 'notice'
-			? { type: 'banner', edge: 'bottom' }
-			: { type: 'card', position: 'start' }
-	"
-/>
-```
+The resolved policy drives the banner's container, edge style, blocking,
+action order, and equal prominence. Inspect `ConsentManager.firstLayer()` or
+`ConsentSession` when your surrounding layout adapts to whether a choice or
+notice is owed.
 
 Style the primary action with `theme.consentActions`; see
 [customize](../customize#change-button-styles-by-action).

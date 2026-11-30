@@ -15,6 +15,7 @@ shows it in `app.config.ts`.
 | Service | Use it for |
 | --- | --- |
 | `ConsentManager` | All consent state as signals, and the methods that change it. See [services](./services). |
+| `ConsentSession` | Live policies session state, controls, wording slots, and actions (`has()`, `control()`, `text()`). Provided automatically by `provideInth()`. |
 | `HeadlessConsent` | Banner and dialog state with the policy's presentation resolved, for custom UI. See [headless](./headless). |
 | `ConsentTheme` | Provider theme and UI options as signals, for custom surfaces that follow them. |
 | `ConsentStyles` | Adds the stock components' stylesheets to `<head>`. Stock components call it; your code rarely needs it. |
@@ -37,7 +38,7 @@ other option is optional.
 | `vendors` | `Vendor[]` | none | Vendors offered for vendor-level consent outside IAB. See [vendor consent](./vendor-consent). |
 | `consentCategories` | `AllConsentNames[]` | the policy's categories | Categories the preference UI offers, within the policy's scope. |
 | `theme` | `Theme` | none | Slot classes and `consentActions` button styles. Design tokens in it are not applied in the browser. See [customize](./customize). |
-| `presentation` | `ConsentPresentation` | the policy's defaults | `prompt.container`, `prompt.edgeStyle`, `prompt.blockUntilChoice` and `prompt.layout` place the banner and order its buttons for every page; `optOutLink` picks the opt-out link title. Component inputs win over it, and it wins over the policy's `surface` defaults. See [presentation](#presentation). |
+| `presentation` | `ConsentPresentation` | the policy's defaults | Presentation options for IAB surfaces and preferences defaults. Banner `container`, `edgeStyle`, and `blockUntilChoice` come from your policy in the Dashboard and are ignored on the policies session. See [presentation](#presentation). |
 | `legalLinks` | `LegalLinks` | none | Privacy policy, cookie policy and terms links shown in the banner and dialog. |
 | `i18n` | `Partial<I18nConfig>` | bundled English | Copy overrides per language; see [translations](./translations). Read once. |
 | `colorScheme` | `'light'`, `'dark'`, `'system'` or `null` | mirrors a `dark` class on `<html>` | Toggles the `inth-dark` class on `<html>`. `null` leaves `<html>` alone. |
@@ -57,9 +58,9 @@ other option is optional.
 | `clearOnRevocation` | `ClearOnRevocationConfig` | off | Deletes first-party cookies and storage entries when their category is withdrawn. See [clear on revocation](./clear-on-revocation). Read once. |
 | `overrides` | `{ country?, region?, language?, gpc? }` | none | Forces the location, language or Global Privacy Control signal the policy resolves for. |
 | `user` | `User` | none | Identity sent with the policy request and every saved choice. Changing it to none signs the user out; see [Sign-out and auth loading](#sign-out-and-auth-loading). |
-| `storageConfig` | `StorageConfig` | cookie and key `inth` | Names and lifetime of the stored choice. Read once. With server rendering, pass the same name as `cookieName` to `provideInthServer()`. |
+| `storageConfig` | `StorageConfig` | cookie and key `inth-v4` | Storage options for the policies session. Read once. |
 | `persistence` | `boolean` or options | `true` | `false` keeps choices in memory only. Read once. |
-| `prefetch` | `RuntimePrefetch` | none | State resolved elsewhere. `provideInthServer()` fills it for you; see [rendering](./rendering). |
+| `contract` | `policyPacks(options)` | `policyPacks()` | Policies session options such as `onIdentityTokenExpired`, `transport`, `policy`, or `age`. |
 | `experiment` | `ConsentExperiment` | none | A presentation A/B test. The assigned arm merges over `presentation` and `theme`. Read once. |
 | `journey` | `'page'`, `'tab'` or `false` | `'page'` | Links each page load's `/v1/consent/init` to the save that follows. Read once. |
 | `consentSource` | external source | none | Hands authority to another CMP. Inth then stores nothing and shows no choice UI. |
@@ -67,38 +68,18 @@ other option is optional.
 | `windowDebug` | `boolean` | `true` | Installs `window.inth` with `{ version, pkg, mode }`. |
 | `runtime` | `ConsentRuntime` | none | A runtime created with `createConsentRuntime()`. Not allowed with `mode`. See [share one runtime](#share-one-runtime). |
 
-Tests pass `testing({ policy })` from `@inth/angular/testing` as `mode`
-to resolve a policy without network requests. The `InthOptions` type from
+Tests pass `testing({ territory: 'DE' })` from `@inth/angular/testing` as `mode`
+to resolve policies without network requests. The `InthOptions` type from
 `@inth/angular` lists every option.
 
 ## Presentation
 
-`presentation.prompt` places the banner for the whole app, so you set it once
-instead of on every `<inth-consent-banner>`:
-
-{/* example: fragment */}
-
-```ts
-provideInth({
-	projectUrl: 'https://your-project.inth.app',
-	presentation: {
-		prompt: {
-			container: { type: 'drawer', side: 'bottom' },
-			edgeStyle: 'flush',
-			blockUntilChoice: false,
-		},
-	},
-});
-```
-
-Each setting resolves in the same order: the banner's input first, then
-`presentation.prompt`, then the policy rule's `surface` block from the
-dashboard. `surface.container` and `surface.edgeStyle` are defaults that your
-code can override. `surface.blocking` is a constraint: `forbidden` means the
-banner never blocks and `required` means a choice prompt always blocks,
-whatever `blockUntilChoice` says. That keeps a regional rule from being
-undone by a site-wide setting. [ConsentBanner](./components/consent-banner#containers)
-lists every container.
+Banner container, edge style, blocking, and action layout come from your
+policy in the Inth Dashboard, per region or as the site default. Host
+`container`, `edgeStyle`, and `blockUntilChoice` options (on
+`<inth-consent-banner>` or under `presentation.prompt`) are ignored by the
+policies session with a one-time development warning.
+[ConsentBanner](./components/consent-banner#containers) lists every container.
 
 ## When the runtime starts
 
@@ -109,26 +90,26 @@ In the browser, after the first render, `ConsentManager` starts it:
 1. It reads the stored choice from the cookie and local storage.
 2. It starts the script loader, the iframe blocker and, if configured, the
    network blocker and the IAB TCF add-on.
-3. It resolves the policy with its `mode`, unless `prefetch` already holds
-   one.
+3. It starts the policies session with its `mode` and connects to `/v1/consent/init`.
 
 Waiting for the first render keeps hydration matching the server HTML. When
 the application destroys, the runtime disposes.
 
 On a page rendered with `provideInthServer()`, the browser renders from the
-server state, and the engine waits until the page's `fetchpriority="high"`
+server first-paint state carried in `TransferState`, and the engine waits until
+the page's `fetchpriority="high"`
 images finish loading, the visitor scrolls or presses a key or pointer
 outside the banner, or 10 seconds pass. It waits when the banner asks for a
 choice, or when nothing is shown and every permitted script is a plain `src`
 the page can start immediately. Until the engine loads, clicking Accept or
-Reject on the banner still records the choice and starts its scripts in the
-same tap, and opening the dialog works immediately. It loads immediately with
+Reject on the banner still replays the choice once the session attaches, and
+opening the dialog works immediately. It loads immediately with
 IAB, GPP, an experiment, a consent source, the network blocker,
 `enabled: false` or `persistence: false`.
 
 On the server the runtime is created without starting: no storage, no `/v1/consent/init`,
-no scripts. The server renders from `prefetch`, which `provideInthServer()`
-resolves per request.
+no scripts. The server renders from the first-paint boot that `provideInthServer()`
+resolves per request via `resolveFirstPaint()`.
 
 ## Change options after bootstrap
 

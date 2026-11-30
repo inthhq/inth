@@ -18,6 +18,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+	rewriteTokensToFallbackDefaults,
+	withDefaultTokenFallbacks,
+} from '@inth/sdk-ui/theme';
+
+import {
 	collectClassNames,
 	compactStylesheet,
 	pruneStylesheet,
@@ -101,11 +106,15 @@ const main = async function main(): Promise<void> {
 	// match stays in both sheets.
 	const rendered = collectClassNames([classes, iabClasses]);
 	// The sheet already pairs every `:root` with `:host`, so it applies
-	// inside the shadow root as published. It holds the dialog rules too.
+	// inside the shadow root as published. Rewrite default `--inth-*` token
+	// declarations to `--_inth-d-*` so host/parent `--inth-*` custom properties
+	// inherit straight into the UI root instead of being shadowed.
 	const stylesheet = compactStylesheet(
-		pruneStylesheet(
-			await readFile(join(uiDist, 'styles.css'), 'utf8'),
-			rendered
+		rewriteTokensToFallbackDefaults(
+			pruneStylesheet(
+				await readFile(join(uiDist, 'styles.css'), 'utf8'),
+				rendered
+			)
 		)
 	);
 
@@ -124,9 +133,11 @@ const main = async function main(): Promise<void> {
 	await mkdir(outputDir, { recursive: true });
 	await writeFile(join(outputDir, 'styles.ts'), `${banner}\n${body}`);
 	const iabStylesheet = compactStylesheet(
-		pruneStylesheet(
-			await readFile(join(uiDist, 'iab/styles.css'), 'utf8'),
-			rendered
+		withDefaultTokenFallbacks(
+			pruneStylesheet(
+				await readFile(join(uiDist, 'iab/styles.css'), 'utf8'),
+				rendered
+			)
 		)
 	);
 	await writeFile(

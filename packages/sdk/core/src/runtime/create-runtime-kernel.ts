@@ -13,19 +13,13 @@ import type {
 	KernelConfig,
 	KernelTranslations,
 	KernelTransport,
-	KernelUser,
-	ResolvedVendor,
 	TranslationsResponse,
 } from '../consent-kernel.model';
-import type { AllConsentNames } from '../consent/consent-types';
 import { createKernel } from '../kernel';
 import type { InternalKernel } from '../kernel/kernel-internals.model';
-import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import { hostExperiment, seedExperiment } from '../libs/experiment';
-import { extractConsentNamesFromCondition } from '../libs/has';
 import { warnInDevelopment } from '../libs/is-production';
 import { resolveVendors } from '../libs/vendors';
-import type { User } from '../options/user-options.model';
 import { disabledPolicyResolution } from '../policy';
 import {
 	defaultTranslationConfig,
@@ -37,35 +31,20 @@ import type {
 } from '../transports/mode';
 import type { ConsentRuntimeOptions } from './consent-runtime.model';
 import { isIABConfigured } from './is-iab-configured';
+import {
+	inferConsentCategories,
+	normalizeKernelUser,
+} from './runtime-options.model';
 import { isUserConsentPromise } from './user-consent-sync';
+
+export {
+	inferConsentCategories,
+	normalizeKernelUser,
+} from './runtime-options.model';
 
 const DEFAULT_TRANSLATIONS: KernelTranslations = {
 	language: 'en',
 	translations: defaultTranslationConfig.translations.en as never,
-};
-
-/**
- * Normalizes the two accepted subject shapes into the kernel's `KernelUser`.
- *
- * v2 callers pass `{ id, identityProvider }`; v3 callers pass
- * `{ externalId, identityProvider }`.
- *
- * @returns The kernel-shaped user, or `undefined` when none was supplied.
- */
-export const normalizeKernelUser = function normalizeKernelUser(
-	user: User | KernelUser | undefined
-): KernelUser | undefined {
-	if (!user) {
-		return undefined;
-	}
-	if ('externalId' in user) {
-		return user;
-	}
-	const legacy = user as User;
-	return {
-		externalId: legacy.id,
-		identityProvider: legacy.identityProvider,
-	};
 };
 
 /**
@@ -233,32 +212,6 @@ export const requireTransportFactory = function requireTransportFactory(
 };
 
 /**
- * Categories a site declares through what it runs: its gated scripts, its
- * network blocker rules and its declared vendors.
- *
- * The runtime registers these with its kernel. A server that builds its own
- * kernel for the same page passes the same result as
- * `inferredConsentCategories`, so it asks about the same categories as the
- * browser and judges a returning visitor's stored choice the same way.
- *
- * @param options - The scripts and network blocker the page declares.
- * @param vendors - Vendors the page declares, from code or a prefetch.
- * @returns Every category those declarations name, possibly repeated.
- */
-export const inferConsentCategories = function inferConsentCategories(
-	options: Pick<ConsentRuntimeOptions, 'networkBlocker' | 'scripts'>,
-	vendors: readonly Pick<ResolvedVendor, 'category'>[] = []
-): AllConsentNames[] {
-	return [
-		...(options.scripts ?? []),
-		...(options.networkBlocker ? (options.networkBlocker.rules ?? []) : []),
-		...vendors,
-	].flatMap((declaration) =>
-		extractConsentNamesFromCondition(declaration.category)
-	);
-};
-
-/**
  * Builds the runtime's kernel without touching the DOM.
  *
  * Exported so servers can construct the same kernel a browser runtime
@@ -318,16 +271,21 @@ export const createRuntimeKernel = function createRuntimeKernel(
 		owners: integrations,
 	});
 	const vendorListVersion = prefetch.initialVendors?.listVersion ?? null;
+	const resolvedExperiment = hostExperiment(options.experiment, {
+		experiment: serverExperiment,
+	});
 	// A prefetched or host-resolved arm is known before any render, so the
 	// server snapshot and the first paint already use it. Built-in
 	// assignment holds the prompt until the browser has picked the arm.
 	const experimentSeed = enabled
 		? seedExperiment(
-				hostExperiment(options.experiment, { experiment: serverExperiment }),
+				resolvedExperiment,
 				prefetch.initialExperiment,
 				hasResolvedPrefetch(options.prefetch)
 			)
-		: {};
+		: {
+				initialExperiment: prefetch.initialExperiment,
+			};
 
 	const initialUser = normalizeKernelUser(options.user) ?? prefetch.initialUser;
 	const rawUserConsent = options.userConsent;
@@ -344,16 +302,10 @@ export const createRuntimeKernel = function createRuntimeKernel(
 			? Boolean(userConsentIsPromise && initialUser?.externalId)
 			: false;
 
-	const create =
-		CONTRACT_TWO_BUILD && options.contract
-			? (config: KernelConfig) =>
-					options.contract?.createKernel(config, {
-						projectUrl: options.projectUrl,
-					}) as InternalKernel
-			: createKernel;
-	return create({
+	return createKernel({
 		...prefetch,
 		consentCategories: options.consentCategories,
+		i18nLocale: options.i18n?.locale,
 		// Every declared vendor, from code or a resolved prefetch, makes its
 		// category selectable at construction, so the server snapshot and the
 		// hydrated one evaluate the same scope.

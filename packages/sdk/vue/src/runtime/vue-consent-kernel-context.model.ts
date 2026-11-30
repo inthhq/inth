@@ -1,17 +1,15 @@
 /**
- * The types of the Vue side of the consent runtime: the context
+ * The types of the Vue side of the policies session runtime: the context
  * `createVueConsentKernelContext` builds, the config it reads and the
  * options it takes. Type-only, so the Nuxt plugin's first-load chunk and
- * `@inth/nuxt`'s options can name them without the runtime.
+ * `@inth/nuxt`'s options can name them without pulling in the runtime.
  */
 import type {
 	ConsentExperiment,
 	ConsentKernel,
 	ConsentSnapshot,
-	HydrationRecords,
 	IABUnavailableError,
-	KernelConfig,
-	ProviderTransportFactory,
+	KernelIABState,
 } from '@inth/sdk/engine';
 import type { IframeBlockerOptions } from '@inth/sdk/modules/iframe-blocker';
 import type {
@@ -21,25 +19,25 @@ import type {
 import type { StorageConfig } from '@inth/sdk/modules/persistence';
 import type { Script } from '@inth/sdk/modules/script-loader';
 import type {
+	ConsentRuntime,
 	ConsentRuntimeIABHandle,
+	RuntimeContract,
 	RuntimeGPPOptions,
 } from '@inth/sdk/runtime';
-import type {
-	ConsentRuntime,
-	ConsentRuntimeUpdate,
-} from '@inth/sdk/runtime/provider';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
-import type { InitOutput } from '@inth/sdk/schema/types';
 import type { Ref } from 'vue';
 
 import type { ConsentConfig } from './config';
 import type { VueConsentDisplayData } from './display-data.model';
+import type { VueConsentMode } from './modes.model';
+import type { NuxtFirstPaint } from './session-first-paint.model';
+import type { SessionSurface, VueConsentSession } from './session-surface';
 import type { RegisteredScripts } from './with-registered-scripts';
 
 /**
  * What the stock banner reads while it waits to hydrate under the Nuxt
- * plugin's deferred context: the server's snapshot until it has hydrated,
- * then the live one. See `deferred/create-deferred-context.ts`.
+ * plugin's deferred context: the server's first paint until it has hydrated,
+ * then the live session state. See `deferred/create-deferred-context.ts`.
  *
  * @internal
  */
@@ -50,43 +48,41 @@ export interface ConsentBannerView {
 	init: Readonly<Ref<VueConsentDisplayData | undefined>>;
 	activeUI: Ref<ConsentActiveUI>;
 	storedConsent: Readonly<Ref<ConsentSnapshot['explicitChoice']>>;
+	sessionSurface: Readonly<Ref<SessionSurface | null>>;
 	/** Resolves once the engine attached; the banner hydrates after it. */
 	ready: Promise<void>;
 	/** Call once the banner has hydrated. */
 	hydrated: () => void;
 	/**
-	 * Keep the banner on the server's snapshot until the returned function
-	 * runs, after {@link ConsentBannerView.hydrated}. A part of the banner
-	 * whose chunk hydrates later than the banner, such as a Privacy Choices
-	 * presentation, takes one while it waits, so it hydrates against the
-	 * same snapshot the server rendered. Once released, it does nothing.
+	 * Keep the banner on the server's first paint until the returned function
+	 * runs, after {@link ConsentBannerView.hydrated}.
 	 */
 	hold: () => () => void;
 }
 
 export interface VueConsentKernelContext {
 	/**
-	 * The runtime this app renders: the one the plugin built, or the one a
-	 * host handed it (`ownsKernel` is then `false`). Under the Nuxt
-	 * plugin's deferred context it is `undefined` until the consent engine
-	 * attaches; {@link VueConsentKernelContext.ready} settles then. Read it
-	 * when you need it, not at setup.
+	 * The policies session runtime this app renders, or the one a host handed
+	 * it (`ownsKernel` is then `false`). Under the Nuxt plugin's deferred
+	 * context it is `undefined` until the consent engine attaches;
+	 * {@link VueConsentKernelContext.ready} settles then.
 	 */
 	runtime: ConsentRuntime | undefined;
 	/**
-	 * Settles once {@link VueConsentKernelContext.runtime} is there: at
-	 * once for an engine the app loaded with its first chunk, when the
-	 * deferred engine attaches otherwise. Waiting on it does not load the
-	 * engine.
+	 * Settles once {@link VueConsentKernelContext.runtime} is available.
 	 */
 	ready: Promise<void>;
 	/**
-	 * Mounted client CMP handle; absent before mount or outside an IAB
-	 * policy. Follows the runtime; assigning replaces it until the runtime
-	 * mounts another.
+	 * Mounted session IAB CMP handle (`createSessionIAB`); absent before mount
+	 * or outside a policy with an `iab-tcf` adapter.
 	 */
 	iab: ConsentRuntimeIABHandle | undefined;
-	/** Clears records through the runtime: storage when mounted, then memory. */
+	/**
+	 * Reactive TCF store state from `createSessionIAB`, or `null` when IAB is
+	 * not active.
+	 */
+	iabState: Readonly<Ref<Readonly<KernelIABState> | null>>;
+	/** Clears records through the policies session. */
 	clearRecords: () => void;
 	kernel: ConsentKernel;
 	snapshot: Ref<ConsentSnapshot>;
@@ -94,29 +90,37 @@ export interface VueConsentKernelContext {
 	activeUI: Ref<ConsentActiveUI>;
 	storedConsent: Readonly<Ref<ConsentSnapshot['explicitChoice']>>;
 	/**
-	 * Whether the visitor's policy uses IAB TCF on an app without `iab`.
-	 * The context reports an {@link IABUnavailableError} for it, and
-	 * `InthProvider` renders no surface meanwhile.
+	 * The live `ConsentSession` once started, or `null` before start / on SSR.
+	 */
+	session: Readonly<Ref<VueConsentSession | null>>;
+	/**
+	 * The reactive `SessionSurface` rendered by all stock components, folded
+	 * directly into the main provider. Backed by `projectFirstPaint` on SSR
+	 * and by `createSurfaceController(session)` once the live session starts.
+	 */
+	sessionSurface: Readonly<Ref<SessionSurface | null>>;
+	/**
+	 * Whether the stock banner owes a prompt whose container chunk has not
+	 * reached the page yet.
+	 *
+	 * @internal
+	 */
+	promptPending: Ref<boolean>;
+	/**
+	 * Whether the visitor's policy enables IAB TCF on an app without `iab`.
 	 */
 	iabUnavailable: Readonly<Ref<boolean>>;
 	ownsKernel: boolean;
-	/**
-	 * The experiment the runtime validates, assigns and attributes.
-	 * Presentation and theme resolve against it too; a later config change
-	 * is ignored.
-	 */
 	experimentDefinition?: ConsentExperiment;
 	/**
-	 * Mount the browser side of a runtime this app owns: persistence, the
-	 * blockers, IAB, `window.__inthDebug`, and the first `/v1/consent/init` (or the adoption
-	 * of a server-resolved prefetch). A no-op on the server, when already
-	 * started, and for a borrowed runtime, whose host starts it.
+	 * Mount the browser side of a runtime this app owns and start the policies
+	 * session. A no-op on the server, when already started, and for a borrowed
+	 * runtime.
 	 */
 	start: () => void;
 	/**
-	 * Change the decision-input overrides (country, region, language) and
-	 * ask for the policy again once the runtime runs. Before
-	 * {@link VueConsentKernelContext.start} the first `/v1/consent/init` carries them.
+	 * Change the decision-input overrides (country, region, language) and ask
+	 * for the policy again once the runtime runs.
 	 */
 	setOverrides: (
 		overrides: Pick<
@@ -125,25 +129,16 @@ export interface VueConsentKernelContext {
 		>
 	) => void;
 	/**
-	 * Store the visitor's language and run `init` again, as
-	 * `ConsentRuntime.setLanguage` does. Before the deferred engine has
-	 * loaded, the change waits for it.
+	 * Store the visitor's language and refresh the session's policy/wording.
 	 */
 	setLanguage: (language: string) => void;
 	/**
-	 * Apply a new config to a runtime this app owns: scripts, network and
-	 * iframe blocking, vendors, categories, callbacks and the reload rule
-	 * follow it. Storage, transport and experiment options are read once.
+	 * Apply an updated config to a runtime this app owns (used by Nuxt
+	 * `updateAppConfig` / HMR).
 	 */
 	update: (config: RuntimeConsentConfig) => void;
 	/**
-	 * Add scripts a component decides at runtime to the app's script
-	 * loader, next to the config's `scripts`. Returns a handle that swaps
-	 * or removes them. Under the Nuxt plugin's deferred context a script
-	 * that may run now loads the engine at once, and a banner choice made
-	 * before the engine starts the plain entries it allows. A borrowed
-	 * runtime's scripts belong to its host, so the context runs one loader
-	 * of its own on that runtime's kernel for the registered scripts.
+	 * Add scripts a component decides at runtime to the app's script loader.
 	 */
 	registerScripts: (scripts: readonly Script[]) => RegisteredScripts;
 	dispose: () => void;
@@ -158,7 +153,7 @@ export interface VueConsentKernelContext {
 
 /**
  * Network-blocker options, mirroring `UseNetworkBlockerOptions` in
- * `@inth/react` (v3 provider) and `@inth/svelte`.
+ * `@inth/react` and `@inth/svelte`.
  */
 export interface UseNetworkBlockerOptions {
 	rules: NetworkBlockerRule[];
@@ -168,6 +163,8 @@ export interface UseNetworkBlockerOptions {
 }
 
 export type RuntimeConsentConfig = ConsentConfig & {
+	/** Turn consent off (grants all categories, shows no UI, sends nothing). */
+	enabled?: boolean;
 	scripts?: Script[];
 	/**
 	 * Content Security Policy nonce stamped on every `<script>` the script
@@ -177,39 +174,30 @@ export type RuntimeConsentConfig = ConsentConfig & {
 	storageConfig?: StorageConfig;
 	/**
 	 * `serverStart: false` starts every `scripts` entry after hydration. By
-	 * default a server render starts the entries the visitor's consent
-	 * already allows from its HTML, before the app hydrates.
+	 * default a server render starts entries whose first-paint gate is open.
 	 */
 	scriptLoader?: { serverStart?: boolean };
 	/**
 	 * Block matching network requests until the mapped consent category is
-	 * granted. Same shape as the react/svelte `networkBlocker` option;
-	 * omitted/`false` disables the module.
+	 * granted. Omitted or `false` disables the module.
 	 */
 	networkBlocker?: UseNetworkBlockerOptions | false;
 	/**
-	 * Consent-gate iframes (YouTube, maps, social embeds). Enabled by default
-	 * to match `@inth/svelte`; pass `false` to opt out or an options object to
-	 * tune automatic blocking.
+	 * Consent-gate iframes (YouTube, maps, social embeds). Enabled by default;
+	 * pass `false` to opt out or an options object to tune automatic blocking.
 	 */
 	iframeBlocker?: Omit<IframeBlockerOptions, 'kernel'> | false;
 	/**
-	 * IAB Global Privacy Platform: install `window.__gpp` once the app
-	 * mounts and keep its GPP string in step with the visitor's choices.
-	 * `true` or `{}` uses the defaults; omitted or `false` leaves GPP off.
-	 * The GPP code loads as its own chunk, only when this is set. A load
-	 * failure, or another CMP that already owns `__gpp`, is reported to
-	 * `callbacks.onError`. Ignored with `consentSource`, and when the plugin
-	 * renders a `runtime` it did not create: set `gpp` on that runtime.
-	 *
-	 * @example
-	 * ```ts
-	 * gpp: { usApproach: 'national' }
-	 * ```
+	 * IAB Global Privacy Platform (`createSessionGPP`): install `window.__gpp`
+	 * once the app mounts and keep its GPP string in step with the visitor's
+	 * choices.
 	 */
 	gpp?: RuntimeGPPOptions | boolean;
-	/** `policyPacks()`: negotiate the policy contract with `/init`. */
-	contract?: ConsentRuntimeUpdate['contract'];
+	/**
+	 * `policyPacks({ ... })`: pass session options such as
+	 * `onIdentityTokenExpired`, `transport`, `policy`, or `backendURL`.
+	 */
+	contract?: RuntimeContract;
 };
 
 /** Where an app sets `iab`, for the fix an {@link IABUnavailableError} names. */
@@ -218,36 +206,22 @@ export type VueIABHost = 'nuxt' | 'vue';
 /** What `createVueConsentKernelContext` builds a context from. */
 export interface VueConsentContextOptions {
 	config: RuntimeConsentConfig;
+	/** Backend URL when not given inside `mode` or `config.contract`. */
+	projectUrl?: string;
 	/**
-	 * Where the policy comes from: a transport factory such as `manifest()`
-	 * or `hosted()` from `@inth/vue/vue-plugin`, or the one the Nuxt plugin
-	 * builds from its `mode` data. Required unless `runtime` or a test
-	 * `transport` is given.
+	 * Where the policy comes from: `manifest()`, `hosted()`, or `testing()`.
 	 */
-	mode?: ProviderTransportFactory;
-	/** The request's consent headers (Nuxt), for init and the manifest inputs. */
+	mode?: VueConsentMode;
+	/** The request's consent headers (Nuxt), relayed to `/v1/consent/init`. */
 	headers?: Record<string, string | undefined>;
-	/** A resolved `/v1/consent/init` answer to start from (`config.prefetch` otherwise). */
-	prefetch?: InitOutput;
 	/**
-	 * The state a server render resolved for this request (Nuxt), used in
-	 * place of `prefetch`: the init is already folded in.
+	 * Server-resolved first paint from `resolveFirstPaint()` /
+	 * `firstPaintForRequest()`, carried into hydration so SSR and client first
+	 * paint match with zero banner flash.
 	 */
-	prefetchState?: KernelConfig;
-	/**
-	 * Records the server read from the request cookie. They seed the kernel,
-	 * and persistence applies only newer stored denials over them.
-	 */
-	initialRecords?: HydrationRecords;
-	/** The evaluation clock the records were read at. */
-	now?: number;
-	/**
-	 * Kernel configuration merged over the prefetch; a `transport` replaces
-	 * the `mode`. A test seam.
-	 *
-	 * @internal
-	 */
-	kernelConfig?: KernelConfig;
+	firstPaint?: NuxtFirstPaint;
+	/** Custom fetch for hosted/manifest transports (mainly tests). */
+	fetch?: typeof globalThis.fetch;
 	/** A runtime the host owns. The context renders it and starts nothing. */
 	runtime?: ConsentRuntime;
 	/**
@@ -256,10 +230,10 @@ export interface VueConsentContextOptions {
 	 */
 	host?: VueIABHost;
 	/**
-	 * Receives the {@link IABUnavailableError} when a policy that resolves
-	 * after construction (`/v1/consent/init` in the browser) uses IAB TCF on an app
-	 * without `iab`. Called once, in a microtask. Defaults to throwing it
-	 * as an uncaught error; the Nuxt plugin shows Nuxt's error page.
+	 * Receives the {@link IABUnavailableError} when a policy with an `iab-tcf`
+	 * adapter arrives on an app without `iab`.
 	 */
 	onIABUnavailable?: (error: IABUnavailableError) => void;
+	/** Whether to fall back to `@inth/sdk/generated`'s `projectUrl`. Defaults to `true`. */
+	useGeneratedProjectUrl?: boolean;
 }

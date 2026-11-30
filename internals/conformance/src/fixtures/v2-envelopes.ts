@@ -9,21 +9,22 @@ import { applyCommand, initialState } from '@inth/policy-packs/state';
 import type {
 	Act,
 	CommandTarget,
+	Observed,
 	SessionState,
 } from '@inth/policy-packs/state';
 import { stockTemplateSet } from '@inth/policy-packs/templates';
 import type { Activity, Purpose, Vendor } from '@inth/policy-packs/types';
 import { noticeVersion, templateSetHash } from '@inth/policy-packs/wording';
-import { toClientPolicy } from '@inth/sdk-core/session';
+import { ConsentRequestError, toClientPolicy } from '@inth/sdk-core/session';
 import type { V2Transport } from '@inth/sdk-core/session';
 import type {
-	V2CommandResult,
-	V2Constraint,
-	V2Container,
-	V2InitOutput,
-	V2State,
-	V2WireCommand,
-} from '@inth/sdk-schema/v2';
+	V3CommandResult,
+	V3Constraint,
+	V3Container,
+	V3InitOutput,
+	V3State,
+	V3WireCommand,
+} from '@inth/sdk-schema/v3';
 
 export type V2Place =
 	| 'DE'
@@ -38,8 +39,8 @@ const T0 = '2026-06-01T00:00:00Z';
 const consent = (
 	operation: string,
 	purpose: Purpose,
-	extra: Partial<V2Constraint> = {}
-): V2Constraint => ({
+	extra: Partial<V3Constraint> = {}
+): V3Constraint => ({
 	activity: 'device-access',
 	grantBy: 'person',
 	operation,
@@ -51,7 +52,7 @@ const consent = (
 	...extra,
 });
 
-const services: V2InitOutput['envelopeInputs']['services'] = [
+const services: V3InitOutput['envelopeInputs']['services'] = [
 	{
 		id: 'posthog',
 		operations: ['posthog'],
@@ -72,7 +73,7 @@ const services: V2InitOutput['envelopeInputs']['services'] = [
 	},
 ];
 
-const operations: V2InitOutput['policy']['operations'] = [
+const operations: V3InitOutput['policy']['operations'] = [
 	{
 		id: 'posthog',
 		purpose: 'measurement',
@@ -97,7 +98,7 @@ const operations: V2InitOutput['policy']['operations'] = [
 ];
 
 /** The engine resolves one synthetic operation per purpose (§10.1). */
-const purposeOperations: V2InitOutput['policy']['operations'] = (
+const purposeOperations: V3InitOutput['policy']['operations'] = (
 	[
 		'necessary',
 		'functionality',
@@ -112,14 +113,19 @@ export type V2Language = 'en' | 'es';
 /**
  * The site's layout as `/init` carries it (project `presentation`).
  * `close: true` gives the first layer a Close control; absent, it has none.
+ * `block` and `preselected` default to `false` and `[]`.
  */
 export type V2Presentation = Omit<
-	V2InitOutput['envelopeInputs']['presentation'],
-	'close'
-> & { close?: boolean };
+	V3InitOutput['policy']['presentation'],
+	'block' | 'close' | 'preselected'
+> & {
+	block?: boolean;
+	close?: boolean;
+	preselected?: V3InitOutput['policy']['presentation']['preselected'];
+};
 
 /** The rights and constraints every place below can show, for the template set. */
-const ccpaRight: V2InitOutput['policy']['rights'][number] = {
+const ccpaRight: V3InitOutput['policy']['rights'][number] = {
 	activities: ['sale', 'share'],
 	icon: 'ca-privacy-options',
 	id: 'us-ca:sale-share',
@@ -136,7 +142,7 @@ const ccpaRight: V2InitOutput['policy']['rights'][number] = {
 	twoStepLift: true,
 };
 
-const everyConstraint: V2Constraint[] = [
+const everyConstraint: V3Constraint[] = [
 	...[...operations, ...purposeOperations]
 		.filter((o) => o.id !== 'purpose:necessary')
 		.map((o) => consent(o.id, o.purpose)),
@@ -206,7 +212,7 @@ const templates = stockTemplateSet({
 /** The fixture's template set, for tests that format or version its wording. */
 export const v2Templates = templates;
 
-const wording = (language: V2Language): V2InitOutput['wording'] => ({
+const wording = (language: V2Language): V3InitOutput['wording'] => ({
 	default: 'en',
 	language,
 	offer: ['en', 'es'],
@@ -225,7 +231,12 @@ const version = (
 
 const policies: Record<
 	V2Place,
-	Omit<V2InitOutput['policy'], 'hash' | 'coverage'> & { territory: string }
+	Omit<
+		V3InitOutput['policy'],
+		'adapters' | 'hash' | 'coverage' | 'presentation'
+	> & {
+		territory: string;
+	}
 > = {
 	// As the engine compiles it: every purpose gate but the exempt necessary one needs consent.
 	DE: {
@@ -241,6 +252,7 @@ const policies: Record<
 		duties: {
 			equalProminence: true,
 			onClose: 'nothing',
+			pageBlocking: 'allowed',
 			rejectOnFirstLayer: true,
 			vendors: 'choice',
 		},
@@ -262,7 +274,11 @@ const policies: Record<
 				sources: ['PECR 6'],
 			}),
 		],
-		duties: { equalProminence: true, rejectOnFirstLayer: true },
+		duties: {
+			equalProminence: true,
+			pageBlocking: 'allowed',
+			rejectOnFirstLayer: true,
+		},
 		notices: [
 			{
 				id: '@settings-link',
@@ -376,7 +392,11 @@ const policies: Record<
 			consent('google-ads', 'marketing', { grantBy: 'guardian' }),
 			consent('crm', 'marketing', { activity: 'sale', separate: true }),
 		],
-		duties: { equalProminence: true, rejectOnFirstLayer: true },
+		duties: {
+			equalProminence: true,
+			pageBlocking: 'allowed',
+			rejectOnFirstLayer: true,
+		},
 		notices: [],
 		operations,
 		rights: [],
@@ -385,13 +405,7 @@ const policies: Record<
 	},
 };
 
-const context = (at: string): V2InitOutput['context'] => ({
-	expiresAt: new Date(Date.parse(at) + 30 * 60 * 1000).toISOString(),
-	issuedAt: at,
-	token: `ctx-${at}`,
-});
-
-const card = (position: 'start' | 'end' | 'center'): V2Container => ({
+const card = (position: 'start' | 'end' | 'center'): V3Container => ({
 	position,
 	type: 'card',
 });
@@ -431,7 +445,7 @@ export const v2InitFor = function v2InitFor(
 	serverTime = T0,
 	language: V2Language = 'en',
 	presentation?: V2Presentation
-): V2InitOutput {
+): V3InitOutput {
 	const { territory, ...policy } = policies[place];
 	const age = place === 'joint' ? { atLeast: 13, below: 16 } : 'unknown';
 	return {
@@ -443,23 +457,25 @@ export const v2InitFor = function v2InitFor(
 			registration: null,
 			release: 'release:fixture',
 		},
-		context: context(serverTime),
 		envelopeInputs: {
 			adapters: [],
 			agentOptOutRequiresSignedPermission: false,
 			legalLinks: {},
-			presentation: {
-				close: false,
-				...(presentation ?? PLACE_PRESENTATION[place]),
-			},
 			services: services.filter((s) =>
 				policy.operations.some((o) => o.id === s.id)
 			),
 		},
 		policy: {
 			...policy,
+			adapters: [],
 			coverage: { status: 'active', territory },
 			hash: `policy:${place.toLowerCase()}`,
+			presentation: {
+				block: false,
+				close: false,
+				preselected: [],
+				...(presentation ?? PLACE_PRESENTATION[place]),
+			},
 		},
 		resolution: {
 			age: { input: age, source: age === 'unknown' ? 'none' : 'site' },
@@ -468,22 +484,54 @@ export const v2InitFor = function v2InitFor(
 			place: { source: 'cdn', territory },
 			registration: 'none',
 		},
-		schema: 2,
+		schema: 3,
 		serverTime,
 		wording: wording(language),
 	};
 };
 
-const purposeOf = (policy: V2InitOutput['policy'], key: string): Purpose =>
+const purposeOf = (policy: V3InitOutput['policy'], key: string): Purpose =>
 	key.startsWith('purpose:')
 		? (key.slice('purpose:'.length) as Purpose)
 		: (policy.operations.find((o) => o.id === key)?.purpose ?? 'functionality');
 
-/** Engine state → wire `State` (api.md §4.11). */
+const compareKeys = (a: string, b: string): number => {
+	if (a < b) {
+		return -1;
+	}
+	return a > b ? 1 : 0;
+};
+
+const toWireScopeAdapters = (
+	records: SessionState['adapters']['device']
+): V3State['adapters']['device'] =>
+	Object.entries(records)
+		.sort(([a], [b]) => compareKeys(a, b))
+		.flatMap(([kind, record]) =>
+			record === undefined
+				? []
+				: [
+						{
+							kind: kind as V3State['adapters']['device'][number]['kind'],
+							nativeInput: record.nativeInput,
+							output: record.output,
+							version: record.version,
+						},
+					]
+		);
+
+/** Engine state → schema-3 wire `State`; anonymous requests get `revisions['known-person'] = 'root'`. */
 const toWireState = (
 	state: SessionState,
-	policy: V2InitOutput['policy']
-): V2State => ({
+	policy: V3InitOutput['policy'],
+	identified = true
+): V3State => ({
+	adapters: {
+		device: toWireScopeAdapters(state.adapters.device),
+		'known-person': identified
+			? toWireScopeAdapters(state.adapters['known-person'])
+			: [],
+	},
 	grants: state.grants.map((g) => ({
 		activity: g.activity,
 		actor: g.by,
@@ -492,7 +540,9 @@ const toWireState = (
 		legacy: g.legacy === true,
 		operation: g.target,
 		purpose: g.purpose ?? purposeOf(policy, g.target),
+		requestId: g.requestId,
 		scope: g.scope,
+		seq: g.seq,
 	})),
 	notices: state.acknowledgements.map((a) => ({
 		deliveredAt: a.at,
@@ -503,7 +553,9 @@ const toWireState = (
 	objections: state.objections.map((o) => ({
 		at: o.at,
 		eventId: o.requestId,
+		requestId: o.requestId,
 		scope: o.scope,
+		seq: o.seq,
 		target: o.operation.startsWith('purpose:')
 			? o.operation
 			: `operation:${o.operation}`,
@@ -521,22 +573,32 @@ const toWireState = (
 		migratedVendorDenial: r.migrated === true,
 		operation: r.target,
 		purpose: r.purpose ?? purposeOf(policy, r.target),
+		requestId: r.requestId,
 		scope: r.scope,
+		seq: r.seq,
 	})),
 	revision: state.seq === 0 ? 'root' : `r${state.seq}`,
+	revisions: {
+		device: state.revisions.device,
+		'known-person': identified ? state.revisions['known-person'] : 'root',
+	},
 	rights: state.rights.map((r) => ({
 		eventId: r.requestId,
 		exercisedAt: r.at,
+		requestId: r.requestId,
 		right: r.right,
 		scope: r.scope,
+		seq: r.seq,
 	})),
 	signals: state.signals.map((s) => ({
 		activity: s.activity,
 		firstSeenAt: s.firstSeenAt,
 		liftedAt: s.liftedAt ?? null,
 		liftedRevision: s.liftedRevision ?? null,
+		requestId: s.requestId,
 		right: s.right,
 		scope: s.scope,
+		seq: s.seq,
 		signal: 'gpc' as const,
 		status:
 			s.liftedAt === undefined ? ('active' as const) : ('lifted' as const),
@@ -545,7 +607,7 @@ const toWireState = (
 
 /** The engine targets a wire command names (api.md §4.2). */
 const targetsOf = (
-	command: V2WireCommand,
+	command: V3WireCommand,
 	noticeId: string | null
 ): CommandTarget[] => {
 	const decisions = command.decisions ?? [];
@@ -601,8 +663,28 @@ const targetsOf = (
 	}
 };
 
+/** Formats a `/v1` backend error body. */
+export const v1ErrorBody = (
+	code: string,
+	message: string,
+	details?: Record<string, unknown>,
+	requestId = 'req-conformance'
+) => {
+	const error: {
+		code: string;
+		details?: Record<string, unknown>;
+		message: string;
+	} = { code, message };
+	if (details !== undefined) {
+		error.details = details;
+	}
+	return { error, requestId };
+};
+
 export interface MockV2Transport extends V2Transport {
 	calls: { route: 'init' | 'state' | 'commands'; body?: unknown }[];
+	/** Advances the active release so batches naming the older artifact or policy hash get `422 stale-view`. */
+	rotateRelease: () => void;
 }
 
 export interface MockV2Options {
@@ -612,7 +694,7 @@ export interface MockV2Options {
 
 /**
  * A transport answering the three v2 routes for one place. Commands apply
- * in order with `applyCommand`; context tokens are always valid.
+ * in order with `applyCommand`.
  */
 export const createMockV2Transport = function createMockV2Transport(
 	place: V2Place,
@@ -620,42 +702,70 @@ export const createMockV2Transport = function createMockV2Transport(
 	options: MockV2Options = {}
 ): MockV2Transport {
 	const { presentation } = options;
-	let init = v2InitFor(
-		place,
-		new Date(now()).toISOString(),
-		'en',
-		presentation
-	);
-	const policy = toClientPolicy(init);
-	let state = initialState();
-	const issued = new Map<string, string>();
-	const mint = (): V2InitOutput['context'] => {
-		const fresh = context(new Date(now()).toISOString());
-		fresh.token = `${fresh.token}-${issued.size}`;
-		issued.set(fresh.token, fresh.issuedAt);
-		return fresh;
+	let release = 0;
+	const buildInit = (language: V2Language) => {
+		const base = v2InitFor(
+			place,
+			new Date(now()).toISOString(),
+			language,
+			presentation
+		);
+		if (release === 0) {
+			return base;
+		}
+		return {
+			...base,
+			artifact: {
+				...base.artifact,
+				digest: `${base.artifact.digest}-r${release}`,
+				release: `${base.artifact.release}-r${release}`,
+			},
+			policy: {
+				...base.policy,
+				hash: `${base.policy.hash}-r${release}`,
+			},
+		};
 	};
+	let init = buildInit('en');
+	let policy = toClientPolicy(init);
+	let state = initialState();
 	const transport: MockV2Transport = {
 		calls: [],
 		async commands(batch) {
 			transport.calls.push({ body: batch, route: 'commands' });
-			const results: V2CommandResult[] = [];
+			if (batch.commands.length === 0 || batch.commands.length > 20) {
+				throw new ConsentRequestError(400, 'invalid_request');
+			}
+			if (
+				batch.shown.artifact !== init.artifact.digest ||
+				batch.shown.policy !== init.policy.hash
+			) {
+				throw new ConsentRequestError(422, 'invalid_request', 'stale-view');
+			}
+			const results: V3CommandResult[] = [];
+			const observed: Observed = {
+				pending: [...batch.shown.pending],
+				revisions: {
+					device: batch.shown.revisions.device,
+					'known-person': batch.shown.revisions['known-person'],
+				},
+			};
 			for (const command of batch.commands) {
 				const noticeId =
 					init.policy.notices.find((n) => n.version === command.notice)?.id ??
 					null;
 				let effective = false;
-				for (const [index, target] of targetsOf(command, noticeId).entries()) {
+				const targets = targetsOf(command, noticeId);
+				for (const [index, target] of targets.entries()) {
 					const act: Act = {
 						action: command.action,
 						actor: command.actor,
-						contextIssuedAt:
-							(batch.contextToken && issued.get(batch.contextToken)) ?? null,
 						expectedRevision:
 							index === 0
 								? command.expectedRevision
 								: `pending:${command.requestId}`,
 						idempotencyKey: `${command.idempotencyKey}#${index}`,
+						observed,
 						observedSignals: batch.observedSignals,
 						occurredAt: command.occurredAt,
 						requestId: command.requestId,
@@ -666,6 +776,13 @@ export const createMockV2Transport = function createMockV2Transport(
 					};
 					if (command.step !== undefined) {
 						act.step = command.step;
+					}
+					if (
+						index === targets.length - 1 &&
+						command.adapters !== undefined &&
+						command.adapters.length > 0
+					) {
+						act.adapters = command.adapters;
 					}
 					const result = applyCommand(state, act, { policy });
 					({ state } = result);
@@ -684,29 +801,30 @@ export const createMockV2Transport = function createMockV2Transport(
 			}
 			await Promise.resolve();
 			return {
-				context: mint(),
 				results,
-				state: toWireState(state, init.policy),
+				state: toWireState(
+					state,
+					init.policy,
+					batch.identityToken !== undefined
+				),
 			};
 		},
 		async init(query) {
 			transport.calls.push({ body: query, route: 'init' });
-			init = {
-				...v2InitFor(
-					place,
-					new Date(now()).toISOString(),
-					query.lang === 'es' ? 'es' : 'en',
-					presentation
-				),
-				context: mint(),
-			};
+			init = buildInit(query.lang === 'es' ? 'es' : 'en');
+			policy = toClientPolicy(init);
 			await Promise.resolve();
 			return structuredClone(init);
+		},
+		rotateRelease() {
+			release += 1;
+			init = buildInit(init.wording.language === 'es' ? 'es' : 'en');
+			policy = toClientPolicy(init);
 		},
 		async state(body) {
 			transport.calls.push({ body, route: 'state' });
 			await Promise.resolve();
-			return toWireState(state, init.policy);
+			return toWireState(state, init.policy, body.identityToken !== undefined);
 		},
 	};
 	return transport;

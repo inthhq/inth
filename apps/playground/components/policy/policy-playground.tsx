@@ -2,8 +2,7 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogTriggerToolbar,
+	ConsentBannerTriggerToolbar,
 	InthProvider,
 	useSnapshot,
 } from '@inth/react';
@@ -55,6 +54,7 @@ import {
 	promptsForModel,
 	resolvePlaygroundPresentation,
 	setPresentationContainer,
+	testingTerritoryForModel,
 	toPolicyRule,
 } from '../../lib/policy-playground';
 import type {
@@ -1306,15 +1306,41 @@ export const PolicyPlayground = () => {
 	// load would. Stored records survive because they live in storage.
 	const providerKey = `${JSON.stringify(rule)}|${JSON.stringify(presentation ?? null)}|${country}|${region}|${gpcOverride}`;
 
-	const providerOptions = React.useMemo(
-		() => ({
-			mode: testing({ policy: [rule] }),
+	const providerOptions = React.useMemo(() => {
+		const prompt = presentation?.prompt;
+		const container = prompt?.container;
+		let policyContainer:
+			| { edge: 'top' | 'bottom'; type: 'banner' }
+			| { side: 'top' | 'bottom' | 'start' | 'end'; type: 'drawer' }
+			| { position: 'start' | 'end' | 'center'; type: 'card' }
+			| undefined;
+		if (container?.type === 'banner') {
+			policyContainer = { edge: container.edge ?? 'bottom', type: 'banner' };
+		} else if (container?.type === 'drawer') {
+			policyContainer = { side: container.side ?? 'end', type: 'drawer' };
+		} else if (container) {
+			policyContainer = {
+				position: container.position ?? 'start',
+				type: 'card',
+			};
+		}
+		const policyPresentation =
+			policyContainer || prompt?.blockUntilChoice
+				? {
+						block: prompt?.blockUntilChoice === true,
+						container: policyContainer,
+					}
+				: undefined;
+		return {
+			mode: testing({
+				iab: rule.model === 'iab',
+				presentation: policyPresentation,
+				territory: testingTerritoryForModel(rule.model),
+			}),
 			overrides,
-			presentation,
 			storageConfig: STORAGE_CONFIG,
-		}),
-		[rule, overrides, presentation]
-	);
+		};
+	}, [rule.model, overrides, presentation]);
 
 	return (
 		<main className="bg-background min-h-screen">
@@ -1560,9 +1586,8 @@ export const PolicyPlayground = () => {
 							</TabsContent>
 							<TabsContent value="resolution">
 								<p className="text-muted-foreground mb-2 text-xs leading-5">
-									What <code>testing({'{ policy: [rule] }'})</code> would
-									resolve for the simulated visitor. A no-match or failure falls
-									back to safe opt-in at runtime.
+									What the policy rule resolves to for the simulated visitor. A
+									no-match or failure falls back to safe opt-in at runtime.
 								</p>
 								<JsonBlock
 									value={
@@ -1605,7 +1630,7 @@ export const PolicyPlayground = () => {
 											/>
 										) : null}
 										{showToolbar && form.model !== 'iab' ? (
-											<ConsentDialogTriggerToolbar
+											<ConsentBannerTriggerToolbar
 												ariaLabel="Playground privacy controls"
 												defaultPosition="bottom-right"
 												persistPosition={false}
@@ -1634,10 +1659,7 @@ export const PolicyPlayground = () => {
 												<IABConsentDialog />
 											</IABProvider>
 										) : (
-											<>
-												<ConsentBanner />
-												<ConsentDialog />
-											</>
+											<ConsentBanner />
 										)}
 									</InthProvider>
 								) : (

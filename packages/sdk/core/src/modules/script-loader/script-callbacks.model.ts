@@ -11,7 +11,6 @@
  * its own.
  */
 import type { ConsentSnapshot } from '../../consent-kernel.model';
-import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import type {
 	Script,
 	ScriptCallbackInfo,
@@ -23,7 +22,7 @@ import type {
  * Build the `ScriptCallbackInfo` payload exposed to user callbacks.
  * The loader supplies the element ID and optional current-consent reader.
  */
-// oxlint-disable-next-line complexity -- `CONTRACT_TWO_BUILD` branches, which the script-tag builds drop.
+// oxlint-disable-next-line complexity -- Handles both contract-2 gate info and legacy vendor info.
 export const buildCallbackInfo = function buildCallbackInfo(
 	tools: Pick<
 		ScriptLoaderTools,
@@ -77,10 +76,17 @@ export const buildCallbackInfo = function buildCallbackInfo(
 			info.source.crossorigin = crossorigin;
 		}
 	}
-	if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
+	if (snapshot.contract === 2) {
 		const gate = tools.contractTwo()?.script(script, snapshot);
 		info.gate = gate?.gate ?? null;
 		info.operation = gate?.operation ?? null;
+		// A vendor that is on the page although its own answer is no (it sets
+		// `alwaysLoad`) is told so, and its consent signal carries every
+		// optional category denied (`signalConsents`).
+		const refused = script.service ?? script.vendor;
+		if (gate?.refused && refused !== undefined) {
+			info.vendor = { granted: false, id: refused };
+		}
 	} else if (script.vendor && tools.vendorAxisActive(snapshot)) {
 		info.vendor = {
 			granted: !tools.deniedVendors(snapshot)?.has(script.vendor),

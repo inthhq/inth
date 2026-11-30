@@ -1,64 +1,32 @@
 /**
- * The Nuxt plugin's consent context before the consent engine has loaded.
+ * The Nuxt plugin's deferred consent shell before the policies session engine
+ * has loaded.
  *
- * A server render already put the banner, its first-paint styles and the
- * early-tap script in the HTML. For a visitor the engine can wait for (see
- * `deferred-boot.model.ts`), the browser's first-load chunk holds only this: refs filled
- * from the snapshot the server rendered with, over a stand-in kernel
- * (`stand-in.ts`), so the app hydrates and every composable reads the
- * server's state. The engine (`engine.ts`, which also brings the stock
- * banner) loads after the page's priority images, on the first input or
- * scroll, or when page code needs it.
- *
- * A tap on the banner before the engine loads it: the banner replays the
- * tap through its own handlers once it hydrates, so nothing commits before
- * the engine is ready.
- *
- * A dialog save made before the engine is recorded in the tap's own task
- * (`planInstantCommit`): the snapshot the page reads changes and the
- * allowed plain scripts start at once. One task later the commit chunk
- * (`commit.ts`) stores the record and queues the backend save; then the
- * engine loads, starts from the record and sends the save without
- * recording it again.
+ * A server render already put the banner and its first-paint styles in the
+ * HTML from `resolveFirstPaint()`. While waiting to load the engine chunk,
+ * this shell projects `NuxtFirstPaint` into a stand-in kernel and first-paint
+ * `SessionSurface` so the page hydrates identically with zero banner flash.
+ * Once the engine loads (after priority images, on first input/scroll, or on
+ * an early tap), it hands over seamlessly to the live session runtime.
  *
  * @packageDocumentation
  * @internal
  */
 
-import type {
-	ConsentSnapshot,
-	SaveResult,
-	SaveUISource,
-} from '@inth/sdk/engine';
+import type { ConsentSnapshot, KernelIABState } from '@inth/sdk/engine';
 import type { Script } from '@inth/sdk/modules/script-loader';
-import { importChunk } from '@inth/sdk/runtime/import-chunk';
+import type { ConsentRuntime } from '@inth/sdk/runtime';
+import { pendingBootSnapshot } from '@inth/sdk/runtime/deferred-boot';
 import {
-	EARLY_TAP_ROOT,
 	EARLY_TAP_STYLE_ID,
-	EARLY_TAPS_WINDOW_KEY,
 	earlyTapQueue,
 } from '@inth/sdk/runtime/page-globals';
-import type { ConsentRuntime } from '@inth/sdk/runtime/provider';
 import { createStandInKernel } from '@inth/sdk/runtime/stand-in-kernel';
-import { storageFor } from '@inth/sdk/runtime/storage-for';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
-import type {
-	CompleteCommitInput,
-	CompleteCommitResult,
-	DeferredCommitted,
-} from '@inth/sdk/surface-actions/early-commit';
-import {
-	generateUuidV7,
-	hasStoredClearEpoch,
-	pendingIsInert,
-	planInstantCommit,
-} from '@inth/sdk/surface-actions/instant-commit';
-import type { InstantCommit } from '@inth/sdk/surface-actions/instant-commit';
-import {
-	isRunnableNow,
-	startPlainScripts,
-} from '@inth/sdk/surface-actions/plain-scripts';
+import { isRunnableNow } from '@inth/sdk/surface-actions/plain-scripts';
+import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
+import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
 import { computed, ref, shallowRef } from 'vue';
 import type { Ref } from 'vue';
 
@@ -69,162 +37,107 @@ import {
 	toVueActiveUI,
 } from '../display-data.model';
 import type { VueConsentDisplayData } from '../display-data.model';
+import { supersedePendingIABSave } from '../save-session-iab';
+import {
+	applyFirstPaintToSnapshot,
+	createFirstPaintSurface,
+} from '../session-first-paint.model';
+import type { NuxtFirstPaint } from '../session-first-paint.model';
+import { sessionParts } from '../session-parts';
+import type { SessionSurface, VueConsentSession } from '../session-surface';
 import type {
 	ConsentBannerView,
 	RuntimeConsentConfig,
 	VueConsentKernelContext,
 } from '../vue-consent-kernel-context.model';
-import { withRegisteredScripts } from '../with-registered-scripts';
 import type { RegisteredScripts } from '../with-registered-scripts';
-import { removePlainScripts } from './remove-plain-scripts';
 import { scheduleDeferredEngine } from './schedule-deferred-engine';
 
-/** Builds the engine's context, from a commit made before it, if any. @internal */
-export type DeferredEngineFactory = (
-	committed: DeferredCommitted | undefined
-) => VueConsentKernelContext;
+/** Builds the engine's context once its chunk has loaded. @internal */
+export type DeferredEngineFactory = () =>
+	| Promise<VueConsentKernelContext>
+	| VueConsentKernelContext;
 
 /** @internal */
 export interface DeferredContextOptions {
-	/** The snapshot the server rendered the page from. */
-	snapshot: ConsentSnapshot;
+	/** The server first paint the page rendered from. */
+	firstPaint: NuxtFirstPaint;
 	config: () => RuntimeConsentConfig;
 	loadEngine: () => Promise<DeferredEngineFactory>;
-	/** Completes a commit; loads `commit.ts` by default. A test seam. */
-	completeCommit?: (
-		input: CompleteCommitInput
-	) => Promise<CompleteCommitResult | null>;
 	/** Decides when the engine loads. A test seam. */
 	schedule?: typeof scheduleDeferredEngine;
 }
 
-/** The hiding `<style>` once the context handles the tap. */
-const COMMITTED_STYLE_ID = 'inth-early-commit';
-
-/** Longest wait, after the engine attached, for the tapped banner to go. */
-const BANNER_LEAVE_MS = 10_000;
-
-const loadCompleteCommit = async (
-	input: CompleteCommitInput
-): Promise<CompleteCommitResult | null> => {
-	const completeCommit = await importChunk(
-		() => import('@inth/sdk/surface-actions/early-commit'),
-		(module) =>
-			typeof module.completeCommit === 'function'
-				? module.completeCommit
-				: undefined
-	);
-	return completeCommit(input);
-};
-
-/** One task later: the tap's own task does only what the page sees. */
-const nextTask = (): Promise<void> =>
-	new Promise((resolve) => {
-		setTimeout(resolve, 0);
-	});
-
 /**
- * Creates the deferred context. Provide it like the engine's context; call
- * `start()` once the app has mounted.
+ * Creates the deferred shell over `NuxtFirstPaint`. Provide it like the
+ * engine's context; call `start()` once the app has mounted.
  *
  * @internal
  */
-// oxlint-disable-next-line max-lines-per-function, max-statements -- One context, its tap routing and its engine handover.
+// oxlint-disable-next-line max-lines-per-function, max-statements -- Cohesive shell, first-paint projection, and engine handover.
 export const createDeferredContext = function createDeferredContext(
 	options: DeferredContextOptions
 ): VueConsentKernelContext {
 	let requestEngine: () => void = () => undefined;
-	/** Scripts components registered before the engine (`registerScripts`). */
 	const registered = new Map<symbol, readonly Script[]>();
-	const configWithScripts = (): RuntimeConsentConfig =>
-		withRegisteredScripts(options.config(), registered.values());
-	/** The scripts still wanted besides registration `token`'s. */
-	const othersScripts = (token: symbol): Script[] => [
-		...(options.config().scripts ?? []),
-		...[...registered]
-			.filter(([key]) => key !== token)
-			.flatMap(([, scripts]) => scripts),
-	];
-	const hooks: {
-		early?: (
-			name: string,
-			args: unknown[],
-			onEngine: () => Promise<unknown>
-		) => Promise<unknown> | undefined;
-	} = {};
-	const handle = createStandInKernel({
-		early: (name, args, onEngine) => hooks.early?.(name, args, onEngine),
-		requestEngine: () => requestEngine(),
-		snapshot: options.snapshot,
+
+	const baseBoot = pendingBootSnapshot({
+		consentCategories: options.config().consentCategories,
+		gpc: options.firstPaint.payload.gpc,
+		overrides: options.config().overrides,
 	});
+	const initialSnapshot = applyFirstPaintToSnapshot(
+		baseBoot,
+		options.firstPaint
+	);
+
+	const handle = createStandInKernel({
+		requestEngine: () => requestEngine(),
+		snapshot: initialSnapshot,
+	});
+
 	const snapshot = shallowRef(handle.kernel.getSnapshot());
 	handle.kernel.subscribe((next) => {
 		snapshot.value = next;
 	});
+
 	const engineRef = shallowRef<VueConsentKernelContext>();
 	let engine: VueConsentKernelContext | undefined;
 	let mounted = false;
 	let active = true;
 	let stopSchedule: (() => void) | undefined;
-	let committed: DeferredCommitted | undefined;
-	let commitSettled: Promise<void> = Promise.resolve();
-	let routing = false;
-	/** Storage read ahead of a tap, so the tap's task reads none. */
-	let ahead: { clearEpoch: boolean; subjectId: string } | undefined;
-	const readAhead = () => {
-		ahead ??= {
-			clearEpoch: hasStoredClearEpoch(storageFor(options.config())),
-			subjectId: generateUuidV7(),
-		};
-		return ahead;
-	};
 
-	/** Waits for every commit started so far, including during the wait. */
-	const commitsSettled = async (): Promise<void> => {
-		const settled = commitSettled;
-		await settled;
-		if (settled !== commitSettled) {
-			await commitsSettled();
-		}
-	};
-
-	/** The engine's handle for each set registered before it attached. */
 	const handovers = new Map<symbol, RegisteredScripts>();
 	const buildEngine = async (): Promise<
 		VueConsentKernelContext | undefined
 	> => {
 		const create = await options.loadEngine();
-		// A commit started while the chunk loaded: the engine starts from it.
-		await commitsSettled();
 		if (!active) {
 			return undefined;
 		}
-		const context = create(committed);
+		const context = await create();
+		if (!active) {
+			context.dispose();
+			return undefined;
+		}
 		engine = context;
-		// The scripts components registered on the stand-in move to the
-		// engine's loader; later registrations go there directly.
 		for (const [token, scripts] of registered) {
 			handovers.set(token, context.registerScripts(scripts));
 		}
 		if (mounted) {
 			context.start();
-		}
-		if (committed) {
-			// The commit queued its save; send it from the started runtime.
-			(context.kernel as { replaySaves?: () => void }).replaySaves?.();
+			await context.kernel.commands.init();
+			if (!active) {
+				context.dispose();
+				return undefined;
+			}
 		}
 		handle.attach(context.kernel);
 		engineRef.value = context;
 		return context;
 	};
 
-	/** The load in flight. A failed one clears, so the next request retries. */
 	let loading: Promise<VueConsentKernelContext | undefined> | undefined;
-	/**
-	 * Loads the engine once; never rejects. A failure leaves the page on the
-	 * stand-in until something asks for the engine again, and rejects the
-	 * commands waiting for it so their surface shows again.
-	 */
 	const loadEngine = (): Promise<VueConsentKernelContext | undefined> => {
 		if (engine) {
 			return Promise.resolve(engine);
@@ -239,8 +152,6 @@ export const createDeferredContext = function createDeferredContext(
 				}
 				engine = undefined;
 				loading = undefined;
-				// A banner the early-tap script hid for a tap the engine was to
-				// replay shows again, or it stays hidden for good.
 				if (typeof document !== 'undefined') {
 					document.getElementById(EARLY_TAP_STYLE_ID)?.remove();
 				}
@@ -256,195 +167,67 @@ export const createDeferredContext = function createDeferredContext(
 
 	const activeUI = computed<ConsentActiveUI>({
 		get: () => toVueActiveUI(snapshot.value.activeUI),
-		set: (value) => showConsentSurface(handle.kernel, toKernelActiveUI(value)),
+		set: (value) => {
+			supersedePendingIABSave(handle.kernel);
+			showConsentSurface(handle.kernel, toKernelActiveUI(value));
+		},
 	});
+	const iabState = computed<Readonly<KernelIABState> | null>(
+		() => engineRef.value?.iabState.value ?? null
+	);
 	const init = computed<VueConsentDisplayData | undefined>((previous) =>
-		reuseDisplayData(snapshotToDisplayData(snapshot.value), previous)
+		reuseDisplayData(
+			snapshotToDisplayData(snapshot.value, iabState.value),
+			previous
+		)
 	);
 	const storedConsent = computed(() => snapshot.value.explicitChoice);
+	const promptPending = shallowRef(false);
 
-	// -- The tapped banner's markup -----------------------------------------
-	let claimed = false;
-	/**
-	 * Keeps the banner hidden by the context rather than by the early-tap
-	 * script, whose replay would show it again, until the state asks for
-	 * the banner, its markup is gone, or a while after the engine attached.
-	 */
-	const keepHidden = (): void => {
-		const style = document.getElementById(EARLY_TAP_STYLE_ID);
-		if (claimed || !style) {
-			return;
-		}
-		claimed = true;
-		style.id = COMMITTED_STYLE_ID;
-		const roots = [...document.querySelectorAll(EARLY_TAP_ROOT)];
-		let deadline = Number.POSITIVE_INFINITY;
-		// oxlint-disable-next-line promise/prefer-await-to-then -- Starts the clock once the engine is in.
-		void handle.ready.then(() => {
-			deadline = Date.now() + BANNER_LEAVE_MS;
-		});
-		const check = (): void => {
-			if (
-				handle.kernel.getSnapshot().activeUI === 'banner' ||
-				roots.every((root) => !root.isConnected) ||
-				Date.now() > deadline
-			) {
-				document.getElementById(COMMITTED_STYLE_ID)?.remove();
-				claimed = false;
-				return;
-			}
-			requestAnimationFrame(check);
-		};
-		requestAnimationFrame(check);
+	const host: SurfaceHost = {
+		closeSettings: () => {
+			activeUI.value = null;
+		},
+		openSettings: () => {
+			activeUI.value = 'dialog';
+		},
 	};
-	/**
-	 * Takes the early-tap script's taps, so the engine's banner replays
-	 * none. A recorded choice also stops the script.
-	 */
-	const claimTaps = (stop: boolean): void => {
-		const queue = earlyTapQueue();
-		queue?.taps?.splice(0);
-		if (stop) {
-			queue?.stop?.();
-			(window as unknown as Record<string, unknown>)[EARLY_TAPS_WINDOW_KEY] =
-				{};
-		}
-		keepHidden();
+	warnIgnoredPresentation(options.config().presentation?.prompt);
+	const {
+		controller: inertController,
+		session: inertSession,
+		state: projected,
+	} = createFirstPaintSurface(options.firstPaint, initialSnapshot);
+	const firstPaintSurface: SessionSurface = {
+		...projected,
+		controller: inertController,
+		host,
+		openSettings: host.openSettings,
+		parts: sessionParts,
+		session: inertSession,
 	};
 
-	// -- Recording a choice -------------------------------------------------
-	/**
-	 * Commits a save on the stand-in in this task when it is the short case
-	 * `planInstantCommit` covers: the allowed plain `scripts` start, then
-	 * the stand-in's listeners (the refs, page script loaders) hear it.
-	 */
-	const commitInstantly = (
-		choice: unknown,
-		actionAt: number
-	): InstantCommit | null => {
-		const read = readAhead();
-		if (handle.attached() || !pendingIsInert(handle) || read.clearEpoch) {
-			return null;
+	const sessionSurface = computed<SessionSurface | null>(() => {
+		if (engineRef.value) {
+			return engineRef.value.sessionSurface.value;
 		}
-		const plan = planInstantCommit({
-			actionAt,
-			choice,
-			snapshot: handle.kernel.getSnapshot(),
-			subjectId: read.subjectId,
-		});
-		if (!plan) {
-			return null;
-		}
-		const config = configWithScripts();
-		startPlainScripts(config.scripts ?? [], plan.snapshot, config.nonce);
-		return handle.commit(plan.snapshot, []) ? plan : null;
-	};
+		return snapshot.value.activeUI === 'banner'
+			? firstPaintSurface
+			: { ...firstPaintSurface, banner: null };
+	});
+	const session = computed<VueConsentSession | null>(
+		() => engineRef.value?.session.value ?? null
+	);
 
-	/**
-	 * Records a choice without the engine, then loads the engine. Resolves
-	 * `null` when the commit path declined it.
-	 */
-	const commitChoice = (
-		choice: CompleteCommitInput['choice'],
-		actionAt: number,
-		uiSource: SaveUISource | undefined
-	): Promise<SaveResult | null> => {
-		routing = true;
-		const instant = commitInstantly(choice, actionAt);
-		if (instant) {
-			claimTaps(true);
-		}
-		const attempt = (async () => {
-			await nextTask();
-			try {
-				return await (options.completeCommit ?? loadCompleteCommit)({
-					actionAt,
-					choice,
-					config: configWithScripts(),
-					handle,
-					instant,
-					uiSource,
-				});
-			} catch {
-				return null;
-			}
-		})();
-		commitSettled = (async () => {
-			const result = await attempt;
-			if (result) {
-				({ committed } = result);
-				claimTaps(true);
-			}
-			routing = false;
-		})();
-		// oxlint-disable-next-line promise/prefer-await-to-then -- Never rejects.
-		void commitSettled.then(() => requestEngine());
-		// oxlint-disable-next-line promise/prefer-await-to-then -- The save's own result.
-		return attempt.then((result) => result?.result ?? null);
-	};
-
-	// A save called on the stand-in before the engine, such as the stock
-	// dialog's, goes through the commit path when it is a category choice.
-	hooks.early = (name, args, onEngine) => {
-		if (name !== 'save' || routing || handle.attached()) {
-			return undefined;
-		}
-		const [input, context] = args as [
-			unknown,
-			(
-				| {
-						actionAt?: number;
-						categories?: readonly string[];
-						iabAuthority?: unknown;
-						uiSource?: SaveUISource;
-						vendors?: unknown;
-				  }
-				| undefined
-			),
-		];
-		const current = handle.kernel.getSnapshot();
-		const scope =
-			current.evaluationPolicy?.choiceScope ?? current.policyRule.scope;
-		const bulk = input === 'all' || input === 'none';
-		const selection =
-			typeof input === 'object' && input !== null && !('vendors' in input);
-		if (
-			!(bulk || selection) ||
-			context?.vendors !== undefined ||
-			context?.iabAuthority !== undefined ||
-			(bulk &&
-				!scope.every(
-					(category) => context?.categories?.includes(category) ?? true
-				))
-		) {
-			return undefined;
-		}
-		// oxlint-disable-next-line promise/prefer-await-to-then -- The command's own promise.
-		return commitChoice(
-			input as CompleteCommitInput['choice'],
-			context?.actionAt ?? Date.now(),
-			context?.uiSource
-		).then((result) => result ?? onEngine());
-	};
-
-	/**
-	 * A tap the early-tap script recorded on the server-rendered banner
-	 * loads the engine. The banner replays it through its own handlers once
-	 * it hydrates, so it commits through the banner's own plan and
-	 * Customize opens the options in place.
-	 */
 	const routeTap = (): void => {
-		if ((earlyTapQueue()?.taps ?? []).length === 0 || routing) {
+		if ((earlyTapQueue()?.taps ?? []).length === 0) {
 			return;
 		}
 		requestEngine();
 	};
 
-	// -- The banner's hydration view ------------------------------------------
-	// The stock banner hydrates once the engine is in, against the HTML the
-	// server rendered: it reads the server's snapshot until it has hydrated,
-	// then the live one. A choice made before then otherwise makes its
-	// first render differ from the HTML.
+	// The stock banner hydrates against the server's first paint, then reads
+	// the live session surface once hydrated.
 	const released = ref(false);
 	let hydrated = false;
 	let holds = 0;
@@ -454,7 +237,7 @@ export const createDeferredContext = function createDeferredContext(
 		}
 	};
 	const viewSnapshot = computed(() =>
-		released.value ? snapshot.value : options.snapshot
+		released.value ? snapshot.value : initialSnapshot
 	);
 	const viewActiveUI = computed<ConsentActiveUI>({
 		get: () => toVueActiveUI(viewSnapshot.value.activeUI),
@@ -466,6 +249,9 @@ export const createDeferredContext = function createDeferredContext(
 		reuseDisplayData(snapshotToDisplayData(viewSnapshot.value), previous)
 	);
 	const viewStoredConsent = computed(() => viewSnapshot.value.explicitChoice);
+	const viewSessionSurface = computed<SessionSurface | null>(() =>
+		released.value ? sessionSurface.value : firstPaintSurface
+	);
 
 	const context: VueConsentKernelContext = {
 		activeUI,
@@ -480,6 +266,7 @@ export const createDeferredContext = function createDeferredContext(
 		dispose() {
 			active = false;
 			stopSchedule?.();
+			inertController.dispose();
 			handle.dispose();
 			engine?.dispose();
 		},
@@ -492,12 +279,14 @@ export const createDeferredContext = function createDeferredContext(
 				engineRef.value.iab = value;
 			}
 		},
+		iabState,
 		iabUnavailable: computed(
 			() => engineRef.value?.iabUnavailable.value ?? false
 		),
 		init,
 		kernel: handle.kernel,
 		ownsKernel: true,
+		promptPending,
 		// oxlint-disable-next-line promise/prefer-await-to-then -- Settles once attached.
 		ready: handle.ready.then(() => undefined),
 		registerScripts(scripts) {
@@ -506,33 +295,28 @@ export const createDeferredContext = function createDeferredContext(
 			}
 			const token = Symbol('registered scripts');
 			registered.set(token, scripts);
-			// A script that may run now would otherwise wait for the engine's
-			// trigger: ask for the engine, as a configured script does.
 			const wake = (): void => {
 				const current = handle.kernel.getSnapshot();
 				const own = registered.get(token) ?? [];
-				if (own.some((script) => isRunnableNow(script, current))) {
+				if (
+					own.some(
+						(script) =>
+							script.alwaysLoad === true || isRunnableNow(script, current)
+					)
+				) {
 					requestEngine();
 				}
 			};
 			wake();
 			return {
 				dispose: () => {
-					const own = registered.get(token) ?? [];
 					registered.delete(token);
 					const handed = handovers.get(token);
 					handovers.delete(token);
-					if (handed) {
-						handed.dispose();
-						return;
-					}
-					// A commit before the engine may have inserted these; no
-					// loader has adopted them yet, so nothing else removes them.
-					removePlainScripts(own, othersScripts(token));
+					handed?.dispose();
 				},
 				update: (next) => {
-					const previous = registered.get(token);
-					if (!previous) {
+					if (!registered.has(token)) {
 						return;
 					}
 					registered.set(token, next);
@@ -541,15 +325,6 @@ export const createDeferredContext = function createDeferredContext(
 						handed.update(next);
 						return;
 					}
-					// A commit may have started entries the new set drops; no
-					// loader has them yet, so remove them here. The new set is a
-					// survivor too: an entry that wants the same file under a new
-					// id keeps the element, which the loader adopts.
-					const kept = new Set(next.map((script) => script.id));
-					removePlainScripts(
-						previous.filter((script) => !kept.has(script.id)),
-						[...next, ...othersScripts(token)]
-					);
 					wake();
 				},
 			};
@@ -557,6 +332,8 @@ export const createDeferredContext = function createDeferredContext(
 		get runtime(): ConsentRuntime | undefined {
 			return engineRef.value?.runtime;
 		},
+		session,
+		sessionSurface,
 		setLanguage(language) {
 			if (engine) {
 				engine.setLanguage(language);
@@ -579,7 +356,6 @@ export const createDeferredContext = function createDeferredContext(
 				return;
 			}
 			mounted = true;
-			readAhead();
 			stopSchedule = (options.schedule ?? scheduleDeferredEngine)(
 				() => requestEngine(),
 				routeTap
@@ -588,13 +364,13 @@ export const createDeferredContext = function createDeferredContext(
 		},
 		storedConsent,
 		update(next) {
-			// Before the engine, it reads the config when it is created.
 			engine?.update(next);
 		},
 	};
 	const viewContext = Object.create(context, {
 		activeUI: { value: viewActiveUI },
 		init: { value: viewInit },
+		sessionSurface: { value: viewSessionSurface },
 		snapshot: { value: viewSnapshot },
 		storedConsent: { value: viewStoredConsent },
 	}) as VueConsentKernelContext;
@@ -621,6 +397,7 @@ export const createDeferredContext = function createDeferredContext(
 		},
 		init: viewInit,
 		ready: handle.ready,
+		sessionSurface: viewSessionSurface,
 		snapshot: viewSnapshot as Readonly<Ref<ConsentSnapshot>>,
 		storedConsent: viewStoredConsent,
 	};

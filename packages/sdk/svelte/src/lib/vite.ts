@@ -1,11 +1,10 @@
 /**
  * `@inth/svelte/vite` — build-time help for Svelte and SvelteKit apps.
  *
- * {@link consentManifest} serves the consent manifest the build downloads.
- * In a SvelteKit build it also lets `inthHandle` preload the on-demand
- * chunk that holds the script loader and the network blocker, on the pages
- * that configure `scripts` or blocker rules, so it arrives with the app's
- * code instead of one round trip after it.
+ * {@link consentManifest} fetches and serves the deployment's schema-3 consent
+ * manifest (`V3Manifest`) as `@inth/sdk/generated` / `@inth/svelte/generated`.
+ * In a SvelteKit build it also lets `inthHandle` preload the on-demand chunks
+ * and keeps `@inth/sdk` bundled in dev SSR.
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -14,26 +13,304 @@ import {
 	CORE_CHUNK_MODULES,
 	CORE_FIRST_LOAD_MODULES,
 	coreModulePattern,
-	createConsentManifestPlugin,
+	readBuildEnv,
+	readBuildEnvEntry,
 } from '@inth/sdk/build';
 import type {
-	ConsentManifestPlugin,
-	ConsentManifestPluginOptions,
+	BuildEnvSource,
+	ManifestBuildErrorMode,
+	ManifestBuildLogger,
 } from '@inth/sdk/build';
+import { parseV3Manifest, V3_ROUTES } from '@inth/sdk/schema/v3';
+import type { V3Manifest } from '@inth/sdk/schema/v3';
 
 // With its extension: Node loads this file straight from `dist`, unbundled.
 import { MODULE_PRELOAD_PLACEHOLDERS } from './kit/module-preload.model.js';
 import type { PreloadChunkName } from './kit/module-preload.model.js';
 
+export type { ManifestBuildErrorMode } from '@inth/sdk/build';
 export type {
-	ConsentManifest,
-	ConsentManifestPluginOptions,
-	ManifestBuildErrorMode,
-	ManifestBuildOptions,
-} from '@inth/sdk/build';
+	V3Manifest,
+	V3Manifest as ConsentManifest,
+} from '@inth/sdk/schema/v3';
 
-/** The plugin `sveltekit()` adds first, which marks a SvelteKit app. */
+/** Options for {@link consentManifest}. */
+export interface ConsentManifestPluginOptions {
+	/**
+	 * Absolute backend base URL. Appends `/v1/consent/manifest`. Defaults to
+	 * `PUBLIC_INTH_PROJECT_URL`, then `VITE_INTH_PROJECT_URL`.
+	 */
+	projectUrl?: string;
+	/**
+	 * What happens when the build-time manifest fetch fails: `'runtime'`
+	 * (default) warns and fetches at runtime; `'fail'` stops the build.
+	 * Overridden by `INTH_ON_BUILD_ERROR`.
+	 */
+	onBuildError?: ManifestBuildErrorMode;
+	/**
+	 * `'runtime'` skips downloading a snapshot at build time so the app reads
+	 * the manifest at runtime.
+	 *
+	 * @default 'build'
+	 */
+	source?: 'build' | 'runtime';
+	/** Fetch implementation for the manifest request. @internal */
+	fetch?: typeof globalThis.fetch;
+}
+
 const SVELTEKIT_PLUGIN = 'vite-plugin-sveltekit-setup';
+const ENV_NAMES = ['PUBLIC_INTH_PROJECT_URL', 'VITE_INTH_PROJECT_URL'] as const;
+const VIRTUAL_GENERATED_ID = '\0@inth/sdk/generated';
+const GENERATED_IDS = ['@inth/sdk/generated', '@inth/svelte/generated'];
+const MANIFEST_TIMEOUT_MS = 10_000;
+const PLACEHOLDERS = {
+	projectUrl: '__inth_build_backend_url__',
+	snapshot: '__inth_build_snapshot__',
+} as const;
+
+const placeholderExpression = (token: string): string =>
+	`/* @__PURE__ */ Object(${JSON.stringify(token)})`;
+
+const placeholderPattern = (token: string): RegExp =>
+	new RegExp(
+		`(?:/\\*\\s*[#@]__PURE__\\s*\\*/\\s*)?Object\\(\\s*(["'\`])${token}\\1\\s*\\)`,
+		'gu'
+	);
+
+/** The slice of Vite's resolved config the schema-3 manifest plugin reads. */
+export interface ManifestPluginConfig {
+	command?: 'build' | 'serve';
+	env?: Record<string, unknown>;
+	envDir?: string | false;
+	logger?: ManifestBuildLogger;
+	mode?: string;
+	plugins?: readonly { name: string }[];
+	root: string;
+}
+
+/** The slice of a Vite plugin context `load` reads. */
+export interface ManifestPluginContext {
+	environment?: { config?: { consumer?: 'client' | 'server' } };
+}
+
+/** The schema-3 Vite manifest plugin returned first by {@link consentManifest}. */
+export interface ConsentManifestPlugin {
+	apply: (config: unknown, environment: { isPreview?: boolean }) => boolean;
+	buildStart: () => void;
+	config: () => {
+		optimizeDeps: { exclude: string[] };
+		ssr: { noExternal: string[] };
+	};
+	configResolved: (config: ManifestPluginConfig) => void;
+	enforce: 'pre';
+	load: (
+		this: ManifestPluginContext | undefined,
+		id: string,
+		options?: { ssr?: boolean }
+	) => Promise<string | undefined>;
+	name: string;
+	renderChunk: (code: string) => Promise<{ code: string; map: null } | null>;
+	resolveId: (id: string) => string | undefined;
+}
+
+const isAbsoluteHttpUrl = (value: string): boolean => {
+	try {
+		const url = new URL(value);
+		return url.protocol === 'http:' || url.protocol === 'https:';
+	} catch {
+		return false;
+	}
+};
+
+const resolveErrorMode = (
+	onBuildError: unknown,
+	source: BuildEnvSource
+): ManifestBuildErrorMode => {
+	const fromEnv = readBuildEnvEntry(['INTH_ON_BUILD_ERROR'], source);
+	const raw = fromEnv ? fromEnv.value : onBuildError;
+	if (raw === undefined) {
+		return 'runtime';
+	}
+	if (raw === 'runtime' || raw === 'fail') {
+		return raw;
+	}
+	throw new Error(
+		`@inth/svelte/vite: onBuildError must be 'runtime' or 'fail', received ${JSON.stringify(raw)}.`
+	);
+};
+
+const createV3ManifestPlugin = function createV3ManifestPlugin(
+	options: ConsentManifestPluginOptions
+): ConsentManifestPlugin {
+	const runtimeOnly = options.source === 'runtime';
+	let resolved: ManifestPluginConfig | undefined;
+	let projectUrl: string | undefined;
+	let serverRendered = false;
+	let generation: Promise<V3Manifest | undefined> | undefined;
+	let missingUrlReported = false;
+
+	const envSource = (): BuildEnvSource => ({
+		env: resolved?.env,
+		mode: resolved?.mode,
+		root:
+			typeof resolved?.envDir === 'string' ? resolved.envDir : resolved?.root,
+	});
+	const logger = (): ManifestBuildLogger => resolved?.logger ?? console;
+	const command = (): 'build' | 'dev' =>
+		resolved?.command === 'serve' ? 'dev' : 'build';
+
+	const fetchManifest = async (): Promise<V3Manifest | undefined> => {
+		const errorMode = resolveErrorMode(options.onBuildError, envSource());
+		if (!projectUrl) {
+			const msg = `@inth/svelte/vite: no projectUrl is set, so ${command() === 'build' ? 'the build' : 'dev'} cannot fetch the schema-3 consent manifest. Pass projectUrl or set ${ENV_NAMES.join(' or ')}.`;
+			if (errorMode === 'fail') {
+				throw new Error(msg);
+			}
+			logger().warn(msg);
+			return undefined;
+		}
+		if (!isAbsoluteHttpUrl(projectUrl)) {
+			const msg = `@inth/svelte/vite: ${JSON.stringify(projectUrl)} is not an absolute http(s) URL; the manifest will be fetched at runtime.`;
+			if (errorMode === 'fail') {
+				throw new Error(msg);
+			}
+			logger().info(msg);
+			return undefined;
+		}
+		const url = `${projectUrl.replace(/\/+$/u, '')}${V3_ROUTES.manifest}`;
+		const fetchImpl = options.fetch ?? globalThis.fetch;
+		try {
+			const response = await fetchImpl(url, {
+				headers: { accept: 'application/json' },
+				method: 'GET',
+				signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS),
+			});
+			if (!response.ok) {
+				throw new Error(`HTTP ${response.status}`);
+			}
+			const parsed = parseV3Manifest(await response.json());
+			return parsed;
+		} catch (error) {
+			generation = undefined;
+			const reason = error instanceof Error ? error.message : String(error);
+			const msg = `@inth/svelte/vite: could not fetch schema-3 consent manifest from ${url} (${reason}).`;
+			if (errorMode === 'fail') {
+				throw new Error(msg, { cause: error });
+			}
+			logger().warn(
+				`${msg} The app will fetch the manifest or /v1/consent/init at runtime.`
+			);
+			return undefined;
+		}
+	};
+
+	const loadSnapshot = (): Promise<V3Manifest | undefined> => {
+		generation ??= fetchManifest();
+		return generation;
+	};
+
+	return {
+		apply: (_config, environment) => !environment.isPreview,
+		buildStart: () => {
+			generation = undefined;
+		},
+		config: () => ({
+			optimizeDeps: { exclude: [...GENERATED_IDS] },
+			ssr: { noExternal: ['@inth/sdk', '@inth/svelte'] },
+		}),
+		configResolved(config) {
+			resolved = config;
+			resolveErrorMode(options.onBuildError, envSource());
+			if (
+				options.source !== undefined &&
+				options.source !== 'build' &&
+				!runtimeOnly
+			) {
+				throw new Error(
+					`@inth/svelte/vite: source must be 'build' or 'runtime', received ${JSON.stringify(options.source)}.`
+				);
+			}
+			serverRendered =
+				config.plugins?.some((plugin) => plugin.name === SVELTEKIT_PLUGIN) ??
+				false;
+			projectUrl = options.projectUrl ?? readBuildEnv(ENV_NAMES, envSource());
+			if (projectUrl && config.env && !config.env.VITE_INTH_PROJECT_URL) {
+				config.env.VITE_INTH_PROJECT_URL = projectUrl;
+			}
+		},
+		enforce: 'pre',
+		async load(id, loadOptions) {
+			if (id !== VIRTUAL_GENERATED_ID) {
+				return undefined;
+			}
+			if (!resolved) {
+				throw new Error(
+					'@inth/svelte/vite: Vite loaded @inth/sdk/generated before configResolved.'
+				);
+			}
+			const consumer =
+				this?.environment?.config?.consumer ??
+				(loadOptions?.ssr ? 'server' : 'client');
+			const clientStub = serverRendered && consumer === 'client';
+			if (command() === 'dev') {
+				const snap =
+					clientStub || runtimeOnly ? undefined : await loadSnapshot();
+				return [
+					'// Written by @inth/svelte/vite.',
+					`export const projectUrl = ${JSON.stringify(projectUrl) ?? 'undefined'};`,
+					`export const snapshot = ${snap ? JSON.stringify(snap) : 'undefined'};`,
+					'',
+				].join('\n');
+			}
+			const snapshotLine =
+				clientStub || runtimeOnly
+					? 'export const snapshot = undefined;'
+					: `export const snapshot = ${placeholderExpression(PLACEHOLDERS.snapshot)};`;
+			return [
+				'// Written by @inth/svelte/vite.',
+				`export const projectUrl = ${
+					projectUrl === undefined
+						? placeholderExpression(PLACEHOLDERS.projectUrl)
+						: JSON.stringify(projectUrl)
+				};`,
+				snapshotLine,
+				'',
+			].join('\n');
+		},
+		name: 'inth:consent-manifest',
+		async renderChunk(code) {
+			const readsSnapshot = code.includes(PLACEHOLDERS.snapshot);
+			const readsProjectUrl = code.includes(PLACEHOLDERS.projectUrl);
+			if (!(readsSnapshot || readsProjectUrl)) {
+				return null;
+			}
+			let rendered = code;
+			if (readsSnapshot) {
+				const snap = await loadSnapshot();
+				rendered = rendered.replace(
+					placeholderPattern(PLACEHOLDERS.snapshot),
+					snap ? `(${JSON.stringify(snap)})` : 'void 0'
+				);
+			}
+			if (readsProjectUrl) {
+				if (!(readsSnapshot || missingUrlReported)) {
+					missingUrlReported = true;
+					logger().warn(
+						`@inth/svelte/vite: no projectUrl is set. Pass projectUrl or set ${ENV_NAMES.join(' or ')}.`
+					);
+				}
+				rendered = rendered.replace(
+					placeholderPattern(PLACEHOLDERS.projectUrl),
+					'void 0'
+				);
+			}
+			return { code: rendered, map: null };
+		},
+		resolveId(id) {
+			return GENERATED_IDS.includes(id) ? VIRTUAL_GENERATED_ID : undefined;
+		},
+	};
+};
 
 /** The slice of Vite's resolved config {@link ServerGeneratedPlugin} edits. */
 interface ExternalConfigLike {
@@ -41,22 +318,13 @@ interface ExternalConfigLike {
 	ssr?: { external?: unknown };
 }
 
-/** The plugin that keeps `@inth/sdk/engine` bundled in dev SSR. */
+/** The plugin that keeps `@inth/sdk` bundled in dev SSR. */
 export interface ServerGeneratedPlugin {
 	configResolved: (config: ExternalConfigLike) => void;
 	name: string;
 }
 
-/**
- * `vite-plugin-svelte` marks a Svelte library's plain dependencies as SSR
- * externals, so in `vite dev` Node loads `@inth/sdk` itself. Its
- * `@inth/sdk/generated` is then the empty stand-in, and `loadConsent`
- * sees no snapshot or backend URL. Dropping `@inth/sdk` from the externals
- * lets Vite resolve that import to the build's virtual module, as it does
- * in `vite build`.
- *
- * @internal
- */
+/** @internal */
 export const createServerGeneratedPlugin =
 	function createServerGeneratedPlugin(): ServerGeneratedPlugin {
 		const keepCore = (external: unknown): void => {
@@ -92,7 +360,6 @@ const CHUNK_MODULES: Readonly<Record<PreloadChunkName, RegExp>> = {
 
 const CHUNK_NAMES = Object.keys(CHUNK_MODULES) as PreloadChunkName[];
 
-/** The slice of a Rollup/Rolldown output chunk this plugin reads. */
 interface OutputChunkLike {
 	fileName: string;
 	isEntry: boolean;
@@ -101,24 +368,17 @@ interface OutputChunkLike {
 	type: 'chunk';
 }
 
-/** The slice of SvelteKit's validated `kit` config this plugin reads. */
 interface KitConfigLike {
 	outDir?: string;
 	paths?: { assets?: string; base?: string };
 }
 
-/** The slice of Vite's resolved config this plugin reads. */
 interface ResolvedConfigLike {
 	build: { ssr?: unknown };
 	plugins: readonly { api?: unknown; name: string }[];
 	root: string;
 }
 
-/**
- * The module-preload plugin {@link consentManifest} includes, typed
- * structurally so it fits the `plugins` array of every Vite version
- * SvelteKit supports.
- */
 export interface ModulePreloadPlugin {
 	apply: 'build';
 	configResolved: (config: ResolvedConfigLike) => void;
@@ -130,14 +390,7 @@ export interface ModulePreloadPlugin {
 	) => Promise<void>;
 }
 
-/**
- * Each on-demand chunk's URL in a client build, or `''` for one the build
- * put in an entry chunk (the page loads it anyway) or left out.
- *
- * @param base - Where the client output is served from (`paths.assets`,
- * else `paths.base`).
- * @internal
- */
+/** @internal */
 export const resolveChunkHrefs = function resolveChunkHrefs(
 	bundle: Record<string, { type: string }>,
 	base: string
@@ -161,7 +414,6 @@ export const resolveChunkHrefs = function resolveChunkHrefs(
 	return hrefs;
 };
 
-/** Every `.js`/`.mjs` file under a directory. */
 const listScripts = async function listScripts(
 	directory: string
 ): Promise<string[]> {
@@ -176,14 +428,7 @@ const listScripts = async function listScripts(
 		.map((entry) => path.join(directory, entry));
 };
 
-/**
- * Write each chunk URL over its placeholder in every server file that has
- * one.
- *
- * @param serverDirectory - SvelteKit's server output.
- * @param hrefs - The URL per chunk name; `''` drops the link.
- * @internal
- */
+/** @internal */
 export const writeChunkHrefs = async function writeChunkHrefs(
 	serverDirectory: string,
 	hrefs: Readonly<Record<PreloadChunkName, string>>
@@ -206,28 +451,10 @@ export const writeChunkHrefs = async function writeChunkHrefs(
 	return changed.filter((file): file is string => file !== null);
 };
 
-/**
- * Vite plugin that tells `inthHandle` where the client build put the
- * chunk that holds the script loader and the network blocker.
- *
- * SvelteKit builds the server first, so the server cannot know client
- * chunk names. After the client build writes its chunks, this plugin
- * writes their URLs into the server output, before SvelteKit prerenders
- * and before an adapter copies it. `inthHandle` then adds a
- * `<link rel="modulepreload">` for that chunk to every page whose provider
- * has non-empty `scripts` or blocker rules. Pages without either get no
- * link and never fetch the chunk.
- *
- * Only builds are affected. Outside SvelteKit (a Vite single-page app)
- * the plugin does nothing: there is no server render to put a link in.
- * {@link consentManifest} includes it.
- *
- * @internal
- */
+/** @internal */
 export const createModulePreloadPlugin =
 	function createModulePreloadPlugin(): ModulePreloadPlugin {
 		let kit: KitConfigLike | undefined;
-		// Empty resolves against the working directory, as Vite does.
 		let root = '';
 		let ssr = false;
 		return {
@@ -238,8 +465,6 @@ export const createModulePreloadPlugin =
 				const setup = config.plugins.find(
 					(plugin) => plugin.name === SVELTEKIT_PLUGIN
 				);
-				// SvelteKit 2 nests its options under `kit` (svelte.config.js);
-				// SvelteKit 3 takes them flat, from `sveltekit({ ... })`.
 				const options = (
 					setup?.api as
 						| { options?: KitConfigLike & { kit?: KitConfigLike } }
@@ -249,8 +474,6 @@ export const createModulePreloadPlugin =
 			},
 			name: 'inth:module-preload',
 			async writeBundle(_options, bundle) {
-				// SvelteKit 3 builds every environment with one plugin instance;
-				// SvelteKit 2 starts a separate client build.
 				const client = this.environment
 					? this.environment.name === 'client'
 					: !ssr;
@@ -266,31 +489,11 @@ export const createModulePreloadPlugin =
 		};
 	};
 
-/**
- * The small `@inth/sdk/engine` and `@inth/sdk/ui` modules that the SvelteKit
- * `InthProvider`'s first-load code shares with the consent engine: the consent,
- * vendor, experiment and policy helpers the surfaces read, and what records a
- * tap before the engine.
- *
- * Only modules the first load imports belong here: the group puts every
- * module it matches in the first-load chunk. The surfaces read vendors and
- * experiments through `vendor-listing`, `vendor-allowed`, `vendor-denial`
- * and `experiment-presentation`, so `vendors`, `experiment`, `modules/has`
- * and the record evaluator stay with the engine.
- *
- * The English copy joins them: the surfaces resolve their text against
- * it, and the engine starts from it.
- *
- * Vite's preload helper joins them: the first load's dynamic imports use
- * it, and it rode in this chunk before through `experiment`. On its own
- * it costs the page one more request.
- */
 const FIRST_LOAD_SHARED = new RegExp(
 	`^\\0vite[\\\\/]preload-helper\\.js$|[\\\\/]node_modules[\\\\/]@inth[\\\\/]sdk[\\\\/]lib[\\\\/](?:${coreModulePattern(CORE_FIRST_LOAD_MODULES)}|(?:translations[\\\\/]dist[\\\\/]translations[\\\\/]en|ui[\\\\/]dist[\\\\/]utils[\\\\/]text-direction)\\.js$)`,
 	'u'
 );
 
-/** The slice of Rolldown's output options {@link FirstLoadChunkPlugin} edits. */
 interface OutputOptionsLike {
 	advancedChunks?: unknown;
 	codeSplitting?: boolean | { groups?: unknown[] };
@@ -298,26 +501,16 @@ interface OutputOptionsLike {
 	manualChunks?: unknown;
 }
 
-/**
- * What the plugin returns: the app's options with the group added.
- * `inlineDynamicImports` is there so the type fits Rollup's
- * `OutputOptions`, whose keys are all optional.
- */
 interface ChunkedOutputOptions {
 	codeSplitting: { groups: unknown[] };
 	inlineDynamicImports?: boolean;
 }
 
-/**
- * The plugin context the hook reads. `watchMode`, which Rollup's and
- * Rolldown's `meta` both have, lets Rollup's context fit the type.
- */
 interface OutputHookContext {
 	environment?: { name: string };
 	meta: { rolldownVersion?: string; watchMode: boolean };
 }
 
-/** The plugin that puts Inth's shared first-load modules in one chunk. */
 export interface FirstLoadChunkPlugin {
 	apply: 'build';
 	name: string;
@@ -327,27 +520,7 @@ export interface FirstLoadChunkPlugin {
 	) => ChunkedOutputOptions | undefined;
 }
 
-/**
- * Puts the small Inth modules that the SvelteKit `InthProvider`'s first-load
- * code shares with the consent engine into one chunk, in the browser build of a
- * Vite that bundles with Rolldown (Vite 8).
- *
- * Rolldown gives each set of modules that the same chunks import a chunk of its
- * own. The engine, the commit path and the dialog each share a different few of
- * those modules with the page, so without this the page fetches about a dozen
- * Inth files of a few hundred bytes, each with its own request and headers.
- * Every module in the group already loads with a page that renders the
- * SvelteKit `InthProvider`, so the page loads no more code, and the on-demand
- * chunks import from the merged one. Rollup (Vite 7 and earlier) places a
- * module its importer has loaded already, so the plugin leaves it alone. It
- * does nothing when the app sets `manualChunks` or
- * `advancedChunks`, or turns code splitting off; groups the app sets in
- * `codeSplitting` come first.
- *
- * {@link consentManifest} includes it.
- *
- * @internal
- */
+/** @internal */
 export const createFirstLoadChunkPlugin =
 	function createFirstLoadChunkPlugin(): FirstLoadChunkPlugin {
 		return {
@@ -385,49 +558,9 @@ export const createFirstLoadChunkPlugin =
 	};
 
 /**
- * Serves the deployment's consent manifest and backend URL as the virtual
- * module `@inth/sdk/generated`. Import `snapshot` from it; no file is
- * written into the app. `vite build` fetches the manifest only when the
- * bundle reads `snapshot`: a Svelte app that uses
- * `hosted()` or `local()` never depends on the backend at build time.
- *
- * In a SvelteKit app (the `sveltekit()` plugin is present), the snapshot
- * stays on the server: in the client environment, `snapshot` is
- * `undefined`. A Svelte single-page app receives it in the browser.
- * `projectUrl` is public and reaches both.
- *
- * `projectUrl` defaults to `PUBLIC_INTH_PROJECT_URL` (SvelteKit), then
- * `VITE_INTH_PROJECT_URL`, including `.env` files. When
- * `VITE_INTH_PROJECT_URL` is unset, the plugin sets
- * `import.meta.env.VITE_INTH_PROJECT_URL` to the URL it used, so app code
- * reads the same value. A missing URL or a failed fetch warns, and
- * `snapshot` is `undefined`, so the policy is read at runtime, from the
- * backend's `/v1/consent/init` while the manifest is unavailable. Set
- * `onBuildError: 'fail'` or `INTH_ON_BUILD_ERROR=fail` to stop the build
- * instead. In a Svelte single-page app whose policy depends on the
- * visitor's location, the build warns and suggests `hosted()`. With `manifest({ manifestUrl })` or
- * `manifest({ source: 'runtime' })`, pass `source: 'runtime'` here too, so
- * the build never fetches a snapshot the app would discard.
- *
- * In a SvelteKit build it also writes the URL of the on-demand chunk that
- * holds the script loader and the network blocker into the server output,
- * so `inthHandle` adds a `<link rel="modulepreload">` for it to every page
- * whose provider has `scripts` or blocker rules. With Vite 8 it puts the
- * small modules Inth's first-load code shares with the consent engine into
- * one chunk ({@link createFirstLoadChunkPlugin}).
- *
- * @param options - Backend URL, `onBuildError` and `source`. Appends
- * `/v1/consent/manifest`.
- * @returns The Vite plugins, for `plugins`.
- * @throws {Error} When the fetch fails in `'fail'` mode.
- * @example
- * ```ts
- * // vite.config.ts
- * import { consentManifest } from '@inth/svelte/vite';
- * import { svelte } from '@sveltejs/vite-plugin-svelte';
- *
- * export default { plugins: [consentManifest(), svelte()] };
- * ```
+ * Serves the deployment's schema-3 consent manifest (`V3Manifest`) and project
+ * URL as `@inth/sdk/generated` / `@inth/svelte/generated`, plus SvelteKit
+ * module-preload and chunking helpers.
  */
 export const consentManifest = (
 	options: ConsentManifestPluginOptions = {}
@@ -437,16 +570,7 @@ export const consentManifest = (
 	ServerGeneratedPlugin,
 	FirstLoadChunkPlugin,
 ] => [
-	createConsentManifestPlugin(options, {
-		// A Svelte single-page app only: SvelteKit resolves on the server.
-		adviseHostedForLocation: true,
-		envNames: ['PUBLIC_INTH_PROJECT_URL', 'VITE_INTH_PROJECT_URL'],
-		label: '@inth/svelte/vite',
-		packages: ['@inth/svelte'],
-		serverRendered: (config) =>
-			config.plugins?.some((plugin) => plugin.name === SVELTEKIT_PLUGIN) ??
-			false,
-	}),
+	createV3ManifestPlugin(options),
 	createModulePreloadPlugin(),
 	createServerGeneratedPlugin(),
 	createFirstLoadChunkPlugin(),

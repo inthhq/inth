@@ -35,9 +35,9 @@ group: reference
 
   ## Open DevTools from the consent trigger
 
-  While `ConsentDialogTriggerToolbar` or the built-in `ConsentDialogTrigger` is visible, the trigger displays a DevTools button and DevTools hides its own floating launcher so only one control sits in the corner. The button appears at the end of the toolbar farthest from its corner. The panel opens just past the toolbar, aligned with its outer edge, and follows it when a visitor drags the toolbar to another corner. `position` applies again once no trigger is visible.
+  While `ConsentBannerTriggerToolbar` or the built-in `ConsentBannerTrigger` is visible, the trigger displays a DevTools button and DevTools hides its own floating launcher so only one control sits in the corner. The button appears at the end of the toolbar farthest from its corner. The panel opens just past the toolbar, aligned with its outer edge, and follows it when a visitor drags the toolbar to another corner. `position` applies again once no trigger is visible.
 
-  `ConsentDialogTrigger` renders as a two-button toolbar while DevTools is mounted. A trigger composed from `ConsentDialogTrigger.Root` keeps its own markup, and DevTools keeps its floating launcher beside it.
+  `ConsentBannerTrigger` renders as a two-button toolbar while DevTools is mounted. A trigger composed from `ConsentBannerTrigger.Root` keeps its own markup, and DevTools keeps its floating launcher beside it.
 
   DevTools restores its launcher whenever no trigger is visible, such as while `showWhen="after-prompt"` waits for a choice. A production build that loads DevTools only in development shows no DevTools button in the trigger.
 

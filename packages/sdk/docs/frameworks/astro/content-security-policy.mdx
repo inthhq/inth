@@ -132,7 +132,6 @@ The browser saves consent to `${projectUrl}/v1/consent/records` and requests `/v
 | Mode | Browser requests go to |
 | --- | --- |
 | `manifest()` (default) | Your own origin for `/api/inth/v1/consent/init`, and your Inth project origin for `/v1/consent/records` |
-| `manifest({ resolve: 'browser' })` | Your own origin for `/api/inth/v1/consent/manifest`, your Inth project origin for `/v1/consent/records`, and `geoUrl` if set |
 | `hosted()` | Your Inth project origin for `/v1/consent/init` and `/v1/consent/records` |
 | `testing()` | No remote requests |
 

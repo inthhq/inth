@@ -218,7 +218,7 @@ export const assertVisibleFocusIndicator = function assertVisibleFocusIndicator(
 	) as HTMLElement | null;
 	expect(element, `element [data-testid="${testId}"] not found`).not.toBeNull();
 	if (!element) {
-		return;
+		return Promise.resolve();
 	}
 
 	element.focus();
@@ -245,4 +245,5 @@ export const assertVisibleFocusIndicator = function assertVisibleFocusIndicator(
 		changed,
 		`[data-testid="${testId}"] must render a visible focus indicator (outline or box-shadow must differ from the unfocused state)`
 	).toBe(true);
+	return Promise.resolve();
 };

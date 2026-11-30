@@ -8,12 +8,7 @@ Customize Inth banner and dialog copy in TanStack Start, override messages per l
 
 ## Where the copy comes from
 
-The banner, dialog, widget, and gate placeholder read from the translations configured in your Inth project. Edit wording in Inth first so copy changes apply without a deploy.
-
-Override copy in code in two places:
-
-- `options.i18n` on `InthProvider` replaces a message everywhere it appears.
-- Text props on `ConsentBanner` replace copy on one banner.
+The banner, dialog, widget, and gate placeholder read from the policies and translations configured in your Inth project. Edit banner wording in your policy in the Inth Dashboard so copy changes apply without a deploy. For non-banner surfaces, pass `options.i18n` on `InthProvider`; host text props on `ConsentBanner` are ignored by the policies session.
 
 See [Copy and translations](/docs/customization/translations) for message keys and merge rules.
 
@@ -52,19 +47,6 @@ Import it in `src/routes/__root.tsx` and pass it under `options` on `InthProvide
 Import `i18n` in the root route component rather than returning it from a loader or server function so server and browser renders share the same copy without bloating serialized loader data.
 
 For the active language, your messages replace project copy key by key while omitted keys keep your project wording. `InthProvider` reads `i18n` once on mount and logs a development warning if it changes later. `i18n.locale` sets the language (`en` by default) when no server state or Inth project supplies one, such as in `testing()` mode.
-
-## Change one banner's copy
-
-`ConsentBanner` accepts `title`, `description`, `acceptButtonText`, `rejectButtonText`, `customizeButtonText`, and `dismissButtonText`. These props override text in every language, so pass strings already translated for the current page:
-
-{/* example: fragment */}
-
-```tsx
-<ConsentBanner
-	title="Cookies on this site"
-	rejectButtonText="Reject optional"
-/>;
-```
 
 ## Switch the language at runtime
 

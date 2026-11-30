@@ -12,7 +12,6 @@
  */
 import type { AccountConsentLayer } from '../../../kernel/account-layer';
 import type { CookieWriteReport } from '../../../libs/cookie';
-import type { StorageConfig } from '../persistence.model';
 import type {
 	DecodeResult,
 	StorageIssue,
@@ -20,7 +19,8 @@ import type {
 	StoredNoticeDismissal,
 	StoredOptOutRecord,
 	StoredVendorChoice,
-} from '../record-codec.model';
+} from '../../../session/legacy-read/record-codec.model';
+import type { StorageConfig } from '../persistence.model';
 import type { RecordStoreTools } from './persistence-writer.model';
 import {
 	encodeNoticeDismissal,

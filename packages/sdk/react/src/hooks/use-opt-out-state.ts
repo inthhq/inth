@@ -1,49 +1,67 @@
 'use client';
 
+import { getKernelSession, onKernelSession } from '@inth/sdk/iab-support';
 import {
-	getOptOutReceiptData,
-	getServerOptOutReceiptData,
-	subscribeOptOutReceiptData,
-} from '@inth/sdk/surface-actions';
-import { resolveOptOut } from '@inth/sdk/surface-state';
+	EMPTY_OPT_OUT_STATE,
+	resolveSessionOptOut,
+	sameOptOutState,
+} from '@inth/sdk/session';
+import type { ConsentSession } from '@inth/sdk/session';
 import type { OptOutState } from '@inth/sdk/surface-state';
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 
-import { useKernel } from '../use-kernel';
-import { useKernelSelector } from '../use-kernel-selector';
+import { useKernel } from '~/use-kernel';
+
+const getServerOptOutState = (): OptOutState => EMPTY_OPT_OUT_STATE;
 
 /**
- * Derive the opt-out display state and receipt from the current snapshot and
- * local receipt data.
+ * Derive the opt-out display state and receipt from the policies session's
+ * policy rights, exercised restrictions, signals, and local log.
  *
  * Returns whether an opt-out is available, whether one is honored (`optedOut`),
  * how it was recorded, why this browser cannot lift it right now, affected
  * categories, the 12-month reprompt timestamp, covered scope (`browser` or
- * `account`), source, recorded time, local reference and backend-confirmed
- * rights.
+ * `account`), source, recorded time, local reference and canonical rights.
  *
- * @returns The merged opt-out state and receipt.
+ * @returns The merged opt-out state and receipt (referentially stable when unchanged).
  * @public
  */
 export const useOptOutState = function useOptOutState(): OptOutState {
 	const kernel = useKernel();
-	const evaluationPolicy = useKernelSelector(
-		(snapshot) => snapshot.evaluationPolicy
+	const cachedRef = useRef<OptOutState>(EMPTY_OPT_OUT_STATE);
+
+	const subscribe = useCallback(
+		(listener: () => void) => {
+			let unsubSession: (() => void) | undefined;
+			const attachSession = () => {
+				unsubSession?.();
+				const session = getKernelSession(kernel) as ConsentSession | null;
+				unsubSession = session?.subscribe(listener);
+			};
+			attachSession();
+			const unsubBridge = onKernelSession(kernel, () => {
+				attachSession();
+				listener();
+			});
+			const unsubKernel = kernel.subscribe(listener);
+			return () => {
+				unsubSession?.();
+				unsubBridge();
+				unsubKernel();
+			};
+		},
+		[kernel]
 	);
-	const optOut = useKernelSelector((snapshot) => snapshot.optOut);
-	const privacySignals = useKernelSelector(
-		(snapshot) => snapshot.privacySignals
-	);
-	const local = useSyncExternalStore(
-		useCallback(
-			(listener: () => void) => subscribeOptOutReceiptData(kernel, listener),
-			[kernel]
-		),
-		() => getOptOutReceiptData(kernel),
-		() => getServerOptOutReceiptData(kernel)
-	);
-	return useMemo(
-		() => resolveOptOut({ evaluationPolicy, optOut, privacySignals }, local),
-		[evaluationPolicy, local, optOut, privacySignals]
-	);
+
+	const getSnapshot = useCallback((): OptOutState => {
+		const session = getKernelSession(kernel) as ConsentSession | null;
+		const next = resolveSessionOptOut(session, kernel.getSnapshot());
+		if (sameOptOutState(cachedRef.current, next)) {
+			return cachedRef.current;
+		}
+		cachedRef.current = next;
+		return next;
+	}, [kernel]);
+
+	return useSyncExternalStore(subscribe, getSnapshot, getServerOptOutState);
 };

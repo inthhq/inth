@@ -18,39 +18,29 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const expectRequestHonored = async () => {
+	const status = await within(document.body).findByTestId(
+		'opt-out-confirmation-status',
+		undefined,
+		{ timeout: 5000 }
+	);
+	await waitFor(() =>
+		expect(status).toHaveTextContent('Opt-out request honored')
+	);
+};
+
 export const RequestHonored: Story = {
-	play: async () => {
-		const status = await within(document.body).findByTestId(
-			'opt-out-confirmation-status'
-		);
-		await waitFor(() =>
-			expect(status).toHaveTextContent('Opt-out request honored')
-		);
-	},
+	play: expectRequestHonored,
 	render: () => renderAstroStory('opt-out-confirmation--request-honored'),
 };
 
 export const RequestConfirmed: Story = {
-	play: async () => {
-		const status = await within(document.body).findByTestId(
-			'opt-out-confirmation-status'
-		);
-		await waitFor(() =>
-			expect(status).toHaveTextContent('Opt-out request honored')
-		);
-	},
+	play: expectRequestHonored,
 	render: () => renderAstroStory('opt-out-confirmation--request-confirmed'),
 };
 
 export const AccountCovered: Story = {
-	play: async () => {
-		const status = await within(document.body).findByTestId(
-			'opt-out-confirmation-status'
-		);
-		await waitFor(() =>
-			expect(status).toHaveTextContent('Opt-out request honored')
-		);
-	},
+	play: expectRequestHonored,
 	render: () => renderAstroStory('opt-out-confirmation--account-covered'),
 };
 

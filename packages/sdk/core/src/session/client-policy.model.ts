@@ -13,16 +13,21 @@ import type {
 	ResolvedOperation,
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
-import { PURPOSES, SEMANTICS_BY_VERSION } from '@inth/policy-packs/vocabulary';
-import type { V2InitOutput } from '@inth/sdk-schema/v2';
+import {
+	isSyntheticKey,
+	PURPOSES,
+	SEMANTICS,
+} from '@inth/policy-packs/vocabulary';
+import type { ScriptRegistryWire } from '@inth/sdk-schema/types';
+import type { V3InitOutput } from '@inth/sdk-schema/v3';
 
 /**
- * Semantics flags this SDK implements (api.md §3.6): every flag of the `sem`
- * level it sends. The engine's gate keeps an operation that requires another
- * flag closed (`unsupported-semantics`, D11, §10.12).
+ * Semantics flags this SDK implements (api.md §3.6). The engine's gate keeps
+ * an operation that requires another flag closed (`unsupported-semantics`,
+ * D11, §10.12). Import `SEMANTICS` directly (not `SEMANTICS_BY_VERSION['2.0']`)
+ * so IIFE bundlers do not constant-fold the bracket lookup to `undefined`.
  */
-export const SUPPORTED_SEMANTICS: readonly string[] =
-	SEMANTICS_BY_VERSION['2.0'] ?? [];
+export const SUPPORTED_SEMANTICS: readonly string[] = SEMANTICS;
 
 /** `ResolvedPolicy` without `explain`, plus the grant granularity (§2.2). */
 export interface ClientPolicy extends ResolvedPolicy {
@@ -34,10 +39,11 @@ export interface PolicyView {
 	readonly policy: ClientPolicy;
 	readonly ageBounds: readonly number[];
 	readonly registration: 'known' | 'unknown' | 'none';
-	readonly services: V2InitOutput['envelopeInputs']['services'];
-	readonly wording: V2InitOutput['wording'];
-	readonly adapters: V2InitOutput['envelopeInputs']['adapters'];
+	readonly services: V3InitOutput['envelopeInputs']['services'];
+	readonly wording: V3InitOutput['wording'];
+	readonly adapters: V3InitOutput['envelopeInputs']['adapters'];
 	readonly legalLinks: Readonly<Record<string, string>>;
+	readonly scriptRegistry: Readonly<ScriptRegistryWire> | null;
 	readonly hashes: {
 		readonly artifact: string;
 		readonly release: string;
@@ -46,11 +52,11 @@ export interface PolicyView {
 		readonly policy: string;
 		readonly templateSet: string;
 	};
-	readonly resolution: V2InitOutput['resolution'];
+	readonly resolution: V3InitOutput['resolution'];
 }
 
 const toAgeInput = function toAgeInput(
-	input: V2InitOutput['resolution']['age']['input']
+	input: V3InitOutput['resolution']['age']['input']
 ): AgeInput {
 	if (input === 'unknown') {
 		return 'unknown';
@@ -66,7 +72,7 @@ const toAgeInput = function toAgeInput(
 };
 
 const vendorOf = function vendorOf(
-	init: Omit<V2InitOutput, 'context'>,
+	init: V3InitOutput,
 	key: OperationKey,
 	service: string | null
 ): string | null {
@@ -76,9 +82,9 @@ const vendorOf = function vendorOf(
 	return entry?.vendor.id ?? null;
 };
 
-/** Decodes the `/init` v2 policy into the engine's resolved policy. */
+/** Decodes the `/init` schema-3 policy into the engine's resolved policy. */
 export const toClientPolicy = function toClientPolicy(
-	init: Omit<V2InitOutput, 'context'>
+	init: V3InitOutput
 ): ClientPolicy {
 	const wire = init.policy;
 	const activitiesByOperation = new Map<
@@ -93,8 +99,11 @@ export const toClientPolicy = function toClientPolicy(
 		activitiesByOperation.set(c.operation, byPack);
 	}
 	const operations: ResolvedOperation[] = wire.operations.map((op) => {
+		const isPurposeKey = isSyntheticKey(op.id);
 		const service =
-			op.service ?? (op.synthetic ? null : (op.id.split('/')[0] ?? null));
+			isPurposeKey || op.synthetic
+				? null
+				: (op.service ?? op.id.split('/')[0] ?? null);
 		const byPack = activitiesByOperation.get(op.id) ?? new Map();
 		const resolved: ResolvedOperation = {
 			activitiesByPack: Object.fromEntries(
@@ -108,7 +117,9 @@ export const toClientPolicy = function toClientPolicy(
 			service,
 			synthetic: op.synthetic,
 			vendor:
-				op.vendor ?? (op.synthetic ? null : vendorOf(init, op.id, service)),
+				isPurposeKey || op.synthetic
+					? null
+					: (op.vendor ?? vendorOf(init, op.id, service)),
 		};
 		// The gate keeps an operation off when the client lacks a flag (D11).
 		return op.requires === undefined || op.requires.length === 0
@@ -123,17 +134,19 @@ export const toClientPolicy = function toClientPolicy(
 		agentOptOutRequiresSignedPermission:
 			init.envelopeInputs.agentOptOutRequiresSignedPermission,
 		artifact: init.artifact.digest,
-		close: init.envelopeInputs.presentation.close,
+		block: wire.presentation.block === true,
+		close: wire.presentation.close,
 		constraints: wire.constraints.map((c) => ({ ...c })),
-		container: init.envelopeInputs.presentation.container,
+		container: wire.presentation.container,
 		coverage: { ...wire.coverage },
 		duties: wire.duties,
-		edgeStyle: init.envelopeInputs.presentation.edgeStyle,
+		edgeStyle: wire.presentation.edgeStyle,
 		engine: init.artifact.engine,
 		hash: wire.hash,
 		// Notice ids are qualified row ids (`${packId}:${rowId}`, §10.12).
 		notices: wire.notices.map((n) => ({ ...n })),
 		operations,
+		preselected: [...(wire.presentation.preselected ?? [])],
 		reaskAfter: init.envelopeInputs.reaskAfter,
 		rights: wire.rights.map((r) => ({
 			...r,
@@ -141,20 +154,31 @@ export const toClientPolicy = function toClientPolicy(
 			sources: [],
 		})),
 		signals: wire.signals.map((s) => ({ ...s })),
-		templateSet: init.wording.templateSet,
+		templateSet: wire.templateSet ?? init.wording.templateSet,
 	};
+	if (wire.presentation.appearance !== undefined) {
+		base.appearance = wire.presentation.appearance;
+	}
+	const adapters = wire.adapters ?? [];
+	if (adapters.length > 0) {
+		base.adapters = adapters.map((a) =>
+			a.options === undefined
+				? { kind: a.kind, version: a.version }
+				: { kind: a.kind, options: a.options, version: a.version }
+		);
+	}
 	const granularity = Object.fromEntries(
 		PURPOSES.map((q) => [q, grantGranularity(base, q)])
 	) as Record<Purpose, 'purpose' | 'operation'>;
 	return { ...base, grantGranularity: granularity };
 };
 
-/** The whole `/init` v2 response as the session reads it. */
+/** The whole `/init` schema-3 response as the session reads it. */
 export const toPolicyView = function toPolicyView(
-	init: Omit<V2InitOutput, 'context'>
+	init: V3InitOutput
 ): PolicyView {
 	return {
-		adapters: init.envelopeInputs.adapters,
+		adapters: init.policy.adapters ?? [],
 		ageBounds: init.ageBounds,
 		hashes: {
 			artifact: init.artifact.digest,
@@ -168,6 +192,8 @@ export const toPolicyView = function toPolicyView(
 		policy: toClientPolicy(init),
 		registration: init.resolution.registration,
 		resolution: init.resolution,
+		scriptRegistry:
+			(init.scriptRegistry as Readonly<ScriptRegistryWire> | undefined) ?? null,
 		services: init.envelopeInputs.services,
 		wording: init.wording,
 	};

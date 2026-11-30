@@ -3,6 +3,7 @@ import { resolveOptOutCopy } from '@inth/sdk/surface-state';
 
 import '@inth/sdk/ui/styles/components/opt-out-confirmation.css';
 import styles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
+import { formatOptOutRecordedAt } from '@inth/sdk/ui/utils';
 import { computed } from 'vue';
 
 import { useConsentInit } from '../composables';
@@ -24,23 +25,6 @@ withDefaults(
 	}
 );
 
-const formatRecordedAt = function formatRecordedAt(
-	at: number,
-	language: string | undefined
-): string {
-	try {
-		return new Intl.DateTimeFormat(language, {
-			dateStyle: 'medium',
-			timeStyle: 'short',
-		}).format(at);
-	} catch {
-		return new Intl.DateTimeFormat(undefined, {
-			dateStyle: 'medium',
-			timeStyle: 'short',
-		}).format(at);
-	}
-};
-
 const init = useConsentInit();
 const translations = useSurfaceTranslations();
 const receipt = useOptOutState();
@@ -54,7 +38,7 @@ const recordedIso = computed(() =>
 const recordedFormatted = computed(() =>
 	receipt.value.at === null
 		? ''
-		: formatRecordedAt(receipt.value.at, language.value)
+		: formatOptOutRecordedAt(receipt.value.at, language.value)
 );
 </script>
 

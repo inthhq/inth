@@ -16,7 +16,7 @@ import type { Deliveries } from '../gate';
 import { addPeriod } from '../period';
 import { resolve } from '../resolve';
 import { initialState, reduceState } from '../state';
-import type { Act, SessionState } from '../state';
+import type { Act, Observed, SessionState } from '../state';
 import type {
 	Activity,
 	ActivityRule,
@@ -291,21 +291,39 @@ const actInstant = function actInstant(seconds: number): string {
 	return at;
 };
 
-/**
- * A verified act by the subject. Each act is two seconds after the last,
- * with a context token issued one second before it.
- */
+const PENDING_SENTINEL = 'pending:none';
+
+/** A verified act by the subject. Each act is two seconds after the last. */
 export const act = function act(
 	partial: Partial<Act> & Pick<Act, 'action' | 'target'>
 ): Act {
 	counter += 1;
+	const scope = partial.scope ?? 'device';
+	const expected = partial.expectedRevision ?? PENDING_SENTINEL;
+	const observed: Observed =
+		partial.observed ??
+		(expected === PENDING_SENTINEL
+			? {
+					pending: [],
+					revisions: {
+						device: PENDING_SENTINEL,
+						'known-person': PENDING_SENTINEL,
+					},
+				}
+			: {
+					pending: [],
+					revisions: {
+						device: scope === 'device' ? expected : 'root',
+						'known-person': scope === 'known-person' ? expected : 'root',
+					},
+				});
 	return {
 		actor: { type: 'subject' },
-		contextIssuedAt: actInstant(counter * 2 - 1),
-		expectedRevision: 'pending:none',
+		expectedRevision: expected,
+		observed,
 		occurredAt: actInstant(counter * 2),
 		requestId: `req-${counter}`,
-		scope: 'device',
+		scope,
 		verification: 'verified',
 		...partial,
 	};
@@ -322,10 +340,21 @@ export const run = function run(
 ): SessionState {
 	let state = seed;
 	for (const a of acts) {
-		const next =
-			a.expectedRevision === 'pending:none'
-				? { ...a, expectedRevision: state.revisions[a.scope] }
-				: a;
+		const next: Act = {
+			...a,
+			expectedRevision:
+				a.expectedRevision === PENDING_SENTINEL
+					? state.revisions[a.scope]
+					: a.expectedRevision,
+			observed:
+				a.observed.revisions.device === PENDING_SENTINEL &&
+				a.observed.revisions['known-person'] === PENDING_SENTINEL
+					? {
+							pending: [...a.observed.pending],
+							revisions: { ...state.revisions },
+						}
+					: a.observed,
+		};
 		state = reduceState([next], { policy }, state);
 	}
 	return state;

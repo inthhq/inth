@@ -13,9 +13,7 @@
  * props and stop and start the runtime around the same kernel. A host that
  * configures once never loads that code.
  */
-import type { UserConsent } from '@inth/sdk-schema/types';
-
-import type { HydrationRecords, KernelUser } from '../consent-kernel.model';
+import type { HydrationRecords } from '../consent-kernel.model';
 import { displayedCategories } from '../consent/consent-types';
 import type { AllConsentNames } from '../consent/consent-types';
 import { clearKernelRecords } from '../kernel/clear-records.model';
@@ -32,6 +30,7 @@ import type { PersistenceHandle } from '../modules/persistence/persistence.model
 import type { ScriptLoaderHandle } from '../modules/script-loader/script-loader.model';
 import { resolveWindowDebugMode } from '../modules/window-debug';
 import { watchPendingOptOutConfirmation } from '../surface-actions/opt-out-reload';
+import { buildSessionRuntime } from './build-session-runtime';
 import { withCachedScriptRegistry } from './cached-script-registry';
 import type {
 	ConsentRuntime,
@@ -46,11 +45,11 @@ import {
 import {
 	createRuntimeKernel,
 	hasResolvedPrefetch,
-	normalizeKernelUser,
 	requireTransportFactory,
 } from './create-runtime-kernel';
 import { afterModuleLoaded } from './lazy-runtime-module';
 import { mountRuntimeGPP } from './mount-runtime-gpp';
+import { normalizeKernelUser } from './runtime-options.model';
 import {
 	rememberScriptRegistry,
 	remoteScripts,
@@ -61,46 +60,6 @@ import {
 	stringifyRuntimeError,
 	wireRuntimeCallbacks,
 } from './wire-runtime-callbacks';
-
-/** What the provider runtime needs beyond the public interface. @internal */
-export interface AssembledRuntime {
-	/**
-	 * Send the requests held for a runtime parked before it ran: a disabled
-	 * provider grants every category, so nothing waits for its blocker.
-	 * `start()` holds again until its blocker takes over.
-	 */
-	releaseHold: () => void;
-	/**
-	 * Continue the consent journey a streamed prefetch started. See
-	 * `JourneyController.adopt`.
-	 */
-	adoptJourney: (id: string | null | undefined) => void;
-	/**
-	 * Monotonic identity epoch bumped on real user change/sign-out,
-	 * `userConsent: null`, `clearRecords()`, and `dispose()`.
-	 */
-	getIdentityEpoch: () => number;
-	/**
-	 * Atomically update the user, drop any mismatched account layer, optionally
-	 * arm/release `userConsentPending` or apply a resolved `userConsent` in one
-	 * kernel commit, and bump the identity epoch whenever `externalId` changes
-	 * or `userConsent` is `null`.
-	 */
-	setUser: (
-		user: KernelUser | null,
-		options?: {
-			readonly pending?: boolean;
-			readonly userConsent?: UserConsent | null;
-		}
-	) => void;
-	runtime: ConsentRuntime;
-	/**
-	 * Unmount every module and `window.__inthDebug` and detach callbacks, keeping
-	 * the kernel and its records. `start()` mounts them again, then adopts
-	 * the prefetch at the current clock or runs `init()`.
-	 */
-	stop: () => void;
-}
 
 /**
  * Whether a prefetch's records seed the kernel in place of storage.
@@ -121,16 +80,22 @@ const isRecordSeed = function isRecordSeed(
 /**
  * Build a runtime from options and module factories.
  *
- * @param options - The runtime configuration, read when used.
- * @returns The runtime and its `stop()`.
- * @throws {Error} When the options select no transport factory.
+ * When `options.contract` is supplied (policies session), delegates directly
+ * to {@link buildSessionRuntime} so there is only one policies runtime path.
+ *
+ * @param options - The runtime configuration.
+ * @returns The runtime.
+ * @throws {Error} When a legacy runtime selects no transport factory.
  * @internal
  */
 // oxlint-disable-next-line max-lines-per-function -- One cohesive lifecycle: construct, start, stop, dispose.
 export const assembleConsentRuntime = function assembleConsentRuntime(
 	options: ConsentRuntimeOptions,
 	modules: ConsentRuntimeModules
-): AssembledRuntime {
+): ConsentRuntime {
+	if (options.contract !== undefined) {
+		return buildSessionRuntime(options, modules, options.contract);
+	}
 	const { consentSource } = options;
 	const enabled = options.enabled ?? true;
 	const mountsPersistence = (): boolean =>
@@ -439,14 +404,24 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 			}
 			if (enabled && consentSource) {
 				disposers.push(modules.connectConsentSource(kernel, consentSource));
-				kernel.events.emit({
-					snapshot: kernel.getSnapshot(),
-					type: 'init:applied',
-				});
+				if (options.contract?.contract === 2) {
+					void kernel.commands.init();
+				} else {
+					kernel.events.emit({
+						snapshot: kernel.getSnapshot(),
+						type: 'init:applied',
+					});
+				}
 			}
 			// After hydration, so a returning visitor's subject id seeds the
 			// arm. The controller loads as its own chunk; a held prompt waits.
-			if (enabled && experiment && !consentSource) {
+			// Contract 2 validates, assigns and reports experiments inside the session.
+			if (
+				enabled &&
+				experiment &&
+				!consentSource &&
+				options.contract?.contract !== 2
+			) {
 				disposers.push(
 					startExperiment({
 						experiment,
@@ -626,56 +601,5 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 			userConsentSync.apply(value);
 		},
 	};
-	const releaseHold = function releaseHold(): void {
-		const held = hold;
-		hold = null;
-		held?.release()();
-	};
-	const setUser = function setUser(
-		user: KernelUser | null,
-		setOptions?: {
-			readonly pending?: boolean;
-			readonly userConsent?: UserConsent | null;
-		}
-	): void {
-		const prevExternalId = kernel.getSnapshot().user?.externalId ?? null;
-		const nextExternalId = user?.externalId ?? null;
-		const allowUserConsent = enabled && !consentSource;
-		const nextUserConsent = allowUserConsent
-			? setOptions?.userConsent
-			: undefined;
-		const nextPending =
-			prevExternalId === nextExternalId
-				? undefined
-				: Boolean(
-						allowUserConsent &&
-						nextExternalId &&
-						nextUserConsent === undefined &&
-						setOptions?.pending
-					);
-		if (nextUserConsent === null) {
-			clearedOption = { value: currentOptionConsent() };
-		} else if (
-			clearedOption !== null &&
-			nextUserConsent !== undefined &&
-			nextUserConsent !== clearedOption.value
-		) {
-			clearedOption = null;
-		}
-		kernel.setUserWithPending(user, {
-			pending: nextPending,
-			userConsent: nextUserConsent,
-		});
-		if (prevExternalId !== nextExternalId || nextUserConsent === null) {
-			bumpIdentityEpoch({ preservePending: nextPending === true });
-		}
-	};
-	return {
-		adoptJourney: journey.adopt,
-		getIdentityEpoch,
-		releaseHold,
-		runtime,
-		setUser,
-		stop,
-	};
+	return runtime;
 };

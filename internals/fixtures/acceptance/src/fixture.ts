@@ -1,22 +1,82 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 
-import type {
-	buildInitResponse,
-	CompatManifest,
-} from '../../../../internals/next-compat/shared/src/fixture';
+import type { V3InitOutput, V3Wording } from '@inth/sdk/schema/v3';
+
 import { handleFixtureRequest } from '../../../../internals/next-compat/shared/src/fixture';
 import {
 	toWebRequest,
 	writeWebResponse,
 } from '../../../../internals/next-compat/shared/src/fixture/node-adapter';
 
+export interface FixtureTranslationOverrides {
+	common?: {
+		acceptAll?: string;
+		customize?: string;
+		rejectAll?: string;
+		save?: string;
+	};
+	consentManagerDialog?: {
+		description?: string;
+		title?: string;
+	};
+	consentTypes?: Record<
+		string,
+		{
+			description?: string;
+			title?: string;
+		}
+	>;
+	cookieBanner?: {
+		description?: string;
+		title?: string;
+	};
+}
+
+const applyWordingOverrides = function applyWordingOverrides(
+	wording: V3Wording,
+	overrides: FixtureTranslationOverrides
+): V3Wording {
+	const entries: [string, string | undefined][] = [
+		['control.accept-all', overrides.common?.acceptAll],
+		['control.reject-all', overrides.common?.rejectAll],
+		['control.settings-link', overrides.common?.customize],
+		['control.save', overrides.common?.save],
+		['firstLayer.title', overrides.cookieBanner?.title],
+		['firstLayer.body', overrides.cookieBanner?.description],
+		['dialog.title', overrides.consentManagerDialog?.title],
+		['dialog.intro', overrides.consentManagerDialog?.description],
+	];
+	for (const [purpose, copy] of Object.entries(overrides.consentTypes ?? {})) {
+		entries.push(
+			[`control.purpose:${purpose}`, copy.title],
+			[`control.purpose:${purpose}.description`, copy.description]
+		);
+	}
+	const slotMap = new Map<string, string>();
+	for (const [slot, text] of entries) {
+		if (text !== undefined) {
+			slotMap.set(slot, text);
+		}
+	}
+	if (slotMap.size === 0) {
+		return wording;
+	}
+	return {
+		...wording,
+		slots: wording.slots.map(([slot, text, locked, lang]) => {
+			const next = slotMap.get(slot);
+			return next !== undefined && !locked
+				? [slot, next, locked, lang]
+				: [slot, text, locked, lang];
+		}),
+	};
+};
+
 /** The existing protocol fixture, with a controllable outage for SSR tests. */
 export const startExampleFixture = async function startExampleFixture(
 	options: {
-		translations?: ReturnType<
-			typeof buildInitResponse
-		>['translations']['translations'];
+		translations?: FixtureTranslationOverrides;
 	} = {}
 ) {
 	let failing = false;
@@ -27,12 +87,17 @@ export const startExampleFixture = async function startExampleFixture(
 				.split('/')
 				.filter(Boolean)
 				.slice(2);
+			const route = segments.join('/');
 			let result: Response;
 			if (request.method === 'OPTIONS') {
 				result = new Response(null, { status: 204 });
 			} else if (
 				failing &&
-				['v1/consent/init', 'v1/consent/manifest'].includes(segments.join('/'))
+				[
+					'v1/consent/init',
+					'v1/consent/manifest',
+					'v1/consent/wording',
+				].includes(route)
 			) {
 				result = Response.json(
 					{ error: 'Fixture unavailable' },
@@ -41,33 +106,22 @@ export const startExampleFixture = async function startExampleFixture(
 			} else {
 				result = await handleFixtureRequest(webRequest, segments);
 			}
-			if (
-				result.ok &&
-				options.translations &&
-				segments.join('/') === 'v1/consent/manifest'
-			) {
-				const manifest = (await result.json()) as CompatManifest;
-				manifest.translations = {
-					i18n: {
-						defaultProfile: 'default',
-						messages: {
-							default: {
-								fallbackLanguage: 'en',
-								translations: { en: options.translations },
-							},
-						},
-					},
-				};
-				result = Response.json(manifest, { headers: result.headers });
+			if (result.ok && options.translations && route === 'v1/consent/wording') {
+				const wording = (await result.json()) as V3Wording;
+				result = Response.json(
+					applyWordingOverrides(wording, options.translations),
+					{ headers: result.headers }
+				);
 			} else if (
 				result.ok &&
 				options.translations &&
-				segments.join('/') === 'v1/consent/init'
+				route === 'v1/consent/init'
 			) {
-				const init = (await result.json()) as ReturnType<
-					typeof buildInitResponse
-				>;
-				init.translations.translations = options.translations;
+				const init = (await result.json()) as V3InitOutput;
+				init.wording = applyWordingOverrides(
+					init.wording,
+					options.translations
+				);
 				result = Response.json(init, { headers: result.headers });
 			}
 			if (request.headers.origin) {

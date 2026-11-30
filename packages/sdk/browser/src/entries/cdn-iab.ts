@@ -1,23 +1,38 @@
-/** One-tag IAB install. Load instead of inth.js. */
-import { createIAB, initializeIABStub, destroyIABStub } from '@inth/sdk-iab';
+/** One-tag IAB TCF install on the policies session. Load instead of `inth.js`. */
+import { hosted } from '@inth/sdk-core/modes';
+import { policyPacks } from '@inth/sdk-core/session';
+import {
+	createSessionIAB,
+	destroyIABStub,
+	initializeIABStub,
+} from '@inth/sdk-iab';
 import { publishDevToolsLauncher } from '@inth/sdk-ui/utils/devtools-launcher';
 
-import { autoInit, createGlobal, installGlobal } from '../global';
-import { mountIABConsentUI } from '../iab/mount-iab-consent-ui';
+import { createGlobalWith } from '../create-global-with';
+import { createScriptTagConsentClient } from '../create-script-tag-consent-client';
+import { autoInit, installGlobal } from '../global';
+import { mountSessionIABUI } from '../iab/mount-session-iab-ui';
+import { manifest } from '../transports/manifest';
 
 const api = installGlobal(
-	createGlobal({
-		createIAB,
-		mountUI: mountIABConsentUI,
-		onStart: (options) => {
-			if (options.iab !== false && options.iab?.enabled !== false) {
-				initializeIABStub();
-			}
-			return destroyIABStub;
-		},
-		pkg: '@inth/sdk/iab-client',
-		publishDevToolsLauncher,
-	})
+	Object.assign(
+		createGlobalWith(
+			{
+				createIAB: createSessionIAB,
+				mountUI: mountSessionIABUI,
+				onStart: (options) => {
+					if (options.iab !== false && options.iab?.enabled !== false) {
+						initializeIABStub();
+					}
+					return destroyIABStub;
+				},
+				pkg: '@inth/sdk/iab-client',
+				publishDevToolsLauncher,
+			},
+			createScriptTagConsentClient
+		),
+		{ hosted, manifest, policyPacks }
+	)
 );
 if (api.pkg !== '@inth/sdk/iab-client') {
 	throw new Error('Load inth.iab.js instead of inth.js or inth.headless.js.');

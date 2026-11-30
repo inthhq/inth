@@ -1,47 +1,58 @@
 /**
- * Contract-2 routes (impl/sdk.md §2.3): `GET /v1/consent/init?sem=2.0`,
- * `POST /v1/consent/state` and `POST /v1/consent/commands`. The SDK calls
- * no other v2 route.
+ * Schema-3 consent routes: `GET /v1/consent/init`, `POST /v1/consent/state`,
+ * `POST /v1/consent/commands` and `POST /v1/consent/impressions` (plus
+ * `/v1/consent/manifest` and `/v1/consent/wording` in manifest mode).
  */
 
 import type {
-	V2CommandBatch,
-	V2CommandsResponse,
-	V2InitOutput,
-	V2InitQuery,
-	V2State,
-	V2StateRequest,
-} from '@inth/sdk-schema/v2';
+	V3CommandBatch,
+	V3CommandsResponse,
+	V3ImpressionRequest,
+	V3InitOutput,
+	V3InitQuery,
+	V3State,
+	V3StateRequest,
+} from '@inth/sdk-schema/v3';
 import {
-	isV2InitBody,
-	parseV2CommandsResponse,
-	parseV2InitOutput,
-	parseV2StateResponse,
-} from '@inth/sdk-schema/v2';
+	isV3InitBody,
+	parseV3CommandsResponse,
+	parseV3InitOutput,
+	parseV3StateResponse,
+	V3_ROUTES,
+} from '@inth/sdk-schema/v3';
 
-import { V1_ROUTES, trimTrailingSlash } from '../transports/v1/v1-routes';
-import { ContractOneAnswer } from './contract-one-answer';
-import { V2RequestError } from './v2-request-error';
+import { trimTrailingSlash } from '../libs/trim-slash';
+import { readRequestError } from './consent-request-error';
 
-export { ContractOneAnswer } from './contract-one-answer';
-export { V2RequestError } from './v2-request-error';
+export { ConsentRequestError } from './consent-request-error';
+
+/** `/v1/consent/init` answered a body that is not wire schema 3. */
+export class UnsupportedInitSchemaError extends Error {
+	constructor() {
+		super('/v1/consent/init answered a body that is not schema 3');
+		this.name = 'UnsupportedInitSchemaError';
+	}
+}
 
 export const TEST_CONTEXT_HEADER = 'x-inth-test-context';
 
 /**
- * An `/init` body, or a view a transport built locally before it holds a
- * context token (manifest mode before its first write, §3.10).
+ * An `/init` body, or a view a manifest table built locally (carrying its
+ * optional `validUntil`, after which every gate closes until a new view).
  */
-export type V2View = Omit<V2InitOutput, 'context'> & {
-	context: V2InitOutput['context'] | null;
-	/** A view a manifest table built: the table's `validUntil`, after which every gate closes until a new view. */
-	validUntil?: string;
+export type V2View = V3InitOutput & {
+	/** A view a manifest table built: the table's `validUntil` (`null` when unbounded). */
+	validUntil?: string | null;
 };
 
 export interface V2Transport {
-	init: (query: V2InitQuery) => Promise<V2View>;
-	state: (body: V2StateRequest) => Promise<V2State>;
-	commands: (batch: V2CommandBatch) => Promise<V2CommandsResponse>;
+	init: (query: V3InitQuery) => Promise<V2View>;
+	state: (body: V3StateRequest) => Promise<V3State>;
+	commands: (batch: V3CommandBatch) => Promise<V3CommandsResponse>;
+	/** Best-effort first-layer experiment impression (`POST /v1/consent/impressions`). */
+	impressions?: (body: V3ImpressionRequest) => Promise<void>;
+	/** Drops any cached manifest so the next `init` reads the current release. */
+	invalidate?: () => void;
 }
 
 export type FetchLike = (
@@ -52,6 +63,7 @@ export type FetchLike = (
 		body?: string;
 		keepalive?: boolean;
 		credentials?: 'omit' | 'include' | 'same-origin';
+		signal?: AbortSignal;
 	}
 ) => Promise<{
 	ok: boolean;
@@ -68,18 +80,25 @@ export interface V2TransportOptions {
 	headers?: Record<string, string>;
 }
 
-/** The v2 route paths, next to the v1 ones. */
-export const V2_ROUTES = {
-	commands: V1_ROUTES.commands,
-	context: V1_ROUTES.context,
-	init: V1_ROUTES.init,
-	manifest: V1_ROUTES.manifest,
-	state: V1_ROUTES.state,
-} as const;
+/** The schema-3 route paths. */
+export const V2_ROUTES = V3_ROUTES;
 
-const query = function query(params: V2InitQuery): string {
+const IMPRESSION_TIMEOUT_MS = 3000;
+/**
+ * A state read that has not answered by now counts as failed. A banner waits
+ * for the first one, so it must end; three seconds is what an impression
+ * gets, and far above an answering backend.
+ */
+const STATE_TIMEOUT_MS = 3000;
+
+const timeoutSignal = (ms: number): AbortSignal | undefined =>
+	typeof AbortSignal !== 'undefined' &&
+	typeof AbortSignal.timeout === 'function'
+		? AbortSignal.timeout(ms)
+		: undefined;
+
+const query = function query(params: V3InitQuery): string {
 	const search = new URLSearchParams();
-	search.set('sem', params.sem);
 	if (params.b) {
 		search.set('b', params.b);
 	}
@@ -90,17 +109,6 @@ const query = function query(params: V2InitQuery): string {
 		search.set('lang', params.lang);
 	}
 	return search.toString();
-};
-
-const errorCode = async function errorCode(response: {
-	json: () => Promise<unknown>;
-}): Promise<string | null> {
-	try {
-		const body = (await response.json()) as { code?: unknown };
-		return typeof body?.code === 'string' ? body.code : null;
-	} catch {
-		return null;
-	}
 };
 
 export const createV2Transport = function createV2Transport(
@@ -115,7 +123,7 @@ export const createV2Transport = function createV2Transport(
 	const json = { 'content-type': 'application/json' };
 	return {
 		async commands(batch) {
-			const response = await doFetch(`${base}${V2_ROUTES.commands}`, {
+			const response = await doFetch(`${base}${V3_ROUTES.commands}`, {
 				body: JSON.stringify(batch),
 				credentials: 'omit',
 				headers: { ...options.headers, ...json },
@@ -123,13 +131,27 @@ export const createV2Transport = function createV2Transport(
 				method: 'POST',
 			});
 			if (!response.ok) {
-				throw new V2RequestError(response.status, await errorCode(response));
+				throw await readRequestError(response);
 			}
-			return parseV2CommandsResponse(await response.json());
+			return parseV3CommandsResponse(await response.json());
+		},
+		async impressions(body) {
+			const response = await doFetch(`${base}${V3_ROUTES.impressions}`, {
+				body: JSON.stringify(body),
+				credentials: 'omit',
+				headers: { ...options.headers, ...json },
+				keepalive: true,
+				method: 'POST',
+				signal: timeoutSignal(IMPRESSION_TIMEOUT_MS),
+			});
+			if (!response.ok) {
+				throw await readRequestError(response);
+			}
 		},
 		async init(params) {
+			const qs = query(params);
 			const response = await doFetch(
-				`${base}${V2_ROUTES.init}?${query(params)}`,
+				`${base}${V3_ROUTES.init}${qs ? `?${qs}` : ''}`,
 				{
 					credentials: 'omit',
 					headers: { ...options.headers, ...testHeaders },
@@ -137,25 +159,26 @@ export const createV2Transport = function createV2Transport(
 				}
 			);
 			if (!response.ok) {
-				throw new V2RequestError(response.status, await errorCode(response));
+				throw await readRequestError(response);
 			}
 			const body = await response.json();
-			if (!isV2InitBody(body)) {
-				throw new ContractOneAnswer(body);
+			if (!isV3InitBody(body)) {
+				throw new UnsupportedInitSchemaError();
 			}
-			return parseV2InitOutput(body);
+			return parseV3InitOutput(body);
 		},
 		async state(body) {
-			const response = await doFetch(`${base}${V2_ROUTES.state}`, {
+			const response = await doFetch(`${base}${V3_ROUTES.state}`, {
 				body: JSON.stringify(body),
 				credentials: 'omit',
 				headers: { ...options.headers, ...testHeaders, ...json },
 				method: 'POST',
+				signal: timeoutSignal(STATE_TIMEOUT_MS),
 			});
 			if (!response.ok) {
-				throw new V2RequestError(response.status, await errorCode(response));
+				throw await readRequestError(response);
 			}
-			return parseV2StateResponse(await response.json()).state;
+			return parseV3StateResponse(await response.json()).state;
 		},
 	};
 };

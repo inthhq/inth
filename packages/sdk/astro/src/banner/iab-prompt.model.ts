@@ -1,22 +1,22 @@
 /**
- * What the IAB TCF banner shows for a snapshot.
+ * What the IAB TCF banner shows on a policies session.
  *
- * `iab-prompt.astro` renders this on the server. The browser renders the
- * same model when the server could not: a prerendered page in hosted or
- * manifest mode, or a render without a vendor list yet.
+ * `iab-prompt.astro` renders this on the server when the policy carries the
+ * `iab-tcf` adapter and a GVL is available. The browser renders the same model
+ * when the server could not (a prerendered page or a vendor list that arrives
+ * later from `createSessionIAB`).
  */
 
 import {
 	defaultTranslationConfig,
-	resolveConsentPresentation,
 	resolveIABBannerCopy,
 	resolveIABBannerSummary,
 	resolveIABCopy,
 } from '@inth/sdk/engine';
 import type {
 	ConsentPresentation,
-	ConsentSnapshot,
 	IABTranslations,
+	KernelIABState,
 } from '@inth/sdk/engine';
 import type { Translations } from '@inth/sdk/translations';
 import type { AllThemeKeys, Theme } from '@inth/sdk/ui/theme';
@@ -26,7 +26,6 @@ import type { IABPromptClassNames } from './banner-class-names.model';
 import { joinClasses } from './banner-class-names.model';
 import { resolveSlotBinding } from './theme-slots.model';
 
-/** Where the IAB banner floats, as React's renders it. */
 const IAB_POSITION = 'bottom-left';
 
 /** An action on the IAB banner. */
@@ -36,11 +35,6 @@ export type IABAction = 'reject' | 'accept' | 'customize';
 export interface IABPromptProps {
 	/** Which action gets the filled treatment. */
 	primaryButton?: IABAction;
-	/**
-	 * Which consent models this banner responds to. Matches the `models`
-	 * prop on the React, Svelte and Vue IAB banners.
-	 */
-	models?: string[];
 	/** Ship the DOM without the bundled stylesheet's class names. */
 	noStyle?: boolean;
 	/**
@@ -55,14 +49,21 @@ export interface IABPromptProps {
 	/**
 	 * Block the page while the banner shows: a backdrop, scroll lock and
 	 * focus trap. An explicit `presentation.prompt.blockUntilChoice` wins
-	 * over it, as on React's IAB banner.
+	 * over it.
 	 */
 	scrollLock?: boolean;
 }
 
 /** Input for {@link resolveIABPromptModel}. */
 export interface IABPromptModelInput {
-	snapshot: ConsentSnapshot;
+	/** Whether the resolved policy carries the `iab-tcf` adapter. */
+	isIabPolicy: boolean;
+	/** Current TCF state (from server GVL or `runtime.iab.getState()`). */
+	iabState: Readonly<KernelIABState> | null;
+	/** Active language tag, for `lang` and text direction. */
+	language?: string;
+	/** Optional translation overrides for IAB strings. */
+	translations?: Partial<Translations>;
 	props: IABPromptProps;
 	/** The integration's `presentation` option. */
 	presentation?: ConsentPresentation;
@@ -80,25 +81,17 @@ export interface IABPromptButton {
 	label: string;
 	mode: string | undefined;
 	variant: string | undefined;
-	/** The button's classes, with its `buttonPrimary` or `buttonSecondary` slot. */
 	className: string;
-	/** The button's inline style from that slot. */
 	style: string | undefined;
 }
 
 /** Everything the IAB banner markup needs. */
 export interface IABPromptModel {
-	/**
-	 * Whether this banner answers the snapshot's policy and has the vendor
-	 * list its copy counts from.
-	 */
 	canRender: boolean;
-	/** Whether the snapshot has the vendor list the copy counts from. */
 	vendorListReady: boolean;
 	blocking: boolean;
 	textDirection: 'ltr' | 'rtl';
 	language: string | undefined;
-	/** The root's `data-position`: always the floating corner, as React's. */
 	position: string;
 	copy: {
 		title: string;
@@ -110,7 +103,6 @@ export interface IABPromptModel {
 		securedBy: string;
 	};
 	displayItems: string[];
-	/** Reject and accept, in that order. */
 	choiceButtons: IABPromptButton[];
 	customizeButton: IABPromptButton;
 	classes: {
@@ -129,24 +121,19 @@ export interface IABPromptModel {
 		actionGroup: string;
 		button: string;
 	};
-	/** Inline styles from `theme.slots`, by the same element names. */
 	styles: Partial<Record<keyof IABPromptModel['classes'], string>>;
 }
 
 type IABSummary = ReturnType<typeof resolveIABBannerSummary>;
 
-/** The IAB copy, every key filled, and the branding line. */
 interface IABBannerCopy {
 	iab: IABTranslations;
 	securedBy: string;
 }
 
 const resolveBannerTranslations = function resolveBannerTranslations(
-	snapshot: ConsentSnapshot
+	bundle: Partial<Translations> | undefined
 ): IABBannerCopy {
-	const bundle = snapshot.translations?.translations as
-		| Partial<Translations>
-		| undefined;
 	return {
 		iab: resolveIABCopy(bundle),
 		securedBy:
@@ -156,10 +143,6 @@ const resolveBannerTranslations = function resolveBannerTranslations(
 	};
 };
 
-/**
- * Heading, description, partners link and notice, with the counts the
- * summary derived from the vendor list filled in.
- */
 const resolveBannerCopy = function resolveBannerCopy(
 	{ iab, securedBy }: IABBannerCopy,
 	summary: IABSummary
@@ -173,7 +156,6 @@ const resolveBannerCopy = function resolveBannerCopy(
 	};
 };
 
-/** The `theme.slots` key each IAB banner element answers to. */
 const IAB_PROMPT_SLOTS = {
 	card: 'iabConsentBannerCard',
 	footer: 'iabConsentBannerFooter',
@@ -184,12 +166,6 @@ const IAB_PROMPT_SLOTS = {
 	Record<keyof IABPromptModel['classes'], AllThemeKeys>
 >;
 
-/**
- * Class names and inline styles for every element: the stock classes, or
- * none with `noStyle`, then the element's `theme.slots` entry. With
- * `disableAnimation` the entering classes, which mark the mount, are left
- * out before the slots apply.
- */
 const resolveIABClasses = function resolveIABClasses(
 	classNames: IABPromptClassNames,
 	props: IABPromptProps,
@@ -235,16 +211,10 @@ const resolveIABClasses = function resolveIABClasses(
 		classes[name] = binding.class;
 		styles[name] = binding.style;
 	}
-	// The `class` prop goes last, as the component's own override.
 	classes.root = joinClasses(classes.root, props.class);
 	return { classes, styles };
 };
 
-/**
- * The three buttons. The shared button stylesheet keys its variants off
- * `data-*`. `reject` is never filled even when it is the primary action,
- * which is what the React and Svelte banners do too.
- */
 const resolveIABButton = function resolveIABButton(
 	action: IABAction,
 	{ iab }: IABBannerCopy,
@@ -286,29 +256,18 @@ const resolveIABButton = function resolveIABButton(
 
 /**
  * Resolve the IAB banner's copy, summary, buttons and class names.
- *
- * @param input - The snapshot, the component props and the site options.
  */
 export const resolveIABPromptModel = function resolveIABPromptModel(
 	input: IABPromptModelInput
 ): IABPromptModel {
-	const { snapshot, props } = input;
-	const models = props.models ?? ['iab'];
-	const prompt = input.presentation?.prompt;
-	const presentation = resolveConsentPresentation({
-		override:
-			prompt?.blockUntilChoice === undefined && props.scrollLock !== undefined
-				? { blockUntilChoice: props.scrollLock }
-				: undefined,
-		policy: snapshot.policyRule,
-		presentation: input.presentation,
-		surface: 'prompt',
-	});
+	const { iabState, isIabPolicy, props } = input;
+	const blocking =
+		input.presentation?.prompt?.blockUntilChoice ?? props.scrollLock ?? false;
 	const summary = resolveIABBannerSummary(
-		snapshot.iab?.enabled === false ? null : (snapshot.iab ?? null)
+		iabState?.enabled === false ? null : iabState
 	);
-	const translations = resolveBannerTranslations(snapshot);
-	const textDirection = getTextDirection(snapshot.translations?.language);
+	const translations = resolveBannerTranslations(input.translations);
+	const textDirection = getTextDirection(input.language);
 	const classesAndStyles = resolveIABClasses(
 		input.classNames,
 		props,
@@ -325,14 +284,14 @@ export const resolveIABPromptModel = function resolveIABPromptModel(
 		);
 
 	return {
-		blocking: presentation.blocking,
-		canRender: summary.isReady && models.includes(snapshot.policyRule.model),
+		blocking,
+		canRender: isIabPolicy && summary.isReady,
 		choiceButtons: (['reject', 'accept'] as const).map(button),
 		...classesAndStyles,
 		copy: resolveBannerCopy(translations, summary),
 		customizeButton: button('customize'),
 		displayItems: [...summary.displayItems],
-		language: snapshot.translations?.language,
+		language: input.language,
 		position: IAB_POSITION,
 		textDirection,
 		vendorListReady: summary.isReady,

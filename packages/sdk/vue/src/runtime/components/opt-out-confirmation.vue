@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
+import { isSessionIABPolicy } from '@inth/sdk/session';
 import {
 	claimOptOutConfirmationHost,
 	closeOptOutConfirmation,
-	isOptOutConfirmationOpen,
+	showConsentSurface,
 	takeOptOutConfirmationOpener,
 } from '@inth/sdk/surface-actions';
 import {
@@ -18,8 +19,12 @@ import buttonStyles from '@inth/sdk/ui/styles/components/button';
 
 import '@inth/sdk/ui/styles/components/opt-out-confirmation.css';
 import styles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
-import { getTextDirection } from '@inth/sdk/ui/utils';
-import { findFocusRestoreEquivalent } from '@inth/sdk/ui/utils/dom';
+import {
+	getTextDirection,
+	resolveOptOutConfirmationOpen,
+	resolveOptOutStatusText,
+	restoreOptOutConfirmationOpener,
+} from '@inth/sdk/ui/utils';
 import { computed, mergeProps, onBeforeUnmount, onMounted, watch } from 'vue';
 
 import {
@@ -80,6 +85,7 @@ const confirmationOpen = useOptOutConfirmationOpen();
 const optOutState = useOptOutState();
 
 let releaseHost: (() => void) | undefined;
+let restoreTimer: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
 	if (!props.embedded) {
 		releaseHost = claimOptOutConfirmationHost(
@@ -90,6 +96,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
 	releaseHost?.();
+	clearTimeout(restoreTimer);
 });
 
 const optOutCopy = computed(() => resolveOptOutCopy(translations.value));
@@ -103,29 +110,23 @@ const controls = computed(() =>
 	resolvePreferenceControlLabels(translations.value)
 );
 const statusText = computed(() =>
-	optOutState.value.via === 'signal'
-		? optOutCopy.value.statusSignal
-		: optOutCopy.value.statusRequest
-);
-const textDirection = computed(() =>
-	getTextDirection(init.value?.translations?.language)
+	resolveOptOutStatusText(optOutCopy.value, optOutState.value.via)
 );
 const language = computed(() => init.value?.translations?.language);
+const textDirection = computed(() => getTextDirection(language.value));
 const disableAnimation = computed(() =>
 	Boolean(props.disableAnimation ?? config.value.disableAnimation)
 );
 
-const isOpen = computed(() => {
-	if (props.open !== undefined) {
-		return props.open;
-	}
-	return (
-		confirmationOpen.value &&
-		activeUI.value !== 'dialog' &&
-		snapshot.value.policyRule.model !== 'iab' &&
-		optOutState.value.honored
-	);
-});
+const isOpen = computed(() =>
+	resolveOptOutConfirmationOpen({
+		activeUI: activeUI.value,
+		confirmationOpen: confirmationOpen.value,
+		honored: optOutState.value.honored,
+		isIab: isSessionIABPolicy(snapshot.value),
+		openProp: props.open,
+	})
+);
 
 let opener: HTMLElement | null = null;
 watch(
@@ -143,20 +144,8 @@ watch(
 		}
 		const previous = opener;
 		opener = null;
-		setTimeout(() => {
-			const active = document.activeElement;
-			const focusLost =
-				!active ||
-				active === document.body ||
-				active === document.documentElement;
-			if (
-				focusLost &&
-				!isOptOutConfirmationOpen(kernel) &&
-				kernel.getSnapshot().activeUI !== 'dialog'
-			) {
-				findFocusRestoreEquivalent(previous)?.focus({ preventScroll: true });
-			}
-		}, 0);
+		clearTimeout(restoreTimer);
+		restoreTimer = restoreOptOutConfirmationOpener(kernel, previous);
 	},
 	{ immediate: true }
 );
@@ -170,7 +159,7 @@ const close = function close() {
 
 const openPreferences = function openPreferences(event: MouseEvent) {
 	event.preventDefault();
-	activeUI.value = 'dialog';
+	showConsentSurface(kernel, 'dialog');
 };
 
 const doneButtonAttrs = computed(() =>

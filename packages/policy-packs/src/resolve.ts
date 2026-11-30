@@ -24,7 +24,11 @@ import {
 } from './facts';
 import type { Truth } from './facts';
 import { purposeGranularity } from './gate';
-import { canonicalFacts } from './internal/canonical';
+import {
+	canonicalAppearance,
+	canonicalFacts,
+	canonicalWordingMap,
+} from './internal/canonical';
 import { activeAt } from './internal/interval';
 import { compareStrings, sortBy, uniqueSorted } from './internal/order';
 import { activePacks } from './internal/packs';
@@ -33,6 +37,7 @@ import type {
 	Activity,
 	AgeInput,
 	AgeRange,
+	Appearance,
 	Constraint,
 	Container,
 	CoverageStatus,
@@ -47,8 +52,10 @@ import type {
 	Instant,
 	NoticeVersion,
 	OperationKey,
+	OptionalPurpose,
 	Purpose,
 	Raise,
+	ResolvedAdapter,
 	ResolvedDuties,
 	ResolvedOperation,
 	ResolvedPolicy,
@@ -57,11 +64,14 @@ import type {
 	SignalBinding,
 	Territory,
 	Tighten,
+	WordingMap,
 } from './types';
 import {
 	ACTIVITIES,
+	ADAPTER_KINDS,
 	DEFAULT_CONTAINER,
 	DEFAULT_EDGE_STYLE,
+	isSyntheticKey,
 	PURPOSES,
 	syntheticKey,
 } from './vocabulary';
@@ -121,6 +131,14 @@ const latestEntry = function latestEntry(
 	}
 	return latest;
 };
+
+/**
+ * The compiled packs of `ids` in force at `at`, deduplicated and sorted by id,
+ * as `resolve` applies them: drops packs covered by an active `not-covered`
+ * attestation at `at`, omits ids absent from the artifact, and drops packs
+ * whose `effective` window does not include `at`.
+ */
+export { activePacks };
 
 /** D6 coverage lookup. */
 export const lookupCoverage = function lookupCoverage(
@@ -420,7 +438,8 @@ const operationContext = function operationContext(
 
 const syntheticContext = function syntheticContext(
 	artifact: Artifact,
-	purpose: Purpose
+	purpose: Purpose,
+	synthetic: boolean
 ): OperationContext {
 	const defaults = artifact.purposeDefaults[purpose] ?? {};
 	return {
@@ -429,7 +448,7 @@ const syntheticContext = function syntheticContext(
 			factEntries([{ facts: defaults, layer: 'default' }], false),
 		key: syntheticKey(purpose),
 		purposes: [purpose],
-		synthetic: true,
+		synthetic,
 		trusted: {},
 		untrusted: () => [defaults],
 	};
@@ -769,7 +788,11 @@ export interface ResolveDetail {
 	policy: ResolvedPolicy;
 	/** Equally specific conflicts (build errors at compile time). */
 	conflicts: readonly {
-		code: 'term-conflict' | 'presentation-conflict';
+		code:
+			| 'term-conflict'
+			| 'presentation-conflict'
+			| 'adapter-conflict'
+			| 'wording-conflict';
 		rows: readonly string[];
 	}[];
 }
@@ -972,14 +995,24 @@ const resolveContainer = function resolveContainer(
 	artifact: Artifact,
 	place: Territory | null
 ): {
+	appearance?: Appearance;
+	block: boolean;
 	container: Container;
 	edgeStyle: EdgeStyle;
 	close: boolean;
+	preselected: readonly OptionalPurpose[];
 	conflict: string[] | null;
 } {
 	const candidates: {
 		territories: readonly Territory[];
-		value: { container: Container; edgeStyle: EdgeStyle; close: boolean };
+		value: {
+			appearance?: Appearance;
+			block: boolean;
+			container: Container;
+			edgeStyle: EdgeStyle;
+			close: boolean;
+			preselected: readonly OptionalPurpose[];
+		};
 		id: string;
 	}[] = [];
 	(artifact.config.presentation ?? []).forEach((entry, index) => {
@@ -989,24 +1022,184 @@ const resolveContainer = function resolveContainer(
 			place
 		);
 		if (territories !== null) {
+			const appearance = canonicalAppearance(entry.appearance);
+			const value: {
+				appearance?: Appearance;
+				block: boolean;
+				container: Container;
+				edgeStyle: EdgeStyle;
+				close: boolean;
+				preselected: readonly OptionalPurpose[];
+			} = {
+				block: entry.block === true,
+				close: entry.close === true,
+				container: entry.container,
+				edgeStyle: entry.edgeStyle ?? DEFAULT_EDGE_STYLE,
+				preselected: uniqueSorted(entry.preselected ?? []),
+			};
+			if (appearance !== undefined) {
+				value.appearance = appearance;
+			}
 			candidates.push({
 				id: `presentation/${index}`,
 				territories,
-				value: {
-					close: entry.close === true,
-					container: entry.container,
-					edgeStyle: entry.edgeStyle ?? DEFAULT_EDGE_STYLE,
-				},
+				value,
 			});
 		}
 	});
 	const picked = mostSpecific(artifact, candidates);
 	return {
+		appearance: picked.value?.appearance,
+		block: picked.value?.block ?? false,
 		close: picked.value?.close ?? false,
 		conflict: picked.conflict,
 		container: picked.value?.container ?? DEFAULT_CONTAINER,
 		edgeStyle: picked.value?.edgeStyle ?? DEFAULT_EDGE_STYLE,
+		preselected: picked.value?.preselected ?? [],
 	};
+};
+
+/**
+ * Picks the most specific per-place wording override covering `place`
+ * (D15, §10.10); equally specific or incomparable entries with distinct
+ * wording maps fail `wording-conflict`.
+ */
+const resolveWordingOverrides = function resolveWordingOverrides(
+	artifact: Artifact,
+	place: Territory | null
+): {
+	wording: WordingMap | undefined;
+	conflict: string[] | null;
+} {
+	const candidates: {
+		territories: readonly Territory[];
+		value: WordingMap;
+		id: string;
+	}[] = [];
+	(artifact.config.wordingOverrides ?? []).forEach((entry, index) => {
+		const territories = containingTerritories(
+			artifact,
+			entry.where ?? ['world'],
+			place
+		);
+		if (territories !== null) {
+			candidates.push({
+				id: `wordingOverrides/${index}`,
+				territories,
+				value: canonicalWordingMap(entry.wording),
+			});
+		}
+	});
+	const picked = mostSpecific(artifact, candidates);
+	return {
+		conflict: picked.conflict,
+		wording: picked.value,
+	};
+};
+
+/**
+ * The merged project wording for `place`: `artifact.config.wording`, then the
+ * most specific matching entry in `artifact.config.wordingOverrides`. Any slot
+ * the place override omits falls back to project wording. Returns
+ * `artifact.config.wording` unchanged when no place override matches.
+ */
+export const effectiveWordingForPlace = function effectiveWordingForPlace(
+	artifact: Artifact,
+	place: Territory | null
+): WordingMap | undefined {
+	const { wording: override } = resolveWordingOverrides(artifact, place);
+	if (override === undefined || Object.keys(override).length === 0) {
+		return artifact.config.wording;
+	}
+	const merged: Record<string, Record<string, string>> = {};
+	for (const source of [artifact.config.wording, override]) {
+		if (source === undefined) {
+			continue;
+		}
+		for (const [lang, slots] of Object.entries(source)) {
+			if (!Object.hasOwn(source, lang)) {
+				continue;
+			}
+			const next: Record<string, string> = { ...merged[lang] };
+			for (const [slot, text] of Object.entries(slots)) {
+				if (Object.hasOwn(slots, slot)) {
+					next[slot] = text;
+				}
+			}
+			merged[lang] = next;
+		}
+	}
+	return Object.keys(merged).length > 0 ? merged : undefined;
+};
+
+/**
+ * Picks, for each adapter kind, the most specific entry covering `place`
+ * (D15, §10.10), sorted by kind; equally specific or incomparable entries
+ * with distinct version or options fail `adapter-conflict`.
+ */
+const resolveAdapters = function resolveAdapters(
+	artifact: Artifact,
+	place: Territory | null
+): {
+	adapters: ResolvedAdapter[];
+	conflicts: string[][];
+} {
+	const entries = artifact.config.adapters ?? [];
+	const adapters: ResolvedAdapter[] = [];
+	const conflicts: string[][] = [];
+	for (const kind of ADAPTER_KINDS) {
+		const candidates: {
+			territories: readonly Territory[];
+			value: ResolvedAdapter | null;
+			id: string;
+		}[] = [];
+		entries.forEach((entry, index) => {
+			if (entry.kind !== kind) {
+				return;
+			}
+			const territories = containingTerritories(
+				artifact,
+				entry.where ?? ['world'],
+				place
+			);
+			if (territories !== null) {
+				if (entry.disabled === true) {
+					candidates.push({
+						id: `adapters/${index}`,
+						territories,
+						value: null,
+					});
+					return;
+				}
+				const value: ResolvedAdapter = {
+					kind: entry.kind,
+					version: entry.version,
+				};
+				if (
+					entry.options !== undefined &&
+					Object.keys(entry.options).length > 0
+				) {
+					value.options = entry.options;
+				}
+				candidates.push({
+					id: `adapters/${index}`,
+					territories,
+					value,
+				});
+			}
+		});
+		if (candidates.length === 0) {
+			continue;
+		}
+		const picked = mostSpecific(artifact, candidates);
+		if (picked.conflict) {
+			conflicts.push(picked.conflict);
+		}
+		if (picked.value !== undefined && picked.value !== null) {
+			adapters.push(picked.value);
+		}
+	}
+	return { adapters, conflicts };
 };
 
 /**
@@ -1068,6 +1261,7 @@ const operationRequirements = function operationRequirements(
 		}
 		if (
 			!op.synthetic &&
+			!isSyntheticKey(op.key) &&
 			own.some((c) => c.requirement === 'consent' && perOperation(c.purpose))
 		) {
 			flags.add('per-operation-switches');
@@ -1077,18 +1271,50 @@ const operationRequirements = function operationRequirements(
 };
 
 /**
- * A tighten may only set agentsGrant to needs-person (§4); every other
- * duty merges monotonically, so a looser tighten value has no effect.
+ * A tighten may only restrict (§4): drop `allowed` for `agentsGrant`,
+ * `pageBlocking` and `preselected`, since each takes effect only when
+ * allowed and a tighten cannot grant permission where the packs are silent.
+ * Every other duty merges monotonically, so a looser tighten value has no
+ * effect.
  */
 const tightenDuties = function tightenDuties(duties: Duties): Duties {
-	if (
-		duties.agentsGrant === undefined ||
-		duties.agentsGrant === 'needs-person'
-	) {
+	const dropAgents = duties.agentsGrant === 'allowed';
+	const dropBlocking = duties.pageBlocking === 'allowed';
+	const dropPreselected = duties.preselected === 'allowed';
+	if (!dropAgents && !dropBlocking && !dropPreselected) {
 		return duties;
 	}
-	const { agentsGrant: _ignored, ...rest } = duties;
-	return rest;
+	const out: Duties = { ...duties };
+	if (dropAgents) {
+		delete out.agentsGrant;
+	}
+	if (dropBlocking) {
+		delete out.pageBlocking;
+	}
+	if (dropPreselected) {
+		delete out.preselected;
+	}
+	return out;
+};
+
+const applyEqualProminence = (
+	appearance: Appearance | undefined,
+	equalProminence: boolean | undefined
+): Appearance | undefined =>
+	appearance !== undefined &&
+	equalProminence === true &&
+	appearance.emphasis === 'accept'
+		? { ...appearance, emphasis: 'equal' }
+		: appearance;
+
+const pushConflict = (
+	conflicts: ResolveDetail['conflicts'][number][],
+	code: ResolveDetail['conflicts'][number]['code'],
+	rows: string[] | null
+): void => {
+	if (rows !== null) {
+		conflicts.push({ code, rows });
+	}
 };
 
 /** resolve with the conflicts compile reports as build errors. */
@@ -1129,9 +1355,10 @@ export const resolveDetailed = function resolveDetailed(
 		packs,
 		tightens,
 	};
+	const hasServices = artifact.operations.length > 0;
 	const contexts = [
 		...artifact.operations.map((op) => operationContext(artifact, op, at)),
-		...PURPOSES.map((q) => syntheticContext(artifact, q)),
+		...PURPOSES.map((q) => syntheticContext(artifact, q, hasServices)),
 	];
 	const results = contexts.flatMap((ctx) =>
 		ctx.purposes.map((purpose) => ({
@@ -1212,12 +1439,14 @@ export const resolveDetailed = function resolveDetailed(
 				value: p.terms,
 			}))
 	);
-	if (terms.conflict) {
-		conflicts.push({ code: 'term-conflict', rows: terms.conflict });
-	}
+	pushConflict(conflicts, 'term-conflict', terms.conflict);
 	const container = resolveContainer(artifact, place);
-	if (container.conflict) {
-		conflicts.push({ code: 'presentation-conflict', rows: container.conflict });
+	pushConflict(conflicts, 'presentation-conflict', container.conflict);
+	const wordingOverride = resolveWordingOverrides(artifact, place);
+	pushConflict(conflicts, 'wording-conflict', wordingOverride.conflict);
+	const resolvedAdapters = resolveAdapters(artifact, place);
+	for (const conflict of resolvedAdapters.conflicts) {
+		conflicts.push({ code: 'adapter-conflict', rows: conflict });
 	}
 
 	const templateSet = input.templateSet ?? null;
@@ -1228,11 +1457,12 @@ export const resolveDetailed = function resolveDetailed(
 		contributions,
 		templateSet
 	);
-	const body = {
+	const body: Omit<ResolvedPolicy, 'explain' | 'hash'> = {
 		age: { input: input.age, normalised: normalised.age },
 		agentOptOutRequiresSignedPermission:
 			artifact.config.agentOptOutRequiresSignedPermission !== undefined,
 		artifact: artifact.digest,
+		block: container.block && merged.duties.pageBlocking === 'allowed',
 		close: container.close,
 		constraints,
 		container: container.container,
@@ -1242,14 +1472,29 @@ export const resolveDetailed = function resolveDetailed(
 		engine: artifact.engine,
 		notices,
 		operations: withRequires,
+		preselected:
+			merged.duties.preselected === 'allowed' ? container.preselected : [],
 		reaskAfter: artifact.config.reaskAfter,
 		rights,
 		signals,
 		templateSet: templateSet === null ? null : templateSetHash(templateSet),
 		terms: terms.value,
 	};
+	if (resolvedAdapters.adapters.length > 0) {
+		body.adapters = resolvedAdapters.adapters;
+	}
+	const resolvedAppearance = applyEqualProminence(
+		container.appearance,
+		merged.duties.equalProminence
+	);
+	if (resolvedAppearance !== undefined) {
+		body.appearance = resolvedAppearance;
+	}
 	const policy: ResolvedPolicy = { ...body, hash: digest('policy', body) };
 	if (input.explain === true) {
+		const syntheticOps = new Set(
+			operations.filter((o) => o.synthetic).map((o) => o.key)
+		);
 		policy.explain = {
 			age: {
 				from: normalised.from,
@@ -1263,7 +1508,7 @@ export const resolveDetailed = function resolveDetailed(
 			),
 			rights: rights.map((r) => ({
 				because: r.targets
-					.filter((t) => !t.operation.startsWith('purpose:'))
+					.filter((t) => !syntheticOps.has(t.operation))
 					.map((t) => ({ activity: t.activity, operation: t.operation })),
 				right: r.id,
 			})),

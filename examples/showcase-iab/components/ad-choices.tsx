@@ -1,6 +1,6 @@
 'use client';
 
-import { ConsentDialogLink } from '@inth/nextjs';
+import { useHeadlessConsentUI } from '@inth/nextjs/headless';
 
 import { adPartners } from '@/lib/ad-partners';
 import { canServe, useTcfData } from '@/lib/use-tcf-data';
@@ -11,6 +11,8 @@ import { canServe, useTcfData } from '@/lib/use-tcf-data';
  */
 export const AdChoices = () => {
 	const tcData = useTcfData();
+	// Opens the IAB TCF dialog, which keeps its own second layer.
+	const { openDialog } = useHeadlessConsentUI();
 
 	return (
 		<section
@@ -48,9 +50,13 @@ export const AdChoices = () => {
 				Your choice is saved in this browser as a TCF consent string, the format
 				ad partners read before they show an ad.
 			</p>
-			<ConsentDialogLink className="button-secondary">
+			<button
+				type="button"
+				className="button-secondary"
+				onClick={openDialog}
+			>
 				Change ad choices
-			</ConsentDialogLink>
+			</button>
 		</section>
 	);
 };

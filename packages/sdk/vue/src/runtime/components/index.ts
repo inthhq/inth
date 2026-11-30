@@ -1,8 +1,8 @@
-// oxlint-disable oxc/no-barrel-file -- The components `@inth/vue/vue-plugin` exports.
+// oxlint-disable oxc/no-barrel-file -- The components `@inth/vue` exports.
 /**
- * Every public component. `@inth/vue/vue-plugin` re-exports them; the
- * package is side-effect free outside its stylesheets, so a bundler keeps
- * only the components an app imports.
+ * Every public component. `@inth/vue` re-exports them; the package is
+ * side-effect free outside its stylesheets, so a bundler keeps only the
+ * components an app imports.
  */
 export { default as ConsentActions } from './actions.vue';
 export { default as ConsentBanner } from './prompt/prompt.vue';

@@ -26,7 +26,12 @@ import type {
 	ResolvedOperation,
 	ResolvedPolicy,
 } from './types';
-import { declaredKey, SETTINGS_LINK_NOTICE, syntheticKey } from './vocabulary';
+import {
+	declaredKey,
+	isSyntheticKey,
+	SETTINGS_LINK_NOTICE,
+	syntheticKey,
+} from './vocabulary';
 import type { NoticeKind } from './wording';
 
 export interface Deliveries {
@@ -95,6 +100,8 @@ const indexes = new WeakMap<ResolvedPolicy, PolicyIndex>();
 /**
  * Consent per operation when vendors = choice or the purpose mixes
  * requirements across its site operations; else per purpose (spec §3).
+ * A site that declares no services at all has only `purpose:<q>`
+ * operations, which are granted per purpose even when `vendors = choice`.
  */
 export const purposeGranularity = function purposeGranularity(
 	vendors: ResolvedPolicy['duties']['vendors'],
@@ -102,6 +109,9 @@ export const purposeGranularity = function purposeGranularity(
 	constraints: ReadonlyMap<OperationKey, readonly Constraint[]>,
 	purpose: Purpose
 ): 'purpose' | 'operation' {
+	if (!operations.some((op) => !isSyntheticKey(op.key))) {
+		return 'purpose';
+	}
 	if (vendors === 'choice') {
 		return 'operation';
 	}

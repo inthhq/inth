@@ -131,6 +131,7 @@ const dialogStory = function dialogStory(
 				container: options.container,
 				edgeStyle: options.edgeStyle,
 				flow: options.flow,
+				gpc: options.gpc,
 				region,
 			},
 		}),

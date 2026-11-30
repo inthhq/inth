@@ -21,24 +21,10 @@ the `mode` you pass to `provideInth()`:
 The browser bundle includes English only. Other languages load from Inth or
 from messages you pass.
 
-## Change the copy for one banner
-
-`<inth-consent-banner>` takes `heading`, `description`, `acceptButtonText`,
-`rejectButtonText`, `customizeButtonText` and `dismissButtonText` inputs. They
-win in every mode:
-
-{/* example: fragment */}
-
-```html
-<inth-consent-banner
-	heading="Cookies on this site"
-	rejectButtonText="Reject optional"
-/>
-```
-
-Inputs replace the text in every language, so pass localized values from
-`$localize` or your i18n library. They apply to every container. The inputs
-take plain text; the legal links set by `legalLinks` follow the description.
+Banner copy comes from your policy in the Inth Dashboard; host text inputs on
+`<inth-consent-banner>` (`heading`, `description`, `acceptButtonText`,
+`rejectButtonText`, `customizeButtonText`, and `dismissButtonText`) are ignored
+by the policies session.
 
 ## Change the copy site-wide
 

@@ -9,6 +9,15 @@ import { SwitchHarness } from './switch-harness';
 export type ConsentWidgetHarnessFilters = BaseHarnessFilters;
 
 const ITEM_PREFIX = 'consent-widget-accordion-item-';
+const PURPOSE_PREFIX = 'purpose:';
+
+const categoryFromItemId = (id: string): string | null => {
+	const raw = id.slice(ITEM_PREFIX.length);
+	if (raw.startsWith(PURPOSE_PREFIX)) {
+		return raw.slice(PURPOSE_PREFIX.length);
+	}
+	return raw.includes(':') ? null : raw;
+};
 
 /**
  * Drives the preference center, `<inth-consent-widget>`, on a page. It
@@ -60,7 +69,8 @@ export class ConsentWidgetHarness extends ComponentHarness {
 		);
 		return ids
 			.filter((id): id is string => id !== null)
-			.map((id) => id.slice(ITEM_PREFIX.length) as AllConsentNames);
+			.map(categoryFromItemId)
+			.filter((name): name is AllConsentNames => name !== null);
 	}
 
 	/**
@@ -71,7 +81,7 @@ export class ConsentWidgetHarness extends ComponentHarness {
 	 */
 	async getCategoryTitle(category: AllConsentNames): Promise<string> {
 		const title = await this.locatorFor(
-			`[data-testid="consent-widget-accordion-trigger-${category}"]`
+			`[data-testid="consent-widget-accordion-item-purpose:${category}"] h3, [data-testid="consent-widget-accordion-trigger-${category}"]`
 		)();
 		return title.text();
 	}
@@ -85,7 +95,7 @@ export class ConsentWidgetHarness extends ComponentHarness {
 	getCategorySwitch(category: AllConsentNames): Promise<SwitchHarness> {
 		return this.locatorFor(
 			SwitchHarness.with({
-				selector: `[data-testid="consent-widget-switch-${category}"]`,
+				selector: `[data-testid="consent-widget-switch-purpose:${category}"], [data-testid="consent-widget-switch-${category}"]`,
 			})
 		)();
 	}

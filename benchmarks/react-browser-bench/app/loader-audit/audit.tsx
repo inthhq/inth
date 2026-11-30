@@ -1,12 +1,10 @@
 'use client';
 
-import { benchPolicy } from '@inth/benchmarking/bench-policy';
 import {
 	InthProvider,
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	ConsentWidget,
+	PrivacyChoicesLink,
 	hosted,
 	useActiveUI,
 	useSetActiveUI,
@@ -18,12 +16,13 @@ import type {
 	ConsentRuntimeOptions,
 	WithProjectUrl,
 } from '@inth/sdk/runtime';
+import { policyPacks } from '@inth/sdk/session';
+import { createSessionTestingTransport } from '@inth/sdk/testing';
 import { useEffect, useRef, useState } from 'react';
 
 // Exercise the actual Astro island with the same React renderer as the other
-// cases. Shared test fixtures keep policy and GVL data deterministic.
+// cases. Shared test fixtures keep GVL data deterministic.
 import AstroDialog from '../../../../packages/sdk/astro/src/components/islands/panel-surface';
-import { policyFixture } from '../../../../packages/sdk/react/src/__tests__/policy-fixture';
 import { mockGVL } from '../../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
 
 const options = { mode: hosted(), projectUrl: '/api/bench-consent' };
@@ -41,24 +40,18 @@ const Probe = () => {
 	);
 };
 const createRuntime = (iab: boolean) => {
-	const runtimeOptions: ConsentRuntimeOptions = {
-		mode: benchPolicy(),
+	const runtimeOptions: WithProjectUrl<ConsentRuntimeOptions> = {
+		contract: policyPacks({
+			transport: createSessionTestingTransport({ iab, territory: 'DE' }),
+		}),
 		persistence: false,
 		pkg: 'loader-audit',
-		prefetch: policyFixture(),
 	};
 	if (iab) {
-		runtimeOptions.prefetch = {
-			...policyFixture({}, { model: 'iab' }),
-			initialIab: { cmpId: 42, enabled: true, gvl: mockGVL },
-		};
 		runtimeOptions.createIAB = createIAB;
 		runtimeOptions.iab = { cmpId: 42, gvl: mockGVL };
 	}
-	// The options carry a transport factory.
-	return createConsentRuntime(
-		runtimeOptions as WithProjectUrl<ConsentRuntimeOptions>
-	);
+	return createConsentRuntime(runtimeOptions);
 };
 const LoadedSurface = ({
 	variant,
@@ -86,7 +79,7 @@ const LoadedSurface = ({
 			/>
 		);
 	}
-	return <ConsentDialog disableAnimation />;
+	return null;
 };
 const Surface = ({ variant }: { variant: string }) => {
 	const active = useActiveUI();
@@ -129,7 +122,7 @@ export const LoaderAudit = ({ variant }: { variant: string }) => (
 	<InthProvider options={options}>
 		<ConsentBanner />
 		{/* Opens the audited surface, as a visitor's link does. */}
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 		<Surface variant={variant} />
 	</InthProvider>
 );

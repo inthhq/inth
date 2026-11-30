@@ -1,9 +1,4 @@
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/react';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/react';
 import type { ReactNode } from 'react';
 
 import { scripts } from './scripts';
@@ -18,9 +13,8 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 	<InthProvider options={{ ...backend, scripts }}>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

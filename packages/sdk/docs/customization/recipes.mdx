@@ -1,10 +1,10 @@
 ---
 title: Banner designs
-description: Copy five tested Inth consent banner designs, from a single prop to headless markup, for React, Vue, Svelte, Astro, and HTML.
+description: Copy three tested Inth consent banner designs, from theme tokens to slot classes and headless markup, for React, Vue, Svelte, and HTML.
 group: customization
 ---
 
-Copy a tested Inth banner built at the level you need, from one prop to headless markup.
+Copy a tested Inth banner built at the level you need, from theme tokens to slot classes and headless markup.
 
 ## Pick a design
 
@@ -12,47 +12,13 @@ Each screenshot and code snippet comes from Storybook stories that CI runs to ve
 
 | Design | Level | Frameworks |
 | --- | --- | --- |
-| [Bottom bar](#bottom-bar) | Props | React, Vue, Astro, Svelte |
 | [Branded card](#branded-card) | Theme tokens | React |
-| [Choice wall](#choice-wall) | Props | React |
 | [Slim bar](#slim-bar) | Slots | Svelte |
 | [Headless bar](#headless-bar) | Headless | React, Vue, Svelte, HTML |
 
-Next.js and TanStack Start use the React code from `@inth/nextjs` or `@inth/tanstack-start`. Nuxt uses the Vue code and SvelteKit uses the Svelte code. See [customize the interface](/docs/customization/overview) to choose a level. Your Inth policy controls which actions appear, and nothing saves consent until a visitor clicks.
+Next.js and TanStack Start use the React code from `@inth/nextjs` or `@inth/tanstack-start`. Nuxt uses the Vue code and SvelteKit uses the Svelte code. See [customize the interface](/docs/customization/overview) to choose a level.
 
-## Bottom bar
-
-![Full-width white consent banner along the bottom edge with Reject All, Accept All, and Customize](../assets/v3/bottom-bar.png)
-
-In React, Vue and Svelte, set `container` to `{ type: 'banner', edge: 'bottom' }` on `ConsentBanner` to render a full-width bottom banner. Astro sets the same `container` in `presentation.prompt`.
-
-<Tabs items={['React', 'Vue', 'Astro', 'Svelte']}>
-  <Tab value="React">
-    Mount this local `CookieBanner` wrapper in place of `ConsentBanner` inside `InthProvider`, next to `ConsentDialog`.
-
-    <include src="../shared/examples/storybook-react/bottom-bar.mdx" />
-  </Tab>
-
-  <Tab value="Vue">
-    Mount `CookieBanner.vue` with `ConsentDialog` from `@inth/vue/runtime/components/consent-dialog.vue` instead of `InthProvider`, or set `presentation.prompt` in `inth` options.
-
-    <include src="../shared/examples/storybook-vue/bottom-bar.mdx" />
-  </Tab>
-
-  <Tab value="Astro">
-    Add `presentation` to `inth()` in `astro.config.mjs`.
-
-    <include src="../shared/examples/storybook-astro/bottom-bar.mdx" />
-  </Tab>
-
-  <Tab value="Svelte">
-    Mount `cookie-banner.svelte` in place of `ConsentBanner` inside `InthProvider`, next to `ConsentDialog`.
-
-    <include src="../shared/examples/storybook-svelte/bottom-bar.mdx" />
-  </Tab>
-</Tabs>
-
-The HTML script tag uses `presentation.prompt`. See [customize the script tag](/docs/frameworks/html/customize#change-the-banners-shape-and-position).
+Banner shape, position, edge style, blocking, and copy (such as a full-width bottom bar or a centred choice wall) are configured in your policy, per region or as the site default, in the Inth Dashboard. Host `container`, `edgeStyle`, `blockUntilChoice`, and text props are ignored by the policies session. Your Inth policy controls which actions appear, and nothing saves consent until a visitor clicks.
 
 ## Branded card
 
@@ -78,21 +44,11 @@ The preference dialog reads the same tokens:
 
 See [theme tokens](/docs/customization/tokens) and your framework's customize guide for [Vue](/docs/frameworks/vue/customize), [Svelte](/docs/frameworks/svelte/customize), [Astro](/docs/frameworks/astro/customize), or [HTML](/docs/frameworks/html/customize).
 
-## Choice wall
-
-![Centred consent card over a dimmed, blurred page with Reject All, Accept All, and Customize buttons](../assets/v3/choice-wall.png)
-
-A centred Card, `container={{ type: 'card', position: 'center' }}`, sits over a backdrop, locks scroll, and keeps focus inside until the visitor chooses. Use it when your policy requires a choice before access.
-
-<include src="../shared/examples/storybook-react/choice-wall.mdx" />
-
-A centred Card always blocks. Notices never block, so a centred Card on a notice moves to the `start` corner.
-
 ## Slim bar
 
 ![Single-row white bottom banner with copy and buttons inline](../assets/v3/slim-bar.png)
 
-The slim bar places heading, copy, and actions on one row. Svelte passes slot classes and preserves required policy actions. In React and Vue, use the stock banner with `container` set to `{ type: 'banner', edge: 'bottom' }`, or render your own markup with the [headless bar](#headless-bar).
+The slim bar places heading, copy, and actions on one row. Configure the banner container as a bottom Banner in your policy in the Inth Dashboard, then pass slot classes in Svelte to arrange the stock markup onto a single row while preserving required policy actions. In React and Vue, apply the equivalent slot classes to a policy-configured bottom Banner, or render your own markup with the [headless bar](#headless-bar).
 
 Spread `slimBar` into `InthProvider` props and place the CSS rules in a global stylesheet.
 
@@ -108,7 +64,7 @@ The headless bar pairs your own HTML and CSS with Inth's headless API while the 
 
 <Tabs items={['React', 'Vue', 'Svelte', 'HTML']}>
   <Tab value="React">
-    `useHeadlessConsentUI()` from `@inth/react/headless` exposes banner state and `performAction`. Mount `CookieBar` instead of `ConsentBanner` and keep `ConsentDialog`.
+    `useHeadlessConsentUI()` from `@inth/react/headless` exposes banner state and `performAction`. Mount `CookieBar` next to `<ConsentBanner showPrompt={false} />`, which shows settings when the bar's Preferences button reopens it.
 
     <include src="../shared/examples/storybook-react/headless-bar.mdx" />
   </Tab>

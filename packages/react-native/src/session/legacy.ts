@@ -8,8 +8,8 @@ import { isProduction } from '../native/create-consent-client';
 import type {
 	CommitFailureReason,
 	CommitResult,
-	PressFailureReason,
 	PressResult,
+	SessionPressFailureReason,
 } from '../protocol/commit-payload.model';
 import type { EnvelopeControl } from '../protocol/consent-snapshot.model';
 import type {
@@ -18,14 +18,16 @@ import type {
 } from '../protocol/consent-vocabulary.model';
 import type { ConsentSession } from './types';
 
-const FAILURES: Readonly<Record<PressFailureReason, CommitFailureReason>> = {
-	'context-expired': 'policy-pending',
+const FAILURES: Readonly<
+	Record<SessionPressFailureReason, CommitFailureReason>
+> = {
 	locked: 'invalid-intent',
 	'needs-guardian': 'invalid-intent',
 	'needs-person': 'invalid-intent',
 	'needs-self': 'invalid-intent',
 	'not-in-envelope': 'invalid-intent',
 	'policy-pending': 'policy-pending',
+	'signal-active': 'invalid-intent',
 	'stale-view': 'concurrent-change',
 	'step-expired': 'concurrent-change',
 };

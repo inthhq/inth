@@ -14,6 +14,7 @@ import { h } from '../ui/h';
 import { resolveCopy } from '../ui/resolve-copy';
 import type { SurfaceContext } from '../ui/surface.model';
 import { createVendorDisclosures } from './create-vendor-disclosures';
+import { readIabState } from './iab-state-source';
 
 /** Preference content preserves focused controls while the IAB draft changes. */
 export interface IABPreferences {
@@ -31,10 +32,11 @@ export const createIABPreferences = (
 	moreVendorsText = 'Show more partners'
 ): IABPreferences => {
 	const { client, noStyle } = ctx;
+	const iabOf = (value: ConsentSnapshot) => readIabState(client, value);
 	const snapshot = client.getSnapshot();
 	const copy = resolveCopy(snapshot);
 	const t = copy.t.iab;
-	const model = resolveIABDialogDisplayModel(snapshot.iab);
+	const model = resolveIABDialogDisplayModel(iabOf(snapshot));
 	const styles = classes.dialog;
 	const css = (value: string): string => (noStyle ? '' : value);
 	const updates: ((value: ConsentSnapshot) => void)[] = [];
@@ -111,12 +113,14 @@ export const createIABPreferences = (
 	const readConsent = (
 		row: HeadlessIABDisplayRow,
 		value: ConsentSnapshot
-	): boolean =>
-		Boolean(
+	): boolean => {
+		const iabState = iabOf(value);
+		return Boolean(
 			row.toggle === 'special-feature'
-				? value.iab?.specialFeatureOptIns[row.id]
-				: value.iab?.purposeConsents[row.id]
+				? iabState?.specialFeatureOptIns[row.id]
+				: iabState?.purposeConsents[row.id]
 		);
+	};
 	const writeConsent = (row: HeadlessIABDisplayRow, value: boolean): void => {
 		const handle = client.runtime.iab;
 		if (row.locked || !handle) {
@@ -130,8 +134,9 @@ export const createIABPreferences = (
 		for (const vendor of row.vendors) {
 			if (
 				!vendor.usesLegitimateInterest &&
-				Boolean(client.getSnapshot().iab?.vendorConsents[String(vendor.id)]) !==
-					value
+				Boolean(
+					iabOf(client.getSnapshot())?.vendorConsents[String(vendor.id)]
+				) !== value
 			) {
 				handle.setVendorConsent(vendor.id, value);
 			}
@@ -188,7 +193,7 @@ export const createIABPreferences = (
 						t.preferenceCenter.purposeItem.legitimateInterest,
 						`${row.testId}-li`,
 						(value) =>
-							isLegitimateInterestAllowed(value.iab, 'purpose', row.id),
+							isLegitimateInterestAllowed(iabOf(value), 'purpose', row.id),
 						(value) => client.runtime.iab?.setPurposeObjection(row.id, !value),
 						row.name
 					)
@@ -223,7 +228,7 @@ export const createIABPreferences = (
 	 */
 	const consentSwitches = (current: ConsentSnapshot): string =>
 		JSON.stringify(
-			resolveIABDialogDisplayModel(current.iab).consentRows.map((row) =>
+			resolveIABDialogDisplayModel(iabOf(current)).consentRows.map((row) =>
 				row.kind === 'stack'
 					? row.purposes.map((purpose) => [purpose.id, purpose.hasConsentBasis])
 					: [row.id, row.hasConsentBasis]
@@ -231,7 +236,7 @@ export const createIABPreferences = (
 		);
 	let renderedSwitches = consentSwitches(snapshot);
 	const renderPurposes = (current: ConsentSnapshot): void => {
-		const display = resolveIABDialogDisplayModel(current.iab);
+		const display = resolveIABDialogDisplayModel(iabOf(current));
 		renderedSwitches = consentSwitches(current);
 		purposes.replaceChildren();
 		purposeUpdates.splice(0);
@@ -353,19 +358,20 @@ export const createIABPreferences = (
 
 	// Declarations after publisher restrictions, so each vendor gets the
 	// consent or objection control for the basis it actually uses.
-	const gvl = snapshot.iab?.gvl;
+	const initialIab = iabOf(snapshot);
+	const gvl = initialIab?.gvl;
 	const vendorRows = [
 		...Object.values(
 			gvl
 				? applyPublisherRestrictionsToGVL(
 						gvl,
-						snapshot.iab?.publisherRestrictions
+						initialIab?.publisherRestrictions
 					).vendors
 				: {}
 		),
 		// A custom vendor can list consent-only purposes for legitimate
 		// interest; those get neither an objection nor a disclosure.
-		...(snapshot.iab?.customVendors ?? []).map((vendor) => ({
+		...(initialIab?.customVendors ?? []).map((vendor) => ({
 			...vendor,
 			legIntPurposes: permittedLegitimateInterestPurposes(
 				vendor.legIntPurposes
@@ -377,7 +383,7 @@ export const createIABPreferences = (
 	// with the privacy policy the spec requires before they count as shown.
 	const providerList = h('div', { class: css(styles.vendorSection) });
 	// The list rendered last, so a sync can tell when another one lands.
-	let renderedProviders = snapshot.iab?.adTechProviders;
+	let renderedProviders = initialIab?.adTechProviders;
 	// Returns how many providers match, all of which it shows: the list is
 	// short enough that it never pages. It reads the current state, not the
 	// snapshot this panel was built from: a provider list from the backend
@@ -385,7 +391,7 @@ export const createIABPreferences = (
 	// and then the surface syncs rather than rebuilds.
 	const renderAdTechProviders = (query: string): number => {
 		providerList.replaceChildren();
-		renderedProviders = client.getSnapshot().iab?.adTechProviders;
+		renderedProviders = iabOf(client.getSnapshot())?.adTechProviders;
 		const shown = (renderedProviders ?? []).filter((provider) =>
 			provider.name.toLocaleLowerCase().includes(query)
 		);
@@ -440,7 +446,7 @@ export const createIABPreferences = (
 						toggle(
 							t.preferenceCenter.purposeItem.withYourPermission,
 							`iab-ad-tech-provider-${id}-consent`,
-							(value) => value.iab?.adTechProviderConsents?.[id] === true,
+							(value) => iabOf(value)?.adTechProviderConsents?.[id] === true,
 							(value) =>
 								client.runtime.iab?.setAdTechProviderConsent?.(
 									provider.id,
@@ -489,7 +495,7 @@ export const createIABPreferences = (
 		more.hidden = filtered.length <= limit;
 		for (const vendor of filtered.slice(0, limit)) {
 			const id = String(vendor.id);
-			const custom = snapshot.iab?.customVendors.some(
+			const custom = initialIab?.customVendors.some(
 				(entry) => String(entry.id) === id
 			);
 			const details = h(
@@ -522,7 +528,7 @@ export const createIABPreferences = (
 					toggle(
 						t.preferenceCenter.purposeItem.withYourPermission,
 						`iab-vendor-${id}-consent`,
-						(value) => Boolean(value.iab?.vendorConsents[id]),
+						(value) => Boolean(iabOf(value)?.vendorConsents[id]),
 						(value) => client.runtime.iab?.setVendorConsent(id, value),
 						vendor.name
 					)
@@ -533,14 +539,14 @@ export const createIABPreferences = (
 					toggle(
 						t.preferenceCenter.purposeItem.legitimateInterest,
 						`iab-vendor-${id}-li`,
-						(value) => isLegitimateInterestAllowed(value.iab, 'vendor', id),
+						(value) => isLegitimateInterestAllowed(iabOf(value), 'vendor', id),
 						(value) =>
 							client.runtime.iab?.setVendorLegitimateInterest(id, value),
 						vendor.name
 					)
 				);
 			}
-			body.append(createVendorDisclosures(snapshot, vendor, copy));
+			body.append(createVendorDisclosures(snapshot, vendor, copy, gvl));
 			details.append(body);
 			list.append(details);
 		}
@@ -632,10 +638,11 @@ export const createIABPreferences = (
 	return {
 		element,
 		sync: (value) => {
-			const providers = value.iab?.adTechProviders;
+			const iabValue = iabOf(value);
+			const providers = iabValue?.adTechProviders;
 			if (providers !== renderedProviders) {
 				renderedProviders = providers;
-				const display = resolveIABDialogDisplayModel(value.iab);
+				const display = resolveIABDialogDisplayModel(iabValue);
 				purposeTab.textContent = `${t.preferenceCenter.tabs.purposes} (${display.purposeTabCount})`;
 				vendorTab.textContent = `${t.preferenceCenter.tabs.vendors} (${display.vendorTabCount})`;
 				// Providers can add the consent switch a purpose they need

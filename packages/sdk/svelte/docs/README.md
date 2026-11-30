@@ -104,7 +104,7 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 ## Guides
 
 - [Banner experiments](./guides/banner-experiments.md): Run A/B tests on consent banner presentation with a feature flag or built-in assignment, and track impressions and choices per arm.
-- [Cross-domain consent](./guides/cross-domain-consent.md): Sync signed-in users' consent across domains with @inth/node consents.check() and the userConsent provider option.
+- [Cross-domain consent](./guides/cross-domain-consent.md): Sync signed-in users' consent across domains with @inth/node identity tokens, user identity, and readVerifiedState().
 - [Troubleshooting](./guides/troubleshooting.md): Fix missing consent banners, scripts loading before consent, CORS errors, failed manifest builds, and missing projectUrl errors in Inth.
 - [Verify consent](./guides/verify-consent.md): Verify in a production build that tracking scripts wait for consent, rejections persist across reloads, preferences reopen, and GPC applies.
 - [Migrate from c15t](./migrate-from-c15t.md): Migrate a c15t or @c15t/* app to @inth/* packages, InthProvider, hooks, callbacks, and themes while keeping visitors' stored choices.
@@ -115,7 +115,7 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 - [Dark mode](./customization/dark-mode.md): Configure Inth dark mode with colorScheme, theme.dark tokens, .dark class tracking, and flash-free SSR rendering.
 - [Motion and animation](./customization/motion.md): Customize Inth animation timing with motion tokens, turn animations off with disableAnimation, and animate on dialog data-state.
 - [Customize the interface](./customization/overview.md): Style Inth consent banners and dialogs with props, theme tokens, part classes, or headless hooks.
-- [Banner designs](./customization/recipes.md): Copy five tested Inth consent banner designs, from a single prop to headless markup, for React, Vue, Svelte, Astro, and HTML.
+- [Banner designs](./customization/recipes.md): Copy three tested Inth consent banner designs, from theme tokens to slot classes and headless markup, for React, Vue, Svelte, and HTML.
 - [Component parts](./customization/slots.md): Reference every Inth banner, dialog, widget, trigger, and ConsentGate part key across frameworks, plus data state attributes and noStyle.
 - [Stylesheets and CSS layers](./customization/stylesheets.md): Load Inth component styles automatically or manually, control CSS cascade layer order, defer dialog CSS, and disable default styles.
 - [Tailwind CSS](./customization/tailwind.md): Use Inth consent styles with Tailwind CSS 4 or 3, apply utility classes to component parts, and sync Tailwind dark mode.
@@ -162,7 +162,7 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 - [Heap](./integrations/heap.md): Load Heap config and heap.js only after measurement consent with the Inth heap helper.
 - [Hightouch](./integrations/hightouch.md): Load the Hightouch Events browser SDK only after measurement consent with the Inth hightouch helper.
 - [Hotjar](./integrations/hotjar.md): Load Hotjar only after measurement consent with the Inth hotjar helper.
-- [HubSpot](./integrations/hubspot.md): Load HubSpot after marketing consent, forward Inth categories, and gate chat on functionality consent.
+- [HubSpot](./integrations/hubspot.md): Load HubSpot after marketing consent, suppress its built-in banner, and forward Inth categories through _hsp.
 - [Insider One](./integrations/insider.md): Load Insider One after marketing consent with user attributes, currency, and page context using Inth.
 - [Intercom](./integrations/intercom.md): Load the Intercom Messenger only after functionality consent with the Inth intercom helper.
 - [Klaviyo](./integrations/klaviyo.md): Gate Klaviyo signup forms and onsite tracking on marketing and measurement consent with Inth.

@@ -1,14 +1,11 @@
 'use client';
 
-import {
-	ConsentDraftProvider,
-	useConsentDraft,
-	useDeclaredVendors,
-} from '@inth/nextjs';
+import { ConsentDraftProvider, useConsentDraft } from '@inth/nextjs';
 import type { AllConsentNames } from '@inth/nextjs';
 import {
 	useFocusTrap,
 	useHeadlessConsentUI,
+	useSessionSurface,
 	useTranslations,
 } from '@inth/nextjs/headless';
 import type { HeadlessConsentSurfaceAction } from '@inth/nextjs/headless';
@@ -129,7 +126,7 @@ const useBlockPage = function useBlockPage(
 const CategoryList = ({ step }: { step: Step }) => {
 	const draft = useConsentDraft();
 	const { consentTypes } = useTranslations();
-	const vendors = useDeclaredVendors();
+	const surface = useSessionSurface();
 
 	return (
 		<ul className={styles.list}>
@@ -138,9 +135,12 @@ const CategoryList = ({ step }: { step: Step }) => {
 				const title = copy?.title ?? consentTypes[category]?.title ?? category;
 				const description =
 					copy?.description ?? consentTypes[category]?.description;
-				const uses = vendors
-					.filter((vendor) => vendor.category === category)
-					.map((vendor) => vendor.name ?? vendor.id);
+				const categoryRow = surface?.rowViews.find(
+					(row) => row.id === `purpose:${category}`
+				);
+				const uses = (categoryRow?.children ?? []).map(
+					(vendor) => vendor.title || vendor.id
+				);
 				const titleId = `consent-category-${category}`;
 				const descriptionId = `${titleId}-description`;
 

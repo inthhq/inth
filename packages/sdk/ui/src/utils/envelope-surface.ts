@@ -20,6 +20,7 @@ import {
 	resolveLayout,
 } from '@inth/sdk-core/surface-state';
 
+import { OPT_OUT_ICON_KIND } from './opt-out-icon';
 import {
 	controlDescriptionSlot,
 	controlLabelSlot,
@@ -39,6 +40,7 @@ export interface SurfaceControl {
 	/** The revision of the view the envelope was built for. */
 	readonly viewRevision?: string;
 	readonly value?: boolean | 'unanswered';
+	readonly preselected?: boolean;
 	readonly disabled?: boolean;
 	readonly lockReason?: string;
 	readonly parent?: string;
@@ -171,6 +173,16 @@ export interface SurfaceText {
 	labelOf: (control: SurfaceControl, _fallback?: string) => SurfaceLabel | null;
 	/** {@link SurfaceText.labelOf}'s text, empty when it is missing. */
 	label: (control: SurfaceControl, _fallback?: string) => string;
+	/**
+	 * A persistent link's label with its language. A right carrying the
+	 * California privacy options icon (`ca-privacy-options`) reads the
+	 * `link.privacy-choices` slot when present and non-empty, falling back
+	 * to {@link SurfaceText.labelOf}. Every other control uses
+	 * {@link SurfaceText.labelOf}.
+	 */
+	persistentLinkLabelOf: (control: SurfaceControl) => SurfaceLabel | null;
+	/** {@link SurfaceText.persistentLinkLabelOf}'s text, empty when it is missing. */
+	persistentLinkLabel: (control: SurfaceControl) => string;
 	/** A purpose switch's description (`controlDescriptionSlot`); `null` for other controls. */
 	descriptionOf: (control: SurfaceControl) => SurfaceLabel | null;
 	/** The note under a row (`controlNoteSlot`): guardian step or why it is locked. */
@@ -285,6 +297,17 @@ export const createSurfaceText = function createSurfaceText(
 		onMissing(id);
 		return null;
 	};
+	const persistentLinkLabelOf = (
+		control: SurfaceControl
+	): SurfaceLabel | null => {
+		if (control.kind === 'right-link' && control.icon === OPT_OUT_ICON_KIND) {
+			const privacyChoices = slot('link.privacy-choices');
+			if (privacyChoices !== null && privacyChoices.text !== '') {
+				return privacyChoices;
+			}
+		}
+		return labelOf(control);
+	};
 	const optional = (id: string | null): SurfaceLabel | null =>
 		id === null ? null : required(id);
 	const panelOf = (
@@ -307,6 +330,9 @@ export const createSurfaceText = function createSurfaceText(
 		noteOf: (control) => optional(controlNoteSlot(control)),
 		panel: (id, variables) => panelOf(id, variables).text,
 		panelOf,
+		persistentLinkLabel: (control) =>
+			persistentLinkLabelOf(control)?.text ?? '',
+		persistentLinkLabelOf,
 		slot,
 		ui: (id) => uiOf(id).text,
 		uiOf,
@@ -401,13 +427,18 @@ export const surfaceActions = function surfaceActions(
 export interface SurfaceRow {
 	readonly control: SurfaceControl;
 	readonly checked: boolean;
-	/** Unanswered renders unchecked with `aria-checked="false"` (§4.6). */
+	/** True while the switch has no saved decision and no staged draft edit. */
 	readonly unanswered: boolean;
 	readonly disabled: boolean;
 	/** A guardian step in the person's own session cannot be pressed (§4.2). */
 	readonly needsGuardian: boolean;
 	readonly children: readonly SurfaceRow[];
 }
+
+/** Whether a switch renders checked before any staged draft edit. */
+export const controlInitiallyChecked = (control: SurfaceControl): boolean =>
+	control.value === true ||
+	(control.value === 'unanswered' && control.preselected === true);
 
 const SWITCH_KINDS = new Set([
 	'purpose-switch',
@@ -435,9 +466,23 @@ export const surfaceRows = function surfaceRows(
 		const staged = draft?.get(control.id);
 		const needsGuardian =
 			control.kind === 'consent-step' && control.actor === 'guardian';
+		const nested = (children.get(control.id) ?? []).map(row);
+		// A purpose with per-operation switches is preselected only because
+		// every operation under it is, so it shows on exactly while each of
+		// them still does: a staged edit below moves it too.
+		const operations = nested.filter(
+			(r) => r.control.kind === 'operation-switch'
+		);
+		const shown =
+			control.kind === 'purpose-switch' &&
+			control.value === 'unanswered' &&
+			control.preselected === true &&
+			operations.length > 0
+				? operations.every((r) => r.checked)
+				: controlInitiallyChecked(control);
 		return {
-			checked: staged ?? control.value === true,
-			children: (children.get(control.id) ?? []).map(row),
+			checked: staged ?? shown,
+			children: nested,
 			control,
 			disabled: control.disabled === true || needsGuardian,
 			needsGuardian,
@@ -481,28 +526,27 @@ export interface SurfaceLayout {
 	readonly phone: ResolvedConsentLayout;
 }
 
-/** What a host and the pack add to the envelope's container. */
+/** What the resolved policy adds to the envelope's container. */
 export interface SurfaceLayoutInput {
 	/**
-	 * The host asks the banner to block the page until a choice. The pack's
-	 * limits still apply: a centred Card always blocks, and a notice, an
-	 * opt-out or `pageBlocking: 'forbidden'` never blocks.
+	 * @deprecated Ignored on the policies session: set page blocking with the
+	 * policy's scroll lock, per region or as the site default.
 	 */
 	readonly blockUntilChoice?: boolean;
 	/**
-	 * @deprecated Under contract 2 the envelope's container decides the
-	 * layout: only `blockUntilChoice` is read from here.
+	 * @deprecated Ignored on the policies session: the envelope carries the
+	 * site's container, edge style and page blocking.
 	 */
 	readonly presentation?: ConsentLayoutOptions;
-	/** The pack's `pageBlocking` duty: `forbidden` wins over any request. */
+	/** The policy's `pageBlocking` duty: `forbidden` wins over any request. */
 	readonly pageBlocking?: 'forbidden' | 'allowed';
 }
 
 /**
  * The banner's layout on both viewports, through the same `resolveLayout`
- * contract 1 uses, from the envelope's container and edge style (the
- * site's project config, §4.3). `resolveLayout` places it for a phone.
- * It blocks when the host or the presentation asks and the pack allows it.
+ * contract 1 uses, from the envelope's container, edge style and blocking
+ * (the site's project config, §4.3). `resolveLayout` places it for a phone.
+ * The envelope's `blocking` decides page blocking within the policy's limits.
  */
 export const resolveSurfaceLayout = function resolveSurfaceLayout(
 	env: Pick<
@@ -513,15 +557,12 @@ export const resolveSurfaceLayout = function resolveSurfaceLayout(
 ): SurfaceLayout {
 	const at = (viewport: 'desktop' | 'phone') =>
 		resolveLayout({
-			blockUntilChoice:
-				input.blockUntilChoice ??
-				input.presentation?.blockUntilChoice ??
-				env.blocking,
+			blockUntilChoice: env.blocking,
 			blockingConstraint:
 				input.pageBlocking === 'forbidden' ? 'forbidden' : 'allowed',
 			container: env.container ?? DEFAULT_SURFACE_CONTAINER,
 			edgeStyle: env.edgeStyle,
-			// Contract 2 has no permission model; the pack's duties decide blocking.
+			// Contract 2 has no permission model; the policy's duties decide blocking.
 			model: 'opt-in',
 			prompt: env.firstLayer === 'notice' ? 'notice' : 'choice',
 			viewport,

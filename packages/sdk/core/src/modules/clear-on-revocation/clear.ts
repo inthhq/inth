@@ -10,7 +10,6 @@ import type {
 	ClearOnRevocationTools,
 } from './clear-on-revocation.model';
 import { clearTargets } from './clear-targets';
-import { CONTRACT_TWO_BUILD } from './contract-two-build';
 
 /**
  * Remove configured browser data for denied optional consent categories.
@@ -53,23 +52,21 @@ export const createClearOnRevocationWith = (
 		if (
 			snapshot.policyPending ||
 			snapshot.userConsentPending === true ||
-			(CONTRACT_TWO_BUILD && snapshot.session?.held === true)
+			snapshot.session?.held === true
 		) {
 			return;
 		}
-		if (CONTRACT_TWO_BUILD) {
-			for (const [key, targets] of Object.entries(config.operations ?? {})) {
-				const open = snapshot.gates?.get(key)?.open === true;
-				const wasOpen = previousOperations.get(key) === true;
-				previousOperations.set(key, open);
-				if (wasOpen && !open) {
-					clearTargets(
-						targets,
-						protectedKeys,
-						protectedSessionKeys,
-						tools.cookieDomainsOf
-					);
-				}
+		for (const [key, targets] of Object.entries(config.operations ?? {})) {
+			const open = snapshot.gates?.get(key)?.open === true;
+			const wasOpen = previousOperations.get(key) === true;
+			previousOperations.set(key, open);
+			if (wasOpen && !open) {
+				clearTargets(
+					targets,
+					protectedKeys,
+					protectedSessionKeys,
+					tools.cookieDomainsOf
+				);
 			}
 		}
 		const { effectivePermissions } = gateState(snapshot);
