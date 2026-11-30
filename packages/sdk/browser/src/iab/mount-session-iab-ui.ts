@@ -8,7 +8,10 @@
  */
 
 import type { ConsentSnapshot } from '@inth/sdk-core';
-import { generateThemeCSS } from '@inth/sdk-ui/theme';
+import {
+	generateThemeCSS,
+	withDefaultTokenFallbacks,
+} from '@inth/sdk-ui/theme';
 import { prefersReducedMotion } from '@inth/sdk-ui/utils/reduced-motion';
 
 import type { ConsentClient, ConsentUIOptions } from '../consent-client.model';
@@ -61,7 +64,7 @@ export const mountSessionIABUI = function mountSessionIABUI(
 ): ClientSessionUIHandle {
 	const styleText = [
 		options.styles !== false && !options.noStyle
-			? `${baseStylesheet}\n${iabStylesheet}\n${adapterStyles}`
+			? `${baseStylesheet}\n${iabStylesheet}\n${withDefaultTokenFallbacks(adapterStyles)}`
 			: '',
 		options.theme ? generateThemeCSS(options.theme) : '',
 		options.css ?? '',

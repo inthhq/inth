@@ -57,6 +57,7 @@ import type {
 import type { HasCondition } from '../libs/has';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import type { ClientPolicy } from '../session/client-policy.model';
+import { resolveSessionLocation } from '../session/client-state';
 import { externalPurposeGates } from '../session/external';
 import {
 	firstPaintGates,
@@ -956,6 +957,24 @@ const matchedPolicyOf = function matchedPolicyOf(
 	return matched;
 };
 
+const nextLocationOf = function nextLocationOf(
+	external: boolean,
+	view: ConsentSession['view'],
+	status: ConsentSession['status'],
+	current: ConsentSnapshot['location']
+): ConsentSnapshot['location'] {
+	if (external) {
+		return null;
+	}
+	if (view === null) {
+		return status === 'pending' ? current : null;
+	}
+	const territory = (
+		view.resolution as { place?: { territory?: string | null } } | undefined
+	)?.place?.territory;
+	return resolveSessionLocation(territory);
+};
+
 /**
  * The next contract-2 snapshot. Fields whose value did not change keep
  * their reference, so `===` stays a valid change check.
@@ -983,6 +1002,14 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		}
 	}
 	const view = session?.view ?? null;
+	const resolvedLocation = nextLocationOf(
+		external,
+		view,
+		status,
+		current.location
+	);
+	const location =
+		patch.location === undefined ? resolvedLocation : patch.location;
 	const sessionView = sessionViewOf(input, firstLayer);
 	const gpc = input.privacySignals.gpc.active;
 	const experimentPending =
@@ -1023,6 +1050,7 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		firstLayer,
 		gates,
 		iabVendorCheck: session?.iabVendorCheck ?? null,
+		location,
 		model: 'policy-packs',
 		nextDeadline: nextDeadlineOf(gates),
 		noticeDismissal: stableNoticeDismissal(

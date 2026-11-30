@@ -337,6 +337,8 @@ export const createRuntimeKernel = function createRuntimeKernel(
 		initialPolicyResolution: enabled
 			? prefetch.initialPolicyResolution
 			: disabledPolicyResolution(),
+		initialPrivacySignals:
+			options.initialPrivacySignals ?? prefetch.initialPrivacySignals,
 		// A disabled runtime grants everything, so stored records, including a
 		// vendor denial list, must not narrow what loads.
 		initialRecords:

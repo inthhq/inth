@@ -183,6 +183,8 @@ export const buildSessionRuntime = function buildSessionRuntime(
 		initialExternalPermissions,
 		initialFirstPaint: options.firstPaint,
 		initialOverrides: options.overrides,
+		initialPrivacySignals:
+			options.initialPrivacySignals ?? options.prefetch?.initialPrivacySignals,
 		initialTranslations: options.prefetch?.initialTranslations,
 		initialUser: normalizeKernelUser(options.user),
 		now: 0,

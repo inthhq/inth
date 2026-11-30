@@ -504,7 +504,7 @@ const visit = async function visit(
 			const opened = await succeeds(
 				page
 					.locator(
-						'[data-testid="consent-dialog-card"], [data-testid="consent-dialog-root"]'
+						'[data-testid="consent-dialog-card"], [data-testid="consent-dialog-root"], [data-testid="consent-banner-expand-panel"][data-open="true"]'
 					)
 					.first()
 					.waitFor({ state: 'visible', timeout: TIMEOUT_MS })
@@ -518,9 +518,16 @@ const visit = async function visit(
 		phase = 'accept';
 		const saved = succeeds(
 			page.waitForResponse(
-				(response) =>
-					response.request().method() !== 'GET' &&
-					new URL(response.url()).pathname.endsWith('/v1/consent/records'),
+				(response) => {
+					if (response.request().method() === 'GET') {
+						return false;
+					}
+					const { pathname } = new URL(response.url());
+					return (
+						pathname.endsWith('/v1/consent/commands') ||
+						pathname.endsWith('/v1/consent/records')
+					);
+				},
 				{ timeout: TIMEOUT_MS }
 			)
 		);

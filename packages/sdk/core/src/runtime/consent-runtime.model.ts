@@ -588,6 +588,11 @@ export interface ConsentRuntimeOptions {
 	/** Decision inputs (country, region, language, GPC) forced by the host. */
 	overrides?: KernelOverrides;
 	/**
+	 * Detected privacy signals from the server request (such as `Sec-GPC: 1`),
+	 * kept separate from `overrides.gpc` so GPC stays a detected signal.
+	 */
+	initialPrivacySignals?: { gpc?: boolean };
+	/**
 	 * Server-prefetched kernel configuration, for SSR without a flash. An
 	 * `experiment` the server resolved runs instead of the `experiment`
 	 * option. With a resolved policy, `start()` adopts it instead of sending

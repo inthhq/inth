@@ -212,6 +212,10 @@ export const createVueConsentKernelContext =
 		let kernelRef: ConsentRuntime['kernel'] | undefined;
 
 		if (!borrowed) {
+			const mergedOverrides =
+				options.firstPaint?.overrides || config.overrides
+					? { ...options.firstPaint?.overrides, ...config.overrides }
+					: undefined;
 			const headers = pickAllowedInitHeaders(options.headers ?? {});
 			const resolved = resolveSessionContract({
 				consentSource: config.consentSource,
@@ -222,12 +226,12 @@ export const createVueConsentKernelContext =
 				initialInit: options.firstPaint?.init,
 				mode: options.mode,
 				onIdentityTokenExpired: config.onIdentityTokenExpired,
-				overrides: config.overrides,
+				overrides: mergedOverrides,
 				pkg,
 				projectUrl: options.projectUrl,
 				testingContext: {
 					getTerritory: () => {
-						const ov = kernelRef?.getSnapshot().overrides ?? config.overrides;
+						const ov = kernelRef?.getSnapshot().overrides ?? mergedOverrides;
 						return territoryOf(ov?.country, ov?.region);
 					},
 					iab: isIABConfigured(config.iab),
@@ -268,6 +272,7 @@ export const createVueConsentKernelContext =
 					// A definition the session refuses would throw at `app.use`.
 					experiment: acceptedSessionExperiment(config.experiment, '@inth/vue'),
 					experimentalScriptRegistry: config.experimentalScriptRegistry,
+					firstPaint: options.firstPaint?.payload,
 					gpp: config.gpp,
 					i18n: (config as { i18n?: ConsentRuntimeOptions['i18n'] }).i18n,
 					iab: config.iab,
@@ -275,7 +280,7 @@ export const createVueConsentKernelContext =
 					loadGPP: loadSessionGPP,
 					networkBlocker: config.networkBlocker,
 					nonce: config.nonce,
-					overrides: config.overrides,
+					overrides: mergedOverrides,
 					pkg,
 					presentation: config.presentation,
 					projectUrl: config.consentSource ? undefined : resolved.projectUrl,

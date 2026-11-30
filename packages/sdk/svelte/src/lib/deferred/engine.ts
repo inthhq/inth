@@ -42,12 +42,17 @@ export const createRootEngine = function createRootEngine(
 		state.overrides || options.overrides
 			? { ...state.overrides, ...options.overrides }
 			: undefined;
+	const initialPrivacySignals =
+		options.initialPrivacySignals ?? state.initialPrivacySignals;
 	const runtimeOptions: OwnedRuntimeOptions = {
 		...options,
 		mode: state.mode,
 	};
 	if (overrides) {
 		runtimeOptions.overrides = overrides;
+	}
+	if (initialPrivacySignals) {
+		runtimeOptions.initialPrivacySignals = initialPrivacySignals;
 	}
 	if (projectUrl !== undefined) {
 		runtimeOptions.projectUrl = projectUrl;

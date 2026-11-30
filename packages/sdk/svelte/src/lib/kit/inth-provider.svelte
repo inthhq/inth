@@ -68,6 +68,8 @@
 		const merged: ProviderOptionsInput = {
 			...base,
 			firstPaint: base.firstPaint ?? state.firstPaint,
+			initialPrivacySignals:
+				base.initialPrivacySignals ?? state.initialPrivacySignals,
 			mode: state.mode,
 			projectUrl: base.projectUrl ?? state.projectUrl ?? state.routePrefix,
 		};

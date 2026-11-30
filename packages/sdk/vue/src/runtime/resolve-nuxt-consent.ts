@@ -6,8 +6,13 @@
  * Resolves first paint exclusively through `resolveFirstPaint()` +
  * `firstPaintPayload()` from `@inth/sdk/session`, bounded by `timeoutMs`.
  */
+import type { KernelOverrides } from '@inth/sdk/engine';
 import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
-import { resolveRenderBudgetMs, withResolutionBudget } from '@inth/sdk/server';
+import {
+	readRequestConsent,
+	resolveRenderBudgetMs,
+	withResolutionBudget,
+} from '@inth/sdk/server';
 import {
 	acceptedSessionExperiment,
 	createManifestTransport,
@@ -40,23 +45,6 @@ import type { RuntimeConsentConfig } from './vue-consent-kernel-context.model';
 const serverManifestCache = new Map<string, V3Manifest>();
 const serverWordingCache = new Map<string, V3Wording>();
 
-const headerValue = (
-	headers: Record<string, string | undefined>,
-	name: string
-): string | undefined => {
-	const direct = headers[name];
-	if (direct !== undefined) {
-		return direct;
-	}
-	const lower = name.toLowerCase();
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === lower) {
-			return value;
-		}
-	}
-	return undefined;
-};
-
 /** What the plugin read about the request with Nuxt's own composables. */
 export interface NuxtConsentRequest {
 	/** `useRequestHeaders()`. */
@@ -71,27 +59,6 @@ export interface NuxtConsentRequest {
 	/** Optional verified state from `readVerifiedState()` for signed-in grants on first paint. */
 	state?: VerifiedState;
 }
-
-const territoryFromHeaders = (
-	headers: Record<string, string | undefined>,
-	overrides?: { country?: string; region?: string }
-): string | null | undefined => {
-	const country =
-		overrides?.country ??
-		headerValue(headers, 'x-inth-country') ??
-		headerValue(headers, 'cf-ipcountry') ??
-		headerValue(headers, 'x-vercel-ip-country') ??
-		headerValue(headers, 'cloudfront-viewer-country');
-	const region =
-		overrides?.region ??
-		headerValue(headers, 'x-inth-region') ??
-		headerValue(headers, 'x-vercel-ip-country-region') ??
-		headerValue(headers, 'cloudfront-viewer-country-region');
-	if (!country) {
-		return undefined;
-	}
-	return territoryOf(country, region);
-};
 
 const readServerSnapshot = (): V3Manifest | undefined =>
 	snapshot &&
@@ -118,15 +85,13 @@ const resolveRequestFetch = (
 const buildServerTransport = function buildServerTransport(
 	config: Partial<RuntimeConsentConfig> & NuxtResolvedModeConfig,
 	request: NuxtConsentRequest,
-	now: number
+	now: number,
+	derivedTerritory: string | undefined
 ): V2Transport | undefined {
 	const mode = readNuxtMode(config);
 	if (mode.type === 'testing') {
 		assertNotProduction('@inth/nuxt/testing');
-		const territory =
-			mode.territory ??
-			territoryFromHeaders(request.headers, config.overrides) ??
-			'DE';
+		const territory = mode.territory ?? derivedTerritory ?? 'DE';
 		return createSessionTestingTransport({
 			iab:
 				mode.iab ??
@@ -168,7 +133,7 @@ const buildServerTransport = function buildServerTransport(
 			serverManifestCache.set(trimTrailingSlash(backendURL), buildSnap);
 		}
 		const territory =
-			mode.territory ?? territoryFromHeaders(request.headers, config.overrides);
+			mode.territory === undefined ? derivedTerritory : mode.territory;
 		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 			backendURL,
 			cache: serverManifestCache,
@@ -202,16 +167,44 @@ export const resolveNuxtConsent = async function resolveNuxtConsent(
 	request: NuxtConsentRequest
 ): Promise<NuxtFirstPaint | undefined> {
 	const now = Date.now();
-	const transport = buildServerTransport(config, request, now);
+	const requestInputs = readRequestConsent({
+		adapter: '@inth/nuxt',
+		overrides: {
+			country: config.overrides?.country,
+			language: config.overrides?.language,
+			region: config.overrides?.region,
+		},
+		request: { headers: request.headers, url: request.url },
+		shared: false,
+		storage: config.storageConfig,
+	}).inputs;
+	const derivedTerritory =
+		territoryOf(requestInputs.country, requestInputs.region) ?? undefined;
+	const transport = buildServerTransport(
+		config,
+		request,
+		now,
+		derivedTerritory
+	);
 	if (!transport) {
 		return undefined;
 	}
 	const budgetMs = resolveRenderBudgetMs(config.timeoutMs);
+	const requestOverrides: KernelOverrides = {};
+	if (requestInputs.country) {
+		requestOverrides.country = requestInputs.country;
+	}
+	if (requestInputs.region) {
+		requestOverrides.region = requestInputs.region;
+	}
+	if (requestInputs.language) {
+		requestOverrides.language = requestInputs.language;
+	}
 	const options: FirstPaintOptions = {
 		// A refused experiment is left out, so the page keeps its first paint.
 		experiment: acceptedSessionExperiment(config.experiment, '@inth/nuxt'),
 		headers: request.headers,
-		language: config.overrides?.language,
+		language: requestOverrides.language,
 		now,
 		state: request.state,
 		storageConfig: config.storageConfig,
@@ -222,7 +215,12 @@ export const resolveNuxtConsent = async function resolveNuxtConsent(
 			resolveFirstPaint(options),
 			budgetMs
 		);
-		return toNuxtFirstPaint(paint, firstPaintPayload(paint), now);
+		return toNuxtFirstPaint(
+			paint,
+			firstPaintPayload(paint),
+			now,
+			requestOverrides
+		);
 	} catch {
 		return undefined;
 	}

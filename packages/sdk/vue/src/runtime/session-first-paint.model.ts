@@ -11,6 +11,7 @@ import { contractTwoHas } from '@inth/sdk/engine';
 import type {
 	ConsentSnapshot,
 	HasTarget,
+	KernelOverrides,
 	LegacyCondition,
 } from '@inth/sdk/engine';
 import type { V3InitOutput } from '@inth/sdk/schema/v3';
@@ -42,6 +43,7 @@ export interface NuxtFirstPaint {
 	readonly envelope: FirstPaint['envelope'];
 	readonly init: V3InitOutput;
 	readonly now: number;
+	readonly overrides?: KernelOverrides;
 }
 
 /**
@@ -52,15 +54,27 @@ export interface NuxtFirstPaint {
 export const toNuxtFirstPaint = function toNuxtFirstPaint(
 	paint: FirstPaint,
 	payload: FirstPaintPayload,
-	now: number
+	now: number,
+	overrides?: KernelOverrides
 ): NuxtFirstPaint {
-	return {
+	const packed: {
+		contract: 2;
+		envelope: FirstPaint['envelope'];
+		init: V3InitOutput;
+		now: number;
+		overrides?: KernelOverrides;
+		payload: FirstPaintPayload;
+	} = {
 		contract: 2,
 		envelope: paint.envelope,
 		init: paint.init,
 		now,
 		payload,
 	};
+	if (overrides && Object.keys(overrides).length > 0) {
+		packed.overrides = overrides;
+	}
+	return packed;
 };
 
 const firstPaintView = function firstPaintView(
@@ -237,6 +251,10 @@ export const applyFirstPaintToSnapshot = function applyFirstPaintToSnapshot(
 		base.location
 	);
 
+	const overrides = paint.overrides
+		? Object.freeze({ ...paint.overrides, ...base.overrides })
+		: base.overrides;
+
 	return Object.freeze({
 		...base,
 		activeUI,
@@ -256,6 +274,7 @@ export const applyFirstPaintToSnapshot = function applyFirstPaintToSnapshot(
 		gates,
 		location,
 		model: 'policy-packs',
+		overrides,
 		policy,
 		policyPending: false,
 		promptRequirement,

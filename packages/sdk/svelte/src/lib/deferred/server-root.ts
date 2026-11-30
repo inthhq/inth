@@ -43,12 +43,17 @@ export const createServerRoot = function createServerRoot(input: {
 		state.overrides || runtimeOptions.overrides
 			? { ...state.overrides, ...runtimeOptions.overrides }
 			: undefined;
+	const initialPrivacySignals =
+		runtimeOptions.initialPrivacySignals ?? state.initialPrivacySignals;
 	const ownOptions: OwnedRuntimeOptions = {
 		...runtimeOptions,
 		mode: state.mode,
 	};
 	if (overrides) {
 		ownOptions.overrides = overrides;
+	}
+	if (initialPrivacySignals) {
+		ownOptions.initialPrivacySignals = initialPrivacySignals;
 	}
 	if (projectUrl !== undefined) {
 		ownOptions.projectUrl = projectUrl;

@@ -84,7 +84,10 @@ export const createDeferredContext = function createDeferredContext(
 	const baseBoot = pendingBootSnapshot({
 		consentCategories: options.config().consentCategories,
 		gpc: options.firstPaint.payload.gpc,
-		overrides: options.config().overrides,
+		overrides:
+			options.firstPaint.overrides || options.config().overrides
+				? { ...options.firstPaint.overrides, ...options.config().overrides }
+				: undefined,
 	});
 	const initialSnapshot = applyFirstPaintToSnapshot(
 		baseBoot,

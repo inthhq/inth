@@ -19,6 +19,7 @@ const ManifestSSRLayout = async ({ children }: { children: ReactNode }) => {
 	const state = await resolveConsent({
 		manifestUrl: getBenchManifestUrl(),
 		projectUrl: '/api/bench-consent',
+		timeoutMs: 3000,
 	});
 
 	return (

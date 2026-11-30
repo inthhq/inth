@@ -41,15 +41,16 @@ interface FixtureManifestFields {
 	revision?: unknown;
 	policyPacks?: { fingerprints?: { policy?: unknown } }[];
 	policyRules?: { fingerprints?: { policy?: unknown } }[];
+	policies?: unknown;
 }
 
 /**
  * Strings that only a copy of the fixture manifest carries: its revision
- * hash and the fingerprints of policies the `/init` answer doesn't
- * resolve. A server-rendered page legitimately carries the resolved
- * policy's fingerprint, so that one would not show a snapshot. Policy ids
- * aren't used because the fixture's ids (`europe_opt_in`) also appear in
- * the preset code.
+ * hash and the fingerprints (or schema-3 policy hashes) of policies the
+ * `/init` answer doesn't resolve. A server-rendered page legitimately carries
+ * the resolved policy's fingerprint/hash and artifact digest, so those would
+ * not show a snapshot. Policy ids aren't used because the fixture's ids
+ * (`europe_opt_in`) also appear in the preset code.
  *
  * @param manifest - The manifest the fixture backend serves.
  * @param init - The `/init` answer the fixture backend serves.
@@ -73,6 +74,17 @@ export const snapshotMarkersOf = function snapshotMarkersOf(
 		const policy = pack.fingerprints?.policy;
 		if (typeof policy === 'string') {
 			markers.push(policy);
+		}
+	}
+	if (
+		typeof fields.policies === 'object' &&
+		fields.policies !== null &&
+		!Array.isArray(fields.policies)
+	) {
+		for (const policyHash of Object.keys(fields.policies)) {
+			if (policyHash.length > 0) {
+				markers.push(policyHash);
+			}
 		}
 	}
 	const unique = markers.filter((marker) => !initText.includes(marker));

@@ -156,9 +156,6 @@ const overridesFromInputs = function overridesFromInputs(
 	if (inputs.language) {
 		overrides.language = inputs.language;
 	}
-	if (inputs.gpc !== undefined) {
-		overrides.gpc = inputs.gpc;
-	}
 	return overrides;
 };
 
@@ -370,6 +367,9 @@ export const loadConsent = async function loadConsent(
 	consent.now = now;
 	if (Object.keys(overrides).length > 0) {
 		consent.overrides = overrides;
+	}
+	if (inputs.gpc !== undefined) {
+		consent.initialPrivacySignals = { gpc: inputs.gpc };
 	}
 
 	if (mode.type === 'testing' || !rawProjectUrl) {

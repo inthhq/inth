@@ -426,7 +426,9 @@ const collectRoute = async function collectRoute(
 				.first()
 				.click();
 			await page
-				.getByTestId('consent-dialog-card')
+				.locator(
+					'[data-testid="consent-dialog-card"], [data-testid="consent-banner-expand-panel"][data-open="true"]'
+				)
 				.first()
 				.waitFor({ state: 'visible', timeout: 15_000 });
 		}

@@ -158,8 +158,10 @@ export interface InthProviderState {
 	 * prerendered pages, in testing mode, or when upstream timed out/failed).
 	 */
 	firstPaint?: SerializedFirstPaint;
-	/** Request-derived overrides (country, region, language, GPC). */
+	/** Request-derived overrides (country, region, language). */
 	overrides?: KernelOverrides;
+	/** Request-detected privacy signals (such as `Sec-GPC: 1`), kept separate from `overrides.gpc`. */
+	initialPrivacySignals?: { gpc?: boolean };
 	/** Server clock instant (epoch ms) when the request was handled. */
 	now?: number;
 	/** The Inth backend. Saves go here. */
