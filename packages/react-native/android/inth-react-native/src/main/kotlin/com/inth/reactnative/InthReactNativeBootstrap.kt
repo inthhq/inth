@@ -28,33 +28,32 @@ object InthReactNativeBootstrap {
 	/** Manifest switch for apps that own their own bootstrap. */
 	const val META_AUTO_BOOTSTRAP = "com.inth.reactnative.AUTO_BOOTSTRAP"
 
-	private val lock = Any()
+	/**
+	 * Remembers a refused start. A refusal is a configuration fact (the opt-out, a missing
+	 * or refused project URL, a retired key) that holds for the life of the process, so it
+	 * is answered once rather than re-read from the manifest, and re-logged, on every read
+	 * JavaScript makes. A core the app installs itself later is still found first.
+	 */
+	private val latch = InthStartLatch()
 
 	/**
 	 * Install the core if it is not already running.
 	 *
 	 * @return `true` when a core is installed after the call.
 	 */
-	fun ensure(context: Context): Boolean {
-		if (Inth.current != null) {
-			return true
-		}
+	fun ensure(context: Context): Boolean = latch.ensure(isRunning = { Inth.current != null }) {
 		if (!autoBootstrapEnabled(context)) {
-			return false
+			return@ensure false
 		}
 		// `configFrom` applies the start-time rules: a retired key, a URL that is not an Inth
 		// project URL, or dryRun in a release build is logged there and reads as nothing
 		// declared. JavaScript then hears `InthPayload.MESSAGE_NOT_BOOTSTRAPPED`.
-		val config = InthAndroid.configFrom(context)?.withDeviceLanguage()?.forReactNative() ?: return false
-		synchronized(lock) {
-			if (Inth.current != null) {
-				return true
-			}
-			// Installs the encrypted store, the transport, and the foreground observer
-			// that replays the offline queue, then starts the core.
-			InthAndroid.install(context, config)
-		}
-		return Inth.current != null
+		val config = InthAndroid.configFrom(context)?.withDeviceLanguage()?.forReactNative()
+			?: return@ensure false
+		// Installs the encrypted store, the transport, and the foreground observer
+		// that replays the offline queue, then starts the core.
+		InthAndroid.install(context, config)
+		Inth.current != null
 	}
 
 	/** Whether the launch hook should bootstrap, honouring the host's opt-out. */
@@ -110,4 +109,44 @@ object InthReactNativeBootstrap {
 	/** A language tag as a TCF consent language: two uppercase letters, or null when it has none. */
 	internal fun iabConsentLanguage(tag: String): String? =
 		tag.split('-', '_').first().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' || c in 'A'..'Z' } }?.uppercase()
+}
+
+/**
+ * Runs a core start once until it succeeds, and remembers a refusal.
+ *
+ * The lock also serialises two threads that read before any core exists, the JS thread's
+ * synchronous reads and the native modules thread's commands, so only one starts a core.
+ */
+internal class InthStartLatch {
+	private val lock = Any()
+
+	@Volatile
+	private var refused = false
+
+	/**
+	 * Start with [start] unless it refused before.
+	 *
+	 * @param isRunning Whether a core is running already.
+	 * @param start The start, which returns whether a core is running after it.
+	 * @return Whether a core is running now.
+	 */
+	fun ensure(isRunning: () -> Boolean, start: () -> Boolean): Boolean {
+		if (isRunning()) {
+			return true
+		}
+		if (refused) {
+			return false
+		}
+		synchronized(lock) {
+			if (isRunning()) {
+				return true
+			}
+			if (refused) {
+				return false
+			}
+			val started = start()
+			refused = !started
+			return started
+		}
+	}
 }
