@@ -9,6 +9,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 import java.net.URLEncoder
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /** A consent request the backend answered with a non-2xx HTTP status. */
 public class ConsentRequestError(
@@ -23,6 +29,15 @@ public class ConsentRequestError(
 		append(')')
 	},
 )
+
+/**
+ * A consent request that did not answer within its time. It reads as a network
+ * failure ([IOException]): the session keeps what it had and retries.
+ */
+public class RequestTimeoutException(
+	public val route: String,
+	public val timeoutMs: Long,
+) : IOException("$route did not answer within $timeoutMs ms")
 
 /** `/v1/consent/init` answered a body that is not wire schema 3. */
 public class UnsupportedInitSchemaError :
@@ -67,14 +82,55 @@ internal fun parseV1ErrorBody(body: String?): Pair<String?, String?> {
 
 /**
  * HTTP implementation of [PolicyTransport] talking to Inth's schema-3 `/v1/consent/` routes.
+ *
+ * Each route has a time limit, as the TypeScript transport: 10 s for `/init` and
+ * `/commands`, 3 s for `/state` and impressions. A request past it fails with
+ * [RequestTimeoutException], so a hung connection never holds the session's sender
+ * or start-up longer than that. The request runs on a worker thread the caller waits
+ * for; the platform's own main-thread refusal still answers at once. A limit of 0
+ * turns it off.
  */
 public class PolicyHttpTransport(
 	private val httpClient: HttpClient,
 	backendUrl: String,
 	private val headers: Map<String, String> = emptyMap(),
 	private val testContext: String? = null,
+	private val initTimeoutMs: Long = INIT_TIMEOUT_MS,
+	private val commandsTimeoutMs: Long = COMMANDS_TIMEOUT_MS,
+	private val stateTimeoutMs: Long = STATE_TIMEOUT_MS,
+	private val impressionsTimeoutMs: Long = IMPRESSIONS_TIMEOUT_MS,
 ) : PolicyTransport {
 	private val baseUrl: String = backendUrl.trimEnd('/')
+
+	public companion object {
+		public const val INIT_TIMEOUT_MS: Long = 10_000L
+		public const val COMMANDS_TIMEOUT_MS: Long = 10_000L
+		public const val STATE_TIMEOUT_MS: Long = 3_000L
+		public const val IMPRESSIONS_TIMEOUT_MS: Long = 3_000L
+
+		/** The threads requests run on while their caller waits; idle ones end after a minute. */
+		private val requests: ExecutorService by lazy {
+			Executors.newCachedThreadPool { r -> Thread(r, "inth-request").apply { isDaemon = true } }
+		}
+	}
+
+	/** Sends [request], failing with [RequestTimeoutException] once [timeoutMs] passes. */
+	private fun send(route: String, timeoutMs: Long, request: HttpRequest): com.inth.core.spi.HttpResponse {
+		if (timeoutMs <= 0 || isPlatformMainThread()) return httpClient.send(request)
+		val future = requests.submit(Callable { httpClient.send(request) })
+		try {
+			return future.get(timeoutMs, TimeUnit.MILLISECONDS)
+		} catch (_: TimeoutException) {
+			future.cancel(true)
+			throw RequestTimeoutException(route, timeoutMs)
+		} catch (error: ExecutionException) {
+			throw error.cause ?: error
+		} catch (error: InterruptedException) {
+			future.cancel(true)
+			Thread.currentThread().interrupt()
+			throw IOException("$route was interrupted", error)
+		}
+	}
 
 	override fun init(query: V3InitQuery): V3InitOutput {
 		val qs = buildInitQuery(query)
@@ -83,7 +139,9 @@ public class PolicyHttpTransport(
 			putAll(headers)
 			testContext?.takeIf { it.isNotBlank() }?.let { put(PolicyTransport.TEST_CONTEXT_HEADER, it) }
 		}
-		val response = httpClient.send(
+		val response = send(
+			V3Routes.INIT,
+			initTimeoutMs,
 			HttpRequest(
 				method = HttpRequest.GET,
 				url = url,
@@ -107,7 +165,9 @@ public class PolicyHttpTransport(
 			testContext?.takeIf { it.isNotBlank() }?.let { put(PolicyTransport.TEST_CONTEXT_HEADER, it) }
 			put("content-type", "application/json")
 		}
-		val response = httpClient.send(
+		val response = send(
+			V3Routes.STATE,
+			stateTimeoutMs,
 			HttpRequest(
 				method = HttpRequest.POST,
 				url = "$baseUrl${V3Routes.STATE}",
@@ -127,7 +187,9 @@ public class PolicyHttpTransport(
 			putAll(headers)
 			put("content-type", "application/json")
 		}
-		val response = httpClient.send(
+		val response = send(
+			V3Routes.COMMANDS,
+			commandsTimeoutMs,
 			HttpRequest(
 				method = HttpRequest.POST,
 				url = "$baseUrl${V3Routes.COMMANDS}",
@@ -147,7 +209,9 @@ public class PolicyHttpTransport(
 			putAll(headers)
 			put("content-type", "application/json")
 		}
-		val response = httpClient.send(
+		val response = send(
+			V3Routes.IMPRESSIONS,
+			impressionsTimeoutMs,
 			HttpRequest(
 				method = HttpRequest.POST,
 				url = "$baseUrl${V3Routes.IMPRESSIONS}",
@@ -171,4 +235,23 @@ public class PolicyHttpTransport(
 
 	private fun encodeParam(value: String): String =
 		URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+}
+
+/**
+ * Android's main thread, found by reflection so this module stays plain JVM. Android
+ * refuses network calls there at once; handing one to a worker thread would trade
+ * that refusal for a wait of the request's whole time limit.
+ */
+private fun isPlatformMainThread(): Boolean = MainThreadProbe.isMainThread()
+
+private object MainThreadProbe {
+	private val mainThread: Thread? = try {
+		val looper = Class.forName("android.os.Looper")
+		val main = looper.getMethod("getMainLooper").invoke(null)
+		main?.let { looper.getMethod("getThread").invoke(it) as? Thread }
+	} catch (_: Throwable) {
+		null
+	}
+
+	fun isMainThread(): Boolean = mainThread != null && Thread.currentThread() === mainThread
 }
