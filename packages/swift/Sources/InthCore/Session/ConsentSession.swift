@@ -96,7 +96,18 @@ public final class ConsentSession: @unchecked Sendable {
     let experimentTheme: SessionExperimentArmTheme?
 
     // Core mutable state (guarded by `lock` for sync reads/writes)
-    var status: SessionStatus = .pending
+    /// The lifecycle (`SessionPhase`). Send to it only while holding `lock`;
+    /// its `onEnter` runs under that lock and never takes it.
+    var phaseMachine: StateMachine<SessionPhase, SessionPhase.Event>!
+    /// The work of the current phase: start-up's in `starting`, the first
+    /// `/state` retries in `ready`. Set by the machine, read under `lock`.
+    var phaseScope: StateScope?
+    /// The running start-up, which a second `start()` waits for.
+    var startUpTask: Task<Void, Never>?
+    /// The pending retry of a first `/state` read that failed (tests await it).
+    var firstStateRetryTask: Task<Void, Never>?
+    /// `/state` requests in flight.
+    var statePending: Int = 0
     var subjectId: String = ""
     var minted: Bool = false
     var serverDiscarded: Bool = false
@@ -140,12 +151,7 @@ public final class ConsentSession: @unchecked Sendable {
     var resets: Int = 0
     var staleRejections: Int = 0
     var dismissed: SessionDismissal?
-    var policiesUnconfigured: Bool = false
     var knownPersonUnavailable: Bool = false
-    var started: Bool = false
-    /// Start-up ended before ready (TypeScript's `startFailed`): the next refresh runs start-up again.
-    var startFailed: Bool = false
-    var disposed: Bool = false
     var stateSeq: Int = 0
     var initSeq: Int = 0
     var lastInitQuery: SessionInitQuery?
@@ -201,6 +207,13 @@ public final class ConsentSession: @unchecked Sendable {
             self.experimentAssignment = nil
             self.experimentTheme = nil
         }
+
+        phaseMachine = StateMachine(
+            initial: SessionPhase.initial,
+            transition: SessionPhase.transition,
+            scheduler: options.scheduler,
+            onEnter: { [weak self] phase, scope in self?.enterPhaseLocked(phase, scope: scope) }
+        )
 
         restoreRecordOnInit()
         if options.hydrateCachedInit {
@@ -286,9 +299,11 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
+    /// Ends the session: nothing new is applied, stored or published, and no
+    /// timer runs. The person's acts already in the outbox are still sent.
     public func dispose() {
         lock.withLock {
-            disposed = true
+            phaseMachine.send(.dispose)
             listeners.removeAll()
         }
     }
@@ -385,32 +400,65 @@ public final class ConsentSession: @unchecked Sendable {
 
     // MARK: - Lifecycle: Start, Refresh, Age, Language, Identify, Clear
 
+    /// Starts the session. A call while start-up runs waits for it instead of
+    /// running it twice. A call after start-up ended runs it again; one during
+    /// a refresh or after `dispose()` does nothing.
     public func start() async {
-        let (withoutMirror, shouldFetchState, initialScope, transport): (Bool, Bool, Policy.Scope, (any SessionTransport)?) = lock.withLock {
-            started = true
-            startFailed = false
-            policiesUnconfigured = false
-            let noMirror = record.server == nil
-            let hasLegacy = resolvedLegacyInput != nil && !legacyImported
-            let knownWithoutMirror = noMirror && (
-                options.subjectId != nil || hasLegacy || (!minted && serverDiscarded)
-            )
-            let initialDeviceFetch = knownWithoutMirror && options.transport != nil
-            let initialPersonFetch = options.transport != nil && identityToken != nil && !knownPersonUnavailable
-            if initialDeviceFetch {
-                awaiting.insert(.device)
-                stateConfirmed = false
+        let task: Task<Void, Never>? = lock.withLock {
+            switch phase.state {
+            case .idle, .startFailed, .ready, .failed:
+                phaseMachine.send(.start)
+                guard let scope = phaseScope else { return nil }
+                let plan = planStartUpLocked()
+                let task = Task { await self.runStartUp(scope: scope, plan: plan) }
+                startUpTask = task
+                return task
+            case .starting:
+                return startUpTask
+            case .refreshing, .disposed:
+                return nil
             }
-            if initialPersonFetch {
-                awaiting.insert(.knownPerson)
-            }
-            let scope: Policy.Scope = initialPersonFetch ? .knownPerson : .device
-            return (noMirror, initialDeviceFetch || initialPersonFetch, scope, options.transport)
         }
+        await task?.value
+    }
 
+    struct StartUpPlan: Sendable {
+        let withoutMirror: Bool
+        let fetchesState: Bool
+        let stateScope: Policy.Scope
+    }
+
+    /// What start-up reads; marks the scopes whose `/state` answer it awaits.
+    private func planStartUpLocked() -> StartUpPlan {
+        let noMirror = record.server == nil
+        let hasLegacy = resolvedLegacyInput != nil && !legacyImported
+        let knownWithoutMirror = noMirror && (
+            options.subjectId != nil || hasLegacy || (!minted && serverDiscarded)
+        )
+        let initialDeviceFetch = knownWithoutMirror && options.transport != nil
+        let initialPersonFetch = options.transport != nil && identityToken != nil && !knownPersonUnavailable
+        if initialDeviceFetch {
+            awaiting.insert(.device)
+            stateConfirmed = false
+        }
+        if initialPersonFetch {
+            awaiting.insert(.knownPerson)
+        }
+        return StartUpPlan(
+            withoutMirror: noMirror,
+            fetchesState: initialDeviceFetch || initialPersonFetch,
+            stateScope: initialPersonFetch ? .knownPerson : .device
+        )
+    }
+
+    /// Start-up, owned by the `starting` phase: once that phase ends (a 404,
+    /// or `dispose()`), what is still in flight stops here and applies nothing
+    /// more.
+    private func runStartUp(scope: StateScope, plan: StartUpPlan) async {
+        let active = { [self] in lock.withLock { scope.isActive } }
         async let stateTask: Void = {
-            if shouldFetchState, transport != nil {
-                await self.fetchState(scope: initialScope)
+            if plan.fetchesState {
+                await self.fetchState(scope: plan.stateScope)
             }
         }()
 
@@ -419,100 +467,112 @@ public final class ConsentSession: @unchecked Sendable {
             try await initForCurrentInputs()
         } catch {
             _ = await stateTask
-            reportInitFailure(error)
-            lock.withLock {
-                startFailed = true
-                // Preserve a hydrated cached policy when relaunching offline.
-                // A 404 (policies unconfigured) or missing cached init stays failed.
-                status = (policiesUnconfigured || view == nil) ? .failed : .ready
+            if active() {
+                reportInitFailure(error)
+                // Ends start-up; a 404 has already ended it. A cached view keeps
+                // answering (see `status`), and the next refresh runs start-up again.
+                lock.withLock {
+                    if scope.isActive { phaseMachine.send(.startFailed) }
+                }
             }
+            recompute()
+            return
+        }
+        guard active() else {
+            _ = await stateTask
             recompute()
             return
         }
 
         // One-time legacy import from pre-v4 storage (runs once per subject).
-        applyLegacyImportIfNeeded(withoutMirror: withoutMirror)
+        applyLegacyImportIfNeeded(withoutMirror: plan.withoutMirror)
         recompute()
 
-        if shouldFetchState {
-            await stateTask
+        await stateTask
+        if plan.fetchesState {
             let needsDeviceFallback: Bool = lock.withLock {
-                awaiting.contains(.device)
-                    && !policiesUnconfigured
-                    && !disposed
-                    && identityToken == nil
+                scope.isActive && awaiting.contains(.device) && identityToken == nil
             }
             if needsDeviceFallback {
                 await fetchState(scope: .device)
             }
-            let unconfigured = lock.withLock { policiesUnconfigured }
-            if !unconfigured {
+            if active() {
                 do {
+                    // An input the app changed while `/state` was pending: no refresh ran for it.
                     try await initForCurrentInputs()
                 } catch {
-                    reportInitFailure(error)
+                    if active() { reportInitFailure(error) }
                 }
             }
-            recompute()
-        }
-
-        let isUnconfigured = lock.withLock { policiesUnconfigured }
-        if isUnconfigured {
-            lock.withLock {
-                startFailed = true
-                status = .failed
+            guard active() else {
+                recompute()
+                return
             }
             recompute()
-            return
         }
 
-        lock.withLock {
-            startFailed = false
-            status = .ready
+        let started: Bool = lock.withLock {
+            guard scope.isActive else { return false }
+            phaseMachine.send(.started)
+            return true
         }
         recompute()
+        guard started else { return }
 
-        if options.autoFlush {
-            let hasOpen = !openActsForOwnStream().isEmpty
-            if hasOpen {
-                await flush()
-            }
+        if options.autoFlush, !lock.withLock({ disposed }), !openActsForOwnStream().isEmpty {
+            await flush()
         }
     }
 
-    /// Re-runs `/init`. After a start-up that failed, runs start-up again:
+    private enum RefreshPlan {
+        case none
+        case startUp
+        case initOnly
+    }
+
+    /// Re-runs `/init`; while the session is failed, its gates stay held until
+    /// `/init` answers. After a start-up that failed, runs start-up again:
     /// `/init` alone would skip the `/state` read, the legacy import and the
     /// first flush.
     public func refresh() async {
-        if lock.withLock({ startFailed }) {
+        let plan: RefreshPlan = lock.withLock {
+            switch phase.state {
+            case .startFailed:
+                return .startUp
+            case .ready, .refreshing, .failed:
+                phaseMachine.send(.refresh)
+                return .initOnly
+            case .idle, .starting, .disposed:
+                return .none
+            }
+        }
+        switch plan {
+        case .none:
+            return
+        case .startUp:
             await start()
             return
+        case .initOnly:
+            break
         }
-        let shouldRun: Bool = lock.withLock {
-            guard view != nil || status == .failed else { return false }
-            status = .refreshing
-            return true
-        }
-        guard shouldRun else { return }
         recompute(persist: false)
 
         do {
-            let applied = try await runInit()
-            guard applied else { return }
+            // A later refresh owns the status; after `dispose()` nothing does.
+            guard try await runInit() else { return }
             try await initForCurrentInputs()
         } catch {
-            reportInitFailure(error)
-            lock.withLock {
-                status = (policiesUnconfigured || view == nil) ? .failed : .ready
+            if let reqErr = error as? SessionRequestError, reqErr.status == 404 {
+                markPoliciesUnconfigured(reqErr.description)
+            } else {
+                diagnostic("init-failed", String(describing: error))
+                lock.withLock { phaseMachine.send(.refreshFailed) }
             }
             recompute()
             return
         }
 
-        lock.withLock {
-            policiesUnconfigured = false
-            status = .ready
-        }
+        lock.withLock { phaseMachine.send(.refreshed) }
         recompute()
     }
 
@@ -574,7 +634,8 @@ public final class ConsentSession: @unchecked Sendable {
             }
             identityToken = token
             account = nextAccount
-            guard started else {
+            // Before start(), start-up reads it.
+            guard phase.state != .idle else {
                 return false
             }
             awaiting.insert(.knownPerson)
@@ -1697,7 +1758,8 @@ public final class ConsentSession: @unchecked Sendable {
         }
         let output = try await transport.fetchInit(query)
         return lock.withLock {
-            guard seq == initSeq else { return false }
+            // A newer `/init` owns the view; after dispose() nothing is applied.
+            guard seq == initSeq, !disposed else { return false }
             lastInitQuery = query
             clock.anchor(output.serverTime)
             view = SessionPolicyView.from(output)
@@ -1738,8 +1800,10 @@ public final class ConsentSession: @unchecked Sendable {
         }
         if unconfigured { return }
 
+        lock.withLock { statePending += 1 }
         do {
             let wireState = try await transport.fetchState(request)
+            lock.withLock { statePending -= 1 }
             let applied: Bool = lock.withLock {
                 guard activeSeq == stateSeq,
                       clearGen == currentClearGen,
@@ -1763,6 +1827,7 @@ public final class ConsentSession: @unchecked Sendable {
                 recompute()
             }
         } catch {
+            lock.withLock { statePending -= 1 }
             let stillCurrent: Bool = lock.withLock {
                 activeSeq == stateSeq
                     && clearGen == currentClearGen
@@ -1851,8 +1916,7 @@ public final class ConsentSession: @unchecked Sendable {
     private func handleStateError(_ error: Error) -> (retryable: Bool, needsRecompute: Bool) {
         if let reqErr = error as? SessionRequestError {
             if reqErr.status == 404 {
-                lock.withLock { policiesUnconfigured = true }
-                diagnostic("policies-unconfigured", reqErr.description)
+                markPoliciesUnconfigured(reqErr.description)
                 return (false, true)
             }
             if reqErr.status == 422 && reqErr.reason == "known-person-not-available" {
@@ -1874,8 +1938,7 @@ public final class ConsentSession: @unchecked Sendable {
 
     func reportInitFailure(_ error: Error) {
         if let reqErr = error as? SessionRequestError, reqErr.status == 404 {
-            lock.withLock { policiesUnconfigured = true }
-            diagnostic("policies-unconfigured", reqErr.description)
+            markPoliciesUnconfigured(reqErr.description)
         } else {
             diagnostic("init-failed", String(describing: error))
         }
@@ -2249,7 +2312,7 @@ public final class ConsentSession: @unchecked Sendable {
 
     func computeGatesLocked(policy: Policy.ResolvedPolicy) {
         let input = gateInputLocked(policy: policy, scope: .device)
-        let failed = (status == .failed)
+        let failed = failedHoldLocked()
         let ageHold = ageHeldLocked()
         let hold: SessionGateInput.Hold? = ageHold ? .age : (failed ? .failed : nil)
         gateInput = SessionGateInput(input: input, hold: hold)
@@ -2275,7 +2338,7 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     func computeFirstLayerLocked() -> Policy.FirstLayer {
-        guard let policy = view?.policy, status != .failed, !ageHeldLocked() else {
+        guard let policy = view?.policy, !failedHoldLocked(), !ageHeldLocked() else {
             return .none
         }
         return (try? PolicyEnvelopeEngine.firstLayer(gateInputLocked(policy: policy, scope: .device))) ?? .none
@@ -3164,6 +3227,8 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     func persistRecordLocked() {
+        // After dispose() nothing new is stored.
+        guard !disposed else { return }
         let next = buildRecordLocked()
         record = next
         guard let store = options.store, let data = try? JSONEncoder().encode(next) else { return }

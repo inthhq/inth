@@ -29,7 +29,7 @@ extension ConsentSession {
         while true {
             await sendAll()
             let repeatFlush: Bool = lock.withLock {
-                if flushAgain && !disposed {
+                if flushAgain {
                     flushAgain = false
                     return true
                 }
@@ -148,7 +148,8 @@ extension ConsentSession {
         var loop = SendErrorLoop()
         var refreshedArtifacts = Set<String>()
 
-        while !lock.withLock({ disposed }) {
+        // A dispose() does not stop this loop: the person's acts still in the outbox are still sent.
+        while true {
             let next: InFlightBatch? = lock.withLock {
                 guard !policiesUnconfigured else { return nil }
                 return takeBatchLocked()
@@ -524,12 +525,12 @@ extension ConsentSession {
                     guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
                         return false
                     }
-                    policiesUnconfigured = true
-                    diagnostic("policies-unconfigured", reqErr.description)
+                    markPoliciesUnconfiguredLocked()
                     rejectWholeWithoutSplitLocked(sent: sent, code: reqErr.code ?? "not_found")
                     return true
                 }
                 if applied {
+                    diagnostic("policies-unconfigured", reqErr.description)
                     recompute()
                 }
                 return .done
