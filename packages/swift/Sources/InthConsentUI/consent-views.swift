@@ -479,8 +479,11 @@ private struct EnvelopeVisibility: ViewModifier {
     let surface: ConsentEnvelopeSurface
     var control: String?
     func body(content: Content) -> some View {
-        content.background(VisibilityReporter(key: "\(session.screen.view)|\(surface.rawValue)|\(control ?? "")") {
-            [session, surface, control] in session.visible(surface, control: control)
+        // The view this element was drawn for: a measurement that lands after the host replaced
+        // it reports nothing, and the replacement reports for itself.
+        let view = session.screen.view
+        content.background(VisibilityReporter(key: "\(view)|\(surface.rawValue)|\(control ?? "")") {
+            [session, surface, control] in session.visible(surface, control: control, view: view)
         })
     }
 }
