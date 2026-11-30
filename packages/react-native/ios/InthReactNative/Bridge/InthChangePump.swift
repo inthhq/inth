@@ -110,13 +110,10 @@ public final class InthCoreSubscriber: @unchecked Sendable {
         // Captures the pump, not `self`: the core holds this closure until the handle
         // ends, and a closure holding `self` would keep `deinit` from ever detaching.
         snapshotSubscription = core.onChange { [pump] snapshot in pump.onSnapshot(snapshot) }
-        lock.unlock()
-
-        previous.0?.cancel()
-        previous.1?.cancel()
-
         // Errors arrive on the core's stream. Snapshot changes arrive through the
-        // observer, so the stream only has to carry the failure half.
+        // observer, so the stream only has to carry the failure half. Stored under the
+        // lock with the subscription, so a `detach` on another thread always finds and
+        // cancels both halves of this attachment, never one of them.
         errorStreamTask = Task { [pump, weak core] in
             guard let core else { return }
             for await event in core.eventStream {
@@ -126,6 +123,10 @@ public final class InthCoreSubscriber: @unchecked Sendable {
                 }
             }
         }
+        lock.unlock()
+
+        previous.0?.cancel()
+        previous.1?.cancel()
 
         // Anything the core published between launch and this subscription is not
         // lost: JavaScript pulls the snapshot on mount, and reporting the current one
