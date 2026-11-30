@@ -68,6 +68,15 @@ public final class ConsentSession: @unchecked Sendable {
         var views: [ViewCheck] = []
     }
 
+    /// The clear, the reset and the subject a request was made under. Its
+    /// answer applies only while all three still hold: a `clear()`, a reset or
+    /// a subject rotation since then supersedes it.
+    struct SessionEpoch: Equatable, Sendable {
+        let clearGen: Int
+        let resets: Int
+        let subjectId: String
+    }
+
     struct InFlightBatch: Sendable {
         let batch: [QueuedAct]
         let bodyHash: String?
@@ -75,6 +84,10 @@ public final class ConsentSession: @unchecked Sendable {
         let identity: String?
         let request: SessionCommandBatch
         let resets: Int
+
+        var epoch: SessionEpoch {
+            SessionEpoch(clearGen: clearGen, resets: resets, subjectId: request.subjectId)
+        }
     }
 
     struct SendErrorLoop {
@@ -1788,29 +1801,22 @@ public final class ConsentSession: @unchecked Sendable {
         tokenRefreshed: Bool = false
     ) async {
         guard let transport = options.transport else { return }
-        let (request, activeSeq, currentClearGen, currentResets, unconfigured): (SessionStateRequest, Int, Int, Int, Bool) = lock.withLock {
-            if policiesUnconfigured {
-                return (SessionStateRequest(subjectId: subjectId, property: options.property, identityToken: nil), 0, clearGen, resets, true)
-            }
+        let started: (request: SessionStateRequest, seq: Int, epoch: SessionEpoch)? = lock.withLock {
+            if policiesUnconfigured { return nil }
             let nextSeq = seq ?? (stateSeq + 1)
             stateSeq = nextSeq
             let token = scope == .knownPerson ? identityToken : nil
             let req = SessionStateRequest(subjectId: subjectId, property: options.property, identityToken: token)
-            return (req, nextSeq, clearGen, resets, false)
+            return (req, nextSeq, epochLocked())
         }
-        if unconfigured { return }
+        guard let (request, activeSeq, epoch) = started else { return }
 
         lock.withLock { statePending += 1 }
         do {
             let wireState = try await transport.fetchState(request)
             lock.withLock { statePending -= 1 }
             let applied: Bool = lock.withLock {
-                guard activeSeq == stateSeq,
-                      clearGen == currentClearGen,
-                      resets == currentResets,
-                      request.subjectId == subjectId,
-                      !disposed
-                else {
+                guard stateReadCurrentLocked(seq: activeSeq, epoch: epoch) else {
                     diagnostic("state-superseded", nil)
                     return false
                 }
@@ -1828,13 +1834,7 @@ public final class ConsentSession: @unchecked Sendable {
             }
         } catch {
             lock.withLock { statePending -= 1 }
-            let stillCurrent: Bool = lock.withLock {
-                activeSeq == stateSeq
-                    && clearGen == currentClearGen
-                    && resets == currentResets
-                    && request.subjectId == subjectId
-                    && !disposed
-            }
+            let stillCurrent: Bool = lock.withLock { stateReadCurrentLocked(seq: activeSeq, epoch: epoch) }
             if !stillCurrent {
                 diagnostic("state-superseded", nil)
                 return
@@ -1844,8 +1844,7 @@ public final class ConsentSession: @unchecked Sendable {
                     scope: scope,
                     attempt: attempt,
                     seq: activeSeq,
-                    clearGen: currentClearGen,
-                    resets: currentResets,
+                    epoch: epoch,
                     tokenRefreshed: tokenRefreshed,
                     identity: request.identityToken,
                     error: tokenErr
@@ -1856,14 +1855,10 @@ public final class ConsentSession: @unchecked Sendable {
             if outcome.needsRecompute {
                 recompute()
             }
-            if outcome.retryable && attempt < 3 && lock.withLock({
-                activeSeq == stateSeq && clearGen == currentClearGen && resets == currentResets && !disposed
-            }) {
+            if outcome.retryable && attempt < 3 && lock.withLock({ stateReadCurrentLocked(seq: activeSeq, epoch: epoch) }) {
                 let delayMs = SessionOutbox.backoffMs(attempts: attempt)
                 try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
-                if lock.withLock({
-                    activeSeq == stateSeq && clearGen == currentClearGen && resets == currentResets && !disposed
-                }) {
+                if lock.withLock({ stateReadCurrentLocked(seq: activeSeq, epoch: epoch) }) {
                     await fetchState(scope: scope, attempt: attempt + 1, seq: activeSeq, tokenRefreshed: tokenRefreshed)
                 }
             }
@@ -1874,8 +1869,7 @@ public final class ConsentSession: @unchecked Sendable {
         scope: Policy.Scope,
         attempt: Int,
         seq: Int,
-        clearGen expectedClearGen: Int,
-        resets expectedResets: Int,
+        epoch: SessionEpoch,
         tokenRefreshed: Bool,
         identity: String?,
         error: SessionRequestError
@@ -1883,22 +1877,17 @@ public final class ConsentSession: @unchecked Sendable {
         let canTryRefresh: Bool = lock.withLock {
             !tokenRefreshed
                 && identity != nil
-                && seq == stateSeq
-                && clearGen == expectedClearGen
-                && resets == expectedResets
-                && !disposed
+                && stateReadCurrentLocked(seq: seq, epoch: epoch)
         }
         if canTryRefresh {
             let fresh = await tryRefreshIdentityToken(failedToken: identity)
-            if fresh != nil && lock.withLock({
-                seq == stateSeq && clearGen == expectedClearGen && resets == expectedResets && !disposed
-            }) {
+            if fresh != nil && lock.withLock({ stateReadCurrentLocked(seq: seq, epoch: epoch) }) {
                 await fetchState(scope: scope, attempt: attempt, seq: seq, tokenRefreshed: true)
                 return
             }
         }
         let applied: Bool = lock.withLock {
-            guard seq == stateSeq, clearGen == expectedClearGen, resets == expectedResets, !disposed else {
+            guard stateReadCurrentLocked(seq: seq, epoch: epoch) else {
                 return false
             }
             if let identity, identity == identityToken {
@@ -2161,6 +2150,21 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     // MARK: - Internal Locked Helpers
+
+    func epochLocked() -> SessionEpoch {
+        SessionEpoch(clearGen: clearGen, resets: resets, subjectId: subjectId)
+    }
+
+    /// The answer of an in-flight batch still applies.
+    func isCurrentLocked(_ sent: InFlightBatch) -> Bool {
+        epochLocked() == sent.epoch
+    }
+
+    /// The answer of `/state` read `seq` still applies: no newer read, clear,
+    /// reset or subject since, and not disposed.
+    func stateReadCurrentLocked(seq: Int, epoch: SessionEpoch) -> Bool {
+        seq == stateSeq && epochLocked() == epoch && !disposed
+    }
 
     func ownStreamLocked() -> String {
         SessionOutbox.streamKey(subjectId: subjectId, property: options.property)

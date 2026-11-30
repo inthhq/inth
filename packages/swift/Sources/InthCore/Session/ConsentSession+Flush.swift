@@ -167,8 +167,7 @@ extension ConsentSession {
                 if settled.staleRefused > 0, response.currentArtifact == nil {
                     let shouldRefresh: Bool = lock.withLock {
                         !disposed
-                            && clearGen == sent.clearGen
-                            && resets == sent.resets
+                            && isCurrentLocked(sent)
                             && loop.staleRetries < Self.maxStaleViewRetries
                     }
                     if shouldRefresh {
@@ -260,7 +259,7 @@ extension ConsentSession {
         bodyRetries: inout [String: Int]
     ) -> (continued: Bool, staleRefused: Int) {
         let (shouldContinue, staleRefused, staleRefusedNonRestrictive): (Bool, Int, Int) = lock.withLock {
-            if clearGen > sent.clearGen || resets != sent.resets || sent.request.subjectId != subjectId {
+            if !isCurrentLocked(sent) {
                 diagnostic("response-dropped", nil)
                 return (false, 0, 0)
             }
@@ -525,7 +524,7 @@ extension ConsentSession {
             // 404 policies unconfigured
             if reqErr.status == 404 {
                 let applied: Bool = lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                    guard isCurrentLocked(sent) else {
                         return false
                     }
                     markPoliciesUnconfiguredLocked()
@@ -549,7 +548,7 @@ extension ConsentSession {
             // 409 identity_conflict
             if reqErr.status == 409 && reqErr.code == "identity_conflict" {
                 let applied: Bool = lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                    guard isCurrentLocked(sent) else {
                         return false
                     }
                     diagnostic("identity-conflict", reqErr.description)
@@ -564,7 +563,7 @@ extension ConsentSession {
             // Terminal 4xx -> reject or split batch
             if Self.terminalBatchStatuses.contains(reqErr.status) {
                 let applied: Bool = lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                    guard isCurrentLocked(sent) else {
                         return false
                     }
                     rejectBatchLocked(sent: sent, error: reqErr)
@@ -582,7 +581,7 @@ extension ConsentSession {
 
         // Retryable network / 5xx / 429 error -> exponential backoff
         let applied: Bool = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+            guard isCurrentLocked(sent) else {
                 return false
             }
             retryLaterLocked(batch: sent.batch, error: error)
@@ -600,7 +599,7 @@ extension ConsentSession {
         loop: inout SendErrorLoop
     ) async -> SendOutcome {
         let (applied, rejectedNonRestrictive, staleShown): (Bool, Int, QueuedActView?) = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+            guard isCurrentLocked(sent) else {
                 return (false, 0, nil)
             }
             diagnostic("batch-stale-view", error.description)
@@ -633,8 +632,7 @@ extension ConsentSession {
         let canRetry: Bool = lock.withLock {
             guard let currentView = view,
                   !policiesUnconfigured,
-                  clearGen == sent.clearGen,
-                  resets == sent.resets,
+                  isCurrentLocked(sent),
                   !disposed
             else { return false }
             let moved = currentView.hashes.artifact != staleShown.artifact
@@ -659,14 +657,41 @@ extension ConsentSession {
         error: SessionRequestError,
         loop: inout SendErrorLoop
     ) async -> SendOutcome {
-        let (applied, restrictive, restrictiveBodies): (Bool, [QueuedAct], [String: Policy.Envelope]) = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+        let (applied, restrictive, restrictiveBodies): (Bool, [QueuedAct], [String: Policy.Envelope]) = lock.withLock { () -> (Bool, [QueuedAct], [String: Policy.Envelope]) in
+            guard isCurrentLocked(sent) else {
                 return (false, [], [:])
             }
             diagnostic("subject-conflict", error.description)
-            let rest = sent.batch.filter(\.isRestrictive)
+            var rest = sent.batch.filter(\.isRestrictive)
+            var extraBodies: [String?] = []
+            if loop.subjectRotations < 1 {
+                // The subject rotates, so the dead subject's acts queued behind this
+                // batch would never be sent: reject them with it, and rebuild the
+                // restrictive ones for the new subject.
+                let batchKeys = Set(sent.batch.map(\.command.idempotencyKey))
+                let backendFree = options.transport == nil || options.dryRun
+                for act in outbox.all() {
+                    let key = act.command.idempotencyKey
+                    guard !batchKeys.contains(key),
+                          act.isOpen,
+                          act.subjectId == sent.request.subjectId,
+                          act.property == options.property,
+                          act.clearGen >= clearGen,
+                          (act.localOnly == true) == backendFree
+                    else { continue }
+                    rejectActLocked(act, code: "subject_conflict")
+                    alone.remove(key)
+                    extraBodies.append(act.envelopeHash)
+                    if act.isRestrictive {
+                        rest.append(act)
+                    }
+                }
+            }
             let restBodies = captureBodiesLocked(rest)
             rejectWholeWithoutSplitLocked(sent: sent, code: "subject_conflict")
+            if !extraBodies.isEmpty {
+                releaseBodiesLocked(extraBodies)
+            }
             if loop.subjectRotations < 1 {
                 subjectId = options.uuid()
                 minted = true
@@ -698,8 +723,7 @@ extension ConsentSession {
         let canTryRefresh: Bool = lock.withLock {
             sent.identity != nil
                 && loop.tokenRefreshes < 1
-                && clearGen == sent.clearGen
-                && resets == sent.resets
+                && isCurrentLocked(sent)
                 && sent.request.subjectId == subjectId
                 && !disposed
         }
@@ -708,7 +732,7 @@ extension ConsentSession {
             if fresh != nil && !lock.withLock({ disposed }) {
                 loop.tokenRefreshes += 1
                 let requeuedForRetry: Bool = lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                    guard isCurrentLocked(sent) else {
                         return false
                     }
                     for act in sent.batch {
@@ -723,7 +747,7 @@ extension ConsentSession {
         }
 
         let (applied, shouldContinue, rebuilt): (Bool, Bool, Bool) = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+            guard isCurrentLocked(sent) else {
                 return (false, false, false)
             }
             let clearedIdentity = sent.identity != nil && sent.identity == identityToken
@@ -750,7 +774,7 @@ extension ConsentSession {
         error: SessionRequestError
     ) -> SendOutcome {
         let (applied, shouldContinue, rebuilt): (Bool, Bool, Bool) = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+            guard isCurrentLocked(sent) else {
                 return (false, false, false)
             }
             let clearedAccount = account
