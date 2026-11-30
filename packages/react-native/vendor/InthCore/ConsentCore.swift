@@ -139,6 +139,11 @@ public struct CoreConfig: @unchecked Sendable {
     public let experiment: SessionExperiment?
     /// Optional identity token known at launch so the policies session starts signed in.
     public let identityToken: String?
+    /// Where the core's timers run: init backoff, the IAB deadline and request
+    /// timeouts. Internal API, so a test drives time with a fake.
+    @_spi(InthInternal) public let scheduler: any StateMachineScheduler
+    /// Longest wait for one `/init`, save or link request. Internal API.
+    @_spi(InthInternal) public let requestTimeoutMs: Int64
 
     /// Internal API for tests and first-party fixtures. Apps install through
     /// `InthApple.install(InthAppleConfiguration(backendURL:))`.
@@ -173,9 +178,13 @@ public struct CoreConfig: @unchecked Sendable {
         customVendors: [IABCustomVendor] = [],
         onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
         experiment: SessionExperiment? = nil,
-        identityToken: String? = nil
+        identityToken: String? = nil,
+        scheduler: (any StateMachineScheduler)? = nil,
+        requestTimeoutMs: Int64 = 10_000
     ) {
         self.store = store
+        self.scheduler = scheduler ?? TaskScheduler()
+        self.requestTimeoutMs = max(1, requestTimeoutMs)
         precondition(
             policy == nil && policyError == nil || bundledPolicy == nil,
             "CoreConfig.policy does not mix with a bundled manifest")
@@ -231,6 +240,18 @@ public final class ConsentCore: @unchecked Sendable {
     let lock = Lock()
     private let mutationGate = MutationGate()
     private var needsGrantCleanup = false
+    /// Where this core is in its life. Read and sent under `lock`.
+    private let lifecycle = StateMachine<CoreLifecycle, CoreLifecycle.Event>(
+        initial: .unstarted, transition: CoreLifecycle.transition)
+    /// One `/init` at a time, its generation and its backoff. Created by
+    /// ``bootstrap(_:)`` with the config's retry policy; `nil` before that and on a
+    /// session core.
+    private var initMachine: StateMachine<InitPhase<InitContext>, InitPhase<InitContext>.Event>?
+    /// The next IAB or manifest boundary. Created by ``bootstrap(_:)``.
+    private var deadlineMachine: StateMachine<DeadlinePhase, DeadlinePhase.Event>?
+    /// The configured transport with every request bounded by
+    /// ``CoreConfig/requestTimeoutMs``. Set once by ``bootstrap(_:)``.
+    private var boundedTransport: (any InthTransport)?
     var currentSnapshot = ConsentSnapshot.coldStart {
         // Every installed state passes here, in order and under `lock`, so this is where the
         // owed prompt is named. Assigning inside `didSet` does not run it again.
@@ -239,7 +260,16 @@ public final class ConsentCore: @unchecked Sendable {
             if currentSnapshot.promptOwedSince != since { currentSnapshot.promptOwedSince = since }
         }
     }
-    var bootstrapped = false
+    /// Whether a config has been adopted. The session wiring sets it; that is a start.
+    /// Callers hold `lock`.
+    var bootstrapped: Bool {
+        get { lifecycle.state.isRunning }
+        set { if newValue { lifecycle.send(.start(.session)) } }
+    }
+    /// Whether ``dispose()`` ran. Callers hold `lock`.
+    private var disposedLocked: Bool { lifecycle.state == .disposed }
+    /// ``disposedLocked`` for the session wiring. Callers hold `lock`.
+    var isDisposedLocked: Bool { disposedLocked }
     var config: CoreConfig?
     var activeSession: ConsentSession?
     var sessionUnsubscribe: (@Sendable () -> Void)?
@@ -248,8 +278,36 @@ public final class ConsentCore: @unchecked Sendable {
     var sessionIabConfig: IABConfiguration?
     var sessionBaseGvl: GlobalVendorList?
     var sessionGvl: GlobalVendorList?
+    /// Whether the session's vendor list came from the store. Kept beside the
+    /// asset machine because a later fetch for the ATP list alone does not change
+    /// where the vendor list came from.
     var sessionGvlFromCache = true
-    var sessionGvlLoadingKey: String?
+    /// The session's vendor-list and ATP fetch, with its backoff. Created on first
+    /// use, on the config's scheduler. Read and sent under `lock`.
+    private var sessionAssetMachineStorage: StateMachine<IABAssetPhase, IABAssetPhase.Event>?
+
+    /// The asset machine, created on first use. Callers hold `lock`.
+    func sessionAssetMachineLocked() -> StateMachine<IABAssetPhase, IABAssetPhase.Event> {
+        if let machine = sessionAssetMachineStorage { return machine }
+        let machine = StateMachine<IABAssetPhase, IABAssetPhase.Event>(
+            initial: .idle, transition: IABAssetPhase.transition,
+            scheduler: config?.scheduler ?? TaskScheduler(),
+            onEnter: { state, scope in
+                guard case let .failed(key, _, delayMs) = state else { return }
+                // The timer opens the way for the next plan and fetches nothing.
+                scope.schedule(after: delayMs) { [weak self] in
+                    guard let self else { return }
+                    self.lock.withLock { self.sessionAssetMachineStorage }?.send(.retryDue(key: key))
+                }
+            })
+        sessionAssetMachineStorage = machine
+        return machine
+    }
+
+    /// Where the session's IAB asset fetch is. A test seam.
+    var sessionAssetPhase: IABAssetPhase? {
+        lock.withLock { sessionAssetMachineStorage }?.state
+    }
     var sessionAdTechProvidersList: AdditionalConsentList?
     var sessionCustomVendors: [IABCustomVendor] = []
     var sessionCommittedIAB: IABCommittedConsent?
@@ -274,22 +332,28 @@ public final class ConsentCore: @unchecked Sendable {
     private var iabListFromCache = true
     private var iabListOffline = false
     private var committedIAB: IABCommittedConsent?
-    private var iabDeadlineTask: Task<Void, Never>?
-    private var iabDeadlineToken: UUID?
 
     /// The last native decision. The bridge does not receive the full draft.
     public func iabConsent() -> IABCommittedConsent? {
-        lock.withLock {
-            if let session = activeSession {
-                return sessionIABConsentLocked(session)
-            }
-            guard listIsUsableLocked(), let saved = committedIAB,
-                saved.adTechProvidersID == nil || currentAdditionalConsentListLocked() != nil, let resolved = resolvedPolicy, resolved.policy.model == .iab,
-                !currentSnapshot.policyPending,
-                let now = config?.now(), saved.isCurrent(now: now, maxAge: resolved.policy.choiceMaxAgeMs)
-            else { return nil }
-            return saved
+        lock.withLock { iabConsentLocked() }
+    }
+
+    /// The published snapshot and the TC String it goes with, read under one lock, so
+    /// a web view never pairs one revision's permissions with another's string.
+    func snapshotAndTCString() -> (ConsentSnapshot, String?) {
+        lock.withLock { (publishedSnapshotLocked(), iabConsentLocked()?.tcString) }
+    }
+
+    private func iabConsentLocked() -> IABCommittedConsent? {
+        if let session = activeSession {
+            return sessionIABConsentLocked(session)
         }
+        guard listIsUsableLocked(), let saved = committedIAB,
+            saved.adTechProvidersID == nil || currentAdditionalConsentListLocked() != nil, let resolved = resolvedPolicy, resolved.policy.model == .iab,
+            !currentSnapshot.policyPending,
+            let now = config?.now(), saved.isCurrent(now: now, maxAge: resolved.policy.choiceMaxAgeMs)
+        else { return nil }
+        return saved
     }
     /// Check a vendor and purpose together from current native authority, before JS starts.
     public func isIABAllowed(vendorId: Int, purposeId: Int, basis: IABLegalBasis) -> Bool {
@@ -525,7 +589,7 @@ public final class ConsentCore: @unchecked Sendable {
     var overrides = ConsentOverrides.default()
     /// The overrides the host configured, as opposed to the ones the snapshot carries.
     ///
-    /// They stop being the same value the moment an init lands: ``applyInit(_:)`` folds the
+    /// They stop being the same value the moment an init lands: ``applyPolicyUpdate(_:bundle:accept:)`` folds the
     /// country and region the backend matched on into ``overrides``, which is what a save
     /// has to be sent against. So that copy claims a geography the app never asked for,
     /// and the host's own pin only survives on its own here. ``reset()`` needs the
@@ -539,14 +603,15 @@ public final class ConsentCore: @unchecked Sendable {
     /// Whether the last ``hydrate()`` found an envelope on disk. Backs
     /// ``hasStoredSnapshot``, which a binding layer reports in its handshake.
     var restoredFromStore = false
-    private var inFlightWork = 0
-    private var idleWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Scheduled work and the callers waiting for it to finish. Its own leaf lock,
+    /// because the state machines' handlers count work under their own locks.
+    private let work = WorkCounter()
     /// Whether a delivery pass currently holds this core, and whether another has
-    /// been asked for in the meantime. Both are in-memory flags on the core's own
-    /// lock, and only ``requestDeliveryPass(ownSend:)`` and its bookkeeping helpers
-    /// read them. See "The pending save queue" in `packages/native-protocol/CONTRACT.md`.
-    private var deliveryPassInFlight = false
-    private var deliveryPassRequested = false
+    /// been asked for in the meantime. Sent and read under `lock`; only
+    /// ``requestDeliveryPass(ownSend:)`` and its bookkeeping helpers touch it. See
+    /// "The pending save queue" in `packages/native-protocol/CONTRACT.md`.
+    private let deliveryPass = StateMachine<DeliveryPassPhase, DeliveryPassPhase.Event>(
+        initial: .idle(requestPending: false), transition: DeliveryPassPhase.transition)
     private var deliveryPassWaiters: [CheckedContinuation<Bool, Never>] = []
 
     // MARK: - Collaborators
@@ -556,7 +621,10 @@ public final class ConsentCore: @unchecked Sendable {
 
     public init() {}
 
-    deinit { iabDeadlineTask?.cancel() }
+    deinit {
+        initMachine?.send(.dispose)
+        deadlineMachine?.send(.dispose)
+    }
 
     // MARK: - Bootstrap
 
@@ -579,18 +647,25 @@ public final class ConsentCore: @unchecked Sendable {
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         let adopted = lock.withLock {
-            guard !bootstrapped else { return false }
-            bootstrapped = true
+            guard lifecycle.state == .unstarted else { return false }
+            lifecycle.send(.start(config.sessionTransport != nil ? .session : .legacy))
             self.config = config
             self.overrides = config.overrides
             self.configuredOverrides = config.overrides
             self.user = config.user
             self.queue = PendingSaveQueue(store: config.store, now: config.now)
+            if config.sessionTransport == nil { installMachinesLocked(config) }
             return true
         }
         // A second call is a no-op, not an error: re-adopting a store mid-session
         // would silently orphan the subject id.
         guard adopted else { return }
+        // A refused vendor-storage publication fails closed, and says so.
+        (config.storageBus as? UserDefaultsStorageBus)?.addFailureReporter { [weak self] in
+            self?.events.emit(.error(CoreErrorInfo(
+                code: "storage-bus-write-failed",
+                message: "The IABTCF_ and IABGPP_ keys could not be written, so they were cleared. Vendors read no consent until the next publication lands.")))
+        }
 
         if config.sessionTransport != nil {
             bootstrapSession(config)
@@ -618,7 +693,58 @@ public final class ConsentCore: @unchecked Sendable {
         if config.flushPendingOnBootstrap {
             schedule { await self.requestDeliveryPass(ownSend: nil) }
         }
-        if !config.usesInCodePolicy { scheduleInit(attempt: 1) }
+        if !config.usesInCodePolicy { requestInit() }
+    }
+
+    /// Build the init and deadline machines for a legacy core. Callers hold `lock`.
+    private func installMachinesLocked(_ config: CoreConfig) {
+        let retry = config.initRetry ?? .disabled
+        let scheduler = config.scheduler
+        let bounded = config.transport.map {
+            TimeoutTransport(base: $0, timeoutMs: config.requestTimeoutMs, scheduler: scheduler) as any InthTransport
+        }
+        boundedTransport = bounded
+        initMachine = StateMachine(
+            initial: .idle(generation: 0),
+            transition: InitPhase<InitContext>.transition(
+                maxAttempts: max(1, retry.maxAttempts),
+                delay: { Int64(clamping: retry.delay(afterAttempt: $0)) }),
+            scheduler: scheduler,
+            onEnter: { [weak self] state, scope in
+                guard let bounded else { return }
+                self?.enterInitPhase(state, scope, transport: bounded)
+            })
+        deadlineMachine = StateMachine(
+            initial: .idle,
+            transition: DeadlinePhase.transition,
+            scheduler: scheduler,
+            onEnter: { [weak self] state, scope in self?.enterDeadlinePhase(state, scope, now: config.now) })
+    }
+
+    /// Stop this core for good.
+    ///
+    /// The core keeps answering reads from the last state it published, so a gate
+    /// that still holds it stays where it was. Everything else ends: no `/init`,
+    /// retry, deadline or delivery pass starts again, an answer already in flight is
+    /// dropped when it lands, and writes are refused with `disposed`. Safe to call
+    /// more than once. ``Inth`` disposes a core it drops.
+    public func dispose() {
+        let (machines, unsubscribe) = lock.withLock { () -> ([() -> Void], (@Sendable () -> Void)?) in
+            guard !disposedLocked else { return ([], nil) }
+            lifecycle.send(.dispose)
+            let initMachine = initMachine, deadlineMachine = deadlineMachine
+            let assets = sessionAssetMachineStorage
+            let unsubscribe = sessionUnsubscribe
+            sessionUnsubscribe = nil
+            return ([{ initMachine?.send(.dispose) }, { deadlineMachine?.send(.dispose) }, { assets?.send(.dispose) }], unsubscribe)
+        }
+        for stop in machines { stop() }
+        unsubscribe?()
+    }
+
+    /// Whether ``dispose()`` has run.
+    public var isDisposed: Bool {
+        lock.withLock { disposedLocked }
     }
 
     /// Report an in-code policy the host declared and the adapter could not use, the way
@@ -686,7 +812,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// that a duplicate POST did not show up, which a slow scheduler fakes perfectly
     /// well.
     package var hasWaitingDeliveryPassRequest: Bool {
-        lock.withLock { deliveryPassRequested }
+        lock.withLock { deliveryPass.state.hasRequest }
     }
 
     /// The overrides in force, whether or not a policy has resolved.
@@ -870,10 +996,11 @@ public final class ConsentCore: @unchecked Sendable {
     ) -> ConsentSubscription {
         let subscription = GateSubscription(category: category, onChange: onChange)
         let registration = observers.add { subscription.consentDidChange($0) }
-        let allowed = lock.withLock {
-            readableSnapshotLocked().effectivePermissions.value(for: category)
+        let (allowed, revision) = lock.withLock { () -> (Bool, Int) in
+            let readable = readableSnapshotLocked()
+            return (readable.effectivePermissions.value(for: category), readable.revision)
         }
-        subscription.deliverInitial(allowed)
+        subscription.deliverInitial(allowed, revision: revision)
         return registration
     }
 
@@ -912,10 +1039,11 @@ public final class ConsentCore: @unchecked Sendable {
         // which is the failure this gate exists to prevent, so the possible cost here
         // is one redundant delivery instead.
         let registration = observers.add { subscription.consentDidChange($0) }
-        let current = lock.withLock {
-            ConsentDecision(snapshot: readableSnapshotLocked(), category: category)
+        let (current, revision) = lock.withLock { () -> (ConsentDecision, Int) in
+            let readable = readableSnapshotLocked()
+            return (ConsentDecision(snapshot: readable, category: category), readable.revision)
         }
-        subscription.deliverInitial(current)
+        subscription.deliverInitial(current, revision: revision)
         return registration
     }
 
@@ -962,6 +1090,12 @@ public final class ConsentCore: @unchecked Sendable {
     /// `concurrent-change`, and changes nothing.
     @discardableResult
     public func save(_ intent: CommitIntent, expectedRevision: Int? = nil) -> CommitResult {
+        if isDisposed {
+            let info = Self.disposedError("save")
+            return CommitResult(
+                status: .rejected, revision: snapshot().revision,
+                permissions: snapshot().effectivePermissions, consentAction: intent.action, error: info)
+        }
         if lock.withLock({ activeSession }) != nil {
             return saveOnSession(intent, expectedRevision: expectedRevision)
         }
@@ -1363,9 +1497,9 @@ public final class ConsentCore: @unchecked Sendable {
     ) {
         let protectedWithdrawal = queue.entries().first { $0.id == entryID }?.isProtectedWithdrawal == true
         guard error.isPermanentlyRejected && !protectedWithdrawal else {
-            // Leave it queued with one attempt spent. The decision is already local
-            // and durable; the backend can wait.
-            let outcome = queue.recordFailedAttempt(id: entryID)
+            // Leave it queued, with one attempt spent only when the backend answered.
+            // The decision is already local and durable; the backend can wait.
+            let outcome = queue.recordFailure(id: entryID, error: error)
             if outcome.dropsEntry {
                 events.emit(.error(Self.undeliverableSave(subjectId: subjectId, error: error, outcome: outcome)))
                 return
@@ -1417,6 +1551,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// - Returns: True only after durable local storage accepts the acknowledgement.
     @discardableResult
     public func dismissNotice() -> Bool {
+        if isDisposed { return false }
         if let session = lock.withLock({ activeSession }) {
             return dismissNoticeOnSession(session)
         }
@@ -1424,7 +1559,7 @@ public final class ConsentCore: @unchecked Sendable {
         defer { mutation.release() }
         let at = (lock.withLock { config }?.now ?? Self.wallClock)()
         let planned: (ConsentSnapshot, NoticeDismissal, StoredEnvelope, PendingSaveQueue)? = lock.withLock {
-            guard let resolved = resolvedPolicy, resolved.policy.prompt == .notice, let queue else { return nil }
+            guard let resolved = resolvedPolicy, resolved.policy.prompt == .notice, let queue, identity != nil else { return nil }
             let dismissal = NoticeDismissal(dismissedAt: at, fingerprint: resolved.noticeFingerprint)
             let evaluation = PolicyEvaluator.evaluate(resolved, choice: currentSnapshot.explicitChoice,
                 noticeDismissal: dismissal, gpcActive: gpcSignal.active, now: at,
@@ -1462,6 +1597,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// Re-run init. The contract's refresh, called on foreground or after a reachability
     /// change, and it is also what re-resolves policy after an override change.
     public func refresh() {
+        if isDisposed { return }
         if let session = lock.withLock({ activeSession }) {
             scheduleSessionWork { [weak self] in
                 await session.refresh()
@@ -1469,7 +1605,7 @@ public final class ConsentCore: @unchecked Sendable {
             }
             return
         }
-        scheduleInit(attempt: 1)
+        requestInit()
     }
 
     /// Replay queued saves before refreshing policy after foreground or connectivity recovery.
@@ -1478,6 +1614,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// pass to finish its requested replay before starting init. An unreachable replay
     /// still permits the refresh to try fetching policy and disclosure.
     public func replayThenRefresh() {
+        if isDisposed { return }
         if let session = lock.withLock({ activeSession }) {
             scheduleSessionWork { [weak self] in
                 await session.flush()
@@ -1486,9 +1623,12 @@ public final class ConsentCore: @unchecked Sendable {
             }
             return
         }
+        // Storage that could not be read at launch is read again here, before any
+        // replay or init acts on a device whose records are still unknown.
+        if lock.withLock({ config != nil && identity == nil }) { hydrate() }
         schedule {
             await self.requestDeliveryPass(ownSend: nil)
-            await self.runInit(attempt: 1)
+            self.requestInit()
         }
     }
 
@@ -1503,6 +1643,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// identity; the host calls `identify` again with a fresh token. Under `dryRun`
     /// nothing is sent.
     public func identify(_ user: KernelUser, identityToken: String? = nil) {
+        if isDisposed { return }
         if let session = lock.withLock({ activeSession }) {
             identifyOnSession(session, user: user, identityToken: identityToken)
             return
@@ -1571,7 +1712,7 @@ public final class ConsentCore: @unchecked Sendable {
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         let wired = lock.withLock { () -> (CoreConfig, SubjectIdentity, [String])? in
-            guard let config, let identity, identity.id == sentId, identity.id != candidate else { return nil }
+            guard !disposedLocked, let config, let identity, identity.id == sentId, identity.id != candidate else { return nil }
             if let linkedUser,
                 user?.externalId != linkedUser.externalId
                     || user?.identityProvider != linkedUser.identityProvider
@@ -1605,6 +1746,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// subject's decisions belong to the device's subject, not to the account that
     /// happened to be signed in when they were made.
     public func logout() {
+        if isDisposed { return }
         if let session = lock.withLock({ activeSession }) {
             logoutOnSession(session)
             return
@@ -1639,6 +1781,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// local re-evaluation happens immediately so a caller sees the override on the
     /// next read; the re-resolve refines it.
     public func setOverrides(_ overrides: ConsentOverrides) {
+        if isDisposed { return }
         if let session = lock.withLock({ activeSession }) {
             setOverridesOnSession(session, overrides: overrides)
             return
@@ -1654,6 +1797,17 @@ public final class ConsentCore: @unchecked Sendable {
         }
         guard changed else { return }
         publish(persist: true, mutation: mutation)
+        // A bundled manifest is chosen per location. While one is in force, or
+        // nothing is, the pack for the new overrides answers at once, so an offline
+        // device does not keep the previous location's rules until an init lands.
+        let selection = lock.withLock { () -> BundledPolicyResource.Selection? in
+            guard let config, bundledPolicyAuthority != nil || currentSnapshot.policyPending else { return nil }
+            let now = config.now()
+            guard let selection = config.bundledPolicy?.resolve(overrides: overrides, now: now),
+                selection.authority.isUsable(endpoint: config.policyEndpoint, now: now) else { return nil }
+            return selection
+        }
+        if let selection { applyPolicyUpdate(selection.response, bundle: selection) }
         refresh()
     }
 
@@ -1667,6 +1821,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// an entry waiting on the running pass is still owed, still counted by
     /// ``pendingSaveCount()``, and still announced by exactly one delivered event.
     public func flushPending() {
+        if isDisposed { return }
         if let session = lock.withLock({ activeSession }) {
             scheduleSessionWork { [weak self] in
                 await session.flush()
@@ -1713,23 +1868,43 @@ public final class ConsentCore: @unchecked Sendable {
     /// queued grants are dropped. Nothing here waits for it. Frozen withdrawals remain
     /// owed under their original owner; reset creates no new consent decision.
     public func reset() {
+        if isDisposed { return }
         if let session = lock.withLock({ activeSession }) {
             resetOnSession(session)
             return
         }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
+        // Two paths, one outcome. IAB authority and owed withdrawals need a durable
+        // empty decision (`transitionIAB`); anything else is deleted. Both end the
+        // same way below: no manifest, list or announcement survives, the bundle
+        // for the host's pins answers again, and init re-runs.
         if let changed = transitionIAB(user: lock.withLock { user }, reset: true) {
-            if changed {
-                publish(persist: false, mutation: mutation); scheduleInit(attempt: 1)
-            } else {
+            guard changed else {
                 events.emit(
                     .error(
                         CoreErrorInfo(
                             code: "reset-write-failed", message: "Consent reset could not be persisted.")))
+                return
             }
-            return
+            publish(persist: false, mutation: mutation)
+        } else {
+            resetDeletingRecords(mutation: mutation)
         }
+        let selection = lock.withLock { () -> BundledPolicyResource.Selection? in
+            guard let config else { return nil }
+            let now = config.now()
+            guard let selection = config.bundledPolicy?.resolve(overrides: configuredOverrides, now: now),
+                selection.authority.isUsable(endpoint: config.policyEndpoint, now: now) else { return nil }
+            return selection
+        }
+        if let selection { applyPolicyUpdate(selection.response, bundle: selection) }
+        requestInit()
+    }
+
+    /// The reset of a core with no IAB authority and no owed withdrawal: delete the
+    /// envelope and the queue, and install the cold-start state.
+    private func resetDeletingRecords(mutation: MutationPermit) {
         let wired = lock.withLock {
             () -> (store: any ConsentStore, queue: PendingSaveQueue, bus: (any TcStorageBusWriting)?)? in
             let now = (config?.now ?? Self.wallClock)()
@@ -1779,16 +1954,24 @@ public final class ConsentCore: @unchecked Sendable {
             }
             persistedRevision = 0
             restoredFromStore = false
-            guard let config, let queue else { return nil }
+            additionalConsentList = nil
+            customVendors = []
+            iabListFetchedAt = nil
+            iabListFromCache = true
+            iabListOffline = false
+            staleAnnounced = nil
+            guard let config, let queue, identity != nil else { return nil }
             return (config.store, queue, config.storageBus)
         }
         // Storage first, outside the lock, so nothing is announced about a device whose
         // bytes are still there. A core that was never bootstrapped has no store and no
         // queue to clear, and its in-memory state is already the baseline above.
+        var deleted = true
         if let wired {
-            wired.queue.clear()
-            wired.store.set(nil, for: StorageKey.snapshot)
-            wired.store.set(nil, for: StorageKey.pendingSaves)
+            deleted = wired.queue.clear()
+            for key in [StorageKey.snapshot, StorageKey.pendingSaves] where wired.store.data(for: key) != nil {
+                deleted = wired.store.set(nil, for: key) && deleted
+            }
             // Same step, same rule as every other wipe: the keys this core put
             // on the bus go with the envelope they projected. The wipe clears
             // the whole spec table, not just the rows written this run -- the
@@ -1797,9 +1980,11 @@ public final class ConsentCore: @unchecked Sendable {
         }
         writeTcStorageBus()
         publish(persist: false, mutation: mutation)
-        if let config = lock.withLock({ self.config }), let selection = config.bundledPolicy?.resolve(overrides: config.overrides, now: config.now()),
-            selection.authority.isUsable(endpoint: config.policyEndpoint, now: config.now()) { applyPolicyUpdate(selection.response, bundle: selection) }
-        scheduleInit(attempt: 1)
+        if !deleted {
+            events.emit(.error(CoreErrorInfo(
+                code: "reset-write-failed",
+                message: "Consent was reset in memory, but its stored copy could not be deleted.")))
+        }
     }
 
     /// Everything waiting to reach the backend.
@@ -1830,7 +2015,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// morning just because the network is not available yet.
     @discardableResult
     public func hydrate() -> ConsentSnapshot {
-        if lock.withLock({ activeSession }) != nil {
+        if isDisposed || lock.withLock({ activeSession }) != nil {
             return snapshot()
         }
         let mutation = mutationGate.acquire()
@@ -1843,10 +2028,26 @@ public final class ConsentCore: @unchecked Sendable {
         guard let config = lock.withLock({ self.config }) else { return snapshot() }
         config.storageBus?.write(TcStorageBus.detection(config.iab))
 
-        let hadRecords = config.store.data(for: StorageKey.snapshot) != nil
-            || config.store.data(for: StorageKey.pendingSaves) != nil
-        // Identity first, on disk, outside the lock.
-        let identityRead = SubjectIdentity.loadOrCreate(from: config.store)
+        // Identity first, on disk, outside the lock. A store that cannot read yet, such
+        // as the Keychain before the first unlock, holds records this launch cannot
+        // see: nothing is minted, wiped or written until a later hydrate reads it.
+        let hadRecords: Bool
+        let identityRead: SubjectIdentityRead
+        do {
+            hadRecords = try config.store.checkedData(for: StorageKey.snapshot) != nil
+                || config.store.checkedData(for: StorageKey.pendingSaves) != nil
+            identityRead = try SubjectIdentity.loadOrCreate(from: config.store)
+        } catch {
+            lock.withLock {
+                identity = nil
+                restoredFromStore = false
+            }
+            mutation.release()
+            events.emit(.error(CoreErrorInfo(
+                code: "storage-unavailable",
+                message: "Consent storage could not be read yet. Stored consent stays untouched and is read again on the next foreground.")))
+            return snapshot()
+        }
         let identity = identityRead.identity
         if let unusable = identityRead.unusable {
             // The id the records are keyed to is one the producer refuses, so those
@@ -1980,6 +2181,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// Repair vendor storage from current native authority and its validity clock.
     /// Never restore a raw stored grant or treat the vendor mirror as consent.
     public func rebuildTcStorageBus() {
+        if isDisposed { return }
         if let session = lock.withLock({ activeSession }) {
             rebuildSessionTcStorageBus(session)
             return
@@ -2017,23 +2219,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// "the payload was persisted before the call" and "the replay sent the same
     /// bytes" are only observable once the scheduled work has landed.
     public func waitUntilIdle() async {
-        while true {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                let busy = lock.withLock {
-                    if inFlightWork == 0 {
-                        return false
-                    }
-                    idleWaiters.append(continuation)
-                    return true
-                }
-                if !busy {
-                    continuation.resume()
-                    return
-                }
-            }
-            let busy = lock.withLock { inFlightWork > 0 }
-            if !busy { return }
-        }
+        await work.waitUntilIdle()
     }
 
     // MARK: - Internals
@@ -2077,7 +2263,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// Where records and identity writes go. `nil` under dryRun, which sends neither
     /// and leaves an existing queue alone.
     private var transport: (any InthTransport)? {
-        lock.withLock { config?.dryRun == true ? nil : config?.transport }
+        lock.withLock { config?.dryRun == true || disposedLocked ? nil : boundedTransport }
     }
 
     /// What the device reports, with no override applied: the host's report when
@@ -2227,7 +2413,8 @@ public final class ConsentCore: @unchecked Sendable {
     /// Identity changes and reset use a durable empty decision, so a failed deletion
     /// cannot restore an earlier grant on the next launch.
     private func transitionIAB(user nextUser: KernelUser?, reset: Bool) -> Bool? {
-        guard let wired = lock.withLock({ self.config.map { ($0, self.queue) } }), let queue = wired.1 else { return nil }
+        guard let wired = lock.withLock({ self.identity == nil ? nil : self.config.map { ($0, self.queue) } }),
+            let queue = wired.1 else { return nil }
         let config = wired.0
         let owed = reset && queue.entries().contains(where: { $0.isProtectedWithdrawal })
         let envelope: StoredEnvelope? = lock.withLock {
@@ -2263,7 +2450,7 @@ public final class ConsentCore: @unchecked Sendable {
                 next = draft.build(revision: next.revision)
             }
             return StoredEnvelope(
-                    bundledPolicyAuthority: bundledPolicyAuthority,
+                bundledPolicyAuthority: reset ? nil : bundledPolicyAuthority,
                 snapshot: next, noticeDismissal: nil,
                 policyResolution: reset ? nil : policyWire, storedAt: config.now(),
                 lastIABActionAt: lastIABActionAt, iabListFetchedAt: reset ? nil : iabListFetchedAt,
@@ -2276,6 +2463,7 @@ public final class ConsentCore: @unchecked Sendable {
             persistedRevision = envelope.snapshot.revision
             if reset {
                 resolvedPolicy = nil; policyWire = nil; restoredFromStore = false
+                bundledPolicyAuthority = nil; staleAnnounced = nil
                 additionalConsentList = nil
                 customVendors = []
                 iabListFetchedAt = nil; iabListFromCache = true; iabListOffline = false
@@ -2325,19 +2513,30 @@ public final class ConsentCore: @unchecked Sendable {
     /// notifying snapshot observers. No storage call holds the state lock.
     private func publish(persist: Bool, mutation: MutationPermit) {
         let cleanup = lock.withLock { () -> PendingSaveQueue? in
-            guard needsGrantCleanup else { return nil }
+            guard needsGrantCleanup, !disposedLocked else { return nil }
             needsGrantCleanup = false
             return queue
         }
-        cleanup?.discardGrants()
+        // A cleanup that did not land is owed again on the next publication.
+        if let cleanup, !cleanup.discardGrants() {
+            lock.withLock { needsGrantCleanup = true }
+        }
         if persist { persistEnvelope() }
-        let (state, stale) = lock.withLock {
+        let published = lock.withLock { () -> (ConsentSnapshot, BundledPolicyAuthority?)? in
+            guard !disposedLocked else { return nil }
             scheduleIABDeadlineLocked()
             return (publishedSnapshotLocked(), takeStaleAnnouncementLocked())
+        }
+        guard let (state, stale) = published else {
+            mutation.release()
+            return
         }
         mutation.release()
         events.emit(.snapshot(revision: state.revision))
         if let stale { events.emit(.policyStale(stale)) }
+        // Delivered on this thread, outside the gate. Each subscription keeps its own
+        // order (``LatestDelivery``), so a publication that finishes later on another
+        // thread cannot leave a subscriber on the older snapshot.
         observers.notify(state)
     }
 
@@ -2347,7 +2546,11 @@ public final class ConsentCore: @unchecked Sendable {
         policyDeadline: Int64?, consent: IABCommittedConsent?
     ) -> Int64? {
         guard let config, config.iab != nil, resolvedPolicy?.policy.model == .iab else {
-            return [policyDeadline, bundledPolicyAuthority?.expiresAt].compactMap { $0 }.min()
+            // A stale manifest stays in force, so its passed `expiresAt` is no longer a
+            // boundary. Keeping it here would make it the minimum, in the past, and
+            // no later deadline would ever be armed.
+            let now = (config?.now ?? Self.wallClock)()
+            return [policyDeadline, bundledPolicyAuthority?.expiresAt].compactMap { $0 }.filter { $0 > now }.min()
         }
         let now = config.now()
         var deadlines = [Int64]()
@@ -2369,37 +2572,45 @@ public final class ConsentCore: @unchecked Sendable {
         return deadlines.min()
     }
 
-    /// A sleeping deadline is not network work and must not keep the core alive or
-    /// keep waitUntilIdle waiting for a future consent expiry.
+    /// Arm the deadline machine for the next boundary, or disarm it. A sleeping
+    /// deadline is not network work and must not keep the core alive or keep
+    /// waitUntilIdle waiting for a future consent expiry. Callers hold `lock`;
+    /// the machine's handler takes no core lock.
     private func scheduleIABDeadlineLocked() {
-        iabDeadlineTask?.cancel()
-        iabDeadlineTask = nil
-        iabDeadlineToken = nil
+        guard let deadlineMachine, !disposedLocked else { return }
         guard let config, bundledPolicyAuthority != nil || config.iab != nil && resolvedPolicy?.policy.model == .iab,
             let deadline = iabDeadlineLocked(
-                policyDeadline: currentSnapshot.nextDeadline, consent: committedIAB)
-        else { return }
-        let now = config.now()
-        guard now >= 0, deadline > now else { return }
-        let token = UUID()
-        iabDeadlineToken = token
-        let delay = min(UInt64(deadline - now), UInt64.max / 1_000_000) * 1_000_000
-        iabDeadlineTask = Task.detached { [weak self] in
-            do { try await Task.sleep(nanoseconds: delay) } catch { return }
-            guard !Task.isCancelled else { return }
-            self?.expireIABDeadline(token: token, deadline: deadline)
+                policyDeadline: currentSnapshot.nextDeadline, consent: committedIAB),
+            config.now() >= 0, deadline > config.now()
+        else {
+            deadlineMachine.send(.disarm)
+            return
         }
+        deadlineMachine.send(.arm(deadline))
     }
 
-    private func expireIABDeadline(token: UUID, deadline: Int64) {
+    /// The deadline machine's work: one timer per armed deadline, cancelled when it
+    /// is re-armed, disarmed or disposed. Waits longer than a day are split, because
+    /// the deadline is read again when the timer runs.
+    private func enterDeadlinePhase(
+        _ state: DeadlinePhase, _ scope: StateScope, now: @escaping @Sendable () -> Int64
+    ) {
+        guard case let .armed(deadline) = state else { return }
+        let delay = min(max(0, deadline - now()), DeadlinePhase.maxDelayMs)
+        scope.schedule(after: delay) { [weak self] in self?.expireIABDeadline(deadline: deadline) }
+    }
+
+    private func expireIABDeadline(deadline: Int64) {
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
-        let changed = lock.withLock {
-            guard iabDeadlineToken == token else { return false }
-            iabDeadlineTask = nil
-            iabDeadlineToken = nil
+        let changed = lock.withLock { () -> Bool in
+            guard let deadlineMachine, deadlineMachine.state == .armed(deadline: deadline), !disposedLocked else {
+                return false
+            }
+            deadlineMachine.send(.fired(deadline))
             let now = config?.now() ?? 0
             guard now >= deadline else {
+                // Split wait, or a clock that moved back: arm the same boundary again.
                 scheduleIABDeadlineLocked()
                 return false
             }
@@ -2409,6 +2620,11 @@ public final class ConsentCore: @unchecked Sendable {
         if changed { publish(persist: true, mutation: mutation) }
     }
 
+    /// Where the deadline machine is. A test seam.
+    var deadlinePhase: DeadlinePhase? {
+        lock.withLock { deadlineMachine }?.state
+    }
+
     /// Write the envelope. Encoding happens under the lock; the write does not.
     private func persistEnvelope() {
         struct Write {
@@ -2416,7 +2632,9 @@ public final class ConsentCore: @unchecked Sendable {
             let queue: PendingSaveQueue
         }
         let pending: Write? = lock.withLock {
-            guard let config, let queue, currentSnapshot.revision > persistedRevision else { return nil }
+            // No identity means the store could not be read: writing now would put a
+            // cold envelope over records this launch never saw.
+            guard let config, let queue, identity != nil, currentSnapshot.revision > persistedRevision else { return nil }
             let envelope = StoredEnvelope(
                     bundledPolicyAuthority: bundledPolicyAuthority,
                 snapshot: currentSnapshot,
@@ -2452,75 +2670,129 @@ public final class ConsentCore: @unchecked Sendable {
         schedule(work)
     }
 
-    private func schedule(_ work: @escaping @Sendable () async -> Void) {
-        beginWork()
+    private func schedule(_ job: @escaping @Sendable () async -> Void) {
+        work.begin()
         Task.detached(priority: .userInitiated) {
-            await work()
-            self.endWork()
+            // Work scheduled before a dispose starts nothing once it runs.
+            if !self.isDisposed { await job() }
+            self.work.end()
         }
     }
 
-    private func scheduleInit(attempt: Int) {
-        beginWork()
-        Task.detached(priority: .userInitiated) {
-            await self.runInit(attempt: attempt)
-            self.endWork()
-        }
+    static func disposedError(_ operation: String) -> CoreErrorInfo {
+        CoreErrorInfo(code: "disposed", message: "ConsentCore.\(operation)() was called after dispose().")
     }
 
-    private func beginWork() {
-        lock.withLock { inFlightWork += 1 }
-    }
-
-    private func endWork() {
-        let waiters = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
-            inFlightWork -= 1
-            guard inFlightWork == 0 else { return [] }
-            let pending = idleWaiters
-            idleWaiters = []
-            return pending
+    /// Ask for `/init` with the context in force now.
+    ///
+    /// One fetch runs at a time. A request with the same context joins the one in
+    /// flight; one with another context is fetched after it, and the answer in
+    /// flight is applied only while its context is still the core's. See
+    /// ``InitPhase``. An in-code policy answers without the network.
+    private func requestInit() {
+        let wired = lock.withLock { () -> (CoreConfig, InitContext?, StateMachine<InitPhase<InitContext>, InitPhase<InitContext>.Event>?)? in
+            guard !disposedLocked, let config else { return nil }
+            return (config, initMachine == nil ? nil : initContextLocked(config), initMachine)
         }
-        for waiter in waiters {
-            waiter.resume()
-        }
-    }
-
-    private func runInit(attempt: Int) async {
-        guard let config = lock.withLock({ self.config }) else { return }
+        guard let (config, context, machine) = wired else { return }
         if config.usesInCodePolicy {
-            if let policy = config.policy {
-                applyInCodePolicy(policy, overrides: lock.withLock { overrides })
-            } else if let reason = config.policyError {
-                // A reset clears the snapshot error, so a refused policy is reported again.
-                reportRefusedPolicy(reason)
-            }
+            schedule { self.runInCodePolicy(config) }
             return
         }
-        guard let transport = config.transport else { return }
-        let context = lock.withLock {
-            // Init names GPC only when there is a signal: the app's override, or a
-            // detection. A device with neither sends no `gpc`.
-            let signal = gpcSignal
-            return InitContext(
-                overrides: KernelOverridesWire(
-                    country: overrides.country,
-                    region: overrides.region,
-                    language: overrides.language,
-                    gpc: signal.override ?? (signal.active ? true : nil)
-                ),
-                user: user,
-                subjectId: identity?.id ?? "",
-                vendors: config.vendors
-            )
-        }
+        guard config.transport != nil, let machine, let context else { return }
+        machine.send(.request(context))
+    }
 
-        let result = await transport.performInit(context)
+    private func runInCodePolicy(_ config: CoreConfig) {
+        guard !isDisposed else { return }
+        if let policy = config.policy {
+            applyInCodePolicy(policy, overrides: lock.withLock { overrides })
+        } else if let reason = config.policyError {
+            // A reset clears the snapshot error, so a refused policy is reported again.
+            reportRefusedPolicy(reason)
+        }
+    }
+
+    /// What `/init` is asked for. Callers hold `lock`.
+    private func initContextLocked(_ config: CoreConfig) -> InitContext {
+        // Init names GPC only when there is a signal: the app's override, or a
+        // detection. A device with neither sends no `gpc`.
+        let signal = gpcSignal
+        return InitContext(
+            overrides: KernelOverridesWire(
+                country: overrides.country,
+                region: overrides.region,
+                language: overrides.language,
+                gpc: signal.override ?? (signal.active ? true : nil)
+            ),
+            user: user,
+            subjectId: identity?.id ?? "",
+            vendors: config.vendors
+        )
+    }
+
+    /// The work each init state owns. Runs under the machine's lock: it starts
+    /// tasks and timers and takes no core lock.
+    private func enterInitPhase(
+        _ state: InitPhase<InitContext>, _ scope: StateScope, transport: any InthTransport
+    ) {
+        switch state {
+        case let .fetching(generation, _, context, nil):
+            work.begin()
+            Task.detached(priority: .userInitiated) {
+                let result = await transport.performInit(context)
+                self.finishInit(generation: generation, context: context, result: result)
+                self.work.end()
+            }
+        case let .backoff(generation, _, delayMs):
+            // A retry still owed keeps ``waitUntilIdle()`` waiting, as the sleeping
+            // task it replaces did.
+            work.begin()
+            scope.onExit { [work] in work.end() }
+            scope.schedule(after: delayMs) { [weak self] in self?.retryInit(generation: generation) }
+        case .fetching, .idle, .disposed:
+            break
+        }
+    }
+
+    private func retryInit(generation: Int) {
+        guard let (machine, context) = lock.withLock({ () -> (StateMachine<InitPhase<InitContext>, InitPhase<InitContext>.Event>, InitContext)? in
+            guard !disposedLocked, let config, let initMachine else { return nil }
+            return (initMachine, initContextLocked(config))
+        }) else { return }
+        machine.send(.retryDue(generation: generation, current: context))
+    }
+
+    /// Settle the fetch of `generation`. An answer is applied only while the machine
+    /// still waits for it and the core's context is the one it was asked for.
+    private func finishInit(
+        generation: Int, context: InitContext, result: Result<InitResponse, InthError>
+    ) {
         switch result {
         case let .success(response):
-            applyInit(response)
+            let applied = applyPolicyUpdate(response, accept: {
+                self.initMachine?.state.awaits(generation) == true
+                    && self.config.map(self.initContextLocked) == context
+            })
+            sendInit { .answered(generation: generation, applied: applied, current: $0) }
         case let .failure(error):
-            reportInitFailure(error, attempt: attempt, retry: config.initRetry)
+            reportInitFailure(error, generation: generation)
+            sendInit { .failed(generation: generation, current: $0) }
         }
+    }
+
+    /// Send an init event built from the context in force now, outside `lock`.
+    private func sendInit(_ event: (InitContext) -> InitPhase<InitContext>.Event) {
+        guard let (machine, context) = lock.withLock({ () -> (StateMachine<InitPhase<InitContext>, InitPhase<InitContext>.Event>, InitContext)? in
+            guard let config, let initMachine else { return nil }
+            return (initMachine, initContextLocked(config))
+        }) else { return }
+        machine.send(event(context))
+    }
+
+    /// Where the init machine is. A test seam.
+    var initPhase: InitPhase<InitContext>? {
+        lock.withLock { initMachine }?.state
     }
 
     /// Fold an init response into state.
@@ -2529,13 +2801,22 @@ public final class ConsentCore: @unchecked Sendable {
     /// build cannot read leaves every optional category denied rather than falling
     /// back to a best guess. Every other field is applied only when present, which is
     /// how the web transport behaves with an omitted field too.
-    private func applyInit(_ response: InitResponse) { applyPolicyUpdate(response) }
-
+    ///
     /// Apply metadata only. Bundle callers cannot supply identity, grants or tokens.
-    private func applyPolicyUpdate(_ response: InitResponse, bundle: BundledPolicyResource.Selection? = nil) {
+    ///
+    /// - Parameter accept: checked under the mutation gate and `lock` before
+    ///   anything changes; `false` drops the response. An `/init` answer passes the
+    ///   check that it is still the one the core waits for.
+    /// - Returns: whether the response was applied.
+    @discardableResult
+    private func applyPolicyUpdate(
+        _ response: InitResponse, bundle: BundledPolicyResource.Selection? = nil,
+        accept: (() -> Bool)? = nil
+    ) -> Bool {
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
-        lock.withLock {
+        let applied = lock.withLock { () -> Bool in
+            guard !disposedLocked, accept?() ?? true else { return false }
             let nowMs = (config?.now ?? Self.wallClock)()
             bundledPolicyAuthority = bundle?.authority
             iabListOffline = bundle != nil
@@ -2697,7 +2978,9 @@ public final class ConsentCore: @unchecked Sendable {
             draft.consentCategories = decidedCategories(self.resolvedPolicy)
             currentSnapshot = draft.build(revision: currentSnapshot.revision + 1)
             if resolvedPolicy?.policy.model == .iab || config?.iab != nil || committedIAB != nil { reevaluateLocked(now: nowMs, bumpRevision: false) }
+            return true
         }
+        guard applied else { return false }
 
         publish(persist: true, mutation: mutation)
         if let error = snapshot().error {
@@ -2706,6 +2989,7 @@ public final class ConsentCore: @unchecked Sendable {
         // A save queued while the policy was still pending, or while the transport
         // was unreachable, gets another pass now that init has answered.
         schedule { await self.requestDeliveryPass(ownSend: nil) }
+        return true
     }
 
     /// Merge server receipts with local ones, keeping the newer confirmation per
@@ -2731,46 +3015,41 @@ public final class ConsentCore: @unchecked Sendable {
         return ExplicitChoice(categories: categories)
     }
 
-    private func reportInitFailure(
-        _ error: InthError,
-        attempt: Int,
-        retry: InitRetry?
-    ) {
+    /// Account for a failed `/init` of `generation`. A failure the machine no longer
+    /// waits for, because a newer chain started or the core was disposed, changes
+    /// nothing and says nothing. The machine decides whether to retry.
+    private func reportInitFailure(_ error: InthError, generation: Int) {
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
-        let changed = lock.withLock {
-            guard config?.iab != nil else { return false }
-            iabListOffline = true
-            if let consent = committedIAB, let config, let resolvedPolicy,
-                !listIsUsableLocked()
-                    || !consent.isCurrent(now: config.now(), maxAge: resolvedPolicy.policy.choiceMaxAgeMs) {
-                let before = currentSnapshot
-                reevaluateLocked(now: config.now(), bumpRevision: false)
-                var comparison = ConsentSnapshot.Draft(current: currentSnapshot)
-                comparison.evaluatedAt = before.evaluatedAt
-                if comparison.build(revision: before.revision) == before {
-                    currentSnapshot = before
-                    return false
-                }
-                currentSnapshot = ConsentSnapshot.Draft(current: currentSnapshot)
-                    .build(revision: before.revision + 1)
-                return true
+        let outcome = lock.withLock { () -> (current: Bool, changed: Bool) in
+            guard !disposedLocked, let config, initMachine?.state.awaits(generation) == true else {
+                return (false, false)
             }
-            return false
+            guard config.iab != nil else { return (true, false) }
+            iabListOffline = true
+            // Offline, an IAB list or decision that has expired is re-evaluated here,
+            // because no init will.
+            let now = config.now()
+            let iabExpired = committedIAB != nil && resolvedPolicy.map {
+                !listIsUsableLocked() || committedIAB?.isCurrent(now: now, maxAge: $0.policy.choiceMaxAgeMs) != true
+            } == true
+            guard iabExpired else { return (true, false) }
+            let before = currentSnapshot
+            reevaluateLocked(now: now, bumpRevision: false)
+            var comparison = ConsentSnapshot.Draft(current: currentSnapshot)
+            comparison.evaluatedAt = before.evaluatedAt
+            if comparison.build(revision: before.revision) == before {
+                currentSnapshot = before
+                return (true, false)
+            }
+            currentSnapshot = ConsentSnapshot.Draft(current: currentSnapshot)
+                .build(revision: before.revision + 1)
+            return (true, true)
         }
-        if changed { publish(persist: true, mutation: mutation) }
+        guard outcome.current else { return }
+        if outcome.changed { publish(persist: true, mutation: mutation) }
         mutation.release()
         events.emit(.error(error.info))
-
-        guard let retry, attempt < retry.maxAttempts else { return }
-        let delayMs = retry.delay(afterAttempt: attempt)
-        schedule {
-            if delayMs > 0 {
-                try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
-            }
-            if Task.isCancelled { return }
-            await self.runInit(attempt: attempt + 1)
-        }
     }
 
     // MARK: - Delivery passes
@@ -2833,15 +3112,13 @@ public final class ConsentCore: @unchecked Sendable {
 
     /// Take a delivery pass, or await the pass that will cover this request.
     private func acquireDeliveryPass() async -> Bool {
-        await withCheckedContinuation { continuation in
-            let acquired = lock.withLock {
-                if deliveryPassInFlight {
-                    deliveryPassRequested = true
-                    deliveryPassWaiters.append(continuation)
-                    return false
-                }
-                deliveryPassInFlight = true
-                return true
+        if isDisposed { return false }
+        return await withCheckedContinuation { continuation in
+            let acquired = lock.withLock { () -> Bool in
+                let wasRunning = deliveryPass.state.isRunning
+                deliveryPass.send(.acquire)
+                if wasRunning { deliveryPassWaiters.append(continuation) }
+                return !wasRunning
             }
             if acquired { continuation.resume(returning: true) }
         }
@@ -2850,11 +3127,8 @@ public final class ConsentCore: @unchecked Sendable {
     /// `false` retains ownership for another requested read; `true` completes all joiners.
     private func finishDeliveryPass(stoppedForUnreachableTransport: Bool) -> Bool {
         let completed = lock.withLock { () -> [CheckedContinuation<Bool, Never>]? in
-            if !stoppedForUnreachableTransport, deliveryPassRequested {
-                deliveryPassRequested = false
-                return nil
-            }
-            deliveryPassInFlight = false
+            deliveryPass.send(.finish(unreachable: stoppedForUnreachableTransport || disposedLocked))
+            if deliveryPass.state.isRunning { return nil }
             let waiters = deliveryPassWaiters
             deliveryPassWaiters = []
             return waiters
@@ -2867,8 +3141,8 @@ public final class ConsentCore: @unchecked Sendable {
     /// Claim a recorded request, `false` when there is nothing to claim.
     private func takeDeliveryPassRequest() -> Bool {
         lock.withLock {
-            guard deliveryPassRequested else { return false }
-            deliveryPassRequested = false
+            guard deliveryPass.state == .running(requested: true) else { return false }
+            deliveryPass.send(.takeRequest)
             return true
         }
     }
@@ -2920,36 +3194,25 @@ public final class ConsentCore: @unchecked Sendable {
 
     // MARK: - Gate plumbing
 
-    /// One boolean gate's callback and the last value it delivered.
+    /// One boolean gate's callback, in revision order, waking only on a change.
     private final class GateSubscription: @unchecked Sendable {
         private let category: OptionalConsentCategory
         private let onChange: @Sendable (Bool) -> Void
-        private let stateLock = Lock()
-        private var lastValue: Bool?
+        private let delivery = LatestDelivery<Bool>()
+
         init(category: OptionalConsentCategory, onChange: @escaping @Sendable (Bool) -> Void) {
             self.category = category
             self.onChange = onChange
         }
 
-        func deliverInitial(_ value: Bool) {
-            let shouldDeliver = stateLock.withLock {
-                guard lastValue == nil else { return false }
-                lastValue = value
-                return true
-            }
-            if shouldDeliver { onChange(value) }
+        func deliverInitial(_ value: Bool, revision: Int) {
+            delivery.offerInitial(value, revision: revision, onChange)
         }
 
         func consentDidChange(_ snapshot: ConsentSnapshot) {
-            let value = snapshot.effectivePermissions.value(for: category)
-            let changed = stateLock.withLock {
-                let previous = lastValue
-                lastValue = value
-                return previous != value
-            }
-            if changed {
-                onChange(value)
-            }
+            delivery.offer(
+                snapshot.effectivePermissions.value(for: category), revision: snapshot.revision,
+                dedupe: true, onChange)
         }
     }
 
@@ -2957,14 +3220,13 @@ public final class ConsentCore: @unchecked Sendable {
     ///
     /// The decision is what changed, not the snapshot: a revision that rewrites the
     /// prompt or the location without moving this category's permission must not wake a
-    /// gate. One lock over the last delivered decision, held for the comparison alone,
-    /// which is what makes the registration seed and a concurrent publication unable to
-    /// arrive out of order.
+    /// gate. ``LatestDelivery`` drops an older revision, makes the registration seed
+    /// stand down once a publication arrived, and follows a late call with the newest
+    /// decision, without holding a lock across the callback.
     private final class DecisionGateSubscription: @unchecked Sendable {
         private let category: ConsentCategory
         private let onChange: @Sendable (ConsentDecision) -> Void
-        private let stateLock = Lock()
-        private var lastDecision: ConsentDecision?
+        private let delivery = LatestDelivery<ConsentDecision>()
 
         init(
             category: ConsentCategory,
@@ -2976,27 +3238,14 @@ public final class ConsentCore: @unchecked Sendable {
 
         /// Deliver the decision in force at registration, unless a publication already
         /// delivered a newer one while the registration was being wired up.
-        func deliverInitial(_ decision: ConsentDecision) {
-            let shouldDeliver = stateLock.withLock {
-                guard lastDecision == nil else { return false }
-                lastDecision = decision
-                return true
-            }
-            if shouldDeliver {
-                onChange(decision)
-            }
+        func deliverInitial(_ decision: ConsentDecision, revision: Int) {
+            delivery.offerInitial(decision, revision: revision, onChange)
         }
 
         func consentDidChange(_ snapshot: ConsentSnapshot) {
-            let decision = ConsentDecision(snapshot: snapshot, category: category)
-            let changed = stateLock.withLock {
-                let previous = lastDecision
-                lastDecision = decision
-                return previous != decision
-            }
-            if changed {
-                onChange(decision)
-            }
+            delivery.offer(
+                ConsentDecision(snapshot: snapshot, category: category), revision: snapshot.revision,
+                dedupe: true, onChange)
         }
     }
 }
@@ -3014,6 +3263,45 @@ extension CommitIntent {
         case .all: return .all
         case .necessary: return .necessary
         case .custom, .iab: return .custom
+        }
+    }
+}
+
+/// Work the core has scheduled, and the callers waiting for none. A leaf lock: the
+/// state machines count work from their handlers, under their own locks.
+final class WorkCounter: @unchecked Sendable {
+    private let lock = Lock()
+    private var count = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func begin() {
+        lock.withLock { count += 1 }
+    }
+
+    func end() {
+        let ready = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            count -= 1
+            guard count <= 0 else { return [] }
+            count = 0
+            defer { waiters = [] }
+            return waiters
+        }
+        for waiter in ready { waiter.resume() }
+    }
+
+    var isIdle: Bool { lock.withLock { count == 0 } }
+
+    func waitUntilIdle() async {
+        while true {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let busy = lock.withLock { () -> Bool in
+                    guard count > 0 else { return false }
+                    waiters.append(continuation)
+                    return true
+                }
+                if !busy { continuation.resume() }
+            }
+            if isIdle { return }
         }
     }
 }

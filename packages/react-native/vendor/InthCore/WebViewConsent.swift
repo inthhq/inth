@@ -69,7 +69,8 @@ public struct WebViewConsentState: Sendable, Equatable {
 
     /// The current state of `core`.
     public init(core: ConsentCore) {
-        self.init(snapshot: core.snapshot(), tcString: core.iabConsent()?.tcString)
+        let (snapshot, tcString) = core.snapshotAndTCString()
+        self.init(snapshot: snapshot, tcString: tcString)
     }
 
     private struct Wire: Encodable {
