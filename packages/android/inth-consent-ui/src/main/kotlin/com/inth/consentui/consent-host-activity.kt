@@ -485,7 +485,7 @@ object ConsentHost {
         val result = when {
             value == ConsentPresenterOutcome.DISMISSED && snapshot.policyPending -> ConsentHostOutcome.Unavailable(session.id, snapshot.revision)
             value == ConsentPresenterOutcome.DISMISSED -> ConsentHostOutcome.Dismissed(session.id, snapshot.revision)
-            session.notice && !presenter.preferences -> ConsentHostOutcome.Acknowledged(session.id, snapshot.revision)
+            session.notice && !presenter.endedInSettings -> ConsentHostOutcome.Acknowledged(session.id, snapshot.revision)
             else -> ConsentHostOutcome.Committed(session.id, snapshot.revision)
         }
         held = null
