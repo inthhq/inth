@@ -3,6 +3,9 @@ package com.inth.consentui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.inth.core.InthInternalApi
+import com.inth.core.fsm.Scheduler
+import com.inth.core.fsm.StateMachine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -385,9 +388,32 @@ sealed interface ConsentEnvelopeIntent {
  *
  * @param send Hands the host one `NativeSessionIntent` JSON.
  */
+/** The answered-intent exchange of a [ConsentEnvelopeSession]: idle, or waiting on one answer. */
+internal sealed interface EnvelopeExchange {
+    data object Idle : EnvelopeExchange
+    data class Waiting(val id: String) : EnvelopeExchange
+}
+
+internal sealed interface EnvelopeExchangeEvent {
+    data class Sent(val id: String) : EnvelopeExchangeEvent
+    data class Answered(val id: String) : EnvelopeExchangeEvent
+    data class TimedOut(val id: String) : EnvelopeExchangeEvent
+}
+
+/** One intent waits at a time; only its own answer or timeout ends the wait. */
+internal fun EnvelopeExchange.next(event: EnvelopeExchangeEvent): EnvelopeExchange = when (event) {
+    is EnvelopeExchangeEvent.Sent -> if (this == EnvelopeExchange.Idle) EnvelopeExchange.Waiting(event.id) else this
+    is EnvelopeExchangeEvent.Answered -> if (this is EnvelopeExchange.Waiting && id == event.id) EnvelopeExchange.Idle else this
+    is EnvelopeExchangeEvent.TimedOut -> if (this is EnvelopeExchange.Waiting && id == event.id) EnvelopeExchange.Idle else this
+}
+
+@OptIn(InthInternalApi::class)
 class ConsentEnvelopeSession(
     screen: ConsentEnvelopeScreen,
     private val send: (String) -> Unit,
+    /** How long an answered intent waits for the host before it counts as failed (`timeout`). */
+    private val answerTimeoutMs: Long = DEFAULT_ANSWER_TIMEOUT_MS,
+    scheduler: Scheduler = MainThreadScheduler,
 ) {
     var screen by mutableStateOf(screen); private set
     /** Settings are open, because the host asked or the person opened them. */
@@ -407,6 +433,30 @@ class ConsentEnvelopeSession(
     internal var onChange: (() -> Unit)? = null
     private var count = 0
     private val waiting = mutableMapOf<String, (Boolean) -> Unit>()
+
+    /**
+     * The fsm runner, because the wait owns a timer: leaving Waiting cancels it, so an answer
+     * and a timeout can never both settle one intent. Every event arrives on the main thread.
+     */
+    private val exchange = StateMachine<EnvelopeExchange, EnvelopeExchangeEvent>(
+        EnvelopeExchange.Idle,
+        transition = { state, event -> state.next(event) },
+        scheduler = scheduler,
+        onEnter = { state, scope ->
+            busy = state is EnvelopeExchange.Waiting
+            if (state is EnvelopeExchange.Waiting && answerTimeoutMs > 0) {
+                scope.schedule(answerTimeoutMs) { if (scope.active) timedOut(state.id) }
+            }
+        },
+    )
+
+    private fun timedOut(id: String) {
+        val done = waiting.remove(id) ?: return
+        exchange.send(EnvelopeExchangeEvent.TimedOut(id))
+        failed = true
+        failureReason = TIMEOUT
+        done(false)
+    }
     private val delivered = mutableSetOf<String>()
 
     /** Take the host's next screen. */
@@ -425,7 +475,7 @@ class ConsentEnvelopeSession(
             null
         }
         val ok = (answer?.get("ok") as? JsonPrimitive)?.booleanOrNull == true
-        busy = waiting.isNotEmpty()
+        exchange.send(EnvelopeExchangeEvent.Answered(id))
         failed = !ok
         failureReason = if (ok) null else (answer?.get("reason") as? JsonPrimitive)?.takeIf { it.isString }?.content
         done(ok)
@@ -435,11 +485,11 @@ class ConsentEnvelopeSession(
         count += 1
         val id = "native-$count"
         if (intent.answered) {
-            if (busy) return
-            busy = true
+            if (exchange.state != EnvelopeExchange.Idle) return
             failed = false
             failureReason = null
             waiting[id] = then
+            exchange.send(EnvelopeExchangeEvent.Sent(id))
         }
         send(intent.json(id, screen))
     }
@@ -517,6 +567,14 @@ class ConsentEnvelopeSession(
     }
 
     enum class Shows { NOTICE, CHOICE, SETTINGS, PERSISTENT_LINKS, NOTHING }
+
+    companion object {
+        /** An answered intent's wait for the host, before it fails as [TIMEOUT]. */
+        const val DEFAULT_ANSWER_TIMEOUT_MS: Long = 15_000
+
+        /** [failureReason] of an intent the host did not answer in time. */
+        const val TIMEOUT: String = "timeout"
+    }
 
     /** What is on screen now. */
     val shows: Shows get() = if (settings) Shows.SETTINGS else when (screen.surface) {
