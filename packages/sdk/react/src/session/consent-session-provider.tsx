@@ -19,6 +19,7 @@ import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
 import {
 	createContext,
+	Suspense,
 	useCallback,
 	useContext,
 	useEffect,
@@ -320,9 +321,11 @@ const StableSessionSurfaceProvider = ({
 				/>
 			)}
 			{children}
-			{surface !== null && !shared && !externalHost ? (
-				<ConsentRequiredLinks surface={surface} />
-			) : null}
+			{shared || externalHost || deferred ? null : (
+				<Suspense fallback={null}>
+					{surface === null ? null : <ConsentRequiredLinks surface={surface} />}
+				</Suspense>
+			)}
 		</SessionSurfaceContext.Provider>
 	);
 };

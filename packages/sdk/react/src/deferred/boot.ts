@@ -14,6 +14,8 @@ import {
 	PAGE_RENDER_KEY,
 } from '@inth/sdk/runtime/page-globals';
 
+import type { PrivacyChoicesLinkProjection } from '../components/privacy-choices-link/session-privacy-choices-link.model';
+
 /** Attribute on the `<script type="application/json">` element. @internal */
 export const CONSENT_BOOT_ATTRIBUTE = 'data-inth-boot';
 
@@ -31,6 +33,12 @@ export interface ConsentBoot {
 	 * (`pageRender`) belongs to this boot data only when the ids match.
 	 */
 	i?: string;
+	/**
+	 * Projected `PrivacyChoicesLink` state the server rendered from its
+	 * session surface, so deferred roots hydrate the link in place before the
+	 * engine attaches.
+	 */
+	p?: PrivacyChoicesLinkProjection;
 }
 
 /**

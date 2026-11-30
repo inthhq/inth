@@ -6,8 +6,10 @@
  * @internal
  */
 
+import type { ComponentType } from 'react';
 import { createContext } from 'react';
 
+import type { PrivacyChoicesLinkProjection } from '../components/privacy-choices-link/session-privacy-choices-link.model';
 import type { SessionSurface } from '../context/session-surface-context';
 import type { Theme } from '../types/theme';
 import type { DeferredKernelHandle } from './create-deferred-kernel';
@@ -24,8 +26,21 @@ export interface DeferredSession {
 	handle: DeferredKernelHandle;
 	/** Starts loading the engine and the banner. Idempotent. */
 	start: () => void;
-	/** Publishes the engine's live `SessionSurface` and resolved theme up to the shell. */
-	setSurface?: (surface: SessionSurface | null, theme?: Theme) => void;
+	/** Whether the deferred engine has attached and owns the live surface. */
+	readonly attached?: boolean;
+	/** Projected `PrivacyChoicesLink` state from the server boot payload, before the engine attaches. */
+	readonly privacyChoicesLink?: PrivacyChoicesLinkProjection;
+	/** Synchronously reads the latest `SessionSurface` published by the engine, before context commits. */
+	readonly getSurface?: () => SessionSurface | null;
+	/** Synchronously reads the first-paint `SessionSurface` used for initial hydration. */
+	readonly getFirstPaintSurface?: () => SessionSurface | null;
+	/** Publishes the engine's live `SessionSurface`, resolved theme, required-links component, and optional first-paint surface up to the shell. */
+	setSurface?: (
+		surface: SessionSurface | null,
+		theme?: Theme,
+		requiredLinks?: ComponentType,
+		firstPaintSurface?: SessionSurface | null
+	) => void;
 	/** Publishes the engine's live session/policy-appearance `<style>` up to the shell. */
 	setStyle?: (style: DeferredSessionStyle | null) => void;
 	/** The engine's module, once started and loaded. */

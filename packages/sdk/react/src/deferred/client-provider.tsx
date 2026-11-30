@@ -105,9 +105,15 @@ export const createConsentProvider = function createConsentProvider(
 		}
 		const { children } = props;
 		const { options } = props as OwnedRuntimeProviderProps;
+		const boot = deferPlan.firstPaint.privacyChoicesLink
+			? {
+					p: deferPlan.firstPaint.privacyChoicesLink,
+					s: deferPlan.pending,
+				}
+			: { s: deferPlan.pending };
 		return (
 			<DeferredConsentShell<EngineModule>
-				boot={{ s: deferPlan.pending }}
+				boot={boot}
 				defer={
 					deferPlan.hydrating && deferPlan.firstPaint.firstLayer !== 'none'
 				}

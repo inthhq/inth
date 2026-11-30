@@ -155,6 +155,15 @@ export type FirstPaintJson =
 	| { readonly [key: string]: FirstPaintJson | undefined };
 
 /**
+ * Minimal projection of `PrivacyChoicesLink` derived from a server first paint
+ * so deferred roots hydrate the link in place before the engine attaches.
+ */
+export interface FirstPaintPrivacyChoicesLink {
+	readonly icon: boolean;
+	readonly label: string;
+}
+
+/**
  * Serializable surface data a server first paint carries so a framework
  * can project the envelope without waiting for the browser's `/init`.
  */
@@ -211,6 +220,8 @@ export interface FirstPaintPayload {
 	readonly experiment?: { readonly id: string; readonly arm: string };
 	/** Serializable envelope and view for server/hydration surface rendering. */
 	readonly surface?: FirstPaintSurfaceData;
+	/** Projected `PrivacyChoicesLink` state for deferred SSR hydration, when the policy exposes controls. */
+	readonly privacyChoicesLink?: FirstPaintPrivacyChoicesLink;
 	/** Script registry sources carried by `/init` or the manifest, when present. */
 	readonly scriptRegistry?: Readonly<ScriptRegistryWire> | null;
 }

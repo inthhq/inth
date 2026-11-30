@@ -2,13 +2,13 @@
 
 import type { OptOutLinkVariant } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
-import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 import {
 	createElement,
 	forwardRef as createForwardRef,
 	Fragment,
 	isValidElement,
+	useContext,
 } from 'react';
 import type { ReactElement, ReactNode, Ref } from 'react';
 
@@ -16,8 +16,10 @@ import { ConsentButton } from '~/components/shared/primitives/consent-button';
 import type { ConsentButtonProps } from '~/components/shared/primitives/consent-button.model';
 import { OptOutIcon } from '~/components/shared/ui/opt-out-icon';
 import { useSessionSurface } from '~/context/session-surface-context';
-import type { SessionSurface } from '~/context/session-surface-context';
+import { DeferredSessionContext } from '~/deferred/deferred-session-context';
 import { useTheme } from '~/hooks/use-theme';
+
+import { sessionPrivacyChoicesLink } from './session-privacy-choices-link.model';
 
 /**
  * Footer link for privacy choices and US state opt-out regions that opens the
@@ -39,34 +41,18 @@ export interface PrivacyChoicesLinkProps extends Omit<
 	variant?: OptOutLinkVariant;
 }
 
-const sessionPrivacyChoicesLink = function sessionPrivacyChoicesLink(
-	session: SessionSurface
-): { icon: boolean; label: string } | null {
-	const hasControls =
-		session.rightEntries.length > 0 ||
-		session.rowViews.length > 0 ||
-		(session.settings?.orderedActions.length ?? 0) > 0;
-	if (!hasControls) {
-		return null;
-	}
-	const rights = [
-		...session.persistent.rights,
-		...session.rightEntries.map((entry) => entry.control),
-	];
-	const marked = rights.find((control) => control.icon === OPT_OUT_ICON_KIND);
-	return marked
-		? { icon: true, label: session.text.persistentLinkLabel(marked) }
-		: { icon: false, label: session.text.ui('link.privacy-choices') };
-};
-
 export const PrivacyChoicesLink = createForwardRef<
 	HTMLButtonElement,
 	PrivacyChoicesLinkProps
 >(({ children, noStyle = true, variant, asChild, ...props }, ref) => {
 	const { noStyle: themeNoStyle } = useTheme();
 	const session = useSessionSurface();
+	const deferredSession = useContext(DeferredSessionContext);
+	const deferredLink = deferredSession?.attached
+		? undefined
+		: deferredSession?.privacyChoicesLink;
 
-	if (!session) {
+	if (!session && !deferredLink) {
 		return null;
 	}
 	const asChildElement =
@@ -80,7 +66,9 @@ export const PrivacyChoicesLink = createForwardRef<
 			: children !== undefined && children !== null,
 		variant: variant !== undefined,
 	});
-	const sessionLink = sessionPrivacyChoicesLink(session);
+	const sessionLink = session
+		? sessionPrivacyChoicesLink(session)
+		: (deferredLink ?? null);
 	if (!sessionLink) {
 		return null;
 	}

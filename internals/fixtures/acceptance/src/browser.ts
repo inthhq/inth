@@ -30,11 +30,19 @@ export const openBrowserContext = async function openBrowserContext(
 	projectUrl: string,
 	failInit = false,
 	options: BrowserContextOptions = {}
-): Promise<{ context: BrowserContext; page: Page; requests: Requests }> {
+): Promise<{
+	context: BrowserContext;
+	page: Page;
+	pageErrors: string[];
+	requests: Requests;
+}> {
 	const context = await browser.newContext({
 		...options,
 		baseURL,
-		extraHTTPHeaders: { 'x-vercel-ip-country': 'DE' },
+		extraHTTPHeaders: {
+			'x-vercel-ip-country': 'DE',
+			...options.extraHTTPHeaders,
+		},
 	});
 	context.setDefaultTimeout(10_000);
 	await context.tracing.start({
@@ -111,7 +119,12 @@ export const openBrowserContext = async function openBrowserContext(
 		requests.unexpected.push(url.toString());
 		await route.abort();
 	});
-	return { context, page: await context.newPage(), requests };
+	const page = await context.newPage();
+	const pageErrors: string[] = [];
+	page.on('pageerror', (error) => {
+		pageErrors.push(error.message);
+	});
+	return { context, page, pageErrors, requests };
 };
 
 /**

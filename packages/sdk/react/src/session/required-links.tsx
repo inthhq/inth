@@ -144,6 +144,7 @@ const RequiredLinksRegion = ({
 				data-testid="consent-persistent-links"
 				dir={text.dir}
 				lang={text.language}
+				suppressHydrationWarning
 			>
 				{settings ? (
 					<SessionLink

@@ -79,7 +79,10 @@ import {
 	seedSessionExperiment,
 	validateSessionExperiment,
 } from './experiment';
-import { firstPaintSurfaceOf } from './first-paint-surface';
+import {
+	firstPaintPrivacyChoicesLink,
+	firstPaintSurfaceOf,
+} from './first-paint-surface';
 import { createManifestTransport } from './manifest';
 import {
 	cookieRestrictions,
@@ -863,6 +866,10 @@ export const firstPaintPayload = function firstPaintPayload(
 	};
 	if (paint.claimedOpen && paint.claimedOpen.length > 0) {
 		payload.claimedOpen = paint.claimedOpen;
+	}
+	const privacyChoicesLink = firstPaintPrivacyChoicesLink(paint);
+	if (privacyChoicesLink) {
+		payload.privacyChoicesLink = privacyChoicesLink;
 	}
 	if (paint.experiment) {
 		payload.experiment = {

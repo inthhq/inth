@@ -14,7 +14,10 @@ import type { RuntimePrefetch, StreamedPrefetch } from '@inth/sdk/runtime';
 import * as React from 'react';
 import { useContext } from 'react';
 
+import { sessionPrivacyChoicesLink } from '../components/privacy-choices-link/session-privacy-choices-link.model';
+import type { PrivacyChoicesLinkProjection } from '../components/privacy-choices-link/session-privacy-choices-link.model';
 import { StreamedPrefetchContext } from '../context';
+import { useSessionSurface } from '../context/session-surface-context';
 import { useKernel } from '../use-kernel';
 import { useUIConfig } from '../use-ui-config';
 import {
@@ -84,10 +87,17 @@ export interface ConsentBootDataProps {
 	storedChoice?: boolean;
 }
 
-/** `boot`, with the render's id when the server gave one. */
-const withRenderId = (boot: ConsentBoot, renderId?: string): ConsentBoot => {
+/** `boot`, with the render's id and projected link state when the server has them. */
+const withBootMeta = (
+	boot: ConsentBoot,
+	renderId?: string,
+	privacyChoicesLink?: PrivacyChoicesLinkProjection | null
+): ConsentBoot => {
 	if (renderId !== undefined) {
 		boot.i = renderId;
+	}
+	if (privacyChoicesLink) {
+		boot.p = privacyChoicesLink;
 	}
 	return boot;
 };
@@ -150,12 +160,14 @@ const BootJSON = ({
 const StreamedBootData = ({
 	chunks,
 	preload,
+	privacyChoicesLink,
 	renderId,
 	server,
 	storedChoice,
 	storedChoiceCheck,
 	streamed,
 }: ConsentBootDataProps & {
+	privacyChoicesLink: PrivacyChoicesLinkProjection | null;
 	server: ConsentSnapshot;
 	streamed: StreamedPrefetch;
 }) => {
@@ -163,9 +175,10 @@ const StreamedBootData = ({
 	const resolved = streamed.snapshotFor(config);
 	return (
 		<BootJSON
-			boot={withRenderId(
+			boot={withBootMeta(
 				resolved === server ? { s: server } : { r: resolved, s: server },
-				renderId
+				renderId,
+				privacyChoicesLink
 			)}
 			chunks={chunks}
 			preload={preload}
@@ -190,11 +203,16 @@ export const ServerBootData = ({
 }: ConsentBootDataProps) => {
 	const kernel = useKernel();
 	const streamed = useContext(StreamedPrefetchContext);
+	const surface = useSessionSurface();
+	const privacyChoicesLink = surface
+		? sessionPrivacyChoicesLink(surface)
+		: null;
 	const server = kernel.getServerSnapshot();
 	return streamed ? (
 		<StreamedBootData
 			chunks={chunks}
 			preload={preload}
+			privacyChoicesLink={privacyChoicesLink}
 			renderId={renderId}
 			server={server}
 			storedChoice={storedChoice}
@@ -203,7 +221,7 @@ export const ServerBootData = ({
 		/>
 	) : (
 		<BootJSON
-			boot={withRenderId({ s: server }, renderId)}
+			boot={withBootMeta({ s: server }, renderId, privacyChoicesLink)}
 			chunks={chunks}
 			preload={preload}
 			storedChoice={storedChoice}

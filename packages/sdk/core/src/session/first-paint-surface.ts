@@ -10,6 +10,7 @@ import { PURPOSES, syntheticKey } from '@inth/policy-packs/vocabulary';
 import type {
 	FirstPaintJson,
 	FirstPaintPayload,
+	FirstPaintPrivacyChoicesLink,
 	FirstPaintSurfaceData,
 	SnapshotAdapter,
 	SnapshotPolicy,
@@ -17,6 +18,73 @@ import type {
 } from '../consent-kernel.model';
 import type { FirstPaint } from './server';
 import type { SessionGateResult } from './session';
+
+const OPT_OUT_ICON_KIND = 'ca-privacy-options';
+
+/**
+ * Project the `PrivacyChoicesLink` state from a resolved first paint so
+ * deferred roots hydrating without `ServerBootData` match the server's link
+ * without importing the full surface controller.
+ */
+export const firstPaintPrivacyChoicesLink =
+	function firstPaintPrivacyChoicesLink(
+		paint: FirstPaint
+	): FirstPaintPrivacyChoicesLink | undefined {
+		const { controls } = paint.envelope;
+		const hasControls = controls.some(
+			(control) =>
+				(control.kind === 'right-link' && (control.rights?.length ?? 0) > 0) ||
+				control.kind === 'purpose-switch' ||
+				control.kind === 'objection-switch' ||
+				control.kind === 'accept-all' ||
+				control.kind === 'reject-all' ||
+				(control.layer === 'settings' && control.kind.endsWith('-switch'))
+		);
+		if (!hasControls) {
+			return undefined;
+		}
+		const { wording } = paint.init;
+		const slots = new Map<string, string>();
+		for (const [id, text] of wording?.slots ?? []) {
+			slots.set(id, text);
+		}
+		const persistentRightIds = new Set(
+			paint.init.policy.rights
+				.filter((right) => right.placement.includes('persistent-link'))
+				.map((right) => right.id)
+		);
+		const rightLinks = controls.filter(
+			(control) => control.kind === 'right-link'
+		);
+		const persistentRights = rightLinks.filter((control) =>
+			(control.rights ?? []).some((id) => persistentRightIds.has(id))
+		);
+		const entryRights = rightLinks.filter(
+			(control) => (control.rights?.length ?? 0) > 0
+		);
+		const marked = [...persistentRights, ...entryRights].find(
+			(control) => control.icon === OPT_OUT_ICON_KIND
+		);
+		const privacyChoices = slots.get('link.privacy-choices') ?? '';
+		if (!marked) {
+			return { icon: false, label: privacyChoices };
+		}
+		if (privacyChoices !== '') {
+			return { icon: true, label: privacyChoices };
+		}
+		const controlSlot = slots.get(`control.${marked.id}`);
+		if (controlSlot !== undefined) {
+			return { icon: true, label: controlSlot };
+		}
+		const titles = marked.titles ?? {};
+		const language = wording?.language ?? 'en';
+		const lang =
+			titles[language] === undefined ? Object.keys(titles)[0] : language;
+		return {
+			icon: true,
+			label: (lang === undefined ? undefined : titles[lang]) ?? '',
+		};
+	};
 
 /** Extract the JSON-serializable surface view `projectFirstPaint` needs from a resolved first paint. */
 export const firstPaintSurfaceOf = function firstPaintSurfaceOf(

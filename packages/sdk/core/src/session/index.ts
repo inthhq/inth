@@ -96,6 +96,7 @@ export {
 export { type V3Records, importV3 } from './legacy-import.model';
 export type {
 	FirstPaintPayload,
+	FirstPaintPrivacyChoicesLink,
 	FirstPaintSurfaceData,
 } from '../consent-kernel.model';
 export {

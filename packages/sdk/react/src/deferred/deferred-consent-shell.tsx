@@ -36,8 +36,9 @@ import {
 	releaseServerStartedScripts,
 } from '@inth/sdk/surface-actions/plain-scripts';
 import { applyThemeSlots } from '@inth/sdk/ui/utils/theme-slots';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import {
+	createElement,
 	Suspense,
 	useEffect,
 	useInsertionEffect,
@@ -247,6 +248,14 @@ const unhideWhenGone = function unhideWhenGone(
 interface ShellSession extends DeferredSession {
 	/** The render whose boot data the session was created from. */
 	renderId: string | undefined;
+	/** The engine's required-links component, resolving once `handle.ready` settles. */
+	links: Recorded<ComponentType | undefined>;
+	/** Synchronously stores the engine's surface, required-links component, and optional first-paint surface before `handle.ready` settles. */
+	publishSurface: (
+		surface: SessionSurface | null,
+		links: ComponentType | undefined,
+		firstPaintSurface?: SessionSurface | null
+	) => void;
 	/**
 	 * Routes the banner tap the early-tap script recorded: the engine loads,
 	 * and its banner replays the tap. A press before the click already
@@ -460,6 +469,11 @@ const createSession = function createSession<EngineModule>(
 		}
 	};
 	const surfaces = new Map<string, Recorded<unknown>>();
+	let publishedSurface: SessionSurface | null = null;
+	let requiredLinks: ComponentType | undefined;
+	let publishedFirstPaintSurface: SessionSurface | null = null;
+	// oxlint-disable-next-line promise/prefer-await-to-then -- Resolves once the engine attaches.
+	const links = record(handle.ready.then(() => requiredLinks));
 	// A commit in flight; the engine renders after it, from its records.
 	let commitSettled: Promise<void> = Promise.resolve();
 	let routing = false;
@@ -858,7 +872,15 @@ const createSession = function createSession<EngineModule>(
 			void result?.loader?.then((loader) => loader.dispose());
 		},
 		engine,
+		getFirstPaintSurface: () => publishedFirstPaintSurface,
+		getSurface: () => publishedSurface,
 		handle,
+		links,
+		publishSurface: (nextSurface, nextLinks, nextFirstPaintSurface) => {
+			publishedSurface = nextSurface;
+			requiredLinks = nextLinks;
+			publishedFirstPaintSurface = nextFirstPaintSurface ?? null;
+		},
 		releaseDropped: (config) => {
 			// A root script it started early that the root now declares
 			// otherwise (a new src, a denied category) is no longer what the
@@ -980,6 +1002,15 @@ const AfterHydration = ({ children }: { children: ReactNode }): ReactNode =>
 		? children
 		: null;
 
+const RequiredLinksSlot = ({
+	links,
+}: {
+	links: Recorded<ComponentType | undefined>;
+}): ReactNode => {
+	const Links = read(links);
+	return Links ? createElement(Links) : null;
+};
+
 /**
  * Renders `children` with Inth's contexts filled from the server's
  * snapshots, and the engine after them once it loads.
@@ -1081,9 +1112,23 @@ export const DeferredConsentShell = <EngineModule,>(
 	useColorScheme(options.colorScheme);
 
 	const [attached, setAttached] = useState<{
+		links?: ComponentType;
 		surface: SessionSurface | null;
 		theme?: DeferredShellOptions['theme'];
 	}>({ surface: null });
+	const [engineAttached, setEngineAttached] = useState(false);
+	useEffect(() => {
+		let active = true;
+		// oxlint-disable-next-line promise/prefer-await-to-then -- Clears boot fallback once the engine attaches.
+		void session.handle.ready.then(() => {
+			if (active) {
+				setEngineAttached(true);
+			}
+		});
+		return () => {
+			active = false;
+		};
+	}, [session]);
 	const [attachedStyle, setAttachedStyle] = useState<
 		DeferredSessionStyle | null | undefined
 	>(undefined);
@@ -1132,16 +1177,31 @@ export const DeferredConsentShell = <EngineModule,>(
 		]
 	);
 
+	const requiredLinksSlot = useMemo(
+		() => (
+			<Suspense fallback={null}>
+				<RequiredLinksSlot links={session.links} />
+			</Suspense>
+		),
+		[session.links]
+	);
 	const deferredSession = useMemo(
 		() => ({
 			...session,
+			attached: engineAttached,
+			privacyChoicesLink: engineAttached ? undefined : boot.p,
 			setStyle: setAttachedStyle,
 			setSurface: (
 				surface: SessionSurface | null,
-				theme?: DeferredShellOptions['theme']
-			) => setAttached({ surface, theme }),
+				theme?: DeferredShellOptions['theme'],
+				links?: ComponentType,
+				firstPaintSurface?: SessionSurface | null
+			) => {
+				session.publishSurface(surface, links, firstPaintSurface);
+				setAttached({ links, surface, theme });
+			},
 		}),
-		[session]
+		[boot.p, engineAttached, session]
 	);
 	const slot = (
 		<Suspense fallback={null}>
@@ -1188,19 +1248,26 @@ export const DeferredConsentShell = <EngineModule,>(
 						themeConfig={themeConfig}
 						uiConfig={uiConfig}
 					>
-						<StreamedPrefetchContext.Provider value={session.handle.streamed}>
-							<StreamedFirstPaintContext.Provider value={streamedState}>
-								<SessionSurfaceContext.Provider value={attached.surface}>
+						<SessionSurfaceContext.Provider value={attached.surface}>
+							<StreamedPrefetchContext.Provider value={session.handle.streamed}>
+								<StreamedFirstPaintContext.Provider value={streamedState}>
 									{/* Keep the server's session/policy-appearance `<style>`
 									across hydration until the engine's own surface pushes its live CSS. */}
 									{sessionStyleNode}
 									{children}
-								</SessionSurfaceContext.Provider>
-							</StreamedFirstPaintContext.Provider>
-						</StreamedPrefetchContext.Provider>
-						{/* Where the server rendered the boot data and script starts.
-						It stays server HTML until the engine loads. */}
-						{slotAfterMount ? <AfterHydration>{slot}</AfterHydration> : slot}
+								</StreamedFirstPaintContext.Provider>
+							</StreamedPrefetchContext.Provider>
+							{/* Where the server rendered the boot data and script starts.
+							It stays server HTML until the engine loads. */}
+							{slotAfterMount ? <AfterHydration>{slot}</AfterHydration> : slot}
+							{hasFirstPaintSurface ? (
+								requiredLinksSlot
+							) : (
+								<Suspense fallback={null}>
+									{attached.links ? createElement(attached.links) : null}
+								</Suspense>
+							)}
+						</SessionSurfaceContext.Provider>
 					</V3ThemeProvider>
 				</ProviderServicesContext.Provider>
 			</KernelContext.Provider>

@@ -10,6 +10,8 @@
  */
 
 import type { ConsentSnapshot } from '@inth/sdk/engine';
+import { firstPaintPayload } from '@inth/sdk/session';
+import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
 import type { ReactNode } from 'react';
 import { useContext, useEffect, useMemo } from 'react';
 
@@ -19,12 +21,16 @@ import {
 	StreamedPrefetchContext,
 } from '../context';
 import { useSessionSurface } from '../context/session-surface-context';
+import { useIsHydrated } from '../hooks/use-is-hydrated';
+import { useResolvedPresentation } from '../hooks/use-resolved-presentation';
 import { useTheme } from '../hooks/use-theme';
 import { InthProvider } from '../provider';
 import type {
 	InthProviderOptions,
 	OwnedRuntimeProviderProps,
 } from '../provider';
+import { buildFirstPaintSurface } from '../session/first-paint-surface';
+import { ConsentRequiredLinks } from '../session/required-links';
 import type { DeferredEngine } from './create-deferred-kernel';
 import type { DeferredCommitted } from './deferred-committed.model';
 import { loadDeferredScriptLoader } from './deferred-registry.model';
@@ -75,12 +81,36 @@ const committedOptions = function committedOptions(
 /** Attach anyway when the policy is still pending after this long. */
 const PENDING_ATTACH_MS = 5000;
 
+const NOOP_SET_ACTIVE_UI = (): void => undefined;
+
+const normalizeFirstPaint = (
+	value: FirstPaint | FirstPaintPayload | undefined
+): FirstPaintPayload | undefined => {
+	if (!value) {
+		return undefined;
+	}
+	return 'gates' in value && 'init' in value ? firstPaintPayload(value) : value;
+};
+
+const AttachedRequiredLinks = (): ReactNode => {
+	const deferredSession = useContext(DeferredSessionContext);
+	const hydrated = useIsHydrated();
+	const liveSurface =
+		useSessionSurface() ?? deferredSession?.getSurface?.() ?? null;
+	const surface = hydrated
+		? liveSurface
+		: (deferredSession?.getFirstPaintSurface?.() ?? liveSurface);
+	return surface ? <ConsentRequiredLinks surface={surface} /> : null;
+};
+
 const Publisher = ({
 	attach,
 	committed,
+	firstPaint,
 }: {
 	attach: (engine: DeferredEngine) => void;
 	committed?: DeferredCommitted;
+	firstPaint?: FirstPaint | FirstPaintPayload;
 }): null => {
 	const kernel = useContext(KernelContext);
 	const services = useContext(ProviderServicesContext);
@@ -88,10 +118,28 @@ const Publisher = ({
 	const deferredSession = useContext(DeferredSessionContext);
 	const surface = useSessionSurface();
 	const { theme: resolvedTheme } = useTheme();
+	const blockUntilChoice = useResolvedPresentation()?.prompt?.blockUntilChoice;
 	const setSurface = deferredSession?.setSurface;
+	const firstPaintSurface = useMemo(() => {
+		const resolved = normalizeFirstPaint(firstPaint);
+		if (!resolved?.surface) {
+			return null;
+		}
+		return buildFirstPaintSurface(
+			resolved.surface,
+			resolved,
+			blockUntilChoice,
+			NOOP_SET_ACTIVE_UI
+		);
+	}, [blockUntilChoice, firstPaint]);
 	useEffect(() => {
-		setSurface?.(surface, resolvedTheme);
-	}, [resolvedTheme, setSurface, surface]);
+		setSurface?.(
+			surface,
+			resolvedTheme,
+			AttachedRequiredLinks,
+			firstPaintSurface
+		);
+	}, [firstPaintSurface, resolvedTheme, setSurface, surface]);
 	useEffect(() => {
 		if (!(kernel && services)) {
 			return;
@@ -165,6 +213,7 @@ export const DeferredEngineHost = ({
 			<Publisher
 				attach={attach}
 				committed={committed}
+				firstPaint={options.firstPaint}
 			/>
 			{children}
 		</InthProvider>
