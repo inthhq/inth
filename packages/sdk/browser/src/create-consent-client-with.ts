@@ -27,6 +27,7 @@ import type {
 	RuntimeContract,
 	RuntimeGPPOptions,
 } from '@inth/sdk-core/runtime';
+import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 import {
 	assertRemovedOptionsAbsent,
 	createManifestTransport,
@@ -256,6 +257,89 @@ const resolveClientContract = function resolveClientContract(
 };
 
 /**
+ * The lifecycle of one client.
+ *
+ * - `created`: built; construction has no DOM or storage effects.
+ * - `starting`: `start()` runs the runtime. The events it raises wait.
+ * - `replaying`: those events reach page listeners, so they hear them only
+ *   after the runtime started. Events raised meanwhile wait behind them.
+ * - `started`: page handlers, the gated-script observer and the UI run.
+ * - `disposed`: final. The public `started` reads `false` here as in
+ *   `created`; `ready()` tells the two apart, since dispose before ready
+ *   rejects it with `ClientDisposedError`.
+ */
+const clientMachine = createFSM<
+	Record<string, never>,
+	| { type: 'start' }
+	| { type: 'replay' }
+	| { type: 'started' }
+	| { type: 'dispose' },
+	Record<'created' | 'disposed' | 'replaying' | 'started' | 'starting', unknown>
+>({
+	initial: 'created',
+	states: {
+		created: {
+			on: { dispose: { target: 'disposed' }, start: { target: 'starting' } },
+		},
+		disposed: {},
+		replaying: {
+			on: { dispose: { target: 'disposed' }, started: { target: 'started' } },
+		},
+		started: { on: { dispose: { target: 'disposed' } } },
+		starting: {
+			on: {
+				dispose: { target: 'disposed' },
+				replay: { target: 'replaying' },
+				// `runtime.start()` threw: nothing is held back any more.
+				started: { target: 'started' },
+			},
+		},
+	},
+});
+
+/**
+ * What `ready()` answers.
+ *
+ * - `pending`: no init result yet; `ready()` waits.
+ * - `failed`: init failed; `ready()` rejects with `error`. Not final: a
+ *   later `init:applied`, such as a retry that succeeded, moves to `ready`,
+ *   and `ready()` then resolves and the `ready` event fires.
+ * - `ready`: final; `ready()` resolves with `snapshot`.
+ */
+const readyMachine = createFSM<
+	{ error: Error | null; snapshot: ConsentSnapshot | null },
+	{ type: 'fail'; error: Error } | { type: 'ready'; snapshot: ConsentSnapshot },
+	Record<'failed' | 'pending' | 'ready', unknown>
+>({
+	context: { error: null, snapshot: null },
+	initial: 'pending',
+	states: {
+		failed: {
+			on: {
+				fail: ({ event }) => ({ context: { error: event.error } }),
+				ready: ({ event }) => ({
+					context: { error: null, snapshot: event.snapshot },
+					target: 'ready',
+				}),
+			},
+		},
+		pending: {
+			on: {
+				fail: ({ event }) => ({
+					context: { error: event.error },
+					target: 'failed',
+				}),
+				ready: ({ event }) => ({
+					context: { snapshot: event.snapshot },
+					target: 'ready',
+				}),
+			},
+		},
+		ready: {},
+	},
+});
+
+/**
  * Create the page's policies consent client without starting it.
  *
  * Construction has no DOM or storage effects. Call {@link ConsentClient.start}
@@ -332,8 +416,9 @@ export const createConsentClientWith = function createConsentClientWith(
 		nonce: options.nonce,
 		registerCategories: kernel.set.registerConsentCategories,
 	});
-	let startingRuntime = false;
-	let drainingRuntimeEvents = false;
+	const lifecycle = runFSM(clientMachine);
+	const isDisposed = (): boolean => lifecycle.matches('disposed');
+	/** Events the runtime raised while it started, replayed once it has. */
 	const pendingRuntimeEvents: (() => void)[] = [];
 
 	const listeners: {
@@ -359,7 +444,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		event: EventName,
 		payload: ConsentClientEventMap[EventName]
 	): void {
-		if (startingRuntime || drainingRuntimeEvents) {
+		if (lifecycle.matches('starting', 'replaying')) {
 			pendingRuntimeEvents.push(() => dispatch(event, payload));
 			return;
 		}
@@ -367,38 +452,36 @@ export const createConsentClientWith = function createConsentClientWith(
 	};
 
 	let ui: ClientSessionUIHandle | null = null;
-	let started = false;
-	let disposed = false;
 	let detachPageActions: (() => void) | null = null;
 
 	let readyDeferred: ReturnType<typeof createDeferred<ConsentSnapshot>> | null =
 		null;
-	let readySnapshot: ConsentSnapshot | null = null;
-	let readyError: Error | null = null;
+	const readiness = runFSM(readyMachine);
+	const readySnapshot = (): ConsentSnapshot | null =>
+		readiness.getSnapshot().context.snapshot;
 	const completeReady = function completeReady(
 		snapshot: ConsentSnapshot
 	): void {
-		if (readySnapshot || disposed) {
+		if (readiness.matches('ready') || isDisposed()) {
 			return;
 		}
-		readyError = null;
-		readySnapshot = snapshot;
+		readiness.send({ snapshot, type: 'ready' });
 		const pending = readyDeferred;
 		readyDeferred = null;
 		pending?.resolve(snapshot);
 		dispatch('ready', snapshot);
 	};
 	const failReady = function failReady(error: Error): void {
-		if (readySnapshot) {
+		if (readiness.matches('ready')) {
 			return;
 		}
-		readyError = error;
+		readiness.send({ error, type: 'fail' });
 		const pending = readyDeferred;
 		readyDeferred = null;
 		pending?.reject(error);
 	};
 	const markReady = function markReady(snapshot: ConsentSnapshot): void {
-		if (startingRuntime || drainingRuntimeEvents) {
+		if (lifecycle.matches('starting', 'replaying')) {
 			pendingRuntimeEvents.push(() => completeReady(snapshot));
 			return;
 		}
@@ -474,7 +557,8 @@ export const createConsentClientWith = function createConsentClientWith(
 		lastOptOutState = optOutState;
 		lastVendorChoice = vendorChoice;
 		lastVendors = snapshot.vendors;
-		if (started && !startingRuntime) {
+		// While the runtime starts, `start()` scans once it is up.
+		if (lifecycle.matches('replaying', 'started')) {
 			gatedScripts.scan();
 		}
 		emit('consent', snapshot);
@@ -512,7 +596,7 @@ export const createConsentClientWith = function createConsentClientWith(
 	let surfaceActionToken = 0;
 
 	const syncSessionActiveUI = (next: KernelActiveUI): void => {
-		if (disposed) {
+		if (isDisposed()) {
 			return;
 		}
 		if (next !== 'none' && next !== lastActiveUI) {
@@ -528,7 +612,7 @@ export const createConsentClientWith = function createConsentClientWith(
 	};
 
 	const closeSurfaces = (): void => {
-		if (disposed) {
+		if (isDisposed()) {
 			return;
 		}
 		surfaceActionToken += 1;
@@ -540,7 +624,7 @@ export const createConsentClientWith = function createConsentClientWith(
 	};
 
 	const openDialog = (): void => {
-		if (disposed) {
+		if (isDisposed()) {
 			return;
 		}
 		if (kernel.getSnapshot().externalPermissions !== undefined) {
@@ -556,7 +640,7 @@ export const createConsentClientWith = function createConsentClientWith(
 	};
 
 	const showBanner = (): void => {
-		if (disposed) {
+		if (isDisposed()) {
 			return;
 		}
 		surfaceActionToken += 1;
@@ -572,7 +656,7 @@ export const createConsentClientWith = function createConsentClientWith(
 	};
 
 	const optOut = async (): Promise<OptOutResult> => {
-		if (disposed) {
+		if (isDisposed()) {
 			return { ok: false, reason: 'not-available' };
 		}
 		const snapshot = kernel.getSnapshot();
@@ -590,14 +674,14 @@ export const createConsentClientWith = function createConsentClientWith(
 	};
 
 	const saveSelection = (input: SaveInput): Promise<SaveResult> => {
-		if (disposed) {
+		if (isDisposed()) {
 			return Promise.resolve({ ok: false });
 		}
 		const token = surfaceActionToken;
 		return kernel.commands
 			.save(input, { categories: categories() })
 			.then((result) => {
-				if (result.ok && !disposed && surfaceActionToken === token) {
+				if (result.ok && !isDisposed() && surfaceActionToken === token) {
 					closeSurfaces();
 				}
 				return result;
@@ -641,7 +725,7 @@ export const createConsentClientWith = function createConsentClientWith(
 				await handle.save();
 				return undefined;
 			},
-			shouldRestore: () => !disposed && surfaceActionToken === closeToken,
+			shouldRestore: () => !isDisposed() && surfaceActionToken === closeToken,
 		});
 	};
 
@@ -663,12 +747,12 @@ export const createConsentClientWith = function createConsentClientWith(
 		);
 
 	const dismissNotice = async () => {
-		if (disposed) {
+		if (isDisposed()) {
 			return { ok: false as const, reason: 'not-required' as const };
 		}
 		const token = surfaceActionToken;
 		const result = await kernel.commands.dismissNotice();
-		if (result.ok && !disposed && surfaceActionToken === token) {
+		if (result.ok && !isDisposed() && surfaceActionToken === token) {
 			closeSurfaces();
 		}
 		return result;
@@ -727,12 +811,11 @@ export const createConsentClientWith = function createConsentClientWith(
 		},
 		dismissNotice,
 		dispose() {
-			if (disposed) {
+			if (isDisposed()) {
 				return;
 			}
-			disposed = true;
-			started = false;
-			if (!readySnapshot && !readyError) {
+			lifecycle.send({ type: 'dispose' });
+			if (readiness.matches('pending')) {
 				const disposedError = new Error(
 					`${pkg}: client was disposed before ready.`
 				);
@@ -782,7 +865,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		kernel,
 		mode: mode.name,
 		mountUI(uiOptions?: ConsentUIOptions) {
-			if (disposed) {
+			if (isDisposed()) {
 				throw new Error(
 					`${pkg}: cannot mount UI after the client has been disposed.`
 				);
@@ -827,14 +910,15 @@ export const createConsentClientWith = function createConsentClientWith(
 		on(event, listener) {
 			const set = listeners[event] as Set<typeof listener>;
 			set.add(listener);
-			if (event === 'ready' && readySnapshot) {
+			const readyWith = readySnapshot();
+			if (event === 'ready' && readyWith) {
 				callListener(
 					event,
 					listener as (payload: ConsentSnapshot) => void,
-					readySnapshot
+					readyWith
 				);
 			}
-			if (event === 'ui' && readySnapshot) {
+			if (event === 'ui' && readyWith) {
 				callListener(
 					event,
 					listener as (payload: KernelActiveUI) => void,
@@ -855,11 +939,12 @@ export const createConsentClientWith = function createConsentClientWith(
 			runtime.processIframes();
 		},
 		ready() {
-			if (readySnapshot) {
-				return Promise.resolve(readySnapshot);
+			const { error, snapshot } = readiness.getSnapshot().context;
+			if (snapshot) {
+				return Promise.resolve(snapshot);
 			}
-			if (readyError) {
-				return Promise.reject(readyError);
+			if (error) {
+				return Promise.reject(error);
 			}
 			readyDeferred ??= createDeferred<ConsentSnapshot>();
 			return readyDeferred.promise;
@@ -867,7 +952,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		rejectAll,
 		runtime,
 		save(consents: ConsentSaveInput) {
-			if (disposed) {
+			if (isDisposed()) {
 				return Promise.resolve({ ok: false });
 			}
 			const snapshot = kernel.getSnapshot();
@@ -884,50 +969,53 @@ export const createConsentClientWith = function createConsentClientWith(
 		},
 		saveIAB: () => saveIAB(),
 		setLanguage(code: string) {
-			if (disposed) {
+			if (isDisposed()) {
 				return;
 			}
 			runtime.setLanguage(code);
 		},
 		setOverrides(overrides: KernelOverrides) {
-			if (disposed) {
+			if (isDisposed()) {
 				return;
 			}
 			runtime.setOverrides(overrides);
 		},
 		showBanner,
 		start() {
-			if (started || disposed || typeof document === 'undefined') {
+			if (!lifecycle.matches('created') || typeof document === 'undefined') {
 				return;
 			}
-			started = true;
 			if (context.onStart && options.enabled !== false) {
 				disposers.push(context.onStart(options));
 			}
-			startingRuntime = true;
+			lifecycle.send({ type: 'start' });
 			try {
 				runtime.start();
-			} finally {
-				startingRuntime = false;
+			} catch (error) {
+				lifecycle.send({ type: 'started' });
+				throw error;
 			}
+			lifecycle.send({ type: 'replay' });
+			// The IAB report made now goes ahead of the events the start raised.
+			const raised = pendingRuntimeEvents.splice(0);
 			reportIABUnavailable(kernel.getSnapshot());
-			drainingRuntimeEvents = true;
+			pendingRuntimeEvents.push(...raised);
 			try {
 				for (const notify of pendingRuntimeEvents) {
-					if (disposed) {
+					if (isDisposed()) {
 						break;
 					}
 					notify();
 				}
 			} finally {
-				drainingRuntimeEvents = false;
 				pendingRuntimeEvents.length = 0;
+				lifecycle.send({ type: 'started' });
 			}
-			if (disposed) {
+			if (isDisposed()) {
 				return;
 			}
 			gatedScripts.scan();
-			if (disposed) {
+			if (isDisposed()) {
 				return;
 			}
 			const observer = new MutationObserver(() => gatedScripts.scan());
@@ -938,7 +1026,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			disposers.push(() => observer.disconnect());
 			if (options.enabled === false) {
 				markReady(kernel.getSnapshot());
-				if (disposed) {
+				if (isDisposed()) {
 					return;
 				}
 			}
@@ -953,7 +1041,7 @@ export const createConsentClientWith = function createConsentClientWith(
 				return;
 			}
 			const mount = function mount(): void {
-				if (!(disposed || ui)) {
+				if (!(isDisposed() || ui)) {
 					ui = client.mountUI();
 				}
 			};
@@ -966,8 +1054,9 @@ export const createConsentClientWith = function createConsentClientWith(
 				document.removeEventListener('DOMContentLoaded', mount);
 			});
 		},
+		/** True from `start()` until `dispose()`; `false` both before and after. */
 		get started() {
-			return started;
+			return lifecycle.matches('starting', 'replaying', 'started');
 		},
 		subscribe(listener) {
 			return kernel.subscribe(listener);

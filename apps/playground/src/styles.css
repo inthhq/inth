@@ -1,0 +1,195 @@
+@import 'tailwindcss';
+@import '@inth/react/iab/styles.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@source "./";
+
+/* Dashboard & Backoffice 3-card shell tokens */
+:root {
+	color-scheme: light;
+	--surface-surround: oklch(0.952 0.001 285);
+	--card: oklch(0.995 0.001 285);
+	--bg-white-0: #ffffff;
+	--bg-weak-50: oklch(0.972 0.001 285);
+	--bg-soft-200: oklch(0.92 0.002 285);
+	--stroke-soft-200: oklch(0.89 0.002 285);
+	--text-strong-950: oklch(0.2 0.004 285);
+	--text-sub-600: oklch(0.46 0.004 285);
+	--primary: oklch(0.56 0.13 261);
+	--primary-foreground: #ffffff;
+	--sidebar: var(--surface-surround);
+	--sidebar-accent: oklch(0.94 0.002 285);
+	--sidebar-foreground: oklch(0.32 0.004 285);
+	--hairline: 1px;
+	--rule: oklch(0 0 0 / 0.1);
+	--text-2: oklch(0.44 0.003 285);
+	--rail-width: 3.75rem;
+	--raised:
+		0 0 0 1px oklch(0 0 0 / 0.08), 0 1px 2px oklch(0 0 0 / 0.05),
+		0 4px 10px -4px oklch(0 0 0 / 0.06);
+	--raised-hover:
+		0 0 0 1px oklch(0 0 0 / 0.11), 0 1px 2px oklch(0 0 0 / 0.07),
+		0 4px 10px -4px oklch(0 0 0 / 0.09);
+	--dashboard-motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+	--dashboard-sidebar-duration: 240ms;
+}
+
+.dark {
+	color-scheme: dark;
+	--surface-surround: oklch(0.14 0.006 250);
+	--card: oklch(0.18 0.006 250);
+	--bg-white-0: oklch(0.17 0.006 250);
+	--bg-weak-50: oklch(0.21 0.006 250);
+	--bg-soft-200: oklch(0.27 0.006 250);
+	--stroke-soft-200: oklch(0.29 0.006 250);
+	--text-strong-950: oklch(0.96 0.003 272);
+	--text-sub-600: oklch(0.72 0.004 272);
+	--sidebar: var(--surface-surround);
+	--sidebar-accent: oklch(0.25 0.006 250);
+	--sidebar-foreground: oklch(0.84 0.004 272);
+	--rule: oklch(0.3 0.006 226);
+	--text-2: oklch(0.76 0.003 272);
+	--raised: 0 0 0 1px oklch(1 0 0 / 0.1);
+	--raised-hover: 0 0 0 1px oklch(1 0 0 / 0.15);
+}
+
+@theme inline {
+	--color-card: var(--card);
+	--color-bg-white-0: var(--bg-white-0);
+	--color-bg-weak-50: var(--bg-weak-50);
+	--color-bg-soft-200: var(--bg-soft-200);
+	--color-stroke-soft-200: var(--stroke-soft-200);
+	--color-text-strong-950: var(--text-strong-950);
+	--color-text-sub-600: var(--text-sub-600);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-foreground: var(--text-strong-950);
+	--color-background: var(--bg-white-0);
+	--color-success-base: #15803d;
+	--color-error-base: #b91c1c;
+}
+
+html,
+body {
+	background: var(--surface-surround);
+	color: var(--text-strong-950);
+}
+
+.sandbox-json {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	max-height: 360px;
+	overflow: auto;
+	white-space: pre;
+}
+
+main td,
+main th {
+	white-space: normal;
+	overflow-wrap: break-word;
+}
+
+@media (max-width: 640px) {
+	.sandbox-sdk-footer.sandbox-sdk-footer:has(> [data-action='dismiss']) {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.sandbox-sdk-footer.sandbox-sdk-footer:has(> [data-action='dismiss'])
+		> [data-action='dismiss'] {
+		min-width: 6rem;
+	}
+}
+
+.inth-persistent-links {
+	background: var(--bg-white-0);
+	border: 1px solid var(--stroke-soft-200);
+	border-radius: 0.75rem;
+	box-shadow: var(--raised);
+}
+
+@media (min-width: 641px) {
+	.sandbox-sdk-side-drawer.sandbox-sdk-side-drawer {
+		top: var(--sandbox-links-bottom, 0px);
+	}
+}
+
+/* Liquid Glass preset */
+.liquid-glass-card {
+	-webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.06);
+	backdrop-filter: blur(28px) saturate(190%) brightness(1.06);
+}
+
+.lg-refract .liquid-glass-card {
+	backdrop-filter: url('#inth-liquid-glass') blur(4px) saturate(175%)
+		brightness(1.05);
+}
+
+/* Syntax-highlighted code panels */
+.showcase-code pre {
+	margin: 0;
+	padding: 1rem;
+	min-width: max-content;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	tab-size: 2;
+	color: #24292f;
+}
+
+.showcase-code .tok-comment {
+	color: #6e7781;
+	font-style: italic;
+}
+.showcase-code .tok-string {
+	color: #0a3069;
+}
+.showcase-code .tok-keyword {
+	color: #cf222e;
+}
+.showcase-code .tok-tag {
+	color: #116329;
+}
+.showcase-code .tok-attr {
+	color: #0550ae;
+}
+.showcase-code .tok-prop {
+	color: #953800;
+}
+.showcase-code .tok-fn {
+	color: #8250df;
+}
+.showcase-code .tok-number {
+	color: #0550ae;
+}
+
+.dark .showcase-code pre {
+	color: #e6edf3;
+}
+.dark .showcase-code .tok-comment {
+	color: #8b949e;
+}
+.dark .showcase-code .tok-string {
+	color: #a5d6ff;
+}
+.dark .showcase-code .tok-keyword {
+	color: #ff7b72;
+}
+.dark .showcase-code .tok-tag {
+	color: #7ee787;
+}
+.dark .showcase-code .tok-attr {
+	color: #79c0ff;
+}
+.dark .showcase-code .tok-prop {
+	color: #ffa657;
+}
+.dark .showcase-code .tok-fn {
+	color: #d2a8ff;
+}
+.dark .showcase-code .tok-number {
+	color: #79c0ff;
+}

@@ -154,7 +154,7 @@ const ConsentDialogTriggerComponent = ({
 	const button = (
 		<TriggerButton
 			size={size}
-			ariaLabel={label}
+			ariaLabel={contract2 ? undefined : label}
 			className={className}
 			noStyle={noStyle}
 		>

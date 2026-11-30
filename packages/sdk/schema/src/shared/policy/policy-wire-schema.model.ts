@@ -69,6 +69,10 @@ export const consentContainerSchema = v.pipe(
 			type: v.literal('banner'),
 		}),
 		v.strictObject({
+			edge: v.optional(v.picklist(CONSENT_BANNER_EDGES)),
+			type: v.literal('pill'),
+		}),
+		v.strictObject({
 			side: v.optional(v.picklist(CONSENT_DRAWER_SIDES)),
 			type: v.literal('drawer'),
 		}),

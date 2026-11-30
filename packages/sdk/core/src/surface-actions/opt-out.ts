@@ -20,9 +20,12 @@ import {
 	resolveOptOutState,
 } from '../libs/opt-out-state.model';
 import type { OptOutReceiptData } from '../libs/opt-out-state.model';
+import { runFSM } from '../libs/run-fsm';
+import type { FSMRunner } from '../libs/run-fsm';
 import { resolveSessionOptOut } from '../session/client-state';
 import type { ConsentSession } from '../session/session';
 import { getKernelSession } from '../session/session-kernel-bridge';
+import { createFSM } from '../vendor/xstate-fsm';
 import {
 	actions,
 	beginAction,
@@ -40,13 +43,6 @@ const resolveKernelOptOut = (
 				snapshot
 			)
 		: resolveOptOutState(snapshot);
-
-interface ConfirmationEntry {
-	hosts: Set<symbol>;
-	listeners: Set<() => void>;
-	open: boolean;
-	opener: HTMLElement | null;
-}
 
 type ConfirmationKey = ConsentKernel['events'];
 
@@ -134,28 +130,6 @@ export const markOptOutReloadIfDue = function markOptOutReloadIfDue(
 	return activeReloadHook(kernel, before, after)?.markPending() ?? false;
 };
 
-const entries = new WeakMap<ConfirmationKey, ConfirmationEntry>();
-
-const entryFor = function entryFor(key: ConfirmationKey): ConfirmationEntry {
-	let entry = entries.get(key);
-	if (!entry) {
-		entry = {
-			hosts: new Set(),
-			listeners: new Set(),
-			open: false,
-			opener: null,
-		};
-		entries.set(key, entry);
-	}
-	return entry;
-};
-
-const notify = function notify(entry: ConfirmationEntry): void {
-	for (const listener of [...entry.listeners]) {
-		listener();
-	}
-};
-
 /**
  * Read the currently focused element, descending through open shadow roots
  * so a control inside a shadow root is captured accurately.
@@ -176,21 +150,268 @@ export const readFocusedElement =
 			: null;
 	};
 
+/** Deferred action a confirmation runs when the visitor confirms. @internal */
+export type ConfirmationAction = () => Promise<unknown> | unknown;
+
+interface ConfirmationContext {
+	/** The element that opened the view, kept after it closes for focus. */
+	opener: HTMLElement | null;
+	pendingAction: ConfirmationAction | null;
+}
+
+type ConfirmationEvent =
+	| {
+			type: 'open';
+			opener: HTMLElement | null;
+			pendingAction: ConfirmationAction | null;
+	  }
+	| { type: 'close' }
+	| { type: 'takeOpener' };
+
+const openWith = ({
+	event,
+}: {
+	event: Extract<ConfirmationEvent, { type: 'open' }>;
+}): { context: ConfirmationContext; target: 'open' } => ({
+	context: { opener: event.opener, pendingAction: event.pendingAction },
+	target: 'open',
+});
+
+/**
+ * One confirmation view of one kernel: `closed`, or `open` with the
+ * action to run on confirm. The opener outlives the view, so focus can go
+ * back to it once the view closed.
+ */
+const confirmationMachine = createFSM<
+	ConfirmationContext,
+	ConfirmationEvent,
+	Record<'closed' | 'open', unknown>
+>({
+	context: { opener: null, pendingAction: null },
+	initial: 'closed',
+	states: {
+		closed: {
+			on: { open: openWith, takeOpener: { context: { opener: null } } },
+		},
+		open: {
+			on: {
+				close: { context: { pendingAction: null }, target: 'closed' },
+				open: openWith,
+				takeOpener: { context: { opener: null } },
+			},
+		},
+	},
+});
+
+interface ConfirmationEntry {
+	hosts: Set<symbol>;
+	listeners: Set<() => void>;
+	view: FSMRunner<ConfirmationContext, ConfirmationEvent, 'closed' | 'open'>;
+}
+
+/** A confirmation registry, keyed by each kernel's `events`. @internal */
+export interface ConfirmationStore {
+	claimHost: (kernel: ConsentKernel, token: symbol) => () => void;
+	/** Closes the view, and returns the action it held, if it was open. */
+	close: (kernel: ConsentKernel) => ConfirmationAction | null | undefined;
+	/** The hosts in claim order. */
+	hosts: (kernel: ConsentKernel) => readonly symbol[];
+	isOpen: (kernel: ConsentKernel) => boolean;
+	open: (
+		kernel: ConsentKernel,
+		opener: HTMLElement | null,
+		pendingAction?: ConfirmationAction
+	) => void;
+	subscribe: (kernel: ConsentKernel, listener: () => void) => () => void;
+	takeOpener: (kernel: ConsentKernel) => HTMLElement | null;
+}
+
+/**
+ * Create a confirmation registry that every framework adapter shares.
+ *
+ * A deferred stand-in kernel takes the engine's `events` when the engine
+ * attaches. The open view, its opener and its action move to the new key
+ * then, so a confirmation opened before the attach is still open after it.
+ *
+ * @internal
+ */
+export const createConfirmationStore =
+	function createConfirmationStore(): ConfirmationStore {
+		const entries = new WeakMap<ConfirmationKey, ConfirmationEntry>();
+		const lastKeys = new WeakMap<ConsentKernel, ConfirmationKey>();
+
+		const entryFor = function entryFor(
+			key: ConfirmationKey
+		): ConfirmationEntry {
+			let entry = entries.get(key);
+			if (!entry) {
+				entry = {
+					hosts: new Set(),
+					listeners: new Set(),
+					view: runFSM(confirmationMachine),
+				};
+				entries.set(key, entry);
+			}
+			return entry;
+		};
+
+		const notify = function notify(entry: ConfirmationEntry | undefined): void {
+			for (const listener of [...(entry?.listeners ?? [])]) {
+				listener();
+			}
+		};
+
+		const isOpenEntry = (
+			entry: ConfirmationEntry | undefined
+		): entry is ConfirmationEntry => entry?.view.matches('open') === true;
+
+		const firstHost = (entry: ConfirmationEntry | undefined) =>
+			entry?.hosts.values().next().value;
+
+		/**
+		 * The key `kernel` reads now. When it changed since the last call,
+		 * an open view moves from the old key to the new one.
+		 */
+		const currentKey = function currentKey(
+			kernel: ConsentKernel
+		): ConfirmationKey | undefined {
+			const key = keyOf(kernel);
+			if (!key) {
+				return undefined;
+			}
+			const last = lastKeys.get(kernel);
+			lastKeys.set(kernel, key);
+			const from = last && last !== key ? entries.get(last) : undefined;
+			if (isOpenEntry(from) && !isOpenEntry(entries.get(key))) {
+				const { opener, pendingAction } = from.view.getSnapshot().context;
+				entryFor(key).view.send({ opener, pendingAction, type: 'open' });
+				from.view.send({ type: 'close' });
+			}
+			return key;
+		};
+
+		const entryOf = (kernel: ConsentKernel): ConfirmationEntry | undefined => {
+			const key = currentKey(kernel);
+			return key ? entries.get(key) : undefined;
+		};
+
+		/**
+		 * Keeps a listener or host on the entry of the key `kernel` reads:
+		 * `join` adds it, `leave` removes it. On a move, `moved` hears
+		 * whether the view or its first host changed with the key.
+		 */
+		const followKey = function followKey(
+			kernel: ConsentKernel,
+			join: (entry: ConfirmationEntry) => void,
+			leave: (entry: ConfirmationEntry | undefined) => void,
+			moved?: (changed: boolean) => void
+		): () => void {
+			let key = currentKey(kernel);
+			if (!key) {
+				return () => undefined;
+			}
+			join(entryFor(key));
+			const unsubscribe = kernel.subscribe(() => {
+				const previous = entries.get(key as ConfirmationKey);
+				const wasOpen = isOpenEntry(previous);
+				const previousHost = firstHost(previous);
+				const next = currentKey(kernel);
+				if (!next || next === key) {
+					return;
+				}
+				leave(previous);
+				key = next;
+				const entry = entryFor(key);
+				join(entry);
+				moved?.(
+					wasOpen !== isOpenEntry(entry) || previousHost !== firstHost(entry)
+				);
+			});
+			return () => {
+				unsubscribe();
+				leave(entries.get(key as ConfirmationKey));
+			};
+		};
+
+		return {
+			claimHost: (kernel, token) =>
+				followKey(
+					kernel,
+					(entry) => {
+						entry.hosts.add(token);
+						notify(entry);
+					},
+					(entry) => {
+						if (entry?.hosts.delete(token)) {
+							notify(entry);
+						}
+					}
+				),
+			close(kernel) {
+				const entry = entryOf(kernel);
+				if (!entry || !isOpenEntry(entry)) {
+					return undefined;
+				}
+				const { pendingAction } = entry.view.getSnapshot().context;
+				entry.view.send({ type: 'close' });
+				notify(entry);
+				return pendingAction;
+			},
+			hosts: (kernel) => [...(entryOf(kernel)?.hosts ?? [])],
+			isOpen: (kernel) => isOpenEntry(entryOf(kernel)),
+			open(kernel, opener, pendingAction) {
+				const key = currentKey(kernel);
+				if (!key) {
+					return;
+				}
+				const entry = entryFor(key);
+				entry.view.send({
+					opener,
+					pendingAction: pendingAction ?? null,
+					type: 'open',
+				});
+				notify(entry);
+			},
+			subscribe: (kernel, listener) =>
+				followKey(
+					kernel,
+					(entry) => {
+						entry.listeners.add(listener);
+					},
+					(entry) => {
+						entry?.listeners.delete(listener);
+					},
+					(changed) => {
+						if (changed) {
+							listener();
+						}
+					}
+				),
+			takeOpener(kernel) {
+				const entry = entryOf(kernel);
+				if (!entry) {
+					return null;
+				}
+				const { opener } = entry.view.getSnapshot().context;
+				entry.view.send({ type: 'takeOpener' });
+				return opener;
+			},
+		};
+	};
+
+const store = createConfirmationStore();
+
 /** Close the opt-out confirmation view for `kernel`. */
 export const closeOptOutConfirmation = function closeOptOutConfirmation(
 	kernel: ConsentKernel
 ): void {
-	const key = keyOf(kernel);
-	if (!key) {
+	if (!store.isOpen(kernel)) {
 		return;
 	}
-	const entry = entries.get(key);
-	if (!entry?.open) {
-		return;
-	}
+	// The visitor left the view: a deferred opt-out that settles later must
+	// not open it again.
 	beginAction(kernel);
-	entry.open = false;
-	notify(entry);
+	store.close(kernel);
 };
 
 /** Open the opt-out confirmation view for `kernel`. */
@@ -198,23 +419,18 @@ export const openOptOutConfirmation = function openOptOutConfirmation(
 	kernel: ConsentKernel,
 	opener?: HTMLElement | null
 ): void {
-	const key = keyOf(kernel);
-	if (!key) {
+	if (!keyOf(kernel)) {
 		return;
 	}
 	onSurfaceNavigation(closeOptOutConfirmation);
-	const entry = entryFor(key);
-	entry.opener = opener === undefined ? readFocusedElement() : opener;
-	entry.open = true;
-	notify(entry);
+	store.open(kernel, opener === undefined ? readFocusedElement() : opener);
 };
 
 /** Whether the opt-out confirmation view is currently open for `kernel`. */
 export const isOptOutConfirmationOpen = function isOptOutConfirmationOpen(
 	kernel: ConsentKernel
 ): boolean {
-	const key = keyOf(kernel);
-	return key !== undefined && entries.get(key)?.open === true;
+	return store.isOpen(kernel);
 };
 
 /** Read and clear the element that opened the confirmation view. */
@@ -222,22 +438,14 @@ export const takeOptOutConfirmationOpener =
 	function takeOptOutConfirmationOpener(
 		kernel: ConsentKernel
 	): HTMLElement | null {
-		const key = keyOf(kernel);
-		const entry = key ? entries.get(key) : undefined;
-		if (!entry) {
-			return null;
-		}
-		const { opener } = entry;
-		entry.opener = null;
-		return opener;
+		return store.takeOpener(kernel);
 	};
 
 /** Whether a standalone opt-out confirmation host is mounted for `kernel`. */
 export const hasOptOutConfirmationHost = function hasOptOutConfirmationHost(
 	kernel: ConsentKernel
 ): boolean {
-	const key = keyOf(kernel);
-	return key !== undefined && (entries.get(key)?.hosts.size ?? 0) > 0;
+	return store.hosts(kernel).length > 0;
 };
 
 /** Subscribe to opt-out confirmation state transitions for `kernel`. */
@@ -245,37 +453,7 @@ export const subscribeOptOutConfirmation = function subscribeOptOutConfirmation(
 	kernel: ConsentKernel,
 	listener: () => void
 ): () => void {
-	const initialKey = keyOf(kernel);
-	if (!initialKey) {
-		return () => undefined;
-	}
-	let currentKey = initialKey;
-	entryFor(currentKey).listeners.add(listener);
-
-	const followAttach = () => {
-		const nextKey = keyOf(kernel);
-		if (!nextKey || nextKey === currentKey) {
-			return;
-		}
-		const previous = entries.get(currentKey);
-		const wasOpen = previous?.open === true;
-		const hadHost = (previous?.hosts.size ?? 0) > 0;
-		previous?.listeners.delete(listener);
-		currentKey = nextKey;
-		const next = entryFor(currentKey);
-		next.listeners.add(listener);
-		const hasHost = next.hosts.size > 0;
-		if (wasOpen !== next.open || hadHost !== hasHost) {
-			listener();
-		}
-	};
-
-	const unsubscribeSnapshot = kernel.subscribe(followAttach);
-
-	return () => {
-		entries.get(currentKey)?.listeners.delete(listener);
-		unsubscribeSnapshot();
-	};
+	return store.subscribe(kernel, listener);
 };
 
 /** Read the local-only opt-out receipt data held by `kernel`. */
@@ -333,36 +511,7 @@ export const claimOptOutConfirmationHost = function claimOptOutConfirmationHost(
 	kernel: ConsentKernel,
 	token: symbol
 ): () => void {
-	const initialKey = keyOf(kernel);
-	if (!initialKey) {
-		return () => undefined;
-	}
-	let currentKey = initialKey;
-	const initialEntry = entryFor(currentKey);
-	initialEntry.hosts.add(token);
-	notify(initialEntry);
-
-	const followAttach = () => {
-		const nextKey = keyOf(kernel);
-		if (!nextKey || nextKey === currentKey) {
-			return;
-		}
-		entries.get(currentKey)?.hosts.delete(token);
-		currentKey = nextKey;
-		const nextEntry = entryFor(currentKey);
-		nextEntry.hosts.add(token);
-		notify(nextEntry);
-	};
-
-	const unsubscribeSnapshot = kernel.subscribe(followAttach);
-
-	return () => {
-		unsubscribeSnapshot();
-		const entry = entries.get(currentKey);
-		if (entry?.hosts.delete(token)) {
-			notify(entry);
-		}
-	};
+	return store.claimHost(kernel, token);
 };
 
 /**

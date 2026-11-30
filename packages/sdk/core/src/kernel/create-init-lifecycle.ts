@@ -42,11 +42,14 @@ import type {
 import { ownScriptRegistry } from '../libs/freeze-data.model';
 import { isProductionBuild } from '../libs/is-production';
 import { hasGlobalPrivacyControlSignal } from '../libs/read-global-privacy-control';
+import { runFSM } from '../libs/run-fsm';
+import type { StateScope } from '../libs/run-fsm';
 import { resolveVendors, withoutManifestVendors } from '../libs/vendors';
 import { isRegistryUnavailable } from '../modules/script-loader/remembered-registry.store';
 import type { RecordIssue } from '../session/legacy-read/record-validation.model';
 import { applyTranslationOverrides } from '../translations';
 import type { TranslationOverrides } from '../translations';
+import { createFSM } from '../vendor/xstate-fsm';
 import type {
 	AccountConsentLayer,
 	BrowserConsentRecords,
@@ -436,9 +439,111 @@ export interface InitLifecycle {
 }
 
 /**
+ * The lifecycle of one kernel.
+ *
+ * - `idle`: built, not started. Retries and the `online` listener may run.
+ * - `live`: started. The deadline timer runs and init retries.
+ * - `timerOnly`: hydrated again after `dispose()`. The deadline stays
+ *   current, but init does not retry and saves do not replay. React
+ *   StrictMode disposes and reuses the same kernel; only an explicit
+ *   `init()` brings it back to `live`.
+ * - `disposed`: nothing runs.
+ *
+ * `online` in context is whether the `online` listener is wanted.
+ */
+const lifecycleMachine = createFSM<
+	{ online: boolean },
+	| { type: 'start' }
+	| { type: 'init' }
+	| { type: 'dispose' }
+	| { type: 'watchOnline' },
+	Record<'disposed' | 'idle' | 'live' | 'timerOnly', unknown>
+>({
+	context: { online: false },
+	initial: 'idle',
+	states: {
+		disposed: {
+			on: { init: { target: 'live' }, start: { target: 'timerOnly' } },
+		},
+		idle: {
+			on: {
+				dispose: { context: { online: false }, target: 'disposed' },
+				init: { target: 'live' },
+				start: { target: 'live' },
+				watchOnline: { context: { online: true } },
+			},
+		},
+		live: {
+			on: {
+				dispose: { context: { online: false }, target: 'disposed' },
+				watchOnline: { context: { online: true } },
+			},
+		},
+		timerOnly: {
+			on: { dispose: { target: 'disposed' }, init: { target: 'live' } },
+		},
+	},
+});
+
+/** Any state moves to `waiting` when a failed attempt schedules a retry. */
+const toWaiting = ({
+	event,
+}: {
+	event: { attempt: number; delayMs: number };
+}): { context: { attempt: number; delayMs: number }; target: 'waiting' } => ({
+	context: { attempt: event.attempt, delayMs: event.delayMs },
+	target: 'waiting',
+});
+
+/**
+ * The init retry of one kernel. `waiting` holds the backoff timer,
+ * `hidden` waits for the page to be visible, and `running` owns one
+ * attempt. Leaving a state cancels what it started, so an attempt a newer
+ * `init()` replaced can no longer block the next retry.
+ */
+const retryMachine = createFSM<
+	{ attempt: number; delayMs: number },
+	| { type: 'schedule'; attempt: number; delayMs: number }
+	| { type: 'due'; visible: boolean }
+	| { type: 'settled' }
+	| { type: 'cancel' },
+	Record<'hidden' | 'idle' | 'running' | 'waiting', unknown>
+>({
+	context: { attempt: 0, delayMs: 0 },
+	initial: 'idle',
+	states: {
+		hidden: {
+			on: {
+				cancel: { target: 'idle' },
+				due: ({ event }) => (event.visible ? { target: 'running' } : undefined),
+				schedule: toWaiting,
+			},
+		},
+		idle: {
+			on: {
+				schedule: toWaiting,
+			},
+		},
+		running: {
+			on: {
+				cancel: { target: 'idle' },
+				schedule: toWaiting,
+				settled: { target: 'idle' },
+			},
+		},
+		waiting: {
+			on: {
+				cancel: { target: 'idle' },
+				due: ({ event }) => ({ target: event.visible ? 'running' : 'hidden' }),
+				schedule: toWaiting,
+			},
+		},
+	},
+});
+
+/**
  * Create the init lifecycle of one kernel.
  */
-// oxlint-disable-next-line max-lines-per-function -- Retry, timer and listener state share one closure.
 export const createInitLifecycle = function createInitLifecycle({
 	runtime,
 	transport,
@@ -448,13 +553,6 @@ export const createInitLifecycle = function createInitLifecycle({
 }: InitLifecycleOptions): InitLifecycle {
 	const { getSnapshot, commit, emit } = runtime;
 	const retryPolicy = resolveInitRetryPolicy(initRetry);
-	let started = false;
-	// Two stop flags on purpose. `dispose()` sets both. `init()` clears
-	// both; `hydrate()` (through `start()`) clears only the timer's, so a
-	// disposed kernel that is hydrated again keeps its deadline current but
-	// does not resume retrying init or replaying saves.
-	let disposed = false;
-	let timerStopped = false;
 	// Bumped by every explicit `init()`. An attempt that resolves after a newer
 	// init started is stale: it must not apply its response, touch retry
 	// state, or start a replay. `dispose()` deliberately leaves the generation
@@ -464,54 +562,39 @@ export const createInitLifecycle = function createInitLifecycle({
 	// The generation an adopted answer fenced: an attempt it superseded
 	// completes as the adopted answer did.
 	let adoptedGeneration = -1;
-	let deadlineTimer: ReturnType<typeof setTimeout> | null = null;
-	let pendingRetryAttempt: number | null = null;
-	let retryInFlight = false;
-	let retryTimer: ReturnType<typeof setTimeout> | null = null;
-	// The one visibility listener and why it is wanted.
-	let visibilityInstalled = false;
-	let watchDeadline = false;
-	let watchRetry = false;
-	let onlineInstalled = false;
+	let gpcRead = false;
+	// The `live` or `timerOnly` scope the deadline timer belongs to.
+	let deadlineScope: StateScope | null = null;
+	let cancelDeadline: (() => void) | null = null;
+	let unwatchDeadline: (() => void) | null = null;
 
-	const syncVisibilityListener = function syncVisibilityListener(): void {
-		const wanted = watchDeadline || watchRetry;
-		if (wanted === visibilityInstalled || !hasDocumentListeners()) {
-			return;
-		}
-		if (wanted) {
-			// oxlint-disable-next-line no-use-before-define -- Listener callbacks reference each other.
-			document.addEventListener('visibilitychange', onVisibilityChange);
-		} else {
-			// oxlint-disable-next-line no-use-before-define -- Listener callbacks reference each other.
-			document.removeEventListener('visibilitychange', onVisibilityChange);
-		}
-		visibilityInstalled = wanted;
-	};
-
-	const watchVisibility = function watchVisibility(
-		deadline: boolean,
-		retry: boolean
-	): void {
-		watchDeadline = deadline;
-		watchRetry = retry;
-		syncVisibilityListener();
-	};
-
-	const clearDeadlineTimer = function clearDeadlineTimer(): void {
-		if (deadlineTimer !== null) {
-			clearTimeout(deadlineTimer);
-			deadlineTimer = null;
-		}
-	};
+	const retriesOff = (): boolean =>
+		// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
+		lifecycle.matches('timerOnly', 'disposed');
 
 	const armDeadline = function armDeadline(): void {
-		clearDeadlineTimer();
-		if (timerStopped || !started) {
+		cancelDeadline?.();
+		const scope = deadlineScope;
+		if (!scope?.active) {
 			return;
 		}
 		const deadline = getSnapshot().nextDeadline;
-		watchVisibility(deadline !== null, watchRetry);
+		// Background timers are throttled; re-evaluate on resume.
+		if (
+			deadline !== null &&
+			unwatchDeadline === null &&
+			hasDocumentListeners()
+		) {
+			unwatchDeadline = scope.listen(document, 'visibilitychange', () => {
+				if (isDocumentVisible()) {
+					// oxlint-disable-next-line no-use-before-define -- Listener callbacks reference each other.
+					refresh();
+				}
+			});
+		} else if (deadline === null && unwatchDeadline !== null) {
+			unwatchDeadline();
+			unwatchDeadline = null;
+		}
 		if (deadline === null) {
 			return;
 		}
@@ -521,11 +604,8 @@ export const createInitLifecycle = function createInitLifecycle({
 			Math.max(Math.ceil(deadline - runtime.now()), 1),
 			MAX_TIMER_DELAY_MS
 		);
-		deadlineTimer = setTimeout(() => {
-			deadlineTimer = null;
-			// oxlint-disable-next-line no-use-before-define -- The timer callback re-evaluates.
-			refresh();
-		}, delay);
+		// oxlint-disable-next-line no-use-before-define -- The timer callback re-evaluates.
+		cancelDeadline = scope.setTimeout(() => refresh(), delay);
 	};
 
 	const refresh = function refresh(
@@ -536,32 +616,74 @@ export const createInitLifecycle = function createInitLifecycle({
 		return getSnapshot();
 	};
 
-	const start = function start(): void {
-		const wasIdle = !started || timerStopped;
-		timerStopped = false;
-		if (!started) {
-			started = true;
+	/**
+	 * Replays the save outbox. A replay that cannot read the outbox store
+	 * leaves the saves queued; the next init or `online` event tries again.
+	 */
+	const replayOutbox = async function replayOutbox(): Promise<void> {
+		try {
+			await outbox.replay();
+		} catch {
+			// Queued saves stay queued for the next replay.
+		}
+	};
+
+	const onOnline = function onOnline(): void {
+		void replayOutbox();
+		// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
+		retry.send({ type: 'due', visible: isDocumentVisible() });
+	};
+
+	const enterStarted = function enterStarted(
+		snapshot: { value: string; context: { online: boolean } },
+		scope: StateScope
+	): void {
+		deadlineScope = scope;
+		unwatchDeadline = null;
+		if (!gpcRead) {
+			gpcRead = true;
 			if (hasGlobalPrivacyControlSignal()) {
 				commit({ privacyDetected: true });
 			}
 		}
-		if (wasIdle) {
-			armDeadline();
+		armDeadline();
+		if (snapshot.value === 'live') {
+			// oxlint-disable-next-line no-use-before-define -- Shared with `idle`.
+			listenOnline(snapshot, scope);
 		}
+	};
+
+	const listenOnline = function listenOnline(
+		snapshot: { context: { online: boolean } },
+		scope: StateScope
+	): void {
+		if (
+			snapshot.context.online &&
+			typeof window !== 'undefined' &&
+			typeof window.addEventListener === 'function'
+		) {
+			scope.listen(window, 'online', onOnline);
+		}
+	};
+
+	const lifecycle = runFSM(lifecycleMachine, {
+		idle: listenOnline,
+		live: enterStarted,
+		timerOnly: enterStarted,
+	});
+
+	const start = function start(): void {
+		lifecycle.send({ type: 'start' });
 	};
 
 	const clearRetry = function clearRetry(): void {
-		if (retryTimer !== null) {
-			clearTimeout(retryTimer);
-			retryTimer = null;
-		}
-		pendingRetryAttempt = null;
-		watchVisibility(watchDeadline, false);
+		// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
+		retry.send({ type: 'cancel' });
 	};
 
 	const replaySaves = function replaySaves(): void {
-		if (!disposed) {
-			void outbox.replay();
+		if (!retriesOff()) {
+			void replayOutbox();
 		}
 	};
 
@@ -739,7 +861,7 @@ export const createInitLifecycle = function createInitLifecycle({
 			const nextRetryMs =
 				retryPolicy &&
 				attempt < retryPolicy.maxAttempts &&
-				!disposed &&
+				!retriesOff() &&
 				isRetryableInitFailure(error)
 					? getRetryDelay(retryPolicy, attempt)
 					: null;
@@ -753,87 +875,46 @@ export const createInitLifecycle = function createInitLifecycle({
 		}
 	};
 
-	const executeRetry = async function executeRetry(
-		attempt: number
-	): Promise<void> {
-		try {
-			await runInitAttempt(attempt);
-		} finally {
-			retryInFlight = false;
-		}
-	};
-
-	const runPendingRetry = function runPendingRetry(): void {
-		if (disposed || retryInFlight || pendingRetryAttempt === null) {
-			return;
-		}
-		if (!isDocumentVisible()) {
-			watchVisibility(watchDeadline, true);
-			return;
-		}
-		const attempt = pendingRetryAttempt;
-		pendingRetryAttempt = null;
-		watchVisibility(watchDeadline, false);
-		retryInFlight = true;
-		void executeRetry(attempt);
-	};
-
-	const onVisibilityChange = function onVisibilityChange(): void {
-		if (!isDocumentVisible()) {
-			return;
-		}
-		// Background timers are throttled; re-evaluate on resume.
-		if (watchDeadline) {
-			refresh();
-		}
-		if (watchRetry) {
-			runPendingRetry();
-		}
-	};
-
-	const onOnline = function onOnline(): void {
-		if (disposed) {
-			return;
-		}
-		void outbox.replay();
-		if (pendingRetryAttempt !== null) {
-			if (retryTimer !== null) {
-				clearTimeout(retryTimer);
-				retryTimer = null;
+	const retry = runFSM(retryMachine, {
+		hidden: (_snapshot, scope) => {
+			if (hasDocumentListeners()) {
+				scope.listen(document, 'visibilitychange', () => {
+					retry.send({ type: 'due', visible: isDocumentVisible() });
+				});
 			}
-			runPendingRetry();
-		}
-	};
+		},
+		running: ({ context }, scope) => {
+			const run = async () => {
+				try {
+					await runInitAttempt(context.attempt);
+				} finally {
+					if (scope.active) {
+						retry.send({ type: 'settled' });
+					}
+				}
+			};
+			void run();
+		},
+		waiting: ({ context }, scope) => {
+			scope.setTimeout(() => {
+				retry.send({ type: 'due', visible: isDocumentVisible() });
+			}, context.delayMs);
+		},
+	});
 
 	const retryWhenOnline = function retryWhenOnline(): void {
-		if (
-			disposed ||
-			onlineInstalled ||
-			typeof window === 'undefined' ||
-			typeof window.addEventListener !== 'function'
-		) {
-			return;
-		}
-		window.addEventListener('online', onOnline);
-		onlineInstalled = true;
+		lifecycle.send({ type: 'watchOnline' });
 	};
 
 	const scheduleRetry = function scheduleRetry(
 		attempt: number,
 		delayMs: number
 	): void {
-		if (disposed) {
+		if (retriesOff()) {
 			return;
 		}
-		if (retryTimer !== null) {
-			clearTimeout(retryTimer);
-		}
-		pendingRetryAttempt = attempt;
 		retryWhenOnline();
-		retryTimer = setTimeout(() => {
-			retryTimer = null;
-			runPendingRetry();
-		}, delayMs);
+		retry.send({ attempt, delayMs, type: 'schedule' });
 	};
 
 	const init = function init(): Promise<InitResult> {
@@ -843,12 +924,11 @@ export const createInitLifecycle = function createInitLifecycle({
 		// An explicit init re-arms a disposed kernel. React StrictMode runs
 		// effect cleanup (which disposes) and then re-mounts with the same
 		// memoized kernel and calls init again; retries must work after that.
-		disposed = false;
+		lifecycle.send({ type: 'init' });
 		initGeneration += 1;
 		clearRetry();
 		return runInitAttempt(1);
 	};
-
 	/**
 	 * Apply an init response now, in place of the attempt that would have
 	 * fetched it, and fence any attempt already in flight. Before the
@@ -894,25 +974,13 @@ export const createInitLifecycle = function createInitLifecycle({
 	};
 
 	const dispose = function dispose(): void {
-		if (disposed) {
+		if (lifecycle.matches('disposed')) {
 			return;
 		}
-		disposed = true;
-		timerStopped = true;
 		runtime.bumpAccountSyncGeneration();
 		clearRetry();
-		clearDeadlineTimer();
-		watchVisibility(false, false);
-		if (
-			onlineInstalled &&
-			typeof window !== 'undefined' &&
-			typeof window.removeEventListener === 'function'
-		) {
-			window.removeEventListener('online', onOnline);
-		}
-		onlineInstalled = false;
+		lifecycle.send({ type: 'dispose' });
 	};
-
 	return {
 		adopt,
 		armDeadline,

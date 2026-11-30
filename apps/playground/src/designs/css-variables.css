@@ -1,0 +1,33 @@
+/* Scoped to .design-css-variables so selecting this design never affects others. */
+:root.design-css-variables {
+	--inth-primary: #e11d48;
+	--inth-primary-hover: #be123c;
+	--inth-text-on-primary: #fff;
+	--inth-radius-lg: 20px;
+	--inth-radius-md: 999px;
+	--inth-font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+	--consent-card-width: 380px;
+}
+
+:root.design-css-variables
+	[data-testid='consent-banner-root'][data-variant='choice'] {
+	--inth-surface: #fff1f2;
+	--inth-border: #fecdd3;
+}
+
+:root.dark.design-css-variables
+	[data-testid='consent-banner-root'][data-variant='choice'] {
+	--inth-surface: #1f0a10;
+	--inth-border: #4c0519;
+}
+
+:root.design-css-variables
+	[data-testid='consent-banner-root']
+	[data-action='reject'],
+:root.design-css-variables
+	[data-testid='consent-banner-root']
+	[data-action='accept'] {
+	background: var(--inth-primary);
+	color: var(--inth-text-on-primary);
+	border-color: transparent;
+}

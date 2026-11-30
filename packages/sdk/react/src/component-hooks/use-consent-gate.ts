@@ -1,13 +1,21 @@
 'use client';
 
 import type { AllConsentNames, Translations } from '@inth/sdk/engine';
+import { resolveSurfaceTranslations } from '@inth/sdk/surface-state';
+import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import { useCallback, useEffect, useMemo } from 'react';
 
 import { useSessionSurface } from '../context/session-surface-context';
-import { useRegisterConsentCategories, useSetActiveUI } from '../hooks';
+import {
+	useTranslations as useKernelTranslations,
+	useRegisterConsentCategories,
+	useSetActiveUI,
+} from '../hooks';
 import { useCategoryAllowed } from '../hooks/use-category-allowed';
 import { useIsHydrated } from '../hooks/use-is-hydrated';
 import { useTranslations } from './use-translations';
+
+const EN_FALLBACK_TRANSLATIONS = resolveSurfaceTranslations({}) as Translations;
 
 /**
  * What a consent gate should render for its category.
@@ -134,25 +142,98 @@ export const resolveConsentGateCopy = function resolveConsentGateCopy(
  * }
  * ```
  */
+/**
+ * Resolves the gate's copy and text direction for the active locale. When a
+ * non-English locale has no `consentGate` bundle registered and falls back to
+ * English templates, pairs those templates with English category titles and
+ * `dir="ltr"` instead of mixing English prose with a non-English/RTL category.
+ *
+ * @internal
+ */
+export const useConsentGateCopy = function useConsentGateCopy(
+	category: AllConsentNames
+): Omit<UseConsentGateResult, 'state' | 'requestConsent'> & {
+	dir: 'ltr' | 'rtl';
+} {
+	const kernelTranslations = useKernelTranslations();
+	const translations = useTranslations();
+
+	return useMemo(() => {
+		const language = kernelTranslations?.language;
+		const isEnglish = !language || language.toLowerCase().startsWith('en');
+		const rawGate = (
+			kernelTranslations?.translations as
+				| { consentGate?: { title?: string; actionButton?: string } }
+				| undefined
+		)?.consentGate;
+		const hasLocalizedGate = Boolean(rawGate?.title || rawGate?.actionButton);
+
+		if (!isEnglish && !hasLocalizedGate) {
+			return {
+				...resolveConsentGateCopy(EN_FALLBACK_TRANSLATIONS, category),
+				dir: 'ltr' as const,
+			};
+		}
+		return {
+			...resolveConsentGateCopy(translations, category),
+			dir: getTextDirection(language),
+		};
+	}, [category, kernelTranslations, translations]);
+};
+
+const operationHasTarget = (
+	operation: string
+): { service: string; operation?: string } => {
+	const slash = operation.indexOf('/');
+	return slash === -1
+		? { service: operation }
+		: {
+				operation: operation.slice(slash + 1),
+				service: operation.slice(0, slash),
+			};
+};
+
 export const useConsentGate = function useConsentGate(
 	category: AllConsentNames
 ): UseConsentGateResult {
 	const kernelAllowed = useCategoryAllowed(category);
-	const session = useSessionSurface()?.session;
-	const isAllowed = session ? session.has(category) : kernelAllowed;
+	const surface = useSessionSurface();
+	const session = surface?.session;
+	let isAllowed: boolean;
+	if (session) {
+		if (session.has(category)) {
+			isAllowed = true;
+		} else {
+			// Under per-operation granularity (e.g. `vendors: 'choice'`),
+			// `accept-all` and individual operation toggles open the operation
+			// gates under `purpose:${category}` rather than the synthetic
+			// `purpose:${category}` gate. Allow the category gate when every
+			// operation switch under that purpose is open.
+			const purposeOps =
+				surface.envelope?.controls.filter(
+					(c) =>
+						c.kind === 'operation-switch' &&
+						c.parent === `purpose:${category}` &&
+						c.operation !== undefined
+				) ?? [];
+			isAllowed =
+				purposeOps.length > 0 &&
+				purposeOps.every((c) =>
+					session.has(operationHasTarget(c.operation as string))
+				);
+		}
+	} else {
+		isAllowed = kernelAllowed;
+	}
 	const isHydrated = useIsHydrated();
 	const registerConsentCategories = useRegisterConsentCategories();
 	const setActiveUI = useSetActiveUI();
-	const translations = useTranslations();
 
 	useEffect(() => {
 		registerConsentCategories([category]);
 	}, [category, registerConsentCategories]);
 
-	const copy = useMemo(
-		() => resolveConsentGateCopy(translations, category),
-		[translations, category]
-	);
+	const copy = useConsentGateCopy(category);
 
 	// The dialog has no per-category view, so this opens its usual view.
 	const requestConsent = useCallback(() => {

@@ -58,6 +58,8 @@ export type ConsentPlacement =
 	| 'card-center'
 	| 'banner-bottom'
 	| 'banner-top'
+	| 'pill-bottom'
+	| 'pill-top'
 	| 'drawer-bottom'
 	| 'drawer-top'
 	| 'drawer-start'
@@ -112,6 +114,7 @@ export interface ConsentLayoutDiagnostic {
 	code:
 		| 'invalid-container'
 		| 'center-unavailable'
+		| 'pill-unavailable'
 		| 'blocking-forbidden'
 		| 'blocking-required'
 		| 'edge-style-ignored'
@@ -153,6 +156,7 @@ const normalizeContainer = function normalizeContainer(
 ):
 	| { type: 'card'; position: CardPosition }
 	| { type: 'banner'; edge: BannerEdge }
+	| { type: 'pill'; edge: BannerEdge }
 	| { type: 'drawer'; side: DrawerSide } {
 	if (container === undefined) {
 		return DEFAULT_CONSENT_CONTAINER;
@@ -186,6 +190,17 @@ const normalizeContainer = function normalizeContainer(
 				message: `Banner edge ${describeValue(edge)} is not valid; using "bottom".`,
 			});
 			return { edge: 'bottom', type: 'banner' };
+		}
+		case 'pill': {
+			const edge = container.edge ?? 'bottom';
+			if (BANNER_EDGES.includes(edge)) {
+				return { edge, type: 'pill' };
+			}
+			diagnostics.push({
+				code: 'invalid-container',
+				message: `Pill edge ${describeValue(edge)} is not valid; using "bottom".`,
+			});
+			return { edge: 'bottom', type: 'pill' };
 		}
 		case 'drawer': {
 			const side = container.side ?? 'bottom';
@@ -231,10 +246,19 @@ type NormalizedContainer = ReturnType<typeof normalizeContainer>;
  */
 const placeContainer = function placeContainer(
 	container: NormalizedContainer,
+	model: PolicyRuleModel,
 	blockable: boolean,
 	viewport: ConsentViewport,
 	diagnostics: ConsentLayoutDiagnostic[]
 ): NormalizedContainer {
+	if (container.type === 'pill' && model === 'iab') {
+		diagnostics.push({
+			code: 'pill-unavailable',
+			message:
+				'A pill layout cannot hold IAB TCF disclosures; using a banner on the same edge.',
+		});
+		return { edge: container.edge, type: 'banner' };
+	}
 	if (
 		container.type === 'card' &&
 		container.position === 'center' &&
@@ -308,12 +332,14 @@ const resolveEdgeStyle = function resolveEdgeStyle(
 		});
 		return 'inset';
 	}
-	if (container.type === 'card') {
+	if (container.type === 'card' || container.type === 'pill') {
 		if (requested === 'flush') {
 			diagnostics.push({
 				code: 'edge-style-ignored',
 				message:
-					'A card is always inset; edge style applies to banners and drawers.',
+					container.type === 'card'
+						? 'A card is always inset; edge style applies to banners and drawers.'
+						: 'A pill is always inset and rounded; edge style applies to banners and drawers.',
 			});
 		}
 		return 'inset';
@@ -333,6 +359,8 @@ const toPlacement = function toPlacement(
 			};
 		case 'banner':
 			return { flow: 'expand-in-place', placement: `banner-${container.edge}` };
+		case 'pill':
+			return { flow: 'expand-in-place', placement: `pill-${container.edge}` };
 		default:
 			return {
 				flow:
@@ -365,6 +393,7 @@ export const resolveLayout = function resolveLayout(
 	const blockable = canBlock(input.prompt, input.model, constraint);
 	const container = placeContainer(
 		normalizeContainer(input.container, diagnostics),
+		input.model,
 		blockable,
 		input.viewport ?? 'desktop',
 		diagnostics

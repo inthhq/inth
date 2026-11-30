@@ -168,12 +168,6 @@
 		width: 100%;
 		border-radius: 9999px;
 		background-color: var(--switch-thumb-background-color);
-		mask: radial-gradient(
-				circle farthest-side at 50% 50%,
-				#0000 1.95px,
-				#000 2.05px 100%
-			)
-			50% 50% / 100% 100% no-repeat;
 	}
 
 	:global(.inth-dark) .root:not(:global(.headless)) .thumb::before {

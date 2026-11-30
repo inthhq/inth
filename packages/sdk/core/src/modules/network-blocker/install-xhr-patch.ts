@@ -1,9 +1,10 @@
 /**
- * `XMLHttpRequest.prototype.{open, send}` patch installer.
+ * `XMLHttpRequest.prototype.{open, send, abort}` patch installer.
  *
  * `open` runs first and stashes the (method, url) pair on the XHR
  * instance via Symbol-keyed properties (so we don't collide with
- * userland keys). `send` reads them back and runs the gate.
+ * userland keys). `send` reads them back and runs the gate. `abort`
+ * drops a request that waits for consent, so it is never sent.
  *
  * Blocked XHR is signaled via `abort()` plus a synthetic
  * `ProgressEvent('error')` to match what consumers see when the
@@ -50,8 +51,12 @@ export const installXhrPatch = function installXhrPatch(
 	deps: XhrPatchDeps
 ): () => void {
 	const { failBlockedXhr, stashXhr, xhrRequest } = deps.tools;
+	const originalAbort = XMLHttpRequest.prototype.abort;
 	const originalOpen = XMLHttpRequest.prototype.open;
 	const originalSend = XMLHttpRequest.prototype.send;
+	// XHRs waiting for consent. Aborting one whose native `send()` has not
+	// run fires nothing, so `abort()` takes it out here and it is not sent.
+	const waiting = new WeakSet<XMLHttpRequest>();
 
 	const patchedOpen = function patchedOpen(
 		this: XMLHttpRequest,
@@ -90,9 +95,12 @@ export const installXhrPatch = function installXhrPatch(
 		}
 		const settled = request?.sync ? null : deps.whenSettled?.();
 		if (settled) {
+			waiting.add(this);
 			void (async () => {
 				await settled;
-				patchedSend.call(this, body);
+				if (waiting.delete(this)) {
+					patchedSend.call(this, body);
+				}
 			})();
 			return;
 		}
@@ -105,10 +113,19 @@ export const installXhrPatch = function installXhrPatch(
 		failBlockedXhr(this);
 	} as typeof XMLHttpRequest.prototype.send;
 
+	const patchedAbort = function patchedAbort(this: XMLHttpRequest) {
+		waiting.delete(this);
+		return originalAbort.call(this);
+	} as typeof XMLHttpRequest.prototype.abort;
+
+	XMLHttpRequest.prototype.abort = patchedAbort;
 	XMLHttpRequest.prototype.open = patchedOpen;
 	XMLHttpRequest.prototype.send = patchedSend;
 
 	return () => {
+		if (XMLHttpRequest.prototype.abort === patchedAbort) {
+			XMLHttpRequest.prototype.abort = originalAbort;
+		}
 		if (XMLHttpRequest.prototype.open === patchedOpen) {
 			XMLHttpRequest.prototype.open = originalOpen;
 		}

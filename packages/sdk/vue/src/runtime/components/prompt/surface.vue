@@ -238,7 +238,9 @@ let pendingExpandFocus = false;
 const panelReady = ref(false);
 
 const allInOne = computed(() => layout.value.flow === 'all-in-one');
-const bar = computed(() => layout.value.type === 'banner');
+const bar = computed(
+	() => layout.value.type === 'banner' || layout.value.type === 'pill'
+);
 const liveExpanded = computed(() => !allInOne.value && state.value.expanded);
 const heldExpanded = ref(liveExpanded.value);
 watch(

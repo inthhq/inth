@@ -1,5 +1,3 @@
-// A promise chain, not an async function.
-/* oxlint-disable promise/prefer-await-to-then */
 /**
  * `inth.session.js`, the policies session stock UI loaded on demand by
  * `inth.js` and `inth.hosted.js` so returning visitors who need no UI never
@@ -9,6 +7,7 @@
  * @internal
  */
 
+import { appendPartScript } from '../init/part-file';
 import { partSrc, retrySrc } from '../init/part-src';
 import { version as packageVersion } from '../version';
 import type { SessionUILoader } from './mount-client-session-ui';
@@ -40,7 +39,8 @@ let pending: Promise<SessionUIFile> | undefined;
 let failures = 0;
 
 /**
- * Load `inth.session.js` from `src`, once.
+ * Load `inth.session.js` from `src`, once. A load that neither finishes
+ * nor fails within `PART_LOAD_TIMEOUT_MS` fails.
  *
  * @internal
  */
@@ -53,32 +53,23 @@ export const loadSessionFile = function loadSessionFile(params: {
 	if (ready) {
 		return Promise.resolve(ready);
 	}
-	// oxlint-disable-next-line promise/avoid-new -- Settled by the script element.
-	pending ??= new Promise<SessionUIFile>((resolve, reject) => {
-		const element = document.createElement('script');
-		element.src = retrySrc(params.src, failures);
-		if (params.nonce) {
-			element.nonce = params.nonce;
+	const load = async (): Promise<SessionUIFile> => {
+		const element = await appendPartScript(
+			retrySrc(params.src, failures),
+			params.nonce
+		);
+		element?.remove();
+		pending = undefined;
+		const file = published(params.version);
+		if (file) {
+			return file;
 		}
-		const settle = () => {
-			element.remove();
-			pending = undefined;
-			const file = published(params.version);
-			if (file) {
-				resolve(file);
-				return;
-			}
-			failures += 1;
-			reject(
-				new Error(
-					`@inth/sdk: ${params.src} did not load, or is from another release.`
-				)
-			);
-		};
-		element.addEventListener('load', settle);
-		element.addEventListener('error', settle);
-		document.head.append(element);
-	});
+		failures += 1;
+		throw new Error(
+			`@inth/sdk: ${params.src} did not load, or is from another release.`
+		);
+	};
+	pending ??= load();
 	return pending;
 };
 

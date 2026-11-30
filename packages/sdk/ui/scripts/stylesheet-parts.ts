@@ -56,6 +56,7 @@ export const FIRST_PAINT_COMPONENTS = [
 	'consent-surface',
 	'consent-card',
 	'prompt',
+	'consent-pill',
 	'consent-drawer',
 ] as const;
 
@@ -80,6 +81,7 @@ export const SURFACE_SHEETS = {
 	'consent-gate': ['consent-gate'],
 	drawer: ['consent-drawer'],
 	parts: ['branding', 'consent-actions', 'legal-links'],
+	pill: ['consent-pill'],
 	surface: ['consent-surface'],
 	trigger: ['panel-trigger'],
 } as const satisfies Record<
@@ -114,7 +116,10 @@ export const LATER_SHEETS = {
 export const IAB_PREFIX = 'iab-';
 
 /** IAB banner rules, delivered with the first paint. */
-export const IAB_FIRST_PAINT_COMPONENTS = ['iab-prompt'] as const;
+export const IAB_FIRST_PAINT_COMPONENTS = [
+	'iab-prompt',
+	'iab-surface',
+] as const;
 
 /** IAB dialog rules, delivered when the dialog loads. */
 export const IAB_DIALOG_COMPONENTS = ['iab-panel'] as const;

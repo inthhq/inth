@@ -487,6 +487,7 @@ export const ContainerSchema = v.variant('type', [
 		type: v.literal('card'),
 	}),
 	strictObject({ edge: v.picklist(BANNER_EDGES), type: v.literal('banner') }),
+	strictObject({ edge: v.picklist(BANNER_EDGES), type: v.literal('pill') }),
 	strictObject({ side: v.picklist(DRAWER_SIDES), type: v.literal('drawer') }),
 ]);
 

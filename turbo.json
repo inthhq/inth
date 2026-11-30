@@ -272,10 +272,8 @@
         "@inth/sdk#dev",
         "@inth/sdk-core#dev",
         "@inth/sdk-iab#dev",
-        "@inth/nextjs#dev",
         "@inth/react#dev",
         "@inth/sdk-schema#dev",
-        "@inth/integrations#dev",
         "@inth/sdk-translations#dev",
         "@inth/sdk-ui#dev"
       ]

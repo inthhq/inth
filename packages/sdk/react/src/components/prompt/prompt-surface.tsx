@@ -39,7 +39,11 @@ import {
 import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
-import { resolveBrandingTag, tabbableElements } from '@inth/sdk/ui/utils';
+import {
+	getTextDirection,
+	resolveBrandingTag,
+	tabbableElements,
+} from '@inth/sdk/ui/utils';
 import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceAction } from '@inth/sdk/ui/utils/envelope-surface';
 import {
@@ -218,6 +222,7 @@ const ConsentTag = ({
 	className?: string;
 }) => {
 	const branding = useBranding();
+	const kernelTranslations = useKernelTranslations();
 	const { common } = useTranslations();
 	const { components } = useUIConfig();
 	const isHydrated = useIsHydrated();
@@ -235,12 +240,21 @@ const ConsentTag = ({
 		baseClassName: [surfaceStyles.tag, className],
 		noStyle,
 	});
+	const rawSecuredBy = (
+		kernelTranslations?.translations as
+			| { common?: { securedBy?: string } }
+			| undefined
+	)?.common?.securedBy;
+	const tagDir = rawSecuredBy
+		? getTextDirection(kernelTranslations?.language)
+		: 'ltr';
 	return (
 		<a
 			{...props}
 			href={tag.href}
 			target="_blank"
 			rel="noreferrer"
+			dir={tagDir}
 			data-branding={tag.brand}
 			data-testid="consent-banner-branding"
 		>
@@ -467,7 +481,7 @@ const SurfaceContent = ({
 	};
 
 	const allInOne = layout.flow === 'all-in-one';
-	const bar = layout.type === 'banner';
+	const bar = layout.type === 'banner' || layout.type === 'pill';
 	// The exit keeps the options as they were shown, open or folded
 	// (BNR-06). Recording a choice folds them in the surface session, and
 	// under contract 2 it does so a moment before the banner is answered,
@@ -906,6 +920,12 @@ const SurfaceContent = ({
 		: copy.expanded;
 	/** Opens the options and says so. */
 	const open = () => {
+		// Notice delivery can transition `firstLayer` to `'none'` (and kernel
+		// `activeUI` to `'none'`) while the notice banner stays on screen;
+		// restore `'banner'` so `session.expand()` opens the options in place.
+		if (liveBanner && kernel.getSnapshot().activeUI === 'none') {
+			kernel.set.activeUI('banner');
+		}
 		session.expand();
 		session.announce(expandedText);
 	};
@@ -971,9 +991,12 @@ const SurfaceContent = ({
 				arriving.finish();
 			}
 		}
+		if (liveBanner && kernel.getSnapshot().activeUI === 'none') {
+			kernel.set.activeUI('banner');
+		}
 		session.expand();
 		session.announce(expandedText);
-	}, [panelReady, mayOpen, session, expandedText]);
+	}, [panelReady, mayOpen, liveBanner, kernel, session, expandedText]);
 	const warm = () => {
 		void optionsModule.preload();
 		warmDialogChunk();

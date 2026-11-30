@@ -76,7 +76,9 @@ export const useConsentDialogTrigger = function useConsentDialogTrigger(
 			dialogOpen: activeUI === 'dialog' || confirmationOpen,
 			hasConsentPreferences: session ? session.settings !== null : hasConsentUI,
 			promptOwed: session
-				? session.banner !== null && promptRequirement.kind !== 'none'
+				? session.banner !== null &&
+					(promptRequirement.kind !== 'none' ||
+						session.banner.view.envelope.firstLayer === 'notice')
 				: promptRequirement.kind !== 'none',
 			showWhen,
 		}),

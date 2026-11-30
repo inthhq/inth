@@ -231,7 +231,7 @@
 		line-height: 1.5;
 		color: var(--iab-consent-banner-description-color);
 		margin: 0.5rem 0 0;
-		padding-left: 1.25rem;
+		padding-inline-start: calc(var(--inth-space-xs) * 5);
 		list-style-type: disc;
 	}
 

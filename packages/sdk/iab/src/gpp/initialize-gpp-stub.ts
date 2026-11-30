@@ -10,6 +10,9 @@
  * @packageDocumentation
  */
 
+import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
+import type { StateScope } from '@inth/sdk-core/runtime/fsm';
+
 import type {
 	GPPApi,
 	GPPCallback,
@@ -20,15 +23,6 @@ import type {
 import { GPP_VERSION } from './gpp-sections.model';
 
 const LOCATOR_NAME = '__gppLocator';
-
-let stubInitialized = false;
-/** The stub this module installed, distinct from a CMP that replaced it. */
-let ownedStub: GPPApi | null = null;
-let locatorFrame: HTMLIFrameElement | null = null;
-/** Whether this module added the frame message handler. */
-let answeringFrames = false;
-/** Adds the locator once `<body>` exists. */
-let waitingForBody: (() => void) | null = null;
 
 const stubPingData = function stubPingData(): GPPPingData {
 	return {
@@ -178,19 +172,16 @@ const hasLocatorFrame = (): boolean =>
 	typeof document !== 'undefined' &&
 	document.querySelector(`iframe[name="${LOCATOR_NAME}"]`) !== null;
 
-/** Adds the locator frame, waiting for `<body>` when the stub runs in `<head>`. */
-const addLocatorFrame = function addLocatorFrame(): void {
+/**
+ * Adds the locator frame, waiting for `<body>` when the stub runs in
+ * `<head>`. It goes when the stub does.
+ */
+const addLocatorFrame = function addLocatorFrame(scope: StateScope): void {
 	if (typeof document === 'undefined' || hasLocatorFrame()) {
 		return;
 	}
 	if (!document.body) {
-		waitingForBody = () => {
-			waitingForBody = null;
-			addLocatorFrame();
-		};
-		document.addEventListener('DOMContentLoaded', waitingForBody, {
-			once: true,
-		});
+		scope.listen(document, 'DOMContentLoaded', () => addLocatorFrame(scope));
 		return;
 	}
 	const frame = document.createElement('iframe');
@@ -199,13 +190,57 @@ const addLocatorFrame = function addLocatorFrame(): void {
 	frame.setAttribute('aria-hidden', 'true');
 	frame.tabIndex = -1;
 	document.body.appendChild(frame);
-	locatorFrame = frame;
+	scope.onExit(() => frame.remove());
 };
+
+/**
+ * Whether the stub is installed. Every handle that serves `__gpp` holds it,
+ * so it stays while one still does: `holders` counts them.
+ */
+const stubMachine = createFSM<
+	Record<string, never>,
+	{ type: 'install' } | { type: 'remove' },
+	Record<'installed' | 'off', unknown>
+>({
+	context: {},
+	initial: 'off',
+	states: {
+		installed: { on: { remove: { target: 'off' } } },
+		off: { on: { install: { target: 'installed' } } },
+	},
+});
+
+let holders = 0;
+
+const stub = runFSM(stubMachine, {
+	installed: (_snapshot, scope) => {
+		const framesAnswered = Boolean(window.__gpp) || hasLocatorFrame();
+		if (!window.__gpp) {
+			const owned = createGPPStub();
+			window.__gpp = owned;
+			// Removed only while it is still this module's stub.
+			scope.onExit(() => {
+				if (window.__gpp === owned) {
+					delete window.__gpp;
+				}
+			});
+		}
+		if (framesAnswered) {
+			return;
+		}
+		window.addEventListener('message', handlePostMessage);
+		scope.onExit(() =>
+			window.removeEventListener('message', handlePostMessage)
+		);
+		addLocatorFrame(scope);
+	},
+});
 
 /**
  * Installs the GPP stub, the `__gppLocator` frame and the frame message
  * handler. Call it as early as possible so vendors that load before the
- * CMP can queue calls. Does nothing on the server or when it already ran.
+ * CMP can queue calls. Does nothing on the server. Each call holds the
+ * stub until a matching {@link destroyGPPStub}.
  *
  * When another script already installed `__gpp` or a `__gppLocator` frame,
  * that script answers frames: a spec stub forwards their calls to whatever
@@ -220,44 +255,23 @@ const addLocatorFrame = function addLocatorFrame(): void {
  * ```
  */
 export const initializeGPPStub = function initializeGPPStub(): void {
-	if (typeof window === 'undefined' || stubInitialized) {
-		return;
-	}
-	stubInitialized = true;
-	const framesAnswered = Boolean(window.__gpp) || hasLocatorFrame();
-	if (!window.__gpp) {
-		ownedStub = createGPPStub();
-		window.__gpp = ownedStub;
-	}
-	if (framesAnswered) {
-		return;
-	}
-	addLocatorFrame();
-	window.addEventListener('message', handlePostMessage);
-	answeringFrames = true;
-};
-
-/**
- * Removes what {@link initializeGPPStub} installed. `__gpp` is removed only
- * while it is still this module's stub.
- */
-export const destroyGPPStub = function destroyGPPStub(): void {
 	if (typeof window === 'undefined') {
 		return;
 	}
-	if (answeringFrames) {
-		window.removeEventListener('message', handlePostMessage);
-		answeringFrames = false;
+	holders += 1;
+	stub.send({ type: 'install' });
+};
+
+/**
+ * Lets go of one hold {@link initializeGPPStub} took. The last one removes
+ * what it installed; `__gpp` only while it is still this module's stub.
+ */
+export const destroyGPPStub = function destroyGPPStub(): void {
+	if (typeof window === 'undefined' || holders === 0) {
+		return;
 	}
-	if (waitingForBody) {
-		document.removeEventListener('DOMContentLoaded', waitingForBody);
-		waitingForBody = null;
+	holders -= 1;
+	if (holders === 0) {
+		stub.send({ type: 'remove' });
 	}
-	locatorFrame?.remove();
-	locatorFrame = null;
-	if (ownedStub && window.__gpp === ownedStub) {
-		delete window.__gpp;
-	}
-	ownedStub = null;
-	stubInitialized = false;
 };

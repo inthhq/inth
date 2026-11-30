@@ -22,11 +22,13 @@ import type {
 	IABConsentDialogCompoundComponent,
 	IABConsentDialogProps,
 } from './components/iab-panel';
+import { useHasIABBannerHost } from './components/iab-prompt/iab-banner-host';
 import type { ConsentDialogTriggerProps } from './components/panel-trigger';
 import { useActiveUI, useModel } from './hooks';
 import { useIsHydrated } from './hooks/use-is-hydrated';
 import { useIAB } from './iab-provider';
 import { useIdleDialogWarming } from './use-idle-dialog-warming';
+import { useKernel } from './use-kernel';
 import { createDeferredModule } from './utils/create-deferred-module';
 import { registerDialogChunkWarmer } from './warm-dialog-chunk';
 
@@ -83,6 +85,8 @@ const resolveTriggerProps = (
 };
 
 const LazyIABConsentDialog = (props: IABConsentDialogProps) => {
+	const kernel = useKernel();
+	const hasFoldingBannerHost = useHasIABBannerHost(kernel);
 	const activeUI = useActiveUI();
 	const model = useModel();
 	const iab = useIAB();
@@ -90,8 +94,14 @@ const LazyIABConsentDialog = (props: IABConsentDialogProps) => {
 	const models = props.models ?? DEFAULT_MODELS;
 	// The dialog opens only under a listed model, and renders nothing while
 	// IAB is disabled, such as when the backend returned no vendor list.
+	// When a folding `IABConsentBanner` is mounted on the same kernel, it owns
+	// reopened settings (`activeUI === 'dialog'`) unless `open={true}` is forced.
+	const yieldedToBanner = hasFoldingBannerHost && props.open !== true;
 	const canOpen =
-		model !== null && models.includes(model) && Boolean(iab?.config.enabled);
+		!yieldedToBanner &&
+		model !== null &&
+		models.includes(model) &&
+		Boolean(iab?.config.enabled);
 
 	useEffect(() => {
 		if (!canOpen) {

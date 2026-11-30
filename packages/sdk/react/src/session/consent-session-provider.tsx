@@ -383,8 +383,8 @@ export const ConsentSessionProvider = ({
 	children,
 }: ConsentSessionProviderProps) => {
 	const kernel = useKernel();
-	useSessionSurface();
-	if (!session) {
+	const outer = useSessionSurface();
+	if (!session || (outer && outer.session === session && !shared)) {
 		return children;
 	}
 	return (

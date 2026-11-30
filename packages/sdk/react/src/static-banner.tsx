@@ -16,6 +16,7 @@ import {
 	DrawerSurface,
 } from './components/prompt/drawer-surface';
 import { ConsentBanner } from './components/prompt/index';
+import { PILL_SHEETS, PillSurface } from './components/prompt/pill-surface';
 import { PromptContainersContext } from './components/prompt/prompt';
 import type { PromptContainers } from './components/prompt/prompt';
 import { BANNER_SHEETS, BannerSurface } from './components/prompt/strip';
@@ -45,6 +46,7 @@ const unique = function unique(
 export const STATIC_BANNER_SHEETS: readonly StaticSheet[] = unique([
 	...CARD_SHEETS,
 	...BANNER_SHEETS,
+	...PILL_SHEETS,
 	...DRAWER_SHEETS,
 ]);
 
@@ -52,6 +54,7 @@ const CONTAINER_SHEETS: Record<string, readonly StaticSheet[]> = {
 	banner: unique(BANNER_SHEETS),
 	card: unique(CARD_SHEETS),
 	drawer: unique(DRAWER_SHEETS),
+	pill: unique(PILL_SHEETS),
 };
 
 /**
@@ -71,6 +74,7 @@ const EAGER_CONTAINERS: PromptContainers = {
 	banner: BannerSurface,
 	card: CardSurface,
 	drawer: DrawerSurface,
+	pill: PillSurface,
 };
 
 /**

@@ -156,6 +156,10 @@ export const v3ContainerSchema = v.variant('type', [
 		type: v.literal('banner'),
 	}),
 	v.object({
+		edge: v.picklist(CONSENT_BANNER_EDGES),
+		type: v.literal('pill'),
+	}),
+	v.object({
 		side: v.picklist(CONSENT_DRAWER_SIDES),
 		type: v.literal('drawer'),
 	}),

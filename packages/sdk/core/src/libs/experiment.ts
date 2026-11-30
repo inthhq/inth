@@ -495,9 +495,10 @@ export const startExperiment = function startExperiment(
 				`inth experiment "${experiment.id}": the experiment module failed to load, so no experiment runs.`,
 				failure
 			);
-			if (!stopped) {
-				kernel.set.experiment(null);
-			}
+			// Even after stop: no controller can gate the held prompt now. A
+			// controller that loads after stop is left alone instead; the next
+			// start attaches one, and it keeps the arm this start picked.
+			kernel.set.experiment(null);
 		}
 	};
 	void attach();

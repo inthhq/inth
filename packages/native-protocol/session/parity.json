@@ -52569,6 +52569,31 @@
 					"http": [
 						{
 							"request": {
+								"property": "app.example",
+								"subjectId": "sub_parity_offline_init"
+							},
+							"response": {
+								"adapters": {
+									"device": [],
+									"known-person": []
+								},
+								"grants": [],
+								"notices": [],
+								"objections": [],
+								"pendingLifts": [],
+								"refusals": [],
+								"revision": "root",
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								},
+								"rights": [],
+								"signals": []
+							},
+							"route": "state"
+						},
+						{
+							"request": {
 								"age": "unknown",
 								"lang": "en"
 							},

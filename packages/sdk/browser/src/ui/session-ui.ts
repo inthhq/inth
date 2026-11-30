@@ -20,6 +20,7 @@ import type {
 	LegalLinks,
 	ResolvedConsentLayout,
 } from '@inth/sdk-core';
+import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 import {
 	afterMotion,
 	attachBackdropGuard,
@@ -268,6 +269,130 @@ const COMMIT_ANNOUNCEMENT: Partial<
 	save: 'announce.saved',
 };
 
+/**
+ * A part that failed to load is asked for again on a render only after this
+ * long, doubling up to {@link PART_RETRY_MAX_MS}, so a broken chunk is not
+ * requested on every render. The same first wait the UI file's retries use
+ * (`UI_LOAD_RETRY_MS`). An explicit open or `showBanner()` asks at once.
+ */
+const PART_RETRY_MS = 1000;
+/** The longest wait between two loads of a failed part, as init retries cap theirs. */
+const PART_RETRY_MAX_MS = 30_000;
+
+/**
+ * Where the banner is.
+ *
+ * - `hidden`: not drawn.
+ * - `shown`: drawn. A choice in flight (`hold`) freezes what it shows.
+ * - `leaving`: the exit plays (`stopLeaving`), then `hidden`. Coming back
+ *   ends the state and so cancels the exit; the next exit plays in full.
+ */
+const bannerMachine = createFSM<
+	Record<string, never>,
+	{ type: 'show' } | { type: 'leave' } | { type: 'hide' },
+	Record<'hidden' | 'leaving' | 'shown', unknown>
+>({
+	initial: 'hidden',
+	states: {
+		hidden: { on: { show: { target: 'shown' } } },
+		leaving: { on: { hide: { target: 'hidden' }, show: { target: 'shown' } } },
+		shown: { on: { hide: { target: 'hidden' }, leave: { target: 'leaving' } } },
+	},
+});
+
+/** Leaving a state with a sheet: no sheet. */
+const NO_SHEET = { sheet: null };
+
+/**
+ * The Privacy Choices dialog.
+ *
+ * - `closed`: not open; the banner may show.
+ * - `loading`: open, its part still loading. The banner stays away. A
+ *   failed load goes back to `closed`, so the banner returns and the next
+ *   open loads again.
+ * - `open`: drawn, no phone sheet.
+ * - `sheet`: drawn, with the phone sheet for `sheet.category` on top.
+ * - `sheetClosing`: the sheet animates out for {@link SHEET_EXIT_MS}.
+ *
+ * `sheetOpener` names the row that opened the last sheet, which takes
+ * focus back when it closes.
+ */
+const dialogMachine = createFSM<
+	{ sheet: SessionDialogSheet | null; sheetOpener: string | null },
+	| { type: 'open'; loaded: boolean }
+	| { type: 'loaded' }
+	| { type: 'loadFailed' }
+	| { type: 'close' }
+	| { type: 'openSheet'; category: string; opener: string }
+	| { type: 'closeSheet'; animate: boolean }
+	| { type: 'dropSheet' }
+	| { type: 'sheetGone' },
+	Record<'closed' | 'loading' | 'open' | 'sheet' | 'sheetClosing', unknown>
+>({
+	context: { sheet: null, sheetOpener: null },
+	initial: 'closed',
+	states: {
+		closed: {
+			on: {
+				open: ({ event }) => ({ target: event.loaded ? 'open' : 'loading' }),
+			},
+		},
+		loading: {
+			on: {
+				close: { target: 'closed' },
+				loadFailed: { target: 'closed' },
+				loaded: { target: 'open' },
+			},
+		},
+		open: {
+			on: {
+				close: { target: 'closed' },
+				openSheet: ({ event }) => ({
+					context: {
+						sheet: { category: event.category, closing: false },
+						sheetOpener: event.opener,
+					},
+					target: 'sheet',
+				}),
+			},
+		},
+		sheet: {
+			on: {
+				close: { context: NO_SHEET, target: 'closed' },
+				closeSheet: ({ context, event }) =>
+					event.animate && context.sheet
+						? {
+								context: { sheet: { ...context.sheet, closing: true } },
+								target: 'sheetClosing',
+							}
+						: { context: NO_SHEET, target: 'open' },
+				dropSheet: { context: NO_SHEET, target: 'open' },
+				openSheet: ({ event }) => ({
+					context: {
+						sheet: { category: event.category, closing: false },
+						sheetOpener: event.opener,
+					},
+					target: 'sheet',
+				}),
+			},
+		},
+		sheetClosing: {
+			on: {
+				close: { context: NO_SHEET, target: 'closed' },
+				dropSheet: { context: NO_SHEET, target: 'open' },
+				openSheet: ({ event }) => ({
+					context: {
+						sheet: { category: event.category, closing: false },
+						sheetOpener: event.opener,
+					},
+					target: 'sheet',
+				}),
+				sheetGone: { context: NO_SHEET, target: 'open' },
+			},
+		},
+	},
+});
+
 /** Exits are 160ms; the controllers add their own slack. */
 const EXIT_MS = 160;
 /** A closing sheet animates out this long, inert (NEST-03). */
@@ -463,19 +588,30 @@ export const mountSessionUI = function mountSessionUI(
 	let dialogModule: SessionDialogModule | null = null;
 	let destroyed = false;
 	const repaint = { render: (): void => undefined };
+	/** When a render may ask again for a part whose load failed. */
+	const retryAt = new Map<string, { at: number; wait: number }>();
+	/** An explicit open or `showBanner()`: ask again for failed parts now. */
+	const retryPartsNow = (): void => {
+		for (const backoff of retryAt.values()) {
+			backoff.at = 0;
+		}
+	};
 	const load = function load<Part extends LoadedPart>(
 		key: string,
 		start: () => Promise<Part>,
 		keep: (part: Part) => void,
-		what: string
+		what: string,
+		failed?: () => void
 	): void {
-		if (loading.has(key)) {
+		const backoff = retryAt.get(key);
+		if (loading.has(key) || (backoff && Date.now() < backoff.at)) {
 			return;
 		}
 		loading.add(key);
 		start().then(
 			(part) => {
 				loading.delete(key);
+				retryAt.delete(key);
 				if (destroyed) {
 					return;
 				}
@@ -484,9 +620,16 @@ export const mountSessionUI = function mountSessionUI(
 				repaint.render();
 			},
 			(error: unknown) => {
-				// The next render tries again.
+				// A render after the wait tries again.
 				loading.delete(key);
+				const wait = backoff
+					? Math.min(backoff.wait * 2, PART_RETRY_MAX_MS)
+					: PART_RETRY_MS;
+				retryAt.set(key, { at: Date.now() + wait, wait });
 				reportLoadError(what)(error);
+				if (!destroyed) {
+					failed?.();
+				}
 			}
 		);
 	};
@@ -523,8 +666,15 @@ export const mountSessionUI = function mountSessionUI(
 			() => importDialog(options.nonce),
 			(part) => {
 				dialogModule = part;
+				// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
+				dialogPhase.send({ type: 'loaded' });
 			},
-			'preference centre'
+			'preference centre',
+			() => {
+				// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
+				dialogPhase.send({ type: 'loadFailed' });
+				repaint.render();
+			}
 		);
 	};
 	// Contract 1's parts, one per place, for the mount's lifetime.
@@ -536,7 +686,6 @@ export const mountSessionUI = function mountSessionUI(
 	let panelWanted = false;
 	/** Customize was pressed: the choices open once they are in, folded. */
 	let pendingOpen: ReturnType<typeof setTimeout> | null = null;
-	let bannerPhase: 'hidden' | 'shown' | 'leaving' = 'hidden';
 	/** The banner the last render showed, which its exit keeps. */
 	let lastShown: ShownBanner | null = null;
 	let hold: Hold | null = null;
@@ -547,15 +696,11 @@ export const mountSessionUI = function mountSessionUI(
 	let bannerStatus = '';
 	/** Alternates so the same words are read again. */
 	let echo = false;
-	let dialogOpen = false;
 	let opener: Element | null = null;
 	/** The opener by test id or control: a banner that held it re-renders meanwhile. */
 	let openerKey: string | null = null;
 	let pendingChoicesFocus = false;
 	let pendingCustomizeFocus = false;
-	let sheet: SessionDialogSheet | null = null;
-	let sheetOpener: string | null = null;
-	let sheetTimer: ReturnType<typeof setTimeout> | undefined;
 	let cue = 0;
 	let cueCount = 0;
 	let lastCue = 0;
@@ -563,13 +708,35 @@ export const mountSessionUI = function mountSessionUI(
 	/** Bumped as a surface closes, so a reveal scheduled before is dropped. */
 	let surfaceToken = 0;
 	const phoneLayout = watchPhoneLayout(() => repaint.render());
+	const bannerPhase = runFSM(bannerMachine, {
+		leaving: (_snapshot, scope) => {
+			scope.onExit(() => {
+				stopLeaving?.();
+				stopLeaving = undefined;
+			});
+		},
+	});
+	const dialogPhase = runFSM(dialogMachine, {
+		loading: () => loadDialog(),
+		sheetClosing: (_snapshot, scope) => {
+			scope.setTimeout(() => {
+				dialogPhase.send({ type: 'sheetGone' });
+				repaint.render();
+			}, SHEET_EXIT_MS);
+		},
+	});
+	/** The dialog is open, or loading to open; the banner stays away. */
+	const dialogOpen = (): boolean => !dialogPhase.matches('closed');
+	/** The phone sheet the dialog shows, if any. */
+	const sheetNow = (): SessionDialogSheet | null =>
+		dialogPhase.getSnapshot().context.sheet;
 
 	const bannerAllowed = () => showBanner && options.suppressBanner?.() !== true;
 	const bannerShown = (state: SurfaceState) =>
 		bannerAllowed() &&
 		state.banner !== null &&
 		state.layout !== null &&
-		!dialogOpen;
+		!dialogOpen();
 
 	const cancelPendingOpen = () => {
 		if (pendingOpen !== null) {
@@ -581,11 +748,10 @@ export const mountSessionUI = function mountSessionUI(
 	/** The dialog's host: the settings link, the rights and `openSettings`. */
 	const dialogHost: SurfaceHost = {
 		closeSettings() {
-			if (!dialogOpen) {
+			if (!dialogOpen()) {
 				return;
 			}
-			dialogOpen = false;
-			sheet = null;
+			dialogPhase.send({ type: 'close' });
 			surfaceToken += 1;
 			repaint.render();
 		},
@@ -602,7 +768,7 @@ export const mountSessionUI = function mountSessionUI(
 				}
 				return;
 			}
-			if (dialogOpen) {
+			if (dialogOpen()) {
 				return;
 			}
 			opener = deepActiveElement(document);
@@ -610,10 +776,10 @@ export const mountSessionUI = function mountSessionUI(
 			// Opening the dialog sends the banner away (PERM-05).
 			expanded = false;
 			cancelPendingOpen();
-			dialogOpen = true;
+			retryPartsNow();
+			dialogPhase.send({ loaded: dialogModule !== null, type: 'open' });
 			options.onSettingsOpen?.();
 			controller.settingsOpened();
-			loadDialog();
 			repaint.render();
 		},
 	};
@@ -632,7 +798,7 @@ export const mountSessionUI = function mountSessionUI(
 	/** The banner's host: Customize opens its choices in place (BNR-14). */
 	const bannerHost: SurfaceHost = {
 		closeSettings() {
-			if (dialogOpen) {
+			if (dialogOpen()) {
 				dialogHost.closeSettings();
 				return;
 			}
@@ -667,6 +833,7 @@ export const mountSessionUI = function mountSessionUI(
 				return;
 			}
 			controller.settingsOpened();
+			retryPartsNow();
 			loadChoices();
 			panelWanted = true;
 			// A collapsed Banner has no folded options to open from: it
@@ -675,7 +842,7 @@ export const mountSessionUI = function mountSessionUI(
 			// opens anyway, so the press is answered.
 			// oxlint-disable-next-line no-use-before-define -- Defined below.
 			const layout = layoutOf(state);
-			if (layout?.type === 'banner') {
+			if (layout?.type === 'banner' || layout?.type === 'pill') {
 				openChoices();
 				return;
 			}
@@ -700,9 +867,9 @@ export const mountSessionUI = function mountSessionUI(
 		if (!text) {
 			return;
 		}
-		if (dialogOpen) {
+		if (dialogOpen()) {
 			// oxlint-disable-next-line no-use-before-define -- Defined below.
-			const status = sheet ? dialogRefs.sheetStatus : dialogRefs.status;
+			const status = sheetNow() ? dialogRefs.sheetStatus : dialogRefs.status;
 			const region = status.current
 				? dialogRegions.get(status.current)
 				: undefined;
@@ -729,33 +896,14 @@ export const mountSessionUI = function mountSessionUI(
 	};
 
 	const openSheet = (category: string, openerName: string) => {
-		if (sheetTimer !== undefined) {
-			clearTimeout(sheetTimer);
-			sheetTimer = undefined;
-		}
-		sheet = { category, closing: false };
-		sheetOpener = openerName;
+		dialogPhase.send({ category, opener: openerName, type: 'openSheet' });
 		repaint.render();
 	};
 	const closeSheet = () => {
-		if (!sheet || sheet.closing) {
-			return;
-		}
-		if (prefersReducedMotionNow() || !phoneLayout.matches()) {
-			sheet = null;
-			repaint.render();
-			return;
-		}
-		const exiting = { ...sheet, closing: true };
-		sheet = exiting;
-		sheetTimer = setTimeout(() => {
-			sheetTimer = undefined;
-			// Clears only the exit it was set for, never a sheet shown since.
-			if (sheet === exiting) {
-				sheet = null;
-				repaint.render();
-			}
-		}, SHEET_EXIT_MS);
+		dialogPhase.send({
+			animate: !prefersReducedMotionNow() && phoneLayout.matches(),
+			type: 'closeSheet',
+		});
 		repaint.render();
 	};
 
@@ -970,30 +1118,31 @@ export const mountSessionUI = function mountSessionUI(
 		if (
 			hold &&
 			(!allowed ||
-				dialogOpen ||
+				dialogOpen() ||
 				(live !== null && live.policy !== hold.shown.banner.policy))
 		) {
 			// The dialog took over, or another policy's banner replaced the
 			// one the choice was made on: that is another prompt.
 			releaseHold(false);
 		}
-		if (!allowed || dialogOpen) {
-			bannerPhase = 'hidden';
+		if (!allowed || dialogOpen()) {
+			bannerPhase.send({ type: 'hide' });
 		} else if (live && state.layout && !hold) {
-			bannerPhase = 'shown';
+			bannerPhase.send({ type: 'show' });
 			lastShown = {
 				banner: live,
 				expanded: expanded && layoutOf(state)?.flow !== 'all-in-one',
 				state,
 			};
-		} else if (!live && bannerPhase === 'shown') {
+		} else if (!live && bannerPhase.matches('shown')) {
 			// Any end but the dialog plays the exit (PERM-05).
-			bannerPhase = prefersReducedMotionNow() ? 'hidden' : 'leaving';
+			bannerPhase.send({ type: prefersReducedMotionNow() ? 'hide' : 'leave' });
 		}
-		const shown = bannerPhase === 'hidden' ? null : (hold?.shown ?? lastShown);
+		const hidden = bannerPhase.matches('hidden');
+		const shown = hidden ? null : (hold?.shown ?? lastShown);
 		const layout = shown ? layoutOf(shown.state) : null;
 		if (!(shown && layout)) {
-			lastShown = bannerPhase === 'hidden' ? null : lastShown;
+			lastShown = hidden ? null : lastShown;
 			return false;
 		}
 		const styles = containers.get(layout.type);
@@ -1008,7 +1157,7 @@ export const mountSessionUI = function mountSessionUI(
 		if (panelWanted) {
 			loadChoices();
 		}
-		const leaving = bannerPhase === 'leaving';
+		const leaving = bannerPhase.matches('leaving');
 		const mounted = bannerEl?.isConnected === true;
 		bannerEl = patch(
 			bannerEl,
@@ -1043,18 +1192,15 @@ export const mountSessionUI = function mountSessionUI(
 	};
 
 	const renderDialog = function renderDialog(state: SurfaceState): boolean {
-		if (!(ownSettings && dialogOpen && state.envelope)) {
-			return false;
-		}
-		if (!dialogModule) {
-			loadDialog();
+		// While `loading`, the part loads; the dialog draws once it is in.
+		if (!(ownSettings && dialogOpen() && state.envelope && dialogModule)) {
 			return false;
 		}
 		const phone = phoneLayout.matches();
-		if (!phone && sheet) {
+		if (!phone && sheetNow()) {
 			// Desktop never nests, and a viewport change drops an open sheet
 			// (NEST-01, NEST-06).
-			sheet = null;
+			dialogPhase.send({ type: 'dropSheet' });
 		}
 		dialogEl = patch(
 			dialogEl,
@@ -1072,7 +1218,7 @@ export const mountSessionUI = function mountSessionUI(
 				phone,
 				refs: dialogRefs,
 				rerender: () => repaint.render(),
-				sheet,
+				sheet: sheetNow(),
 				views,
 			}),
 			ui.themeRoot
@@ -1178,7 +1324,7 @@ export const mountSessionUI = function mountSessionUI(
 			bannerStatus = '';
 			cancelPendingOpen();
 		}
-		if (focusWasInside && !dialogOpen && committed !== null) {
+		if (focusWasInside && !dialogOpen() && committed !== null) {
 			for (const selector of AFTER_CHOICE_TARGETS) {
 				if (focusFirstIn(selector, ui.themeRoot)) {
 					break;
@@ -1197,14 +1343,14 @@ export const mountSessionUI = function mountSessionUI(
 		const isCurrent = () => surfaceToken === token;
 		const layout = lastShown ? layoutOf(lastShown.state) : null;
 		// The exit plays, then the banner leaves.
-		if (banner && bannerPhase === 'leaving' && !stopLeaving && bannerEl) {
+		if (banner && bannerPhase.matches('leaving') && !stopLeaving && bannerEl) {
 			const leaving = bannerEl;
 			stopLeaving = afterMotion(
 				leaving.querySelector('*') ?? leaving,
 				() => {
 					stopLeaving = undefined;
-					if (bannerPhase === 'leaving' && bannerEl === leaving) {
-						bannerPhase = 'hidden';
+					if (bannerPhase.matches('leaving') && bannerEl === leaving) {
+						bannerPhase.send({ type: 'hide' });
 						lastShown = null;
 						releaseHold(false);
 						repaint.render();
@@ -1216,7 +1362,7 @@ export const mountSessionUI = function mountSessionUI(
 		// Blocking (BNR-13): the page is inert and focus stays in the banner
 		// and the required links.
 		const blocking =
-			banner && bannerPhase === 'shown' && layout?.blocking === true;
+			banner && bannerPhase.matches('shown') && layout?.blocking === true;
 		if (blocking && !releaseBannerBlock && bannerEl) {
 			const release = attachPageBlock(bannerScope);
 			const untrap = attachTopLayerTrap(bannerScope, {
@@ -1287,6 +1433,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		// A sheet is the top layer while it shows: it holds focus, and
 		// closing it returns focus to the row that opened it (NEST-04).
+		const sheet = sheetNow();
 		const sheetElement =
 			dialog && sheet && !sheet.closing ? dialogRefs.sheet.current : null;
 		if (sheetElement !== trappedSheet) {
@@ -1294,7 +1441,7 @@ export const mountSessionUI = function mountSessionUI(
 			releaseSheet = undefined;
 			trappedSheet = sheetElement;
 			if (sheetElement) {
-				const openerName = sheetOpener ?? '';
+				const openerName = dialogPhase.getSnapshot().context.sheetOpener ?? '';
 				releaseSheet = attachTopLayerTrap(sheetElement, {
 					initialFocus: dialogRefs.sheetTitle.current,
 					returnFocus: () =>
@@ -1309,8 +1456,7 @@ export const mountSessionUI = function mountSessionUI(
 		if (dialog && dialogEl && !releaseGuard) {
 			releaseGuard = attachBackdropGuard(dialogEl, {
 				isBackdrop: (target) =>
-					sheet !== null &&
-					!sheet.closing &&
+					sheetNow()?.closing === false &&
 					!(dialogRefs.sheet.current?.contains(target) ?? false),
 				onBackdrop: () => closeSheet(),
 			});
@@ -1384,7 +1530,7 @@ export const mountSessionUI = function mountSessionUI(
 	const activeUIOf = (state: SurfaceState): 'none' | 'banner' | 'dialog' => {
 		if (
 			ownSettings &&
-			dialogOpen &&
+			dialogOpen() &&
 			state.envelope !== null &&
 			dialogEl?.isConnected === true
 		) {
@@ -1392,8 +1538,8 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		if (
 			showBanner &&
-			!dialogOpen &&
-			(bannerPhase === 'shown' || bannerPhase === 'leaving') &&
+			!dialogOpen() &&
+			bannerPhase.matches('shown', 'leaving') &&
 			bannerEl?.isConnected === true
 		) {
 			return 'banner';
@@ -1434,7 +1580,7 @@ export const mountSessionUI = function mountSessionUI(
 				// The choice closed the banner: say how, unless the dialog took over.
 				const slot = committed;
 				committed = null;
-				if (slot && !dialogOpen) {
+				if (slot && !dialogOpen()) {
 					pageRegion.announce(state.slots[slot]);
 				}
 			}
@@ -1468,9 +1614,9 @@ export const mountSessionUI = function mountSessionUI(
 			return;
 		}
 		const state = now();
-		if (dialogOpen) {
+		if (dialogOpen()) {
 			event.preventDefault();
-			if (sheet && !sheet.closing) {
+			if (sheetNow()?.closing === false) {
 				closeSheet();
 			} else if (state.confirm) {
 				controller.cancelLift();
@@ -1479,7 +1625,7 @@ export const mountSessionUI = function mountSessionUI(
 			}
 			return;
 		}
-		if (bannerPhase !== 'shown') {
+		if (!bannerPhase.matches('shown')) {
 			return;
 		}
 		const shell = bannerRefs.shell.current;
@@ -1505,9 +1651,10 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		batching = true;
 		try {
-			dialogOpen = false;
-			sheet = null;
-			bannerPhase = 'hidden';
+			// Both close at once, without the banner's exit (the handle's
+			// contract): the page asked for no surface now.
+			dialogPhase.send({ type: 'close' });
+			bannerPhase.send({ type: 'hide' });
 			lastShown = null;
 			controller.hideBanner();
 			releaseHold(false);
@@ -1525,11 +1672,11 @@ export const mountSessionUI = function mountSessionUI(
 			batching = true;
 			let opened = false;
 			try {
+				retryPartsNow();
 				opened = controller.showBanner();
 				if (opened) {
-					dialogOpen = false;
-					sheet = null;
-					bannerPhase = 'shown';
+					dialogPhase.send({ type: 'close' });
+					bannerPhase.send({ type: 'show' });
 				}
 			} finally {
 				batching = false;
@@ -1564,7 +1711,8 @@ export const mountSessionUI = function mountSessionUI(
 				hold = null;
 			}
 			clearTimeout(cueTimer);
-			clearTimeout(sheetTimer);
+			dialogPhase.send({ type: 'close' });
+			bannerPhase.send({ type: 'hide' });
 			stopLeaving?.();
 			releaseBannerBlock?.();
 			releaseBannerBlock = undefined;

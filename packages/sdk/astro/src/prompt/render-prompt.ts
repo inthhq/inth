@@ -330,7 +330,7 @@ export const renderPrompt = function renderPrompt(
 	const presentation = classNames[model.presentation];
 	const expandClasses = classNames.expand;
 	const allInOne = layout.flow === 'all-in-one';
-	const bar = layout.type === 'banner';
+	const bar = layout.type === 'banner' || layout.type === 'pill';
 	const expanded = !allInOne && state.expanded;
 	const barCollapsed = bar && !expanded;
 	const optionsOpen = allInOne || expanded;

@@ -24,66 +24,21 @@ import {
 	saveWouldLiftOptOut,
 } from '../consent-record/opt-out-rules.model';
 import type { AllConsentNames } from '../consent/consent-types';
-import { readFocusedElement } from './opt-out';
+import { createConfirmationStore, readFocusedElement } from './opt-out';
+import type { ConfirmationAction } from './opt-out';
 import { onSurfaceNavigation } from './rules';
 import { saveConsentSurface } from './save-consent-surface';
 
 /** Deferred opt-in or lifting save executed when the visitor confirms. */
-export type OptInPendingAction = () => Promise<unknown> | unknown;
+export type OptInPendingAction = ConfirmationAction;
 
-interface OptInConfirmationEntry {
-	hosts: Set<symbol>;
-	listeners: Set<() => void>;
-	open: boolean;
-	opener: HTMLElement | null;
-	pendingAction: OptInPendingAction | null;
-}
-
-type ConfirmationKey = ConsentKernel['events'];
-
-const keyOf = (kernel: ConsentKernel): ConfirmationKey | undefined =>
-	kernel?.events;
-
-const entries = new WeakMap<ConfirmationKey, OptInConfirmationEntry>();
-
-const entryFor = function entryFor(
-	key: ConfirmationKey
-): OptInConfirmationEntry {
-	let entry = entries.get(key);
-	if (!entry) {
-		entry = {
-			hosts: new Set(),
-			listeners: new Set(),
-			open: false,
-			opener: null,
-			pendingAction: null,
-		};
-		entries.set(key, entry);
-	}
-	return entry;
-};
-
-const notify = function notify(entry: OptInConfirmationEntry): void {
-	for (const listener of [...entry.listeners]) {
-		listener();
-	}
-};
+const store = createConfirmationStore();
 
 /** Cancel and close the opt-in confirmation dialog without running its action. */
 export const closeOptInConfirmation = function closeOptInConfirmation(
 	kernel: ConsentKernel
 ): void {
-	const key = keyOf(kernel);
-	if (!key) {
-		return;
-	}
-	const entry = entries.get(key);
-	if (!entry?.open) {
-		return;
-	}
-	entry.open = false;
-	entry.pendingAction = null;
-	notify(entry);
+	store.close(kernel);
 };
 
 /** Open the opt-in confirmation dialog with a deferred action to run on confirm. */
@@ -92,34 +47,22 @@ export const openOptInConfirmation = function openOptInConfirmation(
 	pendingAction: OptInPendingAction,
 	opener?: HTMLElement | null
 ): void {
-	const key = keyOf(kernel);
-	if (!key) {
+	if (!kernel?.events) {
 		return;
 	}
 	onSurfaceNavigation(closeOptInConfirmation);
-	const entry = entryFor(key);
-	entry.opener = opener === undefined ? readFocusedElement() : opener;
-	entry.pendingAction = pendingAction;
-	entry.open = true;
-	notify(entry);
+	store.open(
+		kernel,
+		opener === undefined ? readFocusedElement() : opener,
+		pendingAction
+	);
 };
 
 /** Confirm the pending opt-in action, closing the dialog before running it. */
 export const confirmOptInConfirmation = async function confirmOptInConfirmation(
 	kernel: ConsentKernel
 ): Promise<unknown> {
-	const key = keyOf(kernel);
-	if (!key) {
-		return undefined;
-	}
-	const entry = entries.get(key);
-	if (!entry?.open) {
-		return undefined;
-	}
-	const action = entry.pendingAction;
-	entry.open = false;
-	entry.pendingAction = null;
-	notify(entry);
+	const action = store.close(kernel);
 	if (!action) {
 		return undefined;
 	}
@@ -130,22 +73,14 @@ export const confirmOptInConfirmation = async function confirmOptInConfirmation(
 export const isOptInConfirmationOpen = function isOptInConfirmationOpen(
 	kernel: ConsentKernel
 ): boolean {
-	const key = keyOf(kernel);
-	return key !== undefined && entries.get(key)?.open === true;
+	return store.isOpen(kernel);
 };
 
 /** Read and clear the element that opened the opt-in confirmation dialog. */
 export const takeOptInConfirmationOpener = function takeOptInConfirmationOpener(
 	kernel: ConsentKernel
 ): HTMLElement | null {
-	const key = keyOf(kernel);
-	const entry = key ? entries.get(key) : undefined;
-	if (!entry) {
-		return null;
-	}
-	const { opener } = entry;
-	entry.opener = null;
-	return opener;
+	return store.takeOpener(kernel);
 };
 
 /**
@@ -156,40 +91,7 @@ export const claimOptInConfirmationHost = function claimOptInConfirmationHost(
 	kernel: ConsentKernel,
 	token: symbol
 ): () => void {
-	const initialKey = keyOf(kernel);
-	if (!initialKey) {
-		return () => undefined;
-	}
-	let currentKey = initialKey;
-	const initialEntry = entryFor(currentKey);
-	initialEntry.hosts.add(token);
-	notify(initialEntry);
-
-	const followAttach = () => {
-		const nextKey = keyOf(kernel);
-		if (!nextKey || nextKey === currentKey) {
-			return;
-		}
-		const previous = entries.get(currentKey);
-		previous?.hosts.delete(token);
-		if (previous) {
-			notify(previous);
-		}
-		currentKey = nextKey;
-		const nextEntry = entryFor(currentKey);
-		nextEntry.hosts.add(token);
-		notify(nextEntry);
-	};
-
-	const unsubscribeSnapshot = kernel.subscribe(followAttach);
-
-	return () => {
-		unsubscribeSnapshot();
-		const entry = entries.get(currentKey);
-		if (entry?.hosts.delete(token)) {
-			notify(entry);
-		}
-	};
+	return store.claimHost(kernel, token);
 };
 
 /** Whether `token` is the active host that should render the opt-in confirmation dialog. */
@@ -198,15 +100,7 @@ export const isActiveOptInConfirmationHost =
 		kernel: ConsentKernel,
 		token: symbol
 	): boolean {
-		const key = keyOf(kernel);
-		if (!key) {
-			return false;
-		}
-		const hosts = entries.get(key)?.hosts;
-		if (!hosts || hosts.size === 0) {
-			return false;
-		}
-		return hosts.values().next().value === token;
+		return store.hosts(kernel)[0] === token;
 	};
 
 /** Subscribe to opt-in confirmation state transitions for `kernel`. */
@@ -214,37 +108,7 @@ export const subscribeOptInConfirmation = function subscribeOptInConfirmation(
 	kernel: ConsentKernel,
 	listener: () => void
 ): () => void {
-	const initialKey = keyOf(kernel);
-	if (!initialKey) {
-		return () => undefined;
-	}
-	let currentKey = initialKey;
-	entryFor(currentKey).listeners.add(listener);
-
-	const followAttach = () => {
-		const nextKey = keyOf(kernel);
-		if (!nextKey || nextKey === currentKey) {
-			return;
-		}
-		const previous = entries.get(currentKey);
-		const wasOpen = previous?.open === true;
-		const previousHost = previous?.hosts.values().next().value;
-		previous?.listeners.delete(listener);
-		currentKey = nextKey;
-		const next = entryFor(currentKey);
-		next.listeners.add(listener);
-		const nextHost = next.hosts.values().next().value;
-		if (wasOpen !== next.open || previousHost !== nextHost) {
-			listener();
-		}
-	};
-
-	const unsubscribeSnapshot = kernel.subscribe(followAttach);
-
-	return () => {
-		entries.get(currentKey)?.listeners.delete(listener);
-		unsubscribeSnapshot();
-	};
+	return store.subscribe(kernel, listener);
 };
 
 /** Context for {@link optInConsentSurface}. */

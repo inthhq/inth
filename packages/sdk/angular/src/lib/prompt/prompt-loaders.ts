@@ -65,6 +65,11 @@ export const PROMPT_LOADERS = new InjectionToken<PromptLoaders>(
 							() => import('./strip'),
 							(module) => module.BANNER_CONTAINER
 						);
+					case 'pill':
+						return await importChunk(
+							() => import('./pill-container'),
+							(module) => module.PILL_CONTAINER
+						);
 					case 'drawer':
 						return await importChunk(
 							() => import('./drawer-container'),

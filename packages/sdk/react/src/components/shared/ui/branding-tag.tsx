@@ -1,9 +1,10 @@
 import styles from '@inth/sdk/ui/styles/components/branding';
 import { resolveBrandingTag } from '@inth/sdk/ui/utils';
 import type { BrandingSurface } from '@inth/sdk/ui/utils';
+import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
 import { useTranslations } from '~/component-hooks/use-translations';
-import { useBranding } from '~/hooks';
+import { useBranding, useTranslations as useKernelTranslations } from '~/hooks';
 import { useIsHydrated } from '~/hooks/use-is-hydrated';
 import { useTheme } from '~/hooks/use-theme';
 import { useUIConfig } from '~/use-ui-config';
@@ -20,9 +21,18 @@ interface BrandingTagProps {
 /** The "Consent by" tag on a stock surface. */
 export const BrandingTag = ({ surface, hideBranding }: BrandingTagProps) => {
 	const branding = useBranding();
+	const kernelTranslations = useKernelTranslations();
 	const { components } = useUIConfig();
 	const { noStyle } = useTheme();
 	const { common } = useTranslations();
+	const rawSecuredBy = (
+		kernelTranslations?.translations as
+			| { common?: { securedBy?: string } }
+			| undefined
+	)?.common?.securedBy;
+	const tagDir = rawSecuredBy
+		? getTextDirection(kernelTranslations?.language)
+		: 'ltr';
 	// The referral hostname only exists in the browser. Reading `window` during
 	// the hydration render would make the client href differ from the
 	// server-rendered one and trip React's attribute-mismatch check, so the
@@ -52,6 +62,7 @@ export const BrandingTag = ({ surface, hideBranding }: BrandingTagProps) => {
 		<a
 			{...rootProps}
 			href={tag.href}
+			dir={tagDir}
 			data-branding={tag.brand}
 			data-variant={tag.variant}
 		>

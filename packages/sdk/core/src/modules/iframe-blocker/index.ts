@@ -15,7 +15,8 @@ import type { ConsentSnapshot } from '../../consent-kernel.model';
  * Headless (no placeholder UI in v2; v3 preserves that — consumer can
  * wrap blocked iframes with their own UI using the snapshot).
  *
- * Idempotent: `dispose` disconnects the observer. Multiple simultaneous
+ * Idempotent: `dispose` disconnects the observer, and a later
+ * `processAllIframes()` does nothing. Multiple simultaneous
  * iframe-blockers are allowed — each runs its own observer + snapshot
  * subscription. Per-iframe state is derived from the DOM at check time,
  * so multiple instances produce the same result.
@@ -319,7 +320,12 @@ export const createIframeBlocker = function createIframeBlocker(
 			) ?? null;
 	};
 
+	let disposed = false;
 	const processAll = function processAll(): void {
+		// A disposed blocker owns no frames: a pass would declare them again.
+		if (disposed) {
+			return;
+		}
 		registerIframes(
 			document.querySelectorAll<HTMLIFrameElement>(
 				'iframe[data-category], iframe[data-vendor]'
@@ -384,6 +390,7 @@ export const createIframeBlocker = function createIframeBlocker(
 
 	return {
 		dispose() {
+			disposed = true;
 			observer.disconnect();
 			frames?.stop();
 			unsubscribe();

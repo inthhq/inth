@@ -129,7 +129,8 @@ export const createDialogWarmer = function createDialogWarmer(
 	const warmers = new Set<() => void>();
 	let warmed = false;
 	let activeGates = 0;
-	let idleScheduled = false;
+	/** Cancels the idle warm scheduled, while one is. */
+	let cancelIdle: (() => void) | null = null;
 
 	const warm = (): void => {
 		warmed = true;
@@ -139,18 +140,17 @@ export const createDialogWarmer = function createDialogWarmer(
 	};
 
 	const warmWhenIdle = (): void => {
-		idleScheduled = false;
+		cancelIdle = null;
 		if (activeGates > 0 && idleWarmingAllowed()) {
 			warm();
 		}
 	};
 
 	const scheduleIdleWarm = (): void => {
-		if (idleScheduled || warmed || !idleWarmingAllowed()) {
+		if (cancelIdle || warmed || !idleWarmingAllowed()) {
 			return;
 		}
-		idleScheduled = true;
-		afterPageLoadIdle(warmWhenIdle, options);
+		cancelIdle = afterPageLoadIdle(warmWhenIdle, options);
 	};
 
 	return {
@@ -183,7 +183,8 @@ export const createDialogWarmer = function createDialogWarmer(
 			}
 			warmed = false;
 			activeGates = 0;
-			idleScheduled = false;
+			cancelIdle?.();
+			cancelIdle = null;
 		},
 		warm,
 	};

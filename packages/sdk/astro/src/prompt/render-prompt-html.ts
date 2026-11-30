@@ -11,6 +11,7 @@ import * as cardSheet from '@inth/sdk/ui/styles/sheets/card';
 import * as gateSheet from '@inth/sdk/ui/styles/sheets/consent-gate';
 import * as drawerSheet from '@inth/sdk/ui/styles/sheets/drawer';
 import * as linksSheet from '@inth/sdk/ui/styles/sheets/links';
+import * as pillSheet from '@inth/sdk/ui/styles/sheets/pill';
 import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
 import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
 import * as triggerSheet from '@inth/sdk/ui/styles/sheets/trigger';
@@ -32,6 +33,7 @@ const CONTAINERS: Record<PromptContainerType, StyleSheet> = {
 	banner: bannerSheet,
 	card: cardSheet,
 	drawer: drawerSheet,
+	pill: pillSheet,
 };
 
 /**

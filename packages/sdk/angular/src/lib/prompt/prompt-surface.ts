@@ -850,7 +850,9 @@ export class PromptSurface {
 	);
 	/** @internal */
 	protected readonly barCollapsed = computed(
-		() => this.layout().type === 'banner' && !this.expanded()
+		() =>
+			(this.layout().type === 'banner' || this.layout().type === 'pill') &&
+			!this.expanded()
 	);
 	/** @internal */
 	protected readonly showing = computed(() => this.phase() !== 'hidden');

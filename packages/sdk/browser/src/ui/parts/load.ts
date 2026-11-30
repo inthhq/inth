@@ -26,6 +26,9 @@ export const importPresentation = (
 	if (type === 'banner') {
 		return import('../prompt/strip');
 	}
+	if (type === 'pill') {
+		return import('../prompt/pill');
+	}
 	if (type === 'drawer') {
 		return import('../prompt/drawer');
 	}

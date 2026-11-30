@@ -1,5 +1,3 @@
-// Promise chains, not async functions: keep this adapter minimal and tree-shakeable.
-/* oxlint-disable promise/prefer-await-to-then, promise/prefer-await-to-callbacks, promise/prefer-catch */
 /**
  * Adapts `mountSessionUI` (from `./session-ui` in ESM, or `inth.session.js`
  * on a script tag) to {@link ConsentUIHandle} lazily so the UI chunk only
@@ -10,6 +8,7 @@
  */
 
 import type { ConsentKernel } from '@inth/sdk-core';
+import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 import type { ConsentSession } from '@inth/sdk-core/session';
 
 import type {
@@ -225,6 +224,93 @@ export const toSessionUIOptions = function toSessionUIOptions(
 /** Wait before each retry when loading the session UI file fails, matching `inth.hosted.js`. */
 const UI_LOAD_RETRY_MS = [1000, 2000];
 
+/**
+ * A load of the session UI that has neither resolved nor failed after this
+ * long counts as failed, so a hung request still reaches its retries. The
+ * same limit the script tag gives `inth.session.js` (`PART_LOAD_TIMEOUT_MS`).
+ */
+const UI_LOAD_TIMEOUT_MS = 10_000;
+
+/** A page action that waits for the UI to mount. */
+type PendingAction = 'open' | 'close' | 'closeSurfaces' | 'showBanner';
+
+/**
+ * The lazy mount of one session UI.
+ *
+ * - `waitingForSession`: the kernel has no session yet; each snapshot looks
+ *   again.
+ * - `loading`: the UI module loads, then mounts. It owns the load timeout.
+ * - `retryWait`: a load failed; the backoff timer leads back to `loading`.
+ * - `mounted`: `handle` is the live UI.
+ * - `failed`: the load failed after its retries, or mounting threw. Only an
+ *   explicit `openSettings()` or `showBanner()` tries once more; snapshots
+ *   never do.
+ * - `destroyed`: nothing runs.
+ *
+ * `failures` counts failed loads since the last mount.
+ */
+const mountMachine = createFSM<
+	{
+		failures: number;
+		handle: SessionUIHandle | null;
+		session: ConsentSession | null;
+	},
+	| { type: 'session'; session: ConsentSession }
+	| { type: 'loaded'; handle: SessionUIHandle }
+	| { type: 'loadFailed' }
+	| { type: 'mountFailed' }
+	| { type: 'retry' }
+	| { type: 'destroy' },
+	Record<
+		| 'destroyed'
+		| 'failed'
+		| 'loading'
+		| 'mounted'
+		| 'retryWait'
+		| 'waitingForSession',
+		unknown
+	>
+>({
+	context: { failures: 0, handle: null, session: null },
+	initial: 'waitingForSession',
+	states: {
+		destroyed: {},
+		failed: {
+			on: { destroy: { target: 'destroyed' }, retry: { target: 'loading' } },
+		},
+		loading: {
+			on: {
+				destroy: { target: 'destroyed' },
+				loadFailed: ({ context }) => ({
+					context: { failures: context.failures + 1 },
+					target:
+						context.failures < UI_LOAD_RETRY_MS.length ? 'retryWait' : 'failed',
+				}),
+				loaded: ({ event }) => ({
+					context: { failures: 0, handle: event.handle },
+					target: 'mounted',
+				}),
+				mountFailed: { target: 'failed' },
+			},
+		},
+		mounted: {
+			on: { destroy: { context: { handle: null }, target: 'destroyed' } },
+		},
+		retryWait: {
+			on: { destroy: { target: 'destroyed' }, retry: { target: 'loading' } },
+		},
+		waitingForSession: {
+			on: {
+				destroy: { target: 'destroyed' },
+				session: ({ event }) => ({
+					context: { session: event.session },
+					target: 'loading',
+				}),
+			},
+		},
+	},
+});
+
 /** Hooks for {@link mountClientSessionUI}. @internal */
 export interface MountClientSessionUIHooks {
 	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void;
@@ -234,26 +320,36 @@ export interface MountClientSessionUIHooks {
 	suppressBanner?: () => boolean;
 }
 
+const runAction = function runAction(
+	handle: SessionUIHandle,
+	action: PendingAction
+): void {
+	if (action === 'open') {
+		handle.openSettings();
+	} else if (action === 'close') {
+		handle.closeSettings();
+	} else if (action === 'closeSurfaces') {
+		handle.closeSurfaces();
+	} else {
+		handle.showBanner();
+	}
+};
+
 /**
  * Mount the contract-2 session UI for `client`, loading its implementation
  * through `loadSessionUI` once the session exists.
  *
  * @internal
  */
+// oxlint-disable-next-line max-lines-per-function -- One lazy mount: its machine's effects and the handle.
 export const mountClientSessionUI = function mountClientSessionUI(
 	client: ConsentClient,
 	uiOptions: ConsentUIOptions | undefined,
 	loadSessionUI: SessionUILoader,
 	hooks: MountClientSessionUIHooks = {}
 ): ClientSessionUIHandle {
-	let mounted: SessionUIHandle | null = null;
-	let loading = false;
-	let destroyed = false;
-	let failedMount = false;
-	let loadFailures = 0;
-	let retryTimer: ReturnType<typeof setTimeout> | null = null;
-	let pendingAction: 'open' | 'close' | 'closeSurfaces' | 'showBanner' | null =
-		null;
+	/** Page actions made before the UI mounted, replayed in order once it does. */
+	const pendingActions: PendingAction[] = [];
 	let fallbackHost: HTMLElement | null = null;
 
 	const getFallbackHost = (): HTMLElement => {
@@ -261,22 +357,18 @@ export const mountClientSessionUI = function mountClientSessionUI(
 		return fallbackHost;
 	};
 
-	const clearRetryTimer = (): void => {
-		if (retryTimer !== null) {
-			clearTimeout(retryTimer);
-			retryTimer = null;
-		}
-	};
+	const isDestroyed = (): boolean =>
+		// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
+		runner.matches('destroyed');
 
 	const mountLoaded = function mountLoaded(
 		session: ConsentSession,
 		mod: { mountSessionUI: typeof mountSessionUI }
 	): void {
-		loadFailures = 0;
 		let buffering = true;
 		let bufferedUI: 'none' | 'banner' | 'dialog' | null = null;
 		const forwardActiveUI = (next: 'none' | 'banner' | 'dialog'): void => {
-			if (destroyed) {
+			if (isDestroyed()) {
 				return;
 			}
 			if (buffering) {
@@ -294,165 +386,173 @@ export const mountClientSessionUI = function mountClientSessionUI(
 				suppressBanner: hooks.suppressBanner,
 			});
 		} catch (error) {
-			buffering = false;
-			failedMount = true;
 			hooks.onError?.(error);
+			// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
+			runner.send({ type: 'mountFailed' });
 			return;
 		}
-		if (destroyed) {
+		if (isDestroyed()) {
 			handle.destroy();
 			return;
 		}
-		mounted = handle;
-		const queued = pendingAction;
-		pendingAction = null;
-		if (queued === 'open') {
-			handle.openSettings();
-		} else if (queued === 'close') {
-			handle.closeSettings();
-		} else if (queued === 'closeSurfaces') {
-			handle.closeSurfaces();
-		} else if (queued === 'showBanner') {
-			handle.showBanner();
+		// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
+		runner.send({ handle, type: 'loaded' });
+		for (const action of pendingActions.splice(0)) {
+			runAction(handle, action);
+			if (isDestroyed()) {
+				return;
+			}
 		}
 		buffering = false;
-		if (destroyed) {
-			handle.destroy();
-			mounted = null;
-			return;
-		}
 		if (bufferedUI !== null) {
 			hooks.onActiveUIChange?.(bufferedUI);
-			if (destroyed) {
-				handle.destroy();
-				mounted = null;
-			}
 		}
 	};
 
-	const ensureMounted = function ensureMounted(): void {
-		if (destroyed || mounted || loading || failedMount) {
+	const failLoad = function failLoad(error: unknown): void {
+		// oxlint-disable-next-line no-console -- Surface load failure so retries can follow.
+		console.error('@inth/sdk: failed to load the consent UI.', error);
+		hooks.onError?.(error);
+		// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
+		runner.send({ type: 'loadFailed' });
+	};
+
+	const runner = runFSM(mountMachine, {
+		failed: () => {
+			// Nothing will flush them; a later explicit action queues its own.
+			pendingActions.length = 0;
+		},
+		loading: ({ context: { session } }, scope) => {
+			if (!session) {
+				return;
+			}
+			scope.setTimeout(() => {
+				failLoad(
+					new Error(
+						`@inth/sdk: the consent UI did not load within ${UI_LOAD_TIMEOUT_MS} ms.`
+					)
+				);
+			}, UI_LOAD_TIMEOUT_MS);
+			const load = async (): Promise<void> => {
+				let mod: { mountSessionUI: typeof mountSessionUI };
+				try {
+					mod = await loadSessionUI({ nonce: client.options.nonce });
+				} catch (error) {
+					if (scope.active) {
+						failLoad(error);
+					}
+					return;
+				}
+				if (scope.active) {
+					mountLoaded(session, mod);
+				}
+			};
+			void load();
+		},
+		retryWait: ({ context }, scope) => {
+			scope.setTimeout(
+				() => runner.send({ type: 'retry' }),
+				UI_LOAD_RETRY_MS[context.failures - 1] ?? 0
+			);
+		},
+	});
+
+	/** While no session exists yet, look for it. */
+	const findSession = function findSession(): void {
+		if (!runner.matches('waitingForSession')) {
 			return;
 		}
 		const session = sessionOf(client.kernel);
-		if (!session) {
+		if (session) {
+			runner.send({ session, type: 'session' });
+		}
+	};
+
+	/** Queue `action` for the mount; an explicit one retries a failed mount. */
+	const queue = function queue(action: PendingAction, retry: boolean): void {
+		if (runner.matches('failed') && !retry) {
 			return;
 		}
-		clearRetryTimer();
-		loading = true;
-		loadSessionUI({ nonce: client.options.nonce }).then(
-			(mod) => {
-				loading = false;
-				if (destroyed) {
-					return;
-				}
-				mountLoaded(session, mod);
-			},
-			(error: unknown) => {
-				loading = false;
-				if (destroyed) {
-					return;
-				}
-				// oxlint-disable-next-line no-console -- Surface load failure so retries can follow.
-				console.error('@inth/sdk: failed to load the consent UI.', error);
-				hooks.onError?.(error);
-				if (destroyed) {
-					return;
-				}
-				const wait = UI_LOAD_RETRY_MS[loadFailures];
-				loadFailures += 1;
-				if (wait !== undefined) {
-					retryTimer = setTimeout(() => {
-						retryTimer = null;
-						ensureMounted();
-					}, wait);
-				}
-			}
-		);
+		if (pendingActions.at(-1) !== action) {
+			pendingActions.push(action);
+		}
+		if (retry) {
+			runner.send({ type: 'retry' });
+			findSession();
+		}
 	};
+
+	const mounted = (): SessionUIHandle | null =>
+		runner.matches('mounted') ? runner.getSnapshot().context.handle : null;
 
 	warnIgnoredUIOptions(client, uiOptions);
 
-	const unsubscribe = client.subscribe(() => {
-		if (!destroyed && !mounted && !failedMount && retryTimer === null) {
-			ensureMounted();
-		}
-	});
-	ensureMounted();
+	const unsubscribe = client.subscribe(findSession);
+	findSession();
 
 	return {
 		closeSettings() {
-			if (destroyed) {
-				return;
-			}
-			if (mounted) {
-				mounted.closeSettings();
-			} else {
-				pendingAction = 'close';
+			const handle = mounted();
+			if (handle) {
+				handle.closeSettings();
+			} else if (!isDestroyed()) {
+				queue('close', false);
 			}
 		},
 		closeSurfaces() {
-			if (destroyed) {
-				return;
-			}
-			if (mounted) {
-				mounted.closeSurfaces();
-			} else {
-				pendingAction = 'closeSurfaces';
+			const handle = mounted();
+			if (handle) {
+				handle.closeSurfaces();
+			} else if (!isDestroyed()) {
+				queue('closeSurfaces', false);
 			}
 		},
 		destroy() {
-			if (destroyed) {
+			if (isDestroyed()) {
 				return;
 			}
-			destroyed = true;
-			clearRetryTimer();
+			const current = mounted();
+			runner.send({ type: 'destroy' });
+			pendingActions.length = 0;
 			unsubscribe();
-			const current = mounted;
-			mounted = null;
 			current?.destroy();
 			hooks.onDestroy?.();
 		},
 		getActiveUI() {
-			if (destroyed) {
+			if (isDestroyed()) {
 				return null;
 			}
-			return mounted ? mounted.getActiveUI() : 'none';
+			return mounted()?.getActiveUI() ?? 'none';
 		},
 		get host() {
-			return mounted?.host ?? getFallbackHost();
+			return mounted()?.host ?? getFallbackHost();
 		},
 		openSettings() {
-			if (destroyed) {
-				return;
-			}
-			if (mounted) {
-				mounted.openSettings();
-			} else {
-				pendingAction = 'open';
-				ensureMounted();
+			const handle = mounted();
+			if (handle) {
+				handle.openSettings();
+			} else if (!isDestroyed()) {
+				queue('open', true);
 			}
 		},
 		get root() {
-			return mounted
-				? (mounted.host.shadowRoot ?? mounted.host)
+			const handle = mounted();
+			return handle
+				? (handle.host.shadowRoot ?? handle.host)
 				: getFallbackHost();
 		},
 		showBanner() {
-			if (destroyed) {
-				return false;
+			const handle = mounted();
+			if (handle) {
+				return handle.showBanner();
 			}
-			if (mounted) {
-				return mounted.showBanner();
+			if (!isDestroyed()) {
+				queue('showBanner', true);
 			}
-			pendingAction = 'showBanner';
-			ensureMounted();
 			return false;
 		},
 		update() {
-			if (!destroyed && !mounted) {
-				ensureMounted();
-			}
+			findSession();
 		},
 	};
 };

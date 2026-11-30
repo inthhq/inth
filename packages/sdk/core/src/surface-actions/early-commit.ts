@@ -251,35 +251,97 @@ const writeTools: RecordStoreTools = {
 	writeCookie,
 };
 
+const readLocal = function readLocal(key: string): string | null {
+	try {
+		return window.localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+};
+
+const restoreLocal = function restoreLocal(
+	key: string,
+	text: string | null
+): void {
+	if (text === null) {
+		removeLocalStorageKey(key);
+		return;
+	}
+	try {
+		window.localStorage.setItem(key, text);
+	} catch {
+		// Blocked storage: the write it undoes did not land either.
+	}
+};
+
+/**
+ * What the record write touches, as it is now, and a function that puts
+ * it back: the record's localStorage copy, its cookie-miss marker and its
+ * cookie.
+ */
+const keepRecord = function keepRecord(
+	config: StorageConfig | undefined
+): () => void {
+	const keys = resolveStorageKeys(config);
+	const local = readLocal(keys.consent);
+	const miss = readLocal(keys.cookieMiss);
+	const cookie = getRawCookieValue(keys.consent);
+	return () => {
+		restoreLocal(keys.consent, local);
+		restoreLocal(keys.cookieMiss, miss);
+		if (cookie === null) {
+			deleteCookie(keys.consent, config);
+		} else {
+			writeCookie(keys.consent, cookie, config);
+		}
+	};
+};
+
 /**
  * Writes the commit's consent record to localStorage and its cookie, then
  * queues its payload in the save outbox, where the kernel's replay sends
  * it. Write before send, as a save does.
  *
+ * All or nothing: a record neither localStorage nor the cookie kept
+ * queues no save, and a save the outbox refused puts the record back as
+ * it was, so the kernel that records the choice instead starts from what
+ * storage held before the tap.
+ *
  * @param commit - From {@link planEarlyCommit}.
  * @param storage - Storage configuration and outbox store.
  * @returns Resolves once the payload is queued; `false` when storage
- * refused it.
+ * refused the record or the save.
  * @internal
  */
-export const storeEarlyCommit = function storeEarlyCommit(
+export const storeEarlyCommit = async function storeEarlyCommit(
 	commit: EarlyCommit,
 	storage: EarlyCommitStorage = {}
 ): Promise<boolean> {
 	const envelope = buildStoredEnvelope(commit.snapshot, null);
+	let undo: (() => void) | undefined;
 	if (envelope) {
+		undo = keepRecord(storage.storageConfig);
 		const result = createRecordStore(writeTools).writeStoredConsentEnvelope(
 			envelope,
 			{ config: storage.storageConfig, now: Date.now() }
 		);
 		if (result.ok === false) {
 			console.warn('[inth] Consent record was not written.', result.issues);
+			return false;
+		}
+		if (!(result.written.localStorage || result.written.cookie)) {
+			undo();
+			return false;
 		}
 	}
-	return enqueueSave(
+	const queued = await enqueueSave(
 		storage.outbox ?? createBrowserOutboxStore(),
 		commit.payload
 	);
+	if (!queued) {
+		undo?.();
+	}
+	return queued;
 };
 
 /** A choice recorded before the engine loaded. @internal */
@@ -434,8 +496,8 @@ const planAndCommit = function planAndCommit(
  * (`storageFor`), queues the save and calls the app's callbacks. Returns
  * `null` when only the engine can record it (see `planEarlyCommit`), when
  * setters wait for the engine, when a clear epoch is stored, once the
- * engine has attached, or when the outbox could not keep the save; the
- * engine records the choice then.
+ * engine has attached, or when storage could not keep the record or its
+ * save; the engine records the choice then.
  *
  * @param input - The stand-in, the tap and the app's options.
  * @returns What the engine needs to take over, or `null`.
@@ -451,9 +513,13 @@ export const completeCommit = async function completeCommit(
 	}
 	input.onCommitted?.(plan.snapshot);
 	if (!(await storeEarlyCommit(plan, { storageConfig }))) {
-		// The record is stored, but the outbox could not keep its save: the
-		// engine records the choice, so the backend still gets it, and its
-		// callbacks announce it.
+		// Storage kept neither the record nor its save: the engine records
+		// the choice, so the backend still gets it, and its callbacks
+		// announce it. A stand-in this call committed shows what it held
+		// before; an instant commit's caller decides what its stand-in shows.
+		if (!input.instant) {
+			input.handle?.commit(plan.previous, []);
+		}
 		return null;
 	}
 	// The callbacks hear a choice once it is recorded.

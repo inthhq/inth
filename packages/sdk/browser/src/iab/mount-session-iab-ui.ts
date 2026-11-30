@@ -115,7 +115,8 @@ export const mountSessionIABUI = function mountSessionIABUI(
 	});
 
 	let destroyed = false;
-	let pendingAction: PendingAction | null = null;
+	/** Actions made while the policy was pending, replayed in order once it resolves. */
+	const pendingActions: PendingAction[] = [];
 
 	const runOpenSettings = (snapshot: ConsentSnapshot): void => {
 		if (isIabActive(snapshot)) {
@@ -165,21 +166,50 @@ export const mountSessionIABUI = function mountSessionIABUI(
 		return ordinaryUI.showBanner?.() ?? false;
 	};
 
-	const flushPending = (snapshot: ConsentSnapshot): void => {
-		if (pendingAction === null || snapshot.policyPending) {
-			return;
+	/** Runs `action`; returns whether a banner or dialog opened for `showBanner`. */
+	const runAction = (
+		action: PendingAction,
+		snapshot: ConsentSnapshot
+	): boolean => {
+		if (action === 'showBanner') {
+			return runShowBanner(snapshot);
 		}
-		const action = pendingAction;
-		pendingAction = null;
 		if (action === 'open') {
 			runOpenSettings(snapshot);
 		} else if (action === 'close') {
 			runCloseSettings(snapshot);
-		} else if (action === 'closeSurfaces') {
-			runCloseSurfaces(snapshot);
 		} else {
-			runShowBanner(snapshot);
+			runCloseSurfaces(snapshot);
 		}
+		return false;
+	};
+
+	const flushPending = (snapshot: ConsentSnapshot): void => {
+		if (snapshot.policyPending) {
+			return;
+		}
+		for (const action of pendingActions.splice(0)) {
+			if (destroyed) {
+				return;
+			}
+			// Each action sees the snapshot the one before it left.
+			runAction(action, client.getSnapshot());
+		}
+	};
+
+	/** Queue `action` while the policy is pending; otherwise run it. */
+	const act = (action: PendingAction): boolean => {
+		if (destroyed) {
+			return false;
+		}
+		const snapshot = client.getSnapshot();
+		if (snapshot.policyPending) {
+			if (pendingActions.at(-1) !== action) {
+				pendingActions.push(action);
+			}
+			return false;
+		}
+		return runAction(action, snapshot);
 	};
 
 	const update = (): void => {
@@ -213,33 +243,17 @@ export const mountSessionIABUI = function mountSessionIABUI(
 
 	return {
 		closeSettings() {
-			if (destroyed) {
-				return;
-			}
-			const snapshot = client.getSnapshot();
-			if (snapshot.policyPending) {
-				pendingAction = 'close';
-				return;
-			}
-			runCloseSettings(snapshot);
+			act('close');
 		},
 		closeSurfaces() {
-			if (destroyed) {
-				return;
-			}
-			const snapshot = client.getSnapshot();
-			if (snapshot.policyPending) {
-				pendingAction = 'closeSurfaces';
-				return;
-			}
-			runCloseSurfaces(snapshot);
+			act('closeSurfaces');
 		},
 		destroy() {
 			if (destroyed) {
 				return;
 			}
 			destroyed = true;
-			pendingAction = null;
+			pendingActions.length = 0;
 			unsubClient();
 			unsubRuntime();
 			unsubIabStore?.();
@@ -263,29 +277,13 @@ export const mountSessionIABUI = function mountSessionIABUI(
 			return isIabActive(client.getSnapshot()) ? ui.host : ordinaryUI.host;
 		},
 		openSettings() {
-			if (destroyed) {
-				return;
-			}
-			const snapshot = client.getSnapshot();
-			if (snapshot.policyPending) {
-				pendingAction = 'open';
-				return;
-			}
-			runOpenSettings(snapshot);
+			act('open');
 		},
 		get root() {
 			return isIabActive(client.getSnapshot()) ? ui.root : ordinaryUI.root;
 		},
 		showBanner() {
-			if (destroyed) {
-				return false;
-			}
-			const snapshot = client.getSnapshot();
-			if (snapshot.policyPending) {
-				pendingAction = 'showBanner';
-				return false;
-			}
-			return runShowBanner(snapshot);
+			return act('showBanner');
 		},
 		update,
 	};

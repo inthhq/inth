@@ -67,6 +67,11 @@ export const createEpochStore = function createEpochStore(
 				opening = null;
 				reject(failure(request.error));
 			};
+			// Another page's connection that does not close: this page gives up the open, and the next access tries again.
+			request.onblocked = () => {
+				opening = null;
+				reject(new Error('epoch-failed'));
+			};
 		});
 		return opening;
 	};

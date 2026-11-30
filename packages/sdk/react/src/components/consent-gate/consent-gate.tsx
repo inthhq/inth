@@ -3,7 +3,10 @@
 import type { AllConsentNames } from '@inth/sdk/engine';
 import { forwardRef as createForwardRef } from 'react';
 
-import { useConsentGate } from '~/component-hooks/use-consent-gate';
+import {
+	useConsentGate,
+	useConsentGateCopy,
+} from '~/component-hooks/use-consent-gate';
 
 import { ConsentGateButton } from './consent-gate-button';
 import { ConsentGateRoot } from './consent-gate-root';
@@ -18,14 +21,17 @@ const DefaultPlaceholder = ({
 	category: AllConsentNames;
 	policyBlocked: boolean;
 	policyBlockedMessage: string;
-}) => (
-	<ConsentGateRoot>
-		<ConsentGateTitle category={category}>
-			{policyBlocked ? policyBlockedMessage : undefined}
-		</ConsentGateTitle>
-		{policyBlocked ? null : <ConsentGateButton category={category} />}
-	</ConsentGateRoot>
-);
+}) => {
+	const { dir } = useConsentGateCopy(category);
+	return (
+		<ConsentGateRoot dir={dir}>
+			<ConsentGateTitle category={category}>
+				{policyBlocked ? policyBlockedMessage : undefined}
+			</ConsentGateTitle>
+			{policyBlocked ? null : <ConsentGateButton category={category} />}
+		</ConsentGateRoot>
+	);
+};
 const ConsentGateComponent = createForwardRef<HTMLDivElement, ConsentGateProps>(
 	(
 		{

@@ -66,8 +66,57 @@
  */
 
 import { isProductionBuild } from '../libs/is-production';
+import { runFSM } from '../libs/run-fsm';
+import { createFSM } from '../vendor/xstate-fsm';
 
 const LOADED = Symbol('inth-lazy-module-loaded');
+
+interface ModuleHandle {
+	dispose: () => void;
+}
+
+const toDisposed = { context: { inner: null }, target: 'disposed' } as const;
+
+/**
+ * One lazy module. `loading` owns one import, `failed` waits for the
+ * browser to come back online to load again, and `loaded` owns the module
+ * it created, which it disposes on the way to `disposed`.
+ */
+const lazyModuleMachine = createFSM<
+	{ inner: ModuleHandle | null },
+	| { type: 'loaded'; inner: ModuleHandle }
+	| { type: 'failed' }
+	| { type: 'retry' }
+	| { type: 'dispose' },
+	Record<'disposed' | 'failed' | 'loaded' | 'loading', unknown>
+>({
+	context: { inner: null },
+	initial: 'loading',
+	states: {
+		disposed: {},
+		failed: { on: { dispose: toDisposed, retry: { target: 'loading' } } },
+		loaded: { on: { dispose: toDisposed } },
+		loading: {
+			on: {
+				dispose: toDisposed,
+				failed: { target: 'failed' },
+				loaded: ({ event }) => ({
+					context: { inner: event.inner },
+					target: 'loaded',
+				}),
+			},
+		},
+	},
+});
+
+const warnInDevelopment = function warnInDevelopment(
+	message: string,
+	error: unknown
+): void {
+	if (!isProductionBuild()) {
+		console.warn(message, error);
+	}
+};
 
 /**
  * Run `next` once a module handle from {@link lazyRuntimeModule} has loaded
@@ -118,41 +167,83 @@ export const lazyRuntimeModule = function lazyRuntimeModule<
 	load: () => Promise<(options: Options) => Handle>
 ): (options: Options) => Handle {
 	return (options) => {
-		let inner: Handle | null = null;
-		let disposed = false;
 		const queued: [PropertyKey, unknown[]][] = [];
-		const attempt = async (): Promise<void> => {
-			try {
-				const create = await load();
-				if (disposed) {
+		const callOn = (
+			inner: ModuleHandle,
+			method: PropertyKey,
+			args: unknown[]
+		): unknown =>
+			(inner as unknown as Record<PropertyKey, (...a: unknown[]) => unknown>)[
+				method
+			]?.(...args);
+		// Settles when the first load does, whatever its outcome.
+		let firstSettled: () => void = () => undefined;
+		const loaded = new Promise<void>((resolve) => {
+			firstSettled = resolve;
+		});
+		const lifecycle = runFSM(lazyModuleMachine, {
+			disposed: () => {
+				queued.length = 0;
+			},
+			failed: (_snapshot, scope) => {
+				// A chunk that failed for lack of a network loads once there is
+				// one again.
+				if (typeof window !== 'undefined') {
+					scope.listen(window, 'online', () => {
+						lifecycle.send({ type: 'retry' });
+					});
+				}
+			},
+			loaded: ({ context: { inner } }, scope) => {
+				if (!inner) {
 					return;
 				}
-				inner = create(options);
+				scope.onExit(() => inner.dispose());
+				// Each queued call on its own: one that throws neither drops the
+				// calls after it nor reads as a failed load.
 				for (const [method, args] of queued.splice(0)) {
-					(
-						inner as unknown as Record<
-							PropertyKey,
-							(...a: unknown[]) => unknown
-						>
-					)[method]?.(...args);
+					try {
+						callOn(inner, method, args);
+					} catch (error) {
+						warnInDevelopment(
+							'inth: a call queued for a runtime module threw.',
+							error
+						);
+					}
 				}
-			} catch (error) {
-				// Inert: the page works without the module. Say why, since a
-				// failed chunk or a factory that throws is otherwise silent. A
-				// chunk that failed for lack of a network loads once there is
-				// one again.
-				if (!isProductionBuild()) {
-					console.warn(
-						'inth: a runtime module failed to load and stays inactive.',
-						error
-					);
+			},
+			loading: (_snapshot, scope) => {
+				// Called at once, as before; a loader that throws rejects instead,
+				// so the outcome always arrives after the runner exists.
+				let loading: Promise<(options: Options) => Handle>;
+				try {
+					loading = load();
+				} catch (error) {
+					loading = Promise.reject(error);
 				}
-				if (!disposed && typeof window !== 'undefined') {
-					window.addEventListener('online', attempt, { once: true });
-				}
-			}
-		};
-		const loaded = attempt();
+				const attempt = async (): Promise<void> => {
+					try {
+						const create = await loading;
+						if (scope.active) {
+							lifecycle.send({ inner: create(options), type: 'loaded' });
+						}
+					} catch (error) {
+						// Inert: the page works without the module. Say why, since a
+						// failed chunk or a factory that throws is otherwise silent.
+						warnInDevelopment(
+							'inth: a runtime module failed to load and stays inactive.',
+							error
+						);
+						if (scope.active) {
+							lifecycle.send({ type: 'failed' });
+						}
+					} finally {
+						firstSettled();
+					}
+				};
+				void attempt();
+			},
+		});
 		return new Proxy({} as Handle, {
 			get(_target, method) {
 				if (method === LOADED) {
@@ -160,25 +251,15 @@ export const lazyRuntimeModule = function lazyRuntimeModule<
 				}
 				if (method === 'dispose') {
 					return () => {
-						disposed = true;
-						queued.length = 0;
-						if (typeof window !== 'undefined') {
-							window.removeEventListener('online', attempt);
-						}
-						inner?.dispose();
-						inner = null;
+						lifecycle.send({ type: 'dispose' });
 					};
 				}
 				return (...args: unknown[]) => {
+					const { inner } = lifecycle.getSnapshot().context;
 					if (inner) {
-						return (
-							inner as unknown as Record<
-								PropertyKey,
-								(...a: unknown[]) => unknown
-							>
-						)[method]?.(...args);
+						return callOn(inner, method, args);
 					}
-					if (!disposed) {
+					if (!lifecycle.matches('disposed')) {
 						queued.push([method, args]);
 					}
 					return undefined;

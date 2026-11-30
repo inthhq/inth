@@ -112,7 +112,7 @@
 }
 
 .text {
-	margin-left: var(--inth-space-xs, 6px);
+	margin-inline-start: var(--inth-space-xs, 6px);
 	font-family: var(--inth-font-family, system-ui, sans-serif);
 	font-size: var(--inth-font-size-sm, 0.875rem);
 	font-weight: var(--inth-font-weight-medium, 500);
@@ -168,31 +168,31 @@
 }
 
 .bottomRight {
-	right: var(--cdt-offset);
+	inset-inline-end: var(--cdt-offset);
 	bottom: var(--cdt-offset);
 }
 
 .bottomLeft {
 	bottom: var(--cdt-offset);
-	left: var(--cdt-offset);
+	inset-inline-start: var(--cdt-offset);
 }
 
 .topRight {
 	top: var(--cdt-offset);
-	right: var(--cdt-offset);
+	inset-inline-end: var(--cdt-offset);
 }
 
 .topLeft {
 	top: var(--cdt-offset);
-	left: var(--cdt-offset);
+	inset-inline-start: var(--cdt-offset);
 }
 
 .snapping {
 	transition:
 		top var(--cdt-snap-duration) var(--cdt-snap-easing),
-		right var(--cdt-snap-duration) var(--cdt-snap-easing),
+		inset-inline-end var(--cdt-snap-duration) var(--cdt-snap-easing),
 		bottom var(--cdt-snap-duration) var(--cdt-snap-easing),
-		left var(--cdt-snap-duration) var(--cdt-snap-easing),
+		inset-inline-start var(--cdt-snap-duration) var(--cdt-snap-easing),
 		transform var(--cdt-snap-duration) var(--cdt-snap-easing);
 }
 
@@ -200,15 +200,14 @@
 	display: none;
 }
 
-:global(.inth-dark) .trigger {
+:global(.inth-dark) .trigger,
+:global(.dark) .trigger {
 	--cdt-bg: var(--inth-surface, #262626);
 	--cdt-bg-hover: var(--inth-surface-hover, #404040);
 	--cdt-border: var(--inth-border, #404040);
 	--cdt-icon-color: var(--inth-text, #fafafa);
-	--cdt-shadow:
-		0 10px 15px -3px rgb(0 0 0 / 0.3), 0 4px 6px -4px rgb(0 0 0 / 0.3);
-	--cdt-shadow-hover:
-		0 20px 25px -5px rgb(0 0 0 / 0.4), 0 8px 10px -6px rgb(0 0 0 / 0.4);
+	--cdt-shadow: var(--inth-shadow-lg);
+	--cdt-shadow-hover: var(--inth-shadow-xl, var(--inth-shadow-lg));
 }
 
 .toolbar {
@@ -258,23 +257,23 @@
 }
 
 .toolbar.bottomRight {
-	right: max(var(--cdtt-offset), env(safe-area-inset-right, 0px));
+	inset-inline-end: max(var(--cdtt-offset), env(safe-area-inset-right, 0px));
 	bottom: max(var(--cdtt-offset), env(safe-area-inset-bottom, 0px));
 }
 
 .toolbar.bottomLeft {
 	bottom: max(var(--cdtt-offset), env(safe-area-inset-bottom, 0px));
-	left: max(var(--cdtt-offset), env(safe-area-inset-left, 0px));
+	inset-inline-start: max(var(--cdtt-offset), env(safe-area-inset-left, 0px));
 }
 
 .toolbar.topRight {
 	top: max(var(--cdtt-offset), env(safe-area-inset-top, 0px));
-	right: max(var(--cdtt-offset), env(safe-area-inset-right, 0px));
+	inset-inline-end: max(var(--cdtt-offset), env(safe-area-inset-right, 0px));
 }
 
 .toolbar.topLeft {
 	top: max(var(--cdtt-offset), env(safe-area-inset-top, 0px));
-	left: max(var(--cdtt-offset), env(safe-area-inset-left, 0px));
+	inset-inline-start: max(var(--cdtt-offset), env(safe-area-inset-left, 0px));
 }
 
 .toolbar.dragging {
