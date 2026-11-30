@@ -387,6 +387,9 @@ public class ConsentSession(
 	private val config: ConsentSessionConfig,
 ) {
 	private val stateLock = Any()
+	private val storeWriter = StoreWriter(config.storage)
+	/** Keys a [clear] could not delete yet ([SessionStoreKeys.OUTBOX] for the whole queue); see [retryClearLocked]. */
+	private val unstoredClear = LinkedHashSet<String>()
 	/** One batch in flight at a time; see [SendClaim]. */
 	private val sender = SendClaim()
 	/** Views a sender produced while it held the claim, told to listeners once it gives the claim back. */
@@ -743,6 +746,7 @@ public class ConsentSession(
 		var currentSubjectId: String
 		synchronized(stateLock) {
 			if (!scope.active) return
+			retryClearLocked()
 			val withoutMirror = recordValue.server == null
 			val knownWithoutMirror = withoutMirror && (
 				config.subjectId != null ||
@@ -1116,7 +1120,7 @@ public class ConsentSession(
 				subjectIdValue = config.uuid()
 				mintedSubject = true
 			}
-			outbox.clear()
+			val outboxCleared = outbox.clear()
 			deviceState = null
 			personState = null
 			serverState = null
@@ -1146,9 +1150,12 @@ public class ConsentSession(
 				property = config.property,
 				legacyImported = true,
 			)
-			writeStore(SessionStoreKeys.RECORD, null)
-			writeStore(InthStoreKeys.SUBJECT, null)
-			writeStore(InthStoreKeys.SNAPSHOT, null)
+			unstoredClear.clear()
+			if (!outboxCleared) unstoredClear.add(SessionStoreKeys.OUTBOX)
+			for (key in listOf(SessionStoreKeys.RECORD, InthStoreKeys.SUBJECT, InthStoreKeys.SNAPSHOT)) {
+				if (!writeStore(key, null)) unstoredClear.add(key)
+			}
+			if (unstoredClear.isNotEmpty()) diagnostic("clear-write-failed", unstoredClear.toList())
 			recomputeLocked(persist = false)
 		}
 		notifyListeners(notifyView)
@@ -2082,6 +2089,7 @@ public class ConsentSession(
 			// Not stopped by dispose(): a press made before it is still delivered.
 			if (policiesUnconfigured) return STOP
 			if (loop.first) {
+				retryClearLocked()
 				outbox.reclaimSent()
 				val present = outbox.all().map { it.command.idempotencyKey }.toHashSet()
 				alone.retainAll(present)
@@ -2938,6 +2946,7 @@ public class ConsentSession(
 	// Mirror recompute, gates, envelope, signals
 
 	private fun recomputeLocked(persist: Boolean): SessionView? {
+		if (persist) retryClearLocked()
 		val p = viewValue?.policy
 		if (p == null) {
 			// No record write without a policy (persistRecordLocked).
@@ -3468,6 +3477,7 @@ public class ConsentSession(
 			events = events.toMap(),
 		)
 		if (writeStore(SessionStoreKeys.RECORD, recordValue.encode())) {
+			unstoredClear.remove(SessionStoreKeys.RECORD)
 			mintedSubject = false
 			persistSubjectSlotLocked()
 		}
@@ -3483,7 +3493,9 @@ public class ConsentSession(
 			},
 		)
 		if (readStore(InthStoreKeys.SUBJECT) != raw) {
-			writeStore(InthStoreKeys.SUBJECT, raw)
+			if (writeStore(InthStoreKeys.SUBJECT, raw)) unstoredClear.remove(InthStoreKeys.SUBJECT)
+		} else {
+			unstoredClear.remove(InthStoreKeys.SUBJECT)
 		}
 	}
 
@@ -4187,16 +4199,25 @@ public class ConsentSession(
 			null
 		}
 
+	/** True when storage holds [value] at [key]; a refused write is reported, never taken for stored. */
 	private fun writeStore(key: String, value: String?): Boolean {
-		val s = store ?: return true
-		return try {
-			if (s.writeDurably(key, value)) true
-			else {
-				s.write(key, value)
-				true
-			}
-		} catch (_: Exception) {
-			false
+		val stored = storeWriter.write(key, value)
+		if (!stored) diagnostic("storage-write-failed", key)
+		return stored
+	}
+
+	/**
+	 * A [clear] whose deletes storage refused: deletes them again. Until then the old
+	 * record, subject or queue would come back on the next launch. A record or subject
+	 * written since replaces the old one and needs no delete.
+	 */
+	private fun retryClearLocked() {
+		if (unstoredClear.isEmpty()) return
+		val it = unstoredClear.iterator()
+		while (it.hasNext()) {
+			val key = it.next()
+			val stored = if (key == SessionStoreKeys.OUTBOX) outbox.persist() else writeStore(key, null)
+			if (stored) it.remove()
 		}
 	}
 }

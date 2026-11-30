@@ -243,6 +243,7 @@ public class SessionOutbox(
 	public var onDrop: ((QueuedAct, String) -> Unit)? = null,
 ) {
 	private val lock = Any()
+	private val writer = StoreWriter(store)
 	private var acts: MutableList<QueuedAct> = ArrayList()
 	private val bodies: MutableMap<String, Envelope> = LinkedHashMap()
 
@@ -393,6 +394,14 @@ public class SessionOutbox(
 			ok1 && ok2
 		}
 
+	/** Writes the acts and bodies held now, as after a write that storage refused. True when both are stored. */
+	public fun persist(): Boolean =
+		synchronized(lock) {
+			val ok1 = persistOutboxLocked()
+			val ok2 = persistBodiesLocked()
+			ok1 && ok2
+		}
+
 	public fun reload() {
 		synchronized(lock) {
 			acts.clear()
@@ -448,19 +457,7 @@ public class SessionOutbox(
 			null
 		}
 
-	private fun writeStore(key: String, value: String?): Boolean {
-		val s = store ?: return true
-		return try {
-			if (s.writeDurably(key, value)) {
-				true
-			} else {
-				s.write(key, value)
-				s.read(key) == value
-			}
-		} catch (_: Exception) {
-			false
-		}
-	}
+	private fun writeStore(key: String, value: String?): Boolean = writer.write(key, value)
 }
 
 internal fun encodeQueuedAct(act: QueuedAct): JsonObject =
