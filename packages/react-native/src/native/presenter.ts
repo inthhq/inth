@@ -368,7 +368,16 @@ export const onConsentPresenterPresented = (
 ): (() => void) => {
 	const subscription = getNativeInthEvents().addListener(
 		'onConsentPresenterPresented',
-		(payload) => listener(parsePresented(payload))
+		(payload) => {
+			let presented: ConsentPresenterPresented;
+			try {
+				presented = parsePresented(payload);
+			} catch {
+				// A payload this bundle cannot read names no screen it could wait on.
+				return;
+			}
+			listener(presented);
+		}
 	);
 	return () => subscription.remove();
 };
@@ -385,21 +394,42 @@ export const onConsentPresenterUnavailable = (
 ): (() => void) => {
 	const subscription = getNativeInthEvents().addListener(
 		'onConsentPresenterUnavailable',
-		(payload) => listener(parseUnavailable(payload))
+		(payload) => {
+			let unavailable: ConsentPresenterUnavailable;
+			try {
+				unavailable = parseUnavailable(payload);
+			} catch {
+				unavailable = { code: 'INTH_PRESENTER_UNAVAILABLE', message: '' };
+			}
+			listener(unavailable);
+		}
 	);
 	return () => subscription.remove();
 };
 
 /** Subscribe before presenting. Native interaction continues while JS is busy.
+ * An outcome this bundle cannot read, such as a kind a newer native build
+ * added, never reaches `listener` and never throws into the native emitter.
  * @param listener - Receives one final outcome per session, no draft toggle events.
+ * @param onUnreadable - Told about an outcome that could not be read.
  * @returns Remove the subscription. Runtime teardown does not undo native commits.
  */
 export const onConsentPresenterOutcome = (
-	listener: (outcome: ConsentPresenterOutcome) => void
+	listener: (outcome: ConsentPresenterOutcome) => void,
+	onUnreadable?: (payload: string, error: unknown) => void
 ): (() => void) => {
 	const subscription = getNativeInthEvents().addListener(
 		'onConsentPresenterOutcome',
-		(payload) => listener(parseConsentPresenterOutcome(payload))
+		(payload) => {
+			let outcome: ConsentPresenterOutcome;
+			try {
+				outcome = parseConsentPresenterOutcome(payload);
+			} catch (error) {
+				onUnreadable?.(payload, error);
+				return;
+			}
+			listener(outcome);
+		}
 	);
 	return () => subscription.remove();
 };
