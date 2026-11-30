@@ -156,18 +156,16 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
 /**
  * Picks which runtime builder {@link createConsentRuntime} uses.
  *
- * - An explicit `contract` or a hosted backend (a `projectUrl` with no `mode`
- *   or `mode: hosted()`, or a transport factory whose `kind` is `'hosted'`)
- *   uses the policies session runtime, because the hosted backend answers in
- *   schema 3.
- * - Any other `mode` (`testing()`, `offline()`, `manifest()`, or a custom
- *   transport factory) uses {@link assembleConsentRuntime} so local and custom
- *   modes behave as before.
- * - An unconfigured call with no `contract`, no `projectUrl`, and no transport
- *   factory also goes to {@link assembleConsentRuntime}, where
- *   `requireTransportFactory` throws the missing-`projectUrl` error when
- *   enabled and preserves the lazy-rejecting disabled runtime when
- *   `enabled: false`.
+ * - A `contract`, or a `projectUrl` with no `mode`: the policies session
+ *   runtime. That is a site reaching its hosted backend, which answers in
+ *   the policies shape only the session reads.
+ * - Any `mode` the caller passes (`testing()`, `offline()`, `manifest()`,
+ *   `hosted()`, a transport factory of its own): {@link assembleConsentRuntime},
+ *   the runtime it had. A caller that names its transport, as the React
+ *   Native web client does with `hosted()`, was written against that runtime.
+ * - No `contract`, no `projectUrl` and no `mode`: {@link assembleConsentRuntime}
+ *   too, which throws the missing-`projectUrl` error when enabled and keeps
+ *   the lazily rejecting runtime when `enabled: false`.
  */
 const usesSessionRuntime = function usesSessionRuntime(
 	options: ConsentRuntimeOptions
@@ -175,14 +173,7 @@ const usesSessionRuntime = function usesSessionRuntime(
 	if (options.contract !== undefined) {
 		return true;
 	}
-	const { mode } = options;
-	if (typeof mode === 'function') {
-		return mode.kind === 'hosted';
-	}
-	if (mode && 'transport' in mode && mode.transport) {
-		return mode.transport.kind === 'hosted';
-	}
-	return options.projectUrl !== undefined;
+	return options.mode === undefined && options.projectUrl !== undefined;
 };
 
 /**
@@ -194,10 +185,9 @@ const usesSessionRuntime = function usesSessionRuntime(
  * its props uses `createConsentProviderRuntime`, which adds `update()`, the
  * `enabled` toggle, a streamed `prefetch` and a choice of module loading.
  *
- * A site that reaches a hosted backend, or passes a `contract`, runs on the
- * policies session runtime. The other modes (`testing()`, `offline()`,
- * `manifest()`, a transport factory of the site's own) keep the runtime
- * they had.
+ * A site that passes a `projectUrl` and no `mode`, or a `contract`, runs on
+ * the policies session runtime. A caller that passes a `mode` keeps the
+ * runtime it had.
  *
  * Construction preserves the prepared server snapshot. Storage hydration and
  * browser privacy-signal activation happen on start.
