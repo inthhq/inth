@@ -143,6 +143,8 @@ public final class ConsentSession: @unchecked Sendable {
     var policiesUnconfigured: Bool = false
     var knownPersonUnavailable: Bool = false
     var started: Bool = false
+    /// Start-up ended before ready (TypeScript's `startFailed`): the next refresh runs start-up again.
+    var startFailed: Bool = false
     var disposed: Bool = false
     var stateSeq: Int = 0
     var initSeq: Int = 0
@@ -386,6 +388,7 @@ public final class ConsentSession: @unchecked Sendable {
     public func start() async {
         let (withoutMirror, shouldFetchState, initialScope, transport): (Bool, Bool, Policy.Scope, (any SessionTransport)?) = lock.withLock {
             started = true
+            startFailed = false
             policiesUnconfigured = false
             let noMirror = record.server == nil
             let hasLegacy = resolvedLegacyInput != nil && !legacyImported
@@ -418,6 +421,7 @@ public final class ConsentSession: @unchecked Sendable {
             _ = await stateTask
             reportInitFailure(error)
             lock.withLock {
+                startFailed = true
                 // Preserve a hydrated cached policy when relaunching offline.
                 // A 404 (policies unconfigured) or missing cached init stays failed.
                 status = (policiesUnconfigured || view == nil) ? .failed : .ready
@@ -454,12 +458,18 @@ public final class ConsentSession: @unchecked Sendable {
 
         let isUnconfigured = lock.withLock { policiesUnconfigured }
         if isUnconfigured {
-            lock.withLock { status = .failed }
+            lock.withLock {
+                startFailed = true
+                status = .failed
+            }
             recompute()
             return
         }
 
-        lock.withLock { status = .ready }
+        lock.withLock {
+            startFailed = false
+            status = .ready
+        }
         recompute()
 
         if options.autoFlush {
@@ -470,7 +480,14 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
+    /// Re-runs `/init`. After a start-up that failed, runs start-up again:
+    /// `/init` alone would skip the `/state` read, the legacy import and the
+    /// first flush.
     public func refresh() async {
+        if lock.withLock({ startFailed }) {
+            await start()
+            return
+        }
         let shouldRun: Bool = lock.withLock {
             guard view != nil || status == .failed else { return false }
             status = .refreshing
