@@ -236,19 +236,69 @@ final class PendingSaveQueue: @unchecked Sendable {
     }
 
     /// Remove queued grants after authority invalidation, retaining owed withdrawals.
-    func discardGrants() {
-        lock.withLock { _ = writeEntries(readEntries().filter { $0.isProtectedWithdrawal }) }
+    /// - Returns: whether the shorter queue reached storage.
+    @discardableResult
+    func discardGrants() -> Bool {
+        lock.withLock { writeEntries(readEntries().filter { $0.isProtectedWithdrawal }) }
     }
 
     /// Drop every entry when its stored subject cannot be recovered.
-    func clear() {
-        lock.withLock { _ = writeEntries([]) }
+    /// - Returns: whether the empty queue reached storage.
+    @discardableResult
+    func clear() -> Bool {
+        lock.withLock { writeEntries([]) }
+    }
+
+    /// Release every entry past the retention window, owed withdrawals excepted.
+    ///
+    /// The age limit used to be enforced only when a send failed, so an entry the
+    /// core held back -- a grant whose disclosure went stale, or one that never got
+    /// a send at all -- stayed queued for good. A pass runs this before it reads the
+    /// queue, so nothing older than ``maxAgeMs`` is ever sent or kept.
+    ///
+    /// - Returns: the released entries, so the caller can say each one stopped
+    ///   being owed.
+    func dropExpired() -> [PendingSaveEntry] {
+        let cutoff = now() - Self.maxAgeMs
+        return lock.withLock {
+            let entries = readEntries()
+            let expired = entries.filter { !$0.isProtectedWithdrawal && $0.queuedAt < cutoff }
+            guard !expired.isEmpty else { return [] }
+            let ids = Set(expired.map(\.id))
+            guard writeEntries(entries.filter { !ids.contains($0.id) }) else { return [] }
+            return expired
+        }
+    }
+
+    /// Account for a send that never reached the backend: offline, a dropped
+    /// socket, a timeout. It spends no attempt, because it says nothing about the
+    /// body; only the retention window can release the entry.
+    @discardableResult
+    func recordUnreachable(id: String) -> FailedAttempt {
+        let cutoff = now() - Self.maxAgeMs
+        return lock.withLock {
+            var entries = readEntries()
+            guard let index = entries.firstIndex(where: { $0.id == id }) else { return .alreadyGone }
+            let entry = entries[index]
+            guard !entry.isProtectedWithdrawal, entry.queuedAt < cutoff else { return .retrying }
+            entries.remove(at: index)
+            _ = writeEntries(entries)
+            return .droppedAsTooOld(queuedAt: entry.queuedAt)
+        }
+    }
+
+    /// Account for a failed send by what it says: a backend answer spends an
+    /// attempt, an unreachable endpoint does not.
+    @discardableResult
+    func recordFailure(id: String, error: InthError) -> FailedAttempt {
+        error.reachedBackend ? recordFailedAttempt(id: id) : recordUnreachable(id: id)
     }
 
     /// Account for a delivery attempt that did not land.
     ///
-    /// Every failed send spends an attempt, whether it came from the save that queued
-    /// the body or from a later replay. Without that, the attempt ceiling is only ever
+    /// Every send the backend answered and refused spends an attempt, whether it came
+    /// from the save that queued the body or from a later replay. A send that never
+    /// reached the backend goes through ``recordUnreachable(id:)`` instead. Without that, the attempt ceiling is only ever
     /// reached by replays, so a body a transport refuses on the first try stays queued
     /// across launches forever, which is the state where a consent decision looks
     /// delivered to everyone and is remembered by nothing.
@@ -323,6 +373,10 @@ final class PendingSaveQueue: @unchecked Sendable {
         onResult: ((PendingSaveEntry, Result<String?, InthError>) -> Void)? = nil,
         onDrop: ((PendingSaveEntry, InthError, FailedAttempt) -> Void)? = nil
     ) async -> ReplayReport {
+        let expired = dropExpired()
+        for entry in expired {
+            onDrop?(entry, .transport("not sent within the retention window"), .droppedAsTooOld(queuedAt: entry.queuedAt))
+        }
         let pending = entries()
         guard !pending.isEmpty else { return .empty }
 
@@ -352,12 +406,15 @@ final class PendingSaveQueue: @unchecked Sendable {
                 if !error.isPermanentlyRejected {
                     unreachable = true
                 }
-                let outcome = recordFailedAttempt(id: entry.id)
+                let outcome = recordFailure(id: entry.id, error: error)
                 if outcome.dropsEntry {
                     onDrop?(entry, error, outcome)
                 }
             }
             onResult?(entry, result)
+            // A send that never reached the backend says the next one will not
+            // either. The rest wait for the next wake, with no attempt spent.
+            if case let .failure(error) = result, !error.reachedBackend { break }
         }
 
         return ReplayReport(
@@ -450,8 +507,7 @@ final class PendingSaveQueue: @unchecked Sendable {
             return store.encode(envelope, for: StorageKey.snapshot)
         }
         guard !entries.isEmpty else {
-            store.set(nil, for: StorageKey.pendingSaves)
-            return true
+            return store.set(nil, for: StorageKey.pendingSaves) || store.data(for: StorageKey.pendingSaves) == nil
         }
         return store.encode(entries, for: StorageKey.pendingSaves)
     }

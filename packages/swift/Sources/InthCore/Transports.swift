@@ -150,6 +150,16 @@ public enum InthError: Error, Sendable, Equatable {
             return false
         }
     }
+
+    /// Whether the backend answered at all. A device that is offline, a socket that
+    /// dropped, a request that timed out and a launch with no transport say nothing
+    /// about the body, so a queued save does not spend one of its attempts on them.
+    var reachedBackend: Bool {
+        switch self {
+        case .httpStatus, .invalidPayload: return true
+        case .offline, .transport, .notConfigured: return false
+        }
+    }
 }
 
 // MARK: - HTTP seam
@@ -645,5 +655,116 @@ extension URL {
         }
         while text.hasSuffix("/") { text.removeLast() }
         return URL(string: text) ?? self
+    }
+}
+
+// MARK: - Request timeout
+
+/// Every request the legacy core makes, with an upper bound on how long it waits.
+///
+/// The core holds its one delivery pass while a save is open, and a foreground
+/// refresh waits for that pass, so a request with no bound can hold both for as
+/// long as the socket stays up. `URLSession.shared` only bounds idle time, and a
+/// host's own ``HTTPTransport`` may bound nothing. Past `timeoutMs` the call
+/// answers ``InthError/transport(_:)`` and its task is cancelled; a save that did
+/// land anyway carries its idempotency key, so the backend dedupes the retry.
+/// 10 seconds, as on the web.
+struct TimeoutTransport: InthTransport {
+    static let defaultTimeoutMs: Int64 = 10_000
+
+    let base: any InthTransport
+    let timeoutMs: Int64
+    let scheduler: any StateMachineScheduler
+
+    var policyEndpoint: URL? { base.policyEndpoint }
+    var property: String { base.property }
+
+    func performInit(_ context: InitContext) async -> Result<InitResponse, InthError> {
+        await Self.bounded(timeoutMs, scheduler, timedOut: .failure(Self.timeout(timeoutMs))) {
+            await base.performInit(context)
+        }
+    }
+
+    func sendSave(_ body: Data) async -> Result<String?, InthError> {
+        await Self.bounded(timeoutMs, scheduler, timedOut: .failure(Self.timeout(timeoutMs))) {
+            await base.sendSave(body)
+        }
+    }
+
+    func linkSubject(
+        subjectId: String,
+        externalId: String,
+        identityProvider: String?,
+        identityToken: String
+    ) async -> Result<String?, InthError> {
+        await Self.bounded(timeoutMs, scheduler, timedOut: .failure(Self.timeout(timeoutMs))) {
+            await base.linkSubject(
+                subjectId: subjectId, externalId: externalId,
+                identityProvider: identityProvider, identityToken: identityToken)
+        }
+    }
+
+    static func timeout(_ ms: Int64) -> InthError {
+        .transport("The request did not answer within \(ms) ms.")
+    }
+
+    /// `operation`'s answer, or `timedOut` once `ms` pass first. The first to
+    /// arrive wins and the other is dropped.
+    static func bounded<T: Sendable>(
+        _ ms: Int64,
+        _ scheduler: any StateMachineScheduler,
+        timedOut: T,
+        _ operation: @escaping @Sendable () async -> T
+    ) async -> T {
+        let once = TimeoutRace<T>()
+        return await withCheckedContinuation { (continuation: CheckedContinuation<T, Never>) in
+            once.arm(continuation)
+            let task = Task {
+                let value = await operation()
+                once.resume(value, cancelOperation: false)
+            }
+            let cancel = scheduler.schedule(after: ms) {
+                once.resume(timedOut, cancelOperation: true)
+            }
+            once.hold(task: task, cancelTimer: cancel)
+        }
+    }
+}
+
+/// The first of an operation and its timeout to finish, resumed once.
+private final class TimeoutRace<T: Sendable>: @unchecked Sendable {
+    private let lock = Lock()
+    private var continuation: CheckedContinuation<T, Never>?
+    private var cancelTimer: (@Sendable () -> Void)?
+    private var task: Task<Void, Never>?
+
+    func arm(_ continuation: CheckedContinuation<T, Never>) {
+        lock.withLock { self.continuation = continuation }
+    }
+
+    func hold(task: Task<Void, Never>, cancelTimer: @escaping @Sendable () -> Void) {
+        let settled = lock.withLock { () -> Bool in
+            guard continuation != nil else { return true }
+            self.task = task
+            self.cancelTimer = cancelTimer
+            return false
+        }
+        if settled {
+            task.cancel()
+            cancelTimer()
+        }
+    }
+
+    func resume(_ value: T, cancelOperation: Bool) {
+        let taken = lock.withLock { () -> (CheckedContinuation<T, Never>, Task<Void, Never>?, (@Sendable () -> Void)?)? in
+            guard let continuation else { return nil }
+            self.continuation = nil
+            defer { task = nil; cancelTimer = nil }
+            return (continuation, task, cancelTimer)
+        }
+        guard let (continuation, task, cancelTimer) = taken else { return }
+        cancelTimer?()
+        if cancelOperation { task?.cancel() }
+        continuation.resume(returning: value)
     }
 }
