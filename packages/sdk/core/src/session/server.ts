@@ -64,20 +64,26 @@ import type {
 	ExperimentArmTheme,
 	ExperimentAssignment,
 } from '../libs/experiment';
+import { warnInDevelopment } from '../libs/is-production';
 import {
 	hostnameFromHostHeader,
 	resolveProperty,
 } from '../libs/property.model';
 import { v3RecordNames } from '../libs/storage-keys';
+import { acceptedSessionExperiment } from './accepted-experiment';
 import type { ClientPolicy } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toClientPolicy } from './client-policy.model';
 import { acceptAllActs, rejectAllActs } from './commands.model';
 import type { ActDraft } from './commands.model';
 import {
+	applyExperimentLayoutToPolicy,
+	experimentLayoutConflict,
+	experimentLayoutFor,
 	experimentThemeFor,
 	seedSessionExperiment,
 	validateSessionExperiment,
 } from './experiment';
+import type { ExperimentArmLayout } from './experiment';
 import {
 	firstPaintPrivacyChoicesLink,
 	firstPaintSurfaceOf,
@@ -276,6 +282,8 @@ export interface FirstPaint {
 	property: string | null;
 	/** Server-resolved experiment arm for first paint, or `null` when none. */
 	experiment?: ExperimentAssignment | null;
+	/** Prompt layout overrides of the server-resolved arm, if any. */
+	experimentLayout?: ExperimentArmLayout;
 	/** Theme overrides of the server-resolved arm, if any. */
 	experimentTheme?: ExperimentArmTheme;
 }
@@ -746,11 +754,16 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	options: FirstPaintOptions
 ): Promise<FirstPaintResult> {
 	let experiment: ExperimentAssignment | null | undefined;
+	let experimentLayout: ExperimentArmLayout | undefined;
 	let experimentTheme: ExperimentArmTheme | undefined;
 	if (options.experiment !== undefined) {
 		validateSessionExperiment(options.experiment);
-		experiment = seedSessionExperiment(options.experiment);
-		experimentTheme = experimentThemeFor(options.experiment, experiment);
+		const seeded = seedSessionExperiment(options.experiment);
+		if (seeded !== null) {
+			experiment = seeded;
+			experimentLayout = experimentLayoutFor(options.experiment, experiment);
+			experimentTheme = experimentThemeFor(options.experiment, experiment);
+		}
 	}
 	const testContext = headerOf(options.headers, TEST_CONTEXT_HEADER) ?? null;
 	if (!options.transport && !options.backendURL) {
@@ -797,8 +810,25 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	const input = serverGateInput(policy, state, at);
 	const gates = gatesFor(input);
 	const answeredInput = serverGateInput(policy, answered, at);
+	const paintFirstLayer = firstLayer(answeredInput);
+	if (experiment && experimentLayout !== undefined) {
+		const conflict = experimentLayoutConflict(
+			experimentLayout,
+			policy,
+			paintFirstLayer
+		);
+		if (conflict !== null) {
+			warnInDevelopment(
+				`[inth] Experiment "${experiment.id}" arm "${experiment.arm}" cannot run under this policy (${conflict}). Falling back to the default presentation and excluding this visitor from the experiment.`
+			);
+			experiment = null;
+			experimentLayout = undefined;
+			experimentTheme = undefined;
+		}
+	}
 	const env = buildEnvelope({
 		...input,
+		policy: applyExperimentLayoutToPolicy(policy, experimentLayout),
 		view: { scope: 'device', signalsPresent: gpc },
 	});
 	const property = resolveRequestProperty(options);
@@ -811,7 +841,7 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		contract: 2,
 		cookie: { name: cookieName, value: raw },
 		envelope: env,
-		firstLayer: firstLayer(answeredInput),
+		firstLayer: paintFirstLayer,
 		gates,
 		gpc,
 		init,
@@ -827,6 +857,9 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	}
 	if (experiment !== undefined) {
 		paint.experiment = experiment;
+	}
+	if (experimentLayout !== undefined) {
+		paint.experimentLayout = experimentLayout;
 	}
 	if (experimentTheme !== undefined) {
 		paint.experimentTheme = experimentTheme;
@@ -871,11 +904,13 @@ export const firstPaintPayload = function firstPaintPayload(
 	if (privacyChoicesLink) {
 		payload.privacyChoicesLink = privacyChoicesLink;
 	}
-	if (paint.experiment) {
-		payload.experiment = {
-			arm: paint.experiment.arm,
-			id: paint.experiment.id,
-		};
+	if (paint.experiment !== undefined) {
+		payload.experiment = paint.experiment
+			? {
+					arm: paint.experiment.arm,
+					id: paint.experiment.id,
+				}
+			: null;
 	}
 	if (paint.init.scriptRegistry) {
 		payload.scriptRegistry = paint.init
@@ -951,6 +986,15 @@ export const firstPaintForRequest: FirstPaintResolver =
 		}
 		if (request.storageConfig !== undefined) {
 			options.storageConfig = request.storageConfig;
+		}
+		if (request.experiment !== undefined) {
+			const accepted = acceptedSessionExperiment(
+				request.experiment,
+				'@inth/sdk'
+			);
+			if (accepted !== undefined) {
+				options.experiment = accepted;
+			}
 		}
 		return firstPaintPayload(await resolveFirstPaint(options));
 	};

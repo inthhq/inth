@@ -1251,7 +1251,9 @@ const resolveRequest = async function resolveRequest(
 				options.request.cookie ?? readHeader(options.request.headers, 'cookie');
 			const origin = requestOrigin();
 			const hostname = origin ? new URL(origin).hostname : undefined;
-			const request: FirstPaintRequest = {
+			const request: {
+				-readonly [K in keyof FirstPaintRequest]: FirstPaintRequest[K];
+			} = {
 				...options.firstPaintInput,
 				backendURL: target.url.slice(0, route),
 				fetch: (url, init) =>
@@ -1272,6 +1274,9 @@ const resolveRequest = async function resolveRequest(
 				},
 				storageConfig: options.storage,
 			};
+			if (options.experiment && !options.shared) {
+				request.experiment = options.experiment;
+			}
 			try {
 				let firstPaintRequest: FirstPaintRequest = request;
 				if (mode === 'manifest') {

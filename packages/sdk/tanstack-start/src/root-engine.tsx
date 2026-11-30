@@ -153,6 +153,7 @@ const useRootOptions = function useRootOptions({
 		__debugPkg: '@inth/tanstack-start',
 		clearOnRevocation,
 		contract: options?.contract ?? streamedContract,
+		experiment: resolvedState?.experiment ?? options?.experiment,
 		firstPaint: options?.firstPaint ?? resolvedState?.initialFirstPaint,
 		mode,
 		networkBlocker,

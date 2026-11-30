@@ -2,13 +2,13 @@
  * The experiment a framework runs: the site's, or none when the policies
  * session refuses its definition.
  *
- * The session refuses an arm that varies more than the theme (a `prompt`
- * layout, say) by throwing when a runtime or a first paint is built. A
- * framework builds those while it renders a page, on the server or in the
- * browser, so the throw took the page down. A framework passes its
- * experiment through here first. A refused one is left out: every visitor
- * gets the default presentation, nobody is in the experiment, and the site
- * is told why.
+ * The session refuses an arm that varies disallowed fields (such as
+ * `prompt.layout`, `prompt.primaryActions`, `preferences`, `optOutLink` or
+ * copy) by throwing when a runtime or a first paint is built. A framework
+ * builds those while it renders a page, on the server or in the browser, so
+ * the throw took the page down. A framework passes its experiment through
+ * here first. A refused one is left out: every visitor gets the default
+ * presentation, nobody is in the experiment, and the site is told why.
  *
  * Building a runtime or a browser client by hand still throws.
  */

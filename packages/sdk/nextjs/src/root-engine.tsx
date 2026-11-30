@@ -209,6 +209,7 @@ const useRootOptions = function useRootOptions(props: InthProviderProps) {
 		__debugPkg: '@inth/nextjs',
 		clearOnRevocation,
 		contract: options?.contract ?? streamedContract,
+		experiment: resolvedState?.experiment ?? options?.experiment,
 		firstPaint: options?.firstPaint ?? resolvedState?.initialFirstPaint,
 		mode,
 		networkBlocker,

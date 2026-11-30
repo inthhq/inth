@@ -33,7 +33,6 @@ import type { RuntimeConsentConfig } from '../vue-consent-kernel-context.model';
 import { useConsentConfig } from './config';
 import { useConsentActiveUI } from './use-consent-active-ui';
 import { useConsentKernel } from './use-consent-kernel';
-import { useResolvedPresentation } from './use-experiment';
 
 const NO_HOST: SurfaceHost = {
 	closeSettings: () => undefined,
@@ -83,8 +82,6 @@ export const provideConsentSession = function provideConsentSession(
 ): Readonly<Ref<SessionSurface | null>> {
 	const activeUI = useConsentActiveUI();
 	const config = useConsentConfig();
-	// Host prompt layout options are ignored on the policies session; warn once in dev.
-	const presentation = useResolvedPresentation();
 	const instance = getCurrentInstance();
 	// The parts' stylesheet loads with the session, never with a contract-1
 	// page: see `../session-sheet`.
@@ -129,7 +126,7 @@ export const provideConsentSession = function provideConsentSession(
 				return;
 			}
 			// The envelope decides container, edge style and page blocking.
-			warnIgnoredPresentation(presentation.value?.prompt);
+			warnIgnoredPresentation(config.value.presentation?.prompt);
 			const controller = createSurfaceController(session, {
 				adapter: createVueSurfaceAdapter(),
 			});

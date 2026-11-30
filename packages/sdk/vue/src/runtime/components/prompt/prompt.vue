@@ -27,8 +27,8 @@ import {
 	watch,
 } from 'vue';
 
+import { useConsentConfig } from '../../composables/config';
 import { useConsentSnapshot } from '../../composables/use-consent-kernel';
-import { useResolvedPresentation } from '../../composables/use-experiment';
 import { useMounted } from '../../composables/use-mounted';
 import { useSessionSurface } from '../../session-surface';
 import { symbolSessionPromptPending } from '../../utils/consent-symbols.model';
@@ -63,15 +63,17 @@ const props = withDefaults(
 );
 
 const sessionSurface = useSessionSurface();
-const hostPresentation = useResolvedPresentation();
+const consentConfig = useConsentConfig();
 watch(
 	() =>
 		sessionSurface.value !== null && {
 			blockUntilChoice:
 				props.blockUntilChoice ??
-				hostPresentation.value?.prompt?.blockUntilChoice,
-			container: props.container ?? hostPresentation.value?.prompt?.container,
-			edgeStyle: props.edgeStyle ?? hostPresentation.value?.prompt?.edgeStyle,
+				consentConfig.value.presentation?.prompt?.blockUntilChoice,
+			container:
+				props.container ?? consentConfig.value.presentation?.prompt?.container,
+			edgeStyle:
+				props.edgeStyle ?? consentConfig.value.presentation?.prompt?.edgeStyle,
 		},
 	(ignored) => {
 		if (ignored) {

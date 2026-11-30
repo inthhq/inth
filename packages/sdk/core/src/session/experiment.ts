@@ -7,12 +7,27 @@
  * dynamic assignment loader (so `session-kernel-boundary` stays static and
  * lazy-free).
  *
- * Arms on a policies session vary look only (`theme`: tokens, slots and
- * `consentActions` action styles). Any arm asking for layout, actions,
+ * Arms on a policies session may vary `theme` (tokens, slots and
+ * `consentActions` action styles) and prompt layout (`prompt.container`,
+ * `prompt.edgeStyle`, `prompt.blockUntilChoice`), subject to the resolved
+ * policy's duties. Any arm asking for action layout/ordering, primary actions,
  * preferences, opt-out links or copy is refused at init with an error naming
  * the experiment, arm and disallowed field.
  */
 
+import type { FirstLayer } from '@inth/policy-packs/envelope';
+import type { Container, EdgeStyle } from '@inth/policy-packs/types';
+import {
+	CONSENT_BANNER_EDGES,
+	CONSENT_CARD_POSITIONS,
+	CONSENT_DRAWER_SIDES,
+} from '@inth/sdk-schema/types';
+import type {
+	BannerEdge,
+	CardPosition,
+	ConsentContainer,
+	DrawerSide,
+} from '@inth/sdk-schema/types';
 import { V3_EXPERIMENT_MAX_CHARS } from '@inth/sdk-schema/v3';
 import type {
 	V3CommandBatchExperiment,
@@ -62,6 +77,27 @@ const ALLOWED_ACTION_KEYS: ReadonlySet<string> = new Set([
 	'primary',
 	'reject',
 ]);
+
+const ALLOWED_ARM_KEYS: ReadonlySet<string> = new Set(['prompt', 'theme']);
+
+const ALLOWED_PROMPT_KEYS: ReadonlySet<string> = new Set([
+	'blockUntilChoice',
+	'container',
+	'edgeStyle',
+]);
+
+const ALLOWED_EDGE_STYLES: ReadonlySet<string> = new Set(['inset', 'flush']);
+
+const CARD_POSITION_SET: ReadonlySet<string> = new Set(CONSENT_CARD_POSITIONS);
+const BANNER_EDGE_SET: ReadonlySet<string> = new Set(CONSENT_BANNER_EDGES);
+const DRAWER_SIDE_SET: ReadonlySet<string> = new Set(CONSENT_DRAWER_SIDES);
+
+/** Normalized prompt layout overrides an experiment arm carries on a policies session. */
+export interface ExperimentArmLayout {
+	readonly container?: Container;
+	readonly edgeStyle?: EdgeStyle;
+	readonly blockUntilChoice?: boolean;
+}
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -136,6 +172,124 @@ const validateArmTheme = function validateArmTheme(
 	}
 };
 
+const validateArmContainer = function validateArmContainer(
+	label: string,
+	armName: string,
+	container: unknown
+): void {
+	if (!isPlainObject(container)) {
+		throw new Error(
+			`${label} arm "${armName}": \`prompt.container\` must be a plain object.`
+		);
+	}
+	const definedKeys = Object.entries(container)
+		.filter(([, value]) => value !== undefined)
+		.map(([key]) => key);
+	const { type } = container;
+	if (type === 'card') {
+		const extra = definedKeys.filter((k) => k !== 'type' && k !== 'position');
+		if (extra.length > 0) {
+			const listed = extra.map((k) => `\`prompt.container.${k}\``).join(', ');
+			throw new Error(
+				`${label} arm "${armName}": unsupported field ${listed} on card container.`
+			);
+		}
+		if (
+			container.position !== undefined &&
+			(typeof container.position !== 'string' ||
+				!CARD_POSITION_SET.has(container.position))
+		) {
+			throw new Error(
+				`${label} arm "${armName}": \`prompt.container.position\` must be one of ${CONSENT_CARD_POSITIONS.map((v) => `"${v}"`).join(', ')}.`
+			);
+		}
+		return;
+	}
+	if (type === 'banner' || type === 'pill') {
+		const extra = definedKeys.filter((k) => k !== 'type' && k !== 'edge');
+		if (extra.length > 0) {
+			const listed = extra.map((k) => `\`prompt.container.${k}\``).join(', ');
+			throw new Error(
+				`${label} arm "${armName}": unsupported field ${listed} on ${type} container.`
+			);
+		}
+		if (
+			container.edge !== undefined &&
+			(typeof container.edge !== 'string' ||
+				!BANNER_EDGE_SET.has(container.edge))
+		) {
+			throw new Error(
+				`${label} arm "${armName}": \`prompt.container.edge\` must be one of ${CONSENT_BANNER_EDGES.map((v) => `"${v}"`).join(', ')}.`
+			);
+		}
+		return;
+	}
+	if (type === 'drawer') {
+		const extra = definedKeys.filter((k) => k !== 'type' && k !== 'side');
+		if (extra.length > 0) {
+			const listed = extra.map((k) => `\`prompt.container.${k}\``).join(', ');
+			throw new Error(
+				`${label} arm "${armName}": unsupported field ${listed} on drawer container.`
+			);
+		}
+		if (
+			container.side !== undefined &&
+			(typeof container.side !== 'string' ||
+				!DRAWER_SIDE_SET.has(container.side))
+		) {
+			throw new Error(
+				`${label} arm "${armName}": \`prompt.container.side\` must be one of ${CONSENT_DRAWER_SIDES.map((v) => `"${v}"`).join(', ')}.`
+			);
+		}
+		return;
+	}
+	throw new Error(
+		`${label} arm "${armName}": \`prompt.container.type\` must be one of "card", "banner", "pill", "drawer".`
+	);
+};
+
+const validateArmPrompt = function validateArmPrompt(
+	label: string,
+	armName: string,
+	prompt: unknown
+): void {
+	if (!isPlainObject(prompt)) {
+		throw new Error(
+			`${label} arm "${armName}": \`prompt\` must be a plain object.`
+		);
+	}
+	const badPromptKeys = Object.entries(prompt)
+		.filter(([, value]) => value !== undefined)
+		.map(([key]) => key)
+		.filter((key) => !ALLOWED_PROMPT_KEYS.has(key));
+	if (badPromptKeys.length > 0) {
+		const listed = badPromptKeys.map((k) => `\`prompt.${k}\``).join(', ');
+		throw new Error(
+			`${label} arm "${armName}": unsupported field ${listed}. Policies-session experiment arms may vary \`prompt.container\`, \`prompt.edgeStyle\`, and \`prompt.blockUntilChoice\` only.`
+		);
+	}
+	if (prompt.container !== undefined) {
+		validateArmContainer(label, armName, prompt.container);
+	}
+	if (
+		prompt.edgeStyle !== undefined &&
+		(typeof prompt.edgeStyle !== 'string' ||
+			!ALLOWED_EDGE_STYLES.has(prompt.edgeStyle))
+	) {
+		throw new Error(
+			`${label} arm "${armName}": \`prompt.edgeStyle\` must be "inset" or "flush".`
+		);
+	}
+	if (
+		prompt.blockUntilChoice !== undefined &&
+		typeof prompt.blockUntilChoice !== 'boolean'
+	) {
+		throw new Error(
+			`${label} arm "${armName}": \`prompt.blockUntilChoice\` must be a boolean.`
+		);
+	}
+};
+
 const validateArmEntry = function validateArmEntry(
 	label: string,
 	armName: string,
@@ -157,15 +311,18 @@ const validateArmEntry = function validateArmEntry(
 	const disallowed = Object.entries(arm)
 		.filter(([, value]) => value !== undefined)
 		.map(([key]) => key)
-		.filter((key) => key !== 'theme');
+		.filter((key) => !ALLOWED_ARM_KEYS.has(key));
 	if (disallowed.length > 0) {
 		const listed = disallowed.map((k) => `\`${k}\``).join(', ');
 		throw new Error(
-			`${label} arm "${armName}": unsupported field ${listed}. Policies-session experiment arms may vary \`theme\` (theme tokens and action styles) only.`
+			`${label} arm "${armName}": unsupported field ${listed}. Policies-session experiment arms may vary \`theme\` and prompt layout (\`prompt.container\`, \`prompt.edgeStyle\`, \`prompt.blockUntilChoice\`) only.`
 		);
 	}
 	if (arm.theme !== undefined) {
 		validateArmTheme(label, armName, arm.theme);
+	}
+	if (arm.prompt !== undefined) {
+		validateArmPrompt(label, armName, arm.prompt);
 	}
 };
 
@@ -173,8 +330,9 @@ const validateArmEntry = function validateArmEntry(
  * Validate an experiment for a policies session.
  *
  * Refuses malformed experiment config and any arm that tries to change
- * anything other than `theme` (such as `prompt`, `preferences`, `optOutLink`
- * or copy).
+ * anything other than `theme` and prompt layout (`prompt.container`,
+ * `prompt.edgeStyle`, `prompt.blockUntilChoice`), such as `prompt.layout`,
+ * `prompt.primaryActions`, `preferences`, `optOutLink`, or copy.
  *
  * @throws {Error} Naming the experiment, offending arm and disallowed field(s).
  */
@@ -420,6 +578,168 @@ export const experimentThemeFor = function experimentThemeFor(
 	]?.theme;
 };
 
+const normalizeExperimentContainer = function normalizeExperimentContainer(
+	container: ConsentContainer
+): Container {
+	switch (container.type) {
+		case 'card':
+			return Object.freeze({
+				position: (container.position ?? 'start') as CardPosition,
+				type: 'card' as const,
+			});
+		case 'banner':
+			return Object.freeze({
+				edge: (container.edge ?? 'bottom') as BannerEdge,
+				type: 'banner' as const,
+			});
+		case 'pill':
+			return Object.freeze({
+				edge: (container.edge ?? 'bottom') as BannerEdge,
+				type: 'pill' as const,
+			});
+		default:
+			return Object.freeze({
+				side: (container.side ?? 'bottom') as DrawerSide,
+				type: 'drawer' as const,
+			});
+	}
+};
+
+/** The assigned arm's prompt layout overrides, or `undefined` for `control` / unset / theme-only. */
+export const experimentLayoutFor = function experimentLayoutFor(
+	experiment: ConsentExperiment | undefined,
+	assignment: Pick<ExperimentAssignment, 'id' | 'arm'> | null | undefined
+): ExperimentArmLayout | undefined {
+	if (!experiment || !assignment || assignment.id !== experiment.id) {
+		return undefined;
+	}
+	if (
+		assignment.arm === CONTROL_ARM ||
+		!Object.hasOwn(experiment.arms, assignment.arm)
+	) {
+		return undefined;
+	}
+	const prompt = (
+		experiment.arms as Record<
+			string,
+			{
+				prompt?: {
+					container?: ConsentContainer;
+					edgeStyle?: EdgeStyle;
+					blockUntilChoice?: boolean;
+				};
+			}
+		>
+	)[assignment.arm]?.prompt;
+	if (!prompt) {
+		return undefined;
+	}
+	const layout: {
+		container?: Container;
+		edgeStyle?: EdgeStyle;
+		blockUntilChoice?: boolean;
+	} = {};
+	if (prompt.container !== undefined) {
+		layout.container = normalizeExperimentContainer(prompt.container);
+	}
+	if (prompt.edgeStyle !== undefined) {
+		layout.edgeStyle = prompt.edgeStyle;
+	}
+	if (prompt.blockUntilChoice !== undefined) {
+		layout.blockUntilChoice = prompt.blockUntilChoice;
+	}
+	return layout.container !== undefined ||
+		layout.edgeStyle !== undefined ||
+		layout.blockUntilChoice !== undefined
+		? Object.freeze(layout)
+		: undefined;
+};
+
+/** Minimal resolved-policy fields checked when gating an experiment layout arm. */
+export interface ExperimentLayoutPolicyCheck {
+	readonly adapters?: readonly { readonly kind: string }[];
+	readonly constraints?: readonly { readonly requirement: string }[];
+	readonly duties?: {
+		readonly pageBlocking?: 'forbidden' | 'allowed';
+	};
+}
+
+/**
+ * Returns a plain-language reason when `layout` conflicts with the visitor's
+ * resolved policy duties, or `null` when the arm may run as configured.
+ *
+ * Enforces:
+ * - `pageBlocking`: `blockUntilChoice: true` and `{ type: 'card', position: 'center' }`
+ *   require `duties.pageBlocking === 'allowed'` and a choice prompt (never a notice
+ *   or an exempt policy).
+ * - IAB TCF `pill`: `{ type: 'pill' }` cannot carry IAB TCF disclosures.
+ */
+export const experimentLayoutConflict = function experimentLayoutConflict(
+	layout: ExperimentArmLayout | undefined,
+	policy: ExperimentLayoutPolicyCheck,
+	firstLayer: FirstLayer
+): string | null {
+	if (!layout) {
+		return null;
+	}
+	const isCenterCard =
+		layout.container?.type === 'card' && layout.container.position === 'center';
+	const wantsBlocking = layout.blockUntilChoice === true || isCenterCard;
+	if (wantsBlocking) {
+		if (policy.duties?.pageBlocking !== 'allowed') {
+			return isCenterCard
+				? 'a centered card blocks the page, which this policy does not allow'
+				: 'blockUntilChoice blocks the page, which this policy does not allow';
+		}
+		const hasConsentChoice =
+			policy.constraints === undefined
+				? true
+				: policy.constraints.some((c) => c.requirement === 'consent');
+		if (
+			firstLayer === 'notice' ||
+			(firstLayer === 'none' && !hasConsentChoice)
+		) {
+			return 'page blocking applies only to a choice prompt';
+		}
+	}
+	if (
+		layout.container?.type === 'pill' &&
+		policy.adapters?.some((a) => a.kind === 'iab-tcf') === true
+	) {
+		return 'a pill layout cannot carry IAB TCF disclosures';
+	}
+	return null;
+};
+
+/**
+ * Overlay a duty-checked experiment arm layout onto a resolved policy's
+ * presentation fields before building an envelope.
+ */
+export const applyExperimentLayoutToPolicy =
+	function applyExperimentLayoutToPolicy<
+		Policy extends {
+			readonly block: boolean;
+			readonly container: Container;
+			readonly edgeStyle: EdgeStyle;
+		},
+	>(policy: Policy, layout: ExperimentArmLayout | undefined): Policy {
+		if (!layout) {
+			return policy;
+		}
+		const container = layout.container ?? policy.container;
+		const edgeStyle = layout.edgeStyle ?? policy.edgeStyle;
+		const block =
+			container.type === 'card' && container.position === 'center'
+				? true
+				: (layout.blockUntilChoice ?? policy.block);
+		return {
+			...policy,
+			block,
+			container,
+			edgeStyle,
+		};
+	};
+
 /** Wire `{ id, arm }` reference attached to a command batch. */
 export const commandBatchExperimentOf = (
 	assignment: Pick<ExperimentAssignment, 'id' | 'arm'> | null | undefined
@@ -525,15 +845,17 @@ export const initSessionExperiment = function initSessionExperiment(
 	}
 ): {
 	assignment: Readonly<ExperimentAssignment> | null;
+	layout: ExperimentArmLayout | undefined;
 	theme: ExperimentArmTheme | undefined;
 } {
 	if (experiment === undefined) {
-		return { assignment: null, theme: undefined };
+		return { assignment: null, layout: undefined, theme: undefined };
 	}
 	validateSessionExperiment(experiment);
 	const assignment = assignSessionExperiment(experiment, options);
 	return {
 		assignment,
+		layout: experimentLayoutFor(experiment, assignment),
 		theme: experimentThemeFor(experiment, assignment),
 	};
 };

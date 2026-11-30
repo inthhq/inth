@@ -23,7 +23,7 @@ import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui'
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import { StreamedConsentSurface } from '~/components/shared/streamed-consent-surface';
 import { useSessionSurface } from '~/context/session-surface-context';
-import { useActiveUI, useResolvedPresentation } from '~/hooks';
+import { useActiveUI } from '~/hooks';
 import { useComponentConfig } from '~/hooks/use-component-config';
 import { useIABPolicyGuard } from '~/hooks/use-iab-policy-guard';
 import {
@@ -31,6 +31,7 @@ import {
 	useOptOutConfirmationOpen,
 } from '~/hooks/use-opt-out';
 import { useKernel } from '~/use-kernel';
+import { useUIConfig } from '~/use-ui-config';
 import { createDeferredModule } from '~/utils/create-deferred-module';
 
 import { ErrorBoundary } from './error-boundary';
@@ -459,7 +460,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	const { banner } = useHeadlessConsentUI({
 		prompt: { blockUntilChoice, container, edgeStyle, layout },
 	});
-	const promptPresentation = useResolvedPresentation()?.prompt;
+	const promptPresentation = useUIConfig().presentation?.prompt;
 	if (useSessionSurface() !== null) {
 		warnIgnoredPresentation({
 			blockUntilChoice:

@@ -178,6 +178,7 @@ export interface ControllerSession extends BindingSession {
 			| (SurfaceWording & { readonly templateSet?: string })
 			| null;
 		readonly policy: {
+			readonly adapters?: readonly { readonly kind: string }[];
 			readonly appearance?: PolicyAppearance;
 			readonly hash?: string;
 			readonly notices: readonly SurfaceNotice[];
@@ -990,6 +991,9 @@ export const createSurfaceController = function createSurfaceController(
 	/** The layout `env` renders with: its own container, edge style and blocking, within the policy's limits. */
 	const layoutOf = (env: SurfaceEnvelope): SurfaceLayout =>
 		resolveSurfaceLayout(env, {
+			iab:
+				session.view?.policy.adapters?.some((a) => a.kind === 'iab-tcf') ===
+				true,
 			pageBlocking: session.view?.policy.duties?.pageBlocking,
 		});
 

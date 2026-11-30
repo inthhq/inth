@@ -59,7 +59,7 @@ export interface SessionFirstPaintBoot {
 	readonly experiment?: {
 		readonly id: string;
 		readonly arm: string;
-	};
+	} | null;
 	/** Request clock (omitted for shared/prerendered renders). */
 	readonly now?: number;
 }
@@ -84,7 +84,7 @@ export const toFirstPaintBoot = function toFirstPaintBoot(
 		open: payload.open,
 		operations: payload.operations,
 	};
-	if (payload.experiment) {
+	if (payload.experiment !== undefined) {
 		boot.experiment = payload.experiment;
 	}
 	if (options.now !== undefined) {
@@ -113,7 +113,7 @@ export const bootToFirstPaintPayload = function bootToFirstPaintPayload(
 		operations: [...boot.operations],
 		registration: boot.init.resolution.registration,
 	};
-	if (boot.experiment) {
+	if (boot.experiment !== undefined) {
 		payload.experiment = boot.experiment;
 	}
 	if (boot.init.policy.adapters?.length) {

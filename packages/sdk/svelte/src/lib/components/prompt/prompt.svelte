@@ -85,7 +85,7 @@
 
 	if (envelopeSurface) {
 		$effect(() => {
-			const promptPres = consent.state.presentation?.prompt;
+			const promptPres = consent.hostPresentation?.prompt;
 			warnIgnoredPresentation({
 				blockUntilChoice: blockUntilChoice ?? promptPres?.blockUntilChoice,
 				container: container ?? promptPres?.container,

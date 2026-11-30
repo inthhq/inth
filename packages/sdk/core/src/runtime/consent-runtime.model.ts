@@ -492,6 +492,11 @@ export interface RuntimeContract {
 	readonly backendURL?: string;
 	/** True when `policyPacks({ policy })` runs purely offline without asking `/init`. */
 	readonly hasOfflinePolicy?: boolean;
+	/**
+	 * Notifies a streamed-state contract when the runtime declines to rebuild for a streamed experiment.
+	 * @internal
+	 */
+	readonly onExperimentAdoptionDeclined?: () => void;
 }
 
 /**

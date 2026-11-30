@@ -131,6 +131,8 @@ export interface ConsentManagerState extends Pick<
 
 export interface ConsentContextValue {
 	readonly clearRecords: () => void;
+	/** The host's raw `presentation` option, before any experiment arm is applied. */
+	readonly hostPresentation?: ConsentPresentation;
 	readonly kernel: ConsentKernel;
 	/** The runtime the provider renders, owned or borrowed. */
 	readonly runtime: ConsentRuntime;

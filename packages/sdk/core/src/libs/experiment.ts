@@ -6,8 +6,13 @@
  * arm its feature-flag provider resolved, or a `split` for Inth to pick
  * one. The arm goes out with `/v1/consent/init` and is recorded on the choices of
  * visitors the banner showed it to, so a dashboard can compare opt-in
- * rates per arm. Arms vary presentation and theme tokens only; policy
- * semantics and copy are untouched.
+ * rates per arm. On a policies session, arms may vary `theme` and prompt
+ * layout (`prompt.container`, `prompt.edgeStyle`, `prompt.blockUntilChoice`),
+ * subject to the visitor's resolved policy duties (`pageBlocking`, choice
+ * prompt only, no `pill` under IAB TCF); a conflicting arm falls back to the
+ * default presentation with `experiment: null`. Action layout and ordering
+ * (`prompt.layout`, `prompt.primaryActions`), `preferences`, `optOutLink`,
+ * and copy remain refused.
  *
  * This module holds the types and the seed. Merging an arm over the host
  * presentation, and `actionAppearanceFromTheme`, live in

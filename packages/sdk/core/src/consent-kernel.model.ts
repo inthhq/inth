@@ -46,7 +46,11 @@ import type {
 import type { AllConsentNames } from './consent/consent-types';
 import type { AccountConsentLayer } from './kernel/account-layer';
 import type { StorageConfig } from './libs/cookie/cookie.model';
-import type { ExperimentAssignment, ExperimentGate } from './libs/experiment';
+import type {
+	ConsentExperiment,
+	ExperimentAssignment,
+	ExperimentGate,
+} from './libs/experiment';
 import type { HasCondition } from './libs/has';
 import type { VendorDetails } from './libs/script-loader/script.model';
 import type { IABVendorGateCheck } from './modules/gate-key';
@@ -216,8 +220,12 @@ export interface FirstPaintPayload {
 	readonly gpc: boolean;
 	/** The property resolved for this request, matching the browser session. */
 	readonly property?: string | null;
-	/** Experiment arm resolved on the server for first paint, when any. */
-	readonly experiment?: { readonly id: string; readonly arm: string };
+	/**
+	 * Experiment arm resolved on the server for first paint, `null` when an
+	 * SSR arm was excluded by the visitor's policy, or `undefined` when no
+	 * arm ran on SSR.
+	 */
+	readonly experiment?: { readonly id: string; readonly arm: string } | null;
 	/** Serializable envelope and view for server/hydration surface rendering. */
 	readonly surface?: FirstPaintSurfaceData;
 	/** Projected `PrivacyChoicesLink` state for deferred SSR hydration, when the policy exposes controls. */
@@ -281,6 +289,8 @@ export interface FirstPaintRequest extends FirstPaintInput {
 	readonly sharedProperty?: string;
 	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) matching the browser. */
 	readonly storageConfig?: StorageConfig;
+	/** Server-resolved banner experiment (with `arm` set) for first paint. */
+	readonly experiment?: ConsentExperiment;
 	/**
 	 * Manifest mode: read the visitor's row from the contract-2 manifest
 	 * table (impl/sdk.md §3.10) before relaying `/init`. `territory` is the

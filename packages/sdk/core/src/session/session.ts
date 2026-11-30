@@ -131,12 +131,15 @@ import {
 	TEST_EPOCH_STORE,
 } from './epoch';
 import {
+	applyExperimentLayoutToPolicy,
 	buildSessionExperimentImpression,
 	commandBatchExperimentOf,
+	experimentLayoutConflict,
 	initSessionExperiment,
 	persistSessionExperimentArm,
 	sendSessionExperimentImpression,
 } from './experiment';
+import type { ExperimentArmLayout } from './experiment';
 import {
 	applyExternalGateDenial,
 	connectSessionExternalSource,
@@ -632,9 +635,11 @@ export interface ConsentSession {
 	as: (actor: GuardianActor) => ConsentSession;
 	readonly outbox: Outbox;
 	readonly record: StoredStateV4;
-	/** Assigned experiment arm, or `null` when no experiment is configured. */
+	/** Assigned experiment arm, or `null` when no experiment is configured or the arm conflicts with the resolved policy. */
 	readonly experiment: Readonly<ExperimentAssignment> | null;
-	/** Theme overrides of the assigned experiment arm, or `undefined` for control / none. */
+	/** Prompt layout overrides of the assigned experiment arm, or `undefined` for control / none / excluded. */
+	readonly experimentLayout: ExperimentArmLayout | undefined;
+	/** Theme overrides of the assigned experiment arm, or `undefined` for control / none / excluded. */
 	readonly experimentTheme: ExperimentArmTheme | undefined;
 	/** Normalized permissions supplied by an external CMP, or `null` when Inth owns consent. */
 	readonly externalPermissions: Readonly<ConsentState> | null;
@@ -740,7 +745,7 @@ export interface ConsentSessionOptions {
 	writeV3Projection?: boolean;
 	/** The v3 consent key the projection writes (the site's `storageKey`). */
 	v3StorageKey?: string;
-	/** A/B experiment on theme and action style; invalid arms are refused at init. */
+	/** A/B experiment on theme and policy-safe prompt layout; invalid arms are refused at init. */
 	experiment?: ConsentExperiment;
 	/** Server-resolved experiment arm carried into browser hydration. */
 	initialExperiment?: ExperimentAssignment | null;
@@ -926,8 +931,16 @@ interface Core {
 	knownPersonUnavailable: boolean;
 	/** Assigned experiment arm for this session, or `null` when none. */
 	experimentAssignment: Readonly<ExperimentAssignment> | null;
+	/** Prompt layout overrides of the assigned experiment arm, or `undefined`. */
+	experimentLayout: ExperimentArmLayout | undefined;
 	/** Theme overrides of the assigned experiment arm, or `undefined`. */
 	experimentTheme: ExperimentArmTheme | undefined;
+	/** Whether the assigned arm is excluded under the currently resolved policy's duties. */
+	experimentExcluded: boolean;
+	/** Policy hash for which the assigned arm was excluded (sticky across notice delivery until policy changes or resets). */
+	experimentExcludedPolicyHash: string | null;
+	/** `(experimentId, arm, policyHash)` keys whose policy-duty exclusion warning was already reported. */
+	experimentConflictWarned: Set<string>;
 	/** `(experimentId, arm)` pairs whose first-layer impression was sent on this page load. */
 	experimentReported: Set<string>;
 	/** Whether a rejected experiment impression warning has been reported once. */
@@ -1519,6 +1532,11 @@ const initialCodeServices = (
 ): Readonly<Record<string, HasCondition<Purpose>>> | null =>
 	options.codeServices ?? null;
 
+const initialExperimentExcluded = (
+	layout: ExperimentArmLayout | undefined,
+	initialExperiment: ExperimentAssignment | null | undefined
+): boolean => layout !== undefined && !initialExperiment;
+
 export const createConsentSession = function createConsentSession(
 	options: ConsentSessionOptions
 ): ConsentSession {
@@ -1526,16 +1544,19 @@ export const createConsentSession = function createConsentSession(
 		throw new TypeError('createConsentSession needs contract: 2');
 	}
 	const externalPermissions = initSessionExternalPermissions(options);
-	const { assignment: experimentAssignment, theme: experimentTheme } =
-		initSessionExperiment(
-			externalPermissions === null ? options.experiment : undefined,
-			{
-				initialExperiment: options.initialExperiment,
-				random: options.random,
-				storage: options.storage,
-				storageConfig: options.storageConfig,
-			}
-		);
+	const {
+		assignment: experimentAssignment,
+		layout: experimentLayout,
+		theme: experimentTheme,
+	} = initSessionExperiment(
+		externalPermissions === null ? options.experiment : undefined,
+		{
+			initialExperiment: options.initialExperiment,
+			random: options.random,
+			storage: options.storage,
+			storageConfig: options.storageConfig,
+		}
+	);
 	registerContractTwoHas(gateHas);
 	const test = isTestSession(options);
 	// A test session reads no production record, v3 keys included (§3.4 rule 10, §3.8).
@@ -1622,7 +1643,14 @@ export const createConsentSession = function createConsentSession(
 		epochPending: false,
 		events: new Map(),
 		experimentAssignment,
+		experimentConflictWarned: new Set(),
+		experimentExcluded: initialExperimentExcluded(
+			experimentLayout,
+			options.initialExperiment
+		),
+		experimentExcludedPolicyHash: null,
 		experimentImpressionWarned: false,
+		experimentLayout,
 		experimentReported: new Set(),
 		experimentStored: false,
 		experimentTheme,
@@ -2425,6 +2453,7 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.mirrorPending = [];
 	// The person is asked again after a clear, on this page too.
 	core.dismissed = null;
+	core.experimentExcludedPolicyHash = null;
 };
 
 /** Another tab's outbox or record writes join this tab's mirror (§3.7 rule 6). */
@@ -3716,6 +3745,7 @@ const recompute = function recompute(
 	core.mirror = state;
 	core.mirrorPending = pendingApplied;
 	computeGates(core, policy);
+	syncExperimentExclusion(core, policy);
 	core.envelopes.clear();
 	if (shouldPersistAfterRecompute(core, options, reset)) {
 		persistRecord(core);
@@ -3727,11 +3757,68 @@ const recompute = function recompute(
 	notify(core);
 };
 
+const effectiveExperimentAssignment = (
+	core: Core
+): Readonly<ExperimentAssignment> | null =>
+	core.experimentExcluded ? null : core.experimentAssignment;
+
+const effectiveExperimentTheme = (core: Core): ExperimentArmTheme | undefined =>
+	core.experimentExcluded ? undefined : core.experimentTheme;
+
+const effectiveExperimentLayout = (
+	core: Core
+): ExperimentArmLayout | undefined =>
+	core.experimentExcluded ? undefined : core.experimentLayout;
+
+/** Exclude the visitor from the experiment when the assigned layout arm conflicts with the resolved policy's duties. */
+const syncExperimentExclusion = function syncExperimentExclusion(
+	core: Core,
+	policy: ClientPolicy
+): void {
+	const assignment = core.experimentAssignment;
+	if (assignment === null || core.experimentLayout === undefined) {
+		core.experimentExcluded = false;
+		core.experimentExcludedPolicyHash = null;
+		return;
+	}
+	if (ageHeld(core) || failedHold(core)) {
+		return;
+	}
+	if (core.experimentExcludedPolicyHash === policy.hash) {
+		core.experimentExcluded = true;
+		return;
+	}
+	const conflict = experimentLayoutConflict(
+		core.experimentLayout,
+		policy,
+		currentFirstLayer(core)
+	);
+	core.experimentExcluded = conflict !== null;
+	core.experimentExcludedPolicyHash = conflict === null ? null : policy.hash;
+	if (conflict === null) {
+		return;
+	}
+	const warnKey = `${assignment.id}\u0000${assignment.arm}\u0000${policy.hash}`;
+	if (core.experimentConflictWarned.has(warnKey)) {
+		return;
+	}
+	core.experimentConflictWarned.add(warnKey);
+	diagnostic(core, 'experiment-arm-excluded', {
+		arm: assignment.arm,
+		id: assignment.id,
+		policy: policy.hash,
+		reason: conflict,
+	});
+	warnInDevelopment(
+		`[inth] Experiment "${assignment.id}" arm "${assignment.arm}" cannot run under this policy (${conflict}). Falling back to the default presentation and excluding this visitor from the experiment.`
+	);
+};
+
 /** Persist an Inth-picked arm and send one detached impression per (experiment, arm) on first-layer display. */
 const reportExperimentFirstLayer = function reportExperimentFirstLayer(
 	core: Core
 ): void {
-	const assignment = core.experimentAssignment;
+	const assignment = effectiveExperimentAssignment(core);
 	if (
 		assignment === null ||
 		!core.phase.matches('ready') ||
@@ -4042,8 +4129,13 @@ const envelopeFor = function envelopeFor(
 		return cached;
 	}
 	const observed = currentObserved(core);
+	const envelopePolicy = applyExperimentLayoutToPolicy(
+		policy,
+		effectiveExperimentLayout(core)
+	);
 	const built = buildEnvelope({
 		...gateInput(core, policy, scope),
+		policy: envelopePolicy,
 		view: {
 			scope,
 			signalsPresent: (core.options.readGpc ?? readGpc)(),
@@ -5574,7 +5666,9 @@ const buildAct = function buildAct(
 		subjectId: core.subjectId,
 		v: 2,
 	};
-	const experimentRef = commandBatchExperimentOf(core.experimentAssignment);
+	const experimentRef = commandBatchExperimentOf(
+		effectiveExperimentAssignment(core)
+	);
 	if (experimentRef !== undefined) {
 		act.experiment = experimentRef;
 	}
@@ -10348,10 +10442,13 @@ const facade = function facade(
 			return ageHeld(core) ? null : envelopeFor(core, scope);
 		},
 		get experiment() {
-			return core.experimentAssignment;
+			return effectiveExperimentAssignment(core);
+		},
+		get experimentLayout() {
+			return effectiveExperimentLayout(core);
 		},
 		get experimentTheme() {
-			return core.experimentTheme;
+			return effectiveExperimentTheme(core);
 		},
 		get externalPermissions() {
 			return core.externalPermissions;

@@ -17,6 +17,7 @@ import type {
 	KernelUser,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
+import type { ConsentExperiment } from '../libs/experiment';
 import { runFSM } from '../libs/run-fsm';
 import type { Script } from '../modules/script-loader/script-loader.model';
 import type { User } from '../options/user-options.model';
@@ -25,6 +26,7 @@ import type {
 	ConsentRuntimeOptions,
 } from '../runtime/consent-runtime.model';
 import { createFSM } from '../vendor/xstate-fsm';
+import { acceptedSessionExperiment } from './accepted-experiment';
 import { assertRemovedOptionsAbsent } from './client-state';
 
 /** Common option slice read by {@link createOwnedSessionRuntime}. */
@@ -32,6 +34,7 @@ export interface OwnedSessionRuntimeOptions {
 	readonly callbacks?: ConsentRuntimeOptions['callbacks'];
 	readonly consentCategories?: AllConsentNames[];
 	readonly enabled?: boolean;
+	readonly experiment?: ConsentExperiment;
 	readonly overrides?: KernelOverrides;
 	readonly scripts?: Script[];
 	readonly user?: User | KernelUser;
@@ -87,6 +90,12 @@ export interface CreateOwnedSessionRuntimeConfig<
 	 * @default true
 	 */
 	readonly forwardMainEvents?: boolean;
+	/**
+	 * Called when `update()` sees a streamed `experiment` on `next` but declines
+	 * to rebuild `main` (e.g. a returning visitor already has a choice, a prior
+	 * `experiment` was already present, or the streamed experiment is refused).
+	 */
+	readonly onExperimentAdoptionDeclined?: () => void;
 }
 
 const overridesKey = (overrides: KernelOverrides | undefined): string =>
@@ -203,6 +212,7 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 		forwardMainEvents = true,
 		hideIABWhenDisabled = false,
 		mergeUpdate = false,
+		onExperimentAdoptionDeclined,
 		pkg,
 		reinitOnOverrideChange = true,
 	} = config;
@@ -223,7 +233,7 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 		get: (_target, key) => current.callbacks?.[key as keyof Callbacks],
 	});
 
-	const main = buildRuntime(true, callbacks, current);
+	let main = buildRuntime(true, callbacks, current);
 	let permissive: ConsentRuntime | null = isEnabled()
 		? null
 		: buildRuntime(false, callbacks, current);
@@ -235,9 +245,7 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 			listener();
 		}
 	};
-	const unsubscribeMain = forwardMainEvents
-		? main.subscribe(notify)
-		: undefined;
+	let unsubscribeMain = forwardMainEvents ? main.subscribe(notify) : undefined;
 
 	/** Swaps the runtimes. Resolves once `main`, enabled again, resolved the overrides that changed meanwhile. */
 	const toggle = async function toggle(next: boolean): Promise<void> {
@@ -270,6 +278,50 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 
 	const setEnabled = (next: boolean): void => {
 		void toggle(next);
+	};
+
+	const adoptStreamedExperiment = async function adoptStreamedExperiment(
+		previous: Options
+	): Promise<boolean> {
+		if (current.experiment === undefined) {
+			return false;
+		}
+		if (previous.experiment !== undefined) {
+			onExperimentAdoptionDeclined?.();
+			return false;
+		}
+		if (acceptedSessionExperiment(current.experiment, pkg) === undefined) {
+			onExperimentAdoptionDeclined?.();
+			return false;
+		}
+		const snapshot = main.kernel.getSnapshot();
+		if (snapshot.explicitChoice !== null || snapshot.noticeDismissal !== null) {
+			onExperimentAdoptionDeclined?.();
+			return false;
+		}
+		unsubscribeMain?.();
+		main.dispose();
+		main = buildRuntime(true, callbacks, current);
+		unsubscribeMain = forwardMainEvents ? main.subscribe(notify) : undefined;
+		if (phase.matches('live')) {
+			main.start();
+		}
+		if (
+			permissive &&
+			overridesKey(current.overrides) !== overridesKey(previous.overrides)
+		) {
+			permissive.setOverrides(current.overrides ?? {});
+		}
+		if (
+			permissive &&
+			JSON.stringify(current.consentCategories) !==
+				JSON.stringify(previous.consentCategories)
+		) {
+			permissive.setConsentCategories(current.consentCategories);
+		}
+		await toggle(current.enabled !== false);
+		notify();
+		return true;
 	};
 
 	const setConsentCategories = (
@@ -378,6 +430,10 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 			assertRemovedOptionsAbsent(next, pkg);
 			const previous = current;
 			current = mergeUpdate ? ({ ...current, ...next } as Options) : next;
+
+			if (await adoptStreamedExperiment(previous)) {
+				return;
+			}
 
 			if (
 				overridesKey(current.overrides) !== overridesKey(previous.overrides)

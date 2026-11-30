@@ -24,6 +24,7 @@ import type { ScriptServerStartModule } from './server-render.model';
 
 /** Minimal SSR consent state read by {@link FirstPaintAfterPage}. @internal */
 export interface FirstPaintAdapterState {
+	readonly experiment?: ReactProviderOptions['experiment'];
 	readonly initialFirstPaint?: FirstPaintPayload;
 	readonly now?: number;
 }
@@ -184,7 +185,7 @@ const CheckedBootData = ({
 					clearOnRevocation: options.clearOnRevocation,
 					consentSource: options.consentSource,
 					enabled: options.enabled,
-					experiment: options.experiment,
+					experiment: state?.experiment ?? options.experiment,
 					firstPaint: firstPaintOf(options.firstPaint, state),
 					networkBlocker: options.networkBlocker,
 					now: state?.now,

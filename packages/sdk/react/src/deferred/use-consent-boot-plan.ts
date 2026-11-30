@@ -131,8 +131,14 @@ export interface FirstPaintRootShellProps extends RootEngineInputs {
 	scriptLoader?: InthProviderOptions['scriptLoader'];
 	scripts?: Script[];
 	state?:
-		| { readonly initialFirstPaint?: FirstPaintPayload }
-		| PromiseLike<{ readonly initialFirstPaint?: FirstPaintPayload }>;
+		| {
+				readonly experiment?: unknown;
+				readonly initialFirstPaint?: FirstPaintPayload;
+		  }
+		| PromiseLike<{
+				readonly experiment?: unknown;
+				readonly initialFirstPaint?: FirstPaintPayload;
+		  }>;
 }
 
 /** Browser render plan for a React SSR adapter root. @internal */
@@ -236,6 +242,24 @@ export const hydrateBoot = (
 	s: hydrateBootSnapshot(boot.s, firstPaint),
 });
 
+const hasFirstPaintExperiment = (
+	props: FirstPaintRootShellProps,
+	firstPaint: FirstPaintPayload | undefined,
+	snapshot: ConsentSnapshot
+): boolean => {
+	const stateExperiment =
+		props.state &&
+		typeof (props.state as PromiseLike<unknown>).then !== 'function'
+			? (props.state as { readonly experiment?: unknown }).experiment
+			: undefined;
+	return Boolean(
+		stateExperiment ||
+		firstPaint?.experiment ||
+		snapshot.experiment ||
+		snapshot.experimentPending
+	);
+};
+
 /** @internal */
 export const planFirstPaintRoot = (
 	props: FirstPaintRootShellProps,
@@ -249,6 +273,7 @@ export const planFirstPaintRoot = (
 		!snapshot ||
 		(requireState && props.state === undefined) ||
 		rootNeedsEngine(props) ||
+		hasFirstPaintExperiment(props, firstPaint, snapshot) ||
 		snapshot.model === 'iab' ||
 		iabProviderLoaded()
 	) {

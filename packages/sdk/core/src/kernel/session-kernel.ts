@@ -46,6 +46,7 @@ import type {
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
 import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
+import type { ExperimentAssignment } from '../libs/experiment';
 import type { HasCondition } from '../libs/has';
 import { extractConsentNamesFromCondition } from '../libs/has';
 import { sharedPropertyForConfig } from '../libs/property.model';
@@ -66,9 +67,12 @@ import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import { isSessionIABPolicy } from '../session/client-state';
 import { registerContractTwoHas } from '../session/contract-two-has';
 import {
+	experimentLayoutConflict,
+	experimentLayoutFor,
 	seedSessionExperiment,
 	validateSessionExperiment,
 } from '../session/experiment';
+import type { ExperimentLayoutPolicyCheck } from '../session/experiment';
 import { normalizeSessionExternalPermissions } from '../session/external';
 import { attachCodeVendors, gateHas, ID_PATTERN } from '../session/gate-has';
 import type { V3OptOutRecord, V3Records } from '../session/legacy-import.model';
@@ -1067,6 +1071,90 @@ const mergeSessionVendors = function mergeSessionVendors(
 	return { nextScriptServiceIds, nextVendorsState };
 };
 
+const resolveSeededExperiment = function resolveSeededExperiment(
+	config: SessionKernelConfig
+): {
+	excluded: boolean;
+	experiment: Readonly<ExperimentAssignment> | null;
+	pending: boolean;
+} {
+	const { experiment } = config.session;
+	if (experiment === undefined) {
+		return { excluded: false, experiment: null, pending: false };
+	}
+	validateSessionExperiment(experiment);
+	if (config.initialFirstPaint?.experiment === null) {
+		return { excluded: true, experiment: null, pending: false };
+	}
+	const raw = seedSessionExperiment(
+		experiment,
+		config.session.initialExperiment ?? config.initialExperiment
+	);
+	if (raw === null) {
+		return { excluded: false, experiment: null, pending: true };
+	}
+	const layout = experimentLayoutFor(experiment, raw);
+	if (layout !== undefined) {
+		const firstPaintPolicyData = config.initialFirstPaint?.surface?.view
+			?.policy as ExperimentLayoutPolicyCheck | undefined;
+		const fpExperiment = config.initialFirstPaint?.experiment;
+		const ssrVerified =
+			fpExperiment !== undefined &&
+			fpExperiment !== null &&
+			fpExperiment.id === raw.id &&
+			fpExperiment.arm === raw.arm;
+		if (firstPaintPolicyData === undefined && !ssrVerified) {
+			return {
+				excluded: false,
+				experiment: null,
+				pending: config.initialFirstPaint !== undefined,
+			};
+		}
+		if (
+			firstPaintPolicyData !== undefined &&
+			experimentLayoutConflict(
+				layout,
+				firstPaintPolicyData,
+				config.initialFirstPaint?.firstLayer ?? 'none'
+			) !== null
+		) {
+			return { excluded: true, experiment: null, pending: false };
+		}
+	}
+	return { excluded: false, experiment: raw, pending: false };
+};
+
+const initialSessionExperimentOf = (
+	config: SessionKernelConfig,
+	seeded: {
+		excluded: boolean;
+		experiment: Readonly<ExperimentAssignment> | null;
+	}
+): Readonly<ExperimentAssignment> | null | undefined => {
+	if (seeded.excluded) {
+		return null;
+	}
+	if (config.session.initialExperiment !== undefined) {
+		return config.session.initialExperiment;
+	}
+	if (config.initialExperiment !== undefined) {
+		return config.initialExperiment;
+	}
+	return config.initialFirstPaint === undefined ? undefined : seeded.experiment;
+};
+
+const awaitingPolicyForLayout = (
+	config: SessionKernelConfig,
+	externalPermissions: Readonly<ConsentState> | undefined,
+	seeded: { excluded: boolean },
+	created: ConsentSession
+): boolean =>
+	config.session.experiment !== undefined &&
+	externalPermissions === undefined &&
+	!seeded.excluded &&
+	created.experiment === null &&
+	created.status !== 'ready';
+
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
  */
@@ -1077,16 +1165,7 @@ export const createSessionKernel = function createSessionKernel(
 ): SessionInternalKernel {
 	registerContractTwoHas(gateHas);
 	registerContractTwoTap(contractTwoTapApplies);
-	if (config.session.experiment !== undefined) {
-		validateSessionExperiment(config.session.experiment);
-	}
-	const seededExperiment =
-		config.session.experiment === undefined
-			? null
-			: seedSessionExperiment(
-					config.session.experiment,
-					config.session.initialExperiment ?? config.initialExperiment
-				);
+	const seededExperiment = resolveSeededExperiment(config);
 	const createSession = seams.createSession ?? createConsentSession;
 	const dispatcher = createDispatcher();
 	const listeners = createListenerSet<ConsentSnapshot>();
@@ -1283,7 +1362,12 @@ export const createSessionKernel = function createSessionKernel(
 				lifecycle.send({ failed, type: 'settled' });
 				now = Date.now();
 				// oxlint-disable-next-line no-use-before-define -- A start settles after construction.
-				commit();
+				commit(
+					// oxlint-disable-next-line no-use-before-define -- Snapshot is initialized before start runs.
+					snapshot.experimentPending
+						? { experiment: current.experiment, experimentPending: false }
+						: undefined
+				);
 				if (failed) {
 					eventBus.emit({
 						command: 'init',
@@ -1329,9 +1413,8 @@ export const createSessionKernel = function createSessionKernel(
 	);
 	let snapshot: ConsentSnapshot = Object.freeze({
 		...nextSessionSnapshot(boot, input(), {
-			experiment: seededExperiment,
-			experimentPending:
-				config.session.experiment !== undefined && seededExperiment === null,
+			experiment: seededExperiment.experiment,
+			experimentPending: seededExperiment.pending,
 			surfaceShownAt: initialSurfaceShownAt,
 			translations: translationTracker.initial,
 			user: config.initialUser ? { ...config.initialUser } : null,
@@ -2003,10 +2086,7 @@ export const createSessionKernel = function createSessionKernel(
 				pendingIdentityToken === undefined
 					? config.session.identityToken
 					: pendingIdentityToken,
-			initialExperiment:
-				config.session.initialExperiment ??
-				config.initialExperiment ??
-				seededExperiment,
+			initialExperiment: initialSessionExperimentOf(config, seededExperiment),
 			language:
 				snapshot.overrides.language ??
 				config.session.language ??
@@ -2238,6 +2318,7 @@ export const createSessionKernel = function createSessionKernel(
 			},
 		};
 		lifecycle.send({ session: created, type: 'create' });
+		let lastSessionExperiment = created.experiment;
 		unsubscribeSession = created.subscribe((next) => {
 			// An open dialog survives the first layer arriving after `/init`, and
 			// a notice being delivered behind it. A choice answered from the
@@ -2251,11 +2332,29 @@ export const createSessionKernel = function createSessionKernel(
 			}
 			view = next;
 			now = Date.now();
-			commit();
+			const currentExperiment = created.experiment;
+			const policySettled = next.policy !== null || next.status !== 'pending';
+			if (
+				currentExperiment === lastSessionExperiment &&
+				(!snapshot.experimentPending || !policySettled)
+			) {
+				commit();
+			} else {
+				lastSessionExperiment = currentExperiment;
+				commit({
+					experiment: currentExperiment,
+					experimentPending: snapshot.experimentPending && !policySettled,
+				});
+			}
 		});
 		commit({
 			experiment: created.experiment,
-			experimentPending: false,
+			experimentPending: awaitingPolicyForLayout(
+				config,
+				externalPermissions,
+				seededExperiment,
+				created
+			),
 		});
 		notifySessionCreated?.(created);
 		return created;

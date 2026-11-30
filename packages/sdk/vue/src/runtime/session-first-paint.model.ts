@@ -126,10 +126,10 @@ export const createFirstPaintSurface = function createFirstPaintSurface(
 		...paint.envelope,
 		firstLayer: paint.payload.firstLayer,
 	};
-	if (paint.init.policy.presentation?.container) {
+	if (!rawEnvelope.container && paint.init.policy.presentation?.container) {
 		rawEnvelope.container = paint.init.policy.presentation.container;
 	}
-	if (paint.init.policy.presentation?.edgeStyle) {
+	if (!rawEnvelope.edgeStyle && paint.init.policy.presentation?.edgeStyle) {
 		rawEnvelope.edgeStyle = paint.init.policy.presentation.edgeStyle;
 	}
 	const envelope = rawEnvelope as unknown as SurfaceEnvelope;
@@ -250,6 +250,17 @@ export const applyFirstPaintToSnapshot = function applyFirstPaintToSnapshot(
 		paint.init.resolution.place.territory,
 		base.location
 	);
+	let { experiment } = base;
+	if (paint.payload.experiment !== undefined) {
+		experiment = paint.payload.experiment
+			? Object.freeze({
+					acknowledgedDiagnostics: false,
+					arm: paint.payload.experiment.arm,
+					assignedBy: 'host' as const,
+					id: paint.payload.experiment.id,
+				})
+			: null;
+	}
 
 	const overrides = paint.overrides
 		? Object.freeze({ ...paint.overrides, ...base.overrides })
@@ -261,14 +272,7 @@ export const applyFirstPaintToSnapshot = function applyFirstPaintToSnapshot(
 		contract: 2,
 		effectivePermissions: Object.freeze(effectivePermissions),
 		evaluatedAt: paint.now,
-		experiment: paint.payload.experiment
-			? Object.freeze({
-					acknowledgedDiagnostics: false,
-					arm: paint.payload.experiment.arm,
-					assignedBy: 'host' as const,
-					id: paint.payload.experiment.id,
-				})
-			: base.experiment,
+		experiment,
 		experimentPending: false,
 		firstLayer,
 		gates,

@@ -40,7 +40,7 @@ import type {
 	SessionSurface,
 } from '~/context/session-surface-context';
 import { DeferredSessionContext } from '~/deferred/deferred-session-context';
-import { useActiveUI, useResolvedPresentation, useSetActiveUI } from '~/hooks';
+import { useActiveUI, useSetActiveUI } from '~/hooks';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useTheme } from '~/hooks/use-theme';
 import { useKernel } from '~/use-kernel';
@@ -99,7 +99,7 @@ const useOptionalController = function useOptionalController(
 	session: ReactConsentSession | null,
 	shared: SurfaceController | undefined
 ): SurfaceController | null {
-	const prompt = useResolvedPresentation()?.prompt;
+	const prompt = useUIConfig().presentation?.prompt;
 	// oxlint-disable-next-line react/hook-use-state -- Read once, at mount.
 	const [presentation] = useState(() =>
 		prompt?.blockUntilChoice === undefined
@@ -160,7 +160,7 @@ const StableSessionSurfaceProvider = ({
 	const activeUI = useActiveUI();
 	const { nonce } = useUIConfig();
 	const { colorScheme, noStyle } = useTheme();
-	const prompt = useResolvedPresentation()?.prompt;
+	const prompt = useUIConfig().presentation?.prompt;
 
 	// oxlint-disable-next-line react/hook-use-state -- Mutable queue shared between early-action callback and drain effect.
 	const [pendingEarlyAct] = useState<

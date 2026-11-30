@@ -497,13 +497,17 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 		);
 	}
 
-	const firstPaint = normalizeFirstPaint(initial.firstPaint);
 	const modules = reactSessionRuntimeModules();
-	// A definition the session refuses would throw while this renders.
-	const experiment = acceptedSessionExperiment(initial.experiment, pkg);
 	return createOwnedSessionRuntimeBase(initial, {
-		buildRuntime: (on, callbacks, current) =>
-			createSessionRuntimeWith(
+		buildRuntime: (on, callbacks, current) => {
+			// A definition the session refuses would throw while this renders.
+			const experiment = on
+				? acceptedSessionExperiment(current.experiment, pkg)
+				: undefined;
+			const firstPaint = on
+				? normalizeFirstPaint(current.firstPaint)
+				: undefined;
+			return createSessionRuntimeWith(
 				{
 					callbacks,
 					clearOnRevocation: on ? initial.clearOnRevocation : undefined,
@@ -511,9 +515,9 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 					consentSource: on ? initial.consentSource : undefined,
 					contract: on ? contract : policyPacks(),
 					enabled: on,
-					experiment: on ? experiment : undefined,
+					experiment,
 					experimentalScriptRegistry: initial.experimentalScriptRegistry,
-					firstPaint: on ? firstPaint : undefined,
+					firstPaint,
 					i18n: initial.i18n,
 					iframeBlocker: on ? initial.iframeBlocker : false,
 					networkBlocker: on ? initial.networkBlocker : undefined,
@@ -533,8 +537,12 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 					vendors: initial.vendors,
 				},
 				modules
-			),
+			);
+		},
 		forwardMainEvents: false,
+		onExperimentAdoptionDeclined: () => {
+			contract.onExperimentAdoptionDeclined?.();
+		},
 		pkg,
 		reinitOnOverrideChange: false,
 	});
@@ -749,11 +757,13 @@ export const InthProvider = (props: InthProviderProps) => {
 			clearRecords: () => runtime.clearRecords(),
 			getConsentCategories: () => runtime.consentCategories,
 			getPresentation: () =>
-				applyExperimentAssignment(
-					presentation,
-					experiment,
-					kernel.getSnapshot().experiment
-				),
+				kernel.getSnapshot().contract === 2
+					? presentation
+					: applyExperimentAssignment(
+							presentation,
+							experiment,
+							kernel.getSnapshot().experiment
+						),
 			isStarted: () => runtime.started,
 			runtime,
 			setLanguage: (code: string) => runtime.setLanguage(code),

@@ -13,7 +13,7 @@ import {
 import { GlobalThemeContext } from '~/context/theme-context';
 import { read } from '~/deferred/read';
 import { recordOnce } from '~/deferred/recorded-promise.model';
-import { useResolvedPresentation, useSetActiveUI } from '~/hooks';
+import { useSetActiveUI } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 import { useUIConfig } from '~/use-ui-config';
 
@@ -75,9 +75,9 @@ const StreamedSessionSurface = ({
 }) => {
 	const outer = useSessionSurface();
 	const setActiveUI = useSetActiveUI();
-	const blockUntilChoice = useResolvedPresentation()?.prompt?.blockUntilChoice;
 	const globalTheme = useContext(GlobalThemeContext);
-	const { nonce } = useUIConfig();
+	const { nonce, presentation } = useUIConfig();
+	const blockUntilChoice = presentation?.prompt?.blockUntilChoice;
 	const { colorScheme, noStyle } = useTheme();
 	const data = outer === null ? firstPaint?.surface : undefined;
 	const loading = data ? loadFirstPaint() : undefined;

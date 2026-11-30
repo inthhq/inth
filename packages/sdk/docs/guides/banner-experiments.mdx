@@ -4,7 +4,7 @@ description: Run A/B tests on consent banner presentation with a feature flag or
 group: guides
 ---
 
-Run A/B tests on consent banner theme tokens, slots, and button styles while keeping policy rules, layout, and copy identical across every arm.
+Run A/B tests on consent banner theme tokens, slots, button styles, and policy-safe prompt layouts (`prompt.container`, `prompt.edgeStyle`, and `prompt.blockUntilChoice`) while keeping policy rules, action order, and copy identical across every arm.
 
 **Prerequisites**
 
@@ -12,7 +12,7 @@ Run A/B tests on consent banner theme tokens, slots, and button styles while kee
 
 ## Define the experiment
 
-Your existing `theme` option is the `control` arm (or the stock theme if omitted). Each key in `arms` lists only the `theme` overrides (tokens, slots, and `consentActions`). Arms on a policies session vary `theme` only; container, edge style, blocking, action layout, and copy come from the policy in the Dashboard and are refused if set on an arm. Add `experiment` to your provider and pass the arm resolved by your feature flag:
+Your existing `theme` and policy presentation form the `control` arm. Each key in `arms` may vary `theme` overrides (tokens, slots, and `consentActions`) and prompt layout (`prompt.container`, `prompt.edgeStyle`, and `prompt.blockUntilChoice`). Action layout and ordering (`prompt.layout`, `prompt.primaryActions`), `preferences`, `optOutLink`, and copy come from the policy in the Dashboard and are refused at init if set on an arm. When a layout arm conflicts with a visitor's resolved policy duties (blocking via `prompt.blockUntilChoice: true` or `{ type: 'card', position: 'center' }` when `pageBlocking` is forbidden or the policy does not show a choice prompt, or `{ type: 'pill' }` under IAB TCF), Inth falls back to the default presentation and excludes that visitor (`experiment: null`). Add `experiment` to your provider and pass the arm resolved by your feature flag:
 
 <include src="../shared/examples/react/experiment-consent.mdx" />
 
@@ -32,7 +32,7 @@ const armFromFlag = (value: string | undefined): BannerArm | undefined =>
 | Field | Purpose |
 | --- | --- |
 | `id` | Stable experiment ID recorded with every impression and choice |
-| `arms` | `theme` overrides merged one token group deep over your base `theme` (omit `control`) |
+| `arms` | `theme` overrides (merged one token group deep over your base `theme`) and optional prompt layout overrides (`prompt.container`, `prompt.edgeStyle`, `prompt.blockUntilChoice`); omit `control` |
 | `arm` | Arm from your flag (`control` or a key of `arms`). Omit for built-in assignment |
 | `split` | Relative arm weights for built-in assignment (equal by default) |
 | `acknowledgeDiagnostics` | Run an arm that trips a presentation diagnostic and record your review |
@@ -58,7 +58,7 @@ Render `<ConsentTheme theme={useResolvedTheme()} />` inside the React provider, 
 
 ### Acknowledge presentation diagnostics
 
-Inth validates each arm against the visitor's policy. An arm that triggers a diagnostic (such as `equivalent-prominence-overridden`) is skipped and logged while the visitor sees the base banner. Set `acknowledgeDiagnostics: true` to run it anyway and record `acknowledgedDiagnostics: true` on choices. Catch rejected arms in CI with `validateExperiment()`:
+Inth validates each arm against the visitor's policy. An arm that triggers a diagnostic (such as `equivalent-prominence-overridden`) is skipped and logged while the visitor sees the base banner. Set `acknowledgeDiagnostics: true` to run it anyway and record `acknowledgedDiagnostics: true` on choices. Policy-pack duty exclusions (such as `pageBlocking` or `{ type: 'pill' }` under IAB TCF) are always enforced regardless of `acknowledgeDiagnostics`. Catch rejected arms in CI with `validateExperiment()`:
 
 {/* example: fragment */}
 
@@ -80,7 +80,7 @@ On server-rendered pages in Next.js, TanStack Start, or SvelteKit, resolve the f
 
 <include src="../shared/examples/nextjs/experiment-layout.mdx" />
 
-If you pass `resolveConsent()` to `InthProvider` without awaiting it (streaming layout), pass the same `experiment` to the client options because the client mounts before the streamed state arrives.
+If you pass `resolveConsent()` to `InthProvider` without awaiting it (streaming layout), `InthProvider` adopts `state.experiment` automatically when the streamed state resolves. You do not need to duplicate `experiment` on client options, though passing the same `experiment` lets the client know the arm before the stream settles.
 
 In Astro, set `middleware: false` in `inth()` and resolve the arm per request in `src/middleware.ts` (return `undefined` to exclude a request; prerendered routes cannot resolve per-request arms):
 

@@ -587,8 +587,10 @@ export interface SurfaceLayoutInput {
 	 * site's container, edge style and page blocking.
 	 */
 	readonly presentation?: ConsentLayoutOptions;
-	/** The policy's `pageBlocking` duty: `forbidden` wins over any request. */
+	/** The policy's `pageBlocking` duty: only `'allowed'` permits blocking; `'forbidden'` or absent forbids it. */
 	readonly pageBlocking?: 'forbidden' | 'allowed';
+	/** Whether the resolved policy carries the `iab-tcf` adapter. */
+	readonly iab?: boolean;
 }
 
 /**
@@ -608,11 +610,11 @@ export const resolveSurfaceLayout = function resolveSurfaceLayout(
 		resolveLayout({
 			blockUntilChoice: env.blocking,
 			blockingConstraint:
-				input.pageBlocking === 'forbidden' ? 'forbidden' : 'allowed',
+				input.pageBlocking === 'allowed' ? 'allowed' : 'forbidden',
 			container: env.container ?? DEFAULT_SURFACE_CONTAINER,
 			edgeStyle: env.edgeStyle,
 			// Contract 2 has no permission model; the policy's duties decide blocking.
-			model: 'opt-in',
+			model: input.iab ? 'iab' : 'opt-in',
 			prompt: env.firstLayer === 'notice' ? 'notice' : 'choice',
 			viewport,
 		});

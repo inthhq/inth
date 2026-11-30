@@ -1,7 +1,12 @@
-import type { KernelOverrides, StorageConfig } from '@inth/sdk/engine';
+import type {
+	ConsentExperiment,
+	KernelOverrides,
+	StorageConfig,
+} from '@inth/sdk/engine';
 import type { Script } from '@inth/sdk/modules/script-loader';
 import type { RuntimeContract } from '@inth/sdk/runtime';
 import {
+	acceptedSessionExperiment,
 	createManifestTransport,
 	createV2Transport,
 	firstPaintGateView,
@@ -345,31 +350,81 @@ export const createStreamedStateContract = function createStreamedStateContract<
 		})();
 		return delegatePromise;
 	};
-	const transport: V2Transport = {
-		async commands(body) {
-			return await (await loadDelegate()).commands(body);
-		},
-		async impressions(body) {
-			const delegate = await loadDelegate();
-			if (delegate.impressions) {
-				await delegate.impressions(body);
+	let kernelSeq = 0;
+	let adoptionDeclined = false;
+	let holdPromise: Promise<void> | null = null;
+	let releaseInitHold: (() => void) | null = null;
+	return {
+		contract: 2,
+		createKernel(config, runtime) {
+			kernelSeq += 1;
+			const seq = kernelSeq;
+			if (seq > 1) {
+				releaseInitHold = null;
+				holdPromise = null;
 			}
+			const hasExperiment = runtime.experiment !== undefined;
+			const transport: V2Transport = {
+				async commands(body) {
+					return await (await loadDelegate()).commands(body);
+				},
+				async impressions(body) {
+					const delegate = await loadDelegate();
+					if (delegate.impressions) {
+						await delegate.impressions(body);
+					}
+				},
+				async init(query) {
+					const resolved = await settled;
+					const resolvedExperiment = (
+						resolved as { readonly experiment?: ConsentExperiment } | undefined
+					)?.experiment;
+					if (
+						seq === 1 &&
+						!hasExperiment &&
+						!adoptionDeclined &&
+						acceptedSessionExperiment(resolvedExperiment, options.pkg) !==
+							undefined
+					) {
+						// The root adopts `resolved.experiment` via `runtime.update()` and
+						// replaces this boot kernel; hold so it neither fetches `/init`
+						// twice nor flashes the default layout before handoff. If adoption
+						// is declined (e.g. returning visitor with kept choice or a prior
+						// experiment option), `onExperimentAdoptionDeclined` releases this
+						// hold so `/init` proceeds normally.
+						holdPromise ??= new Promise<void>((resolve) => {
+							releaseInitHold = resolve;
+						});
+						await holdPromise;
+					}
+					return await (await loadDelegate()).init(query);
+				},
+				setTerritory(territory) {
+					hasTerritoryOverride = true;
+					pendingTerritory = territory;
+					resolvedDelegate?.setTerritory?.(territory);
+				},
+				async state(body) {
+					return await (await loadDelegate()).state(body);
+				},
+			};
+			return policyPacks(
+				options.onIdentityTokenExpired
+					? {
+							onIdentityTokenExpired: options.onIdentityTokenExpired,
+							transport,
+						}
+					: { transport }
+			).createKernel(config, runtime);
 		},
-		async init(query) {
-			return await (await loadDelegate()).init(query);
-		},
-		setTerritory(territory) {
-			hasTerritoryOverride = true;
-			pendingTerritory = territory;
-			resolvedDelegate?.setTerritory?.(territory);
-		},
-		async state(body) {
-			return await (await loadDelegate()).state(body);
+		hasOfflinePolicy: false,
+		hasOwnBackend: true,
+		onExperimentAdoptionDeclined() {
+			adoptionDeclined = true;
+			const release = releaseInitHold;
+			releaseInitHold = null;
+			holdPromise = null;
+			release?.();
 		},
 	};
-	return policyPacks(
-		options.onIdentityTokenExpired
-			? { onIdentityTokenExpired: options.onIdentityTokenExpired, transport }
-			: { transport }
-	);
 };
