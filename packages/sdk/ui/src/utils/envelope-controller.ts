@@ -9,6 +9,8 @@
  * reactivity and render its state, calling the actions each state carries.
  */
 
+import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
+
 import type { PolicyAppearance } from '../theme/policy-appearance';
 import { bindControl, createDomAdapter } from './envelope-binding';
 import type { BindingSession, SurfaceAdapter } from './envelope-binding';
@@ -634,6 +636,81 @@ const loadFormatter = async (): Promise<SurfaceWordingFormatter> => {
 	return (template, variables) => formatMessage(template, variables as never);
 };
 
+/** What an open banner shows, fixed when it opened. */
+type Shown = Omit<SurfaceBanner, 'actions' | 'policy'>;
+
+interface BannerContext {
+	/** The policy (hash) this banner is for. */
+	policy: string | undefined;
+	/** What it shows: set only while `open`. */
+	shown: Shown | null;
+	/** How it ended: set only while `done`. */
+	by: 'answered' | 'dismissed' | undefined;
+}
+
+type BannerEvent =
+	| { type: 'reset'; policy: string | undefined }
+	| { type: 'open'; policy: string | undefined; shown: Shown }
+	| {
+			type: 'end';
+			policy: string | undefined;
+			by?: 'answered' | 'dismissed';
+	  }
+	| { type: 'dismissed' };
+
+const openBanner = ({
+	event,
+}: {
+	event: { policy: string | undefined; shown: Shown };
+}): { context: BannerContext; target: 'open' } => ({
+	context: { by: undefined, policy: event.policy, shown: event.shown },
+	target: 'open',
+});
+
+const resetBanner = ({
+	event,
+}: {
+	event: { policy: string | undefined };
+}): { context: BannerContext; target: 'unseen' } => ({
+	context: { by: undefined, policy: event.policy, shown: null },
+	target: 'unseen',
+});
+
+const endBanner = ({
+	event,
+}: {
+	event: { policy: string | undefined; by?: 'answered' | 'dismissed' };
+}): { context: BannerContext; target: 'done' } => ({
+	context: { by: event.by, policy: event.policy, shown: null },
+	target: 'done',
+});
+
+/**
+ * The banner of one policy on this page load (§4.3): `unseen` until a first
+ * layer is first due, `open` until answered, then `done`. Another policy's
+ * banner starts `unseen` again. Only `open` shows something, and only
+ * `done` says how it ended.
+ */
+const bannerMachine = createFSM<
+	BannerContext,
+	BannerEvent,
+	Record<'done' | 'open' | 'unseen', unknown>
+>({
+	context: { by: undefined, policy: undefined, shown: null },
+	initial: 'unseen',
+	states: {
+		done: {
+			on: {
+				dismissed: { context: { by: 'dismissed' } },
+				open: openBanner,
+				reset: resetBanner,
+			},
+		},
+		open: { on: { end: endBanner, open: openBanner, reset: resetBanner } },
+		unseen: { on: { end: endBanner, open: openBanner, reset: resetBanner } },
+	},
+});
+
 // oxlint-disable-next-line max-lines-per-function, max-statements -- One closure over the session, its draft and listeners.
 export const createSurfaceController = function createSurfaceController(
 	session: ControllerSession,
@@ -674,15 +751,7 @@ export const createSurfaceController = function createSurfaceController(
 	let prompts = 0;
 	let staleNote = false;
 	let formatterAsked = false;
-	// The banner: unseen, open until answered, then done for this page load
-	// and this policy (§4.3).
-	type Shown = Omit<SurfaceBanner, 'actions' | 'policy'>;
-	let banner: {
-		phase: 'unseen' | 'open' | 'done';
-		policy: string | undefined;
-		shown: Shown | null;
-		by?: 'answered' | 'dismissed';
-	} = { phase: 'unseen', policy: undefined, shown: null };
+	const banner = runFSM(bannerMachine);
 	let local = 0;
 	/** The view a lift waiting for the controller's own confirmation was asked in. */
 	let ownLiftView: SurfaceView | null | undefined;
@@ -850,20 +919,29 @@ export const createSurfaceController = function createSurfaceController(
 	};
 
 	/**
-	 * Ends the open banner while a state is read: it counts as an ended
-	 * prompt, and a lift it asked for is no longer asked, confirmed or not.
+	 * Moves the banner. Leaving `open` ends the prompt: it counts as an
+	 * ended prompt, and a lift it asked for is no longer asked, confirmed or
+	 * not, unless an answer ends it (`answered`), which leaves the question
+	 * to whoever handles that answer. A local helper because the runner ends
+	 * a state's scope on a context change too, and a banner shown again is
+	 * no ended prompt.
 	 */
-	const endBannerInRead = function endBannerInRead(): void {
-		if (banner.phase !== 'open') {
+	const moveBanner = function moveBanner(
+		event: BannerEvent,
+		answer = false
+	): void {
+		const wasOpen = banner.matches('open');
+		banner.send(event);
+		if (!wasOpen || banner.matches('open')) {
 			return;
 		}
 		prompts += 1;
-		if (confirm && confirmFrom === 'banner') {
+		if (!answer && confirm && confirmFrom === 'banner') {
 			const { requestId } = confirm;
 			confirm = null;
 			confirmFrom = undefined;
-			// Core takes it back once this read is over: a snapshot
-			// being read publishes nothing.
+			// Core takes it back once the change that ended the banner is
+			// over: a session notifying its subscribers is not re-entered.
 			queueMicrotask(() => {
 				// Unless another surface has asked for it since.
 				if (!disposed && confirm?.requestId !== requestId) {
@@ -872,6 +950,9 @@ export const createSurfaceController = function createSurfaceController(
 			});
 		}
 	};
+
+	const bannerPolicy = (): string | undefined =>
+		banner.getSnapshot().context.policy;
 
 	const rebaseDraft = function rebaseDraft(env: SurfaceEnvelope | null): void {
 		if (!draftView || !env) {
@@ -912,20 +993,17 @@ export const createSurfaceController = function createSurfaceController(
 		if (dismissal === null || dismissal.policy !== policy) {
 			return;
 		}
-		if (banner.phase === 'done') {
-			if (banner.by !== 'dismissed') {
-				banner = { ...banner, by: 'dismissed' };
-			}
+		if (banner.matches('done')) {
+			banner.send({ type: 'dismissed' });
 			return;
 		}
-		if (banner.phase === 'open') {
-			endBannerInRead();
+		if (banner.matches('open')) {
 			draft.clear();
 			stagedAt.clear();
 			draftView = null;
 			staleNote = false;
 		}
-		banner = { by: 'dismissed', phase: 'done', policy, shown: null };
+		moveBanner({ by: 'dismissed', policy, type: 'end' });
 	};
 
 	/**
@@ -943,51 +1021,58 @@ export const createSurfaceController = function createSurfaceController(
 			return;
 		}
 		seenStaleRejections = count;
-		if (banner.phase === 'open') {
-			if (env === null || env.firstLayer === 'none') {
-				endBannerInRead();
-				banner = { ...banner, phase: 'done', shown: null };
-			} else {
-				banner = { ...banner, shown: snapshotBanner(env) };
-			}
+		if (banner.matches('open')) {
+			moveBanner(
+				env === null || env.firstLayer === 'none'
+					? { policy: bannerPolicy(), type: 'end' }
+					: { policy: bannerPolicy(), shown: snapshotBanner(env), type: 'open' }
+			);
 		} else if (
-			banner.phase === 'done' &&
-			banner.by === 'answered' &&
+			banner.matches('done') &&
+			banner.getSnapshot().context.by === 'answered' &&
 			env !== null &&
 			env.firstLayer !== 'none'
 		) {
-			banner = { phase: 'open', policy, shown: snapshotBanner(env) };
+			moveBanner({ policy, shown: snapshotBanner(env), type: 'open' });
 		}
 		rebaseDraft(env);
 		staleNote = true;
 	};
 
-	/** Opens the banner the first time a first layer is due, once per page and policy. */
+	/**
+	 * Follows the session: opens the banner the first time a first layer is
+	 * due, once per page and policy, and ends it as the session says. Runs
+	 * when the session changes and when an action resumes, never on a
+	 * read, so a banner ends the same whether a surface read in between.
+	 */
 	const reconcile = function reconcile(): void {
+		const before = banner.getSnapshot();
+		const asked = confirm;
 		const env = session.envelope;
 		const policy = session.view?.policy.hash;
-		if (banner.policy !== policy) {
+		if (bannerPolicy() !== policy) {
 			// Another policy's banner is another prompt: a lift the old one
 			// asked for is not asked on the new, answered yet or not.
-			endBannerInRead();
-			banner = { phase: 'unseen', policy, shown: null };
+			moveBanner({ policy, type: 'reset' });
 		}
 		followDismissal(policy);
 		followStaleRejections(env, policy);
 		if (
-			env === null ||
-			env.firstLayer === 'none' ||
-			banner.phase !== 'unseen'
+			env !== null &&
+			env.firstLayer !== 'none' &&
+			banner.matches('unseen') &&
+			// Not yet: the session is still asking the server what this
+			// visitor chose. An open banner is never taken from under a
+			// visitor, so one opened now would stay up when the answer is
+			// that nothing is owed.
+			session.awaitingFirstState !== true
 		) {
-			return;
+			moveBanner({ policy, shown: snapshotBanner(env), type: 'open' });
 		}
-		// Not yet: the session is still asking the server what this visitor
-		// chose. An open banner is never taken from under a visitor, so one
-		// opened now would stay up when the answer is that nothing is owed.
-		if (session.awaitingFirstState === true) {
-			return;
+		// The next read builds the state again.
+		if (banner.getSnapshot() !== before || confirm !== asked) {
+			local += 1;
 		}
-		banner = { phase: 'open', policy, shown: snapshotBanner(env) };
 	};
 
 	/** A row's label, description and note, each with its language. */
@@ -1093,7 +1178,7 @@ export const createSurfaceController = function createSurfaceController(
 			text.noteOf(c);
 		}
 		const view = env ? viewOf(env, text) : null;
-		const shown = banner.phase === 'open' ? banner.shown : null;
+		const { shown } = banner.getSnapshot().context;
 		// The banner's own view: delivery that ends the first layer does not move it.
 		const layoutEnv = shown?.view.envelope ?? env;
 		const layout = layoutEnv ? layoutOf(layoutEnv) : null;
@@ -1141,7 +1226,7 @@ export const createSurfaceController = function createSurfaceController(
 								disabled: true,
 							}
 					),
-					policy: banner.policy,
+					policy: bannerPolicy(),
 					// A right's status shows as soon as it is exercised.
 					rights: shown.rights.map(
 						(c) => env?.controls.find((now) => now.id === c.id) ?? c
@@ -1262,9 +1347,7 @@ export const createSurfaceController = function createSurfaceController(
 			cachedFrom.local !== local ||
 			cachedFrom.lifts !== (confirm ? liftsKey() : '')
 		) {
-			reconcile();
-			// Keyed once reconciling is done, which may have ended a question,
-			// and before the state is built: a lift that expires while it is
+			// Keyed before the state is built: a lift that expires while it is
 			// built leaves a key that is behind, so the next read builds again.
 			const lifts = confirm ? liftsKey() : '';
 			cached = compute();
@@ -1328,6 +1411,10 @@ export const createSurfaceController = function createSurfaceController(
 		});
 	};
 
+	// The banner follows the session as it changes, read or not.
+	reconcile();
+	const stopReconciling = session.subscribe(reconcile);
+
 	const notify = function notify(): void {
 		local += 1;
 		for (const watch of watches) {
@@ -1338,20 +1425,28 @@ export const createSurfaceController = function createSurfaceController(
 		}
 	};
 
+	/**
+	 * Ends the banner for an answer core took under `policy`, the policy
+	 * when the act was made. Core checks the view as it takes an act, then
+	 * stores it before it answers: an answer that lands once another policy
+	 * arrived is not the new banner's, which the visitor has yet to see.
+	 */
 	const answered = function answered(
-		by: 'answered' | 'dismissed' = 'answered'
+		by: 'answered' | 'dismissed',
+		policy: string | undefined
 	): void {
-		if (banner.phase !== 'done') {
-			prompts += 1;
-			banner = {
-				by,
-				phase: 'done',
-				policy: session.view?.policy.hash,
-				shown: null,
-			};
+		if (policy !== session.view?.policy.hash) {
+			return;
+		}
+		if (!banner.matches('done')) {
+			// An answer ends the prompt even before its banner opened.
+			if (banner.matches('unseen')) {
+				prompts += 1;
+			}
+			moveBanner({ by, policy, type: 'end' }, true);
 			notify();
-		} else if (by === 'dismissed' && banner.by !== 'dismissed') {
-			banner = { ...banner, by: 'dismissed' };
+		} else if (by === 'dismissed') {
+			banner.send({ type: 'dismissed' });
 		}
 	};
 
@@ -1373,16 +1468,19 @@ export const createSurfaceController = function createSurfaceController(
 	 */
 	const rebase = function rebase(): void {
 		const env = session.envelope;
-		if (banner.phase === 'open') {
+		if (banner.matches('open')) {
 			if (env === null || env.firstLayer === 'none') {
-				prompts += 1;
-				// Its open question goes with it.
+				// Its open question goes with it, taken back at once.
 				if (confirmFrom === 'banner') {
 					dropConfirm();
 				}
-				banner = { ...banner, phase: 'done', shown: null };
+				moveBanner({ policy: bannerPolicy(), type: 'end' });
 			} else {
-				banner = { ...banner, shown: snapshotBanner(env) };
+				moveBanner({
+					policy: bannerPolicy(),
+					shown: snapshotBanner(env),
+					type: 'open',
+				});
 			}
 		}
 		rebaseDraft(env);
@@ -1448,6 +1546,7 @@ export const createSurfaceController = function createSurfaceController(
 		const shownIn = (view ?? getState().view)?.envelope;
 		const entry = shownIn?.controls.find((c) => c.id === control);
 		const asked = prompts;
+		const pressedUnder = session.view?.policy.hash;
 		const result = await settled(
 			session.press(control, { ...stamp(view), ...pressOptions })
 		);
@@ -1479,7 +1578,7 @@ export const createSurfaceController = function createSurfaceController(
 			}
 		}
 		if (result.ok && entry && ANSWERS_FIRST_LAYER.has(entry.kind)) {
-			answered();
+			answered('answered', pressedUnder);
 		}
 		return result;
 	};
@@ -1517,13 +1616,14 @@ export const createSurfaceController = function createSurfaceController(
 		host: SurfaceHost
 	): Promise<boolean> {
 		const pressedAt = edits;
+		const savedUnder = session.view?.policy.hash;
 		const { ok } = await result;
 		if (!ok || disposed) {
 			return false;
 		}
 		dropStagedUpTo(pressedAt);
 		host.closeSettings();
-		answered();
+		answered('answered', savedUnder);
 		// The host may end the session as it closes its settings.
 		return !disposed;
 	};
@@ -1550,6 +1650,7 @@ export const createSurfaceController = function createSurfaceController(
 		by: 'answered' | 'dismissed' = 'answered'
 	): Promise<boolean> {
 		const pressedAt = edits;
+		const endedUnder = session.view?.policy.hash;
 		const out = await settled(result);
 		const ended =
 			!disposed && (out.ok || session.envelope?.firstLayer === 'none');
@@ -1579,7 +1680,7 @@ export const createSurfaceController = function createSurfaceController(
 			const [first] = [...stagedAt.values()].sort((a, b) => a.at - b.at);
 			draftView = first?.view ?? null;
 		}
-		answered(by);
+		answered(by, endedUnder);
 		if (asked || dropped) {
 			notify();
 		}
@@ -1937,6 +2038,7 @@ export const createSurfaceController = function createSurfaceController(
 		continue: live((view, source) => end('continue', view, source ?? 'banner')),
 		dispose() {
 			disposed = true;
+			stopReconciling();
 			for (const watch of watches) {
 				watch.stop?.();
 			}
@@ -1950,14 +2052,8 @@ export const createSurfaceController = function createSurfaceController(
 		},
 		getState,
 		hideBanner: live(() => {
-			if (banner.phase === 'open') {
-				endBannerInRead();
-				banner = {
-					by: 'dismissed',
-					phase: 'done',
-					policy: banner.policy,
-					shown: null,
-				};
+			if (banner.matches('open')) {
+				moveBanner({ by: 'dismissed', policy: bannerPolicy(), type: 'end' });
 				notify();
 			}
 		}),
@@ -2079,10 +2175,10 @@ export const createSurfaceController = function createSurfaceController(
 				return false;
 			}
 			const policy = session.view?.policy.hash;
-			if (banner.phase === 'open' && banner.policy === policy) {
+			if (banner.matches('open') && bannerPolicy() === policy) {
 				return true;
 			}
-			banner = { phase: 'open', policy, shown: snapshotBanner(env) };
+			moveBanner({ policy, shown: snapshotBanner(env), type: 'open' });
 			notify();
 			return true;
 		},
