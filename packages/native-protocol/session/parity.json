@@ -48292,8 +48292,7 @@
 					"http": [
 						{
 							"request": {
-								"age": "unknown",
-								"lang": "en"
+								"age": "unknown"
 							},
 							"response": {
 								"ageBounds": [],
@@ -48985,10 +48984,7 @@
 							"route": "init"
 						}
 					],
-					"op": "setLanguage",
-					"args": {
-						"language": "en"
-					}
+					"op": "start"
 				},
 				{
 					"after": {

@@ -991,7 +991,8 @@ type PhaseEvent =
  * - `startFailed`: start-up ended before `ready` (`failed`); `start()` and
  *   any refresh run it again.
  * - `ready`: start-up finished. It owns the retries of a first `/state`
- *   read that failed.
+ *   read that failed. A later `start()` runs start-up again, as the native
+ *   SDKs' parity cases expect.
  * - `refreshing`: `/init` runs again. A refresh of a failed session keeps
  *   its gates held (`held`) and, if `/init` fails, it stays failed.
  * - `failed`: a 404 after start-up; a successful `/init` ends it.
@@ -1011,6 +1012,7 @@ const sessionMachine = createFSM<
 				dispose: { context: { last: 'failed' }, target: 'disposed' },
 				refresh: { context: { held: true }, target: 'refreshing' },
 				refreshed: { context: { unconfigured: false }, target: 'ready' },
+				start: { context: { unconfigured: false }, target: 'starting' },
 			},
 		},
 		idle: {
@@ -1027,6 +1029,7 @@ const sessionMachine = createFSM<
 			on: {
 				dispose: { context: { last: 'ready' }, target: 'disposed' },
 				refresh: { context: { held: false }, target: 'refreshing' },
+				start: { target: 'starting' },
 				unconfigured: { context: { unconfigured: true }, target: 'failed' },
 			},
 		},
@@ -4866,11 +4869,12 @@ const applySharedCookieRestrictions = function applySharedCookieRestrictions(
 };
 
 /**
- * Starts the session, once. A call while start-up runs waits for it; one
- * after start-up failed runs it again; any other does nothing.
+ * Starts the session. A call while start-up runs waits for it instead of
+ * running it twice. A call after start-up ended runs it again; one during a
+ * refresh or after `dispose()` does nothing.
  */
 const start = function start(core: Core): Promise<void> {
-	if (core.phase.matches('idle', 'startFailed')) {
+	if (core.phase.matches('idle', 'startFailed', 'ready', 'failed')) {
 		core.phase.send({ type: 'start' });
 	} else if (!core.phase.matches('starting')) {
 		return Promise.resolve();
