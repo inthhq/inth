@@ -45,7 +45,8 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     val snapshot get() = draft.snapshot
     var presentationID by mutableStateOf<String?>(null); private set
     var preferences by mutableStateOf(false); private set
-    val pending get() = (envelope?.busy == true) || draft.isSaving
+    /** A write runs: the envelope waits on an answer, or the draft saves or changes an opt-out. */
+    val pending get() = (envelope?.busy == true) || draft.work != com.inth.consentui.headless.DraftWork.Idle
     /**
      * A contract-2 screen driven either by the native [ConsentCore.session] or by another
      * runtime's session (React Native via [show]). While set, the stock screens render its
