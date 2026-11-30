@@ -230,10 +230,14 @@ extension ConsentSession {
             let (request, bodyHash) = batchRequestLocked(batch: batch, first: first)
             outbox.mutate { doc, unsaved in
                 let keys = Set(batch.map(\.command.idempotencyKey))
-                for i in doc.acts.indices where keys.contains(doc.acts[i].command.idempotencyKey) {
+                for i in doc.acts.indices where keys.contains(doc.acts[i].command.idempotencyKey)
+                    && doc.acts[i].status.canMove(to: .sent)
+                {
                     doc.acts[i].status = .sent
                 }
-                for i in unsaved.indices where keys.contains(unsaved[i].command.idempotencyKey) {
+                for i in unsaved.indices where keys.contains(unsaved[i].command.idempotencyKey)
+                    && unsaved[i].status.canMove(to: .sent)
+                {
                     unsaved[i].status = .sent
                 }
             }
@@ -348,13 +352,13 @@ extension ConsentSession {
         switch result {
         case let .refused(key, code):
             if code == "envelope_required", let hash = act.envelopeHash, retryHashes.contains(hash) {
-                outbox.update(key) { $0.status = .queued }
+                outbox.move(key, to: .queued)
             } else {
                 rejectActLocked(act, code: code)
             }
         case let .acknowledged(_, key, eventId, effective, resultingRevision, receipt, _, _):
-            outbox.update(key) { item in
-                item.status = .acknowledged
+            // Only an act in flight takes the answer's status; one that moved on stays as it is.
+            outbox.move(key, to: .acknowledged) { item in
                 item.ackGen = gen
                 item.effective = effective
                 item.eventId = eventId
@@ -390,8 +394,7 @@ extension ConsentSession {
     }
 
     private func rejectActLocked(_ act: QueuedAct, code: String) {
-        outbox.update(act.command.idempotencyKey) { item in
-            item.status = .rejected
+        outbox.move(act.command.idempotencyKey, to: .rejected) { item in
             item.code = code
         }
         diagnostic("act-rejected", "\(code): \(act.command.idempotencyKey)")
@@ -709,7 +712,7 @@ extension ConsentSession {
                         return false
                     }
                     for act in sent.batch {
-                        outbox.update(act.command.idempotencyKey) { $0.status = .queued }
+                        outbox.move(act.command.idempotencyKey, to: .queued)
                     }
                     return true
                 }
@@ -831,18 +834,18 @@ extension ConsentSession {
         outbox.mutate { doc, unsaved in
             for i in doc.acts.indices {
                 let key = doc.acts[i].command.idempotencyKey
-                if requeueKeys.contains(key) {
+                if requeueKeys.contains(key), doc.acts[i].status.canMove(to: .queued) {
                     doc.acts[i].status = .queued
-                } else if rejectKeySet.contains(key) {
+                } else if rejectKeySet.contains(key), doc.acts[i].status.canMove(to: .rejected) {
                     doc.acts[i].status = .rejected
                     doc.acts[i].code = code
                 }
             }
             for i in unsaved.indices {
                 let key = unsaved[i].command.idempotencyKey
-                if requeueKeys.contains(key) {
+                if requeueKeys.contains(key), unsaved[i].status.canMove(to: .queued) {
                     unsaved[i].status = .queued
-                } else if rejectKeySet.contains(key) {
+                } else if rejectKeySet.contains(key), unsaved[i].status.canMove(to: .rejected) {
                     unsaved[i].status = .rejected
                     unsaved[i].code = code
                 }
@@ -1005,7 +1008,7 @@ extension ConsentSession {
             if !oversized {
                 alone.insert(key)
             }
-            outbox.update(key) { $0.status = .queued }
+            outbox.move(key, to: .queued)
         }
         releaseBodiesLocked(sent.batch.map(\.envelopeHash))
     }
@@ -1016,18 +1019,16 @@ extension ConsentSession {
         for act in batch {
             let attempts = act.attempts + 1
             if !act.isRestrictive && now - act.createdAt > SessionOutbox.expandingRetryWindowMs {
-                outbox.update(act.command.idempotencyKey) { item in
+                outbox.move(act.command.idempotencyKey, to: .undelivered) { item in
                     item.attempts = attempts
-                    item.status = .undelivered
                 }
                 releaseBodiesLocked([act.envelopeHash])
                 continue
             }
             let nextAt = now + SessionOutbox.backoffMs(attempts: attempts)
-            outbox.update(act.command.idempotencyKey) { item in
+            outbox.move(act.command.idempotencyKey, to: .queued) { item in
                 item.attempts = attempts
                 item.nextAt = nextAt
-                item.status = .queued
             }
         }
     }
