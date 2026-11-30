@@ -5,7 +5,9 @@
  */
 
 import type {
+	AllConsentNames,
 	GlobalVendorList,
+	PublisherRestriction,
 	SnapshotGate,
 	TCFConsentData,
 } from '@inth/sdk-core';
@@ -20,6 +22,31 @@ import { decodeTCString, generateTCString } from '../tcf/tc-string.model';
 import type { TCStringConfig } from '../tcf/tc-string.model';
 import { categoryForTcfPurpose } from './category-mapping.model';
 
+/** Why a gate closes when the grant behind it no longer stands. */
+const LAPSED_REASONS: ReadonlySet<string> = new Set([
+	'grant-expired',
+	'grant-invalidated',
+]);
+
+/** Why a gate closes because processing is actively withheld. */
+const WITHHELD_REASONS: ReadonlySet<string> = new Set([
+	'migrated-denial',
+	'objected',
+	'prohibited',
+	'right-exercised',
+	'signal-active',
+]);
+
+const gateLapsed = (gate: SnapshotGate | undefined): boolean =>
+	gate !== undefined &&
+	!gate.open &&
+	gate.reasons.some((reason) => LAPSED_REASONS.has(reason.kind));
+
+const gateWithheld = (gate: SnapshotGate | undefined): boolean =>
+	gate !== undefined &&
+	!gate.open &&
+	gate.reasons.some((reason) => WITHHELD_REASONS.has(reason.kind));
+
 const isCategoryGateOpen = (
 	gates: ReadonlyMap<string, SnapshotGate>,
 	purposeId: number,
@@ -29,16 +56,21 @@ const isCategoryGateOpen = (
 	if (category === null) {
 		return false;
 	}
+	const siteOps = policy?.operations.filter(
+		(op) => !op.synthetic && op.purposes.includes(category)
+	);
 	if (gates.get(`purpose:${category}`)?.open === true) {
-		return true;
+		// Under purpose granularity, a right or GPC binding can close a site
+		// operation without targeting the synthetic `purpose:<q>` gate. A
+		// multi-purpose site op closed only for `no-grant` (from a refused
+		// sibling purpose) does not close this granted purpose.
+		return !siteOps?.some((op) => gateWithheld(gates.get(op.key)));
 	}
 	// Under per-operation granularity (e.g. `vendors: 'choice'`), accept-all
 	// grants each site operation rather than the synthetic `purpose:<q>` key.
 	if (policy?.grantGranularity[category] === 'operation') {
-		const siteOps = policy.operations.filter(
-			(op) => !op.synthetic && op.purposes.includes(category)
-		);
 		if (
+			siteOps &&
 			siteOps.length > 0 &&
 			siteOps.every((op) => gates.get(op.key)?.open === true)
 		) {
@@ -48,16 +80,45 @@ const isCategoryGateOpen = (
 	return false;
 };
 
-/** Why a gate closes when the grant behind it no longer stands. */
-const LAPSED_REASONS: ReadonlySet<string> = new Set([
-	'grant-expired',
-	'grant-invalidated',
-]);
+/**
+ * Whether any gate is closed for a post-encoding withholding, lapse, or hold
+ * reason (anything other than an ordinary `no-grant` refusal already captured
+ * when the TC string was encoded).
+ */
+export const hasPostEncodingGateClosure = function hasPostEncodingGateClosure(
+	gates: ReadonlyMap<string, SnapshotGate>
+): boolean {
+	for (const gate of gates.values()) {
+		if (
+			!gate.open &&
+			gate.reasons.some((reason) => reason.kind !== 'no-grant')
+		) {
+			return true;
+		}
+	}
+	return false;
+};
 
-const gateLapsed = (gate: SnapshotGate | undefined): boolean =>
-	gate !== undefined &&
-	!gate.open &&
-	gate.reasons.some((reason) => LAPSED_REASONS.has(reason.kind));
+const isCategoryWithheld = (
+	category: AllConsentNames,
+	gates: ReadonlyMap<string, SnapshotGate>,
+	policy?: Pick<ClientPolicy, 'grantGranularity' | 'operations'> | null
+): boolean => {
+	if (gateWithheld(gates.get(`purpose:${category}`))) {
+		return true;
+	}
+	if (
+		policy?.operations.some(
+			(op) =>
+				!op.synthetic &&
+				op.purposes.includes(category) &&
+				gateWithheld(gates.get(op.key))
+		)
+	) {
+		return true;
+	}
+	return false;
+};
 
 /**
  * Whether a consented TCF purpose sits under a category whose grant has
@@ -128,13 +189,50 @@ export const narrowTCFConsentData = function narrowTCFConsentData(
 		gates,
 		policy
 	);
-	if (!result.narrowed) {
+	const narrowedCategories = new Set<AllConsentNames>();
+	if (result.narrowed) {
+		for (const [key, value] of Object.entries(consentData.purposeConsents)) {
+			const id = Number(key);
+			if (value === true && result.purposeConsents[id] === false) {
+				const category = categoryForTcfPurpose(id);
+				if (category !== null) {
+					narrowedCategories.add(category);
+				}
+			}
+		}
+	}
+	const purposeLegitimateInterests: Record<number, boolean> = {
+		...consentData.purposeLegitimateInterests,
+	};
+	let liNarrowed = false;
+	for (const [key, value] of Object.entries(
+		consentData.purposeLegitimateInterests
+	)) {
+		if (value !== true) {
+			continue;
+		}
+		const id = Number(key);
+		if (isCategoryGateOpen(gates, id, policy)) {
+			continue;
+		}
+		const category = categoryForTcfPurpose(id);
+		if (
+			category === null ||
+			narrowedCategories.has(category) ||
+			isCategoryWithheld(category, gates, policy)
+		) {
+			purposeLegitimateInterests[id] = false;
+			liNarrowed = true;
+		}
+	}
+	if (!result.narrowed && !liNarrowed) {
 		return { consentData, narrowed: false };
 	}
 	return {
 		consentData: {
 			...consentData,
 			purposeConsents: result.purposeConsents,
+			purposeLegitimateInterests,
 		},
 		narrowed: true,
 	};
@@ -197,14 +295,32 @@ const toStringMap = (
 		Object.entries(record).map(([id, value]) => [String(id), value])
 	);
 
+const listedPublisherRestrictions = (
+	restrictions: readonly PublisherRestriction[] | undefined,
+	vendors: GlobalVendorList['vendors'] | undefined
+): PublisherRestriction[] | undefined =>
+	restrictions
+		?.map((restriction) => ({
+			...restriction,
+			vendorIds: restriction.vendorIds.filter((id) =>
+				Object.hasOwn(vendors ?? {}, id)
+			),
+		}))
+		.filter((restriction) => restriction.vendorIds.length > 0);
+
 /**
  * Decodes `tcString` and narrows it against `gates`. When any consented purpose
- * has a closed category gate, re-encodes a matching TC string so callers never
- * receive more consent than the engine allows.
+ * has a closed category gate, or legitimate interest is held for a withheld
+ * purpose, re-encodes a matching TC string under the held string's day and
+ * vendor list version so callers never receive more consent than the engine
+ * allows.
  *
  * `lapsed` reports that the consent behind the string expired or was
- * invalidated ({@link consentLapsed}). Nothing is re-encoded then: the caller
- * withdraws the string. `consentData` is the string as stored.
+ * invalidated ({@link consentLapsed}). `policyVersionChanged` reports that the
+ * TCF policy version moved on since the string was confirmed, so its encoding
+ * rules changed and it must not be narrowed. In either case nothing is
+ * re-encoded: the caller withdraws the string. `consentData` is the string as
+ * stored.
  */
 export const narrowStoredTCString = async function narrowStoredTCString(
 	tcString: string,
@@ -217,6 +333,7 @@ export const narrowStoredTCString = async function narrowStoredTCString(
 	consentData: TCFConsentData;
 	narrowed: boolean;
 	lapsed: boolean;
+	policyVersionChanged: boolean;
 }> {
 	const decoded = await decodeTCString(tcString);
 	const rawConsentData: TCFConsentData = {
@@ -228,11 +345,14 @@ export const narrowStoredTCString = async function narrowStoredTCString(
 		vendorLegitimateInterests: toStringMap(decoded.vendorLegitimateInterests),
 		vendorsDisclosed: toStringMap(decoded.vendorsDisclosed),
 	};
-	if (consentLapsed(rawConsentData.purposeConsents, gates, policy)) {
+	const lapsed = consentLapsed(rawConsentData.purposeConsents, gates, policy);
+	const policyVersionChanged = decoded.policyVersion !== gvl.tcfPolicyVersion;
+	if (lapsed || policyVersionChanged) {
 		return {
 			consentData: rawConsentData,
-			lapsed: true,
+			lapsed,
 			narrowed: false,
+			policyVersionChanged,
 			tcString,
 		};
 	}
@@ -242,14 +362,37 @@ export const narrowStoredTCString = async function narrowStoredTCString(
 		policy
 	);
 	if (!narrowed) {
-		return { consentData, lapsed: false, narrowed: false, tcString };
+		return {
+			consentData,
+			lapsed: false,
+			narrowed: false,
+			policyVersionChanged: false,
+			tcString,
+		};
 	}
-	const reencoded = await generateTCString(consentData, gvl, {
-		cmpId: config.cmpId ?? decoded.cmpId,
-		cmpVersion: config.cmpVersion ?? decoded.cmpVersion,
-		consentLanguage: config.consentLanguage ?? decoded.consentLanguage,
-		publisherCountryCode:
-			config.publisherCountryCode ?? decoded.publisherCountryCode ?? 'US',
-	});
-	return { consentData, lapsed: false, narrowed: true, tcString: reencoded };
+	const reencoded = await generateTCString(
+		{
+			...consentData,
+			publisherRestrictions: listedPublisherRestrictions(
+				consentData.publisherRestrictions,
+				gvl.vendors
+			),
+		},
+		{ ...gvl, vendorListVersion: decoded.vendorListVersion },
+		{
+			cmpId: config.cmpId ?? decoded.cmpId,
+			cmpVersion: config.cmpVersion ?? decoded.cmpVersion,
+			confirmedAt: Math.min(decoded.lastUpdated.getTime(), Date.now()),
+			consentLanguage: config.consentLanguage ?? decoded.consentLanguage,
+			publisherCountryCode:
+				config.publisherCountryCode ?? decoded.publisherCountryCode ?? 'US',
+		}
+	);
+	return {
+		consentData,
+		lapsed: false,
+		narrowed: true,
+		policyVersionChanged: false,
+		tcString: reencoded,
+	};
 };

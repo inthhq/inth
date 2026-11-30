@@ -33,6 +33,7 @@ import type {
 	GPPUSFallback,
 } from '../gpp/us-section.model';
 import { isValidCmpId, MAX_CMP_ID } from '../tcf/cmp-id.model';
+import { hasPostEncodingGateClosure } from './narrow-tc-data.model';
 import { getSessionTCFReader } from './session-tcf-registry';
 import { findTcfAdapter, hasGppAdapter } from './tcf-adapter-options.model';
 
@@ -305,6 +306,17 @@ const resolveSessionUSSectionValues = function resolveSessionUSSectionValues(
 };
 
 /**
+ * Raw stored TC strings are un-narrowed: without `createSessionIAB` attached to
+ * narrow or withdraw them when a gate is closed for a post-encoding
+ * withholding, lapse, or hold reason, publishing them directly would
+ * over-report consent. Ordinary `no-grant` refusals are already reflected in
+ * the stored TC string.
+ */
+const rawTCStringUnsafe = (current: ConsentSession): boolean =>
+	(current.gateInput !== null && current.gateInput.hold !== null) ||
+	hasPostEncodingGateClosure(current.gates);
+
+/**
  * Mounts `__gpp` on a contract-2 consent session.
  */
 // oxlint-disable-next-line max-lines-per-function, max-statements -- Cohesive GPP lifecycle over a contract-2 session.
@@ -346,6 +358,9 @@ export const createSessionGPP = function createSessionGPP(
 		const reader = getSessionTCFReader(current);
 		if (reader) {
 			return reader.getTcString();
+		}
+		if (rawTCStringUnsafe(current)) {
+			return '';
 		}
 		return current.adapterRecords['iab-tcf']?.output ?? '';
 	};

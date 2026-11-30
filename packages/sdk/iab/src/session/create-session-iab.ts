@@ -303,9 +303,62 @@ const buildBlanketDraft = function buildBlanketDraft(
 const gatesSignature = (session: ConsentSession): string => {
 	const parts: string[] = [];
 	for (const [key, gate] of session.gates) {
-		parts.push(`${key}:${gate.open ? '1' : '0'}`);
+		const reasons = gate.reasons
+			.map((reason) => reason.kind)
+			.sort()
+			.join(',');
+		parts.push(`${key}:${gate.open ? '1' : '0'}:${reasons}`);
 	}
 	return parts.sort().join('|');
+};
+
+/** Gate reasons that restrict an otherwise standing consent grant. */
+const RESTRICTION_ONLY_REASONS: ReadonlySet<string> = new Set([
+	'right-exercised',
+	'signal-active',
+]);
+
+/**
+ * Whether the session holds standing non-necessary consent while owing no
+ * first-layer choice prompt. When an `iab-tcf` adapter record is absent in
+ * that state (for example after a cross-hostname bare opt-out wiped the
+ * record), the IAB module must ask again instead of withdrawing silently.
+ */
+const hasStandingNonNecessaryConsent = (current: ConsentSession): boolean => {
+	if (
+		current.firstLayer === 'choice' ||
+		current.externalPermissions !== null ||
+		current.gateInput === null ||
+		current.gateInput.hold !== null ||
+		current.policy === null
+	) {
+		return false;
+	}
+	const consentOperations = new Set<string>();
+	for (const constraint of current.policy.constraints) {
+		if (
+			constraint.requirement === 'consent' &&
+			constraint.purpose !== 'necessary'
+		) {
+			consentOperations.add(constraint.operation);
+		}
+	}
+	for (const key of consentOperations) {
+		const gate = current.gates.get(key);
+		if (!gate) {
+			continue;
+		}
+		if (
+			gate.open ||
+			(gate.reasons.length > 0 &&
+				gate.reasons.every((reason) =>
+					RESTRICTION_ONLY_REASONS.has(reason.kind)
+				))
+		) {
+			return true;
+		}
+	}
+	return false;
 };
 
 const applyControlTargets = (
@@ -1004,15 +1057,19 @@ export const createSessionIAB = function createSessionIAB(
 				activeRestrictions,
 				gvl.vendors
 			);
-			if (narrowed.lapsed || restrictionsChanged) {
+			if (
+				narrowed.lapsed ||
+				narrowed.policyVersionChanged ||
+				restrictionsChanged
+			) {
 				// The confirmation no longer stands, so none of it is published:
 				// vendor consents, legitimate interest and special features go
 				// with the purposes.
 				lastSyncKey = sig;
 				resetToUnconfirmed(gvl);
-				// A lapse reopens the session's own prompt. A changed
-				// restriction does not, so the UI is told to ask.
-				if (restrictionsChanged) {
+				// A lapse reopens the session's own prompt. A changed restriction
+				// or TCF policy version does not, so the UI is told to ask.
+				if (narrowed.policyVersionChanged || restrictionsChanged) {
 					patchStore({ askAgain: true });
 				}
 				return;
@@ -1146,7 +1203,9 @@ export const createSessionIAB = function createSessionIAB(
 		adapter: PolicyTcfAdapterOptions | null
 	): string => {
 		const stored = current.adapterRecords['iab-tcf'];
-		return `${adapter ? JSON.stringify(adapter) : 'none'}|${stored?.output ?? ''}|${stored?.nativeInput ?? ''}|${gatesSignature(current)}`;
+		const missingStanding =
+			!stored?.output && hasStandingNonNecessaryConsent(current) ? '1' : '0';
+		return `${adapter ? JSON.stringify(adapter) : 'none'}|${stored?.output ?? ''}|${stored?.nativeInput ?? ''}|${missingStanding}|${gatesSignature(current)}`;
 	};
 
 	/** Drops the declared custom vendors whose id a listed vendor uses. */
@@ -1181,6 +1240,9 @@ export const createSessionIAB = function createSessionIAB(
 			} else {
 				lastSyncKey = sig;
 				resetToUnconfirmed(gvl);
+				if (hasStandingNonNecessaryConsent(current)) {
+					patchStore({ askAgain: true });
+				}
 			}
 			// This run set everything up, the CMP API included.
 			installError = undefined;
@@ -1764,6 +1826,9 @@ export const createSessionIAB = function createSessionIAB(
 				patchStore({
 					askAgain: false,
 					purposeConsents: { ...postNarrowed.consentData.purposeConsents },
+					purposeLegitimateInterests: {
+						...postNarrowed.consentData.purposeLegitimateInterests,
+					},
 					tcString: finalTcString,
 				});
 				updateVendorCheck();

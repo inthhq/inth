@@ -5374,6 +5374,11 @@ const joinSeenClears = function joinSeenClears(core: Core): void {
 	}
 };
 
+/** Adapter kinds whose readers narrow stored records against session gates on read. */
+const NARROWABLE_ADAPTER_KINDS: ReadonlySet<V3AdapterRecord['kind']> = new Set([
+	'iab-tcf',
+]);
+
 /**
  * Writer rule (§3.9): `signal.applied` goes before any other act built while
  * GPC is present. Runs before any act is built, so it first takes the clears
@@ -5392,24 +5397,25 @@ const queueSignals = function queueSignals(core: Core): Set<string> {
 	const gpc = (core.options.readGpc ?? readGpc)();
 	const applications = signalApplications(core.mirror, gpc, policy);
 	for (const app of applications) {
-		const act = buildAct(
-			core,
-			{
-				action: 'signal',
-				bindings: app.bindings,
-				control: 'signal',
-				target: `right:${app.right}`,
-			},
-			{
-				actor: { type: 'subject' },
-				env: null,
-				gpc,
-				// Restrictive system signal never needs shown.pending and must never be blocked by a full queue.
-				observed: { pending: [], revisions: confirmedRevisions(core) },
-				scope: 'device',
-				source: 'signal',
-			}
-		);
+		const draft: SubmittedDraft = {
+			action: 'signal',
+			bindings: app.bindings,
+			control: 'signal',
+			target: `right:${app.right}`,
+		};
+		const held = heldAdapterRecords(core, 'device', NARROWABLE_ADAPTER_KINDS);
+		if (held.length > 0) {
+			draft.adapters = held;
+		}
+		const act = buildAct(core, draft, {
+			actor: { type: 'subject' },
+			env: null,
+			gpc,
+			// Restrictive system signal never needs shown.pending and must never be blocked by a full queue.
+			observed: { pending: [], revisions: confirmedRevisions(core) },
+			scope: 'device',
+			source: 'signal',
+		});
 		// Stored in the next transaction; flush() waits for it.
 		core.outbox.append(act);
 		queued.add(act.command.idempotencyKey);
@@ -8734,21 +8740,29 @@ const liftDrafts = async function liftDrafts(
 };
 
 /**
- * The adapter records the session holds for `scope`, to carry on a lift.
- * The engine drops a scope's records when its decisions change under a
- * command that carries none. A lift expands what an opt-out held back and
- * withdraws nothing, so the records the visitor confirmed go with it.
+ * The adapter records the session holds for `scope`, to carry across right and
+ * signal transitions. The engine drops a scope's records when its decisions
+ * change under a command that carries none. Exercising or lifting a right, or
+ * recording a GPC signal, narrows or restores what a right covers without
+ * withdrawing unrelated consent; restrictive transitions pass `kinds` so only
+ * narrowable records (`iab-tcf`) are carried and non-narrowable records drop.
  */
 const heldAdapterRecords = function heldAdapterRecords(
 	core: Core,
-	scope: Scope
+	scope: Scope,
+	kinds?: ReadonlySet<V3AdapterRecord['kind']>
 ): V3AdapterRecord[] {
-	return Object.entries(core.mirror.adapters[scope]).map(([kind, record]) => ({
-		kind: kind as V3AdapterRecord['kind'],
-		nativeInput: record.nativeInput,
-		output: record.output,
-		version: record.version,
-	}));
+	return Object.entries(core.mirror.adapters[scope])
+		.filter(
+			([kind]) =>
+				kinds === undefined || kinds.has(kind as V3AdapterRecord['kind'])
+		)
+		.map(([kind, record]) => ({
+			kind: kind as V3AdapterRecord['kind'],
+			nativeInput: record.nativeInput,
+			output: record.output,
+			version: record.version,
+		}));
 };
 
 const confirmationOf = (control: Control, memory: LiftMemory) => ({
@@ -8916,7 +8930,10 @@ const pressRight = async function pressRight(
 		p.core.lifts.delete(liftKey(right, targetScope));
 		return submit(
 			p.core,
-			exerciseRightActs(p.policy, p.control, right),
+			attachAdapters(
+				exerciseRightActs(p.policy, p.control, right),
+				heldAdapterRecords(p.core, targetScope, NARROWABLE_ADAPTER_KINDS)
+			),
 			scopedBase
 		);
 	}
