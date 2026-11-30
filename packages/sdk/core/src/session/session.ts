@@ -399,9 +399,10 @@ export interface ConsentSession {
 	readonly status: SessionStatus;
 	/**
 	 * True while a start waits for the first answer to its state read about
-	 * a visitor the device holds no record of. The envelope then knows no
-	 * grant of theirs, so a surface holds its banner until this is false: the
-	 * read answered, failed or timed out. Retries after that do not count.
+	 * a visitor the device holds no record of, or an older one than the
+	 * shared cookie names. The envelope then knows no grant of theirs, so a
+	 * surface holds its banner until this is false: the read answered, failed
+	 * or timed out. Retries after that do not count.
 	 */
 	readonly awaitingFirstState: boolean;
 	readonly contract: 1 | 2;
@@ -9691,7 +9692,9 @@ const facade = function facade(
 			return facade(core, next, 'known-person');
 		},
 		get awaitingFirstState() {
-			return core.status === 'pending' && core.firstStateAttempt === 'out';
+			// Whatever the status: a start from the kept `/init` answer reports
+			// `refreshing` while this read is still out.
+			return core.firstStateAttempt === 'out';
 		},
 		canSave(options = {}) {
 			const policy = policyOf();
