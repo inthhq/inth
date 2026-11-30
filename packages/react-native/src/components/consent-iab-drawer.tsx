@@ -373,6 +373,16 @@ const ConsentIabDrawerRoot = ({
 		seedConsentIabSelection(model, initialSelection)
 	);
 	const [tab, setTab] = useState<ConsentIabTab>(initialTab);
+	// Each opening starts from the standing. Leaving without saving (Close, the
+	// scrim, Back, or the host setting `open` false) abandons the toggles, so a
+	// later Save cannot write what the person walked away from.
+	const [wasOpen, setWasOpen] = useState(open);
+	if (open !== wasOpen) {
+		setWasOpen(open);
+		if (open) {
+			setSelection(seedConsentIabSelection(model, initialSelection));
+		}
+	}
 
 	const setPurpose = useCallback((purposeId: number, value: boolean) => {
 		setSelection((current) => ({
