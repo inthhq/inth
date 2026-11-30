@@ -3092,6 +3092,9 @@ public class ConsentSession(
 
 		mirrorState = st
 		mirrorPending = pendingApplied
+		// A step one the mirror no longer holds (refused, cancelled, answered) is forgotten
+		// here, where the session changes, and never when something reads it.
+		lifts.values.removeAll { !liveStepOneLocked(it) }
 		computeGatesLocked(p)
 		envelopes.clear()
 		if (persist && hasStateToPersistLocked()) {
@@ -3735,13 +3738,16 @@ public class ConsentSession(
 		return if (scope == Scope.KNOWN_PERSON && identityToken != null) "account:$IDENTITY_TOKEN_REF" else null
 	}
 
+	/**
+	 * The step one of [right] waiting for its confirmation, if any. Reads only: a
+	 * memory the mirror no longer holds is forgotten by [recomputeLocked].
+	 */
 	private fun stepOneOfLocked(right: String, scope: Scope): LiftMemory? {
 		val key = liftKey(right, scope)
 		val mem = lifts[key]
-		if (mem != null && mem.requestId !in cancelledLifts && mirrorState.pendingLifts.any { it.requestId == mem.requestId }) {
+		if (mem != null && liveStepOneLocked(mem)) {
 			return mem
 		}
-		lifts.remove(key)
 		val pending = mirrorState.pendingLifts.firstOrNull {
 			it.right == right && it.scope == scope && it.requestId !in cancelledLifts
 		} ?: return null
@@ -3761,6 +3767,9 @@ public class ConsentSession(
 			resultingRevision = resulting[pending.requestId],
 		)
 	}
+
+	private fun liveStepOneLocked(mem: LiftMemory): Boolean =
+		mem.requestId !in cancelledLifts && mirrorState.pendingLifts.any { it.requestId == mem.requestId }
 
 	private fun resolveStepTwoRevision(memory: LiftMemory): String? {
 		val needsFlush: Boolean
