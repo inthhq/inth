@@ -1013,6 +1013,9 @@ extension ConsentCore {
                 }
             }
         } else {
+            // A user without a token signs the session out, as in TypeScript: the
+            // previous user's token must not sign this user's acts.
+            session.signOut()
             handleSessionDidChange()
         }
     }
