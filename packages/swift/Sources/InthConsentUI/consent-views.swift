@@ -737,7 +737,11 @@ private struct FailureRow: View {
     @State private var pressed = false
     private func takeFocus() {
         guard let messageElement, failureFocus.claim() else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { UIAccessibility.post(notification: .layoutChanged, argument: messageElement) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak messageElement] in
+            // The row may have gone with its screen by now; focus is not moved to nothing.
+            guard let messageElement, messageElement.window != nil else { return }
+            UIAccessibility.post(notification: .layoutChanged, argument: messageElement)
+        }
     }
     var body: some View {
         let lineHeight = theme.uiFont(.subheadline).lineHeight
@@ -1020,6 +1024,9 @@ private struct ConsentScreen: View {
         .onChange(of: navigates) { if $0 { navigated = true } }
         .tint(theme.colors.primary.color)
         .interactiveDismissDisabled(!presenter.allowsInteractiveDismiss)
+        // The escape gesture leaves settings through the same discard check as Cancel. The first
+        // layer is a gate and has no escape.
+        .accessibilityAction(.escape) { if presenter.preferences, !presenter.pending { presenter.requestClose() } }
         .accessibilityHidden(presenter.confirmDiscard)
         .overlay { if presenter.confirmDiscard { DiscardConfirmation(presenter: presenter) } }
     }
@@ -1029,6 +1036,7 @@ private struct NavigatingConsentScreen: View {
     @ObservedObject var presenter: ConsentPresenter
     let privacyPolicyURL: URL
     @Binding var path: [Destination]
+    @AccessibilityFocusState private var closeFocused: Bool
     @Environment(\.consentTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1047,6 +1055,8 @@ private struct NavigatingConsentScreen: View {
                 }
             }
             .animation(.easeOut(duration: 0.28), value: presenter.preferences)
+            // Keep editing returns the cursor to the control that asked.
+            .onChange(of: presenter.confirmDiscard) { asking in if !asking, presenter.preferences { closeFocused = true } }
             .toolbar {
                 if presenter.preferences {
                     ToolbarItem(placement: .cancellationAction) {
@@ -1056,6 +1066,7 @@ private struct NavigatingConsentScreen: View {
                             if presenter.returnsToFirstLayer { Label(close ?? presenter.iabCopy.appBack, systemImage: "chevron.backward").frame(minHeight: 44) }
                             else { Text(close ?? presenter.iabCopy.appCancel) }
                         }.disabled(presenter.pending).accessibilityIdentifier("inth.prefs.cancel")
+                            .accessibilityFocused($closeFocused)
                     }
                     if SaveInBar.shows(presenter, theme: theme, typeSize: typeSize) {
                         ToolbarItem(placement: .confirmationAction) { SaveInBar(presenter: presenter) }
@@ -1104,11 +1115,14 @@ private struct NavigatingConsentScreen: View {
 private struct DiscardConfirmation: View {
     @ObservedObject var presenter: ConsentPresenter
     @Environment(\.consentTheme) private var theme
+    /// VoiceOver moves onto the question as it appears; the screen under it is hidden from it.
+    @AccessibilityFocusState private var titleFocused: Bool
     var body: some View {
         ZStack {
             Color.black.opacity(0.32).ignoresSafeArea().accessibilityHidden(true)
             VStack(alignment: .leading, spacing: theme.spacing.md) {
                 Text(presenter.iabCopy.appDiscardChangesTitle).font(theme.font(.headline)).foregroundStyle(theme.colors.text.color).accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($titleFocused)
                 Text(presenter.iabCopy.appDiscardChangesDetail).foregroundStyle(theme.colors.textMuted.color)
                 Button(presenter.iabCopy.appKeepEditing) { presenter.confirmDiscard = false }
                     .buttonStyle(ConsentButtonStyle()).accessibilityIdentifier("inth.prefs.discard.keep")
@@ -1118,6 +1132,14 @@ private struct DiscardConfirmation: View {
             .padding(theme.spacing.lg).background(theme.colors.surface.color, in: RoundedRectangle(cornerRadius: theme.radius.resolvedLg, style: .continuous))
             .padding(theme.spacing.lg).frame(maxWidth: 480).accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal).accessibilityIdentifier("inth.prefs.discard")
+            // The escape gesture keeps editing, as the safe answer.
+            .accessibilityAction(.escape) { presenter.confirmDiscard = false }
+        }
+        .onAppear { titleFocused = true }
+        .task {
+            // Again once the overlay has settled, unless it has gone by then.
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { titleFocused = true }
         }
     }
 }
@@ -1256,7 +1278,9 @@ private struct FirstLayer: View {
                 // The IAB sentences come from the IAB copy, never from the host theme.
                 if let content = presenter.iabFirstLayer {
                     IABDisclosure(content: content, symbols: chrome == .system ? SummarySymbols(list: presenter.disclosure?.list) : nil, openPartners: openPartners)
-                } else {
+                } else if !presenter.iab {
+                    // Under IAB without a list, the outdated-list row says what is missing; the
+                    // category-mode sentence would describe a policy that is not this one.
                     Text(presenter.copy.firstLayerDescription)
                         .font(theme.font(chrome == .standard ? .subheadline : .footnote)).foregroundStyle(theme.colors.textMuted.color)
                         .multilineTextAlignment(centered ? .center : .leading)
@@ -1288,6 +1312,8 @@ private struct FirstLayer: View {
         .modifier(SideBrandingPlacement(enabled: theme.showsBranding && !presenter.snapshot.policyPending && !presenter.listUnavailable))
         .environment(\.firstLayerChrome, chrome)
         .onAppear { titleFocused = true }
+        // Try again held the cursor and is gone once the list arrives: the title takes it.
+        .onChange(of: presenter.listUnavailable) { unavailable in if !unavailable { titleFocused = true } }
     }
 
     private func openPartners() {
@@ -1831,18 +1857,25 @@ private struct DecisionRows: View {
     }
 }
 
-/// The list could not be refreshed: Reject all stays available beside Try again.
+/// The list could not be refreshed: Reject all stays available beside Try again. Try again shows
+/// it is running, and a refresh that brought nothing usable is said again.
 private struct ListOutdatedRows: View {
     @ObservedObject var presenter: ConsentPresenter
     let first: Bool
     @Environment(\.consentTheme) private var theme
     var body: some View {
+        let refreshing = presenter.draft.isRefreshing
         Text(presenter.iabCopy.appListOutdated)
             .font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color).frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier(first ? "inth.first-layer.list-stale" : "inth.iab.list-stale")
         EqualDecisionLayout {
             DecisionButton(presenter, first: first, label: presenter.decisionLabels.rejectAll, action: .reject)
-            ActionButton(label: presenter.iabCopy.appTryAgain, variant: .quiet, id: first ? "inth.first-layer.retry" : "inth.iab.retry") { [presenter] in presenter.refresh() }
+            ActionButton(label: presenter.iabCopy.appTryAgain, variant: .quiet, id: first ? "inth.first-layer.retry" : "inth.iab.retry",
+                         busy: refreshing) { [presenter] in presenter.refresh() }
+                .disabled(refreshing)
+        }
+        .onChange(of: presenter.draft.refreshFailed) { failed in
+            if failed { UIAccessibility.post(notification: .announcement, argument: presenter.iabCopy.appListOutdated) }
         }
     }
 }
@@ -1852,9 +1885,11 @@ private struct ActionButton: View {
     let label: String
     let variant: DecisionStyle
     let id: String
+    /// Its work is running: a spinner beside the label, which stays put.
+    var busy = false
     let action: () -> Void
     var body: some View {
-        Button(label, action: action).buttonStyle(ConsentButtonStyle(variant: variant)).accessibilityIdentifier(id)
+        Button(label, action: action).buttonStyle(ConsentButtonStyle(variant: variant, busy: busy)).accessibilityIdentifier(id)
     }
 }
 
@@ -1999,6 +2034,8 @@ private struct PreferencesList: View {
     private var surface: Color { theme.colors.surface.color }
     @AccessibilityFocusState private var introFocused: Bool
     @State private var arrived = false
+    /// The arrival focus waits for the slide to settle.
+    @State private var settling = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -2070,7 +2107,11 @@ private struct PreferencesList: View {
                 Section {
                     Text(presenter.iabCopy.appPreferencesUnavailable).foregroundStyle(theme.colors.text.color)
                         .accessibilityFocused($introFocused)
-                    Button(presenter.iabCopy.appTryAgain) { presenter.refresh() }.buttonStyle(TextLinkStyle(style: .body, weight: .medium)).accessibilityIdentifier("inth.status.unavailable.retry")
+                    HStack(spacing: 8) {
+                        Button(presenter.iabCopy.appTryAgain) { presenter.refresh() }.buttonStyle(TextLinkStyle(style: .body, weight: .medium))
+                            .disabled(presenter.draft.isRefreshing).accessibilityIdentifier("inth.status.unavailable.retry")
+                        if presenter.draft.isRefreshing { ProgressView().accessibilityIdentifier("inth.status.progress") }
+                    }
                 }.listRowBackground(surface)
             } else {
                 if presenter.stale {
@@ -2180,8 +2221,18 @@ private struct PreferencesList: View {
               guard !arrived else { return }
               arrived = true
               introFocused = true
-              DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { introFocused = true }
+              settling = true
           }
+          // Again once the slide has settled, unless the list has gone by then.
+          .task(id: settling) {
+              guard settling else { return }
+              try? await Task.sleep(for: .milliseconds(450))
+              settling = false
+              if !Task.isCancelled { introFocused = true }
+          }
+          // Try again held the cursor and is gone once the policy or list arrives.
+          .onChange(of: presenter.snapshot.policyPending) { pending in if !pending { introFocused = true } }
+          .onChange(of: presenter.listUnavailable) { unavailable in if !unavailable { introFocused = true } }
           .onChange(of: presenter.errorCode) { code in
               guard code != nil, page else { return }
               let last = DecisionGroup.showsPinnedStatus(presenter)

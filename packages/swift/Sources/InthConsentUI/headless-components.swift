@@ -482,10 +482,12 @@ private struct ConsentInitialFocus: ViewModifier {
     func body(content: Content) -> some View {
         content
             .accessibilityFocused($focused)
-            .onAppear {
-                focused = true
-                // A surface that animates in takes the cursor only once it has settled.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { focused = true }
+            .onAppear { focused = true }
+            // A surface that animates in takes the cursor only once it has settled, unless it has
+            // gone by then: the task ends with the view.
+            .task {
+                try? await Task.sleep(for: .milliseconds(450))
+                if !Task.isCancelled { focused = true }
             }
     }
 }
