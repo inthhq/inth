@@ -1015,6 +1015,11 @@ const firstPaintV3NamesFor = (
 	return [custom, ...FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES];
 };
 
+const hasFirstPaintEngineField = (script: Script): boolean =>
+	FIRST_PAINT_SERVER_STARTED_ENGINE_FIELDS.some(
+		(field) => script[field] !== undefined && script[field] !== false
+	);
+
 const firstPaintScriptsNeedEngine = (
 	scripts: readonly Script[] | undefined,
 	paint: FirstPaintPayload,
@@ -1026,11 +1031,16 @@ const firstPaintScriptsNeedEngine = (
 		return false;
 	}
 	const view = firstPaintGateView(paint);
-	return scripts.some((script) =>
-		isFirstPaintScriptOpen(script, view)
-			? FIRST_PAINT_SERVER_STARTED_ENGINE_FIELDS.some(
-					(field) => script[field] !== undefined && script[field] !== false
-				) ||
+	const claimedView = paint.claimedOpen?.length
+		? firstPaintGateView({
+				...paint,
+				open: [...paint.open, ...paint.claimedOpen],
+			})
+		: null;
+	return scripts.some((script) => {
+		if (isFirstPaintScriptOpen(script, view)) {
+			return (
+				hasFirstPaintEngineField(script) ||
 				(!(
 					serverStart &&
 					script.serverStart &&
@@ -1038,8 +1048,24 @@ const firstPaintScriptsNeedEngine = (
 					started(script)
 				) &&
 					!(plainStart && isFirstPaintPlainScript(script)))
-			: firstPaintObservesConsent(script)
-	);
+			);
+		}
+		// Unsigned cookies never open gates or server-start scripts, so scripts
+		// open only via `claimedOpen` are intentionally not in `started`. Only
+		// scripts that need the client loader (`observeConsentBeforeLoad` with
+		// `onConsentChange`, `onLoad`/`onError`/`onDispose`/`persistAfterDispose`,
+		// or non-plain scripts without `serverStart`) trigger an eager engine
+		// preload.
+		if (claimedView && isFirstPaintScriptOpen(script, claimedView)) {
+			return (
+				firstPaintObservesConsent(script) ||
+				hasFirstPaintEngineField(script) ||
+				(!(serverStart && script.serverStart && script.src) &&
+					!(plainStart && isFirstPaintPlainScript(script)))
+			);
+		}
+		return firstPaintObservesConsent(script);
+	});
 };
 
 /** @internal */

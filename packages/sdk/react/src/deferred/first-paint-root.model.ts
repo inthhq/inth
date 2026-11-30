@@ -208,8 +208,19 @@ export const shouldPreloadScriptLoader = function shouldPreloadScriptLoader(
 	) {
 		return false;
 	}
-	const view = firstPaintGateView(options.firstPaint);
-	return options.scripts.some((script) => isFirstPaintScriptOpen(script, view));
+	const paint = options.firstPaint;
+	const authoritativeView = firstPaintGateView(paint);
+	const claimedView = paint.claimedOpen?.length
+		? firstPaintGateView({
+				...paint,
+				open: [...paint.open, ...paint.claimedOpen],
+			})
+		: null;
+	return options.scripts.some(
+		(script) =>
+			isFirstPaintScriptOpen(script, authoritativeView) ||
+			(claimedView !== null && isFirstPaintScriptOpen(script, claimedView))
+	);
 };
 
 export interface StreamedStateResolution {

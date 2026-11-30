@@ -254,6 +254,12 @@ export interface FirstPaint {
 	init: V2View;
 	policy: ClientPolicy;
 	gates: ReadonlyMap<OperationKey, GateResult>;
+	/**
+	 * Non-authoritative operation keys claimed open by an unsigned record v4
+	 * cookie beyond `gates`. Never grants consent or opens gates; used strictly
+	 * for engine and script-loader preload scheduling.
+	 */
+	claimedOpen?: readonly OperationKey[];
 	firstLayer: FirstLayer;
 	envelope: Envelope;
 	instantOutcomes: InstantOutcomes;
@@ -363,6 +369,10 @@ const applyCookieRestriction = function applyCookieRestriction(
 };
 
 type RefusalTarget = Pick<Refusal, 'target' | 'purpose' | 'activity' | 'scope'>;
+type GrantTarget = Omit<Grant, 'at' | 'seq' | 'requestId'>;
+
+const isPurposeTarget = (target: OperationKey): boolean =>
+	target.startsWith('purpose:');
 
 /** Activities of the separate consent constraints on an operation and purpose. */
 const separateActivities = function separateActivities(
@@ -449,18 +459,47 @@ const everyRefusal = function everyRefusal(
 	return refusals;
 };
 
-const refuse = (
+const applyGrants = (
 	state: SessionState,
-	refusal: RefusalTarget,
+	grants: readonly GrantTarget[],
 	at: string
-): SessionState => ({
-	...state,
-	refusals: [
-		...state.refusals,
-		{ ...refusal, at, requestId: 'cookie', seq: nextSeq(state) },
-	],
-	seq: nextSeq(state),
-});
+): SessionState =>
+	grants.length === 0
+		? state
+		: {
+				...state,
+				grants: [
+					...state.grants,
+					...grants.map((grant, index) => ({
+						...grant,
+						at,
+						requestId: 'cookie',
+						seq: state.seq + index + 1,
+					})),
+				],
+				seq: state.seq + grants.length,
+			};
+
+const applyRefusals = (
+	state: SessionState,
+	refusals: readonly RefusalTarget[],
+	at: string
+): SessionState =>
+	refusals.length === 0
+		? state
+		: {
+				...state,
+				refusals: [
+					...state.refusals,
+					...refusals.map((refusal, index) => ({
+						...refusal,
+						at,
+						requestId: 'cookie',
+						seq: state.seq + index + 1,
+					})),
+				],
+				seq: state.seq + refusals.length,
+			};
 
 /** The policy hash's 16 hex the cookie writes as `p`. */
 const shortPolicy = (hash: string): string =>
@@ -511,57 +550,64 @@ export const serverState = function serverState(
 	at: string,
 	verified?: VerifiedState
 ): ServerState {
-	let state = verified ? seedFromServer(verified) : initialState();
+	let baseState = verified ? seedFromServer(verified) : initialState();
 	if (read.kind === 'absent') {
-		return { answered: state, state };
+		return { answered: baseState, state: baseState };
 	}
 	const cookie = read.kind === 'read' ? read.cookie : null;
 	for (const restriction of cookieRestrictions(cookie, policy)) {
-		state = applyCookieRestriction(state, restriction, at);
+		baseState = applyCookieRestriction(baseState, restriction, at);
 	}
 	const targets = decisionTargets(policy);
 	const deltas = Object.entries(cookie?.deltas ?? {}).map(
 		([short, value]): DeltaRead => ({ target: targets.get(short), value })
 	);
-	for (const refusal of cookieRefusals(cookie, deltas, policy)) {
-		state = refuse(state, refusal, at);
-	}
+	const refusals = cookieRefusals(cookie, deltas, policy);
+	const state = applyRefusals(baseState, refusals, at);
 	if (
 		cookie === null ||
 		cookie.policy !== shortPolicy(policyHash) ||
-		cookie.deltas === null
+		cookie.deltas === null ||
+		deltas.some((d) => !d.value && !d.target)
 	) {
 		return { answered: state, state };
 	}
-	const claimed = [
-		...cookie.grantedPurposes.map(
-			(q): Omit<Grant, 'at' | 'seq' | 'requestId'> => ({
-				by: 'subject',
-				scope: 'device',
-				target: `purpose:${q}`,
-			})
-		),
+	const claimed: GrantTarget[] = [
+		...cookie.grantedPurposes.map((q): GrantTarget => ({
+			by: 'subject',
+			scope: 'device',
+			target: `purpose:${q}`,
+		})),
 		...deltas.flatMap((d) => (d.value && d.target ? [d.target.grant] : [])),
 	];
+	if (claimed.length === 0) {
+		return { answered: state, state };
+	}
 	// A claimed answer ages from the cookie's last act, so the first layer
-	// asks again once its period would have passed.
+	// asks again once its period would have passed. Broader purpose decisions
+	// apply before narrower operation decisions so a specific service grant
+	// survives a broader purpose refusal while a specific service refusal still
+	// overrides a broader purpose grant.
 	const answeredAt =
 		cookie.lastActAt === null
 			? at
 			: iso(Math.min(cookie.lastActAt, Date.parse(at)));
-	const answered: SessionState = {
-		...state,
-		grants: [
-			...state.grants,
-			...claimed.map((grant, index) => ({
-				...grant,
-				at: answeredAt,
-				requestId: 'cookie',
-				seq: state.seq + index + 1,
-			})),
-		],
-		seq: state.seq + claimed.length,
-	};
+	const purposeGrants = claimed.filter((grant) =>
+		isPurposeTarget(grant.target)
+	);
+	const operationGrants = claimed.filter(
+		(grant) => !isPurposeTarget(grant.target)
+	);
+	const purposeRefusals = refusals.filter((refusal) =>
+		isPurposeTarget(refusal.target)
+	);
+	const operationRefusals = refusals.filter(
+		(refusal) => !isPurposeTarget(refusal.target)
+	);
+	let answered = applyGrants(baseState, purposeGrants, answeredAt);
+	answered = applyRefusals(answered, purposeRefusals, at);
+	answered = applyGrants(answered, operationGrants, answeredAt);
+	answered = applyRefusals(answered, operationRefusals, at);
 	return { answered, state };
 };
 
@@ -739,21 +785,30 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	);
 	const gpc = headerOf(options.headers, 'sec-gpc') === '1';
 	if (gpc) {
+		const sameState = answered === state;
 		({ state } = observeSignals(state, { gpc: true }, policy));
-		({ state: answered } = observeSignals(answered, { gpc: true }, policy));
+		answered = sameState
+			? state
+			: observeSignals(answered, { gpc: true }, policy).state;
 	}
 	const input = serverGateInput(policy, state, at);
 	const gates = gatesFor(input);
+	const answeredInput = serverGateInput(policy, answered, at);
 	const env = buildEnvelope({
 		...input,
 		view: { scope: 'device', signalsPresent: gpc },
 	});
 	const property = resolveRequestProperty(options);
+	const openSet = new Set(openKeys(gates));
+	const claimedOpen =
+		answered === state
+			? []
+			: openKeys(gatesFor(answeredInput)).filter((key) => !openSet.has(key));
 	const paint: FirstPaint = {
 		contract: 2,
 		cookie: { name: cookieName, value: raw },
 		envelope: env,
-		firstLayer: firstLayer(serverGateInput(policy, answered, at)),
+		firstLayer: firstLayer(answeredInput),
 		gates,
 		gpc,
 		init,
@@ -764,6 +819,9 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		policy,
 		property,
 	};
+	if (claimedOpen.length > 0) {
+		paint.claimedOpen = claimedOpen;
+	}
 	if (experiment !== undefined) {
 		paint.experiment = experiment;
 	}
@@ -803,6 +861,9 @@ export const firstPaintPayload = function firstPaintPayload(
 		registration: paint.init.resolution.registration,
 		surface: firstPaintSurfaceOf(paint),
 	};
+	if (paint.claimedOpen && paint.claimedOpen.length > 0) {
+		payload.claimedOpen = paint.claimedOpen;
+	}
 	if (paint.experiment) {
 		payload.experiment = {
 			arm: paint.experiment.arm,

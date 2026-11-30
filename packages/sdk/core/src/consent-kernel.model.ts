@@ -184,6 +184,13 @@ export interface FirstPaintPayload {
 	readonly firstLayer: FirstLayer;
 	/** Operation keys whose server gate is open. */
 	readonly open: readonly string[];
+	/**
+	 * Non-authoritative operation keys claimed open by an unsigned record v4
+	 * cookie beyond `open`. Never grants consent, opens gates, or server-starts
+	 * scripts; used strictly to schedule first-party engine and script-loader
+	 * preloads for returning visitors.
+	 */
+	readonly claimedOpen?: readonly string[];
 	/** The earliest instant an open gate can close without an act. */
 	readonly nextChangeAt: string | null;
 	/** Operation keys accept-all and reject-all leave open, for a tap before the engine loads. */
