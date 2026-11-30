@@ -4524,8 +4524,22 @@ const applySharedCookieRestrictions = function applySharedCookieRestrictions(
 	const rights = [...base.rights];
 	const objections = [...base.objections];
 	const signals = [...base.signals];
+	// Called at a kept start and again after `/init`: an entry this already
+	// added is not added twice.
+	const fromCookie = (
+		entry: { requestId: string; scope: string },
+		scope: string
+	) => entry.requestId === 'cookie' && entry.scope === scope;
 	for (const restriction of restrictions) {
 		if (restriction.kind === 'right') {
+			if (
+				rights.some(
+					(r) =>
+						r.right === restriction.right && fromCookie(r, restriction.scope)
+				)
+			) {
+				continue;
+			}
 			rights.push({
 				eventId: 'cookie',
 				exercisedAt: at,
@@ -4535,6 +4549,15 @@ const applySharedCookieRestrictions = function applySharedCookieRestrictions(
 				seq: 0,
 			});
 		} else if (restriction.kind === 'object') {
+			if (
+				objections.some(
+					(o) =>
+						o.target === restriction.operation &&
+						fromCookie(o, restriction.scope)
+				)
+			) {
+				continue;
+			}
 			objections.push({
 				at,
 				eventId: 'cookie',
@@ -4544,6 +4567,16 @@ const applySharedCookieRestrictions = function applySharedCookieRestrictions(
 				target: restriction.operation,
 			});
 		} else {
+			if (
+				signals.some(
+					(g) =>
+						g.activity === restriction.activity &&
+						g.right === restriction.right &&
+						fromCookie(g, restriction.scope)
+				)
+			) {
+				continue;
+			}
 			signals.push({
 				activity: restriction.activity,
 				firstSeenAt: at,
@@ -4579,6 +4612,9 @@ const start = async function start(core: Core): Promise<void> {
 	const kept = !external && startFromKeptInit(core);
 	if (kept) {
 		core.status = 'refreshing';
+		// The gates a kept start computes are the first the page acts on: a
+		// restriction another hostname left in the shared cookie holds in them.
+		applySharedCookieRestrictions(core);
 		recompute(core);
 	}
 	try {
