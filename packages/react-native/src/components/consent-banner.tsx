@@ -42,6 +42,7 @@ import type {
 	PressResult,
 } from '../protocol';
 import { useConsentClient } from '../provider/consent-client-context';
+import { firstLayerLatch, latchHolds } from '../session/first-layer-latch';
 import {
 	controlLabel,
 	lockedTextMissing,
@@ -393,14 +394,23 @@ const useClosedLayer = function useClosedLayer(
 		return last ? `${last.policy}|${last.firstLayer}` : undefined;
 	}, [session]);
 	const dismissed = useSyncExternalStore(subscribe, read, read);
-	const key =
+	// Owing no first layer, the session ends the latch: one owed later is new.
+	if (closedFor !== null && session !== null && !latchHolds(session)) {
+		setClosedFor(null);
+	}
+	const latch =
+		session === null || envelope === null
+			? null
+			: firstLayerLatch(session, envelope);
+	const owedNow =
 		session === null || envelope === null
 			? null
 			: `${session.policy?.hash ?? ''}|${envelope.firstLayer}`;
 	return [
-		key !== null && (closedFor === key || dismissed === key),
+		(latch !== null && closedFor === latch) ||
+			(owedNow !== null && dismissed === owedNow),
 		() => {
-			setClosedFor(key);
+			setClosedFor(latch);
 		},
 	];
 };

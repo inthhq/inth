@@ -14,6 +14,8 @@
  * surface has the pack's wording.
  */
 
+import { AppState } from 'react-native';
+
 import { signalHolds } from '../components/internal/session-rights';
 import {
 	buildSessionRows,
@@ -24,6 +26,7 @@ import {
 	rightTitle,
 } from '../components/internal/session-rows';
 import type { ConsentSessionRow } from '../components/internal/session-rows';
+import { runMachine } from '../lib/machine';
 import type {
 	NativeSessionIntent,
 	NativeSessionIntentResult,
@@ -37,6 +40,7 @@ import type {
 	NativeSessionScreen,
 	NativeSessionSurface,
 } from '../protocol/consent-snapshot.model';
+import { firstLayerLatch, latchHolds } from './first-layer-latch';
 import { createSessionDraft } from './session-draft';
 import type { SessionDraft } from './session-draft';
 import {
@@ -394,8 +398,101 @@ const DECISIONS: ReadonlySet<EnvelopeControl['kind']> = new Set([
 	'acknowledge',
 ]);
 
+/** Where the screen native shows stands. */
+export type ScreenPhase =
+	/** Nothing on native; `close` takes down what was there. */
+	| { readonly kind: 'hidden'; readonly close: boolean }
+	/** `showSessionScreen(json)` is in flight. */
+	| {
+			readonly kind: 'sending';
+			readonly json: string;
+			readonly failures: number;
+	  }
+	/** Native acknowledged `json`. */
+	| { readonly kind: 'shown'; readonly json: string }
+	/** Native refused `json`; it goes again after a backoff or on the next foreground. */
+	| {
+			readonly kind: 'retrying';
+			readonly json: string;
+			readonly failures: number;
+	  }
+	/** Stopped for good; `close` takes down what was there. */
+	| { readonly kind: 'stopped'; readonly close: boolean };
+
+/** What moves {@link ScreenPhase}. */
+export type ScreenEvent =
+	| { readonly type: 'show'; readonly json: string }
+	| { readonly type: 'acknowledged'; readonly json: string }
+	| { readonly type: 'failed'; readonly json: string }
+	| { readonly type: 'retry' }
+	| { readonly type: 'hide' }
+	| { readonly type: 'stop' };
+
+/** Longest wait between two tries of a screen native refused. */
+export const MAX_SCREEN_RETRY_MS = 60_000;
+
+/**
+ * The backoff before try `failures + 1`.
+ *
+ * @param failures - Refusals so far.
+ * @returns Milliseconds.
+ */
+export const screenRetryDelay = (failures: number): number =>
+	Math.min(MAX_SCREEN_RETRY_MS, 1000 * 2 ** Math.max(0, failures - 1));
+
+/**
+ * The next phase for `event`. A screen equal to the one native has, is
+ * being sent or waits to retry is not sent again; a different one goes at
+ * once, and an answer for a screen that is no longer the current one is
+ * ignored.
+ *
+ * @param phase - The current phase.
+ * @param event - What happened.
+ * @returns The next phase, or `phase` to stay.
+ */
+export const screenTransition = function screenTransition(
+	phase: ScreenPhase,
+	event: ScreenEvent
+): ScreenPhase {
+	if (phase.kind === 'stopped') {
+		return phase;
+	}
+	switch (event.type) {
+		case 'show': {
+			if (phase.kind !== 'hidden' && phase.json === event.json) {
+				return phase;
+			}
+			return {
+				failures: phase.kind === 'retrying' ? phase.failures : 0,
+				json: event.json,
+				kind: 'sending',
+			};
+		}
+		case 'acknowledged':
+			return phase.kind === 'sending' && phase.json === event.json
+				? { json: event.json, kind: 'shown' }
+				: phase;
+		case 'failed':
+			return phase.kind === 'sending' && phase.json === event.json
+				? { failures: phase.failures + 1, json: phase.json, kind: 'retrying' }
+				: phase;
+		case 'retry':
+			return phase.kind === 'retrying'
+				? { failures: phase.failures, json: phase.json, kind: 'sending' }
+				: phase;
+		case 'hide':
+			return phase.kind === 'hidden' ? phase : { close: true, kind: 'hidden' };
+		default:
+			return { close: phase.kind !== 'hidden', kind: 'stopped' };
+	}
+};
+
 /**
  * Show the native screens for `session` and keep them current until stopped.
+ *
+ * A screen native refuses, such as before the app has a window or Activity,
+ * is reported and sent again after a backoff, when the app comes back to the
+ * foreground, or with the next change, whichever comes first.
  *
  * @param session - The contract-2 session.
  * @param native - The native module's screen methods.
@@ -412,6 +509,7 @@ export const connectNativeScreens = function connectNativeScreens(
 	const draft = createSessionDraft(session);
 	const views = new Map<string, SentView>();
 	let show: NativeSessionScreen['show'] = 'first-layer';
+	/** The first layer a Close or a decision put away; see {@link firstLayerLatch}. */
 	let closedFor: string | null = null;
 	let held: {
 		readonly capture: SessionCapture;
@@ -421,11 +519,6 @@ export const connectNativeScreens = function connectNativeScreens(
 	} | null = null;
 	let lastKey: string | null = null;
 	let count = 0;
-	let sent: string | null = null;
-	let stopped = false;
-
-	const layerKey = (envelope: Envelope): string =>
-		`${session.policy?.hash ?? ''}|${envelope.firstLayer}`;
 
 	/**
 	 * The first layer on screen: the envelope's while the session owes one,
@@ -438,6 +531,10 @@ export const connectNativeScreens = function connectNativeScreens(
 	): { envelope: Envelope; capture: SessionCapture } | null => {
 		const policy = session.policy?.hash ?? null;
 		const { seq } = session.state;
+		if (!latchHolds(session)) {
+			// Owing nothing, the session ends the latch: a layer owed later is new.
+			closedFor = null;
+		}
 		const live =
 			capture !== null && capture.envelope.firstLayer !== 'none'
 				? { capture, envelope: capture.envelope }
@@ -458,7 +555,8 @@ export const connectNativeScreens = function connectNativeScreens(
 				? held
 				: null;
 		const layer = live ?? kept;
-		return layer !== null && closedFor === layerKey(layer.envelope)
+		return layer !== null &&
+			closedFor === firstLayerLatch(session, layer.envelope)
 			? null
 			: layer;
 	};
@@ -466,7 +564,7 @@ export const connectNativeScreens = function connectNativeScreens(
 	/** The person acted on the first layer on screen: put it away. */
 	const actedOn = (layer: Envelope | null): void => {
 		if (layer !== null) {
-			closedFor = layerKey(layer);
+			closedFor = firstLayerLatch(session, layer);
 		}
 		held = null;
 	};
@@ -475,8 +573,7 @@ export const connectNativeScreens = function connectNativeScreens(
 		options.report?.(failure);
 	};
 
-	const close = async (): Promise<void> => {
-		sent = null;
+	const hideNative = async (): Promise<void> => {
 		try {
 			await native.closeSessionScreen();
 		} catch (failure) {
@@ -484,27 +581,53 @@ export const connectNativeScreens = function connectNativeScreens(
 		}
 	};
 
-	const send = async (json: string): Promise<void> => {
-		sent = json;
-		try {
-			await native.showSessionScreen(json);
-		} catch (failure) {
-			if (sent === json) {
-				sent = null;
-			}
-			report(failure);
-		}
+	const holder: { send?: (event: ScreenEvent) => void } = {};
+	const signal = (event: ScreenEvent): void => {
+		holder.send?.(event);
 	};
+	const phase = runMachine<ScreenPhase, ScreenEvent>(
+		{ close: false, kind: 'hidden' },
+		screenTransition,
+		(state, scope) => {
+			if (state.kind === 'sending') {
+				const { json } = state;
+				void (async () => {
+					try {
+						await native.showSessionScreen(json);
+						signal({ json, type: 'acknowledged' });
+					} catch (failure) {
+						report(failure);
+						signal({ json, type: 'failed' });
+					}
+				})();
+			} else if (state.kind === 'retrying') {
+				scope.setTimeout(() => {
+					signal({ type: 'retry' });
+				}, screenRetryDelay(state.failures));
+				// A window or an Activity is back: the screen can go on it now.
+				const subscription = AppState.addEventListener('change', (next) => {
+					if (next === 'active') {
+						signal({ type: 'retry' });
+					}
+				});
+				scope.onExit(() => {
+					subscription.remove();
+				});
+			} else if (state.kind !== 'shown' && state.close) {
+				void hideNative();
+			}
+		}
+	);
+	holder.send = phase.send;
+	const stopped = (): boolean => phase.state().kind === 'stopped';
 
 	const push = (): void => {
-		if (stopped) {
+		if (stopped()) {
 			return;
 		}
 		const capture = session.capture();
 		if (capture === null) {
-			if (sent !== null) {
-				void close();
-			}
+			phase.send({ type: 'hide' });
 			return;
 		}
 		const layerEntry = currentLayer(capture);
@@ -536,15 +659,10 @@ export const connectNativeScreens = function connectNativeScreens(
 			// No envelope to draw. While an age change waits for its policy the
 			// session still has a capture, for the old age: take that screen down,
 			// as the JS banner and dialog hide themselves.
-			if (sent !== null) {
-				void close();
-			}
+			phase.send({ type: 'hide' });
 			return;
 		}
-		const json = JSON.stringify(screen);
-		if (json !== sent) {
-			void send(json);
-		}
+		phase.send({ json: JSON.stringify(screen), type: 'show' });
 	};
 
 	const answer = async (
@@ -627,7 +745,8 @@ export const connectNativeScreens = function connectNativeScreens(
 	const save = async (id: string): Promise<void> => {
 		const result = await run(id, () => draft.save({ source: 'dialog' }));
 		if (result?.ok === true) {
-			draft.reset();
+			// The save cleared what it committed; a switch set while it was in
+			// flight is newer and stays staged.
 			show = 'first-layer';
 		}
 	};
@@ -708,14 +827,13 @@ export const connectNativeScreens = function connectNativeScreens(
 			push();
 		},
 		stop() {
-			stopped = true;
+			phase.send({ type: 'stop' });
 			subscription.remove();
 			for (const stop of stops) {
 				stop();
 			}
-			if (sent !== null) {
-				void close();
-			}
+			// Staged switches die with the screens, and so does their session listener.
+			draft.reset();
 		},
 	};
 };
