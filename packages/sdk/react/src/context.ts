@@ -5,6 +5,7 @@ import type {
 	ConsentSnapshot,
 } from '@inth/sdk/engine';
 import type { ConsentRuntime, StreamedPrefetch } from '@inth/sdk/runtime';
+import type { FirstPaintPayload } from '@inth/sdk/session';
 import { createContext } from 'react';
 
 /**
@@ -68,3 +69,18 @@ export const StreamedPrefetchContext = createContext<
 export const HydrationSnapshotContext = createContext<ConsentSnapshot | null>(
 	null
 );
+
+/**
+ * The root's streamed `state`, settled, while `state` is a promise and
+ * `streamBanner` is not `false` (`streamsSurfaces`). A consent surface
+ * inside `StreamedConsentSurface` waits for it in its own Suspense
+ * boundary and renders from its `initialFirstPaint`, so the server streams
+ * the surface in a later chunk of the same response, before hydration.
+ * Settles with `undefined` when the promise rejects; never rejects.
+ *
+ * @internal
+ */
+export const StreamedFirstPaintContext = createContext<
+	| PromiseLike<{ readonly initialFirstPaint?: FirstPaintPayload } | undefined>
+	| undefined
+>(undefined);

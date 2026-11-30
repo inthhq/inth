@@ -137,6 +137,7 @@ import {
 import { codeVendorsOf, gateHas } from './gate-has';
 import type { HasTarget, LegacyCondition } from './has';
 import { accountOf } from './identity';
+import { dropKeptInit, readKeptInit, writeKeptInit } from './kept-init';
 import type { V3Records } from './legacy-import.model';
 import { importV3 } from './legacy-import.model';
 import {
@@ -384,6 +385,13 @@ export interface SessionDismissal {
 
 export interface ConsentSession {
 	readonly status: SessionStatus;
+	/**
+	 * True while a start waits for the first answer to its state read about
+	 * a visitor the device holds no record of. The envelope then knows no
+	 * grant of theirs, so a surface holds its banner until this is false: the
+	 * read answered, failed or timed out. Retries after that do not count.
+	 */
+	readonly awaitingFirstState: boolean;
 	readonly contract: 1 | 2;
 	readonly policy: ClientPolicy | null;
 	readonly view: PolicyView | null;
@@ -802,6 +810,10 @@ interface Core {
 	view: PolicyView | null;
 	/** A manifest table's view: when the table stops holding (§3.10), or `null` when unbounded. */
 	viewValidUntil: string | null;
+	/** The last hosted `/init` answer and the clock offset it arrived with, kept for the next page once the visitor has a stored choice (D7). */
+	lastInit: { offsetMs: number; view: V2View } | null;
+	/** Whether `lastInit` is in storage. */
+	lastInitKept: boolean;
 	/** Bumped per `clear()`: a retry of an earlier clear's generation commit stops once a later clear runs. */
 	clearSeq: number;
 	/** Bumped each time a clear, this tab's or another's, resets the session. */
@@ -850,6 +862,12 @@ interface Core {
 	legacyDecisions: StoredStateV4['decisions'];
 	stateConfirmed: boolean;
 	awaiting: Set<Scope>;
+	/**
+	 * The state read a start makes for a visitor it holds no record of:
+	 * `out` until its first attempt answers, fails or times out. Later
+	 * attempts do not set it back.
+	 */
+	firstStateAttempt: 'none' | 'out' | 'settled';
 	mirror: SessionState;
 	/** RequestIds of unconfirmed outbox acts applied in `mirror`. */
 	mirrorPending: readonly string[];
@@ -1415,6 +1433,7 @@ export const createConsentSession = function createConsentSession(
 		experimentStored: false,
 		experimentTheme,
 		externalPermissions,
+		firstStateAttempt: 'none',
 		flushing: null,
 		formatWording: options.formatWording ?? null,
 		gateInput: null,
@@ -1427,6 +1446,8 @@ export const createConsentSession = function createConsentSession(
 		initSeq: 0,
 		knownPersonUnavailable: false,
 		language: options.language,
+		lastInit: null,
+		lastInitKept: false,
 		legacyDecisions: {},
 		lifts: new Map(),
 		listeners: new Set(),
@@ -2389,6 +2410,8 @@ const writeRecordSoon = async function writeRecordSoon(
 			recompute(core, { persist: false });
 			prune(core, tx, persistAfter(core, tx, stored));
 		});
+		// The visitor's first stored choice: the next page may start from this answer (D7).
+		keepInit(core);
 	} catch (error) {
 		diagnostic(core, 'record-write-failed', error);
 	}
@@ -3826,6 +3849,60 @@ const applyInit = function applyInit(
 	}
 };
 
+const keptInitKey = (core: Core): string =>
+	`${core.options.backendURL ?? ''}|${core.property ?? ''}`;
+
+const hasStoredChoice = (core: Core): boolean =>
+	Object.keys(core.record.decisions).length > 0;
+
+/** Keeps the last `/init` answer in storage once the visitor has a stored choice (D7). */
+const keepInit = function keepInit(core: Core): void {
+	if (
+		core.lastInit === null ||
+		core.lastInitKept ||
+		core.test ||
+		!hasStoredChoice(core)
+	) {
+		return;
+	}
+	core.lastInitKept = true;
+	writeKeptInit(
+		core.store,
+		keptInitKey(core),
+		core.lastInit.view,
+		core.lastInit.offsetMs,
+		core.clock.wallMs()
+	);
+};
+
+/**
+ * A returning visitor's session starts from the answer the last page kept
+ * (D7), before `/init` answers: its view, and its clock on the server's
+ * timeline from the kept offset, so a consent that expired while the
+ * visitor was away is expired now. A copy past its `validUntil` is not
+ * used. Returns whether the session started from one.
+ */
+const startFromKeptInit = function startFromKeptInit(core: Core): boolean {
+	if (
+		core.transport === null ||
+		core.test ||
+		core.view !== null ||
+		!hasStoredChoice(core)
+	) {
+		return false;
+	}
+	const kept = readKeptInit(core.store, keptInitKey(core), core.clock.wallMs());
+	if (kept === undefined) {
+		return false;
+	}
+	applyInit(core, kept.view, false);
+	core.clock.anchor(
+		new Date(core.clock.wallMs() + kept.offsetMs).toISOString()
+	);
+	core.deadline = null;
+	return true;
+};
+
 /**
  * One `/init`. Only the latest request's answer is applied, so a slower
  * answer for an earlier age or language never replaces the view (§3.3).
@@ -3864,6 +3941,12 @@ const runInit = async function runInit(core: Core): Promise<boolean> {
 		return false;
 	}
 	applyInit(core, init);
+	core.lastInit = {
+		offsetMs: Date.parse(init.serverTime) - core.clock.wallMs(),
+		view: init,
+	};
+	core.lastInitKept = false;
+	keepInit(core);
 	core.initAge = age;
 	core.initLanguage = language;
 	return true;
@@ -4099,6 +4182,13 @@ const requestState = async function requestState(
 	try {
 		state = await core.transport.state(body);
 	} catch (error) {
+		// The envelope until now knew no grant of this visitor. Surfaces held
+		// their banner for this answer; they stop waiting, whatever a retry
+		// brings.
+		if (core.firstStateAttempt === 'out') {
+			core.firstStateAttempt = 'settled';
+			notify(core);
+		}
 		const retry = await handleStateCatch(
 			core,
 			scope,
@@ -4124,6 +4214,8 @@ const requestState = async function requestState(
 	} finally {
 		core.statePending -= 1;
 	}
+	// Answered: the commit below publishes the envelope the answer gives.
+	core.firstStateAttempt = 'settled';
 	if (seq !== core.stateSeq) {
 		diagnostic(core, 'state-superseded');
 		return;
@@ -4269,6 +4361,7 @@ const startInitialStateFetch = (
 	if (initialPersonFetch) {
 		core.awaiting.add('known-person');
 	}
+	core.firstStateAttempt = 'out';
 	return fetchState(core, initialPersonFetch ? 'known-person' : 'device');
 };
 
@@ -4277,6 +4370,31 @@ const needsDeviceStateFallback = (core: Core): boolean =>
 	!core.policiesUnconfigured &&
 	!core.disposed &&
 	core.identityToken === null;
+
+/**
+ * After the first `/init` failed: whether the session stays on the answer
+ * the last page kept (an outage, D7). Otherwise it fails as before; a 404
+ * (the project has no policies now) drops the kept answer too.
+ */
+const staysOnKeptInit = function staysOnKeptInit(
+	core: Core,
+	kept: boolean,
+	error: unknown
+): boolean {
+	if (kept && !isPoliciesUnconfiguredError(error)) {
+		diagnostic(core, 'init-failed', error);
+		return true;
+	}
+	if (kept) {
+		core.view = null;
+		core.viewValidUntil = null;
+		dropKeptInit(core.store);
+	}
+	core.status = 'failed';
+	reportInitFailure(core, error);
+	recompute(core);
+	return false;
+};
 
 const start = async function start(core: Core): Promise<void> {
 	// A retry starts clean: a 404 from an earlier attempt must not fail this one. A 404 now sets it again.
@@ -4287,16 +4405,22 @@ const start = async function start(core: Core): Promise<void> {
 	const statePromise = startInitialStateFetch(core, external, withoutMirror);
 	// Without Web Locks a clear may be in IndexedDB that storage does not show (its tab died before writing it).
 	const epochRead = external ? Promise.resolve() : observeEpoch(core);
+	// A returning visitor's gates act on the last page's answer until this one's arrives (D7).
+	const kept = !external && startFromKeptInit(core);
+	if (kept) {
+		core.status = 'refreshing';
+		recompute(core);
+	}
 	try {
 		await runInit(core);
 		await epochRead;
 		// setAge() or setLanguage() while the first /init was in flight: gates wait for that answer.
 		await initForCurrentInputs(core);
 	} catch (error) {
-		core.status = 'failed';
-		reportInitFailure(core, error);
-		recompute(core);
-		return;
+		if (!staysOnKeptInit(core, kept, error)) {
+			return;
+		}
+		await epochRead;
 	}
 	// The import runs once per subject: its restrictions persist with the record until the server answers them.
 	if (core.options.v3 && core.view && withoutMirror && !core.v3Void) {
@@ -9303,6 +9427,9 @@ const facade = function facade(
 		},
 		as(next) {
 			return facade(core, next, 'known-person');
+		},
+		get awaitingFirstState() {
+			return core.status === 'pending' && core.firstStateAttempt === 'out';
 		},
 		canSave(options = {}) {
 			const policy = policyOf();

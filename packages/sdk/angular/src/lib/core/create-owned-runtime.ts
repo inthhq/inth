@@ -16,7 +16,10 @@ import {
 import { watchRevocationReload } from '@inth/sdk/runtime/provider';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
-import { createOwnedSessionRuntime } from '@inth/sdk/session';
+import {
+	acceptedSessionExperiment,
+	createOwnedSessionRuntime,
+} from '@inth/sdk/session';
 import type { OwnedSessionRuntime as BaseOwnedSessionRuntime } from '@inth/sdk/session';
 
 import { runtimeOptionsFor } from './inth-options';
@@ -46,6 +49,11 @@ export type OwnedSessionRuntime = BaseOwnedSessionRuntime<InthResolvedOptions>;
 export const createOwnedRuntime = function createOwnedRuntime(
 	initial: InthResolvedOptions
 ): OwnedSessionRuntime {
+	// A definition the session refuses would throw while the app boots.
+	const experiment = acceptedSessionExperiment(
+		initial.experiment,
+		'@inth/angular'
+	);
 	return createOwnedSessionRuntime(initial, {
 		buildRuntime: (on, callbacks, current) =>
 			createSessionRuntimeWith(
@@ -53,6 +61,7 @@ export const createOwnedRuntime = function createOwnedRuntime(
 					...runtimeOptionsFor({ ...current, enabled: on }),
 					callbacks,
 					enabled: on,
+					experiment,
 				},
 				SESSION_MODULES
 			),

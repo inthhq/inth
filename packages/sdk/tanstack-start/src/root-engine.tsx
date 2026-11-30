@@ -1,5 +1,6 @@
 'use client';
 
+import { streamsSurfaces } from '@inth/react/deferred';
 import type { DeferredCommitted, DeferredEngine } from '@inth/react/deferred';
 import {
 	createStreamedStateContract,
@@ -10,6 +11,7 @@ import {
 	readFulfilledState,
 	settledState,
 	shouldPreloadScriptLoader,
+	StreamedFirstPaintContext,
 } from '@inth/react/deferred/engine';
 import { InthProvider as ReactProvider } from '@inth/react/provider';
 import type {
@@ -166,7 +168,11 @@ const useRootOptions = function useRootOptions({
 		scriptLoader?.serverStart !== false
 	);
 	const bootData = startsFromHTML(state);
-	return { bootData, providerOptions, serverStart, state };
+	// What `ConsentBanner` waits for on the server while `state` streams.
+	const surfaceStream = streamsSurfaces(state, options)
+		? settledState(state as Promise<ConsentState>)
+		: undefined;
+	return { bootData, providerOptions, serverStart, state, surfaceStream };
 };
 
 const AfterPage = ({
@@ -193,20 +199,22 @@ const AfterPage = ({
 
 /** @internal */
 export const EagerRoot = (props: InthProviderProps) => {
-	const { bootData, providerOptions, serverStart, state } =
+	const { bootData, providerOptions, serverStart, state, surfaceStream } =
 		useRootOptions(props);
 	return (
-		<ReactProvider options={providerOptions}>
-			{props.children}
-			<Suspense fallback={null}>
-				<AfterPage
-					bootData={bootData}
-					options={providerOptions}
-					serverStart={serverStart}
-					state={state}
-				/>
-			</Suspense>
-		</ReactProvider>
+		<StreamedFirstPaintContext.Provider value={surfaceStream}>
+			<ReactProvider options={providerOptions}>
+				{props.children}
+				<Suspense fallback={null}>
+					<AfterPage
+						bootData={bootData}
+						options={providerOptions}
+						serverStart={serverStart}
+						state={state}
+					/>
+				</Suspense>
+			</ReactProvider>
+		</StreamedFirstPaintContext.Provider>
 	);
 };
 

@@ -9,13 +9,19 @@ import { scripts } from '@/lib/scripts';
 
 interface ConsentProps {
 	children: ReactNode;
+	/** The consent config. Defaults to `inth.config.ts`. */
+	config?: InthProviderProps['config'];
 	state: InthProviderProps['state'];
 }
 
-export const Consent = ({ children, state }: ConsentProps) => (
+export const Consent = ({
+	children,
+	config = consentConfig,
+	state,
+}: ConsentProps) => (
 	<InthProvider
 		state={state}
-		config={consentConfig}
+		config={config}
 		scripts={scripts}
 	>
 		{children}

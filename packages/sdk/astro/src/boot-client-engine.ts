@@ -31,6 +31,7 @@ import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { EARLY_TAP_ROOT, earlyTapQueue } from '@inth/sdk/runtime/page-globals';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import {
+	acceptedSessionExperiment,
 	assertRemovedOptionsAbsent,
 	getKernelSession,
 	isRuntimeContract,
@@ -361,10 +362,16 @@ const createClient = function createClient(
 		: null;
 
 	const contract = resolveClientContract(options, extension, serverConfig);
+	// A definition the session refuses would throw here and leave the page
+	// without its consent engine.
+	const experiment = acceptedSessionExperiment(
+		options.experiment,
+		'@inth/astro'
+	);
 	const resolvedExperiment =
-		serverConfig.initialExperiment && options.experiment
-			? { ...options.experiment, arm: serverConfig.initialExperiment.arm }
-			: options.experiment;
+		serverConfig.initialExperiment && experiment
+			? { ...experiment, arm: serverConfig.initialExperiment.arm }
+			: experiment;
 
 	const runtime = createSessionRuntimeWith(
 		{

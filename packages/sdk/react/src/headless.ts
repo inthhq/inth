@@ -58,6 +58,10 @@ export {
 } from './component-hooks/use-headless-consent-ui';
 export { useTranslations } from './component-hooks/use-translations';
 export { useBannerCopy } from './components/prompt/use-banner-copy';
+export {
+	StreamedConsentSurface,
+	type StreamedConsentSurfaceProps,
+} from './components/shared/streamed-consent-surface';
 export { useColorScheme } from './hooks/use-color-scheme';
 export { useFocusTrap } from './hooks/use-focus-trap';
 export { useIABPolicyGuard } from './hooks/use-iab-policy-guard';

@@ -2,25 +2,15 @@
 
 import type { ConsentKernel } from '@inth/sdk/engine';
 import { getKernelSession, onKernelSession } from '@inth/sdk/iab-support';
-import { firstPaintGateView, firstPaintHas } from '@inth/sdk/session';
-import type {
-	FirstPaintPayload,
-	FirstPaintSurfaceData,
-	HasTarget,
-	LegacyCondition,
-} from '@inth/sdk/session';
+import type { FirstPaintPayload } from '@inth/sdk/session';
 import { isOptOutConfirmationOpen } from '@inth/sdk/surface-actions';
 import {
 	generatePolicyAppearanceCSS,
 	POLICY_APPEARANCE_STYLE_ID,
 } from '@inth/sdk/ui/theme';
-import {
-	createSurfaceController,
-	projectFirstPaint,
-} from '@inth/sdk/ui/utils/envelope-controller';
+import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
-	FirstPaintInput,
 	SurfaceController,
 	SurfaceHost,
 } from '@inth/sdk/ui/utils/envelope-controller';
@@ -55,6 +45,7 @@ import { useTheme } from '~/hooks/use-theme';
 import { useKernel } from '~/use-kernel';
 import { useUIConfig } from '~/use-ui-config';
 
+import { buildFirstPaintSurface } from './first-paint-surface';
 import { sessionParts } from './links';
 import { ConsentRequiredLinks } from './required-links';
 
@@ -93,98 +84,9 @@ const elementRef = (attach: (element: Element) => () => void): ElementRef => {
 	};
 };
 
-const NOOP_ELEMENT_REF: ElementRef = () => undefined;
 const NOOP_UNSUB = () => undefined;
 const SUBSCRIBE_NOTHING = () => NOOP_UNSUB;
 const GET_NULL_STATE = () => null;
-
-/**
- * Builds a read-only `SessionSurface` from a server `FirstPaintSurfaceData`
- * projection so SSR and first client render before `/init` match byte-for-byte.
- */
-const buildFirstPaintSurface = function buildFirstPaintSurface(
-	data: FirstPaintSurfaceData,
-	firstPaint: FirstPaintPayload,
-	blockUntilChoice: boolean | undefined,
-	setActiveUI: (ui: 'none' | 'banner' | 'dialog') => void,
-	onEarlyAct?: (
-		action: Parameters<SessionSurface['actions']['acted']>[0],
-		host: SurfaceHost
-	) => Promise<boolean>
-): SessionSurface {
-	const rawEnvelope = data.envelope as FirstPaintInput['envelope'];
-	const input: FirstPaintInput = {
-		envelope: rawEnvelope
-			? { ...rawEnvelope, firstLayer: firstPaint.firstLayer }
-			: null,
-		presentation:
-			blockUntilChoice === undefined ? undefined : { blockUntilChoice },
-		view: data.view as FirstPaintInput['view'],
-	};
-	const state = projectFirstPaint(input);
-	const gateView = firstPaintGateView(firstPaint);
-	const host: SurfaceHost = {
-		closeSettings: () => setActiveUI('none'),
-		openSettings: () => setActiveUI('dialog'),
-	};
-	const inertSession: ReactConsentSession = {
-		acknowledge: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
-		cancel: () => undefined,
-		capture: () => null,
-		confirm: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
-		dismiss: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
-		envelope: input.envelope,
-		has(target: unknown): boolean {
-			return firstPaintHas(gateView, target as HasTarget | LegacyCondition);
-		},
-		markDelivered: () => undefined,
-		pendingLifts: [],
-		press: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
-		save: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
-		slotText: (slot) => state.text.slot(slot),
-		subscribe: () => NOOP_UNSUB,
-		view: input.view,
-	};
-	const inertController = createSurfaceController(inertSession, {
-		adapter: {
-			observeVisible: () => NOOP_UNSUB,
-			schedule: () => NOOP_UNSUB,
-			viewportWidth: () => undefined,
-			watchViewport: () => NOOP_UNSUB,
-		},
-		presentation: input.presentation,
-	});
-	inertController.dispose();
-	const wrapEarly = (
-		actions: SessionSurface['actions']
-	): SessionSurface['actions'] =>
-		onEarlyAct
-			? {
-					...actions,
-					act: (action, targetHost) => {
-						void onEarlyAct(action, targetHost);
-					},
-					acted: (action, targetHost) => onEarlyAct(action, targetHost),
-					as: (source) => wrapEarly(actions.as(source)),
-				}
-			: actions;
-	const wrappedBanner = state.banner
-		? { ...state.banner, actions: wrapEarly(state.banner.actions) }
-		: null;
-	return {
-		...state,
-		actions: wrapEarly(state.actions),
-		banner: wrappedBanner,
-		bindRef: () => NOOP_ELEMENT_REF,
-		carrierRef: () => NOOP_ELEMENT_REF,
-		controller: inertController,
-		host,
-		openSettings: host.openSettings,
-		parts: sessionParts,
-		replayTaps: () => NOOP_UNSUB,
-		session: inertSession,
-	};
-};
 
 /**
  * One controller per session (or `null` before a session exists). Each effect

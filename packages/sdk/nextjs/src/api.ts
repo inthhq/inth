@@ -1,6 +1,9 @@
 import {
+	consentTerritoryFromRequest,
 	createConsentRouteHandler,
 	createConsentRouteMethodHandlers,
+	createPoliciesConsentRoute,
+	isV3Manifest,
 } from '@inth/sdk/server';
 import type {
 	ConsentProxyOptions,
@@ -184,8 +187,9 @@ const readCatchAllPath = async function readCatchAllPath(
 
 /**
  * Build the handlers for one catch-all consent route,
- * `app/api/inth/[...inth]/route.ts`. `GET` serves `/v1/consent/manifest` and `/v1/consent/init`;
- * every other path answers 404 unless `proxy` forwards it to the backend.
+ * `app/api/inth/[...inth]/route.ts`. `GET` serves `/v1/consent/manifest` and
+ * `/v1/consent/init`, init in the shape the policies session reads; every
+ * other path answers 404 unless `proxy` forwards it to the backend.
  *
  * Set `routePrefix: '/api/inth'` in `inth.config.ts` so a browser that
  * resolves consent itself asks this route. Pages the root layout resolves
@@ -210,14 +214,31 @@ export const createConsentRoute = function createConsentRoute<
 >(options: Options = {} as Options): NextConsentRouteHandlersFor<Options> {
 	const handle = createHandler(options);
 	const waitUntil = options.onBackgroundRevalidate;
+	// Init is answered by the route every framework shares, in the schema-3
+	// shape. The manifest and every forwarded path stay with `handle`.
+	const policies = createPoliciesConsentRoute({ paths: ['init'] });
+	// Read on the first request, as `handle` reads it: `inth.config.ts` is
+	// complete once every module has loaded.
+	let source: ReturnType<typeof resolveConsentSource>['server']['route'];
 	return createConsentRouteMethodHandlers<Options, NextRouteHandler>(
 		options.proxy,
-		(route?: ConsentRouteName) => async (request, context) =>
-			handle(request, {
-				path: await readCatchAllPath(context),
-				route,
-				waitUntil,
-			})
+		(route?: ConsentRouteName) => async (request, context) => {
+			const path = await readCatchAllPath(context);
+			if (route === undefined) {
+				source ??= resolveConsentSource(options).server.route;
+				const init = await policies.serve(request, path, {
+					fetch: options.fetch,
+					manifestUrl: source.manifestUrl,
+					projectUrl: source.projectUrl,
+					snapshot: isV3Manifest(source.manifest) ? source.manifest : undefined,
+					territory: consentTerritoryFromRequest(request.headers),
+				});
+				if (init) {
+					return init;
+				}
+			}
+			return handle(request, { path, route, waitUntil });
+		}
 	);
 };
 

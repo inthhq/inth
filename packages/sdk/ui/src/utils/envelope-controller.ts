@@ -123,6 +123,11 @@ export type SurfaceWordingFormatter = (
 /** The contract-2 session members the controller uses. */
 export interface ControllerSession extends BindingSession {
 	readonly envelope: SurfaceEnvelope | null;
+	/**
+	 * True while the session waits for the first answer about a visitor it
+	 * holds no record of; its envelope then knows no grant of theirs.
+	 */
+	readonly awaitingFirstState?: boolean;
 	readonly view: {
 		readonly wording:
 			| (SurfaceWording & { readonly templateSet?: string })
@@ -690,6 +695,7 @@ export const createSurfaceController = function createSurfaceController(
 	let mountedBanners = 0;
 	let cached: SurfaceState | null = null;
 	let cachedFrom: {
+		awaiting: boolean;
 		envelope: unknown;
 		dismissed: unknown;
 		staleRejections: number;
@@ -975,6 +981,12 @@ export const createSurfaceController = function createSurfaceController(
 		) {
 			return;
 		}
+		// Not yet: the session is still asking the server what this visitor
+		// chose. An open banner is never taken from under a visitor, so one
+		// opened now would stay up when the answer is that nothing is owed.
+		if (session.awaitingFirstState === true) {
+			return;
+		}
 		banner = { phase: 'open', policy, shown: snapshotBanner(env) };
 	};
 
@@ -1238,9 +1250,12 @@ export const createSurfaceController = function createSurfaceController(
 		const { envelope, view } = session;
 		const dismissed = session.dismissed ?? null;
 		const staleRejections = session.staleRejections ?? 0;
+		// The end of the wait opens a held banner with no other change.
+		const awaiting = session.awaitingFirstState === true;
 		if (
 			cached === null ||
-			cachedFrom?.envelope !== envelope ||
+			cachedFrom?.awaiting !== awaiting ||
+			cachedFrom.envelope !== envelope ||
 			cachedFrom.dismissed !== dismissed ||
 			cachedFrom.staleRejections !== staleRejections ||
 			cachedFrom.view !== view ||
@@ -1253,7 +1268,15 @@ export const createSurfaceController = function createSurfaceController(
 			// built leaves a key that is behind, so the next read builds again.
 			const lifts = confirm ? liftsKey() : '';
 			cached = compute();
-			cachedFrom = { dismissed, envelope, lifts, local, staleRejections, view };
+			cachedFrom = {
+				awaiting,
+				dismissed,
+				envelope,
+				lifts,
+				local,
+				staleRejections,
+				view,
+			};
 			for (const error of cached.errors) {
 				if (!reported.has(error)) {
 					reported.add(error);

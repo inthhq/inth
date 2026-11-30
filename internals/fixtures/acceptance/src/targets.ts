@@ -25,7 +25,14 @@ export const targets: ExampleTarget[] = [
 		directory: 'nextjs',
 		failureRoute: '/client-init',
 		id: 'nextjs',
-		routes: ['/app-router', '/awaited', '/pages-router', '/client-init'],
+		routes: [
+			'/app-router',
+			'/awaited',
+			'/pages-router',
+			'/client-init',
+			// The browser asks the app's own consent route for the policy.
+			'/route-init',
+		],
 		start: preview,
 	},
 	...['react', 'svelte'].map((id) => ({

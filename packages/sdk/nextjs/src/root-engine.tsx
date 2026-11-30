@@ -1,7 +1,7 @@
 'use client';
 
 import userConfig from '@inth/nextjs/user-config';
-import { rootNeedsEngine } from '@inth/react/deferred';
+import { rootNeedsEngine, streamsSurfaces } from '@inth/react/deferred';
 import type { DeferredCommitted, DeferredEngine } from '@inth/react/deferred';
 import {
 	createStreamedStateContract,
@@ -12,6 +12,7 @@ import {
 	readFulfilledState,
 	settledState,
 	shouldPreloadScriptLoader,
+	StreamedFirstPaintContext,
 } from '@inth/react/deferred/engine';
 import { InthProvider as ReactProvider } from '@inth/react/provider';
 import type {
@@ -222,7 +223,11 @@ const useRootOptions = function useRootOptions(props: InthProviderProps) {
 		state !== undefined &&
 		scriptLoader?.serverStart !== false
 	);
-	return { children, providerOptions, serverStart, state };
+	// What `ConsentBanner` waits for on the server while `state` streams.
+	const surfaceStream = streamsSurfaces(state, options)
+		? settledState(state as Promise<ConsentState>)
+		: undefined;
+	return { children, providerOptions, serverStart, state, surfaceStream };
 };
 
 const AfterPage = ({
@@ -250,19 +255,21 @@ const AfterPage = ({
 
 /** @internal */
 export const EagerRoot = (props: InthProviderProps) => {
-	const { children, providerOptions, serverStart, state } =
+	const { children, providerOptions, serverStart, state, surfaceStream } =
 		useRootOptions(props);
 	return (
-		<ReactProvider options={providerOptions}>
-			{children}
-			<Suspense fallback={null}>
-				<AfterPage
-					options={providerOptions}
-					serverStart={serverStart}
-					state={state}
-				/>
-			</Suspense>
-		</ReactProvider>
+		<StreamedFirstPaintContext.Provider value={surfaceStream}>
+			<ReactProvider options={providerOptions}>
+				{children}
+				<Suspense fallback={null}>
+					<AfterPage
+						options={providerOptions}
+						serverStart={serverStart}
+						state={state}
+					/>
+				</Suspense>
+			</ReactProvider>
+		</StreamedFirstPaintContext.Provider>
 	);
 };
 
