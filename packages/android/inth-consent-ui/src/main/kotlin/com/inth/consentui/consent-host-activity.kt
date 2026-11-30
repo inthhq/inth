@@ -87,6 +87,34 @@ object ConsentHost {
         fun outcome(outcome: ConsentHostOutcome)
     }
 
+    /**
+     * Where a modal session is on screen. [Launching] waits for the [ConsentHostActivity] it asked
+     * for, and a launch the system never delivers ends after [launchWaitMs] instead of holding the
+     * session for good. A notice session draws in the app's Activity and stays [None].
+     */
+    private sealed interface Placement {
+        data object None : Placement
+        class Launching(val token: Any) : Placement
+        class Attached(val activity: WeakReference<ConsentHostActivity>) : Placement
+        data object Released : Placement
+    }
+
+    private sealed interface PlacementEvent {
+        class Launch(val token: Any) : PlacementEvent
+        class Attach(val activity: ConsentHostActivity) : PlacementEvent
+        class LaunchLost(val token: Any) : PlacementEvent
+        data object Release : PlacementEvent
+    }
+
+    /** The one transition function of [Placement]. Nothing leaves [Placement.Released]. */
+    private fun Placement.next(event: PlacementEvent): Placement = when {
+        this == Placement.Released -> this
+        event is PlacementEvent.Launch -> Placement.Launching(event.token)
+        event is PlacementEvent.Attach -> Placement.Attached(WeakReference(event.activity))
+        event is PlacementEvent.LaunchLost -> if (this is Placement.Launching && token === event.token) Placement.None else this
+        else -> Placement.Released
+    }
+
     private class Session(val id: String, val prompt: ConsentPrompt, val privacyPolicyUrl: String,
         var outcome: ((ConsentHostOutcome) -> Unit)?, val notice: Boolean, val preferences: Boolean, val automatic: Boolean) {
         val presenter get() = prompt.presenter
@@ -94,9 +122,12 @@ object ConsentHost {
         val presentation get() = if (preferences) ConsentHostPresentation.PREFERENCES else ConsentHostPresentation.PROMPT
         /** Whether anything of this session is on screen or still saving. */
         val showing get() = presenter.presentationID != null || presenter.noticeVisible || presenter.pending
-        var activity = WeakReference<ConsentHostActivity>(null)
-        /** A [ConsentHostActivity] was started for this session and has not attached yet. */
-        var launching = false
+        var placement: Placement = Placement.None
+        /** Ends a [Placement.Launching] that never attached. */
+        var launchTimer: Runnable? = null
+        /** The attached host Activity, while it is alive. */
+        val hostActivity: ConsentHostActivity?
+            get() = (placement as? Placement.Attached)?.activity?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
         var noticeView = WeakReference<ComposeView>(null)
         var noticeActivity = WeakReference<Activity>(null)
         var noticeApplication: Application? = null
@@ -109,6 +140,9 @@ object ConsentHost {
      * finishes; short enough that an app sent to the background still hears the outcome.
      */
     internal var replacementWaitMs = 2_000L
+
+    /** How long a launched [ConsentHostActivity] has to attach before the launch counts as lost. */
+    internal var launchWaitMs = 5_000L
 
     /**
      * Outcomes of sessions whose replacement is owed but not on screen yet, in order. They go
@@ -293,8 +327,7 @@ object ConsentHost {
 
     internal fun attach(activity: ConsentHostActivity, id: String?): Boolean {
         val session = current()?.takeIf { it.id == id } ?: return false
-        session.activity = WeakReference(activity)
-        session.launching = false
+        move(session, PlacementEvent.Attach(activity))
         activity.setContent { InthConsent(session.presenter, session.privacyPolicyUrl) }
         return true
     }
@@ -362,6 +395,8 @@ object ConsentHost {
                 if (activity is ConsentHostActivity) return
                 foreground = WeakReference(activity)
                 com.inth.core.Inth.current?.let(::follow) ?: reconcile()
+                // A launch that was lost is asked for again from the Activity now in front.
+                held?.takeIf { !it.notice && it.placement == Placement.None }?.let { runCatching { show(it, activity) } }
             }
             override fun onActivityPaused(activity: Activity) {
                 if (foreground.get() === activity) foreground.clear()
@@ -418,15 +453,24 @@ object ConsentHost {
     /** Put [session] on [activity]: the notice card in its content, anything else in a [ConsentHostActivity]. */
     private fun show(session: Session, activity: Activity) {
         if (session.notice) return attachNotice(activity, session)
-        val host = session.activity.get()
-        if (session.launching || host != null && !host.isFinishing && !host.isDestroyed) return
-        session.launching = true
+        if (session.placement is Placement.Launching || session.hostActivity != null) return
+        val token = Any()
+        move(session, PlacementEvent.Launch(token))
         try {
             activity.startActivity(Intent(activity, ConsentHostActivity::class.java).putExtra("inth.session", session.id))
         } catch (error: Exception) {
-            session.launching = false
+            move(session, PlacementEvent.LaunchLost(token))
             throw error
         }
+        val timer = Runnable { if (held === session) move(session, PlacementEvent.LaunchLost(token)) }
+        session.launchTimer = timer
+        main.postDelayed(timer, launchWaitMs)
+    }
+
+    private fun move(session: Session, event: PlacementEvent) {
+        val next = session.placement.next(event)
+        if (next !is Placement.Launching) session.launchTimer?.let { main.removeCallbacks(it); session.launchTimer = null }
+        session.placement = next
     }
 
     private fun finished(prompt: ConsentPrompt, value: ConsentPresenterOutcome) {
@@ -478,8 +522,8 @@ object ConsentHost {
 
     private fun release(session: Session) {
         releaseNotice(session)
-        session.activity.get()?.finish()
-        session.activity.clear()
+        session.hostActivity?.finish()
+        move(session, PlacementEvent.Release)
     }
 
     private fun attachNotice(activity: Activity, session: Session) {
@@ -494,7 +538,6 @@ object ConsentHost {
         content.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         session.noticeView = WeakReference(view)
-        session.launching = false
     }
     private fun observeNoticeLifecycle(application: Application, session: Session) {
         if (session.noticeLifecycle != null) return
