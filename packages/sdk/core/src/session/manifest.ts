@@ -442,7 +442,10 @@ export const createManifestTransport = function createManifestTransport(
 	const manifestBase = trimTrailingSlash(
 		options.manifestBaseURL ?? options.backendURL
 	);
+	const defaultManifestEndpoint = manifestCacheKey(manifestBase);
 	const manifestEndpoint = manifestCacheKey(manifestBase, options.manifestUrl);
+	const isDefaultManifestEndpoint =
+		manifestEndpoint === defaultManifestEndpoint;
 	const fetchImpl = options.fetch ?? (globalThis.fetch as unknown as FetchLike);
 	const now = options.now ?? Date.now;
 	const headers: Record<string, string> = { ...options.headers };
@@ -617,8 +620,14 @@ export const createManifestTransport = function createManifestTransport(
 		try {
 			manifest = await manifestFor();
 		} catch (error) {
-			// A 404 on /manifest means the project has no Inth policies switched on.
-			if (error instanceof ConsentRequestError && error.status === 404) {
+			// A 404 on the project's default /manifest means the project has no Inth
+			// policies switched on. A 404 on a custom/CDN manifestUrl is a manifest
+			// miss and falls back to hosted /init.
+			if (
+				isDefaultManifestEndpoint &&
+				error instanceof ConsentRequestError &&
+				error.status === 404
+			) {
 				throw error;
 			}
 			return null;
@@ -644,6 +653,7 @@ export const createManifestTransport = function createManifestTransport(
 				manifest = await manifestFor(true);
 			} catch (manifestError) {
 				if (
+					isDefaultManifestEndpoint &&
 					manifestError instanceof ConsentRequestError &&
 					manifestError.status === 404
 				) {

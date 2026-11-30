@@ -87,13 +87,19 @@ const ALL_CONSENTS_GRANTED: Readonly<ConsentState> = Object.freeze({
 const resolveSessionProjectUrl = function resolveSessionProjectUrl(
 	options: Pick<ConsentRuntimeOptions, 'mode' | 'projectUrl'>
 ): string | undefined {
-	if (options.projectUrl) {
+	if (options.projectUrl !== undefined) {
 		return options.projectUrl;
 	}
 	const raw = (options.mode as { projectUrl?: unknown } | undefined)
 		?.projectUrl;
-	return typeof raw === 'string' && raw ? raw : undefined;
+	return typeof raw === 'string' ? raw : undefined;
 };
+
+const isManifestDebugMode = (mode: ConsentRuntimeOptions['mode']): boolean =>
+	mode !== undefined &&
+	mode !== null &&
+	((typeof mode === 'object' && 'type' in mode && mode.type === 'manifest') ||
+		(typeof mode === 'function' && mode.kind === 'manifest'));
 
 /**
  * One-time read of legacy v3 / c15t stored choices for the session's
@@ -316,7 +322,7 @@ export const buildSessionRuntime = function buildSessionRuntime(
 
 			const windowDebug = modules.createWindowDebug({
 				getHosting: () => kernel.getSnapshot().hosting,
-				mode: 'hosted',
+				mode: isManifestDebugMode(options.mode) ? 'manifest' : 'hosted',
 				pkg: options.pkg ?? '@inth/sdk/engine',
 			});
 			disposers.push(() => windowDebug.dispose());

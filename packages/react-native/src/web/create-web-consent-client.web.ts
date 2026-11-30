@@ -23,13 +23,23 @@
 
 import type {
 	ConsentSnapshot as KernelSnapshot,
-	KernelTransport,
 	ProviderTransportFactory,
 } from '@inth/sdk/engine';
 import { createConsentRuntime } from '@inth/sdk/runtime';
 import type { ConsentRuntime, ConsentRuntimeOptions } from '@inth/sdk/runtime';
 import { createFSM, runFSM } from '@inth/sdk/runtime/fsm';
-import { createV1HostedTransport, hosted } from '@inth/sdk/transports';
+import type {
+	ConsentSession,
+	KeyValueStore,
+	V2Transport,
+} from '@inth/sdk/session';
+import {
+	createV2Transport,
+	getKernelSession,
+	policyPacks,
+	resolveSessionLocation,
+	resolveSessionOptOut,
+} from '@inth/sdk/session';
 
 import { normalizeProjectUrl } from '../expo-plugin/project-url';
 import {
@@ -160,36 +170,244 @@ interface ClientState {
 	readonly promptOwedSince: number | null;
 }
 
+type DryRunBatch = Parameters<V2Transport['commands']>[0];
+type DryRunCommandsResponse = Awaited<ReturnType<V2Transport['commands']>>;
+type DryRunCommandResult = DryRunCommandsResponse['results'][number];
+type DryRunState = Awaited<ReturnType<V2Transport['state']>>;
+
+const emptyDryRunState = (): DryRunState => ({
+	adapters: { device: [], 'known-person': [] },
+	grants: [],
+	notices: [],
+	objections: [],
+	pendingLifts: [],
+	refusals: [],
+	revision: 'root',
+	revisions: { device: 'root', 'known-person': 'root' },
+	rights: [],
+	signals: [],
+});
+
+const cloneDryRunState = (state: DryRunState): DryRunState => ({
+	adapters: {
+		device: [...state.adapters.device],
+		'known-person': [...state.adapters['known-person']],
+	},
+	grants: [...state.grants],
+	notices: [...state.notices],
+	objections: [...state.objections],
+	pendingLifts: [...state.pendingLifts],
+	refusals: [...state.refusals],
+	revision: state.revision,
+	revisions: { ...state.revisions },
+	rights: [...state.rights],
+	signals: [...state.signals],
+});
+
+type DryRunCommand = DryRunBatch['commands'][number];
+
+const applyDryRunDecisions = function applyDryRunDecisions(
+	state: DryRunState,
+	command: DryRunCommand,
+	seq: number,
+	eventId: string,
+	granted: boolean
+): void {
+	const decisions = command.decisions ?? [];
+	const actor =
+		command.actor.type === 'guardian' || command.actor.type === 'agent'
+			? command.actor.type
+			: 'subject';
+	for (const decision of decisions) {
+		const sameTarget = (item: { operation: string; scope: string }) =>
+			item.operation === decision.operation && item.scope === command.scope;
+		state.grants = state.grants.filter((item) => !sameTarget(item));
+		state.refusals = state.refusals.filter((item) => !sameTarget(item));
+		if (granted) {
+			state.grants.push({
+				...(decision.activity !== undefined && {
+					activity: decision.activity,
+				}),
+				actor,
+				at: command.occurredAt,
+				eventId,
+				legacy: false,
+				operation: decision.operation,
+				purpose: decision.purpose,
+				requestId: command.requestId,
+				scope: command.scope,
+				seq,
+			});
+		} else {
+			state.refusals.push({
+				...(decision.activity !== undefined && {
+					activity: decision.activity,
+				}),
+				at: command.occurredAt,
+				eventId,
+				migratedVendorDenial: false,
+				operation: decision.operation,
+				purpose: decision.purpose,
+				requestId: command.requestId,
+				scope: command.scope,
+				seq,
+			});
+		}
+	}
+};
+
+const applyDryRunCommand = function applyDryRunCommand(
+	state: DryRunState,
+	command: DryRunCommand,
+	seq: number
+): DryRunCommandResult {
+	const revision = `r${seq}`;
+	const eventId = `dryrun-${command.idempotencyKey}`;
+	if (command.action === 'grant') {
+		applyDryRunDecisions(state, command, seq, eventId, true);
+	} else if (command.action === 'refuse' || command.action === 'withdraw') {
+		applyDryRunDecisions(state, command, seq, eventId, false);
+	} else if (command.action === 'object') {
+		const target = command.target.startsWith('operation:')
+			? command.target.slice('operation:'.length)
+			: command.target;
+		state.objections.push({
+			at: command.occurredAt,
+			eventId,
+			requestId: command.requestId,
+			scope: command.scope,
+			seq,
+			target,
+		});
+	} else if (command.action === 'acknowledge' && command.notice) {
+		state.notices.push({
+			deliveredAt: command.occurredAt,
+			scope: command.scope,
+			version: command.notice,
+			via: 'acknowledged',
+		});
+	} else if (command.action === 'opt-out' && command.right) {
+		state.rights.push({
+			eventId,
+			exercisedAt: command.occurredAt,
+			requestId: command.requestId,
+			right: command.right,
+			scope: command.scope,
+			seq,
+		});
+	} else if (command.action === 'lift' && command.right) {
+		state.rights = state.rights.filter(
+			(item) => !(item.right === command.right && item.scope === command.scope)
+		);
+	} else if (command.action === 'signal' && command.bindings) {
+		for (const binding of command.bindings) {
+			state.signals.push({
+				activity: binding.activity,
+				firstSeenAt: command.occurredAt,
+				liftedAt: null,
+				liftedRevision: null,
+				requestId: command.requestId,
+				right: binding.right,
+				scope: command.scope,
+				seq,
+				signal: 'gpc',
+				status: 'active',
+			});
+		}
+	}
+	state.revision = revision;
+	state.revisions = { ...state.revisions, [command.scope]: revision };
+	return {
+		effective: true,
+		eventId,
+		idempotencyKey: command.idempotencyKey,
+		receipt: null,
+		resultingRevision: revision,
+		status: 'recorded',
+		verification: 'verified',
+		verificationReason: null,
+	};
+};
+
+interface ActRejectionDetail {
+	readonly code: string;
+	readonly idempotencyKey: string;
+}
+
+const createDryRunStorage = function createDryRunStorage(): KeyValueStore {
+	const entries = new Map<string, string>();
+	return {
+		getItem: (key) => entries.get(key) ?? null,
+		key: (index) => [...entries.keys()][index] ?? null,
+		get length() {
+			return entries.size;
+		},
+		removeItem: (key) => {
+			entries.delete(key);
+		},
+		setItem: (key, value) => {
+			entries.set(key, value);
+		},
+	};
+};
+
 /**
- * The transport for `dryRun`: the project's real init, and nothing sent.
+ * Schema-3 transport for `dryRun`: fetches the project's real `/v1/consent/init`,
+ * while `/state`, `/commands` and `/impressions` stay in memory and never post.
  *
  * Native dry runs drop each consent record instead of queueing it, and
- * identity calls change local state only. The hosted transport is kept for
- * `init` alone, so the page still shows the project's policy.
- *
- * @param projectUrl - The project URL.
- * @param property - The `property` a save would carry.
- * @returns A transport factory that never writes.
+ * identity calls change local state only.
  */
-const dryRunMode = function dryRunMode(
-	projectUrl: string,
-	property: string | undefined
-): ProviderTransportFactory {
-	const transport = createV1HostedTransport({ projectUrl, property });
-	const dropping: KernelTransport = {
-		identify: () => Promise.resolve(),
-		init: (context) =>
-			transport.init?.(context) ??
-			Promise.reject(new Error('Inth: the hosted transport has no init.')),
-		save: (payload) =>
-			Promise.resolve({ ok: true, subjectId: payload.subjectId }),
+const createDryRunTransport = function createDryRunTransport(
+	projectUrl: string
+): { readonly transport: V2Transport; readonly clear: () => void } {
+	const hostedTransport = createV2Transport({ backendURL: projectUrl });
+	const bySubject = new Map<string, { seq: number; state: DryRunState }>();
+
+	const entryFor = (subjectId: string) => {
+		let entry = bySubject.get(subjectId);
+		if (!entry) {
+			entry = { seq: 0, state: emptyDryRunState() };
+			bySubject.set(subjectId, entry);
+		}
+		return entry;
 	};
-	return Object.assign(() => dropping, { kind: 'custom' as const });
+
+	const transport: V2Transport = {
+		commands(batch: DryRunBatch): Promise<DryRunCommandsResponse> {
+			const entry = entryFor(batch.subjectId);
+			const results: DryRunCommandResult[] = [];
+			for (const command of batch.commands) {
+				entry.seq += 1;
+				results.push(applyDryRunCommand(entry.state, command, entry.seq));
+			}
+			return Promise.resolve({
+				results,
+				state: cloneDryRunState(entry.state),
+			});
+		},
+		impressions: () => Promise.resolve(),
+		init: (query) => hostedTransport.init(query),
+		state: (request) =>
+			Promise.resolve(
+				cloneDryRunState(
+					bySubject.get(request.subjectId)?.state ?? emptyDryRunState()
+				)
+			),
+	};
+
+	return {
+		clear: () => {
+			bySubject.clear();
+		},
+		transport,
+	};
 };
 
 /** The resolution as the snapshot carries it: the kernel's, without the rule. */
 const toResolution = function toResolution(
-	resolution: KernelSnapshot['resolution']
+	resolution: KernelSnapshot['resolution'],
+	sessionFailed: boolean
 ): ConsentSnapshot['resolution'] {
 	if (resolution.status === 'matched') {
 		return {
@@ -206,7 +424,53 @@ const toResolution = function toResolution(
 			status: 'failed',
 		};
 	}
+	if (sessionFailed) {
+		return {
+			fingerprint: null,
+			policyId: null,
+			reason: 'transport',
+			status: 'failed',
+		};
+	}
 	return { fingerprint: null, policyId: null, status: resolution.status };
+};
+
+const toOptOut = function toOptOut(
+	kernel: KernelSnapshot,
+	session: ConsentSession | null | undefined
+): ConsentSnapshot['optOut'] {
+	if (kernel.optOut) {
+		return {
+			heldBy: kernel.optOut.heldBy,
+			method: kernel.optOut.method,
+			recordedAt: kernel.optOut.recordedAt,
+			rights: [...kernel.optOut.rights],
+		};
+	}
+	if (!session) {
+		return null;
+	}
+	const optOut = resolveSessionOptOut(session, kernel);
+	if (!optOut.optedOut) {
+		return null;
+	}
+	return {
+		heldBy: optOut.scope === 'account' ? 'person' : 'device',
+		method: optOut.source === 'gpc' ? 'gpc' : 'button',
+		recordedAt: optOut.at ?? kernel.evaluatedAt,
+		rights: [...optOut.rights],
+	};
+};
+
+const resolveNativeModel = function resolveNativeModel(
+	kernel: KernelSnapshot
+): ConsentSnapshot['model'] {
+	if (kernel.model !== 'policy-packs') {
+		return kernel.model;
+	}
+	return kernel.resolution.status === 'matched'
+		? kernel.policyRule.model
+		: 'opt-in';
 };
 
 /**
@@ -215,45 +479,50 @@ const toResolution = function toResolution(
  * @param kernel - The kernel snapshot.
  * @param categories - Categories the surfaces list.
  * @param state - The fields this client keeps itself.
+ * @param session - Underlying policies session when running on schema 3.
  * @returns The snapshot the hooks read.
  * @internal
  */
 export const toNativeSnapshot = function toNativeSnapshot(
 	kernel: KernelSnapshot,
 	categories: readonly AllConsentNames[],
-	state: ClientState
+	state: ClientState,
+	session?: ConsentSession | null
 ): ConsentSnapshot {
 	const { overrides, resolution, subject } = kernel;
 	const { gpc } = kernel.privacySignals;
+	const sessionFailed = kernel.session?.status === 'failed';
+	const mappedResolution = toResolution(resolution, sessionFailed);
+	const failedReason =
+		mappedResolution.status === 'failed'
+			? (mappedResolution.reason ?? 'transport')
+			: null;
 
 	return {
 		activeUI: kernel.activeUI,
 		consentCategories: categories,
 		effectivePermissions: kernel.effectivePermissions,
 		error:
-			resolution.status === 'failed'
-				? {
-						code: resolution.reason,
-						message: `Inth could not resolve the consent policy from the project (${resolution.reason}). Optional categories stay denied until it can.`,
-					}
-				: null,
+			failedReason === null
+				? null
+				: {
+						code: failedReason,
+						message: `Inth could not resolve the consent policy from the project (${failedReason}). Optional categories stay denied until it can.`,
+					},
 		evaluatedAt: kernel.evaluatedAt,
 		explicitChoice: kernel.explicitChoice,
 		gppString: null,
 		iab: null,
 		iabMarketingPurposes: null,
-		location: kernel.location,
-		// The native protocol knows the contract-1 models; contract 2 comes to React Native later (impl/sdk.md §4.7).
-		model: kernel.model === 'policy-packs' ? 'opt-in' : kernel.model,
+		location: session
+			? resolveSessionLocation(
+					session.view?.resolution.place.territory,
+					kernel.location
+				)
+			: kernel.location,
+		model: resolveNativeModel(kernel),
 		nextDeadline: kernel.nextDeadline,
-		optOut: kernel.optOut
-			? {
-					heldBy: kernel.optOut.heldBy,
-					method: kernel.optOut.method,
-					recordedAt: kernel.optOut.recordedAt,
-					rights: [...kernel.optOut.rights],
-				}
-			: null,
+		optOut: toOptOut(kernel, session),
 		overrides: {
 			country: overrides.country ?? null,
 			gpc: overrides.gpc ?? null,
@@ -275,7 +544,7 @@ export const toNativeSnapshot = function toNativeSnapshot(
 		promptOwedSince: state.promptOwedSince,
 		promptRequirement: kernel.promptRequirement,
 		ready: state.ready,
-		resolution: toResolution(resolution),
+		resolution: mappedResolution,
 		restrictions: kernel.restrictions,
 		revision: state.revision,
 		// Neither native subject model carries an identity provider, so the
@@ -300,6 +569,7 @@ const refusedCommit = function refusedCommit(
 ): CommitResult {
 	const result: CommitResult = {
 		confirmed: [],
+		delivered: false,
 		ok: false,
 		queued: false,
 		reason,
@@ -402,6 +672,205 @@ const intentRefusal = function intentRefusal(
 	return null;
 };
 
+const buildWebRuntimeOptions = function buildWebRuntimeOptions(params: {
+	options: WebConsentOptions;
+	projectUrl: string;
+	property: string | undefined;
+	mode: ProviderTransportFactory | undefined;
+	dryRunTransport: V2Transport | undefined;
+	onActRejected: (detail: ActRejectionDetail) => void;
+}): ConsentRuntimeOptions & { projectUrl: string } {
+	const {
+		dryRunTransport,
+		mode,
+		onActRejected,
+		options,
+		projectUrl,
+		property,
+	} = params;
+	const transportOptions =
+		mode === undefined
+			? {
+					contract: policyPacks({
+						backendURL: projectUrl,
+						...(property !== undefined && { property }),
+						onDiagnostic: (code, detail) => {
+							if (
+								code === 'act-rejected' &&
+								typeof detail === 'object' &&
+								detail !== null &&
+								'code' in detail &&
+								'idempotencyKey' in detail &&
+								typeof detail.code === 'string' &&
+								typeof detail.idempotencyKey === 'string'
+							) {
+								onActRejected({
+									code: detail.code,
+									idempotencyKey: detail.idempotencyKey,
+								});
+							}
+						},
+						...(dryRunTransport !== undefined && {
+							cookie: null,
+							indexedDB: null,
+							locks: null,
+							storage: createDryRunStorage(),
+							storageEvents: null,
+							writeV3Projection: false,
+						}),
+						transport:
+							dryRunTransport ?? createV2Transport({ backendURL: projectUrl }),
+					}),
+				}
+			: { mode };
+	return {
+		consentCategories:
+			options.consentCategories === null ||
+			options.consentCategories === undefined
+				? undefined
+				: [...options.consentCategories],
+		...transportOptions,
+		...(dryRunTransport !== undefined && {
+			persistence: { skipHydration: true, sync: false },
+		}),
+		projectUrl,
+		// A decision input from the first request on, so /init resolves the
+		// policy for a GPC visitor; the kernel derives the signal from it.
+		...(options.forceGPC === true && { overrides: { gpc: true } }),
+		pkg: '@inth/react-native',
+		// A native app does not restart when consent is withdrawn, so neither
+		// does the page: consumers hear the change through the client.
+		reloadOnConsentRevoked: false,
+	};
+};
+
+const sessionConfirmedCategories = function sessionConfirmedCategories(
+	kernel: KernelSnapshot,
+	input: 'all' | 'none' | Partial<Record<OptionalConsentCategory, boolean>>
+): OptionalConsentCategory[] {
+	if (input === 'all' || input === 'none') {
+		return kernel.policyRule.scope.filter((category) =>
+			(OPTIONAL_CONSENT_CATEGORIES as readonly string[]).includes(category)
+		);
+	}
+	return Object.keys(input) as OptionalConsentCategory[];
+};
+
+const commitRevisionOf = function commitRevisionOf(
+	before: number,
+	produced: number,
+	after: number
+): number | null {
+	if (produced !== before) {
+		return produced;
+	}
+	return after === before ? null : after;
+};
+
+const failedSessionCommit = function failedSessionCommit(params: {
+	current: ConsentSnapshot;
+	session: ConsentSession;
+	after: ConsentSnapshot;
+	savedError: Error | undefined;
+	intent: CommitIntent;
+}): CommitResult {
+	const { after, current, intent, savedError, session } = params;
+	if (current.resolution.status !== 'matched' || session.status !== 'ready') {
+		return refusedCommit('policy-pending', after);
+	}
+	return refusedCommit(
+		'invalid-intent',
+		after,
+		savedError?.message ?? intentDetail(intent)
+	);
+};
+
+const finishSessionCommit = async function finishSessionCommit(params: {
+	session: ConsentSession;
+	ownKeys: ReadonlySet<string>;
+	confirmed: readonly OptionalConsentCategory[];
+	rejectedActs: readonly ActRejectionDetail[];
+	savedSubjectId: string | undefined;
+	dryRun: boolean;
+	currentRevision: number;
+	producedRevision: number;
+	read: () => ConsentSnapshot;
+}): Promise<CommitResult> {
+	const {
+		confirmed,
+		currentRevision,
+		dryRun,
+		ownKeys,
+		producedRevision,
+		read,
+		rejectedActs,
+		savedSubjectId,
+		session,
+	} = params;
+	let delivered = false;
+	let queued = false;
+	if (confirmed.length > 0) {
+		try {
+			await session.flush();
+		} catch {
+			// Undelivered acts stay queued in the session outbox for retry.
+		}
+		if (rejectedActs.length > 0) {
+			const finalSnapshot = read();
+			const [first] = rejectedActs;
+			return refusedCommit(
+				first?.code === 'stale-view' ? 'concurrent-change' : 'invalid-intent',
+				finalSnapshot,
+				first?.code
+			);
+		}
+		queued = session.outbox
+			.open()
+			.some((act) => ownKeys.has(act.command.idempotencyKey));
+		delivered = !dryRun && !queued;
+	}
+	const finalSnapshot = read();
+	return {
+		confirmed: [...confirmed],
+		delivered,
+		ok: true,
+		queued,
+		revision: commitRevisionOf(
+			currentRevision,
+			producedRevision,
+			finalSnapshot.revision
+		),
+		subjectId: savedSubjectId ?? finalSnapshot.subject?.subjectId ?? null,
+	};
+};
+
+const finishLegacyCommit = function finishLegacyCommit(params: {
+	saved: Awaited<ReturnType<ConsentRuntime['kernel']['commands']['save']>>;
+	dryRun: boolean;
+	current: ConsentSnapshot;
+	produced: ConsentSnapshot;
+	after: ConsentSnapshot;
+}): CommitResult {
+	const { after, current, dryRun, produced, saved } = params;
+	return {
+		confirmed: [...(saved.confirmed ?? [])],
+		// The transport's answer. A dry run sends nothing; a policy with the
+		// none model, or a save that confirms no category, records nothing to
+		// send even though core answers ok; and a save the network refused
+		// waits in the engine's queue and is retried.
+		delivered:
+			saved.ok &&
+			!dryRun &&
+			current.model !== 'none' &&
+			(saved.confirmed?.length ?? 0) > 0,
+		ok: true,
+		queued: !saved.ok,
+		// null when the save changed nothing, such as under the none model.
+		revision: produced.revision === current.revision ? null : produced.revision,
+		subjectId: saved.subjectId ?? after.subject?.subjectId ?? null,
+	};
+};
+
 /**
  * Build the web consent client.
  *
@@ -455,29 +924,28 @@ export const createWebConsentClient = function createWebConsentClient(
 		);
 	}
 
-	const runtimeOptions: ConsentRuntimeOptions & { projectUrl: string } = {
-		consentCategories:
-			options.consentCategories === null ||
-			options.consentCategories === undefined
-				? undefined
-				: [...options.consentCategories],
-		mode:
-			dependencies.mode ??
-			(dryRun
-				? dryRunMode(projectUrl, property)
-				: hosted({ projectUrl, property })),
-		projectUrl,
-		// A decision input from the first request on, so /init resolves the
-		// policy for a GPC visitor; the kernel derives the signal from it.
-		...(options.forceGPC === true && { overrides: { gpc: true } }),
-		pkg: '@inth/react-native',
-		// A native app does not restart when consent is withdrawn, so neither
-		// does the page: consumers hear the change through the client.
-		reloadOnConsentRevoked: false,
-	};
+	const actRejectionListeners = new Set<(detail: ActRejectionDetail) => void>();
+	let sessionSaveQueue: Promise<void> = Promise.resolve();
+	const dryRunHandle =
+		!refused && dependencies.mode === undefined && dryRun
+			? createDryRunTransport(projectUrl)
+			: null;
 	const runtime: ConsentRuntime | null = refused
 		? null
-		: createConsentRuntime(runtimeOptions);
+		: createConsentRuntime(
+				buildWebRuntimeOptions({
+					dryRunTransport: dryRunHandle?.transport,
+					mode: dependencies.mode,
+					onActRejected: (detail) => {
+						for (const listener of actRejectionListeners) {
+							listener(detail);
+						}
+					},
+					options,
+					projectUrl,
+					property,
+				})
+			);
 
 	const subscribers = new Set<Subscriber<unknown>>();
 	const trackingSubscribers = new Set<() => void>();
@@ -531,11 +999,16 @@ export const createWebConsentClient = function createWebConsentClient(
 		mappedFrom = kernel;
 		ready = nextReady;
 		revision += 1;
-		const next = toNativeSnapshot(kernel, runtime.consentCategories, {
-			promptOwedSince,
-			ready,
-			revision,
-		});
+		const next = toNativeSnapshot(
+			kernel,
+			runtime.consentCategories,
+			{
+				promptOwedSince,
+				ready,
+				revision,
+			},
+			getKernelSession(runtime.kernel)
+		);
 		// The revision at which the prompt owed now became owed, so a new owed
 		// prompt can be told from one already shown. As in both cores, the same
 		// requirement under the same policy keeps its value; anything else owed
@@ -610,6 +1083,114 @@ export const createWebConsentClient = function createWebConsentClient(
 		};
 	};
 
+	const commitSession = async function commitSession(
+		session: ConsentSession,
+		input: 'all' | 'none' | Partial<Record<OptionalConsentCategory, boolean>>,
+		current: ConsentSnapshot,
+		intent: CommitIntent
+	): Promise<CommitResult> {
+		if (current.model === 'none') {
+			return {
+				confirmed: [],
+				delivered: false,
+				ok: true,
+				queued: false,
+				revision: null,
+				subjectId: current.subject?.subjectId ?? null,
+			};
+		}
+		if (runtime === null) {
+			return refusedCommit('not-bootstrapped', current);
+		}
+		const ownKeys = new Set<string>();
+		const rejectedActs: ActRejectionDetail[] = [];
+		let beforeKeys: ReadonlySet<string> | null = null;
+		let saveFinished = false;
+		const onActRejected = (detail: ActRejectionDetail): void => {
+			if (saveFinished) {
+				if (ownKeys.has(detail.idempotencyKey)) {
+					rejectedActs.push(detail);
+				}
+				return;
+			}
+			if (beforeKeys !== null && !beforeKeys.has(detail.idempotencyKey)) {
+				ownKeys.add(detail.idempotencyKey);
+				rejectedActs.push(detail);
+			}
+		};
+		actRejectionListeners.add(onActRejected);
+		try {
+			// Serialize `commands.save()` + outbox key capture so concurrent
+			// commits claim only their own acts while network flushes can overlap.
+			const previousSave = sessionSaveQueue;
+			let releaseSave = (): void => undefined;
+			sessionSaveQueue = new Promise<void>((resolve) => {
+				releaseSave = resolve;
+			});
+			await previousSave;
+			let beforeSaveRevision: number;
+			let confirmed: OptionalConsentCategory[];
+			let produced: ConsentSnapshot;
+			let saved: Awaited<
+				ReturnType<ConsentRuntime['kernel']['commands']['save']>
+			>;
+			try {
+				if (lifecycle.matches('disposed')) {
+					return refusedCommit('not-bootstrapped', read());
+				}
+				beforeSaveRevision = read().revision;
+				confirmed = sessionConfirmedCategories(
+					runtime.kernel.getSnapshot(),
+					input
+				);
+				beforeKeys = new Set(
+					session.outbox.all().map((act) => act.command.idempotencyKey)
+				);
+				// Core applies the local change before its first await, so the snapshot
+				// read right after the call is the one this action produced; reading it
+				// after the network wait could pick up another change.
+				const pending = runtime.kernel.commands.save(input);
+				produced = read();
+				saved = await pending;
+				for (const act of session.outbox.all()) {
+					const key = act.command.idempotencyKey;
+					if (!beforeKeys.has(key)) {
+						ownKeys.add(key);
+					}
+				}
+				saveFinished = true;
+			} finally {
+				releaseSave();
+			}
+			const after = read();
+			if (saved.issues !== undefined && saved.issues.length > 0) {
+				return refusedCommit('invalid-intent', after, intentDetail(intent));
+			}
+			if (!saved.ok) {
+				return failedSessionCommit({
+					after,
+					current,
+					intent,
+					savedError: saved.error,
+					session,
+				});
+			}
+			return await finishSessionCommit({
+				confirmed,
+				currentRevision: beforeSaveRevision,
+				dryRun,
+				ownKeys,
+				producedRevision: produced.revision,
+				read,
+				rejectedActs,
+				savedSubjectId: saved.subjectId,
+				session,
+			});
+		} finally {
+			actRejectionListeners.delete(onActRejected);
+		}
+	};
+
 	const commit = async function commit(
 		intent: CommitIntent
 	): Promise<CommitResult> {
@@ -629,6 +1210,10 @@ export const createWebConsentClient = function createWebConsentClient(
 		if (input === null) {
 			return refusedCommit('invalid-intent', current, intentDetail(intent));
 		}
+		const session = getKernelSession(runtime.kernel);
+		if (session !== null) {
+			return await commitSession(session, input, current, intent);
+		}
 		// Core applies the local change before its first await, so the snapshot
 		// read right after the call is the one this action produced; reading it
 		// after the network wait could pick up another change.
@@ -639,24 +1224,13 @@ export const createWebConsentClient = function createWebConsentClient(
 		if (saved.issues !== undefined && saved.issues.length > 0) {
 			return refusedCommit('invalid-intent', after, intentDetail(intent));
 		}
-		return {
-			confirmed: [...(saved.confirmed ?? [])],
-			// The transport's answer. A dry run sends nothing; a policy with the
-			// none model, or a save that confirms no category, records nothing to
-			// send even though core answers ok; and a save the network refused
-			// waits in the engine's queue and is retried.
-			delivered:
-				saved.ok &&
-				!dryRun &&
-				current.model !== 'none' &&
-				(saved.confirmed?.length ?? 0) > 0,
-			ok: true,
-			queued: !saved.ok,
-			// null when the save changed nothing, such as under the none model.
-			revision:
-				produced.revision === current.revision ? null : produced.revision,
-			subjectId: saved.subjectId ?? after.subject?.subjectId ?? null,
-		};
+		return finishLegacyCommit({
+			after,
+			current,
+			dryRun,
+			produced,
+			saved,
+		});
 	};
 
 	const setOverrides = async function setOverrides(
@@ -696,6 +1270,7 @@ export const createWebConsentClient = function createWebConsentClient(
 		stopKernel();
 		subscribers.clear();
 		trackingSubscribers.clear();
+		actRejectionListeners.clear();
 		runtime?.dispose();
 		// oxlint-disable-next-line no-use-before-define -- Runs on dispose, after `api` exists.
 		runClientDisposeHooks(api);
@@ -762,12 +1337,19 @@ export const createWebConsentClient = function createWebConsentClient(
 			Promise.reject(trackingUnsupported()),
 		requestTrackingAuthorization: (): Promise<TrackingAuthorization> =>
 			Promise.reject(trackingUnsupported()),
-		reset: (): Promise<void> => {
+		reset: async (): Promise<void> => {
 			start();
-			if (lifecycle.matches('started')) {
-				runtime?.clearRecords();
+			if (!lifecycle.matches('started')) {
+				return;
 			}
-			return Promise.resolve();
+			const session = runtime ? getKernelSession(runtime.kernel) : null;
+			if (session !== null) {
+				dryRunHandle?.clear();
+				await session.clear();
+				notify();
+				return;
+			}
+			runtime?.clearRecords();
 		},
 		setOverrides,
 		subscribe: <ResultType>(

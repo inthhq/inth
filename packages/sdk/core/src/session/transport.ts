@@ -96,6 +96,11 @@ export interface V2TransportOptions {
 	testContext?: string | null;
 	/** Extra headers (for example `Accept-Language` on the server). */
 	headers?: Record<string, string>;
+	/**
+	 * Explicit URL for init instead of `${backendURL}/v1/consent/init`.
+	 * `/state`, `/commands` and `/impressions` still go to `backendURL`.
+	 */
+	initUrl?: string;
 }
 
 /** The schema-3 route paths. */
@@ -165,7 +170,15 @@ export const createV2Transport = function createV2Transport(
 	options: V2TransportOptions
 ): V2Transport {
 	const base = trimTrailingSlash(options.backendURL);
-	const initBase = trimTrailingSlash(options.initBaseURL ?? options.backendURL);
+	const initEndpoint =
+		options.initUrl ??
+		`${trimTrailingSlash(options.initBaseURL ?? options.backendURL)}${V3_ROUTES.init}`;
+	const initUrlFor = (qs: string): string => {
+		if (!qs) {
+			return initEndpoint;
+		}
+		return `${initEndpoint}${initEndpoint.includes('?') ? '&' : '?'}${qs}`;
+	};
 	const doFetch: FetchLike =
 		options.fetch ?? ((input, init) => fetch(input, init) as never);
 	const testHeaders: Record<string, string> = options.testContext
@@ -205,19 +218,16 @@ export const createV2Transport = function createV2Transport(
 		init: (params) =>
 			withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
 				const qs = query(params);
-				const response = await doFetch(
-					`${initBase}${V3_ROUTES.init}${qs ? `?${qs}` : ''}`,
-					{
-						credentials: 'omit',
-						headers: {
-							...options.headers,
-							...options.initHeaders,
-							...testHeaders,
-						},
-						method: 'GET',
-						signal,
-					}
-				);
+				const response = await doFetch(initUrlFor(qs), {
+					credentials: 'omit',
+					headers: {
+						...options.headers,
+						...options.initHeaders,
+						...testHeaders,
+					},
+					method: 'GET',
+					signal,
+				});
 				if (!response.ok) {
 					throw await readRequestError(response);
 				}

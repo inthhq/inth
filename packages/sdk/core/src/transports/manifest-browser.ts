@@ -48,6 +48,7 @@ import {
 import type * as RemoteModule from './manifest-browser-remote.model';
 import type * as ResolveModule from './manifest-browser-resolve';
 import { resolveManifestFetch } from './manifest-browser.api';
+import { manifestFactories } from './manifest-modes.model';
 import { projectUrlOfManifest } from './manifest-url.model';
 import type {
 	ProviderTransportContext,
@@ -523,6 +524,7 @@ export const manifest = function manifest(
 			writable: true,
 		});
 	}
+	manifestFactories.add(factory);
 	return factory;
 };
 

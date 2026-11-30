@@ -1,3 +1,7 @@
+import { CONSENT_REQUEST_HEADER_NAMES } from '@inth/sdk-schema/types';
+import type { V3Manifest } from '@inth/sdk-schema/v3';
+
+import type { HostedMode } from '../modes';
 import type {
 	ClearOnRevocationHandle,
 	ClearOnRevocationOptions,
@@ -43,12 +47,22 @@ import { createPersistence } from '../modules/persistence';
 import { watchRevocationReload } from '../modules/revocation-reload';
 import { createScriptLoader } from '../modules/script-loader';
 import { createWindowDebug } from '../modules/window-debug';
+import { resolveManifestTerritory } from '../session/client-state';
+import { createManifestTransport } from '../session/manifest';
+import { policyPacks } from '../session/policy-packs';
+import type { PolicyPacksOptions } from '../session/policy-packs';
+import { createV2Transport } from '../session/transport';
+import type { FetchLike } from '../session/transport';
+import { readHostedMode } from '../transports/hosted-modes.model';
+import { manifestFactories } from '../transports/manifest-modes.model';
+import { projectUrlOfManifest } from '../transports/manifest-url.model';
 import { hosted } from '../transports/mode';
 import { assembleConsentRuntime } from './assemble';
 import type {
 	ConsentRuntime,
 	ConsentRuntimeModules,
 	ConsentRuntimeOptions,
+	RuntimeManifestMode,
 	WithProjectUrl,
 } from './consent-runtime.model';
 import { connectConsentSource } from './controls';
@@ -80,6 +94,7 @@ export type {
 	RuntimeGPPOptions,
 	RuntimeIABOptions,
 	RuntimeContract,
+	RuntimeManifestMode,
 	RuntimeNetworkBlockerOptions,
 	RuntimePersistenceOptions,
 	RuntimePrefetch,
@@ -153,27 +168,190 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
 	watchRevocationReload,
 };
 
-/**
- * Picks which runtime builder {@link createConsentRuntime} uses.
- *
- * - A `contract`, or a `projectUrl` with no `mode`: the policies session
- *   runtime. That is a site reaching its hosted backend, which answers in
- *   the policies shape only the session reads.
- * - Any `mode` the caller passes (`testing()`, `offline()`, `manifest()`,
- *   `hosted()`, a transport factory of its own): {@link assembleConsentRuntime},
- *   the runtime it had. A caller that names its transport, as the React
- *   Native web client does with `hosted()`, was written against that runtime.
- * - No `contract`, no `projectUrl` and no `mode`: {@link assembleConsentRuntime}
- *   too, which throws the missing-`projectUrl` error when enabled and keeps
- *   the lazily rejecting runtime when `enabled: false`.
- */
-const usesSessionRuntime = function usesSessionRuntime(
-	options: ConsentRuntimeOptions
-): boolean {
-	if (options.contract !== undefined) {
-		return true;
+interface PlainHostedMode extends HostedMode {
+	readonly projectUrl?: string;
+	readonly property?: string;
+	readonly fetch?: typeof globalThis.fetch;
+	readonly headers?: Record<string, string>;
+	readonly initUrl?: string;
+}
+
+const isPlainHostedMode = (
+	mode: ConsentRuntimeOptions['mode']
+): mode is PlainHostedMode =>
+	typeof mode === 'object' &&
+	mode !== null &&
+	'type' in mode &&
+	mode.type === 'hosted';
+
+const isManifestMode = (
+	mode: ConsentRuntimeOptions['mode']
+): mode is RuntimeManifestMode => {
+	if (mode === undefined || mode === null) {
+		return false;
 	}
-	return options.mode === undefined && options.projectUrl !== undefined;
+	if (typeof mode === 'function') {
+		return (
+			manifestFactories.has(mode) &&
+			mode.kind !== 'custom' &&
+			'type' in mode &&
+			mode.type === 'manifest'
+		);
+	}
+	return typeof mode === 'object' && 'type' in mode && mode.type === 'manifest';
+};
+
+const isV3ManifestSnapshot = (value: unknown): value is V3Manifest =>
+	typeof value === 'object' &&
+	value !== null &&
+	(value as { schema?: unknown }).schema === 3;
+
+const extractHostedModeOptions = function extractHostedModeOptions(
+	mode: ConsentRuntimeOptions['mode']
+): PlainHostedMode | undefined {
+	if (typeof mode === 'function') {
+		const factoryOptions = readHostedMode(mode);
+		return factoryOptions ? { ...factoryOptions, type: 'hosted' } : undefined;
+	}
+	return isPlainHostedMode(mode) ? mode : undefined;
+};
+
+const INIT_HEADER_ALLOWLIST = new Set<string>(CONSENT_REQUEST_HEADER_NAMES);
+
+const allowedInitHeaders = function allowedInitHeaders(
+	headers: Record<string, string> | undefined
+): Record<string, string> | undefined {
+	if (!headers) {
+		return undefined;
+	}
+	const allowed: Record<string, string> = {};
+	let hasAny = false;
+	for (const [name, value] of Object.entries(headers)) {
+		const normalized = name.toLowerCase();
+		if (INIT_HEADER_ALLOWLIST.has(normalized)) {
+			allowed[normalized] = value;
+			hasAny = true;
+		}
+	}
+	return hasAny ? allowed : undefined;
+};
+
+const hostedSessionOptions = function hostedSessionOptions(
+	options: ConsentRuntimeOptions,
+	hostedOptions: PlainHostedMode
+): ConsentRuntimeOptions | null {
+	const projectUrl =
+		options.projectUrl ??
+		(typeof hostedOptions.projectUrl === 'string'
+			? hostedOptions.projectUrl
+			: undefined);
+	if (
+		projectUrl === undefined &&
+		options.enabled !== false &&
+		!options.consentSource
+	) {
+		return null;
+	}
+	const sessionOptions: PolicyPacksOptions = {};
+	if (projectUrl !== undefined) {
+		const initHeaders = allowedInitHeaders(hostedOptions.headers);
+		sessionOptions.backendURL = projectUrl;
+		sessionOptions.transport = createV2Transport({
+			backendURL: projectUrl,
+			fetch: hostedOptions.fetch as FetchLike | undefined,
+			...(initHeaders !== undefined && { initHeaders }),
+			...(typeof hostedOptions.initUrl === 'string' &&
+				hostedOptions.initUrl.length > 0 && {
+					initUrl: hostedOptions.initUrl,
+				}),
+		});
+	}
+	if (typeof hostedOptions.property === 'string') {
+		sessionOptions.property = hostedOptions.property;
+	}
+	return {
+		...options,
+		contract: policyPacks(sessionOptions),
+		projectUrl,
+	};
+};
+
+const manifestSessionOptions = function manifestSessionOptions(
+	options: ConsentRuntimeOptions,
+	mode: RuntimeManifestMode
+): ConsentRuntimeOptions | null {
+	const projectUrl =
+		options.projectUrl ??
+		(typeof mode.projectUrl === 'string' ? mode.projectUrl : undefined) ??
+		(typeof mode.manifestUrl === 'string' && mode.manifestUrl
+			? projectUrlOfManifest(mode.manifestUrl)
+			: undefined);
+	if (projectUrl === undefined) {
+		return options.enabled === false || options.consentSource ? options : null;
+	}
+	const territory = resolveManifestTerritory(mode, options.overrides);
+	const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
+		backendURL: projectUrl,
+		fetch: mode.fetch as FetchLike | undefined,
+		headers: mode.headers,
+	};
+	if (typeof mode.manifestUrl === 'string' && mode.manifestUrl.length > 0) {
+		manifestOptions.manifestUrl = mode.manifestUrl;
+	}
+	if (territory !== undefined) {
+		manifestOptions.territory = territory;
+	}
+	if (mode.source !== 'runtime' && isV3ManifestSnapshot(mode.snapshot)) {
+		manifestOptions.snapshot = mode.snapshot;
+	}
+	const sessionOptions: PolicyPacksOptions = {
+		backendURL: projectUrl,
+		transport: createManifestTransport(manifestOptions),
+	};
+	if (typeof mode.property === 'string') {
+		sessionOptions.property = mode.property;
+	}
+	return {
+		...options,
+		contract: policyPacks(sessionOptions),
+		projectUrl,
+	};
+};
+
+/**
+ * Resolves `options` for the schema-3 policies session runtime, or returns
+ * `null` when {@link assembleConsentRuntime} owns the options instead.
+ *
+ * - An explicit `contract`: policies session runtime as-is.
+ * - Omitted `mode` with `projectUrl`: policies session runtime with default
+ *   hosted transport.
+ * - `mode: hosted()` / `hosted({ projectUrl, property, fetch, headers })`
+ *   (plain data from `@inth/sdk/modes` or factory from `@inth/sdk/transports`):
+ *   policies session runtime over `createV2Transport`.
+ * - `mode: manifest(...)` (plain data from `@inth/sdk` / `@inth/sdk/modes` or
+ *   `BrowserManifestModeFactory` from `@inth/sdk/transports/manifest-browser`):
+ *   policies session runtime over `createManifestTransport`.
+ * - `testing()`, `offline()`, custom `ProviderTransportFactory`, or missing
+ *   `projectUrl` when enabled: {@link assembleConsentRuntime}.
+ */
+const resolveSessionRuntimeOptions = function resolveSessionRuntimeOptions(
+	options: ConsentRuntimeOptions
+): ConsentRuntimeOptions | null {
+	if (options.contract !== undefined) {
+		return options;
+	}
+	const { mode } = options;
+	if (mode === undefined) {
+		return options.projectUrl === undefined ? null : options;
+	}
+	const hostedOptions = extractHostedModeOptions(mode);
+	if (hostedOptions !== undefined) {
+		return hostedSessionOptions(options, hostedOptions);
+	}
+	if (isManifestMode(mode)) {
+		return manifestSessionOptions(options, mode);
+	}
+	return null;
 };
 
 /**
@@ -185,9 +363,10 @@ const usesSessionRuntime = function usesSessionRuntime(
  * its props uses `createConsentProviderRuntime`, which adds `update()`, the
  * `enabled` toggle, a streamed `prefetch` and a choice of module loading.
  *
- * A site that passes a `projectUrl` and no `mode`, or a `contract`, runs on
- * the policies session runtime. A caller that passes a `mode` keeps the
- * runtime it had.
+ * A site that passes a `projectUrl`, `contract`, `mode: hosted(...)`, or
+ * `mode: manifest(...)` runs on the policies session runtime. Callers that
+ * pass `testing()`, `offline()`, or a custom transport factory keep the
+ * contract-1 runtime.
  *
  * Construction preserves the prepared server snapshot. Storage hydration and
  * browser privacy-signal activation happen on start.
@@ -212,7 +391,8 @@ const usesSessionRuntime = function usesSessionRuntime(
 export const createConsentRuntime = function createConsentRuntime(
 	options: WithProjectUrl<ConsentRuntimeOptions>
 ): ConsentRuntime {
-	return usesSessionRuntime(options)
-		? createSessionRuntimeWith(options, defaultRuntimeModules)
-		: assembleConsentRuntime(options, defaultRuntimeModules);
+	const sessionOptions = resolveSessionRuntimeOptions(options);
+	return sessionOptions === null
+		? assembleConsentRuntime(options, defaultRuntimeModules)
+		: createSessionRuntimeWith(sessionOptions, defaultRuntimeModules);
 };

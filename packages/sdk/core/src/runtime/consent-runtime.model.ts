@@ -8,10 +8,12 @@
  * with their own UI-only fields rather than restating the shared ones.
  */
 import type {
+	ConsentManifest,
 	ScriptRegistryWire,
 	UserConsent,
 	Vendor,
 } from '@inth/sdk-schema/types';
+import type { V3Manifest } from '@inth/sdk-schema/v3';
 import type { I18nConfig } from '@inth/sdk-translations';
 
 import type {
@@ -36,7 +38,7 @@ import type {
 import type { ConsentJourneyOption, JourneyState } from '../libs/journey.store';
 import type { ConsentPresentation } from '../libs/policy-actions';
 import type { ScriptSource } from '../libs/script-loader/script.model';
-import type { HostedMode } from '../modes';
+import type { HostedMode, ManifestModeInputs } from '../modes';
 import type {
 	ClearOnRevocationConfig,
 	ClearOnRevocationHandle,
@@ -492,6 +494,26 @@ export interface RuntimeContract {
 	readonly hasOfflinePolicy?: boolean;
 }
 
+/**
+ * Plain-data manifest mode accepted by {@link ConsentRuntimeOptions.mode}.
+ * Matches `manifest()` from `@inth/sdk` and `@inth/sdk/modes`, as well as
+ * `BrowserManifestModeFactory` from `@inth/sdk/transports/manifest-browser`.
+ */
+export interface RuntimeManifestMode {
+	readonly type: 'manifest';
+	readonly projectUrl?: string;
+	readonly manifestUrl?: string;
+	readonly geoUrl?: string;
+	readonly inputs?: ManifestModeInputs;
+	readonly territory?: string | null;
+	readonly fetch?: typeof globalThis.fetch;
+	readonly headers?: Record<string, string>;
+	readonly property?: string;
+	readonly source?: 'build' | 'runtime';
+	readonly snapshot?: ConsentManifest | V3Manifest;
+	readonly resolve?: 'server' | 'browser';
+}
+
 export interface ConsentRuntimeOptions {
 	/** External authority. Disables Inth persistence, initialization, IAB and choice UI. */
 	consentSource?: ExternalConsentSource;
@@ -523,7 +545,11 @@ export interface ConsentRuntimeOptions {
 	 * To keep consent out of the way in an app's own tests instead, set
 	 * `enabled: false`.
 	 */
-	mode?: ProviderTransportFactory | HostedMode | ConsentTesting;
+	mode?:
+		| ProviderTransportFactory
+		| HostedMode
+		| RuntimeManifestMode
+		| ConsentTesting;
 	/**
 	 * `policyPacks()` from `@inth/sdk-core/session`: negotiate the policies
 	 * contract with `/init` (impl/sdk.md §3.2). Session options such as
@@ -751,7 +777,12 @@ export interface ConsentProviderRuntimeOptions extends Omit<
 export type WithProjectUrl<T, TTesting = ConsentTesting> = T &
 	(
 		| { projectUrl: string }
-		| { mode: TTesting | ProviderTransportFactory }
+		| {
+				mode:
+					| TTesting
+					| ProviderTransportFactory
+					| { readonly projectUrl: string };
+		  }
 		| { enabled: false }
 		| { contract: RuntimeContract & { readonly hasOwnBackend: true } }
 	);
