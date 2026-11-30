@@ -1072,7 +1072,7 @@ public final class ConsentSession: @unchecked Sendable {
     ) async -> SessionPressResult {
         enum DismissPrep {
             case fail(SessionPressFailure)
-            case ready(env: Policy.Envelope, drafts: [SubmittedDraft], ctx: BuildContext)
+            case ready(env: Policy.Envelope, drafts: [SubmittedDraft], ctx: BuildContext, epoch: SessionEpoch)
         }
         let prep: DismissPrep = lock.withLock {
             guard let policy = view?.policy, let current = envelopeForLocked(scope: scope) else {
@@ -1104,13 +1104,13 @@ public final class ConsentSession: @unchecked Sendable {
                 stepOnePending: nil,
                 views: []
             )
-            return .ready(env: env, drafts: drafts, ctx: ctx)
+            return .ready(env: env, drafts: drafts, ctx: ctx, epoch: epochLocked())
         }
         switch prep {
         case let .fail(reason): return .failed(reason)
-        case let .ready(env, drafts, ctx):
+        case let .ready(env, drafts, ctx, epoch):
             let res = await submit(drafts: drafts, ctx: ctx)
-            return applyDismissal(env: env, how: how, result: res)
+            return applyDismissal(env: env, how: how, result: res, epoch: epoch)
         }
     }
 
@@ -1272,10 +1272,10 @@ public final class ConsentSession: @unchecked Sendable {
             )
 
         case .close:
-            let mirrorSnapshot = lock.withLock { mirror }
+            let (mirrorSnapshot, epoch) = lock.withLock { (mirror, epochLocked()) }
             let drafts = SessionCommands.dismissActs(policy, state: mirrorSnapshot, env: env, how: .close)
             let res = await submit(drafts: attachAdapters(drafts), ctx: base)
-            return applyDismissal(env: env, how: .close, result: res)
+            return applyDismissal(env: env, how: .close, result: res, epoch: epoch)
 
         case .acknowledge:
             guard case let .acknowledge(notice) = control.payload else {
@@ -1400,7 +1400,7 @@ public final class ConsentSession: @unchecked Sendable {
         enum LiftPrep {
             case alreadyPending(SessionConfirmationRequired)
             case singleStep([SessionActDraft])
-            case twoStep(requestId: String, nowMs: Int64, observed: Policy.Observed, viewed: PressedView)
+            case twoStep(requestId: String, nowMs: Int64, observed: Policy.Observed, viewed: PressedView, epoch: SessionEpoch)
         }
 
         let prep: LiftPrep = lock.withLock {
@@ -1416,7 +1416,7 @@ public final class ConsentSession: @unchecked Sendable {
             let reqId = options.uuid()
             let nowMs = clock.nowMs()
             let obs = scopedBase.observed ?? envelopeObserved[env.hash] ?? currentObservedLocked()
-            return .twoStep(requestId: reqId, nowMs: nowMs, observed: obs, viewed: viewAtPressLocked())
+            return .twoStep(requestId: reqId, nowMs: nowMs, observed: obs, viewed: viewAtPressLocked(), epoch: epochLocked())
         }
 
         switch prep {
@@ -1426,7 +1426,7 @@ public final class ConsentSession: @unchecked Sendable {
         case let .singleStep(drafts):
             return await submit(drafts: drafts.map { SubmittedDraft(draft: $0, view: nil) }, ctx: scopedBase)
 
-        case let .twoStep(requestId, nowMs, observed, viewed):
+        case let .twoStep(requestId, nowMs, observed, viewed, epoch):
             let stillSame = lock.withLock { stillViewedLocked(viewed) }
             guard stillSame else { return .failed(.staleView) }
 
@@ -1437,7 +1437,9 @@ public final class ConsentSession: @unchecked Sendable {
             let result = await submit(drafts: drafts, ctx: ctx)
             guard case let .ok(acts, _) = result else { return result }
 
-            let confirmation: SessionConfirmationRequired = lock.withLock {
+            let confirmation: SessionConfirmationRequired? = lock.withLock {
+                // A clear() while step one was submitted forgot it: no lift waits for step two.
+                guard epochLocked() == epoch else { return nil }
                 let queuedStepOne = outbox.all().first {
                     $0.command.requestId == requestId && $0.command.action == .lift && $0.command.step == .one
                 }
@@ -1453,19 +1455,23 @@ public final class ConsentSession: @unchecked Sendable {
                 lifts[Self.liftKey(right: right, scope: targetScope)] = memory
                 return Self.confirmation(for: control, memory: memory)
             }
+            guard let confirmation else { return .failed(.staleView) }
             recompute()
             return .ok(acts: acts, confirmationRequired: confirmation)
         }
     }
 
-    private func applyDismissal(
+    /// Records the dismissal of a press made in `epoch`. One that a `clear()`
+    /// overtook while it was submitted does not land: the clear forgot it.
+    func applyDismissal(
         env: Policy.Envelope,
         how: SessionDismissal.How,
-        result: SessionPressResult
+        result: SessionPressResult,
+        epoch: SessionEpoch
     ) -> SessionPressResult {
         guard result.isOK else { return result }
         let shouldNotify = lock.withLock { () -> Bool in
-            guard let hash = view?.policy.hash, !disposed else { return false }
+            guard let hash = view?.policy.hash, !disposed, epochLocked() == epoch else { return false }
             dismissed = SessionDismissal(policy: hash, firstLayer: env.firstLayer, how: how)
             return true
         }
