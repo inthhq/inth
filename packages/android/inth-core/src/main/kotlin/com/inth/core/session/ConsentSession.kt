@@ -2,6 +2,9 @@ package com.inth.core.session
 
 import com.inth.core.SubjectIdGenerator
 import com.inth.core.Subscription
+import com.inth.core.fsm.Scheduler
+import com.inth.core.fsm.StateMachine
+import com.inth.core.fsm.StateScope
 import com.inth.core.policies.Act
 import com.inth.core.policies.ActAdapterRecord
 import com.inth.core.policies.ActSource
@@ -58,6 +61,8 @@ import com.inth.core.transport.InthProtocol
 import kotlinx.serialization.json.JsonObject
 import java.text.Normalizer
 import java.util.IdentityHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Lifecycle status of a [ConsentSession]. */
@@ -284,6 +289,12 @@ public data class ConsentSessionConfig(
 	val random: () -> Double = { Math.random() },
 	/** Signed test context header (`x-inth-test-context`); when non-empty, skips experiment persistence. */
 	val testContext: String? = null,
+	/**
+	 * Where the session's timers run: the backoff between `/state` attempts and the
+	 * retries of a first `/state` read that failed. `null` turns timers off, as
+	 * TypeScript's `setTimer: null`: attempts follow at once and nothing retries later.
+	 */
+	val scheduler: Scheduler? = Scheduler.default,
 )
 
 private data class LiftMemory(
@@ -346,6 +357,15 @@ private const val MAX_STALE_VIEW_RETRIES = 2
 private const val MAX_BODY_RETRIES = 1
 private const val PREVIEW_UUID = "00000000-0000-0000-0000-000000000000"
 
+/** How long a `start()` made while start-up runs waits for it. Start-up's requests have their own timeouts. */
+private const val START_JOIN_TIMEOUT_MS = 30_000L
+
+/** At most this many `/init` rounds chase inputs the site changed while each was in flight. */
+private const val MAX_INIT_ROUNDS = 8
+
+/** The scheduler of a session whose timers are off: nothing it schedules runs. */
+private val NO_TIMERS = com.inth.core.fsm.Scheduler { _, _ -> {} }
+
 /**
  * Inth's policy-driven consent session for Kotlin / Android.
  *
@@ -380,12 +400,29 @@ public class ConsentSession(
 
 	private val listeners = CopyOnWriteArrayList<(SessionView) -> Unit>()
 
-	@Volatile
-	private var disposed: Boolean = false
+	/**
+	 * The session's lifecycle, TypeScript's `sessionMachine` ([SessionPhase]). Its
+	 * events are sent only under [stateLock]; its handlers take no other lock.
+	 */
+	private val phaseMachine: StateMachine<SessionPhase, PhaseEvent> = StateMachine(
+		initial = SessionPhase(),
+		transition = ::sessionTransition,
+		scheduler = config.scheduler ?: NO_TIMERS,
+		onEnter = { phase, scope -> onPhaseEnter(phase, scope) },
+	)
+	private val phase: SessionPhase get() = phaseMachine.state
+	private val statusValue: SessionStatus get() = phase.status
+	private val policiesUnconfigured: Boolean get() = phase.unconfigured
+	private val disposed: Boolean get() = phase.disposed
 
-	private var statusValue: SessionStatus = SessionStatus.PENDING
-	/** Start-up ended before ready (TypeScript's `startFailed`): the next refresh runs start-up again. */
-	private var startFailed: Boolean = false
+	/** The running start-up's scope (the `starting` state's): inactive once that state ends. */
+	private var startScope: StateScope? = null
+	/** Counts down when the running start-up returns; a `start()` meanwhile waits on it. */
+	private var startUpDone: CountDownLatch? = null
+	private var startUpThread: Thread? = null
+
+	/** Numbers each `/init`: only the latest request's answer is applied. */
+	private var initSeq: Int = 0
 	private var viewValue: PolicyView? = null
 	private var initAgeKey: String? = null
 	private var initLanguage: String? = null
@@ -399,7 +436,6 @@ public class ConsentSession(
 	private var identityToken: String? = null
 	private var account: String? = null
 	private var knownPersonUnavailable: Boolean = false
-	private var policiesUnconfigured: Boolean = false
 
 	private var deviceState: V3State? = null
 	private var personState: V3State? = null
@@ -637,13 +673,67 @@ public class ConsentSession(
 		}
 	}
 
-	/** Starts the session: fetches `/v1/consent/init`, restores `/v1/consent/state` if needed, imports legacy once, and flushes queued acts. */
+	/**
+	 * Starts the session: fetches `/v1/consent/init`, restores `/v1/consent/state` if needed,
+	 * imports legacy once, and flushes queued acts.
+	 *
+	 * A call while start-up runs waits for it instead of running it twice. A call after
+	 * start-up ended runs it again; one during a refresh or after [dispose] does nothing.
+	 */
 	public fun start() {
+		var join: CountDownLatch? = null
+		var scope: StateScope? = null
+		var done: CountDownLatch? = null
+		synchronized(stateLock) {
+			when (phase.state) {
+				PhaseState.IDLE, PhaseState.START_FAILED, PhaseState.READY, PhaseState.FAILED -> {
+					phaseMachine.send(PhaseEvent.START)
+					scope = startScope
+					done = startUpDone
+					startUpThread = Thread.currentThread()
+				}
+				PhaseState.STARTING -> {
+					// Start-up's own thread (a listener, say) does not wait for itself.
+					if (startUpThread === Thread.currentThread()) return
+					join = startUpDone
+				}
+				PhaseState.REFRESHING, PhaseState.DISPOSED -> return
+			}
+		}
+		join?.let {
+			if (!it.await(START_JOIN_TIMEOUT_MS, TimeUnit.MILLISECONDS)) diagnostic("start-wait-timeout", null)
+			return
+		}
+		try {
+			startUp(scope ?: return)
+		} finally {
+			synchronized(stateLock) {
+				if (startUpThread === Thread.currentThread()) startUpThread = null
+			}
+			done?.countDown()
+		}
+	}
+
+	/** The machine entered [phase]: each state owns the work it starts in [scope]. */
+	private fun onPhaseEnter(phase: SessionPhase, scope: StateScope) {
+		when (phase.state) {
+			PhaseState.STARTING -> {
+				startScope = scope
+				startUpDone = CountDownLatch(1)
+			}
+			else -> Unit
+		}
+	}
+
+	/**
+	 * Start-up, owned by the `starting` state: once that state ends (a 404, or
+	 * [dispose]), what is still in flight stops here and applies nothing more.
+	 */
+	private fun startUp(scope: StateScope) {
 		var needState: Boolean
 		var currentSubjectId: String
 		synchronized(stateLock) {
-			policiesUnconfigured = false
-			startFailed = false
+			if (!scope.active) return
 			val withoutMirror = recordValue.server == null
 			val knownWithoutMirror = withoutMirror && (
 				config.subjectId != null ||
@@ -663,82 +753,97 @@ public class ConsentSession(
 		if (needState) {
 			fetchState(Scope.DEVICE, currentSubjectId, null)
 		}
+		// A 404 on /state ended start-up.
+		if (!scope.active) return
 
-		// 2. Fetch /init
-		var notifyView: SessionView? = null
+		// 2. Fetch /init, then again for an age or language the site set meanwhile.
+		var initFailed = false
 		try {
-			runInit()
+			if (runInit()) initForCurrentInputs(scope)
 		} catch (error: Exception) {
-			synchronized(stateLock) {
-				startFailed = true
+			initFailed = true
+			var ended = false
+			val notifyView = synchronized(stateLock) {
+				if (!scope.active) return
 				if (isPoliciesUnconfiguredError(error)) {
 					markPoliciesUnconfiguredLocked("init", error as ConsentRequestError)
 				} else {
 					diagnostic("init-failed", error)
-					// Preserve a hydrated cached policy when relaunching offline.
-					statusValue = if (viewValue == null) SessionStatus.FAILED else SessionStatus.READY
+					// Native: a cached /init hydrated at launch carries start-up on offline. Without
+					// one, start-up failed; a refresh runs it again.
+					if (viewValue == null) phaseMachine.send(PhaseEvent.START_FAILED)
 				}
-				notifyView = recomputeLocked(persist = true)
+				ended = !scope.active
+				recomputeLocked(persist = true)
 			}
 			notifyListeners(notifyView)
-			return
+			if (ended) return
 		}
 
 		// 3. One-time legacy import & recompute
-		synchronized(stateLock) {
+		var notifyView = synchronized(stateLock) {
+			if (!scope.active) return
 			applyPendingLegacyImportLocked()
-			notifyView = recomputeLocked(persist = true)
+			recomputeLocked(persist = true)
 		}
 		notifyListeners(notifyView)
 
-		var unconfigured: Boolean
-		synchronized(stateLock) {
-			unconfigured = policiesUnconfigured
-			if (unconfigured) {
-				startFailed = true
-				statusValue = SessionStatus.FAILED
-				notifyView = recomputeLocked(persist = true)
-			} else {
-				queueSignalsLocked()
-				startFailed = false
-				statusValue = SessionStatus.READY
-				notifyView = recomputeLocked(persist = true)
-			}
+		// 4. Signals, then ready: the first ready view shows the server's answer and the observed signals together.
+		notifyView = synchronized(stateLock) {
+			if (!scope.active) return
+			queueSignalsLocked()
+			phaseMachine.send(PhaseEvent.STARTED)
+			recomputeLocked(persist = true)
 		}
 		notifyListeners(notifyView)
 		dispatchPendingImpressions()
-		if (unconfigured) return
 
-		// 4. Auto-flush any queued acts (including startup signal observations)
-		if (transport != null && config.autoFlush && openActs().isNotEmpty()) {
-			runFlush(async = false)
+		// An age or language set after start-up's last /init: no refresh ran for it.
+		if (!initFailed && synchronized(stateLock) { !disposed && !viewCurrentLocked() }) {
+			refresh()
+		}
+
+		// 5. Auto-flush any queued acts (including startup signal observations). Start-up's own send stops after dispose().
+		if (transport != null && config.autoFlush && !disposed && openActs().isNotEmpty()) {
+			runFlushQuietly()
 		}
 	}
 
 	/**
 	 * Refreshes `/v1/consent/init` for the current age and language. After a
 	 * start-up that failed, runs start-up again: `/init` alone would skip the
-	 * `/state` read, the legacy import, signals and the first flush.
+	 * `/state` read, the legacy import, signals and the first flush. Before
+	 * [start], while start-up runs, and after [dispose], does nothing.
 	 */
 	public fun refresh() {
-		if (synchronized(stateLock) { startFailed }) {
+		var rerun = false
+		val v1 = synchronized(stateLock) {
+			when (phase.state) {
+				PhaseState.START_FAILED -> {
+					rerun = true
+					null
+				}
+				PhaseState.READY, PhaseState.REFRESHING, PhaseState.FAILED -> {
+					phaseMachine.send(PhaseEvent.REFRESH)
+					recomputeLocked(persist = false)
+				}
+				PhaseState.IDLE, PhaseState.STARTING, PhaseState.DISPOSED -> return
+			}
+		}
+		if (rerun) {
 			start()
 			return
 		}
-		val v1 = synchronized(stateLock) {
-			if (viewValue == null && statusValue != SessionStatus.FAILED) return
-			statusValue = SessionStatus.REFRESHING
-			recomputeLocked(persist = false)
-		}
 		notifyListeners(v1)
 		val v2 = try {
-			runInit()
+			// A later refresh owns the status; after dispose() nothing does.
+			if (!runInit()) return
 			synchronized(stateLock) {
-				policiesUnconfigured = false
 				if (awaiting.isEmpty()) {
+					// A binding the new policy requires applies before the view is published.
 					queueSignalsLocked()
 				}
-				statusValue = SessionStatus.READY
+				phaseMachine.send(PhaseEvent.REFRESHED)
 				recomputeLocked(persist = true)
 			}
 		} catch (error: Exception) {
@@ -747,7 +852,7 @@ public class ConsentSession(
 					markPoliciesUnconfiguredLocked("init", error as ConsentRequestError)
 				} else {
 					diagnostic("init-failed", error)
-					statusValue = if (viewValue == null) SessionStatus.FAILED else SessionStatus.READY
+					phaseMachine.send(PhaseEvent.REFRESH_FAILED)
 				}
 				recomputeLocked(persist = true)
 			}
@@ -885,14 +990,14 @@ public class ConsentSession(
 		if (nextAge is AgeInput.Range && !isValidAgeRange(nextAge)) {
 			throw IllegalArgumentException("Age must be whole years with a bound")
 		}
-		val shouldRefresh: Boolean
-		synchronized(stateLock) {
+		var shouldRefresh = false
+		val view = synchronized(stateLock) {
 			age = nextAge
-			shouldRefresh = statusValue != SessionStatus.PENDING
-			if (!shouldRefresh) {
-				recomputeLocked(persist = false)
-			}
+			shouldRefresh = !phase.pending
+			// Pending: start() asks for this age's view; gates published meanwhile close at once.
+			if (shouldRefresh) null else recomputeLocked(persist = false)
 		}
+		notifyListeners(view)
 		if (shouldRefresh) refresh()
 	}
 
@@ -900,7 +1005,8 @@ public class ConsentSession(
 		val shouldRefresh: Boolean
 		synchronized(stateLock) {
 			language = tag
-			shouldRefresh = statusValue != SessionStatus.PENDING
+			// Pending: start() asks for this language's view.
+			shouldRefresh = !phase.pending
 		}
 		if (shouldRefresh) refresh()
 	}
@@ -1070,8 +1176,14 @@ public class ConsentSession(
 		return Subscription { listeners.remove(listener) }
 	}
 
+	/**
+	 * Ends the session: no timer runs, and nothing in flight or new is applied, stored
+	 * or published. Acts the person made are still sent by a later [flush].
+	 */
 	public fun dispose() {
-		disposed = true
+		synchronized(stateLock) {
+			phaseMachine.send(PhaseEvent.DISPOSE)
+		}
 		listeners.clear()
 	}
 
@@ -1919,7 +2031,8 @@ public class ConsentSession(
 				val sentIdentity: String?
 				val sentResets: Int
 				synchronized(stateLock) {
-					if (policiesUnconfigured || disposed) return
+					// Not stopped by dispose(): a press made before it is still delivered.
+					if (policiesUnconfigured) return
 					if (first) {
 						outbox.reclaimSent()
 						val present = outbox.all().map { it.command.idempotencyKey }.toHashSet()
@@ -2568,11 +2681,20 @@ public class ConsentSession(
 	// -----------------------------------------------------------------------
 	// Init & state requests
 
-	private fun runInit() {
+	/**
+	 * One `/init`. Only the latest request's answer is applied, so a slower answer for
+	 * an earlier age or language never replaces the view. Returns false when a later
+	 * request superseded this one, or the session was disposed meanwhile; a failure of
+	 * the latest request throws.
+	 */
+	private fun runInit(): Boolean {
 		val query: V3InitQuery
 		val requestedAgeKey: String
 		val requestedLang: String?
+		val seq: Int
 		synchronized(stateLock) {
+			initSeq += 1
+			seq = initSeq
 			val ageBounds = viewValue?.ageBounds ?: recordValue.context?.ageBounds
 			query = V3InitQuery(
 				b = config.registration,
@@ -2583,12 +2705,19 @@ public class ConsentSession(
 			requestedLang = language
 		}
 		val init: V3InitOutput = if (transport != null) {
-			transport.init(query)
+			try {
+				transport.init(query)
+			} catch (error: Exception) {
+				if (synchronized(stateLock) { seq != initSeq || disposed }) return false
+				throw error
+			}
 		} else {
 			val offline = config.offlinePolicy ?: throw IllegalStateException("An offline session needs offlinePolicy")
 			offline(query)
 		}
 		synchronized(stateLock) {
+			// A later request owns the view; after dispose() nothing does.
+			if (disposed || (transport != null && seq != initSeq)) return false
 			val anchor = transport != null || viewValue == null
 			if (anchor) {
 				clock.anchor(init.serverTime)
@@ -2605,6 +2734,20 @@ public class ConsentSession(
 			}
 			// Persist cached init for synchronous cold-start gate evaluation before first frame
 			writeStore(SessionStoreKeys.CACHED_INIT, canonicalize(init.toJsonElement()))
+		}
+		return true
+	}
+
+	/** Hosted: the view answers the site's current age and language. */
+	private fun viewCurrentLocked(): Boolean =
+		transport == null || (viewValue != null && !ageHeldLocked() && initLanguage == language)
+
+	/** `/init` until the view answers the inputs the site set while each was in flight. */
+	private fun initForCurrentInputs(scope: StateScope) {
+		var rounds = 0
+		while (rounds < MAX_INIT_ROUNDS && synchronized(stateLock) { scope.active && !disposed && !viewCurrentLocked() }) {
+			rounds += 1
+			runInit()
 		}
 	}
 
@@ -2630,6 +2773,7 @@ public class ConsentSession(
 			try {
 				val state = t.state(body)
 				synchronized(stateLock) {
+					if (disposed) return
 					if (seq != stateSeq || resets != sentResets || body.subjectId != subjectIdValue) {
 						diagnostic("state-superseded", null)
 						return
@@ -2970,7 +3114,7 @@ public class ConsentSession(
 
 	private fun computeGatesLocked(policy: ResolvedPolicy) {
 		val input = gateInputLocked(policy, Scope.DEVICE)
-		val failed = statusValue == SessionStatus.FAILED
+		val failed = phase.failedHold
 		val held = ageHeldLocked()
 		val out = LinkedHashMap<String, SessionGateResult>(policy.operations.size * 2)
 		for (op in policy.operations) {
@@ -2998,7 +3142,7 @@ public class ConsentSession(
 
 	private fun currentFirstLayerLocked(): FirstLayer {
 		val p = viewValue?.policy
-		if (p == null || statusValue == SessionStatus.FAILED || ageHeldLocked()) return FirstLayer.NONE
+		if (p == null || phase.failedHold || ageHeldLocked()) return FirstLayer.NONE
 		return engineFirstLayer(gateInputLocked(p, Scope.DEVICE))
 	}
 
@@ -3027,6 +3171,7 @@ public class ConsentSession(
 
 	private fun queueSignalsLocked(): Set<String> {
 		val queued = LinkedHashSet<String>()
+		if (disposed) return queued
 		val p = viewValue?.policy ?: return queued
 		val gpc = readGpcSafe()
 		val apps = signalApplications(mirrorState, gpc, p)
@@ -3779,8 +3924,7 @@ public class ConsentSession(
 
 	private fun markPoliciesUnconfiguredLocked(route: String, error: ConsentRequestError) {
 		val first = !policiesUnconfigured
-		policiesUnconfigured = true
-		statusValue = SessionStatus.FAILED
+		phaseMachine.send(PhaseEvent.UNCONFIGURED)
 		if (first) {
 			diagnostic("policies-not-configured", mapOf("route" to route, "status" to error.status, "code" to error.code))
 		}
