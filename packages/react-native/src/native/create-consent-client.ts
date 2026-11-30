@@ -56,6 +56,7 @@ import {
 import { isTrackingPermitted } from '../tracking/tracking-permission.model';
 import { parseWebViewConsent } from '../webview/webview-payload.model';
 import type { WebViewConsentPayload } from '../webview/webview-payload.model';
+import { runClientDisposeHooks } from './client-disposal';
 import { getNativeInth, getNativeInthEvents } from './get-native-inth';
 import type {
 	NativeInthTurboModule,
@@ -655,6 +656,36 @@ const readEventRevision = function readEventRevision(
 };
 
 /**
+ * Where one client is in its life. `live` listens to native and tells its
+ * subscribers; `disposed` is terminal and owns nothing: no native listener,
+ * no subscriber, no watcher. Calls on a disposed client still reach the
+ * native core, which owns the state, but nothing they change is announced.
+ */
+export type ClientLifecycle =
+	| { readonly kind: 'live' }
+	| { readonly kind: 'disposed' };
+
+/** What moves {@link ClientLifecycle}. */
+export interface ClientLifecycleEvent {
+	readonly type: 'dispose';
+}
+
+/**
+ * The next lifecycle state. Disposing twice is a no-op.
+ *
+ * @param state - The current state.
+ * @param event - What happened.
+ * @returns The next state, or `state` to stay.
+ */
+const clientTransition = (
+	state: ClientLifecycle,
+	event: ClientLifecycleEvent
+): ClientLifecycle =>
+	state.kind === 'live' && event.type === 'dispose'
+		? { kind: 'disposed' }
+		: state;
+
+/**
  * Build a consent client over a native module.
  *
  * The module and the emitter are injected so the client is testable without a
@@ -686,6 +717,9 @@ export const createConsentClient = function createConsentClient(
 	let stale = true;
 	/** Native event subscriptions, held for the life of the client. */
 	let eventSubscriptions: NativeEventSubscription[] = [];
+	/** Where the client is in its life; see {@link ClientLifecycle}. */
+	const lifecycle: { state: ClientLifecycle } = { state: { kind: 'live' } };
+	const live = (): boolean => lifecycle.state.kind === 'live';
 
 	/**
 	 * Platform tracking arm, cached between the reads that can actually move it. See
@@ -694,6 +728,13 @@ export const createConsentClient = function createConsentClient(
 	 * one moment it is not.
 	 */
 	let tracking: TrackingAuthorization | null = null;
+	/**
+	 * The arm last handed to anyone. It outlives a dropped cache, so a read
+	 * that finds the arm moved still tells the subscribers that rendered it.
+	 */
+	let published: TrackingAuthorization | null = null;
+	/** Apple's request in flight, shared by every caller until it settles. */
+	let trackingRequest: Promise<TrackingRequestPayload> | null = null;
 	/** When the last tracking read said the SDK last saw an answer. */
 	let trackingAnsweredAt: number | null = null;
 	/** Consumers that watch the platform answer and no slice of the snapshot. */
@@ -785,6 +826,9 @@ export const createConsentClient = function createConsentClient(
 		eventName: NativeEventName,
 		payload: unknown
 	): void {
+		if (!live()) {
+			return;
+		}
 		const revision = readEventRevision(payload);
 
 		if (
@@ -839,7 +883,8 @@ export const createConsentClient = function createConsentClient(
 
 		stale = true;
 
-		if (subscribers.size > 0) {
+		// A client disposed while the call was in flight tells nobody.
+		if (live() && subscribers.size > 0) {
 			notify();
 		}
 
@@ -886,12 +931,16 @@ export const createConsentClient = function createConsentClient(
 		const raw = nativeModule.getTrackingAuthorization();
 		tracking = parseTrackingAuthorization(raw);
 		trackingAnsweredAt = parseTrackingAnsweredAt(raw);
+		published = tracking;
 
 		return tracking;
 	};
 
 	/** Tell the consumers that watch the platform answer and nothing else. */
 	const notifyTracking = function notifyTracking(): void {
+		if (!live()) {
+			return;
+		}
 		for (const onTrackingChange of [...trackingSubscribers]) {
 			onTrackingChange();
 		}
@@ -904,9 +953,9 @@ export const createConsentClient = function createConsentClient(
 	 * difference between "this build cannot prompt" and "Android has no such
 	 * question" lives.
 	 */
-	const requestTracking = async function requestTracking(
-		options: { readonly additionalInformation?: boolean } = {}
-	): Promise<TrackingRequestPayload> {
+	const askPlatform = async function askPlatform(options: {
+		readonly additionalInformation?: boolean;
+	}): Promise<TrackingRequestPayload> {
 		if (typeof nativeModule.requestTrackingAuthorization !== 'function') {
 			warnTrackingSurfaceMissing();
 
@@ -942,6 +991,7 @@ export const createConsentClient = function createConsentClient(
 		}
 
 		tracking = outcome.status;
+		published = outcome.status;
 
 		// Deliberately no `stale = true` and no snapshot notify. The platform
 		// answer is not consent: a prompt that changed nothing about any category
@@ -952,6 +1002,27 @@ export const createConsentClient = function createConsentClient(
 		return outcome;
 	};
 
+	/**
+	 * Ask the platform, joining a request already in flight. Apple shows one
+	 * sheet at a time, and two callers answering from two requests would let
+	 * the later answer overwrite whichever arm the earlier one cached.
+	 */
+	const requestTracking = function requestTracking(
+		options: { readonly additionalInformation?: boolean } = {}
+	): Promise<TrackingRequestPayload> {
+		if (trackingRequest === null) {
+			const request = (async () => {
+				try {
+					return await askPlatform(options);
+				} finally {
+					trackingRequest = null;
+				}
+			})();
+			trackingRequest = request;
+		}
+		return trackingRequest;
+	};
+
 	const requestTrackingAuthorization =
 		async function requestTrackingAuthorization(): Promise<TrackingAuthorization> {
 			return (await requestTracking()).status;
@@ -959,7 +1030,7 @@ export const createConsentClient = function createConsentClient(
 
 	const refreshTrackingAuthorization =
 		function refreshTrackingAuthorization(): TrackingAuthorization {
-			const before = tracking;
+			const before = published;
 
 			// Dropped rather than overwritten, so the read goes through the same path a
 			// first read takes, including the feature detection for a binary that has no
@@ -970,7 +1041,8 @@ export const createConsentClient = function createConsentClient(
 
 			// `before === null` means nobody had read the arm yet, so there is nothing for a
 			// subscriber to be out of date about and a notification would be a rerender for
-			// a value nothing was holding.
+			// a value nothing was holding. It is the arm last handed out, not the cache, so
+			// a cache a rejected request dropped still compares with what was rendered.
 			if (before !== null && before !== after) {
 				notifyTracking();
 			}
@@ -1021,14 +1093,22 @@ export const createConsentClient = function createConsentClient(
 			nativeModule.dismissNotice();
 			stale = true;
 
-			if (subscribers.size > 0) {
+			if (live() && subscribers.size > 0) {
 				notify();
 			}
 		},
 		dispose: (): void => {
+			const next = clientTransition(lifecycle.state, { type: 'dispose' });
+			if (next === lifecycle.state) {
+				return;
+			}
+			lifecycle.state = next;
+			// The disposed state owns nothing: every listener and watcher goes now.
 			stopWatching();
 			stopListening();
+			subscribers.clear();
 			trackingSubscribers.clear();
+			runClientDisposeHooks(api);
 		},
 		getSnapshot: currentSnapshot,
 		getTrackingAnsweredAt: (): number | null => {
@@ -1079,6 +1159,10 @@ export const createConsentClient = function createConsentClient(
 			onStoreChange: () => void,
 			equals: SnapshotEquality<ResultType> = Object.is
 		): (() => void) => {
+			if (!live()) {
+				// A disposed client hears nothing more, so nothing would ever call it.
+				return () => undefined;
+			}
 			const subscriber = {
 				equals: equals as SnapshotEquality<unknown>,
 				onStoreChange,
@@ -1096,6 +1180,9 @@ export const createConsentClient = function createConsentClient(
 			};
 		},
 		subscribeTracking: (onTrackingChange: () => void): (() => void) => {
+			if (!live()) {
+				return () => undefined;
+			}
 			trackingSubscribers.add(onTrackingChange);
 
 			return () => {

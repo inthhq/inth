@@ -43,9 +43,18 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      */
     internal val draft = ConsentDraft(core, viewModelScope, Dispatchers.IO, load = false)
     val snapshot get() = draft.snapshot
-    var presentationID by mutableStateOf<String?>(null); private set
-    var preferences by mutableStateOf(false); private set
-    val pending get() = (envelope?.busy == true) || draft.isSaving
+    /** Everything this presenter has open or remembers, moved only by [PresenterState.next]. */
+    internal var state by mutableStateOf(PresenterState()); private set
+    private fun send(event: PresenterEvent) { state = state.next(event) }
+    private val open: PresenterSession.Open? get() = state.session as? PresenterSession.Open
+    /** The open session, by id, or null when none is open. */
+    val presentationID: String? get() = open?.id
+    /** The open session shows settings. */
+    val preferences: Boolean get() = open?.layer.let { it == PresenterSession.Layer.SETTINGS_FROM_FIRST || it == PresenterSession.Layer.STANDING_SETTINGS }
+    /** The session that just ended closed from settings with a save. */
+    internal val endedInSettings: Boolean get() = state.endedInSettings
+    /** A write runs: the envelope waits on an answer, or the draft saves or changes an opt-out. */
+    val pending get() = (envelope?.busy == true) || draft.work != com.inth.consentui.headless.DraftWork.Idle
     /**
      * A contract-2 screen driven either by the native [ConsentCore.session] or by another
      * runtime's session (React Native via [show]). While set, the stock screens render its
@@ -68,22 +77,25 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     val disclosure get() = draft.disclosure
     /** The disclosure as rows, for the IAB pages. */
     internal val iabRows get() = disclosure?.let { IabDraftHandle(draft, it) }
-    var confirmDiscard by mutableStateOf(false)
+    /** "Discard changes?" is on screen. */
+    var confirmDiscard: Boolean
+        get() = state.overlay == PresenterOverlay.ConfirmDiscard
+        set(value) {
+            if (value) send(PresenterEvent.ShowOverlay(PresenterOverlay.ConfirmDiscard))
+            else if (state.overlay == PresenterOverlay.ConfirmDiscard) send(PresenterEvent.HideOverlay)
+        }
     val announcement get() = draft.announcement
     val announcementSequence get() = draft.announcementSequence
     var onOutcome: ((ConsentPresenterOutcome) -> Unit)? = null
-    private var fromFirst = false
     /**
      * The owed prompt the person saw and closed, by its key. The key carries the core's
      * `promptOwedSince`, so a prompt owed again never matches it: nothing has to clear it.
      */
-    private var suppressed: String? = null
+    private val suppressed: String? get() = state.suppressed
     /** The owed notice the host asked for while [autoPresent] is off, by its key; a later notice needs its own request. */
-    private var requestedNotice by mutableStateOf<String?>(null)
+    private val requestedNotice: String? get() = state.requestedNotice
     /** The open session shows the owed prompt (its first layer, or settings opened from it), not standing settings. */
-    private val sessionIsPrompt get() = presentationID != null && (!preferences || fromFirst)
-    /** The session [autoPresent] opened, by its id, as opposed to one the app asked for. */
-    private var automaticSession: String? = null
+    private val sessionIsPrompt get() = state.session.isPrompt
     private var lastAction: Action? = null
 
     enum class Action { ACCEPT, REJECT, SAVE, ACKNOWLEDGE }
@@ -109,6 +121,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
                 }
             },
             onOutcome = ::onNativeEnvelopeSettled,
+            onDecisionStarted = { if (externalEnvelope == null) send(PresenterEvent.DecisionStarted(promptKey)) },
             onCloseSettings = {
                 if (externalEnvelope == null && preferences) {
                     discard()
@@ -137,7 +150,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     /** "Last changed" with the date in the copy's language, not the device's. */
     internal fun lastChanged(epochMs: Long): String = draft.lastChanged(epochMs)
     /** Preferences were opened from the first layer, so closing them returns there. */
-    val returnsToFirstLayer get() = fromFirst
+    val returnsToFirstLayer get() = open?.layer == PresenterSession.Layer.SETTINGS_FROM_FIRST
     /** Summary of both permitted legal bases in the current draft. */
     fun partnerStatus(id: Int): String = iabRows?.vendor(id)?.statusLabel ?: iabCopy.appOff
     /** The same summary for a custom (non-IAB) partner. */
@@ -156,17 +169,15 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      */
     var optOutLinkVariant by mutableStateOf(OptOutLinkVariant.DO_NOT_SELL)
     /** The opt-out confirmation (its receipt) is on screen. */
-    var optOutConfirmation by mutableStateOf(false); private set
+    val optOutConfirmation: Boolean get() = state.overlay == PresenterOverlay.OptOutReceipt
     /** The "Opt back in?" step is on screen. Nothing changes until [confirmOptIn]. */
-    var optInConfirmation by mutableStateOf(false); private set
+    val optInConfirmation: Boolean get() = state.overlay is PresenterOverlay.ConfirmOptIn
     /** An opt-out or an opt-back-in is being recorded. */
     val changingOptOut get() = draft.isChangingOptOut
     /** The held opt-out as a receipt, or `null` when none is held. */
     val optOutReceipt: OptOutReceipt? get() = draft.optOutReceipt(optOutLinkVariant)
     /** Opt-out and Privacy Choices copy in the served language. */
     internal val optOutCopy get() = draft.optOutCopy
-    /** A save the "Opt back in?" step holds until the person confirms it. */
-    private var deferredCommit: Action? = null
 
     /** The Privacy Choices link with the [variant] title, or `null` when it shows nothing. */
     fun privacyChoicesLink(variant: OptOutLinkVariant = optOutLinkVariant): PrivacyChoicesLinkState? =
@@ -189,17 +200,17 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
             PrivacyChoicesLinkAction.OPEN_PREFERENCES -> presentPreferences()
             PrivacyChoicesLinkAction.OPT_OUT -> {
                 if (pending || changingOptOut || presentationID != null) return
-                if (snapshot.optOut != null) { optOutConfirmation = true; return }
-                draft.optOut { ok -> if (ok) optOutConfirmation = true }
+                if (snapshot.optOut != null) { send(PresenterEvent.ShowOverlay(PresenterOverlay.OptOutReceipt)); return }
+                draft.optOut { ok -> if (ok) send(PresenterEvent.ShowOverlay(PresenterOverlay.OptOutReceipt)) }
             }
         }
     }
 
     /** Close the opt-out confirmation. */
-    fun closeOptOutConfirmation() { optOutConfirmation = false }
+    fun closeOptOutConfirmation() { if (optOutConfirmation) send(PresenterEvent.HideOverlay) }
 
     /** Close the opt-out confirmation and open privacy settings, where the opt-out can be reviewed. */
-    fun preferencesFromOptOutConfirmation() { optOutConfirmation = false; presentPreferences() }
+    fun preferencesFromOptOutConfirmation() { closeOptOutConfirmation(); presentPreferences() }
 
     /**
      * Ask to opt back in to sale and sharing: shows the "Opt back in?" step. Nothing changes until
@@ -207,21 +218,18 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      */
     fun requestOptIn() {
         if (envelope != null || pending || changingOptOut || optOutReceipt?.canOptBackIn != true) return
-        deferredCommit = null
-        optInConfirmation = true
+        send(PresenterEvent.ShowOverlay(PresenterOverlay.ConfirmOptIn(deferred = null)))
     }
 
     /** The second step: opt back in, or record the save the step held. */
     fun confirmOptIn() {
-        if (!optInConfirmation) return
-        optInConfirmation = false
-        val held = deferredCommit
-        deferredCommit = null
-        if (held != null) commitNow(held) else draft.optIn()
+        val step = state.overlay as? PresenterOverlay.ConfirmOptIn ?: return
+        send(PresenterEvent.HideOverlay)
+        if (step.deferred != null) commitNow(step.deferred) else draft.optIn()
     }
 
     /** Stay opted out: close the "Opt back in?" step. A save it held is not recorded. */
-    fun cancelOptIn() { optInConfirmation = false; deferredCommit = null }
+    fun cancelOptIn() { if (optInConfirmation) send(PresenterEvent.HideOverlay) }
 
     /**
      * A save from the stock screens that would lift the held opt-out under an `opt-out` rule waits
@@ -257,8 +265,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
             return
         }
         if (autoPresent && snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.acknowledge && presentationID == null && !pending && suppressed != promptKey) {
-            presentationID = UUID.randomUUID().toString(); preferences = false; fromFirst = false; loadDraft()
-            automaticSession = presentationID
+            send(PresenterEvent.OpenPrompt(UUID.randomUUID().toString(), automatic = true)); loadDraft()
             if (::nativeEnvelope.isInitialized) nativeEnvelope.showFirstLayer()
         }
     }
@@ -268,17 +275,17 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      * outcome and leaves the owed prompt owed: a host that auto-presents opens it again.
      */
     internal fun withdrawAutomaticSession() {
-        if (!pending && presentationID != null && presentationID == automaticSession) presentationID = null
+        if (!pending) send(PresenterEvent.Withdrawn(onlyAutomatic = true))
     }
     /** End a session a host asked for but could not put on screen. Nothing was decided or dismissed, so it reports no outcome. */
     internal fun withdrawSession() {
-        if (!pending) { presentationID = null; requestedNotice = null }
+        if (!pending) send(PresenterEvent.Withdrawn(onlyAutomatic = false))
     }
     /** Open standing privacy settings without replacing an in-flight presentation. */
     fun presentPreferences() {
         externalEnvelope?.let { it.openSettings(); return }
         if (pending || presentationID != null) return
-        presentationID = UUID.randomUUID().toString(); preferences = true; fromFirst = false; loadDraft()
+        send(PresenterEvent.OpenSettings(UUID.randomUUID().toString())); loadDraft()
         if (::nativeEnvelope.isInitialized) nativeEnvelope.openSettings()
     }
     /** Open an owed prompt without replacing an existing draft. An owed notice shows as the notice card. */
@@ -287,9 +294,9 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
         if (pending || presentationID != null) return
         draft.sync()
         if (snapshot.policyPending) return
-        if (snapshot.promptRequirement.notice && !snapshot.promptRequirement.acknowledge) { requestedNotice = promptKey; return }
+        if (snapshot.promptRequirement.notice && !snapshot.promptRequirement.acknowledge) { send(PresenterEvent.NoticeRequested(promptKey)); return }
         if (!snapshot.promptRequirement.acknowledge) return
-        presentationID = UUID.randomUUID().toString(); preferences = false; fromFirst = false; loadDraft()
+        send(PresenterEvent.OpenPrompt(UUID.randomUUID().toString(), automatic = false)); loadDraft()
         if (::nativeEnvelope.isInitialized) nativeEnvelope.showFirstLayer()
     }
     /** An obsolete host close must never dismiss a newer presentation. */
@@ -297,7 +304,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     fun customize() {
         externalEnvelope?.let { it.openSettings(); return }
         if (!pending) {
-            preferences = true; fromFirst = true; loadDraft()
+            send(PresenterEvent.Customize); loadDraft()
             if (::nativeEnvelope.isInitialized) nativeEnvelope.openSettings()
         }
     }
@@ -313,8 +320,8 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     fun discard() {
         if (pending) return
         confirmDiscard = false
-        if (fromFirst) {
-            preferences = false; fromFirst = false; loadDraft()
+        if (returnsToFirstLayer) {
+            send(PresenterEvent.BackToFirstLayer); loadDraft()
             if (externalEnvelope == null && ::nativeEnvelope.isInitialized) nativeEnvelope.showFirstLayer()
         } else {
             if (externalEnvelope == null && ::nativeEnvelope.isInitialized) nativeEnvelope.showFirstLayer()
@@ -334,26 +341,15 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      * settings does not, so an owed prompt they covered is presented now.
      */
     private fun closeSession(outcome: ConsentPresenterOutcome) {
-        if (sessionIsPrompt) suppressed = promptKey
         // Closing a notice the host asked for ends that request; it stays owed for the next one.
-        if (presentationID == null) requestedNotice = null
-        presentationID = null
-        preferences = false
-        fromFirst = false
+        send(PresenterEvent.Closed(suppress = promptKey.takeIf { sessionIsPrompt }, endsNoticeRequest = presentationID == null))
         onOutcome?.invoke(outcome)
         presentIfOwed()
     }
 
     private fun onNativeEnvelopeSettled(outcome: ConsentPresenterOutcome) {
         if (externalEnvelope != null) return
-        val handled = promptKey
-        val shownPrompt = presentationID == null || sessionIsPrompt
-        if (shownPrompt) suppressed = handled
-        if (presentationID == null) requestedNotice = null
-        presentationID = null
-        preferences = false
-        fromFirst = false
-        automaticSession = null
+        send(PresenterEvent.DecisionSettled(current = promptKey, shownPrompt = presentationID == null || sessionIsPrompt))
         draft.sync()
         onOutcome?.invoke(outcome)
         presentIfOwed()
@@ -377,7 +373,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
         envelope = session
         if (externalEnvelope != null) {
             if (session == null) {
-                presentationID = null; preferences = false; fromFirst = false
+                send(PresenterEvent.ExternalShows(ConsentEnvelopeSession.Shows.NOTHING, ""))
                 presentIfOwed()
                 return
             }
@@ -389,9 +385,8 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
         // Native mode: ConsentPresenter owns presentationID/preferences/autoPresent, while
         // ConsentEnvelopeSession notifies us when the user opens customize inside the Compose screen.
         session?.onChange = {
-            if (externalEnvelope == null && envelope === session && session.shows == ConsentEnvelopeSession.Shows.SETTINGS && !preferences && presentationID != null) {
-                preferences = true
-                fromFirst = true
+            if (externalEnvelope == null && envelope === session && session.shows == ConsentEnvelopeSession.Shows.SETTINGS) {
+                send(PresenterEvent.Customize)
             }
         }
     }
@@ -402,18 +397,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      */
     private fun followExternalEnvelope() {
         val session = externalEnvelope ?: return
-        when (session.shows) {
-            ConsentEnvelopeSession.Shows.CHOICE -> {
-                if (presentationID == null) presentationID = UUID.randomUUID().toString()
-                preferences = false; fromFirst = false
-            }
-            ConsentEnvelopeSession.Shows.SETTINGS -> {
-                if (presentationID == null) { presentationID = UUID.randomUUID().toString(); fromFirst = false }
-                else if (!preferences) fromFirst = true
-                preferences = true
-            }
-            else -> { presentationID = null; preferences = false; fromFirst = false }
-        }
+        send(PresenterEvent.ExternalShows(session.shows, UUID.randomUUID().toString()))
     }
 
     fun retry() { lastAction?.let(::commitNow) }
@@ -425,7 +409,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     fun commit(action: Action) {
         if (pending || stale) return
         // A contract-2 session lifts an opt-out with its own two-step confirmation.
-        if (envelope == null && commitWouldLiftOptOut(action)) { deferredCommit = action; optInConfirmation = true; return }
+        if (envelope == null && commitWouldLiftOptOut(action)) { send(PresenterEvent.ShowOverlay(PresenterOverlay.ConfirmOptIn(deferred = action))); return }
         commitNow(action)
     }
 
@@ -447,8 +431,8 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
         draft.commit(intent) { ok ->
             if (presentationID != session) presentIfOwed()
             else if (ok) {
-                if (shownPrompt) suppressed = handled
-                presentationID = null
+                send(PresenterEvent.Closed(suppress = handled.takeIf { shownPrompt }, endsNoticeRequest = false,
+                    savedFromSettings = preferences))
                 onOutcome?.invoke(ConsentPresenterOutcome.SAVED)
                 // Snapshots that arrived while the commit ran were not acted on; the current one is.
                 presentIfOwed()

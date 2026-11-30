@@ -2,6 +2,9 @@ package com.inth.core.session
 
 import com.inth.core.SubjectIdGenerator
 import com.inth.core.Subscription
+import com.inth.core.fsm.Scheduler
+import com.inth.core.fsm.StateMachine
+import com.inth.core.fsm.StateScope
 import com.inth.core.policies.Act
 import com.inth.core.policies.ActAdapterRecord
 import com.inth.core.policies.ActSource
@@ -58,6 +61,8 @@ import com.inth.core.transport.InthProtocol
 import kotlinx.serialization.json.JsonObject
 import java.text.Normalizer
 import java.util.IdentityHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Lifecycle status of a [ConsentSession]. */
@@ -284,7 +289,20 @@ public data class ConsentSessionConfig(
 	val random: () -> Double = { Math.random() },
 	/** Signed test context header (`x-inth-test-context`); when non-empty, skips experiment persistence. */
 	val testContext: String? = null,
+	/**
+	 * Where the session's timers run: the backoff between `/state` attempts and the
+	 * retries of a first `/state` read that failed. `null` turns timers off, as
+	 * TypeScript's `setTimer: null`: attempts follow at once and nothing retries later.
+	 */
+	val scheduler: Scheduler? = Scheduler.default,
 )
+
+/**
+ * The subject a request was made for: the clear generation ([ConsentSession.clear]
+ * counts them) and the subject id, which a 409 `subject_conflict` also replaces. An
+ * answer, a dismissal or a retry made for an earlier one applies nothing.
+ */
+private data class SubjectEpoch(val resets: Int, val subjectId: String)
 
 private data class LiftMemory(
 	val requestId: String,
@@ -346,6 +364,30 @@ private const val MAX_STALE_VIEW_RETRIES = 2
 private const val MAX_BODY_RETRIES = 1
 private const val PREVIEW_UUID = "00000000-0000-0000-0000-000000000000"
 
+/** How long a `start()` made while start-up runs waits for it. Start-up's requests have their own timeouts. */
+private const val START_JOIN_TIMEOUT_MS = 30_000L
+
+/** How long a flush waits for the batch in flight to settle before it gives up for now. */
+private const val SENDER_WAIT_MS = 15_000L
+
+/** A send loop's follow-up that stops it. */
+private val STOP: () -> Boolean = { false }
+
+/** Tries of one `/state` read. */
+private const val STATE_ATTEMPTS = 3
+
+/**
+ * Tries of a first `/state` read that failed, each after the outbox's backoff
+ * (1 s doubling: about half a minute in all), before the device's own acts count without it.
+ */
+private const val FIRST_STATE_RETRIES = 5
+
+/** At most this many `/init` rounds chase inputs the site changed while each was in flight. */
+private const val MAX_INIT_ROUNDS = 8
+
+/** The scheduler of a session whose timers are off: nothing it schedules runs. */
+private val NO_TIMERS = com.inth.core.fsm.Scheduler { _, _ -> {} }
+
 /**
  * Inth's policy-driven consent session for Kotlin / Android.
  *
@@ -361,7 +403,13 @@ public class ConsentSession(
 	private val config: ConsentSessionConfig,
 ) {
 	private val stateLock = Any()
-	private val flushLock = Any()
+	private val storeWriter = StoreWriter(config.storage)
+	/** Keys a [clear] could not delete yet ([SessionStoreKeys.OUTBOX] for the whole queue); see [retryClearLocked]. */
+	private val unstoredClear = LinkedHashSet<String>()
+	/** One batch in flight at a time; see [SendClaim]. */
+	private val sender = SendClaim()
+	/** Views a sender produced while it held the claim, told to listeners once it gives the claim back. */
+	private val deferredViews: ThreadLocal<ArrayList<SessionView>> = ThreadLocal.withInitial { ArrayList() }
 
 	private val transport: PolicyTransport? = if (config.dryRun) null else config.transport
 	private val clock: SessionClock = config.clock
@@ -376,14 +424,41 @@ public class ConsentSession(
 
 	public val outbox: SessionOutbox = SessionOutbox(store).also { ob ->
 		ob.onDrop = { act, reason -> diagnostic(reason, act.command.idempotencyKey) }
+		ob.onRefusedMove = { act, to ->
+			diagnostic("act-move-refused", mapOf("from" to act.status.wire, "to" to to.wire, "idempotencyKey" to act.command.idempotencyKey))
+		}
 	}
 
 	private val listeners = CopyOnWriteArrayList<(SessionView) -> Unit>()
 
-	@Volatile
-	private var disposed: Boolean = false
+	/**
+	 * The session's lifecycle, TypeScript's `sessionMachine` ([SessionPhase]). Its
+	 * events are sent only under [stateLock]; its handlers take no other lock.
+	 */
+	private val phaseMachine: StateMachine<SessionPhase, PhaseEvent> = StateMachine(
+		initial = SessionPhase(),
+		transition = ::sessionTransition,
+		scheduler = config.scheduler ?: NO_TIMERS,
+		onEnter = { phase, scope -> onPhaseEnter(phase, scope) },
+	)
+	private val phase: SessionPhase get() = phaseMachine.state
+	private val statusValue: SessionStatus get() = phase.status
+	private val policiesUnconfigured: Boolean get() = phase.unconfigured
+	private val disposed: Boolean get() = phase.disposed
 
-	private var statusValue: SessionStatus = SessionStatus.PENDING
+	/** The running start-up's scope (the `starting` state's): inactive once that state ends. */
+	private var startScope: StateScope? = null
+	/** Counts down when the running start-up returns; a `start()` meanwhile waits on it. */
+	private var startUpDone: CountDownLatch? = null
+	private var startUpThread: Thread? = null
+
+	/** `/state` reads in flight; a first-read retry waits for none to be. */
+	private var statePending: Int = 0
+	/** The waits between `/state` attempts in progress; [dispose] ends them. */
+	private val pauses: MutableSet<CountDownLatch> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+	/** Numbers each `/init`: only the latest request's answer is applied. */
+	private var initSeq: Int = 0
 	private var viewValue: PolicyView? = null
 	private var initAgeKey: String? = null
 	private var initLanguage: String? = null
@@ -397,7 +472,6 @@ public class ConsentSession(
 	private var identityToken: String? = null
 	private var account: String? = null
 	private var knownPersonUnavailable: Boolean = false
-	private var policiesUnconfigured: Boolean = false
 
 	private var deviceState: V3State? = null
 	private var personState: V3State? = null
@@ -635,12 +709,73 @@ public class ConsentSession(
 		}
 	}
 
-	/** Starts the session: fetches `/v1/consent/init`, restores `/v1/consent/state` if needed, imports legacy once, and flushes queued acts. */
+	/**
+	 * Starts the session: fetches `/v1/consent/init`, restores `/v1/consent/state` if needed,
+	 * imports legacy once, and flushes queued acts.
+	 *
+	 * A call while start-up runs waits for it instead of running it twice. A call after
+	 * start-up ended runs it again; one during a refresh or after [dispose] does nothing.
+	 */
 	public fun start() {
+		var join: CountDownLatch? = null
+		var scope: StateScope? = null
+		var done: CountDownLatch? = null
+		synchronized(stateLock) {
+			when (phase.state) {
+				PhaseState.IDLE, PhaseState.START_FAILED, PhaseState.READY, PhaseState.FAILED -> {
+					phaseMachine.send(PhaseEvent.START)
+					scope = startScope
+					done = startUpDone
+					startUpThread = Thread.currentThread()
+				}
+				PhaseState.STARTING -> {
+					// Start-up's own thread (a listener, say) does not wait for itself.
+					if (startUpThread === Thread.currentThread()) return
+					join = startUpDone
+				}
+				PhaseState.REFRESHING, PhaseState.DISPOSED -> return
+			}
+		}
+		join?.let {
+			if (!it.await(START_JOIN_TIMEOUT_MS, TimeUnit.MILLISECONDS)) diagnostic("start-wait-timeout", null)
+			return
+		}
+		try {
+			startUp(scope ?: return)
+		} finally {
+			synchronized(stateLock) {
+				if (startUpThread === Thread.currentThread()) startUpThread = null
+			}
+			done?.countDown()
+		}
+	}
+
+	/** The machine entered [phase]: each state owns the work it starts in [scope]. */
+	private fun onPhaseEnter(phase: SessionPhase, scope: StateScope) {
+		when (phase.state) {
+			PhaseState.STARTING -> {
+				startScope = scope
+				startUpDone = CountDownLatch(1)
+			}
+			PhaseState.READY -> retryFirstStateLocked(scope, 1)
+			PhaseState.DISPOSED -> {
+				// Wakes the waits between /state attempts: nothing waits for a disposed session.
+				for (latch in pauses) latch.countDown()
+			}
+			else -> Unit
+		}
+	}
+
+	/**
+	 * Start-up, owned by the `starting` state: once that state ends (a 404, or
+	 * [dispose]), what is still in flight stops here and applies nothing more.
+	 */
+	private fun startUp(scope: StateScope) {
 		var needState: Boolean
 		var currentSubjectId: String
 		synchronized(stateLock) {
-			policiesUnconfigured = false
+			if (!scope.active) return
+			retryClearLocked()
 			val withoutMirror = recordValue.server == null
 			val knownWithoutMirror = withoutMirror && (
 				config.subjectId != null ||
@@ -660,71 +795,97 @@ public class ConsentSession(
 		if (needState) {
 			fetchState(Scope.DEVICE, currentSubjectId, null)
 		}
+		// A 404 on /state ended start-up.
+		if (!scope.active) return
 
-		// 2. Fetch /init
-		var notifyView: SessionView? = null
+		// 2. Fetch /init, then again for an age or language the site set meanwhile.
+		var initFailed = false
 		try {
-			runInit()
+			if (runInit()) initForCurrentInputs(scope)
 		} catch (error: Exception) {
-			synchronized(stateLock) {
+			initFailed = true
+			var ended = false
+			val notifyView = synchronized(stateLock) {
+				if (!scope.active) return
 				if (isPoliciesUnconfiguredError(error)) {
 					markPoliciesUnconfiguredLocked("init", error as ConsentRequestError)
 				} else {
 					diagnostic("init-failed", error)
-					// Preserve a hydrated cached policy when relaunching offline.
-					statusValue = if (viewValue == null) SessionStatus.FAILED else SessionStatus.READY
+					// Native: a cached /init hydrated at launch carries start-up on offline. Without
+					// one, start-up failed; a refresh runs it again.
+					if (viewValue == null) phaseMachine.send(PhaseEvent.START_FAILED)
 				}
-				notifyView = recomputeLocked(persist = true)
+				ended = !scope.active
+				recomputeLocked(persist = true)
 			}
 			notifyListeners(notifyView)
-			return
+			if (ended) return
 		}
 
 		// 3. One-time legacy import & recompute
-		synchronized(stateLock) {
+		var notifyView = synchronized(stateLock) {
+			if (!scope.active) return
 			applyPendingLegacyImportLocked()
-			notifyView = recomputeLocked(persist = true)
+			recomputeLocked(persist = true)
 		}
 		notifyListeners(notifyView)
 
-		var unconfigured: Boolean
-		synchronized(stateLock) {
-			unconfigured = policiesUnconfigured
-			if (unconfigured) {
-				statusValue = SessionStatus.FAILED
-				notifyView = recomputeLocked(persist = true)
-			} else {
-				queueSignalsLocked()
-				statusValue = SessionStatus.READY
-				notifyView = recomputeLocked(persist = true)
-			}
+		// 4. Signals, then ready: the first ready view shows the server's answer and the observed signals together.
+		notifyView = synchronized(stateLock) {
+			if (!scope.active) return
+			queueSignalsLocked()
+			phaseMachine.send(PhaseEvent.STARTED)
+			recomputeLocked(persist = true)
 		}
 		notifyListeners(notifyView)
 		dispatchPendingImpressions()
-		if (unconfigured) return
 
-		// 4. Auto-flush any queued acts (including startup signal observations)
-		if (transport != null && config.autoFlush && openActs().isNotEmpty()) {
-			runFlush(async = false)
+		// An age or language set after start-up's last /init: no refresh ran for it.
+		if (!initFailed && synchronized(stateLock) { !disposed && !viewCurrentLocked() }) {
+			refresh()
+		}
+
+		// 5. Auto-flush any queued acts (including startup signal observations). Start-up's own send stops after dispose().
+		if (transport != null && config.autoFlush && !disposed && openActs().isNotEmpty()) {
+			runFlushQuietly()
 		}
 	}
 
-	/** Refreshes `/v1/consent/init` for the current age and language. */
+	/**
+	 * Refreshes `/v1/consent/init` for the current age and language. After a
+	 * start-up that failed, runs start-up again: `/init` alone would skip the
+	 * `/state` read, the legacy import, signals and the first flush. Before
+	 * [start], while start-up runs, and after [dispose], does nothing.
+	 */
 	public fun refresh() {
+		var rerun = false
 		val v1 = synchronized(stateLock) {
-			if (viewValue == null && statusValue != SessionStatus.FAILED) return
-			statusValue = SessionStatus.REFRESHING
-			recomputeLocked(persist = false)
+			when (phase.state) {
+				PhaseState.START_FAILED -> {
+					rerun = true
+					null
+				}
+				PhaseState.READY, PhaseState.REFRESHING, PhaseState.FAILED -> {
+					phaseMachine.send(PhaseEvent.REFRESH)
+					recomputeLocked(persist = false)
+				}
+				PhaseState.IDLE, PhaseState.STARTING, PhaseState.DISPOSED -> return
+			}
+		}
+		if (rerun) {
+			start()
+			return
 		}
 		notifyListeners(v1)
 		val v2 = try {
-			runInit()
+			// A later refresh owns the status; after dispose() nothing does.
+			if (!runInit()) return
 			synchronized(stateLock) {
-				policiesUnconfigured = false
 				if (awaiting.isEmpty()) {
+					// A binding the new policy requires applies before the view is published.
 					queueSignalsLocked()
 				}
-				statusValue = SessionStatus.READY
+				phaseMachine.send(PhaseEvent.REFRESHED)
 				recomputeLocked(persist = true)
 			}
 		} catch (error: Exception) {
@@ -733,7 +894,7 @@ public class ConsentSession(
 					markPoliciesUnconfiguredLocked("init", error as ConsentRequestError)
 				} else {
 					diagnostic("init-failed", error)
-					statusValue = if (viewValue == null) SessionStatus.FAILED else SessionStatus.READY
+					phaseMachine.send(PhaseEvent.REFRESH_FAILED)
 				}
 				recomputeLocked(persist = true)
 			}
@@ -780,10 +941,11 @@ public class ConsentSession(
 		synchronized(stateLock) { slotTextLocked(slot) }
 
 	public fun setWordingFormatter(formatter: (String, Map<String, V3WordingVariable>, String) -> String) {
-		synchronized(stateLock) {
+		val view = synchronized(stateLock) {
 			formatWording = formatter
-			notifyLocked()
+			currentSessionViewLocked()
 		}
+		notifyListeners(view)
 	}
 
 	public fun capture(): SessionCapture? = captureFor(ActorInfo(type = ActorType.SUBJECT), Scope.DEVICE)
@@ -871,14 +1033,14 @@ public class ConsentSession(
 		if (nextAge is AgeInput.Range && !isValidAgeRange(nextAge)) {
 			throw IllegalArgumentException("Age must be whole years with a bound")
 		}
-		val shouldRefresh: Boolean
-		synchronized(stateLock) {
+		var shouldRefresh = false
+		val view = synchronized(stateLock) {
 			age = nextAge
-			shouldRefresh = statusValue != SessionStatus.PENDING
-			if (!shouldRefresh) {
-				recomputeLocked(persist = false)
-			}
+			shouldRefresh = !phase.pending
+			// Pending: start() asks for this age's view; gates published meanwhile close at once.
+			if (shouldRefresh) null else recomputeLocked(persist = false)
 		}
+		notifyListeners(view)
 		if (shouldRefresh) refresh()
 	}
 
@@ -886,7 +1048,8 @@ public class ConsentSession(
 		val shouldRefresh: Boolean
 		synchronized(stateLock) {
 			language = tag
-			shouldRefresh = statusValue != SessionStatus.PENDING
+			// Pending: start() asks for this language's view.
+			shouldRefresh = !phase.pending
 		}
 		if (shouldRefresh) refresh()
 	}
@@ -894,7 +1057,7 @@ public class ConsentSession(
 	/** Identifies the visitor with [identityToken], fetches known-person `/v1/consent/state`, and attaches the token to batches. */
 	public fun identify(identityToken: String, externalId: String? = null, identityProvider: String? = null) {
 		val currentSubjectId: String
-		val sentResets: Int
+		val sentEpoch: SubjectEpoch
 		val beforeView: SessionView?
 		synchronized(stateLock) {
 			if (policiesUnconfigured) return
@@ -914,12 +1077,12 @@ public class ConsentSession(
 			awaiting.add(Scope.KNOWN_PERSON)
 			beforeView = recomputeLocked(persist = true)
 			currentSubjectId = subjectIdValue
-			sentResets = resets
+			sentEpoch = epochLocked()
 		}
 		notifyListeners(beforeView)
 		fetchState(Scope.KNOWN_PERSON, currentSubjectId, identityToken)
 		val afterView = synchronized(stateLock) {
-			if (resets != sentResets) return
+			if (!currentLocked(sentEpoch)) return
 			recomputeLocked(persist = true)
 		}
 		notifyListeners(afterView)
@@ -969,7 +1132,7 @@ public class ConsentSession(
 	/** Sends all due batches in the outbox to `/v1/consent/commands`. */
 	public fun flush() {
 		if (transport == null) return
-		runFlush(async = false)
+		runFlush()
 	}
 
 	/**
@@ -986,7 +1149,7 @@ public class ConsentSession(
 				subjectIdValue = config.uuid()
 				mintedSubject = true
 			}
-			outbox.clear()
+			val outboxCleared = outbox.clear()
 			deviceState = null
 			personState = null
 			serverState = null
@@ -1016,9 +1179,12 @@ public class ConsentSession(
 				property = config.property,
 				legacyImported = true,
 			)
-			writeStore(SessionStoreKeys.RECORD, null)
-			writeStore(InthStoreKeys.SUBJECT, null)
-			writeStore(InthStoreKeys.SNAPSHOT, null)
+			unstoredClear.clear()
+			if (!outboxCleared) unstoredClear.add(SessionStoreKeys.OUTBOX)
+			for (key in listOf(SessionStoreKeys.RECORD, InthStoreKeys.SUBJECT, InthStoreKeys.SNAPSHOT)) {
+				if (!writeStore(key, null)) unstoredClear.add(key)
+			}
+			if (unstoredClear.isNotEmpty()) diagnostic("clear-write-failed", unstoredClear.toList())
 			recomputeLocked(persist = false)
 		}
 		notifyListeners(notifyView)
@@ -1056,8 +1222,14 @@ public class ConsentSession(
 		return Subscription { listeners.remove(listener) }
 	}
 
+	/**
+	 * Ends the session: no timer runs, and nothing in flight or new is applied, stored
+	 * or published. Acts the person made are still sent by a later [flush].
+	 */
 	public fun dispose() {
-		disposed = true
+		synchronized(stateLock) {
+			phaseMachine.send(PhaseEvent.DISPOSE)
+		}
 		listeners.clear()
 	}
 
@@ -1074,9 +1246,11 @@ public class ConsentSession(
 		val env: Envelope
 		val control: Control
 		val capturedObserved: Observed?
+		val pressEpoch: SubjectEpoch
 		synchronized(stateLock) {
 			p = viewValue?.policy ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
 			val current = envelopeForLocked(scope) ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
+			pressEpoch = epochLocked()
 			val rev = serverState?.revision ?: ROOT_REVISION
 			if (options.viewRevision != null && options.viewRevision != rev) {
 				return PressResult.Failed(PressFailure.STALE_VIEW)
@@ -1152,7 +1326,7 @@ public class ConsentSession(
 			is Control.RightLink -> pressRight(p, env, control, options, base)
 			is Control.Close -> {
 				val drafts = synchronized(stateLock) { dismissActs(p, mirrorState, env, "close") }
-				dismissing(env, "close", submit(drafts.map { SubmittedDraft(it) }, base))
+				dismissing(env, "close", submit(drafts.map { SubmittedDraft(it) }, base), pressEpoch)
 			}
 			is Control.Acknowledge -> submit(
 				listOf(SubmittedDraft(ActDraft(action = Action.ACKNOWLEDGE, target = "notice:${scope.wire}", control = control.id))),
@@ -1509,9 +1683,11 @@ public class ConsentSession(
 		val env: Envelope
 		val capturedObserved: Observed?
 		val drafts: List<ActDraft>
+		val sentEpoch: SubjectEpoch
 		synchronized(stateLock) {
 			p = viewValue?.policy ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
 			val current = envelopeForLocked(scope) ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
+			sentEpoch = epochLocked()
 			capturedObserved = options.view?.let { envelopeObserved[it.envelope] ?: it.observed }
 			env = options.view?.envelope ?: current
 			drafts = dismissActs(p, mirrorState, env, how)
@@ -1529,7 +1705,7 @@ public class ConsentSession(
 				surface = if (options.source == ActSource.DIALOG) ControlLayer.SETTINGS else ControlLayer.FIRST,
 			),
 		)
-		return dismissing(env, how, result)
+		return dismissing(env, how, result, sentEpoch)
 	}
 
 	private fun acknowledgeFor(
@@ -1579,15 +1755,22 @@ public class ConsentSession(
 		)
 	}
 
-	private fun dismissing(env: Envelope, how: String, result: PressResult): PressResult {
-		if (result is PressResult.Ok && !disposed) {
-			synchronized(stateLock) {
+	/**
+	 * Remembers the prompt's dismissal once its acts are queued. [sentEpoch] is the
+	 * subject it was made for: a [clear] while its acts were sent forgets it.
+	 */
+	private fun dismissing(env: Envelope, how: String, result: PressResult, sentEpoch: SubjectEpoch): PressResult {
+		if (result is PressResult.Ok) {
+			val view = synchronized(stateLock) {
 				val policyHash = viewValue?.policy?.hash
-				if (policyHash != null) {
+				if (disposed || policyHash == null || !currentLocked(sentEpoch)) {
+					null
+				} else {
 					dismissedValue = SessionDismissal(policy = policyHash, firstLayer = env.firstLayer, how = how)
-					notifyLocked()
+					currentSessionViewLocked()
 				}
 			}
+			notifyListeners(view)
 		}
 		return result
 	}
@@ -1884,101 +2067,123 @@ public class ConsentSession(
 
 	private fun runFlushQuietly() {
 		try {
-			runFlush(async = false)
+			runFlush()
 		} catch (error: Exception) {
 			diagnostic("flush-failed", error)
 		}
 	}
 
-	private fun runFlush(@Suppress("UNUSED_PARAMETER") async: Boolean) {
+	/** The retry budgets one flush spends across its batches. */
+	private class FlushLoop {
+		val bodyRetries = LinkedHashMap<String, Int>()
+		val refreshedArtifacts = LinkedHashSet<String>()
+		var staleRetries = 0
+		var subjectRotations = 0
+		var tokenRefreshes = 0
+		var first = true
+		var refetch: StateRefetch? = null
+	}
+
+	/**
+	 * Sends every due batch, one at a time. Each batch holds the [sender] claim for its
+	 * request and the settlement of its answer only: listeners hear the change, and any
+	 * `/init` refresh or `/state` read the answer asks for runs, after it is given back.
+	 */
+	private fun runFlush() {
 		val t = transport ?: return
-		synchronized(flushLock) {
-			val bodyRetries = LinkedHashMap<String, Int>()
-			val refreshedArtifacts = LinkedHashSet<String>()
-			var staleRetries = 0
-			var subjectRotations = 0
-			var tokenRefreshes = 0
-			var first = true
+		val loop = FlushLoop()
+		while (true) {
+			if (!sender.acquire(SENDER_WAIT_MS)) {
+				diagnostic("send-wait-timeout", null)
+				return
+			}
+			val followUp = try {
+				sendBatch(t, loop)
+			} finally {
+				releaseSender()
+			}
+			if (!followUp()) return
+		}
+	}
 
-			while (true) {
-				val taken: Pair<List<QueuedAct>, Pair<V3CommandBatch, String?>>?
-				val sentIdentity: String?
-				val sentResets: Int
-				synchronized(stateLock) {
-					if (policiesUnconfigured || disposed) return
-					if (first) {
-						outbox.reclaimSent()
-						val present = outbox.all().map { it.command.idempotencyKey }.toHashSet()
-						alone.retainAll(present)
-						first = false
-					}
-					taken = takeBatchLocked()
-					sentIdentity = taken?.second?.first?.identityToken
-					sentResets = resets
-				}
-				if (taken == null) return
-				val (batch, pair) = taken
-				val (request, bodyHash) = pair
+	/**
+	 * Takes, sends and settles one batch under the claim. Returns the work left for
+	 * after the claim is given back, which says whether to send the next batch.
+	 */
+	private fun sendBatch(t: PolicyTransport, loop: FlushLoop): () -> Boolean {
+		val taken: Pair<List<QueuedAct>, Pair<V3CommandBatch, String?>>?
+		val sentIdentity: String?
+		val sentEpoch: SubjectEpoch
+		synchronized(stateLock) {
+			// Not stopped by dispose(): a press made before it is still delivered.
+			if (policiesUnconfigured) return STOP
+			if (loop.first) {
+				retryClearLocked()
+				outbox.reclaimSent()
+				val present = outbox.all().map { it.command.idempotencyKey }.toHashSet()
+				alone.retainAll(present)
+				loop.first = false
+			}
+			taken = takeBatchLocked()
+			sentIdentity = taken?.second?.first?.identityToken
+			sentEpoch = epochLocked()
+		}
+		if (taken == null) return STOP
+		val (batch, pair) = taken
+		val (request, bodyHash) = pair
 
-				val response: V3CommandsResponse = try {
-					t.commands(request)
-				} catch (error: Exception) {
-					val outcome = handleSendError(
-						batch = batch,
-						bodyHash = bodyHash,
-						sentIdentity = sentIdentity,
-						sentResets = sentResets,
-						error = error,
-						staleRetries = staleRetries,
-						subjectRotations = subjectRotations,
-						tokenRefreshes = tokenRefreshes,
-					)
-					when (outcome) {
-						SendErrorOutcome.CONTINUE -> continue
-						SendErrorOutcome.CONTINUE_STALE -> {
-							staleRetries += 1
-							continue
-						}
-						SendErrorOutcome.CONTINUE_SUBJECT -> {
-							subjectRotations += 1
-							continue
-						}
-						SendErrorOutcome.CONTINUE_TOKEN_REFRESH -> {
-							tokenRefreshes += 1
-							continue
-						}
-						SendErrorOutcome.DONE -> return
-					}
-				}
+		val response: V3CommandsResponse = try {
+			t.commands(request)
+		} catch (error: Exception) {
+			return handleSendError(
+				batch = batch,
+				bodyHash = bodyHash,
+				sentIdentity = sentIdentity,
+				sentEpoch = sentEpoch,
+				error = error,
+				loop = loop,
+			)
+		}
 
-				var staleRefusedInBatch = 0
-				val viewAfterSettle = synchronized(stateLock) {
-					if (resets != sentResets || request.subjectId != subjectIdValue) {
-						diagnostic("response-dropped", null)
-						return
-					}
-					val (staleRefused, staleNonRestrictive) = settleBatchLocked(batch, bodyHash, sentIdentity, response, bodyRetries)
-					staleRefusedInBatch = staleRefused
-					if (staleNonRestrictive > 0) {
-						staleRejectionsValue += staleNonRestrictive
-					}
-					recomputeLocked(persist = true)
+		var staleRefusedInBatch = 0
+		val viewAfterSettle = synchronized(stateLock) {
+			if (!currentLocked(sentEpoch)) {
+				diagnostic("response-dropped", null)
+				return STOP
+			}
+			val (staleRefused, staleNonRestrictive) = settleBatchLocked(batch, bodyHash, sentIdentity, response, loop.bodyRetries)
+			staleRefusedInBatch = staleRefused
+			if (staleNonRestrictive > 0) {
+				staleRejectionsValue += staleNonRestrictive
+			}
+			recomputeLocked(persist = true)
+		}
+		notifyListeners(viewAfterSettle)
+		return fun(): Boolean {
+			dispatchPendingImpressions()
+			refreshMovedRelease(response.currentArtifact, loop.refreshedArtifacts)
+			if (staleRefusedInBatch > 0 && response.currentArtifact == null) {
+				val shouldRefresh = synchronized(stateLock) {
+					!disposed && currentLocked(sentEpoch) && loop.staleRetries < MAX_STALE_VIEW_RETRIES
 				}
-				notifyListeners(viewAfterSettle)
-				dispatchPendingImpressions()
-				refreshMovedRelease(response.currentArtifact, refreshedArtifacts)
-				if (staleRefusedInBatch > 0 && response.currentArtifact == null) {
-					val shouldRefresh = synchronized(stateLock) {
-						!disposed && resets == sentResets && staleRetries < MAX_STALE_VIEW_RETRIES
-					}
-					if (shouldRefresh) {
-						staleRetries += 1
-						transport?.invalidate()
-						refresh()
-					}
+				if (shouldRefresh) {
+					loop.staleRetries += 1
+					transport?.invalidate()
+					refresh()
 				}
 			}
+			return true
 		}
+	}
+
+	/** Gives the claim back and, once this thread holds it no more, tells listeners what changed under it. */
+	private fun releaseSender() {
+		if (!sender.release()) return
+		val views = deferredViews.get()
+		if (views.isEmpty()) return
+		val pending = views.toList()
+		views.clear()
+		for (view in pending) notifyListeners(view)
 	}
 
 	/**
@@ -2002,7 +2207,10 @@ public class ConsentSession(
 		refresh()
 	}
 
-	private enum class SendErrorOutcome { CONTINUE, CONTINUE_STALE, CONTINUE_SUBJECT, CONTINUE_TOKEN_REFRESH, DONE }
+	private enum class SendErrorOutcome { CONTINUE, CONTINUE_SUBJECT, CONTINUE_TOKEN_REFRESH, DONE }
+
+	/** A `/state` read a send failure asks for, run after the claim is given back. */
+	private data class StateRefetch(val scope: Scope, val subjectId: String, val token: String?, val epoch: SubjectEpoch)
 
 	private fun takeBatchLocked(): Pair<List<QueuedAct>, Pair<V3CommandBatch, String?>>? {
 		while (true) {
@@ -2029,7 +2237,7 @@ public class ConsentSession(
 				continue
 			}
 			for (act in batch) {
-				outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.SENT) }
+				outbox.move(act.command.idempotencyKey, QueuedActStatus.SENT)
 			}
 			return batch to (request to bodyHash)
 		}
@@ -2102,15 +2310,14 @@ public class ConsentSession(
 					}
 					val wantsBody = res.code == "envelope_required" && act.envelopeHash != null
 					if (wantsBody && act.envelopeHash in retryHashes) {
-						outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
+						outbox.move(act.command.idempotencyKey, QueuedActStatus.QUEUED)
 					} else {
 						rejectActLocked(act, res.code)
 					}
 				}
 				is V3CommandResult.Recorded -> {
-					outbox.update(act.command.idempotencyKey) {
+					outbox.move(act.command.idempotencyKey, QueuedActStatus.ACKNOWLEDGED) {
 						it.copy(
-							status = QueuedActStatus.ACKNOWLEDGED,
 							effective = res.effective,
 							eventId = res.eventId,
 							receipt = res.receipt,
@@ -2136,7 +2343,7 @@ public class ConsentSession(
 		for (act in batch) {
 			val current = outbox.find(act.command.idempotencyKey)
 			if (current?.status == QueuedActStatus.SENT) {
-				outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
+				outbox.move(act.command.idempotencyKey, QueuedActStatus.QUEUED)
 			}
 		}
 
@@ -2156,18 +2363,16 @@ public class ConsentSession(
 		batch: List<QueuedAct>,
 		bodyHash: String?,
 		sentIdentity: String?,
-		sentResets: Int,
+		sentEpoch: SubjectEpoch,
 		error: Exception,
-		staleRetries: Int,
-		subjectRotations: Int,
-		tokenRefreshes: Int,
-	): SendErrorOutcome {
+		loop: FlushLoop,
+	): () -> Boolean {
 		// 1. 422 stale-view (e.g. moved release)
 		if (isStaleViewError(error)) {
 			var rejectedNonRestrictive = 0
 			var staleShown: QueuedActView? = null
-			synchronized(stateLock) {
-				if (resets != sentResets) return SendErrorOutcome.DONE
+			val settled = synchronized(stateLock) {
+				if (!currentLocked(sentEpoch)) return STOP
 				diagnostic("batch-stale-view", error)
 				for (act in batch) {
 					rejectActLocked(act, "stale-view")
@@ -2176,45 +2381,88 @@ public class ConsentSession(
 				}
 				outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
 				staleShown = batch.firstOrNull()?.shown
+				val done = staleShown == null || disposed
+				if (done && rejectedNonRestrictive > 0) {
+					staleRejectionsValue += rejectedNonRestrictive
+				}
 				recomputeLocked(persist = true)
 			}
-			if (staleShown == null || disposed) {
-				synchronized(stateLock) {
+			notifyListeners(settled)
+			// No view to refresh for, or disposed: the rejections were counted above.
+			val shown = staleShown
+			if (shown == null || disposed) return STOP
+			// The /init refresh runs after the claim is given back.
+			return fun(): Boolean {
+				transport?.invalidate()
+				refresh()
+				var shouldContinue = false
+				val view = synchronized(stateLock) {
+					if (!currentLocked(sentEpoch)) return false
+					val v = viewValue
+					val refreshed = v != null && !policiesUnconfigured &&
+						(v.hashes.artifact != shown.artifact || v.hashes.policy != shown.policy)
+					if (refreshed && loop.staleRetries < MAX_STALE_VIEW_RETRIES && !disposed) {
+						shouldContinue = true
+					}
 					if (rejectedNonRestrictive > 0) {
 						staleRejectionsValue += rejectedNonRestrictive
-						notifyLocked()
+						currentSessionViewLocked()
+					} else {
+						null
 					}
 				}
-				return SendErrorOutcome.DONE
+				notifyListeners(view)
+				if (shouldContinue) loop.staleRetries += 1
+				return shouldContinue
 			}
-			transport?.invalidate()
-			refresh()
-			var shouldContinue = false
-			synchronized(stateLock) {
-				if (resets != sentResets) return SendErrorOutcome.DONE
-				val v = viewValue
-				val refreshed = v != null && !policiesUnconfigured &&
-					(v.hashes.artifact != staleShown!!.artifact || v.hashes.policy != staleShown!!.policy)
-				if (refreshed && staleRetries < MAX_STALE_VIEW_RETRIES && !disposed) {
-					shouldContinue = true
-				}
-				if (rejectedNonRestrictive > 0) {
-					staleRejectionsValue += rejectedNonRestrictive
-					notifyLocked()
-				}
-			}
-			return if (shouldContinue) SendErrorOutcome.CONTINUE_STALE else SendErrorOutcome.DONE
 		}
 
+		return followUpOf(handleSendFailure(batch, bodyHash, sentIdentity, sentEpoch, error, loop), loop)
+	}
+
+	/** After the claim: a `/state` read the failure asked for, then the next batch or not. */
+	private fun followUpOf(outcome: SendErrorOutcome, loop: FlushLoop): () -> Boolean = fun(): Boolean {
+		loop.refetch?.let { refetch ->
+			loop.refetch = null
+			fetchState(refetch.scope, refetch.subjectId, refetch.token)
+			val view = synchronized(stateLock) {
+				if (currentLocked(refetch.epoch)) recomputeLocked(persist = true) else null
+			}
+			notifyListeners(view)
+		}
+		return when (outcome) {
+			SendErrorOutcome.CONTINUE -> true
+			SendErrorOutcome.CONTINUE_SUBJECT -> {
+				loop.subjectRotations += 1
+				true
+			}
+			SendErrorOutcome.CONTINUE_TOKEN_REFRESH -> {
+				loop.tokenRefreshes += 1
+				true
+			}
+			SendErrorOutcome.DONE -> false
+		}
+	}
+
+	/** Every send failure but a stale view, settled under the claim. */
+	private fun handleSendFailure(
+		batch: List<QueuedAct>,
+		bodyHash: String?,
+		sentIdentity: String?,
+		sentEpoch: SubjectEpoch,
+		error: Exception,
+		loop: FlushLoop,
+	): SendErrorOutcome {
+		val subjectRotations = loop.subjectRotations
 		// 1b. 401 identity_token_invalid: refresh once via callback and retry once; else drop signed-in state
 		if (isIdentityTokenError(error)) {
-			return handleIdentityTokenBatch(batch, sentIdentity, sentResets, error as ConsentRequestError, tokenRefreshes)
+			return handleIdentityTokenBatch(batch, sentIdentity, sentEpoch, error as ConsentRequestError, loop.tokenRefreshes)
 		}
 
 		// 2. 404 policies not configured
 		if (isPoliciesUnconfiguredError(error)) {
 			synchronized(stateLock) {
-				if (resets == sentResets) {
+				if (currentLocked(sentEpoch)) {
 					val cre = error as ConsentRequestError
 					markPoliciesUnconfiguredLocked("commands", cre)
 					for (act in batch) {
@@ -2232,7 +2480,7 @@ public class ConsentSession(
 		if (isKnownPersonUnavailableError(error)) {
 			var shouldContinue = false
 			val notifyView = synchronized(stateLock) {
-				if (resets != sentResets) return SendErrorOutcome.DONE
+				if (!currentLocked(sentEpoch)) return SendErrorOutcome.DONE
 				val clearedAccount = account
 				markKnownPersonUnavailableLocked(error as ConsentRequestError)
 				val (requeued, rebuilt) = settleAccountUnavailableLocked(
@@ -2253,7 +2501,7 @@ public class ConsentSession(
 		if (isSubjectConflictError(error)) {
 			var shouldContinue = false
 			synchronized(stateLock) {
-				if (resets == sentResets) {
+				if (currentLocked(sentEpoch)) {
 					val restrictive = batch.filter(::isRestrictive)
 					val restrictiveBodies = captureBodiesLocked(restrictive)
 					for (act in batch) {
@@ -2275,7 +2523,7 @@ public class ConsentSession(
 		// 5. 409 identity_conflict
 		if (isIdentityConflictError(error)) {
 			synchronized(stateLock) {
-				if (resets == sentResets) {
+				if (currentLocked(sentEpoch)) {
 					diagnostic("identity-conflict", error)
 					for (act in batch) {
 						rejectActLocked(act, "identity_conflict")
@@ -2290,11 +2538,8 @@ public class ConsentSession(
 
 		// 6. Other terminal 4xx vs retryable error
 		val terminal = error is ConsentRequestError && error.status in TERMINAL_BATCH_STATUSES
-		val needStateRefetch: Boolean
-		val currentSubjectId: String
-		val currentToken: String?
-		synchronized(stateLock) {
-			if (resets != sentResets) return SendErrorOutcome.DONE
+		val view = synchronized(stateLock) {
+			if (!currentLocked(sentEpoch)) return SendErrorOutcome.DONE
 			if (terminal) {
 				val cre = error as ConsentRequestError
 				val code = cre.reason ?: cre.code ?: "http_${cre.status}"
@@ -2309,7 +2554,7 @@ public class ConsentSession(
 						alone.remove(key)
 					} else {
 						if (!oversized) alone.add(key)
-						outbox.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
+						outbox.move(key, QueuedActStatus.QUEUED)
 					}
 				}
 				outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
@@ -2319,51 +2564,51 @@ public class ConsentSession(
 				for (act in batch) {
 					val nextAttempts = act.attempts + 1
 					if (!isRestrictive(act) && now - act.createdAt > EXPANDING_RETRY_WINDOW_MS) {
-						outbox.update(act.command.idempotencyKey) {
-							it.copy(attempts = nextAttempts, status = QueuedActStatus.UNDELIVERED)
+						outbox.move(act.command.idempotencyKey, QueuedActStatus.UNDELIVERED) {
+							it.copy(attempts = nextAttempts)
 						}
 						outbox.releaseUnusedBodies(listOf(act.envelopeHash))
 					} else {
 						val nextAt = now + backoffMs(nextAttempts)
-						outbox.update(act.command.idempotencyKey) {
-							it.copy(attempts = nextAttempts, nextAt = nextAt, status = QueuedActStatus.QUEUED)
+						outbox.move(act.command.idempotencyKey, QueuedActStatus.QUEUED) {
+							it.copy(attempts = nextAttempts, nextAt = nextAt)
 						}
 					}
 				}
 			}
-			recomputeLocked(persist = true)
-			needStateRefetch = isKeyConflictError(error) && batch.size == 1
-			currentSubjectId = subjectIdValue
-			currentToken = identityToken
-		}
-		if (needStateRefetch) {
-			fetchState(if (currentToken == null) Scope.DEVICE else Scope.KNOWN_PERSON, currentSubjectId, currentToken)
-			synchronized(stateLock) {
-				if (resets == sentResets) {
-					recomputeLocked(persist = true)
-				}
+			if (isKeyConflictError(error) && batch.size == 1) {
+				// The /state read runs after the claim is given back.
+				val token = identityToken
+				loop.refetch = StateRefetch(
+					scope = if (token == null) Scope.DEVICE else Scope.KNOWN_PERSON,
+					subjectId = subjectIdValue,
+					token = token,
+					epoch = sentEpoch,
+				)
 			}
+			recomputeLocked(persist = true)
 		}
+		notifyListeners(view)
 		return if (terminal) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
 	}
 
 	private fun handleIdentityTokenBatch(
 		batch: List<QueuedAct>,
 		sentIdentity: String?,
-		sentResets: Int,
+		sentEpoch: SubjectEpoch,
 		error: ConsentRequestError,
 		tokenRefreshes: Int,
 	): SendErrorOutcome {
 		val canRefresh = synchronized(stateLock) {
-			sentIdentity != null && tokenRefreshes < 1 && resets == sentResets && !disposed
+			sentIdentity != null && tokenRefreshes < 1 && currentLocked(sentEpoch) && !disposed
 		}
 		if (canRefresh) {
 			val fresh = tryRefreshIdentityToken(sentIdentity)
 			if (fresh != null && !disposed) {
 				val notifyView = synchronized(stateLock) {
-					if (resets != sentResets) return SendErrorOutcome.DONE
+					if (!currentLocked(sentEpoch)) return SendErrorOutcome.DONE
 					for (act in batch) {
-						outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
+						outbox.move(act.command.idempotencyKey, QueuedActStatus.QUEUED)
 					}
 					recomputeLocked(persist = true)
 				}
@@ -2374,7 +2619,7 @@ public class ConsentSession(
 
 		var shouldContinue = false
 		val notifyView = synchronized(stateLock) {
-			if (resets != sentResets) return SendErrorOutcome.DONE
+			if (!currentLocked(sentEpoch)) return SendErrorOutcome.DONE
 			val clearedIdentity = sentIdentity != null && sentIdentity == identityToken
 			val clearedAccount = if (clearedIdentity) account else null
 			if (clearedIdentity) {
@@ -2411,10 +2656,10 @@ public class ConsentSession(
 			for (act in batch) {
 				val key = act.command.idempotencyKey
 				if (act.command.scope == Scope.DEVICE && sentIdentity != null) {
-					tx.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
+					tx.move(key, QueuedActStatus.QUEUED)
 					requeued = true
 				} else {
-					tx.update(key) { it.copy(status = QueuedActStatus.REJECTED, code = code) }
+					tx.move(key, QueuedActStatus.REJECTED) { it.copy(code = code) }
 					rejectedKeys.add(key)
 					alone.remove(key)
 					if (act.command.scope == Scope.KNOWN_PERSON && isRestrictive(act)) {
@@ -2434,7 +2679,7 @@ public class ConsentSession(
 					) {
 						continue
 					}
-					tx.update(key) { it.copy(status = QueuedActStatus.REJECTED, code = code) }
+					tx.move(key, QueuedActStatus.REJECTED) { it.copy(code = code) }
 					rejectedKeys.add(key)
 					alone.remove(key)
 					extraBodies.add(act.envelopeHash)
@@ -2554,11 +2799,20 @@ public class ConsentSession(
 	// -----------------------------------------------------------------------
 	// Init & state requests
 
-	private fun runInit() {
+	/**
+	 * One `/init`. Only the latest request's answer is applied, so a slower answer for
+	 * an earlier age or language never replaces the view. Returns false when a later
+	 * request superseded this one, or the session was disposed meanwhile; a failure of
+	 * the latest request throws.
+	 */
+	private fun runInit(): Boolean {
 		val query: V3InitQuery
 		val requestedAgeKey: String
 		val requestedLang: String?
+		val seq: Int
 		synchronized(stateLock) {
+			initSeq += 1
+			seq = initSeq
 			val ageBounds = viewValue?.ageBounds ?: recordValue.context?.ageBounds
 			query = V3InitQuery(
 				b = config.registration,
@@ -2569,12 +2823,19 @@ public class ConsentSession(
 			requestedLang = language
 		}
 		val init: V3InitOutput = if (transport != null) {
-			transport.init(query)
+			try {
+				transport.init(query)
+			} catch (error: Exception) {
+				if (synchronized(stateLock) { seq != initSeq || disposed }) return false
+				throw error
+			}
 		} else {
 			val offline = config.offlinePolicy ?: throw IllegalStateException("An offline session needs offlinePolicy")
 			offline(query)
 		}
 		synchronized(stateLock) {
+			// A later request owns the view; after dispose() nothing does.
+			if (disposed || (transport != null && seq != initSeq)) return false
 			val anchor = transport != null || viewValue == null
 			if (anchor) {
 				clock.anchor(init.serverTime)
@@ -2592,17 +2853,105 @@ public class ConsentSession(
 			// Persist cached init for synchronous cold-start gate evaluation before first frame
 			writeStore(SessionStoreKeys.CACHED_INIT, canonicalize(init.toJsonElement()))
 		}
+		return true
 	}
 
-	private fun fetchState(scope: Scope, subjectId: String, token: String?) {
+	/**
+	 * Owned by `ready`: while the first `/state` read failed (`device` still awaited),
+	 * reads it again on a timer, after the outbox's backoff (1 s doubling: about half a
+	 * minute in all). Grants stay hidden and no signal is recorded until it answers.
+	 * Once every try failed, the device's own acts count without it
+	 * (`state-unconfirmed`). Returns a view to tell listeners, if it changed one.
+	 */
+	private fun retryFirstStateLocked(scope: StateScope, attempt: Int): SessionView? {
+		if (Scope.DEVICE !in awaiting || transport == null || statePending > 0 || !scope.active) return null
+		if (attempt > FIRST_STATE_RETRIES) {
+			awaiting.remove(Scope.DEVICE)
+			diagnostic("state-unconfirmed", null)
+			return recomputeLocked(persist = true)
+		}
+		scope.schedule(backoffMs(attempt)) {
+			val run = { retryFirstState(scope, attempt) }
+			// The scheduler's thread is shared: the request runs on the session's executor when it has one.
+			config.executor?.execute(run) ?: run()
+		}
+		return null
+	}
+
+	private fun retryFirstState(scope: StateScope, attempt: Int) {
+		val (subject, token) = synchronized(stateLock) {
+			if (!scope.active) return
+			subjectIdValue to identityToken
+		}
+		// One attempt per timer: the timers are the backoff.
+		fetchState(if (token == null) Scope.DEVICE else Scope.KNOWN_PERSON, subject, token, attempts = 1)
+		var answered = false
+		val view = synchronized(stateLock) {
+			if (!scope.active) return
+			if (Scope.DEVICE in awaiting) {
+				retryFirstStateLocked(scope, attempt + 1)
+			} else {
+				answered = true
+				queueSignalsLocked()
+				recomputeLocked(persist = true)
+			}
+		}
+		notifyListeners(view)
+		if (answered) autoFlush()
+	}
+
+	/** Blocks for [ms] on the session's scheduler; at once when timers are off, or once disposed. */
+	private fun pause(ms: Long) {
+		val scheduler = config.scheduler ?: return
+		val latch = CountDownLatch(1)
+		pauses.add(latch)
+		val cancel = scheduler.schedule(ms) { latch.countDown() }
+		try {
+			if (!disposed) latch.await()
+		} catch (_: InterruptedException) {
+			Thread.currentThread().interrupt()
+		} finally {
+			pauses.remove(latch)
+			cancel()
+		}
+	}
+
+	/** Hosted: the view answers the site's current age and language. */
+	private fun viewCurrentLocked(): Boolean =
+		transport == null || (viewValue != null && !ageHeldLocked() && initLanguage == language)
+
+	/** `/init` until the view answers the inputs the site set while each was in flight. */
+	private fun initForCurrentInputs(scope: StateScope) {
+		var rounds = 0
+		while (rounds < MAX_INIT_ROUNDS && synchronized(stateLock) { scope.active && !disposed && !viewCurrentLocked() }) {
+			rounds += 1
+			runInit()
+		}
+	}
+
+	/**
+	 * `/state` with up to [attempts] tries, each after the outbox's backoff (1 s, then 2 s).
+	 * On failure unconfirmed grants keep not counting. An answer that a later read, a
+	 * clear or a subject change superseded is dropped.
+	 */
+	private fun fetchState(scope: Scope, subjectId: String, token: String?, attempts: Int = STATE_ATTEMPTS) {
 		val t = transport
 		if (t == null) {
 			synchronized(stateLock) { awaiting.remove(scope) }
 			return
 		}
-		val (seq, sentResets) = synchronized(stateLock) {
+		synchronized(stateLock) { statePending += 1 }
+		try {
+			requestState(t, scope, subjectId, token, attempts)
+		} finally {
+			synchronized(stateLock) { statePending -= 1 }
+		}
+	}
+
+	private fun requestState(t: PolicyTransport, scope: Scope, subjectId: String, token: String?, attempts: Int) {
+		val (seq, sentEpoch) = synchronized(stateLock) {
 			stateSeq += 1
-			stateSeq to resets
+			stateSeq to epochLocked()
 		}
 		var body = V3StateRequest(
 			subjectId = subjectId,
@@ -2611,12 +2960,13 @@ public class ConsentSession(
 		)
 		var attempt = 1
 		var tokenRefreshed = false
-		while (attempt <= 3) {
+		while (attempt <= attempts) {
 			if (disposed || policiesUnconfigured) return
 			try {
 				val state = t.state(body)
 				synchronized(stateLock) {
-					if (seq != stateSeq || resets != sentResets || body.subjectId != subjectIdValue) {
+					if (disposed) return
+					if (seq != stateSeq || !currentLocked(sentEpoch) || body.subjectId != subjectIdValue) {
 						diagnostic("state-superseded", null)
 						return
 					}
@@ -2632,18 +2982,18 @@ public class ConsentSession(
 				if (isIdentityTokenError(error)) {
 					val failedIdentity = body.identityToken
 					val canRefresh = synchronized(stateLock) {
-						!tokenRefreshed && failedIdentity != null && seq == stateSeq && resets == sentResets && !disposed
+						!tokenRefreshed && failedIdentity != null && seq == stateSeq && currentLocked(sentEpoch) && !disposed
 					}
 					if (canRefresh) {
 						val fresh = tryRefreshIdentityToken(failedIdentity)
-						if (fresh != null && synchronized(stateLock) { seq == stateSeq && resets == sentResets && !disposed }) {
+						if (fresh != null && synchronized(stateLock) { seq == stateSeq && currentLocked(sentEpoch) && !disposed }) {
 							body = body.copy(identityToken = fresh)
 							tokenRefreshed = true
 							continue
 						}
 					}
 					val notifyView = synchronized(stateLock) {
-						if (seq != stateSeq || resets != sentResets || body.subjectId != subjectIdValue) {
+						if (seq != stateSeq || !currentLocked(sentEpoch) || body.subjectId != subjectIdValue) {
 							diagnostic("state-superseded", null)
 							return
 						}
@@ -2658,7 +3008,7 @@ public class ConsentSession(
 					return
 				}
 				val retryable = synchronized(stateLock) {
-					if (seq != stateSeq || resets != sentResets || body.subjectId != subjectIdValue) {
+					if (seq != stateSeq || !currentLocked(sentEpoch) || body.subjectId != subjectIdValue) {
 						diagnostic("state-superseded", null)
 						return
 					}
@@ -2688,7 +3038,8 @@ public class ConsentSession(
 						}
 					}
 				}
-				if (!retryable || attempt >= 3 || synchronized(stateLock) { seq != stateSeq || resets != sentResets }) return
+				if (!retryable || attempt >= attempts || synchronized(stateLock) { seq != stateSeq || !currentLocked(sentEpoch) }) return
+				pause(backoffMs(attempt))
 				attempt += 1
 			}
 		}
@@ -2698,13 +3049,12 @@ public class ConsentSession(
 	// Mirror recompute, gates, envelope, signals
 
 	private fun recomputeLocked(persist: Boolean): SessionView? {
+		if (persist) retryClearLocked()
 		val p = viewValue?.policy
 		if (p == null) {
+			// No record write without a policy (persistRecordLocked).
 			gatesMap = emptyMap()
 			envelopes.clear()
-			if (persist && hasStateToPersistLocked()) {
-				persistRecordLocked()
-			}
 			return currentSessionViewLocked()
 		}
 
@@ -2751,6 +3101,9 @@ public class ConsentSession(
 
 		mirrorState = st
 		mirrorPending = pendingApplied
+		// A step one the mirror no longer holds (refused, cancelled, answered) is forgotten
+		// here, where the session changes, and never when something reads it.
+		lifts.values.removeAll { !liveStepOneLocked(it) }
 		computeGatesLocked(p)
 		envelopes.clear()
 		if (persist && hasStateToPersistLocked()) {
@@ -2958,7 +3311,7 @@ public class ConsentSession(
 
 	private fun computeGatesLocked(policy: ResolvedPolicy) {
 		val input = gateInputLocked(policy, Scope.DEVICE)
-		val failed = statusValue == SessionStatus.FAILED
+		val failed = phase.failedHold
 		val held = ageHeldLocked()
 		val out = LinkedHashMap<String, SessionGateResult>(policy.operations.size * 2)
 		for (op in policy.operations) {
@@ -2986,7 +3339,7 @@ public class ConsentSession(
 
 	private fun currentFirstLayerLocked(): FirstLayer {
 		val p = viewValue?.policy
-		if (p == null || statusValue == SessionStatus.FAILED || ageHeldLocked()) return FirstLayer.NONE
+		if (p == null || phase.failedHold || ageHeldLocked()) return FirstLayer.NONE
 		return engineFirstLayer(gateInputLocked(p, Scope.DEVICE))
 	}
 
@@ -3015,6 +3368,7 @@ public class ConsentSession(
 
 	private fun queueSignalsLocked(): Set<String> {
 		val queued = LinkedHashSet<String>()
+		if (disposed) return queued
 		val p = viewValue?.policy ?: return queued
 		val gpc = readGpcSafe()
 		val apps = signalApplications(mirrorState, gpc, p)
@@ -3150,14 +3504,12 @@ public class ConsentSession(
 	}
 
 	private fun persistRecordLocked() {
+		// As in TypeScript, the record is never written without a policy: a `/state` answer
+		// stored then would read as a mirror, and a start-up run again would skip `/state`.
+		val p = viewValue?.policy ?: return
 		if (!hasStateToPersistLocked()) return
-		val p = viewValue?.policy
 		val pendingIds = openActsLocked().map { it.command.requestId }.toHashSet()
-		val currentDecisions = if (p != null) {
-			decisionsFromState(mirrorState, p, pendingIds, recordValue.decisions)
-		} else {
-			recordValue.decisions
-		}
+		val currentDecisions = decisionsFromState(mirrorState, p, pendingIds, recordValue.decisions)
 		val mergedDecisions = LinkedHashMap<String, StoredDecision>(legacyDecisions)
 		mergedDecisions.putAll(currentDecisions)
 
@@ -3231,6 +3583,7 @@ public class ConsentSession(
 			events = events.toMap(),
 		)
 		if (writeStore(SessionStoreKeys.RECORD, recordValue.encode())) {
+			unstoredClear.remove(SessionStoreKeys.RECORD)
 			mintedSubject = false
 			persistSubjectSlotLocked()
 		}
@@ -3246,7 +3599,9 @@ public class ConsentSession(
 			},
 		)
 		if (readStore(InthStoreKeys.SUBJECT) != raw) {
-			writeStore(InthStoreKeys.SUBJECT, raw)
+			if (writeStore(InthStoreKeys.SUBJECT, raw)) unstoredClear.remove(InthStoreKeys.SUBJECT)
+		} else {
+			unstoredClear.remove(InthStoreKeys.SUBJECT)
 		}
 	}
 
@@ -3305,7 +3660,7 @@ public class ConsentSession(
 		hash !in sentBodies && outbox.bodyOf(hash) != null
 
 	private fun rejectActLocked(act: QueuedAct, code: String) {
-		outbox.update(act.command.idempotencyKey) { it.copy(code = code, status = QueuedActStatus.REJECTED) }
+		outbox.move(act.command.idempotencyKey, QueuedActStatus.REJECTED) { it.copy(code = code) }
 		diagnostic("act-rejected", mapOf("code" to code, "idempotencyKey" to act.command.idempotencyKey))
 	}
 
@@ -3385,6 +3740,13 @@ public class ConsentSession(
 		}
 	}
 
+	/** The subject an answer is for now; see [SubjectEpoch]. */
+	private fun epochLocked(): SubjectEpoch = SubjectEpoch(resets = resets, subjectId = subjectIdValue)
+
+	/** Whether an answer for [epoch] still belongs: no [clear] and no new subject since it was asked. */
+	private fun currentLocked(epoch: SubjectEpoch): Boolean =
+		epoch.resets == resets && epoch.subjectId == subjectIdValue
+
 	private fun liftKey(right: String, scope: Scope): String = "$right|${scope.wire}"
 
 	private fun authorityForLocked(actor: ActorInfo, scope: Scope): String? {
@@ -3392,13 +3754,16 @@ public class ConsentSession(
 		return if (scope == Scope.KNOWN_PERSON && identityToken != null) "account:$IDENTITY_TOKEN_REF" else null
 	}
 
+	/**
+	 * The step one of [right] waiting for its confirmation, if any. Reads only: a
+	 * memory the mirror no longer holds is forgotten by [recomputeLocked].
+	 */
 	private fun stepOneOfLocked(right: String, scope: Scope): LiftMemory? {
 		val key = liftKey(right, scope)
 		val mem = lifts[key]
-		if (mem != null && mem.requestId !in cancelledLifts && mirrorState.pendingLifts.any { it.requestId == mem.requestId }) {
+		if (mem != null && liveStepOneLocked(mem)) {
 			return mem
 		}
-		lifts.remove(key)
 		val pending = mirrorState.pendingLifts.firstOrNull {
 			it.right == right && it.scope == scope && it.requestId !in cancelledLifts
 		} ?: return null
@@ -3418,6 +3783,9 @@ public class ConsentSession(
 			resultingRevision = resulting[pending.requestId],
 		)
 	}
+
+	private fun liveStepOneLocked(mem: LiftMemory): Boolean =
+		mem.requestId !in cancelledLifts && mirrorState.pendingLifts.any { it.requestId == mem.requestId }
 
 	private fun resolveStepTwoRevision(memory: LiftMemory): String? {
 		val needsFlush: Boolean
@@ -3769,8 +4137,7 @@ public class ConsentSession(
 
 	private fun markPoliciesUnconfiguredLocked(route: String, error: ConsentRequestError) {
 		val first = !policiesUnconfigured
-		policiesUnconfigured = true
-		statusValue = SessionStatus.FAILED
+		phaseMachine.send(PhaseEvent.UNCONFIGURED)
 		if (first) {
 			diagnostic("policies-not-configured", mapOf("route" to route, "status" to error.status, "code" to error.code))
 		}
@@ -3912,15 +4279,28 @@ public class ConsentSession(
 		)
 	}
 
+	/**
+	 * Tells listeners [view], after the change it shows committed. Never under [stateLock]
+	 * (a listener may take the app's own lock, which another thread may hold while it
+	 * waits for this session), and never while this thread holds the send claim: those
+	 * views wait for [releaseSender]. A listener that throws is reported and the others
+	 * still hear the change.
+	 */
 	private fun notifyListeners(view: SessionView?) {
 		if (view == null || disposed) return
-		for (listener in listeners) {
-			listener(view)
+		// Tests run with assertions on: a listener called under the state lock fails them.
+		assert(!Thread.holdsLock(stateLock)) { "Session listeners must not run under the state lock" }
+		if (sender.heldByCurrentThread()) {
+			deferredViews.get().add(view)
+			return
 		}
-	}
-
-	private fun notifyLocked() {
-		notifyListeners(currentSessionViewLocked())
+		for (listener in listeners) {
+			try {
+				listener(view)
+			} catch (error: Exception) {
+				diagnostic("listener-failed", error)
+			}
+		}
 	}
 
 	private fun diagnostic(code: String, detail: Any?) {
@@ -3938,16 +4318,25 @@ public class ConsentSession(
 			null
 		}
 
+	/** True when storage holds [value] at [key]; a refused write is reported, never taken for stored. */
 	private fun writeStore(key: String, value: String?): Boolean {
-		val s = store ?: return true
-		return try {
-			if (s.writeDurably(key, value)) true
-			else {
-				s.write(key, value)
-				true
-			}
-		} catch (_: Exception) {
-			false
+		val stored = storeWriter.write(key, value)
+		if (!stored) diagnostic("storage-write-failed", key)
+		return stored
+	}
+
+	/**
+	 * A [clear] whose deletes storage refused: deletes them again. Until then the old
+	 * record, subject or queue would come back on the next launch. A record or subject
+	 * written since replaces the old one and needs no delete.
+	 */
+	private fun retryClearLocked() {
+		if (unstoredClear.isEmpty()) return
+		val it = unstoredClear.iterator()
+		while (it.hasNext()) {
+			val key = it.next()
+			val stored = if (key == SessionStoreKeys.OUTBOX) outbox.persist() else writeStore(key, null)
+			if (stored) it.remove()
 		}
 	}
 }

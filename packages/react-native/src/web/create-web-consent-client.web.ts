@@ -28,6 +28,7 @@ import type {
 } from '@inth/sdk/engine';
 import { createConsentRuntime } from '@inth/sdk/runtime';
 import type { ConsentRuntime, ConsentRuntimeOptions } from '@inth/sdk/runtime';
+import { createFSM, runFSM } from '@inth/sdk/runtime/fsm';
 import { createV1HostedTransport, hosted } from '@inth/sdk/transports';
 
 import { normalizeProjectUrl } from '../expo-plugin/project-url';
@@ -38,6 +39,7 @@ import {
 	isSnapshotReady,
 } from '../lib/consent-selectors.model';
 import { denyAllSnapshot } from '../lib/deny-all-snapshot';
+import { runClientDisposeHooks } from '../native/client-disposal';
 import type {
 	ConsentClient,
 	SnapshotEquality,
@@ -83,6 +85,36 @@ const isProduction = (): boolean => {
 		return false;
 	}
 };
+
+/**
+ * Where one web client is in its life.
+ *
+ * - `idle`: built; the engine has not read the browser yet.
+ * - `started`: the first subscriber or command started the engine.
+ * - `disposed`: terminal. The engine is disposed and nothing reads, starts
+ *   or announces anything again; commands are refused as not bootstrapped.
+ */
+type WebLifecycle = 'idle' | 'started' | 'disposed';
+
+type WebLifecycleEvent =
+	| { readonly type: 'started' }
+	| { readonly type: 'dispose' };
+
+const webLifecycle = createFSM<
+	Record<string, never>,
+	WebLifecycleEvent,
+	Record<WebLifecycle, unknown>
+>({
+	context: {},
+	initial: 'idle',
+	states: {
+		disposed: {},
+		idle: {
+			on: { dispose: { target: 'disposed' }, started: { target: 'started' } },
+		},
+		started: { on: { dispose: { target: 'disposed' } } },
+	},
+});
 
 /** Whether two snapshots owe the same prompt under the same policy. */
 const isSamePrompt = function isSamePrompt(
@@ -449,6 +481,13 @@ export const createWebConsentClient = function createWebConsentClient(
 
 	const subscribers = new Set<Subscriber<unknown>>();
 	const trackingSubscribers = new Set<() => void>();
+	/** Set in the disposed state's handler, which needs `api` from below. */
+	const teardown: { run: () => void } = { run: () => undefined };
+	const lifecycle = runFSM(webLifecycle, {
+		disposed: () => {
+			teardown.run();
+		},
+	});
 
 	let revision = 0;
 	let ready = false;
@@ -471,7 +510,8 @@ export const createWebConsentClient = function createWebConsentClient(
 
 	/** The snapshot for the kernel's current state, rebuilt only when it moved. */
 	const read = function read(): ConsentSnapshot {
-		if (runtime === null) {
+		// A disposed engine is not read again: the last snapshot is what it left.
+		if (runtime === null || lifecycle.matches('disposed')) {
 			return snapshot;
 		}
 		const kernel = runtime.kernel.getSnapshot();
@@ -518,6 +558,9 @@ export const createWebConsentClient = function createWebConsentClient(
 
 	/** Tell each subscriber whose slice moved, and only those. */
 	const notify = function notify(): void {
+		if (lifecycle.matches('disposed')) {
+			return;
+		}
 		const current = read();
 		for (const subscriber of [...subscribers]) {
 			const value = subscriber.selector(current);
@@ -534,12 +577,15 @@ export const createWebConsentClient = function createWebConsentClient(
 
 	/** Start the engine: storage, `/init` and the debug handle. Idempotent. */
 	const start = function start(): void {
-		if (runtime === null || runtime.started) {
+		if (runtime === null || !lifecycle.matches('idle')) {
 			return;
 		}
 		runtime.start();
 		// A start with no `document`, a server render, does nothing, and the
-		// snapshot stays the not-ready one.
+		// snapshot stays the not-ready one, so the next call tries again.
+		if (runtime.started) {
+			lifecycle.send({ type: 'started' });
+		}
 		notify();
 	};
 
@@ -548,6 +594,10 @@ export const createWebConsentClient = function createWebConsentClient(
 		onStoreChange: () => void,
 		equals: SnapshotEquality<ResultType> = Object.is
 	): () => void {
+		if (lifecycle.matches('disposed')) {
+			// Nothing reaches a disposed client, so nothing would call it.
+			return () => undefined;
+		}
 		const subscriber: Subscriber<ResultType> = {
 			equals,
 			onStoreChange,
@@ -565,7 +615,7 @@ export const createWebConsentClient = function createWebConsentClient(
 	): Promise<CommitResult> {
 		start();
 		const current = read();
-		if (runtime === null) {
+		if (runtime === null || lifecycle.matches('disposed')) {
 			return refusedCommit('not-bootstrapped', current);
 		}
 		if (current.policyPending) {
@@ -613,7 +663,7 @@ export const createWebConsentClient = function createWebConsentClient(
 		overrides: NativeOverridesInput
 	): Promise<void> {
 		start();
-		if (runtime === null) {
+		if (runtime === null || lifecycle.matches('disposed')) {
 			return;
 		}
 		// `null` clears a value, as on native; an omitted key keeps it.
@@ -639,6 +689,17 @@ export const createWebConsentClient = function createWebConsentClient(
 
 	let stopWatching = (): void => undefined;
 	let warnedLogout = false;
+	teardown.run = () => {
+		// The disposed state owns nothing: the engine, its subscription, every
+		// subscriber and watcher, and the per-client work registered on `api`.
+		stopWatching();
+		stopKernel();
+		subscribers.clear();
+		trackingSubscribers.clear();
+		runtime?.dispose();
+		// oxlint-disable-next-line no-use-before-define -- Runs on dispose, after `api` exists.
+		runClientDisposeHooks(api);
+	};
 
 	const api: ConsentClient = {
 		bootstrap,
@@ -646,14 +707,12 @@ export const createWebConsentClient = function createWebConsentClient(
 		decision: (category: AllConsentNames) => categoryDecision(read(), category),
 		dismissNotice: (): void => {
 			start();
-			void runtime?.kernel.commands.dismissNotice();
+			if (lifecycle.matches('started')) {
+				void runtime?.kernel.commands.dismissNotice();
+			}
 		},
 		dispose: (): void => {
-			stopWatching();
-			stopKernel();
-			subscribers.clear();
-			trackingSubscribers.clear();
-			runtime?.dispose();
+			lifecycle.send({ type: 'dispose' });
 		},
 		getSnapshot: read,
 		getTrackingAnsweredAt: () => null,
@@ -666,6 +725,9 @@ export const createWebConsentClient = function createWebConsentClient(
 			identityToken?: string
 		): Promise<void> => {
 			start();
+			if (!lifecycle.matches('started')) {
+				return;
+			}
 			await runtime?.identify(
 				identityToken === undefined
 					? { externalId }
@@ -691,7 +753,9 @@ export const createWebConsentClient = function createWebConsentClient(
 		},
 		refresh: async (): Promise<void> => {
 			start();
-			await runtime?.reinit();
+			if (lifecycle.matches('started')) {
+				await runtime?.reinit();
+			}
 		},
 		refreshTrackingAuthorization: (): TrackingAuthorization => 'unsupported',
 		requestTracking: (): Promise<TrackingRequestPayload> =>
@@ -700,7 +764,9 @@ export const createWebConsentClient = function createWebConsentClient(
 			Promise.reject(trackingUnsupported()),
 		reset: (): Promise<void> => {
 			start();
-			runtime?.clearRecords();
+			if (lifecycle.matches('started')) {
+				runtime?.clearRecords();
+			}
 			return Promise.resolve();
 		},
 		setOverrides,

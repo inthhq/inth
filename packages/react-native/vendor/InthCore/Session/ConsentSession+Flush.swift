@@ -3,46 +3,54 @@ import Foundation
 // MARK: - Outbox Flush, Batching, Settlement & Error Recovery
 
 extension ConsentSession {
+    /// The send loop's turn. One pass sends at a time; a `flush()` that lands
+    /// while one runs asks it to run once more and waits for it to finish.
+    enum SenderState {
+        case idle
+        /// A pass runs. `again`: a later `flush()` asked for one more pass.
+        /// `waiters`: those calls, resumed when the last pass ends.
+        case sending(again: Bool, waiters: [CheckedContinuation<Void, Never>])
+    }
+
+    /// Sends every open act that can go now. A dispose() does not stop it: the
+    /// person's acts still in the outbox are still sent.
     public func flush() async {
         guard options.transport != nil, !options.dryRun else { return }
-        let shouldStart: Bool = lock.withLock {
-            if isFlushing {
-                flushAgain = true
+        let owns: Bool = lock.withLock {
+            switch sender {
+            case .idle:
+                sender = .sending(again: false, waiters: [])
+                return true
+            case let .sending(_, waiters):
+                sender = .sending(again: true, waiters: waiters)
                 return false
             }
-            isFlushing = true
-            flushAgain = false
-            return true
         }
-        if !shouldStart {
+        if !owns {
             await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-                let alreadyDone: Bool = lock.withLock {
-                    if !isFlushing { return true }
-                    flushWaiters.append(cont)
+                let finished: Bool = lock.withLock {
+                    guard case let .sending(again, waiters) = sender else { return true }
+                    sender = .sending(again: again, waiters: waiters + [cont])
                     return false
                 }
-                if alreadyDone { cont.resume() }
+                if finished { cont.resume() }
             }
             return
         }
 
         while true {
             await sendAll()
-            let repeatFlush: Bool = lock.withLock {
-                if flushAgain && !disposed {
-                    flushAgain = false
-                    return true
+            let done: [CheckedContinuation<Void, Never>]? = lock.withLock {
+                guard case let .sending(again, waiters) = sender else { return [] }
+                if again {
+                    sender = .sending(again: false, waiters: waiters)
+                    return nil
                 }
-                isFlushing = false
-                return false
+                sender = .idle
+                return waiters
             }
-            if !repeatFlush {
-                let waiters = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
-                    let w = flushWaiters
-                    flushWaiters.removeAll()
-                    return w
-                }
-                for w in waiters { w.resume() }
+            if let done {
+                for waiter in done { waiter.resume() }
                 return
             }
         }
@@ -148,7 +156,8 @@ extension ConsentSession {
         var loop = SendErrorLoop()
         var refreshedArtifacts = Set<String>()
 
-        while !lock.withLock({ disposed }) {
+        // A dispose() does not stop this loop: the person's acts still in the outbox are still sent.
+        while true {
             let next: InFlightBatch? = lock.withLock {
                 guard !policiesUnconfigured else { return nil }
                 return takeBatchLocked()
@@ -166,8 +175,7 @@ extension ConsentSession {
                 if settled.staleRefused > 0, response.currentArtifact == nil {
                     let shouldRefresh: Bool = lock.withLock {
                         !disposed
-                            && clearGen == sent.clearGen
-                            && resets == sent.resets
+                            && isCurrentLocked(sent)
                             && loop.staleRetries < Self.maxStaleViewRetries
                     }
                     if shouldRefresh {
@@ -229,10 +237,14 @@ extension ConsentSession {
             let (request, bodyHash) = batchRequestLocked(batch: batch, first: first)
             outbox.mutate { doc, unsaved in
                 let keys = Set(batch.map(\.command.idempotencyKey))
-                for i in doc.acts.indices where keys.contains(doc.acts[i].command.idempotencyKey) {
+                for i in doc.acts.indices where keys.contains(doc.acts[i].command.idempotencyKey)
+                    && doc.acts[i].status.canMove(to: .sent)
+                {
                     doc.acts[i].status = .sent
                 }
-                for i in unsaved.indices where keys.contains(unsaved[i].command.idempotencyKey) {
+                for i in unsaved.indices where keys.contains(unsaved[i].command.idempotencyKey)
+                    && unsaved[i].status.canMove(to: .sent)
+                {
                     unsaved[i].status = .sent
                 }
             }
@@ -255,7 +267,7 @@ extension ConsentSession {
         bodyRetries: inout [String: Int]
     ) -> (continued: Bool, staleRefused: Int) {
         let (shouldContinue, staleRefused, staleRefusedNonRestrictive): (Bool, Int, Int) = lock.withLock {
-            if clearGen > sent.clearGen || resets != sent.resets || sent.request.subjectId != subjectId {
+            if !isCurrentLocked(sent) {
                 diagnostic("response-dropped", nil)
                 return (false, 0, 0)
             }
@@ -347,13 +359,13 @@ extension ConsentSession {
         switch result {
         case let .refused(key, code):
             if code == "envelope_required", let hash = act.envelopeHash, retryHashes.contains(hash) {
-                outbox.update(key) { $0.status = .queued }
+                outbox.move(key, to: .queued)
             } else {
                 rejectActLocked(act, code: code)
             }
         case let .acknowledged(_, key, eventId, effective, resultingRevision, receipt, _, _):
-            outbox.update(key) { item in
-                item.status = .acknowledged
+            // Only an act in flight takes the answer's status; one that moved on stays as it is.
+            outbox.move(key, to: .acknowledged) { item in
                 item.ackGen = gen
                 item.effective = effective
                 item.eventId = eventId
@@ -389,8 +401,7 @@ extension ConsentSession {
     }
 
     private func rejectActLocked(_ act: QueuedAct, code: String) {
-        outbox.update(act.command.idempotencyKey) { item in
-            item.status = .rejected
+        outbox.move(act.command.idempotencyKey, to: .rejected) { item in
             item.code = code
         }
         diagnostic("act-rejected", "\(code): \(act.command.idempotencyKey)")
@@ -521,15 +532,15 @@ extension ConsentSession {
             // 404 policies unconfigured
             if reqErr.status == 404 {
                 let applied: Bool = lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                    guard isCurrentLocked(sent) else {
                         return false
                     }
-                    policiesUnconfigured = true
-                    diagnostic("policies-unconfigured", reqErr.description)
+                    markPoliciesUnconfiguredLocked()
                     rejectWholeWithoutSplitLocked(sent: sent, code: reqErr.code ?? "not_found")
                     return true
                 }
                 if applied {
+                    diagnostic("policies-unconfigured", reqErr.description)
                     recompute()
                 }
                 return .done
@@ -545,7 +556,7 @@ extension ConsentSession {
             // 409 identity_conflict
             if reqErr.status == 409 && reqErr.code == "identity_conflict" {
                 let applied: Bool = lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                    guard isCurrentLocked(sent) else {
                         return false
                     }
                     diagnostic("identity-conflict", reqErr.description)
@@ -560,7 +571,7 @@ extension ConsentSession {
             // Terminal 4xx -> reject or split batch
             if Self.terminalBatchStatuses.contains(reqErr.status) {
                 let applied: Bool = lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                    guard isCurrentLocked(sent) else {
                         return false
                     }
                     rejectBatchLocked(sent: sent, error: reqErr)
@@ -578,7 +589,7 @@ extension ConsentSession {
 
         // Retryable network / 5xx / 429 error -> exponential backoff
         let applied: Bool = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+            guard isCurrentLocked(sent) else {
                 return false
             }
             retryLaterLocked(batch: sent.batch, error: error)
@@ -596,7 +607,7 @@ extension ConsentSession {
         loop: inout SendErrorLoop
     ) async -> SendOutcome {
         let (applied, rejectedNonRestrictive, staleShown): (Bool, Int, QueuedActView?) = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+            guard isCurrentLocked(sent) else {
                 return (false, 0, nil)
             }
             diagnostic("batch-stale-view", error.description)
@@ -629,8 +640,7 @@ extension ConsentSession {
         let canRetry: Bool = lock.withLock {
             guard let currentView = view,
                   !policiesUnconfigured,
-                  clearGen == sent.clearGen,
-                  resets == sent.resets,
+                  isCurrentLocked(sent),
                   !disposed
             else { return false }
             let moved = currentView.hashes.artifact != staleShown.artifact
@@ -655,14 +665,41 @@ extension ConsentSession {
         error: SessionRequestError,
         loop: inout SendErrorLoop
     ) async -> SendOutcome {
-        let (applied, restrictive, restrictiveBodies): (Bool, [QueuedAct], [String: Policy.Envelope]) = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+        let (applied, restrictive, restrictiveBodies): (Bool, [QueuedAct], [String: Policy.Envelope]) = lock.withLock { () -> (Bool, [QueuedAct], [String: Policy.Envelope]) in
+            guard isCurrentLocked(sent) else {
                 return (false, [], [:])
             }
             diagnostic("subject-conflict", error.description)
-            let rest = sent.batch.filter(\.isRestrictive)
+            var rest = sent.batch.filter(\.isRestrictive)
+            var extraBodies: [String?] = []
+            if loop.subjectRotations < 1 {
+                // The subject rotates, so the dead subject's acts queued behind this
+                // batch would never be sent: reject them with it, and rebuild the
+                // restrictive ones for the new subject.
+                let batchKeys = Set(sent.batch.map(\.command.idempotencyKey))
+                let backendFree = options.transport == nil || options.dryRun
+                for act in outbox.all() {
+                    let key = act.command.idempotencyKey
+                    guard !batchKeys.contains(key),
+                          act.isOpen,
+                          act.subjectId == sent.request.subjectId,
+                          act.property == options.property,
+                          act.clearGen >= clearGen,
+                          (act.localOnly == true) == backendFree
+                    else { continue }
+                    rejectActLocked(act, code: "subject_conflict")
+                    alone.remove(key)
+                    extraBodies.append(act.envelopeHash)
+                    if act.isRestrictive {
+                        rest.append(act)
+                    }
+                }
+            }
             let restBodies = captureBodiesLocked(rest)
             rejectWholeWithoutSplitLocked(sent: sent, code: "subject_conflict")
+            if !extraBodies.isEmpty {
+                releaseBodiesLocked(extraBodies)
+            }
             if loop.subjectRotations < 1 {
                 subjectId = options.uuid()
                 minted = true
@@ -694,8 +731,7 @@ extension ConsentSession {
         let canTryRefresh: Bool = lock.withLock {
             sent.identity != nil
                 && loop.tokenRefreshes < 1
-                && clearGen == sent.clearGen
-                && resets == sent.resets
+                && isCurrentLocked(sent)
                 && sent.request.subjectId == subjectId
                 && !disposed
         }
@@ -704,11 +740,11 @@ extension ConsentSession {
             if fresh != nil && !lock.withLock({ disposed }) {
                 loop.tokenRefreshes += 1
                 let requeuedForRetry: Bool = lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                    guard isCurrentLocked(sent) else {
                         return false
                     }
                     for act in sent.batch {
-                        outbox.update(act.command.idempotencyKey) { $0.status = .queued }
+                        outbox.move(act.command.idempotencyKey, to: .queued)
                     }
                     return true
                 }
@@ -719,7 +755,7 @@ extension ConsentSession {
         }
 
         let (applied, shouldContinue, rebuilt): (Bool, Bool, Bool) = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+            guard isCurrentLocked(sent) else {
                 return (false, false, false)
             }
             let clearedIdentity = sent.identity != nil && sent.identity == identityToken
@@ -746,7 +782,7 @@ extension ConsentSession {
         error: SessionRequestError
     ) -> SendOutcome {
         let (applied, shouldContinue, rebuilt): (Bool, Bool, Bool) = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+            guard isCurrentLocked(sent) else {
                 return (false, false, false)
             }
             let clearedAccount = account
@@ -830,18 +866,18 @@ extension ConsentSession {
         outbox.mutate { doc, unsaved in
             for i in doc.acts.indices {
                 let key = doc.acts[i].command.idempotencyKey
-                if requeueKeys.contains(key) {
+                if requeueKeys.contains(key), doc.acts[i].status.canMove(to: .queued) {
                     doc.acts[i].status = .queued
-                } else if rejectKeySet.contains(key) {
+                } else if rejectKeySet.contains(key), doc.acts[i].status.canMove(to: .rejected) {
                     doc.acts[i].status = .rejected
                     doc.acts[i].code = code
                 }
             }
             for i in unsaved.indices {
                 let key = unsaved[i].command.idempotencyKey
-                if requeueKeys.contains(key) {
+                if requeueKeys.contains(key), unsaved[i].status.canMove(to: .queued) {
                     unsaved[i].status = .queued
-                } else if rejectKeySet.contains(key) {
+                } else if rejectKeySet.contains(key), unsaved[i].status.canMove(to: .rejected) {
                     unsaved[i].status = .rejected
                     unsaved[i].code = code
                 }
@@ -1004,7 +1040,7 @@ extension ConsentSession {
             if !oversized {
                 alone.insert(key)
             }
-            outbox.update(key) { $0.status = .queued }
+            outbox.move(key, to: .queued)
         }
         releaseBodiesLocked(sent.batch.map(\.envelopeHash))
     }
@@ -1015,18 +1051,16 @@ extension ConsentSession {
         for act in batch {
             let attempts = act.attempts + 1
             if !act.isRestrictive && now - act.createdAt > SessionOutbox.expandingRetryWindowMs {
-                outbox.update(act.command.idempotencyKey) { item in
+                outbox.move(act.command.idempotencyKey, to: .undelivered) { item in
                     item.attempts = attempts
-                    item.status = .undelivered
                 }
                 releaseBodiesLocked([act.envelopeHash])
                 continue
             }
             let nextAt = now + SessionOutbox.backoffMs(attempts: attempts)
-            outbox.update(act.command.idempotencyKey) { item in
+            outbox.move(act.command.idempotencyKey, to: .queued) { item in
                 item.attempts = attempts
                 item.nextAt = nextAt
-                item.status = .queued
             }
         }
     }

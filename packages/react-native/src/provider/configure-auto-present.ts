@@ -9,6 +9,9 @@
  * and a nested provider all see the same record.
  */
 
+import { runMachine } from '../lib/machine';
+import type { Machine } from '../lib/machine';
+import { onClientDispose } from '../native/client-disposal';
 import { isProduction } from '../native/create-consent-client';
 import type { ConsentClient } from '../native/create-consent-client';
 import {
@@ -59,13 +62,73 @@ export const linksNativeUI = function linksNativeUI(
 	);
 };
 
-/** What one client knows of native's consent screens. */
+/**
+ * What one client knows of native's consent screens.
+ *
+ * - `idle`: nothing of Inth's is on screen.
+ * - `on-screen`: native reported a session presented and no outcome for it yet.
+ * - `unreadable`: native sent an outcome this bundle cannot read. It is
+ *   terminal, because this bundle can no longer tell when a screen closes;
+ *   nothing waits on a screen from then on, and it is reported once.
+ */
+export type ScreenMirror =
+	| { readonly kind: 'idle' }
+	| {
+			readonly kind: 'on-screen';
+			readonly sessionId: string;
+			readonly presentation: ConsentPresenterPresentation;
+	  }
+	| { readonly kind: 'unreadable' };
+
+/** What moves {@link ScreenMirror}. */
+export type ScreenMirrorEvent =
+	| {
+			readonly type: 'presented';
+			readonly sessionId: string;
+			readonly presentation: ConsentPresenterPresentation;
+	  }
+	| { readonly type: 'outcome'; readonly sessionId: string }
+	| { readonly type: 'unreadable' };
+
+/**
+ * The next mirror state. A session presented replaces the one on screen; an
+ * outcome clears only its own session, so the outcome of a session it
+ * replaced does not.
+ *
+ * @param state - The current state.
+ * @param event - What native reported.
+ * @returns The next state, or `state` to stay.
+ */
+export const screenMirrorTransition = function screenMirrorTransition(
+	state: ScreenMirror,
+	event: ScreenMirrorEvent
+): ScreenMirror {
+	if (state.kind === 'unreadable') {
+		return state;
+	}
+	if (event.type === 'unreadable') {
+		return { kind: 'unreadable' };
+	}
+	if (event.type === 'presented') {
+		return state.kind === 'on-screen' &&
+			state.sessionId === event.sessionId &&
+			state.presentation === event.presentation
+			? state
+			: {
+					kind: 'on-screen',
+					presentation: event.presentation,
+					sessionId: event.sessionId,
+				};
+	}
+	return state.kind === 'on-screen' && state.sessionId === event.sessionId
+		? { kind: 'idle' }
+		: state;
+};
+
+/** What one client knows of native's consent screens, and what it sent. */
 interface PresenterMirror {
-	/** The session native last reported on screen, until its outcome arrives. */
-	onScreen: {
-		readonly sessionId: string;
-		readonly presentation: ConsentPresenterPresentation;
-	} | null;
+	/** What is on screen; see {@link ScreenMirror}. */
+	readonly screen: Machine<ScreenMirror, ScreenMirrorEvent>;
 	/** The settings native was last sent, so an unchanged render sends nothing. */
 	sent: string | null;
 	/** Reported once each: an old binary, a binary without screens, a refused URL. */
@@ -78,12 +141,6 @@ interface PresenterMirror {
 
 const mirrors = new WeakMap<ConsentClient, PresenterMirror>();
 
-const changed = function changed(mirror: PresenterMirror): void {
-	for (const watcher of [...mirror.watchers]) {
-		watcher();
-	}
-};
-
 const report = function report(
 	mirror: PresenterMirror,
 	key: string,
@@ -93,64 +150,6 @@ const report = function report(
 		mirror.reported.add(key);
 		log();
 	}
-};
-
-const mirrorFor = function mirrorFor(client: ConsentClient): PresenterMirror {
-	const existing = mirrors.get(client);
-	if (existing !== undefined) {
-		return existing;
-	}
-	const mirror: PresenterMirror = {
-		listeners: [],
-		onScreen: null,
-		reported: new Set(),
-		sent: null,
-		watchers: new Set(),
-	};
-	mirrors.set(client, mirror);
-	const show = (
-		sessionId: string,
-		presentation: ConsentPresenterPresentation
-	): void => {
-		mirror.onScreen = { presentation, sessionId };
-		changed(mirror);
-	};
-	// The app's own calls answer with the session they find open.
-	mirror.listeners.push(onConsentPresenterSession(show));
-	// For the client's lifetime, so a session reported open is always heard closing.
-	try {
-		mirror.listeners.push(
-			onConsentPresenterPresented(({ presentation, sessionId }) => {
-				show(sessionId, presentation);
-			})
-		);
-		mirror.listeners.push(
-			onConsentPresenterOutcome(({ sessionId }) => {
-				if (mirror.onScreen?.sessionId === sessionId) {
-					mirror.onScreen = null;
-					changed(mirror);
-				}
-			})
-		);
-		mirror.listeners.push(
-			onConsentPresenterUnavailable((unavailable) => {
-				if (isProduction()) {
-					return;
-				}
-				// Native keeps the owed prompt and shows it once it can. Said once
-				// per launch: it is a note for the developer, not an error.
-				report(mirror, 'unavailable', () => {
-					console.warn(
-						`InthProvider: the native presenter could not show the owed consent prompt yet (${unavailable.code}). It shows it once the app has a foreground window or Activity.`,
-						unavailable.message
-					);
-				});
-			})
-		);
-	} catch {
-		// No native event emitter: nothing can be presented either.
-	}
-	return mirror;
 };
 
 /**
@@ -173,6 +172,88 @@ export const releaseConsentPresenter = function releaseConsentPresenter(
 		release();
 	}
 	mirror.watchers.clear();
+};
+
+const mirrorFor = function mirrorFor(client: ConsentClient): PresenterMirror {
+	const existing = mirrors.get(client);
+	if (existing !== undefined) {
+		return existing;
+	}
+	const watchers = new Set<() => void>();
+	const mirror: PresenterMirror = {
+		listeners: [],
+		reported: new Set(),
+		// Every state entered is a change the waiting steps read again.
+		screen: runMachine<ScreenMirror, ScreenMirrorEvent>(
+			{ kind: 'idle' },
+			screenMirrorTransition,
+			() => {
+				for (const watcher of [...watchers]) {
+					watcher();
+				}
+			}
+		),
+		sent: null,
+		watchers,
+	};
+	mirrors.set(client, mirror);
+	// A client that is disposed takes its native listeners with it.
+	mirror.listeners.push(
+		onClientDispose(client, () => {
+			releaseConsentPresenter(client);
+		})
+	);
+	const show = (
+		sessionId: string,
+		presentation: ConsentPresenterPresentation
+	): void => {
+		mirror.screen.send({ presentation, sessionId, type: 'presented' });
+	};
+	// The app's own calls answer with the session they find open.
+	mirror.listeners.push(onConsentPresenterSession(show));
+	// For the client's lifetime, so a session reported open is always heard closing.
+	try {
+		mirror.listeners.push(
+			onConsentPresenterPresented(({ presentation, sessionId }) => {
+				show(sessionId, presentation);
+			})
+		);
+		mirror.listeners.push(
+			onConsentPresenterOutcome(
+				({ sessionId }) => {
+					mirror.screen.send({ sessionId, type: 'outcome' });
+				},
+				(payload, error) => {
+					mirror.screen.send({ type: 'unreadable' });
+					report(mirror, 'unreadable-outcome', () => {
+						// oxlint-disable-next-line no-console -- A screen this bundle can no longer track must be visible in every build.
+						console.error(
+							`InthProvider: could not read a native presenter outcome (${payload.slice(0, 200)}), so this bundle no longer waits for an Inth screen to close before asking for App Tracking Transparency. The native build and this JavaScript package disagree; rebuild the app.`,
+							error
+						);
+					});
+				}
+			)
+		);
+		mirror.listeners.push(
+			onConsentPresenterUnavailable((unavailable) => {
+				if (isProduction()) {
+					return;
+				}
+				// Native keeps the owed prompt and shows it once it can. Said once
+				// per launch: it is a note for the developer, not an error.
+				report(mirror, 'unavailable', () => {
+					console.warn(
+						`InthProvider: the native presenter could not show the owed consent prompt yet (${unavailable.code}). It shows it once the app has a foreground window or Activity.`,
+						unavailable.message
+					);
+				});
+			})
+		);
+	} catch {
+		// No native event emitter: nothing can be presented either.
+	}
+	return mirror;
 };
 
 /**
@@ -289,7 +370,7 @@ export const configureAutoPresent = function configureAutoPresent(
 export const isConsentScreenBusy = function isConsentScreenBusy(
 	client: ConsentClient
 ): boolean {
-	return mirrorFor(client).onScreen !== null;
+	return mirrorFor(client).screen.state().kind === 'on-screen';
 };
 
 /**

@@ -437,6 +437,7 @@ extension ConsentCore {
         if let configuredGvl = config?.gvl {
             sessionBaseGvl = configuredGvl
             sessionGvlFromCache = false
+            sessionAssetMachineLocked().send(.hydrated(fromCache: false))
             persistSessionGvl(configuredGvl, store: config?.store ?? session.options.store, key: sessionGvlCacheKeyLocked(session: session))
         } else if sessionBaseGvl == nil,
                   let store = config?.store ?? session.options.store,
@@ -445,6 +446,7 @@ extension ConsentCore {
         {
             sessionBaseGvl = cached
             sessionGvlFromCache = true
+            sessionAssetMachineLocked().send(.hydrated(fromCache: true))
         }
 
         if let configuredAtp = config?.adTechProviders {
@@ -545,8 +547,11 @@ extension ConsentCore {
             return nil
         }
         let loadKey = "\(needGvl ? 1 : 0)|\(activeVendors?.map(String.init).joined(separator: ",") ?? "")|\(adapter.gvlUrl ?? "")|\(needAtp ? 1 : 0)|\(configuredAtpIds.map(String.init).joined(separator: ","))|\(adapter.additionalConsent?.url ?? "")"
-        guard sessionGvlLoadingKey != loadKey else { return nil }
-        sessionGvlLoadingKey = loadKey
+        // One fetch per key, and none for a key still waiting out a failure's backoff.
+        let assets = sessionAssetMachineLocked()
+        let before = assets.state
+        assets.send(.plan(loadKey))
+        guard assets.state != before, case .loading = assets.state else { return nil }
         return SessionIABAssetFetchPlan(
             key: loadKey,
             transport: transport,
@@ -566,19 +571,39 @@ extension ConsentCore {
         scheduleSessionWork { [weak self] in
             var fetchedGvl: GlobalVendorList?
             var fetchedAtp: [AdTechProvider]?
+            var failure: String?
             if plan.needGvl {
-                fetchedGvl = try? await plan.transport.fetchGVL(vendorIds: plan.vendors, url: plan.gvlUrl)
+                do {
+                    fetchedGvl = try await plan.transport.fetchGVL(vendorIds: plan.vendors, url: plan.gvlUrl)
+                } catch {
+                    failure = "The vendor list could not be fetched: \(error)"
+                }
             }
             if plan.needAtp {
-                fetchedAtp = try? await plan.transport.fetchAdTechProviders(
-                    providerIds: plan.atpProviders,
-                    url: plan.atpUrl
-                )
+                do {
+                    fetchedAtp = try await plan.transport.fetchAdTechProviders(
+                        providerIds: plan.atpProviders,
+                        url: plan.atpUrl
+                    )
+                } catch {
+                    failure = (failure.map { $0 + " " } ?? "") + "The Google ATP list could not be fetched: \(error)"
+                }
+            }
+            // A list asked for and not served is a failed fetch too: without one the
+            // next session change would ask again at once.
+            if failure == nil, plan.needGvl, fetchedGvl == nil {
+                failure = "The vendor list fetch answered with no list."
+            } else if failure == nil, plan.needAtp, fetchedAtp == nil {
+                failure = "The Google ATP list fetch answered with no list."
             }
             guard let self else { return }
             let didUpdate: Bool = self.lock.withLock {
-                if self.sessionGvlLoadingKey == plan.key {
-                    self.sessionGvlLoadingKey = nil
+                guard !self.isDisposedLocked else { return false }
+                let assets = self.sessionAssetMachineLocked()
+                if failure != nil {
+                    assets.send(.fetchFailed(key: plan.key))
+                } else {
+                    assets.send(.fetched(key: plan.key, fromCache: plan.needGvl ? false : self.sessionGvlFromCache))
                 }
                 var updated = false
                 if let gvl = fetchedGvl {
@@ -596,6 +621,9 @@ extension ConsentCore {
                     updated = true
                 }
                 return updated
+            }
+            if let failure {
+                self.events.emit(.error(CoreErrorInfo(code: "iab-assets-unavailable", message: failure)))
             }
             if didUpdate {
                 self.handleSessionDidChange()
@@ -1013,6 +1041,9 @@ extension ConsentCore {
                 }
             }
         } else {
+            // A user without a token signs the session out, as in TypeScript: the
+            // previous user's token must not sign this user's acts.
+            session.signOut()
             handleSessionDidChange()
         }
     }

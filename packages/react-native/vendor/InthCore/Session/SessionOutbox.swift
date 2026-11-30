@@ -2,12 +2,28 @@ import Foundation
 
 // MARK: - Durable Outbox v2 (Port of packages/sdk/core/src/session/outbox.ts)
 
+/// An act's place in delivery. It moves only along
+/// `queued → sent → acknowledged | rejected | undelivered`, back to `queued`
+/// from `sent` for a retry, and from `queued` straight to `rejected` for an
+/// act that cannot be sent at all.
 public enum QueuedActStatus: String, Codable, Equatable, Sendable {
     case queued
     case sent
     case acknowledged
     case rejected
     case undelivered
+
+    /// Whether an act in this status may move to `next`.
+    public func canMove(to next: QueuedActStatus) -> Bool {
+        switch (self, next) {
+        case (.queued, .sent), (.queued, .rejected):
+            return true
+        case (.sent, .acknowledged), (.sent, .rejected), (.sent, .queued), (.sent, .undelivered):
+            return true
+        default:
+            return false
+        }
+    }
 }
 
 public struct QueuedActView: Codable, Equatable, Hashable, Sendable {
@@ -313,6 +329,36 @@ public final class SessionOutbox: @unchecked Sendable {
         }
     }
 
+    /// Moves the act to `status` and applies `patch`, only when its current
+    /// status may move there (`QueuedActStatus.canMove`). A late or repeated
+    /// answer for an act that already moved on changes nothing. Returns whether
+    /// it moved.
+    @discardableResult
+    public func move(
+        _ idempotencyKey: String,
+        to status: QueuedActStatus,
+        _ patch: (inout QueuedAct) -> Void = { _ in }
+    ) -> Bool {
+        var moved = false
+        mutate { doc, unsaved in
+            for i in doc.acts.indices where doc.acts[i].command.idempotencyKey == idempotencyKey
+                && doc.acts[i].status.canMove(to: status)
+            {
+                doc.acts[i].status = status
+                patch(&doc.acts[i])
+                moved = true
+            }
+            for i in unsaved.indices where unsaved[i].command.idempotencyKey == idempotencyKey
+                && unsaved[i].status.canMove(to: status)
+            {
+                unsaved[i].status = status
+                patch(&unsaved[i])
+                moved = true
+            }
+        }
+        return moved
+    }
+
     public func remove(_ idempotencyKey: String) {
         mutate { doc, unsaved in
             doc.acts.removeAll { $0.command.idempotencyKey == idempotencyKey }
@@ -520,6 +566,12 @@ public final class SessionOutbox: @unchecked Sendable {
                 }
             }
             return true
+        }
+        // An act stored as sent lost its sender (the app stopped mid-request): it
+        // is sent again unchanged, under the same idempotency key. Left as sent,
+        // it would hold the head of its stream and nothing behind it would send.
+        for i in decoded.acts.indices where decoded.acts[i].status == .sent {
+            decoded.acts[i].status = .queued
         }
         return decoded
     }

@@ -29,6 +29,12 @@ public protocol ConsentStore: Sendable {
     /// accepts readable bytes but refuses ambiguous `nil` from `data(for:)`.
     func read(for key: String) throws -> Data?
 
+    /// Whether ``read(for:)`` tells an absent item from a failed read. The core then
+    /// trusts a `nil` from it as absence, and treats a throw as storage it cannot use
+    /// yet, rather than minting a new subject over records it could not see. A store
+    /// that only implements ``data(for:)`` answers `false`.
+    var distinguishesAbsence: Bool { get }
+
     /// Write a key, or remove it when `data` is `nil`.
     ///
     /// Atomically replace the item and wait for durable storage. A failed write
@@ -39,6 +45,16 @@ public protocol ConsentStore: Sendable {
 }
 
 extension ConsentStore {
+    public var distinguishesAbsence: Bool { false }
+
+    /// The bytes, `nil` when absent, or a throw when this store says it could not
+    /// read. A store that does not distinguish absence never throws here.
+    func checkedData(for key: String) throws -> Data? {
+        guard distinguishesAbsence else { return data(for: key) }
+        guard let raw = try read(for: key), !raw.isEmpty else { return nil }
+        return raw
+    }
+
     public func read(for key: String) throws -> Data? {
         guard let data = data(for: key) else { throw ConsentStoreReadError.unavailable }
         return data
@@ -75,6 +91,8 @@ public final class InMemoryStore: ConsentStore, @unchecked Sendable {
     private var values: [String: Data] = [:]
 
     public init() {}
+
+    public var distinguishesAbsence: Bool { true }
 
     public func data(for key: String) -> Data? {
         lock.withLock { values[key] }
@@ -140,6 +158,8 @@ public final class FileStore: ConsentStore, @unchecked Sendable {
         )
         self.init(directory: base.appendingPathComponent("inth/\(namespace)", isDirectory: true))
     }
+
+    public var distinguishesAbsence: Bool { true }
 
     public func data(for key: String) -> Data? {
         guard let raw = try? read(for: key), !raw.isEmpty else { return nil }
@@ -216,6 +236,8 @@ public final class KeychainStore: ConsentStore, @unchecked Sendable {
     public init(service: String = "com.inth.core") {
         self.service = service
     }
+
+    public var distinguishesAbsence: Bool { true }
 
     public func data(for key: String) -> Data? {
         guard let raw = try? read(for: key), !raw.isEmpty else { return nil }

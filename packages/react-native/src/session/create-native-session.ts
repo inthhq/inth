@@ -9,6 +9,7 @@
  * native core for its pre-JS gate.
  */
 
+import { createFSM, runFSM } from '@inth/sdk/runtime/fsm';
 import {
 	createConsentSession,
 	createSessionClock,
@@ -18,6 +19,7 @@ import type {
 	ConsentSession as SdkConsentSession,
 	ConsentSessionOptions,
 } from '@inth/sdk/session';
+import { AppState } from 'react-native';
 
 import { isProduction } from '../native/create-consent-client';
 import { getNativeInth } from '../native/get-native-inth';
@@ -171,6 +173,103 @@ const wordingLoader = function wordingLoader(
 	};
 };
 
+/**
+ * Where start-up stands, on top of the session's own phase.
+ *
+ * - `idle`: `start()` was not called.
+ * - `starting`: start-up runs; every `start()` meanwhile waits for it.
+ * - `started`: start-up ended with a session that is not failed; a later
+ *   `start()` returns at once.
+ * - `failed`: start-up ended failed, such as a first `/init` sent offline.
+ *   `start()` runs it again, and so does the app coming back to the
+ *   foreground, which is when a phone has usually found its network again.
+ * - `disposed`: terminal.
+ */
+type StartPhase = 'idle' | 'starting' | 'started' | 'failed' | 'disposed';
+
+type StartEvent =
+	| { readonly type: 'start' }
+	| { readonly type: 'started' }
+	| { readonly type: 'failed' }
+	| { readonly type: 'dispose' };
+
+const startLogic = createFSM<
+	Record<string, never>,
+	StartEvent,
+	Record<StartPhase, unknown>
+>({
+	context: {},
+	initial: 'idle',
+	states: {
+		disposed: {},
+		failed: {
+			on: { dispose: { target: 'disposed' }, start: { target: 'starting' } },
+		},
+		idle: {
+			on: { dispose: { target: 'disposed' }, start: { target: 'starting' } },
+		},
+		started: { on: { dispose: { target: 'disposed' } } },
+		starting: {
+			on: {
+				dispose: { target: 'disposed' },
+				failed: { target: 'failed' },
+				started: { target: 'started' },
+			},
+		},
+	},
+});
+
+/**
+ * Run `session`'s start-up through {@link StartPhase}.
+ *
+ * @param session - The session whose `start` it wraps.
+ * @returns The wrapped `start`, and the stop for its foreground retry.
+ */
+const startMachine = function startMachine(session: SdkConsentSession): {
+	readonly start: () => Promise<void>;
+	readonly dispose: () => void;
+} {
+	const begin = session.start.bind(session);
+	let attempt: Promise<void> = Promise.resolve();
+	const holder: { send?: (event: StartEvent) => void } = {};
+	const machine = runFSM(startLogic, {
+		failed: (_snapshot, scope) => {
+			const subscription = AppState.addEventListener('change', (next) => {
+				if (next === 'active') {
+					holder.send?.({ type: 'start' });
+				}
+			});
+			scope.onExit(() => {
+				subscription.remove();
+			});
+		},
+		starting: (_snapshot, scope) => {
+			attempt = (async () => {
+				let failed = false;
+				try {
+					await begin();
+					failed = session.status === 'failed';
+				} catch {
+					failed = true;
+				}
+				if (scope.active) {
+					holder.send?.({ type: failed ? 'failed' : 'started' });
+				}
+			})();
+		},
+	});
+	holder.send = machine.send;
+	return {
+		dispose() {
+			machine.send({ type: 'dispose' });
+		},
+		start() {
+			machine.send({ type: 'start' });
+			return attempt;
+		},
+	};
+};
+
 /** Keep `session` on contract 1: it never starts, so nothing reads it. */
 const holdOnContractOne = function holdOnContractOne(
 	session: SdkConsentSession
@@ -229,23 +328,12 @@ export const createNativeConsentSession = function createNativeConsentSession(
 	if (rest.onDiagnostic !== undefined) {
 		registerDiagnostics(session, rest.onDiagnostic);
 	}
-	const begin = session.start;
-	let started: Promise<void> | null = null;
-	session.start = () => {
-		if (started === null) {
-			let attempt: Promise<void> | null = null;
-			attempt = (async () => {
-				try {
-					await begin();
-				} finally {
-					if (started === attempt && session.status === 'failed') {
-						started = null;
-					}
-				}
-			})();
-			started = attempt;
-		}
-		return started;
+	const startUp = startMachine(session);
+	session.start = startUp.start;
+	const dispose = session.dispose.bind(session);
+	session.dispose = () => {
+		startUp.dispose();
+		dispose();
 	};
 	// One draft for `set`, `useControl().set` and the stock surfaces' hooks,
 	// so `session.save()` commits what any of them staged, and only that.

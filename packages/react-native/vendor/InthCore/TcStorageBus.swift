@@ -157,6 +157,9 @@ public final class UserDefaultsStorageBus: TcStorageBusWriting, @unchecked Senda
     private let defaults: UserDefaults
     private let lock = NSRecursiveLock()
     private let onWriteFailure: @Sendable () -> Void
+    /// Who else hears of a refused publication: the core that writes through this
+    /// bus, so a failure reaches its event stream instead of passing in silence.
+    private var reporters: [@Sendable () -> Void] = []
     /// The last table this instance published in full and read back, or `nil` before
     /// the first write and after a refused one.
     private var lastPublished: [String: TcBusValue]?
@@ -221,6 +224,15 @@ public final class UserDefaultsStorageBus: TcStorageBusWriting, @unchecked Senda
     private func refusePublication() {
         for key in Self.ownedNames { defaults.removeObject(forKey: key) }
         onWriteFailure()
+        for report in reporters { report() }
+    }
+
+    /// Also call `report` whenever a publication is refused. Runs under this bus's
+    /// lock, on the writing thread.
+    func addFailureReporter(_ report: @escaping @Sendable () -> Void) {
+        lock.lock()
+        defer { lock.unlock() }
+        reporters.append(report)
     }
     public func clear() { write([:]) }
 }

@@ -20,6 +20,7 @@ import com.inth.core.policy.OptOutVia
 import com.inth.core.policy.RestrictionReasons
 import com.inth.core.policy.ResolvedOptOutState
 import com.inth.core.policy.resolveCategoryOptOutLock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +69,40 @@ class ConsentCategoryRow internal constructor(
 )
 
 /**
+ * What a [ConsentDraft] is writing. At most one write runs: a save and an opt-out change never
+ * overlap, so an opt-back-in that grants after a slow account lift cannot overwrite a refusal
+ * saved while it waited.
+ */
+internal sealed interface DraftWork {
+    /** Nothing is being written. Edits, saves and opt-out changes may start. */
+    data object Idle : DraftWork
+
+    /** A save of [action] runs; [showProgress] once it outlasted the progress delay. */
+    data class Saving(val action: ConsentWriteAction, val showProgress: Boolean = false) : DraftWork
+
+    /** An opt-out, or an opt-back-in when [optIn], runs. */
+    data class ChangingOptOut(val optIn: Boolean) : DraftWork
+}
+
+/** What moves a [ConsentDraft]'s [DraftWork]. */
+internal sealed interface DraftEvent {
+    data class SaveStarted(val action: ConsentWriteAction) : DraftEvent
+    data object ProgressDue : DraftEvent
+    data object SaveSettled : DraftEvent
+    data class OptOutStarted(val optIn: Boolean) : DraftEvent
+    data object OptOutSettled : DraftEvent
+}
+
+/** The one transition function of [DraftWork]. A start outside [DraftWork.Idle] changes nothing. */
+internal fun DraftWork.next(event: DraftEvent): DraftWork = when (event) {
+    is DraftEvent.SaveStarted -> if (this == DraftWork.Idle) DraftWork.Saving(event.action) else this
+    DraftEvent.ProgressDue -> if (this is DraftWork.Saving) copy(showProgress = true) else this
+    DraftEvent.SaveSettled -> if (this is DraftWork.Saving) DraftWork.Idle else this
+    is DraftEvent.OptOutStarted -> if (this == DraftWork.Idle) DraftWork.ChangingOptOut(event.optIn) else this
+    DraftEvent.OptOutSettled -> if (this is DraftWork.ChangingOptOut) DraftWork.Idle else this
+}
+
+/**
  * A consent draft for an app-owned screen: the staged category and IAB choices, the save with
  * its revision check, and the copy to show. It draws nothing.
  *
@@ -99,12 +134,18 @@ class ConsentDraft internal constructor(
     var snapshot by mutableStateOf(core.snapshot()); internal set
     /** Opt-out display state derived from [snapshot] and the active policy. */
     var optOutState by mutableStateOf(core.optOutState()); private set
+    /**
+     * The write in flight, as one state: Compose state on the main thread, moved only by
+     * [DraftWork.next]. A sealed value rather than the fsm runner, because it carries no timer
+     * of its own (the progress delay is the save's coroutine) and must be snapshot state.
+     */
+    internal var work by mutableStateOf<DraftWork>(DraftWork.Idle); private set
     /** A save is running. Disable your controls and do not close the screen. */
-    var isSaving by mutableStateOf(false); private set
+    val isSaving: Boolean get() = work is DraftWork.Saving
     /** The action being saved while [isSaving], so only its control shows progress. */
-    var savingAction by mutableStateOf<ConsentWriteAction?>(null); private set
+    val savingAction: ConsentWriteAction? get() = (work as? DraftWork.Saving)?.action
     /** `true` once a save has run long enough to deserve a progress indicator. */
-    var showProgress by mutableStateOf(false); private set
+    val showProgress: Boolean get() = (work as? DraftWork.Saving)?.showProgress == true
     /** The core's code for the last refused save, such as `concurrent-change`. */
     var errorCode by mutableStateOf<String?>(null); private set
     /** The action behind [errorCode]. */
@@ -120,8 +161,16 @@ class ConsentDraft internal constructor(
     /** The last message a screen reader should hear. [announcementSequence] moves with each one. */
     var announcement by mutableStateOf(""); private set
     var announcementSequence by mutableIntStateOf(0); private set
-    /** An opt-out or an opt-back-in from [optOut] or [optIn] is running. Disable the controls that start one. */
-    var isChangingOptOut by mutableStateOf(false); private set
+    /** An opt-out or an opt-back-in from [optOut] or [optIn] is running. Saves and edits wait for it. */
+    val isChangingOptOut: Boolean get() = work is DraftWork.ChangingOptOut
+
+    /** Apply [event]; `true` when it moved the work. */
+    private fun send(event: DraftEvent): Boolean {
+        val next = work.next(event)
+        if (next == work) return false
+        work = next
+        return true
+    }
 
     private var baseRevision = 0L
     private var seedCategories: Map<ConsentCategory, Boolean> = emptyMap()
@@ -166,7 +215,7 @@ class ConsentDraft internal constructor(
         core.iabStatus().availability in setOf(IabListAvailability.STALE, IabListAvailability.MISSING, IabListAvailability.UNAVAILABLE) ||
         disclosure?.adTechProviders?.isNotEmpty() == true && core.additionalConsentStatus() == IabListAvailability.STALE)
     /** Whether a control takes input now. */
-    val isEditable: Boolean get() = !isSaving && !isStale && !listUnavailable
+    val isEditable: Boolean get() = work == DraftWork.Idle && !isStale && !listUnavailable
 
     /**
      * The language every label is shown in. IAB mode follows the served list, English until it
@@ -249,18 +298,18 @@ class ConsentDraft internal constructor(
     /** Stage one optional category. Ignored for `necessary`, while saving, while stale, and for a restricted category. */
     fun setCategory(category: ConsentCategory, enabled: Boolean) {
         // `necessary` is not a choice: staging it would write it into the record.
-        if (category.optional && !isSaving && !isStale && !isRestricted(category)) categoryChoices = categoryChoices + (category to enabled)
+        if (category.optional && work == DraftWork.Idle && !isStale && !isRestricted(category)) categoryChoices = categoryChoices + (category to enabled)
     }
 
-    /** Stage a change to the IAB selection. Ignored while saving or stale. */
-    fun edit(transform: (IabChoices) -> IabChoices) { if (!isSaving && !isStale) choices = transform(choices) }
+    /** Stage a change to the IAB selection. Ignored while a write runs or while stale. */
+    fun edit(transform: (IabChoices) -> IabChoices) { if (work == DraftWork.Idle && !isStale) choices = transform(choices) }
 
     /**
      * Stage what Accept all saves: every displayed category, and under IAB the core's own
      * projection of every live partner's bases. Saves nothing; call [save].
      */
     fun acceptAll() {
-        if (isSaving || isStale) return
+        if (work != DraftWork.Idle || isStale) return
         categoryChoices = categoryChoices.mapValues { (category, _) -> !isRestricted(category) }
         if (isIab) core.iabAcceptAllChoices()?.let { choices = it }
     }
@@ -270,7 +319,7 @@ class ConsentDraft internal constructor(
      * stays as it was; the person objects to it per purpose or vendor. Saves nothing; call [save].
      */
     fun rejectAll() {
-        if (isSaving || isStale) return
+        if (work != DraftWork.Idle || isStale) return
         categoryChoices = categoryChoices.mapValues { false }
         if (isIab) choices = choices.copy(
             adTechProviderConsents = choices.adTechProviderConsents?.let { emptyList() },
@@ -328,12 +377,18 @@ class ConsentDraft internal constructor(
      * @param onResult Called on the main thread with whether an opt-out is held afterwards.
      */
     fun optOut(onResult: (Boolean) -> Unit = {}) {
-        if (isSaving || isChangingOptOut) return
-        isChangingOptOut = true
+        if (!send(DraftEvent.OptOutStarted(optIn = false))) return
         scope.launch {
-            val result = withContext(io) { core.optOut() }
-            isChangingOptOut = false
-            settleOptOutChange(result.ok, if (result.ok) resolveOptOutCopy(core.snapshot()).statusRequest else copy.saveFailed, onResult)
+            val ok = try {
+                withContext(io) { core.optOut() }.ok
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                false
+            } finally {
+                send(DraftEvent.OptOutSettled)
+            }
+            settleOptOutChange(ok, if (ok) resolveOptOutCopy(core.snapshot()).statusRequest else copy.saveFailed, onResult)
         }
     }
 
@@ -352,14 +407,14 @@ class ConsentDraft internal constructor(
      * @param onResult Called on the main thread with whether the opt-out is gone afterwards.
      */
     fun optIn(onResult: (Boolean) -> Unit = {}) {
-        if (isSaving || isChangingOptOut) return
+        if (work != DraftWork.Idle) return
         val state = optOutState
         if (state.lock == OptOutLock.GPC_ACTIVE) return
         val before = snapshot
         val deciding = state.decidingCategory
-        isChangingOptOut = true
+        send(DraftEvent.OptOutStarted(optIn = true))
         scope.launch {
-            withContext(io) {
+            try { withContext(io) {
                 val refused = deciding != null && before.explicitChoice?.consents?.get(deciding.wireName) == false
                 val liftIsEnough = state.available && !refused
                 val grant = { if (deciding != null) core.save(CommitIntent.Custom(mapOf(deciding to true))) }
@@ -374,8 +429,13 @@ class ConsentDraft internal constructor(
                         if (lifted.ok && !liftIsEnough && core.snapshot().subject?.externalId == asked) grant()
                     }
                 }
+            } } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Reported below from the state it left: the opt-out is gone or it is not.
+            } finally {
+                send(DraftEvent.OptOutSettled)
             }
-            isChangingOptOut = false
             val after = core.snapshot()
             val ok = after.optOut == null
             val message = when {
@@ -390,7 +450,7 @@ class ConsentDraft internal constructor(
     private fun settleOptOutChange(ok: Boolean, message: String, onResult: (Boolean) -> Unit) {
         sync()
         // A clean draft reseeds, so the switches show what the opt-out now allows.
-        if (!isDirty && !isSaving) reset()
+        if (!isDirty && work == DraftWork.Idle) reset()
         announcement = message
         announcers.lastOrNull()?.invoke(announcement)
         onResult(ok)
@@ -398,7 +458,26 @@ class ConsentDraft internal constructor(
     }
 
     /** Ask the backend for the current policy and vendor list. The draft reloads when it lands, or turns stale if it has edits. */
-    fun refresh() { if (!isSaving) { reloadAfterRefresh = true; io.asExecutor().execute { core.refresh() } } }
+    fun refresh() {
+        if (work != DraftWork.Idle) return
+        reloadAfterRefresh = true
+        io.asExecutor().execute { core.refresh { scope.launch { refreshLanded() } } }
+    }
+
+    /**
+     * The refresh finished, with or without a new snapshot. A refresh that changed nothing, or
+     * failed, sends no snapshot, so the wait ends here: a change made later elsewhere is not
+     * this refresh's answer.
+     */
+    private fun refreshLanded() {
+        if (!reloadAfterRefresh) return
+        reloadAfterRefresh = false
+        if (work != DraftWork.Idle) return
+        if (isDirty) {
+            disclosure = core.iabPresentation()
+            isStale = core.snapshot().revision != baseRevision
+        } else reset()
+    }
 
     /**
      * Record [action] and report whether it is stored on this device.
@@ -411,7 +490,7 @@ class ConsentDraft internal constructor(
      * @param onResult Called on the main thread once the save settles. Close your screen on `true`.
      */
     fun save(action: ConsentWriteAction = ConsentWriteAction.SAVE, onResult: (Boolean) -> Unit = {}) {
-        if (isSaving || isStale) return
+        if (work != DraftWork.Idle || isStale) return
         if (action == ConsentWriteAction.SAVE && !isDirty && !snapshot.promptRequirement.acknowledge && !snapshot.promptRequirement.notice) {
             onResult(true); return
         }
@@ -420,14 +499,15 @@ class ConsentDraft internal constructor(
 
     /** Run the commit without reseeding. [settled] runs before the announcement is published. */
     internal fun commit(action: ConsentWriteAction, settled: (Boolean) -> Unit) {
+        if (!send(DraftEvent.SaveStarted(action))) return
         val revision = baseRevision
         val categoryDraft = categoryChoices.toMap()
         val gpcLocked = displayedCategories.filter { it.optional && categoryOptOutLock(it) == OptOutLock.GPC_ACTIVE }.toSet()
         val choiceDraft = choices
         val iab = isIab
-        isSaving = true; savingAction = action; showProgress = false; lastAction = action
+        lastAction = action
         scope.launch {
-            val result = async(io) {
+            val result = try { async(io) { try {
                 if (action == ConsentWriteAction.ACKNOWLEDGE) core.dismissNotice() to "queue-write-failed"
                 else {
                     val intent = when (action) {
@@ -446,11 +526,17 @@ class ConsentDraft internal constructor(
                     }
                     core.save(intent, expectedRevision = revision).let { it.ok to it.error?.code }
                 }
-            }.let { write ->
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // A core that threw recorded nothing this draft can vouch for.
+                false to "save-failed"
+            } }.let { write ->
                 // A save that outlasts 400 ms earns a progress indicator.
-                withTimeoutOrNull(400) { write.await() } ?: run { showProgress = true; write.await() }
+                withTimeoutOrNull(400) { write.await() } ?: run { send(DraftEvent.ProgressDue); write.await() }
+            } } finally {
+                send(DraftEvent.SaveSettled)
             }
-            isSaving = false; savingAction = null; showProgress = false
             snapshot = core.snapshot(); optOutState = core.optOutState()
             if (result.first) {
                 errorCode = null; failedAction = null
@@ -471,7 +557,7 @@ class ConsentDraft internal constructor(
         val wasPending = snapshot.policyPending
         snapshot = next
         optOutState = core.optOutState()
-        if (!isSaving && !isDirty && follows(wasPending, next)) reset()
+        if (work == DraftWork.Idle && !isDirty && follows(wasPending, next)) reset()
         else if (isDirty) {
             val locked = categoryChoices.keys.filter { categoryOptOutLock(it) == OptOutLock.GPC_ACTIVE }
             if (locked.isNotEmpty()) {

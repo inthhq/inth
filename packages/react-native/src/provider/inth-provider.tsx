@@ -16,11 +16,21 @@
  */
 
 import type { ReactNode } from 'react';
-import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
+import {
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useSyncExternalStore,
+} from 'react';
 import { AppState } from 'react-native';
 
 import { isSnapshotReady } from '../lib/consent-selectors.model';
-import { getConsentClient } from '../native/create-consent-client';
+import {
+	getConsentClient,
+	isProduction,
+} from '../native/create-consent-client';
 import type { ConsentClient } from '../native/create-consent-client';
 import { getNativeInth, getNativeInthEvents } from '../native/get-native-inth';
 import {
@@ -54,6 +64,7 @@ import {
 	assertPrivacyPolicyUrl,
 	configureAutoPresent,
 	linksNativeUI,
+	PRESENTER_INVALID_URL_CODE,
 	recordConsentPresenter,
 } from './configure-auto-present';
 import { ConsentClientContext } from './consent-client-context';
@@ -229,6 +240,41 @@ export interface InthProviderBaseProps {
 const noSubscription = (): (() => void) => () => undefined;
 
 /**
+ * Say why native refused the contract-2 screens, once per reason for one
+ * connection. The screens are sent again by themselves, so only a refused
+ * URL, which no retry can fix, is an error in every build.
+ *
+ * @returns The report `connectNativeScreens` calls.
+ */
+const reportScreenFailure = function reportScreenFailure(): (
+	failure: unknown
+) => void {
+	const said = new Set<string>();
+	return (failure) => {
+		const code =
+			typeof failure === 'object' && failure !== null && 'code' in failure
+				? String(failure.code)
+				: 'unknown';
+		if (said.has(code)) {
+			return;
+		}
+		said.add(code);
+		if (code === PRESENTER_INVALID_URL_CODE) {
+			// oxlint-disable-next-line no-console -- Consent screens that can never show must be visible in every build.
+			console.error(
+				'InthProvider: native refused the privacy-policy URL for the consent screens, so they cannot show. Pass an absolute HTTPS URL with a DNS host.',
+				failure
+			);
+		} else if (!isProduction()) {
+			console.warn(
+				`InthProvider: native could not show the consent screens yet (${code}). They are sent again after a short wait and when the app returns to the foreground.`,
+				failure
+			);
+		}
+	};
+};
+
+/**
  * Publish the native consent state to the tree below it.
  *
  * Render it once, near the root. A nested provider reuses the ancestor's client
@@ -296,19 +342,6 @@ export const InthProvider = ({
 		() => clientProp ?? inherited ?? getConsentClient(),
 		[clientProp, inherited]
 	);
-	// Mirror what native shows from the first render, before any child effect can
-	// open a session, whether or not this provider presents. Idempotent per client.
-	if (inherited === null) {
-		recordConsentPresenter(client);
-		// Before any child effect can call presentConsentPrompt, for the same reason.
-		syncBeforeConsentPrompt(client, trackingRequest === 'beforeConsent');
-		setTrackingReprompt(client, trackingReprompt);
-		setTrackingInformationHandled(
-			client,
-			onTrackingAdditionalInformation !== undefined || linksNativeUI(client)
-		);
-	}
-
 	// A session held on contract 1 by an older binary leaves presenting to native.
 	const contract = useSyncExternalStore(
 		session === null ? noSubscription : sessionStore(session).subscribe,
@@ -323,16 +356,6 @@ export const InthProvider = ({
 		inherited === null &&
 		contract === 1 &&
 		linksNativeUI(client);
-	if (presents) {
-		assertPrivacyPolicyUrl(privacyPolicyUrl);
-	}
-
-	useEffect(() => {
-		if (session !== null) {
-			startSession(session);
-		}
-	}, [session]);
-
 	// Under contract 2 the native screens render the session's envelope and
 	// record through it. A binary that predates them shows nothing native.
 	const presentsSession =
@@ -341,6 +364,32 @@ export const InthProvider = ({
 		contract === 2 &&
 		session !== null &&
 		linksNativeUI(client);
+	// Checked before anything is registered below, so a render that throws here
+	// leaves nothing installed. The native screens refuse a screen without an
+	// HTTPS privacy policy, as the prompt does, so contract 2 needs it too.
+	if (presents || presentsSession) {
+		assertPrivacyPolicyUrl(privacyPolicyUrl);
+	}
+
+	// Mirror what native shows from the first render, before any child effect can
+	// open a session, whether or not this provider presents. Idempotent per client.
+	if (inherited === null) {
+		recordConsentPresenter(client);
+		// Before any child effect can call presentConsentPrompt, for the same reason.
+		syncBeforeConsentPrompt(client, trackingRequest === 'beforeConsent');
+		setTrackingReprompt(client, trackingReprompt);
+		setTrackingInformationHandled(
+			client,
+			onTrackingAdditionalInformation !== undefined || linksNativeUI(client)
+		);
+	}
+
+	useEffect(() => {
+		if (session !== null) {
+			startSession(session);
+		}
+	}, [session]);
+
 	useEffect(() => {
 		if (!presentsSession || session === null) {
 			return;
@@ -359,6 +408,7 @@ export const InthProvider = ({
 			getNativeInthEvents(),
 			{
 				privacyPolicyUrl: privacyPolicyUrl ?? null,
+				report: reportScreenFailure(),
 			}
 		);
 		const unroute = setSessionScreens(screens);
@@ -431,7 +481,7 @@ export const InthProvider = ({
 		}
 		const token = createSequenceToken();
 		const sync = (): void => {
-			if (token.cancelled) {
+			if (!token.active) {
 				return;
 			}
 			configureAutoPresent(client, {
@@ -475,6 +525,13 @@ export const InthProvider = ({
 		};
 	}, [client, inherited, trackingRequest]);
 
+	// Read when Apple pauses, not as a dependency: a host that passes a fresh
+	// arrow on each render must not cancel a request Apple is still answering.
+	const informationHandler = useRef(onTrackingAdditionalInformation);
+	useLayoutEffect(() => {
+		informationHandler.current = onTrackingAdditionalInformation;
+	}, [onTrackingAdditionalInformation]);
+
 	// Ask for App Tracking Transparency after each prompt or settings session
 	// closes, and at a launch that owes no prompt. The native host reports the
 	// outcome once its UI has animated away, because iOS will not show the alert
@@ -498,7 +555,7 @@ export const InthProvider = ({
 		// Additional Information on Apple's EU sheet asks for the app's own
 		// controls. Closing them runs this rule again.
 		const openSettings = async (url: string): Promise<void> => {
-			if (token.cancelled) {
+			if (!token.active) {
 				return;
 			}
 			try {
@@ -510,8 +567,9 @@ export const InthProvider = ({
 		// The app's own controls when it passed a handler, the stock settings otherwise.
 		const showControls = async (url: string | undefined): Promise<void> => {
 			markAfterInformation(client);
-			if (onTrackingAdditionalInformation !== undefined) {
-				onTrackingAdditionalInformation();
+			const handler = informationHandler.current;
+			if (handler !== undefined) {
+				handler();
 			} else if (url !== undefined) {
 				await openSettings(url);
 			}
@@ -565,7 +623,6 @@ export const InthProvider = ({
 	}, [
 		client,
 		inherited,
-		onTrackingAdditionalInformation,
 		presents,
 		privacyPolicyUrl,
 		trackingReprompt,

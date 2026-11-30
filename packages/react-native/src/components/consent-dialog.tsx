@@ -335,6 +335,14 @@ export const ConsentSessionContent = ({
 	const envelope = useEnvelope();
 	const text = useSessionText();
 	const draft = useMemo(() => createSessionDraft(session), [session]);
+	// The sheet's draft dies with it: closing without Save drops what was
+	// staged, and with it the session listener a staged switch holds.
+	useEffect(
+		() => () => {
+			draft.reset();
+		},
+		[draft]
+	);
 	const staged = useSessionDraftValues(draft);
 	const { isCurrentPresentation, parts, theme } = useConsentSurfaceFrame();
 	const [busy, setBusy] = useState(false);

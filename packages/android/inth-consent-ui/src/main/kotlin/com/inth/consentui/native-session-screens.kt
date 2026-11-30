@@ -342,6 +342,45 @@ fun buildNativeEnvelopeScreen(
 }
 
 /**
+ * Which first layer a [NativeEnvelopeController] shows, as one value moved by [observe],
+ * [actedOn] and [lost]. [L] is the layer the controller shows; tests use any type.
+ *
+ * [held] keeps a notice on screen after the engine stops offering it, until the person acts or
+ * the policy or state moves on. [closedFor] hides a layer of one policy and kind once the person
+ * acted on it, while the engine may still offer it; it ends when the engine offers no first
+ * layer, so the next one owed under the same policy (an expired grant, a sign-out) shows.
+ */
+internal data class LayerGate<L>(val held: Held<L>? = null, val closedFor: String? = null) {
+    data class Held<L>(val layer: L, val identity: Any?, val kind: FirstLayer, val policy: String?, val seq: Int)
+
+    /** The engine offers [live] (or nothing) of [kind]; returns the new gate and the layer to show. */
+    fun observe(live: L?, identity: Any?, kind: FirstLayer, policy: String?, seq: Int): Pair<LayerGate<L>, L?> {
+        var next = this
+        if (live != null) {
+            val h = held
+            if (h == null || h.identity != identity || h.policy != policy || h.seq != seq) {
+                next = next.copy(held = Held(live, identity, kind, policy, seq))
+            }
+        }
+        val kept = next.held?.takeIf { it.kind == FirstLayer.NOTICE && it.policy == policy && it.seq == seq }
+        val chosen = if (live != null) live to kind else kept?.let { it.layer to it.kind }
+        if (chosen == null) {
+            // Nothing is offered or kept: what was acted on is gone, and the next owed layer is new.
+            return next.copy(closedFor = null) to null
+        }
+        val key = "${policy.orEmpty()}|${chosen.second.wire}"
+        return next to chosen.first.takeIf { next.closedFor != key }
+    }
+
+    /** The person acted on a layer of [kind] under [policy]. */
+    fun actedOn(kind: FirstLayer?, policy: String?): LayerGate<L> =
+        LayerGate(held = null, closedFor = kind?.let { "${policy.orEmpty()}|${it.wire}" } ?: closedFor)
+
+    /** The session has no envelope at all. */
+    fun lost(): LayerGate<L> = LayerGate()
+}
+
+/**
  * Connects a native [ConsentSession] to [ConsentEnvelopeSession], driving the exact same
  * Compose screens used by React Native.
  */
@@ -353,6 +392,8 @@ internal class NativeEnvelopeController(
     private val onSession: (ConsentEnvelopeSession?) -> Unit,
     private val onOutcome: (ConsentPresenterOutcome) -> Unit = {},
     private val onCloseSettings: () -> Unit = {},
+    /** A decision (accept, reject, save or dismiss) is about to be recorded. */
+    private val onDecisionStarted: () -> Unit = {},
 ) {
     private data class SentView(
         val capture: SessionCapture,
@@ -361,19 +402,11 @@ internal class NativeEnvelopeController(
         val layerCapture: SessionCapture?,
     )
 
-    private data class HeldLayer(
-        val capture: SessionCapture,
-        val envelope: Envelope,
-        val policy: String?,
-        val seq: Int,
-    )
-
     private val staged = LinkedHashMap<String, Boolean>()
     private val stagedViews = LinkedHashMap<String, SessionCapture>()
     private val views = LinkedHashMap<String, SentView>()
     private var show = ConsentEnvelopeScreen.Show.FIRST_LAYER
-    private var closedFor: String? = null
-    private var held: HeldLayer? = null
+    private var gate = LayerGate<Pair<SessionCapture, Envelope>>()
     private var viewCount = 0
     private var lastViewKey: String? = null
     private var activeSession: ConsentEnvelopeSession? = null
@@ -404,8 +437,7 @@ internal class NativeEnvelopeController(
     fun push() {
         val capture = session.capture()
         if (capture == null) {
-            closedFor = null
-            held = null
+            gate = gate.lost()
             staged.clear()
             stagedViews.clear()
             if (activeSession != null) {
@@ -447,27 +479,15 @@ internal class NativeEnvelopeController(
     }
 
     private fun currentLayer(capture: SessionCapture): Pair<SessionCapture, Envelope>? {
-        val policyHash = session.policy?.hash
-        val seq = session.state.seq
-        val live = if (capture.envelope.firstLayer != FirstLayer.NONE) capture to capture.envelope else null
-        if (live != null) {
-            val h = held
-            if (h == null || h.envelope != live.second || h.policy != policyHash || h.seq != seq) {
-                held = HeldLayer(live.first, live.second, policyHash, seq)
-            }
-        }
-        val kept = held?.takeIf { it.envelope.firstLayer == FirstLayer.NOTICE && it.policy == policyHash && it.seq == seq }
-            ?.let { it.capture to it.envelope }
-        val chosen = live ?: kept ?: return null
-        val key = "${policyHash.orEmpty()}|${chosen.second.firstLayer.wire}"
-        return if (closedFor == key) null else chosen
+        val kind = capture.envelope.firstLayer
+        val live = if (kind != FirstLayer.NONE) capture to capture.envelope else null
+        val (next, shown) = gate.observe(live, capture.envelope, kind, session.policy?.hash, session.state.seq)
+        gate = next
+        return shown
     }
 
     private fun actedOn(layer: Envelope?) {
-        if (layer != null) {
-            closedFor = "${session.policy?.hash.orEmpty()}|${layer.firstLayer.wire}"
-        }
-        held = null
+        gate = gate.actedOn(layer?.firstLayer, session.policy?.hash)
     }
 
     private fun handleIntentJson(raw: String) {
@@ -515,11 +535,12 @@ internal class NativeEnvelopeController(
                 val value = (obj["value"] as? JsonPrimitive)?.booleanOrNull
                 val right = (obj["right"] as? JsonPrimitive)?.takeIf { it.isString }?.content
                 val lift = (obj["lift"] as? JsonPrimitive)?.booleanOrNull == true
+                onDecisionStarted()
                 scope.launch {
                     val layerCtrl = if (source == ActSource.BANNER) {
                         shown?.layer?.controls?.firstOrNull { it.id == ctrlId && it.layer == ControlLayer.FIRST }
                     } else null
-                    val result = withContext(io) {
+                    val result = recorded(id) {
                         if (layerCtrl is Control.Acknowledge && shown != null) {
                             session.acknowledge(
                                 AcknowledgeOptions(
@@ -549,6 +570,7 @@ internal class NativeEnvelopeController(
                             session.press(ctrlId, opts)
                         }
                     }
+                    if (result == null) return@launch
                     val decides = layerCtrl is Control.AcceptAll || layerCtrl is Control.RejectAll || layerCtrl is Control.Acknowledge
                     val accepted = result.ok || (decides && result is PressResult.Failed &&
                         result.reason.wire == "not-in-envelope" && session.firstLayer == FirstLayer.NONE)
@@ -573,8 +595,9 @@ internal class NativeEnvelopeController(
                 val draftCopy = staged.toMap()
                 val viewsCopy = stagedViews.toMap()
                 val shownCapture = shown?.capture
+                onDecisionStarted()
                 scope.launch {
-                    val result = withContext(io) {
+                    val result = recorded(id) {
                         session.save(
                             SaveOptions(
                                 source = ActSource.DIALOG,
@@ -584,6 +607,7 @@ internal class NativeEnvelopeController(
                             ),
                         )
                     }
+                    if (result == null) return@launch
                     answer(id, result, result.ok)
                     if (result.ok) {
                         staged.clear()
@@ -596,10 +620,12 @@ internal class NativeEnvelopeController(
             }
             "dismiss" -> {
                 val how = (obj["how"] as? JsonPrimitive)?.content ?: "close"
+                onDecisionStarted()
                 scope.launch {
-                    val result = withContext(io) {
+                    val result = recorded(id) {
                         session.dismiss(how, DismissOptions(source = ActSource.BANNER))
                     }
+                    if (result == null) return@launch
                     answer(id, result, result.ok)
                     if (result.ok) {
                         actedOn(shown?.layer ?: session.envelope)
@@ -611,9 +637,10 @@ internal class NativeEnvelopeController(
             "confirm-lift" -> {
                 val reqId = (obj["requestId"] as? JsonPrimitive)?.content ?: return
                 scope.launch {
-                    val result = withContext(io) {
+                    val result = recorded(id) {
                         session.confirm(reqId, ConfirmOptions(source = ActSource.DIALOG))
                     }
+                    if (result == null) return@launch
                     answer(id, result, result.ok)
                     push()
                 }
@@ -648,6 +675,21 @@ internal class NativeEnvelopeController(
             else -> Unit
         }
     }
+
+    /**
+     * Run [record] on [io]. A session that throws answers the intent as failed (`error`) and
+     * returns null, so the screens are never left waiting and nothing escapes [scope].
+     */
+    private suspend fun recorded(id: String, record: () -> PressResult): PressResult? =
+        try {
+            withContext(io) { record() }
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            activeSession?.answer(id, """{"ok":false,"reason":"error"}""")
+            push()
+            null
+        }
 
     private fun answer(id: String, result: PressResult, accepted: Boolean) {
         val json = buildJsonObject {

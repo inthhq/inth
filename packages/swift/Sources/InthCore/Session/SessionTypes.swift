@@ -348,6 +348,9 @@ public struct SessionOptions: Sendable {
     /// Optional identity token known at launch so the first `/v1/consent/state` read
     /// starts signed in (`initialIdentity` in session.ts).
     public var identityToken: String?
+    /// Where the session's timers run (the retries of a first `/state` read).
+    /// Tests inject a fake clock.
+    @_spi(InthInternal) public var scheduler: any StateMachineScheduler = TaskScheduler()
 
     public init(
         property: String? = nil,

@@ -6,11 +6,20 @@
  * `NSUserTrackingUsageDescription` in the binary and the subject never asked:
  * Android and an iOS build without the prompt string read `unsupported`, so
  * nothing here runs there. Apple's answer never changes stored consent.
+ *
+ * Everything one client's sequence knows lives in one {@link TrackingFlow}:
+ * the provider's settings, the auto-present hold for `beforeConsent` (a
+ * {@link BeforeConsentHold}), the launch ask (a {@link LaunchAsk}), and the
+ * before-consent wait the provider installed. Each wait a step makes belongs
+ * to a {@link SequenceToken}, a state scope that the calling effect closes,
+ * so nothing a step started outlives the effect that wanted it.
  */
 
 import { AppState } from 'react-native';
 
 import { isPromptOwed, isSnapshotReady } from '../lib/consent-selectors.model';
+import { openStateScope } from '../lib/machine';
+import type { OpenStateScope } from '../lib/machine';
 import type { ConsentClient } from '../native/create-consent-client';
 import { setBeforeConsentPrompt } from '../native/presenter';
 import type { TrackingRequestPayload } from '../protocol';
@@ -29,9 +38,165 @@ import type {
 	TrackingInputs,
 } from './tracking-sequence.model';
 
-const reprompts = new WeakMap<ConsentClient, ConsentTrackingReprompt>();
-/** Whether something will handle Apple's Additional Information button, per client. */
-const informationHandled = new WeakMap<ConsentClient, boolean>();
+/**
+ * How long a step waits for an Inth screen to close before it gives up.
+ *
+ * A screen whose outcome never arrives, such as one a native host lost track
+ * of, must not hold the sequence, or a prompt the app asks for, forever. A
+ * step that gives up asks Apple nothing; the next prompt or settings session
+ * runs the rule again.
+ */
+export const SCREEN_WAIT_TIMEOUT_MS = 300_000;
+
+/**
+ * One effect's claim on the sequence: a scope the calling effect closes in
+ * its cleanup. Every step checks it after each wait, so a provider that
+ * unmounted or switched to `manual` never asks Apple or presents anything
+ * later, and every listener or timer a wait started goes with it.
+ */
+export type SequenceToken = OpenStateScope;
+
+/** @returns A live token. */
+export const createSequenceToken = (): SequenceToken => openStateScope();
+
+/** Cancel `token` and release whatever it is waiting on. */
+export const cancelSequence = function cancelSequence(
+	token: SequenceToken
+): void {
+	token.close();
+};
+
+/**
+ * The auto-present hold for `beforeConsent`.
+ *
+ * - `held`: native must not present an owed prompt by itself.
+ * - `checking`: an owed prompt is being checked (Apple asked, or found not to
+ *   need asking) under `token`.
+ * - `released`: that prompt was checked; native may present it. Its session
+ *   closing holds the next one again (`rehold`).
+ * - `answered`: Apple answered once this launch, so nothing holds again.
+ */
+export type BeforeConsentHold =
+	| { readonly kind: 'held' }
+	| { readonly kind: 'checking'; readonly token: SequenceToken }
+	| { readonly kind: 'released' }
+	| { readonly kind: 'answered' };
+
+/** What moves {@link BeforeConsentHold}. */
+export type BeforeConsentHoldEvent =
+	| { readonly type: 'check'; readonly token: SequenceToken }
+	| {
+			readonly type: 'checked';
+			readonly token: SequenceToken;
+			readonly result: SequenceResult;
+	  }
+	| { readonly type: 'rehold' }
+	| { readonly type: 'answered' };
+
+/**
+ * The next hold. A check a cancelled effect started, such as strict mode's
+ * first mount, is replaced by the effect that replaced it; the answer of a
+ * check that is no longer the current one changes nothing but an answer.
+ *
+ * @param hold - The current hold.
+ * @param event - What happened.
+ * @returns The next hold.
+ */
+export const holdTransition = function holdTransition(
+	hold: BeforeConsentHold,
+	event: BeforeConsentHoldEvent
+): BeforeConsentHold {
+	if (hold.kind === 'answered') {
+		return hold;
+	}
+	switch (event.type) {
+		case 'answered':
+			return { kind: 'answered' };
+		case 'check':
+			return hold.kind === 'held' ||
+				(hold.kind === 'checking' && !hold.token.active)
+				? { kind: 'checking', token: event.token }
+				: hold;
+		case 'checked': {
+			if (event.result === 'answered' || event.result === 'paused') {
+				return { kind: 'answered' };
+			}
+			if (hold.kind !== 'checking' || hold.token !== event.token) {
+				return hold;
+			}
+			return event.result === 'skipped'
+				? { kind: 'released' }
+				: { kind: 'held' };
+		}
+		default:
+			return hold.kind === 'released' ? { kind: 'held' } : hold;
+	}
+};
+
+/**
+ * The launch ask: once per launch, when the core first has an answer and no
+ * prompt is owed. `undecided` until the first ready snapshot, `owed` when it
+ * owed no prompt, `settled` once an ask ran to an end or was not owed.
+ */
+export type LaunchAsk =
+	| { readonly kind: 'undecided' }
+	| { readonly kind: 'owed' }
+	| { readonly kind: 'settled' };
+
+/** The before-consent wait one client's provider installed. */
+interface BeforeConsentRegistration {
+	readonly token: SequenceToken;
+	readonly remove: () => void;
+	/**
+	 * `installed` while the provider asks for it; `releasing` once a cleanup
+	 * asked for removal, which a remount in the same commit takes back;
+	 * `proceed` once removed because the provider stopped asking for it, so a
+	 * request waiting on it opens; `removed` once the provider has gone.
+	 */
+	phase: 'installed' | 'releasing' | 'proceed' | 'removed';
+}
+
+/** Everything one client's sequence knows. */
+interface TrackingFlow {
+	/** The outermost provider's `trackingReprompt`. */
+	reprompt: ConsentTrackingReprompt;
+	/** Whether something will handle Apple's Additional Information button. */
+	informationHandled: boolean;
+	/** The yearly re-ask was called this launch. */
+	repromptCalled: boolean;
+	/** Apple paused on Additional Information and the controls opened. */
+	afterInformation: boolean;
+	hold: BeforeConsentHold;
+	launch: LaunchAsk;
+	registration: BeforeConsentRegistration | null;
+}
+
+const flows = new WeakMap<ConsentClient, TrackingFlow>();
+
+const flowOf = function flowOf(client: ConsentClient): TrackingFlow {
+	let flow = flows.get(client);
+	if (flow === undefined) {
+		flow = {
+			afterInformation: false,
+			hold: { kind: 'held' },
+			informationHandled: false,
+			launch: { kind: 'undecided' },
+			registration: null,
+			reprompt: 'never',
+			repromptCalled: false,
+		};
+		flows.set(client, flow);
+	}
+	return flow;
+};
+
+const sendHold = function sendHold(
+	client: ConsentClient,
+	event: BeforeConsentHoldEvent
+): void {
+	const flow = flowOf(client);
+	flow.hold = holdTransition(flow.hold, event);
+};
 
 /**
  * Record whether the outermost provider can handle Additional Information:
@@ -46,10 +211,8 @@ export const setTrackingInformationHandled =
 		client: ConsentClient,
 		handled: boolean
 	): void {
-		informationHandled.set(client, handled);
+		flowOf(client).informationHandled = handled;
 	};
-const repromptCalled = new WeakSet<ConsentClient>();
-const afterInformation = new WeakSet<ConsentClient>();
 
 /**
  * Record the outermost provider's `trackingReprompt`, while it renders.
@@ -61,7 +224,7 @@ export const setTrackingReprompt = function setTrackingReprompt(
 	client: ConsentClient,
 	reprompt: ConsentTrackingReprompt
 ): void {
-	reprompts.set(client, reprompt);
+	flowOf(client).reprompt = reprompt;
 };
 
 /**
@@ -73,7 +236,7 @@ export const setTrackingReprompt = function setTrackingReprompt(
 export const markAfterInformation = function markAfterInformation(
 	client: ConsentClient
 ): void {
-	afterInformation.add(client);
+	flowOf(client).afterInformation = true;
 };
 
 /**
@@ -85,6 +248,7 @@ export const markAfterInformation = function markAfterInformation(
 export const trackingInputs = function trackingInputs(
 	client: ConsentClient
 ): TrackingInputs {
+	const flow = flowOf(client);
 	const snapshot = client.getSnapshot();
 	let marketing = client.decision('marketing');
 	// A stored refusal, and a GPC or explicit-denial restriction on marketing,
@@ -110,41 +274,9 @@ export const trackingInputs = function trackingInputs(
 		marketing,
 		marketingRefused,
 		repromptDue:
-			!repromptCalled.has(client) &&
-			isRepromptDue(
-				reprompts.get(client) ?? 'never',
-				client.getTrackingAnsweredAt(),
-				Date.now()
-			),
+			!flow.repromptCalled &&
+			isRepromptDue(flow.reprompt, client.getTrackingAnsweredAt(), Date.now()),
 	};
-};
-
-/**
- * One effect's claim on the sequence. Cleanup cancels it, and every step
- * checks it after each wait, so a provider that unmounted or switched to
- * `manual` never asks Apple or presents anything later.
- */
-export interface SequenceToken {
-	cancelled: boolean;
-	/** Undo work still waiting, such as an `AppState` listener. */
-	readonly cleanups: Set<() => void>;
-}
-
-/** @returns A live token. */
-export const createSequenceToken = (): SequenceToken => ({
-	cancelled: false,
-	cleanups: new Set(),
-});
-
-/** Cancel `token` and release whatever it is waiting on. */
-export const cancelSequence = function cancelSequence(
-	token: SequenceToken
-): void {
-	token.cancelled = true;
-	for (const cleanup of token.cleanups) {
-		cleanup();
-	}
-	token.cleanups.clear();
 };
 
 /**
@@ -154,51 +286,68 @@ export const cancelSequence = function cancelSequence(
  */
 const whenActive = (token: SequenceToken): Promise<boolean> =>
 	new Promise((resolve) => {
-		if (token.cancelled || AppState.currentState === 'active') {
-			resolve(!token.cancelled);
+		if (!token.active || AppState.currentState === 'active') {
+			resolve(token.active);
 			return;
 		}
-		const listener: { subscription?: { remove: () => void } } = {};
-		// Called with `true` on activation and with nothing on cancellation.
-		const settle = function settle(active = false): void {
-			listener.subscription?.remove();
-			token.cleanups.delete(settle);
-			resolve(active && !token.cancelled);
+		let done = false;
+		const settle = function settle(active: boolean): void {
+			if (!done) {
+				done = true;
+				// oxlint-disable-next-line no-use-before-define -- Assigned before any event can arrive.
+				subscription.remove();
+				resolve(active && token.active);
+			}
 		};
-		token.cleanups.add(settle);
-		listener.subscription = AppState.addEventListener('change', (state) => {
+		const subscription = AppState.addEventListener('change', (state) => {
 			if (state === 'active') {
 				settle(true);
 			}
 		});
+		token.onExit(() => {
+			settle(false);
+		});
 	});
 
 /**
- * Wait until native reports no Inth screen open. Apple will not show its alert
- * over a presentation, and the person should finish one screen first.
+ * Wait until native reports no Inth screen open, for at most
+ * {@link SCREEN_WAIT_TIMEOUT_MS}. Apple will not show its alert over a
+ * presentation, and the person should finish one screen first.
  *
- * @returns `false` when `token` was cancelled first.
+ * @returns `false` when `token` was cancelled or the wait timed out.
  */
 const whenScreensClosed = (
 	client: ConsentClient,
 	token: SequenceToken
 ): Promise<boolean> =>
 	new Promise((resolve) => {
-		if (token.cancelled || !isConsentScreenBusy(client)) {
-			resolve(!token.cancelled);
+		if (!token.active || !isConsentScreenBusy(client)) {
+			resolve(token.active);
 			return;
 		}
-		const listener: { stop?: () => void } = {};
-		const settle = function settle(clear = false): void {
-			listener.stop?.();
-			token.cleanups.delete(settle);
-			resolve(clear && !token.cancelled);
-		};
-		token.cleanups.add(settle);
-		listener.stop = onConsentScreenChange(client, () => {
-			if (!isConsentScreenBusy(client)) {
-				settle(true);
+		let done = false;
+		const stops: (() => void)[] = [];
+		const settle = function settle(clear: boolean): void {
+			if (!done) {
+				done = true;
+				for (const stop of stops) {
+					stop();
+				}
+				resolve(clear && token.active);
 			}
+		};
+		stops.push(
+			onConsentScreenChange(client, () => {
+				if (!isConsentScreenBusy(client)) {
+					settle(true);
+				}
+			}),
+			token.setTimeout(() => {
+				settle(false);
+			}, SCREEN_WAIT_TIMEOUT_MS)
+		);
+		token.onExit(() => {
+			settle(false);
 		});
 	});
 
@@ -215,28 +364,6 @@ const whenClear = async function whenClear(
 		: whenClear(client, token);
 };
 
-/** Apple's request in flight per client, shared so two effects ask once. */
-const requests = new WeakMap<ConsentClient, Promise<TrackingRequestPayload>>();
-
-const askApple = function askApple(
-	client: ConsentClient
-): Promise<TrackingRequestPayload> {
-	let request = requests.get(client);
-	if (request === undefined) {
-		request = (async (): Promise<TrackingRequestPayload> => {
-			try {
-				return await client.requestTracking({
-					additionalInformation: informationHandled.get(client) === true,
-				});
-			} finally {
-				requests.delete(client);
-			}
-		})();
-		requests.set(client, request);
-	}
-	return request;
-};
-
 /**
  * How one sequenced step ended. `paused` means Apple's EU sheet was closed
  * with Additional Information, so the caller opens privacy settings.
@@ -245,6 +372,9 @@ export type SequenceResult = 'answered' | 'cancelled' | 'paused' | 'skipped';
 
 /**
  * Ask Apple at `stage` if the rule says so.
+ *
+ * The client shares one request in flight between every caller, so two
+ * effects, or this and `useTrackingRequest`, ask once.
  *
  * @param client - The client whose snapshot and tracking answer decide.
  * @param timing - The provider's `trackingRequest`.
@@ -261,13 +391,17 @@ export const requestSequencedTracking = async function requestSequencedTracking(
 	if (!(await whenClear(client, token))) {
 		return 'cancelled';
 	}
+	const flow = flowOf(client);
 	// Back from Additional Information: the after-consent rule applies in either order.
-	const order =
+	let order = timing;
+	if (
 		stage === 'afterPrompt' &&
 		timing === 'beforeConsent' &&
-		afterInformation.delete(client)
-			? 'afterConsent'
-			: timing;
+		flow.afterInformation
+	) {
+		flow.afterInformation = false;
+		order = 'afterConsent';
+	}
 	const inputs = trackingInputs(client);
 	if (!shouldRequestTracking(order, stage, inputs)) {
 		return 'skipped';
@@ -276,28 +410,60 @@ export const requestSequencedTracking = async function requestSequencedTracking(
 		inputs.authorization === 'authorized' ||
 		inputs.authorization === 'denied'
 	) {
-		repromptCalled.add(client);
+		flow.repromptCalled = true;
 	}
 	let answer: TrackingRequestPayload;
 	try {
-		answer = await askApple(client);
+		answer = await client.requestTracking({
+			additionalInformation: flow.informationHandled,
+		});
 	} catch {
 		// A build without the prompt string, or no ATT at all. Consent is unaffected.
 		answer = { stage: 'final', status: 'denied' };
 	}
-	if (token.cancelled) {
+	if (!token.active) {
 		return 'cancelled';
 	}
 	return answer.stage === 'additional-information' ? 'paused' : 'answered';
 };
-
-const beforeConsentDone = new WeakSet<ConsentClient>();
 
 /**
  * Ask Apple before a prompt opens, for `beforeConsent`, until Apple has
  * answered once this launch. A skip (a stored refusal, ATT already answered or
  * not enabled) is not an answer, so the next prompt checks again: a refusal
  * that a reset cleared no longer holds the ask back.
+ *
+ * @param client - The client to ask for.
+ * @param token - The calling effect's claim.
+ * @returns How the check ended; `skipped` without asking once Apple answered.
+ */
+const checkBeforeConsentPrompt = async function checkBeforeConsentPrompt(
+	client: ConsentClient,
+	token: SequenceToken
+): Promise<SequenceResult> {
+	if (flowOf(client).hold.kind === 'answered') {
+		return token.active ? 'skipped' : 'cancelled';
+	}
+	const result = await requestSequencedTracking(
+		client,
+		'beforeConsent',
+		'beforePrompt',
+		token
+	);
+	if (result === 'answered' || result === 'paused') {
+		sendHold(client, { type: 'answered' });
+	}
+	// Apple paused on Additional Information before the prompt: the prompt
+	// about to open is those controls, and closing it applies the
+	// after-consent rule, so Apple is asked again only if marketing is granted.
+	if (result === 'paused') {
+		flowOf(client).afterInformation = true;
+	}
+	return result;
+};
+
+/**
+ * Ask Apple before a prompt opens, for `beforeConsent`.
  *
  * @param client - The client to ask for.
  * @param token - The calling effect's claim.
@@ -308,49 +474,18 @@ export const requestTrackingBeforeConsent =
 		client: ConsentClient,
 		token: SequenceToken
 	): Promise<boolean> {
-		if (beforeConsentDone.has(client)) {
-			return !token.cancelled;
-		}
-		const result = await requestSequencedTracking(
-			client,
-			'beforeConsent',
-			'beforePrompt',
-			token
-		);
-		if (result === 'cancelled') {
-			return false;
-		}
-		if (result !== 'skipped') {
-			beforeConsentDone.add(client);
-		}
-		// Apple paused on Additional Information before the prompt: the prompt
-		// about to open is those controls, and closing it applies the
-		// after-consent rule, so Apple is asked again only if marketing is granted.
-		if (result === 'paused') {
-			afterInformation.add(client);
-		}
-		return true;
+		return (await checkBeforeConsentPrompt(client, token)) !== 'cancelled';
 	};
 
-/** The effect whose before-consent check the auto-present hold started and awaits. */
-const holding = new WeakMap<ConsentClient, SequenceToken>();
-/** Clients whose owed prompt was checked, so native may present it. */
-const released = new WeakSet<ConsentClient>();
-
 /** Ask Apple, or find it need not, for the owed prompt; then release the hold. */
-const checkBeforeConsent = async function checkBeforeConsent(
+const checkHeldPrompt = async function checkHeldPrompt(
 	client: ConsentClient,
 	token: SequenceToken,
 	release: () => void
 ): Promise<void> {
-	const checked = await requestTrackingBeforeConsent(client, token);
-	if (holding.get(client) === token) {
-		holding.delete(client);
-	}
-	if (checked) {
-		released.add(client);
-	}
-	if (!token.cancelled) {
+	const result = await checkBeforeConsentPrompt(client, token);
+	sendHold(client, { result, token, type: 'checked' });
+	if (token.active) {
 		release();
 	}
 };
@@ -381,10 +516,11 @@ export const holdsAutoPresent = function holdsAutoPresent(
 	token: SequenceToken,
 	release: () => void
 ): boolean {
+	const { hold } = flowOf(client);
 	if (
 		timing !== 'beforeConsent' ||
-		beforeConsentDone.has(client) ||
-		released.has(client)
+		hold.kind === 'answered' ||
+		hold.kind === 'released'
 	) {
 		return false;
 	}
@@ -392,15 +528,12 @@ export const holdsAutoPresent = function holdsAutoPresent(
 	if (authorization === 'unsupported' || authorization === 'restricted') {
 		return false;
 	}
-	// A check a cancelled effect started, such as strict mode's first mount, is
-	// started again by the effect that replaced it.
-	const pending = holding.get(client);
-	if (
-		(pending === undefined || pending.cancelled) &&
-		isPromptOwed(client.getSnapshot())
-	) {
-		holding.set(client, token);
-		void checkBeforeConsent(client, token, release);
+	if (isPromptOwed(client.getSnapshot())) {
+		const before = flowOf(client).hold;
+		sendHold(client, { token, type: 'check' });
+		if (flowOf(client).hold !== before) {
+			void checkHeldPrompt(client, token, release);
+		}
 	}
 	return true;
 };
@@ -414,11 +547,8 @@ export const holdsAutoPresent = function holdsAutoPresent(
 export const reholdAutoPresent = function reholdAutoPresent(
 	client: ConsentClient
 ): void {
-	released.delete(client);
+	sendHold(client, { type: 'rehold' });
 };
-
-/** Whether the first ready snapshot owed no prompt, so launch still asks. */
-const launchAsk = new WeakMap<ConsentClient, boolean>();
 
 /**
  * Ask once per launch when the core first has an answer and no prompt is owed.
@@ -439,14 +569,16 @@ export const checkTrackingAtLaunch = function checkTrackingAtLaunch(
 	timing: ConsentTrackingRequest,
 	onPaused: () => void
 ): boolean {
-	let owed = launchAsk.get(client);
-	if (owed === undefined) {
+	const flow = flowOf(client);
+	if (flow.launch.kind === 'undecided') {
 		const snapshot = client.getSnapshot();
 		if (!isSnapshotReady(snapshot)) {
 			return false;
 		}
-		owed = snapshot.promptRequirement.kind === 'none';
-		launchAsk.set(client, owed);
+		flow.launch =
+			snapshot.promptRequirement.kind === 'none'
+				? { kind: 'owed' }
+				: { kind: 'settled' };
 	}
 	const before = timing === 'beforeConsent';
 	const ask = async (): Promise<void> => {
@@ -457,45 +589,34 @@ export const checkTrackingAtLaunch = function checkTrackingAtLaunch(
 			token
 		);
 		if (result !== 'cancelled') {
-			launchAsk.set(client, false);
+			flow.launch = { kind: 'settled' };
 		}
 		// One beforeConsent ask per launch, as the prompt path counts it.
 		if (before && (result === 'answered' || result === 'paused')) {
-			beforeConsentDone.add(client);
+			sendHold(client, { type: 'answered' });
 		}
 		if (result === 'paused') {
 			onPaused();
 		}
 	};
-	if (owed && !(before && beforeConsentDone.has(client))) {
+	if (
+		flow.launch.kind === 'owed' &&
+		!(before && flow.hold.kind === 'answered')
+	) {
 		void ask();
 	}
 	return true;
 };
 
-/** The before-consent wait one client's provider installed. */
-interface BeforeConsentRegistration {
-	readonly token: SequenceToken;
-	readonly remove: () => void;
-	/** Removed because the provider stopped asking for it: a waiting request opens. */
-	proceed: boolean;
-	/** A cleanup asked for removal; a remount in the same commit takes it back. */
-	releasing: boolean;
-}
-
-const beforeConsentRegistrations = new WeakMap<
-	ConsentClient,
-	BeforeConsentRegistration
->();
-
 const removeBeforeConsentPrompt = function removeBeforeConsentPrompt(
 	client: ConsentClient,
 	proceed: boolean
 ): void {
-	const registration = beforeConsentRegistrations.get(client);
-	if (registration !== undefined) {
-		registration.proceed = proceed;
-		beforeConsentRegistrations.delete(client);
+	const flow = flowOf(client);
+	const { registration } = flow;
+	if (registration !== null) {
+		registration.phase = proceed ? 'proceed' : 'removed';
+		flow.registration = null;
 		cancelSequence(registration.token);
 		registration.remove();
 	}
@@ -518,32 +639,27 @@ export const syncBeforeConsentPrompt = function syncBeforeConsentPrompt(
 	client: ConsentClient,
 	on: boolean
 ): void {
-	const current = beforeConsentRegistrations.get(client);
+	const flow = flowOf(client);
 	if (!on) {
 		// The provider now says another order: a request waiting on this one opens.
 		removeBeforeConsentPrompt(client, true);
 		return;
 	}
-	if (current !== undefined) {
-		current.releasing = false;
+	if (flow.registration !== null) {
+		flow.registration.phase = 'installed';
 		return;
 	}
 	const token = createSequenceToken();
 	const holder: { registration?: BeforeConsentRegistration } = {};
 	const wait = async function wait(): Promise<boolean> {
 		const asked = await requestTrackingBeforeConsent(client, token);
-		return asked || holder.registration?.proceed === true;
+		return asked || holder.registration?.phase === 'proceed';
 	};
 	const remove = setBeforeConsentPrompt((): Promise<boolean> =>
 		isPromptOwed(client.getSnapshot()) ? wait() : Promise.resolve(true)
 	);
-	holder.registration = {
-		proceed: false,
-		releasing: false,
-		remove,
-		token,
-	};
-	beforeConsentRegistrations.set(client, holder.registration);
+	holder.registration = { phase: 'installed', remove, token };
+	flow.registration = holder.registration;
 };
 
 /**
@@ -559,15 +675,16 @@ export const syncBeforeConsentPrompt = function syncBeforeConsentPrompt(
 export const releaseBeforeConsentPrompt = function releaseBeforeConsentPrompt(
 	client: ConsentClient
 ): void {
-	const registration = beforeConsentRegistrations.get(client);
-	if (registration === undefined) {
+	const flow = flowOf(client);
+	const { registration } = flow;
+	if (registration === null) {
 		return;
 	}
-	registration.releasing = true;
+	registration.phase = 'releasing';
 	queueMicrotask(() => {
 		if (
-			registration.releasing &&
-			beforeConsentRegistrations.get(client) === registration
+			registration.phase === 'releasing' &&
+			flow.registration === registration
 		) {
 			// The provider has gone: nothing waits on it any more.
 			removeBeforeConsentPrompt(client, false);

@@ -68,8 +68,7 @@ object Inth {
 				logger = logger,
 			)
 			kernel.set(created)
-			created.bootstrap()
-			created
+			start(created)
 		}
 
 	/** Compatibility overload kept only for React Native Android bridge contract-1 tests. */
@@ -95,14 +94,29 @@ object Inth {
 				logger = logger,
 			)
 			kernel.set(created)
-			created.bootstrap()
-			created
+			start(created)
 		}
 
-	/** Drop the installed kernel (intended for tests and host teardown). Clears no stored state. */
+	/** A core whose bootstrap threw is not left installed: the next call builds a new one. */
+	private fun start(created: ConsentCore): ConsentCore {
+		try {
+			created.bootstrap()
+		} catch (error: Throwable) {
+			kernel.compareAndSet(created, null)
+			created.dispose()
+			throw error
+		}
+		return created
+	}
+
+	/**
+	 * Drop and dispose the installed kernel (intended for tests and host teardown): it applies
+	 * no late work and records nothing more. Clears no stored state.
+	 */
 	fun uninstall() {
 		val dropped = kernel.getAndSet(null) ?: return
 		for (listener in uninstallListeners) listener(dropped)
+		dropped.dispose()
 	}
 
 	fun onUninstall(listener: (ConsentCore) -> Unit): Subscription {

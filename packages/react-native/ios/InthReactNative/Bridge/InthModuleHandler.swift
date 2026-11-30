@@ -392,11 +392,44 @@ public struct InthModuleHandler {
     ///   rather than pretend.
     @discardableResult
     public func ensureCore() -> Bool {
-        Inth.current != nil || startCore()
+        Inth.current != nil || startLatch.start(startCore)
     }
+
+    /// Whether `startCore` already refused. A refusal is a configuration fact (a missing
+    /// or refused project URL, a retired key, the opt-out) that holds for the life of the
+    /// process, so it is answered once rather than re-read and re-logged on every read
+    /// the JavaScript side makes. A core the app installs later is still found first.
+    private let startLatch = InthStartLatch()
 
     /// The device language, used when the snapshot has none.
     public var deviceLanguage: String {
         Locale.preferredLanguages.first ?? InthPayload.defaultLanguage
+    }
+}
+
+/// Runs a core start once until it succeeds, and remembers a refusal.
+///
+/// The lock also serialises two threads that read before any core exists, the JS thread's
+/// synchronous reads and the module queue's commands, so only one of them starts a core.
+final class InthStartLatch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var refused = false
+
+    /// Start with `start` unless it refused before.
+    ///
+    /// - Parameter start: The start, which returns whether a core is running.
+    /// - Returns: Whether a core is running now.
+    func start(_ start: () -> Bool) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if Inth.current != nil {
+            return true
+        }
+        if refused {
+            return false
+        }
+        let started = start()
+        refused = !started
+        return started
     }
 }

@@ -167,12 +167,16 @@ public final class IABDraftHandle {
     public let draft: ConsentDraft
     /// The core's disclosure the rows are built from.
     public let disclosure: IABPresentation
-    /// The second layer's texts, shared with the stock preferences screen.
-    private(set) lazy var preferences = IABPreferencesContent(disclosure)
+    /// The second layer's texts, shared with the stock preferences screen. Built once per
+    /// disclosure and shared by every handle of it.
+    private(set) lazy var preferences = draft.preferences(disclosure, generation: generation)
+    /// Which of the draft's disclosures this handle was made from.
+    private let generation: Int
 
     init(draft: ConsentDraft, disclosure: IABPresentation) {
         self.draft = draft
         self.disclosure = disclosure
+        self.generation = draft.disclosureGeneration
     }
 
     private var copy: IABCopy { draft.iabCopy }

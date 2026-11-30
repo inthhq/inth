@@ -100,7 +100,11 @@ class ConsentWebView private constructor(
 	private fun closeListener() {
 		val webView = webViewRef.get()
 		if (webView != null && listening && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-			WebViewCompat.removeWebMessageListener(webView, WebViewConsentScript.CHANNEL)
+			try {
+				WebViewCompat.removeWebMessageListener(webView, WebViewConsentScript.CHANNEL)
+			} catch (_: IllegalStateException) {
+				// Destroyed already: it delivers no more messages.
+			}
 		}
 		listening = false
 	}

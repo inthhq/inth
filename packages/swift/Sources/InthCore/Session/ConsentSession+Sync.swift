@@ -167,7 +167,7 @@ extension ConsentSession {
         actor: Policy.ActorInfo = Policy.ActorInfo(type: .subject),
         scope: Policy.Scope = .device
     ) -> SessionPressResult {
-        let prep: Result<(Policy.Envelope, [SubmittedDraft], BuildContext, Bool), SessionPressFailure> = lock.withLock {
+        let prep: Result<(Policy.Envelope, [SubmittedDraft], BuildContext, Bool, SessionEpoch), SessionPressFailure> = lock.withLock {
             guard let policy = view?.policy, let env = envelopeForLocked(scope: scope) else {
                 return .failure(.policyPending)
             }
@@ -195,7 +195,7 @@ extension ConsentSession {
                     stepOnePending: nil,
                     views: []
                 )
-                return .success((env, [SubmittedDraft(draft: d, view: nil)], ctx, false))
+                return .success((env, [SubmittedDraft(draft: d, view: nil)], ctx, false, epochLocked()))
             }
             let drafts = SessionCommands.dismissActs(policy, state: mirror, env: env, how: .close)
                 .map { SubmittedDraft(draft: $0, view: nil) }
@@ -215,20 +215,15 @@ extension ConsentSession {
                 stepOnePending: nil,
                 views: []
             )
-            return .success((env, drafts, ctx, true))
+            return .success((env, drafts, ctx, true, epochLocked()))
         }
         switch prep {
         case let .failure(reason):
             return .failed(reason)
-        case let .success((env, drafts, ctx, recordDismissal)):
+        case let .success((env, drafts, ctx, recordDismissal, epoch)):
             let result = submitImmediateSync(drafts: drafts, ctx: ctx)
-            if recordDismissal, result.isOK {
-                let shouldNotify: Bool = lock.withLock {
-                    guard let hash = view?.policy.hash, !disposed else { return false }
-                    dismissed = SessionDismissal(policy: hash, firstLayer: env.firstLayer, how: .close)
-                    return true
-                }
-                if shouldNotify { notifyListeners() }
+            if recordDismissal {
+                return applyDismissal(env: env, how: .close, result: result, epoch: epoch)
             }
             return result
         }

@@ -68,6 +68,15 @@ public final class ConsentSession: @unchecked Sendable {
         var views: [ViewCheck] = []
     }
 
+    /// The clear, the reset and the subject a request was made under. Its
+    /// answer applies only while all three still hold: a `clear()`, a reset or
+    /// a subject rotation since then supersedes it.
+    struct SessionEpoch: Equatable, Sendable {
+        let clearGen: Int
+        let resets: Int
+        let subjectId: String
+    }
+
     struct InFlightBatch: Sendable {
         let batch: [QueuedAct]
         let bodyHash: String?
@@ -75,6 +84,10 @@ public final class ConsentSession: @unchecked Sendable {
         let identity: String?
         let request: SessionCommandBatch
         let resets: Int
+
+        var epoch: SessionEpoch {
+            SessionEpoch(clearGen: clearGen, resets: resets, subjectId: request.subjectId)
+        }
     }
 
     struct SendErrorLoop {
@@ -96,7 +109,18 @@ public final class ConsentSession: @unchecked Sendable {
     let experimentTheme: SessionExperimentArmTheme?
 
     // Core mutable state (guarded by `lock` for sync reads/writes)
-    var status: SessionStatus = .pending
+    /// The lifecycle (`SessionPhase`). Send to it only while holding `lock`;
+    /// its `onEnter` runs under that lock and never takes it.
+    var phaseMachine: StateMachine<SessionPhase, SessionPhase.Event>!
+    /// The work of the current phase: start-up's in `starting`, the first
+    /// `/state` retries in `ready`. Set by the machine, read under `lock`.
+    var phaseScope: StateScope?
+    /// The running start-up, which a second `start()` waits for.
+    var startUpTask: Task<Void, Never>?
+    /// The pending retry of a first `/state` read that failed (tests await it).
+    var firstStateRetryTask: Task<Void, Never>?
+    /// `/state` requests in flight.
+    var statePending: Int = 0
     var subjectId: String = ""
     var minted: Bool = false
     var serverDiscarded: Bool = false
@@ -140,16 +164,12 @@ public final class ConsentSession: @unchecked Sendable {
     var resets: Int = 0
     var staleRejections: Int = 0
     var dismissed: SessionDismissal?
-    var policiesUnconfigured: Bool = false
     var knownPersonUnavailable: Bool = false
-    var started: Bool = false
-    var disposed: Bool = false
     var stateSeq: Int = 0
     var initSeq: Int = 0
     var lastInitQuery: SessionInitQuery?
-    var isFlushing: Bool = false
-    var flushAgain: Bool = false
-    var flushWaiters: [CheckedContinuation<Void, Never>] = []
+    /// The send loop: one pass at a time (`flush()`).
+    var sender: SenderState = .idle
     var listeners: [UUID: @Sendable (SessionView) -> Void] = [:]
     var identityTokenExpiredHandler: (@Sendable () async throws -> String?)?
     var experimentReported: Set<String> = []
@@ -199,6 +219,13 @@ public final class ConsentSession: @unchecked Sendable {
             self.experimentAssignment = nil
             self.experimentTheme = nil
         }
+
+        phaseMachine = StateMachine(
+            initial: SessionPhase.initial,
+            transition: SessionPhase.transition,
+            scheduler: options.scheduler,
+            onEnter: { [weak self] phase, scope in self?.enterPhaseLocked(phase, scope: scope) }
+        )
 
         restoreRecordOnInit()
         if options.hydrateCachedInit {
@@ -284,9 +311,11 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
+    /// Ends the session: nothing new is applied, stored or published, and no
+    /// timer runs. The person's acts already in the outbox are still sent.
     public func dispose() {
         lock.withLock {
-            disposed = true
+            phaseMachine.send(.dispose)
             listeners.removeAll()
         }
     }
@@ -354,21 +383,28 @@ public final class ConsentSession: @unchecked Sendable {
         lock.withLock { draft.removeAll() }
     }
 
+    /// Records that `target` was shown. Only a first delivery recomputes: a
+    /// repeat neither writes the record nor notifies listeners, so a view that
+    /// marks what it draws cannot feed itself.
     public func markDelivered(_ target: String) {
-        lock.withLock {
+        let changed: Bool = lock.withLock {
             let at = clock.now()
             if target.hasPrefix("notice:") {
-                if deliveredNotices[target] == nil { deliveredNotices[target] = at }
-            } else if target.hasPrefix("operation:") {
-                routes.insert(String(target.dropFirst("operation:".count)))
-            } else if let policy = view?.policy {
-                for notice in policy.notices where notice.id == target {
-                    if deliveredNotices[notice.version] == nil {
-                        deliveredNotices[notice.version] = at
-                    }
-                }
+                guard deliveredNotices[target] == nil else { return false }
+                deliveredNotices[target] = at
+                return true
             }
+            if target.hasPrefix("operation:") {
+                return routes.insert(String(target.dropFirst("operation:".count))).inserted
+            }
+            var added = false
+            for notice in view?.policy.notices ?? [] where notice.id == target && deliveredNotices[notice.version] == nil {
+                deliveredNotices[notice.version] = at
+                added = true
+            }
+            return added
         }
+        guard changed else { return }
         recompute()
     }
 
@@ -383,31 +419,65 @@ public final class ConsentSession: @unchecked Sendable {
 
     // MARK: - Lifecycle: Start, Refresh, Age, Language, Identify, Clear
 
+    /// Starts the session. A call while start-up runs waits for it instead of
+    /// running it twice. A call after start-up ended runs it again; one during
+    /// a refresh or after `dispose()` does nothing.
     public func start() async {
-        let (withoutMirror, shouldFetchState, initialScope, transport): (Bool, Bool, Policy.Scope, (any SessionTransport)?) = lock.withLock {
-            started = true
-            policiesUnconfigured = false
-            let noMirror = record.server == nil
-            let hasLegacy = resolvedLegacyInput != nil && !legacyImported
-            let knownWithoutMirror = noMirror && (
-                options.subjectId != nil || hasLegacy || (!minted && serverDiscarded)
-            )
-            let initialDeviceFetch = knownWithoutMirror && options.transport != nil
-            let initialPersonFetch = options.transport != nil && identityToken != nil && !knownPersonUnavailable
-            if initialDeviceFetch {
-                awaiting.insert(.device)
-                stateConfirmed = false
+        let task: Task<Void, Never>? = lock.withLock {
+            switch phase.state {
+            case .idle, .startFailed, .ready, .failed:
+                phaseMachine.send(.start)
+                guard let scope = phaseScope else { return nil }
+                let plan = planStartUpLocked()
+                let task = Task { await self.runStartUp(scope: scope, plan: plan) }
+                startUpTask = task
+                return task
+            case .starting:
+                return startUpTask
+            case .refreshing, .disposed:
+                return nil
             }
-            if initialPersonFetch {
-                awaiting.insert(.knownPerson)
-            }
-            let scope: Policy.Scope = initialPersonFetch ? .knownPerson : .device
-            return (noMirror, initialDeviceFetch || initialPersonFetch, scope, options.transport)
         }
+        await task?.value
+    }
 
+    struct StartUpPlan: Sendable {
+        let withoutMirror: Bool
+        let fetchesState: Bool
+        let stateScope: Policy.Scope
+    }
+
+    /// What start-up reads; marks the scopes whose `/state` answer it awaits.
+    private func planStartUpLocked() -> StartUpPlan {
+        let noMirror = record.server == nil
+        let hasLegacy = resolvedLegacyInput != nil && !legacyImported
+        let knownWithoutMirror = noMirror && (
+            options.subjectId != nil || hasLegacy || (!minted && serverDiscarded)
+        )
+        let initialDeviceFetch = knownWithoutMirror && options.transport != nil
+        let initialPersonFetch = options.transport != nil && identityToken != nil && !knownPersonUnavailable
+        if initialDeviceFetch {
+            awaiting.insert(.device)
+            stateConfirmed = false
+        }
+        if initialPersonFetch {
+            awaiting.insert(.knownPerson)
+        }
+        return StartUpPlan(
+            withoutMirror: noMirror,
+            fetchesState: initialDeviceFetch || initialPersonFetch,
+            stateScope: initialPersonFetch ? .knownPerson : .device
+        )
+    }
+
+    /// Start-up, owned by the `starting` phase: once that phase ends (a 404,
+    /// or `dispose()`), what is still in flight stops here and applies nothing
+    /// more.
+    private func runStartUp(scope: StateScope, plan: StartUpPlan) async {
+        let active = { [self] in lock.withLock { scope.isActive } }
         async let stateTask: Void = {
-            if shouldFetchState, transport != nil {
-                await self.fetchState(scope: initialScope)
+            if plan.fetchesState {
+                await self.fetchState(scope: plan.stateScope)
             }
         }()
 
@@ -416,86 +486,112 @@ public final class ConsentSession: @unchecked Sendable {
             try await initForCurrentInputs()
         } catch {
             _ = await stateTask
-            reportInitFailure(error)
-            lock.withLock {
-                // Preserve a hydrated cached policy when relaunching offline.
-                // A 404 (policies unconfigured) or missing cached init stays failed.
-                status = (policiesUnconfigured || view == nil) ? .failed : .ready
+            if active() {
+                reportInitFailure(error)
+                // Ends start-up; a 404 has already ended it. A cached view keeps
+                // answering (see `status`), and the next refresh runs start-up again.
+                lock.withLock {
+                    if scope.isActive { phaseMachine.send(.startFailed) }
+                }
             }
+            recompute()
+            return
+        }
+        guard active() else {
+            _ = await stateTask
             recompute()
             return
         }
 
         // One-time legacy import from pre-v4 storage (runs once per subject).
-        applyLegacyImportIfNeeded(withoutMirror: withoutMirror)
+        applyLegacyImportIfNeeded(withoutMirror: plan.withoutMirror)
         recompute()
 
-        if shouldFetchState {
-            await stateTask
+        await stateTask
+        if plan.fetchesState {
             let needsDeviceFallback: Bool = lock.withLock {
-                awaiting.contains(.device)
-                    && !policiesUnconfigured
-                    && !disposed
-                    && identityToken == nil
+                scope.isActive && awaiting.contains(.device) && identityToken == nil
             }
             if needsDeviceFallback {
                 await fetchState(scope: .device)
             }
-            let unconfigured = lock.withLock { policiesUnconfigured }
-            if !unconfigured {
+            if active() {
                 do {
+                    // An input the app changed while `/state` was pending: no refresh ran for it.
                     try await initForCurrentInputs()
                 } catch {
-                    reportInitFailure(error)
+                    if active() { reportInitFailure(error) }
                 }
             }
-            recompute()
-        }
-
-        let isUnconfigured = lock.withLock { policiesUnconfigured }
-        if isUnconfigured {
-            lock.withLock { status = .failed }
-            recompute()
-            return
-        }
-
-        lock.withLock { status = .ready }
-        recompute()
-
-        if options.autoFlush {
-            let hasOpen = !openActsForOwnStream().isEmpty
-            if hasOpen {
-                await flush()
+            guard active() else {
+                recompute()
+                return
             }
+            recompute()
+        }
+
+        let started: Bool = lock.withLock {
+            guard scope.isActive else { return false }
+            phaseMachine.send(.started)
+            return true
+        }
+        recompute()
+        guard started else { return }
+
+        if options.autoFlush, !lock.withLock({ disposed }), !openActsForOwnStream().isEmpty {
+            await flush()
         }
     }
 
+    private enum RefreshPlan {
+        case none
+        case startUp
+        case initOnly
+    }
+
+    /// Re-runs `/init`; while the session is failed, its gates stay held until
+    /// `/init` answers. After a start-up that failed, runs start-up again:
+    /// `/init` alone would skip the `/state` read, the legacy import and the
+    /// first flush.
     public func refresh() async {
-        let shouldRun: Bool = lock.withLock {
-            guard view != nil || status == .failed else { return false }
-            status = .refreshing
-            return true
+        let plan: RefreshPlan = lock.withLock {
+            switch phase.state {
+            case .startFailed:
+                return .startUp
+            case .ready, .refreshing, .failed:
+                phaseMachine.send(.refresh)
+                return .initOnly
+            case .idle, .starting, .disposed:
+                return .none
+            }
         }
-        guard shouldRun else { return }
+        switch plan {
+        case .none:
+            return
+        case .startUp:
+            await start()
+            return
+        case .initOnly:
+            break
+        }
         recompute(persist: false)
 
         do {
-            let applied = try await runInit()
-            guard applied else { return }
+            // A later refresh owns the status; after `dispose()` nothing does.
+            guard try await runInit() else { return }
             try await initForCurrentInputs()
         } catch {
-            reportInitFailure(error)
-            lock.withLock {
-                status = (policiesUnconfigured || view == nil) ? .failed : .ready
+            if let reqErr = error as? SessionRequestError, reqErr.status == 404 {
+                markPoliciesUnconfigured(reqErr.description)
+            } else {
+                diagnostic("init-failed", String(describing: error))
+                lock.withLock { phaseMachine.send(.refreshFailed) }
             }
             recompute()
             return
         }
 
-        lock.withLock {
-            policiesUnconfigured = false
-            status = .ready
-        }
+        lock.withLock { phaseMachine.send(.refreshed) }
         recompute()
     }
 
@@ -557,7 +653,8 @@ public final class ConsentSession: @unchecked Sendable {
             }
             identityToken = token
             account = nextAccount
-            guard started else {
+            // Before start(), start-up reads it.
+            guard phase.state != .idle else {
                 return false
             }
             awaiting.insert(.knownPerson)
@@ -982,7 +1079,7 @@ public final class ConsentSession: @unchecked Sendable {
     ) async -> SessionPressResult {
         enum DismissPrep {
             case fail(SessionPressFailure)
-            case ready(env: Policy.Envelope, drafts: [SubmittedDraft], ctx: BuildContext)
+            case ready(env: Policy.Envelope, drafts: [SubmittedDraft], ctx: BuildContext, epoch: SessionEpoch)
         }
         let prep: DismissPrep = lock.withLock {
             guard let policy = view?.policy, let current = envelopeForLocked(scope: scope) else {
@@ -1014,13 +1111,13 @@ public final class ConsentSession: @unchecked Sendable {
                 stepOnePending: nil,
                 views: []
             )
-            return .ready(env: env, drafts: drafts, ctx: ctx)
+            return .ready(env: env, drafts: drafts, ctx: ctx, epoch: epochLocked())
         }
         switch prep {
         case let .fail(reason): return .failed(reason)
-        case let .ready(env, drafts, ctx):
+        case let .ready(env, drafts, ctx, epoch):
             let res = await submit(drafts: drafts, ctx: ctx)
-            return applyDismissal(env: env, how: how, result: res)
+            return applyDismissal(env: env, how: how, result: res, epoch: epoch)
         }
     }
 
@@ -1182,10 +1279,10 @@ public final class ConsentSession: @unchecked Sendable {
             )
 
         case .close:
-            let mirrorSnapshot = lock.withLock { mirror }
+            let (mirrorSnapshot, epoch) = lock.withLock { (mirror, epochLocked()) }
             let drafts = SessionCommands.dismissActs(policy, state: mirrorSnapshot, env: env, how: .close)
             let res = await submit(drafts: attachAdapters(drafts), ctx: base)
-            return applyDismissal(env: env, how: .close, result: res)
+            return applyDismissal(env: env, how: .close, result: res, epoch: epoch)
 
         case .acknowledge:
             guard case let .acknowledge(notice) = control.payload else {
@@ -1310,7 +1407,7 @@ public final class ConsentSession: @unchecked Sendable {
         enum LiftPrep {
             case alreadyPending(SessionConfirmationRequired)
             case singleStep([SessionActDraft])
-            case twoStep(requestId: String, nowMs: Int64, observed: Policy.Observed, viewed: PressedView)
+            case twoStep(requestId: String, nowMs: Int64, observed: Policy.Observed, viewed: PressedView, epoch: SessionEpoch)
         }
 
         let prep: LiftPrep = lock.withLock {
@@ -1326,7 +1423,7 @@ public final class ConsentSession: @unchecked Sendable {
             let reqId = options.uuid()
             let nowMs = clock.nowMs()
             let obs = scopedBase.observed ?? envelopeObserved[env.hash] ?? currentObservedLocked()
-            return .twoStep(requestId: reqId, nowMs: nowMs, observed: obs, viewed: viewAtPressLocked())
+            return .twoStep(requestId: reqId, nowMs: nowMs, observed: obs, viewed: viewAtPressLocked(), epoch: epochLocked())
         }
 
         switch prep {
@@ -1336,7 +1433,7 @@ public final class ConsentSession: @unchecked Sendable {
         case let .singleStep(drafts):
             return await submit(drafts: drafts.map { SubmittedDraft(draft: $0, view: nil) }, ctx: scopedBase)
 
-        case let .twoStep(requestId, nowMs, observed, viewed):
+        case let .twoStep(requestId, nowMs, observed, viewed, epoch):
             let stillSame = lock.withLock { stillViewedLocked(viewed) }
             guard stillSame else { return .failed(.staleView) }
 
@@ -1347,7 +1444,9 @@ public final class ConsentSession: @unchecked Sendable {
             let result = await submit(drafts: drafts, ctx: ctx)
             guard case let .ok(acts, _) = result else { return result }
 
-            let confirmation: SessionConfirmationRequired = lock.withLock {
+            let confirmation: SessionConfirmationRequired? = lock.withLock {
+                // A clear() while step one was submitted forgot it: no lift waits for step two.
+                guard epochLocked() == epoch else { return nil }
                 let queuedStepOne = outbox.all().first {
                     $0.command.requestId == requestId && $0.command.action == .lift && $0.command.step == .one
                 }
@@ -1363,19 +1462,23 @@ public final class ConsentSession: @unchecked Sendable {
                 lifts[Self.liftKey(right: right, scope: targetScope)] = memory
                 return Self.confirmation(for: control, memory: memory)
             }
+            guard let confirmation else { return .failed(.staleView) }
             recompute()
             return .ok(acts: acts, confirmationRequired: confirmation)
         }
     }
 
-    private func applyDismissal(
+    /// Records the dismissal of a press made in `epoch`. One that a `clear()`
+    /// overtook while it was submitted does not land: the clear forgot it.
+    func applyDismissal(
         env: Policy.Envelope,
         how: SessionDismissal.How,
-        result: SessionPressResult
+        result: SessionPressResult,
+        epoch: SessionEpoch
     ) -> SessionPressResult {
         guard result.isOK else { return result }
         let shouldNotify = lock.withLock { () -> Bool in
-            guard let hash = view?.policy.hash, !disposed else { return false }
+            guard let hash = view?.policy.hash, !disposed, epochLocked() == epoch else { return false }
             dismissed = SessionDismissal(policy: hash, firstLayer: env.firstLayer, how: how)
             return true
         }
@@ -1680,7 +1783,8 @@ public final class ConsentSession: @unchecked Sendable {
         }
         let output = try await transport.fetchInit(query)
         return lock.withLock {
-            guard seq == initSeq else { return false }
+            // A newer `/init` owns the view; after dispose() nothing is applied.
+            guard seq == initSeq, !disposed else { return false }
             lastInitQuery = query
             clock.anchor(output.serverTime)
             view = SessionPolicyView.from(output)
@@ -1709,27 +1813,22 @@ public final class ConsentSession: @unchecked Sendable {
         tokenRefreshed: Bool = false
     ) async {
         guard let transport = options.transport else { return }
-        let (request, activeSeq, currentClearGen, currentResets, unconfigured): (SessionStateRequest, Int, Int, Int, Bool) = lock.withLock {
-            if policiesUnconfigured {
-                return (SessionStateRequest(subjectId: subjectId, property: options.property, identityToken: nil), 0, clearGen, resets, true)
-            }
+        let started: (request: SessionStateRequest, seq: Int, epoch: SessionEpoch)? = lock.withLock {
+            if policiesUnconfigured { return nil }
             let nextSeq = seq ?? (stateSeq + 1)
             stateSeq = nextSeq
             let token = scope == .knownPerson ? identityToken : nil
             let req = SessionStateRequest(subjectId: subjectId, property: options.property, identityToken: token)
-            return (req, nextSeq, clearGen, resets, false)
+            return (req, nextSeq, epochLocked())
         }
-        if unconfigured { return }
+        guard let (request, activeSeq, epoch) = started else { return }
 
+        lock.withLock { statePending += 1 }
         do {
             let wireState = try await transport.fetchState(request)
+            lock.withLock { statePending -= 1 }
             let applied: Bool = lock.withLock {
-                guard activeSeq == stateSeq,
-                      clearGen == currentClearGen,
-                      resets == currentResets,
-                      request.subjectId == subjectId,
-                      !disposed
-                else {
+                guard stateReadCurrentLocked(seq: activeSeq, epoch: epoch) else {
                     diagnostic("state-superseded", nil)
                     return false
                 }
@@ -1746,13 +1845,8 @@ public final class ConsentSession: @unchecked Sendable {
                 recompute()
             }
         } catch {
-            let stillCurrent: Bool = lock.withLock {
-                activeSeq == stateSeq
-                    && clearGen == currentClearGen
-                    && resets == currentResets
-                    && request.subjectId == subjectId
-                    && !disposed
-            }
+            lock.withLock { statePending -= 1 }
+            let stillCurrent: Bool = lock.withLock { stateReadCurrentLocked(seq: activeSeq, epoch: epoch) }
             if !stillCurrent {
                 diagnostic("state-superseded", nil)
                 return
@@ -1762,8 +1856,7 @@ public final class ConsentSession: @unchecked Sendable {
                     scope: scope,
                     attempt: attempt,
                     seq: activeSeq,
-                    clearGen: currentClearGen,
-                    resets: currentResets,
+                    epoch: epoch,
                     tokenRefreshed: tokenRefreshed,
                     identity: request.identityToken,
                     error: tokenErr
@@ -1774,14 +1867,10 @@ public final class ConsentSession: @unchecked Sendable {
             if outcome.needsRecompute {
                 recompute()
             }
-            if outcome.retryable && attempt < 3 && lock.withLock({
-                activeSeq == stateSeq && clearGen == currentClearGen && resets == currentResets && !disposed
-            }) {
+            if outcome.retryable && attempt < 3 && lock.withLock({ stateReadCurrentLocked(seq: activeSeq, epoch: epoch) }) {
                 let delayMs = SessionOutbox.backoffMs(attempts: attempt)
                 try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
-                if lock.withLock({
-                    activeSeq == stateSeq && clearGen == currentClearGen && resets == currentResets && !disposed
-                }) {
+                if lock.withLock({ stateReadCurrentLocked(seq: activeSeq, epoch: epoch) }) {
                     await fetchState(scope: scope, attempt: attempt + 1, seq: activeSeq, tokenRefreshed: tokenRefreshed)
                 }
             }
@@ -1792,8 +1881,7 @@ public final class ConsentSession: @unchecked Sendable {
         scope: Policy.Scope,
         attempt: Int,
         seq: Int,
-        clearGen expectedClearGen: Int,
-        resets expectedResets: Int,
+        epoch: SessionEpoch,
         tokenRefreshed: Bool,
         identity: String?,
         error: SessionRequestError
@@ -1801,22 +1889,17 @@ public final class ConsentSession: @unchecked Sendable {
         let canTryRefresh: Bool = lock.withLock {
             !tokenRefreshed
                 && identity != nil
-                && seq == stateSeq
-                && clearGen == expectedClearGen
-                && resets == expectedResets
-                && !disposed
+                && stateReadCurrentLocked(seq: seq, epoch: epoch)
         }
         if canTryRefresh {
             let fresh = await tryRefreshIdentityToken(failedToken: identity)
-            if fresh != nil && lock.withLock({
-                seq == stateSeq && clearGen == expectedClearGen && resets == expectedResets && !disposed
-            }) {
+            if fresh != nil && lock.withLock({ stateReadCurrentLocked(seq: seq, epoch: epoch) }) {
                 await fetchState(scope: scope, attempt: attempt, seq: seq, tokenRefreshed: true)
                 return
             }
         }
         let applied: Bool = lock.withLock {
-            guard seq == stateSeq, clearGen == expectedClearGen, resets == expectedResets, !disposed else {
+            guard stateReadCurrentLocked(seq: seq, epoch: epoch) else {
                 return false
             }
             if let identity, identity == identityToken {
@@ -1834,8 +1917,7 @@ public final class ConsentSession: @unchecked Sendable {
     private func handleStateError(_ error: Error) -> (retryable: Bool, needsRecompute: Bool) {
         if let reqErr = error as? SessionRequestError {
             if reqErr.status == 404 {
-                lock.withLock { policiesUnconfigured = true }
-                diagnostic("policies-unconfigured", reqErr.description)
+                markPoliciesUnconfigured(reqErr.description)
                 return (false, true)
             }
             if reqErr.status == 422 && reqErr.reason == "known-person-not-available" {
@@ -1857,8 +1939,7 @@ public final class ConsentSession: @unchecked Sendable {
 
     func reportInitFailure(_ error: Error) {
         if let reqErr = error as? SessionRequestError, reqErr.status == 404 {
-            lock.withLock { policiesUnconfigured = true }
-            diagnostic("policies-unconfigured", reqErr.description)
+            markPoliciesUnconfigured(reqErr.description)
         } else {
             diagnostic("init-failed", String(describing: error))
         }
@@ -2082,6 +2163,21 @@ public final class ConsentSession: @unchecked Sendable {
 
     // MARK: - Internal Locked Helpers
 
+    func epochLocked() -> SessionEpoch {
+        SessionEpoch(clearGen: clearGen, resets: resets, subjectId: subjectId)
+    }
+
+    /// The answer of an in-flight batch still applies.
+    func isCurrentLocked(_ sent: InFlightBatch) -> Bool {
+        epochLocked() == sent.epoch
+    }
+
+    /// The answer of `/state` read `seq` still applies: no newer read, clear,
+    /// reset or subject since, and not disposed.
+    func stateReadCurrentLocked(seq: Int, epoch: SessionEpoch) -> Bool {
+        seq == stateSeq && epochLocked() == epoch && !disposed
+    }
+
     func ownStreamLocked() -> String {
         SessionOutbox.streamKey(subjectId: subjectId, property: options.property)
     }
@@ -2232,7 +2328,7 @@ public final class ConsentSession: @unchecked Sendable {
 
     func computeGatesLocked(policy: Policy.ResolvedPolicy) {
         let input = gateInputLocked(policy: policy, scope: .device)
-        let failed = (status == .failed)
+        let failed = failedHoldLocked()
         let ageHold = ageHeldLocked()
         let hold: SessionGateInput.Hold? = ageHold ? .age : (failed ? .failed : nil)
         gateInput = SessionGateInput(input: input, hold: hold)
@@ -2258,7 +2354,7 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     func computeFirstLayerLocked() -> Policy.FirstLayer {
-        guard let policy = view?.policy, status != .failed, !ageHeldLocked() else {
+        guard let policy = view?.policy, !failedHoldLocked(), !ageHeldLocked() else {
             return .none
         }
         return (try? PolicyEnvelopeEngine.firstLayer(gateInputLocked(policy: policy, scope: .device))) ?? .none
@@ -3147,6 +3243,8 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     func persistRecordLocked() {
+        // After dispose() nothing new is stored.
+        guard !disposed else { return }
         let next = buildRecordLocked()
         record = next
         guard let store = options.store, let data = try? JSONEncoder().encode(next) else { return }

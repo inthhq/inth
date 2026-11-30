@@ -64,6 +64,101 @@ public extension SessionTransport {
     func invalidate() {}
 }
 
+// MARK: - Request Deadlines
+
+/// How long the hosted transport waits for each route before the request
+/// counts as failed (`transport.ts`). A failed request is retried like any
+/// network failure, so a hung backend cannot hold start-up, the banner or the
+/// send loop.
+public struct SessionTransportTimeouts: Equatable, Sendable {
+    /// `/init` and `/commands`: the most the hosted consent route takes to answer.
+    public var initMs: Int64
+    public var commandsMs: Int64
+    /// `/state`: a banner waits for the first one, so it must end soon.
+    public var stateMs: Int64
+    public var impressionMs: Int64
+
+    public static let standard = SessionTransportTimeouts(initMs: 10_000, commandsMs: 10_000, stateMs: 3_000, impressionMs: 3_000)
+
+    public init(initMs: Int64, commandsMs: Int64, stateMs: Int64, impressionMs: Int64) {
+        self.initMs = initMs
+        self.commandsMs = commandsMs
+        self.stateMs = stateMs
+        self.impressionMs = impressionMs
+    }
+}
+
+/// A request that did not answer within its deadline.
+public struct SessionRequestTimeoutError: Error, Equatable, Sendable, CustomStringConvertible {
+    public let route: String
+    public let timeoutMs: Int64
+    public var description: String { "\(route) did not answer within \(timeoutMs) ms" }
+}
+
+/// Resumes one continuation once, from whichever side finishes first.
+private final class Settle<T: Sendable>: @unchecked Sendable {
+    private let lock = Lock()
+    private var continuation: CheckedContinuation<T, Error>?
+
+    init(_ continuation: CheckedContinuation<T, Error>) {
+        self.continuation = continuation
+    }
+
+    @discardableResult
+    func resume(_ result: Result<T, Error>) -> Bool {
+        let taken: CheckedContinuation<T, Error>? = lock.withLock {
+            defer { continuation = nil }
+            return continuation
+        }
+        taken?.resume(with: result)
+        return taken != nil
+    }
+}
+
+/// Runs `request`, and fails with `SessionRequestTimeoutError` after
+/// `timeoutMs` even when the request ignores cancellation; the request is
+/// cancelled then. Cancelling the caller cancels the request.
+func withSessionDeadline<T: Sendable>(
+    _ timeoutMs: Int64,
+    route: String,
+    _ request: @escaping @Sendable () async throws -> T
+) async throws -> T {
+    let work = Lock()
+    var tasks: [Task<Void, Never>] = []
+    return try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
+            let settle = Settle(continuation)
+            let requestTask = Task {
+                do {
+                    settle.resume(.success(try await request()))
+                } catch {
+                    settle.resume(.failure(error))
+                }
+            }
+            let timer = Task {
+                try? await Task.sleep(nanoseconds: UInt64(max(0, timeoutMs)) * 1_000_000)
+                guard !Task.isCancelled else { return }
+                if settle.resume(.failure(SessionRequestTimeoutError(route: route, timeoutMs: timeoutMs))) {
+                    requestTask.cancel()
+                }
+            }
+            let finished = Task {
+                await requestTask.value
+                timer.cancel()
+            }
+            work.withLock { tasks = [requestTask, timer, finished] }
+            // A cancel that ran before the tasks were stored found none to cancel.
+            if Task.isCancelled {
+                requestTask.cancel()
+            }
+        }
+    } onCancel: {
+        for task in work.withLock({ tasks }) {
+            task.cancel()
+        }
+    }
+}
+
 // MARK: - Hosted Schema-3 Transport
 
 /// Talks to an Inth backend's schema-3 routes:
@@ -78,6 +173,8 @@ public struct HostedSessionTransport: SessionTransport, Sendable {
     public let property: String
     public let testContext: String?
     public let extraHeaders: [String: String]
+    /// How long each route may take before the request counts as failed.
+    public let timeouts: SessionTransportTimeouts
     @_spi(InthInternal) public let client: any HTTPTransport
 
     @_spi(InthInternal) public init(
@@ -85,7 +182,8 @@ public struct HostedSessionTransport: SessionTransport, Sendable {
         property: String? = nil,
         testContext: String? = nil,
         extraHeaders: [String: String] = [:],
-        client: any HTTPTransport = URLSession.shared
+        client: any HTTPTransport = URLSession.shared,
+        timeouts: SessionTransportTimeouts = .standard
     ) {
         let trimmed = baseURL.trimmingTrailingSlash()
         self.baseURL = trimmed
@@ -95,6 +193,14 @@ public struct HostedSessionTransport: SessionTransport, Sendable {
         self.testContext = testContext
         self.extraHeaders = extraHeaders
         self.client = client
+        self.timeouts = timeouts
+    }
+
+    private func send(_ request: HTTPRequest, route: String, timeoutMs: Int64) async throws -> HTTPResponse {
+        let client = client
+        return try await withSessionDeadline(timeoutMs, route: route) {
+            try await client.send(request)
+        }
     }
 
     public func fetchInit(_ query: SessionInitQuery) async throws -> SessionInitOutput {
@@ -103,7 +209,11 @@ public struct HostedSessionTransport: SessionTransport, Sendable {
         if let lang = query.lang, !lang.isEmpty {
             headers["accept-language"] = lang
         }
-        let response = try await client.send(HTTPRequest(method: .get, url: url, headers: headers, body: nil))
+        let response = try await send(
+            HTTPRequest(method: .get, url: url, headers: headers, body: nil),
+            route: "/v1/consent/init",
+            timeoutMs: timeouts.initMs
+        )
         guard (200 ..< 300).contains(response.status) else {
             throw SessionRequestError.from(response: response)
         }
@@ -119,7 +229,11 @@ public struct HostedSessionTransport: SessionTransport, Sendable {
         let url = baseURL.appendingPathComponent("v1/consent/state")
         let body = try JSONEncoder().encode(request)
         let headers = baseHeaders(withBody: true, includeTestContext: true)
-        let response = try await client.send(HTTPRequest(method: .post, url: url, headers: headers, body: body))
+        let response = try await send(
+            HTTPRequest(method: .post, url: url, headers: headers, body: body),
+            route: "/v1/consent/state",
+            timeoutMs: timeouts.stateMs
+        )
         guard (200 ..< 300).contains(response.status) else {
             throw SessionRequestError.from(response: response)
         }
@@ -130,7 +244,11 @@ public struct HostedSessionTransport: SessionTransport, Sendable {
         let url = baseURL.appendingPathComponent("v1/consent/commands")
         let body = try JSONEncoder().encode(batch)
         let headers = baseHeaders(withBody: true, includeTestContext: false)
-        let response = try await client.send(HTTPRequest(method: .post, url: url, headers: headers, body: body))
+        let response = try await send(
+            HTTPRequest(method: .post, url: url, headers: headers, body: body),
+            route: "/v1/consent/commands",
+            timeoutMs: timeouts.commandsMs
+        )
         guard (200 ..< 300).contains(response.status) else {
             throw SessionRequestError.from(response: response)
         }
@@ -141,7 +259,11 @@ public struct HostedSessionTransport: SessionTransport, Sendable {
         let url = baseURL.appendingPathComponent("v1/consent/impressions")
         let body = try JSONEncoder().encode(impression)
         let headers = baseHeaders(withBody: true, includeTestContext: false)
-        let response = try await client.send(HTTPRequest(method: .post, url: url, headers: headers, body: body))
+        let response = try await send(
+            HTTPRequest(method: .post, url: url, headers: headers, body: body),
+            route: "/v1/consent/impressions",
+            timeoutMs: timeouts.impressionMs
+        )
         guard (200 ..< 300).contains(response.status) else {
             throw SessionRequestError.from(response: response)
         }

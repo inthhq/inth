@@ -335,6 +335,50 @@ public extension ConsentEnvelopeScreen {
     }
 }
 
+/// The answered half of a contract-2 presentation: at most one answered intent in flight, and the
+/// last refusal. One value, so "waiting" and "refused" can never both hold, and an answer or a
+/// timeout for any intent but the one in flight changes nothing.
+enum EnvelopeExchange: Equatable, Sendable {
+    /// Nothing in flight, and the last answered intent, if any, was recorded.
+    case idle
+    /// `pending` was sent and every control waits for its answer.
+    case awaiting(Pending)
+    /// The last answered intent was refused, or got no answer in time (``noAnswer``).
+    case refused(reason: String?)
+
+    /// The intent in flight, with the view it was sent from.
+    struct Pending: Equatable, Sendable {
+        let id: String
+        /// The screen's `view`.
+        let view: String
+    }
+
+    enum Event: Equatable, Sendable {
+        case sent(Pending)
+        case answered(id: String, ok: Bool, reason: String?)
+        case timedOut(id: String)
+    }
+
+    /// The reason recorded when the host never answers.
+    static let noAnswer = "no-answer"
+
+    /// The one transition function. A send while waiting is refused, so there is never a second
+    /// intent to answer.
+    static func next(_ state: EnvelopeExchange, _ event: Event) -> EnvelopeExchange {
+        switch (state, event) {
+        case (.awaiting, .sent): return state
+        case let (_, .sent(pending)): return .awaiting(pending)
+        case let (.awaiting(pending), .answered(id, ok, reason)) where pending.id == id:
+            return ok ? .idle : .refused(reason: reason)
+        case let (.awaiting(pending), .timedOut(id)) where pending.id == id:
+            return .refused(reason: noAnswer)
+        default: return state
+        }
+    }
+
+    var pending: Pending? { if case let .awaiting(pending) = self { return pending } else { return nil } }
+}
+
 /// One contract-2 presentation: the screen the host's session last handed over, what this side
 /// shows of it, and the intents it sent and is waiting on. The stock views observe it.
 @MainActor
@@ -344,17 +388,25 @@ public final class ConsentEnvelopeSession: ObservableObject {
     @Published public private(set) var settings: Bool { didSet { onChange?() } }
     /// Called after ``screen`` or ``settings`` changed, so a presenter can follow ``shows``.
     var onChange: (() -> Void)?
+    /// The answered intent in flight and the last refusal. See ``EnvelopeExchange``.
+    @Published private(set) var exchange = EnvelopeExchange.idle
     /// An answered intent is in flight; every control waits for it.
-    @Published public private(set) var busy = false
-    /// The last answered intent was refused or failed.
-    @Published public private(set) var failed = false
+    public var busy: Bool { exchange.pending != nil }
+    /// The last answered intent was refused, failed, or got no answer in time.
+    public var failed: Bool { if case .refused = exchange { return true } else { return false } }
     /// Why the session refused the last answered intent, such as `stale-view`; nil once one is answered ok.
-    @Published public private(set) var failureReason: String?
+    public var failureReason: String? { if case let .refused(reason) = exchange { return reason } else { return nil } }
     /// The alternative group whose rights are shown.
     @Published public var openGroup: String?
+    /// How long an answered intent waits before the controls take input again. A host that drops
+    /// an intent, such as a JavaScript runtime that reloaded, would otherwise leave them disabled.
+    var answerTimeout: Duration = .seconds(20)
     private let send: (String) -> Void
     private var count = 0
-    private var waiting: [String: (_ ok: Bool) -> Void] = [:]
+    /// What runs once the intent in flight is answered. Only the intent in ``exchange`` has one.
+    private var completion: ((_ ok: Bool) -> Void)?
+    private var timeout: Task<Void, Never>?
+    /// What was reported delivered on the current view, as `surface|control`.
     private var delivered: Set<String> = []
 
     /// - Parameters:
@@ -369,18 +421,23 @@ public final class ConsentEnvelopeSession: ObservableObject {
     /// Take the host's next screen.
     public func update(_ next: ConsentEnvelopeScreen) {
         if next.show == .settings, screen.show != .settings { settings = true }
+        // Delivery counts per view: a new view is reported again, an old view never is.
+        if next.view != screen.view { delivered = [] }
         if next != screen { screen = next }
     }
 
-    /// The host's answer to an intent, a `NativeSessionIntentResult` JSON.
+    /// The host's answer to an intent, a `NativeSessionIntentResult` JSON. An answer for an intent
+    /// that is no longer in flight, because it timed out, changes nothing.
     public func answer(id: String, result: Data) {
-        guard let done = waiting.removeValue(forKey: id) else { return }
+        guard exchange.pending?.id == id else { return }
         let answer = (try? JSONSerialization.jsonObject(with: result)) as? [String: Any]
         let ok = answer?["ok"] as? Bool ?? false
-        busy = !waiting.isEmpty
-        failed = !ok
-        failureReason = ok ? nil : answer?["reason"] as? String
-        done(ok)
+        let done = completion
+        completion = nil
+        timeout?.cancel()
+        timeout = nil
+        apply(.answered(id: id, ok: ok, reason: ok ? nil : answer?["reason"] as? String))
+        done?(ok)
     }
 
     /// The line under a refused intent: the pack's `note.stale-view` when the session refused it as
@@ -389,15 +446,26 @@ public final class ConsentEnvelopeSession: ObservableObject {
         failureReason == "stale-view" ? screen.string("note.stale-view") : ""
     }
 
+    private func apply(_ event: EnvelopeExchange.Event) {
+        let next = EnvelopeExchange.next(exchange, event)
+        if next != exchange { exchange = next }
+    }
+
     private func intent(_ intent: ConsentEnvelopeIntent, then: ((Bool) -> Void)? = nil) {
+        if intent.answered, busy { return }
         count += 1
         let id = "native-\(count)"
         if intent.answered {
-            guard !busy else { return }
-            busy = true
-            failed = false
-            failureReason = nil
-            waiting[id] = then ?? { _ in }
+            apply(.sent(EnvelopeExchange.Pending(id: id, view: screen.view)))
+            completion = then
+            let delay = answerTimeout
+            timeout = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: delay)
+                guard let self, !Task.isCancelled, self.exchange.pending?.id == id else { return }
+                self.completion = nil
+                self.timeout = nil
+                self.apply(.timedOut(id: id))
+            }
         }
         send(intent.json(id: id, screen: screen))
     }
@@ -474,8 +542,11 @@ public final class ConsentEnvelopeSession: ObservableObject {
 
     /// A surface's body, or the link or objection row `control`, was at least half inside its
     /// window and scroll container. Sent once per element and view.
-    public func visible(_ surface: ConsentEnvelopeSurface, control: String? = nil) {
-        guard delivered.insert("\(surface.rawValue)|\(control ?? "")|\(screen.view)").inserted else { return }
+    /// - Parameter view: The ``ConsentEnvelopeScreen/view`` the element was drawn for. A measurement
+    ///   of a view the host has since replaced reports nothing: the newer view reports for itself.
+    public func visible(_ surface: ConsentEnvelopeSurface, control: String? = nil, view: String? = nil) {
+        if let view, view != screen.view { return }
+        guard delivered.insert("\(surface.rawValue)|\(control ?? "")").inserted else { return }
         intent(.delivered(surface, control: control))
     }
 

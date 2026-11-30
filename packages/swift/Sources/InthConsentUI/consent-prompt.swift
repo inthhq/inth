@@ -60,8 +60,13 @@ public final class ConsentPrompt: ObservableObject {
     private var trackingOwedAtLaunch = false
     /// The app called ``presentPrompt()`` with `beforeConsent` and Apple has not been asked yet.
     private var promptAfterTracking = false
-    /// The app called ``presentPrompt()`` before any scene attached, so no order was known yet.
-    private var promptAfterAttach = false
+    /// What the app asked for before any scene attached, so no order was known yet. Replayed in
+    /// the order asked once one attaches.
+    private var beforeAttach: [EarlyRequest] = []
+    private enum EarlyRequest { case prompt, preferences }
+    /// The app called ``presentPrompt()`` before the core had a resolved policy. It is asked again,
+    /// with the scene's App Tracking Transparency order, once the policy resolves.
+    private var promptWhenReady = false
     /// The yearly re-ask called the request this launch. It calls at most once per launch.
     private var repromptCalled = false
     /// Apple paused on Additional Information and the person is in Inth's settings. Closing
@@ -83,6 +88,7 @@ public final class ConsentPrompt: ObservableObject {
         }
         observers = [
             presenter.draft.$snapshot.sink { [weak self] in
+                self?.answerQueuedPrompt($0)
                 self?.checkLaunch($0)
                 self?.syncTrackingHold()
                 self?.requestOwedTracking()
@@ -128,9 +134,15 @@ public final class ConsentPrompt: ObservableObject {
     /// the first scene attaches, in that scene's order.
     public func presentPrompt() {
         guard host != nil else {
-            promptAfterAttach = true
+            if !beforeAttach.contains(.prompt) { beforeAttach.append(.prompt) }
             return
         }
+        let snapshot = core.snapshot()
+        guard snapshot.ready, !snapshot.policyPending else {
+            promptWhenReady = true
+            return
+        }
+        promptWhenReady = false
         if holdsForTracking, core.snapshot().promptRequirement.kind != .none {
             promptAfterTracking = true
             return owe(.beforePrompt)
@@ -139,7 +151,26 @@ public final class ConsentPrompt: ObservableObject {
     }
 
     /// Open privacy settings, also when no prompt is owed. Does nothing while a session is open.
-    public func presentPreferences() { presenter.presentPreferences() }
+    /// Asked after a ``presentPrompt()`` that still waits for a scene, it waits behind it, so the
+    /// two run in the order asked.
+    public func presentPreferences() {
+        if host == nil, !beforeAttach.isEmpty {
+            beforeAttach.append(.preferences)
+            return
+        }
+        presenter.presentPreferences()
+    }
+
+    /// A prompt asked for before the policy resolved, asked again once, with the first resolved
+    /// policy. After the snapshot is stored: the sink hears it before the draft keeps it.
+    private func answerQueuedPrompt(_ snapshot: ConsentSnapshot) {
+        guard promptWhenReady, snapshot.ready, !snapshot.policyPending else { return }
+        Task { @MainActor [weak self] in
+            guard let self, self.promptWhenReady else { return }
+            self.promptWhenReady = false
+            self.presentPrompt()
+        }
+    }
 
     /// Let the scene behind `id` draw the prompt if nobody draws it, or if the scene drawing it
     /// left the foreground and this one is active.
@@ -164,9 +195,13 @@ public final class ConsentPrompt: ObservableObject {
         wantsAutoPresent = autoPresent
         checkLaunch(presenter.snapshot)
         syncTrackingHold()
-        if promptAfterAttach {
-            promptAfterAttach = false
-            presentPrompt()
+        let queued = beforeAttach
+        beforeAttach = []
+        for request in queued {
+            switch request {
+            case .prompt: presentPrompt()
+            case .preferences: presenter.presentPreferences()
+            }
         }
     }
 
@@ -369,6 +404,31 @@ private final class PromptRegistry: @unchecked Sendable {
     }
 }
 
+/// The UI layer's one registration with `Inth.onUninstall`, which has no way to remove a listener:
+/// an object that registered its own would leave it behind for good. Owners are held weakly and
+/// told on the main actor.
+@MainActor
+final class UninstallRelay {
+    static let shared = UninstallRelay()
+    private var owners: [(owner: WeakOwner, dropped: @MainActor (AnyObject, ConsentCore) -> Void)] = []
+    private final class WeakOwner { weak var object: AnyObject?; init(_ object: AnyObject) { self.object = object } }
+
+    private init() {
+        Inth.onUninstall { core in Task { @MainActor in UninstallRelay.shared.dispatch(core) } }
+    }
+
+    /// Tell `owner` about each core the runtime drops, for as long as `owner` lives.
+    func observe(_ owner: AnyObject, _ dropped: @escaping @MainActor (AnyObject, ConsentCore) -> Void) {
+        owners.removeAll { $0.owner.object == nil }
+        owners.append((WeakOwner(owner), dropped))
+    }
+
+    private func dispatch(_ core: ConsentCore) {
+        owners.removeAll { $0.owner.object == nil }
+        for (owner, dropped) in owners { if let object = owner.object { dropped(object, core) } }
+    }
+}
+
 /// Where the notice card takes touches over a UIKit root.
 ///
 /// It is asked at hit-test time and accepts a point only while the scene behind `hostID` draws
@@ -447,6 +507,15 @@ public extension View {
 @MainActor
 final class ConsentAttachmentModel: ObservableObject {
     @Published private(set) var prompt: ConsentPrompt?
+
+    init() {
+        // A dropped core's prompt is let go, so the scene attaches to the next core the app
+        // installs rather than drawing the old one for good.
+        UninstallRelay.shared.observe(self) { owner, core in
+            guard let model = owner as? ConsentAttachmentModel, model.prompt?.core === core else { return }
+            model.prompt = nil
+        }
+    }
 
     func attach(_ resolve: @MainActor () -> ConsentCore?, onAttach: ((ConsentPrompt) -> Void)?) {
         guard prompt == nil, let core = resolve() else { return }

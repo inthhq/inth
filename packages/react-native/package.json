@@ -117,6 +117,7 @@
 		"generate:iab-core-save-fixtures": "vpx scripts/generate-iab-core-save-fixtures.ts",
 		"generate:policy-gate-fixtures": "vpx scripts/generate-policy-gate-fixtures.ts",
 		"generate:session-fixtures": "vpx scripts/generate-session-fixtures.ts",
+		"generate:session-machine-fixtures": "vpx scripts/generate-session-machine-fixtures.ts",
 		"generate:session-parity-fixtures": "INTH_WRITE_FIXTURES=1 vp test run scripts/__tests__/session-parity-fixtures.test.ts --no-coverage",
 		"lint": "vp lint -c ../../oxlint.sdk.config.ts ./src",
 		"prepack": "pnpm run build:docs && bun -e \"await Bun.write('LICENSE.md', Bun.file('../../LICENSE')); await Bun.write('NOTICE', Bun.file('../../NOTICE'));\" && bun ../../scripts/sync-vendored-core.ts && bun ../../scripts/sync-vendored-apple.ts && bun ../../scripts/verify-package-artifacts.ts",

@@ -22,25 +22,28 @@ import com.inth.core.Inth
  */
 class ReachabilityGate(private val onGained: () -> Unit) {
 	private var seeded = false
-	private var connected = false
 
-	/** The process has a network. The first such call seeds and replays nothing. */
-	fun onAvailable() {
+	// Per network: on a switch the new network can be reported before the old one's loss, and a
+	// single flag would read that loss as being offline while the new network carries traffic.
+	private val up = HashSet<Any>()
+
+	/** The process has [network]. The first call seeds and replays nothing. */
+	@Synchronized
+	fun onAvailable(network: Any = Unit) {
+		val wasDown = up.isEmpty()
+		up += network
 		if (!seeded) {
 			seeded = true
-			connected = true
 			return
 		}
-		if (!connected) {
-			connected = true
-			onGained()
-		}
+		if (wasDown) onGained()
 	}
 
-	/** The network this process had went away, so the next one is a gain. */
-	fun onLost() {
+	/** [network] went away; once none is left, the next one is a gain. */
+	@Synchronized
+	fun onLost(network: Any = Unit) {
 		seeded = true
-		connected = false
+		up -= network
 	}
 }
 
@@ -98,8 +101,8 @@ class InthReachability private constructor(
 
 			val gate = ReachabilityGate(onGained)
 			val callback = object : ConnectivityManager.NetworkCallback() {
-				override fun onAvailable(network: Network) = gate.onAvailable()
-				override fun onLost(network: Network) = gate.onLost()
+				override fun onAvailable(network: Network) = gate.onAvailable(network)
+				override fun onLost(network: Network) = gate.onLost(network)
 			}
 
 			return try {

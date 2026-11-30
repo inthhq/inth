@@ -81,6 +81,14 @@ export const ConsentDraftProvider = ({
 		() => (session === null ? null : createSessionDraft(session)),
 		[session]
 	);
+	// The scoped draft lives as long as this provider: what it staged, and the
+	// session listener a staged switch holds, go when it unmounts.
+	useEffect(
+		() => () => {
+			sessionDraft?.reset();
+		},
+		[sessionDraft]
+	);
 	useEffect(() => {
 		draft.setDefaults(initial);
 	}, [draft, initial]);

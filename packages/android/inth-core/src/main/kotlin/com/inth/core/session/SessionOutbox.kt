@@ -44,9 +44,23 @@ public enum class QueuedActStatus(public val wire: String) {
 	REJECTED("rejected"),
 	UNDELIVERED("undelivered");
 
+	/**
+	 * Whether an act in this status may move to [next]: queued acts are sent, or
+	 * refused before they go (too large); a sent act is answered (acknowledged,
+	 * rejected), gives up (undelivered) or goes back to the queue. A settled act stays
+	 * settled. Staying in the same status, with other fields updated, is always allowed.
+	 */
+	public fun canMoveTo(next: QueuedActStatus): Boolean = next == this || next in movesOf(this)
+
 	internal companion object {
 		private val byWire = entries.associateBy { it.wire }
 		fun fromWire(value: String): QueuedActStatus? = byWire[value]
+
+		private fun movesOf(status: QueuedActStatus): Set<QueuedActStatus> = when (status) {
+			QUEUED -> setOf(SENT, REJECTED, UNDELIVERED)
+			SENT -> setOf(QUEUED, ACKNOWLEDGED, REJECTED, UNDELIVERED)
+			ACKNOWLEDGED, REJECTED, UNDELIVERED -> emptySet()
+		}
 	}
 }
 
@@ -242,7 +256,11 @@ public class SessionOutbox(
 	private val bodiesKey: String = SessionStoreKeys.BODIES,
 	public var onDrop: ((QueuedAct, String) -> Unit)? = null,
 ) {
+	/** Told of a status change the act's lifecycle does not allow, which [update] refused. */
+	public var onRefusedMove: ((QueuedAct, QueuedActStatus) -> Unit)? = null
+
 	private val lock = Any()
+	private val writer = StoreWriter(store)
 	private var acts: MutableList<QueuedAct> = ArrayList()
 	private val bodies: MutableMap<String, Envelope> = LinkedHashMap()
 
@@ -290,9 +308,12 @@ public class SessionOutbox(
 		public fun update(idempotencyKey: String, transform: (QueuedAct) -> QueuedAct): Boolean {
 			val idx = acts.indexOfFirst { it.command.idempotencyKey == idempotencyKey }
 			if (idx < 0) return false
-			acts[idx] = transform(acts[idx])
-			return true
+			return replaceLocked(idx, transform)
 		}
+
+		/** [SessionOutbox.move] inside this transaction. */
+		public fun move(idempotencyKey: String, to: QueuedActStatus, transform: (QueuedAct) -> QueuedAct = { it }): Boolean =
+			update(idempotencyKey) { transform(it).copy(status = to) }
 
 		public fun append(act: QueuedAct, envelopeBody: Envelope? = null) {
 			if (envelopeBody != null && act.envelopeHash != null) {
@@ -346,13 +367,32 @@ public class SessionOutbox(
 			persistOutboxLocked()
 		}
 
+	/**
+	 * Replaces the act [idempotencyKey] with [transform] of it. A transform that changes
+	 * its status must be a move its lifecycle allows ([QueuedActStatus.canMoveTo]); any
+	 * other is refused, the act stays as it was, and this returns false.
+	 */
 	public fun update(idempotencyKey: String, transform: (QueuedAct) -> QueuedAct): Boolean =
 		synchronized(lock) {
 			val idx = acts.indexOfFirst { it.command.idempotencyKey == idempotencyKey }
 			if (idx < 0) return@synchronized false
-			acts[idx] = transform(acts[idx])
-			persistOutboxLocked()
+			replaceLocked(idx, transform) && persistOutboxLocked()
 		}
+
+	/** Moves the act [idempotencyKey] to [to], with [transform]'s other changes, if its lifecycle allows it. */
+	public fun move(idempotencyKey: String, to: QueuedActStatus, transform: (QueuedAct) -> QueuedAct = { it }): Boolean =
+		update(idempotencyKey) { transform(it).copy(status = to) }
+
+	private fun replaceLocked(idx: Int, transform: (QueuedAct) -> QueuedAct): Boolean {
+		val current = acts[idx]
+		val next = transform(current)
+		if (!current.status.canMoveTo(next.status)) {
+			onRefusedMove?.invoke(current, next.status)
+			return false
+		}
+		acts[idx] = next
+		return true
+	}
 
 	public fun remove(idempotencyKey: String): Boolean =
 		synchronized(lock) {
@@ -390,6 +430,14 @@ public class SessionOutbox(
 			if (store == null) return@synchronized true
 			val ok1 = writeStore(outboxKey, null)
 			val ok2 = writeStore(bodiesKey, null)
+			ok1 && ok2
+		}
+
+	/** Writes the acts and bodies held now, as after a write that storage refused. True when both are stored. */
+	public fun persist(): Boolean =
+		synchronized(lock) {
+			val ok1 = persistOutboxLocked()
+			val ok2 = persistBodiesLocked()
 			ok1 && ok2
 		}
 
@@ -448,19 +496,7 @@ public class SessionOutbox(
 			null
 		}
 
-	private fun writeStore(key: String, value: String?): Boolean {
-		val s = store ?: return true
-		return try {
-			if (s.writeDurably(key, value)) {
-				true
-			} else {
-				s.write(key, value)
-				s.read(key) == value
-			}
-		} catch (_: Exception) {
-			false
-		}
-	}
+	private fun writeStore(key: String, value: String?): Boolean = writer.write(key, value)
 }
 
 internal fun encodeQueuedAct(act: QueuedAct): JsonObject =

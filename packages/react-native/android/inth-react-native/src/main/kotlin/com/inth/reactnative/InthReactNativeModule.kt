@@ -46,6 +46,15 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 	@Volatile
 	private var listenerCount = 0
 
+	/**
+	 * Set first thing in [invalidate]. Terminal: a call already on its way when React tore
+	 * the module down (a synchronous read during a reload, a presentation queued for the
+	 * UI thread) attaches, presents and sends nothing, so no observer of this module is
+	 * left on the process-wide core.
+	 */
+	@Volatile
+	private var invalidated = false
+
 	init {
 		subscribeToCore()
 	}
@@ -247,7 +256,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		context.runOnUiQueueThread {
 			val activity = context.currentActivity
 			val core = Inth.current
-			if (activity == null || activity.isFinishing || core == null) {
+			if (invalidated || activity == null || activity.isFinishing || core == null) {
 				promise.reject("INTH_PRESENTER_UNAVAILABLE", "Native presenter needs an active Activity and installed core"); return@runOnUiQueueThread
 			}
 			try { promise.resolve(InthNativeUi.present(activity, core, preferences, privacyPolicyURL, owner = this) { publish(InthPayload.EVENT_PRESENTER_OUTCOME, it) }) }
@@ -278,7 +287,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		if (!ensureCore()) { promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED); return }
 		context.runOnUiQueueThread {
 			val core = Inth.current
-			if (core == null) { promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED); return@runOnUiQueueThread }
+			if (invalidated || core == null) { promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED); return@runOnUiQueueThread }
 			val application = context.applicationContext as android.app.Application
 			try {
 				InthNativeUi.configure(application, context.currentActivity, core, parsed.autoPresent, parsed.privacyPolicyUrl, owner = this, emit = ::publish)
@@ -336,7 +345,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		context.runOnUiQueueThread {
 			val activity = context.currentActivity
 			val core = Inth.current
-			if (activity == null || activity.isFinishing || core == null) {
+			if (invalidated || activity == null || activity.isFinishing || core == null) {
 				promise.reject("INTH_PRESENTER_UNAVAILABLE", "Native presenter needs an active Activity and installed core"); return@runOnUiQueueThread
 			}
 			try {
@@ -368,6 +377,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 
 	/** Drop the core subscriptions when React tears this module down. */
 	override fun invalidate() {
+		invalidated = true
 		context.runOnUiQueueThread { InthNativeUi.detach(this) }
 		snapshotSubscription?.close()
 		errorSubscription?.close()
@@ -383,7 +393,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 	 */
 	private fun ensureCore(): Boolean {
 		val started = InthReactNativeBootstrap.ensure(context)
-		if (started) {
+		if (started && !invalidated) {
 			subscribeToCore()
 			followPrompt()
 		}
@@ -408,11 +418,11 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 
 	/** Subscribe once the core exists, since a subscription before it would be inert. */
 	private fun subscribeToCore() {
-		if (Inth.current == null || snapshotSubscription != null) {
+		if (invalidated || Inth.current == null || snapshotSubscription != null) {
 			return
 		}
 		synchronized(this) {
-			if (snapshotSubscription != null) {
+			if (invalidated || snapshotSubscription != null) {
 				return
 			}
 			snapshotSubscription = Inth.onChange(snapshotObserver)
@@ -427,7 +437,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		event: String,
 		payload: String,
 	) {
-		if (listenerCount == 0) {
+		if (invalidated || listenerCount == 0) {
 			// No subscriber, and a snapshot event is only ever a hint to go and read.
 			return
 		}

@@ -99,7 +99,6 @@ import {
 import { generateUuidV7 } from '../libs/subject-uuid.model';
 import type { IABVendorGateCheck } from '../modules/gate-key';
 import type { ExternalConsentSource } from '../runtime/consent-runtime.model';
-import { createFSM } from '../vendor/xstate-fsm';
 import { version as sdkVersion } from '../version';
 import type { ClientPolicy, PolicyView } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toPolicyView } from './client-policy.model';
@@ -205,6 +204,8 @@ import {
 	SENDER_LEASE_MS,
 	STORE_LEASE_MS,
 } from './sender-lock';
+import { sessionMachine } from './session-machine';
+import type { PhaseContext, PhaseEvent, SessionPhase } from './session-machine';
 import {
 	IDENTITY_TOKEN_REF,
 	seedFromServer,
@@ -950,127 +951,6 @@ interface Core {
 	/** Stops listening to other tabs. */
 	unlisten: (() => void) | null;
 }
-
-type SessionPhase =
-	| 'disposed'
-	| 'failed'
-	| 'idle'
-	| 'ready'
-	| 'refreshing'
-	| 'startFailed'
-	| 'starting';
-
-interface PhaseContext {
-	/** The backend answered 404 on init, manifest, state or commands: the project has no Inth policies enabled. */
-	unconfigured: boolean;
-	/** In `refreshing`: a refresh of a failed session, whose gates stay held until `/init` answers. */
-	held: boolean;
-	/** In `disposed`: the status the session had. */
-	last: SessionStatus;
-}
-
-type PhaseEvent =
-	| { type: 'start' }
-	| { type: 'started' }
-	| { type: 'startFailed' }
-	| { type: 'unconfigured' }
-	| { type: 'refresh' }
-	| { type: 'refreshed' }
-	| { type: 'refreshFailed' }
-	| { type: 'dispose' };
-
-/**
- * The session's lifecycle. Every change of `status` is one of its
- * transitions.
- *
- * - `idle`: built; `start()` not called (`pending`).
- * - `starting`: start-up runs (`pending`; `refreshing` once it began from
- *   the `/init` answer the last page kept, `Core.keptStart`). It owns that work: a
- *   `dispose()` or a 404 ends it, and what is still in flight applies
- *   nothing.
- * - `startFailed`: start-up ended before `ready` (`failed`); `start()` and
- *   any refresh run it again.
- * - `ready`: start-up finished. It owns the retries of a first `/state`
- *   read that failed. A later `start()` runs start-up again, as the native
- *   SDKs' parity cases expect.
- * - `refreshing`: `/init` runs again. A refresh of a failed session keeps
- *   its gates held (`held`) and, if `/init` fails, it stays failed.
- * - `failed`: a 404 after start-up; a successful `/init` ends it.
- * - `disposed`: no timer runs, nothing new is built, stored or published.
- *   The person's acts still in the outbox are still sent.
- */
-const sessionMachine = createFSM<
-	PhaseContext,
-	PhaseEvent,
-	Record<SessionPhase, unknown>
->({
-	context: { held: false, last: 'pending', unconfigured: false },
-	initial: 'idle',
-	states: {
-		disposed: {},
-		failed: {
-			on: {
-				dispose: { context: { last: 'failed' }, target: 'disposed' },
-				refresh: { context: { held: true }, target: 'refreshing' },
-				refreshed: { context: { unconfigured: false }, target: 'ready' },
-				start: { context: { unconfigured: false }, target: 'starting' },
-			},
-		},
-		idle: {
-			on: {
-				dispose: { target: 'disposed' },
-				start: { target: 'starting' },
-				unconfigured: {
-					context: { unconfigured: true },
-					target: 'startFailed',
-				},
-			},
-		},
-		ready: {
-			on: {
-				dispose: { context: { last: 'ready' }, target: 'disposed' },
-				refresh: { context: { held: false }, target: 'refreshing' },
-				start: { target: 'starting' },
-				unconfigured: { context: { unconfigured: true }, target: 'failed' },
-			},
-		},
-		refreshing: {
-			on: {
-				dispose: { context: { last: 'refreshing' }, target: 'disposed' },
-				refreshFailed: ({ context }) => ({
-					context: { held: false },
-					target: context.held ? 'failed' : 'ready',
-				}),
-				refreshed: {
-					context: { held: false, unconfigured: false },
-					target: 'ready',
-				},
-				unconfigured: {
-					context: { held: false, unconfigured: true },
-					target: 'failed',
-				},
-			},
-		},
-		startFailed: {
-			on: {
-				dispose: { context: { last: 'failed' }, target: 'disposed' },
-				start: { context: { unconfigured: false }, target: 'starting' },
-				unconfigured: { context: { unconfigured: true } },
-			},
-		},
-		starting: {
-			on: {
-				dispose: { target: 'disposed' },
-				startFailed: { target: 'startFailed' },
-				started: { target: 'ready' },
-				unconfigured: {
-					context: { unconfigured: true },
-					target: 'startFailed',
-				},
-			},
-		},
-	},
-});
 
 const STATUS_OF: Record<Exclude<SessionPhase, 'disposed'>, SessionStatus> = {
 	failed: 'failed',

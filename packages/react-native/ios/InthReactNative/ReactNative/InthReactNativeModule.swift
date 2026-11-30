@@ -50,9 +50,18 @@ public final class InthReactNativeModule: RCTEventEmitter {
     /// releasing it is what stops the module hearing the core.
     private lazy var subscriber = InthCoreSubscriber(sink: InthReactEmitterSink(module: self))
 
-    /// Live JavaScript listeners. A snapshot event is only a hint to go and read, so
-    /// with no subscriber it is dropped rather than queued.
+    /// Live JavaScript listeners, and whether React invalidated this module. Both are
+    /// written on the module queue and read on the core's queues, so both sit behind
+    /// `stateLock`. A snapshot event is only a hint to go and read, so with no subscriber
+    /// it is dropped rather than queued. Invalidation is terminal: nothing is attached,
+    /// presented or sent for a torn-down module.
+    private let stateLock = NSLock()
     private var listenerCount = 0
+    private var invalidated = false
+
+    private var isInvalidated: Bool {
+        stateLock.withLock { invalidated }
+    }
     #if !INTH_NO_NATIVE_UI
     private var consentHost: InthConsentHost?
     /// The core the native prompt was last moved to, so a new install moves it once. Main thread.
@@ -268,8 +277,12 @@ public final class InthReactNativeModule: RCTEventEmitter {
 
     #if !INTH_NO_NATIVE_UI
     /// The host, created on first use, with every presenter event going to JavaScript.
+    ///
+    /// - Throws: `InthConsentHost.HostError.noHost` once React invalidated the module, so
+    ///   a call that was already queued cannot build a host nobody will detach.
     @MainActor
-    private func host() -> InthConsentHost {
+    private func host() throws -> InthConsentHost {
+        if isInvalidated { throw InthConsentHost.HostError.noHost }
         if let consentHost { return consentHost }
         let created = InthConsentHost()
         created.emit = { [weak self] event, payload in self?.publish(event: event, payload: payload) }
@@ -401,14 +414,14 @@ public final class InthReactNativeModule: RCTEventEmitter {
     @objc(addListener:)
     public override func addListener(_ eventName: String) {
         super.addListener(eventName)
-        listenerCount += 1
+        stateLock.withLock { listenerCount += 1 }
         followCore()
     }
 
     @objc(removeListeners:)
     public override func removeListeners(_ count: Double) {
         super.removeListeners(count)
-        listenerCount = max(0, listenerCount - Int(count))
+        stateLock.withLock { listenerCount = max(0, listenerCount - Int(count)) }
     }
 
     /// Send one event to JavaScript.
@@ -416,7 +429,8 @@ public final class InthReactNativeModule: RCTEventEmitter {
     /// Called from the core's queues, and `RCTEventEmitter` hands the payload to the
     /// dispatcher, so no main-thread hop is needed here.
     fileprivate func publish(event: String, payload: String) {
-        guard listenerCount > 0 else { return }
+        let live = stateLock.withLock { !invalidated && listenerCount > 0 }
+        guard live else { return }
         sendEvent(withName: event, body: payload)
     }
 
@@ -427,6 +441,10 @@ public final class InthReactNativeModule: RCTEventEmitter {
     }
 
     public override func invalidate() {
+        // First, so a call already on its way (a synchronous read during a reload, a
+        // presentation queued for the main thread) finds the module torn down and
+        // attaches, creates and sends nothing.
+        stateLock.withLock { invalidated = true }
         #if !INTH_NO_NATIVE_UI
         DispatchQueue.main.async { [self] in consentHost?.detach(); consentHost = nil }
         #endif
@@ -440,7 +458,7 @@ public final class InthReactNativeModule: RCTEventEmitter {
     /// core keeps getting deny-all answers, which is the contract's answer for state
     /// that does not exist.
     private func followCore() {
-        guard handler.ensureCore(), let core = Inth.current else { return }
+        guard !isInvalidated, handler.ensureCore(), let core = Inth.current else { return }
         subscriber.attach(to: core)
         #if !INTH_NO_NATIVE_UI
         // After `Inth` dropped a core and installed another, move the native prompt to it, so an

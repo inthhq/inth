@@ -115,10 +115,12 @@ class ConsentPrompt private constructor(val core: ConsentCore) {
 
         init {
             Inth.onUninstall { core ->
-                synchronized(byCore) {
-                    byCore.remove(core)
+                val dropped = synchronized(byCore) {
                     if (installed?.core === core) installed = null
+                    byCore.remove(core)?.get()
                 }
+                // The presenter's draft, native session controller and scope end with the core.
+                dropped?.store?.clear()
             }
         }
 

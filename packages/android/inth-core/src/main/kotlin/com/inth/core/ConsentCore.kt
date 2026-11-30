@@ -1,5 +1,7 @@
 package com.inth.core
 
+import com.inth.core.fsm.Scheduler
+import com.inth.core.fsm.StateMachine
 import com.inth.core.gpp.GppResolver
 import com.inth.core.gpp.GppStorageBusProjection
 import com.inth.core.iab.AdTechProvider
@@ -17,6 +19,7 @@ import com.inth.core.iab.IabListAvailability
 import com.inth.core.iab.IabPresentation
 import com.inth.core.iab.IabPublisherRestriction
 import com.inth.core.iab.disclosure
+import com.inth.core.iab.isCurrent
 import com.inth.core.model.ActiveUI
 import com.inth.core.model.ConsentAction
 import com.inth.core.model.ConsentCategory
@@ -93,10 +96,50 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.contracts.ExperimentalContracts
+import kotlin.contracts.InvocationKind
+import kotlin.contracts.contract
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * The [ConsentCore] lifecycle. [Disposed] is final: a disposed core applies no late work,
+ * notifies no one and records nothing.
+ */
+internal sealed interface CoreLifecycle {
+	/** Constructed; [ConsentCore.bootstrap] has not run. */
+	data object Created : CoreLifecycle
+
+	/** Stored state is hydrated and the first policy fetch is queued or running. */
+	data object Starting : CoreLifecycle
+
+	/** The first policy fetch finished, with a policy or without. */
+	data object Running : CoreLifecycle
+
+	/** [ConsentCore.bootstrap] threw before the fetch was queued; another call starts again. */
+	data class Failed(val reason: String) : CoreLifecycle
+
+	data object Disposed : CoreLifecycle
+}
+
+internal sealed interface CoreLifecycleEvent {
+	data object Bootstrap : CoreLifecycleEvent
+	data object Started : CoreLifecycleEvent
+	data class BootstrapFailed(val reason: String) : CoreLifecycleEvent
+	data object Dispose : CoreLifecycleEvent
+}
+
+/** The one transition function of [CoreLifecycle]. */
+internal fun CoreLifecycle.next(event: CoreLifecycleEvent): CoreLifecycle = when {
+	this == CoreLifecycle.Disposed -> this
+	event == CoreLifecycleEvent.Dispose -> CoreLifecycle.Disposed
+	event == CoreLifecycleEvent.Bootstrap -> if (this == CoreLifecycle.Created || this is CoreLifecycle.Failed) CoreLifecycle.Starting else this
+	event == CoreLifecycleEvent.Started -> if (this == CoreLifecycle.Starting) CoreLifecycle.Running else this
+	event is CoreLifecycleEvent.BootstrapFailed -> if (this == CoreLifecycle.Starting) CoreLifecycle.Failed(event.reason) else this
+	else -> this
+}
 
 /**
  * Process-wide consent core backed by [ConsentSession] (Inth's policy-packs v2 engine
@@ -115,6 +158,7 @@ class ConsentCore private constructor(
 	executor: TaskExecutor?,
 	private val logger: (KernelError) -> Unit,
 	private val subjectIdGenerator: () -> String = { SubjectIdGenerator.generate() },
+	private val scheduler: Scheduler = Scheduler.default,
 ) {
 	/**
 	 * Primary constructor backed by schema-3 [PolicyTransport].
@@ -128,6 +172,7 @@ class ConsentCore private constructor(
 		executor: TaskExecutor? = null,
 		logger: (KernelError) -> Unit = {},
 		subjectIdGenerator: () -> String = { SubjectIdGenerator.generate() },
+		scheduler: Scheduler = Scheduler.default,
 	) : this(
 		config = config,
 		store = store,
@@ -137,6 +182,7 @@ class ConsentCore private constructor(
 		executor = executor,
 		logger = logger,
 		subjectIdGenerator = subjectIdGenerator,
+		scheduler = scheduler,
 	)
 
 	/**
@@ -166,8 +212,62 @@ class ConsentCore private constructor(
 
 	private val mutationLock = Any()
 	private val revisionCounter = AtomicLong(0L)
-	private val bootstrapped = AtomicBoolean(false)
 	private val hydratedStored = AtomicBoolean(false)
+
+	/** Snapshots changed under [mutationLock], delivered in order once it is released. */
+	private val pendingNotifications = ArrayDeque<ConsentSnapshot>()
+
+	/**
+	 * Run [block] under [mutationLock], then tell observers what it changed with the lock
+	 * released, so an observer (a vendor SDK call, say) that waits on another thread needing
+	 * the lock cannot deadlock the core.
+	 */
+	@OptIn(ExperimentalContracts::class)
+	private inline fun <T> locked(block: () -> T): T {
+		contract { callsInPlace(block, InvocationKind.EXACTLY_ONCE) }
+		try {
+			return synchronized(mutationLock, block)
+		} finally {
+			flushNotifications()
+		}
+	}
+
+	private fun flushNotifications() {
+		// A nested call delivers nothing: the outermost holder delivers once it lets go.
+		if (Thread.holdsLock(mutationLock)) return
+		while (true) {
+			val next = synchronized(mutationLock) { pendingNotifications.removeFirstOrNull() } ?: return
+			notifySnapshotObservers(next)
+		}
+	}
+
+	private val lifecycleLock = Any()
+
+	/** The lifecycle, run by the fsm runner. Entering [CoreLifecycle.Disposed] releases what the core holds. */
+	private val lifecycle = StateMachine<CoreLifecycle, CoreLifecycleEvent>(
+		CoreLifecycle.Created,
+		transition = { state, event -> state.next(event) },
+		scheduler = scheduler,
+		onEnter = { state, _ -> if (state == CoreLifecycle.Disposed) releaseOnDispose() },
+	)
+
+	private val disposed: Boolean
+		get() = lifecycle.state == CoreLifecycle.Disposed
+
+	/**
+	 * Bumped by [logout] and [reset]: an identify queued before either finds it moved and
+	 * does not sign the visitor back in.
+	 */
+	private val identityEpoch = AtomicLong(0L)
+
+	/** Bumped by each language change: a queued one finds it moved when a later one ran first. */
+	private val languageEpoch = AtomicLong(0L)
+
+	/** The next time a gate, the vendor list or the IAB decision changes by itself, and its timer. */
+	private var deadlineAt: Long? = null
+	private var cancelDeadline: () -> Unit = {}
+
+	private var ownPool: java.util.concurrent.ExecutorService? = null
 	private val snapshotRef = AtomicReference(ConsentSnapshot.denyAll(now = clock.nowMillis()))
 
 	private val snapshotObservers = CopyOnWriteArrayList<(ConsentSnapshot) -> Unit>()
@@ -177,6 +277,7 @@ class ConsentCore private constructor(
 		val pool = Executors.newSingleThreadExecutor { r ->
 			Thread(r, "inth-core").apply { isDaemon = true }
 		}
+		ownPool = pool
 		TaskExecutor { task -> pool.execute(task) }
 	}
 
@@ -201,6 +302,10 @@ class ConsentCore private constructor(
 	private var compatIabListFetchedAt: Long? = null
 	private var compatIabListFromCache: Boolean = false
 	private var compatIabListOffline: Boolean = false
+
+	/** The committed IAB decision while it can stand: the list is usable and the decision has not expired. */
+	private fun activeIabLocked(): IabCommittedConsent? =
+		compatIabConsent?.takeIf { listIsUsableLocked() && it.isCurrent(clock.nowMillis(), iabConsentMaxAgeMs()) }
 
 	private fun listIsUsableLocked(): Boolean {
 		if (compatGvl == null) return false
@@ -241,8 +346,21 @@ class ConsentCore private constructor(
 
 	/** Hydrates stored state synchronously, then fetches policy and state on [executor]. */
 	fun bootstrap() {
-		if (!bootstrapped.compareAndSet(false, true)) return
-		synchronized(mutationLock) {
+		synchronized(lifecycleLock) {
+			val state = lifecycle.state
+			if (state != CoreLifecycle.Created && state !is CoreLifecycle.Failed) return
+			lifecycle.send(CoreLifecycleEvent.Bootstrap)
+		}
+		try {
+			hydrateAndStart()
+		} catch (error: Throwable) {
+			lifecycle.send(CoreLifecycleEvent.BootstrapFailed(error.message ?: error.toString()))
+			throw error
+		}
+	}
+
+	private fun hydrateAndStart() {
+		locked {
 			store.initializeTcStorageBus(config.iab)
 			if (legacyTransport != null) {
 				// RN contract-1 compat path: check stored legacy envelope for retired-field refusal
@@ -275,19 +393,45 @@ class ConsentCore private constructor(
 		}
 
 		effectiveExecutor.execute {
+			if (disposed) return@execute
 			if (legacyTransport != null) {
 				runLegacyCompatInit()
 			} else {
 				session.start()
-				synchronized(mutationLock) {
+				if (disposed) return@execute
+				locked {
 					publishProjectedSnapshotLocked()
 				}
 			}
+			lifecycle.send(CoreLifecycleEvent.Started)
 		}
 	}
 
+	/**
+	 * Stop for good: no queued or late work is applied, no observer is called again, and
+	 * every write is refused with `disposed`. Clears no stored state. [Inth.uninstall] calls it.
+	 */
+	fun dispose() {
+		lifecycle.send(CoreLifecycleEvent.Dispose)
+	}
+
+	/** Effects of entering [CoreLifecycle.Disposed]; runs once, under the lifecycle's lock. */
+	private fun releaseOnDispose() {
+		sessionSub.close()
+		session.dispose()
+		synchronized(mutationLock) {
+			cancelDeadline()
+			cancelDeadline = {}
+			deadlineAt = null
+			pendingNotifications.clear()
+		}
+		snapshotObservers.clear()
+		errorObservers.clear()
+		ownPool?.shutdown()
+	}
+
 	val isBootstrapped: Boolean
-		get() = bootstrapped.get()
+		get() = lifecycle.state.let { it == CoreLifecycle.Starting || it == CoreLifecycle.Running }
 
 	val hasStoredSnapshot: Boolean
 		get() = hydratedStored.get() || session.hasStoredState
@@ -305,7 +449,7 @@ class ConsentCore private constructor(
 	/** Current projected [ConsentSnapshot]. Lock-free volatile read on the schema-3 path. */
 	fun snapshot(): ConsentSnapshot {
 		val snap = snapshotRef.get()
-		if (compatIabModel && synchronized(mutationLock) { !listIsUsableLocked() }) {
+		if (compatIabModel && locked { !listIsUsableLocked() }) {
 			return snap.copy(effectivePermissions = ConsentState.DENY_ALL)
 		}
 		return snap
@@ -408,14 +552,31 @@ class ConsentCore private constructor(
 	fun markDelivered(target: String) = session.markDelivered(target)
 
 	/** Update the visitor's age input and re-fetch `/v1/consent/init`. */
-	fun setAge(age: AgeInput) = session.setAge(age)
+	fun setAge(age: AgeInput) {
+		if (disposed) return
+		// The session re-fetches /init, which blocks: never on the caller's thread.
+		effectiveExecutor.execute {
+			if (disposed) return@execute
+			session.setAge(age)
+			if (!disposed) publishProjectedSnapshot()
+		}
+	}
 
 	/** Update the visitor's preferred language tag and re-fetch `/v1/consent/init`. */
 	fun setLanguage(tag: String?) {
-		synchronized(mutationLock) {
+		if (disposed) return
+		val epoch = locked {
 			overrides = overrides.copy(language = tag)
+			publishProjectedSnapshotLocked()
+			// A language queued before this one is older: it must not land after.
+			languageEpoch.incrementAndGet()
 		}
-		session.setLanguage(tag)
+		// The session re-fetches /init, which blocks: never on the caller's thread.
+		effectiveExecutor.execute {
+			if (disposed || languageEpoch.get() != epoch) return@execute
+			session.setLanguage(tag)
+			if (!disposed) publishProjectedSnapshot()
+		}
 	}
 
 	// -----------------------------------------------------------------------
@@ -423,13 +584,16 @@ class ConsentCore private constructor(
 
 	/** Record a decision via [CommitIntent], preserving `expectedRevision` optimistic concurrency. */
 	fun save(intent: CommitIntent, expectedRevision: Long? = null): CommitResult {
+		if (disposed) return refusedAsDisposed()
 		var adapterRecords: List<ActAdapterRecord>? = null
 		var env: Envelope? = null
 		var useSession = false
 		var compatResult: CommitResult? = null
 		var compatNotify: ConsentSnapshot? = null
+		var previousIabConsent: IabCommittedConsent? = null
+		var stagedIabConsent = false
 
-		synchronized(mutationLock) {
+		locked {
 			val current = snapshotRef.get()
 			if (expectedRevision != null && expectedRevision != current.revision) {
 				val err = KernelError("concurrent-change", "Snapshot moved from revision $expectedRevision to ${current.revision}")
@@ -510,6 +674,9 @@ class ConsentCore private constructor(
 						error = iabResult.error,
 					)
 				}
+				// Kept aside until the session accepts the save: a refused one must not reach the bus.
+				previousIabConsent = compatIabConsent
+				stagedIabConsent = true
 				compatIabConsent = iabResult.committed
 				adapterRecords = iabResult.committed?.let { c ->
 					listOf(
@@ -539,6 +706,7 @@ class ConsentCore private constructor(
 				)
 				val (next, changed) = computeAndStoreSnapshotLocked()
 				if (changed) compatNotify = next
+				scheduleDeadlineLocked(next)
 				val envelope = SnapshotEnvelope(
 					snapshot = next,
 					lastIabActionAt = if (intent is CommitIntent.Iab) now else null,
@@ -578,9 +746,12 @@ class ConsentCore private constructor(
 
 		// Execute session press/save OUTSIDE mutationLock so observer callbacks can preempt/re-enter safely!
 		val res = applyIntentToSessionLocked(intent, env!!, adapterRecords)
+		if (res !is PressResult.Ok && stagedIabConsent) {
+			locked { compatIabConsent = previousIabConsent }
+		}
 		val next = publishProjectedSnapshot()
 		if (compatIabModel || compatIabConsent != null) {
-			synchronized(mutationLock) { publishBusLocked(next) }
+			locked { publishBusLocked(next) }
 		}
 		val confirmedMap = intent.consentsByCategory.entries.associate { (k, v) -> k.wireName to v }
 		return if (res is PressResult.Ok) {
@@ -607,6 +778,15 @@ class ConsentCore private constructor(
 		}
 	}
 
+	private fun refusedAsDisposed(): CommitResult = CommitResult(
+		ok = false,
+		revision = snapshotRef.get().revision,
+		confirmed = emptyMap(),
+		queued = false,
+		delivered = false,
+		error = KernelError("disposed", "This core was disposed"),
+	)
+
 	private fun commitRefusalCode(failure: PressFailure): String =
 		when (failure) {
 			PressFailure.POLICY_PENDING -> "policy-pending"
@@ -621,7 +801,10 @@ class ConsentCore private constructor(
 
 	/** Dismiss or acknowledge the current first-layer notice. Returns `true` when accepted. */
 	fun dismissNotice(): Boolean {
-		synchronized(mutationLock) {
+		if (disposed) return false
+		// The session may send inline: it is called with the core's lock free, so readers
+		// never wait on a request.
+		run {
 			val env = session.envelope ?: return false
 			val hasAck = env.controls.any { it is Control.Acknowledge }
 			val res = if (hasAck) {
@@ -629,18 +812,22 @@ class ConsentCore private constructor(
 			} else {
 				session.dismiss("close", DismissOptions(source = ActSource.BANNER))
 			}
-			publishProjectedSnapshotLocked()
+			publishProjectedSnapshot()
 			return res.ok
 		}
 	}
 
-	/** Exercise the policy's opt-out right(s) via `/v1/consent/commands`. */
+	/** Exercise the policy's opt-out right(s) via `/v1/consent/commands`, with the core's lock free. */
 	fun optOut(): OptOutResult =
-		synchronized(mutationLock) {
+		run {
+			if (disposed) {
+				return@run OptOutResult(ok = false, revision = snapshotRef.get().revision, reason = OptOutRefusalReason.NOT_AVAILABLE,
+					error = KernelError("disposed", "This core was disposed"))
+			}
 			val env = session.envelope
 			val rightLinks = env?.controls?.filterIsInstance<Control.RightLink>().orEmpty()
 			if (env == null || rightLinks.isEmpty()) {
-				return@synchronized OptOutResult(
+				return@run OptOutResult(
 					ok = false,
 					revision = snapshotRef.get().revision,
 					reason = OptOutRefusalReason.NOT_AVAILABLE,
@@ -651,7 +838,7 @@ class ConsentCore private constructor(
 				link.rights.filter { it !in link.exercised }.map { link to it }
 			}
 			if (unexercised.isEmpty() && already != null) {
-				return@synchronized OptOutResult(
+				return@run OptOutResult(
 					ok = true,
 					revision = snapshotRef.get().revision,
 					optOut = already,
@@ -662,7 +849,7 @@ class ConsentCore private constructor(
 				val res = session.press(link.id, PressOptions(source = ActSource.WIDGET, right = rightId))
 				if (res !is PressResult.Ok) {
 					val err = KernelError((res as PressResult.Failed).reason.wire, "Opt-out refused: ${res.reason.wire}")
-					return@synchronized OptOutResult(
+					return@run OptOutResult(
 						ok = false,
 						revision = snapshotRef.get().revision,
 						reason = OptOutRefusalReason.NOT_AVAILABLE,
@@ -670,7 +857,7 @@ class ConsentCore private constructor(
 					)
 				}
 			}
-			val next = publishProjectedSnapshotLocked()
+			val next = publishProjectedSnapshot()
 			OptOutResult(
 				ok = true,
 				revision = next.revision,
@@ -681,10 +868,14 @@ class ConsentCore private constructor(
 
 	/** Lift exercised opt-out right(s) (completing step 1 + step 2 when `twoStepLift` is true). */
 	fun optIn(): OptInResult =
-		synchronized(mutationLock) {
+		run {
+			if (disposed) {
+				return@run OptInResult(ok = false, revision = snapshotRef.get().revision, reason = OptInRefusalReason.STORAGE_FAILED,
+					error = KernelError("disposed", "This core was disposed"))
+			}
 			val state = optOutState()
 			if (state.lock == OptOutLock.GPC_ACTIVE) {
-				return@synchronized OptInResult(
+				return@run OptInResult(
 					ok = false,
 					revision = snapshotRef.get().revision,
 					reason = OptInRefusalReason.GPC_ACTIVE,
@@ -694,7 +885,7 @@ class ConsentCore private constructor(
 			val exercised = env?.controls?.filterIsInstance<Control.RightLink>().orEmpty()
 				.flatMap { link -> link.exercised.map { link to it } }
 			if (exercised.isEmpty()) {
-				return@synchronized OptInResult(
+				return@run OptInResult(
 					ok = false,
 					revision = snapshotRef.get().revision,
 					reason = OptInRefusalReason.NOT_OPTED_OUT,
@@ -703,7 +894,7 @@ class ConsentCore private constructor(
 			for ((link, rightId) in exercised) {
 				val step1 = session.press(link.id, PressOptions(source = ActSource.DIALOG, right = rightId, lift = true))
 				if (step1 !is PressResult.Ok) {
-					return@synchronized OptInResult(
+					return@run OptInResult(
 						ok = false,
 						revision = snapshotRef.get().revision,
 						reason = OptInRefusalReason.STORAGE_FAILED,
@@ -713,7 +904,7 @@ class ConsentCore private constructor(
 				if (conf != null) {
 					val step2 = session.confirm(conf.requestId, ConfirmOptions(source = ActSource.DIALOG))
 					if (step2 !is PressResult.Ok) {
-						return@synchronized OptInResult(
+						return@run OptInResult(
 							ok = false,
 							revision = snapshotRef.get().revision,
 							reason = OptInRefusalReason.STORAGE_FAILED,
@@ -721,20 +912,22 @@ class ConsentCore private constructor(
 					}
 				}
 			}
-			val next = publishProjectedSnapshotLocked()
+			val next = publishProjectedSnapshot()
 			OptInResult(ok = true, revision = next.revision)
 		}
 
 	fun refresh() = refresh {}
 
 	fun refresh(onComplete: () -> Unit) {
+		if (disposed) return onComplete()
 		effectiveExecutor.execute {
 			try {
+				if (disposed) return@execute
 				if (legacyTransport != null) {
 					runLegacyCompatInit()
 				} else {
 					session.refresh()
-					synchronized(mutationLock) { publishProjectedSnapshotLocked() }
+					if (!disposed) locked { publishProjectedSnapshotLocked() }
 				}
 			} finally {
 				onComplete()
@@ -747,25 +940,33 @@ class ConsentCore private constructor(
 	 * `known-person` scope (sending [identityToken] on `/v1/consent/state` and batches).
 	 */
 	fun identify(user: KernelUser, identityToken: String? = null) {
-		synchronized(mutationLock) {
+		if (disposed) return
+		val epoch = locked {
 			externalId = user.externalId
 			publishProjectedSnapshotLocked()
+			identityEpoch.get()
 		}
 		if (!identityToken.isNullOrBlank() && !config.dryRun) {
 			effectiveExecutor.execute {
+				// A logout or reset since this call ran inline and comes later: skip the sign-in.
+				if (disposed || identityEpoch.get() != epoch) return@execute
 				session.identify(identityToken, user.externalId, user.identityProvider)
-				synchronized(mutationLock) { publishProjectedSnapshotLocked() }
+				// One that landed while the identify was out still has the last word.
+				if (identityEpoch.get() != epoch) session.signOut()
+				if (!disposed) locked { publishProjectedSnapshotLocked() }
 			}
 		}
 	}
 
 	/** Sign out locally, clearing known-person state and identity token. */
 	fun logout() {
-		synchronized(mutationLock) {
+		if (disposed) return
+		locked {
+			identityEpoch.incrementAndGet()
 			externalId = null
-			session.signOut()
-			publishProjectedSnapshotLocked()
 		}
+		session.signOut()
+		publishProjectedSnapshot()
 	}
 
 	/**
@@ -779,10 +980,12 @@ class ConsentCore private constructor(
 
 	/** Apply developer overrides (`language` updates `/init`; `gpc` triggers live GPC signal check). */
 	fun setOverrides(overrides: KernelOverrides, merge: Boolean = true) {
+		if (disposed) return
 		val nextLanguage: String?
 		val languageChanged: Boolean
 		val gpcChanged: Boolean
-		synchronized(mutationLock) {
+		var epoch = 0L
+		locked {
 			val prev = this.overrides
 			val next = if (merge) {
 				KernelOverrides(
@@ -798,6 +1001,7 @@ class ConsentCore private constructor(
 			nextLanguage = next.language
 			languageChanged = next.language != prev.language
 			gpcChanged = next.gpc != prev.gpc
+			if (languageChanged) epoch = languageEpoch.incrementAndGet()
 			publishProjectedSnapshotLocked()
 		}
 		if (gpcChanged) {
@@ -805,24 +1009,29 @@ class ConsentCore private constructor(
 		}
 		if (languageChanged && legacyTransport == null) {
 			effectiveExecutor.execute {
+				// A later setLanguage ran inline first; this older language must not replace it.
+				if (disposed || languageEpoch.get() != epoch) return@execute
 				session.setLanguage(nextLanguage)
-				synchronized(mutationLock) { publishProjectedSnapshotLocked() }
+				if (!disposed) locked { publishProjectedSnapshotLocked() }
 			}
 		}
 	}
 
 	/** Replay all due batches in the session's durable outbox. */
 	fun flushPending(): FlushResult {
+		if (disposed) return FlushResult(delivered = 0, remaining = 0)
 		val before = session.outbox.open().size
 		session.flush()
 		val after = session.outbox.open().size
-		synchronized(mutationLock) { publishProjectedSnapshotLocked() }
+		locked { publishProjectedSnapshotLocked() }
 		return FlushResult(delivered = maxOf(0, before - after), remaining = after)
 	}
 
 	/** Clear consent choices and outbox, rotating away from any used subject id, then re-fetch `/init`. */
 	fun reset() {
-		synchronized(mutationLock) {
+		if (disposed) return
+		locked {
+			identityEpoch.incrementAndGet()
 			compatLocalChoice = null
 			compatIabConsent = null
 			compatGvl = null
@@ -832,20 +1041,21 @@ class ConsentCore private constructor(
 			compatAdditionalConsentList = null
 			compatCustomVendors = emptyList()
 			promptOwedSince = null
-			session.clear()
-			store.publishTcStorageBus(null)
 		}
+		session.clear()
+		locked { store.publishTcStorageBus(null) }
 		publishProjectedSnapshot()
 		if (legacyTransport == null) {
 			effectiveExecutor.execute {
+				if (disposed) return@execute
 				session.start()
-				publishProjectedSnapshot()
+				if (!disposed) publishProjectedSnapshot()
 			}
 		}
 	}
 
 	fun rebuildTcStorageBus() {
-		synchronized(mutationLock) {
+		locked {
 			publishBusLocked(readableSnapshotLocked())
 		}
 	}
@@ -854,10 +1064,10 @@ class ConsentCore private constructor(
 	// IAB TCF accessors (preserved for TCF / React Native bridge compatibility)
 
 	val iabConsent: IabCommittedConsent?
-		get() = synchronized(mutationLock) { compatIabConsent?.takeIf { listIsUsableLocked() } }
+		get() = locked { activeIabLocked() }
 
 	val vendorList: GlobalVendorList?
-		get() = synchronized(mutationLock) { compatGvl }
+		get() = locked { compatGvl }
 
 	fun vendorListBody(): String? = vendorList?.let { GlobalVendorListJson.toJson(it) }
 
@@ -866,13 +1076,13 @@ class ConsentCore private constructor(
 	val iabPublisherRestrictions: List<IabPublisherRestriction>
 		get() = config.iab?.publisherRestrictions.orEmpty()
 
-	fun iabCustomVendors(): List<IabCustomVendor> = synchronized(mutationLock) { compatCustomVendors.toList() }
+	fun iabCustomVendors(): List<IabCustomVendor> = locked { compatCustomVendors.toList() }
 
 	fun isCustomVendorAllowed(id: String): Boolean =
 		iabConsent?.choices?.customVendorConsents?.contains(id) == true
 
 	fun adTechProviderDisclosures(): List<AdTechProvider>? =
-		synchronized(mutationLock) { compatAdditionalConsentList?.providers?.toList() }
+		locked { compatAdditionalConsentList?.providers?.toList() }
 
 	fun adTechProviders(): List<AdTechProvider>? = adTechProviderDisclosures()
 
@@ -881,6 +1091,9 @@ class ConsentCore private constructor(
 
 	fun isIabAllowed(vendorId: Int, purposeId: Int, basis: IabLegalBasis): Boolean {
 		val consent = iabConsent ?: return false
+		// A vendor the current list no longer carries, or carries as deleted, has no permission.
+		val vendor = vendorList?.vendors?.get(vendorId) ?: return false
+		if (!vendor.deletedDate.isNullOrEmpty()) return false
 		return when (basis) {
 			IabLegalBasis.CONSENT ->
 				purposeId in consent.choices.purposeConsents && vendorId in consent.choices.vendorConsents
@@ -893,7 +1106,7 @@ class ConsentCore private constructor(
 	}
 
 	fun iabStatus(): IabLifecycleStatus =
-		synchronized(mutationLock) {
+		locked {
 			val avail = when {
 				config.iab == null -> IabListAvailability.UNAVAILABLE
 				compatGvl == null -> IabListAvailability.MISSING
@@ -904,7 +1117,7 @@ class ConsentCore private constructor(
 			}
 			IabLifecycleStatus(
 				availability = avail,
-				requiresConsent = compatIabModel && (compatIabConsent == null || !listIsUsableLocked()),
+				requiresConsent = compatIabModel && activeIabLocked() == null,
 				revision = snapshotRef.get().revision,
 				vendorListVersion = compatGvl?.vendorListVersion,
 				policyVersion = compatGvl?.tcfPolicyVersion,
@@ -912,15 +1125,15 @@ class ConsentCore private constructor(
 		}
 
 	fun additionalConsentStatus(): IabListAvailability =
-		synchronized(mutationLock) {
+		locked {
 			if (compatAdditionalConsentList != null) IabListAvailability.FRESH else IabListAvailability.UNAVAILABLE
 		}
 
 	fun iabPurposeCategories(): Map<ConsentCategory, Boolean>? = null
 
 	fun openIabDraft(): IabDraft? =
-		synchronized(mutationLock) {
-			if (!compatIabModel || compatGvl == null || config.iab == null || !listIsUsableLocked()) return@synchronized null
+		locked {
+			if (!compatIabModel || compatGvl == null || config.iab == null || !listIsUsableLocked()) return@locked null
 			IabDraft(
 				revision = snapshotRef.get().revision,
 				choices = compatIabConsent?.choices ?: IabChoices(),
@@ -928,10 +1141,10 @@ class ConsentCore private constructor(
 		}
 
 	fun iabPresentation(): IabPresentation? =
-		synchronized(mutationLock) {
-			val gvl = compatGvl ?: return@synchronized null
-			val iabCfg = config.iab ?: return@synchronized null
-			if (!compatIabModel) return@synchronized null
+		locked {
+			val gvl = compatGvl ?: return@locked null
+			val iabCfg = config.iab ?: return@locked null
+			if (!compatIabModel) return@locked null
 			val draft = IabDraft(
 				revision = snapshotRef.get().revision,
 				choices = compatIabConsent?.choices ?: IabChoices(),
@@ -965,7 +1178,7 @@ class ConsentCore private constructor(
 	}
 
 	fun iabAcceptAllChoices(): IabChoices? =
-		synchronized(mutationLock) { iabAcceptAllChoicesLocked() }
+		locked { iabAcceptAllChoicesLocked() }
 
 	fun saveIab(draft: IabDraft, categories: Map<ConsentCategory, Boolean>): CommitResult =
 		save(CommitIntent.Iab(draft.choices, categories), expectedRevision = draft.revision)
@@ -1034,27 +1247,66 @@ class ConsentCore private constructor(
 		return out
 	}
 
-	private fun publishProjectedSnapshot(): ConsentSnapshot {
-		val (next, changed) = synchronized(mutationLock) { computeAndStoreSnapshotLocked() }
-		if (changed) {
-			notifySnapshotObservers(next)
-		}
-		return next
-	}
+	private fun publishProjectedSnapshot(): ConsentSnapshot = locked { publishProjectedSnapshotLocked() }
 
 	private fun notifySnapshotObservers(snapshot: ConsentSnapshot) {
+		if (disposed) return
 		for (observer in snapshotObservers) {
 			observer(snapshot)
 		}
 	}
 
+	/** Store the projection and queue its notification for when [mutationLock] is released. */
 	private fun publishProjectedSnapshotLocked(): ConsentSnapshot {
 		val (next, changed) = computeAndStoreSnapshotLocked()
-		if (changed) {
-			notifySnapshotObservers(next)
-		}
+		if (changed && !disposed) pendingNotifications.addLast(next)
+		scheduleDeadlineLocked(next)
 		return next
 	}
+
+	/**
+	 * The next instant the projection changes with no event: a grant reaching its maximum age,
+	 * the vendor list going stale, or the IAB decision expiring.
+	 */
+	private fun nextDeadlineLocked(snapshot: ConsentSnapshot): Long? {
+		val candidates = ArrayList<Long>(3)
+		snapshot.nextDeadline?.let(candidates::add)
+		if (compatGvl != null) compatIabListFetchedAt?.let { candidates += it + config.iabListMaxAgeMs }
+		compatIabConsent?.let { candidates += it.actionAt + iabConsentMaxAgeMs() }
+		return candidates.minOrNull()
+	}
+
+	/** Keep one timer, for the earliest future deadline; it re-projects on the core's executor. */
+	private fun scheduleDeadlineLocked(snapshot: ConsentSnapshot) {
+		if (disposed) return
+		val now = clock.nowMillis()
+		val at = nextDeadlineLocked(snapshot)?.takeIf { it > now }
+		if (at == deadlineAt) return
+		cancelDeadline()
+		cancelDeadline = {}
+		deadlineAt = at
+		if (at == null) return
+		// Weak: a deadline a year out must not keep an abandoned core alive until then.
+		val core = java.lang.ref.WeakReference(this)
+		cancelDeadline = scheduler.schedule(at - now + 1) { core.get()?.deadlineReached(at) }
+	}
+
+	private fun deadlineReached(at: Long) {
+		effectiveExecutor.execute {
+			if (disposed) return@execute
+			locked { if (deadlineAt == at) deadlineAt = null }
+			// The session recomputes its gates against the clock, then the projection follows.
+			if (legacyTransport == null) session.observeSignals()
+			locked {
+				val next = publishProjectedSnapshotLocked()
+				if (compatIabModel || compatIabConsent != null) publishBusLocked(next)
+			}
+		}
+	}
+
+	/** How long a committed IAB decision stays valid: the policy's storage days, else 13 months. */
+	private fun iabConsentMaxAgeMs(): Long =
+		(compatIabMaxDays?.takeIf { it > 0 } ?: DEFAULT_IAB_CONSENT_DAYS).toLong() * 86_400_000L
 
 	private fun computeAndStoreSnapshotLocked(): Pair<ConsentSnapshot, Boolean> {
 		val previous = snapshotRef.get()
@@ -1174,7 +1426,7 @@ class ConsentCore private constructor(
 				iab = compatGvl?.let(::KernelIabState),
 				optOut = optOut,
 			)
-			val gpp = GppResolver.resolve(candidate, policy, compatIabConsent?.takeIf { listIsUsableLocked() }?.tcString, config.gpp, st)
+			val gpp = GppResolver.resolve(candidate, policy, activeIabLocked()?.tcString, config.gpp, st)
 			val withGpp = candidate.copy(gppString = gpp?.gppString)
 			val forcedEpisode = isOwed && promptOwedSince == null
 			val changed = forcedEpisode || withGpp.copy(evaluatedAt = previous.evaluatedAt) != previous.copy(promptOwedSince = null)
@@ -1189,7 +1441,7 @@ class ConsentCore private constructor(
 		} else {
 			// Policy pending / RN compat path
 			val ready = compatIabModel && compatGvl != null
-			val nextPermissions = if (ready && compatLocalChoice != null && (!compatIabModel || (compatIabConsent != null && listIsUsableLocked()))) {
+			val nextPermissions = if (ready && compatLocalChoice != null && (!compatIabModel || activeIabLocked() != null)) {
 				ConsentState(
 					necessary = true,
 					functionality = compatLocalChoice!!.consents["functionality"] == true,
@@ -1239,7 +1491,7 @@ class ConsentCore private constructor(
 
 	private fun publishBusLocked(snapshot: ConsentSnapshot) {
 		val readable = readableSnapshotLocked(snapshot)
-		val activeIab = compatIabConsent?.takeIf { listIsUsableLocked() }
+		val activeIab = activeIabLocked()
 		val gpp = GppResolver.resolve(readable, session.policy, activeIab?.tcString, config.gpp, session.state)
 		val gppValues = GppStorageBusProjection.values(gpp, activeIab)
 		val env = SnapshotEnvelope(
@@ -1343,6 +1595,10 @@ class ConsentCore private constructor(
 			"identity-token-invalid" -> "identity-token-invalid"
 			"identity-token-refresh-failed" -> "identity-token-refresh-failed"
 			"impression-rejected" -> "impression-rejected"
+			// The session's own failures, reported to the host under the session's names.
+			"state-unconfirmed", "storage-write-failed", "clear-write-failed", "listener-failed",
+			"act-move-refused", "send-wait-timeout", "start-wait-timeout",
+			-> code
 			else -> return
 		}
 		val err = KernelError(errCode, detail?.toString() ?: code)
@@ -1372,20 +1628,20 @@ class ConsentCore private constructor(
 		val outcome = try {
 			lt.init(InitContext(overrides = overrides, subject = snapshotRef.get().subject, gpc = currentGpcSignal().active, vendors = config.vendors))
 		} catch (e: Exception) {
-			synchronized(mutationLock) {
+			locked {
 				handleLegacyCompatInitFailureLocked()
 			}
 			emitError(KernelError("transport-unavailable", e.message ?: "init failed"))
 			return
 		}
 		if (outcome !is TransportOutcome.Success) {
-			synchronized(mutationLock) {
+			locked {
 				handleLegacyCompatInitFailureLocked()
 			}
 			return
 		}
 		val body = outcome.body as? JsonObject ?: return
-		synchronized(mutationLock) {
+		locked {
 			val parsedGvl = GlobalVendorListJson.fromInitBody(body)
 			if (parsedGvl != null) {
 				compatGvl = parsedGvl.narrowToVendorIds(config.vendors)
@@ -1442,6 +1698,9 @@ class ConsentCore private constructor(
 		}
 	}
 }
+
+/** A TCF decision older than this asks again when the policy names no storage period. */
+private const val DEFAULT_IAB_CONSENT_DAYS = 390
 
 internal fun ConsentCategory.toPurpose(): Purpose =
 	when (this) {

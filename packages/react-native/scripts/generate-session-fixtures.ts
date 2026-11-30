@@ -1993,6 +1993,32 @@ export const buildSessionParityCases =
 			cases.push(r.finish());
 		}
 
+		// 29. A known subject's cold start reads `/state` but `/init` fails; the refresh once
+		// back online runs start-up again, `/state` read included, not `/init` alone.
+		{
+			let initOffline = true;
+			const r = createCaseRunner(
+				'offline-init-refresh-reruns-start-up',
+				consentScenario,
+				{
+					autoFlush: false,
+					onInit: (query, next) => {
+						if (initOffline) {
+							return Promise.reject(new TypeError('offline'));
+						}
+						return next(query);
+					},
+					place: 'XT',
+					subjectId: 'sub_offline_init_state',
+				}
+			);
+			await r.step({ type: 'start' });
+			await r.step({ language: 'en', type: 'setLanguage' }, () => {
+				initOffline = false;
+			});
+			cases.push(r.finish());
+		}
+
 		return { cases, engine: '0.0.0+e1' };
 	};
 
