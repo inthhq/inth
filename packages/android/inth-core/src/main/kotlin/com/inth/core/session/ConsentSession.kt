@@ -417,6 +417,9 @@ public class ConsentSession(
 
 	public val outbox: SessionOutbox = SessionOutbox(store).also { ob ->
 		ob.onDrop = { act, reason -> diagnostic(reason, act.command.idempotencyKey) }
+		ob.onRefusedMove = { act, to ->
+			diagnostic("act-move-refused", mapOf("from" to act.status.wire, "to" to to.wire, "idempotencyKey" to act.command.idempotencyKey))
+		}
 	}
 
 	private val listeners = CopyOnWriteArrayList<(SessionView) -> Unit>()
@@ -2227,7 +2230,7 @@ public class ConsentSession(
 				continue
 			}
 			for (act in batch) {
-				outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.SENT) }
+				outbox.move(act.command.idempotencyKey, QueuedActStatus.SENT)
 			}
 			return batch to (request to bodyHash)
 		}
@@ -2300,15 +2303,14 @@ public class ConsentSession(
 					}
 					val wantsBody = res.code == "envelope_required" && act.envelopeHash != null
 					if (wantsBody && act.envelopeHash in retryHashes) {
-						outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
+						outbox.move(act.command.idempotencyKey, QueuedActStatus.QUEUED)
 					} else {
 						rejectActLocked(act, res.code)
 					}
 				}
 				is V3CommandResult.Recorded -> {
-					outbox.update(act.command.idempotencyKey) {
+					outbox.move(act.command.idempotencyKey, QueuedActStatus.ACKNOWLEDGED) {
 						it.copy(
-							status = QueuedActStatus.ACKNOWLEDGED,
 							effective = res.effective,
 							eventId = res.eventId,
 							receipt = res.receipt,
@@ -2334,7 +2336,7 @@ public class ConsentSession(
 		for (act in batch) {
 			val current = outbox.find(act.command.idempotencyKey)
 			if (current?.status == QueuedActStatus.SENT) {
-				outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
+				outbox.move(act.command.idempotencyKey, QueuedActStatus.QUEUED)
 			}
 		}
 
@@ -2545,7 +2547,7 @@ public class ConsentSession(
 						alone.remove(key)
 					} else {
 						if (!oversized) alone.add(key)
-						outbox.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
+						outbox.move(key, QueuedActStatus.QUEUED)
 					}
 				}
 				outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
@@ -2555,14 +2557,14 @@ public class ConsentSession(
 				for (act in batch) {
 					val nextAttempts = act.attempts + 1
 					if (!isRestrictive(act) && now - act.createdAt > EXPANDING_RETRY_WINDOW_MS) {
-						outbox.update(act.command.idempotencyKey) {
-							it.copy(attempts = nextAttempts, status = QueuedActStatus.UNDELIVERED)
+						outbox.move(act.command.idempotencyKey, QueuedActStatus.UNDELIVERED) {
+							it.copy(attempts = nextAttempts)
 						}
 						outbox.releaseUnusedBodies(listOf(act.envelopeHash))
 					} else {
 						val nextAt = now + backoffMs(nextAttempts)
-						outbox.update(act.command.idempotencyKey) {
-							it.copy(attempts = nextAttempts, nextAt = nextAt, status = QueuedActStatus.QUEUED)
+						outbox.move(act.command.idempotencyKey, QueuedActStatus.QUEUED) {
+							it.copy(attempts = nextAttempts, nextAt = nextAt)
 						}
 					}
 				}
@@ -2599,7 +2601,7 @@ public class ConsentSession(
 				val notifyView = synchronized(stateLock) {
 					if (resets != sentResets) return SendErrorOutcome.DONE
 					for (act in batch) {
-						outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
+						outbox.move(act.command.idempotencyKey, QueuedActStatus.QUEUED)
 					}
 					recomputeLocked(persist = true)
 				}
@@ -2647,10 +2649,10 @@ public class ConsentSession(
 			for (act in batch) {
 				val key = act.command.idempotencyKey
 				if (act.command.scope == Scope.DEVICE && sentIdentity != null) {
-					tx.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
+					tx.move(key, QueuedActStatus.QUEUED)
 					requeued = true
 				} else {
-					tx.update(key) { it.copy(status = QueuedActStatus.REJECTED, code = code) }
+					tx.move(key, QueuedActStatus.REJECTED) { it.copy(code = code) }
 					rejectedKeys.add(key)
 					alone.remove(key)
 					if (act.command.scope == Scope.KNOWN_PERSON && isRestrictive(act)) {
@@ -2670,7 +2672,7 @@ public class ConsentSession(
 					) {
 						continue
 					}
-					tx.update(key) { it.copy(status = QueuedActStatus.REJECTED, code = code) }
+					tx.move(key, QueuedActStatus.REJECTED) { it.copy(code = code) }
 					rejectedKeys.add(key)
 					alone.remove(key)
 					extraBodies.add(act.envelopeHash)
@@ -3651,7 +3653,7 @@ public class ConsentSession(
 		hash !in sentBodies && outbox.bodyOf(hash) != null
 
 	private fun rejectActLocked(act: QueuedAct, code: String) {
-		outbox.update(act.command.idempotencyKey) { it.copy(code = code, status = QueuedActStatus.REJECTED) }
+		outbox.move(act.command.idempotencyKey, QueuedActStatus.REJECTED) { it.copy(code = code) }
 		diagnostic("act-rejected", mapOf("code" to code, "idempotencyKey" to act.command.idempotencyKey))
 	}
 
