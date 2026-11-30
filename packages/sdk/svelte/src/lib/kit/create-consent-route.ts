@@ -14,7 +14,9 @@ import {
 } from '@inth/sdk/schema/v3';
 import type { V3InitQuery, V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import {
+	consentTerritoryFromRequest,
 	createConsentRouteMethodHandlers,
+	manifestCacheKey,
 	trimPathSlashes,
 } from '@inth/sdk/server';
 import type {
@@ -27,7 +29,6 @@ import {
 	trimTrailingSlash,
 } from '@inth/sdk/session';
 import type { FetchLike } from '@inth/sdk/session';
-import { territoryOf } from '@inth/sdk/testing';
 import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
 
 import {
@@ -123,17 +124,13 @@ const territoryFromEvent = (
 	event: RequestEvent,
 	locals: InthLocals | undefined
 ): string | null => {
-	const country =
-		locals?.inputs.country ??
-		event.request.headers.get('x-inth-country') ??
-		event.request.headers.get('x-vercel-ip-country') ??
-		event.request.headers.get('cf-ipcountry');
-	const region =
-		locals?.inputs.region ??
-		event.request.headers.get('x-inth-region') ??
-		event.request.headers.get('x-vercel-ip-country-region') ??
-		event.request.headers.get('cf-region-code');
-	return territoryOf(country, region);
+	if (
+		locals?.mode?.type === 'manifest' &&
+		locals.mode.territory !== undefined
+	) {
+		return locals.mode.territory;
+	}
+	return consentTerritoryFromRequest(event.request.headers, locals?.inputs);
 };
 
 const initQueryFromUrl = (url: URL): V3InitQuery => {
@@ -260,9 +257,11 @@ export const createConsentRoute = function createConsentRoute<
 	};
 
 	const handleManifestGet = async (
+		event: RequestEvent,
 		upstream: ResolvedUpstream
 	): Promise<Response> => {
-		if (upstream.snapshot) {
+		const testContext = event.request.headers.get(TEST_CONTEXT_HEADER);
+		if (!testContext && upstream.snapshot) {
 			return Response.json(upstream.snapshot, {
 				headers: { 'cache-control': 'public, max-age=60' },
 			});
@@ -271,14 +270,21 @@ export const createConsentRoute = function createConsentRoute<
 			return unconfiguredResponse('Consent manifest source is not configured.');
 		}
 		const base = trimTrailingSlash(upstream.projectUrl);
-		const response = await upstream.fetchImpl(`${base}${V3_ROUTES.manifest}`, {
-			method: 'GET',
-		});
+		const fetchInit: RequestInit = { method: 'GET' };
+		if (testContext) {
+			fetchInit.headers = { [TEST_CONTEXT_HEADER]: testContext };
+		}
+		const response = await upstream.fetchImpl(
+			`${base}${V3_ROUTES.manifest}`,
+			fetchInit
+		);
 		if (!response.ok) {
 			return response;
 		}
 		const parsed = parseV3Manifest(await response.json());
-		manifestCache.set(base, parsed);
+		if (!testContext) {
+			manifestCache.set(manifestCacheKey(base), parsed);
+		}
 		const headers = new Headers({ 'content-type': 'application/json' });
 		const cc = response.headers.get('cache-control');
 		if (cc) {
@@ -323,15 +329,12 @@ export const createConsentRoute = function createConsentRoute<
 			);
 		}
 		const base = trimTrailingSlash(upstream.projectUrl);
-		const cache = new Map(manifestCache);
-		if (upstream.snapshot) {
-			cache.set(base, upstream.snapshot);
-		}
 		const testContext = event.request.headers.get(TEST_CONTEXT_HEADER);
 		const transport = createManifestTransport({
 			backendURL: base,
-			cache: testContext ? undefined : cache,
+			cache: testContext ? undefined : manifestCache,
 			fetch: upstream.fetchImpl as unknown as FetchLike,
+			snapshot: testContext ? undefined : upstream.snapshot,
 			territory: territoryFromEvent(event, upstream.locals),
 			testContext,
 			wordingCache: testContext ? undefined : wordingCache,
@@ -346,7 +349,7 @@ export const createConsentRoute = function createConsentRoute<
 		const restPath = readRestPath(event) ?? '';
 		const upstream = resolveUpstream(event);
 		if (restPath === 'v1/consent/manifest' || restPath === 'manifest') {
-			return handleManifestGet(upstream);
+			return handleManifestGet(event, upstream);
 		}
 		if (restPath === 'v1/consent/wording' || restPath === 'wording') {
 			return handleWordingGet(event, upstream);

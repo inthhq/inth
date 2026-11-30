@@ -119,13 +119,18 @@ export const extractConsentRequestInputs = function extractConsentRequestInputs(
 	overrides: Partial<ConsentRequestHeaderInputs> = {}
 ): ConsentRequestHeaderInputs {
 	const acceptLanguage = getHeader(headers, 'accept-language');
+	const explicitCountry = getHeader(headers, 'x-inth-country');
 	return {
 		country: overrides.country ?? pickHeader(headers, COUNTRY_HEADERS),
 		gpc:
 			overrides.gpc ??
 			parseGlobalPrivacyControl(pickHeader(headers, GPC_HEADERS)),
 		language: overrides.language ?? parseAcceptLanguage(acceptLanguage)[0],
-		region: overrides.region ?? pickHeader(headers, REGION_HEADERS),
+		region:
+			overrides.region ??
+			(explicitCountry
+				? getHeader(headers, 'x-inth-region')
+				: pickHeader(headers, REGION_HEADERS)),
 	};
 };
 

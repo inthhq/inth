@@ -35,13 +35,19 @@ import {
 import type { ConsentMode } from '@inth/sdk/modes';
 import type { ConsentManifest } from '@inth/sdk/schema/types';
 import {
+	cachedServerManifestAge,
 	consentTerritoryFromRequest,
 	createConsentRouteHandler,
 	createConsentRouteMethodHandlers,
 	createPoliciesConsentRoute,
 	isV3Manifest,
+	manifestCacheKey,
 	normalizeRoutePrefix,
+	readCachedServerManifestEntry,
+	resolveRequestProjectUrl,
 	resolveServerMode,
+	TEST_CONTEXT_HEADER,
+	trimPathSlashes,
 } from '@inth/sdk/server';
 import type {
 	ConsentProxyOptions,
@@ -274,27 +280,91 @@ export const createConsentRoute = function createConsentRoute<
 		};
 	};
 
-	// Init is answered by the route every framework shares, in the schema-3
-	// shape. The manifest and every forwarded path stay with `handle`.
-	const policies = createPoliciesConsentRoute({ paths: ['init'] });
+	const isManifestPath = (
+		request: Request,
+		path: string | undefined
+	): boolean => {
+		if (path !== undefined) {
+			const trimmed = trimPathSlashes(path);
+			return trimmed === 'v1/consent/manifest' || trimmed === 'manifest';
+		}
+		const pathname = trimPathSlashes(new URL(request.url).pathname);
+		return (
+			pathname === 'manifest' ||
+			pathname.endsWith('/manifest') ||
+			pathname.endsWith('/v1/consent/manifest')
+		);
+	};
+
+	const credentialedProxy =
+		typeof resolved.proxy === 'object' &&
+		resolved.proxy !== null &&
+		((resolved.proxy.cookieNames?.length ?? 0) > 0 ||
+			(resolved.proxy.forwardHeaders?.length ?? 0) > 0);
+
+	// Init (and wording without proxy) are answered by the route every
+	// framework shares, reusing the schema-3 server cache. Forwarded proxy
+	// paths stay with `handle`.
+	const policies = createPoliciesConsentRoute({
+		paths: resolved.proxy ? ['init'] : ['init', 'wording'],
+		sharedCache: resolved.cache === undefined && !credentialedProxy,
+	});
 
 	return createConsentRouteMethodHandlers<Options, ConsentRouteHandler>(
 		resolved.proxy,
 		(route) => async (context) => {
 			const routeContext = await contextFor(context, route);
 			if (route === undefined) {
-				const init = await policies.serve(context.request, routeContext.path, {
-					fetch: resolved.fetch,
-					manifestUrl: resolved.manifestUrl ?? source.manifestUrl,
-					projectUrl: source.projectUrl,
-					snapshot: isV3Manifest(source.manifest) ? source.manifest : undefined,
-					territory: consentTerritoryFromRequest(
-						context.request.headers,
-						routeContext.inputs
-					),
-				});
-				if (init) {
-					return init;
+				const manifestUrl = resolved.manifestUrl ?? source.manifestUrl;
+				if (
+					(context.request.method === 'GET' ||
+						context.request.method === 'HEAD') &&
+					!credentialedProxy &&
+					resolved.cache === undefined &&
+					!context.request.headers.get(TEST_CONTEXT_HEADER) &&
+					!context.request.headers.get('if-none-match') &&
+					!manifestUrl &&
+					!source.manifest &&
+					source.projectUrl &&
+					isManifestPath(context.request, routeContext.path) &&
+					new URL(context.request.url).search === ''
+				) {
+					const backend = resolveRequestProjectUrl(source.projectUrl, {
+						headers: context.request.headers,
+						requestUrl: context.request.url,
+						trustForwardedHeaders: resolved.trustForwardedHeaders,
+					});
+					const cached = backend
+						? readCachedServerManifestEntry(manifestCacheKey(backend))
+						: undefined;
+					if (cached !== undefined) {
+						return Response.json(cached.manifest, {
+							headers: {
+								age: String(cachedServerManifestAge(cached.meta)),
+								'cache-control':
+									cached.meta?.cacheControl ?? 'public, max-age=60',
+							},
+						});
+					}
+				}
+				const answer = await policies.serve(
+					context.request,
+					routeContext.path,
+					{
+						fetch: resolved.fetch,
+						manifestUrl,
+						projectUrl: source.projectUrl,
+						snapshot: isV3Manifest(source.manifest)
+							? source.manifest
+							: undefined,
+						territory: consentTerritoryFromRequest(
+							context.request.headers,
+							routeContext.inputs
+						),
+					}
+				);
+				if (answer) {
+					return answer;
 				}
 			}
 			return handle(context.request, routeContext);

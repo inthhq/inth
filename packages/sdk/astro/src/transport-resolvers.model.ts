@@ -118,6 +118,46 @@ export const testingTransport: ResolveTransport = (options, serverConfig) => {
 	return policyPacks(sessionOptions);
 };
 
+const manifestTerritoryOf = (
+	mode: Extract<TransportOptions['mode'], { type: 'manifest' }> | undefined,
+	serverConfig: AstroServerConfig | undefined
+): string | null | undefined => {
+	if (mode?.territory !== undefined) {
+		return mode.territory;
+	}
+	return (
+		territoryFromInputs(mode?.inputs?.country, mode?.inputs?.region) ??
+		serverConfig?.territory
+	);
+};
+
+const buildAstroManifestOptions = (
+	options: TransportOptions,
+	serverConfig: AstroServerConfig | undefined
+): ManifestTransportOptions | undefined => {
+	const mode = options.mode.type === 'manifest' ? options.mode : undefined;
+	const projectUrl = mode?.projectUrl ?? options.projectUrl;
+	if (projectUrl === undefined && !options.routePrefix && !mode?.manifestUrl) {
+		return undefined;
+	}
+	const territory = manifestTerritoryOf(mode, serverConfig);
+	const manifestOptions: ManifestTransportOptions = {
+		backendURL: projectUrl ?? options.routePrefix ?? '',
+		headers: mode?.headers,
+	};
+	if (options.routePrefix !== undefined) {
+		manifestOptions.manifestBaseURL = options.routePrefix;
+		manifestOptions.initBaseURL = options.routePrefix;
+	}
+	if (mode?.manifestUrl !== undefined) {
+		manifestOptions.manifestUrl = mode.manifestUrl;
+	}
+	if (territory !== undefined) {
+		manifestOptions.territory = territory;
+	}
+	return manifestOptions;
+};
+
 /**
  * `manifest()`: resolve `/v1/consent/manifest` and `/v1/consent/wording`
  * through `createManifestTransport`, falling back to `/v1/consent/init`.
@@ -125,23 +165,10 @@ export const testingTransport: ResolveTransport = (options, serverConfig) => {
  * @internal
  */
 export const manifestTransport: ResolveTransport = (options, serverConfig) => {
-	const mode = options.mode.type === 'manifest' ? options.mode : undefined;
-	const backendURL = mode?.projectUrl ?? options.projectUrl ?? '';
-	const territory =
-		mode?.territory === undefined
-			? (territoryFromInputs(mode?.inputs?.country, mode?.inputs?.region) ??
-				serverConfig?.territory)
-			: mode.territory;
 	const language = options.i18n?.locale;
-	if (!backendURL) {
+	const manifestOptions = buildAstroManifestOptions(options, serverConfig);
+	if (!manifestOptions) {
 		return policyPacks(language ? { language } : undefined);
-	}
-	const manifestOptions: ManifestTransportOptions = {
-		backendURL,
-		headers: mode?.headers,
-	};
-	if (territory !== undefined) {
-		manifestOptions.territory = territory;
 	}
 	const sessionOptions: PolicyPacksOptions = {
 		transport: createManifestTransport(manifestOptions),

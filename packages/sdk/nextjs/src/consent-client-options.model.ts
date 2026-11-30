@@ -68,6 +68,7 @@ export interface ConsentClientOptions {
 export type InthProviderOptions = Omit<
 	ReactProviderOptions,
 	| 'projectUrl'
+	| 'routePrefix'
 	| 'mode'
 	| 'clearOnRevocation'
 	| 'networkBlocker'

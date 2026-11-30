@@ -16,6 +16,7 @@ import type { ConsentManagerOptions } from './manager-options.model';
 /** Provider options before `mode` is known. @internal */
 export type ProviderOptionsInput = Omit<ConsentManagerOptions, 'mode'> & {
 	mode?: ConsentManagerOptions['mode'];
+	routePrefix?: string;
 };
 
 /** Props every provider takes besides its options. @internal */

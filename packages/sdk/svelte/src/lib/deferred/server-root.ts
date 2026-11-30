@@ -39,6 +39,7 @@ export const createServerRoot = function createServerRoot(input: {
 	const { options, runtimeOptions, state } = input;
 	const projectUrl =
 		runtimeOptions.projectUrl ?? state.projectUrl ?? state.routePrefix;
+	const routePrefix = runtimeOptions.routePrefix ?? state.routePrefix;
 	const overrides =
 		state.overrides || runtimeOptions.overrides
 			? { ...state.overrides, ...runtimeOptions.overrides }
@@ -57,6 +58,9 @@ export const createServerRoot = function createServerRoot(input: {
 	}
 	if (projectUrl !== undefined) {
 		ownOptions.projectUrl = projectUrl;
+	}
+	if (routePrefix !== undefined) {
+		ownOptions.routePrefix = routePrefix;
 	}
 	const runtime = createOwnedRuntime(ownOptions);
 	const planned = planServerBoot(state.firstPaint, options);

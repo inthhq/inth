@@ -19,7 +19,6 @@ import {
 	createV2Transport,
 	firstPaintPayload,
 	resolveFirstPaint,
-	trimTrailingSlash,
 } from '@inth/sdk/session';
 import type {
 	FetchLike,
@@ -86,7 +85,7 @@ const buildServerTransport = function buildServerTransport(
 	config: Partial<RuntimeConsentConfig> & NuxtResolvedModeConfig,
 	request: NuxtConsentRequest,
 	now: number,
-	derivedTerritory: string | undefined
+	derivedTerritory: string | null
 ): V2Transport | undefined {
 	const mode = readNuxtMode(config);
 	if (mode.type === 'testing') {
@@ -129,9 +128,6 @@ const buildServerTransport = function buildServerTransport(
 			mode.source === 'runtime'
 				? undefined
 				: (mode.snapshot ?? readServerSnapshot());
-		if (buildSnap) {
-			serverManifestCache.set(trimTrailingSlash(backendURL), buildSnap);
-		}
 		const territory =
 			mode.territory === undefined ? derivedTerritory : mode.territory;
 		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
@@ -140,11 +136,10 @@ const buildServerTransport = function buildServerTransport(
 			fetch: fetchImpl,
 			headers: modeHeaders,
 			now: () => now,
+			snapshot: buildSnap,
+			territory,
 			wordingCache: serverWordingCache,
 		};
-		if (territory !== undefined) {
-			manifestOptions.territory = territory;
-		}
 		return createManifestTransport(manifestOptions);
 	}
 
@@ -178,8 +173,10 @@ export const resolveNuxtConsent = async function resolveNuxtConsent(
 		shared: false,
 		storage: config.storageConfig,
 	}).inputs;
-	const derivedTerritory =
-		territoryOf(requestInputs.country, requestInputs.region) ?? undefined;
+	const derivedTerritory = territoryOf(
+		requestInputs.country,
+		requestInputs.region
+	);
 	const transport = buildServerTransport(
 		config,
 		request,

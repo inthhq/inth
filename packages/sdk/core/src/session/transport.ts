@@ -74,11 +74,23 @@ export type FetchLike = (
 ) => Promise<{
 	ok: boolean;
 	status: number;
+	headers?: { get: (name: string) => string | null };
 	json: () => Promise<unknown>;
 }>;
 
 export interface V2TransportOptions {
 	backendURL: string;
+	/**
+	 * Base URL for `GET /v1/consent/init` when it differs from `backendURL`
+	 * (for example a same-origin consent route prefix while writes go to the
+	 * backend). Defaults to `backendURL`.
+	 */
+	initBaseURL?: string;
+	/**
+	 * Extra headers sent only on `GET /v1/consent/init` (for example explicit
+	 * territory headers forwarded to a same-origin consent route).
+	 */
+	initHeaders?: Record<string, string>;
 	fetch?: FetchLike;
 	/** Signed test context; sent on `/init` and `/state` (api.md §3.8). */
 	testContext?: string | null;
@@ -153,6 +165,7 @@ export const createV2Transport = function createV2Transport(
 	options: V2TransportOptions
 ): V2Transport {
 	const base = trimTrailingSlash(options.backendURL);
+	const initBase = trimTrailingSlash(options.initBaseURL ?? options.backendURL);
 	const doFetch: FetchLike =
 		options.fetch ?? ((input, init) => fetch(input, init) as never);
 	const testHeaders: Record<string, string> = options.testContext
@@ -193,10 +206,14 @@ export const createV2Transport = function createV2Transport(
 			withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
 				const qs = query(params);
 				const response = await doFetch(
-					`${base}${V3_ROUTES.init}${qs ? `?${qs}` : ''}`,
+					`${initBase}${V3_ROUTES.init}${qs ? `?${qs}` : ''}`,
 					{
 						credentials: 'omit',
-						headers: { ...options.headers, ...testHeaders },
+						headers: {
+							...options.headers,
+							...options.initHeaders,
+							...testHeaders,
+						},
 						method: 'GET',
 						signal,
 					}

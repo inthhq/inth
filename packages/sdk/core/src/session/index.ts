@@ -148,6 +148,7 @@ export {
 	resolveSessionVendorChoice,
 	sameOptOutState,
 	sameVendorChoice,
+	territoryRequestHeaders,
 	trimTrailingSlash,
 } from './client-state';
 export {

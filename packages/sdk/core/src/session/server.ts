@@ -49,7 +49,6 @@ import type {
 	V3State,
 	V3StateRequest,
 	V3WireCommand,
-	V3Wording,
 } from '@inth/sdk-schema/v3';
 
 import type {
@@ -97,6 +96,7 @@ import type {
 	CookieRestriction,
 	DecodedRecordV4Cookie,
 } from './record-v4.model';
+import { serverManifestCache, serverWordingCache } from './server-cache';
 import { seedFromServer } from './session-state.model';
 import { createV2Transport, TEST_CONTEXT_HEADER } from './transport';
 import type { FetchLike, V2Transport, V2View } from './transport';
@@ -884,10 +884,6 @@ export const firstPaintPayload = function firstPaintPayload(
 	return payload;
 };
 
-/** The schema-3 manifests and wording responses this server process read. */
-const serverManifests = new Map<string, V3Manifest>();
-const serverWording = new Map<string, V3Wording>();
-
 const parseInlineSnapshot = (input: unknown): V3Manifest | undefined => {
 	if (input === undefined) {
 		return undefined;
@@ -921,7 +917,8 @@ export const firstPaintForRequest: FirstPaintResolver =
 				? createManifestTransport({
 						...relay,
 						// A signed test context reads its own table.
-						cache: testContext ? undefined : serverManifests,
+						cache: testContext ? undefined : serverManifestCache,
+						manifestUrl: request.manifest.manifestUrl,
 						now:
 							request.now === undefined
 								? undefined
@@ -930,7 +927,7 @@ export const firstPaintForRequest: FirstPaintResolver =
 							? undefined
 							: parseInlineSnapshot(request.manifest.snapshot),
 						territory: request.manifest.territory,
-						wordingCache: testContext ? undefined : serverWording,
+						wordingCache: testContext ? undefined : serverWordingCache,
 					})
 				: createV2Transport(relay),
 		};

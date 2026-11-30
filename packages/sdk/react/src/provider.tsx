@@ -39,10 +39,12 @@ import {
 	assertRemovedOptionsAbsent,
 	createManifestTransport,
 	createOwnedSessionRuntime as createOwnedSessionRuntimeBase,
+	createV2Transport,
 	firstPaintPayload,
 	isRuntimeContract,
 	policyPacks,
 	resolveManifestTerritory,
+	territoryRequestHeaders,
 } from '@inth/sdk/session';
 import type {
 	FetchLike,
@@ -146,6 +148,14 @@ export interface InthProviderOptions
 	 * `consentSource` is set, or `enabled` is `false`. Initial-only.
 	 */
 	projectUrl?: string;
+	/**
+	 * Same-origin consent route prefix (such as `/api/inth`) mounted by a
+	 * server-framework adapter. Routes browser reads (`/v1/consent/init`, or
+	 * `/v1/consent/manifest` and `/v1/consent/wording` under
+	 * `manifest({ resolve: 'browser' })`) through this prefix while keeping
+	 * writes on `projectUrl` unless `proxy` is enabled. Initial-only.
+	 */
+	routePrefix?: string;
 	/**
 	 * How the visitor's policy is resolved. Initial-only.
 	 *
@@ -358,12 +368,65 @@ const resolveProviderProjectUrl = (
 	return undefined;
 };
 
+const buildProviderManifestTransport = function buildProviderManifestTransport(
+	mode: Extract<InthProviderMode, { type: 'manifest' }>,
+	backendURL: string,
+	overrides: KernelOverrides | undefined,
+	routePrefix: string | undefined
+) {
+	const isBrowserResolve = 'resolve' in mode && mode.resolve === 'browser';
+	const fetchImpl =
+		'fetch' in mode ? (mode.fetch as FetchLike | undefined) : undefined;
+	const headers = 'headers' in mode ? mode.headers : undefined;
+	const modeTerritory = resolveManifestTerritory(mode);
+	const effectiveTerritory = resolveManifestTerritory(mode, overrides);
+	if (routePrefix && !isBrowserResolve && effectiveTerritory !== null) {
+		return createV2Transport({
+			backendURL,
+			fetch: fetchImpl,
+			headers,
+			initBaseURL: routePrefix,
+			initHeaders: territoryRequestHeaders(effectiveTerritory),
+		});
+	}
+	const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
+		backendURL,
+		fetch: fetchImpl,
+		headers,
+	};
+	if (routePrefix !== undefined) {
+		manifestOptions.manifestBaseURL = routePrefix;
+	}
+	if ('manifestUrl' in mode && typeof mode.manifestUrl === 'string') {
+		manifestOptions.manifestUrl = mode.manifestUrl;
+	}
+	if ('geoUrl' in mode && typeof mode.geoUrl === 'string') {
+		manifestOptions.geoUrl = mode.geoUrl;
+	}
+	if (modeTerritory !== undefined) {
+		manifestOptions.territory = modeTerritory;
+	}
+	return createManifestTransport(manifestOptions);
+};
+
+const withTransportContract = (
+	transport: ReturnType<typeof createV2Transport>,
+	onIdentityTokenExpired: PolicyPacksOptions['onIdentityTokenExpired']
+): RuntimeContract => {
+	const sessionOptions: PolicyPacksOptions = { transport };
+	if (onIdentityTokenExpired) {
+		sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
+	}
+	return policyPacks(sessionOptions);
+};
+
 const resolveProviderContract = function resolveProviderContract(
 	options: InthProviderOptions,
 	pkg: string,
 	resolvedProjectUrl: string | undefined
 ): RuntimeContract {
-	const { contract, mode, onIdentityTokenExpired } = options;
+	const { contract, mode, onIdentityTokenExpired, overrides, routePrefix } =
+		options;
 	if (contract !== undefined) {
 		if (isRuntimeContract(contract)) {
 			return contract;
@@ -385,24 +448,30 @@ const resolveProviderContract = function resolveProviderContract(
 				mode as TestingModeOptions
 			);
 		}
-		if (mode.type === 'manifest' && resolvedProjectUrl) {
-			const territory = resolveManifestTerritory(mode);
-			const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
-				backendURL: resolvedProjectUrl,
-				fetch:
-					'fetch' in mode ? (mode.fetch as FetchLike | undefined) : undefined,
-				headers: 'headers' in mode ? mode.headers : undefined,
-			};
-			if (territory !== undefined) {
-				manifestOptions.territory = territory;
-			}
-			const transport = createManifestTransport(manifestOptions);
-			const sessionOptions: PolicyPacksOptions = { transport };
-			if (onIdentityTokenExpired) {
-				sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
-			}
-			return policyPacks(sessionOptions);
+		if (mode.type === 'manifest' && (resolvedProjectUrl || routePrefix)) {
+			const backendURL = (resolvedProjectUrl ?? routePrefix) as string;
+			return withTransportContract(
+				buildProviderManifestTransport(
+					mode,
+					backendURL,
+					overrides,
+					routePrefix
+				),
+				onIdentityTokenExpired
+			);
 		}
+	}
+	if (mode === undefined && routePrefix) {
+		return withTransportContract(
+			createV2Transport({
+				backendURL: resolvedProjectUrl ?? routePrefix,
+				initBaseURL: routePrefix,
+				initHeaders: territoryRequestHeaders(
+					resolveManifestTerritory({}, overrides)
+				),
+			}),
+			onIdentityTokenExpired
+		);
 	}
 	return policyPacks(
 		onIdentityTokenExpired ? { onIdentityTokenExpired } : undefined

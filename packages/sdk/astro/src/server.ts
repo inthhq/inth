@@ -378,19 +378,15 @@ const resolvePaintForMode = async function resolvePaintForMode(
 		});
 
 	if (mode.type === 'manifest') {
-		const cache = mode.snapshot
-			? new Map<string, V3Manifest>([[backendURL, mode.snapshot]])
-			: serverManifestCache;
 		const transportOptions: Parameters<typeof createManifestTransport>[0] = {
 			backendURL,
-			cache,
+			cache: serverManifestCache,
 			fetch: fetchWithTimeout,
 			headers: mode.headers,
+			snapshot: mode.snapshot,
+			territory: requestTerritory,
 			wordingCache: serverWordingCache,
 		};
-		if (requestTerritory !== null) {
-			transportOptions.territory = requestTerritory;
-		}
 		const transport = createManifestTransport(transportOptions);
 		const paint = await resolveFirstPaint({ ...common, transport });
 		return {

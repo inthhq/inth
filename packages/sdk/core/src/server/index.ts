@@ -44,6 +44,16 @@ export {
 	createPoliciesConsentRoute,
 	isV3Manifest,
 } from './policies-consent-route.api';
+export type { CachedServerManifestMeta } from '../session/server-cache';
+export {
+	cachedServerManifestAge,
+	clearServerPoliciesCache,
+	manifestCacheKey,
+	readCachedServerManifest,
+	readCachedServerManifestEntry,
+	readCachedServerWording,
+} from '../session/server-cache';
+export { TEST_CONTEXT_HEADER } from '../session/transport';
 export type {
 	ConsentRequestFacts,
 	FetchRequestInitOptions,

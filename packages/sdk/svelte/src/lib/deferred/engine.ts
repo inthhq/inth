@@ -38,6 +38,7 @@ export const createRootEngine = function createRootEngine(
 	const { options, state } = input;
 	const projectUrl =
 		options.projectUrl ?? state.projectUrl ?? state.routePrefix;
+	const routePrefix = options.routePrefix ?? state.routePrefix;
 	const overrides =
 		state.overrides || options.overrides
 			? { ...state.overrides, ...options.overrides }
@@ -56,6 +57,9 @@ export const createRootEngine = function createRootEngine(
 	}
 	if (projectUrl !== undefined) {
 		runtimeOptions.projectUrl = projectUrl;
+	}
+	if (routePrefix !== undefined) {
+		runtimeOptions.routePrefix = routePrefix;
 	}
 	return {
 		runtime: createOwnedRuntime(runtimeOptions),

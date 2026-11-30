@@ -1170,11 +1170,11 @@ const resolveRequest = async function resolveRequest(
 		}
 	};
 
-	/** The CDN's place as a manifest territory (`US-CA`, `FR`). */
-	const manifestPlace = (): { territory?: string } => {
+	/** The CDN's place as a manifest territory (`US-CA`, `FR`), or `null` when unknown. */
+	const manifestPlace = (): { territory: string | null } => {
 		const { country, region } = inputs;
 		if (!country) {
-			return {};
+			return { territory: null };
 		}
 		if (!region) {
 			return { territory: country };
@@ -1275,7 +1275,7 @@ const resolveRequest = async function resolveRequest(
 			try {
 				let firstPaintRequest: FirstPaintRequest = request;
 				if (mode === 'manifest') {
-					const manifest: { snapshot?: unknown; territory?: string } = {
+					const manifest: { snapshot?: unknown; territory?: string | null } = {
 						...manifestPlace(),
 					};
 					if (options.manifest !== undefined) {

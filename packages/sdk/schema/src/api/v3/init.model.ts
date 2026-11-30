@@ -321,6 +321,7 @@ export const v3InitOutputSchema = v.object({
 	schema: v.literal(3),
 	scriptRegistry: v.optional(v.unknown()),
 	serverTime: v3InstantSchema,
+	validUntil: v.optional(v.nullable(v3InstantSchema)),
 	wording: v3WordingSchema,
 });
 

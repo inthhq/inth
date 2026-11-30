@@ -11,7 +11,8 @@ export default defineConsentConfig({
 	projectUrl: 'https://your-project.inth.app',
 	...testBackend('projectUrl'),
 	// Pages that pass no state resolve consent in the browser from the
-	// manifest route, `app/api/inth/v1/consent/manifest/route.ts`.
-	mode: manifest({ resolve: 'browser' }),
+	// manifest and wording routes under `app/api/inth/v1/consent/*`, reading
+	// visitor geography from `/api/geo`.
+	mode: manifest({ geoUrl: '/api/geo', resolve: 'browser' }),
 	routePrefix: '/api/inth',
 });

@@ -45,6 +45,7 @@ export interface InthProviderProps {
 export type InthProviderOptions = Omit<
 	ReactProviderOptions,
 	| 'projectUrl'
+	| 'routePrefix'
 	| 'mode'
 	| 'clearOnRevocation'
 	| 'networkBlocker'

@@ -7,6 +7,8 @@ import {
 	firstPaintGateView,
 	isFirstPaintScriptOpen,
 	policyPacks,
+	resolveManifestTerritory,
+	territoryRequestHeaders,
 } from '@inth/sdk/session';
 import type {
 	FetchLike,
@@ -227,53 +229,81 @@ export interface StreamedStateResolution {
 	mode?: InthProviderMode;
 	overrides?: KernelOverrides;
 	projectUrl?: string;
+	routePrefix?: string;
 }
 
-const territoryFromOverrides = (
-	overrides: KernelOverrides | undefined
-): string | undefined => {
-	const country = overrides?.country?.trim().toUpperCase();
-	if (!country) {
-		return undefined;
+const buildManifestTransportFor = (
+	mode: Extract<InthProviderMode, { type: 'manifest' }>,
+	backendURL: string,
+	overrides: KernelOverrides | undefined,
+	routePrefix: string | undefined
+): V2Transport => {
+	const isBrowserResolve = 'resolve' in mode && mode.resolve === 'browser';
+	const fetchImpl =
+		'fetch' in mode ? (mode.fetch as FetchLike | undefined) : undefined;
+	const headers = 'headers' in mode ? mode.headers : undefined;
+	const territory = resolveManifestTerritory(mode, overrides);
+	if (routePrefix && !isBrowserResolve && territory !== null) {
+		return createV2Transport({
+			backendURL,
+			fetch: fetchImpl,
+			headers,
+			initBaseURL: routePrefix,
+			initHeaders: territoryRequestHeaders(territory),
+		});
 	}
-	const region = overrides?.region?.trim().toUpperCase();
-	if (!region) {
-		return country;
+	const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
+		backendURL,
+		fetch: fetchImpl,
+		headers,
+	};
+	if (routePrefix !== undefined) {
+		manifestOptions.manifestBaseURL = routePrefix;
 	}
-	return region.includes('-') ? region : `${country}-${region}`;
+	if ('manifestUrl' in mode && typeof mode.manifestUrl === 'string') {
+		manifestOptions.manifestUrl = mode.manifestUrl;
+	}
+	if ('geoUrl' in mode && typeof mode.geoUrl === 'string') {
+		manifestOptions.geoUrl = mode.geoUrl;
+	}
+	if (territory !== undefined) {
+		manifestOptions.territory = territory;
+	}
+	return createManifestTransport(manifestOptions);
 };
 
 const buildTransportFor = (
 	resolved: StreamedStateResolution,
 	pkg: string
 ): V2Transport => {
-	const { mode, overrides, projectUrl } = resolved;
+	const { mode, overrides, projectUrl, routePrefix } = resolved;
 	if (mode && typeof mode === 'object') {
 		if (mode.type === 'testing') {
-			const territory =
-				'territory' in mode && mode.territory !== undefined
-					? mode.territory
-					: territoryFromOverrides(overrides);
+			const territory = resolveManifestTerritory(
+				'territory' in mode ? { territory: mode.territory } : {},
+				overrides
+			);
 			return createSessionTestingTransport({
 				territory: territory ?? 'DE',
 			});
 		}
-		if (mode.type === 'manifest' && projectUrl) {
-			const territory =
-				'territory' in mode && mode.territory !== undefined
-					? mode.territory
-					: territoryFromOverrides(overrides);
-			const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
-				backendURL: projectUrl,
-				fetch:
-					'fetch' in mode ? (mode.fetch as FetchLike | undefined) : undefined,
-				headers: 'headers' in mode ? mode.headers : undefined,
-			};
-			if (territory !== undefined) {
-				manifestOptions.territory = territory;
-			}
-			return createManifestTransport(manifestOptions);
+		if (mode.type === 'manifest' && (projectUrl || routePrefix)) {
+			return buildManifestTransportFor(
+				mode,
+				(projectUrl ?? routePrefix) as string,
+				overrides,
+				routePrefix
+			);
 		}
+	}
+	if (mode === undefined && routePrefix) {
+		return createV2Transport({
+			backendURL: projectUrl ?? routePrefix,
+			initBaseURL: routePrefix,
+			initHeaders: territoryRequestHeaders(
+				resolveManifestTerritory({}, overrides)
+			),
+		});
 	}
 	if (!projectUrl) {
 		throw new Error(

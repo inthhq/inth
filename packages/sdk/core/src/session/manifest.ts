@@ -37,6 +37,13 @@ import type {
 
 import { trimTrailingSlash } from '../libs/trim-slash';
 import { ConsentRequestError, readRequestError } from './consent-request-error';
+import {
+	deleteManifestCache,
+	manifestCacheKey,
+	readManifestCache,
+	writeManifestCache,
+	writeWordingCache,
+} from './server-cache';
 import type { FetchLike, V2Transport, V2View } from './transport';
 import { createV2Transport, TEST_CONTEXT_HEADER } from './transport';
 
@@ -344,6 +351,27 @@ export const offlinePolicyFromManifest = function offlinePolicyFromManifest(
 
 export interface ManifestTransportOptions {
 	backendURL: string;
+	/**
+	 * Base URL for `GET /v1/consent/manifest` and `GET /v1/consent/wording`
+	 * when it differs from `backendURL` (such as a same-origin `routePrefix`).
+	 * Defaults to `backendURL`.
+	 */
+	manifestBaseURL?: string;
+	/**
+	 * Explicit URL for `GET /v1/consent/manifest`, overriding
+	 * `${manifestBaseURL}/v1/consent/manifest`.
+	 */
+	manifestUrl?: string;
+	/**
+	 * Base URL for fallback `GET /v1/consent/init` when it differs from
+	 * `backendURL`. Defaults to `backendURL`.
+	 */
+	initBaseURL?: string;
+	/**
+	 * Same-origin endpoint returning `{ country, region }` JSON, queried once
+	 * when `territory` is omitted and the manifest varies by territory.
+	 */
+	geoUrl?: string;
 	fetch?: FetchLike;
 	testContext?: string | null;
 	headers?: Record<string, string>;
@@ -380,6 +408,26 @@ const queryString = (query: Record<string, string | undefined>): string =>
 			.sort(([a], [b]) => (a < b ? -1 : 1))
 	).toString();
 
+const readGeoCode = (value: unknown): string | undefined =>
+	typeof value === 'string' && value.trim()
+		? value.trim().toUpperCase()
+		: undefined;
+
+const territoryFromGeoPayload = function territoryFromGeoPayload(
+	payload: unknown
+): string | undefined {
+	const geo = (payload ?? {}) as Record<string, unknown>;
+	const country = readGeoCode(geo.country) ?? readGeoCode(geo.countryCode);
+	if (!country) {
+		return undefined;
+	}
+	const region = readGeoCode(geo.region) ?? readGeoCode(geo.regionCode);
+	if (!region) {
+		return country;
+	}
+	return region.includes('-') ? region : `${country}-${region}`;
+};
+
 /**
  * Manifest mode: `/init` answered from the shared manifest plus
  * `/v1/consent/wording` cached by `(templateSet, language)` (falling back to
@@ -391,7 +439,10 @@ export const createManifestTransport = function createManifestTransport(
 	options: ManifestTransportOptions
 ): V2Transport {
 	const hosted = createV2Transport(options);
-	const base = trimTrailingSlash(options.backendURL);
+	const manifestBase = trimTrailingSlash(
+		options.manifestBaseURL ?? options.backendURL
+	);
+	const manifestEndpoint = manifestCacheKey(manifestBase, options.manifestUrl);
 	const fetchImpl = options.fetch ?? (globalThis.fetch as unknown as FetchLike);
 	const now = options.now ?? Date.now;
 	const headers: Record<string, string> = { ...options.headers };
@@ -405,9 +456,16 @@ export const createManifestTransport = function createManifestTransport(
 		options.snapshot === undefined
 			? undefined
 			: parseV3Manifest(options.snapshot);
+	let geoTerritoryTask: Promise<string | undefined> | undefined;
 
-	const getJson = async function getJson(path: string): Promise<unknown> {
-		const response = await fetchImpl(`${base}${path}`, {
+	const getJsonWithHeaders = async function getJsonWithHeaders(
+		url: string
+	): Promise<{
+		age: string | null;
+		body: unknown;
+		cacheControl: string | null;
+	}> {
+		const response = await fetchImpl(url, {
 			credentials: 'omit',
 			headers,
 			method: 'GET',
@@ -415,24 +473,59 @@ export const createManifestTransport = function createManifestTransport(
 		if (!response.ok) {
 			throw await readRequestError(response);
 		}
-		return response.json();
+		return {
+			age: response.headers?.get('age') ?? null,
+			body: await response.json(),
+			cacheControl: response.headers?.get('cache-control') ?? null,
+		};
+	};
+
+	const getJson = async (url: string): Promise<unknown> =>
+		(await getJsonWithHeaders(url)).body;
+
+	const loadGeoTerritory = (): Promise<string | undefined> => {
+		if (!options.geoUrl) {
+			return Promise.resolve(undefined);
+		}
+		const { geoUrl } = options;
+		if (geoTerritoryTask === undefined) {
+			geoTerritoryTask = (async () => {
+				try {
+					const response = await fetchImpl(geoUrl, {
+						credentials: 'same-origin',
+						headers: { accept: 'application/json' },
+						method: 'GET',
+					});
+					if (!response.ok) {
+						geoTerritoryTask = undefined;
+						return undefined;
+					}
+					const territory = territoryFromGeoPayload(await response.json());
+					if (territory === undefined) {
+						geoTerritoryTask = undefined;
+					}
+					return territory;
+				} catch {
+					geoTerritoryTask = undefined;
+					return undefined;
+				}
+			})();
+		}
+		return geoTerritoryTask;
 	};
 
 	const manifestFor = async function manifestFor(
 		fresh = false
 	): Promise<V3Manifest> {
 		if (!fresh) {
-			const cached = cache.get(base);
-			const cachedValid =
-				cached !== undefined &&
-				(cached.validUntil === null || now() <= Date.parse(cached.validUntil));
+			const at = now();
+			const cached = readManifestCache(cache, manifestEndpoint, at)?.manifest;
 			const inlineValid =
 				inlineSnapshot !== undefined &&
 				(inlineSnapshot.validUntil === null ||
-					now() <= Date.parse(inlineSnapshot.validUntil));
+					at <= Date.parse(inlineSnapshot.validUntil));
 			if (inlineValid && inlineSnapshot !== undefined) {
 				if (
-					cachedValid &&
 					cached !== undefined &&
 					Date.parse(cached.issuedAt) > Date.parse(inlineSnapshot.issuedAt)
 				) {
@@ -440,13 +533,34 @@ export const createManifestTransport = function createManifestTransport(
 				}
 				return inlineSnapshot;
 			}
-			if (cachedValid && cached !== undefined) {
+			if (cached !== undefined) {
 				return cached;
 			}
 		}
-		const manifest = parseV3Manifest(await getJson(V3_ROUTES.manifest));
-		cache.set(base, manifest);
-		return manifest;
+		try {
+			const fetched = await getJsonWithHeaders(manifestEndpoint);
+			const manifest = parseV3Manifest(fetched.body);
+			writeManifestCache(cache, manifestEndpoint, manifest, {
+				age: fetched.age,
+				cacheControl: fetched.cacheControl,
+				now: now(),
+			});
+			return manifest;
+		} catch (error) {
+			if (
+				!fresh &&
+				!(error instanceof ConsentRequestError && error.status === 404)
+			) {
+				const stale = cache.get(manifestEndpoint);
+				if (
+					stale !== undefined &&
+					(stale.validUntil === null || now() <= Date.parse(stale.validUntil))
+				) {
+					return stale;
+				}
+			}
+			throw error;
+		}
 	};
 
 	const wordingFor = async function wordingFor(
@@ -460,12 +574,14 @@ export const createManifestTransport = function createManifestTransport(
 			return cached;
 		}
 		const qs = queryString({ lang, set: ref.templateSet });
-		const wording = parseV3Wording(await getJson(`${V3_ROUTES.wording}?${qs}`));
-		wordingCache.set(key, wording);
+		const wording = parseV3Wording(
+			await getJson(`${manifestBase}${V3_ROUTES.wording}?${qs}`)
+		);
+		writeWordingCache(wordingCache, key, wording);
 		return wording;
 	};
 
-	const resolveRow = (manifest: V3Manifest, query: V3InitQuery) => {
+	const resolveRow = async (manifest: V3Manifest, query: V3InitQuery) => {
 		const age = parseAgeParam(query.age ?? 'unknown');
 		const cell = age === null ? null : manifestAgeCell(age, manifest.ageBounds);
 		if (age === null || cell === null || !tableValidAt(manifest, now())) {
@@ -473,11 +589,20 @@ export const createManifestTransport = function createManifestTransport(
 		}
 		const configuredTerritory =
 			territoryOverride === undefined ? options.territory : territoryOverride;
-		const territory = configuredTerritory ?? null;
-		const policyHash =
-			configuredTerritory === undefined
-				? locationFreeLookup(manifest, age)
-				: lookupManifest(manifest, territory, age);
+		let territory: string | null = configuredTerritory ?? null;
+		let policyHash: string | null;
+		if (configuredTerritory === undefined) {
+			policyHash = locationFreeLookup(manifest, age);
+			if (policyHash === null && options.geoUrl) {
+				const geoTerritory = await loadGeoTerritory();
+				if (geoTerritory !== undefined) {
+					territory = geoTerritory;
+					policyHash = lookupManifest(manifest, territory, age);
+				}
+			}
+		} else {
+			policyHash = lookupManifest(manifest, territory, age);
+		}
 		if (policyHash === null || !(policyHash in manifest.policies)) {
 			return null;
 		}
@@ -498,7 +623,7 @@ export const createManifestTransport = function createManifestTransport(
 			}
 			return null;
 		}
-		let row = resolveRow(manifest, query);
+		let row = await resolveRow(manifest, query);
 		if (row === null) {
 			return null;
 		}
@@ -514,7 +639,7 @@ export const createManifestTransport = function createManifestTransport(
 			}
 			const prevSet = initialRef.templateSet;
 			const prevLang = resolveWordingLanguage(initialRef, query.lang);
-			cache.delete(base);
+			deleteManifestCache(cache, manifestEndpoint);
 			try {
 				manifest = await manifestFor(true);
 			} catch (manifestError) {
@@ -526,7 +651,7 @@ export const createManifestTransport = function createManifestTransport(
 				}
 				return null;
 			}
-			row = resolveRow(manifest, query);
+			row = await resolveRow(manifest, query);
 			if (row === null) {
 				return null;
 			}
@@ -567,7 +692,8 @@ export const createManifestTransport = function createManifestTransport(
 		},
 		invalidate() {
 			inlineSnapshot = undefined;
-			cache.delete(base);
+			geoTerritoryTask = undefined;
+			deleteManifestCache(cache, manifestEndpoint);
 		},
 		setTerritory(territory: string | null | undefined) {
 			territoryOverride = territory;

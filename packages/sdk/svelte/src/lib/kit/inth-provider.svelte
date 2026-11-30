@@ -72,6 +72,7 @@
 				base.initialPrivacySignals ?? state.initialPrivacySignals,
 			mode: state.mode,
 			projectUrl: base.projectUrl ?? state.projectUrl ?? state.routePrefix,
+			routePrefix: base.routePrefix ?? state.routePrefix,
 		};
 		if (state.overrides || base.overrides) {
 			merged.overrides = { ...state.overrides, ...base.overrides };

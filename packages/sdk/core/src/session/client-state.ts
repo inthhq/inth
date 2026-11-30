@@ -520,6 +520,26 @@ export const resolveManifestTerritory = function resolveManifestTerritory(
 	return region ? `${upper}-${region.toUpperCase()}` : upper;
 };
 
+/**
+ * Request headers carrying an explicit manifest territory (`FR`, `US-CA`) to a
+ * same-origin `/v1/consent/init` route. Returns `undefined` when absent.
+ */
+export const territoryRequestHeaders = function territoryRequestHeaders(
+	territory: string | null | undefined
+): Record<string, string> | undefined {
+	if (!territory) {
+		return undefined;
+	}
+	const dash = territory.indexOf('-');
+	if (dash > 0) {
+		return {
+			'x-inth-country': territory.slice(0, dash),
+			'x-inth-region': territory.slice(dash + 1),
+		};
+	}
+	return { 'x-inth-country': territory };
+};
+
 /** Remove trailing slashes from a URL string. */
 export const trimTrailingSlash = (url: string): string =>
 	url.replace(/\/+$/u, '');

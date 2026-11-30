@@ -284,13 +284,15 @@ export interface FirstPaintRequest extends FirstPaintInput {
 	/**
 	 * Manifest mode: read the visitor's row from the contract-2 manifest
 	 * table (impl/sdk.md §3.10) before relaying `/init`. `territory` is the
-	 * CDN's place; without it the table answers only when every territory
-	 * gets the same row. `snapshot` supplies a build-time manifest so the
-	 * server does not fetch `/v1/consent/manifest`.
+	 * CDN's place, or `null` when the server request carried no geo headers
+	 * (resolving the `*fallback` row); omitting it (`undefined`) answers only
+	 * when every territory gets the same row. `snapshot` supplies a build-time
+	 * manifest so the server does not fetch `/v1/consent/manifest`.
 	 */
 	readonly manifest?: {
+		readonly manifestUrl?: string;
 		readonly snapshot?: unknown;
-		readonly territory?: string;
+		readonly territory?: string | null;
 	};
 }
 

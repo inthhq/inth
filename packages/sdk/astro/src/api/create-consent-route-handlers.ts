@@ -266,13 +266,10 @@ export const createConsentRouteHandlers = function createConsentRouteHandlers(
 
 	const seedManifestCache = (backend: string): Map<string, V3Manifest> => {
 		const manifestCache = new Map<string, V3Manifest>();
-		if (manifestMode?.snapshot) {
-			manifestCache.set(backend, manifestMode.snapshot);
-		} else {
-			const cached = routeManifestCache.get(`${backend}${V3_ROUTES.manifest}`);
-			if (cached) {
-				manifestCache.set(backend, cached.manifest);
-			}
+		const key = `${backend}${V3_ROUTES.manifest}`;
+		const cached = routeManifestCache.get(key);
+		if (cached) {
+			manifestCache.set(key, cached.manifest);
 		}
 		return manifestCache;
 	};
@@ -299,11 +296,10 @@ export const createConsentRouteHandlers = function createConsentRouteHandlers(
 			cache: seedManifestCache(backend),
 			fetch: fetchImpl as unknown as FetchLike,
 			headers: manifestMode?.headers,
+			snapshot: manifestMode?.snapshot,
+			territory: territory ?? null,
 			wordingCache: routeWordingCache,
 		};
-		if (territory !== undefined) {
-			transportOptions.territory = territory;
-		}
 		const transport = createManifestTransport(transportOptions);
 		const output = await transport.init(buildInitQuery(url, inputs.language));
 		return Response.json(output, {

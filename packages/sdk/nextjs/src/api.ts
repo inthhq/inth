@@ -1,9 +1,15 @@
 import {
+	cachedServerManifestAge,
 	consentTerritoryFromRequest,
 	createConsentRouteHandler,
 	createConsentRouteMethodHandlers,
 	createPoliciesConsentRoute,
 	isV3Manifest,
+	manifestCacheKey,
+	readCachedServerManifestEntry,
+	resolveRequestProjectUrl,
+	TEST_CONTEXT_HEADER,
+	trimPathSlashes,
 } from '@inth/sdk/server';
 import type {
 	ConsentProxyOptions,
@@ -185,6 +191,30 @@ const readCatchAllPath = async function readCatchAllPath(
 	return undefined;
 };
 
+const hasCredentialedProxy = (
+	proxy: boolean | ConsentProxyOptions | undefined
+): boolean =>
+	typeof proxy === 'object' &&
+	proxy !== null &&
+	((proxy.cookieNames?.length ?? 0) > 0 ||
+		(proxy.forwardHeaders?.length ?? 0) > 0);
+
+const isManifestRoutePath = function isManifestRoutePath(
+	request: Request,
+	path: string | undefined
+): boolean {
+	if (path !== undefined) {
+		const trimmed = trimPathSlashes(path);
+		return trimmed === 'v1/consent/manifest' || trimmed === 'manifest';
+	}
+	const pathname = trimPathSlashes(new URL(request.url).pathname);
+	return (
+		pathname === 'manifest' ||
+		pathname.endsWith('/manifest') ||
+		pathname.endsWith('/v1/consent/manifest')
+	);
+};
+
 /**
  * Build the handlers for one catch-all consent route,
  * `app/api/inth/[...inth]/route.ts`. `GET` serves `/v1/consent/manifest` and
@@ -214,9 +244,14 @@ export const createConsentRoute = function createConsentRoute<
 >(options: Options = {} as Options): NextConsentRouteHandlersFor<Options> {
 	const handle = createHandler(options);
 	const waitUntil = options.onBackgroundRevalidate;
-	// Init is answered by the route every framework shares, in the schema-3
-	// shape. The manifest and every forwarded path stay with `handle`.
-	const policies = createPoliciesConsentRoute({ paths: ['init'] });
+	const credentialedProxy = hasCredentialedProxy(options.proxy);
+	// Init (and wording without proxy) are answered by the shared policies
+	// route using the same schema-3 server cache that `firstPaintForRequest`
+	// populates. Forwarded proxy paths stay with `handle`.
+	const policies = createPoliciesConsentRoute({
+		paths: options.proxy ? ['init'] : ['init', 'wording'],
+		sharedCache: !credentialedProxy,
+	});
 	// Read on the first request, as `handle` reads it: `inth.config.ts` is
 	// complete once every module has loaded.
 	let source: ReturnType<typeof resolveConsentSource>['server']['route'];
@@ -226,15 +261,45 @@ export const createConsentRoute = function createConsentRoute<
 			const path = await readCatchAllPath(context);
 			if (route === undefined) {
 				source ??= resolveConsentSource(options).server.route;
-				const init = await policies.serve(request, path, {
+				if (
+					(request.method === 'GET' || request.method === 'HEAD') &&
+					options.manifestRevalidateSeconds !== false &&
+					!credentialedProxy &&
+					!request.headers.get(TEST_CONTEXT_HEADER) &&
+					!request.headers.get('if-none-match') &&
+					!source.manifestUrl &&
+					!source.manifest &&
+					source.projectUrl &&
+					isManifestRoutePath(request, path) &&
+					new URL(request.url).search === ''
+				) {
+					const backend = resolveRequestProjectUrl(source.projectUrl, {
+						headers: request.headers,
+						requestUrl: request.url,
+						trustForwardedHeaders: options.trustForwardedHeaders,
+					});
+					const cached = backend
+						? readCachedServerManifestEntry(manifestCacheKey(backend))
+						: undefined;
+					if (cached !== undefined) {
+						return Response.json(cached.manifest, {
+							headers: {
+								age: String(cachedServerManifestAge(cached.meta)),
+								'cache-control':
+									cached.meta?.cacheControl ?? 'public, max-age=60',
+							},
+						});
+					}
+				}
+				const answer = await policies.serve(request, path, {
 					fetch: options.fetch,
 					manifestUrl: source.manifestUrl,
 					projectUrl: source.projectUrl,
 					snapshot: isV3Manifest(source.manifest) ? source.manifest : undefined,
 					territory: consentTerritoryFromRequest(request.headers),
 				});
-				if (init) {
-					return init;
+				if (answer) {
+					return answer;
 				}
 			}
 			return handle(request, { path, route, waitUntil });

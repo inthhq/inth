@@ -74,6 +74,7 @@ const useRootOptions = function useRootOptions({
 	const mode: InthProviderMode | undefined =
 		options?.mode ?? resolvedState?.mode;
 	const projectUrl = resolvedState?.projectUrl ?? generatedProjectUrl;
+	const routePrefix = resolvedState?.routePrefix;
 	const mergedOverrides =
 		resolvedState?.initialOverrides || options?.overrides
 			? { ...resolvedState?.initialOverrides, ...options?.overrides }
@@ -101,6 +102,7 @@ const useRootOptions = function useRootOptions({
 						? { ...resolved?.initialOverrides, ...options?.overrides }
 						: undefined,
 				projectUrl: resolved?.projectUrl ?? generatedProjectUrl,
+				routePrefix: resolved?.routePrefix,
 			}),
 			{
 				onIdentityTokenExpired: options?.onIdentityTokenExpired,
@@ -157,6 +159,7 @@ const useRootOptions = function useRootOptions({
 		overrides: mergedOverrides,
 		persistence,
 		projectUrl,
+		routePrefix,
 		scriptLoader,
 		scripts,
 		user: options?.user ?? resolvedState?.initialUser,

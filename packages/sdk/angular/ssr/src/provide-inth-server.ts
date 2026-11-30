@@ -313,16 +313,14 @@ const buildManifestServerTransport = (
 		request?.headers.get('x-vercel-ip-country-region');
 	const territory =
 		mode.territory === undefined
-			? (territoryOf(country, region) ?? undefined)
+			? territoryOf(country, region)
 			: mode.territory;
 	const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 		backendURL: target.backendURL,
 		fetch: (mode.fetch as FetchLike | undefined) ?? target.fetch,
 		headers: { ...mode.headers, ...headers },
+		territory,
 	};
-	if (territory !== undefined) {
-		manifestOptions.territory = territory;
-	}
 	return createManifestTransport(manifestOptions);
 };
 

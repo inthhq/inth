@@ -55,6 +55,7 @@ import type {
 import { markResponsePrivate } from '../libs/identity-headers.model';
 import { inthProtocolHeaders } from '../libs/inth-protocol-headers';
 import {
+	createManifestFetchUrl,
 	getManifestAge,
 	MANIFEST_PASSTHROUGH_HEADERS,
 	ManifestUnavailableError,
@@ -67,6 +68,7 @@ import type {
 } from '../libs/manifest-cache-runtime';
 import { fetchCachedManifest } from '../libs/manifest-cache-runtime.api';
 import { warnManifestFallback } from '../libs/warn-manifest-fallback';
+import { TEST_CONTEXT_HEADER } from '../session/transport';
 import {
 	fetchCachedAdTechProviders,
 	loadManifestAdTechProviders,
@@ -81,6 +83,7 @@ import {
 	getResolverInputsFromHeaders,
 	resolveManifestInit,
 } from '../transports/manifest-cache';
+import { readApiError } from '../transports/v1/inth-api-error';
 import { V1_ROUTES } from '../transports/v1/v1-routes';
 import { reportV1ConsentSession } from '../transports/v1/v1-session-report.api';
 import {
@@ -792,6 +795,46 @@ export const createConsentRouteHandler = function createConsentRouteHandler(
 	): Promise<Response> {
 		// A browser that sends no level runs level 1.
 		const level = readManifestLevelParam(url) ?? 1;
+		const testContext = request.headers.get(TEST_CONTEXT_HEADER);
+		if (testContext && (options.manifestUrl || options.projectUrl)) {
+			const source = resolveManifestSource(request, context, level);
+			const credentials = manifestCredentials(request, source.url);
+			const fetchUrl = createManifestFetchUrl({
+				query: readLanguageQuery(url),
+				sourceUrl: source.url,
+			});
+			const fetchImpl = source.fetch ?? configuredFetch();
+			const upstreamHeaders: Record<string, string> = {
+				accept: 'application/json',
+				...credentials,
+				[TEST_CONTEXT_HEADER]: testContext,
+			};
+			const response = await fetchImpl(fetchUrl, {
+				cache: 'no-store',
+				headers: upstreamHeaders,
+				method: 'GET',
+				redirect: credentials ? 'error' : undefined,
+			});
+			if (!response.ok) {
+				throw await readApiError(
+					'inth manifest cache: backend /v1/consent/manifest',
+					response
+				);
+			}
+			const manifest = manifestForLevel(
+				(await response.json()) as ConsentManifest,
+				level
+			);
+			const headers = new Headers({ 'content-type': 'application/json' });
+			for (const name of MANIFEST_PASSTHROUGH_HEADERS) {
+				const value = response.headers.get(name);
+				if (value) {
+					headers.set(name, value);
+				}
+			}
+			markResponsePrivate(headers);
+			return new Response(JSON.stringify(manifest), { headers });
+		}
 		if (options.manifest) {
 			return Response.json(manifestForLevel(options.manifest, level));
 		}

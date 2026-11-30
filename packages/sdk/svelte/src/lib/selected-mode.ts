@@ -17,14 +17,14 @@
 import type { KernelOverrides } from '@inth/sdk/engine';
 import { projectUrl as builtProjectUrl } from '@inth/sdk/generated';
 import type { RuntimeContract } from '@inth/sdk/runtime';
-import type { V3Manifest } from '@inth/sdk/schema/v3';
 import {
 	assertRemovedOptionsAbsent as assertRemovedOptionsAbsentCore,
 	createManifestTransport,
+	createV2Transport,
 	isRuntimeContract,
 	policyPacks,
 	resolveManifestTerritory,
-	trimTrailingSlash,
+	territoryRequestHeaders,
 } from '@inth/sdk/session';
 import type { FetchLike, PolicyPacksOptions } from '@inth/sdk/session';
 
@@ -54,6 +54,7 @@ export interface ResolveSessionModeInput {
 	overrides?: KernelOverrides;
 	pkg?: string;
 	projectUrl?: string;
+	routePrefix?: string;
 }
 
 /** Resolved contract and projectUrl for `createSessionRuntimeWith`. @internal */
@@ -65,36 +66,83 @@ export interface ResolvedSessionMode {
 const buildManifestContract = function buildManifestContract(
 	manifestMode: SvelteManifestMode,
 	projectUrl: string | undefined,
+	routePrefix: string | undefined,
+	overrides: KernelOverrides | undefined,
 	onIdentityTokenExpired: PolicyPacksOptions['onIdentityTokenExpired'],
 	pkg: string
 ): RuntimeContract {
-	if (!projectUrl) {
+	const backendURL = projectUrl ?? routePrefix;
+	if (!backendURL) {
 		throw new Error(
 			`${pkg}: \`projectUrl\` is required for manifest() mode. Set \`projectUrl\` on <InthProvider> or configure VITE_INTH_PROJECT_URL.`
 		);
 	}
-	const territory = resolveManifestTerritory(manifestMode);
-	const cache = new Map<string, V3Manifest>();
-	if (manifestMode.snapshot && manifestMode.source !== 'runtime') {
-		cache.set(trimTrailingSlash(projectUrl), manifestMode.snapshot);
-	}
-	const transportOptions: Parameters<typeof createManifestTransport>[0] = {
-		backendURL: projectUrl,
-		cache,
-		fetch: manifestMode.fetch as FetchLike | undefined,
-		headers: manifestMode.headers,
-	};
-	if (territory !== undefined) {
-		transportOptions.territory = territory;
-	}
-	const sessionOptions: PolicyPacksOptions = {
-		transport: createManifestTransport(transportOptions),
-	};
+	const isBrowserResolve =
+		'resolve' in manifestMode &&
+		(manifestMode as { resolve?: string }).resolve === 'browser';
+	const modeTerritory = resolveManifestTerritory(manifestMode);
+	const effectiveTerritory = resolveManifestTerritory(manifestMode, overrides);
+	const transport =
+		routePrefix && !isBrowserResolve && effectiveTerritory !== null
+			? createV2Transport({
+					backendURL,
+					fetch: manifestMode.fetch as FetchLike | undefined,
+					headers: manifestMode.headers,
+					initBaseURL: routePrefix,
+					initHeaders: territoryRequestHeaders(effectiveTerritory),
+				})
+			: (() => {
+					const transportOptions: Parameters<
+						typeof createManifestTransport
+					>[0] = {
+						backendURL,
+						fetch: manifestMode.fetch as FetchLike | undefined,
+						headers: manifestMode.headers,
+					};
+					if (manifestMode.snapshot && manifestMode.source !== 'runtime') {
+						transportOptions.snapshot = manifestMode.snapshot;
+					}
+					if (routePrefix !== undefined) {
+						transportOptions.manifestBaseURL = routePrefix;
+					}
+					if (modeTerritory !== undefined) {
+						transportOptions.territory = modeTerritory;
+					}
+					return createManifestTransport(transportOptions);
+				})();
+	const sessionOptions: PolicyPacksOptions = { transport };
 	if (onIdentityTokenExpired) {
 		sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
 	}
 	return policyPacks(sessionOptions);
 };
+
+const buildRoutePrefixContract = (
+	projectUrl: string | undefined,
+	routePrefix: string,
+	overrides: KernelOverrides | undefined,
+	onIdentityTokenExpired: PolicyPacksOptions['onIdentityTokenExpired']
+): RuntimeContract => {
+	const transport = createV2Transport({
+		backendURL: projectUrl ?? routePrefix,
+		initBaseURL: routePrefix,
+		initHeaders: territoryRequestHeaders(
+			resolveManifestTerritory({}, overrides)
+		),
+	});
+	const sessionOptions: PolicyPacksOptions = { transport };
+	if (onIdentityTokenExpired) {
+		sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
+	}
+	return policyPacks(sessionOptions);
+};
+
+const modeProjectUrlOf = (
+	mode: SvelteConsentMode | undefined
+): string | undefined =>
+	mode && typeof mode === 'object' && 'projectUrl' in mode
+		? (mode as { projectUrl?: string }).projectUrl
+		: undefined;
 
 /**
  * Resolves the policies session `RuntimeContract` and `projectUrl` from
@@ -108,12 +156,10 @@ export const resolveSessionMode = function resolveSessionMode(
 	const pkg = options.pkg ?? '@inth/svelte';
 	assertRemovedOptionsAbsent(options as Record<string, unknown>, pkg);
 
-	const { contract, mode, onIdentityTokenExpired } = options;
-	const modeProjectUrl =
-		mode && typeof mode === 'object' && 'projectUrl' in mode
-			? (mode as { projectUrl?: string }).projectUrl
-			: undefined;
-	const projectUrl = options.projectUrl ?? modeProjectUrl ?? builtProjectUrl;
+	const { contract, mode, onIdentityTokenExpired, overrides, routePrefix } =
+		options;
+	const projectUrl =
+		options.projectUrl ?? modeProjectUrlOf(mode) ?? builtProjectUrl;
 
 	if (contract !== undefined) {
 		if (isRuntimeContract(contract)) {
@@ -137,8 +183,22 @@ export const resolveSessionMode = function resolveSessionMode(
 			contract: buildManifestContract(
 				mode as SvelteManifestMode,
 				projectUrl,
+				routePrefix,
+				overrides,
 				onIdentityTokenExpired,
 				pkg
+			),
+			projectUrl,
+		};
+	}
+
+	if (mode === undefined && routePrefix) {
+		return {
+			contract: buildRoutePrefixContract(
+				projectUrl,
+				routePrefix,
+				overrides,
+				onIdentityTokenExpired
 			),
 			projectUrl,
 		};

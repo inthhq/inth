@@ -25,7 +25,6 @@ import {
 	firstPaintPayload,
 	resolveFirstPaint,
 	TEST_CONTEXT_HEADER,
-	trimTrailingSlash,
 } from '@inth/sdk/session';
 import type { FetchLike, V2Transport, VerifiedState } from '@inth/sdk/session';
 import { territoryOf } from '@inth/sdk/testing';
@@ -260,22 +259,17 @@ const buildServerTransport = function buildServerTransport(input: {
 			: (manifestMode.snapshot ??
 				locals?.snapshot ??
 				(isV3Manifest(builtSnapshot) ? builtSnapshot : undefined));
-	const cache = testContext
-		? new Map<string, V3Manifest>()
-		: serverManifestCache;
-	if (snapshot) {
-		cache.set(trimTrailingSlash(resolvedBackendUrl), snapshot);
-	}
 	const territory =
 		manifestMode.territory === undefined
 			? territoryOf(inputs.country, inputs.region)
 			: manifestMode.territory;
 	return createManifestTransport({
 		backendURL: resolvedBackendUrl,
-		cache,
+		cache: testContext ? undefined : serverManifestCache,
 		fetch: relayFetch,
 		headers: upstreamHeaders,
 		now: () => now,
+		snapshot: testContext ? undefined : snapshot,
 		territory,
 		testContext,
 		wordingCache: testContext ? undefined : serverWordingCache,
