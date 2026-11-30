@@ -163,8 +163,12 @@ object InthAndroid {
 		logger: (KernelError) -> Unit,
 	): ConsentCore {
 		val appContext = context.applicationContext
-		val store = InthStores.create(appContext)
 		val executor = worker
+		alreadyInstalled(config)?.let { existing ->
+			registerObservers(appContext, executor, observeForeground, observeReachability)
+			return existing
+		}
+		val store = InthStores.create(appContext)
 		val core = Inth.bootstrap(
 			config = config,
 			store = store,
@@ -187,8 +191,12 @@ object InthAndroid {
 		logger: (KernelError) -> Unit,
 	): ConsentCore {
 		val appContext = context.applicationContext
-		val store = InthStores.create(appContext)
 		val executor = worker
+		alreadyInstalled(config)?.let { existing ->
+			registerObservers(appContext, executor, observeForeground, observeReachability)
+			return existing
+		}
+		val store = InthStores.create(appContext)
 		@Suppress("DEPRECATION")
 		val core = Inth.bootstrap(
 			config = config,
@@ -202,26 +210,48 @@ object InthAndroid {
 		return core
 	}
 
+	/**
+	 * The core already installed, if any. A second install keeps it, so no second store is
+	 * opened over the same files, and says so when its configuration would have differed.
+	 */
+	private fun alreadyInstalled(config: NativeConfig): ConsentCore? {
+		val existing = Inth.current ?: return null
+		if (existing.config.backendUrl != config.backendUrl || existing.config.iab != config.iab ||
+			existing.config.consentCategories != config.consentCategories || existing.config.gpp != config.gpp
+		) {
+			Log.w(TAG, "Inth is already installed; this install's configuration is ignored. Call Inth.uninstall() first to change it.")
+		}
+		return existing
+	}
+
 	private fun registerObservers(
 		appContext: Context,
 		executor: TaskExecutor,
 		observeForeground: Boolean,
 		observeReachability: Boolean,
 	) {
-		if (observeForeground && foregroundObserver == null) {
-			onMainThread {
+		if (observeForeground) {
+			registerOnce({ foregroundObserver != null }, ::onMainThread) {
 				val observer = InthForegroundObserver(executor)
 				foregroundObserver = observer
 				androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(observer)
 			}
 		}
-		if (observeReachability && reachability == null) {
-			onMainThread {
-				if (reachability == null) {
-					reachability = InthReachability.register(appContext) { onNetworkGained(executor) }
-				}
+		if (observeReachability) {
+			registerOnce({ reachability != null }, ::onMainThread) {
+				reachability = InthReachability.register(appContext) { onNetworkGained(executor) }
 			}
 		}
+	}
+
+	/**
+	 * Run [register] on the main thread unless something is registered by then. The check is
+	 * made again where it runs: two installs off the main thread can both pass the first one
+	 * before either posted block runs.
+	 */
+	internal fun registerOnce(isRegistered: () -> Boolean, onMain: (() -> Unit) -> Unit, register: () -> Unit) {
+		if (isRegistered()) return
+		onMain { if (!isRegistered()) register() }
 	}
 
 	internal fun awaitWorkerIdle() {
