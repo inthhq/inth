@@ -616,8 +616,20 @@ export const createInitLifecycle = function createInitLifecycle({
 		return getSnapshot();
 	};
 
+	/**
+	 * Replays the save outbox. A replay that cannot read the outbox store
+	 * leaves the saves queued; the next init or `online` event tries again.
+	 */
+	const replayOutbox = async function replayOutbox(): Promise<void> {
+		try {
+			await outbox.replay();
+		} catch {
+			// Queued saves stay queued for the next replay.
+		}
+	};
+
 	const onOnline = function onOnline(): void {
-		void outbox.replay();
+		void replayOutbox();
 		// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
 		retry.send({ type: 'due', visible: isDocumentVisible() });
 	};
@@ -671,9 +683,10 @@ export const createInitLifecycle = function createInitLifecycle({
 
 	const replaySaves = function replaySaves(): void {
 		if (!retriesOff()) {
-			void outbox.replay();
+			void replayOutbox();
 		}
 	};
+
 	const complete = function complete(result: InitResult): InitResult {
 		emit({ result, type: 'command:init:completed' });
 		return result;
