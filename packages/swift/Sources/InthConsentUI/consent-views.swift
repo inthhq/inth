@@ -214,13 +214,26 @@ private struct PresentationSession: Identifiable { let id: UUID }
 fileprivate final class FailureFocus: ObservableObject {
     @Published private(set) var request = 0
     private(set) var handled = 0
-    func post(fallback: String) {
+    /// The fallback announcement waiting for a row to answer. Cancelled when the screen closes, so
+    /// a failure is never announced over whatever the app shows next.
+    private var fallback: DispatchWorkItem?
+    func post(fallback text: String) {
         request += 1
         let number = request
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+        fallback?.cancel()
+        let item = DispatchWorkItem { [weak self] in
             guard let self, self.handled < number else { return }
-            UIAccessibility.post(notification: .announcement, argument: fallback)
+            self.fallback = nil
+            UIAccessibility.post(notification: .announcement, argument: text)
         }
+        fallback = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: item)
+    }
+    /// Drop the waiting fallback: the screen it was for is gone.
+    func cancel() {
+        fallback?.cancel()
+        fallback = nil
+        handled = request
     }
     /// The row takes the newest request if it has not been taken; true when it should focus.
     func claim() -> Bool {
@@ -240,19 +253,47 @@ extension EnvironmentValues {
 /// The first layer and anything it opens takes the whole screen: it is a gate, and a sheet that
 /// cannot be swiped away promises a dismissal it does not offer. Standing preferences opened
 /// later are a sheet, because then the app behind them is the user's and they can leave.
+/// Which session each presentation modifier last put on screen, so its dismissal names it.
+private final class PresentedCovers {
+    var ids: [ConsentPresentationStyle: UUID] = [:]
+}
+
 private struct ConsentPresentationModifier: ViewModifier {
     @ObservedObject var presenter: ConsentPresenter
     let privacyPolicyURL: URL
     let theme: ConsentTheme
     let onNoticeFrameChange: ((CGRect) -> Void)?
     @State private var failureFocus = FailureFocus()
+    @State private var presented = PresentedCovers()
 
-    private func session(fullScreen: Bool) -> Binding<PresentationSession?> {
+    /// The open session in `style`, while nothing else of ours is still on screen or leaving:
+    /// UIKit drops a presentation that starts while another is being dismissed.
+    private func session(_ style: ConsentPresentationStyle) -> Binding<PresentationSession?> {
         let current = presenter.presentationID
-        let style = presenter.presentationStyle
+        let shown = current.flatMap { id in
+            presenter.presentationStyle == style && presenter.mayPresent(id, style: style) ? PresentationSession(id: id) : nil
+        }
         return Binding(
-            get: { current.flatMap { style == (fullScreen ? .fullScreen : .sheet) ? PresentationSession(id: $0) : nil } },
+            get: { shown },
             set: { next in if next == nil, presenter.presentationID == current { presenter.requestClose() } })
+    }
+
+    /// Tell the presenter a presentation is starting, so one that never appears is noticed. Only
+    /// while the app is active: an inactive app presents nothing yet.
+    private func requestCover() {
+        guard UIApplication.shared.applicationState == .active, let id = presenter.presentationID,
+              let style = presenter.presentationStyle else { return }
+        presenter.coverRequested(id, style: style)
+    }
+
+    private func appeared(_ id: UUID, _ style: ConsentPresentationStyle) {
+        presented.ids[style] = id
+        presenter.coverAppeared(id, style: style)
+    }
+
+    private func dismissed(_ style: ConsentPresentationStyle) {
+        guard let id = presented.ids.removeValue(forKey: style) else { return }
+        presenter.coverDismissed(id, style: style)
     }
 
     func body(content: Content) -> some View {
@@ -264,28 +305,41 @@ private struct ConsentPresentationModifier: ViewModifier {
                         .environment(\.consentTheme, theme).environment(\.failureFocus, failureFocus).environment(\.iabCopy, presenter.iabCopy).environment(\.consentCopy, presenter.copy)
                 }
             }
-            .fullScreenCover(item: session(fullScreen: true), onDismiss: { presenter.coverDismissed() }) { session in
+            .fullScreenCover(item: session(.fullScreen), onDismiss: { dismissed(.fullScreen) }) { session in
                 ConsentScreen(presenter: presenter, privacyPolicyURL: privacyPolicyURL).id(session.id)
-                    .onAppear { presenter.coverAppeared() }
+                    .onAppear { appeared(session.id, .fullScreen) }
                     .environment(\.consentTheme, theme).environment(\.failureFocus, failureFocus).environment(\.iabCopy, presenter.iabCopy).environment(\.consentCopy, presenter.copy)
                     // The page draws its own canvas; a sheet or prompt leaves the app visible behind it.
                     .presentationBackground(.clear)
             }
-            .sheet(item: session(fullScreen: false), onDismiss: { presenter.coverDismissed() }) { session in
+            .sheet(item: session(.sheet), onDismiss: { dismissed(.sheet) }) { session in
                 ConsentScreen(presenter: presenter, privacyPolicyURL: privacyPolicyURL).id(session.id)
-                    .onAppear { presenter.coverAppeared() }
+                    .onAppear { appeared(session.id, .sheet) }
                     .environment(\.consentTheme, theme).environment(\.failureFocus, failureFocus).environment(\.iabCopy, presenter.iabCopy).environment(\.consentCopy, presenter.copy)
                     .presentationDetents([.large]).presentationDragIndicator(.hidden)
             }
             .onAppear {
-                presenter.onAnnouncement = { [failureFocus] text in
+                // Weak: the presenter keeps this closure, and must not keep itself.
+                presenter.onAnnouncement = { [weak target = presenter, failureFocus] text in
                     // A refused commit shows its message in the failure row. VoiceOver is moved onto that
                     // row instead of hearing a detached announcement: the message is spoken once, from the
                     // element, with Try again the next flick to the right. Successes close the screen and
                     // the stale draft shows a callout, so those keep the announcement.
-                    if presenter.errorCode != nil, !presenter.stale { failureFocus.post(fallback: text) }
+                    if let target, target.errorCode != nil, !target.stale { failureFocus.post(fallback: text) }
                     else { UIAccessibility.post(notification: .announcement, argument: text) }
                 }
+                requestCover()
+            }
+            .onChange(of: presenter.presentationID) { id in
+                // A failure belongs to the screen it was on.
+                if id == nil { failureFocus.cancel() }
+                requestCover()
+            }
+            .onChange(of: presenter.presentationStyle) { _ in requestCover() }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in requestCover() }
+            .onDisappear {
+                failureFocus.cancel()
+                presenter.coverHostGone()
             }
     }
 }
