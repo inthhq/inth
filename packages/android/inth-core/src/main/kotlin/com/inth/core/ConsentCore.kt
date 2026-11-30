@@ -552,18 +552,31 @@ class ConsentCore private constructor(
 	fun markDelivered(target: String) = session.markDelivered(target)
 
 	/** Update the visitor's age input and re-fetch `/v1/consent/init`. */
-	fun setAge(age: AgeInput) = session.setAge(age)
+	fun setAge(age: AgeInput) {
+		if (disposed) return
+		// The session re-fetches /init, which blocks: never on the caller's thread.
+		effectiveExecutor.execute {
+			if (disposed) return@execute
+			session.setAge(age)
+			if (!disposed) publishProjectedSnapshot()
+		}
+	}
 
 	/** Update the visitor's preferred language tag and re-fetch `/v1/consent/init`. */
 	fun setLanguage(tag: String?) {
 		if (disposed) return
-		locked {
+		val epoch = locked {
 			overrides = overrides.copy(language = tag)
-			// A language queued by setOverrides before this call is older: it must not land after.
+			publishProjectedSnapshotLocked()
+			// A language queued before this one is older: it must not land after.
 			languageEpoch.incrementAndGet()
 		}
-		session.setLanguage(tag)
-		publishProjectedSnapshot()
+		// The session re-fetches /init, which blocks: never on the caller's thread.
+		effectiveExecutor.execute {
+			if (disposed || languageEpoch.get() != epoch) return@execute
+			session.setLanguage(tag)
+			if (!disposed) publishProjectedSnapshot()
+		}
 	}
 
 	// -----------------------------------------------------------------------
@@ -789,7 +802,9 @@ class ConsentCore private constructor(
 	/** Dismiss or acknowledge the current first-layer notice. Returns `true` when accepted. */
 	fun dismissNotice(): Boolean {
 		if (disposed) return false
-		locked {
+		// The session may send inline: it is called with the core's lock free, so readers
+		// never wait on a request.
+		run {
 			val env = session.envelope ?: return false
 			val hasAck = env.controls.any { it is Control.Acknowledge }
 			val res = if (hasAck) {
@@ -797,22 +812,22 @@ class ConsentCore private constructor(
 			} else {
 				session.dismiss("close", DismissOptions(source = ActSource.BANNER))
 			}
-			publishProjectedSnapshotLocked()
+			publishProjectedSnapshot()
 			return res.ok
 		}
 	}
 
-	/** Exercise the policy's opt-out right(s) via `/v1/consent/commands`. */
+	/** Exercise the policy's opt-out right(s) via `/v1/consent/commands`, with the core's lock free. */
 	fun optOut(): OptOutResult =
-		locked {
+		run {
 			if (disposed) {
-				return@locked OptOutResult(ok = false, revision = snapshotRef.get().revision, reason = OptOutRefusalReason.NOT_AVAILABLE,
+				return@run OptOutResult(ok = false, revision = snapshotRef.get().revision, reason = OptOutRefusalReason.NOT_AVAILABLE,
 					error = KernelError("disposed", "This core was disposed"))
 			}
 			val env = session.envelope
 			val rightLinks = env?.controls?.filterIsInstance<Control.RightLink>().orEmpty()
 			if (env == null || rightLinks.isEmpty()) {
-				return@locked OptOutResult(
+				return@run OptOutResult(
 					ok = false,
 					revision = snapshotRef.get().revision,
 					reason = OptOutRefusalReason.NOT_AVAILABLE,
@@ -823,7 +838,7 @@ class ConsentCore private constructor(
 				link.rights.filter { it !in link.exercised }.map { link to it }
 			}
 			if (unexercised.isEmpty() && already != null) {
-				return@locked OptOutResult(
+				return@run OptOutResult(
 					ok = true,
 					revision = snapshotRef.get().revision,
 					optOut = already,
@@ -834,7 +849,7 @@ class ConsentCore private constructor(
 				val res = session.press(link.id, PressOptions(source = ActSource.WIDGET, right = rightId))
 				if (res !is PressResult.Ok) {
 					val err = KernelError((res as PressResult.Failed).reason.wire, "Opt-out refused: ${res.reason.wire}")
-					return@locked OptOutResult(
+					return@run OptOutResult(
 						ok = false,
 						revision = snapshotRef.get().revision,
 						reason = OptOutRefusalReason.NOT_AVAILABLE,
@@ -842,7 +857,7 @@ class ConsentCore private constructor(
 					)
 				}
 			}
-			val next = publishProjectedSnapshotLocked()
+			val next = publishProjectedSnapshot()
 			OptOutResult(
 				ok = true,
 				revision = next.revision,
@@ -853,14 +868,14 @@ class ConsentCore private constructor(
 
 	/** Lift exercised opt-out right(s) (completing step 1 + step 2 when `twoStepLift` is true). */
 	fun optIn(): OptInResult =
-		locked {
+		run {
 			if (disposed) {
-				return@locked OptInResult(ok = false, revision = snapshotRef.get().revision, reason = OptInRefusalReason.STORAGE_FAILED,
+				return@run OptInResult(ok = false, revision = snapshotRef.get().revision, reason = OptInRefusalReason.STORAGE_FAILED,
 					error = KernelError("disposed", "This core was disposed"))
 			}
 			val state = optOutState()
 			if (state.lock == OptOutLock.GPC_ACTIVE) {
-				return@locked OptInResult(
+				return@run OptInResult(
 					ok = false,
 					revision = snapshotRef.get().revision,
 					reason = OptInRefusalReason.GPC_ACTIVE,
@@ -870,7 +885,7 @@ class ConsentCore private constructor(
 			val exercised = env?.controls?.filterIsInstance<Control.RightLink>().orEmpty()
 				.flatMap { link -> link.exercised.map { link to it } }
 			if (exercised.isEmpty()) {
-				return@locked OptInResult(
+				return@run OptInResult(
 					ok = false,
 					revision = snapshotRef.get().revision,
 					reason = OptInRefusalReason.NOT_OPTED_OUT,
@@ -879,7 +894,7 @@ class ConsentCore private constructor(
 			for ((link, rightId) in exercised) {
 				val step1 = session.press(link.id, PressOptions(source = ActSource.DIALOG, right = rightId, lift = true))
 				if (step1 !is PressResult.Ok) {
-					return@locked OptInResult(
+					return@run OptInResult(
 						ok = false,
 						revision = snapshotRef.get().revision,
 						reason = OptInRefusalReason.STORAGE_FAILED,
@@ -889,7 +904,7 @@ class ConsentCore private constructor(
 				if (conf != null) {
 					val step2 = session.confirm(conf.requestId, ConfirmOptions(source = ActSource.DIALOG))
 					if (step2 !is PressResult.Ok) {
-						return@locked OptInResult(
+						return@run OptInResult(
 							ok = false,
 							revision = snapshotRef.get().revision,
 							reason = OptInRefusalReason.STORAGE_FAILED,
@@ -897,7 +912,7 @@ class ConsentCore private constructor(
 					}
 				}
 			}
-			val next = publishProjectedSnapshotLocked()
+			val next = publishProjectedSnapshot()
 			OptInResult(ok = true, revision = next.revision)
 		}
 
@@ -949,9 +964,9 @@ class ConsentCore private constructor(
 		locked {
 			identityEpoch.incrementAndGet()
 			externalId = null
-			session.signOut()
-			publishProjectedSnapshotLocked()
 		}
+		session.signOut()
+		publishProjectedSnapshot()
 	}
 
 	/**
@@ -1026,9 +1041,9 @@ class ConsentCore private constructor(
 			compatAdditionalConsentList = null
 			compatCustomVendors = emptyList()
 			promptOwedSince = null
-			session.clear()
-			store.publishTcStorageBus(null)
 		}
+		session.clear()
+		locked { store.publishTcStorageBus(null) }
 		publishProjectedSnapshot()
 		if (legacyTransport == null) {
 			effectiveExecutor.execute {
@@ -1580,6 +1595,10 @@ class ConsentCore private constructor(
 			"identity-token-invalid" -> "identity-token-invalid"
 			"identity-token-refresh-failed" -> "identity-token-refresh-failed"
 			"impression-rejected" -> "impression-rejected"
+			// The session's own failures, reported to the host under the session's names.
+			"state-unconfirmed", "storage-write-failed", "clear-write-failed", "listener-failed",
+			"act-move-refused", "send-wait-timeout", "start-wait-timeout",
+			-> code
 			else -> return
 		}
 		val err = KernelError(errCode, detail?.toString() ?: code)
