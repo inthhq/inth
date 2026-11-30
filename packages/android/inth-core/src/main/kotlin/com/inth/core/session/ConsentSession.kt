@@ -366,6 +366,15 @@ private const val SENDER_WAIT_MS = 15_000L
 /** A send loop's follow-up that stops it. */
 private val STOP: () -> Boolean = { false }
 
+/** Tries of one `/state` read. */
+private const val STATE_ATTEMPTS = 3
+
+/**
+ * Tries of a first `/state` read that failed, each after the outbox's backoff
+ * (1 s doubling: about half a minute in all), before the device's own acts count without it.
+ */
+private const val FIRST_STATE_RETRIES = 5
+
 /** At most this many `/init` rounds chase inputs the site changed while each was in flight. */
 private const val MAX_INIT_ROUNDS = 8
 
@@ -432,6 +441,11 @@ public class ConsentSession(
 	/** Counts down when the running start-up returns; a `start()` meanwhile waits on it. */
 	private var startUpDone: CountDownLatch? = null
 	private var startUpThread: Thread? = null
+
+	/** `/state` reads in flight; a first-read retry waits for none to be. */
+	private var statePending: Int = 0
+	/** The waits between `/state` attempts in progress; [dispose] ends them. */
+	private val pauses: MutableSet<CountDownLatch> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
 	/** Numbers each `/init`: only the latest request's answer is applied. */
 	private var initSeq: Int = 0
@@ -732,6 +746,11 @@ public class ConsentSession(
 			PhaseState.STARTING -> {
 				startScope = scope
 				startUpDone = CountDownLatch(1)
+			}
+			PhaseState.READY -> retryFirstStateLocked(scope, 1)
+			PhaseState.DISPOSED -> {
+				// Wakes the waits between /state attempts: nothing waits for a disposed session.
+				for (latch in pauses) latch.countDown()
 			}
 			else -> Unit
 		}
@@ -2828,6 +2847,66 @@ public class ConsentSession(
 		return true
 	}
 
+	/**
+	 * Owned by `ready`: while the first `/state` read failed (`device` still awaited),
+	 * reads it again on a timer, after the outbox's backoff (1 s doubling: about half a
+	 * minute in all). Grants stay hidden and no signal is recorded until it answers.
+	 * Once every try failed, the device's own acts count without it
+	 * (`state-unconfirmed`). Returns a view to tell listeners, if it changed one.
+	 */
+	private fun retryFirstStateLocked(scope: StateScope, attempt: Int): SessionView? {
+		if (Scope.DEVICE !in awaiting || transport == null || statePending > 0 || !scope.active) return null
+		if (attempt > FIRST_STATE_RETRIES) {
+			awaiting.remove(Scope.DEVICE)
+			diagnostic("state-unconfirmed", null)
+			return recomputeLocked(persist = true)
+		}
+		scope.schedule(backoffMs(attempt)) {
+			val run = { retryFirstState(scope, attempt) }
+			// The scheduler's thread is shared: the request runs on the session's executor when it has one.
+			config.executor?.execute(run) ?: run()
+		}
+		return null
+	}
+
+	private fun retryFirstState(scope: StateScope, attempt: Int) {
+		val (subject, token) = synchronized(stateLock) {
+			if (!scope.active) return
+			subjectIdValue to identityToken
+		}
+		// One attempt per timer: the timers are the backoff.
+		fetchState(if (token == null) Scope.DEVICE else Scope.KNOWN_PERSON, subject, token, attempts = 1)
+		var answered = false
+		val view = synchronized(stateLock) {
+			if (!scope.active) return
+			if (Scope.DEVICE in awaiting) {
+				retryFirstStateLocked(scope, attempt + 1)
+			} else {
+				answered = true
+				queueSignalsLocked()
+				recomputeLocked(persist = true)
+			}
+		}
+		notifyListeners(view)
+		if (answered) autoFlush()
+	}
+
+	/** Blocks for [ms] on the session's scheduler; at once when timers are off, or once disposed. */
+	private fun pause(ms: Long) {
+		val scheduler = config.scheduler ?: return
+		val latch = CountDownLatch(1)
+		pauses.add(latch)
+		val cancel = scheduler.schedule(ms) { latch.countDown() }
+		try {
+			if (!disposed) latch.await()
+		} catch (_: InterruptedException) {
+			Thread.currentThread().interrupt()
+		} finally {
+			pauses.remove(latch)
+			cancel()
+		}
+	}
+
 	/** Hosted: the view answers the site's current age and language. */
 	private fun viewCurrentLocked(): Boolean =
 		transport == null || (viewValue != null && !ageHeldLocked() && initLanguage == language)
@@ -2841,12 +2920,26 @@ public class ConsentSession(
 		}
 	}
 
-	private fun fetchState(scope: Scope, subjectId: String, token: String?) {
+	/**
+	 * `/state` with up to [attempts] tries, each after the outbox's backoff (1 s, then 2 s).
+	 * On failure unconfirmed grants keep not counting. An answer that a later read, a
+	 * clear or a subject change superseded is dropped.
+	 */
+	private fun fetchState(scope: Scope, subjectId: String, token: String?, attempts: Int = STATE_ATTEMPTS) {
 		val t = transport
 		if (t == null) {
 			synchronized(stateLock) { awaiting.remove(scope) }
 			return
 		}
+		synchronized(stateLock) { statePending += 1 }
+		try {
+			requestState(t, scope, subjectId, token, attempts)
+		} finally {
+			synchronized(stateLock) { statePending -= 1 }
+		}
+	}
+
+	private fun requestState(t: PolicyTransport, scope: Scope, subjectId: String, token: String?, attempts: Int) {
 		val (seq, sentResets) = synchronized(stateLock) {
 			stateSeq += 1
 			stateSeq to resets
@@ -2858,7 +2951,7 @@ public class ConsentSession(
 		)
 		var attempt = 1
 		var tokenRefreshed = false
-		while (attempt <= 3) {
+		while (attempt <= attempts) {
 			if (disposed || policiesUnconfigured) return
 			try {
 				val state = t.state(body)
@@ -2936,7 +3029,8 @@ public class ConsentSession(
 						}
 					}
 				}
-				if (!retryable || attempt >= 3 || synchronized(stateLock) { seq != stateSeq || resets != sentResets }) return
+				if (!retryable || attempt >= attempts || synchronized(stateLock) { seq != stateSeq || resets != sentResets }) return
+				pause(backoffMs(attempt))
 				attempt += 1
 			}
 		}
