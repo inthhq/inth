@@ -14,6 +14,7 @@ import com.inth.core.iab.IabConfiguration
 import com.inth.core.iab.IabCustomVendor
 import com.inth.core.iab.IabDraft
 import com.inth.core.iab.IabLegalBasis
+import com.inth.core.iab.allows
 import com.inth.core.iab.IabLifecycleStatus
 import com.inth.core.iab.IabListAvailability
 import com.inth.core.iab.IabPresentation
@@ -698,6 +699,7 @@ class ConsentCore private constructor(
 			} else if (legacyTransport != null) {
 				val consents = intent.consentsByCategory.entries.associate { (k, v) -> k.wireName to v }
 				val now = clock.nowMillis()
+				val choiceBefore = compatLocalChoice
 				compatLocalChoice = ExplicitChoice(
 					consents = consents,
 					action = intent.action,
@@ -705,8 +707,6 @@ class ConsentCore private constructor(
 					fingerprint = current.resolution.fingerprint,
 				)
 				val (next, changed) = computeAndStoreSnapshotLocked()
-				if (changed) compatNotify = next
-				scheduleDeadlineLocked(next)
 				val envelope = SnapshotEnvelope(
 					snapshot = next,
 					lastIabActionAt = if (intent is CommitIntent.Iab) now else null,
@@ -716,7 +716,25 @@ class ConsentCore private constructor(
 					iabConsent = compatIabConsent,
 					gvl = compatGvl,
 				)
-				store.writeEnvelope(envelope, publishBus = false)
+				if (!store.writeEnvelope(envelope, publishBus = false)) {
+					// Nothing was recorded, so nothing changes: the choice, the TC string, the
+					// published snapshot and the IABTCF_* rows all stay as they were.
+					compatLocalChoice = choiceBefore
+					if (stagedIabConsent) compatIabConsent = previousIabConsent
+					snapshotRef.set(current)
+					val err = KernelError("queue-write-failed", "The consent save could not be stored")
+					emitError(err)
+					return CommitResult(
+						ok = false,
+						revision = current.revision,
+						confirmed = emptyMap(),
+						queued = false,
+						delivered = false,
+						error = err,
+					)
+				}
+				if (changed) compatNotify = next
+				scheduleDeadlineLocked(next)
 				publishBusLocked(next)
 				compatResult = CommitResult(
 					ok = true,
@@ -942,6 +960,10 @@ class ConsentCore private constructor(
 	fun identify(user: KernelUser, identityToken: String? = null) {
 		if (disposed) return
 		val epoch = locked {
+			if (!switchIabUserLocked(user.externalId)) {
+				emitError(KernelError("identity-write-failed", "Identity was not changed because its consent reset could not be persisted"))
+				return
+			}
 			externalId = user.externalId
 			publishProjectedSnapshotLocked()
 			identityEpoch.get()
@@ -956,6 +978,44 @@ class ConsentCore private constructor(
 				if (!disposed) locked { publishProjectedSnapshotLocked() }
 			}
 		}
+	}
+
+	/**
+	 * On the IAB compat path, a different user does not inherit the previous user's TC
+	 * string or choice: both are dropped, durably, before the identity changes, and the
+	 * IABTCF_* rows follow. Swift's `transitionIAB` does the same.
+	 *
+	 * @return `false` only when the reset could not be stored; nothing changed then.
+	 */
+	private fun switchIabUserLocked(nextExternalId: String?): Boolean {
+		if (legacyTransport == null || (compatIabConsent == null && !compatIabModel)) return true
+		if (externalId == nextExternalId) return true
+		val before = snapshotRef.get()
+		val iabBefore = compatIabConsent
+		val choiceBefore = compatLocalChoice
+		val externalIdBefore = externalId
+		compatIabConsent = null
+		compatLocalChoice = null
+		externalId = nextExternalId
+		val (next, changed) = computeAndStoreSnapshotLocked()
+		val envelope = SnapshotEnvelope(
+			snapshot = next,
+			additionalConsentList = compatAdditionalConsentList,
+			customVendors = compatCustomVendors.takeIf { it.isNotEmpty() },
+			iabListFetchedAt = compatIabListFetchedAt,
+			gvl = compatGvl,
+		)
+		if (!store.writeEnvelope(envelope, publishBus = false)) {
+			compatIabConsent = iabBefore
+			compatLocalChoice = choiceBefore
+			externalId = externalIdBefore
+			snapshotRef.set(before)
+			return false
+		}
+		if (changed && !disposed) pendingNotifications.addLast(next)
+		scheduleDeadlineLocked(next)
+		publishBusLocked(next)
+		return true
 	}
 
 	/** Sign out locally, clearing known-person state and identity token. */
@@ -1089,20 +1149,15 @@ class ConsentCore private constructor(
 	fun isAdTechProviderAllowed(id: Long): Boolean =
 		iabConsent?.choices?.adTechProviderConsents?.contains(id) == true
 
-	fun isIabAllowed(vendorId: Int, purposeId: Int, basis: IabLegalBasis): Boolean {
-		val consent = iabConsent ?: return false
-		// A vendor the current list no longer carries, or carries as deleted, has no permission.
-		val vendor = vendorList?.vendors?.get(vendorId) ?: return false
-		if (!vendor.deletedDate.isNullOrEmpty()) return false
-		return when (basis) {
-			IabLegalBasis.CONSENT ->
-				purposeId in consent.choices.purposeConsents && vendorId in consent.choices.vendorConsents
-			IabLegalBasis.LEGITIMATE_INTEREST ->
-				purposeId in consent.choices.purposeLegitimateInterests &&
-					vendorId in consent.choices.vendorLegitimateInterests &&
-					purposeId !in consent.choices.purposeObjections &&
-					vendorId !in consent.choices.vendorObjections
-		}
+	/**
+	 * Whether [vendorId] may use [purposeId] on [basis]. A vendor the current list no longer
+	 * carries, or carries as deleted, has no permission, and neither does a purpose the
+	 * publisher's restrictions take away from the vendor.
+	 */
+	fun isIabAllowed(vendorId: Int, purposeId: Int, basis: IabLegalBasis): Boolean = locked {
+		val consent = activeIabLocked() ?: return@locked false
+		val gvl = compatGvl ?: return@locked false
+		consent.allows(vendorId, purposeId, basis, gvl)
 	}
 
 	fun iabStatus(): IabLifecycleStatus =
