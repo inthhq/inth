@@ -378,17 +378,9 @@ export interface SessionTestingTransportOptions {
 	now?: () => number;
 }
 
-/** Combine country and optional region into an ISO territory code. */
-export const territoryOf = (
-	country?: string | null,
-	region?: string | null
-): string | null => {
-	if (!country) {
-		return null;
-	}
-	const upper = country.toUpperCase();
-	return region ? `${upper}-${region.toUpperCase()}` : upper;
-};
+// Re-exported for `@inth/sdk/testing`. Session code imports it from
+// `@inth/sdk/session`, so it never pulls in this module.
+export { territoryOf } from './session/territory';
 
 const toV3Adapters = (adapters: ResolvedPolicy['adapters']): V3Adapter[] =>
 	(adapters ?? []).map((a) => {

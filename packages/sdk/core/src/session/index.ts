@@ -162,6 +162,7 @@ export {
 	territoryRequestHeaders,
 	trimTrailingSlash,
 } from './client-state';
+export { territoryOf } from './territory';
 export {
 	type CreateOwnedSessionRuntimeConfig,
 	type OwnedSessionRuntime,

@@ -38,9 +38,9 @@ import {
 	getKernelSession,
 	isSessionIABPolicy,
 	onKernelSession,
+	territoryOf,
 } from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
-import { territoryOf } from '@inth/sdk/testing';
 import {
 	createSurfaceController,
 	warnIgnoredPresentation,

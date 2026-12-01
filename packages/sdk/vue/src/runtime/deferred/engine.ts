@@ -8,7 +8,7 @@
  */
 import type { IABUnavailableError } from '@inth/sdk/engine';
 import { isIABConfigured } from '@inth/sdk/runtime';
-import { territoryOf } from '@inth/sdk/testing';
+import { territoryOf } from '@inth/sdk/session';
 
 import { createVueConsentKernelContext } from '../create-vue-consent-kernel-context';
 import type { VueConsentMode } from '../modes.model';

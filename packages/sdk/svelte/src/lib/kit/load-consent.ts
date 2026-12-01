@@ -25,9 +25,9 @@ import {
 	firstPaintPayload,
 	resolveFirstPaint,
 	TEST_CONTEXT_HEADER,
+	territoryOf,
 } from '@inth/sdk/session';
 import type { FetchLike, V2Transport, VerifiedState } from '@inth/sdk/session';
-import { territoryOf } from '@inth/sdk/testing';
 import type { RequestEvent } from '@sveltejs/kit';
 
 import { serializeFirstPaint } from '../first-paint.model';
