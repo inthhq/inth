@@ -22,6 +22,7 @@ export type { IABGateNeeds, IABVendorGateCheck } from '../modules/gate-key';
 export {
 	type SessionSnapshot,
 	firstPaintBootSnapshot,
+	sessionTapsOf,
 } from '../kernel/session-snapshot.model';
 export { type PolicyPacksOptions, policyPacks } from './policy-packs';
 export {

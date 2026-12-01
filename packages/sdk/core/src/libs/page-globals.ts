@@ -175,6 +175,15 @@ export const EARLY_TAP_HOLD_PRESSES_KEY = 'b';
 /** Id of the `<style>` that hides the banner after a tap. @internal */
 export const EARLY_TAP_STYLE_ID = 'inth-early-tap';
 
+/**
+ * localStorage key of a policies session's first-layer accept or reject
+ * that the page applied before its engine loaded, until the engine's
+ * session records it. While it is set, the early-tap script hides the
+ * banner before it paints; the deferred root applies the tap again, or
+ * drops it and shows the banner. @internal
+ */
+export const PENDING_TAP_KEY = 'inth-pending-tap';
+
 /** The stock banner's root. @internal */
 export const EARLY_TAP_ROOT = '[data-testid="consent-banner-root"]';
 

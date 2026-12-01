@@ -176,8 +176,13 @@ export const createDeferredKernel = function createDeferredKernel(
 			if (fresh) {
 				committed = snapshot;
 				// Loaders waiting for a choice start a task later, so their
-				// chunk requests stay out of the tap's task.
-				setTimeout(resolveCommitted, 0);
+				// chunk requests stay out of the tap's task. Under a policies
+				// session they wait for the engine: its gate readers come with
+				// it, and a loader before them reads every gate closed and
+				// removes what the tap started. The engine's loader adopts it.
+				if (snapshot.contract !== 2) {
+					setTimeout(resolveCommitted, 0);
+				}
 			}
 			return true;
 		},

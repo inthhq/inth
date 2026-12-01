@@ -18,6 +18,7 @@
 import type { ConsentSnapshot } from '../consent-kernel.model';
 import type { HasCondition } from '../libs/has';
 import {
+	contractTwoGates,
 	readDeclarationGate,
 	STARTED_KEY,
 	startedElements,
@@ -66,11 +67,51 @@ type GatedScript = Pick<Script, 'alwaysLoad' | 'category'> &
  * Contract 2: whether the script's gate is open, read the way the loader
  * reads it (`declarationGate`): `site-${purpose}` once declared.
  */
+const PURPOSES: ReadonlySet<unknown> = new Set([
+	'necessary',
+	'functionality',
+	'experience',
+	'measurement',
+	'marketing',
+]);
+
+/**
+ * Contract 2 before its gate readers are registered (they come with the
+ * engine): the gate of a script that names only a purpose as its
+ * category, read as `declarationGate` reads it, `site-${purpose}` once
+ * declared, else `purpose:${purpose}`. Any other declaration waits for
+ * the engine.
+ */
+const purposeGateOpen = function purposeGateOpen(
+	script: GatedScript,
+	snapshot: RunnableSnapshot,
+	gates: NonNullable<ConsentSnapshot['gates']>
+): boolean {
+	const { category } = script;
+	if (
+		script.operation !== undefined ||
+		script.purpose !== undefined ||
+		script.service !== undefined ||
+		script.vendor !== undefined ||
+		!PURPOSES.has(category)
+	) {
+		return false;
+	}
+	const site = `site-${category as string}`;
+	const key = snapshot.policy?.operations.some((op) => op.key === site)
+		? site
+		: `purpose:${category as string}`;
+	return gates.get(key)?.open === true;
+};
+
 const gateOpen = function gateOpen(
 	script: GatedScript,
 	snapshot: RunnableSnapshot,
 	gates: NonNullable<ConsentSnapshot['gates']>
 ): boolean {
+	if (contractTwoGates() === null) {
+		return purposeGateOpen(script, snapshot, gates);
+	}
 	return readDeclarationGate(
 		{
 			alwaysLoad: script.alwaysLoad,

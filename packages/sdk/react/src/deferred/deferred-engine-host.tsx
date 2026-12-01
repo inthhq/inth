@@ -9,9 +9,10 @@
  * @internal
  */
 
-import type { ConsentSnapshot } from '@inth/sdk/engine';
+import type { ConsentKernel, ConsentSnapshot } from '@inth/sdk/engine';
 import { firstPaintPayload } from '@inth/sdk/session';
 import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
+import { clearPendingSessionTap } from '@inth/sdk/surface-actions/instant-commit';
 import type { ReactNode } from 'react';
 import { useContext, useEffect, useMemo, useRef } from 'react';
 
@@ -21,6 +22,7 @@ import {
 	StreamedPrefetchContext,
 } from '../context';
 import { useSessionSurface } from '../context/session-surface-context';
+import type { SessionSurface } from '../context/session-surface-context';
 import { useBrowserLayoutEffect } from '../hooks/use-browser-layout-effect';
 import { useIsHydrated } from '../hooks/use-is-hydrated';
 import { useResolvedPresentation } from '../hooks/use-resolved-presentation';
@@ -37,6 +39,7 @@ import type { DeferredCommitted } from './deferred-committed.model';
 import { loadDeferredScriptLoader } from './deferred-registry.model';
 import type { DeferredModules } from './deferred-registry.model';
 import { DeferredSessionContext } from './deferred-session-context';
+import type { SessionTapRecord } from './deferred-session-context';
 import { visitorHasActed, watchForInput } from './visitor-input';
 
 const modules: DeferredModules = {
@@ -122,6 +125,119 @@ const canTakeOver = (
 			snapshot.session !== undefined &&
 			snapshot.session.status !== 'pending'));
 
+/** Whether the session has answered its first `/init`, or failed to. */
+const sessionSettled = (snapshot: ConsentSnapshot): boolean =>
+	snapshot.session !== null &&
+	snapshot.session !== undefined &&
+	snapshot.session.status !== 'pending';
+
+/** Resolves once `kernel`'s session settled, or after `PENDING_ATTACH_MS`. */
+const whenSessionSettles = (kernel: ConsentKernel): Promise<void> =>
+	new Promise((resolve) => {
+		if (sessionSettled(kernel.getSnapshot())) {
+			resolve();
+			return;
+		}
+		const wait: {
+			off?: () => void;
+			timer?: ReturnType<typeof setTimeout>;
+		} = {};
+		const done = () => {
+			wait.off?.();
+			clearTimeout(wait.timer);
+			resolve();
+		};
+		wait.off = kernel.subscribe((snapshot) => {
+			if (sessionSettled(snapshot)) {
+				done();
+			}
+		});
+		wait.timer = setTimeout(done, PENDING_ATTACH_MS);
+	});
+
+/** A session tap being recorded, by the engine kernel recording it. */
+const recording = new WeakMap<ConsentKernel, Promise<void>>();
+
+/** Resolves once `done()` holds, checked each frame, or after `ms`. */
+const until = (done: () => boolean, ms: number): Promise<boolean> =>
+	new Promise((resolve) => {
+		const deadline = Date.now() + ms;
+		const check = () => {
+			if (done()) {
+				resolve(true);
+			} else if (Date.now() > deadline) {
+				resolve(false);
+			} else {
+				setTimeout(check, 16);
+			}
+		};
+		check();
+	});
+
+/** Whether `snapshot` records the visitor's choice. */
+const chose = (snapshot: ConsentSnapshot): boolean =>
+	snapshot.explicitChoice !== null || snapshot.firstLayer !== 'choice';
+
+/**
+ * Records a first-layer accept or reject the root applied before the
+ * engine (`applySessionTap`), once the session is ready and owes that
+ * choice under the same policy: through the session's own banner, as the
+ * stock banner replays an early tap (`replayTap`), so the banner the
+ * session opened ends with it, at the tap's time. A choice this browser
+ * already stored wins, and nothing is recorded. Without a live banner the
+ * kernel records it. The engine then takes over, so the page reads what
+ * the session holds; a save the session refused shows the banner again
+ * with its gates closed.
+ *
+ * A session that failed to start, or has not settled after
+ * `PENDING_ATTACH_MS`, records nothing, and the tap stays kept for the
+ * next page.
+ */
+const recordTap = async (
+	kernel: ConsentKernel,
+	tap: SessionTapRecord,
+	surface: () => SessionSurface | null
+): Promise<void> => {
+	await whenSessionSettles(kernel);
+	const snapshot = kernel.getSnapshot();
+	if (snapshot.session?.status !== 'ready') {
+		return;
+	}
+	if (snapshot.session.policy === tap.policy && !chose(snapshot)) {
+		const action = tap.choice === 'all' ? 'accept' : 'reject';
+		const replayed = await until(() => {
+			const live = surface();
+			const shown = live?.controller.getState().banner;
+			return (
+				chose(kernel.getSnapshot()) ||
+				(shown !== null &&
+					shown !== undefined &&
+					live?.controller.replayTap(
+						{
+							action,
+							at: tap.actionAt,
+							prompt: shown.view.envelope.hash,
+						},
+						live.host
+					) === true)
+			);
+		}, PENDING_ATTACH_MS);
+		if (replayed) {
+			await until(() => chose(kernel.getSnapshot()), PENDING_ATTACH_MS);
+		} else {
+			try {
+				await kernel.commands.save(tap.choice, {
+					actionAt: tap.actionAt,
+					uiSource: tap.uiSource,
+				});
+			} catch {
+				// The engine's snapshot says what was kept.
+			}
+		}
+	}
+	clearPendingSessionTap();
+};
+
 const Publisher = ({
 	attach,
 	committed,
@@ -136,6 +252,11 @@ const Publisher = ({
 	const streamed = useContext(StreamedPrefetchContext);
 	const deferredSession = useContext(DeferredSessionContext);
 	const surface = useSessionSurface();
+	// Read when a tap made before the engine is recorded through it.
+	const liveSurface = useRef(surface);
+	useBrowserLayoutEffect(() => {
+		liveSurface.current = surface;
+	}, [surface]);
 	const { theme: resolvedTheme } = useTheme();
 	const blockUntilChoice = useResolvedPresentation()?.prompt?.blockUntilChoice;
 	const setSurface = deferredSession?.setSurface;
@@ -189,6 +310,28 @@ const Publisher = ({
 		const publish = () => attach({ kernel, modules, services, streamed });
 		if (committed) {
 			(kernel as { replaySaves?: () => void }).replaySaves?.();
+		}
+		// A tap the root applied before the engine is recorded first, so the
+		// page never reads the engine's snapshot from before it.
+		const tap = deferredSession?.takeTap?.();
+		if (tap) {
+			recording.set(
+				kernel,
+				recordTap(kernel, tap, () => liveSurface.current)
+			);
+		}
+		const recorded = recording.get(kernel);
+		if (recorded) {
+			let live = true;
+			// oxlint-disable-next-line promise/prefer-await-to-then -- Publishes once the tap is recorded.
+			void recorded.then(() => {
+				if (live) {
+					publish();
+				}
+			});
+			return () => {
+				live = false;
+			};
 		}
 		// Read before the engine attaches: the stand-in's own snapshot.
 		const standIn = deferredSession?.handle.attached()

@@ -11,7 +11,7 @@
 
 import type { ConsentSnapshot } from '@inth/sdk/engine';
 import type { RuntimePrefetch, StreamedPrefetch } from '@inth/sdk/runtime';
-import { firstPaintBootSnapshot } from '@inth/sdk/session';
+import { firstPaintBootSnapshot, sessionTapsOf } from '@inth/sdk/session';
 import type { FirstPaintPayload } from '@inth/sdk/session';
 import * as React from 'react';
 import { useContext } from 'react';
@@ -165,7 +165,6 @@ const BootJSON = ({
 	);
 };
 
-/** With a streamed state: waits for it, as the streamed surfaces do. */
 /**
  * The boot data for a page rendered from `server`: `resolved` is the
  * snapshot its streamed surfaces rendered from, and a resolved first paint
@@ -179,9 +178,19 @@ const bootOf = (
 	const read = firstPaint
 		? firstPaintBootSnapshot(resolved, firstPaint)
 		: resolved;
-	return read === server ? { s: server } : { r: read, s: server };
+	const boot: ConsentBoot =
+		read === server ? { s: server } : { r: read, s: server };
+	const taps =
+		firstPaint && read.contract === 2 && read.externalPermissions === undefined
+			? sessionTapsOf(firstPaint)
+			: undefined;
+	if (taps) {
+		boot.t = taps;
+	}
+	return boot;
 };
 
+/** With a streamed state: waits for it, as the streamed surfaces do. */
 const StreamedBootData = ({
 	chunks,
 	firstPaint,

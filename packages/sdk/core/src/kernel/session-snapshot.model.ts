@@ -68,6 +68,10 @@ import {
 } from '../session/first-paint-surface';
 import type { ConsentSession, SessionGateResult } from '../session/session';
 import type { SessionView } from '../session/view';
+import type {
+	SessionTapOutcome,
+	SessionTaps,
+} from '../surface-actions/instant-commit';
 
 /** A contract-2 kernel's snapshot, with the session's types in full. */
 export interface SessionSnapshot extends Omit<
@@ -1125,6 +1129,65 @@ export const sessionSnapshotChanged = function sessionSnapshotChanged(
 		(key) =>
 			key !== 'revision' && key !== 'evaluatedAt' && current[key] !== next[key]
 	);
+};
+
+/**
+ * The first layer's accept and reject outcomes from a server's first
+ * paint (`instantOutcomes`), for a deferred root to apply a tap before its
+ * engine loads (`planSessionTap`). `undefined` unless the first layer is a
+ * choice and the first paint carries the envelope and its policy hash.
+ *
+ * @param firstPaint - The resolved first paint.
+ * @internal
+ */
+export const sessionTapsOf = function sessionTapsOf(
+	firstPaint: FirstPaintPayload
+): SessionTaps | undefined {
+	const policy =
+		firstPaint.surface?.view?.policy.hash ??
+		(firstPaint.init?.view as unknown as V3InitOutput | undefined)?.policy
+			?.hash;
+	const controls = (
+		firstPaint.surface?.envelope as
+			| { controls?: readonly Control[] }
+			| undefined
+	)?.controls;
+	if (firstPaint.firstLayer !== 'choice' || !policy || !controls) {
+		return undefined;
+	}
+	const outcome = (
+		kind: 'accept-all' | 'reject-all'
+	): SessionTapOutcome | undefined => {
+		const control = controls.find(
+			(c) => c.kind === kind && c.layer === 'first' && c.disabled !== true
+		);
+		const purposes =
+			kind === 'accept-all'
+				? control?.grants?.purposes
+				: control?.refuses?.purposes;
+		if (!control || !purposes) {
+			return undefined;
+		}
+		const decided: Partial<Record<OptionalConsentCategory, boolean>> = {};
+		for (const purpose of purposes) {
+			if (isOptionalCategory(purpose)) {
+				decided[purpose] = kind === 'accept-all';
+			}
+		}
+		return { decided, open: [...firstPaint.instantOutcomes[kind]] };
+	};
+	const taps: { -readonly [Key in keyof SessionTaps]: SessionTaps[Key] } = {
+		policy,
+	};
+	const accept = outcome('accept-all');
+	const reject = outcome('reject-all');
+	if (accept) {
+		taps.accept = accept;
+	}
+	if (reject) {
+		taps.reject = reject;
+	}
+	return taps.accept || taps.reject ? taps : undefined;
 };
 
 /**

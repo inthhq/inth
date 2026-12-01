@@ -35,6 +35,7 @@
 export { EARLY_TAP_ROOT } from '../libs/page-globals';
 export {
 	EARLY_CONSENT_TAP_SCRIPT,
+	EARLY_CONSENT_TAP_SCRIPT_WITH_PENDING_TAP,
 	EARLY_TAP_OPT_OUT,
 } from './early-consent-tap-script';
 export { replayEarlyConsentTaps } from './replay-early-consent-taps';

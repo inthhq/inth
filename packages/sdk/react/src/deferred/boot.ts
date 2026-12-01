@@ -13,6 +13,7 @@ import {
 	ENDED_RENDERS_LIMIT,
 	PAGE_RENDER_KEY,
 } from '@inth/sdk/runtime/page-globals';
+import type { SessionTaps } from '@inth/sdk/surface-actions/instant-commit';
 
 import type { PrivacyChoicesLinkProjection } from '../components/privacy-choices-link/session-privacy-choices-link.model';
 
@@ -28,6 +29,12 @@ export interface ConsentBoot {
 	 * streamed state resolved. Absent when it is `s`.
 	 */
 	r?: ConsentSnapshot;
+	/**
+	 * A policies session's first-layer accept and reject outcomes, which
+	 * the root applies to a tap before its engine loads (`planSessionTap`).
+	 * Absent unless the server resolved a choice first layer.
+	 */
+	t?: SessionTaps;
 	/**
 	 * The server render's id: the page object its inline scripts wrote
 	 * (`pageRender`) belongs to this boot data only when the ids match.

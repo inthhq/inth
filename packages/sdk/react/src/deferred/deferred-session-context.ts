@@ -6,6 +6,7 @@
  * @internal
  */
 
+import type { SaveUISource } from '@inth/sdk/engine';
 import type { ComponentType } from 'react';
 import { createContext } from 'react';
 
@@ -19,6 +20,19 @@ import type { Recorded } from './recorded-promise.model';
 export interface DeferredSessionStyle {
 	readonly css: string;
 	readonly id?: string;
+}
+
+/**
+ * A policies session's first-layer accept or reject the root applied
+ * before its engine loaded, for the engine's session to record. @internal
+ */
+export interface SessionTapRecord {
+	choice: 'all' | 'none';
+	/** Epoch milliseconds of the tap. */
+	actionAt: number;
+	uiSource: SaveUISource;
+	/** The policy hash of the outcome the root applied. */
+	policy: string;
 }
 
 /** One deferred root's engine load. @internal */
@@ -55,6 +69,11 @@ export interface DeferredSession {
 		key: string,
 		pick: (engine: unknown) => Value | PromiseLike<Value>
 	) => Recorded<Value>;
+	/**
+	 * Takes the session tap the root applied before the engine, once: the
+	 * engine records it before it takes over (`DeferredEngineHost`).
+	 */
+	takeTap?: () => SessionTapRecord | undefined;
 }
 
 /** @internal */

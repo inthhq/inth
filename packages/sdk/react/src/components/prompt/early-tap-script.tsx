@@ -2,7 +2,7 @@
 
 import type { EarlyConsentTap } from '@inth/sdk/runtime/page-globals';
 import {
-	EARLY_CONSENT_TAP_SCRIPT,
+	EARLY_CONSENT_TAP_SCRIPT_WITH_PENDING_TAP,
 	replayEarlyConsentTaps,
 } from '@inth/sdk/surface-actions';
 import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
@@ -123,7 +123,9 @@ export const EarlyTapScript = ({
 			ref={script}
 			nonce={nonce}
 			// oxlint-disable-next-line react/no-danger -- Inth's own build-time script.
-			dangerouslySetInnerHTML={{ __html: EARLY_CONSENT_TAP_SCRIPT }}
+			dangerouslySetInnerHTML={{
+				__html: EARLY_CONSENT_TAP_SCRIPT_WITH_PENDING_TAP,
+			}}
 		/>
 	);
 };

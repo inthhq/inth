@@ -28,6 +28,13 @@ import {
 	earlyTapQueue,
 } from '@inth/sdk/runtime/page-globals';
 import {
+	clearPendingSessionTap,
+	pendingIsInert,
+	planSessionTap,
+	readPendingSessionTap,
+	storePendingSessionTap,
+} from '@inth/sdk/surface-actions/instant-commit';
+import {
 	changedPlainScripts,
 	obsoletePlainScripts,
 	plainDeclarations,
@@ -79,6 +86,7 @@ import type {
 	DeferredCommitted,
 } from './deferred-committed.model';
 import {
+	claimDeferredScripts,
 	deferredScripts,
 	loadDeferredScriptLoader,
 	setDeferredScriptStarter,
@@ -87,6 +95,7 @@ import { DeferredSessionContext } from './deferred-session-context';
 import type {
 	DeferredSession,
 	DeferredSessionStyle,
+	SessionTapRecord,
 } from './deferred-session-context';
 import {
 	commitInstantly,
@@ -265,6 +274,11 @@ interface ShellSession extends DeferredSession {
 	routeTap: () => void;
 	/** Set once a commit recorded a banner choice. */
 	committed: () => DeferredCommitted | undefined;
+	/**
+	 * Applies the session tap a reload found kept (`PENDING_TAP_KEY`), after
+	 * hydration, or drops it and shows the banner when it no longer applies.
+	 */
+	resumePendingTap: () => void;
 	/**
 	 * Reads what a commit needs from storage now, so a later tap's task
 	 * does not (`readAheadOfTap`).
@@ -494,6 +508,8 @@ const createSession = function createSession<EngineModule>(
 		holdPresses(true);
 	}
 	let result: CommitTapResult | null = null;
+	/** A session tap applied before the engine, until the engine takes it. */
+	let tapped: SessionTapRecord | undefined;
 	// The engine's load. `loadEngine` retries its own import; after a
 	// failure this starts over only when it began a new attempt, so the
 	// backoff and the cap stay `loadEngine`'s.
@@ -781,6 +797,110 @@ const createSession = function createSession<EngineModule>(
 		return attempt.then((committed) => committed?.result ?? null);
 	};
 
+	/**
+	 * A policies session's first-layer accept or reject, applied in this
+	 * task from the outcome the server left (`boot.t`): the plain scripts
+	 * the outcome allows start, then the stand-in reads the snapshot the
+	 * tap leaves, so the page's permissions and choice change and the
+	 * banner closes. The tap is kept in localStorage until the engine's
+	 * session records it (`takeTap`), and the engine loads now. Returns
+	 * `false` and changes nothing when it does not apply; the engine then
+	 * records the tap as before.
+	 */
+	const applySessionTap = (
+		action: 'accept' | 'reject',
+		actionAt: number,
+		uiSource: SaveUISource | undefined,
+		pending: boolean
+	): boolean => {
+		if (!canCommit() || !boot.t || !pendingIsInert(handle)) {
+			return false;
+		}
+		const next = planSessionTap(
+			handle.kernel.getSnapshot(),
+			boot.t,
+			action,
+			actionAt
+		);
+		if (!next) {
+			return false;
+		}
+		const config = tapConfig();
+		startPlainScripts(
+			[...deferredScripts(handle.kernel), ...(config.scripts ?? [])],
+			next,
+			config.nonce,
+			config.reserved
+		);
+		// The hooks whose scripts it started hold them from this task on.
+		claimDeferredScripts(handle.kernel);
+		if (!handle.commit(next, [])) {
+			return false;
+		}
+		routing = true;
+		claimRoot();
+		// A loader that registers its scripts after this starts them from
+		// the choice too.
+		setDeferredScriptStarter(handle.kernel, (scripts) =>
+			!handle.attached() && liveStillHolds()
+				? own(
+						startPlainScripts(
+							scripts,
+							handle.kernel.getSnapshot(),
+							commitConfig?.nonce,
+							thisRender()?.starts
+						)
+					)
+				: []
+		);
+		tapped = {
+			actionAt,
+			choice: action === 'accept' ? 'all' : 'none',
+			policy: boot.t.policy,
+			uiSource: uiSource ?? 'banner',
+		};
+		if (!pending) {
+			storePendingSessionTap({
+				action,
+				at: actionAt,
+				policy: boot.t.policy,
+			});
+		}
+		// Nothing replays the tap: the engine's session records `tapped`.
+		claimTaps(true);
+		start();
+		return true;
+	};
+
+	/**
+	 * A stock accept or reject over the whole first layer, saved on the
+	 * stand-in of a policies session: applied as the banner's tap is.
+	 */
+	const saveSessionTap = (
+		name: string,
+		input: unknown,
+		context:
+			| {
+					actionAt?: number;
+					categories?: readonly string[];
+					iabAuthority?: unknown;
+					uiSource?: SaveUISource;
+					vendors?: unknown;
+			  }
+			| undefined
+	): boolean =>
+		name === 'save' &&
+		(input === 'all' || input === 'none') &&
+		context?.vendors === undefined &&
+		context?.iabAuthority === undefined &&
+		context?.categories === undefined &&
+		applySessionTap(
+			input === 'all' ? 'accept' : 'reject',
+			context?.actionAt ?? Date.now(),
+			context?.uiSource,
+			false
+		);
+
 	// A save called on the stand-in before the engine attached, such as a
 	// client-rendered banner's accept, goes through the commit path when it
 	// is a stock accept or reject over the whole choice.
@@ -806,6 +926,9 @@ const createSession = function createSession<EngineModule>(
 		// are the kernel's to record.
 		const selection =
 			typeof input === 'object' && input !== null && !('vendors' in input);
+		if (saveSessionTap(name, input, context)) {
+			return Promise.resolve({ ok: true });
+		}
 		if (
 			name !== 'save' ||
 			!(bulk || selection) ||
@@ -832,10 +955,38 @@ const createSession = function createSession<EngineModule>(
 		if (taps.length === 0 || routing) {
 			return;
 		}
+		// What the visitor last decided, as the banner's replay picks it.
+		const decided = taps.filter((entry) => entry.action !== 'customize');
+		const tap = decided.length > 0 ? decided[decided.length - 1] : undefined;
+		if (
+			(tap?.action === 'accept' || tap?.action === 'reject') &&
+			applySessionTap(tap.action, tap.at, 'banner', false)
+		) {
+			return;
+		}
 		// The banner replays the tap through its own handlers once the
 		// engine renders it: its commit plan and its in-place options are
 		// its own.
 		start();
+	};
+
+	const resumePendingTap = (): void => {
+		const kept = readPendingSessionTap();
+		if (kept === undefined || tapped) {
+			return;
+		}
+		if (
+			kept === null ||
+			kept.policy !== boot.t?.policy ||
+			!applySessionTap(kept.action, kept.at, 'banner', true)
+		) {
+			// Unreadable, another policy, a choice the visitor has since
+			// stored, or one the root cannot apply: the banner asks again.
+			clearPendingSessionTap();
+			if (typeof document !== 'undefined') {
+				document.getElementById(EARLY_TAP_STYLE_ID)?.remove();
+			}
+		}
 	};
 
 	return {
@@ -910,6 +1061,7 @@ const createSession = function createSession<EngineModule>(
 		resume: () => {
 			clearTimeout(ending);
 		},
+		resumePendingTap,
 		routeTap,
 		setCommit: (next) => {
 			commitNow = next;
@@ -957,6 +1109,11 @@ const createSession = function createSession<EngineModule>(
 				surfaces.set(key, value);
 			}
 			return value;
+		},
+		takeTap: () => {
+			const taken = tapped;
+			tapped = undefined;
+			return taken;
 		},
 	};
 };
@@ -1069,6 +1226,8 @@ export const DeferredConsentShell = <EngineModule,>(
 		}
 		// After hydration, before the visitor can tap.
 		session.aheadOfTaps();
+		// A tap a reload found kept goes first: the engine records it.
+		session.resumePendingTap();
 		session.startStoredChoice();
 		// Before the schedule: the input that wakes the engine is the
 		// visitor's first, and the engine host needs to know of it.
