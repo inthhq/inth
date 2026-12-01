@@ -9,7 +9,9 @@ export type {
 
 /**
  * Serves the deployment's consent manifest and backend URL as the virtual
- * module `@inth/sdk/generated`. `vite build`
+ * module `@inth/sdk/generated`. The manifest is the schema-3 one the server
+ * render reads, so a production server resolves first paint from it with
+ * no manifest request while it is valid. `vite build`
  * fetches the manifest once the server bundle is known to read it, which
  * `createConsentStateHandler()` and `createConsentRoute()` do; `vite dev`
  * fetches when the server first loads the module.

@@ -604,8 +604,9 @@ export interface GeneratedManifestModule {
 	projectUrl: string | undefined;
 	/**
 	 * The fetched manifest, or `undefined` to read it at runtime:
-	 * schema 3 from {@link writeManifestCacheModule}, schema 2 from the
-	 * Vite plugin.
+	 * schema 3 from {@link writeManifestCacheModule} and from the Vite
+	 * plugin in a server-rendered app, schema 2 from the Vite plugin in a
+	 * single-page app.
 	 */
 	snapshot: ConsentManifest | V3Manifest | undefined;
 }
@@ -1052,6 +1053,9 @@ export interface ManifestHtmlContext {
 const LOCATION_ADVICE =
 	"the consent policy depends on the visitor's location, which the browser doesn't know. Unless you pass `inputs` or `geoUrl` to `manifest()`, every first visit still calls the backend's init, so the bundled policy adds bytes without saving a request. Consider leaving out `mode` and setting only `projectUrl`, which asks the hosted backend instead.";
 
+/** What the plugin bundles: schema 3 for a server render, schema 2 for `manifest()`. */
+type BuildSnapshot = ConsentManifest | V3Manifest;
+
 /** The resolved id of the virtual `@inth/sdk/generated` module. */
 const VIRTUAL_GENERATED_ID = '\0@inth/sdk/generated';
 
@@ -1122,8 +1126,10 @@ const dropConsentChunkGroup = function dropConsentChunkGroup(
  *
  * A failed fetch can be retried.
  *
- * In a server-rendered framework, the client environment's module exports
- * `snapshot: undefined`, so the snapshot never reaches the browser bundle.
+ * In a server-rendered framework, the snapshot is the schema-3 manifest the
+ * server render reads, and the client environment's module exports
+ * `snapshot: undefined`, so it never reaches the browser bundle. A
+ * single-page app gets the schema-2 manifest its `manifest()` reads.
  * `projectUrl` is public and reaches every environment.
  *
  * The plugin keeps the virtual module out of dependency pre-bundling and
@@ -1165,7 +1171,7 @@ export const createConsentManifestPlugin = (
 	let resolved: ManifestPluginConfig | undefined;
 	let projectUrl: string | undefined;
 	let serverRendered = defaults.serverRendered === true;
-	let generation: Promise<ConsentManifest | undefined> | undefined;
+	let generation: Promise<BuildSnapshot | undefined> | undefined;
 	let missingURLReported = false;
 	let bundlesSnapshot = false;
 	let prefetchSkipReported = false;
@@ -1194,17 +1200,21 @@ export const createConsentManifestPlugin = (
 		logger: logger(),
 		onBuildError: options.onBuildError,
 	});
-	const fetchSnapshot = async (): Promise<ConsentManifest | undefined> => {
+	/**
+	 * A server render reads the schema-3 manifest (`firstPaintForRequest`);
+	 * a single-page app's `manifest()` reads schema 2.
+	 */
+	const fetchSnapshot = async (): Promise<BuildSnapshot | undefined> => {
 		try {
-			const snapshot = await loadManifestForBuild(
-				{ fetch: options.fetch, projectUrl },
-				policy()
-			);
+			const source = { fetch: options.fetch, projectUrl };
+			if (serverRendered) {
+				return await loadV3ManifestForBuild(source, policy());
+			}
+			const snapshot = await loadManifestForBuild(source, policy());
 			// Only a build knows the bundle uses `manifest()`: dev loads the
 			// module for every mode.
 			if (
 				defaults.adviseHostedForLocation &&
-				!serverRendered &&
 				command() === 'build' &&
 				snapshot &&
 				manifestNeedsLocation(snapshot)
@@ -1217,7 +1227,7 @@ export const createConsentManifestPlugin = (
 			throw error;
 		}
 	};
-	const loadSnapshot = (): Promise<ConsentManifest | undefined> => {
+	const loadSnapshot = (): Promise<BuildSnapshot | undefined> => {
 		generation ??= fetchSnapshot();
 		return generation;
 	};
