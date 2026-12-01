@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
 	attachedKernel,
 	deferredModules,
+	deferredScriptLoaderRequested,
 	deferredScriptsReady,
 	loadDeferredScriptLoader,
 	registerDeferredScripts,
@@ -192,7 +193,17 @@ export const useScriptLoader = function useScriptLoader(
 				// loader adopts them when its chunk arrives.
 				startEarly(kernel, early, latestScriptsRef.current);
 			}
-			const { createScriptLoader } = await loadDeferredScriptLoader();
+			// Once the engine attached, its own import of the loader: that
+			// chunk leaves out the modules the engine's chunks hold. A page
+			// that already asked for the first-load chunk's keeps to it.
+			const engine =
+				ready &&
+				attachedKernel(kernel) &&
+				!deferredScriptLoaderRequested() &&
+				deferredModules(kernel);
+			const { createScriptLoader } = await (engine
+				? (await engine).loadScriptLoader()
+				: loadDeferredScriptLoader());
 			unregister();
 			if (disposed) {
 				return;

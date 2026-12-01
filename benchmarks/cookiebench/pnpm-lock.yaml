@@ -1217,7 +1217,7 @@ packages:
     os: [win32]
 
   '@inth/nextjs@file:vendor/inth/inth-nextjs.tgz':
-    resolution: {integrity: sha512-Ruc6HkwORh7A+djUsu8FMYpqW2CPMaTq+yLzs19HgR55qQX7BkoKVh1RKQyRmm372vXDeC0/ty6X7rA2Vo3e3A==, tarball: file:vendor/inth/inth-nextjs.tgz}
+    resolution: {integrity: sha512-aloaKTN1Ye7VR5/cFzKtkHztyKT7qi3hJe+0PogEZH9DySLa76ZK/I9MU2Bot8XgXWS1ClKYqfmTRDLZZ0w1LA==, tarball: file:vendor/inth/inth-nextjs.tgz}
     version: 0.0.0-alpha.0
     peerDependencies:
       next: ^15.0.0 || ^16.0.0
@@ -1232,7 +1232,7 @@ packages:
         optional: true
 
   '@inth/react@file:vendor/inth/inth-react.tgz':
-    resolution: {integrity: sha512-+As0emftu2ewgIJT45jkv2UabKa5+GGxBYlrHQNquFh/4t9yxWhuiZLiC73Ymxm1fni+jD5dwTxHLlYrMoiCxw==, tarball: file:vendor/inth/inth-react.tgz}
+    resolution: {integrity: sha512-a+XyRKDvD/qch0txO7FnsAtAcsurtSBu3vthhggn6A56zC7QUBdpX0lsI0j0XCD/2bX+FFIltwmz6jtYrOgWlQ==, tarball: file:vendor/inth/inth-react.tgz}
     version: 0.0.0-alpha.0
     peerDependencies:
       react: ^18.0.0 || ^19.0.0 || ^19.0.0-rc
@@ -1244,7 +1244,7 @@ packages:
         optional: true
 
   '@inth/sdk@file:vendor/inth/inth-sdk.tgz':
-    resolution: {integrity: sha512-TmLsrgQ2mv2cDGq8yHYpdDdJxOOx4y3+FHo6Lwglom9ghX5PWBabU3C3xehKNCRqB3bll62K3cXluZZ4hNsWmg==, tarball: file:vendor/inth/inth-sdk.tgz}
+    resolution: {integrity: sha512-zRBJrOkO0ULulndmGHm3DPGQs9J0Mhl0JGEESFyzYpKn8PRLI1n77MyZLARJxVp71XIVfwWqgNBz/OgKJL0oZQ==, tarball: file:vendor/inth/inth-sdk.tgz}
     version: 0.0.0-alpha.0
 
   '@ioredis/commands@1.10.0':

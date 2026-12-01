@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 
 import type { InthProviderOptions as ReactProviderOptions } from '../provider';
 import { ConsentBootData } from './consent-boot-data';
+import { loadDeferredScriptLoader } from './deferred-registry.model';
 import { read } from './server-render';
 import {
 	importScriptServerStart,
@@ -70,7 +71,7 @@ export const firstPaintOf = function firstPaintOf(
 export const preloadScriptLoader = function preloadScriptLoader(): void {
 	void (async () => {
 		try {
-			await import('@inth/sdk/modules/script-loader');
+			await loadDeferredScriptLoader();
 		} catch {
 			// A failed preload is left to the runtime's own loader import.
 		}

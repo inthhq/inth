@@ -48,22 +48,46 @@ type EngineModule = typeof RootEngine;
 
 let engineModule: Recorded<EngineModule> | undefined;
 
+/** Runs one of the engine's imports, recording its chunk URLs. */
+type LearnImport = <Value>(
+	load: () => Promise<Value>,
+	more: boolean
+) => Promise<Value>;
+
+const nextTask = (): Promise<void> =>
+	new Promise((resolve) => {
+		setTimeout(resolve, 0);
+	});
+
 /**
- * Imports the engine's chunk. An object, so a test can make the import
- * fail.
+ * Imports the engine in two steps, each run in its own task: the session
+ * runtime (`./engine-session`), then the rest (`./root-engine`), from the
+ * first step's chunk. One import ran every engine module in one long task
+ * when it arrived. An object, so a test can make the import fail.
  *
  * @internal
  */
 export const engineChunk = {
-	load: (): Promise<EngineModule> => import('./root-engine'),
+	load: async (
+		learn: LearnImport = (load) => load()
+	): Promise<EngineModule> => {
+		const { loadRootEngine } = await learn(
+			() => import('./engine-session'),
+			false
+		);
+		await nextTask();
+		return learn(loadRootEngine, true);
+	},
 };
 
-// In the browser, records the engine's chunk URLs, which the server
-// preloads for a later visitor it must serve at once.
+// In the browser, records the engine's chunk URLs, both steps', which the
+// server preloads for a later visitor it must serve at once.
 const importEngine = recordOnce(() =>
 	typeof document === 'undefined'
 		? engineChunk.load()
-		: learnEngineChunks(() => engineChunk.load(), NEXT_CHUNKS)
+		: engineChunk.load((load, more) =>
+				learnEngineChunks(load, NEXT_CHUNKS, more)
+			)
 );
 
 /** The engine's module, loading once, or again after a failed import. */

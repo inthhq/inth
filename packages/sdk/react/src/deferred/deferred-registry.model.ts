@@ -31,8 +31,33 @@ export interface DeferredModules {
  *
  * @internal
  */
-export const loadDeferredScriptLoader = () =>
-	import('@inth/sdk/modules/script-loader');
+let requested: Promise<typeof ScriptLoaderModule> | undefined;
+
+export const loadDeferredScriptLoader = (): Promise<
+	typeof ScriptLoaderModule
+> => {
+	requested ??= (async () => {
+		try {
+			return await import('@inth/sdk/modules/script-loader');
+		} catch (error) {
+			// A failed chunk is asked for again next time.
+			requested = undefined;
+			throw error;
+		}
+	})();
+	return requested;
+};
+
+/**
+ * Whether this page already asked for the script loader through
+ * {@link loadDeferredScriptLoader}, such as a preload ahead of hydration.
+ * The engine's own import (`DeferredModules`) fetches another chunk list,
+ * so a hook that finds one requested keeps to it.
+ *
+ * @internal
+ */
+export const deferredScriptLoaderRequested = (): boolean =>
+	requested !== undefined;
 
 interface DeferredEntry {
 	ready: Promise<DeferredModules>;

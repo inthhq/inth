@@ -67,6 +67,20 @@ const pageKey = (chunks: string): string =>
 		.sort()
 		.join(' ');
 
+/** The URLs recorded for the page `key`, or none. */
+const readLearned = (key: string): string[] => {
+	try {
+		const stored = JSON.parse(
+			localStorage.getItem(ENGINE_CHUNKS_KEY) ?? 'null'
+		) as { k?: unknown; u?: unknown } | null;
+		return stored?.k === key && Array.isArray(stored.u)
+			? stored.u.filter((url): url is string => typeof url === 'string')
+			: [];
+	} catch {
+		return [];
+	}
+};
+
 /**
  * Runs `load` (the engine's `import()`) and records the bundler's script
  * URLs the call itself added to the document, once the import succeeds.
@@ -75,12 +89,16 @@ const pageKey = (chunks: string): string =>
  * @param load - Imports the engine.
  * @param chunks - The path every bundler chunk URL contains, such as
  * `/_next/static/`.
+ * @param more - Whether `load` is a later step of an engine that imports
+ * in steps: its URLs join those recorded for this page, instead of
+ * replacing them.
  * @returns What `load` returns.
  * @internal
  */
 export const learnEngineChunks = function learnEngineChunks<Value>(
 	load: () => Promise<Value>,
-	chunks: string
+	chunks: string,
+	more = false
 ): Promise<Value> {
 	let before: Set<string> | undefined;
 	let key = '';
@@ -106,9 +124,10 @@ export const learnEngineChunks = function learnEngineChunks<Value>(
 	const learn = (): void => {
 		try {
 			if (added.length) {
+				const kept = more ? readLearned(key) : [];
 				localStorage.setItem(
 					ENGINE_CHUNKS_KEY,
-					JSON.stringify({ k: key, u: added })
+					JSON.stringify({ k: key, u: [...new Set([...kept, ...added])] })
 				);
 			}
 		} catch {

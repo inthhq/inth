@@ -17,8 +17,10 @@ import { displayedCategories } from '../consent/consent-types';
 import type { AllConsentNames } from '../consent/consent-types';
 import type { SharedInternalKernel } from '../kernel/kernel-internals.model';
 import type { StorageConfig } from '../libs/cookie';
+import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
 import { removeLegacySubjectId } from '../libs/legacy-subject-id.store';
 import { storageFor } from '../libs/storage-for';
+import { resolveStorageKeys, storageKeyFamilies } from '../libs/storage-keys';
 import { removeStoredVendorChoice } from '../libs/stored-vendor-choice.store';
 import {
 	declareOwnedVendors,
@@ -106,6 +108,41 @@ const isManifestDebugMode = (mode: ConsentRuntimeOptions['mode']): boolean =>
 		(typeof mode === 'function' && mode.kind === 'manifest'));
 
 /**
+ * Whether any name a legacy record is read from holds a cookie or a
+ * localStorage entry. The readers each read `document.cookie`, a call into
+ * the browser, several times per family; on a first visit one read here
+ * shows there is nothing for them to find. A clear epoch alone voids
+ * records and holds none, so it does not count. Unreadable cookies or
+ * storage count as present, and the readers decide.
+ */
+const hasLegacyRecordNames = function hasLegacyRecordNames(
+	storageConfig: StorageConfig | undefined
+): boolean {
+	const names = storageKeyFamilies(resolveStorageKeys(storageConfig)).flatMap(
+		(family) => [
+			family.consent,
+			family.cookieMiss,
+			family.vendors,
+			family.optOut,
+			family.optOutCategories,
+		]
+	);
+	try {
+		const cookies = document.cookie;
+		if (
+			names.some(
+				(name) => readCookieValueFromHeader(cookies, name) !== undefined
+			)
+		) {
+			return true;
+		}
+		return names.some((name) => window.localStorage.getItem(name) !== null);
+	} catch {
+		return true;
+	}
+};
+
+/**
  * One-time read of legacy v3 / c15t stored choices for the session's
  * migration import (`importV3`). Never writes.
  */
@@ -113,6 +150,9 @@ const readLegacyV3Hydration = function readLegacyV3Hydration(
 	storageConfig: StorageConfig | undefined,
 	now: number
 ): (HydrationRecords & { optOut?: V3OptOutRecord | null }) | null {
+	if (!hasLegacyRecordNames(storageConfig)) {
+		return null;
+	}
 	const clearEpoch = readStoredClearEpoch(storageConfig, now);
 	const consent = readStoredConsentRecord(storageConfig, now);
 	const epoch = Math.max(clearEpoch, consent.selected?.epoch ?? 0);

@@ -36,14 +36,17 @@ import { buildFirstPaintSurface } from '../session/first-paint-surface';
 import { ConsentRequiredLinks } from '../session/required-links';
 import type { DeferredEngine } from './create-deferred-kernel';
 import type { DeferredCommitted } from './deferred-committed.model';
-import { loadDeferredScriptLoader } from './deferred-registry.model';
 import type { DeferredModules } from './deferred-registry.model';
 import { DeferredSessionContext } from './deferred-session-context';
 import type { SessionTapRecord } from './deferred-session-context';
 import { visitorHasActed, watchForInput } from './visitor-input';
 
+// An `import()` in the engine's chunk, of a module of its own: the
+// bundler then leaves out of the loader's chunks every module the engine
+// already brought, which the first-load chunk's import
+// (`loadDeferredScriptLoader`) copies.
 const modules: DeferredModules = {
-	loadScriptLoader: loadDeferredScriptLoader,
+	loadScriptLoader: () => import('./engine-script-loader'),
 };
 
 type Permissions = DeferredCommitted['permissions'];
