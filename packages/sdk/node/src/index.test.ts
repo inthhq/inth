@@ -1027,7 +1027,9 @@ describe('documents', () => {
 				// An answer that arrived has no cause of its own
 				assert.isFalse(Object.hasOwn(published.error ?? {}, 'cause'));
 				assert.strictEqual(
-					/documents\.current/u.test(String(published.error?.message)),
+					/experimental_documents\.current/u.test(
+						String(published.error?.message)
+					),
 					mayBeStored
 				);
 				assert.strictEqual(sent.length, 1);
