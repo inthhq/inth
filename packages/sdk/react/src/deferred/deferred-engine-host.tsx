@@ -13,7 +13,7 @@ import type { ConsentSnapshot } from '@inth/sdk/engine';
 import { firstPaintPayload } from '@inth/sdk/session';
 import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
 import type { ReactNode } from 'react';
-import { useContext, useEffect, useMemo } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 
 import {
 	KernelContext,
@@ -21,6 +21,7 @@ import {
 	StreamedPrefetchContext,
 } from '../context';
 import { useSessionSurface } from '../context/session-surface-context';
+import { useBrowserLayoutEffect } from '../hooks/use-browser-layout-effect';
 import { useIsHydrated } from '../hooks/use-is-hydrated';
 import { useResolvedPresentation } from '../hooks/use-resolved-presentation';
 import { useTheme } from '../hooks/use-theme';
@@ -132,13 +133,32 @@ const Publisher = ({
 			NOOP_SET_ACTIVE_UI
 		);
 	}, [blockUntilChoice, firstPaint]);
+	// The first hand-off waits for passive effects, so attaching the engine
+	// adds no work to the commit that mounts it. After that, each change
+	// reaches the shell in the commit that made it: a passive effect would
+	// set the shell's state at default priority, and a switch the visitor
+	// pressed would show its new state only on the next frame.
+	const handedOff = useRef(false);
+	useBrowserLayoutEffect(() => {
+		if (handedOff.current) {
+			setSurface?.(
+				surface,
+				resolvedTheme,
+				AttachedRequiredLinks,
+				firstPaintSurface
+			);
+		}
+	}, [firstPaintSurface, resolvedTheme, setSurface, surface]);
 	useEffect(() => {
-		setSurface?.(
-			surface,
-			resolvedTheme,
-			AttachedRequiredLinks,
-			firstPaintSurface
-		);
+		if (!handedOff.current) {
+			handedOff.current = true;
+			setSurface?.(
+				surface,
+				resolvedTheme,
+				AttachedRequiredLinks,
+				firstPaintSurface
+			);
+		}
 	}, [firstPaintSurface, resolvedTheme, setSurface, surface]);
 	useEffect(() => {
 		if (!(kernel && services)) {

@@ -301,14 +301,15 @@ const StableSessionSurfaceProvider = ({
 		: SESSION_CSS;
 	const styleId = policyAppearanceCSS ? POLICY_APPEARANCE_STYLE_ID : undefined;
 
+	// Keyed on whether a surface shows, not on the surface: a switch press
+	// changes the surface, not its CSS, and must not re-render the shell.
+	const hasSurface = surface !== null;
 	useEffect(() => {
 		if (!setDeferredStyle) {
 			return;
 		}
-		setDeferredStyle(
-			surface === null ? null : { css: surfaceStyleCSS, id: styleId }
-		);
-	}, [setDeferredStyle, styleId, surface, surfaceStyleCSS]);
+		setDeferredStyle(hasSurface ? { css: surfaceStyleCSS, id: styleId } : null);
+	}, [setDeferredStyle, styleId, hasSurface, surfaceStyleCSS]);
 
 	return (
 		<SessionSurfaceContext.Provider value={surface}>
