@@ -71,12 +71,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # Depot Cache is shared by every branch of the repository, unlike the GitHub
+  # Actions cache, and a pull request runs its own copy of this workflow, so it
+  # can write any cache key. Jobs on Depot therefore use caches only on pull
+  # requests, under keys that start with this scope; runs on main, releases and
+  # manual runs never restore a cache and build from scratch.
+  CACHE_SCOPE: pr-${{ github.event.pull_request.number }}
   INTH_ANDROID_IMAGE: system-images;android-36;google_apis;x86_64
   INTH_ANDROID_ARCH: x86_64
 
 jobs:
   plan:
     name: Plan which Android suites to run
+    # GitHub-hosted, like the emulator jobs: they save the passed-suite markers to
+    # the GitHub Actions cache, and a Depot runner would read Depot Cache instead.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -182,13 +190,15 @@ jobs:
       - name: Prepare the Android toolchain
         run: bash scripts/ci-android-toolchain.sh build --no-ndk
       - name: Restore Gradle dependencies
+        if: github.event_name == 'pull_request'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: gradle-deps-native-build-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'examples/native/consent-demo/android/**/*.gradle.kts') }}
-          restore-keys: gradle-deps-native-build-
+          key: ${{ env.CACHE_SCOPE }}-gradle-deps-native-build-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'examples/native/consent-demo/android/**/*.gradle.kts') }}
+          restore-keys: |
+            ${{ env.CACHE_SCOPE }}-gradle-deps-native-build-
       - name: Build the kernel suite and the consent demo with their test APKs
         run: sh packages/android/gradlew -p packages/android :inth-android:assembleDebugAndroidTest :consent-demo:assembleDebug :consent-demo:assembleDebugAndroidTest
       # Each test APK's package names its instrumentation, so the emulator job
@@ -211,7 +221,7 @@ jobs:
           name: native-android-build
           path: .ci-reports/native-build/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
   native:
     name: Native instrumented suites (kernel and consent demo)
@@ -277,6 +287,7 @@ jobs:
         run: bash scripts/ci-android-emulator.sh stop
       - name: Upload test reports and emulator logs
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-native-instrumented
@@ -329,6 +340,7 @@ jobs:
         if: always()
         run: bash scripts/ci-android-emulator.sh stop
       - name: Upload the screenshots
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: consent-screenshots-android
@@ -350,21 +362,24 @@ jobs:
         with:
           persist-credentials: false
       - name: Restore the NDK
+        if: github.event_name == 'pull_request'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /usr/local/lib/android/sdk/ndk/27.1.12297006
-          key: android-ndk-27.1.12297006-v1
+          key: ${{ env.CACHE_SCOPE }}-android-ndk-27.1.12297006-v1
       - name: Prepare the Android toolchain
         run: bash scripts/ci-android-toolchain.sh build
       - uses: ./.github/actions/setup-sdk
       - name: Restore Gradle dependencies
+        if: github.event_name == 'pull_request'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: gradle-deps-rn-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'packages/react-native/android/**/*.gradle*', 'internals/fixtures/react-native-bare/android/**/*.gradle', 'pnpm-lock.yaml') }}
-          restore-keys: gradle-deps-rn-
+          key: ${{ env.CACHE_SCOPE }}-gradle-deps-rn-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'packages/react-native/android/**/*.gradle*', 'internals/fixtures/react-native-bare/android/**/*.gradle', 'pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ env.CACHE_SCOPE }}-gradle-deps-rn-
       - name: Build the app and its UIAutomator runner
         run: bash internals/fixtures/react-native-bare/scripts/app-e2e.sh android
       - name: Upload the APKs and build logs
@@ -374,7 +389,7 @@ jobs:
           name: rn-android-build
           path: .ci-reports/rn-android-build/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
   react-native:
     name: Release RN app on Android Emulator, UIAutomator
@@ -411,6 +426,7 @@ jobs:
         run: bash internals/fixtures/react-native-bare/scripts/app-e2e.sh android
       - name: Upload recordings, native snapshots, JUnit results and logs
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mobile-app-e2e-android
@@ -447,21 +463,24 @@ jobs:
         with:
           persist-credentials: false
       - name: Restore the NDK
+        if: github.event_name == 'pull_request'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /usr/local/lib/android/sdk/ndk/27.1.12297006
-          key: android-ndk-27.1.12297006-v1
+          key: ${{ env.CACHE_SCOPE }}-android-ndk-27.1.12297006-v1
       - name: Prepare the Android toolchain
         run: bash scripts/ci-android-toolchain.sh build
       - uses: ./.github/actions/setup-sdk
       - name: Restore Gradle dependencies
+        if: github.event_name == 'pull_request'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: gradle-deps-expo-${{ matrix.cell }}-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'packages/react-native/android/**/*.gradle*', 'internals/fixtures/expo-dev/package.json', 'scripts/mobile-compatibility.json', 'pnpm-lock.yaml') }}
-          restore-keys: gradle-deps-expo-${{ matrix.cell }}-
+          key: ${{ env.CACHE_SCOPE }}-gradle-deps-expo-${{ matrix.cell }}-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'packages/react-native/android/**/*.gradle*', 'internals/fixtures/expo-dev/package.json', 'scripts/mobile-compatibility.json', 'pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ env.CACHE_SCOPE }}-gradle-deps-expo-${{ matrix.cell }}-
       - name: Build the app with the real vendor SDKs
         run: bash internals/fixtures/expo-dev/scripts/vendor-e2e.sh android
       - name: Upload the APK and build logs
@@ -471,7 +490,7 @@ jobs:
           name: expo-${{ matrix.cell }}-android-build
           path: .ci-reports/expo-build/${{ matrix.cell }}/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
   expo-vendor-sdks:
     name: Expo ${{ matrix.cell }} with real vendor SDKs on Android Emulator
@@ -518,6 +537,7 @@ jobs:
         run: bash internals/fixtures/expo-dev/scripts/vendor-e2e.sh android
       - name: Upload vendor requests, Firebase log evidence and UIAutomator frames
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mobile-app-e2e-expo-${{ matrix.cell }}-android
@@ -546,7 +566,7 @@ jobs:
         expo-vendor-sdks,
       ]
     if: ${{ failure() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push') }}
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 5
     # One report at a time across runs, so a push run and a nightly run that fail
     # together cannot both find no open issue and each open one.

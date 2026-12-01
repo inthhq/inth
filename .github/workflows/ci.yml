@@ -26,10 +26,18 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Depot Cache is shared by every branch of the repository, unlike the GitHub
+# Actions cache, and a pull request runs its own copy of this workflow, so it
+# can write any cache key. Jobs on Depot therefore use caches only on pull
+# requests, under keys that start with this scope; runs on main, releases and
+# manual runs never restore a cache and build from scratch.
+env:
+  CACHE_SCOPE: pr-${{ github.event.pull_request.number }}
+
 jobs:
   plan:
     name: Select checks
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -71,7 +79,7 @@ jobs:
   docs:
     name: Documentation
     needs: plan
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 10
     permissions:
       contents: read
@@ -91,7 +99,7 @@ jobs:
       - if: env.RUN == 'true'
         uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         with:
-          cache: true
+          cache: ${{ github.event_name == 'pull_request' }}
       - if: env.RUN == 'true'
         run: pnpm install --frozen-lockfile
       - if: env.RUN == 'true'
@@ -104,7 +112,7 @@ jobs:
   check:
     name: Lint, types, and unit tests
     needs: plan
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 15
     permissions:
       contents: read
@@ -126,7 +134,7 @@ jobs:
       - if: env.RUN == 'true'
         uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         with:
-          cache: true
+          cache: ${{ github.event_name == 'pull_request' }}
       - if: env.RUN == 'true'
         run: pnpm install --frozen-lockfile
       - if: env.RUN == 'true'
@@ -152,15 +160,15 @@ jobs:
       matrix:
         include:
           - platform: macOS arm64
-            runner: blacksmith-6vcpu-macos-15
+            runner: depot-macos-15
           - platform: Linux x64
-            runner: blacksmith-4vcpu-ubuntu-2404
+            runner: depot-ubuntu-24.04-4
             target: x86_64-linux-gnu.2.36
           - platform: Linux arm64
-            runner: blacksmith-4vcpu-ubuntu-2404-arm
+            runner: depot-ubuntu-24.04-arm-4
             target: aarch64-linux-gnu.2.36
           - platform: Windows x64
-            runner: blacksmith-4vcpu-windows-2025
+            runner: depot-windows-2025-4
             target: x86_64-windows-gnu
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -175,6 +183,13 @@ jobs:
       - if: env.RUN != 'true'
         shell: bash
         run: echo "No CLI changes; nothing to check."
+      # Some test screenshot paths in the SDK are longer than the 260 characters
+      # Windows allows by default, and the Depot Windows image does not enable
+      # long paths for git.
+      - name: Allow long paths in git on Windows
+        if: env.RUN == 'true' && runner.os == 'Windows'
+        shell: bash
+        run: git config --system core.longpaths true
       - if: env.RUN == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -206,11 +221,12 @@ jobs:
       - if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
         uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         with:
-          cache: true
+          cache: ${{ github.event_name == 'pull_request' }}
       - name: Install Linux and Windows toolchain
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os != 'macOS'
         uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
+          use-cache: ${{ github.event_name == 'pull_request' }}
           version: 0.15.2
       - name: Install Linux credential service
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
@@ -236,6 +252,7 @@ jobs:
           key: cli-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target || 'host' }}-${{ steps.cli-key.outputs.hash }}
       - name: Upload native npm package
         if: env.RUN == 'true'
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           # Release signs the macOS package in its own job before publishing it as inth-macOS-ARM64.
@@ -250,7 +267,7 @@ jobs:
     name: SDK lint and format
     needs: plan
     if: needs.plan.outputs.sdk == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -269,7 +286,7 @@ jobs:
     name: SDK repository tooling tests
     needs: plan
     if: needs.plan.outputs.sdk == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -284,7 +301,7 @@ jobs:
     name: SDK build and types
     needs: plan
     if: needs.plan.outputs.sdkTypes != '[]' || needs.plan.outputs.sdkPackages != '[]'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -321,7 +338,7 @@ jobs:
     name: SDK package tests
     needs: plan
     if: needs.plan.outputs.sdkPackageTests != '[]'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -350,6 +367,7 @@ jobs:
           pnpm turbo run test --concurrency=2 --continue "${filters[@]}"
       - name: Save coverage
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sdk-package-coverage
@@ -361,7 +379,7 @@ jobs:
     name: SDK workspace tests
     needs: plan
     if: needs.plan.outputs.sdkWorkspaceTests != '[]'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -389,7 +407,7 @@ jobs:
     name: Browser integration (${{ matrix.kind }})
     needs: plan
     if: needs.plan.outputs.browser != '[]'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -419,6 +437,7 @@ jobs:
         run: bun scripts/ci-browser.ts
       - name: Save browser evidence
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: browser-${{ matrix.kind }}
@@ -436,7 +455,7 @@ jobs:
     name: React Native
     needs: plan
     if: needs.plan.outputs.reactNative == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read
@@ -469,7 +488,7 @@ jobs:
     name: React Native compatibility (${{ matrix.cell }})
     needs: plan
     if: needs.plan.outputs.reactNative == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 25
     permissions:
       contents: read
@@ -493,6 +512,7 @@ jobs:
         run: bun scripts/mobile-compatibility.ts --cell "$CELL" --output "${RUNNER_TEMP}/mobile-compatibility"
       - name: Save compatibility evidence
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: react-native-compat-${{ matrix.cell }}
@@ -506,7 +526,7 @@ jobs:
     name: Swift
     needs: plan
     if: needs.plan.outputs.swift == 'true'
-    runs-on: macos-26
+    runs-on: depot-macos-26
     timeout-minutes: 45
     permissions:
       contents: read
@@ -539,12 +559,13 @@ jobs:
           echo "DEVELOPER_DIR=${target}/Contents/Developer" >> "${GITHUB_ENV}"
           DEVELOPER_DIR="${target}/Contents/Developer" xcodebuild -version
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: github.event_name == 'pull_request'
         with:
           path: |
             .build
             packages/swift/.build
             packages/react-native/.build
-          key: swiftpm-${{ runner.os }}-${{ hashFiles('Package.swift', 'packages/swift/Package.swift', 'packages/react-native/Package.swift') }}
+          key: ${{ env.CACHE_SCOPE }}-swiftpm-${{ runner.os }}-${{ hashFiles('Package.swift', 'packages/swift/Package.swift', 'packages/react-native/Package.swift') }}
       # The React Native package ships a byte-for-byte copy of these sources, and its
       # Swift tests below compile that copy, so a stale copy would still pass them.
       - name: Check the React Native copy of the Swift sources
@@ -570,7 +591,7 @@ jobs:
     name: Android
     needs: plan
     if: needs.plan.outputs.android == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
@@ -586,22 +607,24 @@ jobs:
           fi
           echo "JAVA_HOME=${JAVA_HOME_17_X64}" >> "${GITHUB_ENV}"
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: github.event_name == 'pull_request'
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('packages/android/gradle/wrapper/gradle-wrapper.properties', 'packages/android/gradle/libs.versions.toml', 'packages/react-native/android/gradle.properties') }}
+          key: ${{ env.CACHE_SCOPE }}-gradle-${{ runner.os }}-${{ hashFiles('packages/android/gradle/wrapper/gradle-wrapper.properties', 'packages/android/gradle/libs.versions.toml', 'packages/react-native/android/gradle.properties') }}
       # The Robolectric version and the android-all jar per SDK level are listed in
       # this build file; the tests run offline against the restored directory.
       # The fetch task skips itself when every listed jar is already restored.
       - name: Restore the Robolectric android-all jars
+        if: github.event_name == 'pull_request'
         id: robolectric-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: packages/android/inth-consent-ui/build/robolectric-runtime
-          key: robolectric-android-all-${{ hashFiles('packages/android/inth-consent-ui/build.gradle.kts') }}
+          key: ${{ env.CACHE_SCOPE }}-robolectric-android-all-${{ hashFiles('packages/android/inth-consent-ui/build.gradle.kts') }}
           restore-keys: |
-            robolectric-android-all-
+            ${{ env.CACHE_SCOPE }}-robolectric-android-all-
       # Maven Central answers bursts with 429. Gradle retries those itself with
       # a doubling backoff from initial.backoff; the loop covers what remains.
       # The last attempt skips Google's mirror, in case the mirror is what failed.
@@ -629,11 +652,11 @@ jobs:
       # Save now rather than at job end, so a run whose tests fail still keeps
       # the jars it fetched.
       - name: Save the Robolectric android-all jars
-        if: steps.robolectric-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'pull_request' && (steps.robolectric-cache.outputs.cache-hit != 'true')
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: packages/android/inth-consent-ui/build/robolectric-runtime
-          key: robolectric-android-all-${{ hashFiles('packages/android/inth-consent-ui/build.gradle.kts') }}
+          key: ${{ env.CACHE_SCOPE }}-robolectric-android-all-${{ hashFiles('packages/android/inth-consent-ui/build.gradle.kts') }}
       - name: Test the Kotlin core and stage the Android libraries
         working-directory: packages/android
         run: |
@@ -659,6 +682,7 @@ jobs:
         run: ./gradlew :inth-react-native:testDebugUnitTest :inth-react-native:assembleRelease --console=plain
       - name: Save Android reports
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-reports
@@ -691,7 +715,7 @@ jobs:
       - react-native-compat
       - swift
       - android
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:
