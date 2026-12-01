@@ -132,7 +132,11 @@ export const TEST_IDS = {
 		acceptButton: 'iab-consent-banner-accept-button',
 		branding: 'iab-consent-banner-branding',
 		card: 'iab-consent-banner-card',
+		// Close affordance of the React banner.
+		closeButton: 'iab-consent-banner-close-button',
 		customizeButton: 'iab-consent-banner-customize-button',
+		// The React banner's expanding choices panel.
+		expandPanel: 'iab-consent-banner-expand-panel',
 		footer: 'iab-consent-banner-footer',
 		header: 'iab-consent-banner-header',
 		overlay: 'iab-consent-banner-overlay',
@@ -141,6 +145,8 @@ export const TEST_IDS = {
 
 		rejectButton: 'iab-consent-banner-reject-button',
 		root: 'iab-consent-banner-root',
+		// The positioned shell the React banner's card sits in.
+		shell: 'iab-consent-banner-shell',
 	},
 	iabConsentDialog: {
 		branding: 'iab-consent-dialog-branding',
@@ -152,6 +158,12 @@ export const TEST_IDS = {
 
 		overlay: 'iab-consent-dialog-overlay',
 		root: 'iab-consent-dialog-root',
+		saveButton: 'iab-consent-dialog-save-button',
+	},
+	/** The React IAB prompt's folding panel: its purposes and vendors tabs. */
+	iabFoldingPanel: {
+		purposesTab: 'iab-folding-tab-purposes',
+		vendorsTab: 'iab-folding-tab-vendors',
 	},
 	optInConfirmation: {
 		cancelButton: 'opt-in-confirmation-cancel-button',
@@ -263,6 +275,8 @@ export const TEST_ID_PATTERNS = [
 	/^special-feature-item-[a-z0-9][a-z0-9-]*$/u,
 	/^feature-item-[a-z0-9][a-z0-9-]*$/u,
 	/^vendor-[a-z0-9][a-z0-9-]*$/u,
+	// One row per GVL vendor in the IAB vendor lists, keyed by vendor id.
+	/^iab-vendor-[a-z0-9][a-z0-9-]*$/u,
 	// Contract-2 session surfaces. The links group is keyed by the surface
 	// (`banner`, `dialog`); the others by envelope control id or right id,
 	// which may contain `:`, `@`, `#` and dots (`right:us-ca:sale-share`).

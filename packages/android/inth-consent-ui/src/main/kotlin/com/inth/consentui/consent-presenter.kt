@@ -77,7 +77,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     val disclosure get() = draft.disclosure
     /** The disclosure as rows, for the IAB pages. */
     internal val iabRows get() = disclosure?.let { IabDraftHandle(draft, it) }
-    /** "Discard changes?" is on screen. */
+    /** The confirmation to discard unsaved changes is on screen. */
     var confirmDiscard: Boolean
         get() = state.overlay == PresenterOverlay.ConfirmDiscard
         set(value) {

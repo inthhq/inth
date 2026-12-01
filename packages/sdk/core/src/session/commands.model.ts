@@ -792,6 +792,22 @@ const renewalSwitchDecisions = (
 };
 
 /**
+ * Whether a renewing save records this purpose switch again: it is unchanged,
+ * or it is on while its nested operations hold mixed answers.
+ */
+const renewsPurpose = function renewsPurpose(
+	env: Envelope,
+	control: Envelope['controls'][number],
+	value: boolean,
+	unchanged: boolean
+): boolean {
+	return (
+		control.kind === 'purpose-switch' &&
+		(unchanged || (value && hasMixedAnsweredNestedOperations(env, control.id)))
+	);
+};
+
+/**
  * save: the draft's switches turned off become `refuse`/`withdraw`, those
  * turned on become one `grant`; restrictive acts first. When `includeUntouched`
  * is true (default for settings save), untouched enabled consent switches with
@@ -824,10 +840,7 @@ export const saveActs = function saveActs(
 		const unchanged =
 			control.value !== 'unanswered' && value === savedValue(control);
 		const renewingPurpose =
-			renewUnchanged &&
-			control.kind === 'purpose-switch' &&
-			(unchanged ||
-				(value && hasMixedAnsweredNestedOperations(env, control.id)));
+			renewUnchanged && renewsPurpose(env, control, value, unchanged);
 		if (unchanged && !renewingPurpose) {
 			// A refusal already on record still covers expanding grants in this save.
 			if (!value && control.kind !== 'objection-switch') {

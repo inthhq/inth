@@ -2039,8 +2039,8 @@ public final class ConsentCore: @unchecked Sendable {
             identityRead = try SubjectIdentity.loadOrCreate(from: config.store)
         } catch {
             lock.withLock {
-                identity = nil
-                restoredFromStore = false
+                self.identity = nil
+                self.restoredFromStore = false
             }
             mutation.release()
             events.emit(.error(CoreErrorInfo(

@@ -745,6 +745,47 @@ const initQuery = function initQuery(options: FirstPaintOptions): V3InitQuery {
 	return query;
 };
 
+interface FirstPaintExperiment {
+	assignment: ExperimentAssignment | null | undefined;
+	layout: ExperimentArmLayout | undefined;
+	theme: ExperimentArmTheme | undefined;
+}
+
+/** The visitor's arm and its layout and theme, when the page runs an experiment. */
+const seedFirstPaintExperiment = function seedFirstPaintExperiment(
+	experiment: FirstPaintOptions['experiment']
+): FirstPaintExperiment {
+	if (experiment === undefined) {
+		return { assignment: undefined, layout: undefined, theme: undefined };
+	}
+	validateSessionExperiment(experiment);
+	const assignment = seedSessionExperiment(experiment);
+	if (assignment === null) {
+		return { assignment: undefined, layout: undefined, theme: undefined };
+	}
+	return {
+		assignment,
+		layout: experimentLayoutFor(experiment, assignment),
+		theme: experimentThemeFor(experiment, assignment),
+	};
+};
+
+/** Sets the experiment fields a first paint carries, leaving out the unset ones. */
+const attachExperiment = function attachExperiment(
+	paint: FirstPaint,
+	{ assignment, layout, theme }: FirstPaintExperiment
+): void {
+	if (assignment !== undefined) {
+		paint.experiment = assignment;
+	}
+	if (layout !== undefined) {
+		paint.experimentLayout = layout;
+	}
+	if (theme !== undefined) {
+		paint.experimentTheme = theme;
+	}
+};
+
 /**
  * Relays `/init` for a page request and computes its first paint. Never
  * sends the subject, the cookie or `Sec-GPC` upstream, and never throws on
@@ -753,18 +794,11 @@ const initQuery = function initQuery(options: FirstPaintOptions): V3InitQuery {
 export const resolveFirstPaint = async function resolveFirstPaint(
 	options: FirstPaintOptions
 ): Promise<FirstPaintResult> {
-	let experiment: ExperimentAssignment | null | undefined;
-	let experimentLayout: ExperimentArmLayout | undefined;
-	let experimentTheme: ExperimentArmTheme | undefined;
-	if (options.experiment !== undefined) {
-		validateSessionExperiment(options.experiment);
-		const seeded = seedSessionExperiment(options.experiment);
-		if (seeded !== null) {
-			experiment = seeded;
-			experimentLayout = experimentLayoutFor(options.experiment, experiment);
-			experimentTheme = experimentThemeFor(options.experiment, experiment);
-		}
-	}
+	let {
+		assignment: experiment,
+		layout: experimentLayout,
+		theme: experimentTheme,
+	} = seedFirstPaintExperiment(options.experiment);
 	const testContext = headerOf(options.headers, TEST_CONTEXT_HEADER) ?? null;
 	if (!options.transport && !options.backendURL) {
 		throw new TypeError('resolveFirstPaint needs a backendURL or transport');
@@ -855,15 +889,11 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	if (claimedOpen.length > 0) {
 		paint.claimedOpen = claimedOpen;
 	}
-	if (experiment !== undefined) {
-		paint.experiment = experiment;
-	}
-	if (experimentLayout !== undefined) {
-		paint.experimentLayout = experimentLayout;
-	}
-	if (experimentTheme !== undefined) {
-		paint.experimentTheme = experimentTheme;
-	}
+	attachExperiment(paint, {
+		assignment: experiment,
+		layout: experimentLayout,
+		theme: experimentTheme,
+	});
 	return paint;
 };
 

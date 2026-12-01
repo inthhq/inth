@@ -43,7 +43,7 @@ internal sealed interface PresenterSession {
 internal sealed interface PresenterOverlay {
     data object None : PresenterOverlay
 
-    /** "Discard changes?" over settings. */
+    /** The confirmation to discard unsaved changes, over settings. */
     data object ConfirmDiscard : PresenterOverlay
 
     /** The opt-out receipt. */
