@@ -20,7 +20,6 @@ import {
 	isRuntimeContract,
 	policyPacks,
 	resolveManifestTerritory,
-	trimTrailingSlash,
 } from '@inth/sdk/session';
 import type {
 	FetchLike,
@@ -181,11 +180,6 @@ const resolveManifestContract = (
 		throw missingProjectUrl('manifest', pkg);
 	}
 	const territory = resolveManifestTerritory(manifestOptions);
-	const cache = manifestOptions.snapshot
-		? new Map<string, V3Manifest>([
-				[trimTrailingSlash(resolvedProjectUrl), manifestOptions.snapshot],
-			])
-		: undefined;
 	const mergedHeaders =
 		options.headers || manifestOptions.headers
 			? { ...options.headers, ...manifestOptions.headers }
@@ -194,10 +188,12 @@ const resolveManifestContract = (
 		typeof createManifestTransport
 	>[0] = {
 		backendURL: resolvedProjectUrl,
-		cache,
 		fetch: (manifestOptions.fetch ?? options.fetch) as FetchLike | undefined,
 		headers: mergedHeaders,
 	};
+	if (manifestOptions.snapshot) {
+		manifestTransportOptions.snapshot = manifestOptions.snapshot;
+	}
 	if (territory !== undefined) {
 		manifestTransportOptions.territory = territory;
 	}
