@@ -29,6 +29,7 @@ export {
 	ConsentBanner,
 	preloadServerContainer,
 } from '../components/prompt/index';
+export { preloadStreamedFirstPaint } from '../components/shared/streamed-consent-surface';
 export {
 	createStreamedStateContract,
 	shouldPreloadScriptLoader,

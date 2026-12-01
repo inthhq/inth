@@ -13,6 +13,7 @@ import { createContext } from 'react';
 import type { PrivacyChoicesLinkProjection } from '../components/privacy-choices-link/session-privacy-choices-link.model';
 import type { SessionSurface } from '../context/session-surface-context';
 import type { Theme } from '../types/theme';
+import type { BannerHold } from './banner-hold';
 import type { DeferredKernelHandle } from './create-deferred-kernel';
 import type { Recorded } from './recorded-promise.model';
 
@@ -74,6 +75,11 @@ export interface DeferredSession {
 	 * engine records it before it takes over (`DeferredEngineHost`).
 	 */
 	takeTap?: () => SessionTapRecord | undefined;
+	/**
+	 * Keeps the stock banner the server's markup after the engine attached,
+	 * until the visitor reaches for it (`banner-hold.ts`).
+	 */
+	bannerHold?: BannerHold;
 }
 
 /** @internal */

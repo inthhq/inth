@@ -30,6 +30,7 @@ export {
 	ConsentBanner,
 	OptOutConfirmation,
 	preloadServerContainer,
+	preloadStreamedFirstPaint,
 } from '@inth/react/deferred/engine';
 
 const preloadedStreamStates = new WeakSet<Promise<ConsentState>>();

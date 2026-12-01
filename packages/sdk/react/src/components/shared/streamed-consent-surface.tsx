@@ -51,6 +51,22 @@ if (typeof window === 'undefined') {
 	loadFirstPaint();
 }
 
+/**
+ * Loads the first-paint surface builder now, so a streamed surface that
+ * hydrates without the provider's surface renders without suspending. A
+ * deferred root's banner does, when it hydrates after the engine attached
+ * (`banner-hold.ts`).
+ *
+ * @internal
+ */
+export const preloadStreamedFirstPaint = async (): Promise<void> => {
+	try {
+		await loadFirstPaint();
+	} catch {
+		// The surface keeps the provider's, as `StreamedSessionSurface` does.
+	}
+};
+
 /** Keeps the server's `<style>` across hydration: React leaves its text. */
 const KEEP_SERVER_STYLE = { __html: '' };
 

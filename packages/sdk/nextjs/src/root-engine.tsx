@@ -36,6 +36,7 @@ export {
 	ConsentBanner,
 	OptOutConfirmation,
 	preloadServerContainer,
+	preloadStreamedFirstPaint,
 } from '@inth/react/deferred/engine';
 
 declare const process: { env: { NODE_ENV?: string } };

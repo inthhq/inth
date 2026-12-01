@@ -66,6 +66,8 @@ import { useColorScheme } from '../hooks/use-color-scheme';
 import type { InthProviderOptions } from '../provider';
 import { V3ThemeProvider } from '../theme-provider';
 import type { V3UIConfigValue } from '../use-ui-config';
+import { createBannerHold } from './banner-hold';
+import type { BannerHold } from './banner-hold';
 import {
 	endPageRender,
 	pageRender,
@@ -228,11 +230,13 @@ const BANNER_LEAVE_MS = 10_000;
 /**
  * Keeps the tapped banner hidden while the root handles the tap, and shows
  * it again when the state asks for the banner (a dialog closed without a
- * choice), once the engine removed its markup, or a while after the engine
- * attached.
+ * choice) or for the settings a woken banner opens, once the engine
+ * removed its markup, or a while after the engine attached and released
+ * the banner.
  */
 const unhideWhenGone = function unhideWhenGone(
-	handle: DeferredKernelHandle
+	handle: DeferredKernelHandle,
+	hold: BannerHold
 ): void {
 	const roots = [...document.querySelectorAll(EARLY_TAP_ROOT)];
 	let deadline = Number.POSITIVE_INFINITY;
@@ -241,12 +245,24 @@ const unhideWhenGone = function unhideWhenGone(
 		deadline = Date.now() + BANNER_LEAVE_MS;
 	});
 	const check = (): void => {
+		const { activeUI } = handle.kernel.getSnapshot();
 		if (
-			handle.kernel.getSnapshot().activeUI === 'banner' ||
+			activeUI === 'banner' ||
+			// A held banner woke for its settings: they open in its markup.
+			(activeUI === 'dialog' && hold.woke()) ||
 			roots.every((root) => !root.isConnected) ||
-			Date.now() > deadline
+			(Date.now() > deadline && hold.state() !== 'held')
 		) {
 			document.getElementById(COMMITTED_STYLE_ID)?.remove();
+			return;
+		}
+		if (Date.now() > deadline) {
+			// A held banner keeps its markup on purpose (`banner-hold.ts`):
+			// look again once it wakes.
+			const off = hold.subscribe(() => {
+				off();
+				requestAnimationFrame(check);
+			});
 			return;
 		}
 		requestAnimationFrame(check);
@@ -256,6 +272,7 @@ const unhideWhenGone = function unhideWhenGone(
 
 /** A deferred session, with the root's commit path. */
 interface ShellSession extends DeferredSession {
+	bannerHold: BannerHold;
 	/** The render whose boot data the session was created from. */
 	renderId: string | undefined;
 	/** The engine's required-links component, resolving once `handle.ready` settles. */
@@ -346,6 +363,18 @@ const createSession = function createSession<EngineModule>(
 		settled: isPromiseLike(prefetch) ? record(settle(prefetch)) : undefined,
 		snapshot: boot.r ?? boot.s,
 	});
+	const surfaces = new Map<string, Recorded<unknown>>();
+	let publishedSurface: SessionSurface | null = null;
+	const bannerHold = createBannerHold({
+		activeUI: () => handle.kernel.getSnapshot().activeUI,
+		// oxlint-disable-next-line no-use-before-define -- Called once the engine attached.
+		claimTaps: () => claimTaps(true),
+		hiddenStyleIds: [EARLY_TAP_STYLE_ID, COMMITTED_STYLE_ID],
+		ready: handle.ready,
+		subscribe: (listener) => handle.kernel.subscribe(listener),
+		surface: () => publishedSurface,
+	});
+	let disposingHold: ReturnType<typeof setTimeout> | undefined;
 	const scriptNonce = commitConfig?.nonce ?? options.nonce;
 	/**
 	 * The render whose boot data this session was created from. Its cleanup
@@ -483,8 +512,6 @@ const createSession = function createSession<EngineModule>(
 			void started.then(() => stopWatching());
 		}
 	};
-	const surfaces = new Map<string, Recorded<unknown>>();
-	let publishedSurface: SessionSurface | null = null;
 	let requiredLinks: ComponentType | undefined;
 	let publishedFirstPaintSurface: SessionSurface | null = null;
 	// oxlint-disable-next-line promise/prefer-await-to-then -- Resolves once the engine attaches.
@@ -633,7 +660,7 @@ const createSession = function createSession<EngineModule>(
 		if (style) {
 			style.id = COMMITTED_STYLE_ID;
 		}
-		unhideWhenGone(handle);
+		unhideWhenGone(handle, bannerHold);
 	};
 
 	/**
@@ -955,6 +982,12 @@ const createSession = function createSession<EngineModule>(
 		if (taps.length === 0 || routing) {
 			return;
 		}
+		// The engine records a tap on the held markup, or the banner wakes
+		// and replays it.
+		if (bannerHold.state() === 'held') {
+			bannerHold.takeTaps(taps);
+			return;
+		}
 		// What the visitor last decided, as the banner's replay picks it.
 		const decided = taps.filter((entry) => entry.action !== 'customize');
 		const tap = decided.length > 0 ? decided[decided.length - 1] : undefined;
@@ -995,10 +1028,13 @@ const createSession = function createSession<EngineModule>(
 				ahead = readAheadOfTap(commitConfig);
 			}
 		},
+		bannerHold,
 		committed: () => result?.committed,
 		dispose: () => {
 			stopWatching();
 			holdPresses(false);
+			// After a task, as below: StrictMode's remount takes it back.
+			disposingHold = setTimeout(bannerHold.dispose, 0);
 			// A server start still waiting for the page's priority images
 			// inserts nothing for a root that is gone; the engine's loader
 			// cancels those itself. After a task, so StrictMode's remount of
@@ -1032,6 +1068,7 @@ const createSession = function createSession<EngineModule>(
 			publishedSurface = nextSurface;
 			requiredLinks = nextLinks;
 			publishedFirstPaintSurface = nextFirstPaintSurface ?? null;
+			bannerHold.check();
 		},
 		releaseDropped: (config) => {
 			// A root script it started early that the root now declares
@@ -1060,6 +1097,7 @@ const createSession = function createSession<EngineModule>(
 		renderId,
 		resume: () => {
 			clearTimeout(ending);
+			clearTimeout(disposingHold);
 		},
 		resumePendingTap,
 		routeTap,
@@ -1104,8 +1142,17 @@ const createSession = function createSession<EngineModule>(
 		) {
 			let value = surfaces.get(key) as Recorded<Value> | undefined;
 			if (!value) {
-				// oxlint-disable-next-line promise/prefer-await-to-then -- See above.
-				value = record(handle.ready.then(async () => pick(await engine())));
+				value = record(
+					// oxlint-disable-next-line promise/prefer-await-to-then -- See above.
+					handle.ready.then(async () => {
+						const picked = await pick(await engine());
+						// The stock banner hydrates once the visitor reaches for it.
+						if (key === 'ConsentBanner') {
+							await bannerHold.released();
+						}
+						return picked;
+					})
+				);
 				surfaces.set(key, value);
 			}
 			return value;
