@@ -42,6 +42,7 @@ import {
 	createV2Transport,
 	firstPaintPayload,
 	isRuntimeContract,
+	lazyTransport,
 	policyPacks,
 	resolveManifestTerritory,
 	territoryRequestHeaders,
@@ -83,7 +84,6 @@ import { createIframeBlockerOnDemand } from './module-hooks/iframe-blocker';
 import type { UseIframeBlockerOptions } from './module-hooks/iframe-blocker';
 import { UNCOMMITTED_HOLD_MS } from './module-hooks/use-early-network-hold';
 import { SessionSurfaceBridge } from './session/consent-session-provider';
-import { createTestingSessionContract } from './testing';
 import type { ReactTestingMode, TestingModeOptions } from './testing';
 import { V3ThemeProvider } from './theme-provider';
 import type { ReactManifestMode } from './transports/manifest';
@@ -443,10 +443,16 @@ const resolveProviderContract = function resolveProviderContract(
 			) {
 				return mode.sessionContract();
 			}
-			return createTestingSessionContract(
-				`${pkg}/testing`,
-				mode as TestingModeOptions
-			);
+			// A serialized mode lost its factory crossing the server/client
+			// boundary. Load the testing transport on first use so production
+			// bundles never include it.
+			const testingOptions = mode as TestingModeOptions;
+			return policyPacks({
+				transport: lazyTransport(async () => {
+					const { createTestingTransport } = await import('./testing');
+					return createTestingTransport(`${pkg}/testing`, testingOptions);
+				}),
+			});
 		}
 		if (mode.type === 'manifest' && (resolvedProjectUrl || routePrefix)) {
 			const backendURL = (resolvedProjectUrl ?? routePrefix) as string;

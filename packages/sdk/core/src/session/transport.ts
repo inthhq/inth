@@ -253,3 +253,39 @@ export const createV2Transport = function createV2Transport(
 			}),
 	};
 };
+
+/**
+ * A transport that calls `load` on its first request and forwards every
+ * request to the transport it returns. Behind an `import()`, it keeps a
+ * transport an app picks at run time, such as the testing transport for a
+ * serialized `{ type: 'testing' }` mode, out of the app's first-load
+ * bundle.
+ *
+ * @internal
+ */
+export const lazyTransport = function lazyTransport(
+	load: () => Promise<V2Transport>
+): V2Transport {
+	let loaded: Promise<V2Transport> | undefined;
+	const delegate = (): Promise<V2Transport> => {
+		loaded ??= load();
+		return loaded;
+	};
+	return {
+		async commands(batch) {
+			return await (await delegate()).commands(batch);
+		},
+		async impressions(body) {
+			const transport = await delegate();
+			if (transport.impressions) {
+				await transport.impressions(body);
+			}
+		},
+		async init(initQuery) {
+			return await (await delegate()).init(initQuery);
+		},
+		async state(body) {
+			return await (await delegate()).state(body);
+		},
+	};
+};

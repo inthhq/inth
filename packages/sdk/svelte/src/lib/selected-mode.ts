@@ -22,6 +22,7 @@ import {
 	createManifestTransport,
 	createV2Transport,
 	isRuntimeContract,
+	lazyTransport,
 	policyPacks,
 	resolveManifestTerritory,
 	territoryRequestHeaders,
@@ -30,7 +31,6 @@ import type { FetchLike, PolicyPacksOptions } from '@inth/sdk/session';
 
 import type { SvelteConsentMode } from './manager-options.model';
 import type { SvelteManifestMode, SvelteTestingMode } from './mode-types';
-import { sessionContractForTesting } from './testing';
 
 /**
  * Throws an actionable error when a caller passes the removed `prefetch` or
@@ -172,9 +172,16 @@ export const resolveSessionMode = function resolveSessionMode(
 
 	if (mode && typeof mode === 'object' && mode.type === 'testing') {
 		const testingMode = mode as SvelteTestingMode;
+		// A descriptor serialized from `loadConsent` has no factory. Load the
+		// testing transport on first use so production bundles never include it.
 		const resolved = testingMode.sessionContract
 			? testingMode.sessionContract()
-			: sessionContractForTesting(testingMode);
+			: policyPacks({
+					transport: lazyTransport(async () => {
+						const { transportForTesting } = await import('./testing');
+						return transportForTesting(testingMode);
+					}),
+				});
 		return { contract: resolved, projectUrl };
 	}
 

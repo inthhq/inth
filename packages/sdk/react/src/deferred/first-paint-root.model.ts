@@ -21,7 +21,6 @@ import type {
 	PolicyPacksOptions,
 	V2Transport,
 } from '@inth/sdk/session';
-import { createSessionTestingTransport } from '@inth/sdk/testing';
 
 /**
  * Policies-session helpers shared by `root-engine.tsx` on the server and in
@@ -277,10 +276,10 @@ const buildManifestTransportFor = (
 	return createManifestTransport(manifestOptions);
 };
 
-const buildTransportFor = (
+const buildTransportFor = async (
 	resolved: StreamedStateResolution,
 	pkg: string
-): V2Transport => {
+): Promise<V2Transport> => {
 	const { mode, overrides, projectUrl, routePrefix } = resolved;
 	if (mode && typeof mode === 'object') {
 		if (mode.type === 'testing') {
@@ -288,9 +287,10 @@ const buildTransportFor = (
 				'territory' in mode ? { territory: mode.territory } : {},
 				overrides
 			);
-			return createSessionTestingTransport({
-				territory: territory ?? 'DE',
-			});
+			// Loaded on demand so production bundles never include it. The
+			// provider imports the same module, so bundlers emit one chunk.
+			const { sessionTestingTransport } = await import('../testing');
+			return sessionTestingTransport({ territory: territory ?? 'DE' });
 		}
 		if (mode.type === 'manifest' && (projectUrl || routePrefix)) {
 			return buildManifestTransportFor(
@@ -338,7 +338,7 @@ export const createStreamedStateContract = function createStreamedStateContract<
 	let pendingTerritory: string | null | undefined;
 	const loadDelegate = (): Promise<V2Transport> => {
 		delegatePromise ??= (async () => {
-			const delegate = buildTransportFor(
+			const delegate = await buildTransportFor(
 				resolveTarget(await settled),
 				options.pkg
 			);

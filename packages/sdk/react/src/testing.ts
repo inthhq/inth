@@ -35,6 +35,7 @@
 import type { KernelOverrides } from '@inth/sdk/engine';
 import type { RuntimeContract } from '@inth/sdk/runtime';
 import { policyPacks } from '@inth/sdk/session';
+import type { V2Transport } from '@inth/sdk/session';
 import {
 	assertNotProduction,
 	createSessionTestingTransport,
@@ -61,9 +62,47 @@ export interface ReactTestingMode extends TestingModeOptions {
 export type ConsentTesting = ReactTestingMode;
 
 /**
+ * Build the in-memory session transport from testing mode data, with no
+ * production guard. The Next.js and TanStack Start roots load it with
+ * `import()` for a testing mode that crossed the server/client boundary,
+ * which benchmark pages also run in production builds.
+ *
+ * @internal
+ */
+export const sessionTestingTransport = function sessionTestingTransport(
+	options: TestingModeOptions = {}
+): V2Transport {
+	const territory =
+		options.territory ?? territoryOf(options.country, options.region);
+	return createSessionTestingTransport({
+		iab: options.iab,
+		now: options.now,
+		presentation: options.presentation,
+		purposes: options.purposes,
+		territory,
+	});
+};
+
+/**
+ * {@link sessionTestingTransport}, throwing in production builds. The
+ * provider loads it with `import()` for a serializable
+ * `{ type: 'testing', ... }` mode, so production bundles never include it.
+ *
+ * @internal
+ */
+export const createTestingTransport = function createTestingTransport(
+	entry: string,
+	options: TestingModeOptions = {}
+): V2Transport {
+	if (typeof window !== 'undefined') {
+		assertNotProduction(entry);
+	}
+	return sessionTestingTransport(options);
+};
+
+/**
  * Build a policies session contract from testing mode data, throwing in
- * production builds. Used both by {@link testing} and when a serializable
- * `{ type: 'testing', ... }` crosses a server/client boundary.
+ * production builds. Used by {@link testing}.
  *
  * @internal
  */
@@ -73,19 +112,8 @@ export const createTestingSessionContract =
 		options: TestingModeOptions = {},
 		_overrides?: KernelOverrides
 	): RuntimeContract {
-		if (typeof window !== 'undefined') {
-			assertNotProduction(entry);
-		}
-		const territory =
-			options.territory ?? territoryOf(options.country, options.region);
 		return policyPacks({
-			transport: createSessionTestingTransport({
-				iab: options.iab,
-				now: options.now,
-				presentation: options.presentation,
-				purposes: options.purposes,
-				territory,
-			}),
+			transport: createTestingTransport(entry, options),
 		});
 	};
 

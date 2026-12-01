@@ -35,6 +35,7 @@
 import type { KernelOverrides } from '@inth/sdk/engine';
 import type { RuntimeContract } from '@inth/sdk/runtime';
 import { policyPacks } from '@inth/sdk/session';
+import type { V2Transport } from '@inth/sdk/session';
 import {
 	assertNotProduction,
 	createSessionTestingTransport,
@@ -66,15 +67,16 @@ export interface SvelteTestingMode extends TestingModeOptions {
 export type ConsentTesting = SvelteTestingMode;
 
 /**
- * Builds the in-memory policies session contract from a plain testing mode
- * descriptor (including one serialized from SvelteKit `loadConsent`).
+ * Builds the in-memory session transport from a plain testing mode
+ * descriptor, throwing in production builds. `selected-mode.ts` loads it
+ * with `import()` for a descriptor serialized from SvelteKit `loadConsent`,
+ * so production bundles never include it.
  *
  * @internal
  */
-export const sessionContractForTesting = function sessionContractForTesting(
-	options: TestingModeOptions = {},
-	_overrides?: KernelOverrides
-): RuntimeContract {
+export const transportForTesting = function transportForTesting(
+	options: TestingModeOptions = {}
+): V2Transport {
 	if (typeof window !== 'undefined') {
 		assertNotProduction('@inth/svelte/testing');
 	}
@@ -82,15 +84,26 @@ export const sessionContractForTesting = function sessionContractForTesting(
 		options.territory === undefined
 			? territoryOf(options.country, options.region)
 			: options.territory;
-	return policyPacks({
-		transport: createSessionTestingTransport({
-			iab: options.iab,
-			now: options.now,
-			presentation: options.presentation,
-			purposes: options.purposes,
-			territory,
-		}),
+	return createSessionTestingTransport({
+		iab: options.iab,
+		now: options.now,
+		presentation: options.presentation,
+		purposes: options.purposes,
+		territory,
 	});
+};
+
+/**
+ * Builds the in-memory policies session contract from a plain testing mode
+ * descriptor.
+ *
+ * @internal
+ */
+export const sessionContractForTesting = function sessionContractForTesting(
+	options: TestingModeOptions = {},
+	_overrides?: KernelOverrides
+): RuntimeContract {
+	return policyPacks({ transport: transportForTesting(options) });
 };
 
 /**

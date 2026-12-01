@@ -97,6 +97,7 @@ export {
 	UnsupportedInitSchemaError,
 	V2_ROUTES,
 	createV2Transport,
+	lazyTransport,
 } from './transport';
 export { type V3Records, importV3 } from './legacy-import.model';
 export type {
