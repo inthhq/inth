@@ -1,26 +1,19 @@
 /**
- * The first of the engine's two browser imports: the session runtime the
- * engine builds (the session, its kernel, outbox and policy packs). It
- * holds no React, so it runs before the rest of the engine, in a task of
- * its own.
- *
- * The rest of the engine loads with `loadRootEngine`, an `import()` in this
- * module's chunk. The bundler then leaves out of the rest's chunks every
- * module this one brought, which an `import()` from the first-load chunk
- * would copy.
+ * Step 1b of the Next.js deferred engine import: the consent session and
+ * transports, loaded from `./engine-policy`'s chunk so `@inth/policy-packs`
+ * stays in Step 1a, and leaving `session-kernel` and the React provider for
+ * `./root-engine` (Step 2) so no single chunk exceeds ~160 KB.
  *
  * @packageDocumentation
  * @internal
  */
 
-// oxlint-disable-next-line oxc/no-barrel-file -- What the engine's provider builds its runtime from.
-export { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
+// oxlint-disable-next-line oxc/no-barrel-file -- What the engine's provider builds its session from.
 export {
+	createConsentSession,
 	createManifestTransport,
-	createOwnedSessionRuntime,
 	createV2Transport,
-	policyPacks,
-} from '@inth/sdk/session';
+} from '@inth/sdk/session-core';
 
-/** Imports the rest of the engine. @internal */
+/** Imports Step 2 (the session kernel and React provider). @internal */
 export const loadRootEngine = () => import('./root-engine');

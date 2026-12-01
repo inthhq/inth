@@ -60,10 +60,11 @@ const nextTask = (): Promise<void> =>
 	});
 
 /**
- * Imports the engine in two steps, each run in its own task: the session
- * runtime (`./engine-session`), then the rest (`./root-engine`), from the
- * first step's chunk. One import ran every engine module in one long task
- * when it arrived. An object, so a test can make the import fail.
+ * Imports the engine in three short steps, each in its own task: the policy
+ * engine (`./engine-policy`), the consent session (`./engine-session`), then
+ * the React provider (`./root-engine`), each imported from the previous
+ * step's chunk so nothing downloads twice and no single chunk crosses 50 ms
+ * to evaluate on mobile. An object, so a test can make the import fail.
  *
  * @internal
  */
@@ -71,10 +72,12 @@ export const engineChunk = {
 	load: async (
 		learn: LearnImport = (load) => load()
 	): Promise<EngineModule> => {
-		const { loadRootEngine } = await learn(
-			() => import('./engine-session'),
+		const { loadEngineSession } = await learn(
+			() => import('./engine-policy'),
 			false
 		);
+		await nextTask();
+		const { loadRootEngine } = await learn(loadEngineSession, true);
 		await nextTask();
 		return learn(loadRootEngine, true);
 	},

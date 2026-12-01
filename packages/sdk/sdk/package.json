@@ -230,6 +230,16 @@
 			"import": "./lib/core/dist/session.js",
 			"default": "./lib/core/dist/session.js"
 		},
+		"./session-core": {
+			"types": "./lib/core/dist-types/session/session-core.d.ts",
+			"import": "./lib/core/dist/session/session-core.js",
+			"default": "./lib/core/dist/session/session-core.js"
+		},
+		"./session-policy": {
+			"types": "./lib/core/dist-types/session/policy-engine.d.ts",
+			"import": "./lib/core/dist/session/policy-engine.js",
+			"default": "./lib/core/dist/session/policy-engine.js"
+		},
 		"./message": {
 			"types": "./lib/core/dist-types/message.d.ts",
 			"import": "./lib/core/dist/message.js",

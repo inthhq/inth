@@ -190,6 +190,16 @@
 			"import": "./dist/session.js",
 			"default": "./dist/session.js"
 		},
+		"./session-core": {
+			"types": "./dist-types/session/session-core.d.ts",
+			"import": "./dist/session/session-core.js",
+			"default": "./dist/session/session-core.js"
+		},
+		"./session-policy": {
+			"types": "./dist-types/session/policy-engine.d.ts",
+			"import": "./dist/session/policy-engine.js",
+			"default": "./dist/session/policy-engine.js"
+		},
 		"./message": {
 			"types": "./dist-types/message.d.ts",
 			"import": "./dist/message.js",
