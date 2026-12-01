@@ -1217,7 +1217,7 @@ packages:
     os: [win32]
 
   '@inth/nextjs@file:vendor/inth/inth-nextjs.tgz':
-    resolution: {integrity: sha512-YP218yrob3alF1jraKokHx2kaEDeheiPFj5+F45nXliLn3ceyu3nQtrnqIb3r04vUWfkQqQRzdW8boJow0ba7g==, tarball: file:vendor/inth/inth-nextjs.tgz}
+    resolution: {integrity: sha512-VpwodxwQ1CodUP8ewrlw/7Fr1R3gBtnB+PaZ4g4n7eso4CyJ1ScATsCurY/1oX6rs513YYE+PF0m6TNvK2UcEg==, tarball: file:vendor/inth/inth-nextjs.tgz}
     version: 0.0.0-alpha.0
     peerDependencies:
       next: ^15.0.0 || ^16.0.0
@@ -1244,7 +1244,7 @@ packages:
         optional: true
 
   '@inth/sdk@file:vendor/inth/inth-sdk.tgz':
-    resolution: {integrity: sha512-NwVzFcpsMMHE22Ykgp++8+G2JDcOVWtyZ0biQ+SYcjlycJyo6N4bepwE8/N3gO0dqrYN5TiPPw/HEJZVrF9CmQ==, tarball: file:vendor/inth/inth-sdk.tgz}
+    resolution: {integrity: sha512-1roqNtDiHgQJlzpS+LzIsbRYXvibWWOFz8bIxMkJMVP7gAi5nMrH5qFP/Twm0XOZ4NCOWlqiegzugd4gIFo+iA==, tarball: file:vendor/inth/inth-sdk.tgz}
     version: 0.0.0-alpha.0
 
   '@ioredis/commands@1.10.0':

@@ -304,8 +304,8 @@ const withConsentAliases = function withConsentAliases(
 };
 
 /**
- * Finds the app's `inth.config.ts` and fetches the deployment's consent
- * manifest before Next.js builds or starts dev.
+ * Finds the app's `inth.config.ts` and fetches the deployment's schema-3
+ * consent manifest before Next.js builds or starts dev.
  *
  * `inth.config.ts` (or `.mts`, `.js`, `.mjs`) at the project root is
  * aliased into server and browser bundles, so `InthProvider`,

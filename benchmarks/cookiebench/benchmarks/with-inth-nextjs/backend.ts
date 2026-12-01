@@ -5,14 +5,9 @@
 // from the EEA, GB or an unknown location gets the European opt-in choice
 // prompt; US-CA gets an opt-out policy and JP a third one.
 //
-// `withConsentManifest` still bundles a schema 2 manifest at build time, which
-// it asks for with `?manifestLevel=1`. The schema 3 render path reads the
-// manifest without that parameter, once per server process.
+// `withConsentManifest` bundles this schema 3 manifest at build time, so the
+// server render resolves visitors without reading it again at runtime.
 import type { MockHandler } from "@cookiebench/fixture-support/mock-backend";
-import {
-  buildConsentManifestFromConfig,
-  policyRulePresets,
-} from "@inth/sdk/schema/types";
 import { parseV3Manifest } from "@inth/sdk/schema/v3";
 import type {
   V3CommandBatch,
@@ -87,18 +82,6 @@ const manifest = parseV3Manifest({
   },
 });
 
-// The same rules as the c15t fixture's production project.
-const buildManifest = await buildConsentManifestFromConfig({
-  appName: "cookiebench",
-  branding: "inth",
-  policyRules: [
-    policyRulePresets.europeOptIn(),
-    policyRulePresets.quebecOptIn(),
-    policyRulePresets.californiaOptOut(),
-    policyRulePresets.worldOptOutNoPrompt(),
-  ],
-});
-
 /** The visitor's policy, by the location headers a CDN would add. */
 function transportFor(headers: Record<string, string | string[] | undefined>) {
   const read = (name: string) => {
@@ -122,10 +105,7 @@ const cacheControl = "public, s-maxage=300, stale-while-revalidate=86400";
 const handler: MockHandler = async (request) => {
   const { body, headers, method, path, query } = request;
   if (method === "GET" && path === "/v1/consent/manifest") {
-    return {
-      body: query.has("manifestLevel") ? buildManifest : manifest,
-      cacheControl,
-    };
+    return { body: manifest, cacheControl };
   }
   if (method === "GET" && path === "/v1/consent/wording") {
     return {

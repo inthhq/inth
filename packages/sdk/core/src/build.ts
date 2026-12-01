@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 import type { ConsentManifest } from '@inth/sdk-schema/types';
+import type { V3Manifest } from '@inth/sdk-schema/v3';
 
 import { createDialogChunkPlugin } from './build-dialog-chunk.model';
 import type { DialogChunkPlugin } from './build-dialog-chunk.model';
@@ -19,6 +20,7 @@ import type { StaticBannerChunk } from './build-static-banner.model';
 import {
 	BUILD_MANIFEST_TIMEOUT_MS,
 	loadBuildManifestWithTimeout,
+	loadBuildV3ManifestWithTimeout,
 	resolveBuildManifestUrl,
 } from './build.api';
 import { buildPrefetchScript } from './libs/prefetch/prefetch';
@@ -409,36 +411,22 @@ const reportFetchFailure = (
 	);
 };
 
+interface ManifestBuildSource {
+	projectUrl?: string;
+	manifestUrl?: string;
+	fetch?: typeof globalThis.fetch;
+}
+
 /**
- * Loads the snapshot a framework integration bundles, following one policy
- * in every framework:
- *
- * - The fetch waits at most 10 seconds.
- * - When it fails, `onBuildError` decides: `'runtime'` (the default)
- *   warns and returns `undefined` so the server fetches the policy at
- *   runtime, and asks the backend's `/v1/consent/init` when that fails too. `'fail'`
- *   throws. `INTH_ON_BUILD_ERROR` overrides the option.
- * - A missing backend URL counts as a failed fetch: `'fail'` throws, the
- *   default warns, and an explicit `'runtime'` skips with a notice.
- * - A framework `skipReason` skips the fetch. So does a relative or
- *   non-http(s) URL, unless `onBuildError` is explicitly `'fail'`, which
- *   then throws.
- *
- * @param source - Manifest URL, or backend URL whose `/v1/consent/manifest` is read.
- * @param policy - Command, label, logger, `onBuildError` and skip reason.
- * @returns The deployment's manifest, or `undefined` to fetch at runtime.
- * @throws {Error} When the fetch fails in `'fail'` mode, or `onBuildError`
- * or `INTH_ON_BUILD_ERROR` has an unknown value.
- * @internal
+ * Applies the build policy around one manifest loader: `schema` picks the
+ * URL (schema 2 asks for `manifestLevel`) and `load` fetches and validates.
  */
-export const loadManifestForBuild = async (
-	source: {
-		projectUrl?: string;
-		manifestUrl?: string;
-		fetch?: typeof globalThis.fetch;
-	},
-	policy: ManifestBuildPolicy
-): Promise<ConsentManifest | undefined> => {
+const loadUnderBuildPolicy = async <Manifest>(
+	source: ManifestBuildSource,
+	policy: ManifestBuildPolicy,
+	schema: 2 | 3,
+	load: (source: ManifestBuildSource, label: string) => Promise<Manifest>
+): Promise<Manifest | undefined> => {
 	const { label, logger } = policy;
 	const { explicit, mode } = failureModeFor(policy);
 	const skipReason = policy.skipReason ?? buildSnapshotSkipReason(policy.mode);
@@ -469,14 +457,55 @@ export const loadManifestForBuild = async (
 		);
 		return undefined;
 	}
-	const url = resolveBuildManifestUrl(source, label);
+	const url = resolveBuildManifestUrl(source, label, schema);
 	try {
-		return await loadBuildManifestWithTimeout(source, label);
+		return await load(source, label);
 	} catch (error) {
 		reportFetchFailure(policy, { explicit, mode }, url, error);
 		return undefined;
 	}
 };
+
+/**
+ * Loads the snapshot a framework integration bundles, following one policy
+ * in every framework:
+ *
+ * - The fetch waits at most 10 seconds.
+ * - When it fails, `onBuildError` decides: `'runtime'` (the default)
+ *   warns and returns `undefined` so the server fetches the policy at
+ *   runtime, and asks the backend's `/v1/consent/init` when that fails too. `'fail'`
+ *   throws. `INTH_ON_BUILD_ERROR` overrides the option.
+ * - A missing backend URL counts as a failed fetch: `'fail'` throws, the
+ *   default warns, and an explicit `'runtime'` skips with a notice.
+ * - A framework `skipReason` skips the fetch. So does a relative or
+ *   non-http(s) URL, unless `onBuildError` is explicitly `'fail'`, which
+ *   then throws.
+ *
+ * @param source - Manifest URL, or backend URL whose `/v1/consent/manifest` is read.
+ * @param policy - Command, label, logger, `onBuildError` and skip reason.
+ * @returns The deployment's manifest, or `undefined` to fetch at runtime.
+ * @throws {Error} When the fetch fails in `'fail'` mode, or `onBuildError`
+ * or `INTH_ON_BUILD_ERROR` has an unknown value.
+ * @internal
+ */
+export const loadManifestForBuild = (
+	source: ManifestBuildSource,
+	policy: ManifestBuildPolicy
+): Promise<ConsentManifest | undefined> =>
+	loadUnderBuildPolicy(source, policy, 2, loadBuildManifestWithTimeout);
+
+/**
+ * {@link loadManifestForBuild} for the schema-3 manifest (`V3Manifest`)
+ * that the server render (`firstPaintForRequest`) and the policies consent
+ * route read. The request leaves out `manifestLevel`, which asks for
+ * schema 2.
+ * @internal
+ */
+export const loadV3ManifestForBuild = (
+	source: ManifestBuildSource,
+	policy: ManifestBuildPolicy
+): Promise<V3Manifest | undefined> =>
+	loadUnderBuildPolicy(source, policy, 3, loadBuildV3ManifestWithTimeout);
 
 /** Options every build integration takes. */
 export interface ManifestBuildOptions {
@@ -573,8 +602,12 @@ export type InitPrefetchOptions = Pick<
 export interface GeneratedManifestModule {
 	/** The backend URL the build read the manifest from. */
 	projectUrl: string | undefined;
-	/** The fetched manifest, or `undefined` to read it at runtime. */
-	snapshot: ConsentManifest | undefined;
+	/**
+	 * The fetched manifest, or `undefined` to read it at runtime:
+	 * schema 3 from {@link writeManifestCacheModule}, schema 2 from the
+	 * Vite plugin.
+	 */
+	snapshot: ConsentManifest | V3Manifest | undefined;
 }
 
 /**
@@ -620,16 +653,16 @@ const renderGeneratedModule = (
 
 /**
  * Renders declarations for a written `@inth/sdk/generated` module.
- * @param importSource - Module the `ConsentManifest` type is imported from.
+ * @param importSource - Module the `V3Manifest` type is imported from.
  * @returns TypeScript declarations.
  * @internal
  */
 const renderGeneratedDeclarations = (importSource: string): string =>
 	[
-		`import type { ConsentManifest } from '${importSource}';`,
+		`import type { V3Manifest } from '${importSource}';`,
 		'',
 		'export declare const projectUrl: string | undefined;',
-		'export declare const snapshot: ConsentManifest | undefined;',
+		'export declare const snapshot: V3Manifest | undefined;',
 		'',
 	].join('\n');
 
@@ -664,9 +697,11 @@ export interface ManifestCacheFiles {
 }
 
 /**
- * Fetches the snapshot under the policy of {@link loadManifestForBuild} and
- * writes it under `node_modules/.cache/inth/`, for bundlers without virtual
- * modules. `manifest.js` holds the snapshot for server bundles.
+ * Fetches the schema-3 snapshot under the policy of
+ * {@link loadManifestForBuild} and writes it under
+ * `node_modules/.cache/inth/`, for bundlers without virtual modules.
+ * `manifest.js` holds the snapshot for server bundles, in the schema
+ * `firstPaintForRequest` and the policies consent route read.
  * `manifest.browser.js` is for browser bundles: it imports `server-only`, so
  * a bundler that knows the marker (Next.js) fails the build, and its
  * `snapshot` is `undefined` in any case. `manifest.d.ts` types
@@ -699,7 +734,7 @@ export const writeManifestCacheModule = async (
 	logger: ManifestBuildLogger = labelledBuildLogger(defaults.label)
 ): Promise<ManifestCacheFiles> => {
 	const rootDir = defaults.rootDir ?? process.cwd();
-	const snapshot = await loadManifestForBuild(
+	const snapshot = await loadV3ManifestForBuild(
 		{ fetch: options.fetch, projectUrl: options.projectUrl },
 		{
 			command: defaults.command,
