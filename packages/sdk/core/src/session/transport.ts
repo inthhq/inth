@@ -15,11 +15,11 @@ import type {
 } from '@inth/sdk-schema/v3';
 import {
 	isV3InitBody,
-	parseV3CommandsResponse,
-	parseV3InitOutput,
-	parseV3StateResponse,
+	parseV3CommandsResponseWire as parseV3CommandsResponse,
+	parseV3InitOutputWire as parseV3InitOutput,
+	parseV3StateResponseWire as parseV3StateResponse,
 	V3_ROUTES,
-} from '@inth/sdk-schema/v3';
+} from '@inth/sdk-schema/v3-wire';
 
 import { trimTrailingSlash } from '../libs/trim-slash';
 import { readRequestError } from './consent-request-error';

@@ -19,8 +19,8 @@ import type {
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
 import { PURPOSES } from '@inth/policy-packs/vocabulary';
-import { safeParseV3StateAdapters } from '@inth/sdk-schema/v3';
 import type { V3State } from '@inth/sdk-schema/v3';
+import { isValidV3StateAdapters } from '@inth/sdk-schema/v3-wire';
 
 export { RECORD_V4_KEY, TEST_RECORD_V4_KEY } from '../libs/storage-keys';
 export const RECORD_V4_COOKIE_MAX_BYTES = 1024;
@@ -289,10 +289,7 @@ const hasValidStoredState = (server: unknown): server is V3State => {
 			return false;
 		}
 	}
-	if (
-		s.adapters !== undefined &&
-		!safeParseV3StateAdapters(s.adapters).success
-	) {
+	if (s.adapters !== undefined && !isValidV3StateAdapters(s.adapters)) {
 		return false;
 	}
 	return true;

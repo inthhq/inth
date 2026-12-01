@@ -5,8 +5,11 @@
  * @packageDocumentation
  */
 
-import { parseV3Manifest, V3_ROUTES } from '@inth/sdk-schema/v3';
 import type { V3Manifest } from '@inth/sdk-schema/v3';
+import {
+	parseV3ManifestWire as parseV3Manifest,
+	V3_ROUTES,
+} from '@inth/sdk-schema/v3-wire';
 
 export interface StaticManifestModuleOptions {
 	manifestUrl: string;

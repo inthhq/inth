@@ -18,7 +18,7 @@ import {
 	OPTIONAL_PURPOSES,
 	syntheticKey,
 } from '@inth/policy-packs/vocabulary';
-import { isV3AgeRange } from '@inth/sdk-schema/v3';
+import { isV3AgeRange } from '@inth/sdk-schema/v3-wire';
 
 import type {
 	ConsentSnapshot,

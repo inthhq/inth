@@ -1,3 +1,4 @@
+import type { V3Manifest, V3Wording } from '@inth/sdk-schema/v3';
 /**
  * Process-wide schema-3 manifest and wording caches shared between server
  * renders (`firstPaintForRequest`) and same-origin consent routes
@@ -7,8 +8,7 @@
  * the same process (for example Next.js App Router layouts and route handlers)
  * reuse the manifest fetched by the first render without another upstream hit.
  */
-import { V3_ROUTES } from '@inth/sdk-schema/v3';
-import type { V3Manifest, V3Wording } from '@inth/sdk-schema/v3';
+import { V3_ROUTES } from '@inth/sdk-schema/v3-wire';
 
 import { boundedSet } from '../libs/bounded-map.model';
 import {

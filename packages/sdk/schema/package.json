@@ -66,6 +66,11 @@
 			"types": "./dist-types/api/v3/index.d.ts",
 			"import": "./dist/api/v3/index.js",
 			"default": "./dist/api/v3/index.js"
+		},
+		"./v3-wire": {
+			"types": "./dist-types/api/v3/wire.d.ts",
+			"import": "./dist/api/v3/wire.js",
+			"default": "./dist/api/v3/wire.js"
 		}
 	},
 	"scripts": {

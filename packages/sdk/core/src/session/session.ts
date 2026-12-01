@@ -76,7 +76,7 @@ import {
 	V3_BATCH_MAX_BYTES,
 	V3_ENVELOPE_BODY_MAX_BYTES,
 	V3_SHOWN_MAX_PENDING,
-} from '@inth/sdk-schema/v3';
+} from '@inth/sdk-schema/v3-wire';
 
 import type {
 	ConsentState,

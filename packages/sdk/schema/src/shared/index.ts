@@ -1,11 +1,11 @@
+export { type Branding, brandingSchema } from './branding.model';
+export { parseConsentManifest } from './parse-consent-manifest';
+export { type Hosting, hostingSchema } from './hosting.model';
 export {
-	type Branding,
-	brandingSchema,
 	brandingValues,
 	DEFAULT_BRANDING,
-} from './branding.model';
-export { parseConsentManifest } from './parse-consent-manifest';
-export { type Hosting, hostingSchema, hostingValues } from './hosting.model';
+	hostingValues,
+} from './schema-constants.model';
 export {
 	type RemoteScriptWire,
 	type ScriptFileWire,

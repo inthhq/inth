@@ -40,7 +40,7 @@ import type {
 	V3State,
 	V3StateRequest,
 } from '@inth/sdk-schema/v3';
-import { parseAgeParam, V3_DEFAULT_CONTAINER } from '@inth/sdk-schema/v3';
+import { parseAgeParam, V3_DEFAULT_CONTAINER } from '@inth/sdk-schema/v3-wire';
 
 import { toClientPolicy } from './session/client-policy.model';
 import type { ClientPolicy } from './session/client-policy.model';

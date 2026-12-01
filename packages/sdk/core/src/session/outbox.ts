@@ -40,11 +40,11 @@ import type {
 	V3WireCommand,
 } from '@inth/sdk-schema/v3';
 import {
-	safeParseV3CommandAdapters,
+	isValidV3CommandAdapters,
 	V3_BATCH_MAX_BYTES,
 	V3_BATCH_MAX_COMMANDS,
 	V3_EXPERIMENT_MAX_CHARS,
-} from '@inth/sdk-schema/v3';
+} from '@inth/sdk-schema/v3-wire';
 
 import { isValidObserved } from './record-v4.model';
 import type { TabLock } from './sender-lock';
@@ -339,7 +339,7 @@ const isValidQueuedAct = (a: unknown): a is QueuedAct => {
 	}
 	return (
 		act.command.adapters === undefined ||
-		safeParseV3CommandAdapters(act.command.adapters).success
+		isValidV3CommandAdapters(act.command.adapters)
 	);
 };
 

@@ -19,14 +19,6 @@
 
 import type { AgeInput } from '@inth/policy-packs/types';
 import { ageCell } from '@inth/policy-packs/vocabulary';
-import {
-	encodeAgeParam,
-	parseAgeParam,
-	parseV3Manifest,
-	parseV3Wording,
-	V3_FALLBACK_TERRITORY,
-	V3_ROUTES,
-} from '@inth/sdk-schema/v3';
 import type {
 	V3InitOutput,
 	V3InitQuery,
@@ -34,6 +26,14 @@ import type {
 	V3Resolution,
 	V3Wording,
 } from '@inth/sdk-schema/v3';
+import {
+	encodeAgeParam,
+	parseAgeParam,
+	parseV3ManifestWire as parseV3Manifest,
+	parseV3WordingWire as parseV3Wording,
+	V3_FALLBACK_TERRITORY,
+	V3_ROUTES,
+} from '@inth/sdk-schema/v3-wire';
 
 import { trimTrailingSlash } from '../libs/trim-slash';
 import { ConsentRequestError, readRequestError } from './consent-request-error';
