@@ -113,7 +113,10 @@ PYVIDEO
 trap cleanup EXIT
 
 # Binding fails on an occupied test port. Never reuse an unknown backend.
-python3 "${APP_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario "${INTH_APP_E2E_SCENARIO:-category}" > "${OUT}/backend.log" 2>&1 &
+# The Kotlin core speaks schema 3; the Swift core still speaks the older contract.
+CONTRACT=records
+[[ "${PLATFORM}" != android ]] || CONTRACT=v3
+python3 "${APP_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario "${INTH_APP_E2E_SCENARIO:-category}" --contract "${CONTRACT}" > "${OUT}/backend.log" 2>&1 &
 BACKEND_PID=$!
 for attempt in {1..40}; do
   kill -0 "${BACKEND_PID}" || { cat "${OUT}/backend.log"; exit 1; }

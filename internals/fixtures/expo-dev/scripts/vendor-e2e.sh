@@ -191,7 +191,13 @@ cat "${OUT}/python.txt"
 
 # Binding fails on an occupied test port. Never reuse an unknown backend.
 STARTED="${SECONDS}"
-python3 "${BARE_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario category > "${OUT}/backend.log" 2>&1 &
+# The Kotlin core speaks schema 3; the Swift core still speaks the older contract.
+# This journey asserts nothing about the network. The Swift core starts from the
+# bundled policy, so its backend stays down. The Kotlin core has no bundled policy
+# and gets one only from the backend, so its backend starts reachable.
+BACKEND_ARGS=(--contract records)
+[[ "${PLATFORM}" != android ]] || BACKEND_ARGS=(--contract v3 --online)
+python3 "${BARE_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario category "${BACKEND_ARGS[@]}" > "${OUT}/backend.log" 2>&1 &
 BACKEND_PID=$!
 for attempt in {1..240}; do
   kill -0 "${BACKEND_PID}" || { cat "${OUT}/backend.log"; exit 1; }

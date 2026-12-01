@@ -49,6 +49,9 @@ SUITES = {
         'packages/cli/src/native/mobile',
         'internals/fixtures/react-native-bare',
         'internals/fixtures/expo-dev',
+        # The fixture backend serves the consent demo's init answers.
+        'examples/native/consent-demo/android/src/main/assets',
+        'examples/native/consent-demo/fixtures',
         'internals/typescript-config',
         'internals/vitest-config',
         # Root scripts the package builds run, and what they import.

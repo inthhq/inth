@@ -58,15 +58,16 @@ class MainApplication : Application(), ReactApplication {
         (0 until values.length()).map { name -> com.inth.core.model.ConsentCategory.entries.first { it.wireName == values.getString(name) } }
       } ?: com.inth.core.model.ConsentCategory.entries.toList()
       // A Release E2E build that talks to a loopback backend, so it installs through
-      // Inth's internal door. An app calls install(context, config) with its Inth URL.
+      // Inth's internal door with the schema 3 HTTP transport an app gets. An app calls
+      // install(context, config) with its Inth URL.
       val config = com.inth.core.NativeConfig(
         backendUrl = "http://localhost:3000/api/self-host",
-        bundledPolicy = assets.open("inth-policy.json").bufferedReader().use { it.readText() },
         consentCategories = declared,
         iab = com.inth.core.iab.IabConfiguration(cmpId = 53, cmpVersion = 7, publisherCountryCode = "GB")
       )
       com.inth.android.InthAndroid.install(this, config,
-        transport = com.inth.core.transport.HostedTransport(com.inth.android.InthHttpClient(), config),
+        policyTransport = com.inth.core.session.PolicyHttpTransport(com.inth.android.InthHttpClient(), config.backendUrl,
+          headers = com.inth.core.transport.InthProtocol.protocolHeaders(config.sdkVersion, config.platform)),
         clock = com.inth.core.spi.Clock { if (control.has("now")) clock.get() else System.currentTimeMillis() })
       java.util.Timer("inth-fixture-observer", true).scheduleAtFixedRate(object : java.util.TimerTask() {
         override fun run() {

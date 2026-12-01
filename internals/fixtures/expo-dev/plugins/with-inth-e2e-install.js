@@ -18,7 +18,7 @@ const { mergeContents } = require(
 	})
 );
 
-/** The policy file's name in the app bundle and in the Android assets. */
+/** The policy file's name in the iOS app bundle. Android has no bundled policy. */
 const POLICY_NAME = 'inth-e2e-policy';
 const POLICY_FILE = `${POLICY_NAME}.json`;
 
@@ -46,21 +46,27 @@ import com.inth.android.InthHttpClient
 import com.inth.core.InthInternalApi
 import com.inth.core.NativeConfig
 import com.inth.core.model.ConsentCategory
-import com.inth.core.transport.HostedTransport
+import com.inth.core.session.PolicyHttpTransport
+import com.inth.core.transport.InthProtocol
 
 // Written by plugins/with-inth-e2e-install.js for an App E2E build.
 // A Release build that talks to the loopback E2E backend installs through Inth's
-// internal door. An app calls InthAndroid.install(context, config) with its Inth URL.
+// internal door, with the schema 3 HTTP transport an app gets. An app calls
+// InthAndroid.install(context, config) with its Inth URL.
 @OptIn(InthInternalApi::class)
 object InthE2EInstall {
   fun install(application: Application) {
     val declared = listOf(${consentCategories.map(literal).join(', ')})
     val config = NativeConfig(
       backendUrl = ${literal(projectUrl)},
-      bundledPolicy = application.assets.open("${POLICY_FILE}").bufferedReader().use { it.readText() },
       consentCategories = declared.map { name -> ConsentCategory.entries.first { it.wireName == name } },
     )
-    InthAndroid.install(application, config, transport = HostedTransport(InthHttpClient(), config))
+    val transport = PolicyHttpTransport(
+      InthHttpClient(),
+      config.backendUrl,
+      headers = InthProtocol.protocolHeaders(config.sdkVersion, config.platform),
+    )
+    InthAndroid.install(application, config, policyTransport = transport)
   }
 }
 `;
@@ -96,7 +102,8 @@ private func installInthForE2E() {
  * @param {import('expo/config').ExpoConfig} config Expo configuration.
  * @param {{ projectUrl: string, consentCategories: string[], policy: string }} props
  * The loopback backend URL, the categories to offer, and the policy resource
- * exported for that URL (absolute, or relative to the project).
+ * exported for that URL (absolute, or relative to the project). Only the iOS
+ * install bundles it: the Android SDK takes its policy from the backend alone.
  * @returns {import('expo/config').ExpoConfig} The configuration with the native install.
  */
 const withInthE2EInstall = (
@@ -152,11 +159,6 @@ const withInthE2EInstall = (
 			fs.writeFileSync(
 				path.join(sources, 'InthE2EInstall.kt'),
 				kotlinSource(packageName, projectUrl, consentCategories)
-			);
-			fs.mkdirSync(path.join(main, 'assets'), { recursive: true });
-			fs.copyFileSync(
-				policySource(mod.modRequest.projectRoot),
-				path.join(main, 'assets', POLICY_FILE)
 			);
 			return mod;
 		},
