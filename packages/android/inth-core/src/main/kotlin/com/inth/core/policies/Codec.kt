@@ -162,7 +162,8 @@ private fun encodeAgeInput(age: AgeInput): JsonElement =
 internal fun decodeContainer(json: JsonObject, ctx: String): Container =
 	when (val type = json.reqString("type", ctx)) {
 		"card" -> Container.Card(CardPosition.fromWire(json.reqString("position", ctx)))
-		"banner" -> Container.Banner(BannerEdge.fromWire(json.reqString("edge", ctx)))
+		// The native presenters draw no pill yet, so a pill reads as a banner on its edge.
+		"banner", "pill" -> Container.Banner(BannerEdge.fromWire(json.reqString("edge", ctx)))
 		"drawer" -> Container.Drawer(DrawerSide.fromWire(json.reqString("side", ctx)))
 		else -> throw PolicyDecodeException("$ctx: unknown container type '$type'")
 	}

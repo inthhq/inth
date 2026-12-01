@@ -189,7 +189,8 @@ extension Policy.Container: Codable {
         switch type {
         case "card":
             self = .card(position: try container.decode(Policy.CardPosition.self, forKey: .position))
-        case "banner":
+        case "banner", "pill":
+            // The native presenters draw no pill yet, so a pill reads as a banner on its edge.
             self = .banner(edge: try container.decode(Policy.BannerEdge.self, forKey: .edge))
         case "drawer":
             self = .drawer(side: try container.decode(Policy.DrawerSide.self, forKey: .side))

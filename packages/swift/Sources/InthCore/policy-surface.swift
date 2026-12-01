@@ -40,6 +40,8 @@ public struct PolicySurface: Sendable, Equatable, Codable {
             switch try container.decode(String.self, forKey: .type) {
             case "card": self = .card(try container.decode(CardPosition.self, forKey: .position))
             case "banner": self = .banner(try container.decode(BannerEdge.self, forKey: .edge))
+            // The native presenters draw no pill yet, so a pill reads as a banner on its edge.
+            case "pill": self = .banner(try container.decode(BannerEdge.self, forKey: .edge))
             case "drawer": self = .drawer(try container.decode(DrawerSide.self, forKey: .side))
             case let other:
                 throw DecodingError.dataCorruptedError(

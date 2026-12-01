@@ -599,7 +599,8 @@ enum PolicyWireReader {
             let position = try member(
                 fields["position"], field: "\(field).position", as: PolicySurface.CardPosition.self)
             return .card(position ?? .start)
-        case .banner?:
+        case .banner?, .pill?:
+            // The native presenters draw no pill yet, so a pill reads as a banner on its edge.
             _ = try object(value, field: field, allowed: ["type", "edge"])
             let edge = try member(fields["edge"], field: "\(field).edge", as: PolicySurface.BannerEdge.self)
             return .banner(edge ?? .bottom)
@@ -612,7 +613,7 @@ enum PolicyWireReader {
         }
     }
 
-    private enum ContainerType: String { case card, banner, drawer }
+    private enum ContainerType: String { case card, banner, pill, drawer }
 
     /// An optional string naming one case of `Member`: absent is `nil`, a non-string is
     /// `invalidPayload`, and a string `Member` does not name is `unsupportedContract`.

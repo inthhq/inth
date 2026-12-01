@@ -102,7 +102,8 @@ export const POLICY_FLOWS = ['expand-in-place', 'all-in-one'] as const;
 
 /**
  * The consent prompt's container with every field set: a Card in a corner
- * or the centre, a Banner on an edge, or a Drawer from a side. Under
+ * or the centre, a Banner or a Pill on an edge, or a Drawer from a side.
+ * The native SDKs read a Pill as a Banner on the same edge. Under
  * contract 2 it is the site's choice from the project config, carried by
  * the envelope (`Container` in `@inth/policy-packs`).
  */
@@ -116,14 +117,24 @@ export type PolicyContainer =
 			readonly edge: (typeof POLICY_BANNER_EDGES)[number];
 	  }
 	| {
+			readonly type: 'pill';
+			readonly edge: (typeof POLICY_BANNER_EDGES)[number];
+	  }
+	| {
 			readonly type: 'drawer';
 			readonly side: (typeof POLICY_DRAWER_SIDES)[number];
 	  };
 
+/**
+ * A container as the native SDKs report it. They read a Pill as a Banner on
+ * the same edge, so a snapshot never carries one.
+ */
+export type NativePolicyContainer = Exclude<PolicyContainer, { type: 'pill' }>;
+
 /** A policy rule's `surface`, as `ResolvedPolicySurface` in `@inth/sdk-schema`. */
 export interface SnapshotPolicySurface {
 	/** Container the prompt uses when the host picks none. */
-	readonly container?: PolicyContainer;
+	readonly container?: NativePolicyContainer;
 	/** Edge style when the host picks none. Never beside a card. */
 	readonly edgeStyle?: (typeof POLICY_EDGE_STYLES)[number];
 	/** Hard constraint on blocking the app until a choice is made. */

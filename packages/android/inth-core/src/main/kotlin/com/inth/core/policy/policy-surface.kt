@@ -3,6 +3,10 @@ package com.inth.core.policy
 import com.inth.core.model.ConsentModel
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 /**
  * A matched policy rule's `surface`: where its consent prompt sits and whether it may block.
@@ -19,6 +23,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class PolicySurface(
+	@Serializable(with = PillAsBannerSerializer::class)
 	val container: Container? = null,
 	val edgeStyle: EdgeStyle? = null,
 	val blocking: Blocking? = null,
@@ -141,4 +146,18 @@ data class PolicyLayout(
 
 	/** The viewport class a layout is resolved for. The web switches to phone at 640 CSS pixels. */
 	enum class Viewport { DESKTOP, PHONE }
+}
+
+/**
+ * Reads a `pill` container as a banner on the same edge. The web draws a pill; the native
+ * presenters draw none yet, and a surface they cannot read would refuse the whole snapshot.
+ */
+internal object PillAsBannerSerializer :
+	JsonTransformingSerializer<PolicySurface.Container>(PolicySurface.Container.serializer()) {
+	override fun transformDeserialize(element: JsonElement): JsonElement {
+		val container = element as? JsonObject ?: return element
+		val type = container["type"] as? JsonPrimitive
+		if (type?.isString != true || type.content != "pill") return element
+		return JsonObject(container + ("type" to JsonPrimitive("banner")))
+	}
 }
