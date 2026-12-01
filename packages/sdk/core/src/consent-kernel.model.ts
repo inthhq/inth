@@ -168,6 +168,18 @@ export interface FirstPaintPrivacyChoicesLink {
 }
 
 /**
+ * A server render's `/init` answer and the query it answered. The view is
+ * typed as plain JSON so the state that carries it stays serializable for
+ * every framework; it is the `V2View` the render's transport returned. The
+ * query has the shape of `V3InitQuery`, kept local so this model loads no
+ * session or schema modules.
+ */
+export interface ServerInit {
+	readonly query: Readonly<{ b?: string; age?: string; lang?: string }>;
+	readonly view: FirstPaintJson;
+}
+
+/**
  * Serializable surface data a server first paint carries so a framework
  * can project the envelope without waiting for the browser's `/init`.
  */
@@ -232,6 +244,12 @@ export interface FirstPaintPayload {
 	readonly privacyChoicesLink?: FirstPaintPrivacyChoicesLink;
 	/** Script registry sources carried by `/init` or the manifest, when present. */
 	readonly scriptRegistry?: Readonly<ScriptRegistryWire> | null;
+	/**
+	 * The `/init` answer the render resolved with and the query it asked.
+	 * The browser session answers its first `/init` from it when its own
+	 * query matches, instead of asking the backend again.
+	 */
+	readonly init?: ServerInit;
 }
 
 declare const VERIFIED_STATE: unique symbol;

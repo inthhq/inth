@@ -22,6 +22,11 @@ export type { IABGateNeeds, IABVendorGateCheck } from '../modules/gate-key';
 export type { SessionSnapshot } from '../kernel/session-snapshot.model';
 export { type PolicyPacksOptions, policyPacks } from './policy-packs';
 export {
+	type ServerInit,
+	serverInitAnswers,
+	withServerInit,
+} from './server-init';
+export {
 	type ExperimentArmLayout,
 	type ExperimentLayoutPolicyCheck,
 	applyExperimentLayoutToPolicy,

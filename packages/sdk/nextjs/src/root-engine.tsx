@@ -159,6 +159,9 @@ const useRootOptions = function useRootOptions(props: InthProviderProps) {
 						: undefined,
 				projectUrl,
 				routePrefix,
+				serverInit: options?.firstPaint
+					? undefined
+					: resolved?.initialFirstPaint?.init,
 			}),
 			{
 				onIdentityTokenExpired: options?.onIdentityTokenExpired,

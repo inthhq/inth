@@ -52,6 +52,7 @@ import type {
 } from '@inth/sdk-schema/v3';
 
 import type {
+	FirstPaintJson,
 	FirstPaintPayload,
 	FirstPaintRequest,
 	FirstPaintResolver,
@@ -1026,5 +1027,16 @@ export const firstPaintForRequest: FirstPaintResolver =
 				options.experiment = accepted;
 			}
 		}
-		return firstPaintPayload(await resolveFirstPaint(options));
+		const paint = await resolveFirstPaint(options);
+		const payload = firstPaintPayload(paint);
+		// A signed test context's answer is for the test partition only.
+		return testContext
+			? payload
+			: {
+					...payload,
+					init: {
+						query: initQuery(options),
+						view: paint.init as unknown as FirstPaintJson,
+					},
+				};
 	};

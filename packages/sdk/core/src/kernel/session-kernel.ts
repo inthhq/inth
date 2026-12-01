@@ -1154,6 +1154,14 @@ const awaitingPolicyForLayout = (
 	!seeded.excluded &&
 	created.experiment === null &&
 	created.status !== 'ready';
+/** The server render's `/init` answer, for the session's first `/init`. */
+const serverInitOptionOf = function serverInitOptionOf(
+	config: SessionKernelConfig
+): Pick<ConsentSessionOptions, 'serverInit'> {
+	const serverInit =
+		config.session.serverInit ?? config.initialFirstPaint?.init;
+	return serverInit === undefined ? {} : { serverInit };
+};
 
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
@@ -1295,6 +1303,7 @@ export const createSessionKernel = function createSessionKernel(
 		config.initialExternalPermissions === undefined
 			? undefined
 			: normalizeSessionExternalPermissions(config.initialExternalPermissions);
+	const serverInitOption = serverInitOptionOf(config);
 	const hasPolicyBackend = Boolean(
 		config.session.backendURL ||
 		config.session.transport ||
@@ -2076,6 +2085,7 @@ export const createSessionKernel = function createSessionKernel(
 		}
 		const sessionConfig: ConsentSessionOptions = {
 			...config.session,
+			...serverInitOption,
 			age: pendingAge ?? config.session.age,
 			codeServices: codeServices ?? undefined,
 			contract: 2,

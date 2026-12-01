@@ -211,6 +211,8 @@ import {
 	SENDER_LEASE_MS,
 	STORE_LEASE_MS,
 } from './sender-lock';
+import { withServerInit } from './server-init';
+import type { ServerInit } from './server-init';
 import { sessionMachine } from './session-machine';
 import type { PhaseContext, PhaseEvent, SessionPhase } from './session-machine';
 import {
@@ -677,6 +679,12 @@ export interface ConsentSessionOptions {
 	formatWording?: WordingFormatter;
 	transport?: V2Transport;
 	fetch?: FetchLike;
+	/**
+	 * The `/init` answer the server render resolved this page with
+	 * (`FirstPaintPayload.init`). The first `/init` is answered from it when
+	 * the query matches; a test session ignores it.
+	 */
+	serverInit?: ServerInit;
 	/**
 	 * Offline and testing modes: the policy to use (no backend, nothing
 	 * sent). A function is asked again for each `/init` query, after
@@ -1504,7 +1512,7 @@ const epochFor = function epochFor(
 		: null;
 };
 
-const transportFor = function transportFor(
+const baseTransportFor = function baseTransportFor(
 	options: ConsentSessionOptions
 ): V2Transport | null {
 	if (options.transport) {
@@ -1518,6 +1526,15 @@ const transportFor = function transportFor(
 		fetch: options.fetch,
 		testContext: options.testContext ?? null,
 	});
+};
+
+const transportFor = function transportFor(
+	options: ConsentSessionOptions
+): V2Transport | null {
+	const transport = baseTransportFor(options);
+	return transport && options.serverInit && !isTestSession(options)
+		? withServerInit(transport, options.serverInit)
+		: transport;
 };
 
 const initialIdentity = (

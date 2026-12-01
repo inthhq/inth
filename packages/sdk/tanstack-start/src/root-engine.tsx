@@ -103,6 +103,9 @@ const useRootOptions = function useRootOptions({
 						: undefined,
 				projectUrl: resolved?.projectUrl ?? generatedProjectUrl,
 				routePrefix: resolved?.routePrefix,
+				serverInit: options?.firstPaint
+					? undefined
+					: resolved?.initialFirstPaint?.init,
 			}),
 			{
 				onIdentityTokenExpired: options?.onIdentityTokenExpired,

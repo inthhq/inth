@@ -14,11 +14,13 @@ import {
 	policyPacks,
 	resolveManifestTerritory,
 	territoryRequestHeaders,
+	withServerInit,
 } from '@inth/sdk/session';
 import type {
 	FetchLike,
 	FirstPaintPayload,
 	PolicyPacksOptions,
+	ServerInit,
 	V2Transport,
 } from '@inth/sdk/session';
 
@@ -234,6 +236,8 @@ export interface StreamedStateResolution {
 	overrides?: KernelOverrides;
 	projectUrl?: string;
 	routePrefix?: string;
+	/** The server render's `/init` answer (`initialFirstPaint.init`). */
+	serverInit?: ServerInit;
 }
 
 const buildManifestTransportFor = (
@@ -338,10 +342,14 @@ export const createStreamedStateContract = function createStreamedStateContract<
 	let pendingTerritory: string | null | undefined;
 	const loadDelegate = (): Promise<V2Transport> => {
 		delegatePromise ??= (async () => {
-			const delegate = await buildTransportFor(
-				resolveTarget(await settled),
-				options.pkg
-			);
+			const resolved = resolveTarget(await settled);
+			const built = await buildTransportFor(resolved, options.pkg);
+			// The server's /init answer was resolved for the server's
+			// territory, so a territory the page overrides asks the backend.
+			const delegate =
+				resolved.serverInit && !hasTerritoryOverride
+					? withServerInit(built, resolved.serverInit)
+					: built;
 			if (hasTerritoryOverride) {
 				delegate.setTerritory?.(pendingTerritory);
 			}
