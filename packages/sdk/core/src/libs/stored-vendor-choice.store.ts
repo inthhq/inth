@@ -8,9 +8,10 @@
  * @internal
  */
 import {
-	readStoredClearEpoch,
-	readStoredVendorChoice,
-} from '../session/legacy-read/record-storage.store';
+	hasLegacyNames,
+	legacyReaders,
+	preloadLegacyReaders,
+} from '../session/legacy-read/legacy-readers';
 import type { StorageConfig } from './cookie';
 import { deleteCookieInEveryScope, writeCookie } from './cookie';
 import { localStorageOf } from './local-storage.store';
@@ -117,6 +118,8 @@ export const writeStoredVendorChoice = function writeStoredVendorChoice(
 		removeStoredVendorChoice(config, targets);
 		return;
 	}
+	// A later merge reads this list back.
+	void preloadLegacyReaders();
 	const confirmedAt = Math.trunc(record.confirmedAt);
 	const key = resolveStorageKeys(config).vendors;
 	if (targets.localStorage !== false) {
@@ -160,6 +163,26 @@ const addValidVendorIds = (
 	}
 };
 
+/**
+ * The legacy readers, when a stored list or clear epoch needs them. With
+ * neither stored there is nothing to read. With one stored while they are
+ * still loading (another tab wrote it since this page started, or this
+ * page wrote it moments ago), this merge goes on from the list this page
+ * holds, and a later one reads.
+ */
+const readersFor = (config: StorageConfig | undefined) => {
+	if (typeof document === 'undefined') {
+		return undefined;
+	}
+	if (
+		legacyReaders.module === undefined &&
+		hasLegacyNames(config, ['vendors', 'epoch'])
+	) {
+		void preloadLegacyReaders();
+	}
+	return legacyReaders.module;
+};
+
 const readStoredVendorBase = (
 	input: MergeStoredVendorChoiceInput,
 	config: StorageConfig | undefined,
@@ -175,7 +198,9 @@ const readStoredVendorBase = (
 	let { subject } = input;
 	let baseFromStorage = false;
 
-	if (typeof document !== 'undefined') {
+	const readers = readersFor(config);
+	if (readers) {
+		const { readStoredClearEpoch, readStoredVendorChoice } = readers;
 		storedEpoch = readStoredClearEpoch(config, now);
 		const epoch = Math.max(storedEpoch, input.minConfirmedAt ?? 0);
 		const existing = readStoredVendorChoice(config, now, undefined, epoch);

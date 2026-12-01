@@ -76,6 +76,10 @@ import type { ExperimentLayoutPolicyCheck } from '../session/experiment';
 import { normalizeSessionExternalPermissions } from '../session/external';
 import { attachCodeVendors, gateHas, ID_PATTERN } from '../session/gate-has';
 import type { V3OptOutRecord, V3Records } from '../session/legacy-import.model';
+import {
+	legacyReaders,
+	preloadLegacyReaders,
+} from '../session/legacy-read/legacy-readers';
 import type {
 	ChoiceCommitObserver,
 	CommittedChoiceActs,
@@ -88,7 +92,10 @@ import type {
 	SessionCodeVendorsTransaction,
 	SessionView,
 } from '../session/session';
-import { createConsentSession } from '../session/session';
+import {
+	createConsentSession,
+	readsSharedCookieSubject,
+} from '../session/session';
 import { registerSessionKernel } from '../session/session-kernel-bridge';
 import { readGpc } from '../session/signals/gpc';
 import { registerContractTwoTap } from '../surface-actions/contract-two-tap';
@@ -2395,6 +2402,18 @@ export const createSessionKernel = function createSessionKernel(
 			);
 			eventBus.emit({ command: 'init', error, type: 'command:error' });
 			return { error, ok: false };
+		}
+		if (
+			!live() &&
+			legacyReaders.module === undefined &&
+			readsSharedCookieSubject({ ...config.session, contract: 2 })
+		) {
+			// The session reads its subject from the shared domain's cookie as
+			// it is created, through the legacy readers.
+			await preloadLegacyReaders();
+			if (lifecycle.matches('disposed')) {
+				return disposedResult();
+			}
 		}
 		const current = ensureSession();
 		// Joins a start in flight, or starts the session again after ready or failed.

@@ -5,7 +5,8 @@
  *
  * Legacy stored choices (v3 / c15t) are still read once on startup via
  * `session/legacy-read` and handed to the session kernel so returning
- * visitors are never asked again.
+ * visitors are never asked again. The readers load as their own chunk, and
+ * only when a legacy name holds something (`legacy-readers.ts`).
  */
 
 import type {
@@ -20,7 +21,11 @@ import type { StorageConfig } from '../libs/cookie';
 import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
 import { removeLegacySubjectId } from '../libs/legacy-subject-id.store';
 import { storageFor } from '../libs/storage-for';
-import { resolveStorageKeys, storageKeyFamilies } from '../libs/storage-keys';
+import {
+	RECORD_V4_KEY,
+	resolveStorageKeys,
+	storageKeyFamilies,
+} from '../libs/storage-keys';
 import { removeStoredVendorChoice } from '../libs/stored-vendor-choice.store';
 import {
 	declareOwnedVendors,
@@ -37,12 +42,12 @@ import {
 	vendorChoiceSinceEpoch,
 } from '../session/legacy-read/epoch.model';
 import {
-	consentSinceEpoch,
-	readStoredClearEpoch,
-	readStoredConsentRecord,
-	readStoredOptOutRecord,
-	readStoredVendorChoice,
-} from '../session/legacy-read/record-storage.store';
+	hasLegacyNames,
+	legacyReaders,
+	v3SubjectOf,
+} from '../session/legacy-read/legacy-readers';
+import type { LegacyReaders } from '../session/legacy-read/legacy-readers';
+import { OUTBOX_V2_KEY } from '../session/outbox';
 import { getKernelSession } from '../session/session-kernel-bridge';
 import { watchPendingOptOutConfirmation } from '../surface-actions/opt-out-reload';
 import type {
@@ -108,37 +113,68 @@ const isManifestDebugMode = (mode: ConsentRuntimeOptions['mode']): boolean =>
 		(typeof mode === 'function' && mode.kind === 'manifest'));
 
 /**
- * Whether any name a legacy record is read from holds a cookie or a
- * localStorage entry. The readers each read `document.cookie`, a call into
- * the browser, several times per family; on a first visit one read here
- * shows there is nothing for them to find. A clear epoch alone voids
- * records and holds none, so it does not count. Unreadable cookies or
- * storage count as present, and the readers decide.
+ * Whether the only legacy record stored is the v3 copy this SDK writes of a
+ * record the server confirmed (§3.8), as on every returning visit after a
+ * choice. Hydrating it changes nothing: the session imports v3 records only
+ * while its record holds no server state, and the copy names the subject
+ * the record does, which the session restores anyway. So the runtime inits
+ * without loading the readers.
+ *
+ * Anything else counts as a record to read: another legacy name in any
+ * family, a copy of another subject or format, a record without server
+ * state, or one a clear the outbox knows of has made stale.
  */
-const hasLegacyRecordNames = function hasLegacyRecordNames(
+const isOwnV3CopyOnly = function isOwnV3CopyOnly(
 	storageConfig: StorageConfig | undefined
 ): boolean {
-	const names = storageKeyFamilies(resolveStorageKeys(storageConfig)).flatMap(
-		(family) => [
-			family.consent,
-			family.cookieMiss,
-			family.vendors,
-			family.optOut,
-			family.optOutCategories,
-		]
-	);
+	const keys = resolveStorageKeys(storageConfig);
 	try {
 		const cookies = document.cookie;
-		if (
-			names.some(
-				(name) => readCookieValueFromHeader(cookies, name) !== undefined
-			)
-		) {
-			return true;
+		const { localStorage } = window;
+		const stored = (key: string) =>
+			readCookieValueFromHeader(cookies, key) !== undefined ||
+			localStorage.getItem(key) !== null;
+		// The configured family comes first; its consent name holds the copy.
+		const others = storageKeyFamilies(keys).flatMap((family, index) => [
+			...(index === 0 ? [] : [family.consent]),
+			family.cookieMiss,
+			family.epoch,
+			family.optOut,
+			family.optOutCategories,
+			family.vendors,
+		]);
+		if (others.some(stored)) {
+			return false;
 		}
-		return names.some((name) => window.localStorage.getItem(name) !== null);
+		const record = JSON.parse(
+			localStorage.getItem(RECORD_V4_KEY) ?? 'null'
+		) as {
+			clearGen?: unknown;
+			server?: unknown;
+			subject?: { subjectId?: unknown };
+		} | null;
+		const outbox = JSON.parse(
+			localStorage.getItem(OUTBOX_V2_KEY) ?? 'null'
+		) as { clearGen?: unknown } | null;
+		const subjectId = record?.subject?.subjectId;
+		if (
+			typeof subjectId !== 'string' ||
+			record?.server === null ||
+			record?.server === undefined ||
+			Number(record.clearGen ?? 0) < Number(outbox?.clearGen ?? 0)
+		) {
+			return false;
+		}
+		const copies = [
+			readCookieValueFromHeader(cookies, keys.consent),
+			localStorage.getItem(keys.consent),
+		].filter((value) => value !== null && value !== undefined);
+		return (
+			copies.length > 0 &&
+			copies.every((value) => v3SubjectOf(value) === subjectId)
+		);
 	} catch {
-		return true;
+		return false;
 	}
 };
 
@@ -147,12 +183,16 @@ const hasLegacyRecordNames = function hasLegacyRecordNames(
  * migration import (`importV3`). Never writes.
  */
 const readLegacyV3Hydration = function readLegacyV3Hydration(
+	{
+		consentSinceEpoch,
+		readStoredClearEpoch,
+		readStoredConsentRecord,
+		readStoredOptOutRecord,
+		readStoredVendorChoice,
+	}: LegacyReaders,
 	storageConfig: StorageConfig | undefined,
 	now: number
 ): (HydrationRecords & { optOut?: V3OptOutRecord | null }) | null {
-	if (!hasLegacyRecordNames(storageConfig)) {
-		return null;
-	}
 	const clearEpoch = readStoredClearEpoch(storageConfig, now);
 	const consent = readStoredConsentRecord(storageConfig, now);
 	const epoch = Math.max(clearEpoch, consent.selected?.epoch ?? 0);
@@ -267,6 +307,13 @@ export const buildSessionRuntime = function buildSessionRuntime(
 	let iframeBlocker: IframeBlockerHandle | null = null;
 	let started = false;
 	let disposed = false;
+	/** Counts `start()` calls, so a hydration a later start replaced does nothing. */
+	let starts = 0;
+	/**
+	 * Settles once the legacy records this start found are hydrated. `init()`
+	 * creates the session, which imports only what was hydrated before it.
+	 */
+	let legacyReady: Promise<void> | undefined;
 
 	const iabListeners = new Set<() => void>();
 	const emitIAB = function emitIAB(handle: ConsentRuntimeIABHandle | null) {
@@ -295,6 +342,12 @@ export const buildSessionRuntime = function buildSessionRuntime(
 	const runInit = async function runInit(): Promise<void> {
 		if (disposed || consentSource || !enabled) {
 			return;
+		}
+		if (legacyReady) {
+			await legacyReady;
+			if (disposed) {
+				return;
+			}
 		}
 		await kernel.commands.init();
 	};
@@ -371,6 +424,8 @@ export const buildSessionRuntime = function buildSessionRuntime(
 				return;
 			}
 			started = true;
+			starts += 1;
+			legacyReady = undefined;
 			if (disposers.length === 0) {
 				disposers = wire();
 			}
@@ -391,24 +446,47 @@ export const buildSessionRuntime = function buildSessionRuntime(
 					typeof persistenceOption === 'object' && persistenceOption.now
 						? persistenceOption.now()
 						: Date.now();
-				if (!skipHydration) {
-					const legacy = readLegacyV3Hydration(storageConfig, now);
-					if (legacy) {
-						kernel.hydrate(legacy);
-					}
-					if (legacy?.vendorChoice) {
-						// The kernel drops the kept refusals on "Accept all" and
-						// "Reject all"; the stored list they came from goes too.
-						let kept = true;
-						disposers.push(
-							kernel.subscribe((snapshot) => {
-								if (kept && !snapshot.refusedServices) {
-									kept = false;
-									removeStoredVendorChoice(storageConfig);
-								}
-							})
-						);
-					}
+				// A first visit stores no legacy record, and a returning visitor
+				// only this SDK's own v3 copy: the readers stay unloaded.
+				if (
+					!skipHydration &&
+					hasLegacyNames(storageConfig) &&
+					!isOwnV3CopyOnly(storageConfig)
+				) {
+					const startedAs = starts;
+					const hydrate = (readers: LegacyReaders) => {
+						if (disposed || !started || startedAs !== starts) {
+							return;
+						}
+						const legacy = readLegacyV3Hydration(readers, storageConfig, now);
+						if (legacy) {
+							kernel.hydrate(legacy);
+						}
+						if (legacy?.vendorChoice) {
+							// The kernel drops the kept refusals on "Accept all" and
+							// "Reject all"; the stored list they came from goes too.
+							let kept = true;
+							disposers.push(
+								kernel.subscribe((snapshot) => {
+									if (kept && !snapshot.refusedServices) {
+										kept = false;
+										removeStoredVendorChoice(storageConfig);
+									}
+								})
+							);
+						}
+					};
+					legacyReady = (async () => {
+						let readers: LegacyReaders;
+						try {
+							readers = await legacyReaders.load();
+						} catch {
+							// The chunk failed to load: init without the legacy records, as
+							// with none stored. The next page load fetches it again.
+							return;
+						}
+						hydrate(readers);
+					})();
 				}
 			} else {
 				removeLegacySubjectId(

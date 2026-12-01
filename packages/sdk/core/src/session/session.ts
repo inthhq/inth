@@ -159,11 +159,12 @@ import {
 	encodeStoredConsentEnvelopeCompact,
 	encodeStoredConsentEnvelopeJson,
 } from './legacy-read/envelope-encode.model';
-import type { StoredConsentEnvelope } from './legacy-read/record-codec.model';
 import {
-	decodeStoredConsentCandidate,
-	parseRawCookieCandidate,
-} from './legacy-read/record-storage.store';
+	legacyReaders,
+	preloadLegacyReaders,
+	v3SubjectOf,
+} from './legacy-read/legacy-readers';
+import type { StoredConsentEnvelope } from './legacy-read/record-codec.model';
 import { liftRefusalOf } from './lift-refusal';
 import type { LiftRefusal } from './lift-refusal';
 import type {
@@ -1889,9 +1890,79 @@ const resolveRestoredSubject = (
 	};
 };
 
+/** The key families a shared-domain subject is read from: the v3 key's. */
+const sharedSubjectFamilies = (options: ConsentSessionOptions) =>
+	storageKeyFamilies(
+		resolveStorageKeys(
+			options.v3StorageKey === undefined
+				? options.storageConfig
+				: { ...options.storageConfig, storageKey: options.v3StorageKey }
+		)
+	);
+
+/**
+ * Whether a session created with `options` would decode a shared-domain
+ * cookie for its subject, which needs the legacy readers loaded. Not when
+ * every such cookie is a v3 copy naming the subject of the record this
+ * origin holds for the session's property: that subject is restored either
+ * way, as a returning visitor's is after every choice.
+ *
+ * @internal
+ */
+export const readsSharedCookieSubject = function readsSharedCookieSubject(
+	options: ConsentSessionOptions
+): boolean {
+	const cookieDomain = resolveSessionCookieDomain(options);
+	if (isTestSession(options) || cookieDomain === '') {
+		return false;
+	}
+	const cookie =
+		options.cookie === undefined ? defaultCookie(cookieDomain) : options.cookie;
+	if (!cookie?.read) {
+		return false;
+	}
+	const raws = sharedSubjectFamilies(options)
+		.map((family) => cookie.read?.(family.consent))
+		.filter((raw): raw is string => typeof raw === 'string' && raw !== '');
+	if (raws.length === 0) {
+		return false;
+	}
+	try {
+		const store =
+			options.storage === undefined ? defaultStorage() : options.storage;
+		const record = decodeRecordV4(store?.getItem(RECORD_V4_KEY) ?? null);
+		const subjectId = record?.subject?.subjectId;
+		const { defaultedFromHost, property, sharedDomain } =
+			resolveSessionProperty(
+				options.property,
+				options.sharedProperty,
+				options.storageConfig
+			);
+		// As `matchesSessionProperty` decides for the session.
+		const fits =
+			record !== null &&
+			(sharedDomain
+				? record.property === property
+				: record.property === undefined ||
+					record.property === property ||
+					(record.property === null && defaultedFromHost));
+		return !(
+			fits &&
+			subjectId !== undefined &&
+			raws.every((raw) => v3SubjectOf(raw) === subjectId)
+		);
+	} catch {
+		return true;
+	}
+};
+
 /**
  * Reads a subject id from the shared domain's projection or legacy c15t cookie
  * when this hostname has no local record and a shared cookie domain is active.
+ * Decoding one needs the legacy readers; the session kernel loads them before
+ * it creates a session that would (`readsSharedCookieSubject`). A session
+ * created without them reads no subject from a cookie it finds, and starts
+ * loading them.
  */
 const readSharedCookieSubjectId = function readSharedCookieSubjectId(
 	core: Core
@@ -1899,18 +1970,23 @@ const readSharedCookieSubjectId = function readSharedCookieSubjectId(
 	if (core.test || core.cookieDomain === '' || !core.cookie?.read) {
 		return undefined;
 	}
-	const config: StorageConfig | undefined =
-		core.options.v3StorageKey === undefined
-			? core.options.storageConfig
-			: {
-					...core.options.storageConfig,
-					storageKey: core.options.v3StorageKey,
-				};
 	const now = core.clock.wallMs();
-	for (const family of storageKeyFamilies(resolveStorageKeys(config))) {
+	for (const family of sharedSubjectFamilies(core.options)) {
 		const raw = core.cookie.read(family.consent);
-		const candidate = decodeStoredConsentCandidate(
-			parseRawCookieCandidate(raw, family.consent, 'cookie'),
+		if (raw === null || raw === undefined || raw === '') {
+			continue;
+		}
+		const readers = legacyReaders.module;
+		if (readers === undefined) {
+			// The record's own subject is restored anyway when the cookie names it.
+			if (readsSharedCookieSubject(core.options)) {
+				diagnostic(core, 'legacy-readers-not-loaded', { key: family.consent });
+				void preloadLegacyReaders();
+			}
+			return undefined;
+		}
+		const candidate = readers.decodeStoredConsentCandidate(
+			readers.parseRawCookieCandidate(raw, family.consent, 'cookie'),
 			now
 		);
 		if (candidate.status === 'valid' && candidate.record.subject?.subjectId) {

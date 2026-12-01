@@ -61,8 +61,8 @@ export {
 	type SessionStatus,
 	type SessionView,
 	type WordingFormatter,
-	createConsentSession,
 } from './session';
+export { createConsentSession } from './create-consent-session';
 export {
 	type ClientPolicy,
 	type PolicyView,
