@@ -9,7 +9,7 @@ import * as v from 'valibot';
 import { assert, describe, expectTypeOf, it, vi } from 'vite-plus/test';
 
 import document from '../../schema/vendor/backend-openapi/openapi.json' with { type: 'json' };
-import { hashDocument, Inth, InthError } from './index';
+import { experimental_hashDocument, Inth, InthError } from './index';
 import type {
 	AcceptDocumentsParams,
 	InthApiCode,
@@ -79,7 +79,10 @@ const TERMS_CHECKED = { terms_us: { accepted: true, acceptedLatest: true } };
 const checked = () => Response.json({ documents: TERMS_CHECKED });
 /** The call the tests of retries and limits make */
 const checkTerms = (inth: Inth, options?: InthRequestOptions) =>
-	inth.documents.check({ externalId: 'user_7', types: ['terms_us'] }, options);
+	inth.experimental_documents.check(
+		{ externalId: 'user_7', types: ['terms_us'] },
+		options
+	);
 
 describe('what each call sends', () => {
 	it.each([UUID, 'sub_2bVfLq8pZ3kXn'])(
@@ -131,7 +134,7 @@ describe('what each call sends', () => {
 				}),
 		]);
 
-		const outcome = await inth.documents.check({
+		const outcome = await inth.experimental_documents.check({
 			externalId: 'user 1',
 			types: ['privacy_policy', 'terms_us'],
 		});
@@ -201,16 +204,19 @@ describe('what each call sends', () => {
 		const { inth, sent } = stubbed([() => Response.json({})]);
 		await inth.users.identify({ externalId: 'user_1', subjectId: UUID });
 		await inth.users.createIdentityToken({ externalId: 'user_1' });
-		await inth.documents.check({ externalId: 'user_1', types: ['terms_us'] });
+		await inth.experimental_documents.check({
+			externalId: 'user_1',
+			types: ['terms_us'],
+		});
 		await inth.consents.check({ externalId: 'user_1' });
-		await inth.documents.publish({
+		await inth.experimental_documents.publish({
 			effectiveDate: '2026-11-18',
 			hash: `sha256:${'0'.repeat(64)}`,
 			type: 'terms_us',
 			version: '1',
 		});
-		await inth.documents.current({ type: 'terms_us' });
-		await inth.documents.accept({
+		await inth.experimental_documents.current({ type: 'terms_us' });
+		await inth.experimental_documents.accept({
 			acceptances: [{ hash: TERMS_HASH, type: 'terms_us' }],
 			context: { ipAddress: '203.0.113.7', userAgent: 'Mozilla/5.0' },
 			externalId: 'user_1',
@@ -371,7 +377,7 @@ describe('a /v1 refusal', () => {
 		const { inth } = stubbed([
 			refusedWith(404, 'not_found', { 'x-request-id': 'req_header' }),
 		]);
-		const refused = await inth.documents.check({
+		const refused = await inth.experimental_documents.check({
 			externalId: 'user_1',
 			types: ['privacy_policy'],
 		});
@@ -449,7 +455,7 @@ describe('retries and limits', () => {
 					documents: { terms_us: { accepted: true, acceptedLatest: true } },
 				}),
 		]);
-		const outcome = await inth.documents.check({
+		const outcome = await inth.experimental_documents.check({
 			externalId: 'user_1',
 			types: ['terms_us'],
 		});
@@ -467,7 +473,7 @@ describe('retries and limits', () => {
 				status: 403,
 			});
 		const { inth, sent } = stubbed([challenge, challenge, challenge]);
-		const outcome = await inth.documents.check({
+		const outcome = await inth.experimental_documents.check({
 			externalId: 'user_1',
 			types: ['terms_us'],
 		});
@@ -485,7 +491,7 @@ describe('retries and limits', () => {
 				{ headers: { 'x-vercel-mitigated': 'challenge' }, status: 403 }
 			);
 		const { inth, sent } = stubbed([challenge, challenge, challenge]);
-		const outcome = await inth.documents.check({
+		const outcome = await inth.experimental_documents.check({
 			externalId: 'user_1',
 			types: ['terms_us'],
 		});
@@ -501,7 +507,7 @@ describe('retries and limits', () => {
 					status: 403,
 				}),
 		]);
-		const outcome = await inth.documents.check({
+		const outcome = await inth.experimental_documents.check({
 			externalId: 'user_1',
 			types: ['terms_us'],
 		});
@@ -756,7 +762,7 @@ describe('answers it cannot use', () => {
 					{ headers: { 'x-request-id': 'req_partial' } }
 				),
 		]);
-		const answer = await inth.documents.check({
+		const answer = await inth.experimental_documents.check({
 			externalId: 'user_7',
 			types: ['privacy_policy'],
 		});
@@ -897,15 +903,15 @@ it('types each answer by what was asked', async () => {
 	// @ts-expect-error -- `dpa` was not asked for
 	assert.isUndefined(data?.dpa);
 	expectTypeOf<
-		Awaited<ReturnType<Inth['documents']['current']>>['data']
+		Awaited<ReturnType<Inth['experimental_documents']['current']>>['data']
 	>().toEqualTypeOf<InthDocument | null>();
 	expectTypeOf<
-		Awaited<ReturnType<Inth['documents']['publish']>>['data']
+		Awaited<ReturnType<Inth['experimental_documents']['publish']>>['data']
 	>().toEqualTypeOf<InthDocument | null>();
 	// A list built at run time may hold any of its type's members, so each
 	// entry may be absent
 	const asked: InthDocumentType[] = ['terms_us'];
-	const dynamic = await inth.documents.check({
+	const dynamic = await inth.experimental_documents.check({
 		externalId: 'user_7',
 		types: asked,
 	});
@@ -914,7 +920,7 @@ it('types each answer by what was asked', async () => {
 	> | null>();
 	// An element that may be one of several types leaves each optional
 	const chosen = (): 'terms_us' | 'privacy_policy' => 'terms_us';
-	const picked = await inth.documents.check({
+	const picked = await inth.experimental_documents.check({
 		externalId: 'user_7',
 		types: [chosen()],
 	});
@@ -925,7 +931,7 @@ it('types each answer by what was asked', async () => {
 	}
 	// One of several lists is answered as one of their answers
 	const eu = Math.random() > 1;
-	const either = await inth.documents.check({
+	const either = await inth.experimental_documents.check({
 		externalId: 'user_7',
 		types: eu ? ['terms_eu', 'privacy_policy'] : ['terms_us', 'privacy_policy'],
 	});
@@ -1014,14 +1020,16 @@ describe('documents', () => {
 			] as const) {
 				const { inth, sent } = stubbed([failure, publishedOk]);
 				// oxlint-disable-next-line no-await-in-loop -- One stubbed client at a time
-				const published = await inth.documents.publish(PUBLISH);
+				const published = await inth.experimental_documents.publish(PUBLISH);
 				assert.isNotNull(published.error);
 				// A caller's generic retry must not send it again
 				assert.isFalse(published.error?.retryable);
 				// An answer that arrived has no cause of its own
 				assert.isFalse(Object.hasOwn(published.error ?? {}, 'cause'));
 				assert.strictEqual(
-					/documents\.current/u.test(String(published.error?.message)),
+					/experimental_documents\.current/u.test(
+						String(published.error?.message)
+					),
 					mayBeStored
 				);
 				assert.strictEqual(sent.length, 1);
@@ -1037,7 +1045,7 @@ describe('documents', () => {
 				}),
 		]);
 
-		const published = await inth.documents.publish({
+		const published = await inth.experimental_documents.publish({
 			effectiveDate: '2026-11-18T00:00:00.000Z',
 			hash: HASH,
 			requiresAcceptance: false,
@@ -1070,14 +1078,14 @@ describe('documents', () => {
 		]);
 		const PUBLISH = { hash: HASH, type: 'terms_us', version: '2026-11-18' };
 
-		const invalid = await inth.documents.publish({
+		const invalid = await inth.experimental_documents.publish({
 			...PUBLISH,
 			effectiveDate: new Date(''),
 		});
 		assert.strictEqual(invalid.error?.code, 'invalid_request');
 		assert.strictEqual(sent.length, 0);
 
-		await inth.documents.publish({
+		await inth.experimental_documents.publish({
 			...PUBLISH,
 			effectiveDate: new Date(Date.UTC(2026, 10, 18)),
 		});
@@ -1089,14 +1097,14 @@ describe('documents', () => {
 	it('records a Date as milliseconds since the epoch, and refuses one that names no time', async () => {
 		const { inth, sent } = stubbed([ACCEPTED]);
 
-		const invalid = await inth.documents.accept({
+		const invalid = await inth.experimental_documents.accept({
 			...ACCEPTANCE,
 			acceptedAt: new Date(''),
 		});
 		assert.strictEqual(invalid.error?.code, 'invalid_request');
 		assert.strictEqual(sent.length, 0);
 
-		await inth.documents.accept({
+		await inth.experimental_documents.accept({
 			...ACCEPTANCE,
 			acceptedAt: new Date(1763467200000),
 		});
@@ -1115,7 +1123,7 @@ describe('documents', () => {
 			new Date(-1),
 		]) {
 			// oxlint-disable-next-line no-await-in-loop -- One call at a time, on one stub
-			const refused = await inth.documents.accept({
+			const refused = await inth.experimental_documents.accept({
 				...ACCEPTANCE,
 				acceptedAt,
 			});
@@ -1131,12 +1139,12 @@ describe('documents', () => {
 			// SAFETY: the context runs `new Date(...)`, which makes a Date
 			runInNewContext(source) as Date;
 
-		const invalid = await inth.documents.accept({
+		const invalid = await inth.experimental_documents.accept({
 			...ACCEPTANCE,
 			acceptedAt: foreign("new Date('')"),
 		});
 		assert.strictEqual(invalid.error?.code, 'invalid_request');
-		const unpublished = await inth.documents.publish({
+		const unpublished = await inth.experimental_documents.publish({
 			effectiveDate: foreign("new Date('')"),
 			hash: HASH,
 			type: 'terms_us',
@@ -1145,7 +1153,7 @@ describe('documents', () => {
 		assert.strictEqual(unpublished.error?.code, 'invalid_request');
 		assert.strictEqual(sent.length, 0);
 
-		await inth.documents.accept({
+		await inth.experimental_documents.accept({
 			...ACCEPTANCE,
 			acceptedAt: foreign('new Date(1763467200000)'),
 		});
@@ -1156,7 +1164,9 @@ describe('documents', () => {
 		const answer = { document: { ...DOCUMENT, id: 'doc_1' } };
 		const { inth, sent } = stubbed([() => Response.json(answer)]);
 
-		const current = await inth.documents.current({ type: 'terms_us' });
+		const current = await inth.experimental_documents.current({
+			type: 'terms_us',
+		});
 
 		// The route needs no key, so it is not sent
 		assert.deepStrictEqual(sent, [
@@ -1173,7 +1183,7 @@ describe('documents', () => {
 	it("records acceptances for a person, with the visitor's context", async () => {
 		const { inth, sent } = stubbed([acceptedFor('terms_us', 'privacy_policy')]);
 
-		const accepted = await inth.documents.accept({
+		const accepted = await inth.experimental_documents.accept({
 			...ACCEPTANCE,
 			acceptances: [
 				{ hash: TERMS_HASH, type: 'terms_us' },
@@ -1228,7 +1238,7 @@ describe('documents', () => {
 				),
 		]);
 
-		const accepted = await inth.documents.accept({
+		const accepted = await inth.experimental_documents.accept({
 			...ACCEPTANCE,
 			acceptances: [
 				{ hash: TERMS_HASH, type: 'terms_us' },
@@ -1261,14 +1271,14 @@ describe('documents', () => {
 					subjectId: UUID,
 				}),
 		]);
-		const accepted = await inth.documents.accept(ACCEPTANCE);
+		const accepted = await inth.experimental_documents.accept(ACCEPTANCE);
 		assert.strictEqual(accepted.error?.code, 'unexpected_response');
 	});
 
 	it('refuses a query value no URL can carry, rather than ask about another', async () => {
 		const { inth, sent } = stubbed([checked]);
 		const consent = await inth.consents.check({ externalId: 'user_\uD800' });
-		const documents = await inth.documents.check({
+		const documents = await inth.experimental_documents.check({
 			externalId: 'user_\uD800',
 			types: ['terms_us'],
 		});
@@ -1295,8 +1305,8 @@ describe('documents', () => {
 			externalId: 'user_1',
 			subjectId: '..',
 		});
-		const current = await inth.documents.current({ type: '.' });
-		const unnamed = await inth.documents.current({ type: '' });
+		const current = await inth.experimental_documents.current({ type: '.' });
+		const unnamed = await inth.experimental_documents.current({ type: '' });
 		assert.strictEqual(linked.error?.code, 'invalid_request');
 		assert.strictEqual(current.error?.code, 'invalid_request');
 		assert.strictEqual(unnamed.error?.code, 'invalid_request');
@@ -1311,7 +1321,7 @@ describe('documents', () => {
 		const { inth } = stubbed([
 			() => Response.json({ documents: { constructor: result } }),
 		]);
-		const answer = await inth.documents.check({
+		const answer = await inth.experimental_documents.check({
 			externalId: 'user_1',
 			types: ['constructor'],
 		});
@@ -1332,7 +1342,7 @@ describe('documents', () => {
 	it('records acceptances for a device by its subject id alone', async () => {
 		const { inth, sent } = stubbed([ACCEPTED]);
 
-		await inth.documents.accept({
+		await inth.experimental_documents.accept({
 			acceptances: ACCEPTANCE.acceptances,
 			acceptedAt: ACCEPTANCE.acceptedAt,
 			context: {},
@@ -1362,7 +1372,7 @@ describe('documents', () => {
 		]);
 
 		const { acceptedAt: _, ...withoutTime } = ACCEPTANCE;
-		const accepted = await inth.documents.accept(withoutTime);
+		const accepted = await inth.experimental_documents.accept(withoutTime);
 
 		assert.strictEqual(accepted.error, null);
 		assert.strictEqual(sent.length, 2);
@@ -1373,10 +1383,16 @@ describe('documents', () => {
 	it('makes a new idempotency key for each call, unless given one', async () => {
 		const { inth, sent } = stubbed([ACCEPTED]);
 
-		await inth.documents.accept(ACCEPTANCE);
-		await inth.documents.accept(ACCEPTANCE);
-		await inth.documents.accept({ ...ACCEPTANCE, idempotencyKey: UUID });
-		await inth.documents.accept({ ...ACCEPTANCE, idempotencyKey: UUID });
+		await inth.experimental_documents.accept(ACCEPTANCE);
+		await inth.experimental_documents.accept(ACCEPTANCE);
+		await inth.experimental_documents.accept({
+			...ACCEPTANCE,
+			idempotencyKey: UUID,
+		});
+		await inth.experimental_documents.accept({
+			...ACCEPTANCE,
+			idempotencyKey: UUID,
+		});
 
 		const keys = sent.map(keyOf);
 		assert.notStrictEqual(keys[0], keys[1]);
@@ -1384,7 +1400,7 @@ describe('documents', () => {
 	});
 });
 
-describe('hashDocument', () => {
+describe('experimental_hashDocument', () => {
 	it.each([
 		{
 			bytes: '',
@@ -1396,14 +1412,14 @@ describe('hashDocument', () => {
 		},
 	])('hashes "$bytes" to $hash', async ({ bytes, hash }) => {
 		const encoded = new TextEncoder().encode(bytes);
-		assert.strictEqual(await hashDocument(encoded), hash);
-		assert.strictEqual(await hashDocument(encoded.buffer), hash);
+		assert.strictEqual(await experimental_hashDocument(encoded), hash);
+		assert.strictEqual(await experimental_hashDocument(encoded.buffer), hash);
 	});
 
 	it('refuses text, which has no single byte form', () => {
 		assert.throws(
 			// @ts-expect-error -- A caller without types may pass readFile(path, 'utf8')
-			() => hashDocument('Terms of service'),
+			() => experimental_hashDocument('Terms of service'),
 			TypeError
 		);
 	});
@@ -1416,24 +1432,24 @@ describe('hashDocument', () => {
 		);
 		assert.isTrue(ArrayBuffer.isView(elsewhere));
 		if (ArrayBuffer.isView(elsewhere)) {
-			assert.strictEqual(await hashDocument(elsewhere), vector);
+			assert.strictEqual(await experimental_hashDocument(elsewhere), vector);
 		}
 		// `test` in the middle of a larger buffer
 		const padded = new TextEncoder().encode('xtesty');
 		assert.strictEqual(
-			await hashDocument(new DataView(padded.buffer, 1, 4)),
+			await experimental_hashDocument(new DataView(padded.buffer, 1, 4)),
 			vector
 		);
 		const shared = new SharedArrayBuffer(4);
 		new Uint8Array(shared).set(new TextEncoder().encode('test'));
-		assert.strictEqual(await hashDocument(shared), vector);
+		assert.strictEqual(await experimental_hashDocument(shared), vector);
 	});
 
 	it('hashes the bytes as they are, line endings included', async () => {
 		const encode = (text: string) => new TextEncoder().encode(text);
 		assert.notStrictEqual(
-			await hashDocument(encode('Terms\r\n')),
-			await hashDocument(encode('Terms\n'))
+			await experimental_hashDocument(encode('Terms\r\n')),
+			await experimental_hashDocument(encode('Terms\n'))
 		);
 	});
 });

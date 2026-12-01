@@ -26,7 +26,7 @@ const groupDescriptions = [
   ["vendor", "List, read, approve, or ignore vendors seen on a project"],
   ["mcp", "Configure Inth MCP in your coding client"],
   ["mobile", "Set up Inth consent in a mobile app"],
-  ["document", "Hash a privacy policy or other legal document"],
+  ["document", "Hash a privacy policy or other legal document (experimental)"],
 ];
 const authenticationDescription = (value: string): string => {
   if (value === "agent") {
