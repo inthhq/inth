@@ -1,0 +1,25 @@
+{
+  "name": "with-inth-nextjs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../../packages/fixture-support/src/mock-backend.ts --port 4502 --handler backend.ts -- next build",
+    "start": "node ../../packages/fixture-support/src/mock-backend.ts --port 4502 --handler backend.ts -- node ../../packages/fixture-support/src/serve.ts --port 4323 --upstream-port 4413 --geo-country GB -- pnpm exec next start --port 4413",
+    "typecheck": "node ../../packages/fixture-support/src/mock-backend.ts --port 4502 --handler backend.ts -- sh -c \"next typegen && tsc --noEmit\""
+  },
+  "dependencies": {
+    "@cookiebench/fixture-support": "workspace:*",
+    "@inth/nextjs": "file:../../vendor/inth/inth-nextjs.tgz",
+    "@inth/sdk": "file:../../vendor/inth/inth-sdk.tgz",
+    "next": "16.0.7",
+    "react": "19.2.1",
+    "react-dom": "19.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "typescript": "catalog:"
+  }
+}

@@ -123,6 +123,8 @@ export default defineConfig({
 			'.repos/**',
 			'.tmp-bun/**',
 			'apps/shadcn-registry/vendor/**',
+			// CookieBench, copied from its own repository, keeps its own lint config.
+			'benchmarks/cookiebench/**',
 			// A copy of XState's compact FSM, kept as upstream wrote it.
 			'packages/sdk/core/src/vendor/**',
 			// Injected verbatim into WebView pages, where page script may have

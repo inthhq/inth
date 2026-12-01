@@ -13,7 +13,8 @@ export interface Workspace {
 
 /**
  * The workspace globs for a root directory: its `workspaces` list, or the
- * `packages` of its `pnpm-workspace.yaml`.
+ * `packages` of its `pnpm-workspace.yaml`. A `!` pattern stays in the list,
+ * so the glob leaves out what pnpm leaves out.
  */
 const workspacePatterns = function workspacePatterns(
 	rootDirectory: string
@@ -28,7 +29,7 @@ const workspacePatterns = function workspacePatterns(
 		parse(readFileSync(join(rootDirectory, 'pnpm-workspace.yaml'), 'utf8')) as {
 			packages: string[];
 		}
-	).packages.filter((pattern) => !pattern.startsWith('!'));
+	).packages;
 };
 
 /** Reads every workspace package under a repository root. */

@@ -9,6 +9,8 @@ export const fmtConfig: FormatConfig = {
 		'.codex/**',
 		'.repos/**',
 		'.tmp-bun/**',
+		// CookieBench, copied from its own repository, keeps its own format config.
+		'benchmarks/cookiebench/**',
 		'**/*.md',
 		'**/*.mdx',
 		// Registry sources and vendored shadcn ui keep upstream shadcn formatting.

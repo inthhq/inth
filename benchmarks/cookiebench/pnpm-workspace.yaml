@@ -1,0 +1,39 @@
+packages:
+  - benchmarks/*
+  - packages/*
+
+# Turbopack only compiles files inside its root, so packages stay under
+# node_modules/.pnpm instead of a store in the home folder.
+enableGlobalVirtualStore: false
+
+catalog:
+  "@clack/prompts": "1.7.0"
+  "@effect/platform-node": "4.0.0-rc.117"
+  "@effect/sql-pg": "4.0.0-rc.117"
+  "@oxlint/plugins": "1.81.0"
+  "@playwright/test": "1.63.0"
+  "@types/node": "24.13.3"
+  "effect": "4.0.0-rc.117"
+  "oxfmt": "0.66.0"
+  "oxlint": "1.81.0"
+  "playwright": "1.63.0"
+  "turbo": "2.10.12"
+  "typescript": "6.0.3"
+  "ultracite": "7.10.8"
+  "vitest": "5.0.0"
+  "web-vitals": "6.2.2"
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  better-sqlite3: false
+  protobufjs: false
+
+minimumReleaseAgeExclude:
+  - ultracite@7.10.8
+
+# The Inth arm installs the SDK packed from this checkout (`pnpm pack:inth`),
+# the way an app installs it from npm.
+overrides:
+  "@inth/sdk": "file:vendor/inth/inth-sdk.tgz"
+  "@inth/react": "file:vendor/inth/inth-react.tgz"
