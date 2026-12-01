@@ -165,7 +165,8 @@ export interface ControllerSession extends BindingSession {
 	readonly policy?: {
 		readonly operations?: readonly {
 			readonly key: string;
-			readonly service?: string;
+			/** Null for an operation with no service, such as a synthetic one. */
+			readonly service?: string | null;
 		}[];
 	} | null;
 	/**
