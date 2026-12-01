@@ -63,8 +63,9 @@ export const saveRecordsOptOut = function saveRecordsOptOut(
 };
 
 /**
- * Whether only the kernel can record a save from `snapshot`: no matched
- * policy or a pending one, an IAB or external CMP decision, an
+ * Whether only the kernel can record a save from `snapshot`: a policies
+ * session (contract 2), whose v4 records only its session writes, no
+ * matched policy or a pending one, an IAB or external CMP decision, an
  * experiment, or declared or denied vendors.
  *
  * @param snapshot - The snapshot the page renders from.
@@ -75,6 +76,7 @@ export const kernelOnly = function kernelOnly(
 	snapshot: ConsentSnapshot
 ): boolean {
 	return (
+		snapshot.contract === 2 ||
 		snapshot.resolution.status !== 'matched' ||
 		snapshot.policyPending ||
 		snapshot.userConsentPending === true ||

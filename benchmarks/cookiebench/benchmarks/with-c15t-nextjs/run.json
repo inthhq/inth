@@ -20,7 +20,7 @@
         "withdraw": "[data-testid=\"consent-widget-reject-button\"]"
       },
       "baseline": true,
-      "configurationHash": "762aee59c73d6f9c0db03c74cfd29edd15d3d72be68a02595bfa6a613e6c8d32",
+      "configurationHash": "598f81b1ca987037ac316c87a1ddf1a4bde90ccaa4cb7be835465e9451d0309d",
       "deployment": {
         "assets": "local",
         "backend": "none"
@@ -33,7 +33,7 @@
       "product": "baseline",
       "provenance": {
         "artifactIntegrity": "fixture-source-only",
-        "lockfileHash": "3b93ebaa8b98efea03295c426aaedee2caaa11023653f53dd10342c3c6c89b93",
+        "lockfileHash": "fda9712c2610dc5b574861cc2bce12ad76b18e368fa665741400fa36272213cd",
         "sourceUrl": "https://github.com/inthhq/cookiebench"
       },
       "revision": "3.3.1-article-v1-inth-build-manifest-server-banner-mock-backend-gb",
@@ -74,7 +74,7 @@
         "withdraw": "[data-testid=\"consent-widget-reject-button\"]"
       },
       "baseline": false,
-      "configurationHash": "bc5853e476c41f2293d552fa1c41b3af7b56ee3de087cf39e2dc51d5f05fa64b",
+      "configurationHash": "e3aba4b2e4f2bbfe0b19524fe49be34cf72a91cdcfe7967aa8b98d1948ee97c4",
       "deployment": {
         "assets": "local",
         "backend": "controlled-local"
@@ -87,7 +87,7 @@
       "product": "c15t",
       "provenance": {
         "artifactIntegrity": "sha512-nNMAzXVGZ5IurgE+mUCraaDnfTdcNz5aD/Sf/rBXGpFfi68hB/HyQWw2bV29+OIT4xVjuKSv4m83YNqBeKx1Kg==",
-        "lockfileHash": "3b93ebaa8b98efea03295c426aaedee2caaa11023653f53dd10342c3c6c89b93",
+        "lockfileHash": "fda9712c2610dc5b574861cc2bce12ad76b18e368fa665741400fa36272213cd",
         "sourceUrl": "https://registry.npmjs.org/c15t/-/c15t-3.0.0.tgz"
       },
       "revision": "3.3.1-article-v1-inth-build-manifest-server-banner-inline-styles-mock-backend-gb",

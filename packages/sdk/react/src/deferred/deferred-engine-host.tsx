@@ -105,6 +105,23 @@ const AttachedRequiredLinks = (): ReactNode => {
 	return surface ? <ConsentRequiredLinks surface={surface} /> : null;
 };
 
+/**
+ * Whether the engine's kernel can take over from the stand-in: its policy
+ * is no longer pending, and, when the stand-in already reports the policy
+ * the server matched (`firstPaintBootSnapshot`), its session has settled
+ * too, so the page's `resolution` never goes back to unconfigured.
+ */
+const canTakeOver = (
+	snapshot: ConsentSnapshot,
+	standIn: ConsentSnapshot | undefined
+): boolean =>
+	!snapshot.policyPending &&
+	(standIn?.resolution.status !== 'matched' ||
+		snapshot.resolution.status === 'matched' ||
+		(snapshot.session !== null &&
+			snapshot.session !== undefined &&
+			snapshot.session.status !== 'pending'));
+
 const Publisher = ({
 	attach,
 	committed,
@@ -173,8 +190,11 @@ const Publisher = ({
 		if (committed) {
 			(kernel as { replaySaves?: () => void }).replaySaves?.();
 		}
-		const currentSnapshot = kernel.getSnapshot();
-		if (!currentSnapshot.policyPending) {
+		// Read before the engine attaches: the stand-in's own snapshot.
+		const standIn = deferredSession?.handle.attached()
+			? undefined
+			: deferredSession?.handle.kernel.getSnapshot();
+		if (canTakeOver(kernel.getSnapshot(), standIn)) {
 			publish();
 			return;
 		}
@@ -195,13 +215,13 @@ const Publisher = ({
 			}
 		};
 		wait.off = kernel.subscribe((snapshot: ConsentSnapshot) => {
-			if (!snapshot.policyPending) {
+			if (canTakeOver(snapshot, standIn)) {
 				finish();
 			}
 		});
 		wait.timer = setTimeout(finish, PENDING_ATTACH_MS);
 		return stop;
-	}, [attach, committed, kernel, services, streamed]);
+	}, [attach, committed, deferredSession, kernel, services, streamed]);
 	return null;
 };
 

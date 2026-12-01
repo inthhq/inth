@@ -49,6 +49,7 @@ export const ConsentBootData = (props: ConsentBootDataProps) => {
 	return (
 		<ServerBootData
 			chunks={props.chunks}
+			firstPaint={props.firstPaint}
 			preload={props.preload}
 			renderId={props.renderId}
 			storedChoice={props.storedChoice}

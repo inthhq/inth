@@ -199,6 +199,7 @@ const CheckedBootData = ({
 	return (
 		<ConsentBootData
 			chunks={chunks}
+			firstPaint={firstPaintOf(options.firstPaint, state)}
 			preload={preload}
 			renderId={render.id}
 			storedChoice

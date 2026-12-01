@@ -58,6 +58,7 @@ import type {
 } from '../consent-record/types';
 import type { HasCondition } from '../libs/has';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
+import { toClientPolicy } from '../session/client-policy.model';
 import type { ClientPolicy } from '../session/client-policy.model';
 import { resolveSessionLocation } from '../session/client-state';
 import { externalPurposeGates } from '../session/external';
@@ -870,20 +871,25 @@ const matchedByOf = (
  * boot stub's values, `copyRevision` is `null`, `surface` and `i18n` are
  * absent, and the choice and notice fingerprints are empty.
  */
-const matchedPolicyOf = function matchedPolicyOf(
-	session: ConsentSession,
+/**
+ * {@link matchedPolicyOf} from its parts: the policy, the envelope's
+ * controls and the `/init` answer's `resolution`. A server's first paint
+ * carries all three, so the snapshot a deferred root reads before its
+ * engine loads fills them the same way ({@link firstPaintBootSnapshot}).
+ */
+const matchedResolutionOf = function matchedResolutionOf(
 	policy: ClientPolicy,
+	controls: readonly Control[],
+	resolution: unknown,
 	firstLayer: FirstLayer
 ): MatchedResolution {
-	const first = (session.envelope?.controls ?? []).filter(
+	const first = controls.filter(
 		(control) =>
 			control.layer === 'first' && PROMPT_ACTIONS[control.kind] !== undefined
 	);
 	// A transport of a site's own may answer init without a `resolution`.
 	const territory = (
-		session.view?.resolution as
-			| { place?: { territory?: string | null } }
-			| undefined
+		resolution as { place?: { territory?: string | null } } | undefined
 	)?.place?.territory;
 	const key = [
 		firstLayer,
@@ -980,6 +986,18 @@ const nextLocationOf = function nextLocationOf(
 	)?.place?.territory;
 	return resolveSessionLocation(territory);
 };
+
+const matchedPolicyOf = (
+	session: ConsentSession,
+	policy: ClientPolicy,
+	firstLayer: FirstLayer
+): MatchedResolution =>
+	matchedResolutionOf(
+		policy,
+		session.envelope?.controls ?? [],
+		session.view?.resolution,
+		firstLayer
+	);
 
 /**
  * The next contract-2 snapshot. Fields whose value did not change keep
@@ -1107,4 +1125,63 @@ export const sessionSnapshotChanged = function sessionSnapshotChanged(
 		(key) =>
 			key !== 'revision' && key !== 'evaluatedAt' && current[key] !== next[key]
 	);
+};
+
+/**
+ * The snapshot a deferred root reads before its engine loads, from the
+ * first paint the server resolved: `current` as the session kernel builds
+ * it from `firstPaint` before its session is ready (the first layer, the
+ * surface and the gates the server read), with `resolution` and
+ * `policyRule` filled as a ready session fills them for that first layer.
+ * The server resolved the visitor's policy, so the page's public state
+ * reports it from hydration instead of from the engine's first `init()`.
+ *
+ * Without the `/init` answer or the envelope in `firstPaint` (a signed
+ * test context), `resolution` stays as it was. A snapshot whose consent an
+ * external source owns, or one that is not a policies session, is
+ * returned as it is.
+ *
+ * @param current - The snapshot the server rendered the page from.
+ * @param firstPaint - The resolved first paint.
+ * @returns A frozen snapshot, or `current`.
+ * @internal
+ */
+export const firstPaintBootSnapshot = function firstPaintBootSnapshot(
+	current: ConsentSnapshot,
+	firstPaint: FirstPaintPayload
+): ConsentSnapshot {
+	if (current.contract !== 2 || current.externalPermissions !== undefined) {
+		return current;
+	}
+	const next = nextSessionSnapshot(current, {
+		activeUI: undefined,
+		codeServices: current.codeServices ?? null,
+		firstPaint,
+		hasPolicyBackend: true,
+		now: current.evaluatedAt,
+		privacySignals: current.privacySignals,
+		session: null,
+		view: null,
+	});
+	const view = firstPaint.init?.view as unknown as V3InitOutput | undefined;
+	const controls = (
+		firstPaint.surface?.envelope as
+			| { controls?: readonly Control[] }
+			| undefined
+	)?.controls;
+	if (!view?.policy || !controls) {
+		return Object.freeze({ ...next, revision: current.revision });
+	}
+	const matched = matchedResolutionOf(
+		toClientPolicy(view),
+		controls,
+		view.resolution,
+		firstPaint.firstLayer
+	);
+	return Object.freeze({
+		...next,
+		policyRule: matched.policy,
+		resolution: matched,
+		revision: current.revision,
+	});
 };

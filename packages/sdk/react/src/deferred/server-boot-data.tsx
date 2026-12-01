@@ -11,6 +11,8 @@
 
 import type { ConsentSnapshot } from '@inth/sdk/engine';
 import type { RuntimePrefetch, StreamedPrefetch } from '@inth/sdk/runtime';
+import { firstPaintBootSnapshot } from '@inth/sdk/session';
+import type { FirstPaintPayload } from '@inth/sdk/session';
 import * as React from 'react';
 import { useContext } from 'react';
 
@@ -85,6 +87,13 @@ export interface ConsentBootDataProps {
 	 * data renders as it did before that mode.
 	 */
 	storedChoice?: boolean;
+	/**
+	 * The first paint the server resolved the page with, once a streamed
+	 * state settled. The boot data then carries the snapshot it gives
+	 * (`firstPaintBootSnapshot`) as `r`, which the browser's stand-in reads
+	 * until the engine attaches. Server only.
+	 */
+	firstPaint?: FirstPaintPayload;
 }
 
 /** `boot`, with the render's id and projected link state when the server has them. */
@@ -157,8 +166,25 @@ const BootJSON = ({
 };
 
 /** With a streamed state: waits for it, as the streamed surfaces do. */
+/**
+ * The boot data for a page rendered from `server`: `resolved` is the
+ * snapshot its streamed surfaces rendered from, and a resolved first paint
+ * fills in what the server resolved (`firstPaintBootSnapshot`).
+ */
+const bootOf = (
+	server: ConsentSnapshot,
+	resolved: ConsentSnapshot,
+	firstPaint: FirstPaintPayload | undefined
+): ConsentBoot => {
+	const read = firstPaint
+		? firstPaintBootSnapshot(resolved, firstPaint)
+		: resolved;
+	return read === server ? { s: server } : { r: read, s: server };
+};
+
 const StreamedBootData = ({
 	chunks,
+	firstPaint,
 	preload,
 	privacyChoicesLink,
 	renderId,
@@ -176,7 +202,7 @@ const StreamedBootData = ({
 	return (
 		<BootJSON
 			boot={withBootMeta(
-				resolved === server ? { s: server } : { r: resolved, s: server },
+				bootOf(server, resolved, firstPaint),
 				renderId,
 				privacyChoicesLink
 			)}
@@ -196,6 +222,7 @@ const StreamedBootData = ({
  */
 export const ServerBootData = ({
 	chunks,
+	firstPaint,
 	preload,
 	renderId,
 	storedChoice,
@@ -211,6 +238,7 @@ export const ServerBootData = ({
 	return streamed ? (
 		<StreamedBootData
 			chunks={chunks}
+			firstPaint={firstPaint}
 			preload={preload}
 			privacyChoicesLink={privacyChoicesLink}
 			renderId={renderId}
@@ -221,7 +249,11 @@ export const ServerBootData = ({
 		/>
 	) : (
 		<BootJSON
-			boot={withBootMeta({ s: server }, renderId, privacyChoicesLink)}
+			boot={withBootMeta(
+				bootOf(server, server, firstPaint),
+				renderId,
+				privacyChoicesLink
+			)}
 			chunks={chunks}
 			preload={preload}
 			storedChoice={storedChoice}
