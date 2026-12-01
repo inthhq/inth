@@ -87,7 +87,11 @@ import type { InthResolvedOptions, InthSharedOptions } from './inth-options';
 import { isIABConfigured } from './lazy-create-iab';
 import { SERVER_STATE_GATE, SERVER_STATE_KEY } from './server-state-gate';
 import { assertRemovedOptionsAbsent } from './session-contract';
-import { firstPaintToSnapshot, hasInFirstPaint } from './session-first-paint';
+import {
+	bootServerInit,
+	firstPaintToSnapshot,
+	hasInFirstPaint,
+} from './session-first-paint';
 import type { SessionFirstPaintBoot } from './session-first-paint';
 
 /** Explicit session save hook used when `provideConsentSession()` overrides the session. */
@@ -776,9 +780,10 @@ export class ConsentManager {
 	): DeferredRuntime {
 		const read = () => untracked(this.#options);
 		const importEngine = inject(CONSENT_ENGINE_MODULE);
+		const serverInit = bootServerInit(storedBoot?.fp ?? initialFirstPaint);
 		const loadEngine = async (): Promise<EngineFactory> => {
 			const engine = await importEngine();
-			return () => engine.createEngine(read());
+			return () => engine.createEngine(read(), serverInit);
 		};
 		const boot: ConsentBoot =
 			storedBoot ?? (initialFirstPaint ? { fp: initialFirstPaint } : {});

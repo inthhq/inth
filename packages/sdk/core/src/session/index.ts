@@ -134,6 +134,7 @@ export {
 	readCookie,
 	readVerifiedState,
 	resolveFirstPaint,
+	serverInitOf,
 	serverState,
 } from './server';
 export {

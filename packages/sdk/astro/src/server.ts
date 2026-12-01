@@ -44,6 +44,7 @@ import {
 	firstPaintPayload,
 	RECORD_V4_KEY,
 	resolveFirstPaint,
+	serverInitOf,
 	TEST_RECORD_V4_KEY,
 	toPolicyView,
 	trimTrailingSlash,
@@ -436,8 +437,16 @@ const readInputsForRequest = function readInputsForRequest(
 	return inputs;
 };
 
+/** A per-visitor render of a backend mode hands its `/init` answer over. */
+const handsOffInit = (
+	options: InthResolvedOptions,
+	prerendered: boolean
+): boolean => !prerendered && options.mode.type !== 'testing';
+
 const buildServerConfig = function buildServerConfig(params: {
 	paint: FirstPaint | null;
+	/** Hand the browser this request's `/init` answer (not for `testing()`). */
+	handOffInit: boolean;
 	resolvedExperiment: ExperimentAssignment | null;
 	inputs: InthLocals['inputs'];
 	territory: string | null;
@@ -446,7 +455,9 @@ const buildServerConfig = function buildServerConfig(params: {
 	const { iabState, inputs, paint, resolvedExperiment, territory } = params;
 	const config: AstroServerConfig = {};
 	if (paint) {
-		config.initialFirstPaint = firstPaintPayload(paint);
+		const payload = firstPaintPayload(paint);
+		const init = params.handOffInit ? serverInitOf(paint) : undefined;
+		config.initialFirstPaint = init ? { ...payload, init } : payload;
 	}
 	if (resolvedExperiment) {
 		config.initialExperiment = resolvedExperiment;
@@ -563,6 +574,7 @@ export const resolveConsentContext = async function resolveConsentContext(
 	const resolvedExperiment: ExperimentAssignment | null =
 		paint?.experiment ?? null;
 	const config = buildServerConfig({
+		handOffInit: handsOffInit(options, prerendered),
 		iabState,
 		inputs,
 		paint,

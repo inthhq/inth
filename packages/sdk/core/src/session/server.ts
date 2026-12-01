@@ -56,6 +56,7 @@ import type {
 	FirstPaintPayload,
 	FirstPaintRequest,
 	FirstPaintResolver,
+	ServerInit,
 	VerifiedState as VerifiedStateBrand,
 } from '../consent-kernel.model';
 import type { StorageConfig } from '../libs/cookie/cookie.model';
@@ -262,6 +263,12 @@ export interface FirstPaint {
 	contract: 2;
 	/** The relayed `/init`, for the browser session and the page payload. */
 	init: V2View;
+	/**
+	 * The `/init` query the render asked. Absent for a signed test context,
+	 * whose answer is for the test partition only. {@link serverInitOf}
+	 * pairs it with `init` for the browser session.
+	 */
+	initQuery?: V3InitQuery;
 	policy: ClientPolicy;
 	gates: ReadonlyMap<OperationKey, GateResult>;
 	/**
@@ -812,7 +819,8 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 			headers: relayHeaders(options.headers),
 			testContext,
 		});
-	const init = await transport.init(initQuery(options));
+	const query = initQuery(options);
+	const init = await transport.init(query);
 	const policy = toClientPolicy(init);
 	const at = iso(options.now ?? Date.now());
 	const cookieName = testContext ? TEST_RECORD_V4_KEY : RECORD_V4_KEY;
@@ -890,12 +898,33 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	if (claimedOpen.length > 0) {
 		paint.claimedOpen = claimedOpen;
 	}
+	if (!testContext) {
+		paint.initQuery = query;
+	}
 	attachExperiment(paint, {
 		assignment: experiment,
 		layout: experimentLayout,
 		theme: experimentTheme,
 	});
 	return paint;
+};
+
+/**
+ * The render's `/init` answer and the query it asked, for the browser
+ * session's first `/init` (`FirstPaintPayload.init`, or the `serverInit`
+ * session option). `undefined` for a signed test context. Hand it only to
+ * the visitor whose request the render resolved, never to a shared or
+ * prerendered page.
+ */
+export const serverInitOf = function serverInitOf(
+	paint: FirstPaint
+): ServerInit | undefined {
+	return paint.initQuery
+		? {
+				query: paint.initQuery,
+				view: paint.init as unknown as FirstPaintJson,
+			}
+		: undefined;
 };
 
 /** The first paint as the page payload carries it (`KernelConfig.initialFirstPaint`). */
@@ -1029,14 +1058,6 @@ export const firstPaintForRequest: FirstPaintResolver =
 		}
 		const paint = await resolveFirstPaint(options);
 		const payload = firstPaintPayload(paint);
-		// A signed test context's answer is for the test partition only.
-		return testContext
-			? payload
-			: {
-					...payload,
-					init: {
-						query: initQuery(options),
-						view: paint.init as unknown as FirstPaintJson,
-					},
-				};
+		const init = serverInitOf(paint);
+		return init ? { ...payload, init } : payload;
 	};

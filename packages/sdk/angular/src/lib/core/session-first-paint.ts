@@ -19,7 +19,7 @@ import type {
 	HasTarget,
 	KernelOverrides,
 } from '@inth/sdk/engine';
-import type { FirstPaint, V2View } from '@inth/sdk/session';
+import type { FirstPaint, ServerInit, V2View } from '@inth/sdk/session';
 import {
 	firstPaintGateView,
 	firstPaintHas,
@@ -62,12 +62,18 @@ export interface SessionFirstPaintBoot {
 	} | null;
 	/** Request clock (omitted for shared/prerendered renders). */
 	readonly now?: number;
+	/**
+	 * The `/init` query the render asked, for this visitor's request only
+	 * (omitted for shared/prerendered renders). With it, the browser session
+	 * answers its first matching `/init` from `init`, with no request.
+	 */
+	readonly query?: ServerInit['query'];
 }
 
 /** Converts a server {@link FirstPaint} into the serializable boot payload. */
 export const toFirstPaintBoot = function toFirstPaintBoot(
 	paint: FirstPaint,
-	options: { now?: number } = {}
+	options: { now?: number; shared?: boolean } = {}
 ): SessionFirstPaintBoot {
 	const payload = firstPaintPayload(paint);
 	const boot: {
@@ -90,7 +96,24 @@ export const toFirstPaintBoot = function toFirstPaintBoot(
 	if (options.now !== undefined) {
 		boot.now = options.now;
 	}
+	if (paint.initQuery && !options.shared) {
+		boot.query = paint.initQuery;
+	}
 	return boot;
+};
+
+/**
+ * The render's `/init` answer and query, for the browser session's first
+ * `/init`, when the boot carries the query.
+ *
+ * @internal
+ */
+export const bootServerInit = function bootServerInit(
+	boot: SessionFirstPaintBoot | null | undefined
+): ServerInit | undefined {
+	return boot?.query
+		? { query: boot.query, view: boot.init as unknown as ServerInit['view'] }
+		: undefined;
 };
 
 /** Reconstructs the {@link FirstPaintPayload} consumed by `serverScriptStart`. */

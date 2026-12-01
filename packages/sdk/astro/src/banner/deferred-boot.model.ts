@@ -77,6 +77,17 @@ export const buildConsentBootJSON = function buildConsentBootJSON(
 	return JSON.stringify(payload).replace(/</gu, '\\u003c');
 };
 
+/** The config block already carries the `/init` answer for the session. */
+const withoutInit = function withoutInit(
+	payload: FirstPaintPayload | undefined
+): FirstPaintPayload | null {
+	if (!payload) {
+		return null;
+	}
+	const { init: _init, ...rest } = payload;
+	return rest;
+};
+
 /**
  * The boot data block for a request, rendered beside the config on every
  * page so the page script has a client to offer before the engine loads.
@@ -89,13 +100,13 @@ export const buildLocalsBootJSON = function buildLocalsBootJSON(
 		'config' | 'isIab' | 'options' | 'prerendered' | 'shouldShowBanner'
 	>
 ): string {
-	const fp = locals.config.initialFirstPaint ?? null;
+	const firstPaint = withoutInit(locals.config.initialFirstPaint);
 	const defer =
 		!locals.prerendered &&
 		!locals.isIab &&
 		locals.shouldShowBanner &&
-		canDeferEngine(fp, locals.options);
-	return buildConsentBootJSON(fp, defer, {
+		canDeferEngine(firstPaint, locals.options);
+	return buildConsentBootJSON(firstPaint, defer, {
 		isIab: locals.isIab,
 		territory: locals.config.territory,
 	});

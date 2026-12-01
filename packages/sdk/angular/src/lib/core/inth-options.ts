@@ -10,6 +10,7 @@ import type {
 	RuntimePersistenceOptions,
 	RuntimeScriptLoaderOptions,
 } from '@inth/sdk/runtime';
+import type { ServerInit } from '@inth/sdk/session';
 import type { Theme, UIOptions } from '@inth/sdk/ui/theme';
 
 import { isIABConfigured, lazyCreateIAB, loadGPP } from './lazy-create-iab';
@@ -199,7 +200,8 @@ export type InthResolvedOptions = Omit<InthSharedOptions, never> & {
  * @internal
  */
 export const runtimeOptionsFor = function runtimeOptionsFor(
-	options: InthResolvedOptions
+	options: InthResolvedOptions,
+	serverInit?: ServerInit
 ): ConsentRuntimeOptions {
 	const persistenceOff = options.persistence === false;
 	const storageKey =
@@ -217,6 +219,7 @@ export const runtimeOptionsFor = function runtimeOptionsFor(
 		persistence: persistenceOff ? false : options.persistence,
 		pkg: '@inth/angular',
 		projectUrl: options.projectUrl,
+		serverInit,
 		storageKey,
 	});
 	const { mode: _mode, ...rest } = options;

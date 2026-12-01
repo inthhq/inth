@@ -478,7 +478,7 @@ const resolveServerFirstPaint = async function resolveServerFirstPaint(
 		resolvePaint(paintOptions),
 		options.timeoutMs
 	);
-	return ɵtoFirstPaintBoot(paint, { now });
+	return ɵtoFirstPaintBoot(paint, { now, shared });
 };
 
 /**

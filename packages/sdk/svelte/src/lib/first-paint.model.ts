@@ -13,7 +13,7 @@ import type {
 } from '@inth/sdk/engine';
 import type { V3InitOutput } from '@inth/sdk/schema/v3';
 import type { FirstPaintPayload } from '@inth/sdk/server';
-import type { FirstPaint } from '@inth/sdk/session';
+import type { FirstPaint, ServerInit } from '@inth/sdk/session';
 import type { SurfaceEnvelope } from '@inth/sdk/ui/utils/envelope-surface';
 
 /**
@@ -27,6 +27,11 @@ export interface SerializedFirstPaint {
 	readonly contract: 2;
 	/** The relayed schema-3 `/v1/consent/init` response. */
 	readonly init: V3InitOutput;
+	/**
+	 * The `/init` query the render asked. With it, the browser session
+	 * answers its first matching `/init` from `init`, with no request.
+	 */
+	readonly query?: ServerInit['query'];
 	/** The first-paint envelope, with `firstLayer` reflecting the visitor's cookie. */
 	readonly envelope: SurfaceEnvelope;
 	/** `'none'`, `'notice'`, or `'choice'` (accounting for the returning visitor's cookie). */
@@ -66,6 +71,9 @@ export const serializeFirstPaint = function serializeFirstPaint(
 		now: extra.now,
 		payload,
 	};
+	if (paint.initQuery) {
+		result.query = paint.initQuery;
+	}
 	if (paint.experiment !== undefined) {
 		result.experiment = paint.experiment;
 	}
@@ -76,4 +84,34 @@ export const serializeFirstPaint = function serializeFirstPaint(
 		result.overrides = extra.overrides;
 	}
 	return result;
+};
+
+const payloads = new WeakMap<SerializedFirstPaint, FirstPaintPayload>();
+
+/**
+ * The compact payload the core runtime takes, with the render's `/init`
+ * answer as `init` when the state carries the query it asked. One payload
+ * per first paint, so the answer serves one `/init` however often the
+ * runtime is rebuilt.
+ *
+ * @internal
+ */
+export const firstPaintPayloadOf = function firstPaintPayloadOf(
+	firstPaint: SerializedFirstPaint | undefined
+): FirstPaintPayload | undefined {
+	if (!firstPaint?.query) {
+		return firstPaint?.payload;
+	}
+	let payload = payloads.get(firstPaint);
+	if (!payload) {
+		payload = {
+			...firstPaint.payload,
+			init: {
+				query: firstPaint.query,
+				view: firstPaint.init as unknown as ServerInit['view'],
+			},
+		};
+		payloads.set(firstPaint, payload);
+	}
+	return payload;
 };

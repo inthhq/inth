@@ -27,6 +27,7 @@ import {
 	createOwnedSessionRuntime,
 } from '@inth/sdk/session';
 
+import { firstPaintPayloadOf } from './first-paint.model';
 import type { SerializedFirstPaint } from './first-paint.model';
 import type { ConsentManagerOptions } from './manager-options.model';
 import { resolveSessionMode } from './selected-mode';
@@ -92,7 +93,7 @@ export const createOwnedRuntime = function createOwnedRuntime(
 					enabled: isEnabled,
 					experiment,
 					// The core runtime takes the compact payload, not the SvelteKit wrapper
-					firstPaint: options.firstPaint?.payload,
+					firstPaint: firstPaintPayloadOf(options.firstPaint),
 					mode: undefined,
 					pkg,
 					projectUrl: resolved.projectUrl,

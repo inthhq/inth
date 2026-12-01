@@ -20,7 +20,11 @@ import {
 	policyPacks,
 	resolveManifestTerritory,
 } from '@inth/sdk/session';
-import type { FetchLike, PolicyPacksOptions } from '@inth/sdk/session';
+import type {
+	FetchLike,
+	PolicyPacksOptions,
+	ServerInit,
+} from '@inth/sdk/session';
 import type { SessionTestingTransportOptions } from '@inth/sdk/testing';
 
 /** Options for {@link manifest}. */
@@ -113,6 +117,8 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 	enabled?: boolean;
 	consentSource?: unknown;
 	pkg?: string;
+	/** The server render's `/init` answer, for the session's first `/init`. */
+	serverInit?: ServerInit;
 }): { contract: RuntimeContract; projectUrl: string | undefined } {
 	const pkg = options.pkg ?? '@inth/angular';
 	const projectUrl = resolveProjectUrl(options);
@@ -126,6 +132,9 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 	}
 	if (options.storageKey) {
 		baseSessionOptions.v3StorageKey = options.storageKey;
+	}
+	if (options.serverInit) {
+		baseSessionOptions.serverInit = options.serverInit;
 	}
 
 	if (options.contract !== undefined) {

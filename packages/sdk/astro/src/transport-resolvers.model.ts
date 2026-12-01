@@ -35,6 +35,18 @@ export type ResolveTransport = (
 	serverConfig?: AstroServerConfig
 ) => RuntimeContract;
 
+/**
+ * The server render's `/init` answer, so the session's first `/init` needs
+ * no request when it asks the same question.
+ */
+const withServerInitOf = function withServerInitOf(
+	sessionOptions: PolicyPacksOptions,
+	serverConfig: AstroServerConfig | undefined
+): PolicyPacksOptions {
+	const serverInit = serverConfig?.initialFirstPaint?.init;
+	return serverInit ? { ...sessionOptions, serverInit } : sessionOptions;
+};
+
 const territoryFromInputs = function territoryFromInputs(
 	country?: string | null,
 	region?: string | null
@@ -176,7 +188,7 @@ export const manifestTransport: ResolveTransport = (options, serverConfig) => {
 	if (language) {
 		sessionOptions.language = language;
 	}
-	return policyPacks(sessionOptions);
+	return policyPacks(withServerInitOf(sessionOptions, serverConfig));
 };
 
 /**
@@ -185,7 +197,7 @@ export const manifestTransport: ResolveTransport = (options, serverConfig) => {
  *
  * @internal
  */
-export const hostedTransport: ResolveTransport = (options) => {
+export const hostedTransport: ResolveTransport = (options, serverConfig) => {
 	const sessionOptions: PolicyPacksOptions = {};
 	if (options.projectUrl) {
 		sessionOptions.backendURL = options.projectUrl;
@@ -193,5 +205,5 @@ export const hostedTransport: ResolveTransport = (options) => {
 	if (options.i18n?.locale) {
 		sessionOptions.language = options.i18n.locale;
 	}
-	return policyPacks(sessionOptions);
+	return policyPacks(withServerInitOf(sessionOptions, serverConfig));
 };
