@@ -10,7 +10,6 @@ import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
 import type { ConsentLegalLinkKey } from '@inth/sdk/schema/config';
 import { announcementText } from '@inth/sdk/surface-state';
 import {
-	afterMotion,
 	attachPageBlock,
 	attachScrollFades,
 	attachTopLayerTrap,
@@ -28,7 +27,6 @@ import type {
 	SurfaceAction,
 	SurfaceActions,
 } from '@inth/sdk/ui/utils/envelope-surface';
-import { prefersReducedMotion } from '@inth/sdk/ui/utils/reduced-motion';
 import type { SurfaceSlot } from '@inth/sdk/ui/utils/surface-slots';
 import {
 	computed,
@@ -72,7 +70,6 @@ import BannerTag from './tag.vue';
 /** The options, loaded when Customize first opens them, or at once in a side Drawer. */
 const loadPanel = () => importComponent(() => import('./panel.vue'));
 
-const EXIT_MS = 160;
 const OPEN_WAIT_MS = 200;
 const CHOICE_LIMIT_MS = 5000;
 
@@ -98,7 +95,7 @@ const props = defineProps<{
 	disableAnimation?: boolean;
 }>();
 
-type Phase = 'hidden' | 'shown' | 'leaving';
+type Phase = 'hidden' | 'shown';
 
 const snapshot = useConsentSnapshot();
 const config = useConsentConfig();
@@ -177,21 +174,11 @@ const wantsShow = computed(
 );
 
 const phase = ref<Phase>(wantsShow.value ? 'shown' : 'hidden');
+// The prompt has no exit animation: it goes as soon as it is answered.
 watch(
-	[wantsShow, activeUI],
-	() => {
-		if (wantsShow.value) {
-			phase.value = 'shown';
-		} else if (phase.value === 'shown') {
-			phase.value =
-				activeUI.value === 'dialog' ||
-				disableAnimation.value ||
-				prefersReducedMotion()
-					? 'hidden'
-					: 'leaving';
-		} else if (phase.value === 'leaving' && activeUI.value === 'dialog') {
-			phase.value = 'hidden';
-		}
+	wantsShow,
+	(show) => {
+		phase.value = show ? 'shown' : 'hidden';
 	},
 	{ flush: 'sync' }
 );
@@ -270,10 +257,9 @@ watch(
 		const live = liveEnvelope.value;
 		const banner = liveBanner.value;
 		if (
-			(wantsShow.value && phase.value === 'leaving') ||
-			(made.envelope !== null &&
-				(made.envelope.controller !== live?.controller ||
-					(banner !== null && made.envelope.banner?.policy !== banner.policy)))
+			made.envelope !== null &&
+			(made.envelope.controller !== live?.controller ||
+				(banner !== null && made.envelope.banner?.policy !== banner.policy))
 		) {
 			choice.value = null;
 		}
@@ -366,26 +352,6 @@ watch(
 		}
 	},
 	{ immediate: true }
-);
-
-watch(
-	phase,
-	(value, _previous, onCleanup) => {
-		const root = rootRef.value;
-		if (value !== 'leaving' || !root) {
-			return;
-		}
-		onCleanup(
-			afterMotion(
-				root.querySelector('*') ?? root,
-				() => {
-					phase.value = 'hidden';
-				},
-				{ duration: EXIT_MS, reducedMotion: prefersReducedMotion() }
-			)
-		);
-	},
-	{ flush: 'post' }
 );
 
 const focusReturnTarget = () => {
@@ -961,14 +927,14 @@ watch(
 			:data-blocking="layout.blocking ? 'true' : undefined"
 			:data-close="sessionClose ? 'true' : undefined"
 			:data-expanded="expanded ? 'true' : undefined"
-			:data-state="phase === 'leaving' ? 'closed' : 'open'"
+			data-state="open"
 			:data-variant="variant"
 			:data-animation="disableAnimation ? 'off' : undefined"
 			data-testid="consent-banner-root"
 			:[SURFACE_ROOT_ATTRIBUTE]="'banner'"
 			:dir="sessionSurface.text.dir"
 			:lang="sessionSurface.text.language"
-			:inert="phase === 'leaving' || frozen || undefined"
+			:inert="frozen || undefined"
 		>
 			<div
 				v-if="layout.blocking"

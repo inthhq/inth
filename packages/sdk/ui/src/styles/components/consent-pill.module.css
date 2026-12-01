@@ -140,21 +140,13 @@
 		margin-bottom: 0;
 	}
 
-	/* Entrances and exits from the edge the pill floats off. */
+	/* Entrances from the edge the pill floats off. */
 	.root[data-placement='pill-bottom'] .shell {
 		animation-name: consent-pill-up;
 	}
 
-	.root[data-placement='pill-bottom'][data-state='closed'] .shell {
-		animation-name: consent-pill-down;
-	}
-
 	.root[data-placement='pill-top'] .shell {
 		animation-name: consent-pill-from-top;
-	}
-
-	.root[data-placement='pill-top'][data-state='closed'] .shell {
-		animation-name: consent-pill-to-top;
 	}
 
 	/* Narrow viewports stack cleanly with concentric padding and pill buttons. */
@@ -248,9 +240,7 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.root[data-placement='pill-bottom'] .shell,
-		.root[data-placement='pill-bottom'][data-state='closed'] .shell,
 		.root[data-placement='pill-top'] .shell,
-		.root[data-placement='pill-top'][data-state='closed'] .shell,
 		.root[data-expanded='true'] .card {
 			animation: none;
 		}
@@ -263,22 +253,8 @@
 		}
 	}
 
-	@keyframes consent-pill-down {
-		to {
-			opacity: 0;
-			transform: translateY(calc(100% + 16px));
-		}
-	}
-
 	@keyframes consent-pill-from-top {
 		from {
-			opacity: 0;
-			transform: translateY(calc(-100% - 16px));
-		}
-	}
-
-	@keyframes consent-pill-to-top {
-		to {
 			opacity: 0;
 			transform: translateY(calc(-100% - 16px));
 		}

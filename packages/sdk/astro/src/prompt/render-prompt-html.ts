@@ -89,7 +89,6 @@ export const renderSessionPromptHTML = function renderSessionPromptHTML(
 				ids: promptIds(PROMPT_ID_PREFIX),
 				layout: model.container.desktop,
 				panel: null,
-				phase: 'shown',
 				status: '',
 			})
 		: null;

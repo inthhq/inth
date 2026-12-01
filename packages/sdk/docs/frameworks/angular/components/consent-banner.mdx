@@ -40,7 +40,7 @@ change permissions. Edit notice wording in your policy in the Inth Dashboard.
 | `hideBranding` | `boolean` | `false` | Hides the "Consent by" tag. |
 | `models` | `Model[]` | `['opt-in', 'opt-out']` | Policy models this banner renders for. IAB uses `<inth-iab-consent-banner>`. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes while keeping markup and behavior. |
-| `disableAnimation` | `boolean` | provider value | Skips the enter and exit motion. |
+| `disableAnimation` | `boolean` | provider value | Skips the entry motion. |
 
 Banner container, edge style, blocking, action layout, and copy come from the
 resolved policy in the Inth Dashboard. Host `container`, `edgeStyle`,
@@ -163,6 +163,6 @@ The root carries `data-testid="consent-banner-root"` and these attributes:
 | `data-edge-style` | `inset`, `flush` |
 | `data-blocking` | `true`, present only while blocking |
 | `data-expanded` | `true`, present while Customize shows the choices |
-| `data-state` | `open`, `closed` |
+| `data-state` | `open`, always: the banner has no exit animation |
 
 Each action button carries `data-action`.

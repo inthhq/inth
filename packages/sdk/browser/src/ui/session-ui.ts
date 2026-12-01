@@ -22,7 +22,6 @@ import type {
 } from '@inth/sdk-core';
 import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 import {
-	afterMotion,
 	attachBackdropGuard,
 	attachLiveRegion,
 	attachPageBlock,
@@ -284,19 +283,18 @@ const PART_RETRY_MAX_MS = 30_000;
  *
  * - `hidden`: not drawn.
  * - `shown`: drawn. A choice in flight (`hold`) freezes what it shows.
- * - `leaving`: the exit plays (`stopLeaving`), then `hidden`. Coming back
- *   ends the state and so cancels the exit; the next exit plays in full.
+ *
+ * The banner has no exit animation: it goes as soon as it is answered.
  */
 const bannerMachine = createFSM<
 	Record<string, never>,
-	{ type: 'show' } | { type: 'leave' } | { type: 'hide' },
-	Record<'hidden' | 'leaving' | 'shown', unknown>
+	{ type: 'show' } | { type: 'hide' },
+	Record<'hidden' | 'shown', unknown>
 >({
 	initial: 'hidden',
 	states: {
 		hidden: { on: { show: { target: 'shown' } } },
-		leaving: { on: { hide: { target: 'hidden' }, show: { target: 'shown' } } },
-		shown: { on: { hide: { target: 'hidden' }, leave: { target: 'leaving' } } },
+		shown: { on: { hide: { target: 'hidden' } } },
 	},
 });
 
@@ -393,8 +391,6 @@ const dialogMachine = createFSM<
 	},
 });
 
-/** Exits are 160ms; the controllers add their own slack. */
-const EXIT_MS = 160;
 /** A closing sheet animates out this long, inert (NEST-03). */
 const SHEET_EXIT_MS = 160;
 /** The "Saved" cue stays this long, on a timer, not an animation (MOT-03). */
@@ -686,10 +682,9 @@ export const mountSessionUI = function mountSessionUI(
 	let panelWanted = false;
 	/** Customize was pressed: the choices open once they are in, folded. */
 	let pendingOpen: ReturnType<typeof setTimeout> | null = null;
-	/** The banner the last render showed, which its exit keeps. */
+	/** The banner the last render showed. */
 	let lastShown: ShownBanner | null = null;
 	let hold: Hold | null = null;
-	let stopLeaving: (() => void) | undefined;
 	/** The slot announced once the banner leaves after a recorded choice. */
 	let committed: 'announce.saved' | 'announce.rejected' | '' | null = null;
 	/** What the banner's status region reads. */
@@ -708,14 +703,7 @@ export const mountSessionUI = function mountSessionUI(
 	/** Bumped as a surface closes, so a reveal scheduled before is dropped. */
 	let surfaceToken = 0;
 	const phoneLayout = watchPhoneLayout(() => repaint.render());
-	const bannerPhase = runFSM(bannerMachine, {
-		leaving: (_snapshot, scope) => {
-			scope.onExit(() => {
-				stopLeaving?.();
-				stopLeaving = undefined;
-			});
-		},
-	});
+	const bannerPhase = runFSM(bannerMachine);
 	const dialogPhase = runFSM(dialogMachine, {
 		loading: () => loadDialog(),
 		sheetClosing: (_snapshot, scope) => {
@@ -1091,7 +1079,11 @@ export const mountSessionUI = function mountSessionUI(
 				// Say how once the banner leaves, never for a refused press.
 				committed =
 					action === 'close' ? '' : (COMMIT_ANNOUNCEMENT[action] ?? '');
-				repaint.render();
+				if (bannerPhase.matches('hidden')) {
+					releaseHold(false);
+				} else {
+					repaint.render();
+				}
 			} else {
 				releaseHold(true);
 			}
@@ -1135,8 +1127,13 @@ export const mountSessionUI = function mountSessionUI(
 				state,
 			};
 		} else if (!live && bannerPhase.matches('shown')) {
-			// Any end but the dialog plays the exit (PERM-05).
-			bannerPhase.send({ type: prefersReducedMotionNow() ? 'hide' : 'leave' });
+			// The banner has no exit animation: it goes as soon as it is
+			// answered. A choice core has answered lets go of its hold now;
+			// one still in flight lets go when its answer comes.
+			bannerPhase.send({ type: 'hide' });
+			if (committed !== null) {
+				releaseHold(false);
+			}
 		}
 		const hidden = bannerPhase.matches('hidden');
 		const shown = hidden ? null : (hold?.shown ?? lastShown);
@@ -1157,7 +1154,6 @@ export const mountSessionUI = function mountSessionUI(
 		if (panelWanted) {
 			loadChoices();
 		}
-		const leaving = bannerPhase.matches('leaving');
 		const mounted = bannerEl?.isConnected === true;
 		bannerEl = patch(
 			bannerEl,
@@ -1169,7 +1165,6 @@ export const mountSessionUI = function mountSessionUI(
 				host: bannerHost,
 				ids,
 				layout,
-				leaving,
 				legalKeys,
 				legalLinks: options.legalLinks,
 				onAct,
@@ -1307,8 +1302,6 @@ export const mountSessionUI = function mountSessionUI(
 
 	/** Removes the banner at once, and settles a choice that ended it. */
 	const removeBanner = function removeBanner(state: SurfaceState): void {
-		stopLeaving?.();
-		stopLeaving = undefined;
 		releaseBannerBlock?.();
 		releaseBannerBlock = undefined;
 		const focusWasInside = Boolean(
@@ -1342,23 +1335,6 @@ export const mountSessionUI = function mountSessionUI(
 		const token = surfaceToken;
 		const isCurrent = () => surfaceToken === token;
 		const layout = lastShown ? layoutOf(lastShown.state) : null;
-		// The exit plays, then the banner leaves.
-		if (banner && bannerPhase.matches('leaving') && !stopLeaving && bannerEl) {
-			const leaving = bannerEl;
-			stopLeaving = afterMotion(
-				leaving.querySelector('*') ?? leaving,
-				() => {
-					stopLeaving = undefined;
-					if (bannerPhase.matches('leaving') && bannerEl === leaving) {
-						bannerPhase.send({ type: 'hide' });
-						lastShown = null;
-						releaseHold(false);
-						repaint.render();
-					}
-				},
-				{ duration: EXIT_MS, reducedMotion: prefersReducedMotionNow() }
-			);
-		}
 		// Blocking (BNR-13): the page is inert and focus stays in the banner
 		// and the required links.
 		const blocking =
@@ -1539,7 +1515,7 @@ export const mountSessionUI = function mountSessionUI(
 		if (
 			showBanner &&
 			!dialogOpen() &&
-			bannerPhase.matches('shown', 'leaving') &&
+			bannerPhase.matches('shown') &&
 			bannerEl?.isConnected === true
 		) {
 			return 'banner';
@@ -1651,8 +1627,8 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		batching = true;
 		try {
-			// Both close at once, without the banner's exit (the handle's
-			// contract): the page asked for no surface now.
+			// Both close at once (the handle's contract): the page asked for
+			// no surface now.
 			dialogPhase.send({ type: 'close' });
 			bannerPhase.send({ type: 'hide' });
 			lastShown = null;
@@ -1713,7 +1689,6 @@ export const mountSessionUI = function mountSessionUI(
 			clearTimeout(cueTimer);
 			dialogPhase.send({ type: 'close' });
 			bannerPhase.send({ type: 'hide' });
-			stopLeaving?.();
 			releaseBannerBlock?.();
 			releaseBannerBlock = undefined;
 			releaseDialogTrap();

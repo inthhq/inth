@@ -3,9 +3,7 @@ declare const styles: {
   readonly "card": string;
   readonly "close": string;
   readonly "consentSurfaceFadeIn": string;
-  readonly "consentSurfaceFadeOut": string;
   readonly "consentSurfaceRise": string;
-  readonly "consentSurfaceSink": string;
   readonly "description": string;
   readonly "footer": string;
   readonly "head": string;

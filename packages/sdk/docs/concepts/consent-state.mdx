@@ -45,7 +45,7 @@ Saves update the browser optimistically before sending to Inth. Stock surfaces a
 
 | Step | Timing | Action |
 | --- | --- | --- |
-| 1 | Click task | Updates `explicitChoice` and `effectivePermissions`, runs `onChoiceRecorded` and `onPermissionsChanged`, updates gated scripts, embeds, and network rules, and closes the surface while its exit animation plays. |
+| 1 | Click task | Updates `explicitChoice` and `effectivePermissions`, runs `onChoiceRecorded` and `onPermissionsChanged`, updates gated scripts, embeds, and network rules, and closes the surface at once. |
 | 2 | Next task | Writes the record to the consent cookie and `localStorage`. |
 | 3 | After write queues | Posts the consent payload to Inth with `fetch`'s `keepalive: true` (when the UTF-8 body is at most 32 KiB) so a reload or tab close does not cancel it. |
 | 4 | On network settle | Emits `command:save:completed` and settles promises from `kernel.commands.save()`, `performAction()`, and `saveConsents()`. |

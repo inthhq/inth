@@ -19,7 +19,6 @@ import type { ConsentKernel, ConsentSnapshot } from '@inth/sdk/engine';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { announcementText } from '@inth/sdk/surface-state';
 import {
-	afterMotion,
 	attachLiveRegion,
 	attachPageBlock,
 	attachScrollFades,
@@ -124,9 +123,6 @@ const RETURN_TARGETS = [
 	'[data-testid="privacy-choices-link"]',
 	'[data-testid="consent-dialog-trigger"]',
 ];
-/** Exits are 160ms; the controllers add their own slack. */
-const EXIT_MS = 160;
-
 /** Folding the choices without Save drops the draft; nothing else to close. */
 const NO_HOST: SurfaceHost = {
 	closeSettings: () => undefined,
@@ -429,7 +425,7 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 	}
 };
 
-type Phase = 'hidden' | 'shown' | 'leaving';
+type Phase = 'hidden' | 'shown';
 
 /**
  * Customize waits this long for the options to render folded before it
@@ -490,7 +486,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	let required: HTMLElement | null = null;
 	let releaseBlocking: (() => void) | null = null;
 	let releaseFades: (() => void) | null = null;
-	let cancelExit: (() => void) | null = null;
 	let cancelReveal: (() => void) | null = null;
 	let pageRegion: LiveRegion | null = null;
 	let disposed = false;
@@ -524,8 +519,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const dropped = new WeakSet<PressToken>();
 	let presses = 0;
 	let lastModel: SessionPromptModel | null = null;
-	/** The model and state the banner last showed, which its exit keeps. */
-	let shown: { model: SessionPromptModel; state: SurfaceState } | null = null;
 	/** The state the DOM was last rendered from; clicks act through it. */
 	let rendered: { key: unknown[]; state: SurfaceState | null } = {
 		key: [],
@@ -1062,8 +1055,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		unblock();
 		releaseFades?.();
 		releaseFades = null;
-		cancelExit?.();
-		cancelExit = null;
 		cancelReveal?.();
 		cancelReveal = null;
 		cancelAnimationFrame(focusFrame);
@@ -1071,11 +1062,10 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		const focusWasInside = Boolean(root?.contains(document.activeElement));
 		root = drop(root, onBannerClick);
 		phase = 'hidden';
-		shown = null;
 		panelReady = false;
 		openVendors.clear();
 		confirmations.clear();
-		// The exit is over: the next banner starts from the surface session.
+		// The prompt is gone: the next banner starts from the surface session.
 		if (hold) {
 			clearTimeout(hold.timer);
 			hold = null;
@@ -1120,14 +1110,13 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const afterRender = function afterRender(
 		element: HTMLElement,
 		model: SessionPromptModel,
-		state: SurfaceState,
-		leaving: boolean
+		state: SurfaceState
 	): void {
 		const expanded = expandedNow(model);
 		const showsOptions = optionsOpen(model);
 		// Customize waited for the options to render folded: open them now,
 		// from the folded panel (React's layout effect).
-		if (pendingOpen && panelReady && !leaving && !hold) {
+		if (pendingOpen && panelReady && !hold) {
 			cancelPendingOpen();
 			const folded = element.querySelector<HTMLElement>(
 				'[data-testid="consent-banner-expand-panel"]'
@@ -1154,7 +1143,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 				}
 			});
 		}
-		if (expanded && panelReady && pendingPanelFocus && !leaving) {
+		if (expanded && panelReady && pendingPanelFocus) {
 			pendingPanelFocus = false;
 			focusPanel(element);
 		}
@@ -1167,7 +1156,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 				?.focus({ preventScroll: true });
 		}
 		wasExpanded = expanded;
-		if (panelReady && !leaving) {
+		if (panelReady) {
 			// Each rights row's confirmation: Cancel takes focus as it opens,
 			// Allow as it closes from inside, and a nudge shakes it.
 			for (const right of sessionPanelOf(state).rights) {
@@ -1269,8 +1258,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const showPrompt = function showPrompt(
 		model: SessionPromptModel,
 		state: SurfaceState,
-		spot: Element,
-		leaving: boolean
+		spot: Element
 	): void {
 		const layout = layoutOf(model);
 		const open = optionsOpen(model);
@@ -1288,7 +1276,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			!injectStyles ||
 			(panelWanted &&
 				ensureSheets('panel', panelSheetsPresent, loadPanelSheets));
-		if (injectStyles && !leaving) {
+		if (injectStyles) {
 			warmAtIdle();
 		}
 		const withPanel = panelWanted && panelStyled;
@@ -1303,7 +1291,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 						isOpen: (category) => openVendors.has(category),
 					})
 				: null,
-			phase: leaving ? 'leaving' : 'shown',
 			status: announcementText(surfaceSession.getState().announcement),
 		});
 		if (root) {
@@ -1322,15 +1309,10 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		root.hidden = false;
 		root.setAttribute('data-inth-visible', 'true');
 		panelReady = withPanel;
-		if (leaving) {
-			unblock();
-			return;
-		}
-		shown = { model, state };
 		cleanups.push(controller.bind('surface', root));
 		bindAll(root);
 		syncBlocking(root, layout.blocking);
-		afterRender(root, model, state, leaving);
+		afterRender(root, model, state);
 	};
 
 	/** The required links, patched in place or inserted after the prompt. */
@@ -1383,7 +1365,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		if (!hold || !state.banner) {
 			return;
 		}
-		if (phase === 'leaving' || state.banner.policy !== hold.policy) {
+		if (state.banner.policy !== hold.policy) {
 			dropped.add(hold.token);
 			clearTimeout(hold.timer);
 			hold = null;
@@ -1465,38 +1447,13 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			cancelPendingOpen();
 		}
 		syncChoices(model, wantsShow);
-		const reducedMotion = matches('(prefers-reduced-motion: reduce)');
 		if (wantsShow && model && spot) {
-			cancelExit?.();
-			cancelExit = null;
 			phase = 'shown';
 			// A choice in flight renders as it stood at the press.
-			showPrompt(hold?.model ?? model, hold?.state ?? state, spot, false);
-		} else if (
-			phase === 'shown' &&
-			root &&
-			shown &&
-			spot &&
-			!dialog &&
-			!shown.model.disableAnimation &&
-			!reducedMotion
-		) {
-			// Any end but the dialog plays the exit (PERM-05), from the state
-			// the banner last showed.
-			phase = 'leaving';
-			showPrompt(shown.model, shown.state, spot, true);
-			const leaving = root;
-			cancelExit = afterMotion(
-				leaving.querySelector('*') ?? leaving,
-				() => {
-					cancelExit = null;
-					if (root === leaving) {
-						removeRoot();
-					}
-				},
-				{ duration: EXIT_MS, reducedMotion }
-			);
-		} else if (phase !== 'leaving' || dialog) {
+			showPrompt(hold?.model ?? model, hold?.state ?? state, spot);
+		} else {
+			// The prompt has no exit animation: it goes as soon as it is
+			// answered.
 			removeRoot();
 		}
 		const links = model ? renderRequiredLinks(model, root !== null) : null;
@@ -1763,7 +1720,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			release();
 			unblock();
 			releaseFades?.();
-			cancelExit?.();
 			cancelReveal?.();
 			cancelPendingOpen();
 			cancelAnimationFrame(focusFrame);

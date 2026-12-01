@@ -28,8 +28,6 @@ import type {
 export interface PromptViewState {
 	/** The layout that applies: desktop, or phone under `PHONE_LAYOUT_QUERY`. */
 	layout: ResolvedConsentLayout;
-	/** `'leaving'` plays the exit and takes no input (PERM-05). */
-	phase: 'shown' | 'leaving';
 	/** A choice is in flight: the prompt takes no input until core answers. */
 	frozen?: boolean;
 	/** The session's expanded flag, ignored all-in-one. */
@@ -317,7 +315,7 @@ export const renderRequiredLinks = function renderRequiredLinks(
  * The prompt's root, overlay, shell and card for one state.
  *
  * @param model - From `resolvePromptModel`.
- * @param state - The layout, phase, expansion and options.
+ * @param state - The layout, expansion and options.
  */
 // oxlint-disable-next-line complexity, max-lines-per-function -- The prompt's markup in one place, as React's surface renders it.
 export const renderPrompt = function renderPrompt(
@@ -613,13 +611,13 @@ export const renderPrompt = function renderPrompt(
 			'data-model': session ? undefined : model.rule.model,
 			'data-placement': layout.placement,
 			'data-prompt': model.rule.prompt,
-			'data-state': state.phase === 'leaving' ? 'closed' : 'open',
+			// The prompt has no exit animation, so it is always open.
+			'data-state': 'open',
 			'data-testid': 'consent-banner-root',
 			'data-variant': model.variant,
 			dir: model.textDirection,
-			// A prompt on its way out, or whose choice is in flight, takes no
-			// input (PERM-05).
-			inert: flag(state.phase === 'leaving' || state.frozen === true),
+			// A prompt whose choice is in flight takes no input (PERM-05).
+			inert: flag(state.frozen === true),
 			// Contract 2: the surface is in the session's language (§5.4).
 			lang: session?.language,
 		}),

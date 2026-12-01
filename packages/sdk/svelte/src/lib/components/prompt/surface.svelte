@@ -49,9 +49,6 @@
 		restoreFocus({ fallbacks: RETURN_TARGETS });
 	};
 
-	/** Exits are 160ms; the controllers add their own slack. */
-	const EXIT_MS = 160;
-
 	/**
 	 * How long Customize waits for its options to render folded before it
 	 * opens without them.
@@ -87,7 +84,6 @@
 	import { EARLY_CONSENT_TAP_SCRIPT } from '@inth/sdk/surface-actions';
 	import { announcementText } from '@inth/sdk/surface-state';
 	import {
-		afterMotion,
 		attachLiveRegion,
 		attachPageBlock,
 		attachScrollFades,
@@ -125,13 +121,12 @@
 	import InlineLegalLinks from '../inline-legal-links.svelte';
 	import { cx, part } from '../parts/surface-parts.model';
 	import { usePhoneLayout } from '../parts/use-phone-layout.svelte';
-	import { useReducedMotion } from '../parts/use-reduced-motion.svelte';
 	import { useSurfaceSession } from '../parts/use-surface-session.svelte';
 	import SurfaceStyles from '../surface-styles.svelte';
 	import CloseButton from './close-button.svelte';
 	import { presentationSheets } from './prompt-sheets.model';
 
-	type Phase = 'hidden' | 'shown' | 'leaving';
+	type Phase = 'hidden' | 'shown';
 
 	/**
 	 * A choice made here: the prompt as it stood when it was pressed, which
@@ -171,7 +166,6 @@
 	const liveState = $derived(envelopeSurface?.state ?? null);
 	const liveBanner = $derived(liveState?.banner ?? null);
 	const phoneLayout = usePhoneLayout();
-	const systemMotion = useReducedMotion();
 	const uid = $props.id();
 	const ids = {
 		panel: `inth-pc-${uid}-panel`,
@@ -234,7 +228,6 @@
 	const animationOff = $derived(
 		localDisableAnimation ?? theme.disableAnimation ?? false
 	);
-	const noMotion = $derived(animationOff || systemMotion.reduced);
 
 	let phase = $state<Phase>(untrack(() => (wantsShow ? 'shown' : 'hidden')));
 	let panelReady = $state(false);
@@ -283,19 +276,10 @@
 	const confirmOpen = $derived(Boolean(liveState?.confirm));
 	const controller = $derived(envelopeSurface?.store.controller);
 
+	// The prompt has no exit animation: it goes as soon as it is answered.
 	$effect.pre(() => {
-		const want = wantsShow;
-		const ui = activeUI;
-		const still = noMotion;
+		const next: Phase = wantsShow ? 'shown' : 'hidden';
 		untrack(() => {
-			let next: Phase = phase;
-			if (want) {
-				next = 'shown';
-			} else if (phase === 'shown') {
-				next = ui === 'dialog' || still ? 'hidden' : 'leaving';
-			} else if (phase === 'leaving' && ui === 'dialog') {
-				next = 'hidden';
-			}
 			if (next !== phase) {
 				phase = next;
 			}
@@ -305,13 +289,11 @@
 	$effect.pre(() => {
 		const current = choice;
 		const now = phase;
-		const want = wantsShow;
 		const live = liveBanner;
 		untrack(() => {
 			if (
 				current !== null &&
 				(now === 'hidden' ||
-					(want && now === 'leaving') ||
 					(live !== null && current.state.banner?.policy !== live.policy))
 			) {
 				choice = null;
@@ -411,20 +393,6 @@
 			}
 			choicesShown = now;
 		});
-	});
-
-	$effect(() => {
-		const root = rootEl;
-		if (phase !== 'leaving' || !root) {
-			return;
-		}
-		return afterMotion(
-			root.querySelector('*') ?? root,
-			() => {
-				phase = 'hidden';
-			},
-			{ duration: EXIT_MS, reducedMotion: untrack(() => noMotion) }
-		);
 	});
 
 	$effect(() => {
@@ -1258,14 +1226,14 @@
 		data-blocking={layout.blocking ? 'true' : undefined}
 		data-close={sessionClose ? 'true' : undefined}
 		data-expanded={expanded ? 'true' : undefined}
-		data-state={phase === 'leaving' ? 'closed' : 'open'}
+		data-state="open"
 		data-variant={variant}
 		data-animation={animationOff ? 'off' : undefined}
 		data-testid="consent-banner-root"
 		{...{ [SURFACE_ROOT_ATTRIBUTE]: 'banner' }}
 		dir={env.text.dir}
 		lang={env.text.language}
-		inert={phase === 'leaving' || frozen || undefined}
+		inert={frozen || undefined}
 		use:sessionControl={{ control: 'surface', surface: envelopeSurface }}
 	>
 		{#if layout.blocking}

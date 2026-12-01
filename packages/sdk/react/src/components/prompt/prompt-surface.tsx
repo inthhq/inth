@@ -28,7 +28,6 @@ import {
 } from '@inth/sdk/surface-state';
 import type { PrivacyChoicesPromptVariant } from '@inth/sdk/surface-state';
 import {
-	afterMotion,
 	attachLiveRegion,
 	attachPageBlock,
 	attachScrollFades,
@@ -91,7 +90,6 @@ import {
 } from '~/hooks/session-model-match.model';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useIsHydrated } from '~/hooks/use-is-hydrated';
-import { useReducedMotion } from '~/hooks/use-reduced-motion';
 import { useTextDirection } from '~/hooks/use-text-direction';
 import { useTheme } from '~/hooks/use-theme';
 import { useKernel } from '~/use-kernel';
@@ -120,9 +118,6 @@ const sessionPanelModule = createDeferredModule(() =>
 const LazySessionPanel = sessionPanelModule.component(
 	(module) => module.PromptSessionPanel
 );
-
-/** Exits are 160ms; the controllers add their own slack. */
-const EXIT_MS = 160;
 
 /**
  * How long Customize waits for its options to render folded before it
@@ -294,7 +289,7 @@ const useLiveRegion = function useLiveRegion(
 	return region;
 };
 
-type Phase = 'hidden' | 'shown' | 'leaving';
+type Phase = 'hidden' | 'shown';
 
 // oxlint-disable-next-line max-lines-per-function, complexity -- One component owns the prompt's lifecycle, focus and keys so they stay in step.
 const SurfaceContent = ({
@@ -375,7 +370,6 @@ const SurfaceContent = ({
 	const dismissNotice = useDismissNotice();
 	const draft = useConsentDraftStore();
 	const phone = usePhoneLayout();
-	const reducedMotion = useReducedMotion();
 	const sheetsReady = useSurfaceSheetsReady(sheets, noStyle);
 	// The exit keeps the layout it showed with, too: an answered first layer
 	// resolves another (a notice never blocks; what follows it may).
@@ -499,8 +493,7 @@ const SurfaceContent = ({
 	// A hold made on the first layer gives way when settings open over it.
 	if (
 		choice !== null &&
-		((wantsShow && phase === 'leaving') ||
-			(reopened && !choice.reopened) ||
+		((reopened && !choice.reopened) ||
 			(choice.envelope !== null &&
 				(choice.envelope.controller !== liveEnvelope?.controller ||
 					(liveBanner !== null &&
@@ -586,19 +579,13 @@ const SurfaceContent = ({
 	const [panelWanted, setPanelWanted] = useState(allInOne);
 	const wantPanel = panelWanted || optionsOpen;
 
-	// Follow the kernel, while rendering. Any end plays the exit, unless
-	// there is no motion to play.
-	let nextPhase: Phase = phase;
-	if (wantsShow) {
-		nextPhase = 'shown';
-	} else if (phase === 'shown') {
-		nextPhase =
-			disableAnimation === true || reducedMotion ? 'hidden' : 'leaving';
-	}
+	// Follow the kernel, while rendering. The prompt has no exit animation:
+	// it goes as soon as it is answered.
+	const nextPhase: Phase = wantsShow ? 'shown' : 'hidden';
 	if (nextPhase !== phase) {
 		setPhase(nextPhase);
 	}
-	// The exit is over: the next banner starts from the surface session.
+	// The prompt is gone: the next banner starts from the surface session.
 	if (nextPhase === 'hidden' && choice !== null) {
 		setChoice(null);
 	}
@@ -660,20 +647,6 @@ const SurfaceContent = ({
 		}
 		choicesWereShown.current = choicesShown;
 	}, [controller, choicesShown, wantsShow]);
-
-	useEffect(() => {
-		if (phase !== 'leaving' || !rootRef.current) {
-			return;
-		}
-		return afterMotion(
-			rootRef.current.querySelector('*') ?? rootRef.current,
-			() => setPhase('hidden'),
-			{
-				duration: EXIT_MS,
-				reducedMotion,
-			}
-		);
-	}, [phase, reducedMotion]);
 
 	// After a choice: the page is released, the outcome is announced in the
 	// page's status region, and focus moves to "Your Privacy Choices"
@@ -804,7 +777,7 @@ const SurfaceContent = ({
 	// Closed without a choice, settings give focus back as the dialog did
 	// (FOC-03): to the first layer if it is still owed, else to what opened
 	// them, or a Privacy Choices link or trigger. A choice made in them
-	// returns focus with the prompt's exit instead.
+	// returns focus as the prompt goes instead.
 	const settingsOpener = useRef<Element | null>(null);
 	const wasReopened = useRef(false);
 	useEffect(() => {
@@ -1740,7 +1713,7 @@ const SurfaceContent = ({
 					data-close={sessionClose || asSettings ? 'true' : undefined}
 					data-expanded={expanded ? 'true' : undefined}
 					data-reopened={asSettings ? 'true' : undefined}
-					data-state={phase === 'leaving' ? 'closed' : 'open'}
+					data-state="open"
 					data-variant={variant}
 					data-animation={disableAnimation ? 'off' : undefined}
 					data-testid="consent-banner-root"
@@ -1748,8 +1721,8 @@ const SurfaceContent = ({
 					// Contract 2: the surface is in the session's language (§5.4).
 					dir={envelope ? envelope.text.dir : textDirection}
 					lang={envelope?.text.language}
-					// A prompt on its way out takes no input (PERM-05).
-					{...inertProps(phase === 'leaving' || frozen)}
+					// A prompt waiting on its choice takes no input (PERM-05).
+					{...inertProps(frozen)}
 				>
 					{layout.blocking ? (
 						<div

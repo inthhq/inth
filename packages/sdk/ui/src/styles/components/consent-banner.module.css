@@ -193,42 +193,24 @@
 		padding-bottom: 0;
 	}
 
-	/* Each edge slides in from its own side and back out; inset travels the
-	   extra 12px so the layer fully leaves the screen. Exits sit one
-	   attribute heavier than entrances. */
+	/* Each edge slides in from its own side; inset travels the extra 12px
+	   so the layer starts fully off the screen. The layer has no exit: it
+	   goes as soon as the choice is made. */
 
 	.root[data-placement='banner-bottom'] .shell {
 		animation-name: consent-banner-up;
-	}
-
-	.root[data-placement='banner-bottom'][data-state='closed'] .shell {
-		animation-name: consent-banner-down;
 	}
 
 	.root[data-placement='banner-top'] .shell {
 		animation-name: consent-banner-from-top;
 	}
 
-	.root[data-placement='banner-top'][data-state='closed'] .shell {
-		animation-name: consent-banner-to-top;
-	}
-
 	.root[data-edge-style='inset'][data-placement='banner-bottom'] .shell {
 		animation-name: consent-banner-up-inset;
 	}
 
-	.root[data-edge-style='inset'][data-placement='banner-bottom'][data-state='closed']
-		.shell {
-		animation-name: consent-banner-down-inset;
-	}
-
 	.root[data-edge-style='inset'][data-placement='banner-top'] .shell {
 		animation-name: consent-banner-from-top-inset;
-	}
-
-	.root[data-edge-style='inset'][data-placement='banner-top'][data-state='closed']
-		.shell {
-		animation-name: consent-banner-to-top-inset;
 	}
 
 	/* Stacked, the text sits on top and the actions share the width; the
@@ -323,15 +305,9 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.root[data-placement='banner-bottom'] .shell,
-		.root[data-placement='banner-bottom'][data-state='closed'] .shell,
 		.root[data-placement='banner-top'] .shell,
-		.root[data-placement='banner-top'][data-state='closed'] .shell,
 		.root[data-edge-style='inset'][data-placement='banner-bottom'] .shell,
-		.root[data-edge-style='inset'][data-placement='banner-bottom'][data-state='closed']
-			.shell,
 		.root[data-edge-style='inset'][data-placement='banner-top'] .shell,
-		.root[data-edge-style='inset'][data-placement='banner-top'][data-state='closed']
-			.shell,
 		.root[data-expanded='true'] .card {
 			animation: none;
 		}
@@ -343,20 +319,8 @@
 		}
 	}
 
-	@keyframes consent-banner-down {
-		to {
-			transform: translateY(100%);
-		}
-	}
-
 	@keyframes consent-banner-up-inset {
 		from {
-			transform: translateY(calc(100% + 12px));
-		}
-	}
-
-	@keyframes consent-banner-down-inset {
-		to {
 			transform: translateY(calc(100% + 12px));
 		}
 	}
@@ -367,20 +331,8 @@
 		}
 	}
 
-	@keyframes consent-banner-to-top {
-		to {
-			transform: translateY(-100%);
-		}
-	}
-
 	@keyframes consent-banner-from-top-inset {
 		from {
-			transform: translateY(calc(-100% - 12px));
-		}
-	}
-
-	@keyframes consent-banner-to-top-inset {
-		to {
 			transform: translateY(calc(-100% - 12px));
 		}
 	}

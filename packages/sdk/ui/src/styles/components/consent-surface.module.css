@@ -16,7 +16,7 @@
  *   data-edge-style  inset | flush
  *   data-blocking    'true' while the page is blocked
  *   data-expanded    'true' while Customize has the options open
- *   data-state       'closed' while the layer plays its exit
+ *   data-state       always 'open': the layer has no exit animation
  *   data-animation   'off' when the host turned animation off
  *
  * Nothing here is declared on :root. The hooks are read with a fallback, so
@@ -35,7 +35,7 @@
  * token: `--consent-banner-z-index`, `-background-color`, `-text-color`,
  * `-border-color`, `-border-width`, `-footer-background-color`,
  * `-title-color`, `-description-color`, `-overlay-background-color` and
- * their `-dark` twins, the font, the entry motion and the exit easing.
+ * their `-dark` twins, the font and the entry motion.
  * The colours go through private properties so the `-dark` twin can take
  * over in dark mode, as it does on the classic banner.
  *
@@ -53,8 +53,6 @@
 			--consent-banner-entry-timing,
 			var(--inth-easing-out-strong, cubic-bezier(0.23, 1, 0.32, 1))
 		);
-		--_consent-exit: calc(var(--inth-duration-slow) * 0.8)
-			var(--consent-banner-animation-timing, var(--inth-easing-in)) forwards;
 		--_consent-bg: var(--consent-banner-background-color);
 		--_consent-fg: var(--consent-banner-text-color);
 		--_consent-line: var(--consent-banner-border-color);
@@ -140,10 +138,6 @@
 		box-sizing: border-box;
 	}
 
-	.root[data-state='closed'] {
-		pointer-events: none;
-	}
-
 	/* One page-wide overlay for every presentation while blocking. The
 	   overlay tokens carry the dark values, under every selector the dark
 	   palette answers to (`.dark`, `.inth-dark`, and both on the script
@@ -161,10 +155,6 @@
 		animation: consent-surface-fade-in
 			var(--consent-banner-entry-duration, var(--inth-duration-slow))
 			var(--_consent-ease);
-	}
-
-	.root[data-state='closed'] .scrim {
-		animation: consent-surface-fade-out var(--_consent-exit);
 	}
 
 	@media (prefers-reduced-transparency: reduce) {
@@ -193,13 +183,6 @@
 				var(--_consent-enter-duration, calc(var(--inth-duration-slow) * 0.9))
 			)
 			var(--_consent-ease);
-	}
-
-	/* Exits are faster and ease in. A presentation that leaves another way
-	   sets only `animation-name`, on a selector one attribute heavier than
-	   its entrance. */
-	.root[data-state='closed'] .shell {
-		animation: consent-surface-sink var(--_consent-exit);
 	}
 
 	.card {
@@ -596,12 +579,6 @@
 		}
 	}
 
-	@keyframes consent-surface-fade-out {
-		to {
-			opacity: 0;
-		}
-	}
-
 	@keyframes consent-surface-rise {
 		from {
 			opacity: 0;
@@ -609,15 +586,8 @@
 		}
 	}
 
-	@keyframes consent-surface-sink {
-		to {
-			opacity: 0;
-			transform: translateY(8px);
-		}
-	}
-
-	/* `disableAnimation`: the layer shows on its first frame. Renderers skip
-	   the exit themselves. The presentation sheets name their entrances on
+	/* `disableAnimation`: the layer shows on its first frame. The
+	   presentation sheets name their entrances on
 	   heavier selectors than these, so these must be important to win. */
 	.root[data-animation='off'] .scrim,
 	.root[data-animation='off'] .shell,
@@ -631,12 +601,10 @@
 	}
 
 	/* The same selectors as the rules that animate, so these win on source
-	   order. Exits end at once; renderers must not wait for animationend. */
+	   order. */
 	@media (prefers-reduced-motion: reduce) {
 		.scrim,
-		.root[data-state='closed'] .scrim,
 		.shell,
-		.root[data-state='closed'] .shell,
 		.close,
 		.tag {
 			transition: none;

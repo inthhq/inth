@@ -149,7 +149,6 @@ A `-dark` variable applies in dark mode only. Inth declares none of the mapped v
 | `--consent-banner-padding-mobile` | — | Card: the head and footer inset on phone |
 | `--consent-banner-entry-duration` | — | Card, Banner, Drawer: the entrance and the scrim fade-in |
 | `--consent-banner-entry-timing` | — | Card, Banner, Drawer: the entrance easing |
-| `--consent-banner-animation-timing` | — | Card, Banner, Drawer: the exit easing |
 | `--consent-banner-border-width` | — | Card, Banner, Drawer: the card border, the footer divider and the flush edge |
 | `--consent-banner-shadow` | `--consent-card-shadow`, `--consent-bar-shadow` | Card, Banner: the card shadow |
 | `--consent-banner-shadow-dark` | `--consent-card-shadow`, `--consent-bar-shadow` | Card, Banner: the card shadow in dark mode |
@@ -205,7 +204,8 @@ Inth does not read these classic variables:
 
 | Classic variable | Why Inth doesn't read it |
 | --- | --- |
-| `--consent-banner-animation-duration` | The prompt exit keeps its own duration. Adapters that still time an exit read it and fall back to `--inth-duration-fast`. |
+| `--consent-banner-animation-duration` | The prompt has no exit animation. |
+| `--consent-banner-animation-timing` | The prompt has no exit animation. |
 | `--consent-banner-border-radius-sm` | Rounded the focus ring of the old footer rights links. The prompt has no rights links; they live in the dialog. |
 | `--consent-banner-branding-tag-offset` | Read by no rule. |
 | `--consent-banner-border-width-hairline` | Read by no rule. |

@@ -78,7 +78,7 @@ group: reference
 
   | Prop | Type | Default | Behavior |
   | --- | --- | --- | --- |
-  | `disableAnimation` | `boolean` | the config's `disableAnimation` | Skips enter and exit animations. |
+  | `disableAnimation` | `boolean` | the config's `disableAnimation` | Skips the entry animation. |
 
   Banner container, edge style, and blocking come from the resolved policy in
   the Inth Dashboard. Host `container`, `edgeStyle`, and `blockUntilChoice`
@@ -120,10 +120,10 @@ group: reference
   | `data-edge-style` | `inset`, `flush` |
   | `data-blocking` | `true`, present only while blocking |
   | `data-expanded` | `true`, present while Customize shows the choices |
-  | `data-state` | `open`, `closed` |
+  | `data-state` | `open`, always: the banner has no exit animation |
 
   `bannerHideBranding`, or `hideBranding` for every surface, hides the
-  "Consent by" tag. `disableAnimation` turns off enter and exit transitions.
+  "Consent by" tag. `disableAnimation` turns off the entry transition.
 </section>
 
 <section id="verify">

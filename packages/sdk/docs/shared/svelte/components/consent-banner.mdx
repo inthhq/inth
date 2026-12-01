@@ -85,8 +85,8 @@ replayed once the engine has loaded. Nothing is recorded before then.
 - The title is an `h2`. Buttons are `<button type="button">` with their
   visible text as the accessible name.
 - Escape folds the choices Customize opened; it never dismisses the prompt.
-- With `prefers-reduced-motion`, the prompt appears and leaves without a
-  transition.
+- With `prefers-reduced-motion`, the prompt appears without a transition. It
+  always leaves at once.
 - The root sets `dir` from the active language, so right-to-left copy lays out
   correctly.
 
@@ -110,7 +110,7 @@ attributes for CSS and tests:
 | `data-edge-style` | `inset`, `flush` |
 | `data-blocking` | `true`, present only while blocking |
 | `data-expanded` | `true`, present while Customize shows the choices |
-| `data-state` | `open`, `closed` |
+| `data-state` | `open`, always: the banner has no exit animation |
 
 Each action button carries `data-action` with `accept`, `reject`,
 `customize`, `dismiss` or `save`.

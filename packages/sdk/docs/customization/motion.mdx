@@ -12,13 +12,13 @@ Inth uses three durations and six easing curves. Override them in your theme's `
 
 | CSS variable | Theme key | Default | Used by |
 | --- | --- | --- | --- |
-| `--inth-duration-fast` | `motion.duration.fast` | `80ms` | Banner fade out, buttons, tabs |
+| `--inth-duration-fast` | `motion.duration.fast` | `80ms` | IAB banner fade out, buttons, tabs |
 | `--inth-duration-normal` | `motion.duration.normal` | `150ms` | Dialog, late banner fade in, switches, accordions |
 | `--inth-duration-slow` | `motion.duration.slow` | `200ms` | Legal links, floating trigger |
 | `--inth-easing` | `motion.easing` | `cubic-bezier(0.4, 0, 0.2, 1)` | Switches, accordions |
 | `--inth-easing-out` | `motion.easingOut` | `cubic-bezier(0.215, 0.61, 0.355, 1)` | Dialog, late banner fade in, trigger hover |
 | `--inth-easing-out-strong` | `motion.easingOutStrong` | `cubic-bezier(0.23, 1, 0.32, 1)` | Banner entrance, Privacy Choices dialog, its cards, switches and disclosures |
-| `--inth-easing-in` | `motion.easingIn` | `cubic-bezier(0.55, 0.055, 0.675, 0.19)` | Banner fade out |
+| `--inth-easing-in` | `motion.easingIn` | `cubic-bezier(0.55, 0.055, 0.675, 0.19)` | IAB banner fade out, dialog sheet exit |
 | `--inth-easing-in-out` | `motion.easingInOut` | `cubic-bezier(0.645, 0.045, 0.355, 1)` | Trigger corner snap |
 | `--inth-easing-spring` | `motion.easingSpring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | Dialog scale in |
 
@@ -35,11 +35,11 @@ export const theme = {
 };
 ```
 
-Banners never slide in. Initial-paint and server-rendered banners appear on frame one. Banners arriving over 100ms late fade in over `--inth-duration-normal` with `data-entry="late"`. Vue, Svelte, and the script tag fade banners out over `--inth-duration-fast`. Pass `motion` tokens through your framework's theme API, documented in [theme tokens](/docs/customization/tokens); Vue and Nuxt `tokens` omit `--`, such as `'inth-duration-normal': '220ms'`.
+Banners never slide in. Initial-paint and server-rendered banners appear on frame one. Banners arriving over 100ms late fade in over `--inth-duration-normal` with `data-entry="late"`. The consent banner has no exit animation: it goes as soon as the visitor makes a choice. Pass `motion` tokens through your framework's theme API, documented in [theme tokens](/docs/customization/tokens); Vue and Nuxt `tokens` omit `--`, such as `'inth-duration-normal': '220ms'`.
 
 ## Turn animations off with `disableAnimation`
 
-`disableAnimation` removes banner fades, dialog transitions, and trigger hover or snap transitions. Per-surface props override the global setting:
+`disableAnimation` removes banner entrances, dialog transitions, and trigger hover or snap transitions. Per-surface props override the global setting:
 
 | Framework | Global | Per surface |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ The consent dialog's card, and each sheet it opens on phones, sets `data-state="
 }
 ```
 
-The banner root sets `data-state` the same way while it leaves. Combine it with `data-placement`, `data-variant`, and the other attributes from [component parts](/docs/customization/slots).
+The banner root always sets `data-state="open"`. It has no exit animation, so it never switches to `closed`. Use `data-placement`, `data-variant`, and the other attributes from [component parts](/docs/customization/slots) to style it.
 
 ## Pause transitions during theme switches
 

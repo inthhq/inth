@@ -62,8 +62,6 @@ export interface SessionBannerParams {
 	expanded: boolean;
 	/** The choices are mounted (folded until `expanded`). */
 	panelWanted: boolean;
-	/** The prompt leaves: it plays its exit and takes no input. */
-	leaving: boolean;
 	/** A choice is in flight: the prompt takes no input until core answers. */
 	frozen: boolean;
 	/** What the banner's status region reads. */
@@ -423,13 +421,14 @@ export const buildSessionBanner = function buildSessionBanner(
 				'data-placement': layout.placement,
 				// The envelope the banner shows, as React's contract-2 root names it.
 				'data-prompt': shown.view.envelope.hash,
-				'data-state': params.leaving ? 'closed' : 'open',
+				// The prompt has no exit animation, so it is always open.
+				'data-state': 'open',
 				'data-testid': 'consent-banner-root',
 				'data-variant': panel.variant,
 				dir: text.dir,
-				// A prompt on its way out, or holding a choice core has not
-				// answered yet, takes no input (PERM-05).
-				inert: params.leaving || params.frozen,
+				// A prompt holding a choice core has not answered yet takes no
+				// input (PERM-05).
+				inert: params.frozen,
 				lang: text.language,
 			},
 			blocking

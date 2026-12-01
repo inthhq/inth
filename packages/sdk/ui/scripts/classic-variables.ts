@@ -34,8 +34,6 @@ export interface ClassicProbe {
 	dark?: true;
 	/** Phone width, below `PHONE_LAYOUT_QUERY`. */
 	phone?: true;
-	/** The layer playing its exit (`data-state="closed"`). */
-	closing?: true;
 }
 
 export interface ClassicMapping {
@@ -250,21 +248,6 @@ export const CLASSIC_BANNER_VARIABLES: readonly ClassicMapping[] = [
 		],
 	},
 
-	{
-		classic: '--consent-banner-animation-timing',
-		defaultValue: 'var(--inth-easing-in)',
-		hooks: [],
-		parts: 'Card, Banner, Drawer: the exit easing',
-		probes: [
-			{
-				closing: true,
-				part: 'shell',
-				property: 'animation-timing-function',
-				surface: 'card',
-				value: 'linear',
-			},
-		],
-	},
 	{
 		classic: '--consent-banner-border-width',
 		defaultValue: '1px',
@@ -818,8 +801,11 @@ export const CLASSIC_VARIABLES: readonly ClassicMapping[] = [
 export const CLASSIC_UNMAPPED: readonly ClassicUnmapped[] = [
 	{
 		classic: '--consent-banner-animation-duration',
-		reason:
-			'The prompt exit keeps its own duration. Adapters that still time an exit read it and fall back to `--inth-duration-fast`.',
+		reason: 'The prompt has no exit animation.',
+	},
+	{
+		classic: '--consent-banner-animation-timing',
+		reason: 'The prompt has no exit animation.',
 	},
 	{
 		classic: '--consent-banner-border-radius-sm',

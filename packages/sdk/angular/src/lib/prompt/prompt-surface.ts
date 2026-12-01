@@ -30,7 +30,6 @@ import {
 import type { ResolvedConsentLayout } from '@inth/sdk/engine';
 import { announcementText } from '@inth/sdk/surface-state';
 import {
-	afterMotion,
 	attachLiveRegion,
 	attachPageBlock,
 	attachScrollFades,
@@ -95,7 +94,6 @@ import { SessionBinding } from '../shared/session-binding';
 import type { ContainerModule, PromptSurfaceOptions } from './prompt-loaders';
 import { PromptOptionsPanel } from './prompt-options-panel';
 
-const EXIT_MS = 160;
 const OPEN_WAIT_MS = 200;
 const CHOICE_LIMIT_MS = 5000;
 const OPTION_SHEETS = [expandSheet, dialogSheet];
@@ -136,7 +134,7 @@ const focusReturnTarget = function focusReturnTarget(): void {
 	restoreFocus({ fallbacks: RETURN_TARGETS });
 };
 
-type Phase = 'hidden' | 'shown' | 'leaving';
+type Phase = 'hidden' | 'shown';
 
 /**
  * The consent prompt for one container, rendered from the policies session's
@@ -178,14 +176,14 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 				[attr.data-blocking]="layout().blocking ? 'true' : null"
 				[attr.data-close]="sessionClose() ? 'true' : null"
 				[attr.data-expanded]="expanded() ? 'true' : null"
-				[attr.data-state]="phase() === 'leaving' ? 'closed' : 'open'"
+				data-state="open"
 				[attr.data-variant]="variant()"
 				[attr.data-animation]="options().disableAnimation ? 'off' : null"
 				data-testid="consent-banner-root"
 				data-inth-surface="banner"
 				[attr.dir]="sessionDir()"
 				[attr.lang]="sessionLanguage()"
-				[attr.inert]="phase() === 'leaving' || frozen() ? '' : null"
+				[attr.inert]="frozen() ? '' : null"
 				[inthSessionBind]="'surface'"
 			>
 				@if (layout().blocking) {
@@ -791,34 +789,14 @@ export class PromptSurface {
 			this.#liveState().banner !== null &&
 			this.#activeUI() !== 'dialog'
 	);
-	readonly #instant = computed(() => this.options().disableAnimation);
 
-	/** @internal */
-	protected readonly phase = linkedSignal<
-		{ wantsShow: boolean; activeUI: string; instant: boolean },
-		Phase
-	>({
-		computation: (source, previous) => {
-			const phase = previous?.value ?? (source.wantsShow ? 'shown' : 'hidden');
-			if (source.wantsShow) {
-				return 'shown';
-			}
-			if (phase === 'shown') {
-				return source.activeUI === 'dialog' || source.instant
-					? 'hidden'
-					: 'leaving';
-			}
-			if (phase === 'leaving' && source.activeUI === 'dialog') {
-				return 'hidden';
-			}
-			return phase;
-		},
-		source: () => ({
-			activeUI: this.#activeUI(),
-			instant: this.#instant(),
-			wantsShow: this.#wantsShow(),
-		}),
-	});
+	/**
+	 * The prompt has no exit animation: it goes as soon as it is answered.
+	 * @internal
+	 */
+	protected readonly phase = computed<Phase>(() =>
+		this.#wantsShow() ? 'shown' : 'hidden'
+	);
 
 	/** @internal */
 	protected readonly allInOne = computed(
@@ -1062,7 +1040,6 @@ export class PromptSurface {
 		if (isPlatformBrowser(inject(PLATFORM_ID))) {
 			this.#replayEarlyTaps();
 		}
-		this.#followExit();
 		this.#followBlocking();
 		this.#followCommit();
 		effect((onCleanup) => {
@@ -1191,29 +1168,6 @@ export class PromptSurface {
 			stop = this.session.replayEarlyTaps(this.bannerHost);
 		});
 		inject(DestroyRef).onDestroy(() => stop?.());
-	}
-
-	#followExit(): void {
-		afterRenderEffect((onCleanup) => {
-			if (this.phase() !== 'leaving') {
-				return;
-			}
-			const root = this.root()?.nativeElement;
-			if (!root) {
-				untracked(() => this.phase.set('hidden'));
-				return;
-			}
-			onCleanup(
-				afterMotion(
-					root.querySelector('*') ?? root,
-					() => this.phase.set('hidden'),
-					{
-						duration: EXIT_MS,
-						reducedMotion: untracked(this.#instant),
-					}
-				)
-			);
-		});
 	}
 
 	#followCommit(): void {
@@ -1360,13 +1314,11 @@ export class PromptSurface {
 			const choice = this.#choice();
 			const live = this.#liveState().banner ?? null;
 			const phase = this.phase();
-			const wantsShow = this.#wantsShow();
 			if (
 				choice !== null &&
-				((wantsShow && phase === 'leaving') ||
-					(live !== null &&
-						choice.state?.banner !== null &&
-						choice.state?.banner.policy !== live.policy))
+				live !== null &&
+				choice.state?.banner !== null &&
+				choice.state?.banner.policy !== live.policy
 			) {
 				untracked(() => this.#choice.set(null));
 			}

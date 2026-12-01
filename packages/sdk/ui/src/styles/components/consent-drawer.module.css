@@ -224,99 +224,51 @@
 		border-inline-start-width: var(--consent-banner-border-width, 1px);
 	}
 
-	/* Each edge slides in from its own side and back out; inset travels the
-	   extra 12px so the layer fully leaves the screen. Exits sit one
-	   attribute heavier than entrances. */
+	/* Each edge slides in from its own side; inset travels the extra 12px
+	   so the layer starts fully off the screen. The layer has no exit: it
+	   goes as soon as the choice is made. */
 
 	.root[data-placement='drawer-bottom'] .shell {
 		animation-name: consent-drawer-up;
-	}
-
-	.root[data-placement='drawer-bottom'][data-state='closed'] .shell {
-		animation-name: consent-drawer-down;
 	}
 
 	.root[data-placement='drawer-top'] .shell {
 		animation-name: consent-drawer-from-top;
 	}
 
-	.root[data-placement='drawer-top'][data-state='closed'] .shell {
-		animation-name: consent-drawer-to-top;
-	}
-
 	.root[data-placement='drawer-start'] .shell {
 		animation-name: consent-drawer-from-start;
-	}
-
-	.root[data-placement='drawer-start'][data-state='closed'] .shell {
-		animation-name: consent-drawer-to-start;
 	}
 
 	.root[data-placement='drawer-end'] .shell {
 		animation-name: consent-drawer-from-end;
 	}
 
-	.root[data-placement='drawer-end'][data-state='closed'] .shell {
-		animation-name: consent-drawer-to-end;
-	}
-
 	.root[data-edge-style='inset'][data-placement='drawer-bottom'] .shell {
 		animation-name: consent-drawer-up-inset;
-	}
-
-	.root[data-edge-style='inset'][data-placement='drawer-bottom'][data-state='closed']
-		.shell {
-		animation-name: consent-drawer-down-inset;
 	}
 
 	.root[data-edge-style='inset'][data-placement='drawer-top'] .shell {
 		animation-name: consent-drawer-from-top-inset;
 	}
 
-	.root[data-edge-style='inset'][data-placement='drawer-top'][data-state='closed']
-		.shell {
-		animation-name: consent-drawer-to-top-inset;
-	}
-
 	.root[data-edge-style='inset'][data-placement='drawer-start'] .shell {
 		animation-name: consent-drawer-from-start-inset;
-	}
-
-	.root[data-edge-style='inset'][data-placement='drawer-start'][data-state='closed']
-		.shell {
-		animation-name: consent-drawer-to-start-inset;
 	}
 
 	.root[data-edge-style='inset'][data-placement='drawer-end'] .shell {
 		animation-name: consent-drawer-from-end-inset;
 	}
 
-	.root[data-edge-style='inset'][data-placement='drawer-end'][data-state='closed']
-		.shell {
-		animation-name: consent-drawer-to-end-inset;
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.root[data-placement='drawer-bottom'] .shell,
-		.root[data-placement='drawer-bottom'][data-state='closed'] .shell,
 		.root[data-placement='drawer-top'] .shell,
-		.root[data-placement='drawer-top'][data-state='closed'] .shell,
 		.root[data-placement='drawer-start'] .shell,
-		.root[data-placement='drawer-start'][data-state='closed'] .shell,
 		.root[data-placement='drawer-end'] .shell,
-		.root[data-placement='drawer-end'][data-state='closed'] .shell,
 		.root[data-edge-style='inset'][data-placement='drawer-bottom'] .shell,
-		.root[data-edge-style='inset'][data-placement='drawer-bottom'][data-state='closed']
-			.shell,
 		.root[data-edge-style='inset'][data-placement='drawer-top'] .shell,
-		.root[data-edge-style='inset'][data-placement='drawer-top'][data-state='closed']
-			.shell,
 		.root[data-edge-style='inset'][data-placement='drawer-start'] .shell,
-		.root[data-edge-style='inset'][data-placement='drawer-start'][data-state='closed']
-			.shell,
-		.root[data-edge-style='inset'][data-placement='drawer-end'] .shell,
-		.root[data-edge-style='inset'][data-placement='drawer-end'][data-state='closed']
-			.shell {
+		.root[data-edge-style='inset'][data-placement='drawer-end'] .shell {
 			animation: none;
 		}
 	}
@@ -337,20 +289,8 @@
 		}
 	}
 
-	@keyframes consent-drawer-down {
-		to {
-			transform: translateY(100%);
-		}
-	}
-
 	@keyframes consent-drawer-up-inset {
 		from {
-			transform: translateY(calc(100% + 12px));
-		}
-	}
-
-	@keyframes consent-drawer-down-inset {
-		to {
 			transform: translateY(calc(100% + 12px));
 		}
 	}
@@ -361,32 +301,14 @@
 		}
 	}
 
-	@keyframes consent-drawer-to-top {
-		to {
-			transform: translateY(-100%);
-		}
-	}
-
 	@keyframes consent-drawer-from-top-inset {
 		from {
 			transform: translateY(calc(-100% - 12px));
 		}
 	}
 
-	@keyframes consent-drawer-to-top-inset {
-		to {
-			transform: translateY(calc(-100% - 12px));
-		}
-	}
-
 	@keyframes consent-drawer-from-start {
 		from {
-			transform: translateX(calc(-100% * var(--_consent-inline-sign, 1)));
-		}
-	}
-
-	@keyframes consent-drawer-to-start {
-		to {
 			transform: translateX(calc(-100% * var(--_consent-inline-sign, 1)));
 		}
 	}
@@ -399,36 +321,14 @@
 		}
 	}
 
-	@keyframes consent-drawer-to-start-inset {
-		to {
-			transform: translateX(
-				calc((-100% - 12px) * var(--_consent-inline-sign, 1))
-			);
-		}
-	}
-
 	@keyframes consent-drawer-from-end {
 		from {
 			transform: translateX(calc(100% * var(--_consent-inline-sign, 1)));
 		}
 	}
 
-	@keyframes consent-drawer-to-end {
-		to {
-			transform: translateX(calc(100% * var(--_consent-inline-sign, 1)));
-		}
-	}
-
 	@keyframes consent-drawer-from-end-inset {
 		from {
-			transform: translateX(
-				calc((100% + 12px) * var(--_consent-inline-sign, 1))
-			);
-		}
-	}
-
-	@keyframes consent-drawer-to-end-inset {
-		to {
 			transform: translateX(
 				calc((100% + 12px) * var(--_consent-inline-sign, 1))
 			);

@@ -2,10 +2,8 @@ declare const styles: {
   readonly "actionGroup": string;
   readonly "actions": string;
   readonly "card": string;
-  readonly "consentPillDown": string;
   readonly "consentPillFromTop": string;
   readonly "consentPillGrow": string;
-  readonly "consentPillToTop": string;
   readonly "consentPillUp": string;
   readonly "footer": string;
   readonly "root": string;
