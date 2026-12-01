@@ -893,7 +893,8 @@
 		width: 36px;
 		height: 20px;
 		margin-top: 1px;
-		padding: 0;
+		/* Beat unlayered host `button { padding }` rules so the track keeps its height. */
+		padding: 0 !important;
 		border: 0;
 		border-radius: var(--inth-radius-full, 999px);
 		background: var(--inth-switch-track-off, var(--inth-switch-track));
@@ -911,10 +912,11 @@
 	.switch::after {
 		content: '';
 		position: absolute;
-		top: 2px;
+		top: 50%;
 		inset-inline-start: 2px;
 		width: 16px;
 		height: 16px;
+		transform: translateY(-50%);
 		border-radius: var(--inth-radius-full, 999px);
 		background: var(--inth-switch-thumb, #fff);
 		box-shadow: 0 1px 2px

@@ -90,6 +90,7 @@ import {
 } from '~/hooks/session-model-match.model';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useIsHydrated } from '~/hooks/use-is-hydrated';
+import { useLateEntry } from '~/hooks/use-late-entry';
 import { useTextDirection } from '~/hooks/use-text-direction';
 import { useTheme } from '~/hooks/use-theme';
 import { useKernel } from '~/use-kernel';
@@ -406,6 +407,7 @@ const SurfaceContent = ({
 			variant !== 'none';
 
 	const [phase, setPhase] = useState<Phase>(wantsShow ? 'shown' : 'hidden');
+	const lateEntry = useLateEntry(wantsShow) && !disableAnimation;
 	const [panelReady, setPanelReady] = useState(false);
 	const rootRef = useRef<HTMLDivElement>(null);
 	// Contract 2: the prompt binds as the surface for the render check (§4.6).
@@ -1716,6 +1718,7 @@ const SurfaceContent = ({
 					data-state="open"
 					data-variant={variant}
 					data-animation={disableAnimation ? 'off' : undefined}
+					data-entry={lateEntry ? 'late' : 'immediate'}
 					data-testid="consent-banner-root"
 					{...{ [SURFACE_ROOT_ATTRIBUTE]: 'banner' }}
 					// Contract 2: the surface is in the session's language (§5.4).

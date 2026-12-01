@@ -586,13 +586,18 @@
 		}
 	}
 
-	/* `disableAnimation`: the layer shows on its first frame. The
-	   presentation sheets name their entrances on
-	   heavier selectors than these, so these must be important to win. */
+	/* `disableAnimation`: every animation is off. `data-entry="immediate"` marks
+	   a banner that arrived with first paint (SSR, static handoff, or fast load),
+	   so only its entrance animations (`.scrim`, `.shell`, `.tag`) stay off,
+	   leaving `.card`'s Customize grow animations and adapters that omit
+	   `data-entry` untouched. */
 	.root[data-animation='off'] .scrim,
 	.root[data-animation='off'] .shell,
 	.root[data-animation='off'] .card,
-	.root[data-animation='off'] .tag {
+	.root[data-animation='off'] .tag,
+	.root[data-entry='immediate'] .scrim,
+	.root[data-entry='immediate'] .shell,
+	.root[data-entry='immediate'] .tag {
 		animation: none !important;
 	}
 
