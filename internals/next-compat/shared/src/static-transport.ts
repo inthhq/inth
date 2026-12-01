@@ -26,5 +26,8 @@ export const createStaticTransport = function createStaticTransport({
 	return createManifestTransport({
 		backendURL: projectUrl,
 		snapshot: manifest,
+		// No `geoUrl`: an export has no location, so it reads the manifest's
+		// unknown-location row, as a server render without geo headers does.
+		territory: null,
 	});
 };

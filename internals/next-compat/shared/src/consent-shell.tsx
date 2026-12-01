@@ -66,10 +66,14 @@ const createTransportOptions = function createTransportOptions({
 			return {};
 		}
 		case 'manifest': {
+			// The scenario claims the backend never sees init. The browser
+			// knows no location, so `territory: null` reads the manifest's
+			// unknown-location row instead of asking `/v1/consent/init`.
 			return {
-				mode: manifestMode({
-					manifestUrl: COMPAT_MANIFEST_URL,
-				}),
+				mode: {
+					...manifestMode({ manifestUrl: COMPAT_MANIFEST_URL }),
+					territory: null,
+				},
 			};
 		}
 		case 'static': {
