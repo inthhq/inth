@@ -1161,13 +1161,27 @@ const awaitingPolicyForLayout = (
 	!seeded.excluded &&
 	created.experiment === null &&
 	created.status !== 'ready';
-/** The server render's `/init` answer, for the session's first `/init`. */
+/**
+ * The server render's `/init` answer, for the session's first `/init`, and
+ * its envelope, whose hash the session reuses for the same envelope.
+ */
 const serverInitOptionOf = function serverInitOptionOf(
 	config: SessionKernelConfig
-): Pick<ConsentSessionOptions, 'serverInit'> {
+): Pick<ConsentSessionOptions, 'serverEnvelope' | 'serverInit'> {
+	const option: Pick<ConsentSessionOptions, 'serverEnvelope' | 'serverInit'> =
+		{};
 	const serverInit =
 		config.session.serverInit ?? config.initialFirstPaint?.init;
-	return serverInit === undefined ? {} : { serverInit };
+	if (serverInit !== undefined) {
+		option.serverInit = serverInit;
+	}
+	const serverEnvelope =
+		config.session.serverEnvelope ??
+		config.initialFirstPaint?.surface?.envelope;
+	if (serverEnvelope !== undefined) {
+		option.serverEnvelope = serverEnvelope;
+	}
+	return option;
 };
 
 /**

@@ -116,6 +116,26 @@ export const bootServerInit = function bootServerInit(
 		: undefined;
 };
 
+/** What the browser session takes from the server render. @internal */
+export interface ServerHandoff {
+	/** The render's `/init` answer, for the session's first `/init`. */
+	readonly serverInit?: ServerInit;
+	/** The render's envelope, whose hash the session reuses for the same envelope. */
+	readonly serverEnvelope?: unknown;
+}
+
+/**
+ * The boot's `/init` answer ({@link bootServerInit}) and envelope, for the
+ * browser session.
+ *
+ * @internal
+ */
+export const bootServerHandoff = function bootServerHandoff(
+	boot: SessionFirstPaintBoot | null | undefined
+): ServerHandoff {
+	return { serverEnvelope: boot?.envelope, serverInit: bootServerInit(boot) };
+};
+
 /** Reconstructs the {@link FirstPaintPayload} consumed by `serverScriptStart`. */
 export const bootToFirstPaintPayload = function bootToFirstPaintPayload(
 	boot: SessionFirstPaintBoot

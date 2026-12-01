@@ -238,7 +238,25 @@ export interface StreamedStateResolution {
 	routePrefix?: string;
 	/** The server render's `/init` answer (`initialFirstPaint.init`). */
 	serverInit?: ServerInit;
+	/**
+	 * The envelope the server render built (`initialFirstPaint.surface
+	 * .envelope`), whose hash the session reuses for the same envelope.
+	 */
+	serverEnvelope?: unknown;
 }
+
+/**
+ * The parts of a streamed state's first paint a {@link StreamedStateResolution}
+ * hands to the browser session: its `/init` answer and its envelope.
+ *
+ * @internal
+ */
+export const serverFirstPaintOf = (
+	paint: FirstPaintPayload | undefined
+): Pick<StreamedStateResolution, 'serverEnvelope' | 'serverInit'> => ({
+	serverEnvelope: paint?.surface?.envelope,
+	serverInit: paint?.init,
+});
 
 const buildManifestTransportFor = (
 	mode: Extract<InthProviderMode, { type: 'manifest' }>,
@@ -338,11 +356,15 @@ export const createStreamedStateContract = function createStreamedStateContract<
 ): RuntimeContract {
 	let delegatePromise: Promise<V2Transport> | undefined;
 	let resolvedDelegate: V2Transport | undefined;
+	// Read by the session when it builds its first envelope, after `/init`,
+	// which waits for the streamed state.
+	let streamedEnvelope: unknown;
 	let hasTerritoryOverride = false;
 	let pendingTerritory: string | null | undefined;
 	const loadDelegate = (): Promise<V2Transport> => {
 		delegatePromise ??= (async () => {
 			const resolved = resolveTarget(await settled);
+			streamedEnvelope = resolved.serverEnvelope;
 			const built = await buildTransportFor(resolved, options.pkg);
 			// The server's /init answer was resolved for the server's
 			// territory, so a territory the page overrides asks the backend.
@@ -416,14 +438,15 @@ export const createStreamedStateContract = function createStreamedStateContract<
 					return await (await loadDelegate()).state(body);
 				},
 			};
-			return policyPacks(
-				options.onIdentityTokenExpired
-					? {
-							onIdentityTokenExpired: options.onIdentityTokenExpired,
-							transport,
-						}
-					: { transport }
-			).createKernel(config, runtime);
+			// A first paint given to the kernel carries its own envelope.
+			const session: PolicyPacksOptions = { transport };
+			if (config.initialFirstPaint?.surface?.envelope === undefined) {
+				session.serverEnvelope = () => streamedEnvelope;
+			}
+			if (options.onIdentityTokenExpired) {
+				session.onIdentityTokenExpired = options.onIdentityTokenExpired;
+			}
+			return policyPacks(session).createKernel(config, runtime);
 		},
 		hasOfflinePolicy: false,
 		hasOwnBackend: true,

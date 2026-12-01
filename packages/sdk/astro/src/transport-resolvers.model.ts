@@ -37,14 +37,25 @@ export type ResolveTransport = (
 
 /**
  * The server render's `/init` answer, so the session's first `/init` needs
- * no request when it asks the same question.
+ * no request when it asks the same question, and its envelope, whose hash
+ * the session reuses for the same envelope.
  */
 const withServerInitOf = function withServerInitOf(
 	sessionOptions: PolicyPacksOptions,
 	serverConfig: AstroServerConfig | undefined
 ): PolicyPacksOptions {
-	const serverInit = serverConfig?.initialFirstPaint?.init;
-	return serverInit ? { ...sessionOptions, serverInit } : sessionOptions;
+	const paint = serverConfig?.initialFirstPaint;
+	if (!paint?.init && !paint?.surface) {
+		return sessionOptions;
+	}
+	const withPaint = { ...sessionOptions };
+	if (paint.init) {
+		withPaint.serverInit = paint.init;
+	}
+	if (paint.surface) {
+		withPaint.serverEnvelope = paint.surface.envelope;
+	}
+	return withPaint;
 };
 
 const territoryFromInputs = function territoryFromInputs(

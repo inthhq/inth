@@ -6,24 +6,23 @@
  * @internal
  */
 
-import type { ServerInit } from '@inth/sdk/session';
-
 import { createOwnedRuntime } from '../create-owned-runtime';
 import type { OwnedSessionRuntime } from '../create-owned-runtime';
 import type { InthResolvedOptions } from '../inth-options';
+import type { ServerHandoff } from '../session-first-paint';
 
 /**
  * Builds the provider's policies session runtime.
  *
  * @param options - The provider's current options.
- * @param serverInit - The server render's `/init` answer, for the session's
- * first `/init`.
+ * @param handoff - The server render's `/init` answer, for the session's
+ * first `/init`, and its envelope.
  * @returns The runtime, not started.
  * @internal
  */
 export const createEngine = function createEngine(
 	options: InthResolvedOptions,
-	serverInit?: ServerInit
+	handoff?: ServerHandoff
 ): OwnedSessionRuntime {
-	return createOwnedRuntime(options, serverInit);
+	return createOwnedRuntime(options, handoff);
 };

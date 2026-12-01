@@ -32,6 +32,7 @@ export {
 export { preloadStreamedFirstPaint } from '../components/shared/streamed-consent-surface';
 export {
 	createStreamedStateContract,
+	serverFirstPaintOf,
 	shouldPreloadScriptLoader,
 } from './first-paint-root.model';
 export {

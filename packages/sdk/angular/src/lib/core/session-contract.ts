@@ -119,6 +119,8 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 	pkg?: string;
 	/** The server render's `/init` answer, for the session's first `/init`. */
 	serverInit?: ServerInit;
+	/** The server render's envelope, whose hash the session reuses for the same envelope. */
+	serverEnvelope?: unknown;
 }): { contract: RuntimeContract; projectUrl: string | undefined } {
 	const pkg = options.pkg ?? '@inth/angular';
 	const projectUrl = resolveProjectUrl(options);
@@ -135,6 +137,9 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 	}
 	if (options.serverInit) {
 		baseSessionOptions.serverInit = options.serverInit;
+	}
+	if (options.serverEnvelope !== undefined) {
+		baseSessionOptions.serverEnvelope = options.serverEnvelope;
 	}
 
 	if (options.contract !== undefined) {

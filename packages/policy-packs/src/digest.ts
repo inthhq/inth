@@ -131,6 +131,73 @@ export const canonicalize = function canonicalize(value: unknown): string {
 	);
 };
 
+/** {@link sameCanonical} of two arrays: the same length, no holes, each item the same. */
+const sameCanonicalItems = function sameCanonicalItems(
+	a: readonly unknown[],
+	b: unknown
+): boolean {
+	if (!Array.isArray(b) || a.length !== b.length) {
+		return false;
+	}
+	for (let i = 0; i < a.length; i += 1) {
+		// oxlint-disable-next-line no-use-before-define -- Mutually recursive with sameCanonical.
+		if (!(i in a) || !(i in b) || !sameCanonical(a[i], b[i])) {
+			return false;
+		}
+	}
+	return true;
+};
+
+/** {@link sameCanonical} of two plain objects: the same ASCII keys with defined values, each the same. */
+const sameCanonicalEntries = function sameCanonicalEntries(
+	a: Record<string, unknown>,
+	b: Record<string, unknown>
+): boolean {
+	let count = 0;
+	for (const key of Object.keys(a)) {
+		if (a[key] !== undefined) {
+			// oxlint-disable-next-line no-use-before-define -- Mutually recursive with sameCanonical.
+			if (!ASCII.test(key) || !sameCanonical(a[key], b[key])) {
+				return false;
+			}
+			count += 1;
+		}
+	}
+	return Object.keys(b).filter((key) => b[key] !== undefined).length === count;
+};
+
+/**
+ * Whether `a` and `b` canonicalize to the same JSON, decided without
+ * building either string. Conservative: `false` for anything
+ * {@link canonicalize} would treat specially (canonical sets, non-ASCII
+ * keys, lone surrogates, non-finite numbers, non-plain objects), so a
+ * caller that falls back to hashing on `false` behaves exactly as before.
+ */
+export const sameCanonical = function sameCanonical(
+	a: unknown,
+	b: unknown
+): boolean {
+	if (typeof a === 'string') {
+		return a === b && !LONE_SURROGATE.test(a);
+	}
+	if (typeof a === 'number') {
+		return a === b && Number.isFinite(a);
+	}
+	if (a === null || typeof a === 'boolean') {
+		return a === b;
+	}
+	if (Array.isArray(a)) {
+		return sameCanonicalItems(a, b);
+	}
+	return (
+		isPlainObject(a) &&
+		isPlainObject(b) &&
+		!isCanonicalSet(a) &&
+		!isCanonicalSet(b) &&
+		sameCanonicalEntries(a, b)
+	);
+};
+
 const K = new Uint32Array([
 	0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
 	0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,

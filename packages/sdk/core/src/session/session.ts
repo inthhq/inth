@@ -687,6 +687,15 @@ export interface ConsentSessionOptions {
 	 */
 	serverInit?: ServerInit;
 	/**
+	 * The device envelope the server render built for this page's first
+	 * paint (`FirstPaintPayload.surface.envelope`). The session reuses its
+	 * hash for a device envelope whose body is the same, instead of hashing
+	 * it again; any other body is hashed as usual. A function is called when
+	 * the session builds the envelope, for a first paint that arrives after
+	 * the session is created (a streamed `state`).
+	 */
+	serverEnvelope?: unknown;
+	/**
 	 * Offline and testing modes: the policy to use (no backend, nothing
 	 * sent). A function is asked again for each `/init` query, after
 	 * `setAge()` and `setLanguage()` too, and its view stops counting once its
@@ -4105,6 +4114,10 @@ const computeGates = function computeGates(
 	core.gates = gates;
 };
 
+/** The server envelope option's value: itself, or what its function returns. */
+const serverEnvelopeOf = (option: unknown): unknown =>
+	typeof option === 'function' ? (option as () => unknown)() : option;
+
 /** When an offline or manifest table view stops holding. */
 const tableDeadlines = function tableDeadlines(core: Core): string[] {
 	if (core.viewValidUntil !== null && !tableExpired(core)) {
@@ -4226,15 +4239,20 @@ const envelopeFor = function envelopeFor(
 		policy,
 		effectiveExperimentLayout(core)
 	);
-	const built = buildEnvelope({
-		...gateInput(core, policy, scope),
-		policy: envelopePolicy,
-		view: {
-			scope,
-			signalsPresent: (core.options.readGpc ?? readGpc)(),
-			viewRevision: core.server?.revision ?? 'root',
+	const built = buildEnvelope(
+		{
+			...gateInput(core, policy, scope),
+			policy: envelopePolicy,
+			view: {
+				scope,
+				signalsPresent: (core.options.readGpc ?? readGpc)(),
+				viewRevision: core.server?.revision ?? 'root',
+			},
 		},
-	});
+		scope === 'device'
+			? serverEnvelopeOf(core.options.serverEnvelope)
+			: undefined
+	);
 	const env =
 		core.externalPermissions === null ? built : externalEnvelope(built);
 	core.envelopes.set(scope, env);

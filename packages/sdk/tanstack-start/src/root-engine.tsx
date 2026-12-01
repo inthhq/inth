@@ -9,6 +9,7 @@ import {
 	firstPaintOf,
 	preloadScriptLoader,
 	readFulfilledState,
+	serverFirstPaintOf,
 	settledState,
 	shouldPreloadScriptLoader,
 	StreamedFirstPaintContext,
@@ -104,9 +105,10 @@ const useRootOptions = function useRootOptions({
 						: undefined,
 				projectUrl: resolved?.projectUrl ?? generatedProjectUrl,
 				routePrefix: resolved?.routePrefix,
-				serverInit: options?.firstPaint
-					? undefined
-					: resolved?.initialFirstPaint?.init,
+				// A first paint given as an option reaches the kernel directly.
+				...serverFirstPaintOf(
+					options?.firstPaint ? undefined : resolved?.initialFirstPaint
+				),
 			}),
 			{
 				onIdentityTokenExpired: options?.onIdentityTokenExpired,

@@ -7,7 +7,7 @@
  * gets its own switch.
  */
 
-import { digest } from './digest';
+import { digest, sameCanonical } from './digest';
 import {
 	blockedByRestrictions,
 	collectionNoticeDelivered,
@@ -846,9 +846,34 @@ export const envelopeHash = function envelopeHash(
 	return digest('envelope', env, { exclude: ['hash'] });
 };
 
-/** §5 envelope. */
+/**
+ * `known.hash` when `known` is an envelope whose body is canonically the
+ * same as `body`: the hash is a function of the body alone, so it needs no
+ * other check. `null` otherwise, and the caller hashes.
+ */
+const knownHash = function knownHash(
+	body: Omit<Envelope, 'hash'>,
+	known: unknown
+): Hash | null {
+	if (typeof known !== 'object' || known === null) {
+		return null;
+	}
+	const { hash, ...rest } = known as { hash?: unknown };
+	return typeof hash === 'string' &&
+		hash.startsWith('envelope:') &&
+		sameCanonical(body, rest)
+		? hash
+		: null;
+};
+
+/**
+ * §5 envelope. With `known`, an envelope built elsewhere from the same
+ * inputs (a server render's), its hash is reused when the body built here
+ * is the same, instead of hashing it again.
+ */
 export const envelope = function envelope(
-	viewInput: GateInput & { view: ViewContext }
+	viewInput: GateInput & { view: ViewContext },
+	known?: unknown
 ): Envelope {
 	const input = { ...viewInput, scope: viewInput.view.scope };
 	const { policy, state, view } = input;
@@ -975,5 +1000,5 @@ export const envelope = function envelope(
 		onContinue: duties.onContinue ?? 'nothing',
 		rejectOnFirstLayer: duties.rejectOnFirstLayer === true,
 	};
-	return { ...body, hash: envelopeHash(body) };
+	return { ...body, hash: knownHash(body, known) ?? envelopeHash(body) };
 };

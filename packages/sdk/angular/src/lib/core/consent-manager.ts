@@ -88,7 +88,7 @@ import { isIABConfigured } from './lazy-create-iab';
 import { SERVER_STATE_GATE, SERVER_STATE_KEY } from './server-state-gate';
 import { assertRemovedOptionsAbsent } from './session-contract';
 import {
-	bootServerInit,
+	bootServerHandoff,
 	firstPaintToSnapshot,
 	hasInFirstPaint,
 } from './session-first-paint';
@@ -780,10 +780,10 @@ export class ConsentManager {
 	): DeferredRuntime {
 		const read = () => untracked(this.#options);
 		const importEngine = inject(CONSENT_ENGINE_MODULE);
-		const serverInit = bootServerInit(storedBoot?.fp ?? initialFirstPaint);
+		const handoff = bootServerHandoff(storedBoot?.fp ?? initialFirstPaint);
 		const loadEngine = async (): Promise<EngineFactory> => {
 			const engine = await importEngine();
-			return () => engine.createEngine(read(), serverInit);
+			return () => engine.createEngine(read(), handoff);
 		};
 		const boot: ConsentBoot =
 			storedBoot ?? (initialFirstPaint ? { fp: initialFirstPaint } : {});

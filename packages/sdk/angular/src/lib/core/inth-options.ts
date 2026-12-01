@@ -10,12 +10,12 @@ import type {
 	RuntimePersistenceOptions,
 	RuntimeScriptLoaderOptions,
 } from '@inth/sdk/runtime';
-import type { ServerInit } from '@inth/sdk/session';
 import type { Theme, UIOptions } from '@inth/sdk/ui/theme';
 
 import { isIABConfigured, lazyCreateIAB, loadGPP } from './lazy-create-iab';
 import { resolveSessionContract } from './session-contract';
 import type { AngularTestingMode, InthMode } from './session-contract';
+import type { ServerHandoff } from './session-first-paint';
 import type { DialogPreload } from './warm-dialog';
 
 /** IAB options the provider accepts, or `false` to leave IAB unmounted. */
@@ -201,7 +201,7 @@ export type InthResolvedOptions = Omit<InthSharedOptions, never> & {
  */
 export const runtimeOptionsFor = function runtimeOptionsFor(
 	options: InthResolvedOptions,
-	serverInit?: ServerInit
+	handoff: ServerHandoff = {}
 ): ConsentRuntimeOptions {
 	const persistenceOff = options.persistence === false;
 	const storageKey =
@@ -219,7 +219,8 @@ export const runtimeOptionsFor = function runtimeOptionsFor(
 		persistence: persistenceOff ? false : options.persistence,
 		pkg: '@inth/angular',
 		projectUrl: options.projectUrl,
-		serverInit,
+		serverEnvelope: handoff.serverEnvelope,
+		serverInit: handoff.serverInit,
 		storageKey,
 	});
 	const { mode: _mode, ...rest } = options;

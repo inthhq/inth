@@ -113,11 +113,18 @@ export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
 		policy.appearance = paint.init.policy.presentation
 			.appearance as unknown as FirstPaintJson;
 	}
+	// The page renders the first layer of the answered state. The hash is
+	// of the envelope as built, so it stays only while the two agree: a
+	// browser session reuses it for an envelope with this body.
+	const envelope: Omit<FirstPaint['envelope'], 'hash'> & { hash?: string } = {
+		...paint.envelope,
+		firstLayer: paint.firstLayer,
+	};
+	if (paint.envelope.firstLayer !== paint.firstLayer) {
+		delete envelope.hash;
+	}
 	return {
-		envelope: {
-			...paint.envelope,
-			firstLayer: paint.firstLayer,
-		} as unknown as FirstPaintJson,
+		envelope: envelope as unknown as FirstPaintJson,
 		view: {
 			legalLinks: paint.init.envelopeInputs.legalLinks,
 			policy,

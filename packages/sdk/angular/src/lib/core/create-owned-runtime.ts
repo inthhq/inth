@@ -20,14 +20,12 @@ import {
 	acceptedSessionExperiment,
 	createOwnedSessionRuntime,
 } from '@inth/sdk/session';
-import type {
-	OwnedSessionRuntime as BaseOwnedSessionRuntime,
-	ServerInit,
-} from '@inth/sdk/session';
+import type { OwnedSessionRuntime as BaseOwnedSessionRuntime } from '@inth/sdk/session';
 
 import { runtimeOptionsFor } from './inth-options';
 import type { InthOptions, InthResolvedOptions } from './inth-options';
 import { assertRemovedOptionsAbsent } from './session-contract';
+import type { ServerHandoff } from './session-first-paint';
 
 const SESSION_MODULES: SessionRuntimeModules = {
 	...onDemandRuntimeModules,
@@ -51,7 +49,7 @@ export type OwnedSessionRuntime = BaseOwnedSessionRuntime<InthResolvedOptions>;
  */
 export const createOwnedRuntime = function createOwnedRuntime(
 	initial: InthResolvedOptions,
-	serverInit?: ServerInit
+	handoff?: ServerHandoff
 ): OwnedSessionRuntime {
 	// A definition the session refuses would throw while the app boots.
 	const experiment = acceptedSessionExperiment(
@@ -62,7 +60,7 @@ export const createOwnedRuntime = function createOwnedRuntime(
 		buildRuntime: (on, callbacks, current) =>
 			createSessionRuntimeWith(
 				{
-					...runtimeOptionsFor({ ...current, enabled: on }, serverInit),
+					...runtimeOptionsFor({ ...current, enabled: on }, handoff),
 					callbacks,
 					enabled: on,
 					experiment,
