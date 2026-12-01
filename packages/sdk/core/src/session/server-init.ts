@@ -83,7 +83,8 @@ const offered = function offered(): WeakSet<ServerInit> {
 
 /**
  * `transport`, with the first `init()` that reaches it answered from
- * `server` when {@link serverInitAnswers} says so. Every later `init()`, and
+ * `server`, in a later task, when {@link serverInitAnswers} says so. Every
+ * later `init()`, and
  * a first one that does not match, goes to `transport`.
  */
 export const withServerInit = function withServerInit(
@@ -97,7 +98,15 @@ export const withServerInit = function withServerInit(
 			if (!seen.has(server)) {
 				seen.add(server);
 				if (serverInitAnswers(server, query)) {
-					return Promise.resolve(viewOf(server));
+					// In a later task, as a fetched answer arrives. Applying it
+					// renders the banner's envelope; in the caller's task (the
+					// engine's mount on a deferred root) that work would make
+					// one long task of two.
+					return new Promise((resolve) => {
+						setTimeout(() => {
+							resolve(viewOf(server));
+						}, 0);
+					});
 				}
 			}
 			return transport.init(query);

@@ -37,6 +37,7 @@ import type { DeferredCommitted } from './deferred-committed.model';
 import { loadDeferredScriptLoader } from './deferred-registry.model';
 import type { DeferredModules } from './deferred-registry.model';
 import { DeferredSessionContext } from './deferred-session-context';
+import { visitorHasActed, watchForInput } from './visitor-input';
 
 const modules: DeferredModules = {
 	loadScriptLoader: loadDeferredScriptLoader,
@@ -133,14 +134,17 @@ const Publisher = ({
 			NOOP_SET_ACTIVE_UI
 		);
 	}, [blockUntilChoice, firstPaint]);
-	// The first hand-off waits for passive effects, so attaching the engine
-	// adds no work to the commit that mounts it. After that, each change
-	// reaches the shell in the commit that made it: a passive effect would
-	// set the shell's state at default priority, and a switch the visitor
-	// pressed would show its new state only on the next frame.
+	// Once the visitor has acted, each change reaches the shell in the commit
+	// that made it: a passive effect would set the shell's state at default
+	// priority, and a switch the visitor pressed would show its new state
+	// only on the next frame. Before that, and for the first hand-off,
+	// changes wait for passive effects, so the commits that load the page
+	// do not also render the shell and stay separate tasks.
 	const handedOff = useRef(false);
+	const inLayout = useRef(false);
 	useBrowserLayoutEffect(() => {
-		if (handedOff.current) {
+		inLayout.current = handedOff.current && visitorHasActed();
+		if (inLayout.current) {
 			setSurface?.(
 				surface,
 				resolvedTheme,
@@ -149,8 +153,9 @@ const Publisher = ({
 			);
 		}
 	}, [firstPaintSurface, resolvedTheme, setSurface, surface]);
+	useEffect(watchForInput, []);
 	useEffect(() => {
-		if (!handedOff.current) {
+		if (!inLayout.current) {
 			handedOff.current = true;
 			setSurface?.(
 				surface,

@@ -103,6 +103,7 @@ import {
 	isRunnableNow,
 } from './runnable-script.model';
 import { scheduleDeferredEngine } from './schedule-deferred-engine';
+import { watchForInput } from './visitor-input';
 
 /** The provider options the shell itself reads. @internal */
 export type DeferredShellOptions = Pick<
@@ -1069,6 +1070,9 @@ export const DeferredConsentShell = <EngineModule,>(
 		// After hydration, before the visitor can tap.
 		session.aheadOfTaps();
 		session.startStoredChoice();
+		// Before the schedule: the input that wakes the engine is the
+		// visitor's first, and the engine host needs to know of it.
+		watchForInput();
 		const stopSchedule = schedule(
 			session.start,
 			session.handle,

@@ -153,6 +153,52 @@ const buildFirstPaintSnapshot = function buildFirstPaintSnapshot(
 	} as unknown as ConsentSnapshot;
 };
 
+/** Longest the engine waits for its session before attaching anyway. */
+const SESSION_SETTLE_MS = 5000;
+
+/**
+ * Resolves once the runtime's policy and session are no longer pending, or
+ * after {@link SESSION_SETTLE_MS}. Follows the runtime's current kernel: an
+ * option change can swap it (`enabled: false`, a streamed experiment).
+ */
+const sessionSettled = (runtime: ConsentProviderRuntime): Promise<void> => {
+	const settled = () => {
+		const snapshot = runtime.kernel.getSnapshot();
+		return !snapshot.policyPending && snapshot.session?.status !== 'pending';
+	};
+	if (settled()) {
+		return Promise.resolve();
+	}
+	return new Promise((resolve) => {
+		const wait: {
+			timer?: ReturnType<typeof setTimeout>;
+			stopKernel?: () => void;
+			stopRuntime?: () => void;
+		} = {};
+		const done = () => {
+			clearTimeout(wait.timer);
+			wait.stopKernel?.();
+			wait.stopRuntime?.();
+			resolve();
+		};
+		const check = () => {
+			if (settled()) {
+				done();
+			}
+		};
+		const watchKernel = () => {
+			wait.stopKernel?.();
+			wait.stopKernel = runtime.kernel.subscribe(check);
+		};
+		wait.timer = setTimeout(done, SESSION_SETTLE_MS);
+		wait.stopRuntime = runtime.subscribe(() => {
+			watchKernel();
+			check();
+		});
+		watchKernel();
+	});
+};
+
 /**
  * Creates the deferred session runtime. Render it like the engine's runtime:
  * the provider calls `start()` once mounted.
@@ -178,6 +224,9 @@ export const createDeferredRuntime = function createDeferredRuntime(
 	};
 
 	let engine: LoadedEngine | undefined;
+	// Built but not yet attached: commands keep waiting on `loading` until the
+	// session has settled and the engine becomes `engine`.
+	let building: LoadedEngine | undefined;
 	let mounted = false;
 	let active = true;
 	let stopSchedule: (() => void) | undefined;
@@ -196,11 +245,20 @@ export const createDeferredRuntime = function createDeferredRuntime(
 			return undefined;
 		}
 		const loaded = create();
-		engine = loaded;
+		building = loaded;
 		const { runtime } = loaded;
 		if (mounted) {
 			runtime.start();
+			// A command made before the engine runs as soon as it attaches.
+			// Attach once the session can answer it, as the React deferred
+			// root does, or a save finds no banner yet and is refused.
+			await sessionSettled(runtime);
+			if (!active) {
+				return undefined;
+			}
 		}
+		engine = loaded;
+		building = undefined;
 		handle.attach(runtime.kernel);
 		stopDialogWatch?.();
 		runtime.subscribe(notify);
@@ -218,8 +276,9 @@ export const createDeferredRuntime = function createDeferredRuntime(
 			if (handle.attached()) {
 				return engine?.runtime;
 			}
-			const built = engine;
+			const built = engine ?? building;
 			engine = undefined;
+			building = undefined;
 			try {
 				built?.runtime.dispose();
 			} catch {
@@ -318,6 +377,7 @@ export const createDeferredRuntime = function createDeferredRuntime(
 			stopDialogWatch?.();
 			handle.dispose();
 			engine?.runtime.dispose();
+			building?.runtime.dispose();
 			listeners.clear();
 		},
 		get enabled() {
@@ -390,8 +450,11 @@ export const createDeferredRuntime = function createDeferredRuntime(
 			);
 		},
 		async update(next) {
-			if (engine) {
-				await engine.runtime.update(engine.updateOptions(next));
+			// An engine still waiting for its session takes the new options too;
+			// it read the old ones when it was built.
+			const target = engine ?? building;
+			if (target) {
+				await target.runtime.update(target.updateOptions(next));
 			}
 		},
 	};
