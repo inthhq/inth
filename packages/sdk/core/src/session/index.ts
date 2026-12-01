@@ -122,8 +122,10 @@ export {
 } from '../modules/first-paint-gate';
 export {
 	firstPaintGates,
+	firstPaintPayload,
 	firstPaintPolicy,
 	firstPaintSurfaceOf,
+	serverInitOf,
 } from './first-paint-surface';
 export {
 	type FirstPaint,
@@ -134,11 +136,9 @@ export {
 	type ServerState,
 	type VerifiedState,
 	firstPaintForRequest,
-	firstPaintPayload,
 	readCookie,
 	readVerifiedState,
 	resolveFirstPaint,
-	serverInitOf,
 	serverState,
 } from './server';
 export {

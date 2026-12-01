@@ -79,6 +79,13 @@
 	"main": "./dist/index.js",
 	"types": "./dist-types/index.d.ts",
 	"imports": {
+		"#assert-config": {
+			"types": "./dist-types/assert-config.d.ts",
+			"edge-light": "./dist/assert-config.js",
+			"workerd": "./dist/assert-config.js",
+			"browser": "./dist/assert-config-browser.js",
+			"default": "./dist/assert-config.js"
+		},
 		"#engine-now": {
 			"types": "./dist-types/engine-now.d.ts",
 			"edge-light": "./dist/engine-now.js",

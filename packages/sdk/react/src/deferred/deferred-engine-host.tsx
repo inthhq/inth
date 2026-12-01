@@ -39,7 +39,10 @@ import type { DeferredEngine } from './create-deferred-kernel';
 import type { DeferredCommitted } from './deferred-committed.model';
 import type { DeferredModules } from './deferred-registry.model';
 import { DeferredSessionContext } from './deferred-session-context';
-import type { SessionTapRecord } from './deferred-session-context';
+import type {
+	DeferredSession,
+	SessionTapRecord,
+} from './deferred-session-context';
 import { visitorHasActed, watchForInput } from './visitor-input';
 
 // An `import()` in the engine's chunk, of a module of its own: the
@@ -247,6 +250,18 @@ const recordTap = async (
 	clearPendingSessionTap();
 };
 
+const takePendingTapRecording = (
+	kernel: ConsentKernel,
+	deferredSession: DeferredSession | null,
+	surface: () => SessionSurface | null
+): Promise<void> | undefined => {
+	const tap = deferredSession?.takeTap?.();
+	if (tap && !recording.has(kernel)) {
+		recording.set(kernel, recordTap(kernel, tap, surface));
+	}
+	return recording.get(kernel);
+};
+
 const Publisher = ({
 	attach,
 	committed,
@@ -316,28 +331,31 @@ const Publisher = ({
 		if (!(kernel && services)) {
 			return;
 		}
-		const publish = () => attach({ kernel, modules, services, streamed });
+		let live = true;
+		const publish = () => {
+			if (live) {
+				attach({ kernel, modules, services, streamed });
+			}
+		};
+		const publishAfterTap = (): boolean => {
+			const recorded = takePendingTapRecording(
+				kernel,
+				deferredSession,
+				() => liveSurface.current
+			);
+			if (!recorded) {
+				return false;
+			}
+			// oxlint-disable-next-line promise/prefer-await-to-then -- Publishes once the tap is recorded.
+			void recorded.then(publish);
+			return true;
+		};
 		if (committed) {
 			(kernel as { replaySaves?: () => void }).replaySaves?.();
 		}
 		// A tap the root applied before the engine is recorded first, so the
 		// page never reads the engine's snapshot from before it.
-		const tap = deferredSession?.takeTap?.();
-		if (tap) {
-			recording.set(
-				kernel,
-				recordTap(kernel, tap, () => liveSurface.current)
-			);
-		}
-		const recorded = recording.get(kernel);
-		if (recorded) {
-			let live = true;
-			// oxlint-disable-next-line promise/prefer-await-to-then -- Publishes once the tap is recorded.
-			void recorded.then(() => {
-				if (live) {
-					publish();
-				}
-			});
+		if (publishAfterTap()) {
 			return () => {
 				live = false;
 			};
@@ -354,25 +372,40 @@ const Publisher = ({
 			done: false,
 			off: (): void => undefined,
 			timer: undefined as ReturnType<typeof setTimeout> | undefined,
+			yieldTimer: undefined as ReturnType<typeof setTimeout> | undefined,
 		};
 		const stop = () => {
 			wait.done = true;
 			wait.off();
 			clearTimeout(wait.timer);
+			clearTimeout(wait.yieldTimer);
 		};
 		const finish = () => {
 			if (!wait.done) {
 				stop();
-				publish();
+				if (!publishAfterTap()) {
+					publish();
+				}
 			}
 		};
 		wait.off = kernel.subscribe((snapshot: ConsentSnapshot) => {
 			if (canTakeOver(snapshot, standIn)) {
-				finish();
+				// When the stand-in already serves the matched server snapshot and the
+				// visitor has not interacted, yield a macrotask so session startup and
+				// React hand-off stay separate tasks.
+				if (standIn?.resolution.status === 'matched' && !visitorHasActed()) {
+					wait.off();
+					wait.yieldTimer ??= setTimeout(finish, 0);
+				} else {
+					finish();
+				}
 			}
 		});
 		wait.timer = setTimeout(finish, PENDING_ATTACH_MS);
-		return stop;
+		return () => {
+			live = false;
+			stop();
+		};
 	}, [attach, committed, deferredSession, kernel, services, streamed]);
 	return null;
 };

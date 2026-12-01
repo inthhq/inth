@@ -3778,19 +3778,7 @@ const shouldPersistAfterRecompute = (
 	core.externalPermissions === null &&
 	hasStateToPersist(core);
 
-const recompute = function recompute(
-	core: Core,
-	options: { persist?: boolean; beforeNotify?: () => void } = {}
-): void {
-	const reset = syncFromOtherTabs(core);
-	const policy = core.view?.policy;
-	if (policy === undefined) {
-		core.gates = new Map();
-		core.gateInput = null;
-		core.envelopes.clear();
-		notify(core);
-		return;
-	}
+const syncMirror = function syncMirror(core: Core, policy: ClientPolicy): void {
 	const seed = seedFromServer(
 		core.server ?? emptyV3State(),
 		new Map([...core.lifts.values()].map((m) => [m.requestId, m]))
@@ -3846,6 +3834,25 @@ const recompute = function recompute(
 	}
 	core.mirror = state;
 	core.mirrorPending = pendingApplied;
+};
+
+const recompute = function recompute(
+	core: Core,
+	options: {
+		persist?: boolean;
+		beforeNotify?: () => void;
+	} = {}
+): void {
+	const reset = syncFromOtherTabs(core);
+	const policy = core.view?.policy;
+	if (policy === undefined) {
+		core.gates = new Map();
+		core.gateInput = null;
+		core.envelopes.clear();
+		notify(core);
+		return;
+	}
+	syncMirror(core, policy);
 	computeGates(core, policy);
 	syncExperimentExclusion(core, policy);
 	core.envelopes.clear();
@@ -5118,10 +5125,10 @@ const startUp = async function startUp(
 		];
 	}
 	applySharedCookieRestrictions(core);
-	// The first `ready` shows the server's answer and the observed signals together; until then
-	// gates count no grant of the subject and apply every restriction known here.
-	recompute(core);
 	if (statePromise) {
+		// While `/state` is still in flight, gates count no grant of the subject
+		// and apply every restriction known here.
+		recompute(core);
 		await statePromise;
 		if (needsDeviceStateFallback(core) && scope.active) {
 			await fetchState(core, 'device');
@@ -5141,7 +5148,14 @@ const startUp = async function startUp(
 		if (!scope.active) {
 			return;
 		}
-		recompute(core);
+	}
+	// Sync the mirror and experiment exclusion so `queueSignals` sees the
+	// server's bindings and any policy-excluded arm without emitting a
+	// duplicate pre-started notification on the same microtask.
+	syncFromOtherTabs(core);
+	if (core.view?.policy !== undefined) {
+		syncMirror(core, core.view.policy);
+		syncExperimentExclusion(core, core.view.policy);
 	}
 	// Writer rule (§3.9): decide on `signal.applied` only once the mirror holds the server's bindings.
 	const signals = external ? new Set<string>() : queueSignals(core);

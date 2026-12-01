@@ -13,6 +13,7 @@ import type { ConsentSnapshot } from '@inth/sdk/engine';
 import type { RuntimePrefetch, StreamedPrefetch } from '@inth/sdk/runtime';
 import { firstPaintBootSnapshot, sessionTapsOf } from '@inth/sdk/session';
 import type { FirstPaintPayload } from '@inth/sdk/session';
+import { defaultTranslationConfig } from '@inth/sdk/surface-state';
 import * as React from 'react';
 import { useContext } from 'react';
 
@@ -111,6 +112,51 @@ const withBootMeta = (
 	return boot;
 };
 
+let defaultEnglishJson: string | undefined;
+
+const isDefaultEnglishTranslations = (
+	value: ConsentSnapshot['translations']
+): boolean => {
+	if (!value || value.language !== 'en') {
+		return false;
+	}
+	if (value.translations === defaultTranslationConfig.translations.en) {
+		return true;
+	}
+	defaultEnglishJson ??= JSON.stringify(
+		defaultTranslationConfig.translations.en
+	);
+	return JSON.stringify(value.translations) === defaultEnglishJson;
+};
+
+const omitTranslations = (snapshot: ConsentSnapshot): ConsentSnapshot => {
+	const { translations: _omitted, ...rest } = snapshot;
+	return rest as ConsentSnapshot;
+};
+
+/**
+ * Strips default English translations from `boot.s` and duplicate translations
+ * from `boot.r` before embedding in HTML (`readConsentBoot` restores both from
+ * the bundled English default or from `boot.s`).
+ */
+const compactBootForHtml = (boot: ConsentBoot): ConsentBoot => {
+	const defaultS = isDefaultEnglishTranslations(boot.s.translations);
+	const s = defaultS ? omitTranslations(boot.s) : boot.s;
+	if (!boot.r) {
+		return defaultS ? { ...boot, s } : boot;
+	}
+	const sameR =
+		boot.r.translations === boot.s.translations ||
+		(defaultS && isDefaultEnglishTranslations(boot.r.translations)) ||
+		(boot.r.translations !== null &&
+			boot.s.translations !== null &&
+			boot.r.translations.language === boot.s.translations.language &&
+			JSON.stringify(boot.r.translations.translations) ===
+				JSON.stringify(boot.s.translations.translations));
+	const r = sameR ? omitTranslations(boot.r) : boot.r;
+	return defaultS || sameR ? { ...boot, r, s } : boot;
+};
+
 const BootJSON = ({
 	boot,
 	chunks,
@@ -141,7 +187,10 @@ const BootJSON = ({
 				{...{ [CONSENT_BOOT_ATTRIBUTE]: '' }}
 				// oxlint-disable-next-line react/no-danger -- Escaped JSON, read with JSON.parse.
 				dangerouslySetInnerHTML={{
-					__html: JSON.stringify(boot).replace(/</gu, '\\u003c'),
+					__html: JSON.stringify(compactBootForHtml(boot)).replace(
+						/</gu,
+						'\\u003c'
+					),
 				}}
 				type="application/json"
 			/>

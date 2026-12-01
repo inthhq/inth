@@ -14,8 +14,9 @@ import type { ConsentManifest } from '@inth/sdk/schema/types';
 import { resolveServerMode } from '@inth/sdk/server';
 import type { ServerMode } from '@inth/sdk/server';
 
+import { checkRoutePrefix } from './assert-config';
 import type { ConsentConfig } from './config';
-import { checkRoutePrefix, readProjectUrlFromEnv } from './config';
+import { readProjectUrlFromEnv } from './config';
 
 /** Options every server helper takes to override `inth.config.ts`. */
 export interface ConsentSourceOptions {

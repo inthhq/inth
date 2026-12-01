@@ -52,11 +52,8 @@ import type {
 } from '@inth/sdk-schema/v3';
 
 import type {
-	FirstPaintJson,
-	FirstPaintPayload,
 	FirstPaintRequest,
 	FirstPaintResolver,
-	ServerInit,
 	VerifiedState as VerifiedStateBrand,
 } from '../consent-kernel.model';
 import type { StorageConfig } from '../libs/cookie/cookie.model';
@@ -87,8 +84,9 @@ import {
 } from './experiment';
 import type { ExperimentArmLayout } from './experiment';
 import {
-	firstPaintPrivacyChoicesLink,
-	firstPaintSurfaceOf,
+	firstPaintPayload,
+	openKeys,
+	serverInitOf,
 } from './first-paint-surface';
 import { createManifestTransport } from './manifest';
 import {
@@ -109,6 +107,8 @@ import { seedFromServer } from './session-state.model';
 import { createV2Transport, TEST_CONTEXT_HEADER } from './transport';
 import type { FetchLike, V2Transport, V2View } from './transport';
 import { commandKind, localActs } from './wire-command.model';
+
+export { firstPaintPayload, serverInitOf } from './first-paint-surface';
 
 type HeaderSource =
 	| { get: (name: string) => string | null }
@@ -660,14 +660,6 @@ const gatesFor = function gatesFor(
 	return gates;
 };
 
-const openKeys = (
-	gates: ReadonlyMap<OperationKey, GateResult>
-): OperationKey[] =>
-	[...gates]
-		.filter(([, g]) => g.open)
-		.map(([key]) => key)
-		.sort();
-
 /**
  * The state after a tap: the control's acts as the session builds them,
  * applied by the session's reducer.
@@ -907,76 +899,6 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		theme: experimentTheme,
 	});
 	return paint;
-};
-
-/**
- * The render's `/init` answer and the query it asked, for the browser
- * session's first `/init` (`FirstPaintPayload.init`, or the `serverInit`
- * session option). `undefined` for a signed test context. Hand it only to
- * the visitor whose request the render resolved, never to a shared or
- * prerendered page.
- */
-export const serverInitOf = function serverInitOf(
-	paint: FirstPaint
-): ServerInit | undefined {
-	return paint.initQuery
-		? {
-				query: paint.initQuery,
-				view: paint.init as unknown as FirstPaintJson,
-			}
-		: undefined;
-};
-
-/** The first paint as the page payload carries it (`KernelConfig.initialFirstPaint`). */
-export const firstPaintPayload = function firstPaintPayload(
-	paint: FirstPaint
-): FirstPaintPayload {
-	const open = openKeys(paint.gates);
-	let nextChangeAt: string | null = null;
-	for (const key of open) {
-		const at = paint.gates.get(key)?.nextChangeAt ?? null;
-		if (
-			at !== null &&
-			(nextChangeAt === null || Date.parse(at) < Date.parse(nextChangeAt))
-		) {
-			nextChangeAt = at;
-		}
-	}
-	const payload: {
-		-readonly [Key in keyof FirstPaintPayload]: FirstPaintPayload[Key];
-	} = {
-		contract: 2,
-		cookie: paint.cookie,
-		firstLayer: paint.firstLayer,
-		gpc: paint.gpc,
-		instantOutcomes: paint.instantOutcomes,
-		nextChangeAt,
-		open,
-		operations: paint.policy.operations.map((op) => op.key),
-		property: paint.property,
-		registration: paint.init.resolution.registration,
-		surface: firstPaintSurfaceOf(paint),
-	};
-	if (paint.claimedOpen && paint.claimedOpen.length > 0) {
-		payload.claimedOpen = paint.claimedOpen;
-	}
-	const privacyChoicesLink = firstPaintPrivacyChoicesLink(paint);
-	if (privacyChoicesLink) {
-		payload.privacyChoicesLink = privacyChoicesLink;
-	}
-	if (paint.experiment !== undefined) {
-		payload.experiment = paint.experiment
-			? {
-					arm: paint.experiment.arm,
-					id: paint.experiment.id,
-				}
-			: null;
-	}
-	if (paint.init.scriptRegistry) {
-		payload.scriptRegistry = paint.init
-			.scriptRegistry as FirstPaintPayload['scriptRegistry'];
-	}
-	return payload;
 };
 
 const parseInlineSnapshot = (input: unknown): V3Manifest | undefined => {

@@ -14,6 +14,7 @@ import {
 	PAGE_RENDER_KEY,
 } from '@inth/sdk/runtime/page-globals';
 import type { SessionTaps } from '@inth/sdk/surface-actions/instant-commit';
+import { defaultTranslationConfig } from '@inth/sdk/surface-state';
 
 import type { PrivacyChoicesLinkProjection } from '../components/privacy-choices-link/session-privacy-choices-link.model';
 
@@ -48,6 +49,21 @@ export interface ConsentBoot {
 	p?: PrivacyChoicesLinkProjection;
 }
 
+const defaultBootTranslations = (): ConsentSnapshot['translations'] => ({
+	language: 'en',
+	translations: defaultTranslationConfig.translations.en as NonNullable<
+		ConsentSnapshot['translations']
+	>['translations'],
+});
+
+const restoreBootSnapshot = (
+	snapshot: ConsentSnapshot,
+	fallback: ConsentSnapshot['translations']
+): ConsentSnapshot =>
+	snapshot.translations === undefined
+		? { ...snapshot, translations: fallback }
+		: snapshot;
+
 /**
  * Reads the snapshots a server render left in the document.
  *
@@ -69,7 +85,12 @@ export const readConsentBoot = function readConsentBoot(
 	}
 	try {
 		const boot = JSON.parse(text) as ConsentBoot;
-		return boot?.s ? boot : null;
+		if (!boot?.s) {
+			return null;
+		}
+		const s = restoreBootSnapshot(boot.s, defaultBootTranslations());
+		const r = boot.r ? restoreBootSnapshot(boot.r, s.translations) : undefined;
+		return r ? { ...boot, r, s } : { ...boot, s };
 	} catch {
 		return null;
 	}
