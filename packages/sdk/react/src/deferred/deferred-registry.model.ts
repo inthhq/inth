@@ -21,6 +21,15 @@ import { claimPlainScripts } from '@inth/sdk/surface-actions/plain-scripts';
  * @internal
  */
 export interface DeferredModules {
+	/**
+	 * Declares `scripts` to `kernel` as the script loader would when it
+	 * mounts them (categories, vendors), for a hook that holds the loader
+	 * back. Returns what takes the vendors back.
+	 */
+	declareScripts: (
+		kernel: ConsentKernel,
+		scripts: readonly Script[]
+	) => () => void;
 	loadScriptLoader: () => Promise<typeof ScriptLoaderModule>;
 }
 

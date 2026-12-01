@@ -22,9 +22,13 @@ import type {
 	VendorSource,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
+import { legacyCategoryOf } from '../modules/script-loader/legacy-category';
 import type { HasCondition } from './has';
 import { extractConsentNamesFromCondition } from './has';
-import type { VendorDetails } from './script-loader/script.model';
+import type {
+	ScriptDeclaration,
+	VendorDetails,
+} from './script-loader/script.model';
 
 /** A script, network rule, iframe or gated tag that names a vendor or service. */
 export interface VendorOwner {
@@ -816,6 +820,30 @@ export const forgetOwnedVendors = function forgetOwnedVendors(
 	if (registries.get(kernel)?.has(source)) {
 		declareOwnedVendors(kernel, [], source);
 	}
+};
+
+/**
+ * Declares `scripts` to `kernel` as the script loader does when it mounts
+ * them: registers their categories, and declares the vendors and services
+ * they name under `source`. A host that holds the loader back until one
+ * of its scripts may run calls this meanwhile, so the banner asks about
+ * the same categories and lists the same vendors. Take the vendors back
+ * with {@link forgetOwnedVendors}; the categories stay registered, as the
+ * loader's do.
+ *
+ * @internal
+ */
+export const declareScripts = function declareScripts(
+	kernel: Pick<ConsentKernel, 'getSnapshot' | 'set'>,
+	scripts: readonly (ScriptDeclaration & VendorOwner)[],
+	source: symbol
+): void {
+	kernel.set.registerConsentCategories(
+		scripts.flatMap((script) =>
+			extractConsentNamesFromCondition(legacyCategoryOf(script))
+		)
+	);
+	declareOwnedVendors(kernel, scripts, source);
 };
 
 /**

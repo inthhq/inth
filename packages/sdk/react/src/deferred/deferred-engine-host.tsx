@@ -9,6 +9,7 @@
  * @internal
  */
 
+import { declareScripts, forgetOwnedVendors } from '@inth/sdk/engine';
 import type { ConsentKernel, ConsentSnapshot } from '@inth/sdk/engine';
 import { firstPaintPayload } from '@inth/sdk/session';
 import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
@@ -46,6 +47,11 @@ import { visitorHasActed, watchForInput } from './visitor-input';
 // already brought, which the first-load chunk's import
 // (`loadDeferredScriptLoader`) copies.
 const modules: DeferredModules = {
+	declareScripts(kernel, scripts) {
+		const source = Symbol('held-script-loader');
+		declareScripts(kernel, scripts, source);
+		return () => forgetOwnedVendors(kernel, source);
+	},
 	loadScriptLoader: () => import('./engine-script-loader'),
 };
 

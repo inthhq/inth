@@ -9,6 +9,7 @@ import {
 	changedPlainScripts,
 	claimPlainScripts,
 	releasePlainScripts,
+	startPlainScripts,
 } from '@inth/sdk/surface-actions/plain-scripts';
 import { useEffect, useRef, useState } from 'react';
 
@@ -28,6 +29,8 @@ import {
 	isRunnableNow,
 	observesConsent,
 } from '../deferred/runnable-script.model';
+import { holdScriptLoader } from './script-loader-hold';
+import type { ScriptLoaderHold } from './script-loader-hold';
 import { useRequiredKernel } from './use-required-kernel';
 
 /**
@@ -113,6 +116,8 @@ export const useScriptLoader = function useScriptLoader(
 	// Plain scripts this hook started before its loader, which it owns until
 	// the loader adopts them: they leave with the hook, or when it drops them.
 	const earlyRef = useRef(new Map<string, string>());
+	// While the loader waits for one of the scripts to be allowed.
+	const holdRef = useRef<ScriptLoaderHold | null>(null);
 
 	const [handle, setHandle] = useState<ScriptLoaderHandle>(() => ({
 		dispose() {
@@ -144,6 +149,7 @@ export const useScriptLoader = function useScriptLoader(
 				// Plain scripts the root may start before its loader exists,
 				// checked by the root as they start.
 				startEarly(kernel, earlyRef.current, next);
+				holdRef.current?.check();
 			}
 		},
 	}));
@@ -201,9 +207,41 @@ export const useScriptLoader = function useScriptLoader(
 				attachedKernel(kernel) &&
 				!deferredScriptLoaderRequested() &&
 				deferredModules(kernel);
-			const { createScriptLoader } = await (engine
-				? (await engine).loadScriptLoader()
-				: loadDeferredScriptLoader());
+			let loading = loadDeferredScriptLoader;
+			if (engine) {
+				const modules = await engine;
+				if (disposed) {
+					return;
+				}
+				// Nothing for the loader to start yet, such as on a first
+				// visit: it loads once a script may run. An `onDebug` hears
+				// the loader's reports from its mount, as before.
+				if (!latestOptionsRef.current.onDebug) {
+					const hold = holdScriptLoader(
+						kernel,
+						modules,
+						() => latestScriptsRef.current
+					);
+					holdRef.current = hold;
+					const waited = await hold.open;
+					if (disposed) {
+						return;
+					}
+					if (waited) {
+						// The plain scripts the new choice allows leave now, as
+						// they do for a choice made before the engine; the loader
+						// adopts them when its chunk arrives.
+						startPlainScripts(
+							latestScriptsRef.current,
+							kernel.getSnapshot(),
+							undefined
+						);
+						claimPlainScripts(latestScriptsRef.current, early);
+					}
+				}
+				loading = modules.loadScriptLoader;
+			}
+			const { createScriptLoader } = await loading();
 			unregister();
 			if (disposed) {
 				return;
@@ -222,6 +260,9 @@ export const useScriptLoader = function useScriptLoader(
 				});
 			};
 			create();
+			// The loader declared the scripts itself.
+			holdRef.current?.release();
+			holdRef.current = null;
 			if (ready && target !== kernel) {
 				// The engine swaps kernels when `enabled` changes; follow it.
 				unsubscribe = kernel.subscribe(() => {
@@ -238,6 +279,8 @@ export const useScriptLoader = function useScriptLoader(
 		return () => {
 			disposed = true;
 			unregister();
+			holdRef.current?.release();
+			holdRef.current = null;
 			unsubscribe?.();
 			handleRef.current?.dispose();
 			handleRef.current = null;

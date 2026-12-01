@@ -533,7 +533,11 @@ export {
 	willReloadOnRevocation,
 } from './modules/revocation-reload';
 export type { ResolveVendorsInput, VendorOwner } from './libs/vendors';
-export { declareOwnedVendors, forgetOwnedVendors } from './libs/vendors';
+export {
+	declareOwnedVendors,
+	declareScripts,
+	forgetOwnedVendors,
+} from './libs/vendors';
 export { vendorsListedUnder } from './libs/vendor-listing';
 export { deferInitGvl } from './transports/gvl-reference.model';
 export {

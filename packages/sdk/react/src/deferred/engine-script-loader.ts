@@ -1,5 +1,6 @@
 /**
- * The script loader, as the engine's chunk imports it (`DeferredModules`).
+ * The script loader, as the engine's chunk imports it (`DeferredModules`,
+ * and `InthProvider` for its `scripts`).
  *
  * Its own module, not `@inth/sdk/modules/script-loader`: a bundler such as
  * Turbopack keeps one chunk list per imported module, and the first-load

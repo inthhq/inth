@@ -315,8 +315,13 @@ const connectConsentSourceOnDemand: SessionRuntimeModules['connectConsentSource'
 		};
 	};
 
+// The engine's own import of the loader (`engine-script-loader`), as the
+// deferred engine host's: under a deferred root this module runs in the
+// engine's chunk, and the bundler then leaves out of the loader's chunks
+// every module the engine already brought, which an import of
+// `@inth/sdk/modules/script-loader` from the first-load chunk copies.
 const loadScriptLoader = async () =>
-	(await import('@inth/sdk/modules/script-loader')).createScriptLoader;
+	(await import('./deferred/engine-script-loader')).createScriptLoader;
 
 const reactSessionRuntimeModules = (): SessionRuntimeModules => ({
 	connectConsentSource: connectConsentSourceOnDemand,
