@@ -16,7 +16,6 @@ export {
 	type ScriptSourcesWire,
 	registryForManifestLevel,
 	runsAtManifestLevel,
-	scriptRegistrySchema,
 } from './script-sources.model';
 export {
 	buildConsentManifestFromConfig,
@@ -297,6 +296,7 @@ export {
 	policyRuleModelSchema,
 	policySurfaceSchema,
 	resolvedPolicyRuleSchema,
+	scriptRegistrySchema,
 } from './policy/policy-wire-schema.model';
 export { BASE_LANGUAGES } from './base-languages';
 export {

@@ -1,7 +1,4 @@
-import * as v from 'valibot';
-
 import type { JsonValue } from './policy/policy-rule-fingerprint.model';
-import { isPlainPolicyObject } from './policy/policy-rule-invariants';
 
 /**
  * Where a script registry serves one script, as the manifest and `/v1/consent/init`
@@ -138,19 +135,6 @@ export interface RemoteScriptWire {
 	 */
 	manifest: { [key: string]: JsonValue | undefined };
 }
-
-/**
- * The registry on a manifest or `/v1/consent/init`. Only the outer object is checked:
- * Inth checks `sources` and each entry when it loads a script, so one bad
- * entry cannot reject the rest of the response. Anything but an object
- * reads as absent.
- */
-export const scriptRegistrySchema = v.fallback(
-	v.optional(
-		v.custom<ScriptRegistryWire>(isPlainPolicyObject, 'Expected an object')
-	),
-	undefined
-);
 
 /**
  * Whether a `load` entry's manifest runs on a manifest runtime of `level`.

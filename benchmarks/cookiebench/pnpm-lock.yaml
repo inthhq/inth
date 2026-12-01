@@ -1232,7 +1232,7 @@ packages:
         optional: true
 
   '@inth/react@file:vendor/inth/inth-react.tgz':
-    resolution: {integrity: sha512-wCkhtEmMJSiLGxk2kh2NLPcFF6xje5IovtMfQnxzHk9EiwgiLWbyYlqaJxHtqVSGB+NcwJaHOYjZm9ED+sHISQ==, tarball: file:vendor/inth/inth-react.tgz}
+    resolution: {integrity: sha512-1CysxeYgHWZKZyRuZ0ewgOVwXBG899ERm6u+tdHq+CjUxgwZ78t3i2LGCMsMNyd4MtUFX8XeWoaGgMcEMjLLWw==, tarball: file:vendor/inth/inth-react.tgz}
     version: 0.0.0-alpha.0
     peerDependencies:
       react: ^18.0.0 || ^19.0.0 || ^19.0.0-rc
@@ -1244,7 +1244,7 @@ packages:
         optional: true
 
   '@inth/sdk@file:vendor/inth/inth-sdk.tgz':
-    resolution: {integrity: sha512-Kb5qrNAg8SwmCC4Smb6LMakJGnRd8u3citWHs640HwvQcsRfmfnNOW12rJ13/4u2xn4//+xEwRWM5uVOpwYChw==, tarball: file:vendor/inth/inth-sdk.tgz}
+    resolution: {integrity: sha512-NwVzFcpsMMHE22Ykgp++8+G2JDcOVWtyZ0biQ+SYcjlycJyo6N4bepwE8/N3gO0dqrYN5TiPPw/HEJZVrF9CmQ==, tarball: file:vendor/inth/inth-sdk.tgz}
     version: 0.0.0-alpha.0
 
   '@ioredis/commands@1.10.0':

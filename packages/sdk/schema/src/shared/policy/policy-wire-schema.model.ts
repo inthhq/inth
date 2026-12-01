@@ -9,6 +9,7 @@
 import * as v from 'valibot';
 
 import { POLICY_CONTRACT_VERSION } from '../policy-resolution-wire';
+import type { ScriptRegistryWire } from '../script-sources.model';
 import {
 	collectResolvedPolicyRuleIssues,
 	isPlainPolicyObject,
@@ -251,3 +252,20 @@ export const policyResolutionWireSchema = v.pipe(
 export type PolicyResolutionWireOutput = v.InferOutput<
 	typeof policyResolutionWireSchema
 >;
+
+/**
+ * The script registry on a manifest or `/v1/consent/init`. Only the outer
+ * object is checked: Inth checks `sources` and each entry when it loads a
+ * script, so one bad entry cannot reject the rest of the response. Anything
+ * but an object reads as absent.
+ *
+ * It lives here, not beside `ScriptRegistryWire` in `script-sources.model`,
+ * because the browser's script loader imports that module: a valibot schema
+ * there would put valibot in the loader's chunk.
+ */
+export const scriptRegistrySchema = v.fallback(
+	v.optional(
+		v.custom<ScriptRegistryWire>(isPlainPolicyObject, 'Expected an object')
+	),
+	undefined
+);

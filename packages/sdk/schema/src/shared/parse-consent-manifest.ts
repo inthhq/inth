@@ -18,8 +18,8 @@ import {
 	POLICY_SURFACE_FINGERPRINT_ISSUE,
 	policyFingerprintsSchema,
 	resolvedPolicyRuleSchema,
+	scriptRegistrySchema,
 } from './policy/policy-wire-schema.model';
-import { scriptRegistrySchema } from './script-sources.model';
 import { vendorSchema } from './vendor.model';
 
 /** Keep partial copy shaped like the default translations, including legacy frame copy. */
