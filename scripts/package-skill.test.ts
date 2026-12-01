@@ -198,7 +198,7 @@ test('the server skill gives server rules, not banner rules, and links only bund
 	expect(skill).toContain('(./docs/node/quickstart.md)');
 	expect(skill).not.toContain('(./docs/node/api.md)');
 	expect(skill).toContain('INTH_SECRET_KEY');
-	expect(skill).toContain('documents.current');
+	expect(skill).toContain('experimental_documents.current');
 	expect(skill).not.toContain('data-inth-category');
 	expect(skill).not.toContain('ConsentGate');
 });
