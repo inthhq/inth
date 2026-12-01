@@ -1,6 +1,6 @@
 # @inth/node
 
-Read what your signed-in users consent to, link them to the browsers they chose on, and publish and record acceptance of your legal documents, from Node.js, Vercel Functions or Cloudflare Workers.
+Read what your signed-in users consent to, link them to the browsers they chose on, and, with an experimental API, publish and record acceptance of your legal documents, from Node.js, Vercel Functions or Cloudflare Workers.
 
 ```bash
 pnpm add @inth/node
