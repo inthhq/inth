@@ -24,8 +24,11 @@ import {
 	saveWouldLiftOptOut,
 } from '../consent-record/opt-out-rules.model';
 import type { AllConsentNames } from '../consent/consent-types';
-import { createConfirmationStore, readFocusedElement } from './opt-out';
-import type { ConfirmationAction } from './opt-out';
+import {
+	createConfirmationStore,
+	readFocusedElement,
+} from './opt-out-confirmation.store';
+import type { ConfirmationAction } from './opt-out-confirmation.store';
 import { onSurfaceNavigation } from './rules';
 import { saveConsentSurface } from './save-consent-surface';
 

@@ -1,10 +1,8 @@
 'use client';
 
-import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
 import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import type { Theme } from '@inth/sdk/ui/theme';
-import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	panelClose,
 	panelNoticeAction,
@@ -26,7 +24,6 @@ import {
 import { Slot } from '~/components/shared/libs/slot';
 import { Box } from '~/components/shared/primitives/box';
 import type { BoxProps } from '~/components/shared/primitives/box';
-import * as PreferenceItem from '~/components/shared/ui/preference-item';
 import * as RadixSwitch from '~/components/shared/ui/switch';
 import { useConsentTracking } from '~/context/consent-tracking-context';
 import { useSessionSurface } from '~/context/session-surface-context';
@@ -34,19 +31,14 @@ import type {
 	EqualWeight,
 	SessionParts,
 	SessionRightLinkProps,
-	SessionRowProps,
 	SessionSurface,
 } from '~/context/session-surface-context';
 import { useTheme } from '~/hooks/use-theme';
 import { useUIConfig } from '~/use-ui-config';
 import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
 
+import { SessionActionButton } from './action-button';
 import { boundContent, ControlLabel, OptOutIcon, withoutName } from './parts';
-import {
-	SessionActionButton,
-	SessionCategoryGroup,
-	SessionRightsRows,
-} from './privacy-choices-parts';
 
 /**
  * A right link, the notice-at-collection link or close, bound to its
@@ -354,99 +346,6 @@ const SessionLinks = createForwardRef<
 
 SessionLinks.displayName = 'SessionLinks';
 
-/** `lang` for text in another language than the surface (§5.4), else nothing. */
-const langOf = (surface: SessionSurface, lang: string | undefined) =>
-	lang === undefined || lang === surface.text.language ? undefined : lang;
-
-/**
- * An envelope row (impl/sdk.md §4.2) in the category row's markup. Its note
- * and nested operation, separate and step rows sit under the switch row,
- * always visible, so the render check finds every control.
- */
-const SessionRow = ({ row, noStyle, Trigger, Switch }: SessionRowProps) => {
-	const session = useSessionSurface();
-	const bindRef = session?.bindRef;
-	const ref = useMemo(() => bindRef?.(row.id), [bindRef, row.id]);
-	if (!session) {
-		return null;
-	}
-	return (
-		<PreferenceItem.Root
-			className={noStyle ? undefined : accordionStyles.item}
-			data-testid={`consent-widget-accordion-item-${row.id}`}
-			disabled={row.disabled}
-			noStyle
-			slotKey="accordion-item.root"
-		>
-			<Trigger slotKey="accordion.triggerRow">
-				<PreferenceItem.Header
-					noStyle
-					slotKey="accordion.header"
-				>
-					<PreferenceItem.Title
-						className={noStyle ? undefined : accordionStyles.title}
-						lang={row.lang === session.text.language ? undefined : row.lang}
-						noStyle
-						slotKey="accordion.title"
-					>
-						{row.title}
-					</PreferenceItem.Title>
-				</PreferenceItem.Header>
-				<PreferenceItem.Control
-					className={noStyle ? undefined : accordionStyles.control}
-					noStyle
-					slotKey="accordion.control"
-				>
-					<Switch
-						ref={ref}
-						aria-label={row.title}
-						checked={row.checked}
-						data-inth-control={row.id}
-						data-testid={`consent-widget-switch-${row.id}`}
-						disabled={row.disabled}
-						onCheckedChange={(value: boolean) =>
-							session.actions.toggle(row.id, value)
-						}
-						size="small"
-					/>
-				</PreferenceItem.Control>
-			</Trigger>
-			{row.description || row.note || row.children.length > 0 ? (
-				<div
-					className={noStyle ? undefined : accordionStyles.list}
-					data-testid={`consent-widget-nested-${row.id}`}
-				>
-					{row.description ? (
-						<p
-							lang={langOf(session, row.descriptionLang)}
-							data-testid={`consent-widget-description-${row.id}`}
-						>
-							{row.description}
-						</p>
-					) : null}
-					{row.note ? (
-						<p
-							lang={langOf(session, row.noteLang)}
-							data-testid={`consent-widget-note-${row.id}`}
-						>
-							{row.note}
-						</p>
-					) : null}
-					{row.children.map((child: SurfaceRowView) => (
-						<SessionRow
-							key={child.id}
-							row={child}
-							noStyle={noStyle}
-							Trigger={Trigger}
-							Switch={Switch}
-						/>
-					))}
-				</div>
-			) : null}
-		</PreferenceItem.Root>
-	);
-};
-
 /** A `weight: 'equal'` group's one look (§4.6): the lead action's appearance for every action in it. */
 const equalWeight = function equalWeight(
 	state: { equal?: readonly string[]; primaryActions: readonly string[] },
@@ -482,11 +381,8 @@ const bannerText = function bannerText(
 /** The contract-2 renderers the stock components hand over to under `ConsentSessionProvider`. */
 export const sessionParts: SessionParts = {
 	ActionButton: SessionActionButton,
-	CategoryGroup: SessionCategoryGroup,
 	Links: SessionLinks,
 	RightLink: SessionRightLink,
-	RightsRows: SessionRightsRows,
-	Row: SessionRow,
 	bannerText,
 	close: panelClose,
 	equalWeight,

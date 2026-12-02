@@ -55,6 +55,10 @@ import {
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useReducedMotion } from '~/hooks/use-reduced-motion';
 import { useTheme } from '~/hooks/use-theme';
+import {
+	SessionCategoryGroup,
+	SessionRightsRows,
+} from '~/session/privacy-choices-parts';
 import type { ReactSlotProps } from '~/types/react-slots.model';
 import { useKernel } from '~/use-kernel';
 import { useUIConfig } from '~/use-ui-config';
@@ -748,10 +752,13 @@ const DialogContent = ({
 				{envelope.slots[`dialog.heading.${slot}`]}
 			</h3>
 		) : null;
+	const SessionRights = envelope.parts.RightsRows ?? SessionRightsRows;
+	const SessionCategories =
+		envelope.parts.CategoryGroup ?? SessionCategoryGroup;
 	const sessionBody = (
 		<>
 			{sectionHeading('rights')}
-			<envelope.parts.RightsRows
+			<SessionRights
 				surface="consent-dialog"
 				idPrefix={`${prefix}-main`}
 				slotKey="dialog.rightsRow"
@@ -759,7 +766,7 @@ const DialogContent = ({
 				onRecorded={showCue}
 			/>
 			{sectionHeading('choices')}
-			<envelope.parts.CategoryGroup
+			<SessionCategories
 				surface="consent-dialog"
 				idPrefix={`${prefix}-main`}
 				noStyle={noStyle}
@@ -853,7 +860,7 @@ const DialogContent = ({
 					sheetId={shownSheet.id}
 					noStyle={noStyle}
 				>
-					<envelope.parts.CategoryGroup
+					<SessionCategories
 						surface="consent-dialog"
 						idPrefix={sheetPrefix}
 						only={vendorCategory}

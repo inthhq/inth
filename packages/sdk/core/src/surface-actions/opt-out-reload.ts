@@ -15,7 +15,7 @@ import {
 } from '../session/client-state';
 import type { ConsentSession } from '../session/session';
 import { getKernelSession } from '../session/session-kernel-bridge';
-import { openOptOutConfirmation } from './opt-out';
+import { openOptOutConfirmation } from './opt-out-confirmation.store';
 import {
 	clearPendingOptOutConfirmation,
 	hasPendingOptOutConfirmation,

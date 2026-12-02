@@ -1,11 +1,7 @@
 'use client';
 
-import { getSurfaceSession, resolveOptOutReceipt } from '@inth/sdk/engine';
-import type {
-	ConsentSnapshot,
-	SurfaceSession,
-	SurfaceSessionState,
-} from '@inth/sdk/engine';
+import { resolveOptOutReceipt } from '@inth/sdk/engine';
+import type { ConsentSnapshot } from '@inth/sdk/engine';
 import {
 	getOptOutReceiptData,
 	getServerOptOutReceiptData,
@@ -17,25 +13,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 import { useKernel } from '~/use-kernel';
 
-/**
- * The kernel's surface session and its current state. Every Privacy
- * Choices part on the page reads the same session, so a confirmation or an
- * expanded panel is cleared on the same transitions everywhere (PERM-16).
- *
- * @internal
- */
-export const useSurfaceSession = function useSurfaceSession(): {
-	session: SurfaceSession;
-	state: SurfaceSessionState;
-} {
-	const session = getSurfaceSession(useKernel());
-	const state = useSyncExternalStore(
-		session.subscribe,
-		session.getState,
-		session.getState
-	);
-	return { session, state };
-};
+export { useSurfaceSession } from './use-surface-session-store';
 
 /**
  * This browser's local opt-out receipt data, which says whether a backend

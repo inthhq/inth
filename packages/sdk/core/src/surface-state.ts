@@ -33,8 +33,8 @@ export type { PrivacyChoicesLinkState } from './libs/resolve-privacy-choices-lin
 export {
 	PHONE_LAYOUT_MAX_WIDTH,
 	PHONE_LAYOUT_QUERY,
-	resolveLayout,
-} from './libs/consent-layout.model';
+} from './libs/phone-layout.model';
+export { resolveLayout } from './libs/consent-layout.model';
 export {
 	resolveActionLabels,
 	resolveBannerAllowedAnnouncement,

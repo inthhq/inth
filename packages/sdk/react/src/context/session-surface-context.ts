@@ -144,8 +144,8 @@ export interface SessionParts {
 	ActionButton: ForwardRefExoticComponent<
 		SessionActionButtonProps & RefAttributes<HTMLButtonElement>
 	>;
-	CategoryGroup: ComponentType<SessionCategoryGroupProps>;
-	RightsRows: ComponentType<SessionRightsRowsProps>;
+	CategoryGroup?: ComponentType<SessionCategoryGroupProps>;
+	RightsRows?: ComponentType<SessionRightsRowsProps>;
 	Links: ForwardRefExoticComponent<
 		Omit<BoxProps, 'slotKey'> & {
 			layer: 'first' | 'settings';
@@ -154,7 +154,7 @@ export interface SessionParts {
 	RightLink: ForwardRefExoticComponent<
 		SessionRightLinkProps & RefAttributes<HTMLButtonElement>
 	>;
-	Row: ComponentType<SessionRowProps>;
+	Row?: ComponentType<SessionRowProps>;
 	equalWeight: (
 		state: { equal?: readonly string[]; primaryActions: readonly string[] },
 		theme: Theme | undefined

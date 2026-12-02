@@ -29,7 +29,6 @@ import type { ConsentState } from './server';
 
 export {
 	ConsentBanner,
-	OptOutConfirmation,
 	preloadServerContainer,
 	preloadStreamedFirstPaint,
 } from '@inth/react/deferred/engine';

@@ -29,7 +29,7 @@ import { useIABPolicyGuard } from '~/hooks/use-iab-policy-guard';
 import {
 	useHasOptOutConfirmationHost,
 	useOptOutConfirmationOpen,
-} from '~/hooks/use-opt-out';
+} from '~/hooks/use-opt-out-confirmation';
 import { useKernel } from '~/use-kernel';
 import { useUIConfig } from '~/use-ui-config';
 import { createDeferredModule } from '~/utils/create-deferred-module';

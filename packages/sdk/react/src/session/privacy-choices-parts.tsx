@@ -17,110 +17,24 @@ import type {
 	PanelCategory,
 	PanelText,
 } from '@inth/sdk/ui/utils/envelope-primitives';
-import { forwardRef as createForwardRef, useMemo } from 'react';
-import type { Ref } from 'react';
 
-import { CategoryGroupView } from '~/components/parts/category-group';
-import type { CategoryRowModel } from '~/components/parts/category-group';
+import { CategoryGroupView } from '~/components/parts/category-group-view';
+import type { CategoryRowModel } from '~/components/parts/category-group-view';
 import {
 	rightsRowTestIds,
 	RightsRowView,
-} from '~/components/parts/sale-rights-row';
-import { useSurfaceSession } from '~/components/parts/use-surface-session';
-import {
-	composeRefs,
-	useComposedRefs,
-} from '~/components/shared/libs/compose-refs';
-import { ConsentButton } from '~/components/shared/primitives/consent-button';
+} from '~/components/parts/rights-row-view';
+import { useSurfaceSession } from '~/components/parts/use-surface-session-store';
+import { composeRefs } from '~/components/shared/libs/compose-refs';
 import { useSessionSurface } from '~/context/session-surface-context';
 import type {
 	ElementRef,
-	SessionActionButtonProps,
 	SessionCategoryGroupProps,
 	SessionRightsRowsProps,
 	SessionSurface,
 } from '~/context/session-surface-context';
 
-import { ControlLabel, withoutName } from './parts';
-
-/**
- * A footer button of the Privacy Choices prompt or dialog under a
- * contract-2 session. It carries the envelope control its action presses
- * (`data-inth-control`) and joins the render check. Its text is the
- * pack's, always (§5).
- */
-const SessionActionButton = createForwardRef<
-	HTMLButtonElement,
-	SessionActionButtonProps
->(
-	(
-		{
-			action,
-			layer,
-			isPrimary,
-			look,
-			onClick,
-			onWarm,
-			earlyTap,
-			disabled,
-			slotKey,
-			baseClassName,
-			...props
-		},
-		ref
-	) => {
-		const surface = useSessionSurface();
-		const actions = layer === 'first' ? surface?.first : surface?.settings;
-		const id = actions?.controls[action];
-		const view =
-			layer === 'first' ? surface?.banner?.view.envelope : surface?.envelope;
-		// Save commits the draft; it is no envelope control of its own.
-		const control = view?.controls.find((c) => c.id === id);
-		const bindRef = surface?.bindRef;
-		const controlId = control?.id;
-		const controlRef = useMemo(
-			() => (controlId ? bindRef?.(controlId) : undefined),
-			[bindRef, controlId]
-		);
-		const composedRef = useComposedRefs(
-			ref as Ref<HTMLButtonElement>,
-			controlRef
-		);
-		// Every word is the pack's: the control's label, or Save's
-		// (`control.save`), which is no envelope control of its own.
-		const content =
-			surface && control ? (
-				<ControlLabel
-					surface={surface}
-					control={control}
-				/>
-			) : (
-				(surface?.labels[action] ?? '')
-			);
-		return (
-			<ConsentButton
-				ref={composedRef}
-				action="custom-consent"
-				performDefaultAction={false}
-				consentAction={action}
-				earlyTap={earlyTap ?? layer === 'first'}
-				isPrimary={isPrimary}
-				slotKey={slotKey}
-				{...(baseClassName ? { baseClassName } : undefined)}
-				{...(disabled === undefined ? undefined : { disabled })}
-				{...look}
-				data-inth-control={controlId}
-				onClick={onClick}
-				onWarm={onWarm}
-				{...withoutName(surface, control, props)}
-			>
-				{content}
-			</ConsentButton>
-		);
-	}
-);
-
-SessionActionButton.displayName = 'SessionActionButton';
+import { SessionActionButton } from './action-button';
 
 /** Ref callbacks by the surface's `bindRef`, which lives as long as its controller. */
 const controlRefs = new WeakMap<object, Map<string, ElementRef>>();

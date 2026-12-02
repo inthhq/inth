@@ -129,12 +129,10 @@ export const useConsentSaveAction = function useConsentSaveAction() {
 			if (uiSource !== undefined) {
 				saveContext.uiSource = uiSource;
 			}
-			return saveConsentSurfaceWithOptInCheck(
-				kernel,
-				input,
-				() => kernel.commands.save(input, saveContext),
-				{ categories }
-			);
+			const run = () => kernel.commands.save(input, saveContext);
+			return saveConsentSurfaceWithOptInCheck(kernel, input, run, {
+				categories,
+			});
 		},
 		[defaults, draft, isCurrent, kernel, services]
 	);

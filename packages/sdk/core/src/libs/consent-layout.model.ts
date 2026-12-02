@@ -28,6 +28,12 @@ import type {
 	PolicyRuleModel,
 } from '@inth/sdk-schema/types';
 
+import {
+	PHONE_LAYOUT_MAX_WIDTH,
+	PHONE_LAYOUT_QUERY,
+} from './phone-layout.model';
+
+export { PHONE_LAYOUT_MAX_WIDTH, PHONE_LAYOUT_QUERY };
 export type {
 	BannerEdge,
 	CardPosition,
@@ -40,16 +46,6 @@ export type {
 
 /** Viewport class the layout is resolved for. */
 export type ConsentViewport = 'desktop' | 'phone';
-
-/**
- * Widest viewport, in CSS pixels, that renders the phone layout. A side
- * Drawer needs about 460px plus room for the page, so narrower windows
- * get the bottom Drawer instead.
- */
-export const PHONE_LAYOUT_MAX_WIDTH = 640;
-
-/** Media query matching {@link PHONE_LAYOUT_MAX_WIDTH}. */
-export const PHONE_LAYOUT_QUERY = `(max-width: ${PHONE_LAYOUT_MAX_WIDTH}px)`;
 
 /** Every resolved placement. One renderer branch per value. */
 export type ConsentPlacement =

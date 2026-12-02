@@ -321,9 +321,11 @@ export { resolveConsentPresentation } from './libs/policy-actions';
 export { resolvePrivacyChoicesLink } from './libs/resolve-privacy-choices-link';
 export type { PrivacyChoicesLinkState } from './libs/resolve-privacy-choices-link';
 export {
-	DEFAULT_CONSENT_CONTAINER,
 	PHONE_LAYOUT_MAX_WIDTH,
 	PHONE_LAYOUT_QUERY,
+} from './libs/phone-layout.model';
+export {
+	DEFAULT_CONSENT_CONTAINER,
 	resolveLayout,
 } from './libs/consent-layout.model';
 export type {

@@ -57,20 +57,22 @@ export type {
 	SaveWithOptInCheckOptions,
 } from './opt-in';
 export {
-	activateOptOutLink,
 	claimOptOutConfirmationHost,
 	closeOptOutConfirmation,
-	getOptOutReceiptData,
-	getServerOptOutReceiptData,
 	hasOptOutConfirmationHost,
 	isOptOutConfirmationOpen,
-	isOptOutTrigger,
 	openOptOutConfirmation,
-	optOutConsentSurface,
 	readFocusedElement,
 	subscribeOptOutConfirmation,
-	subscribeOptOutReceiptData,
 	takeOptOutConfirmationOpener,
+} from './opt-out-confirmation.store';
+export {
+	activateOptOutLink,
+	getOptOutReceiptData,
+	getServerOptOutReceiptData,
+	isOptOutTrigger,
+	optOutConsentSurface,
+	subscribeOptOutReceiptData,
 } from './opt-out';
 export { watchPendingOptOutConfirmation } from './opt-out-reload';
 export {

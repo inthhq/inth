@@ -9,8 +9,9 @@
  * @internal
  */
 
+import { ServerBootData } from '#server-boot-data';
+
 import { CONSENT_BOOT_ATTRIBUTE } from './boot';
-import { ServerBootData } from './server-boot-data';
 import type { ConsentBootDataProps } from './server-boot-data';
 
 /**

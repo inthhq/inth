@@ -22,7 +22,7 @@ import type {
 import type { InternalKernel } from '../kernel/kernel-internals.model';
 import { runFSM } from '../libs/run-fsm';
 import { vendorAxisActive } from '../libs/vendors';
-import { registerOptOutReloadHook } from '../surface-actions/opt-out';
+import { registerOptOutReloadHook } from '../surface-actions/opt-out-confirmation.store';
 import {
 	isOptOutReloadSpent,
 	releasePendingOptOutConfirmation,

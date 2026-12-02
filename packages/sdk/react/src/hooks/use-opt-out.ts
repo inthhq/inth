@@ -7,7 +7,6 @@ import type { ConsentSession } from '@inth/sdk/session';
 import {
 	claimOptInConfirmationHost,
 	closeOptOutConfirmation,
-	hasOptOutConfirmationHost,
 	isActiveOptInConfirmationHost,
 	isOptInConfirmationOpen,
 	isOptOutConfirmationOpen,
@@ -16,11 +15,15 @@ import {
 	readFocusedElement,
 	showConsentSurface,
 	subscribeOptInConfirmation,
-	subscribeOptOutConfirmation,
 } from '@inth/sdk/surface-actions';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { useKernel } from '../use-kernel';
+
+export {
+	useHasOptOutConfirmationHost,
+	useOptOutConfirmationOpen,
+} from './use-opt-out-confirmation';
 
 /**
  * Trigger an opt-out in one step and open the confirmation view under an
@@ -76,44 +79,6 @@ export const useOptOut = function useOptOut(): (context?: {
 };
 
 const NOT_OPEN = () => false;
-
-/**
- * Whether the opt-out confirmation view is currently open for the active
- * kernel.
- *
- * @internal
- */
-export const useOptOutConfirmationOpen =
-	function useOptOutConfirmationOpen(): boolean {
-		const kernel = useKernel();
-		return useSyncExternalStore(
-			useCallback(
-				(listener: () => void) => subscribeOptOutConfirmation(kernel, listener),
-				[kernel]
-			),
-			() => isOptOutConfirmationOpen(kernel),
-			NOT_OPEN
-		);
-	};
-
-/**
- * Whether a standalone `<OptOutConfirmation />` host is mounted for the
- * active kernel.
- *
- * @internal
- */
-export const useHasOptOutConfirmationHost =
-	function useHasOptOutConfirmationHost(): boolean {
-		const kernel = useKernel();
-		return useSyncExternalStore(
-			useCallback(
-				(listener: () => void) => subscribeOptOutConfirmation(kernel, listener),
-				[kernel]
-			),
-			() => hasOptOutConfirmationHost(kernel),
-			NOT_OPEN
-		);
-	};
 
 /**
  * Whether the two-step opt-in confirmation dialog is currently open for the

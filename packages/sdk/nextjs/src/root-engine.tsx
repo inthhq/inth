@@ -35,7 +35,6 @@ import { NEXT_CHUNKS } from './next-chunks';
 
 export {
 	ConsentBanner,
-	OptOutConfirmation,
 	preloadServerContainer,
 	preloadStreamedFirstPaint,
 } from '@inth/react/deferred/engine';

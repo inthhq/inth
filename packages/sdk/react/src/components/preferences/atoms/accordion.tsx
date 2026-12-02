@@ -25,6 +25,7 @@ import { useSessionSurface } from '~/context/session-surface-context';
 import { useConsentDraftSlice, useConsentDraftStore } from '~/draft';
 import { useSnapshot } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
+import { SessionRow } from '~/session/session-row';
 
 import { ConsentWidgetVendorList } from './preferences-vendor-list';
 
@@ -321,7 +322,7 @@ const ConsentWidgetAccordionItems = () => {
 	);
 
 	if (session) {
-		const { Row } = session.parts;
+		const Row = session.parts.Row ?? SessionRow;
 		return session.rowViews.map((row) => (
 			<Row
 				key={row.id}

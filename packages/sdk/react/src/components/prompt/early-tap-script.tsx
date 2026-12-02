@@ -81,40 +81,39 @@ export const EarlyTapScript = ({
 	const replaySession = useSessionSurface()?.replayTaps;
 	const hostRef = useCommittedRef(sessionHost);
 	const hasHost = sessionHost !== undefined;
-	useEffect(
-		() =>
-			replaySession
-				? replaySession(
-						view.current,
-						hasHost
-							? {
-									closeSettings: () => hostRef.current?.closeSettings(),
-									openSettings: () => hostRef.current?.openSettings(),
-								}
-							: undefined
-					)
-				: replayEarlyConsentTaps(kernel, {
-						act: replays
-							? (tap) => {
-									actRef.current?.(tap);
-								}
-							: undefined,
-						categories: () => services.current?.getConsentCategories(),
-						started: () => services.current?.isStarted() ?? true,
-						uiSource,
-						view: view.current,
-					}),
-		[
-			kernel,
-			services,
+	useEffect(() => {
+		if (replaySession) {
+			return replaySession(
+				view.current,
+				hasHost
+					? {
+							closeSettings: () => hostRef.current?.closeSettings(),
+							openSettings: () => hostRef.current?.openSettings(),
+						}
+					: undefined
+			);
+		}
+		return replayEarlyConsentTaps(kernel, {
+			act: replays
+				? (tap) => {
+						actRef.current?.(tap);
+					}
+				: undefined,
+			categories: () => services.current?.getConsentCategories(),
+			started: () => services.current?.isStarted() ?? true,
 			uiSource,
-			replays,
-			actRef,
-			replaySession,
-			hasHost,
-			hostRef,
-		]
-	);
+			view: view.current,
+		});
+	}, [
+		kernel,
+		services,
+		uiSource,
+		replays,
+		actRef,
+		replaySession,
+		hasHost,
+		hostRef,
+	]);
 	if (!serverRendered) {
 		return null;
 	}

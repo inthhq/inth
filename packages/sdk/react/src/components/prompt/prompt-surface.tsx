@@ -8,9 +8,7 @@
  * renders.
  */
 
-import { commitBannerChoice, resolveOptOutState } from '@inth/sdk/engine';
 import type {
-	BannerCommitAction,
 	PresentationAction,
 	ResolvedConsentLayout,
 	ResolvedConsentPresentation,
@@ -18,14 +16,7 @@ import type {
 import type * as CoreTypes from '@inth/sdk/engine';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-import type { EarlyConsentTap } from '@inth/sdk/runtime/page-globals';
-import {
-	announcementText,
-	defaultTranslationConfig,
-	resolveBannerAllowedAnnouncement,
-	resolvePrivacyChoicesBannerCopy,
-	resolvePrivacyChoicesVariant,
-} from '@inth/sdk/surface-state';
+import { announcementText } from '@inth/sdk/surface-state';
 import type { PrivacyChoicesPromptVariant } from '@inth/sdk/surface-state';
 import {
 	attachLiveRegion,
@@ -55,31 +46,22 @@ import {
 } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
-import { useTranslations } from '~/component-hooks/use-translations';
 import { usePhoneLayout } from '~/components/parts/use-phone-layout';
-import {
-	rightsBundleOf,
-	useOptOutReceiptData,
-	useSurfaceSession,
-} from '~/components/parts/use-surface-session';
+import { useSurfaceSession } from '~/components/parts/use-surface-session-store';
 import { useComposedRefs } from '~/components/shared/libs/compose-refs';
 import { ConsentButton } from '~/components/shared/primitives/consent-button';
 import { InlineLegalLinks } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import { BrandMarkIcon } from '~/components/shared/ui/brand-mark-icon';
 import { CloseIcon } from '~/components/shared/ui/close-icon';
-import { toSaveUISource } from '~/context/consent-tracking-context';
 import {
 	SessionSurfaceContext,
 	useSessionSurface,
 } from '~/context/session-surface-context';
 import { ignoreHostText } from '~/context/session-text';
 import { LocalThemeContext } from '~/context/theme-context';
-import { ConsentDraftProvider, useConsentDraftStore } from '~/draft';
 import {
 	useBranding,
-	useDismissNotice,
-	useHasConsentUI,
 	useModel,
 	useSnapshot,
 	useTranslations as useKernelTranslations,
@@ -175,10 +157,6 @@ interface SurfaceProps extends PromptSurfaceOptions {
 }
 
 const DEFAULT_MODELS: CoreTypes.Model[] = ['opt-in', 'opt-out'];
-const DEFAULT_ACTION_GROUPS: readonly (readonly PresentationAction[])[] = [
-	['customize'],
-	['reject', 'accept'],
-];
 const CARD_LINKS: NonNullable<InlineLegalLinksProps['links']> = [
 	'privacyPolicy',
 	'cookiePolicy',
@@ -219,7 +197,6 @@ const ConsentTag = ({
 }) => {
 	const branding = useBranding();
 	const kernelTranslations = useKernelTranslations();
-	const { common } = useTranslations();
 	const { components } = useUIConfig();
 	const isHydrated = useIsHydrated();
 	const tag = resolveBrandingTag({
@@ -254,7 +231,7 @@ const ConsentTag = ({
 			data-branding={tag.brand}
 			data-testid="consent-banner-branding"
 		>
-			<span>{common.securedBy}</span>
+			<span>{rawSecuredBy ?? 'Consent by'}</span>
 			<BrandMarkIcon
 				mark={tag.brand === 'inth' ? 'inth' : 'c15t'}
 				className={cx(noStyle, surfaceStyles.tagMark)}
@@ -310,18 +287,12 @@ const SurfaceContent = ({
 	customizeButtonText,
 	dismissButtonText,
 	showPrompt = true,
-	actionGroups = DEFAULT_ACTION_GROUPS,
 }: SurfaceProps) => {
 	const kernel = useKernel();
 	const snapshot = useSnapshot();
-	const hasConsentUI = useHasConsentUI();
 	const rawModel = useModel();
-	const model = rawModel ?? 'opt-in';
-	const translations = useTranslations();
 	const kernelTranslations = useKernelTranslations();
-	const textDirection = useTextDirection(
-		kernelTranslations?.language ?? defaultTranslationConfig.defaultLanguage
-	);
+	const textDirection = useTextDirection(kernelTranslations?.language ?? 'en');
 	const { components } = useUIConfig();
 	const { theme } = useTheme();
 	const { session, state } = useSurfaceSession();
@@ -367,9 +338,6 @@ const SurfaceContent = ({
 			: held;
 	const shownBanner = envelope?.banner ?? null;
 	const optionsModule = sessionPanelModule;
-	const receiptData = useOptOutReceiptData();
-	const dismissNotice = useDismissNotice();
-	const draft = useConsentDraftStore();
 	const phone = usePhoneLayout();
 	const sheetsReady = useSurfaceSheetsReady(sheets, noStyle);
 	// The exit keeps the layout it showed with, too: an answered first layer
@@ -379,32 +347,20 @@ const SurfaceContent = ({
 	const layout: ResolvedConsentLayout = phone
 		? shownContainer.phone
 		: shownContainer.desktop;
-	// The effective model: an `iab` rule whose vendor list is unavailable
-	// falls back to the standard opt-in prompt.
-	const sessionVariant: PrivacyChoicesPromptVariant =
+	const variant: PrivacyChoicesPromptVariant =
 		(shownBanner?.view.envelope ?? envelope?.envelope)?.firstLayer === 'notice'
 			? 'notice'
 			: 'choice';
-	const variant: PrivacyChoicesPromptVariant = envelope
-		? sessionVariant
-		: resolvePrivacyChoicesVariant({
-				...snapshot.policyRule,
-				model,
-			});
 	const activeUI = snapshot.activeUI ?? 'none';
 	// Under a session the banner shows from the first time a first layer is
 	// due until it is answered (§4.3), and again whenever settings are asked
 	// for. `showPrompt={false}` leaves the first layer to a headless prompt.
 	const modelMatches = matchesSessionModels(models, snapshot, rawModel);
-	const wantsShow = envelope
-		? sheetsReady &&
-			modelMatches &&
-			((liveBanner !== null && activeUI !== 'dialog' && showPrompt) || reopened)
-		: sheetsReady &&
-			hasConsentUI &&
-			activeUI === 'banner' &&
-			models.includes(model) &&
-			variant !== 'none';
+	const wantsShow =
+		envelope !== null &&
+		sheetsReady &&
+		modelMatches &&
+		((liveBanner !== null && activeUI !== 'dialog' && showPrompt) || reopened);
 
 	const [phase, setPhase] = useState<Phase>(wantsShow ? 'shown' : 'hidden');
 	const lateEntry = useLateEntry(wantsShow) && !disableAnimation;
@@ -849,15 +805,6 @@ const SurfaceContent = ({
 
 	const onPanelReady = useCallback(() => setPanelReady(true), []);
 
-	const bundle = rightsBundleOf(snapshot, receiptData);
-	const gpc = resolveOptOutState(snapshot).lock === 'gpc-active';
-	const copy = resolvePrivacyChoicesBannerCopy(translations, {
-		bundle,
-		gpc,
-		variant,
-	});
-	const saveSource = toSaveUISource(uiSource ?? 'banner');
-
 	/** A choice was pressed: hold the prompt as it stands, and open nothing after it. */
 	const hold = () => {
 		pendingOpen.current = false;
@@ -866,33 +813,7 @@ const SurfaceContent = ({
 		setChoice(made);
 		return made;
 	};
-	const commit = (action: BannerCommitAction, actionAt?: number) => {
-		hold();
-		const { plan } = commitBannerChoice(kernel, action, {
-			actionAt,
-			draft: action === 'save' ? draft : undefined,
-			uiSource: saveSource,
-		});
-		let message = copy.saved;
-		if (action === 'refuse') {
-			message = copy.rejected;
-		} else if (plan.keptOff !== null) {
-			message = resolveBannerAllowedAnnouncement(translations, {
-				bundle,
-				gpc: plan.keptOff === 'gpc',
-			});
-		}
-		committed.current = message;
-	};
-	const acknowledge = (actionAt?: number) => {
-		committed.current = '';
-		hold();
-		session.commit();
-		void dismissNotice(actionAt === undefined ? undefined : { actionAt });
-	};
-	const expandedText = envelope
-		? envelope.slots['announce.expanded']
-		: copy.expanded;
+	const expandedText = envelope?.slots['announce.expanded'] ?? '';
 	/** Opens the options and says so. */
 	const open = () => {
 		// Notice delivery can transition `firstLayer` to `'none'` (and kernel
@@ -975,21 +896,6 @@ const SurfaceContent = ({
 	const warm = () => {
 		void optionsModule.preload();
 		warmDialogChunk();
-	};
-	// A tap on the server-rendered prompt before it hydrated, which the
-	// inline script held. It replays through this prompt's own handlers,
-	// so a choice commits through this prompt's plan and Customize opens
-	// the options in place. A choice records the time of the tap.
-	const replayTap = (tap: EarlyConsentTap) => {
-		if (tap.action === 'accept') {
-			commit('allow', tap.at);
-		} else if (tap.action === 'reject') {
-			commit('refuse', tap.at);
-		} else if (tap.action === 'dismiss') {
-			acknowledge(tap.at);
-		} else if (tap.action === 'customize' && !allInOne) {
-			expand();
-		}
 	};
 	// Contract 2: Customize opens the session's settings in place.
 	const inPlaceHost: SurfaceHost = {
@@ -1113,16 +1019,6 @@ const SurfaceContent = ({
 	const notice = variant === 'notice';
 	// Contract 2: the notice's action, labelled from the pack.
 	const sessionNotice = envelope ? envelope.parts.noticeAction(envelope) : null;
-	// The policy's first-layer actions, in the host's order. A notice's
-	// "Your Privacy Choices" is the opt-out right, not an action, so it stays.
-	const summaryGroups = actionGroups
-		.map((group) =>
-			group.filter(
-				(action) =>
-					action === 'reject' || action === 'accept' || action === 'customize'
-			)
-		)
-		.filter((group) => group.length > 0);
 	const links = legalLinks === undefined ? CARD_LINKS : legalLinks;
 	const barLinks = links?.filter((key) => key === 'privacyPolicy') ?? null;
 
@@ -1175,95 +1071,6 @@ const SurfaceContent = ({
 				{label}
 			</ConsentButton>
 		);
-	const refuseButton = (label: ReactNode) => (
-		<ConsentButton
-			key="reject"
-			action="custom-consent"
-			performDefaultAction={false}
-			consentAction="reject"
-			earlyTap
-			isPrimary={false}
-			data-testid="consent-banner-reject-button"
-			onClick={() => commit('refuse')}
-		>
-			{rejectButtonText ?? label}
-		</ConsentButton>
-	);
-	const allowButton = (label: ReactNode) => (
-		<ConsentButton
-			key="accept"
-			action="custom-consent"
-			performDefaultAction={false}
-			consentAction="accept"
-			earlyTap
-			isPrimary={false}
-			data-testid="consent-banner-accept-button"
-			onClick={() => commit('allow')}
-		>
-			{acceptButtonText ?? label}
-		</ConsentButton>
-	);
-	const okButton = (
-		<ConsentButton
-			action="custom-consent"
-			performDefaultAction={false}
-			consentAction="dismiss"
-			earlyTap
-			isPrimary
-			data-testid="consent-banner-dismiss-button"
-			onClick={() => acknowledge()}
-		>
-			{dismissButtonText ?? copy.ok}
-		</ConsentButton>
-	);
-	const saveButton = (
-		<ConsentButton
-			action="custom-consent"
-			performDefaultAction={false}
-			consentAction="save"
-			isPrimary
-			slotKey="banner.saveButton"
-			data-testid="consent-banner-save-button"
-			onClick={() => commit('save')}
-		>
-			{copy.save}
-		</ConsentButton>
-	);
-	const actionGroup = (children: ReactNode, key?: string) => (
-		<div
-			key={key}
-			{...mergeSlotProps(getSlotProps(components, 'banner.actionGroup'), {
-				baseClassName: [surfaceStyles.actionGroup, presentation.actionGroup],
-				noStyle,
-			})}
-			data-testid="consent-banner-footer-sub-group"
-		>
-			{children}
-		</div>
-	);
-
-	const summaryButton = (action: PresentationAction, inBar: boolean) => {
-		if (action === 'reject') {
-			return refuseButton(copy.reject);
-		}
-		if (action === 'accept') {
-			return allowButton(copy.accept);
-		}
-		return expandButton(
-			customizeButtonText ?? (inBar ? copy.expandBar : copy.expand),
-			inBar
-		);
-	};
-
-	// Every presentation, the collapsed Banner included, keeps the host's
-	// groups and their `banner.actionGroup` slot.
-	const summaryRow = (inBar: boolean) =>
-		summaryGroups.map((group) => {
-			const buttons = group.map((action) => summaryButton(action, inBar));
-			return group.length > 1
-				? actionGroup(buttons, group.join('-'))
-				: buttons[0];
-		});
 
 	// Contract 2: the footers come from the envelope, each button bound to
 	// the control it presses; a `weight: 'equal'` group shares one look (§4.6).
@@ -1382,17 +1189,15 @@ const SurfaceContent = ({
 			({ control }) =>
 				control.disabled === true && envelope.text.noteOf(control) !== null
 		) ?? false;
-	let shownTitle: ReactNode = titleText
-		? titleText.content
-		: (title ?? copy.title);
+	let shownTitle: ReactNode = titleText ? titleText.content : (title ?? '');
 	if (asSettings && envelope) {
 		shownTitle = envelope.slots['dialog.title'];
 	}
-	const shownDescription = (stock: string): ReactNode => {
+	const shownDescription = (): ReactNode => {
 		if (asSettings && envelope) {
 			return !settingsEU && rightLocked ? null : envelope.slots['dialog.intro'];
 		}
-		return descriptionText ? descriptionText.content : (description ?? stock);
+		return descriptionText ? descriptionText.content : (description ?? '');
 	};
 	const descriptionProps =
 		envelope && !asSettings
@@ -1409,7 +1214,7 @@ const SurfaceContent = ({
 			: undefined;
 
 	const closeReopened = () => closeSettingsHost?.closeSettings();
-	let footerContent: ReactNode;
+	let footerContent: ReactNode = null;
 	if (envelope && asSettings && !settingsEU) {
 		// US settings apply as they are pressed: Done only closes.
 		footerContent = (
@@ -1437,29 +1242,6 @@ const SurfaceContent = ({
 					{sessionGroups('first', false)}
 				</>
 			);
-	} else if (optionsOpen) {
-		footerContent = notice ? (
-			okButton
-		) : (
-			<>
-				{actionGroup(
-					<>
-						{refuseButton(copy.rejectExpanded)}
-						{allowButton(copy.acceptExpanded)}
-					</>
-				)}
-				{saveButton}
-			</>
-		);
-	} else if (notice) {
-		footerContent = (
-			<>
-				{expandButton(customizeButtonText ?? copy.expand, false)}
-				{okButton}
-			</>
-		);
-	} else {
-		footerContent = summaryRow(false);
 	}
 
 	const tag = hideBranding ? null : (
@@ -1472,24 +1254,11 @@ const SurfaceContent = ({
 	if (envelope && wantPanel) {
 		panel = (
 			<LazySessionPanel
+				idPrefix={`inth-pc-${id}`}
 				noStyle={noStyle}
 				onReady={onPanelReady}
-			>
-				<envelope.parts.RightsRows
-					surface="consent-banner"
-					idPrefix={`inth-pc-${id}`}
-					source={asSettings ? 'dialog' : 'banner'}
-					slotKey="banner.rightsRow"
-					noStyle={noStyle}
-				/>
-				<envelope.parts.CategoryGroup
-					surface="consent-banner"
-					idPrefix={`inth-pc-${id}`}
-					source={asSettings ? 'dialog' : 'banner'}
-					noStyle={noStyle}
-					stale
-				/>
-			</LazySessionPanel>
+				source={asSettings ? 'dialog' : 'banner'}
+			/>
 		);
 	}
 	const scroll = (
@@ -1563,7 +1332,7 @@ const SurfaceContent = ({
 						data-testid="consent-banner-description"
 						{...descriptionProps}
 					>
-						{shownDescription(copy.barDescription)}
+						{shownDescription()}
 						<InlineLegalLinks
 							links={barLinks}
 							context="banner"
@@ -1583,13 +1352,6 @@ const SurfaceContent = ({
 								{sessionGroups('first', true)}
 							</>
 						) : null}
-						{!envelope && notice ? (
-							<>
-								{expandButton(customizeButtonText ?? copy.expandBar, true)}
-								{okButton}
-							</>
-						) : null}
-						{envelope || notice ? null : summaryRow(true)}
 					</div>
 					{closeButton}
 				</div>
@@ -1625,7 +1387,7 @@ const SurfaceContent = ({
 						data-testid="consent-banner-description"
 						{...descriptionProps}
 					>
-						{shownDescription(copy.description)}
+						{shownDescription()}
 						<InlineLegalLinks
 							links={links}
 							context="banner"
@@ -1683,10 +1445,7 @@ const SurfaceContent = ({
 			{pageStatus}
 			<>
 				{/* Before the buttons, so a tap on them is never missed. */}
-				<EarlyTapScript
-					act={replayTap}
-					sessionHost={inPlaceHost}
-				/>
+				<EarlyTapScript sessionHost={inPlaceHost} />
 				<SurfaceStyles
 					sheets={sheets}
 					noStyle={noStyle}
@@ -1694,17 +1453,9 @@ const SurfaceContent = ({
 				<div
 					ref={composedRootRef}
 					{...rootProps}
-					// The early-tap script records these with a tap, so a replay
-					// against another model or prompt than the one the visitor
-					// saw is dropped (`stillApplies` in core's `early-taps`).
-					data-model={envelope ? undefined : model}
 					// Under a session the early-tap script records the envelope,
 					// so a tap replays only on the envelope it was made on (§2.5).
-					data-prompt={
-						envelope
-							? shownBanner?.view.envelope.hash
-							: snapshot.policyRule.prompt
-					}
+					data-prompt={shownBanner?.view.envelope.hash}
 					// Contract 2: the container the project config chose, as placed on a desktop.
 					data-container={envelope?.layout?.desktop.placement}
 					data-placement={layout.placement}
@@ -1785,9 +1536,7 @@ export const PromptSurface = (props: SurfaceProps) => {
 	);
 	return (
 		<LocalThemeContext.Provider value={theme}>
-			<ConsentDraftProvider>
-				<SurfaceContent {...props} />
-			</ConsentDraftProvider>
+			<SurfaceContent {...props} />
 		</LocalThemeContext.Provider>
 	);
 };

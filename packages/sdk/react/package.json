@@ -59,6 +59,11 @@
 			"types": "./dist-types/provider.d.ts",
 			"browser": "./dist/deferred/client-provider.js",
 			"default": "./dist/provider.js"
+		},
+		"#server-boot-data": {
+			"types": "./dist-types/deferred/server-boot-data.d.ts",
+			"browser": "./dist/deferred/server-boot-data-browser.js",
+			"default": "./dist/deferred/server-boot-data.js"
 		}
 	},
 	"exports": {
