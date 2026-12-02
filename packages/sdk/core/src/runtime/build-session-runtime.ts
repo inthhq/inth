@@ -22,6 +22,7 @@ import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from
 import { removeLegacySubjectId } from '../libs/legacy-subject-id.store';
 import { storageFor } from '../libs/storage-for';
 import {
+	OUTBOX_V2_KEY,
 	RECORD_V4_KEY,
 	resolveStorageKeys,
 	storageKeyFamilies,
@@ -47,7 +48,6 @@ import {
 	v3SubjectOf,
 } from '../session/legacy-read/legacy-readers';
 import type { LegacyReaders } from '../session/legacy-read/legacy-readers';
-import { OUTBOX_V2_KEY } from '../session/outbox';
 import { getKernelSession } from '../session/session-kernel-bridge';
 import { watchPendingOptOutConfirmation } from '../surface-actions/opt-out-reload';
 import type {

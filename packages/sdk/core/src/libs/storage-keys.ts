@@ -9,6 +9,12 @@ export const RECORD_V4_KEY = 'inth-v4';
 /** {@link RECORD_V4_KEY} for a signed test session, which reads no other record. */
 export const TEST_RECORD_V4_KEY = 'inth-test-v4';
 
+/** Shared outbox v2 storage key. */
+export const OUTBOX_V2_KEY = 'inth-outbox-v2';
+
+/** {@link OUTBOX_V2_KEY} for a signed test session. */
+export const TEST_OUTBOX_V2_KEY = 'inth-test-outbox-v2';
+
 /** The consent key before 1.8, read as a fallback under every other key. */
 export const STORAGE_KEY = 'privacy-consent-storage';
 

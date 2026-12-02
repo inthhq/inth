@@ -54,33 +54,18 @@ type LearnImport = <Value>(
 	more: boolean
 ) => Promise<Value>;
 
-const nextTask = (): Promise<void> =>
-	new Promise((resolve) => {
-		setTimeout(resolve, 0);
-	});
-
 /**
- * Imports the engine in three short steps, each in its own task: the policy
- * engine (`./engine-policy`), the consent session (`./engine-session`), then
- * the React provider (`./root-engine`), each imported from the previous
- * step's chunk so nothing downloads twice and no single chunk crosses 50 ms
- * to evaluate on mobile. An object, so a test can make the import fail.
+ * Imports the deferred root engine (`./root-engine`). On clean SSR first-paint
+ * visits, `@inth/policy-packs` and the consent session stay unloaded until
+ * interaction or stored-state reconciliation triggers `sessionRuntimeLoader`
+ * in two separate tasks.
+ * An object, so a test can make the import fail.
  *
  * @internal
  */
 export const engineChunk = {
-	load: async (
-		learn: LearnImport = (load) => load()
-	): Promise<EngineModule> => {
-		const { loadEngineSession } = await learn(
-			() => import('./engine-policy'),
-			false
-		);
-		await nextTask();
-		const { loadRootEngine } = await learn(loadEngineSession, true);
-		await nextTask();
-		return learn(loadRootEngine, true);
-	},
+	load: (learn: LearnImport = (load) => load()): Promise<EngineModule> =>
+		learn(() => import('./root-engine'), false),
 };
 
 // In the browser, records the engine's chunk URLs, both steps', which the

@@ -11,6 +11,7 @@
 
 import { declareScripts, forgetOwnedVendors } from '@inth/sdk/engine';
 import type { ConsentKernel, ConsentSnapshot } from '@inth/sdk/engine';
+import { wakeKernelSession } from '@inth/sdk/iab-support';
 import { firstPaintPayload } from '@inth/sdk/session';
 import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
 import { clearPendingSessionTap } from '@inth/sdk/surface-actions/instant-commit';
@@ -128,9 +129,14 @@ const AttachedRequiredLinks = (): ReactNode => {
  */
 const canTakeOver = (
 	snapshot: ConsentSnapshot,
-	standIn: ConsentSnapshot | undefined
+	standIn: ConsentSnapshot | undefined,
+	surface: SessionSurface | null
 ): boolean =>
 	!snapshot.policyPending &&
+	(snapshot.contract !== 2 ||
+		snapshot.externalPermissions !== undefined ||
+		snapshot.firstLayer === 'none' ||
+		surface !== null) &&
 	(standIn?.resolution.status !== 'matched' ||
 		snapshot.resolution.status === 'matched' ||
 		(snapshot.session !== null &&
@@ -210,6 +216,7 @@ const recordTap = async (
 	tap: SessionTapRecord,
 	surface: () => SessionSurface | null
 ): Promise<void> => {
+	void wakeKernelSession(kernel);
 	await whenSessionSettles(kernel);
 	const snapshot = kernel.getSnapshot();
 	if (snapshot.session?.status !== 'ready') {
@@ -304,6 +311,7 @@ const Publisher = ({
 	// do not also render the shell and stay separate tasks.
 	const handedOff = useRef(false);
 	const inLayout = useRef(false);
+	const onSurfaceReadyRef = useRef<(() => void) | null>(null);
 	useBrowserLayoutEffect(() => {
 		inLayout.current = handedOff.current && visitorHasActed();
 		if (inLayout.current) {
@@ -313,6 +321,7 @@ const Publisher = ({
 				AttachedRequiredLinks,
 				firstPaintSurface
 			);
+			onSurfaceReadyRef.current?.();
 		}
 	}, [firstPaintSurface, resolvedTheme, setSurface, surface]);
 	useEffect(watchForInput, []);
@@ -325,6 +334,7 @@ const Publisher = ({
 				AttachedRequiredLinks,
 				firstPaintSurface
 			);
+			onSurfaceReadyRef.current?.();
 		}
 	}, [firstPaintSurface, resolvedTheme, setSurface, surface]);
 	useEffect(() => {
@@ -364,7 +374,7 @@ const Publisher = ({
 		const standIn = deferredSession?.handle.attached()
 			? undefined
 			: deferredSession?.handle.kernel.getSnapshot();
-		if (canTakeOver(kernel.getSnapshot(), standIn)) {
+		if (canTakeOver(kernel.getSnapshot(), standIn, liveSurface.current)) {
 			publish();
 			return;
 		}
@@ -377,6 +387,7 @@ const Publisher = ({
 		const stop = () => {
 			wait.done = true;
 			wait.off();
+			onSurfaceReadyRef.current = null;
 			clearTimeout(wait.timer);
 			clearTimeout(wait.yieldTimer);
 		};
@@ -388,19 +399,22 @@ const Publisher = ({
 				}
 			}
 		};
-		wait.off = kernel.subscribe((snapshot: ConsentSnapshot) => {
-			if (canTakeOver(snapshot, standIn)) {
+		const checkTakeOver = (snapshot: ConsentSnapshot) => {
+			if (canTakeOver(snapshot, standIn, liveSurface.current)) {
 				// When the stand-in already serves the matched server snapshot and the
 				// visitor has not interacted, yield a macrotask so session startup and
 				// React hand-off stay separate tasks.
 				if (standIn?.resolution.status === 'matched' && !visitorHasActed()) {
 					wait.off();
+					onSurfaceReadyRef.current = null;
 					wait.yieldTimer ??= setTimeout(finish, 0);
 				} else {
 					finish();
 				}
 			}
-		});
+		};
+		onSurfaceReadyRef.current = () => checkTakeOver(kernel.getSnapshot());
+		wait.off = kernel.subscribe(checkTakeOver);
 		wait.timer = setTimeout(finish, PENDING_ATTACH_MS);
 		return () => {
 			live = false;

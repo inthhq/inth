@@ -25,3 +25,6 @@ export {
 	observeSignals,
 	restrictionsOf,
 } from '@inth/policy-packs/state';
+
+/** Imports Step 2 (the consent session and transports). @internal */
+export const loadSessionCore = () => import('./session-core');

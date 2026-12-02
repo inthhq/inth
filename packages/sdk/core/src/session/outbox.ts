@@ -46,8 +46,11 @@ import {
 	V3_EXPERIMENT_MAX_CHARS,
 } from '@inth/sdk-schema/v3-wire';
 
+import { OUTBOX_V2_KEY, TEST_OUTBOX_V2_KEY } from '../libs/storage-keys';
 import { isValidObserved } from './record-v4.model';
 import type { TabLock } from './sender-lock';
+
+export { OUTBOX_V2_KEY, TEST_OUTBOX_V2_KEY };
 
 export type QueuedActStatus =
 	| 'queued'
@@ -126,9 +129,6 @@ export interface KeyValueStore {
 	readonly length?: number;
 	key?: (index: number) => string | null;
 }
-
-export const OUTBOX_V2_KEY = 'inth-outbox-v2';
-export const TEST_OUTBOX_V2_KEY = 'inth-test-outbox-v2';
 
 export const OUTBOX_MAX_ACTS = 500;
 export const OUTBOX_MAX_BYTES = 512 * 1024;

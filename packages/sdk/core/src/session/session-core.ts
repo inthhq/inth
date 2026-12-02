@@ -1,13 +1,14 @@
 /**
- * Core consent session and transports without the direct-session legacy reader
- * wrapper (`create-consent-session.ts`), so Step 1b of a deferred browser
- * engine import preloads `session.ts` while leaving legacy readers behind
- * their on-demand `import()`.
+ * Core consent session, transports, and `@inth/policy-packs` helpers loaded
+ * in Step 2 of `sessionRuntimeLoader` (from `./policy-engine`), leaving
+ * legacy readers behind their own on-demand `import()`.
  *
  * @packageDocumentation
  * @internal
  */
 
+export { migratedDenial } from '@inth/policy-packs/gate';
+export { restrictionCovers } from '@inth/policy-packs/state';
 export { createManifestTransport } from './manifest';
-export { createConsentSession } from './session';
+export { createConsentSession, readsSharedCookieSubject } from './session';
 export { createV2Transport } from './transport';

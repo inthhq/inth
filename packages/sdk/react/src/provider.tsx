@@ -37,14 +37,13 @@ import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
 import {
 	acceptedSessionExperiment,
 	assertRemovedOptionsAbsent,
-	createManifestTransport,
 	createOwnedSessionRuntime as createOwnedSessionRuntimeBase,
-	createV2Transport,
 	firstPaintPayload,
 	isRuntimeContract,
 	lazyTransport,
 	policyPacks,
 	resolveManifestTerritory,
+	sessionRuntimeLoader,
 	territoryRequestHeaders,
 } from '@inth/sdk/session';
 import type {
@@ -53,6 +52,7 @@ import type {
 	FirstPaintPayload,
 	OwnedSessionRuntime,
 	PolicyPacksOptions,
+	V2Transport,
 } from '@inth/sdk/session';
 import {
 	mergePolicyAppearanceTheme,
@@ -373,12 +373,14 @@ const resolveProviderProjectUrl = (
 	return undefined;
 };
 
+const loadSessionCore = () => sessionRuntimeLoader.load();
+
 const buildProviderManifestTransport = function buildProviderManifestTransport(
 	mode: Extract<InthProviderMode, { type: 'manifest' }>,
 	backendURL: string,
 	overrides: KernelOverrides | undefined,
 	routePrefix: string | undefined
-) {
+): V2Transport {
 	const isBrowserResolve = 'resolve' in mode && mode.resolve === 'browser';
 	const fetchImpl =
 		'fetch' in mode ? (mode.fetch as FetchLike | undefined) : undefined;
@@ -386,39 +388,48 @@ const buildProviderManifestTransport = function buildProviderManifestTransport(
 	const modeTerritory = resolveManifestTerritory(mode);
 	const effectiveTerritory = resolveManifestTerritory(mode, overrides);
 	if (routePrefix && !isBrowserResolve && effectiveTerritory !== null) {
-		return createV2Transport({
+		return lazyTransport(async () => {
+			const { createV2Transport } = await loadSessionCore();
+			return createV2Transport({
+				backendURL,
+				fetch: fetchImpl,
+				headers,
+				initBaseURL: routePrefix,
+				initHeaders: territoryRequestHeaders(effectiveTerritory),
+			});
+		});
+	}
+	return lazyTransport(async () => {
+		const { createManifestTransport } = await loadSessionCore();
+		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 			backendURL,
 			fetch: fetchImpl,
 			headers,
-			initBaseURL: routePrefix,
-			initHeaders: territoryRequestHeaders(effectiveTerritory),
-		});
-	}
-	const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
-		backendURL,
-		fetch: fetchImpl,
-		headers,
-	};
-	if (routePrefix !== undefined) {
-		manifestOptions.manifestBaseURL = routePrefix;
-	}
-	if ('manifestUrl' in mode && typeof mode.manifestUrl === 'string') {
-		manifestOptions.manifestUrl = mode.manifestUrl;
-	}
-	if ('geoUrl' in mode && typeof mode.geoUrl === 'string') {
-		manifestOptions.geoUrl = mode.geoUrl;
-	}
-	if (modeTerritory !== undefined) {
-		manifestOptions.territory = modeTerritory;
-	}
-	return createManifestTransport(manifestOptions);
+		};
+		if (routePrefix !== undefined) {
+			manifestOptions.manifestBaseURL = routePrefix;
+		}
+		if ('manifestUrl' in mode && typeof mode.manifestUrl === 'string') {
+			manifestOptions.manifestUrl = mode.manifestUrl;
+		}
+		if ('geoUrl' in mode && typeof mode.geoUrl === 'string') {
+			manifestOptions.geoUrl = mode.geoUrl;
+		}
+		if (modeTerritory !== undefined) {
+			manifestOptions.territory = modeTerritory;
+		}
+		return createManifestTransport(manifestOptions);
+	});
 };
 
 const withTransportContract = (
-	transport: ReturnType<typeof createV2Transport>,
+	transport: V2Transport,
 	onIdentityTokenExpired: PolicyPacksOptions['onIdentityTokenExpired']
 ): RuntimeContract => {
-	const sessionOptions: PolicyPacksOptions = { transport };
+	const sessionOptions: PolicyPacksOptions = {
+		deferOnCleanFirstPaint: true,
+		transport,
+	};
 	if (onIdentityTokenExpired) {
 		sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
 	}
@@ -473,20 +484,25 @@ const resolveProviderContract = function resolveProviderContract(
 		}
 	}
 	if (mode === undefined && routePrefix) {
+		const initHeaders = territoryRequestHeaders(
+			resolveManifestTerritory({}, overrides)
+		);
 		return withTransportContract(
-			createV2Transport({
-				backendURL: resolvedProjectUrl ?? routePrefix,
-				initBaseURL: routePrefix,
-				initHeaders: territoryRequestHeaders(
-					resolveManifestTerritory({}, overrides)
-				),
+			lazyTransport(async () => {
+				const { createV2Transport } = await loadSessionCore();
+				return createV2Transport({
+					backendURL: resolvedProjectUrl ?? routePrefix,
+					initBaseURL: routePrefix,
+					initHeaders,
+				});
 			}),
 			onIdentityTokenExpired
 		);
 	}
-	return policyPacks(
-		onIdentityTokenExpired ? { onIdentityTokenExpired } : undefined
-	);
+	return policyPacks({
+		deferOnCleanFirstPaint: true,
+		...(onIdentityTokenExpired ? { onIdentityTokenExpired } : undefined),
+	});
 };
 
 const createOwnedSessionRuntime = function createOwnedSessionRuntime(

@@ -696,6 +696,13 @@ export interface ConsentSessionOptions {
 	 */
 	serverEnvelope?: unknown;
 	/**
+	 * Keep the policies session runtime (`session.ts` + `@inth/policy-packs`)
+	 * unloaded after `init()` when a valid SSR `initialFirstPaint` matches
+	 * clean browser storage, waking it on first interaction or mutation.
+	 * @internal
+	 */
+	deferOnCleanFirstPaint?: boolean;
+	/**
 	 * Offline and testing modes: the policy to use (no backend, nothing
 	 * sent). A function is asked again for each `/init` query, after
 	 * `setAge()` and `setLanguage()` too, and its view stops counting once its

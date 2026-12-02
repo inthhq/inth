@@ -36,6 +36,8 @@ export {
 } from './modules/iab-controls';
 export type { KernelIABControls } from './modules/iab-controls';
 export {
+	commitDeferredFirstPaintTap,
 	getKernelSession,
 	onKernelSession,
+	wakeKernelSession,
 } from './session/session-kernel-bridge';

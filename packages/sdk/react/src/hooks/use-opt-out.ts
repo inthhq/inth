@@ -54,7 +54,7 @@ export const useOptOut = function useOptOut(): (context?: {
 				uiSource: context?.uiSource ?? before.activeUI,
 			});
 			if (
-				!beforeState.available ||
+				(session !== null && !beforeState.available) ||
 				(!result.ok && result.reason === 'not-available')
 			) {
 				closeOptOutConfirmation(kernel);

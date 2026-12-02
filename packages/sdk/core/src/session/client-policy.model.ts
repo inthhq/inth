@@ -4,10 +4,10 @@
  * server runs (impl/sdk.md §2.2). The browser never resolves.
  */
 
-import { grantGranularity } from '@inth/policy-packs/gate';
 import type {
 	Activity,
 	AgeInput,
+	Constraint,
 	OperationKey,
 	Purpose,
 	ResolvedOperation,
@@ -20,6 +20,38 @@ import {
 } from '@inth/policy-packs/vocabulary';
 import type { ScriptRegistryWire } from '@inth/sdk-schema/types';
 import type { V3InitOutput } from '@inth/sdk-schema/v3';
+
+/**
+ * Consent per operation when `vendors = 'choice'` or the purpose mixes
+ * requirements across its site operations; else per purpose (spec §3).
+ * Kept local so `toClientPolicy` does not pull `@inth/policy-packs/gate`
+ * into the deferred root chunk.
+ */
+const purposeGranularity = function purposeGranularity(
+	vendors: ResolvedPolicy['duties']['vendors'],
+	operations: readonly ResolvedOperation[],
+	constraints: ReadonlyMap<OperationKey, readonly Constraint[]>,
+	purpose: Purpose
+): 'purpose' | 'operation' {
+	const siteOps = operations.filter(
+		(op) =>
+			!op.synthetic && !isSyntheticKey(op.key) && op.purposes.includes(purpose)
+	);
+	if (siteOps.length === 0) {
+		return 'purpose';
+	}
+	if (vendors === 'choice') {
+		return 'operation';
+	}
+	const signatures = new Set<string>();
+	for (const op of siteOps) {
+		const requirements = (constraints.get(op.key) ?? [])
+			.filter((c) => c.purpose === purpose)
+			.map((c) => c.requirement);
+		signatures.add([...new Set(requirements)].sort().join(','));
+	}
+	return signatures.size > 1 ? 'operation' : 'purpose';
+};
 
 /**
  * Semantics flags this SDK implements (api.md §3.6). The engine's gate keeps
@@ -167,8 +199,25 @@ export const toClientPolicy = function toClientPolicy(
 				: { kind: a.kind, options: a.options, version: a.version }
 		);
 	}
+	const constraintsByOp = new Map<OperationKey, Constraint[]>();
+	for (const c of base.constraints) {
+		const list = constraintsByOp.get(c.operation);
+		if (list) {
+			list.push(c);
+		} else {
+			constraintsByOp.set(c.operation, [c]);
+		}
+	}
 	const granularity = Object.fromEntries(
-		PURPOSES.map((q) => [q, grantGranularity(base, q)])
+		PURPOSES.map((q) => [
+			q,
+			purposeGranularity(
+				base.duties.vendors,
+				base.operations,
+				constraintsByOp,
+				q
+			),
+		])
 	) as Record<Purpose, 'purpose' | 'operation'>;
 	return { ...base, grantGranularity: granularity };
 };

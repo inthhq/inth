@@ -1,7 +1,12 @@
 'use client';
 
 import type { ConsentKernel } from '@inth/sdk/engine';
-import { getKernelSession, onKernelSession } from '@inth/sdk/iab-support';
+import {
+	commitDeferredFirstPaintTap,
+	getKernelSession,
+	onKernelSession,
+	wakeKernelSession,
+} from '@inth/sdk/iab-support';
 import type { FirstPaintPayload } from '@inth/sdk/session';
 import { isOptOutConfirmationOpen } from '@inth/sdk/surface-actions';
 import {
@@ -172,6 +177,7 @@ const StableSessionSurfaceProvider = ({
 	const { colorScheme, noStyle } = useTheme();
 	const prompt = useUIConfig().presentation?.prompt;
 
+	const kernel = useKernel();
 	// oxlint-disable-next-line react/hook-use-state -- Mutable queue shared between early-action callback and drain effect.
 	const [pendingEarlyAct] = useState<
 		{
@@ -180,19 +186,59 @@ const StableSessionSurfaceProvider = ({
 			resolve: (ok: boolean) => void;
 		}[]
 	>(() => []);
+	const [stagedDraft, setStagedDraft] = useState<ReadonlyMap<string, boolean>>(
+		() => new Map()
+	);
+	const [earlyDecided, setEarlyDecided] = useState(false);
+	const stagedDraftRef = useRef(stagedDraft);
+	const queueEarlyToggle = useCallback(
+		(control: string, value: boolean) => {
+			setStagedDraft((previous) => {
+				const next = new Map(previous);
+				next.set(control, value);
+				stagedDraftRef.current = next;
+				return next;
+			});
+			void wakeKernelSession(kernel);
+		},
+		[kernel]
+	);
 	const queueEarlyAct = useCallback(
 		(
 			action: Parameters<SessionSurface['actions']['acted']>[0],
-			targetHost: SurfaceHost
-		): Promise<boolean> =>
-			new Promise<boolean>((resolve) => {
+			targetHost: SurfaceHost,
+			actionAt?: number
+		): Promise<boolean> => {
+			if (action === 'customize') {
+				targetHost.openSettings();
+				return Promise.resolve(true);
+			}
+			const liveState = controller?.getState();
+			if (liveState?.envelope) {
+				const liveActions = liveState.banner?.actions ?? liveState.actions;
+				return liveActions.acted(action, targetHost);
+			}
+			if (
+				(action === 'accept' || action === 'reject') &&
+				commitDeferredFirstPaintTap(kernel, action, actionAt)
+			) {
+				setEarlyDecided(true);
+				return Promise.resolve(true);
+			}
+			void wakeKernelSession(kernel);
+			return new Promise<boolean>((resolve) => {
 				pendingEarlyAct.push({ action, host: targetHost, resolve });
-			}),
-		[pendingEarlyAct]
+			});
+		},
+		[controller, kernel, pendingEarlyAct]
 	);
 
 	const firstPaintSurface = useMemo(() => {
-		if ((state !== null && state.envelope !== null) || !firstPaint?.surface) {
+		if (
+			earlyDecided ||
+			(state !== null && state.envelope !== null) ||
+			!firstPaint?.surface
+		) {
 			return null;
 		}
 		return buildFirstPaintSurface(
@@ -200,15 +246,37 @@ const StableSessionSurfaceProvider = ({
 			firstPaint,
 			prompt?.blockUntilChoice,
 			setActiveUI,
-			queueEarlyAct
+			queueEarlyAct,
+			{ draft: stagedDraft, onToggle: queueEarlyToggle }
 		);
-	}, [state, firstPaint, prompt?.blockUntilChoice, setActiveUI, queueEarlyAct]);
+	}, [
+		earlyDecided,
+		state,
+		firstPaint,
+		prompt?.blockUntilChoice,
+		setActiveUI,
+		queueEarlyAct,
+		stagedDraft,
+		queueEarlyToggle,
+	]);
 
 	useEffect(() => {
-		if (!(state?.envelope && controller) || pendingEarlyAct.length === 0) {
+		if (!(state?.envelope && controller)) {
 			return;
 		}
-		const actions = state.banner?.actions ?? state.actions;
+		if (stagedDraftRef.current.size > 0) {
+			const staged = [...stagedDraftRef.current.entries()];
+			stagedDraftRef.current = new Map();
+			setStagedDraft(stagedDraftRef.current);
+			for (const [control, value] of staged) {
+				state.actions.toggle(control, value);
+			}
+		}
+		if (pendingEarlyAct.length === 0) {
+			return;
+		}
+		const liveState = controller.getState();
+		const actions = liveState.banner?.actions ?? liveState.actions;
 		for (const item of pendingEarlyAct.splice(0)) {
 			void (async () => {
 				item.resolve(await actions.acted(item.action, item.host));
@@ -236,7 +304,6 @@ const StableSessionSurfaceProvider = ({
 	// Keep kernel.activeUI in step when the session banner closes (e.g. after a
 	// partial save in the expanded banner), and also open it when an explicit
 	// `<ConsentSessionProvider session={...}>` overrides an outer kernel.
-	const kernel = useKernel();
 	const surfaceState = firstPaintSurface ?? state;
 	const hasState = surfaceState !== null;
 	const bannerOpen = hasState && surfaceState.banner !== null;

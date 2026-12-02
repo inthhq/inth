@@ -28,6 +28,7 @@ import {
 	applyPublisherRestrictionsToGVL,
 	onKernelSession,
 	registerIABControls,
+	wakeKernelSession,
 } from '@inth/sdk-core/iab-support';
 import type { KernelIABControls } from '@inth/sdk-core/iab-support';
 import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
@@ -1418,6 +1419,7 @@ export const createSessionIAB = function createSessionIAB(
 		attachSession(session);
 	} else if (options.kernel) {
 		unsubscribeKernelSession = onKernelSession(options.kernel, attachSession);
+		void wakeKernelSession(options.kernel);
 	}
 
 	if (options.kernel) {

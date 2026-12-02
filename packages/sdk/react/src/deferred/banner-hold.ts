@@ -192,6 +192,9 @@ export const createBannerHold = function createBannerHold(
 	 */
 	const releaseBanner = (): void => {
 		inPlace = !claimed || freshMarkup();
+		if (!claimed) {
+			holdPresses(false);
+		}
 		if (inPlace && claimed) {
 			setState('woken');
 		} else {
@@ -211,7 +214,6 @@ export const createBannerHold = function createBannerHold(
 		if (active && root?.contains(active)) {
 			focused = active;
 		}
-		holdPresses(false);
 		woke = true;
 		releaseBanner();
 	};
@@ -321,11 +323,13 @@ export const createBannerHold = function createBannerHold(
 		},
 		dispose: () => {
 			stopWatching();
+			holdPresses(false);
 			unmountMarkup?.();
 			unmountMarkup = undefined;
 			listeners.clear();
 		},
 		hydrated: () => {
+			holdPresses(false);
 			if (state !== 'woken') {
 				return;
 			}
@@ -354,6 +358,7 @@ export const createBannerHold = function createBannerHold(
 		},
 		liveCommitted: () => {
 			if (state === 'live') {
+				holdPresses(false);
 				release();
 			}
 		},

@@ -7,7 +7,7 @@
  */
 
 import type { AllConsentNames, ConsentKernel } from '@inth/sdk-core';
-import { onKernelSession } from '@inth/sdk-core/iab-support';
+import { onKernelSession, wakeKernelSession } from '@inth/sdk-core/iab-support';
 import type { ConsentSession } from '@inth/sdk-core/session';
 
 import type { GPPHandle, GPPRuntimeDependencies } from '../gpp/create-gpp';
@@ -541,6 +541,7 @@ export const createSessionGPP = function createSessionGPP(
 		attachSession(session);
 	} else if (kernel) {
 		unsubscribeKernelSession = onKernelSession(kernel, attachSession);
+		void wakeKernelSession(kernel);
 	}
 	if (kernel) {
 		unsubscribeKernel = kernel.subscribe(sync);

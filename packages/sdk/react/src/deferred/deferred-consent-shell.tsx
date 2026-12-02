@@ -22,6 +22,7 @@ import type { RuntimePrefetch } from '@inth/sdk/runtime';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import {
 	EARLY_TAP_HOLD_PRESSES_KEY,
+	EARLY_TAP_NOTIFY_KEY,
 	EARLY_TAP_ROOT,
 	EARLY_TAP_STYLE_ID,
 	EARLY_TAPS_WINDOW_KEY,
@@ -215,7 +216,19 @@ const settle = async function settle(
 	prefetch: PromiseLike<unknown>
 ): Promise<RuntimePrefetch | undefined> {
 	try {
-		return (await prefetch) as RuntimePrefetch | undefined;
+		const resolved = (await prefetch) as RuntimePrefetch | undefined;
+		// Record the settled value on the promise itself so `readFulfilledState`
+		// sees it synchronously when `DeferredEngineRoot` mounts after `prefetch`
+		// already resolved (avoiding a duplicate `createStreamedStateContract`).
+		const tagged = prefetch as PromiseLike<unknown> & {
+			status?: string;
+			value?: unknown;
+		};
+		if (tagged.status === undefined) {
+			tagged.status = 'fulfilled';
+			tagged.value = resolved;
+		}
+		return resolved;
 	} catch {
 		return undefined;
 	}
@@ -554,7 +567,6 @@ const createSession = function createSession<EngineModule>(
 					const loaded = await engineAttempt;
 					await commitSettled;
 					engineRendering = true;
-					holdPresses(false);
 					return loaded;
 				})()
 			);
@@ -568,6 +580,7 @@ const createSession = function createSession<EngineModule>(
 					await load;
 				} catch (error) {
 					if (typeof document !== 'undefined') {
+						holdPresses(false);
 						document.getElementById(EARLY_TAP_STYLE_ID)?.remove();
 					}
 					handle.fail(error);
@@ -834,13 +847,16 @@ const createSession = function createSession<EngineModule>(
 	 * `false` and changes nothing when it does not apply; the engine then
 	 * records the tap as before.
 	 */
+	const canApplySessionTap = (): boolean =>
+		Boolean(commitConfig) && !routing && !handle.attached() && liveStillHolds();
+
 	const applySessionTap = (
 		action: 'accept' | 'reject',
 		actionAt: number,
 		uiSource: SaveUISource | undefined,
 		pending: boolean
 	): boolean => {
-		if (!canCommit() || !boot.t || !pendingIsInert(handle)) {
+		if (!canApplySessionTap() || !boot.t || !pendingIsInert(handle)) {
 			return false;
 		}
 		const next = planSessionTap(
@@ -1269,7 +1285,25 @@ export const DeferredConsentShell = <EngineModule,>(
 	const routes = Boolean(commit);
 	useEffect(() => {
 		if (!defer) {
-			return undefined;
+			if (!routes) {
+				return undefined;
+			}
+			// A tap parked by `applySessionTap` before a fast reload still needs to
+			// replay on the non-deferred path.
+			session.resumePendingTap();
+			const queue = earlyTapQueue();
+			if (!queue) {
+				return undefined;
+			}
+			queue[EARLY_TAP_NOTIFY_KEY] = session.routeTap;
+			if (queue.taps?.length) {
+				session.routeTap();
+			}
+			return () => {
+				if (queue[EARLY_TAP_NOTIFY_KEY] === session.routeTap) {
+					Reflect.deleteProperty(queue, EARLY_TAP_NOTIFY_KEY);
+				}
+			};
 		}
 		// After hydration, before the visitor can tap.
 		session.aheadOfTaps();

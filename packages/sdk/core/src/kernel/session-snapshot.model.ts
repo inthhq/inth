@@ -1224,7 +1224,10 @@ export const firstPaintBootSnapshot = function firstPaintBootSnapshot(
 		hasPolicyBackend: true,
 		now: current.evaluatedAt,
 		privacySignals: current.privacySignals,
+		refusedServices: current.refusedServices,
 		session: null,
+		vendorChoice: current.vendorChoice,
+		vendors: current.vendors,
 		view: null,
 	});
 	const view = firstPaint.init?.view as unknown as V3InitOutput | undefined;
@@ -1242,8 +1245,13 @@ export const firstPaintBootSnapshot = function firstPaintBootSnapshot(
 		view.resolution,
 		firstPaint.firstLayer
 	);
+	const territory = (
+		view.resolution as { place?: { territory?: string | null } } | undefined
+	)?.place?.territory;
+	const location = next.location ?? resolveSessionLocation(territory);
 	return Object.freeze({
 		...next,
+		location,
 		policyRule: matched.policy,
 		resolution: matched,
 		revision: current.revision,

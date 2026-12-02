@@ -10,15 +10,12 @@
  * `commands.init()`.
  */
 import type { Control } from '@inth/policy-packs/envelope';
-import { migratedDenial } from '@inth/policy-packs/gate';
-import { restrictionCovers } from '@inth/policy-packs/state';
 import type { OperationKey, Purpose } from '@inth/policy-packs/types';
 import {
 	isPurpose,
 	OPTIONAL_PURPOSES,
 	syntheticKey,
 } from '@inth/policy-packs/vocabulary';
-import { isV3AgeRange } from '@inth/sdk-schema/v3-wire';
 
 import type {
 	ConsentSnapshot,
@@ -45,12 +42,24 @@ import type {
 	VendorChoice,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
+import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
 import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
 import type { ExperimentAssignment } from '../libs/experiment';
 import type { HasCondition } from '../libs/has';
 import { extractConsentNamesFromCondition } from '../libs/has';
+import { PENDING_TAP_KEY } from '../libs/page-globals';
 import { sharedPropertyForConfig } from '../libs/property.model';
+import { hasGlobalPrivacyControlSignal as readGpc } from '../libs/read-global-privacy-control';
 import { runFSM } from '../libs/run-fsm';
+import {
+	C15T_STORAGE_KEY,
+	OUTBOX_V2_KEY,
+	RECORD_V4_KEY,
+	STORAGE_KEY,
+	STORAGE_KEY_V2,
+	TEST_OUTBOX_V2_KEY,
+	TEST_RECORD_V4_KEY,
+} from '../libs/storage-keys';
 import {
 	mergeStoredVendorChoice,
 	removeStoredVendorChoice,
@@ -64,7 +73,7 @@ import {
 	withoutSourceVendors,
 } from '../libs/vendors';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
-import { isSessionIABPolicy } from '../session/client-state';
+import { isSessionIABPolicy } from '../session/client-location.model';
 import { registerContractTwoHas } from '../session/contract-two-has';
 import {
 	experimentLayoutConflict,
@@ -77,9 +86,11 @@ import { normalizeSessionExternalPermissions } from '../session/external';
 import { attachCodeVendors, gateHas, ID_PATTERN } from '../session/gate-has';
 import type { V3OptOutRecord, V3Records } from '../session/legacy-import.model';
 import {
+	hasLegacyNames,
 	legacyReaders,
 	preloadLegacyReaders,
 } from '../session/legacy-read/legacy-readers';
+import { serverInitAnswers } from '../session/server-init';
 import type {
 	ChoiceCommitObserver,
 	CommittedChoiceActs,
@@ -92,21 +103,25 @@ import type {
 	SessionCodeVendorsTransaction,
 	SessionView,
 } from '../session/session';
-import {
-	createConsentSession,
-	readsSharedCookieSubject,
-} from '../session/session';
 import { registerSessionKernel } from '../session/session-kernel-bridge';
-import { readGpc } from '../session/signals/gpc';
+import { sessionRuntimeLoader } from '../session/session-runtime-loader';
 import { registerContractTwoTap } from '../surface-actions/contract-two-tap';
 import { contractTwoTapApplies } from '../surface-actions/contract-two-tap-applies';
+import {
+	clearPendingSessionTap,
+	planSessionTap,
+	readPendingSessionTap,
+	storePendingSessionTap,
+} from '../surface-actions/instant-commit';
 import { createFSM } from '../vendor/xstate-fsm';
 import { createDispatcher, createListenerSet } from './create-dispatcher';
 import { createEventBus } from './create-event-bus';
 import type { SharedInternalKernel } from './kernel-internals.model';
 import {
+	firstPaintBootSnapshot,
 	nextSessionSnapshot,
 	sessionSnapshotChanged,
+	sessionTapsOf,
 } from './session-snapshot.model';
 
 export interface SessionKernelConfig extends KernelConfig {
@@ -118,6 +133,25 @@ export interface SessionKernelConfig extends KernelConfig {
 export interface SessionKernelSeams {
 	createSession?: (options: ConsentSessionOptions) => ConsentSession;
 }
+
+const isValidAgeRange = function isValidAgeRange(range: {
+	atLeast?: number;
+	below?: number;
+}): boolean {
+	const { atLeast, below } = range;
+	if (atLeast === undefined && below === undefined) {
+		return false;
+	}
+	const isWhole = (v: number): boolean =>
+		Number.isInteger(v) && v >= 0 && v <= 150;
+	if (atLeast !== undefined && !isWhole(atLeast)) {
+		return false;
+	}
+	if (below !== undefined && (!isWhole(below) || below < 1)) {
+		return false;
+	}
+	return atLeast === undefined || below === undefined || atLeast < below;
+};
 
 const privacySignalsOf = function privacySignalsOf(
 	detected: boolean,
@@ -772,6 +806,16 @@ const initialSurfaceShownAtOf = (
 		dialog: initial?.dialog ?? null,
 	});
 
+const effectiveSessionStatus = (
+	session: ConsentSession | null,
+	deferred: boolean
+): ConsentSession['status'] | undefined => {
+	if (session !== null) {
+		return session.status;
+	}
+	return deferred ? 'ready' : undefined;
+};
+
 const resolveShownSurface = (
 	previous: ConsentSnapshot,
 	next: ConsentSnapshot,
@@ -1205,6 +1249,240 @@ const serverInitOptionOf = function serverInitOptionOf(
 	return option;
 };
 
+const hasStoredOutbox = function hasStoredOutbox(storage: Storage): boolean {
+	if (storage.getItem(OUTBOX_V2_KEY) !== null) {
+		return true;
+	}
+	const tabPrefix = `${OUTBOX_V2_KEY}:`;
+	const pendingPrefix = `${OUTBOX_V2_KEY}-pending:`;
+	for (let index = 0; index < storage.length; index += 1) {
+		const key = storage.key(index);
+		if (
+			key !== null &&
+			(key.startsWith(tabPrefix) || key.startsWith(pendingPrefix))
+		) {
+			return true;
+		}
+	}
+	return false;
+};
+
+const hasCleanFirstPaintStorage = function hasCleanFirstPaintStorage(
+	config: SessionKernelConfig
+): boolean {
+	const paint = config.initialFirstPaint;
+	if (!paint?.init) {
+		return false;
+	}
+	try {
+		if (
+			typeof window === 'undefined' ||
+			hasStoredOutbox(window.localStorage) ||
+			window.localStorage.getItem(PENDING_TAP_KEY) !== null
+		) {
+			return false;
+		}
+		if (paint.firstLayer === 'choice') {
+			return (
+				window.localStorage.getItem(RECORD_V4_KEY) === null &&
+				readCookieValueFromHeader(document.cookie, RECORD_V4_KEY) ===
+					undefined &&
+				!hasLegacyNames(config.session.storageConfig)
+			);
+		}
+		return false;
+	} catch {
+		return false;
+	}
+};
+
+const isInthStorageKey = function isInthStorageKey(
+	key: string | null,
+	storageConfig: ConsentSessionOptions['storageConfig']
+): boolean {
+	if (key === null) {
+		return true;
+	}
+	if (
+		key === RECORD_V4_KEY ||
+		key === TEST_RECORD_V4_KEY ||
+		key === PENDING_TAP_KEY ||
+		key === OUTBOX_V2_KEY ||
+		key === TEST_OUTBOX_V2_KEY ||
+		key === STORAGE_KEY_V2 ||
+		key === STORAGE_KEY ||
+		key === C15T_STORAGE_KEY ||
+		key.startsWith(`${OUTBOX_V2_KEY}:`) ||
+		key.startsWith(`${OUTBOX_V2_KEY}-pending:`) ||
+		key.startsWith(`${TEST_OUTBOX_V2_KEY}:`) ||
+		key.startsWith(`${TEST_OUTBOX_V2_KEY}-pending:`)
+	) {
+		return true;
+	}
+	const configuredKey = storageConfig?.storageKey;
+	return configuredKey !== undefined && key === configuredKey;
+};
+
+const firstPaintTerritoryOf = (
+	firstPaint: SessionKernelConfig['initialFirstPaint']
+): string | null | undefined =>
+	(
+		firstPaint?.init?.view as
+			| { resolution?: { place?: { territory?: string | null } } }
+			| undefined
+	)?.resolution?.place?.territory;
+
+const territoryDiffersFromFirstPaint = (
+	overrides: Readonly<KernelOverrides> | undefined,
+	firstPaint: SessionKernelConfig['initialFirstPaint']
+): boolean => {
+	if (
+		overrides === undefined ||
+		(overrides.country === undefined && overrides.region === undefined)
+	) {
+		return false;
+	}
+	const paintTerritory = firstPaintTerritoryOf(firstPaint);
+	const requested = overrideTerritoryOf(overrides, paintTerritory);
+	return requested !== undefined && requested !== paintTerritory;
+};
+
+const applyServerInitOption = (
+	sessionConfig: ConsentSessionOptions,
+	serverInitOption: Pick<
+		ConsentSessionOptions,
+		'serverEnvelope' | 'serverInit'
+	>,
+	overrides: Readonly<KernelOverrides>,
+	firstPaint: SessionKernelConfig['initialFirstPaint']
+): void => {
+	if (territoryDiffersFromFirstPaint(overrides, firstPaint)) {
+		return;
+	}
+	if (serverInitOption.serverInit !== undefined) {
+		sessionConfig.serverInit = serverInitOption.serverInit;
+	}
+	if (serverInitOption.serverEnvelope !== undefined) {
+		sessionConfig.serverEnvelope = serverInitOption.serverEnvelope;
+	}
+};
+
+const mergeKernelOverrides = (
+	current: Readonly<KernelOverrides>,
+	patch: KernelOverrides
+): Readonly<KernelOverrides> | null => {
+	const merged: Record<string, unknown> = { ...current };
+	for (const [key, value] of Object.entries(patch)) {
+		if (value === undefined) {
+			Reflect.deleteProperty(merged, key);
+		} else {
+			merged[key] = value;
+		}
+	}
+	const currentKeys = Object.keys(current);
+	const mergedKeys = Object.keys(merged);
+	if (
+		currentKeys.length === mergedKeys.length &&
+		currentKeys.every(
+			(key) => current[key as keyof KernelOverrides] === merged[key]
+		)
+	) {
+		return null;
+	}
+	return Object.freeze(merged as KernelOverrides);
+};
+
+const fallbackTerritoryOf = (
+	session: ConsentSession | null,
+	firstPaint: SessionKernelConfig['initialFirstPaint']
+): string | null | undefined =>
+	session?.view?.resolution.place.territory ??
+	firstPaintTerritoryOf(firstPaint);
+
+const hasCustomOverrides = (
+	initial: KernelOverrides | undefined,
+	current: Readonly<KernelOverrides>,
+	firstPaint: SessionKernelConfig['initialFirstPaint']
+): boolean =>
+	initial?.gpc !== undefined ||
+	current.gpc !== undefined ||
+	territoryDiffersFromFirstPaint(initial, firstPaint) ||
+	territoryDiffersFromFirstPaint(current, firstPaint);
+
+const hasCustomSessionInputs = (
+	config: SessionKernelConfig,
+	state: {
+		externalPermissions: Readonly<ConsentState> | undefined;
+		overrides: Readonly<KernelOverrides>;
+		pendingAge: SiteAge | undefined;
+		pendingIdentityToken: string | null | undefined;
+	}
+): boolean =>
+	config.session.deferOnCleanFirstPaint !== true ||
+	state.externalPermissions !== undefined ||
+	config.session.experiment !== undefined ||
+	config.initialFirstPaint?.experiment !== undefined ||
+	config.initialUser !== undefined ||
+	config.session.identityToken !== undefined ||
+	state.pendingIdentityToken !== undefined ||
+	config.session.policy !== undefined ||
+	config.session.storage !== undefined ||
+	config.session.cookie !== undefined ||
+	config.session.age !== undefined ||
+	state.pendingAge !== undefined ||
+	hasCustomOverrides(
+		config.initialOverrides,
+		state.overrides,
+		config.initialFirstPaint
+	);
+
+const canDeferSessionOnFirstPaint = function canDeferSessionOnFirstPaint(
+	config: SessionKernelConfig,
+	seams: SessionKernelSeams,
+	state: {
+		elapsedMs: number | undefined;
+		externalPermissions: Readonly<ConsentState> | undefined;
+		gpcActive: boolean;
+		overrides: Readonly<KernelOverrides>;
+		pendingAge: SiteAge | undefined;
+		pendingIdentityToken: string | null | undefined;
+	}
+): boolean {
+	const paint = config.initialFirstPaint;
+	if (
+		typeof document === 'undefined' ||
+		seams.createSession !== undefined ||
+		!paint?.init ||
+		paint.gpc === true ||
+		state.gpcActive ||
+		isSessionIABPolicy(
+			(
+				paint.init.view as {
+					policy?: { adapters?: readonly { kind: string }[] };
+				}
+			)?.policy
+		) ||
+		hasCustomSessionInputs(config, state)
+	) {
+		return false;
+	}
+	const lang =
+		state.overrides.language ??
+		config.initialOverrides?.language ??
+		config.session.language ??
+		config.i18nLocale ??
+		paint.init.query.lang;
+	return (
+		(config.session.readGpc?.() ?? readGpc()) === false &&
+		serverInitAnswers(
+			paint.init,
+			{ ...paint.init.query, lang },
+			state.elapsedMs
+		) &&
+		hasCleanFirstPaintStorage(config)
+	);
+};
+
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
  */
@@ -1216,7 +1494,14 @@ export const createSessionKernel = function createSessionKernel(
 	registerContractTwoHas(gateHas);
 	registerContractTwoTap(contractTwoTapApplies);
 	const seededExperiment = resolveSeededExperiment(config);
-	const createSession = seams.createSession ?? createConsentSession;
+	const createSession = (options: ConsentSessionOptions): ConsentSession => {
+		const factory =
+			seams.createSession ?? sessionRuntimeLoader.module?.createConsentSession;
+		if (!factory) {
+			throw new Error('Inth: policies session runtime is not loaded yet.');
+		}
+		return factory(options);
+	};
 	const dispatcher = createDispatcher();
 	const listeners = createListenerSet<ConsentSnapshot>();
 	const eventBus = createEventBus(dispatcher);
@@ -1231,6 +1516,7 @@ export const createSessionKernel = function createSessionKernel(
 		explicitCodeServices
 	);
 	let { codeServices, codeVendors } = initialCodeMaps;
+	const bootClockMs = config.session.clock?.nowMs();
 	const currentNowMs = (): number =>
 		config.session.clock?.nowMs() ?? Date.now();
 	// Vendors the visitor switched off on this device (migrated from `<key>-vendors`
@@ -1370,6 +1656,14 @@ export const createSessionKernel = function createSessionKernel(
 			? undefined
 			: config.initialUser.identityToken || null;
 	let commandsUnconfigured = false;
+	let deferredFirstPaint = false;
+	let stopDeferredWatch: (() => void) | null = null;
+	let wakingSession: Promise<ConsentSession | null> | null = null;
+	let pendingDeferredTap: {
+		action: 'accept' | 'reject';
+		at: number;
+		policy: string;
+	} | null = null;
 	let now = config.now ?? Date.now();
 	const translationTracker = createSessionTranslationTracker(
 		config,
@@ -1485,7 +1779,10 @@ export const createSessionKernel = function createSessionKernel(
 	): void {
 		// Without its session a disposed kernel's snapshot would fall back to
 		// the first paint. Subscribers keep the last one they heard.
-		if (lifecycle.matches('disposed')) {
+		if (
+			lifecycle.matches('disposed') ||
+			(pendingDeferredTap !== null && wakingSession !== null)
+		) {
 			return;
 		}
 		const session = live();
@@ -1494,7 +1791,7 @@ export const createSessionKernel = function createSessionKernel(
 			patch.overrides === undefined
 				? snapshot.overrides.language
 				: patch.overrides.language;
-		const next = nextSessionSnapshot(
+		const rawNext = nextSessionSnapshot(
 			snapshot,
 			input(),
 			translationTracker.patch(
@@ -1504,11 +1801,24 @@ export const createSessionKernel = function createSessionKernel(
 				session !== null
 			)
 		);
+		const next =
+			deferredFirstPaint &&
+			session?.status !== 'ready' &&
+			config.initialFirstPaint
+				? Object.freeze({
+						...firstPaintBootSnapshot(rawNext, config.initialFirstPaint),
+						activeUI: rawNext.activeUI,
+						refusedServices: rawNext.refusedServices,
+						revision: rawNext.revision,
+						vendorChoice: rawNext.vendorChoice,
+						vendors: rawNext.vendors,
+					})
+				: rawNext;
 		const shownSurface = resolveShownSurface(
 			previous,
 			next,
 			bannerShown,
-			session?.status
+			effectiveSessionStatus(session, deferredFirstPaint)
 		);
 		const shownAt = shownSurface === null ? null : currentWallMs();
 		const adopted = stampSurfaceShownAt(next, shownSurface, shownAt);
@@ -1953,11 +2263,12 @@ export const createSessionKernel = function createSessionKernel(
 						if (control.kind !== 'operation-switch' || !operation) {
 							continue;
 						}
-						const covered = [...refusedPurposes].some((p) =>
-							policy
-								? restrictionCovers(policy, syntheticKey(p), operation)
-								: control.purposes?.includes(p) === true
-						);
+						const covered = [...refusedPurposes].some((p) => {
+							const covers = sessionRuntimeLoader.module?.restrictionCovers;
+							return policy && covers
+								? covers(policy, syntheticKey(p), operation)
+								: control.purposes?.includes(p) === true;
+						});
 						if (covered) {
 							blockedByPurpose = true;
 							break;
@@ -2035,9 +2346,10 @@ export const createSessionKernel = function createSessionKernel(
 				) {
 					continue;
 				}
-				const overlaps = expandingTargets.some((target) =>
-					restrictionCovers(policy, operation, target)
-				);
+				const covers = sessionRuntimeLoader.module?.restrictionCovers;
+				const overlaps =
+					covers !== undefined &&
+					expandingTargets.some((target) => covers(policy, operation, target));
 				if (overlaps) {
 					overlappingObjectOff.push(control);
 					draft.delete(control.id);
@@ -2127,7 +2439,6 @@ export const createSessionKernel = function createSessionKernel(
 		}
 		const sessionConfig: ConsentSessionOptions = {
 			...config.session,
-			...serverInitOption,
 			age: pendingAge ?? config.session.age,
 			codeServices: codeServices ?? undefined,
 			contract: 2,
@@ -2270,6 +2581,12 @@ export const createSessionKernel = function createSessionKernel(
 			subjectId: pendingSubjectId ?? config.session.subjectId,
 			v3: { ...config.session.v3, ...pendingV3 },
 		};
+		applyServerInitOption(
+			sessionConfig,
+			serverInitOption,
+			snapshot.overrides,
+			config.initialFirstPaint
+		);
 		if (externalPermissions !== undefined) {
 			sessionConfig.externalPermissions = externalPermissions;
 		}
@@ -2384,6 +2701,9 @@ export const createSessionKernel = function createSessionKernel(
 			}
 			view = next;
 			now = Date.now();
+			if (pendingDeferredTap !== null) {
+				return;
+			}
 			const currentExperiment = created.experiment;
 			const policySettled = next.policy !== null || next.status !== 'pending';
 			if (
@@ -2399,15 +2719,17 @@ export const createSessionKernel = function createSessionKernel(
 				});
 			}
 		});
-		commit({
-			experiment: created.experiment,
-			experimentPending: awaitingPolicyForLayout(
-				config,
-				externalPermissions,
-				seededExperiment,
-				created
-			),
-		});
+		if (pendingDeferredTap === null) {
+			commit({
+				experiment: created.experiment,
+				experimentPending: awaitingPolicyForLayout(
+					config,
+					externalPermissions,
+					seededExperiment,
+					created
+				),
+			});
+		}
 		notifySessionCreated?.(created);
 		return created;
 	};
@@ -2417,14 +2739,185 @@ export const createSessionKernel = function createSessionKernel(
 		ok: false,
 	});
 
-	const init = async function init(): Promise<InitResult> {
+	const replayPendingDeferredTap = async function replayPendingDeferredTap(
+		current: ConsentSession,
+		outcome: { error: unknown } | null
+	): Promise<void> {
+		const inMemoryTap = pendingDeferredTap;
+		const tap =
+			inMemoryTap ??
+			(config.session.storage === undefined
+				? (readPendingSessionTap() ?? null)
+				: null);
+		if (tap === null) {
+			return;
+		}
+		if (outcome !== null || current.status !== 'ready') {
+			return;
+		}
+		try {
+			if (
+				current.policy?.hash === tap.policy &&
+				current.envelope?.firstLayer === 'choice'
+			) {
+				try {
+					await saveAll(current, tap.action === 'accept', {
+						actionAt: tap.at,
+						source: 'banner',
+					});
+				} catch {
+					// `commit()` reconciles with the session's live state.
+				}
+			} else if (inMemoryTap !== null) {
+				activeUI = undefined;
+			}
+			clearPendingSessionTap();
+		} finally {
+			pendingDeferredTap = null;
+		}
+	};
+
+	const startLiveSession =
+		async function startLiveSession(): Promise<InitResult> {
+			if (lifecycle.matches('disposed')) {
+				return disposedResult();
+			}
+			try {
+				const runtimeModule =
+					seams.createSession === undefined
+						? (sessionRuntimeLoader.module ??
+							(await sessionRuntimeLoader.load()))
+						: sessionRuntimeLoader.module;
+				if (lifecycle.matches('disposed')) {
+					return disposedResult();
+				}
+				if (
+					!live() &&
+					legacyReaders.module === undefined &&
+					runtimeModule?.readsSharedCookieSubject({
+						...config.session,
+						contract: 2,
+					})
+				) {
+					// The session reads its subject from the shared domain's cookie as
+					// it is created, through the legacy readers.
+					await preloadLegacyReaders();
+					if (lifecycle.matches('disposed')) {
+						return disposedResult();
+					}
+				}
+			} catch (error) {
+				const err = error instanceof Error ? error : new Error(String(error));
+				eventBus.emit({ command: 'init', error: err, type: 'command:error' });
+				return { error: err, ok: false };
+			}
+			const current = ensureSession();
+			// Joins a start in flight, or starts the session again after ready or failed.
+			lifecycle.send({ type: 'start' });
+			const outcome = await startRun;
+			if (lifecycle.matches('disposed')) {
+				return disposedResult();
+			}
+			deferredFirstPaint = false;
+			stopDeferredWatch?.();
+			stopDeferredWatch = null;
+			await replayPendingDeferredTap(current, outcome);
+			if (lifecycle.matches('disposed')) {
+				return disposedResult();
+			}
+			now = Date.now();
+			commit();
+			if (outcome !== null) {
+				return { error: outcome.error, ok: false };
+			}
+			return current.status === 'failed'
+				? { error: new Error('Consent init failed'), ok: false }
+				: { ok: true };
+		};
+
+	const wakeSession = function wakeSession(): Promise<ConsentSession | null> {
+		if (wakingSession !== null) {
+			return wakingSession;
+		}
+		const existing = live();
+		if (existing && !deferredFirstPaint) {
+			return Promise.resolve(existing);
+		}
 		if (lifecycle.matches('disposed')) {
-			return disposedResult();
+			return Promise.resolve(null);
+		}
+		wakingSession = (async () => {
+			try {
+				await startLiveSession();
+				return live();
+			} finally {
+				wakingSession = null;
+			}
+		})();
+		return wakingSession;
+	};
+
+	const commitDeferredTap = function commitDeferredTap(
+		action: 'accept' | 'reject',
+		actionAt?: number
+	): boolean {
+		if (
+			!deferredFirstPaint ||
+			live() !== null ||
+			pendingDeferredTap !== null ||
+			lifecycle.matches('disposed')
+		) {
+			return false;
+		}
+		const taps = config.initialFirstPaint
+			? sessionTapsOf(config.initialFirstPaint)
+			: undefined;
+		const nowMs = currentNowMs();
+		const at = actionAt ?? nowMs;
+		const planned = planSessionTap(snapshot, taps, action, at, nowMs);
+		if (!(planned && taps)) {
+			return false;
+		}
+		const previous = snapshot;
+		storePendingSessionTap({ action, at, policy: taps.policy });
+		pendingDeferredTap = { action, at, policy: taps.policy };
+		activeUI = 'none';
+		now = nowMs;
+		snapshot = planned;
+		dispatcher.deliver(listeners, snapshot);
+		if (previous.effectivePermissions !== planned.effectivePermissions) {
+			eventBus.emit({
+				previous: previous.effectivePermissions,
+				snapshot: planned,
+				type: 'permissions:changed',
+			});
+		}
+		void wakeSession();
+		return true;
+	};
+
+	const readyLive = (): ConsentSession | null =>
+		wakingSession === null && !deferredFirstPaint ? live() : null;
+
+	const resolveActiveSession = (): Promise<ConsentSession | null> => {
+		if (wakingSession !== null) {
+			return wakeSession();
+		}
+		const existing = live();
+		if (existing !== null && !deferredFirstPaint) {
+			return Promise.resolve(existing);
+		}
+		return deferredFirstPaint ? wakeSession() : Promise.resolve(null);
+	};
+
+	const init = function init(): Promise<InitResult> {
+		if (lifecycle.matches('disposed')) {
+			return Promise.resolve(disposedResult());
 		}
 		if (externalPermissions !== undefined && !hasPolicyBackend) {
 			commit();
 			eventBus.emit({ snapshot, type: 'init:applied' });
-			return { ok: true };
+			return Promise.resolve({ ok: true });
 		}
 		if (
 			!seams.createSession &&
@@ -2436,35 +2929,48 @@ export const createSessionKernel = function createSessionKernel(
 				'Inth: `projectUrl` is required for a policies session.'
 			);
 			eventBus.emit({ command: 'init', error, type: 'command:error' });
-			return { error, ok: false };
+			return Promise.resolve({ error, ok: false });
 		}
 		if (
 			!live() &&
-			legacyReaders.module === undefined &&
-			readsSharedCookieSubject({ ...config.session, contract: 2 })
+			!deferredFirstPaint &&
+			config.initialFirstPaint &&
+			canDeferSessionOnFirstPaint(config, seams, {
+				elapsedMs:
+					config.session.clock !== undefined && bootClockMs !== undefined
+						? Math.max(0, config.session.clock.nowMs() - bootClockMs)
+						: undefined,
+				externalPermissions,
+				gpcActive: privacySignals.gpc.active,
+				overrides: snapshot.overrides,
+				pendingAge,
+				pendingIdentityToken,
+			})
 		) {
-			// The session reads its subject from the shared domain's cookie as
-			// it is created, through the legacy readers.
-			await preloadLegacyReaders();
-			if (lifecycle.matches('disposed')) {
-				return disposedResult();
+			deferredFirstPaint = true;
+			commit();
+			eventBus.emit({ snapshot, type: 'init:applied' });
+			if (
+				typeof window !== 'undefined' &&
+				config.session.storageEvents !== null
+			) {
+				const onStorage = (event: StorageEvent): void => {
+					if (
+						deferredFirstPaint &&
+						!live() &&
+						isInthStorageKey(event.key, config.session.storageConfig)
+					) {
+						void wakeSession();
+					}
+				};
+				window.addEventListener('storage', onStorage);
+				stopDeferredWatch = () => {
+					window.removeEventListener('storage', onStorage);
+				};
 			}
+			return Promise.resolve({ ok: true });
 		}
-		const current = ensureSession();
-		// Joins a start in flight, or starts the session again after ready or failed.
-		lifecycle.send({ type: 'start' });
-		const outcome = await startRun;
-		if (lifecycle.matches('disposed')) {
-			return disposedResult();
-		}
-		now = Date.now();
-		commit();
-		if (outcome !== null) {
-			return { error: outcome.error, ok: false };
-		}
-		return current.status === 'failed'
-			? { error: new Error('Consent init failed'), ok: false }
-			: { ok: true };
+		return startLiveSession();
 	};
 
 	/** Signs `session` in from a setter, which has no caller to reject to. */
@@ -2506,8 +3012,8 @@ export const createSessionKernel = function createSessionKernel(
 				'Consent is owned by an external CMP. Save through that provider.'
 			);
 		}
+		const session = readyLive() ?? (await resolveActiveSession());
 		const links = rightLinks();
-		const session = live();
 		if (!session || links.length === 0) {
 			return { ok: false, reason: 'not-available' };
 		}
@@ -2559,8 +3065,8 @@ export const createSessionKernel = function createSessionKernel(
 				'Consent is owned by an external CMP. Save through that provider.'
 			);
 		}
+		const session = readyLive() ?? (await resolveActiveSession());
 		const held = rightLinks().filter((c) => (c.exercised?.length ?? 0) > 0);
-		const session = live();
 		if (!session || held.length === 0) {
 			return { ok: false, reason: 'not-opted-out' };
 		}
@@ -2673,9 +3179,11 @@ export const createSessionKernel = function createSessionKernel(
 					}
 					if (policy) {
 						const resolved = policy.operations.find((o) => o.key === op);
+						const checkMigratedDenial =
+							sessionRuntimeLoader.module?.migratedDenial;
 						if (
 							resolved &&
-							migratedDenial(
+							checkMigratedDenial?.(
 								current.state,
 								resolved,
 								policy.constraints.filter((x) => x.operation === op)
@@ -2839,7 +3347,7 @@ export const createSessionKernel = function createSessionKernel(
 		},
 		commands: {
 			async dismissNotice(context = {}) {
-				const session = live();
+				const session = readyLive() ?? (await resolveActiveSession());
 				if (!session || snapshot.firstLayer !== 'notice') {
 					return { ok: false, reason: 'not-required' };
 				}
@@ -2864,7 +3372,7 @@ export const createSessionKernel = function createSessionKernel(
 					return;
 				}
 				commit({ user: { ...user } });
-				const session = live();
+				const session = readyLive() ?? (await resolveActiveSession());
 				if (session) {
 					if (user.identityToken) {
 						await session.identify(user.identityToken);
@@ -2885,7 +3393,13 @@ export const createSessionKernel = function createSessionKernel(
 						'Consent is owned by an external CMP. Save through that provider.'
 					);
 				}
-				const session = live();
+				if (pendingDeferredTap !== null && wakingSession === null) {
+					pendingDeferredTap = null;
+					if (config.session.storage === undefined) {
+						clearPendingSessionTap();
+					}
+				}
+				const session = readyLive() ?? (await resolveActiveSession());
 				if (!session) {
 					const error = new Error('Consent save rejected: policy-pending');
 					eventBus.emit({ command: 'save', error, type: 'command:error' });
@@ -2926,6 +3440,9 @@ export const createSessionKernel = function createSessionKernel(
 		},
 		dispose() {
 			const session = live();
+			deferredFirstPaint = false;
+			stopDeferredWatch?.();
+			stopDeferredWatch = null;
 			lifecycle.send({ type: 'dispose' });
 			revocationListeners.clear();
 			codeVendorListeners.clear();
@@ -2993,13 +3510,20 @@ export const createSessionKernel = function createSessionKernel(
 				}
 				activeUI = ui ?? undefined;
 				commit();
+				if (ui === 'dialog' && deferredFirstPaint && !live()) {
+					void wakeSession();
+				}
 			},
 			age(age) {
-				if (age !== 'unknown' && !isV3AgeRange(age)) {
+				if (age !== 'unknown' && !isValidAgeRange(age)) {
 					throw new RangeError('Age must be whole years with a bound');
 				}
 				pendingAge = age;
-				sessionRefresh.track(live()?.setAge(age));
+				if (deferredFirstPaint && !live()) {
+					void wakeSession();
+				} else {
+					sessionRefresh.track(live()?.setAge(age));
+				}
 			},
 			consentCategories(categories) {
 				const next = sortedCategories(categories ?? []);
@@ -3037,35 +3561,27 @@ export const createSessionKernel = function createSessionKernel(
 				commit({
 					overrides: { ...snapshot.overrides, language: code },
 				});
-				sessionRefresh.track(live()?.setLanguage(code));
+				if (deferredFirstPaint && !live()) {
+					void wakeSession();
+				} else {
+					sessionRefresh.track(live()?.setLanguage(code));
+				}
 			},
 			overrides(overrides) {
-				const merged: Record<string, unknown> = { ...snapshot.overrides };
-				for (const [key, value] of Object.entries(overrides)) {
-					if (value === undefined) {
-						Reflect.deleteProperty(merged, key);
-					} else {
-						merged[key] = value;
-					}
-				}
-				const currentKeys = Object.keys(snapshot.overrides);
-				const mergedKeys = Object.keys(merged);
-				if (
-					currentKeys.length === mergedKeys.length &&
-					currentKeys.every(
-						(key) =>
-							snapshot.overrides[key as keyof KernelOverrides] === merged[key]
-					)
-				) {
+				const nextOverrides = mergeKernelOverrides(
+					snapshot.overrides,
+					overrides
+				);
+				if (nextOverrides === null) {
 					return;
 				}
-				const nextOverrides = Object.freeze(merged as KernelOverrides);
 				const territoryChanged =
 					nextOverrides.country !== snapshot.overrides.country ||
 					nextOverrides.region !== snapshot.overrides.region;
 				const languageChanged =
 					nextOverrides.language !== snapshot.overrides.language;
-				if (nextOverrides.gpc !== privacySignals.gpc.override) {
+				const gpcChanged = nextOverrides.gpc !== privacySignals.gpc.override;
+				if (gpcChanged) {
 					privacySignals = privacySignalsOf(
 						privacySignals.gpc.detected,
 						nextOverrides.gpc
@@ -3076,11 +3592,19 @@ export const createSessionKernel = function createSessionKernel(
 					config.session.transport?.setTerritory?.(
 						overrideTerritoryOf(
 							nextOverrides,
-							live()?.view?.resolution.place.territory
+							fallbackTerritoryOf(live(), config.initialFirstPaint)
 						)
 					);
 				}
 				commit({ overrides: nextOverrides });
+				const shouldWake =
+					deferredFirstPaint &&
+					!live() &&
+					(territoryChanged || languageChanged || gpcChanged);
+				if (shouldWake) {
+					void wakeSession();
+					return;
+				}
 				if (languageChanged) {
 					sessionRefresh.track(
 						live()?.setLanguage(
@@ -3097,6 +3621,9 @@ export const createSessionKernel = function createSessionKernel(
 					privacySignals.gpc.override
 				);
 				observeSignals();
+				if (signals.gpc === true && deferredFirstPaint && !live()) {
+					void wakeSession();
+				}
 			},
 			registerConsentCategories(categories) {
 				if (categories.length === 0) {
@@ -3164,6 +3691,11 @@ export const createSessionKernel = function createSessionKernel(
 		syncUserConsent: () => false,
 	};
 
-	notifySessionCreated = registerSessionKernel(kernel, live);
+	notifySessionCreated = registerSessionKernel(
+		kernel,
+		live,
+		wakeSession,
+		commitDeferredTap
+	);
 	return kernel;
 };

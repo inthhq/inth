@@ -7,12 +7,11 @@ import type { Script } from '@inth/sdk/modules/script-loader';
 import type { RuntimeContract } from '@inth/sdk/runtime';
 import {
 	acceptedSessionExperiment,
-	createManifestTransport,
-	createV2Transport,
 	firstPaintGateView,
 	isFirstPaintScriptOpen,
 	policyPacks,
 	resolveManifestTerritory,
+	sessionRuntimeLoader,
 	territoryRequestHeaders,
 	withServerInit,
 } from '@inth/sdk/session';
@@ -258,12 +257,16 @@ export const serverFirstPaintOf = (
 	serverInit: paint?.init,
 });
 
-const buildManifestTransportFor = (
+const loadSessionCore = () => sessionRuntimeLoader.load();
+
+const buildManifestTransportFor = async (
 	mode: Extract<InthProviderMode, { type: 'manifest' }>,
 	backendURL: string,
 	overrides: KernelOverrides | undefined,
 	routePrefix: string | undefined
-): V2Transport => {
+): Promise<V2Transport> => {
+	const { createManifestTransport, createV2Transport } =
+		await loadSessionCore();
 	const isBrowserResolve = 'resolve' in mode && mode.resolve === 'browser';
 	const fetchImpl =
 		'fetch' in mode ? (mode.fetch as FetchLike | undefined) : undefined;
@@ -324,6 +327,7 @@ const buildTransportFor = async (
 		}
 	}
 	if (mode === undefined && routePrefix) {
+		const { createV2Transport } = await loadSessionCore();
 		return createV2Transport({
 			backendURL: projectUrl ?? routePrefix,
 			initBaseURL: routePrefix,
@@ -337,6 +341,7 @@ const buildTransportFor = async (
 			`${pkg}: \`projectUrl\` is required. Set it to your Inth project URL, or use testing() in tests.`
 		);
 	}
+	const { createV2Transport } = await loadSessionCore();
 	return createV2Transport({ backendURL: projectUrl });
 };
 

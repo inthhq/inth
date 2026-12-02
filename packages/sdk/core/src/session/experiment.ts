@@ -34,7 +34,6 @@ import type {
 	V3ImpressionRequest,
 	V3ImpressionShown,
 } from '@inth/sdk-schema/v3';
-import { V3_EXPERIMENT_MAX_CHARS } from '@inth/sdk-schema/v3-wire';
 
 import type { StorageConfig } from '../libs/cookie';
 import type {
@@ -56,6 +55,9 @@ import {
 import { ConsentRequestError } from './consent-request-error';
 import type { KeyValueStore } from './outbox';
 import type { V2Transport } from './transport';
+
+/** Matches `V3_EXPERIMENT_MAX_CHARS` in `@inth/sdk-schema/v3-wire`. */
+const V3_EXPERIMENT_MAX_CHARS = 128;
 
 const ALLOWED_THEME_KEYS: ReadonlySet<string> = new Set([
 	'colors',

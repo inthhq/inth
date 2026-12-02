@@ -9,8 +9,13 @@ import type { ConsentKernel } from '../consent-kernel.model';
 import type { ConsentSession } from './session';
 
 interface SessionKernelEntry {
+	commitDeferredTap?: (
+		action: 'accept' | 'reject',
+		actionAt?: number
+	) => boolean;
 	getSession: () => ConsentSession | null;
 	listeners: Set<(session: ConsentSession) => void>;
+	wakeSession?: () => Promise<ConsentSession | null>;
 }
 
 /** Shared across separately bundled IIFEs (e.g. `inth.iab.js` + `inth.gpp.js`). */
@@ -29,9 +34,19 @@ const readEntry = (kernel: ConsentKernel): SessionKernelEntry | undefined =>
  */
 export const registerSessionKernel = function registerSessionKernel(
 	kernel: ConsentKernel,
-	getSession: () => ConsentSession | null
+	getSession: () => ConsentSession | null,
+	wakeSession?: () => Promise<ConsentSession | null>,
+	commitDeferredTap?: (
+		action: 'accept' | 'reject',
+		actionAt?: number
+	) => boolean
 ): (session: ConsentSession) => void {
-	const entry: SessionKernelEntry = { getSession, listeners: new Set() };
+	const entry: SessionKernelEntry = {
+		commitDeferredTap,
+		getSession,
+		listeners: new Set(),
+		wakeSession,
+	};
 	Object.defineProperty(kernel, BRIDGE_SYMBOL, {
 		configurable: false,
 		enumerable: false,
@@ -53,6 +68,42 @@ export const getKernelSession = function getKernelSession(
 	kernel: ConsentKernel
 ): ConsentSession | null {
 	return readEntry(kernel)?.getSession() ?? null;
+};
+
+/**
+ * Synchronously applies a first-layer `accept` or `reject` tap on a kernel
+ * whose live `ConsentSession` is deferred on clean SSR first paint, then wakes
+ * the live session in the background to persist the record and outbox command.
+ *
+ * @internal
+ */
+export const commitDeferredFirstPaintTap = function commitDeferredFirstPaintTap(
+	kernel: ConsentKernel,
+	action: 'accept' | 'reject',
+	actionAt?: number
+): boolean {
+	return readEntry(kernel)?.commitDeferredTap?.(action, actionAt) ?? false;
+};
+
+/**
+ * Ensures the live `ConsentSession` backing a contract-2 kernel has loaded
+ * and started (waking a kernel that deferred session creation on a clean
+ * SSR first paint). Returns `null` for non-contract-2 or disposed kernels.
+ *
+ * @internal
+ */
+export const wakeKernelSession = function wakeKernelSession(
+	kernel: ConsentKernel
+): Promise<ConsentSession | null> {
+	const entry = readEntry(kernel);
+	if (!entry) {
+		return Promise.resolve(null);
+	}
+	const existing = entry.getSession();
+	if (existing !== null) {
+		return Promise.resolve(existing);
+	}
+	return entry.wakeSession ? entry.wakeSession() : Promise.resolve(null);
 };
 
 /**

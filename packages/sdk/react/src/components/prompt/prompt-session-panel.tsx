@@ -7,6 +7,8 @@
  * loads. Loaded on Customize, or at once by a side Drawer, like that panel.
  */
 
+import { wakeKernelSession } from '@inth/sdk/iab-support';
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 
 import { useSessionSurface } from '~/context/session-surface-context';
@@ -16,6 +18,7 @@ import {
 	SessionCategoryGroup,
 	SessionRightsRows,
 } from '~/session/privacy-choices-parts';
+import { useKernel } from '~/use-kernel';
 
 import { SurfaceStyles, useSurfaceSheetsReady } from '../shared/surface-styles';
 import { PANEL_SHEETS } from './panel-sheets';
@@ -41,6 +44,7 @@ export const PromptSessionPanel = ({
 	onReady,
 	source,
 }: PromptSessionPanelProps) => {
+	const kernel = useKernel();
 	const envelope = useSessionSurface();
 	const sheetsReady = useSurfaceSheetsReady(PANEL_SHEETS, noStyle);
 	useBrowserLayoutEffect(() => {
@@ -48,6 +52,11 @@ export const PromptSessionPanel = ({
 			onReady?.();
 		}
 	}, [onReady, sheetsReady]);
+	useEffect(() => {
+		if (sheetsReady) {
+			void wakeKernelSession(kernel);
+		}
+	}, [kernel, sheetsReady]);
 	const RightsRows = envelope?.parts.RightsRows ?? SessionRightsRows;
 	const CategoryGroup = envelope?.parts.CategoryGroup ?? SessionCategoryGroup;
 	return (

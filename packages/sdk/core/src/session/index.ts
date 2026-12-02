@@ -17,7 +17,16 @@ export {
 	type SessionKernelConfig,
 	createSessionKernel,
 } from '../kernel/session-kernel';
-export { getKernelSession, onKernelSession } from './session-kernel-bridge';
+export {
+	commitDeferredFirstPaintTap,
+	getKernelSession,
+	onKernelSession,
+	wakeKernelSession,
+} from './session-kernel-bridge';
+export {
+	sessionRuntimeLoader,
+	type SessionRuntimeModule,
+} from './session-runtime-loader';
 export type { IABGateNeeds, IABVendorGateCheck } from '../modules/gate-key';
 export {
 	type SessionSnapshot,

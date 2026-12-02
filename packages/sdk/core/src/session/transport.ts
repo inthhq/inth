@@ -267,8 +267,30 @@ export const lazyTransport = function lazyTransport(
 	load: () => Promise<V2Transport>
 ): V2Transport {
 	let loaded: Promise<V2Transport> | undefined;
+	let resolved: V2Transport | undefined;
+	let pendingTerritory: { value: string | null | undefined } | undefined;
+	let pendingInvalidate = false;
 	const delegate = (): Promise<V2Transport> => {
-		loaded ??= load();
+		if (!loaded) {
+			loaded = (async () => {
+				try {
+					const transport = await load();
+					resolved = transport;
+					if (pendingTerritory !== undefined) {
+						transport.setTerritory?.(pendingTerritory.value);
+						pendingTerritory = undefined;
+					}
+					if (pendingInvalidate) {
+						transport.invalidate?.();
+						pendingInvalidate = false;
+					}
+					return transport;
+				} catch (error) {
+					loaded = undefined;
+					throw error;
+				}
+			})();
+		}
 		return loaded;
 	};
 	return {
@@ -283,6 +305,20 @@ export const lazyTransport = function lazyTransport(
 		},
 		async init(initQuery) {
 			return await (await delegate()).init(initQuery);
+		},
+		invalidate() {
+			if (resolved) {
+				resolved.invalidate?.();
+			} else if (loaded) {
+				pendingInvalidate = true;
+			}
+		},
+		setTerritory(territory) {
+			if (resolved) {
+				resolved.setTerritory?.(territory);
+			} else {
+				pendingTerritory = { value: territory };
+			}
 		},
 		async state(body) {
 			return await (await delegate()).state(body);

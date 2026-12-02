@@ -28,7 +28,9 @@ import {
 import type {
 	FirstPaintInput,
 	SurfaceHost,
+	SurfaceRowView,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 
 import type {
@@ -41,6 +43,18 @@ import { sessionParts } from './links';
 
 const NOOP_ELEMENT_REF: ElementRef = () => undefined;
 const NOOP_UNSUB = () => undefined;
+
+const applyDraftToRows = (
+	rows: readonly SurfaceRowView[],
+	draft: ReadonlyMap<string, boolean>
+): readonly SurfaceRowView[] =>
+	draft.size === 0
+		? rows
+		: rows.map((row) => ({
+				...row,
+				checked: draft.get(row.id) ?? row.checked,
+				children: applyDraftToRows(row.children, draft),
+			}));
 
 /**
  * Builds a read-only `SessionSurface` from a server `FirstPaintSurfaceData`
@@ -55,8 +69,13 @@ export const buildFirstPaintSurface = function buildFirstPaintSurface(
 	setActiveUI: (ui: 'none' | 'banner' | 'dialog') => void,
 	onEarlyAct?: (
 		action: Parameters<SessionSurface['actions']['acted']>[0],
-		host: SurfaceHost
-	) => Promise<boolean>
+		host: SurfaceHost,
+		at?: number
+	) => Promise<boolean>,
+	earlyDraft?: {
+		draft: ReadonlyMap<string, boolean>;
+		onToggle: (control: string, value: boolean) => void;
+	}
 ): SessionSurface {
 	const rawEnvelope = data.envelope as FirstPaintInput['envelope'];
 	const input: FirstPaintInput = {
@@ -101,33 +120,79 @@ export const buildFirstPaintSurface = function buildFirstPaintSurface(
 		presentation: input.presentation,
 	});
 	inertController.dispose();
+	const controllerWithEarlyTap = onEarlyAct
+		? {
+				...inertController,
+				replayTap: (
+					tap: { action: string; at: number; prompt: string | null },
+					targetHost: SurfaceHost
+				): boolean => {
+					const expectedPrompt = input.envelope?.hash;
+					if (!expectedPrompt || tap.prompt !== expectedPrompt) {
+						return false;
+					}
+					if (tap.action === 'customize') {
+						(targetHost ?? host).openSettings();
+						return true;
+					}
+					if (
+						tap.action === 'accept' ||
+						tap.action === 'reject' ||
+						tap.action === 'dismiss'
+					) {
+						void onEarlyAct(tap.action, targetHost ?? host, tap.at);
+						return true;
+					}
+					return false;
+				},
+			}
+		: inertController;
 	const wrapEarly = (
 		actions: SessionSurface['actions']
-	): SessionSurface['actions'] =>
-		onEarlyAct
+	): SessionSurface['actions'] => ({
+		...actions,
+		...(onEarlyAct
 			? {
-					...actions,
 					act: (action, targetHost) => {
 						void onEarlyAct(action, targetHost);
 					},
 					acted: (action, targetHost) => onEarlyAct(action, targetHost),
-					as: (source) => wrapEarly(actions.as(source)),
 				}
-			: actions;
+			: undefined),
+		...(earlyDraft
+			? {
+					toggle: (control: string, value: boolean) => {
+						earlyDraft.onToggle(control, value);
+					},
+				}
+			: undefined),
+		as: (source) => wrapEarly(actions.as(source)),
+	});
 	const wrappedBanner = state.banner
 		? { ...state.banner, actions: wrapEarly(state.banner.actions) }
 		: null;
+	const rowViews = earlyDraft
+		? applyDraftToRows(state.rowViews, earlyDraft.draft)
+		: state.rowViews;
 	return {
 		...state,
 		actions: wrapEarly(state.actions),
 		banner: wrappedBanner,
 		bindRef: () => NOOP_ELEMENT_REF,
 		carrierRef: () => NOOP_ELEMENT_REF,
-		controller: inertController,
+		controller: controllerWithEarlyTap,
 		host,
 		openSettings: host.openSettings,
 		parts: sessionParts,
-		replayTaps: () => NOOP_UNSUB,
+		replayTaps: onEarlyAct
+			? (view, own) =>
+					replayEarlyTaps(
+						controllerWithEarlyTap,
+						own ?? host,
+						view ?? undefined
+					)
+			: () => NOOP_UNSUB,
+		rowViews,
 		session: inertSession,
 	};
 };

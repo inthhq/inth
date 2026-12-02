@@ -20,7 +20,11 @@ import type {
 	InthProviderMode,
 	InthProviderOptions as ReactProviderOptions,
 } from '@inth/react/provider';
-import { assertRemovedOptionsAbsent } from '@inth/sdk/session';
+import {
+	assertRemovedOptionsAbsent,
+	sessionRuntimeLoader,
+} from '@inth/sdk/session';
+import type { SessionRuntimeModule } from '@inth/sdk/session';
 import { Suspense, useEffect, useState } from 'react';
 
 import type { ConsentConfig } from './config';
@@ -40,6 +44,16 @@ export {
 } from '@inth/react/deferred/engine';
 
 declare const process: { env: { NODE_ENV?: string } };
+
+/**
+ * Loads `@inth/policy-packs` then the consent session in two separate tasks
+ * through `sessionRuntimeLoader` when a live `ConsentSession` is needed.
+ *
+ * @internal
+ */
+export const sessionChunk = {
+	load: (): Promise<SessionRuntimeModule> => sessionRuntimeLoader.load(),
+};
 
 let warnedMissingConfig = false;
 
