@@ -15,7 +15,10 @@ import type { ReactElement, ReactNode, Ref } from 'react';
 import { ConsentButton } from '~/components/shared/primitives/consent-button';
 import type { ConsentButtonProps } from '~/components/shared/primitives/consent-button.model';
 import { OptOutIcon } from '~/components/shared/ui/opt-out-icon';
-import { useSessionSurface } from '~/context/session-surface-context';
+import {
+	useFirstPaintPrivacyChoicesLink,
+	useSessionSurface,
+} from '~/context/session-surface-context';
 import { DeferredSessionContext } from '~/deferred/deferred-session-context';
 import { useTheme } from '~/hooks/use-theme';
 
@@ -41,6 +44,12 @@ export interface PrivacyChoicesLinkProps extends Omit<
 	variant?: OptOutLinkVariant;
 }
 
+const resolvePrivacyChoicesLink = (
+	session: ReturnType<typeof useSessionSurface>,
+	fallbackLink: ReturnType<typeof useFirstPaintPrivacyChoicesLink> | undefined
+) =>
+	(session ? sessionPrivacyChoicesLink(session) : null) ?? fallbackLink ?? null;
+
 export const PrivacyChoicesLink = createForwardRef<
 	HTMLButtonElement,
 	PrivacyChoicesLinkProps
@@ -48,11 +57,12 @@ export const PrivacyChoicesLink = createForwardRef<
 	const { noStyle: themeNoStyle } = useTheme();
 	const session = useSessionSurface();
 	const deferredSession = useContext(DeferredSessionContext);
-	const deferredLink = deferredSession?.attached
+	const firstPaintLink = useFirstPaintPrivacyChoicesLink();
+	const fallbackLink = deferredSession?.attached
 		? undefined
-		: deferredSession?.privacyChoicesLink;
+		: (deferredSession?.privacyChoicesLink ?? firstPaintLink);
 
-	if (!session && !deferredLink) {
+	if (!session && !fallbackLink) {
 		return null;
 	}
 	const asChildElement =
@@ -66,9 +76,7 @@ export const PrivacyChoicesLink = createForwardRef<
 			: children !== undefined && children !== null,
 		variant: variant !== undefined,
 	});
-	const sessionLink = session
-		? sessionPrivacyChoicesLink(session)
-		: (deferredLink ?? null);
+	const sessionLink = resolvePrivacyChoicesLink(session, fallbackLink);
 	if (!sessionLink) {
 		return null;
 	}

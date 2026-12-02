@@ -152,14 +152,16 @@ export {
 	offlinePolicyFromManifest,
 } from './manifest';
 export {
+	isSessionIABPolicy,
+	resolveSessionLocation,
+} from './client-location.model';
+export {
 	EMPTY_OPT_OUT_STATE,
 	assertRemovedOptionsAbsent,
 	displayedConsentTypes,
 	isRuntimeContract,
-	isSessionIABPolicy,
 	resolveManifestTerritory,
 	resolveSessionDeclaredVendors,
-	resolveSessionLocation,
 	resolveSessionOptOut,
 	resolveSessionVendorChoice,
 	sameOptOutState,

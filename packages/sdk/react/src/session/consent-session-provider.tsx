@@ -31,6 +31,7 @@ import {
 import type { ReactNode } from 'react';
 
 import {
+	FirstPaintPrivacyChoicesLinkContext,
 	SessionSurfaceContext,
 	useSessionSurface,
 } from '~/context/session-surface-context';
@@ -130,6 +131,15 @@ const useOptionalController = function useOptionalController(
 	}, [controller, shared]);
 	return controller;
 };
+
+const firstPaintLinkOf = (
+	surface: SessionSurface | null,
+	state: { readonly envelope: unknown } | null,
+	firstPaint: FirstPaintPayload | undefined
+) =>
+	surface === null || !state?.envelope
+		? (firstPaint?.privacyChoicesLink ?? null)
+		: null;
 
 /**
  * Stable surface provider that NEVER changes the React tree shape around
@@ -311,22 +321,28 @@ const StableSessionSurfaceProvider = ({
 		setDeferredStyle(hasSurface ? { css: surfaceStyleCSS, id: styleId } : null);
 	}, [setDeferredStyle, styleId, hasSurface, surfaceStyleCSS]);
 
+	const firstPaintLink = firstPaintLinkOf(surface, state, firstPaint);
+
 	return (
 		<SessionSurfaceContext.Provider value={surface}>
-			{surface === null || deferred ? null : (
-				<style
-					id={styleId}
-					nonce={nonce}
-					// oxlint-disable-next-line react/no-danger -- generatePolicyAppearanceCSS escapes `<`.
-					dangerouslySetInnerHTML={{ __html: surfaceStyleCSS }}
-				/>
-			)}
-			{children}
-			{shared || externalHost || deferred ? null : (
-				<Suspense fallback={null}>
-					{surface === null ? null : <ConsentRequiredLinks surface={surface} />}
-				</Suspense>
-			)}
+			<FirstPaintPrivacyChoicesLinkContext.Provider value={firstPaintLink}>
+				{surface === null || deferred ? null : (
+					<style
+						id={styleId}
+						nonce={nonce}
+						// oxlint-disable-next-line react/no-danger -- generatePolicyAppearanceCSS escapes `<`.
+						dangerouslySetInnerHTML={{ __html: surfaceStyleCSS }}
+					/>
+				)}
+				{children}
+				{shared || externalHost || deferred ? null : (
+					<Suspense fallback={null}>
+						{surface === null ? null : (
+							<ConsentRequiredLinks surface={surface} />
+						)}
+					</Suspense>
+				)}
+			</FirstPaintPrivacyChoicesLinkContext.Provider>
 		</SessionSurfaceContext.Provider>
 	);
 };

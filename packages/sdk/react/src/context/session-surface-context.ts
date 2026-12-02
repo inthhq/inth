@@ -1,6 +1,7 @@
 'use client';
 
 import type { ConsentComponentSlotKey } from '@inth/sdk/schema/config';
+import type { FirstPaintPrivacyChoicesLink } from '@inth/sdk/session';
 import type { Theme } from '@inth/sdk/ui/theme';
 import type {
 	ControllerSession,
@@ -211,3 +212,18 @@ export const SessionSurfaceContext = createContext<SessionSurface | null>(null);
 /** The session surface, or `null` outside `ConsentSessionProvider` (contract 1). */
 export const useSessionSurface = (): SessionSurface | null =>
 	useContext(SessionSurfaceContext);
+
+/**
+ * Projected `PrivacyChoicesLink` state from a compact server `FirstPaintPayload`
+ * whose `surface` was omitted (for example a returning visitor with no
+ * first-layer prompt or persistent required links).
+ *
+ * @internal
+ */
+export const FirstPaintPrivacyChoicesLinkContext =
+	createContext<FirstPaintPrivacyChoicesLink | null>(null);
+
+/** Projected `PrivacyChoicesLink` from server first paint, or `null`. */
+export const useFirstPaintPrivacyChoicesLink =
+	(): FirstPaintPrivacyChoicesLink | null =>
+		useContext(FirstPaintPrivacyChoicesLinkContext);

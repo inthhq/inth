@@ -1113,7 +1113,8 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		wording:
 			view?.wording ??
 			((usingFirstPaint
-				? firstPaint.surface?.view?.wording
+				? (firstPaint.surface?.view?.wording ??
+					(firstPaint.init?.view as { wording?: unknown } | undefined)?.wording)
 				: null) as ConsentSnapshot['wording']) ??
 			null,
 	};
@@ -1232,12 +1233,12 @@ export const firstPaintBootSnapshot = function firstPaintBootSnapshot(
 			| { controls?: readonly Control[] }
 			| undefined
 	)?.controls;
-	if (!view?.policy || !controls) {
+	if (!view?.policy || (!controls && firstPaint.firstLayer !== 'none')) {
 		return Object.freeze({ ...next, revision: current.revision });
 	}
 	const matched = matchedResolutionOf(
 		toClientPolicy(view),
-		controls,
+		controls ?? [],
 		view.resolution,
 		firstPaint.firstLayer
 	);

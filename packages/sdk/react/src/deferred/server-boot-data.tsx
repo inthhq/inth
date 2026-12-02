@@ -20,7 +20,10 @@ import { useContext } from 'react';
 import { sessionPrivacyChoicesLink } from '../components/privacy-choices-link/session-privacy-choices-link.model';
 import type { PrivacyChoicesLinkProjection } from '../components/privacy-choices-link/session-privacy-choices-link.model';
 import { StreamedPrefetchContext } from '../context';
-import { useSessionSurface } from '../context/session-surface-context';
+import {
+	useFirstPaintPrivacyChoicesLink,
+	useSessionSurface,
+} from '../context/session-surface-context';
 import { useKernel } from '../use-kernel';
 import { useUIConfig } from '../use-ui-config';
 import {
@@ -134,27 +137,90 @@ const omitTranslations = (snapshot: ConsentSnapshot): ConsentSnapshot => {
 	return rest as ConsentSnapshot;
 };
 
+const compactWordingForHtml = (
+	value: ConsentSnapshot['wording']
+): ConsentSnapshot['wording'] => {
+	if (!value || typeof value !== 'object') {
+		return value;
+	}
+	const { language } = value as { language?: unknown };
+	if (typeof language === 'string' && language !== 'en') {
+		return { language } as ConsentSnapshot['wording'];
+	}
+	return null;
+};
+
+const sameBootTranslations = (
+	base: ConsentSnapshot['translations'],
+	resolved: ConsentSnapshot['translations'],
+	strippedBaseDefault: boolean
+): boolean =>
+	resolved === base ||
+	(strippedBaseDefault && isDefaultEnglishTranslations(resolved)) ||
+	(resolved !== null &&
+		base !== null &&
+		resolved.language === base.language &&
+		JSON.stringify(resolved.translations) ===
+			JSON.stringify(base.translations));
+
 /**
- * Strips default English translations from `boot.s` and duplicate translations
- * from `boot.r` before embedding in HTML (`readConsentBoot` restores both from
- * the bundled English default or from `boot.s`).
+ * Strips unused Contract 1 default English translations from Contract 2
+ * `boot.s` (policies sessions render copy from `firstPaint` / session wording),
+ * omits large `wording` slot arrays from `boot.r` (keeping only non-English
+ * `language` for `useTranslationLanguage`, while `hydrateBootSnapshot` restores
+ * full wording from `initialFirstPaint`), and delta-encodes `boot.r` against
+ * `boot.s` so identical fields are not serialized twice (`readConsentBoot`
+ * merges `r` back onto `s`).
  */
 const compactBootForHtml = (boot: ConsentBoot): ConsentBoot => {
-	const defaultS = isDefaultEnglishTranslations(boot.s.translations);
-	const s = defaultS ? omitTranslations(boot.s) : boot.s;
+	const stripContractTwoDefaultS =
+		boot.s.contract === 2 && isDefaultEnglishTranslations(boot.s.translations);
+	const s = stripContractTwoDefaultS ? omitTranslations(boot.s) : boot.s;
 	if (!boot.r) {
-		return defaultS ? { ...boot, s } : boot;
+		return stripContractTwoDefaultS ? { ...boot, s } : boot;
 	}
-	const sameR =
-		boot.r.translations === boot.s.translations ||
-		(defaultS && isDefaultEnglishTranslations(boot.r.translations)) ||
-		(boot.r.translations !== null &&
-			boot.s.translations !== null &&
-			boot.r.translations.language === boot.s.translations.language &&
-			JSON.stringify(boot.r.translations.translations) ===
-				JSON.stringify(boot.s.translations.translations));
-	const r = sameR ? omitTranslations(boot.r) : boot.r;
-	return defaultS || sameR ? { ...boot, r, s } : boot;
+	const sameTranslations = sameBootTranslations(
+		boot.s.translations,
+		boot.r.translations,
+		stripContractTwoDefaultS
+	);
+	const preparedR: Record<string, unknown> = {
+		...boot.r,
+		wording: compactWordingForHtml(boot.r.wording),
+	};
+	if (sameTranslations) {
+		delete preparedR.translations;
+	}
+	const base = s as unknown as Record<string, unknown>;
+	const deltaR: Record<string, unknown> = {};
+	const matchedPolicy = (
+		preparedR.resolution as { policy?: unknown } | null | undefined
+	)?.policy;
+	const hasMatchedPolicy =
+		matchedPolicy !== undefined && matchedPolicy !== null;
+	if (
+		hasMatchedPolicy &&
+		JSON.stringify(preparedR.policyRule) === JSON.stringify(matchedPolicy)
+	) {
+		delete preparedR.policyRule;
+	}
+	for (const [key, value] of Object.entries(preparedR)) {
+		if (value === undefined) {
+			continue;
+		}
+		// `readConsentBoot` rebuilds an omitted `policyRule` from
+		// `merged.resolution.policy`, so keep `policyRule` whenever it differs
+		// from `matchedPolicy` even if it matches `s.policyRule`.
+		if (
+			!(key === 'policyRule' && hasMatchedPolicy) &&
+			key in base &&
+			JSON.stringify(base[key]) === JSON.stringify(value)
+		) {
+			continue;
+		}
+		deltaR[key] = value;
+	}
+	return { ...boot, r: deltaR as unknown as ConsentSnapshot, s };
 };
 
 const BootJSON = ({
@@ -289,9 +355,10 @@ export const ServerBootData = ({
 	const kernel = useKernel();
 	const streamed = useContext(StreamedPrefetchContext);
 	const surface = useSessionSurface();
+	const firstPaintLink = useFirstPaintPrivacyChoicesLink();
 	const privacyChoicesLink = surface
 		? sessionPrivacyChoicesLink(surface)
-		: null;
+		: (firstPaint?.privacyChoicesLink ?? firstPaintLink);
 	const server = kernel.getServerSnapshot();
 	return streamed ? (
 		<StreamedBootData

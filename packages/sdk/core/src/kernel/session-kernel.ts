@@ -518,7 +518,13 @@ const firstPaintWordingOf = (
 	externalPermissions: Readonly<ConsentState> | undefined
 ): WordingLike =>
 	(externalPermissions === undefined
-		? (config.initialFirstPaint?.surface?.view?.wording ?? null)
+		? (config.initialFirstPaint?.surface?.view?.wording ??
+			(
+				config.initialFirstPaint?.init?.view as
+					| { wording?: unknown }
+					| undefined
+			)?.wording ??
+			null)
 		: null) as WordingLike;
 
 const currentWordingOf = (
@@ -535,7 +541,13 @@ const currentWordingOf = (
 		(session === null || session.status === 'pending');
 	return (
 		usingFirstPaint
-			? (config.initialFirstPaint?.surface?.view?.wording ?? null)
+			? (config.initialFirstPaint?.surface?.view?.wording ??
+				(
+					config.initialFirstPaint?.init?.view as
+						| { wording?: unknown }
+						| undefined
+				)?.wording ??
+				null)
 			: null
 	) as WordingLike;
 };
@@ -1078,6 +1090,14 @@ const mergeSessionVendors = function mergeSessionVendors(
 	return { nextScriptServiceIds, nextVendorsState };
 };
 
+const firstPaintPolicyCheckOf = (
+	paint: SessionKernelConfig['initialFirstPaint']
+): ExperimentLayoutPolicyCheck | undefined =>
+	(paint?.surface?.view?.policy ??
+		(paint?.init?.view as { policy?: unknown } | undefined)?.policy) as
+		| ExperimentLayoutPolicyCheck
+		| undefined;
+
 const resolveSeededExperiment = function resolveSeededExperiment(
 	config: SessionKernelConfig
 ): {
@@ -1102,8 +1122,9 @@ const resolveSeededExperiment = function resolveSeededExperiment(
 	}
 	const layout = experimentLayoutFor(experiment, raw);
 	if (layout !== undefined) {
-		const firstPaintPolicyData = config.initialFirstPaint?.surface?.view
-			?.policy as ExperimentLayoutPolicyCheck | undefined;
+		const firstPaintPolicyData = firstPaintPolicyCheckOf(
+			config.initialFirstPaint
+		);
 		const fpExperiment = config.initialFirstPaint?.experiment;
 		const ssrVerified =
 			fpExperiment !== undefined &&

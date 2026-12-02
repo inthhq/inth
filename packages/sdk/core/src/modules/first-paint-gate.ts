@@ -75,9 +75,15 @@ export const firstPaintGateView = function firstPaintGateView(
 			gates.set(key, openGate);
 		}
 	}
-	const adapters = paint.surface?.view?.policy?.adapters as
-		| readonly SnapshotAdapter[]
-		| undefined;
+	const adapters =
+		(paint.surface?.view?.policy?.adapters as
+			| readonly SnapshotAdapter[]
+			| undefined) ??
+		(
+			paint.init?.view as
+				| { policy?: { adapters?: readonly SnapshotAdapter[] } }
+				| undefined
+		)?.policy?.adapters;
 	const policy: {
 		adapters?: readonly SnapshotAdapter[];
 		engine: string;

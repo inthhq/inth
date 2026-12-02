@@ -14,7 +14,6 @@ import {
 	PAGE_RENDER_KEY,
 } from '@inth/sdk/runtime/page-globals';
 import type { SessionTaps } from '@inth/sdk/surface-actions/instant-commit';
-import { defaultTranslationConfig } from '@inth/sdk/surface-state';
 
 import type { PrivacyChoicesLinkProjection } from '../components/privacy-choices-link/session-privacy-choices-link.model';
 
@@ -49,19 +48,9 @@ export interface ConsentBoot {
 	p?: PrivacyChoicesLinkProjection;
 }
 
-const defaultBootTranslations = (): ConsentSnapshot['translations'] => ({
-	language: 'en',
-	translations: defaultTranslationConfig.translations.en as NonNullable<
-		ConsentSnapshot['translations']
-	>['translations'],
-});
-
-const restoreBootSnapshot = (
-	snapshot: ConsentSnapshot,
-	fallback: ConsentSnapshot['translations']
-): ConsentSnapshot =>
+const restoreBootSnapshot = (snapshot: ConsentSnapshot): ConsentSnapshot =>
 	snapshot.translations === undefined
-		? { ...snapshot, translations: fallback }
+		? { ...snapshot, translations: null }
 		: snapshot;
 
 /**
@@ -88,8 +77,20 @@ export const readConsentBoot = function readConsentBoot(
 		if (!boot?.s) {
 			return null;
 		}
-		const s = restoreBootSnapshot(boot.s, defaultBootTranslations());
-		const r = boot.r ? restoreBootSnapshot(boot.r, s.translations) : undefined;
+		const s = restoreBootSnapshot(boot.s);
+		let r: ConsentSnapshot | undefined;
+		if (boot.r) {
+			const merged = { ...s, ...boot.r } as ConsentSnapshot;
+			if (
+				!('policyRule' in boot.r) &&
+				merged.resolution?.policy !== null &&
+				merged.resolution?.policy !== undefined
+			) {
+				r = { ...merged, policyRule: merged.resolution.policy };
+			} else {
+				r = merged;
+			}
+		}
 		return r ? { ...boot, r, s } : { ...boot, s };
 	} catch {
 		return null;

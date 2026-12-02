@@ -197,6 +197,25 @@ export const extractFirstPaint = (
 	return undefined;
 };
 
+const hydrateBootWording = (
+	current: ConsentSnapshot['wording'],
+	firstPaint: FirstPaintPayload | undefined
+): ConsentSnapshot['wording'] | undefined => {
+	const full = (firstPaint?.surface?.view?.wording ??
+		(firstPaint?.init?.view as { wording?: unknown } | undefined)?.wording) as
+		| ConsentSnapshot['wording']
+		| undefined;
+	if (
+		full === undefined ||
+		(current !== null &&
+			current !== undefined &&
+			'slots' in (current as Record<string, unknown>))
+	) {
+		return undefined;
+	}
+	return full;
+};
+
 /** @internal */
 export const hydrateBootSnapshot = <Snapshot extends ConsentBoot['s']>(
 	snapshot: Snapshot,
@@ -229,7 +248,12 @@ export const hydrateBootSnapshot = <Snapshot extends ConsentBoot['s']>(
 			put(key, allowed === true);
 		}
 	}
-	return { ...snapshot, gates: gates as Snapshot['gates'] };
+	const wording = hydrateBootWording(snapshot.wording, firstPaint);
+	return {
+		...snapshot,
+		gates: gates as Snapshot['gates'],
+		...(wording === undefined ? undefined : { wording }),
+	};
 };
 
 /** @internal */
