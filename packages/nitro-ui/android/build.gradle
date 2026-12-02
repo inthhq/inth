@@ -1,0 +1,51 @@
+// Applied by NitroUI's runtime library (`nitro-ui-runtime/android/build.gradle.kts`)
+// whenever `@inth/nitro-ui` is discovered by `nitro-ui prepare`.
+//
+// Properties may be overridden in the host app's `gradle.properties`:
+//   inth.core.group=com.inth
+//   inth.core.version=3.0.0-alpha.1
+//   inth.nativeUI=true
+
+import java.io.File
+
+def inthProp = { String name, String fallback ->
+  def value = project.findProperty(name)
+  if (value == null) return fallback
+  String text = value.toString().trim()
+  return text.isEmpty() ? fallback : text
+}
+
+String inthCoreGroup = inthProp('inth.core.group', 'com.inth')
+String inthCoreVersion = inthProp('inth.core.version', '3.0.0-alpha.1')
+boolean inthNativeUi = !(['false', '0', 'no'].contains(inthProp('inth.nativeUI', 'true').toLowerCase()))
+
+File inthAndroidDir = buildscript.sourceFile.parentFile
+File inthUiSources = new File(
+  inthAndroidDir,
+  inthNativeUi ? 'src/nativeUi/java' : 'src/withoutNativeUi/java',
+)
+File inthManifestOverlay = new File(inthAndroidDir, 'src/main/AndroidManifest.xml')
+
+android {
+  sourceSets {
+    main {
+      java.srcDir(inthUiSources.absolutePath)
+    }
+  }
+}
+
+// Merge our manifest overlay additively into NitroUIRuntime so `com.inth.android.InthInitializer`
+// is removed without replacing NitroUIRuntime's own AndroidManifest.xml.
+if (inthManifestOverlay.isFile()) {
+  androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    variant.sources.manifests.addStaticManifestFile(inthManifestOverlay.absolutePath)
+  }
+}
+
+dependencies {
+  implementation("$inthCoreGroup:inth-core:$inthCoreVersion")
+  implementation("$inthCoreGroup:inth-android:$inthCoreVersion")
+  if (inthNativeUi) {
+    implementation("$inthCoreGroup:inth-consent-ui:$inthCoreVersion")
+  }
+}

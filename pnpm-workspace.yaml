@@ -78,6 +78,11 @@ minimumReleaseAgeExclude:
   - "@oxfmt/*"
   - vitest
   - "@vitest/*"
+  - nitro-core
+  - nitro-hermes
+  - nitro-mmkv
+  - nitro-networking
+  - nitro-ui-*
 patchedDependencies:
   "@scriptc/compiler@0.3.6": patches/@scriptc__compiler@0.3.6.patch
 # Carried over from the SDK. Its range-keyed entries for next and vite are not

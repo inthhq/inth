@@ -310,7 +310,7 @@ private struct ConsentPresentationModifier: ViewModifier {
                     .onAppear { appeared(session.id, .fullScreen) }
                     .environment(\.consentTheme, theme).environment(\.failureFocus, failureFocus).environment(\.iabCopy, presenter.iabCopy).environment(\.consentCopy, presenter.copy)
                     // The page draws its own canvas; a sheet or prompt leaves the app visible behind it.
-                    .presentationBackground(.clear)
+                    .inthClearPresentationBackground()
             }
             .sheet(item: session(.sheet), onDismiss: { dismissed(.sheet) }) { session in
                 ConsentScreen(presenter: presenter, privacyPolicyURL: privacyPolicyURL).id(session.id)
@@ -1212,7 +1212,7 @@ private struct FirstLayer: View {
             .frame(maxWidth: .infinity)
             .countsTowardFirstLayerHeight()
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .inthScrollBounceBasedOnSize()
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityIdentifier("inth.first-layer")
         .modifier(PinnedFooter(below: chrome.card) { envelopeFooter(parts, chrome: chrome).countsTowardFirstLayerHeight() })
@@ -1295,7 +1295,7 @@ private struct FirstLayer: View {
             .frame(maxWidth: contentWidth, alignment: .leading).frame(maxWidth: .infinity)
             .countsTowardFirstLayerHeight()
           }
-          .scrollBounceBehavior(.basedOnSize)
+          .inthScrollBounceBasedOnSize()
           // On a card the disclosures can run past its height: say so once, as the card arrives.
           .modifier(FlashesScrollIndicators(enabled: chrome.card))
           .onChange(of: presenter.errorCode) { code in
@@ -2849,6 +2849,24 @@ private struct ProviderList: View {
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).modifier(SectionSpacing())
         .navigationTitle(presenter.iabCopy.preferenceCenterVendorListAdTechProvidersHeading).navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.immediately).accessibilityIdentifier("inth.ac")
+    }
+}
+
+private extension View {
+    @ViewBuilder func inthClearPresentationBackground() -> some View {
+        if #available(iOS 16.4, *) {
+            presentationBackground(.clear)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder func inthScrollBounceBasedOnSize() -> some View {
+        if #available(iOS 16.4, *) {
+            scrollBounceBehavior(.basedOnSize)
+        } else {
+            self
+        }
     }
 }
 #endif

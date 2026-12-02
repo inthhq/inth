@@ -1,0 +1,8 @@
+dist/
+dist-types/
+coverage/
+.build/
+.swiftpm/
+nitrogen/generated/
+LICENSE.md
+NOTICE

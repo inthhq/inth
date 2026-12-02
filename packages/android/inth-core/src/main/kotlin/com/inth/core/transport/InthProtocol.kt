@@ -33,6 +33,9 @@ object InthProtocol {
 	/** Platform tag for the Android side of `@inth/react-native`. */
 	const val PLATFORM_REACT_NATIVE = "rn"
 
+	/** Platform tag for the Android side of `@inth/nitro-ui`. */
+	const val PLATFORM_NITRO_UI = "nitro-ui"
+
 	/** Default SDK version, kept in step with the `@inth/sdk-core` alpha line. */
 	const val DEFAULT_SDK_VERSION = "3.0.0-alpha.1"
 

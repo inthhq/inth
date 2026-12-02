@@ -1,0 +1,19 @@
+{
+	"$schema": "https://nitro.margelo.com/nitro.schema.json",
+	"environment": "bare",
+	"cxxNamespace": ["inth", "nitroui"],
+	"apple": {
+		"moduleName": "InthNitroUI"
+	},
+	"android": {
+		"namespace": ["inth", "nitroui"],
+		"cxxLibName": "InthNitroUI"
+	},
+	"ignorePaths": [
+		"**/node_modules",
+		"**/.build",
+		"**/.swiftpm",
+		"**/dist",
+		"**/dist-types"
+	]
+}
