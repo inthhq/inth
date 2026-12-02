@@ -57,8 +57,6 @@ on:
       - "turbo.json"
   push:
     branches: ["main"]
-  schedule:
-    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
