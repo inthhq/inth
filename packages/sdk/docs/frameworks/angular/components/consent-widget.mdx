@@ -23,7 +23,6 @@ links to open it.
 
 | Input | Type | Default | Behavior |
 | --- | --- | --- | --- |
-| `hideBranding` | `boolean` | `true` | Shows the "Consent by" tag when `false`. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes. |
 | `rootClass` | `string` | none | Extra class on the inner root element. |
 
@@ -97,7 +96,7 @@ the stale draft until reviewed.
 ## Style the widget
 
 `<inth-consent-widget>` reads `consentWidget`, `consentWidgetOptOut`,
-`consentWidgetOptOutStatus`, `consentWidgetAccordion`, `consentWidgetFooter`,
-`consentWidgetFooterSubGroup` and `consentWidgetTag` theme slots. The root
+`consentWidgetOptOutStatus`, `consentWidgetAccordion`, `consentWidgetFooter` and
+`consentWidgetFooterSubGroup` theme slots. The root
 carries `data-testid="consent-widget-root"`, and each row carries
 `data-testid="consent-widget-accordion-item-<category>"`.

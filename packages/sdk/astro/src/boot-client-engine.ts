@@ -225,6 +225,8 @@ const iabOwnsFirstLayer = (
 	isIabPolicy(snapshot) &&
 	(snapshot.firstLayer === 'choice' || iabState?.askAgain === true);
 
+let brandingSyncToken = 0;
+
 /**
  * Show or hide the IAB banner to match the session snapshot.
  */
@@ -235,6 +237,17 @@ export const syncBannerVisibility = function syncBannerVisibility(
 	if (!banner) {
 		releaseBlocking?.();
 		return;
+	}
+	if (!snapshot.policyPending && snapshot.branding !== undefined) {
+		brandingSyncToken += 1;
+		const token = brandingSyncToken;
+		void (async () => {
+			const { syncIABBannerBranding } =
+				await import('./browser/render-branding-tag');
+			if (token === brandingSyncToken && banner.isConnected) {
+				syncIABBannerBranding(banner, snapshot);
+			}
+		})();
 	}
 	const shouldShow = isIabPolicy(snapshot) && snapshot.activeUI === 'banner';
 	const entry = shouldShow && banner.hidden && isLateEntry() ? 'late' : null;
@@ -509,7 +522,10 @@ const createClient = function createClient(
 					return null;
 				}
 				const attached = attachSessionSurfaces(session, {
-					branding: () => runtime.kernel.getSnapshot().branding,
+					branding: () => {
+						const snap = runtime.kernel.getSnapshot();
+						return snap.policyPending ? undefined : snap.branding;
+					},
 					dialogOpen: () => runtime.kernel.getSnapshot().activeUI === 'dialog',
 					host: {
 						closeSettings: () => {

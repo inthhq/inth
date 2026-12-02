@@ -174,6 +174,13 @@ const mountDefaultBanner = function mountDefaultBanner(
 	return driver.mount({ component: 'consent-banner' });
 };
 
+/**
+ * The element the blocking banner traps focus in: the shell that holds the
+ * card and the "Consent by" tag, or the card where a renderer has no shell.
+ */
+const trapRoot = (card: HTMLElement): HTMLElement =>
+	card.closest<HTMLElement>('[data-testid="consent-banner-shell"]') ?? card;
+
 export const runA11yConformance = function runA11yConformance(
 	driver: TestDriver,
 	api: SuiteApi
@@ -267,7 +274,9 @@ export const runA11yConformance = function runA11yConformance(
 				const card = await waitForElement(body, TEST_IDS.consentBanner.card);
 				await waitForActiveElement(body.ownerDocument, (el) => el === card);
 
-				const focusable = getFocusableElements(card);
+				// The trap holds the shell: the card and the "Consent by" tag
+				// beside it, which only the Inth backend can remove.
+				const focusable = getFocusableElements(trapRoot(card));
 				api.expect(focusable.length).toBeGreaterThanOrEqual(2);
 				const first = focusable[0] as HTMLElement;
 				const last = focusable[focusable.length - 1] as HTMLElement;
@@ -298,13 +307,15 @@ export const runA11yConformance = function runA11yConformance(
 					);
 					api.expect(active).toBe(card);
 
-					// The element before the card in tab order is outside the
-					// trap; Shift+Tab must wrap to the last focusable instead
-					// of escaping behind the surface.
-					const focusable = getFocusableElements(card);
-					const last = focusable[focusable.length - 1];
+					// The element before the shell in tab order is outside the
+					// trap; Shift+Tab must stay inside it (on the "Consent by"
+					// tag before the card, or wrapping to the last control)
+					// instead of escaping behind the surface.
+					const root = trapRoot(card);
 					keydown(body.ownerDocument, 'Tab', { shiftKey: true });
-					api.expect(body.ownerDocument.activeElement).toBe(last);
+					const next = body.ownerDocument.activeElement;
+					api.expect(next !== card).toBe(true);
+					api.expect(root.contains(next)).toBe(true);
 				} finally {
 					await mounted.unmount();
 				}

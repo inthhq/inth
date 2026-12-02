@@ -5,7 +5,6 @@ export const defaultConsentConfig = {
 	bannerUiSource: 'banner',
 	dialogUiSource: 'dialog',
 	disableAnimation: false,
-	hideBranding: false,
 	showTrigger: false,
 	tokens: {
 		'inth-border': 'hsl(0, 0%, 90%)',

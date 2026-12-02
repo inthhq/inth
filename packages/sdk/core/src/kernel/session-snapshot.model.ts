@@ -1063,6 +1063,11 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 			experimentPending,
 			external
 		),
+		branding:
+			patch.branding ??
+			view?.branding ??
+			(usingFirstPaint ? firstPaint.branding : undefined) ??
+			current.branding,
 		codeServices: input.codeServices,
 		contract: 2,
 		effectivePermissions: stable(

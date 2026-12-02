@@ -161,13 +161,11 @@ const hidden = inth.prerendered && !force;
 		>
 			<div class={model.classes.cardShell}>
 				<Branding
-					branding="inth"
-					hide={props.hideBranding}
+					branding={inth.branding}
+					dir={model.textDirection}
 					hostname={Astro.url.hostname}
-					noStyle={props.noStyle}
 					securedBy={model.copy.securedBy}
 					surface="iab-banner"
-					theme={theme}
 				/>
 				<div
 					aria-label={model.copy.title}

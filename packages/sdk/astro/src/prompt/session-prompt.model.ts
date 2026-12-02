@@ -391,38 +391,28 @@ const bindParts = function bindParts(
 	return parts;
 };
 
-/** The "Consent by" tag, as the contract-1 model resolves it. */
+/** The "Consent by" tag. Only the Inth backend hides it (`branding: 'none'`). */
 const tagOf = function tagOf(
 	input: SessionPromptModelInput,
 	classNames: PromptClassNames,
-	presentation: ReturnType<typeof containerTypeOf>,
-	theme: Theme | undefined
+	presentation: ReturnType<typeof containerTypeOf>
 ): PromptView['tag'] {
-	const { props } = input;
-	if (props.hideBranding || input.branding === undefined) {
+	if (input.branding === undefined || input.branding === 'none') {
 		return null;
 	}
 	const branding = resolveBrandingTag({
 		branding: input.branding,
 		hostname: input.hostname,
-		noStyle: true,
 		styles: {},
 		surface: 'banner',
 	});
 	if (!branding) {
 		return null;
 	}
-	const binding = resolveSlotBinding(
-		theme,
-		'consentBannerTag',
-		props.noStyle
-			? ''
-			: join(classNames.surface.tag, classNames[presentation].tag)
-	);
 	const english = defaultTranslationConfig.translations.en as TranslationBundle;
 	return {
-		binding: { class: binding.class || undefined, style: binding.style },
 		brand: branding.brand,
+		className: join(classNames.surface.tag, classNames[presentation].tag),
 		href: branding.href,
 		securedBy: english.common?.securedBy ?? 'Consent by',
 	};
@@ -659,7 +649,7 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 			requiredLabel: state.persistent.label,
 			titleLang: langOf(title, text.language),
 		},
-		tag: tagOf(input, classNames, presentation, theme),
+		tag: tagOf(input, classNames, presentation),
 		textDirection: text.dir,
 		variant,
 	};

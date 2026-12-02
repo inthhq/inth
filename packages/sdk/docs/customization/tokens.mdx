@@ -225,39 +225,3 @@ Inth does not read these classic variables:
 | `--consent-dialog-overlay-z-index` | The backdrop is the overlay, so `--consent-dialog-z-index` orders both. |
 | `--consent-manager-text-muted-color` | The preference widget declares and reads it for its own descriptions; the prompt and the dialog do not. |
 | `--consent-manager-text-muted-color-dark` | The preference widget declares and reads it for its own descriptions; the prompt and the dialog do not. |
-
-## Style the "Consent by" tag
-
-The banner's tag is a quiet neutral credit above the card. It reads its own variables, which Inth leaves undeclared:
-
-| Variable | Default | Target |
-| --- | --- | --- |
-| `--consent-tag-background` | `var(--inth-surface)` | Tag background |
-| `--consent-tag-text-color` | `var(--inth-text-muted)` | "Consent by" text |
-| `--consent-tag-border-color` | `var(--inth-border-strong)` | Tag border |
-| `--consent-tag-radius` | `var(--inth-radius-nested)` | Tag corners |
-
-The consent dialog has no tag. The `--consent-branding-tag-*` variables below style the tags on `ConsentWidget` and the IAB TCF banner and dialog, and no longer reach the banner's tag. Move banner tag styling to the `--consent-tag-*` names above.
-
-Declare branding tag variables on `:root` so the widget and the portaled IAB dialog inherit them:
-
-| Variable | Default | Target |
-| --- | --- | --- |
-| `--consent-branding-tag-background-color` | `var(--inth-primary)` | Tag background |
-| `--consent-branding-tag-border-color` | `--inth-primary` mixed 14% toward black | Tag border |
-| `--consent-branding-tag-text-color` | `var(--inth-text-on-primary, #fff)` | "Consent by" text and wordmark |
-| `--consent-branding-tag-mark-color` | Tag text color | Inth logo mark |
-| `--consent-branding-tag-shadow` | Inset highlight and 1px shadow | Tag shadow |
-| `--consent-branding-tag-attached-edge-width` | `0px` | Border meeting the card |
-
-Inth leaves these variables undeclared so defaults resolve on the tag and follow a scoped `--inth-primary`. Set `--consent-branding-tag-attached-edge-width: 1px` to draw a single border where the tag meets the card without doubling borders:
-
-```css
-:root {
-  --consent-branding-tag-background-color: var(--inth-surface);
-  --consent-branding-tag-border-color: var(--inth-border);
-  --consent-branding-tag-text-color: var(--inth-text-muted);
-  --consent-branding-tag-mark-color: var(--inth-primary);
-  --consent-branding-tag-shadow: none;
-}
-```

@@ -71,8 +71,6 @@ export interface ConsentBannerOptions {
 	rejectButtonText?: string;
 	/** "Customize" label. Ignored when policies supply the wording. */
 	customizeButtonText?: string;
-	/** Drop the "Consent by" tag. */
-	hideBranding?: boolean;
 	/** Which legal links to render inline. `null` renders none. */
 	legalLinks?: (keyof LegalLinks)[] | null;
 	/**
@@ -102,8 +100,6 @@ export interface ConsentBannerOptions {
 
 /** Overrides for the preference centre dialog. */
 export interface ConsentDialogOptions {
-	/** IAB dialog only: drop the "Consent by" tag. */
-	hideBranding?: boolean;
 	/** Which legal links to render inline. `null` renders none. */
 	legalLinks?: (keyof LegalLinks)[] | null;
 	/** Skip enter and exit transitions. */

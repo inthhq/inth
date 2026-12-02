@@ -196,7 +196,7 @@ export const initFromManifest = function initFromManifest(
 		throw new RangeError(`The manifest has no policy ${view.policyHash}`);
 	}
 	const adapters = policy.adapters ?? [];
-	return {
+	const output: V3InitOutput = {
 		ageBounds: manifest.ageBounds,
 		artifact: manifest.artifact,
 		envelopeInputs: { ...manifest.envelopeInputs, adapters },
@@ -207,6 +207,10 @@ export const initFromManifest = function initFromManifest(
 		serverTime: view.serverTime,
 		wording: view.wording,
 	};
+	if (manifest.branding !== undefined) {
+		output.branding = manifest.branding;
+	}
+	return output;
 };
 
 /** The resolution a client binds locally: the row's age cell, no place source. */

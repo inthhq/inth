@@ -98,8 +98,6 @@ export class ConsentBanner {
 	readonly acceptButtonText = input<string | undefined>(undefined);
 	/** Ignored: wording comes from the policy. Kept only for dev warning. */
 	readonly dismissButtonText = input<string | undefined>(undefined);
-	/** Hide the attribution tag. */
-	readonly hideBranding = input(false);
 	/** Which legal links follow the description. Unset shows privacy and cookie policies; `null` shows none. */
 	readonly legalLinks = input<LegalLinkSelection | undefined>(undefined);
 	/** @deprecated Ignored: container comes from the policy. */
@@ -135,7 +133,6 @@ export class ConsentBanner {
 				actionGroups: first?.actionGroups ?? [],
 				container: state.layout,
 				disableAnimation: this.resolvedDisableAnimation(),
-				hideBranding: this.hideBranding(),
 				legalLinks: this.legalLinks(),
 				noStyle: this.resolvedNoStyle(),
 			};

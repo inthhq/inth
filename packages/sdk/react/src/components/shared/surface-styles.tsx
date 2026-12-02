@@ -1,5 +1,7 @@
 'use client';
 
+import * as brandingSheet from '@inth/sdk/ui/styles/sheets/branding';
+import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
 import { useContext, useEffect, useSyncExternalStore, version } from 'react';
 
 import { GlobalThemeContext } from '~/context/theme-context';
@@ -133,12 +135,27 @@ const HOISTS_STYLES = Number.parseInt(version, 10) >= 19;
 /** Groups Inth's `<style>` elements in `<head>`, in the order they render. */
 const PRECEDENCE = 'inth';
 
-const useStylesDisabled = function useStylesDisabled(
-	noStyle: boolean | undefined
-): boolean {
+const EMPTY_SHEETS: readonly SurfaceStyleSheet[] = [];
+
+const BRANDING_NO_STYLE_SHEETS: readonly SurfaceStyleSheet[] = [
+	tokensSheet,
+	brandingSheet,
+];
+
+const useEffectiveSheets = function useEffectiveSheets(
+	sheets: readonly SurfaceStyleSheet[],
+	noStyle: boolean | undefined,
+	keepBranding: boolean | undefined
+): readonly SurfaceStyleSheet[] {
 	const { styles } = useUIConfig();
 	const globalTheme = useContext(GlobalThemeContext);
-	return styles === false || Boolean(noStyle) || Boolean(globalTheme.noStyle);
+	if (styles === false) {
+		return EMPTY_SHEETS;
+	}
+	if (Boolean(noStyle) || Boolean(globalTheme.noStyle)) {
+		return keepBranding ? BRANDING_NO_STYLE_SHEETS : EMPTY_SHEETS;
+	}
+	return sheets;
 };
 
 /**
@@ -152,19 +169,20 @@ const useStylesDisabled = function useStylesDisabled(
  */
 export const useSurfaceSheetsReady = function useSurfaceSheetsReady(
 	sheets: readonly SurfaceStyleSheet[],
-	noStyle?: boolean
+	noStyle?: boolean,
+	keepBranding?: boolean
 ): boolean {
-	const disabled = useStylesDisabled(noStyle);
+	const activeSheets = useEffectiveSheets(sheets, noStyle, keepBranding);
 	const ready = useSyncExternalStore(
 		subscribe,
-		() => disabled || sheets.every(isSheetReady),
+		() => activeSheets.length === 0 || activeSheets.every(isSheetReady),
 		() => true
 	);
 	useEffect(() => {
-		if (!disabled) {
-			void preloadSurfaceSheets(sheets);
+		if (activeSheets.length > 0) {
+			void preloadSurfaceSheets(activeSheets);
 		}
-	}, [disabled, sheets]);
+	}, [activeSheets]);
 	return ready;
 };
 
@@ -186,26 +204,18 @@ export const useSurfaceSheetsReady = function useSurfaceSheetsReady(
  * nonce-based policy.
  *
  * Renders nothing when the provider sets `styles: false` (the app imports
- * `styles.css` itself) or `noStyle`.
+ * `styles.css` itself). When `noStyle` is set, emits only the static
+ * branding tag sheets if `keepBranding` is enabled, else nothing.
  *
  * @param props.sheets - The stylesheets, in cascade order.
  * @param props.noStyle - The surface's own `noStyle` prop.
+ * @param props.keepBranding - Keep the static branding tag sheets under `noStyle`.
  * @internal
  */
-export const SurfaceStyles = ({
-	sheets,
-	noStyle,
-}: {
-	sheets: readonly SurfaceStyleSheet[];
-	noStyle?: boolean;
-}) => {
-	const { nonce } = useUIConfig();
-	// A sheet that failed to load can arrive later, under a surface that is
-	// already showing.
-	useSyncExternalStore(subscribe, getSheetsVersion, getServerSheetsVersion);
-	if (useStylesDisabled(noStyle)) {
-		return null;
-	}
+const renderSheets = function renderSheets(
+	sheets: readonly SurfaceStyleSheet[],
+	nonce: string | undefined
+) {
 	const hoist = HOISTS_STYLES && !nonce;
 	return sheets.map((sheet) => {
 		let { css } = sheet;
@@ -238,4 +248,24 @@ export const SurfaceStyles = ({
 			/>
 		);
 	});
+};
+
+export const SurfaceStyles = ({
+	sheets,
+	noStyle,
+	keepBranding,
+}: {
+	sheets: readonly SurfaceStyleSheet[];
+	noStyle?: boolean;
+	keepBranding?: boolean;
+}) => {
+	const { nonce } = useUIConfig();
+	const activeSheets = useEffectiveSheets(sheets, noStyle, keepBranding);
+	// A sheet that failed to load can arrive later, under a surface that is
+	// already showing.
+	useSyncExternalStore(subscribe, getSheetsVersion, getServerSheetsVersion);
+	if (activeSheets.length === 0) {
+		return null;
+	}
+	return renderSheets(activeSheets, nonce);
 };

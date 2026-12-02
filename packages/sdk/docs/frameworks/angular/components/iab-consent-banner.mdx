@@ -23,7 +23,6 @@ Configure the `iab` option on `provideInth()` first; see [IAB TCF](../iab).
 | Input | Type | Default | Behavior |
 | --- | --- | --- | --- |
 | `primaryButton` | `'accept'`, `'reject'` or `'customize'` | `'customize'` | Button given primary styling. |
-| `hideBranding` | `boolean` | `false` | Hides the "Consent by" tag. |
 | `models` | `Model[]` | `['iab']` | Policy models rendered by this banner. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes. |
 | `disableAnimation` | `boolean` | provider value | Disables enter and exit transitions. |
@@ -55,7 +54,7 @@ elements.
 Injects its own CSS into `<head>` on mount. With `styles: false`, add
 `@inth/angular/iab/styles.css` after `@inth/angular/styles.css` in
 `angular.json`. Reads `iabConsentBanner`, `iabConsentBannerCard`,
-`iabConsentBannerHeader`, `iabConsentBannerFooter`, `iabConsentBannerTag` and
+`iabConsentBannerHeader`, `iabConsentBannerFooter` and
 `iabConsentBannerOverlay` theme slots. Action buttons carry
 `data-testid="iab-consent-banner-accept-button"`,
 `data-testid="iab-consent-banner-reject-button"` and

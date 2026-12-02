@@ -6,6 +6,7 @@
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 	import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
 
+	import { getConsentContext } from '../get-consent-context.svelte';
 	import { getThemeContext } from '../get-theme-context';
 	import { PreferenceItem, Switch } from '../primitives';
 	import {
@@ -20,15 +21,14 @@
 	import SurfaceStyles from './surface-styles.svelte';
 
 	let {
-		hideBranding = true,
 		noStyle: localNoStyle,
 		class: className,
 	}: {
-		hideBranding?: boolean;
 		noStyle?: boolean;
 		class?: string;
 	} = $props();
 
+	const consent = getConsentContext();
 	const theme = getThemeContext();
 	setSessionSource('widget');
 	const surface = getSessionSurface();
@@ -177,7 +177,11 @@
 {/snippet}
 
 {#if session?.settings && (session.rowViews.length > 0 || session.rightEntries.length > 0)}
-	<SurfaceStyles sheets={WIDGET_SHEETS} />
+	<SurfaceStyles
+		sheets={WIDGET_SHEETS}
+		{noStyle}
+		keepBranding={consent.state.branding !== 'none'}
+	/>
 	<div
 		class={widgetRootStyle.className || ''}
 		style={toStyleAttributeValue(widgetRootStyle.style)}
@@ -250,10 +254,6 @@
 			{/snippet}
 		</PolicyActionsRenderer>
 
-		<Branding
-			{hideBranding}
-			{noStyle}
-			surface="widget"
-		/>
+		<Branding surface="widget" />
 	</div>
 {/if}

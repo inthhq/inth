@@ -34,7 +34,6 @@ tested Svelte code.
 | Prop | Type | Default | Behavior |
 | --- | --- | --- | --- |
 | `legalLinks` | array of `LegalLinks` keys, or `null` | every configured link | Which of the provider's `legalLinks` to show after the description. `null` shows none. |
-| `hideBranding` | `boolean` | `false` | Hides the "Consent by" tag. |
 | `models` | `Model[]` | `['opt-in', 'opt-out']` | Policy models this banner renders for. |
 | `noStyle` | `boolean` | provider's `noStyle` | Drops Inth's classes, keeping markup and behavior. |
 | `disableAnimation` | `boolean` | provider's value | Shows and hides without a transition. |
@@ -95,8 +94,8 @@ replayed once the engine has loaded. Nothing is recorded before then.
 `ConsentBanner` reads these theme slots from the provider's `theme` prop:
 `consentBanner`, `consentBannerOverlay`, `consentBannerCard`,
 `consentBannerHeader`, `consentBannerTitle`, `consentBannerDescription`,
-`consentBannerExpand`, `consentBannerFooter`, `consentBannerFooterSubGroup`,
-`consentBannerSaveButton` and `consentBannerTag`.
+`consentBannerExpand`, `consentBannerFooter`, `consentBannerFooterSubGroup`
+and `consentBannerSaveButton`.
 [Customize](../customize) shows how to pass them.
 
 The root element carries `data-testid="consent-banner-root"` and these

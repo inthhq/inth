@@ -801,10 +801,7 @@ useFocusTrap(card, () => shouldTrapFocus.value, {
 							@action="onAction"
 						/>
 
-						<ConsentTag
-							v-if="!config.iabDialogHideBranding"
-							surface="iab-dialog"
-						/>
+						<ConsentTag surface="iab-dialog" />
 					</div>
 				</Transition>
 			</div>

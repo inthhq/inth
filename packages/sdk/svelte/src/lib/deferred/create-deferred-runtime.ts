@@ -88,7 +88,7 @@ const buildFirstPaintSnapshot = function buildFirstPaintSnapshot(
 			: { kind: firstLayer, reason: 'missing' as const };
 	return {
 		activeUI: firstLayer === 'none' ? 'none' : 'banner',
-		branding: 'inth',
+		branding: firstPaint.payload.branding ?? firstPaint.init.branding ?? 'inth',
 		codeServices: null,
 		consentCategories: [...allConsentNames],
 		contract: 2,

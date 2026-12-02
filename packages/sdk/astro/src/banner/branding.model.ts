@@ -1,52 +1,52 @@
 /**
  * The "Consent by" tag for `branding.astro` and the browser-rendered
- * banner: the shared tag model with its `theme.slots` entry applied.
+ * banner. Only the Inth backend hides it, with `branding: 'none'`; no
+ * prop, `theme.slots` entry or `noStyle` reaches it.
  */
 
 import type { ConsentSnapshot } from '@inth/sdk/engine';
-import type { Theme } from '@inth/sdk/ui/theme';
 import { resolveBrandingTag } from '@inth/sdk/ui/utils/branding';
 import type { BrandingSurface, BrandingTag } from '@inth/sdk/ui/utils/branding';
 
 import type { ClassNameMap } from './banner-class-names.model';
-import { resolveSlotBinding } from './theme-slots.model';
-import type { SlotBinding } from './theme-slots.model';
 
 /** Input for {@link resolveBrandingModel}. */
 export interface BrandingModelInput {
-	/** Render nothing. */
-	hide?: boolean;
-	/** Ship the DOM without the bundled stylesheet's class names. */
-	noStyle?: boolean;
 	/** The surface the tag sits on. */
 	surface: BrandingSurface;
-	/** The brand the snapshot resolved. */
-	branding: ConsentSnapshot['branding'];
+	/** The brand the snapshot resolved, or `undefined` when unknown on the server. */
+	branding: ConsentSnapshot['branding'] | undefined;
 	/** The host to attribute the referral to. */
 	hostname?: string;
 	/** The branding stylesheet's class names. */
 	styles: ClassNameMap;
-	/** The integration's `theme`, for the tag's `slots` entry. */
-	theme?: Theme;
 }
 
-/** The tag, with its root's final `class` and `style`. */
-export type BrandingModel = BrandingTag & { root: SlotBinding };
+/** The tag for one surface. */
+export type BrandingModel = BrandingTag;
 
 /**
- * Resolve the tag and apply its `theme.slots` entry.
+ * Resolve the tag for one surface.
  *
- * @param input - The snapshot's brand and the surface's options.
- * @returns The tag, or `null` when nothing should render.
+ * @param input - The snapshot's brand and the surface.
+ * @returns The tag, or `null` when branding is unknown on the server or the
+ *   Inth backend sent `branding: 'none'`.
  */
 export const resolveBrandingModel = function resolveBrandingModel(
 	input: BrandingModelInput
 ): BrandingModel | null {
-	const tag = input.hide ? null : resolveBrandingTag(input);
-	return (
-		tag && {
-			...tag,
-			root: resolveSlotBinding(input.theme, tag.slot, tag.classes.root),
-		}
-	);
+	if (input.branding === undefined) {
+		return null;
+	}
+	return resolveBrandingTag({
+		branding: input.branding,
+		hostname: input.hostname,
+		styles: input.styles,
+		surface: input.surface,
+	});
+};
+
+/** The brand's name, which screen readers hear after "Consent by". */
+export const brandName = function brandName(tag: BrandingTag): string {
+	return tag.brand === 'inth' ? 'Inth' : 'c15t';
 };

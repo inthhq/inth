@@ -474,7 +474,6 @@ const buildBannerJsx = (design: DesignId, block: boolean): string => {
 	const props: string[] = [];
 	if (design === 'zed-style') {
 		props.push(
-			`hideBranding`,
 			`legalLinks={null}`,
 			`layout={['customize', ['reject', 'accept']]}`
 		);

@@ -35,7 +35,6 @@
 		disableAnimation: localDisableAnimation,
 		scrollLock: localScrollLock,
 		trapFocus: localTrapFocus,
-		hideBranding = false,
 		primaryButton = 'customize' as 'reject' | 'accept' | 'customize',
 		models = ['iab'] as Model[],
 		class: className,
@@ -44,7 +43,6 @@
 		disableAnimation?: boolean;
 		scrollLock?: boolean;
 		trapFocus?: boolean;
-		hideBranding?: boolean;
 		primaryButton?: 'reject' | 'accept' | 'customize';
 		models?: Model[];
 		class?: string;
@@ -220,6 +218,7 @@
 		<SurfaceStyles
 			sheets={IAB_FIRST_PAINT_SHEETS}
 			{noStyle}
+			keepBranding={consent.state.branding !== 'none'}
 		/>
 		{#if shouldScrollLock}
 			<Overlay
@@ -245,11 +244,7 @@
 			use:scrollLock={shouldScrollLock}
 		>
 			<div class={noStyle ? '' : styles.cardShell || ''}>
-				<Branding
-					{hideBranding}
-					{noStyle}
-					surface="iab-banner"
-				/>
+				<Branding surface="iab-banner" />
 				<div
 					class={cardStyle.className || ''}
 					style={toStyleAttributeValue(cardStyle.style)}

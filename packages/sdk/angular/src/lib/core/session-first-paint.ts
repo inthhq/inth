@@ -159,6 +159,9 @@ export const bootToFirstPaintPayload = function bootToFirstPaintPayload(
 	if (boot.experiment !== undefined) {
 		payload.experiment = boot.experiment;
 	}
+	if (boot.init.branding !== undefined) {
+		payload.branding = boot.init.branding;
+	}
 	if (boot.init.policy.adapters?.length) {
 		payload.surface = {
 			envelope: {},
@@ -228,6 +231,7 @@ export const firstPaintToSnapshot = function firstPaintToSnapshot(
 	return Object.freeze({
 		...base,
 		activeUI: boot.firstLayer === 'none' ? 'none' : 'banner',
+		branding: boot.init.branding ?? base.branding,
 		contract: 2 as const,
 		effectivePermissions: Object.freeze(effectivePermissions),
 		evaluatedAt: boot.now ?? 0,

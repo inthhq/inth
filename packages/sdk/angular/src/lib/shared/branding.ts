@@ -3,42 +3,24 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	effect,
 	inject,
 	input,
 	signal,
 } from '@angular/core';
-import type { KernelBranding } from '@inth/sdk/engine';
 import styles from '@inth/sdk/ui/styles/components/branding';
-import {
-	resolveBrandingTag,
-	resolveStyles,
-	toStyleAttributeValue,
-} from '@inth/sdk/ui/utils';
+import { resolveBrandingTag } from '@inth/sdk/ui/utils';
 import type { BrandingSurface } from '@inth/sdk/ui/utils';
 
 import { ConsentManager } from '../core/consent-manager';
-import { ConsentTheme } from '../core/consent-theme';
+import { ConsentStyles } from '../core/consent-styles';
 import { resolveNoStyle } from '../core/no-style-scope';
 import { BrandMarkIcon } from './brand-mark-icon';
 
 /**
- * Whether a surface renders its attribution. Wrap the
- * {@link Branding} host in `@if` with this.
- *
- * @param branding - `ConsentManager.branding()`.
- * @param hideBranding - The surface's `hideBranding` input.
- * @returns `true` unless the surface hides it or the backend sent `none`.
- */
-export const shouldShowBranding = function shouldShowBranding(
-	branding: KernelBranding,
-	hideBranding: boolean
-): boolean {
-	return !hideBranding && branding !== 'none';
-};
-
-/**
  * The "Consent by" attribution link. The host is the `<a>`; render it only
- * when {@link shouldShowBranding} is `true`.
+ * when `ConsentManager.branding() !== 'none'`. Only the Inth backend hides
+ * it (`branding: 'none'`); no input, theme slot or `noStyle` reaches it.
  *
  * @example
  * ```html
@@ -51,22 +33,16 @@ export const shouldShowBranding = function shouldShowBranding(
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: {
-		'[attr.data-branding]': 'tag()?.brand',
-		'[attr.data-testid]': 'tag()?.testId',
-		'[attr.data-variant]': 'tag()?.variant',
+		'[attr.aria-label]': 'ariaLabel()',
 		'[attr.href]': 'tag()?.href',
 		'[class]': 'className()',
-		'[style]': 'style()',
 	},
 	imports: [BrandMarkIcon],
 	selector: 'a[inth-branding]',
 	// No `dir` on the host: the copy follows the page direction and only
 	// the wordmark is pinned to LTR.
 	template: `@if (tag(); as tag) {
-		<span
-			[class]="tag.classes.content"
-			data-slot="tag-content"
-		>
+		<span [class]="tag.classes.content">
 			<span [class]="tag.classes.copy">
 				<span [class]="tag.classes.text">{{
 					translations().common.securedBy
@@ -96,13 +72,11 @@ export const shouldShowBranding = function shouldShowBranding(
 })
 export class Branding {
 	readonly #consent = inject(ConsentManager);
-	readonly #theme = inject(ConsentTheme);
+	readonly #styles = inject(ConsentStyles, { optional: true });
+	readonly #noStyle = resolveNoStyle(signal<boolean | undefined>(undefined));
 
 	/** The surface the tag sits on. */
 	readonly surface = input.required<BrandingSurface>();
-	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
-	readonly noStyle = input<boolean | undefined>(undefined);
-	readonly #noStyle = resolveNoStyle(this.noStyle);
 
 	/** @internal */
 	protected readonly translations = this.#consent.copy;
@@ -113,31 +87,28 @@ export class Branding {
 		resolveBrandingTag({
 			branding: this.#consent.branding(),
 			hostname: this.#hostname(),
-			noStyle: this.#noStyle(),
 			styles,
 			surface: this.surface(),
 		})
 	);
 
-	readonly #style = computed(() => {
+	/** @internal */
+	protected readonly className = computed(() => this.tag()?.classes.root ?? '');
+	/** @internal */
+	protected readonly ariaLabel = computed(() => {
 		const tag = this.tag();
-		return tag
-			? resolveStyles(
-					tag.slot,
-					this.#theme.theme(),
-					{ baseClassName: tag.classes.root },
-					this.#noStyle()
-				)
-			: {};
+		if (!tag) {
+			return null;
+		}
+		return `${this.translations().common.securedBy} ${tag.brand === 'inth' ? 'Inth' : 'c15t'}`;
 	});
-	/** @internal */
-	protected readonly className = computed(() => this.#style().className ?? '');
-	/** @internal */
-	protected readonly style = computed(
-		() => toStyleAttributeValue(this.#style().style) ?? ''
-	);
 
 	constructor() {
+		effect(() => {
+			if (this.#noStyle() && this.tag() !== null) {
+				this.#styles?.ensureBranding();
+			}
+		});
 		afterNextRender(() => {
 			this.#hostname.set(window.location.hostname);
 		});

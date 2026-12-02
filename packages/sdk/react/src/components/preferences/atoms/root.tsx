@@ -96,7 +96,7 @@ const ConsentWidgetRoot: FC<ConsentWidgetRootProps> = ({
 		[resolvedUiSource]
 	);
 	const hasConsentUI = useHasConsentUI();
-	const sheetsReady = useSurfaceSheetsReady(WIDGET_SHEETS, noStyle);
+	const sheetsReady = useSurfaceSheetsReady(WIDGET_SHEETS, noStyle, true);
 	const session = useSessionSurface();
 	const bindRef = session?.bindRef;
 	const surfaceRef = useMemo(() => bindRef?.('surface'), [bindRef]);
@@ -107,6 +107,7 @@ const ConsentWidgetRoot: FC<ConsentWidgetRootProps> = ({
 	const content = (
 		<>
 			<SurfaceStyles
+				keepBranding
 				sheets={WIDGET_SHEETS}
 				noStyle={noStyle}
 			/>

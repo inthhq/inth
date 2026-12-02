@@ -227,13 +227,11 @@ export const buildIABPrompt = function buildIABPrompt(
 	const branding = renderBrandingTag(
 		{
 			branding: snapshot.branding,
-			hide: props.hideBranding,
-			noStyle: props.noStyle,
 			styles: slot.classNames.branding,
 			surface: 'iab-banner',
-			theme,
 		},
-		model.copy.securedBy
+		model.copy.securedBy,
+		model.textDirection
 	);
 	const root = createElement(
 		'div',

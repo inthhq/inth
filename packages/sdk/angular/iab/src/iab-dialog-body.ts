@@ -22,7 +22,6 @@ import {
 	ɵNoStyleScope as NoStyleScope,
 	ɵOverlay as Overlay,
 	ɵresolveNoStyle as resolveNoStyle,
-	ɵshouldShowBranding as shouldShowBranding,
 } from '@inth/angular';
 import {
 	TabsContent,
@@ -492,8 +491,7 @@ const primaryButtonClass = buttonVariants({
 						@if (showBranding()) {
 							<a
 								inth-branding
-								[noStyle]="resolvedNoStyle()"
-								surface="iab-dialog"
+								[surface]="'iab-dialog'"
 							></a>
 						}
 					</div>
@@ -516,8 +514,6 @@ export class IABConsentDialogBody {
 	readonly noStyle = input<boolean | undefined>(undefined);
 	/** Skip the backdrop's fade-in. */
 	readonly disableAnimation = input(false);
-	/** Hide the "Consent by" attribution. */
-	readonly hideBranding = input(false);
 	/** The tab the dialog opens on. */
 	readonly initialTab = input<'purposes' | 'vendors' | undefined>(undefined);
 	/** Extra class for the card. */
@@ -557,8 +553,8 @@ export class IABConsentDialogBody {
 		getTextDirection(this.language())
 	);
 	/** @internal */
-	protected readonly showBranding = computed(() =>
-		shouldShowBranding(this.#consent.branding(), this.hideBranding())
+	protected readonly showBranding = computed(
+		() => this.#consent.branding() !== 'none'
 	);
 
 	/** @internal */

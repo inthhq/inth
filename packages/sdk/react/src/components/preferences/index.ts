@@ -66,9 +66,7 @@ export interface ConsentWidgetCompoundComponent extends FC<ConsentWidgetProps> {
  * @example
  * Basic usage:
  * ```tsx
- * <ConsentWidget
- *   hideBranding={true}
- * />
+ * <ConsentWidget />
  * ```
  *
  * @example
@@ -87,7 +85,7 @@ export interface ConsentWidgetCompoundComponent extends FC<ConsentWidgetProps> {
  *     },
  *   }}
  * >
- *   <ConsentWidget hideBranding />
+ *   <ConsentWidget />
  * </InthProvider>
  * ```
  *

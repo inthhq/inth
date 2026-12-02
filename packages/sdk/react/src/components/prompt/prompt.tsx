@@ -336,12 +336,6 @@ export interface ConsentBannerProps {
 	legalLinks?: InlineLegalLinksProps['links'];
 
 	/**
-	 * When true, hides the attribution tag on the banner.
-	 * @default false
-	 */
-	hideBranding?: boolean;
-
-	/**
 	 * Defines the order and grouping of the buttons. Actions the policy
 	 * does not allow are dropped, and required ones restored.
 	 *
@@ -433,7 +427,6 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	acceptButtonText,
 	dismissButtonText,
 	legalLinks,
-	hideBranding = false,
 	layout,
 	models,
 	uiSource,
@@ -483,7 +476,6 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 				noStyle={config.noStyle}
 				disableAnimation={config.disableAnimation}
 				legalLinks={legalLinks}
-				hideBranding={hideBranding}
 				models={models}
 				uiSource={uiSource}
 				title={title}

@@ -35,7 +35,6 @@
 		customizeButtonText,
 		acceptButtonText,
 		dismissButtonText,
-		hideBranding = false,
 		legalLinks,
 		container,
 		edgeStyle,
@@ -58,8 +57,6 @@
 		acceptButtonText?: string;
 		/** @deprecated Ignored: banner wording comes from the policy. */
 		dismissButtonText?: string;
-		/** Hide the "Consent by" tag. */
-		hideBranding?: boolean;
 		/**
 		 * Which legal links to show: all by default, `null` for none, or the
 		 * keys to show. Set the links in the provider options.
@@ -136,6 +133,5 @@
 		{noStyle}
 		{disableAnimation}
 		{legalLinks}
-		{hideBranding}
 	/>
 {/if}

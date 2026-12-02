@@ -329,5 +329,8 @@ export const firstPaintPayload = function firstPaintPayload(
 		payload.scriptRegistry = paint.init
 			.scriptRegistry as FirstPaintPayload['scriptRegistry'];
 	}
+	if (paint.init.branding !== undefined) {
+		payload.branding = paint.init.branding;
+	}
 	return payload;
 };

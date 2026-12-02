@@ -21,9 +21,11 @@ import {
 	PendingTasks,
 	PLATFORM_ID,
 } from '@angular/core';
+import * as brandingSheet from '@inth/sdk/ui/styles/sheets/branding';
 import * as button from '@inth/sdk/ui/styles/sheets/button-deferred';
 import * as consentGate from '@inth/sdk/ui/styles/sheets/consent-gate-deferred';
 import * as parts from '@inth/sdk/ui/styles/sheets/parts-deferred';
+import * as tokensDirect from '@inth/sdk/ui/styles/sheets/tokens';
 import * as tokens from '@inth/sdk/ui/styles/sheets/tokens-deferred';
 import * as trigger from '@inth/sdk/ui/styles/sheets/trigger-deferred';
 
@@ -178,7 +180,7 @@ export const ensureSurfaceStyles = function ensureSurfaceStyles(
 		if (existing) {
 			// Still loading: it hides this surface too.
 			const scopes = pendingScopes.get(existing);
-			if (scopes && !scopes.has(scope)) {
+			if (scope && scopes && !scopes.has(scope)) {
 				scopes.add(scope);
 				existing.textContent = pendingCss(scopes);
 			}
@@ -273,6 +275,25 @@ export class ConsentStyles {
 						void this.#pendingTasks.run(load);
 					},
 			this.#browser ? PENDING_REVEAL_MS : null
+		);
+	}
+
+	/**
+	 * Inserts the static "Consent by" tag sheets even when `noStyle` drops the
+	 * surface's own sheets (skipped only when `styles: false`).
+	 */
+	ensureBranding(): void {
+		if (this.#theme.styles() === false) {
+			return;
+		}
+		const nonce = this.#theme.nonce() ?? this.#cspNonce ?? undefined;
+		ensureSurfaceStyles(
+			this.#document,
+			[tokensDirect, brandingSheet],
+			nonce,
+			'',
+			undefined,
+			null
 		);
 	}
 

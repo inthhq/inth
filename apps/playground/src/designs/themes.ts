@@ -248,18 +248,6 @@ const liquidGlassSurface = {
 	].join(', '),
 };
 
-const liquidGlassTag = {
-	WebkitBackdropFilter: 'blur(12px) saturate(160%)',
-	backdropFilter: 'blur(12px) saturate(160%)',
-	background: 'color-mix(in srgb, var(--inth-primary) 82%, transparent)',
-	border: '1px solid rgba(255, 255, 255, 0.35)',
-	borderRadius: 'var(--inth-radius-full)',
-	boxShadow:
-		'inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(10, 8, 32, 0.18)',
-	marginBlockEnd: '0.5rem',
-	marginInlineEnd: '1.25rem',
-};
-
 export const glassTheme: Theme = defineTheme({
 	colors: {
 		border: 'rgba(30, 27, 75, 0.12)',
@@ -321,11 +309,9 @@ export const glassTheme: Theme = defineTheme({
 			className: 'liquid-glass-card',
 			style: liquidGlassSurface,
 		},
-		consentBannerTag: { style: liquidGlassTag },
 		consentDialogCard: {
 			className: 'liquid-glass-card',
 			style: liquidGlassSurface,
 		},
-		consentDialogTag: { style: liquidGlassTag },
 	},
 });

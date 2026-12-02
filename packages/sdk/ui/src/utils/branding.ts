@@ -5,8 +5,6 @@
 
 import type { KernelBranding } from '@inth/sdk-core';
 
-import type { AllThemeKeys } from '../theme/types';
-
 /** Which mark a brand shows. `consent` is an older name for `inth`. */
 export type BrandMark = 'inth' | 'c15t';
 
@@ -87,57 +85,26 @@ export type BrandingSurface =
 	| 'iab-banner'
 	| 'iab-dialog';
 
-/**
- * What each surface's tag is called: its `data-variant`, its `theme.slots`
- * key, its `components.tag` key and its `data-testid`.
- */
-const SURFACE_TAGS = {
-	banner: {
-		componentKey: 'banner',
-		slot: 'consentBannerTag',
-		testId: 'consent-banner-branding',
-		variant: 'banner-tag',
-	},
-	dialog: {
-		componentKey: 'dialog',
-		slot: 'consentDialogTag',
-		testId: 'consent-dialog-branding',
-		variant: 'dialog-tag',
-	},
-	'iab-banner': {
-		componentKey: 'iab-banner',
-		slot: 'iabConsentBannerTag',
-		testId: 'iab-consent-banner-branding',
-		variant: 'banner-tag',
-	},
-	'iab-dialog': {
-		componentKey: 'iab-dialog',
-		slot: 'iabConsentDialogTag',
-		testId: 'iab-consent-dialog-branding',
-		variant: 'dialog-tag',
-	},
-	widget: {
-		componentKey: 'manager',
-		slot: 'consentWidgetTag',
-		testId: 'consent-widget-branding',
-		variant: 'dialog-tag',
-	},
-} as const satisfies Record<
-	BrandingSurface,
-	{
-		componentKey: string;
-		slot: AllThemeKeys;
-		testId: string;
-		variant: 'banner-tag' | 'dialog-tag';
-	}
->;
+/** Where a tag sits: on top of the card, or hanging below it. */
+export type BrandingTagVariant = 'banner-tag' | 'dialog-tag';
+
+const SURFACE_VARIANT: Readonly<Record<BrandingSurface, BrandingTagVariant>> = {
+	banner: 'banner-tag',
+	dialog: 'dialog-tag',
+	'iab-banner': 'banner-tag',
+	'iab-dialog': 'dialog-tag',
+	widget: 'dialog-tag',
+};
 
 /** The `branding` stylesheet's class names, as each adapter imports them. */
 export type BrandingClassNames = Readonly<Record<string, string | undefined>>;
 
 /** Input for {@link resolveBrandingTag}. */
 export interface BrandingTagInput {
-	/** The snapshot's `branding`. */
+	/**
+	 * The `branding` the Inth backend sent. Only the backend hides the tag,
+	 * with `'none'`; nothing a site passes to the SDK does.
+	 */
 	branding: KernelBranding | null | undefined;
 	/** The surface the tag sits on. */
 	surface: BrandingSurface;
@@ -146,26 +113,18 @@ export interface BrandingTagInput {
 	 * hydrates, so the client's `href` matches the server's.
 	 */
 	hostname?: string;
-	/** Drop every stock class. */
-	noStyle?: boolean;
 	/** The `branding` stylesheet's class names. */
 	styles: BrandingClassNames;
 }
 
 /** Everything the tag's markup needs. */
 export interface BrandingTag {
-	/** The mark and wordmark to show, also the `data-branding` value. */
+	/** The mark and wordmark to show. */
 	brand: BrandMark;
 	/** Opens in the same tab, as a site's own links do. */
 	href: string;
-	/** The `data-variant` value. */
-	variant: 'banner-tag' | 'dialog-tag';
-	/** The `theme.slots` key that styles the tag. */
-	slot: AllThemeKeys;
-	/** The `components.tag` key that styles the tag. */
-	componentKey: 'banner' | 'dialog' | 'manager' | 'iab-banner' | 'iab-dialog';
-	testId: string;
-	/** Stock classes, empty under `noStyle`. */
+	variant: BrandingTagVariant;
+	/** Module-hashed classes from the `branding` stylesheet. */
 	classes: {
 		root: string;
 		content: string;
@@ -185,7 +144,7 @@ const join = (...names: (string | undefined)[]): string =>
 /**
  * Resolve the "Consent by" tag for one surface.
  *
- * @returns The tag, or `null` when the backend sent `branding: 'none'`.
+ * @returns The tag, or `null` when the Inth backend sent `branding: 'none'`.
  */
 export const resolveBrandingTag = function resolveBrandingTag(
 	input: BrandingTagInput
@@ -194,35 +153,30 @@ export const resolveBrandingTag = function resolveBrandingTag(
 		return null;
 	}
 	const brand = resolveBrandMark(input.branding);
-	const surface = SURFACE_TAGS[input.surface];
+	const variant = SURFACE_VARIANT[input.surface];
 	const { styles } = input;
-	const cls = (...names: (string | undefined)[]): string =>
-		input.noStyle ? '' : join(...names);
 	const ref = input.hostname ? `?ref=${input.hostname}` : '';
 	return {
 		brand,
 		classes: {
-			content: cls(styles.brandingContent),
-			copy: cls(styles.brandingCopy),
-			label: cls(styles.brandingWordmarkLabel),
-			mark: cls(styles.brandingC15TMark),
-			root: cls(
+			content: join(styles.brandingContent),
+			copy: join(styles.brandingCopy),
+			label: join(styles.brandingWordmarkLabel),
+			mark: join(styles.brandingC15TMark),
+			root: join(
 				styles.branding,
 				styles.brandingTag,
-				surface.variant === 'banner-tag'
+				variant === 'banner-tag'
 					? styles.brandingTagBanner
 					: styles.brandingTagDialog
 			),
-			text: cls(styles.brandingText),
-			wordmark: cls(
+			text: join(styles.brandingText),
+			wordmark: join(
 				styles.brandingWordmark,
 				brand === 'inth' ? styles.brandingInth : styles.brandingC15T
 			),
 		},
-		componentKey: surface.componentKey,
 		href: `https://${brand === 'inth' ? 'inth.com' : 'c15t.com'}${ref}`,
-		slot: surface.slot,
-		testId: surface.testId,
-		variant: surface.variant,
+		variant,
 	};
 };

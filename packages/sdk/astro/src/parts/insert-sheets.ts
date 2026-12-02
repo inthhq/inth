@@ -90,6 +90,19 @@ export const linksSheetsPresent = function linksSheetsPresent(
 };
 
 /**
+ * Whether the document already holds the theme tokens and the branding tag
+ * rules (either in `inth-branding` or in the full `inth-surface`).
+ */
+export const brandingSheetsPresent = function brandingSheetsPresent(
+	target: Document = document
+): boolean {
+	return (
+		holds(target, 'inth-tokens') &&
+		(holds(target, 'inth-branding') || holds(target, 'inth-surface'))
+	);
+};
+
+/**
  * Add the sheets the document does not hold yet, in order, after the last
  * Inth sheet already on the page (else at the end of `<head>`). The
  * server inlines the first-paint sheets beside the prompt, so a later

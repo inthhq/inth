@@ -147,14 +147,12 @@
 		noStyle = false,
 		disableAnimation: localDisableAnimation,
 		legalLinks,
-		hideBranding = false,
 		class: className,
 	}: {
 		container: NonNullable<ResolvedConsentPresentation['container']>;
 		noStyle?: boolean;
 		disableAnimation?: boolean;
 		legalLinks?: (keyof LegalLinksType)[] | null;
-		hideBranding?: boolean;
 		/** `ConsentBanner`'s `class`, merged into the root's `consentBanner` slot. */
 		class?: string;
 	} = $props();
@@ -800,16 +798,14 @@
 	onMount(() => {
 		({ hostname } = window.location);
 	});
+	// Only the Inth backend hides the tag (`branding: 'none'`).
 	const tag = $derived(
-		hideBranding
-			? null
-			: resolveBrandingTag({
-					branding: consent.state.branding,
-					hostname,
-					noStyle: true,
-					styles: {},
-					surface: 'banner',
-				})
+		resolveBrandingTag({
+			branding: consent.state.branding,
+			hostname,
+			styles: {},
+			surface: 'banner',
+		})
 	);
 
 	const summaryGroups = $derived(
@@ -928,14 +924,6 @@
 			'consentBannerRightLink',
 			theme.theme,
 			surfaceStyles.rightLink,
-			noStyle
-		)
-	);
-	const tagPart = $derived(
-		part(
-			'consentBannerTag',
-			theme.theme,
-			[surfaceStyles.tag, presentation.tag],
 			noStyle
 		)
 	);
@@ -1152,20 +1140,17 @@
 {#snippet consentTag()}
 	{#if tag}
 		<a
-			class={tagPart.class}
-			style={tagPart.style}
+			class={[surfaceStyles.tag, presentation.tag].filter(Boolean).join(' ')}
 			href={tag.href}
 			target="_blank"
 			rel="noreferrer"
-			data-branding={tag.brand}
-			data-testid="consent-banner-branding"
 		>
 			<span>{translations.common.securedBy}</span>
 			<BrandMark
 				mark={tag.brand === 'inth' ? 'inth' : 'c15t'}
-				class={cx(noStyle, surfaceStyles.tagMark)}
+				class={surfaceStyles.tagMark}
 			/>
-			<span class={cx(noStyle, surfaceStyles.visuallyHidden)}>
+			<span class={surfaceStyles.visuallyHidden}>
 				{tag.brand === 'inth' ? 'Inth' : 'c15t'}
 			</span>
 		</a>
@@ -1212,6 +1197,7 @@
 		<SurfaceStyles
 			{sheets}
 			{noStyle}
+			keepBranding={tag !== null}
 		/>
 	{/key}
 	<div

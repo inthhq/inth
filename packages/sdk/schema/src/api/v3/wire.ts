@@ -251,6 +251,12 @@ const REGISTRATION_SET: ReadonlySet<string> = new Set([
 	'unknown',
 	'none',
 ]);
+const BRANDING_SET: ReadonlySet<string> = new Set([
+	'inth',
+	'c15t',
+	'consent',
+	'none',
+]);
 const EDGE_STYLE_SET: ReadonlySet<string> = new Set(CONSENT_EDGE_STYLES);
 const CARD_POS_SET: ReadonlySet<string> = new Set(CONSENT_CARD_POSITIONS);
 const BANNER_EDGE_SET: ReadonlySet<string> = new Set(CONSENT_BANNER_EDGES);
@@ -1014,6 +1020,12 @@ export const parseV3InitOutputWire = (input: unknown): V3InitOutput => {
 	) {
 		throw wireError('init.validUntil');
 	}
+	if (
+		input.branding !== undefined &&
+		(typeof input.branding !== 'string' || !BRANDING_SET.has(input.branding))
+	) {
+		throw wireError('init.branding');
+	}
 	return {
 		...(input as unknown as V3InitOutput),
 		artifact: parseArtifact(input.artifact),
@@ -1055,6 +1067,12 @@ export const parseV3ManifestWire = (input: unknown): V3Manifest => {
 		!Object.values(input.territories).every(isValidTerritoryEntry)
 	) {
 		throw wireError('manifest');
+	}
+	if (
+		input.branding !== undefined &&
+		(typeof input.branding !== 'string' || !BRANDING_SET.has(input.branding))
+	) {
+		throw wireError('manifest.branding');
 	}
 	const policies: Record<string, V3Policy> = {};
 	for (const [key, value] of Object.entries(input.policies)) {

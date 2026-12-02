@@ -132,7 +132,6 @@ export interface PromptSurfaceOptions {
 	noStyle?: boolean;
 	disableAnimation?: boolean;
 	legalLinks?: InlineLegalLinksProps['links'];
-	hideBranding?: boolean;
 	models?: CoreTypes.Model[];
 	uiSource?: string;
 	title?: ReactNode;
@@ -186,33 +185,25 @@ const ACTION_TEST_IDS: Record<SurfaceAction, string> = {
 	save: 'consent-banner-save-button',
 };
 
-/** The "Consent by [INTH]" tag (BNR-11, §5). */
+/** The "Consent by [INTH]" tag (BNR-11, §5). Only the Inth backend hides it. */
 const ConsentTag = ({
-	noStyle,
 	className,
 }: {
-	noStyle?: boolean;
 	/** The presentation sheet's own `.tag` class, which places it. */
 	className?: string;
 }) => {
 	const branding = useBranding();
 	const kernelTranslations = useKernelTranslations();
-	const { components } = useUIConfig();
 	const isHydrated = useIsHydrated();
 	const tag = resolveBrandingTag({
 		branding,
 		hostname: isHydrated ? window.location.hostname : undefined,
-		noStyle: true,
 		styles: {},
 		surface: 'banner',
 	});
 	if (!tag) {
 		return null;
 	}
-	const props = mergeSlotProps(components?.tag?.banner, {
-		baseClassName: [surfaceStyles.tag, className],
-		noStyle,
-	});
 	const rawSecuredBy = (
 		kernelTranslations?.translations as
 			| { common?: { securedBy?: string } }
@@ -223,20 +214,18 @@ const ConsentTag = ({
 		: 'ltr';
 	return (
 		<a
-			{...props}
+			className={[surfaceStyles.tag, className].filter(Boolean).join(' ')}
 			href={tag.href}
 			target="_blank"
 			rel="noreferrer"
 			dir={tagDir}
-			data-branding={tag.brand}
-			data-testid="consent-banner-branding"
 		>
 			<span>{rawSecuredBy ?? 'Consent by'}</span>
 			<BrandMarkIcon
 				mark={tag.brand === 'inth' ? 'inth' : 'c15t'}
-				className={cx(noStyle, surfaceStyles.tagMark)}
+				className={surfaceStyles.tagMark}
 			/>
-			<span className={cx(noStyle, surfaceStyles.visuallyHidden)}>
+			<span className={surfaceStyles.visuallyHidden}>
 				{tag.brand === 'inth' ? 'Inth' : 'c15t'}
 			</span>
 		</a>
@@ -277,7 +266,6 @@ const SurfaceContent = ({
 	noStyle,
 	disableAnimation,
 	legalLinks,
-	hideBranding,
 	models = DEFAULT_MODELS,
 	uiSource,
 	title,
@@ -295,6 +283,7 @@ const SurfaceContent = ({
 	const textDirection = useTextDirection(kernelTranslations?.language ?? 'en');
 	const { components } = useUIConfig();
 	const { theme } = useTheme();
+	const branding = useBranding();
 	const { session, state } = useSurfaceSession();
 	// Contract 2: the envelope controller decides what shows (impl/sdk.md §4.2).
 	const liveEnvelope = useSessionSurface();
@@ -339,7 +328,7 @@ const SurfaceContent = ({
 	const shownBanner = envelope?.banner ?? null;
 	const optionsModule = sessionPanelModule;
 	const phone = usePhoneLayout();
-	const sheetsReady = useSurfaceSheetsReady(sheets, noStyle);
+	const sheetsReady = useSurfaceSheetsReady(sheets, noStyle, true);
 	// The exit keeps the layout it showed with, too: an answered first layer
 	// resolves another (a notice never blocks; what follows it may).
 	const shownContainer =
@@ -1005,6 +994,7 @@ const SurfaceContent = ({
 			<SessionSurfaceContext.Provider value={envelope}>
 				{pageStatus}
 				<SurfaceStyles
+					keepBranding
 					sheets={sheets}
 					noStyle={noStyle}
 				/>
@@ -1244,12 +1234,8 @@ const SurfaceContent = ({
 			);
 	}
 
-	const tag = hideBranding ? null : (
-		<ConsentTag
-			noStyle={noStyle}
-			className={presentation.tag}
-		/>
-	);
+	const tag =
+		branding === 'none' ? null : <ConsentTag className={presentation.tag} />;
 	let panel: ReactNode = null;
 	if (envelope && wantPanel) {
 		panel = (
@@ -1447,6 +1433,7 @@ const SurfaceContent = ({
 				{/* Before the buttons, so a tap on them is never missed. */}
 				<EarlyTapScript sessionHost={inPlaceHost} />
 				<SurfaceStyles
+					keepBranding
 					sheets={sheets}
 					noStyle={noStyle}
 				/>

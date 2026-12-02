@@ -269,6 +269,7 @@ export const applyFirstPaintToSnapshot = function applyFirstPaintToSnapshot(
 	return Object.freeze({
 		...base,
 		activeUI,
+		branding: paint.payload.branding ?? paint.init.branding ?? base.branding,
 		contract: 2,
 		effectivePermissions: Object.freeze(effectivePermissions),
 		evaluatedAt: paint.now,

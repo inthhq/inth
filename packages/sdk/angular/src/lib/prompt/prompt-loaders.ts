@@ -30,7 +30,6 @@ export interface PromptSurfaceOptions {
 	readonly noStyle: boolean;
 	readonly disableAnimation: boolean;
 	readonly legalLinks: LegalLinkSelection | undefined;
-	readonly hideBranding: boolean;
 }
 
 /** The prompt component the loaded chunk renders. */

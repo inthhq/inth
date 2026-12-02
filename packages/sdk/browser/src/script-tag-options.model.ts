@@ -25,10 +25,6 @@ const WARNED_CONTRACT = Symbol.for('@inth/sdk/warned-contract');
 export const SCRIPT_DIALOG_LEGAL_LINKS = Symbol.for(
 	'@inth/sdk/script-tag-dialog-legal-links'
 );
-/** Marks `ui.dialog.hideBranding` copied from `data-hide-branding`. @internal */
-export const SCRIPT_DIALOG_HIDE_BRANDING = Symbol.for(
-	'@inth/sdk/script-tag-dialog-hide-branding'
-);
 const markNonEnumerable = (
 	target: Element | ConsentDialogOptions,
 	key: symbol
@@ -218,18 +214,8 @@ export const readScriptOptions = function readScriptOptions(
 	if (readFlag(element, 'data-disable-animation')) {
 		ui.disableAnimation = true;
 	}
-	if (readFlag(element, 'data-hide-branding')) {
-		surfaceOptions.hideBranding = true;
-	}
 	if (Object.keys(surfaceOptions).length > 0) {
 		ui.banner = { ...surfaceOptions };
-		if (surfaceOptions.hideBranding !== undefined) {
-			const dialog: ConsentDialogOptions = {
-				hideBranding: surfaceOptions.hideBranding,
-			};
-			markNonEnumerable(dialog, SCRIPT_DIALOG_HIDE_BRANDING);
-			ui.dialog = dialog;
-		}
 	}
 	if (Object.keys(ui).length > 0) {
 		options.ui = ui;
@@ -258,12 +244,6 @@ const mergeUI = function mergeUI(
 			hasMarker(base.dialog, SCRIPT_DIALOG_LEGAL_LINKS)
 		) {
 			markNonEnumerable(dialog, SCRIPT_DIALOG_LEGAL_LINKS);
-		}
-		if (
-			override.dialog.hideBranding === undefined &&
-			hasMarker(base.dialog, SCRIPT_DIALOG_HIDE_BRANDING)
-		) {
-			markNonEnumerable(dialog, SCRIPT_DIALOG_HIDE_BRANDING);
 		}
 		merged.dialog = dialog;
 	}

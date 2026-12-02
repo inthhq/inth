@@ -54,7 +54,6 @@ The banner renders in a Card, a Banner or a Drawer, as `container` sets. Every c
 | Footer | `banner.footer` | `consentBannerFooter` | `consent-banner-footer` |
 | Action group | `banner.actionGroup` | `consentBannerFooterSubGroup` | `consent-banner-footer-sub-group` |
 | Notice opt-out link | `banner.rightLink` | `consentBannerRightLink` | `consent-banner-right-link-opt-out` |
-| Branding tag | `tag.banner` | `consentBannerTag` | `consent-banner-branding` |
 | Buttons | `button.primary`, `button.secondary` | `buttonPrimary`, `buttonSecondary` | |
 
 Button parts apply across the banner and the dialog. The notice's opt-out link opens the rights row inside the banner.
@@ -79,7 +78,7 @@ Button parts apply across the banner and the dialog. The notice's opt-out link o
 | Done | `dialog.doneButton` | `consentDialogDoneButton` | `consent-dialog-done` |
 | Save choices | `dialog.saveButton` | `consentDialogSaveButton` | `consent-dialog-save-button` |
 
-The backdrop is the dialog's root, so `dialog.root`, `dialog.container` and `dialog.overlay` all style the same element. In the same way, every framework and the script tag merge `consentDialogOverlay` onto that root with `consentDialog`. The Preferences row is an accordion on desktop and opens a sheet on phones. The dialog has no branding tag, so `tag.dialog` and `consentDialogTag` style nothing.
+The backdrop is the dialog's root, so `dialog.root`, `dialog.container` and `dialog.overlay` all style the same element. In the same way, every framework and the script tag merge `consentDialogOverlay` onto that root with `consentDialog`. The Preferences row is an accordion on desktop and opens a sheet on phones.
 
 ## Preference widget parts
 
@@ -94,7 +93,6 @@ The backdrop is the dialog's root, so `dialog.root`, `dialog.container` and `dia
 | Accordion item | `accordion-item.root`, `accordion-item.trigger`, `accordion-item.content` | None |
 | Category switch | `switch.root`, `switch.track`, `switch.thumb` | `toggle` |
 | Vendor list | `vendor-list.root`, `vendor-list.trigger`, `vendor-list.content`, `vendor-list.item`, `vendor-list.header`, `vendor-list.name`, `vendor-list.description`, `vendor-list.link`, `vendor-list.control` | None |
-| Branding tag | `tag.manager` | `consentWidgetTag` |
 
 ## Floating trigger parts
 
@@ -112,8 +110,8 @@ React renders the toolbar from `ConsentBannerTriggerToolbar` or `ConsentDevTools
 | Component | `components` | `theme.slots` |
 | --- | --- | --- |
 | Legal links | `legal-links.root`, `link.banner`, `link.dialog`, `link.manager` | None |
-| IAB banner | `iab-banner.root`, `cardShell`, `card`, `header`, `title`, `description`, `partnersLink`, `purposeList`, `purposeMore`, `legitimateInterestNotice`, `footer`, `actions`, `actionGroup`, `overlay` | `iabConsentBanner`, `iabConsentBannerCard`, `iabConsentBannerHeader`, `iabConsentBannerFooter`, `iabConsentBannerTag`, `iabConsentBannerOverlay` |
-| IAB dialog | `iab-dialog.root`, `card`, `header`, `headerContent`, `title`, `description`, `closeButton`, `body`, `content`, `loading`, `footer`, `tabs`, `tabsList`, `tabTrigger`, `tabIndicator`, `tabPanel`, `specialPurposes`, `consentNotice`, `actions`, `actionGroup`, `overlay` | `iabConsentDialog`, `iabConsentDialogCard`, `iabConsentDialogHeader`, `iabConsentDialogFooter`, `iabConsentDialogTag`, `iabConsentDialogOverlay` |
+| IAB banner | `iab-banner.root`, `cardShell`, `card`, `header`, `title`, `description`, `partnersLink`, `purposeList`, `purposeMore`, `legitimateInterestNotice`, `footer`, `actions`, `actionGroup`, `overlay` | `iabConsentBanner`, `iabConsentBannerCard`, `iabConsentBannerHeader`, `iabConsentBannerFooter`, `iabConsentBannerOverlay` |
+| IAB dialog | `iab-dialog.root`, `card`, `header`, `headerContent`, `title`, `description`, `closeButton`, `body`, `content`, `loading`, `footer`, `tabs`, `tabsList`, `tabTrigger`, `tabIndicator`, `tabPanel`, `specialPurposes`, `consentNotice`, `actions`, `actionGroup`, `overlay` | `iabConsentDialog`, `iabConsentDialogCard`, `iabConsentDialogHeader`, `iabConsentDialogFooter`, `iabConsentDialogOverlay` |
 | IAB rows | `iab-purpose-item.*`, `iab-stack-item.*`, `iab-vendor-list.*` | None |
 
 ## ConsentGate placeholder parts

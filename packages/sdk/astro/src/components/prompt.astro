@@ -116,6 +116,7 @@ if (
 
 const sessionModel = effectivePaint
 	? resolveSessionPromptModel({
+			branding: inth.branding,
 			classNames: sessionPromptClassNames,
 			hostname: Astro.url.hostname,
 			options: promptOptions,

@@ -21,7 +21,6 @@ import {
 	ɵNoStyleScope as NoStyleScope,
 	ɵOverlay as Overlay,
 	ɵresolveNoStyle as resolveNoStyle,
-	ɵshouldShowBranding as shouldShowBranding,
 } from '@inth/angular';
 import { resolveIABBannerSummary } from '@inth/sdk/iab-support';
 import { resolveIABBannerCopy } from '@inth/sdk/iab/headless';
@@ -103,8 +102,7 @@ export type IABBannerButton = 'reject' | 'accept' | 'customize';
 						@if (showBranding()) {
 							<a
 								inth-branding
-								[noStyle]="resolvedNoStyle()"
-								surface="iab-banner"
+								[surface]="'iab-banner'"
 							></a>
 						}
 						<div
@@ -236,8 +234,6 @@ export class IABConsentBanner {
 	readonly scrollLock = input<boolean | undefined>(undefined);
 	/** Trap focus in the banner. Overrides the provider's option. */
 	readonly trapFocus = input<boolean | undefined>(undefined);
-	/** Hide the "Consent by" attribution. */
-	readonly hideBranding = input(false);
 	/** The button drawn as the primary action. */
 	readonly primaryButton = input<IABBannerButton>('customize');
 	/** Extra class for the banner root. */
@@ -309,8 +305,8 @@ export class IABConsentBanner {
 		resolveIABBannerSummary(this.#iab())
 	);
 	/** @internal */
-	protected readonly showBranding = computed(() =>
-		shouldShowBranding(this.#consent.branding(), this.hideBranding())
+	protected readonly showBranding = computed(
+		() => this.#consent.branding() !== 'none'
 	);
 
 	readonly #rootStyle = computed(() =>

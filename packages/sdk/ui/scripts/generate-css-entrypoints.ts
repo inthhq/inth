@@ -857,6 +857,32 @@ writeSheet(
 		.join('\n')
 );
 writeDeferredSheet('links');
+
+// Small sheet for the "Consent by" tag (both the prompt tag and the hanging
+// widget/IAB tag), so surfaces rendered with `noStyle` drop every other
+// stock rule while keeping the tag styled.
+const promptTagRules = extractClassRules(
+	rulesOf(['consent-surface']).join('\n'),
+	readClassMapNames('consent-surface', ['tag', 'tagMark', 'visuallyHidden'])
+);
+const brandingTagRules = [rulesOf(['branding']).join('\n'), promptTagRules]
+	.filter(Boolean)
+	.join('\n');
+if (!brandingTagRules) {
+	throw new Error(
+		'generate-css-entrypoints: no rules collected for styles/sheets/branding.js'
+	);
+}
+writeSheet(
+	'branding',
+	[
+		LAYER_ORDER,
+		variablesFor(brandingTagRules),
+		`@layer components{${brandingTagRules}}`,
+	]
+		.filter(Boolean)
+		.join('\n')
+);
 for (const [name, components] of Object.entries(LATER_SHEETS)) {
 	const text = writeComponentSheet(name, components);
 	// The same rules as a file, for hosts that link a later sheet when its

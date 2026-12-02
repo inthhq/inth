@@ -87,11 +87,6 @@ export interface OfflineTransportOptions {
 	detectedLanguage?: string;
 
 	/**
-	 * Brand identifier. Defaults to {@link DEFAULT_BRANDING}.
-	 */
-	branding?: KernelBranding;
-
-	/**
 	 * Whether IAB TCF is enabled. Affects whether matching policies
 	 * resolve to `model: 'iab'` or `'opt-in'`. Defaults to false.
 	 */
@@ -185,7 +180,8 @@ export const createOfflineTransport = function createOfflineTransport(
 	options: OfflineTransportOptions = {}
 ): OfflineKernelTransport {
 	const defaultLanguage = options.defaultLanguage ?? 'en';
-	const branding: KernelBranding = options.branding ?? DEFAULT_BRANDING;
+	// Only the Inth backend decides branding; offline there is none.
+	const branding: KernelBranding = DEFAULT_BRANDING;
 	const iabEnabled = options.iabEnabled === true;
 	const translations = normalizeTranslations(
 		options.translations,

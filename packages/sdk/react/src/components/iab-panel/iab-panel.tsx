@@ -88,12 +88,6 @@ export interface IABConsentDialogProps {
 	trapFocus?: boolean;
 
 	/**
-	 * When true, hides the branding in the footer.
-	 * @default false
-	 */
-	hideBranding?: boolean;
-
-	/**
 	 * Show a floating trigger button to resurface the consent dialog.
 	 * IAB TCF requires the consent dialog to be easily resurfaceable.
 	 *
@@ -145,7 +139,6 @@ export const IABConsentDialog: FC<IABConsentDialogProps> = ({
 	disableAnimation: localDisableAnimation,
 	scrollLock: localScrollLock,
 	trapFocus: localTrapFocus,
-	hideBranding,
 	initialTab,
 	showTrigger = false,
 	models = DEFAULT_MODELS,
@@ -189,7 +182,11 @@ export const IABConsentDialog: FC<IABConsentDialogProps> = ({
 
 	const kernel = useKernel();
 	const hasFoldingBannerHost = useHasIABBannerHost(kernel);
-	const sheetsReady = useSurfaceSheetsReady(IAB_DIALOG_SHEETS, localNoStyle);
+	const sheetsReady = useSurfaceSheetsReady(
+		IAB_DIALOG_SHEETS,
+		localNoStyle,
+		true
+	);
 	const modelMatches = model === 'iab' && models.includes('iab');
 	const yieldedToBanner = hasFoldingBannerHost && open !== true;
 	const isOpen =
@@ -538,6 +535,7 @@ export const IABConsentDialog: FC<IABConsentDialogProps> = ({
 		<ConsentTrackingContext.Provider value={trackingContextValue}>
 			<LocalThemeContext.Provider value={config}>
 				<SurfaceStyles
+					keepBranding
 					sheets={IAB_DIALOG_SHEETS}
 					noStyle={config.noStyle}
 				/>
@@ -960,10 +958,7 @@ export const IABConsentDialog: FC<IABConsentDialogProps> = ({
 							</div>
 						</div>
 
-						<BrandingTag
-							surface="iab-dialog"
-							hideBranding={hideBranding ?? false}
-						/>
+						<BrandingTag surface="iab-dialog" />
 					</div>
 				</div>
 			</LocalThemeContext.Provider>

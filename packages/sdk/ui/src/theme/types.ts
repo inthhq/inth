@@ -429,8 +429,6 @@ export interface ComponentSlots {
 	consentBannerFooterSubGroup?: SlotStyle;
 	/** The notice's opt-out link, which opens the rights row in the banner. */
 	consentBannerRightLink?: SlotStyle;
-	/** Branding tag rendered above the consent banner card. */
-	consentBannerTag?: SlotStyle;
 	/** Backdrop overlay rendered behind the banner when enabled. */
 	consentBannerOverlay?: SlotStyle;
 	/** The options Customize opens in place, and a side Drawer's scroll area. */
@@ -452,9 +450,7 @@ export interface ComponentSlots {
 	consentDialogDescription?: SlotStyle;
 	/** The dialog's scrolling body: the rights rows, receipt and Preferences. */
 	consentDialogContent?: SlotStyle;
-	/** Styles nothing: the consent dialog has no branding tag. */
-	consentDialogTag?: SlotStyle;
-	/** Backdrop overlay rendered behind the dialog. */
+	/** Backdrop overlay rendered behind the dialog modal. */
 	consentDialogOverlay?: SlotStyle;
 	/** The dialog's footer: Done, or Reject all, Accept all and Save choices. */
 	consentDialogFooter?: SlotStyle;
@@ -526,8 +522,6 @@ export interface ComponentSlots {
 	consentWidgetFooter?: SlotStyle;
 	/** Nested button group inside the widget footer. */
 	consentWidgetFooterSubGroup?: SlotStyle;
-	/** Branding tag rendered below the standalone consent widget. */
-	consentWidgetTag?: SlotStyle;
 
 	/**
 	 * Placeholder card `ConsentGate` renders while its category is denied,
@@ -551,8 +545,6 @@ export interface ComponentSlots {
 	iabConsentBannerHeader?: SlotStyle;
 	/** Footer container for IAB banner actions. */
 	iabConsentBannerFooter?: SlotStyle;
-	/** Branding tag rendered above the IAB banner card. */
-	iabConsentBannerTag?: SlotStyle;
 	/** Backdrop overlay rendered behind the IAB banner. */
 	iabConsentBannerOverlay?: SlotStyle;
 
@@ -564,8 +556,6 @@ export interface ComponentSlots {
 	iabConsentDialogHeader?: SlotStyle;
 	/** Footer container for IAB dialog actions. */
 	iabConsentDialogFooter?: SlotStyle;
-	/** Branding tag rendered below the IAB dialog card. */
-	iabConsentDialogTag?: SlotStyle;
 	/** Backdrop overlay rendered behind the IAB dialog. */
 	iabConsentDialogOverlay?: SlotStyle;
 

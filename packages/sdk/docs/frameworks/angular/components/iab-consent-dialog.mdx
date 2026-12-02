@@ -20,7 +20,6 @@ the banner's Customize button and footer preferences links can open it:
 | --- | --- | --- | --- |
 | `open` | `boolean` | follows consent state | Controlled visibility. Bind `[(open)]` so Escape, close and actions update it. |
 | `initialTab` | `'purposes'` or `'vendors'` | `'purposes'` | Initial active tab. |
-| `hideBranding` | `boolean` | `false` | Hides the "Consent by" tag. |
 | `models` | `Model[]` | `['iab']` | Policy models handled. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes. |
 | `disableAnimation` | `boolean` | provider value | Skips backdrop fade-in. |
@@ -57,6 +56,6 @@ locks scroll. Purposes and Vendors tabs support keyboard navigation.
 Injects its CSS when opened. With `styles: false`, include both
 `@inth/angular/styles.css` and `@inth/angular/iab/styles.css` in
 `angular.json`. Reads `iabConsentDialog`, `iabConsentDialogCard`,
-`iabConsentDialogHeader`, `iabConsentDialogFooter`, `iabConsentDialogTag` and
+`iabConsentDialogHeader`, `iabConsentDialogFooter` and
 `iabConsentDialogOverlay` theme slots. The root carries
 `data-testid="iab-consent-dialog-root"`.

@@ -72,9 +72,6 @@ const warnedClientOptions = new WeakMap<ConsentClient, Set<string>>();
 const SCRIPT_DIALOG_LEGAL_LINKS = Symbol.for(
 	'@inth/sdk/script-tag-dialog-legal-links'
 );
-const SCRIPT_DIALOG_HIDE_BRANDING = Symbol.for(
-	'@inth/sdk/script-tag-dialog-hide-branding'
-);
 const hasDialogMarker = (
 	dialog: ConsentDialogOptions,
 	marker: symbol
@@ -116,9 +113,6 @@ const warnIgnoredUIOptions = function warnIgnoredUIOptions(
 		if (options.banner.disableAnimation !== undefined) {
 			warn('banner.disableAnimation');
 		}
-		if (options.banner.hideBranding !== undefined) {
-			warn('banner.hideBranding');
-		}
 		for (const key of BANNER_TEXT_OVERRIDES) {
 			if (options.banner[key] !== undefined) {
 				warn(`banner.${key}`);
@@ -128,12 +122,6 @@ const warnIgnoredUIOptions = function warnIgnoredUIOptions(
 	if (typeof options.dialog === 'object') {
 		if (options.dialog.disableAnimation !== undefined) {
 			warn('dialog.disableAnimation');
-		}
-		if (
-			options.dialog.hideBranding !== undefined &&
-			!hasDialogMarker(options.dialog, SCRIPT_DIALOG_HIDE_BRANDING)
-		) {
-			warn('dialog.hideBranding');
 		}
 		if (
 			options.dialog.legalLinks !== undefined &&

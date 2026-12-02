@@ -23,7 +23,6 @@ import {
 	ɵPolicyActions as PolicyActions,
 	ɵresolveNoStyle as resolveNoStyle,
 	ɵSessionBinding as SessionBinding,
-	ɵshouldShowBranding as shouldShowBranding,
 } from '@inth/angular';
 import {
 	PreferenceItem,
@@ -312,8 +311,7 @@ import { WIDGET_SHEETS } from './widget-sheets';
 		@if (showBranding()) {
 			<a
 				inth-branding
-				[noStyle]="resolvedNoStyle()"
-				surface="widget"
+				[surface]="'widget'"
 			></a>
 		}`,
 })
@@ -325,7 +323,6 @@ export class ConsentWidgetRoot {
 	/** @internal */
 	protected readonly session = inject(ConsentSession);
 
-	readonly hideBranding = input(true);
 	readonly noStyle = input<boolean | undefined>(undefined);
 	readonly rootClass = input<string | undefined>(undefined);
 	readonly uiSource = input<SaveUISource>('widget');
@@ -465,8 +462,8 @@ export class ConsentWidgetRoot {
 	}
 
 	/** @internal */
-	protected readonly showBranding = computed(() =>
-		shouldShowBranding(this.consent.branding(), this.hideBranding())
+	protected readonly showBranding = computed(
+		() => this.consent.branding() !== 'none'
 	);
 
 	constructor() {
@@ -534,7 +531,7 @@ export class ConsentWidgetRoot {
  *
  * @example
  * ```html
- * <inth-consent-widget [hideBranding]="false" />
+ * <inth-consent-widget />
  * ```
  */
 @Component({
@@ -545,7 +542,6 @@ export class ConsentWidgetRoot {
 	template: `@if (hasSettings()) {
 		<div
 			data-testid="consent-widget-root"
-			[hideBranding]="hideBranding()"
 			[noStyle]="noStyle()"
 			[rootClass]="rootClass()"
 		></div>
@@ -558,8 +554,6 @@ export class ConsentWidget {
 		() => this.#session.state().settings !== null
 	);
 
-	/** Hide the "Consent by" attribution. */
-	readonly hideBranding = input(true);
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
 	readonly noStyle = input<boolean | undefined>(undefined);
 	/** Extra class for the widget's root element. */

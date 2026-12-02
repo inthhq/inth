@@ -221,8 +221,11 @@ export const hydrateBootSnapshot = <Snapshot extends ConsentBoot['s']>(
 	snapshot: Snapshot,
 	firstPaint: FirstPaintPayload | undefined
 ): Snapshot => {
+	const branding = firstPaint?.branding;
 	if (snapshot.contract !== 2 || snapshot.gates instanceof Map) {
-		return snapshot;
+		return branding !== undefined && snapshot.branding !== branding
+			? { ...snapshot, branding }
+			: snapshot;
 	}
 	const gates = new Map<
 		string,
@@ -249,11 +252,17 @@ export const hydrateBootSnapshot = <Snapshot extends ConsentBoot['s']>(
 		}
 	}
 	const wording = hydrateBootWording(snapshot.wording, firstPaint);
-	return {
+	let hydrated: Snapshot = {
 		...snapshot,
 		gates: gates as Snapshot['gates'],
-		...(wording === undefined ? undefined : { wording }),
 	};
+	if (wording !== undefined) {
+		hydrated = { ...hydrated, wording };
+	}
+	if (branding !== undefined) {
+		hydrated = { ...hydrated, branding };
+	}
+	return hydrated;
 };
 
 /** @internal */

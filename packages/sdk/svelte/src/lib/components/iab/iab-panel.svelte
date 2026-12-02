@@ -46,7 +46,6 @@
 		open: openProp,
 		noStyle: localNoStyle,
 		disableAnimation: localDisableAnimation,
-		hideBranding,
 		initialTab,
 		models = ['iab'] as Model[],
 		class: className,
@@ -58,7 +57,6 @@
 		 * `disableAnimation`, which follows `prefers-reduced-motion`.
 		 */
 		disableAnimation?: boolean;
-		hideBranding?: boolean;
 		/**
 		 * Which tab the preference centre opens on. Lets a "N partners"
 		 * link land on the vendor list instead of purposes.
@@ -311,6 +309,7 @@
 		<SurfaceStyles
 			sheets={IAB_DIALOG_SHEETS}
 			{noStyle}
+			keepBranding={consent.state.branding !== 'none'}
 		/>
 		{#if preferences.blocking}
 			<Overlay
@@ -652,11 +651,7 @@
 						</button>
 					</div>
 				</div>
-				<Branding
-					{hideBranding}
-					{noStyle}
-					surface="iab-dialog"
-				/>
+				<Branding surface="iab-dialog" />
 			</div>
 		</div>
 	</div>

@@ -1,31 +1,24 @@
 <script lang="ts">
 	import styles from '@inth/sdk/ui/styles/components/branding';
-	import {
-		resolveBrandingTag,
-		resolveStyles,
-		toStyleAttributeValue,
-	} from '@inth/sdk/ui/utils';
+	import { resolveBrandingTag } from '@inth/sdk/ui/utils';
 	import type { BrandingSurface } from '@inth/sdk/ui/utils';
 	import { onMount } from 'svelte';
 
 	import { getConsentContext } from '../get-consent-context.svelte';
-	import { getThemeContext } from '../get-theme-context';
 	import BrandMark from './icons/brand-mark.svelte';
 
+	/**
+	 * The "Consent by" tag that hangs off a stock card. Only the Inth
+	 * backend hides it, with `branding: 'none'`: no prop, theme slot or
+	 * `noStyle` reaches it.
+	 */
 	let {
 		surface,
-		hideBranding = false,
-		noStyle: localNoStyle,
 	}: {
 		surface: BrandingSurface;
-		hideBranding?: boolean;
-		noStyle?: boolean;
 	} = $props();
 
 	const consent = getConsentContext();
-	const theme = getThemeContext();
-
-	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
 	const translations = $derived(consent.state.copy);
 
 	let hostname = $state('');
@@ -33,25 +26,12 @@
 		({ hostname } = window.location);
 	});
 	const tag = $derived(
-		hideBranding
-			? null
-			: resolveBrandingTag({
-					branding: consent.state.branding,
-					hostname,
-					noStyle,
-					styles,
-					surface,
-				})
-	);
-	const rootStyle = $derived(
-		tag
-			? resolveStyles(
-					tag.slot,
-					theme.theme,
-					{ baseClassName: tag.classes.root },
-					noStyle
-				)
-			: undefined
+		resolveBrandingTag({
+			branding: consent.state.branding,
+			hostname,
+			styles,
+			surface,
+		})
 	);
 </script>
 
@@ -59,17 +39,11 @@
 	<!-- No `dir` here: the copy follows the page direction and only the
 	     wordmark below is pinned to LTR. -->
 	<a
-		class={rootStyle?.className || undefined}
-		style={toStyleAttributeValue(rootStyle?.style)}
+		aria-label={`${translations.common.securedBy} ${tag.brand === 'inth' ? 'Inth' : 'c15t'}`}
+		class={tag.classes.root || undefined}
 		href={tag.href}
-		data-branding={tag.brand}
-		data-variant={tag.variant}
-		data-testid={tag.testId}
 	>
-		<span
-			class={tag.classes.content || undefined}
-			data-slot="tag-content"
-		>
+		<span class={tag.classes.content || undefined}>
 			<span class={tag.classes.copy || undefined}>
 				<span class={tag.classes.text || undefined}
 					>{translations.common.securedBy}</span

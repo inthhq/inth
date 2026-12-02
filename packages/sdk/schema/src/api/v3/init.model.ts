@@ -15,6 +15,7 @@ import {
 } from '@inth/policy-packs/vocabulary';
 import * as v from 'valibot';
 
+import { brandingSchema } from '../../shared/branding.model';
 import {
 	CONSENT_BANNER_EDGES,
 	CONSENT_CARD_POSITIONS,
@@ -315,6 +316,7 @@ export const v3ArtifactSchema = v.object({
 export const v3InitOutputSchema = v.object({
 	ageBounds: v.array(v.pipe(v.number(), v.integer(), v.minValue(0))),
 	artifact: v3ArtifactSchema,
+	branding: v.optional(brandingSchema),
 	envelopeInputs: v3EnvelopeInputsSchema,
 	policy: v3PolicySchema,
 	resolution: v3ResolutionSchema,

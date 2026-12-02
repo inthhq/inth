@@ -4,9 +4,7 @@ import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import '@inth/sdk/ui/styles/components/consent-surface.css';
 import type { BrandingTag } from '@inth/sdk/ui/utils';
 
-import { useConsentConfig } from '../../composables/config';
 import { useSurfaceTranslations } from '../../composables/use-surface-translations';
-import { slotAttrs } from '../../utils/slot-attrs';
 import BrandingIcon from '../branding-icon.vue';
 
 /** The "Consent by [INTH]" tag on the consent prompt (BNR-11, §5). */
@@ -16,20 +14,15 @@ defineProps<{
 	className?: string;
 }>();
 
-const config = useConsentConfig();
 const translations = useSurfaceTranslations();
 </script>
 
 <template>
 	<a
-		v-bind="
-			slotAttrs(config.components?.tag?.banner, [surfaceStyles.tag, className])
-		"
+		:class="[surfaceStyles.tag, className]"
 		:href="tag.href"
 		target="_blank"
 		rel="noreferrer"
-		:data-branding="tag.brand"
-		data-testid="consent-banner-branding"
 	>
 		<span>{{ translations.common.securedBy }}</span>
 		<BrandingIcon

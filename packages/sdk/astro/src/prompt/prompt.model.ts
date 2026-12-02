@@ -52,8 +52,6 @@ export interface PromptProps {
 	disableAnimation?: boolean;
 	/** Extra class on the prompt's root. */
 	class?: string;
-	/** Drop the "Consent by" tag. */
-	hideBranding?: boolean;
 	/**
 	 * Which legal links the prompt shows: the Privacy Policy and the Cookie
 	 * Policy by default. `null` shows none.
@@ -109,7 +107,7 @@ export interface PromptView {
 		brand: 'inth' | 'c15t';
 		href: string;
 		securedBy: string;
-		binding: PartBinding;
+		className: string;
 	} | null;
 	parts: Record<PartName, PartBinding>;
 	buttons: Record<

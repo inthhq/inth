@@ -182,15 +182,6 @@ export interface ConsentComponentSlots<T = Record<string, unknown>> {
 		/** @deprecated No stock surface renders it. Use `dialog` for the dialog's intro. */
 		manager?: T;
 	};
-	tag?: {
-		banner?: T;
-		/** @deprecated The consent dialog has no branding tag, so this styles nothing. */
-		dialog?: T;
-		manager?: T;
-		'iab-banner'?: T;
-		'iab-dialog'?: T;
-		content?: T;
-	};
 	link?: {
 		banner?: T;
 		dialog?: T;
@@ -436,14 +427,6 @@ export const CONSENT_COMPONENT_SLOT_KEY_MAP = {
 		thumb: true,
 		track: true,
 	},
-	tag: {
-		banner: true,
-		content: true,
-		dialog: true,
-		'iab-banner': true,
-		'iab-dialog': true,
-		manager: true,
-	},
 	trigger: {
 		icon: true,
 		root: true,
@@ -518,11 +501,6 @@ export interface ConsentConfig<T = Record<string, unknown>> {
 	 */
 	bannerLegalLinks?: ConsentLegalLinkKey[] | null;
 	dialogLegalLinks?: ConsentLegalLinkKey[] | null;
-	hideBranding?: boolean;
-	bannerHideBranding?: boolean;
-	dialogHideBranding?: boolean;
-	iabBannerHideBranding?: boolean;
-	iabDialogHideBranding?: boolean;
 	showTrigger?: boolean;
 	dialogShowTrigger?: boolean;
 	iabDialogShowTrigger?: boolean;

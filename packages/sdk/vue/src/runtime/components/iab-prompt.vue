@@ -252,10 +252,7 @@ useFocusTrap(bannerCard, () => shouldTrapFocus.value);
 					v-bind="config.components?.['iab-banner']?.cardShell"
 					:class="bannerStyles.cardShell"
 				>
-					<ConsentTag
-						v-if="!config.iabBannerHideBranding"
-						surface="iab-banner"
-					/>
+					<ConsentTag surface="iab-banner" />
 					<div
 						v-bind="
 							slotAttrs(

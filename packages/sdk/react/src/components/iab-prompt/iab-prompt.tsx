@@ -160,12 +160,6 @@ export interface IABConsentBannerProps {
 	primaryButton?: 'reject' | 'accept' | 'customize';
 
 	/**
-	 * Hides the "Consent by" tag.
-	 * @default false
-	 */
-	hideBranding?: boolean;
-
-	/**
 	 * Which consent models this banner responds to.
 	 * @default ['iab']
 	 */
@@ -196,37 +190,21 @@ export interface IABConsentBannerProps {
 	blockUntilChoice?: boolean;
 }
 
-const IABConsentTag = ({
-	hideBranding,
-	noStyle,
-	className,
-}: {
-	hideBranding: boolean;
-	noStyle?: boolean;
-	className?: string;
-}): ReactNode => {
+/** The IAB banner's "Consent by" tag. Only the Inth backend hides it. */
+const IABConsentTag = ({ className }: { className?: string }): ReactNode => {
 	const branding = useBranding();
 	const kernelTranslations = useKernelTranslations();
 	const { common } = useTranslations();
-	const { components } = useUIConfig();
 	const isHydrated = useIsHydrated();
-	if (hideBranding) {
-		return null;
-	}
 	const tag = resolveBrandingTag({
 		branding,
 		hostname: isHydrated ? window.location.hostname : undefined,
-		noStyle: true,
 		styles: {},
 		surface: 'iab-banner',
 	});
 	if (!tag) {
 		return null;
 	}
-	const props = mergeSlotProps(components?.tag?.['iab-banner'], {
-		baseClassName: [surfaceStyles.tag, className],
-		noStyle,
-	});
 	const rawSecuredBy = (
 		kernelTranslations?.translations as
 			| { common?: { securedBy?: string } }
@@ -238,9 +216,7 @@ const IABConsentTag = ({
 
 	return (
 		<a
-			{...props}
-			data-branding={tag.brand}
-			data-testid="iab-consent-banner-branding"
+			className={[surfaceStyles.tag, className].filter(Boolean).join(' ')}
 			dir={tagDir}
 			href={tag.href}
 			rel="noreferrer"
@@ -248,10 +224,10 @@ const IABConsentTag = ({
 		>
 			<span>{rawSecuredBy ?? common?.securedBy ?? 'Consent by'}</span>
 			<BrandMarkIcon
-				className={cx(noStyle, surfaceStyles.tagMark)}
+				className={surfaceStyles.tagMark}
 				mark={tag.brand === 'inth' ? 'inth' : 'c15t'}
 			/>
-			<span className={cx(noStyle, surfaceStyles.visuallyHidden)}>
+			<span className={surfaceStyles.visuallyHidden}>
 				{tag.brand === 'inth' ? 'Inth' : 'c15t'}
 			</span>
 		</a>
@@ -384,7 +360,6 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	scrollLock: localScrollLock,
 	trapFocus: localTrapFocus,
 	primaryButton = 'customize',
-	hideBranding = false,
 	models = DEFAULT_MODELS,
 	uiSource = 'iab_banner',
 	container,
@@ -417,6 +392,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	const phone = usePhoneLayout();
 	const { components } = useUIConfig();
 	const { theme } = useTheme();
+	const branding = useBranding();
 	const textDirection = useTextDirection(language ?? 'en');
 
 	const layout = resolveBannerLayout({
@@ -437,7 +413,11 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	});
 
 	const resources = CONTAINER_RESOURCES[layout.type];
-	const sheetsReady = useSurfaceSheetsReady(resources.sheets, config.noStyle);
+	const sheetsReady = useSurfaceSheetsReady(
+		resources.sheets,
+		config.noStyle,
+		true
+	);
 
 	const isTcfPolicy = useKernelSelector(isTcfPolicySnapshot);
 	const asksAgain = iabState?.askAgain === true;
@@ -595,13 +575,10 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 		}
 	);
 
-	const tag = (
-		<IABConsentTag
-			className={resources.presentation.tag}
-			hideBranding={hideBranding}
-			noStyle={config.noStyle}
-		/>
-	);
+	const tag =
+		branding === 'none' ? null : (
+			<IABConsentTag className={resources.presentation.tag} />
+		);
 
 	const tabsBody = (
 		<IABFoldingTabsBody
@@ -622,6 +599,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 		<ConsentTrackingContext.Provider value={trackingContextValue}>
 			<LocalThemeContext.Provider value={themeContextValue}>
 				<SurfaceStyles
+					keepBranding
 					noStyle={config.noStyle}
 					sheets={resources.sheets}
 				/>
@@ -769,7 +747,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 									id={panelId}
 								>
 									{tabsBody}
-									{hideBranding ? null : (
+									{tag ? (
 										<div
 											className={cx(
 												config.noStyle,
@@ -778,7 +756,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 										>
 											{tag}
 										</div>
-									)}
+									) : null}
 								</div>
 							) : (
 								<div

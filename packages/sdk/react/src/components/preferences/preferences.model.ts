@@ -40,12 +40,6 @@ export interface ConsentWidgetProps extends Omit<
 	'children'
 > {
 	/**
-	 * Controls whether to hide the branding in the widget footer.
-	 *
-	 * @defaultValue true
-	 */
-	hideBranding?: boolean;
-	/**
 	 * Controls which legal links to display in the widget footer.
 	 *
 	 * @remarks

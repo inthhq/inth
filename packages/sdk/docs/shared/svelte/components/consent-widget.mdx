@@ -17,7 +17,6 @@ Render the page inside `InthProvider`. The widget works without
 
 | Prop | Type | Default | Behavior |
 | --- | --- | --- | --- |
-| `hideBranding` | `boolean` | `true` | Shows the "Consent by" tag when `false`. |
 | `noStyle` | `boolean` | provider's `noStyle` | Drops Inth's classes. |
 | `class` | `string` | none | Extra class on the root element. |
 
@@ -97,7 +96,7 @@ recorded under the new one.
 ## Style the widget
 
 `ConsentWidget` reads the `consentWidget`, `consentWidgetOptOut`,
-`consentWidgetOptOutStatus`, `consentWidgetAccordion`, `consentWidgetFooter`,
-`consentWidgetFooterSubGroup` and `consentWidgetTag` theme slots. The root
+`consentWidgetOptOutStatus`, `consentWidgetAccordion`, `consentWidgetFooter` and
+`consentWidgetFooterSubGroup` theme slots. The root
 carries `data-testid="consent-widget-root"`, and each category row carries
 `data-testid="consent-widget-accordion-item-<category>"`.

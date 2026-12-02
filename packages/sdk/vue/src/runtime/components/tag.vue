@@ -6,10 +6,9 @@ import type { BrandingSurface } from '@inth/sdk/ui/utils';
 import '@inth/sdk/ui/styles/components/branding.css';
 import { computed, onMounted, ref } from 'vue';
 
-import { useConsentConfig, useConsentInit } from '#inth/composables';
+import { useConsentInit } from '#inth/composables';
 
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
-import { slotAttrs } from '../utils/slot-attrs';
 import ConsentBrandingIcon from './branding-icon.vue';
 
 const props = defineProps<{
@@ -18,7 +17,6 @@ const props = defineProps<{
 }>();
 
 const init = useConsentInit();
-const config = useConsentConfig();
 const translations = useSurfaceTranslations();
 
 // Resolved after mount so server-rendered and hydrated HTML match — reading
@@ -38,23 +36,19 @@ const tag = computed(() =>
 );
 
 const securedBy = computed(() => translations.value.common.securedBy);
+const brandName = computed(() =>
+	tag.value?.brand === 'inth' ? 'Inth' : 'c15t'
+);
 </script>
 
 <template>
 	<a
 		v-if="tag"
-		v-bind="
-			slotAttrs(config.components?.tag?.[tag.componentKey], tag.classes.root)
-		"
+		:aria-label="`${securedBy} ${brandName}`"
+		:class="tag.classes.root"
 		:href="tag.href"
-		:data-branding="tag.brand"
-		:data-variant="tag.variant"
-		:data-testid="tag.testId"
 	>
-		<span
-			v-bind="slotAttrs(config.components?.tag?.content, tag.classes.content)"
-			data-slot="tag-content"
-		>
+		<span :class="tag.classes.content">
 			<span :class="tag.classes.copy">
 				<span :class="tag.classes.text"> {{ securedBy }} </span>
 			</span>

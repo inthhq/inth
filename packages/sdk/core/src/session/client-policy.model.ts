@@ -70,6 +70,7 @@ export interface ClientPolicy extends ResolvedPolicy {
 export interface PolicyView {
 	readonly policy: ClientPolicy;
 	readonly ageBounds: readonly number[];
+	readonly branding?: V3InitOutput['branding'];
 	readonly registration: 'known' | 'unknown' | 'none';
 	readonly services: V3InitOutput['envelopeInputs']['services'];
 	readonly wording: V3InitOutput['wording'];
@@ -226,7 +227,9 @@ export const toClientPolicy = function toClientPolicy(
 export const toPolicyView = function toPolicyView(
 	init: V3InitOutput
 ): PolicyView {
-	return {
+	const view: {
+		-readonly [Key in keyof PolicyView]: PolicyView[Key];
+	} = {
 		adapters: init.policy.adapters ?? [],
 		ageBounds: init.ageBounds,
 		hashes: {
@@ -246,4 +249,8 @@ export const toPolicyView = function toPolicyView(
 		services: init.envelopeInputs.services,
 		wording: init.wording,
 	};
+	if (init.branding !== undefined) {
+		view.branding = init.branding;
+	}
+	return view;
 };

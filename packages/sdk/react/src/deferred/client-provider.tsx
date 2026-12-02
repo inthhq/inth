@@ -89,6 +89,7 @@ export const createConsentProvider = function createConsentProvider(
 				firstPaint: fp,
 				hydrating: !clientRender,
 				pending: pendingBootSnapshot({
+					branding: fp.branding,
 					consentCategories: options.consentCategories,
 					gpc: fp.gpc,
 					overrides: options.overrides,

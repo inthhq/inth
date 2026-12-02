@@ -33,13 +33,10 @@ import ConsentTag from './tag.vue';
 
 const props = withDefaults(
 	defineProps<{
-		/** Hide the "Consent by" branding tag. Defaults to true. */
-		hideBranding?: boolean;
 		/** Drop the built-in widget styling. */
 		noStyle?: boolean;
 	}>(),
 	{
-		hideBranding: true,
 		noStyle: false,
 	}
 );
@@ -367,9 +364,6 @@ const onAction = function onAction(action: PresentationAction) {
 				</button>
 			</div>
 		</div>
-		<ConsentTag
-			v-if="!hideBranding"
-			surface="widget"
-		/>
+		<ConsentTag surface="widget" />
 	</div>
 </template>

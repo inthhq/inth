@@ -30,7 +30,6 @@ import type { ConsentDialogTriggerOptions } from '@inth/angular/consent-dialog';
 	template: `<inth-consent-banner
 			[noStyle]="noStyle()"
 			[disableAnimation]="disableAnimation()"
-			[hideBranding]="hideBranding()"
 			[legalLinks]="legalLinks()"
 		/>
 		<inth-consent-dialog
@@ -46,8 +45,6 @@ export class InthProvider {
 	readonly noStyle = input<boolean | undefined>(undefined);
 	/** Skip enter and exit motion. Defaults to `provideInth()`'s setting. */
 	readonly disableAnimation = input<boolean | undefined>(undefined);
-	/** Hide the banner's attribution tag. */
-	readonly hideBranding = input(false);
 	/** Which of the legal links from `provideInth()` both surfaces show. */
 	readonly legalLinks = input<LegalLinkSelection | undefined>(undefined);
 	/**

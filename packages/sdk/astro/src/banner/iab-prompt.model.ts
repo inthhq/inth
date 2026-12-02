@@ -45,8 +45,6 @@ export interface IABPromptProps {
 	disableAnimation?: boolean;
 	/** Extra class on the banner root. */
 	class?: string;
-	/** Drop the "Consent by" tag. */
-	hideBranding?: boolean;
 	/**
 	 * Block the page while the banner shows: a backdrop, scroll lock and
 	 * focus trap. An explicit `presentation.prompt.blockUntilChoice` wins

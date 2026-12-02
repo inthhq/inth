@@ -58,7 +58,6 @@ export const storybookConsentConfig: ConsentConfig = {
 		'experience',
 		'marketing',
 	],
-	hideBranding: false,
 	iframeBlocker: false,
 	persistence: false,
 	presentation: storybookPresentation,

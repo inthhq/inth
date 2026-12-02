@@ -14,6 +14,7 @@ import type {
 	ClearOnRevocationConfig,
 	ConsentExperiment,
 	ConsentPresentation,
+	ConsentSnapshot,
 	ExperimentAssignment,
 	HasTarget,
 	KernelIABState,
@@ -406,4 +407,10 @@ export interface InthLocals {
 	options: InthResolvedOptions;
 	/** Content Security Policy nonce for this request. */
 	nonce?: string;
+	/**
+	 * Server-resolved branding (`'inth'`, `'c15t'`, `'consent'`, `'none'`),
+	 * or `undefined` when the server did not receive a branding answer from
+	 * the Inth backend (for example on `manifest()` or prerendered pages).
+	 */
+	branding?: ConsentSnapshot['branding'];
 }

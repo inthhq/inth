@@ -8,6 +8,8 @@
  */
 
 import type { ConsentSnapshot } from '@inth/sdk-core';
+import * as brandingSheet from '@inth/sdk-ui/styles/sheets/branding';
+import * as tokensSheet from '@inth/sdk-ui/styles/sheets/tokens';
 import {
 	generateThemeCSS,
 	withDefaultTokenFallbacks,
@@ -62,10 +64,14 @@ export const mountSessionIABUI = function mountSessionIABUI(
 	options: ConsentUIOptions = {},
 	hooks: MountClientSessionUIHooks = {}
 ): ClientSessionUIHandle {
+	let baseCss = '';
+	if (options.styles !== false) {
+		baseCss = options.noStyle
+			? `${tokensSheet.css}\n${brandingSheet.css}`
+			: `${baseStylesheet}\n${iabStylesheet}\n${withDefaultTokenFallbacks(adapterStyles)}`;
+	}
 	const styleText = [
-		options.styles !== false && !options.noStyle
-			? `${baseStylesheet}\n${iabStylesheet}\n${withDefaultTokenFallbacks(adapterStyles)}`
-			: '',
+		baseCss,
 		options.theme ? generateThemeCSS(options.theme) : '',
 		options.css ?? '',
 	]

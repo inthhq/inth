@@ -1,5 +1,6 @@
 import { SAFE_NONCE } from '@inth/sdk/server';
 import * as banner from '@inth/sdk/ui/styles/sheets/banner';
+import * as branding from '@inth/sdk/ui/styles/sheets/branding';
 import * as button from '@inth/sdk/ui/styles/sheets/button';
 import * as card from '@inth/sdk/ui/styles/sheets/card';
 import * as consentGate from '@inth/sdk/ui/styles/sheets/consent-gate';
@@ -36,6 +37,7 @@ import type { SurfaceStyleSheet } from '../surface-styles';
  */
 const SHEETS: readonly SurfaceStyleSheet[] = [
 	tokens,
+	branding,
 	button,
 	parts,
 	consentGate,

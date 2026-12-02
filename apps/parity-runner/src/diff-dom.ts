@@ -258,11 +258,24 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			return childNodes;
 		};
 
+		const isBrandingAnchor = (element: Element): boolean => {
+			if (element.getAttribute('data-testid')?.endsWith('-branding')) {
+				return true;
+			}
+			if (element.tagName !== 'A') {
+				return false;
+			}
+			const href = element.getAttribute('href') ?? '';
+			return (
+				href.startsWith('https://inth.com') ||
+				href.startsWith('https://c15t.com')
+			);
+		};
 		const effectiveDirection = (element: Element): boolean => {
 			const id = element.getAttribute('data-testid') ?? '';
 			return (
 				['consent-banner-root', 'consent-widget-root'].includes(id) ||
-				id.endsWith('-branding')
+				isBrandingAnchor(element)
 			);
 		};
 		const isSurfaceMetadata = (element: Element, attribute: Attr): boolean => {
@@ -349,8 +362,9 @@ export const captureDomSnapshot = function captureDomSnapshot(
 				) &&
 				child?.tagName === 'SPAN' &&
 				stripClasses(child.className) === 'brandingContent' &&
-				child.getAttribute('data-slot') === 'tag-content' &&
-				child.attributes.length === 2
+				(child.attributes.length === 1 ||
+					(child.getAttribute('data-slot') === 'tag-content' &&
+						child.attributes.length === 2))
 			) {
 				return Array.from(child.childNodes);
 			}
@@ -363,7 +377,7 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			if (dialog) {
 				return dialogChildren(element);
 			}
-			if (element.getAttribute('data-testid')?.endsWith('-branding')) {
+			if (isBrandingAnchor(element)) {
 				return brandingChildren(element);
 			}
 			return Array.from(element.childNodes);

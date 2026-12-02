@@ -420,16 +420,12 @@ export const createIABSurface = (
 						),
 			})
 		);
-		const branding = slot(
-			renderBranding({
-				branding: snapshot.branding,
-				hide: surfaceOptions.hideBranding ?? false,
-				noStyle,
-				securedBy: all.common.securedBy,
-				surface: dialog ? 'iab-dialog' : 'iab-banner',
-			}),
-			dialog ? 'iabConsentDialogTag' : 'iabConsentBannerTag'
-		);
+		// No slot: only the Inth backend decides whether the tag shows.
+		const branding = renderBranding({
+			branding: snapshot.branding,
+			securedBy: all.common.securedBy,
+			surface: dialog ? 'iab-dialog' : 'iab-banner',
+		});
 		if (dialog) {
 			if (branding) {
 				content.append(branding);

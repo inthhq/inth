@@ -113,8 +113,6 @@ export class IABConsentDialog {
 	 * `disableAnimation`, which follows `prefers-reduced-motion`.
 	 */
 	readonly disableAnimation = input<boolean | undefined>(undefined);
-	/** Hide the "Consent by" attribution. */
-	readonly hideBranding = input(false);
 	/**
 	 * The tab the preference centre opens on. Lets a "N partners" link land
 	 * on the vendor list instead of the purposes.
@@ -207,7 +205,6 @@ export class IABConsentDialog {
 				),
 				inputBinding('noStyle', this.noStyle),
 				inputBinding('disableAnimation', this.resolvedDisableAnimation),
-				inputBinding('hideBranding', this.hideBranding),
 				inputBinding('initialTab', this.initialTab),
 				inputBinding('rootClass', this.rootClass),
 			],

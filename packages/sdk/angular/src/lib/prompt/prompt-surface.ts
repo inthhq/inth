@@ -400,23 +400,17 @@ type Phase = 'hidden' | 'shown';
 		<ng-template #tagTemplate>
 			@if (tag(); as tag) {
 				<a
-					[attr.class]="
-						part('consentBannerTag', surfaceStyles.tag, containerStyles().tag)
-							.className
-					"
-					[attr.style]="part('consentBannerTag').style"
+					[attr.class]="tagClass()"
 					[attr.href]="tag.href"
 					target="_blank"
 					rel="noreferrer"
-					[attr.data-branding]="tag.brand"
-					data-testid="consent-banner-branding"
 					><span>{{ translations().common.securedBy }}</span
 					><svg
 						inth-brand-mark-icon
 						[mark]="tag.brand === 'inth' ? 'inth' : 'c15t'"
-						[attr.class]="cx(surfaceStyles.tagMark)"
+						[attr.class]="surfaceStyles.tagMark"
 					></svg
-					><span [attr.class]="cx(surfaceStyles.visuallyHidden)">{{
+					><span [attr.class]="surfaceStyles.visuallyHidden">{{
 						tag.brand === 'inth' ? 'Inth' : 'c15t'
 					}}</span></a
 				>
@@ -980,19 +974,22 @@ export class PromptSurface {
 			).length > 0
 	);
 	/** @internal */
-	protected readonly showTag = computed(() => !this.options().hideBranding);
+	protected readonly showTag = computed(
+		() => this.#consent.branding() !== 'none'
+	);
 	readonly #hostname = signal<string | undefined>(undefined);
 	/** @internal */
 	protected readonly tag = computed(() =>
-		this.showTag()
-			? resolveBrandingTag({
-					branding: this.#consent.branding(),
-					hostname: this.#hostname(),
-					noStyle: true,
-					styles: {},
-					surface: 'banner',
-				})
-			: null
+		resolveBrandingTag({
+			branding: this.#consent.branding(),
+			hostname: this.#hostname(),
+			styles: {},
+			surface: 'banner',
+		})
+	);
+	/** @internal */
+	protected readonly tagClass = computed(() =>
+		[surfaceStyles.tag, this.containerStyles().tag].filter(Boolean).join(' ')
 	);
 	/** @internal */
 	protected readonly rootPart = computed(() =>
@@ -1020,9 +1017,15 @@ export class PromptSurface {
 	constructor() {
 		inject(SessionView).follow(this.#sessionState);
 		effect(() => {
+			if (this.#noStyle()) {
+				if (this.tag() !== null) {
+					this.#styles.ensureBranding();
+				}
+				return;
+			}
 			this.#styles.ensure(
 				this.containerModule().sheets,
-				this.#noStyle(),
+				false,
 				SURFACE_SCOPES.banner
 			);
 		});

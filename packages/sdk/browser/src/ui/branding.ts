@@ -17,10 +17,6 @@ export interface BrandingParams {
 	surface: BrandingSurface;
 	/** "Consent by", already translated. */
 	securedBy: string;
-	/** Drop the tag. */
-	hide: boolean;
-	/** Ship the DOM without class names. */
-	noStyle: boolean;
 }
 
 const drawMark = function drawMark(mark: BrandMark): SVGSVGElement {
@@ -51,23 +47,21 @@ export const createBrandMark = function createBrandMark(
 };
 
 /**
- * Render the "Consent by" tag, or nothing.
+ * Render the "Consent by" tag, or nothing when the Inth backend sent
+ * `branding: 'none'`.
  *
- * @returns The anchor, or `null` when hidden.
+ * @returns The anchor, or `null` when hidden by the backend.
  */
 export const renderBranding = function renderBranding(
 	params: BrandingParams
 ): HTMLElement | null {
-	const tag = params.hide
-		? null
-		: resolveBrandingTag({
-				branding: params.branding,
-				hostname:
-					typeof window === 'undefined' ? undefined : window.location.hostname,
-				noStyle: params.noStyle,
-				styles: classes.branding,
-				surface: params.surface,
-			});
+	const tag = resolveBrandingTag({
+		branding: params.branding,
+		hostname:
+			typeof window === 'undefined' ? undefined : window.location.hostname,
+		styles: classes.branding,
+		surface: params.surface,
+	});
 	if (!tag) {
 		return null;
 	}
@@ -84,15 +78,13 @@ export const renderBranding = function renderBranding(
 	return h(
 		'a',
 		{
+			'aria-label': `${params.securedBy} ${tag.brand === 'inth' ? 'Inth' : 'c15t'}`,
 			class: tag.classes.root,
-			'data-branding': tag.brand,
-			'data-testid': tag.testId,
-			'data-variant': tag.variant,
 			href: tag.href,
 		},
 		h(
 			'span',
-			{ class: tag.classes.content, 'data-slot': 'tag-content' },
+			{ class: tag.classes.content },
 			h(
 				'span',
 				{ class: tag.classes.copy },

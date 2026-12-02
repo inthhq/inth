@@ -16,7 +16,6 @@ import { ConsentWidgetPolicyActions } from './policy-actions';
 import type { ConsentWidgetProps } from './preferences.model';
 
 export const ConsentWidget = ({
-	hideBranding,
 	noStyle: localNoStyle,
 	disableAnimation: localDisableAnimation,
 	scrollLock: localScrollLock,
@@ -48,10 +47,7 @@ export const ConsentWidget = ({
 				<ConsentWidgetAccordionItems />
 			</ConsentWidgetAccordion>
 			<ConsentWidgetPolicyActions />
-			<BrandingTag
-				surface="widget"
-				hideBranding={hideBranding ?? true}
-			/>
+			<BrandingTag surface="widget" />
 		</ConsentWidgetRoot>
 	);
 };

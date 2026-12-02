@@ -11,6 +11,7 @@
 
 import type {
 	AllConsentNames,
+	ConsentSnapshot,
 	ExperimentAssignment,
 	KernelIABState,
 } from '@inth/sdk/engine';
@@ -19,7 +20,10 @@ import {
 	storedChoiceNames,
 } from '@inth/sdk/modules/persistence';
 import { isIABConfigured } from '@inth/sdk/runtime';
-import { extractConsentRequestInputs } from '@inth/sdk/schema/types';
+import {
+	DEFAULT_BRANDING,
+	extractConsentRequestInputs,
+} from '@inth/sdk/schema/types';
 import type { GlobalVendorList } from '@inth/sdk/schema/types';
 import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import {
@@ -498,6 +502,24 @@ const firstPaintOf = (paint: FirstPaint | null): AstroFirstPaint | null => {
 	return { envelope, view: toPolicyView(paint.init) };
 };
 
+const VALID_BRANDINGS = new Set<ConsentSnapshot['branding']>([
+	'c15t',
+	'consent',
+	'inth',
+	'none',
+]);
+
+const resolveServerBranding = function resolveServerBranding(
+	paint: FirstPaint | null,
+	mode: InthResolvedOptions['mode']
+): ConsentSnapshot['branding'] | undefined {
+	const candidate = paint?.init.branding;
+	if (candidate !== undefined && VALID_BRANDINGS.has(candidate)) {
+		return candidate;
+	}
+	return mode.type === 'testing' ? DEFAULT_BRANDING : undefined;
+};
+
 const isTestingProductionError = (
 	mode: InthResolvedOptions['mode'],
 	error: unknown
@@ -591,6 +613,7 @@ export const resolveConsentContext = async function resolveConsentContext(
 		: null;
 
 	return {
+		branding: resolveServerBranding(paint, options.mode),
 		config,
 		experiment: resolvedExperiment,
 		firstPaint: firstPaintOf(paint),

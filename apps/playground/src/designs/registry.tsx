@@ -150,7 +150,6 @@ export function App({ children }: { children: React.ReactNode }) {
 	},
 	{
 		bannerProps: {
-			hideBranding: true,
 			layout: ['customize', ['reject', 'accept']],
 			legalLinks: null,
 		},
@@ -225,7 +224,6 @@ export function App({ children }: { children?: ReactNode }) {
     >
       {children}
       <ConsentBanner
-        hideBranding
         legalLinks={null}
         layout={['customize', ['reject', 'accept']]}
       />

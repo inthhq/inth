@@ -5,7 +5,7 @@
  * @internal
  */
 
-export { Branding, shouldShowBranding } from './branding';
+export { Branding } from './branding';
 export { ConsentButton } from './consent-button';
 export type {
 	ConsentButtonAction,

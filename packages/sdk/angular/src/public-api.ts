@@ -211,7 +211,6 @@ export {
 	SESSION_BINDER as ɵSESSION_BINDER,
 	SESSION_LAYER as ɵSESSION_LAYER,
 	SessionBinding as ɵSessionBinding,
-	shouldShowBranding as ɵshouldShowBranding,
 } from './lib/shared';
 export type { LegalLinkSelection as ɵLegalLinkSelection } from './lib/shared';
 export { loadConsentDialogBody as ɵloadConsentDialogBody } from './lib/dialog/load-panel-body';

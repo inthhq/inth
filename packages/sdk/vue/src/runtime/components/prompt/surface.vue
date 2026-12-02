@@ -639,19 +639,14 @@ const hostname = ref<string | undefined>(undefined);
 onMounted(() => {
 	hostname.value = window.location.hostname;
 });
-const hideBranding = computed(() =>
-	Boolean(config.value.bannerHideBranding ?? config.value.hideBranding)
-);
+// Only the Inth backend hides the tag (`branding: 'none'`).
 const tag = computed(() =>
-	hideBranding.value
-		? null
-		: resolveBrandingTag({
-				branding: init.value?.branding,
-				hostname: hostname.value,
-				noStyle: true,
-				styles: {},
-				surface: 'banner',
-			})
+	resolveBrandingTag({
+		branding: init.value?.branding,
+		hostname: hostname.value,
+		styles: {},
+		surface: 'banner',
+	})
 );
 
 const notice = computed(() => variant.value === 'notice');

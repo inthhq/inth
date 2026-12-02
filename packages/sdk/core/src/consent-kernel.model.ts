@@ -250,6 +250,8 @@ export interface FirstPaintPayload {
 	 * query matches, instead of asking the backend again.
 	 */
 	readonly init?: ServerInit;
+	/** Server-resolved branding carried by `/init` or the manifest, when present. */
+	readonly branding?: KernelBranding;
 }
 
 declare const VERIFIED_STATE: unique symbol;

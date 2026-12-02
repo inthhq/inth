@@ -68,6 +68,7 @@ import {
 	SESSION_PROMPT_SLOT_ATTRIBUTE,
 } from '../banner/prompt-slot.model';
 import {
+	brandingSheetsPresent,
 	containerSheetsPresent,
 	insertSheets,
 	linksSheetsPresent,
@@ -158,7 +159,7 @@ export interface SessionSurfacesOptions {
 	dialogOpen: () => boolean;
 	/** Suppress the ordinary session banner when another surface (such as IAB TCF) owns the first layer. */
 	suppressBanner?: () => boolean;
-	branding: () => ConsentSnapshot['branding'];
+	branding: () => ConsentSnapshot['branding'] | undefined;
 	/** Effective theme with any assigned experiment arm merged over `options.theme`. */
 	theme?: () => Theme | undefined;
 	nonce?: string;
@@ -241,6 +242,13 @@ const loadLinksSheets = (): Promise<StyleSheet[]> =>
 	Promise.all([
 		import('@inth/sdk/ui/styles/sheets/tokens'),
 		import('@inth/sdk/ui/styles/sheets/links'),
+	]);
+
+/** The branding tag's rules: the tokens and the tag sheet, for `noStyle` prompts. */
+const loadBrandingSheets = (): Promise<StyleSheet[]> =>
+	Promise.all([
+		import('@inth/sdk/ui/styles/sheets/tokens'),
+		import('@inth/sdk/ui/styles/sheets/branding'),
 	]);
 
 /** Which part a click landed in: the banner or the required links. */
@@ -1413,6 +1421,11 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			options.inlineStyles !== false &&
 			props.noStyle !== true &&
 			Object.keys(classNames.surface).length > 0;
+		const injectBrandingStyles =
+			options.inlineStyles !== false &&
+			props.noStyle === true &&
+			model?.tag !== null &&
+			model?.tag !== undefined;
 		const dialog = surfaceOptions.dialogOpen();
 		const suppressed = surfaceOptions.suppressBanner?.() === true;
 		// Under a session the banner shows from the first time a first layer
@@ -1430,7 +1443,9 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 					model.presentation,
 					() => containerSheetsPresent(model.presentation),
 					() => loadContainerSheets(model.presentation)
-				));
+				)) &&
+			(!injectBrandingStyles ||
+				ensureSheets('branding', brandingSheetsPresent, loadBrandingSheets));
 		if (model && layoutOf(model).flow === 'all-in-one') {
 			panelWanted = true;
 			pendingExpandFocus = false;
@@ -1553,6 +1568,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			const state = controller.getState();
 			const key = [
 				state,
+				surfaceOptions.branding(),
 				surfaceOptions.dialogOpen(),
 				surfaceOptions.suppressBanner?.() === true,
 				phone,

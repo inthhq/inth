@@ -107,7 +107,7 @@ const brandMark = function brandMark(
 	);
 };
 
-/** The "Consent by [INTH]" tag (BNR-11). */
+/** The "Consent by [INTH]" tag (BNR-11). Only the Inth backend hides it. */
 const consentTag = function consentTag(model: PromptView): VElement | null {
 	const { tag } = model;
 	if (!tag) {
@@ -116,18 +116,18 @@ const consentTag = function consentTag(model: PromptView): VElement | null {
 	const { surface } = model.classNames;
 	return h(
 		'a',
-		bound(tag.binding, {
-			'data-branding': tag.brand,
-			'data-testid': 'consent-banner-branding',
+		{
+			class: tag.className || undefined,
+			dir: 'ltr',
 			href: tag.href,
 			rel: 'noreferrer',
 			target: '_blank',
-		}),
+		},
 		h('span', {}, tag.securedBy),
-		brandMark(tag.brand, cx(model, surface.tagMark)),
+		brandMark(tag.brand, surface.tagMark),
 		h(
 			'span',
-			{ class: cx(model, surface.visuallyHidden) },
+			{ class: surface.visuallyHidden },
 			tag.brand === 'inth' ? 'Inth' : 'c15t'
 		)
 	);

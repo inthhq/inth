@@ -11,6 +11,7 @@
 
 import type {
 	ConsentSnapshot,
+	KernelBranding,
 	KernelConfig,
 	KernelOverrides,
 } from '../consent-kernel.model';
@@ -20,6 +21,8 @@ import { deepFreeze } from '../libs/freeze-data.model';
 
 /** The provider options a pending snapshot depends on. @internal */
 export interface PendingSnapshotOptions {
+	/** Server-resolved branding when first paint already carries it. */
+	branding?: KernelBranding;
 	consentCategories?: KernelConfig['consentCategories'];
 	overrides?: KernelOverrides;
 	/** The browser's Global Privacy Control signal, as the engine reads it. */
@@ -123,7 +126,7 @@ export const pendingBootSnapshot = function pendingBootSnapshot(
 	const detected = options.gpc === true;
 	const snapshot: ConsentSnapshot = {
 		activeUI: 'none',
-		branding: DEFAULT_BRANDING,
+		branding: options.branding ?? DEFAULT_BRANDING,
 		consentCategories,
 		// Not DENIED_CONSENTS: importing it would list one more chunk in
 		// every first-load preload map.

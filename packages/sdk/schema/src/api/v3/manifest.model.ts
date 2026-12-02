@@ -7,6 +7,7 @@
 
 import * as v from 'valibot';
 
+import { brandingSchema } from '../../shared/branding.model';
 import { v3HashSchema, v3InstantSchema } from './common.model';
 import {
 	v3ArtifactSchema,
@@ -29,6 +30,7 @@ export type V3WordingRef = v.InferOutput<typeof v3WordingRefSchema>;
 export const v3ManifestSchema = v.object({
 	ageBounds: v.array(v.pipe(v.number(), v.integer(), v.minValue(0))),
 	artifact: v3ArtifactSchema,
+	branding: v.optional(brandingSchema),
 	envelopeInputs: v3EnvelopeInputsSchema,
 	issuedAt: v3InstantSchema,
 	policies: v.record(v3HashSchema, v3PolicySchema),
