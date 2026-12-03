@@ -464,7 +464,9 @@ const serverStartCandidates = function serverStartCandidates(
 	const { scripts } = createScriptSourceResolver(
 		options.scriptLoader?.sources,
 		registry ? () => registry : undefined,
-		verifier && ((script, entry) => verifier(script.src ?? '', entry))
+		verifier &&
+			((script, entry, registryKeys, now) =>
+				verifier(script.src ?? '', entry, registryKeys, now))
 	)(options.scripts ?? []);
 	if (
 		options.scriptLoader?.serverStart === false ||

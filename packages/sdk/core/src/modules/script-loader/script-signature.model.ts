@@ -4,9 +4,9 @@
  *
  * The browser's SRI check proves the bytes match `integrity`, but the
  * registry list that carries `integrity` comes from Inth's backend. The
- * public keys ship in this package, so a backend that changes the list
- * cannot make a script load bytes Inth never released. WebCrypto checks
- * it; no library.
+ * public keys (or their SHA-256 digests, for larger post-quantum keys) ship
+ * in this package, so a backend that changes the list cannot make a script
+ * load bytes Inth never released. WebCrypto checks it; no library.
  *
  * Inth builds the signed statement itself from the URL the integration
  * would load, the entry's `integrity` and the signature's own fields, so a
@@ -14,14 +14,24 @@
  */
 
 import { SIGNING_KEYS } from './signing-keys';
-import type { RegistrySigningKeys } from './signing-keys';
+import type {
+	RegistrySigningAlgorithm,
+	RegistrySigningKey,
+	RegistrySigningKeys,
+} from './signing-keys';
 
-export type { RegistrySigningKeys } from './signing-keys';
+export type {
+	RegistrySigningAlgorithm,
+	RegistrySigningKey,
+	RegistrySigningKeys,
+} from './signing-keys';
 
 /** A `released` signature on a registry entry. */
 export interface RegistrySignature {
+	/** Optional algorithm identifier; authoritative algorithm comes from the pinned key. */
+	algorithm?: string;
 	keyId: string;
-	/** 64 bytes, `r` then `s`, in standard base64. */
+	/** Raw signature bytes in standard base64 (64 bytes for P-256, 3,309 for ML-DSA-65). */
 	value: string;
 	/** The SHA-256 of the bytes, lowercase hex. */
 	sha256: string;
@@ -52,11 +62,13 @@ const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
  * Whether a signature's times let it be used at `now`: both parse, it has
  * not expired, it was valid for no longer than {@link MAX_LIFETIME_MS}, and
  * it was signed no more than {@link MAX_CLOCK_SKEW_MS} after `now`.
+ *
+ * @internal
  */
-const isCurrent = (
+export const isRegistrySignatureCurrent = function isRegistrySignatureCurrent(
 	signature: Pick<RegistrySignature, 'signedAt' | 'expiresAt'>,
 	now: number
-): boolean => {
+): boolean {
 	const signedAt = Date.parse(signature.signedAt);
 	const expiresAt = Date.parse(signature.expiresAt);
 	return (
@@ -77,18 +89,22 @@ const isCurrent = (
  * @internal
  */
 export const isRegistrySignatureExpired = function isRegistrySignatureExpired(
-	signature: Pick<RegistrySignature, 'signedAt' | 'expiresAt'>
+	signature: Pick<RegistrySignature, 'signedAt' | 'expiresAt'>,
+	now = Date.now()
 ): boolean {
 	const expiresAt = Date.parse(signature.expiresAt);
-	if (Number.isNaN(expiresAt) || expiresAt > Date.now()) {
+	if (Number.isNaN(expiresAt) || expiresAt > now) {
 		return false;
 	}
 	// Judged as at a moment it was current: only the expiry has passed
-	return isCurrent(signature, expiresAt - 1);
+	return isRegistrySignatureCurrent(signature, expiresAt - 1);
 };
 
-/** P-256 signatures are `r` and `s`, 32 bytes each. */
-const SIGNATURE_LENGTH = 64;
+/** Expected raw signature byte lengths by algorithm. */
+const SIGNATURE_LENGTHS: Readonly<Record<RegistrySigningAlgorithm, number>> = {
+	'ecdsa-p256': 64,
+	'ml-dsa-65': 3309,
+};
 
 const fromBase64 = (value: string): Uint8Array<ArrayBuffer> | null => {
 	try {
@@ -98,12 +114,20 @@ const fromBase64 = (value: string): Uint8Array<ArrayBuffer> | null => {
 	}
 };
 
+const toBase64 = (bytes: Uint8Array): string => {
+	let binary = '';
+	for (const byte of bytes) {
+		binary += String.fromCharCode(byte);
+	}
+	return btoa(binary);
+};
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * A signature as an entry carries it, or `null` when it is not an object
- * of five strings. Fields Inth does not know are ignored.
+ * A signature as an entry carries it, or `null` when it is malformed.
+ * Fields Inth does not know are ignored.
  *
  * @internal
  */
@@ -113,17 +137,54 @@ export const parseRegistrySignature = function parseRegistrySignature(
 	if (!isRecord(value)) {
 		return null;
 	}
-	const { expiresAt, keyId, sha256, signedAt, value: signature } = value;
+	const {
+		algorithm,
+		expiresAt,
+		keyId,
+		sha256,
+		signedAt,
+		value: signature,
+	} = value;
 	if (
 		typeof keyId !== 'string' ||
 		typeof sha256 !== 'string' ||
 		typeof signedAt !== 'string' ||
 		typeof expiresAt !== 'string' ||
-		typeof signature !== 'string'
+		typeof signature !== 'string' ||
+		(algorithm !== undefined &&
+			(typeof algorithm !== 'string' || algorithm === ''))
 	) {
 		return null;
 	}
-	return { expiresAt, keyId, sha256, signedAt, value: signature };
+	return algorithm === undefined
+		? { expiresAt, keyId, sha256, signedAt, value: signature }
+		: { algorithm, expiresAt, keyId, sha256, signedAt, value: signature };
+};
+
+/** Maximum number of additional signatures accepted on a single registry entry. */
+const MAX_ENTRY_SIGNATURES = 8;
+
+/**
+ * Additional signatures as an entry carries them, or `null` when the value
+ * is not an array of at most {@link MAX_ENTRY_SIGNATURES} valid signatures.
+ *
+ * @internal
+ */
+export const parseRegistrySignatures = function parseRegistrySignatures(
+	value: unknown
+): RegistrySignature[] | null {
+	if (!Array.isArray(value) || value.length > MAX_ENTRY_SIGNATURES) {
+		return null;
+	}
+	const parsed: RegistrySignature[] = [];
+	for (const item of value) {
+		const signature = parseRegistrySignature(item);
+		if (signature === null) {
+			return null;
+		}
+		parsed.push(signature);
+	}
+	return parsed;
 };
 
 /**
@@ -162,19 +223,115 @@ export const releaseStatement = function releaseStatement(fields: {
 
 const importedKeys = new Map<string, Promise<CryptoKey>>();
 
-const importKey = (spki: string): Promise<CryptoKey> => {
-	let key = importedKeys.get(spki);
-	if (!key) {
-		key = crypto.subtle.importKey(
+const importParams = (
+	algorithm: RegistrySigningAlgorithm
+): EcKeyImportParams | AlgorithmIdentifier =>
+	algorithm === 'ml-dsa-65'
+		? { name: 'ML-DSA-65' }
+		: { name: 'ECDSA', namedCurve: 'P-256' };
+
+const verifyParams = (
+	algorithm: RegistrySigningAlgorithm
+): EcdsaParams | AlgorithmIdentifier =>
+	algorithm === 'ml-dsa-65'
+		? { name: 'ML-DSA-65' }
+		: { hash: 'SHA-256', name: 'ECDSA' };
+
+const importKeyUncached = async (
+	cacheKey: string,
+	algorithm: RegistrySigningAlgorithm,
+	spkiBytes: Uint8Array<ArrayBuffer>
+): Promise<CryptoKey> => {
+	try {
+		return await crypto.subtle.importKey(
 			'spki',
-			fromBase64(spki) ?? new Uint8Array(),
-			{ name: 'ECDSA', namedCurve: 'P-256' },
+			spkiBytes,
+			importParams(algorithm),
 			false,
 			['verify']
 		);
-		importedKeys.set(spki, key);
+	} catch (error) {
+		importedKeys.delete(cacheKey);
+		throw error;
+	}
+};
+
+const pinnedKeyCacheId = (pinned: RegistrySigningKey): string =>
+	`${pinned.algorithm}:${'spki' in pinned ? pinned.spki : pinned.spkiSha256}`;
+
+const importKey = (
+	pinned: RegistrySigningKey,
+	spkiBytes: Uint8Array<ArrayBuffer>
+): Promise<CryptoKey> => {
+	const cacheKey = pinnedKeyCacheId(pinned);
+	let key = importedKeys.get(cacheKey);
+	if (!key) {
+		key = importKeyUncached(cacheKey, pinned.algorithm, spkiBytes);
+		importedKeys.set(cacheKey, key);
 	}
 	return key;
+};
+
+const isUnsupportedError = (error: unknown): boolean =>
+	typeof error === 'object' &&
+	error !== null &&
+	'name' in error &&
+	error.name === 'NotSupportedError';
+
+/**
+ * Whether this runtime's WebCrypto supports `algorithm`. An empty SPKI import
+ * fails with `NotSupportedError` when the algorithm is absent, and `DataError`
+ * when the algorithm is implemented.
+ */
+const isAlgorithmSupported = async (
+	algorithm: RegistrySigningAlgorithm
+): Promise<boolean> => {
+	if (typeof crypto === 'undefined' || !crypto.subtle) {
+		return false;
+	}
+	try {
+		await crypto.subtle.importKey(
+			'spki',
+			new Uint8Array(0),
+			importParams(algorithm),
+			false,
+			['verify']
+		);
+		return true;
+	} catch (error) {
+		return !isUnsupportedError(error);
+	}
+};
+
+/**
+ * Resolves the verified SPKI bytes for a pinned key. Inline pins decode
+ * directly; hash pins look up the base64 SPKI in `registryKeys[keyId]` and
+ * check its SHA-256 against the pinned digest before trusting it.
+ */
+const resolvePinnedSpki = async (
+	pinned: RegistrySigningKey,
+	keyId: string,
+	registryKeys?: Readonly<Record<string, string>>
+): Promise<Uint8Array<ArrayBuffer> | null> => {
+	if ('spki' in pinned) {
+		const bytes = fromBase64(pinned.spki);
+		return bytes && bytes.length > 0 ? bytes : null;
+	}
+	const wireSpki =
+		registryKeys && Object.hasOwn(registryKeys, keyId)
+			? registryKeys[keyId]
+			: undefined;
+	if (typeof wireSpki !== 'string') {
+		return null;
+	}
+	const bytes = fromBase64(wireSpki);
+	if (!bytes || bytes.length === 0) {
+		return null;
+	}
+	const digest = toBase64(
+		new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+	);
+	return digest === pinned.spkiSha256 ? bytes : null;
 };
 
 /**
@@ -207,29 +364,42 @@ const vendorHref = (src: string): string | null => {
 	}
 };
 
-/**
- * Whether `signature` is a key's in `keys` over the `released` statement
- * for `url` and `integrity`, and current: not expired, and valid for no
- * longer than 14 days. `url` is the URL the integration would load from
- * the vendor. False for anything malformed, an unknown key, or a page with
- * no WebCrypto, one that is not a secure context, such as plain http on a
- * host other than localhost; never throws.
- *
- * @internal
- */
-export const verifyReleaseSignature = async function verifyReleaseSignature(
+type SignatureOutcome =
+	| { readonly status: 'invalid' }
+	| { readonly status: 'unknown-key' }
+	| {
+			readonly algorithm: RegistrySigningAlgorithm;
+			readonly status: 'unsupported';
+	  }
+	| {
+			readonly algorithm: RegistrySigningAlgorithm;
+			readonly status: 'valid';
+	  };
+
+const verifyOneSignature = async (
 	input: {
 		url: string;
 		integrity: string;
 		signature: RegistrySignature;
 	},
-	keys: RegistrySigningKeys = 'production'
-): Promise<boolean> {
-	const publicKey = SIGNING_KEYS[keys].get(input.signature.keyId);
+	keys: RegistrySigningKeys,
+	registryKeys?: Readonly<Record<string, string>>,
+	now = Date.now()
+): Promise<SignatureOutcome> => {
+	const pinned = SIGNING_KEYS[keys].get(input.signature.keyId);
+	if (!pinned) {
+		return { status: 'unknown-key' };
+	}
+	if (
+		input.signature.algorithm !== undefined &&
+		input.signature.algorithm !== pinned.algorithm
+	) {
+		return { status: 'invalid' };
+	}
 	const signature = fromBase64(input.signature.value);
 	const url = vendorHref(input.url);
 	if (url === null) {
-		return false;
+		return { status: 'invalid' };
 	}
 	const statement = releaseStatement({
 		expiresAt: input.signature.expiresAt,
@@ -239,24 +409,133 @@ export const verifyReleaseSignature = async function verifyReleaseSignature(
 		url,
 	});
 	if (
-		!(publicKey && statement) ||
-		!isCurrent(input.signature, Date.now()) ||
-		signature?.length !== SIGNATURE_LENGTH ||
+		!statement ||
+		!isRegistrySignatureCurrent(input.signature, now) ||
+		signature?.length !== SIGNATURE_LENGTHS[pinned.algorithm] ||
 		typeof crypto === 'undefined' ||
 		!crypto.subtle
 	) {
-		return false;
+		return { status: 'invalid' };
 	}
 	try {
-		return await crypto.subtle.verify(
-			{ hash: 'SHA-256', name: 'ECDSA' },
-			await importKey(publicKey),
+		const spkiBytes = await resolvePinnedSpki(
+			pinned,
+			input.signature.keyId,
+			registryKeys
+		);
+		if (!spkiBytes) {
+			return { status: 'invalid' };
+		}
+		const key = await importKey(pinned, spkiBytes);
+		const verified = await crypto.subtle.verify(
+			verifyParams(pinned.algorithm),
+			key,
 			signature,
 			statement
 		);
-	} catch {
+		return verified
+			? { algorithm: pinned.algorithm, status: 'valid' }
+			: { status: 'invalid' };
+	} catch (error) {
+		return isUnsupportedError(error)
+			? { algorithm: pinned.algorithm, status: 'unsupported' }
+			: { status: 'invalid' };
+	}
+};
+
+/**
+ * Whether `signature` is a key's in `keys` over the `released` statement
+ * for `url` and `integrity`, and current: not expired, and valid for no
+ * longer than 14 days. `url` is the URL the integration would load from
+ * the vendor. False for anything malformed, an unknown key, an unsupported
+ * WebCrypto algorithm, or a page with no WebCrypto, one that is not a secure
+ * context, such as plain http on a host other than localhost; never throws.
+ *
+ * @internal
+ */
+export const verifyReleaseSignature = async function verifyReleaseSignature(
+	input: {
+		url: string;
+		integrity: string;
+		signature: RegistrySignature;
+	},
+	keys: RegistrySigningKeys = 'production',
+	registryKeys?: Readonly<Record<string, string>>
+): Promise<boolean> {
+	return (
+		(await verifyOneSignature(input, keys, registryKeys)).status === 'valid'
+	);
+};
+
+/** Algorithms that `SIGNING_KEYS[keys]` requires whenever the browser supports them. */
+const requiredAlgorithmsFor = (
+	keys: RegistrySigningKeys
+): RegistrySigningAlgorithm[] => {
+	const required = new Set<RegistrySigningAlgorithm>();
+	for (const entry of SIGNING_KEYS[keys].values()) {
+		if (entry.required) {
+			required.add(entry.algorithm);
+		}
+	}
+	return [...required];
+};
+
+/**
+ * Verifies a set of current release signatures on one entry. Every signature
+ * whose key is pinned and whose algorithm this runtime supports must verify;
+ * unknown keys (such as future rotations) and algorithms this browser does
+ * not support yet (such as ML-DSA in browsers without WebCrypto PQC) are
+ * skipped only when at least one pinned, supported signature verifies. When
+ * `SIGNING_KEYS[keys]` marks an algorithm `required: true`, runtimes that
+ * support it refuse entries missing a valid signature for that algorithm,
+ * preventing hybrid stripping.
+ */
+const verifyReleaseSignatures = async (
+	input: {
+		url: string;
+		integrity: string;
+		signatures: readonly RegistrySignature[];
+	},
+	keys: RegistrySigningKeys,
+	registryKeys: Readonly<Record<string, string>> | undefined,
+	now: number
+): Promise<boolean> => {
+	const outcomes = await Promise.all(
+		input.signatures.map((signature) =>
+			verifyOneSignature(
+				{ integrity: input.integrity, signature, url: input.url },
+				keys,
+				registryKeys,
+				now
+			)
+		)
+	);
+	if (
+		outcomes.some((outcome) => outcome.status === 'invalid') ||
+		!outcomes.some((outcome) => outcome.status === 'valid')
+	) {
 		return false;
 	}
+	const verified = new Set(
+		outcomes.flatMap((outcome) =>
+			outcome.status === 'valid' ? [outcome.algorithm] : []
+		)
+	);
+	const unsupported = new Set(
+		outcomes.flatMap((outcome) =>
+			outcome.status === 'unsupported' ? [outcome.algorithm] : []
+		)
+	);
+	const missingRequired = requiredAlgorithmsFor(keys).filter(
+		(algorithm) => !(verified.has(algorithm) || unsupported.has(algorithm))
+	);
+	if (missingRequired.length === 0) {
+		return true;
+	}
+	const supported = await Promise.all(
+		missingRequired.map((algorithm) => isAlgorithmSupported(algorithm))
+	);
+	return !supported.some(Boolean);
 };
 
 /**
@@ -273,26 +552,39 @@ const checkKey = (
 	keys: RegistrySigningKeys,
 	url: string,
 	integrity: string,
-	signature: RegistrySignature
+	signatures: readonly RegistrySignature[],
+	registryKeys?: Readonly<Record<string, string>>
 ): string =>
 	JSON.stringify([
 		keys,
 		url,
 		integrity,
-		signature.keyId,
-		signature.value,
-		signature.sha256,
-		signature.signedAt,
-		signature.expiresAt,
+		signatures.map((signature) => [
+			signature.algorithm ?? null,
+			signature.keyId,
+			signature.value,
+			signature.sha256,
+			signature.signedAt,
+			signature.expiresAt,
+			registryKeys && Object.hasOwn(registryKeys, signature.keyId)
+				? (registryKeys[signature.keyId] ?? null)
+				: null,
+		]),
 	]);
 
 /** Checks one entry and keeps the result for every loader. */
 const runCheck = async (
 	key: string,
-	input: Parameters<typeof verifyReleaseSignature>[0],
-	keys: RegistrySigningKeys
+	input: {
+		url: string;
+		integrity: string;
+		signatures: readonly RegistrySignature[];
+	},
+	keys: RegistrySigningKeys,
+	registryKeys: Readonly<Record<string, string>> | undefined,
+	now: number
 ): Promise<boolean> => {
-	const valid = await verifyReleaseSignature(input, keys);
+	const valid = await verifyReleaseSignatures(input, keys, registryKeys, now);
 	if (settled.size >= MAX_SETTLED) {
 		settled.clear();
 	}
@@ -322,36 +614,70 @@ export interface SignedRegistryEntry {
 	integrity?: string;
 	/** Absent when the entry has none; `null` when it is malformed. */
 	signature?: RegistrySignature | null;
+	/** Additional release signatures; `null` when malformed. */
+	signatures?: readonly RegistrySignature[] | null;
 }
 
 /**
- * Decides each registry entry by its signature, checking each one once.
+ * All signatures attached to `entry`, or `null` when either `signature` or
+ * `signatures` is malformed.
+ *
+ * @internal
+ */
+export const collectEntrySignatures = function collectEntrySignatures(
+	entry: Pick<SignedRegistryEntry, 'signature' | 'signatures'>
+): RegistrySignature[] | null {
+	if (entry.signature === null || entry.signatures === null) {
+		return null;
+	}
+	const collected: RegistrySignature[] = [];
+	if (entry.signature) {
+		collected.push(entry.signature);
+	}
+	if (entry.signatures) {
+		for (const signature of entry.signatures) {
+			collected.push(signature);
+		}
+	}
+	return collected;
+};
+
+/**
+ * Decides each registry entry by its signature(s), checking each one once.
  *
  * @param options.requireSignatures - Whether an entry with no signature is
  * refused. An invalid signature is refused either way.
  * @param options.keys - Whose keys to trust.
  * @param options.onSettled - Called when a check the verdict waited on
  * finishes, so the caller can resolve its scripts again.
- * @returns A function from the URL the integration would load and its
- * registry entry to a verdict.
+ * @returns A function from the URL the integration would load, its registry
+ * entry, and any wire public keys to a verdict.
  * @internal
  */
 export const createRegistryVerifier = function createRegistryVerifier(options: {
 	requireSignatures: boolean;
 	keys: RegistrySigningKeys;
 	onSettled?: () => void;
-}): (url: string, entry: SignedRegistryEntry) => RegistryEntryVerdict {
+}): (
+	url: string,
+	entry: SignedRegistryEntry,
+	registryKeys?: Readonly<Record<string, string>>,
+	now?: number
+) => RegistryEntryVerdict {
 	// The checks this verifier waits on, and the verdicts it has given. A
 	// verdict stays here when the shared cache starts over, so a loader
 	// never waits again on an entry it already decided.
 	const watched = new WeakSet<Promise<boolean>>();
 	const decided = new Map<string, boolean>();
-	return (url, entry) => {
-		const { signature } = entry;
-		if (signature === undefined) {
+	return (url, entry, registryKeys, now = Date.now()) => {
+		const collected = collectEntrySignatures(entry);
+		if (collected === null) {
+			return 'refuse';
+		}
+		if (collected.length === 0) {
 			return options.requireSignatures ? 'refuse' : 'load';
 		}
-		if (signature === null || typeof entry.integrity !== 'string') {
+		if (typeof entry.integrity !== 'string') {
 			return 'refuse';
 		}
 		const href = vendorHref(url);
@@ -362,14 +688,25 @@ export const createRegistryVerifier = function createRegistryVerifier(options: {
 		// signature expired must not load it after. A signature that only
 		// ran out counts as none, so a build-time snapshot of the list keeps
 		// loading by default, and only a site that requires signatures
-		// refuses it. Any other bad time is refused, as a bad signature is
-		if (isRegistrySignatureExpired(signature)) {
+		// refuses it. Any other bad time is refused, as a bad signature is.
+		const current: RegistrySignature[] = [];
+		for (const signature of collected) {
+			if (isRegistrySignatureCurrent(signature, now)) {
+				current.push(signature);
+			} else if (!isRegistrySignatureExpired(signature, now)) {
+				return 'refuse';
+			}
+		}
+		if (current.length === 0) {
 			return options.requireSignatures ? 'refuse' : 'load';
 		}
-		if (!isCurrent(signature, Date.now())) {
-			return 'refuse';
-		}
-		const key = checkKey(options.keys, href, entry.integrity, signature);
+		const key = checkKey(
+			options.keys,
+			href,
+			entry.integrity,
+			current,
+			registryKeys
+		);
 		const result = decided.get(key) ?? settled.get(key);
 		if (result !== undefined) {
 			decided.set(key, result);
@@ -379,8 +716,10 @@ export const createRegistryVerifier = function createRegistryVerifier(options: {
 		if (!check) {
 			check = runCheck(
 				key,
-				{ integrity: entry.integrity, signature, url: href },
-				options.keys
+				{ integrity: entry.integrity, signatures: current, url: href },
+				options.keys,
+				registryKeys,
+				now
 			);
 			running.set(key, check);
 		}

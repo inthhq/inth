@@ -2,7 +2,10 @@ import type { ConsentSnapshot } from '../../consent-kernel.model';
 import { isRegistryUnavailable } from './remembered-registry.store';
 import { normalizeFileUrl } from './script-files';
 import type { RegistryFile, RegistryFiles } from './script-files';
-import { parseRegistrySignature } from './script-signature.model';
+import {
+	parseRegistrySignature,
+	parseRegistrySignatures,
+} from './script-signature.model';
 import { sriHashes } from './script-sources.model';
 import type {
 	RegistrySource,
@@ -55,17 +58,30 @@ const parseEntry = (entry: unknown): RegistrySource | null => {
 	if (!isRecord(entry)) {
 		return null;
 	}
-	const { attributes, integrity, refuseIfSet, signature, src, upstreamUrl } =
-		entry;
+	const {
+		attributes,
+		integrity,
+		refuseIfSet,
+		signature,
+		signatures,
+		src,
+		upstreamUrl,
+	} = entry;
 	if (
 		!(typeof src === 'string' && isHttpsURL(src)) ||
 		!(typeof integrity === 'string' && hasSriHash(integrity))
 	) {
 		return null;
 	}
-	const signed: Pick<RegistrySource, 'signature' | 'upstreamUrl'> = {};
+	const signed: Pick<
+		RegistrySource,
+		'signature' | 'signatures' | 'upstreamUrl'
+	> = {};
 	if (signature !== undefined && signature !== null) {
 		signed.signature = parseRegistrySignature(signature);
+	}
+	if (signatures !== undefined && signatures !== null) {
+		signed.signatures = parseRegistrySignatures(signatures);
 	}
 	if (typeof upstreamUrl === 'string') {
 		signed.upstreamUrl = upstreamUrl;
@@ -182,6 +198,19 @@ export const parseRegistryFiles = function parseRegistryFiles(
  */
 export { isRegistryUnavailable as registryUnavailable };
 
+/** Wire public keys referenced by hash-pinned signatures, or `undefined`. */
+const parseRegistryKeys = (
+	keys: unknown
+): Record<string, string> | undefined => {
+	if (!isRecord(keys)) {
+		return undefined;
+	}
+	const entries = Object.entries(keys).filter(
+		(entry): entry is [string, string] => typeof entry[1] === 'string'
+	);
+	return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+};
+
 export const readScriptRegistry = function readScriptRegistry(snapshot: {
 	readonly policyPending: boolean;
 	readonly resolution?: Pick<ConsentSnapshot['resolution'], 'status'>;
@@ -205,5 +234,11 @@ export const readScriptRegistry = function readScriptRegistry(snapshot: {
 	if (!(sources || files) || isRegistryUnavailable(registry)) {
 		return { status: 'failed' };
 	}
-	return { files: files ?? {}, sources: sources ?? {}, status: 'listed' };
+	const keys = parseRegistryKeys(registry?.keys);
+	const listed: Extract<ScriptRegistryState, { readonly status: 'listed' }> = {
+		files: files ?? {},
+		sources: sources ?? {},
+		status: 'listed',
+	};
+	return keys ? { ...listed, keys } : listed;
 };

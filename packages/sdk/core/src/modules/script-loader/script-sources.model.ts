@@ -3,6 +3,10 @@ import type {
 	ScriptSource,
 } from '../../libs/script-loader/script.model';
 import type { RegistryFiles } from './script-files';
+import {
+	collectEntrySignatures,
+	isRegistrySignatureCurrent,
+} from './script-signature.model';
 import type {
 	RegistryEntryVerdict,
 	RegistrySignature,
@@ -12,13 +16,15 @@ import type {
 export type ScriptSources = Readonly<Record<string, ScriptSource>>;
 
 /**
- * A source the script registry lists, with Inth's release signature.
+ * A source the script registry lists, with Inth's release signature(s).
  * `signature` is absent when the entry has none and `null` when it is
- * malformed. `refuseIfSet` names paths into the integration's options
- * that keep the script from loading at all.
+ * malformed; `signatures` holds any additional signatures for other algorithms.
+ * `refuseIfSet` names paths into the integration's options that keep the
+ * script from loading at all.
  */
 export interface RegistrySource extends ScriptSource {
 	signature?: RegistrySignature | null;
+	signatures?: readonly RegistrySignature[] | null;
 	readonly refuseIfSet?: readonly string[];
 	/** The vendor URL the entry copies; see `ScriptSourceWire`. */
 	upstreamUrl?: string;
@@ -37,7 +43,9 @@ export type RegistrySources = Readonly<Record<string, RegistrySource | null>>;
  */
 export type RegistryEntryCheck = (
 	script: Script,
-	entry: RegistrySource
+	entry: RegistrySource,
+	registryKeys?: Readonly<Record<string, string>>,
+	now?: number
 ) => RegistryEntryVerdict;
 
 /**
@@ -52,6 +60,8 @@ export type ScriptRegistryState =
 	| {
 			readonly status: 'listed';
 			readonly sources: RegistrySources;
+			/** Wire public keys referenced by hash-pinned signatures, by key id. */
+			readonly keys?: Readonly<Record<string, string>>;
 			/** The files loaders download, by normalised vendor URL. */
 			readonly files?: RegistryFiles;
 	  };
@@ -268,7 +278,9 @@ const applySource = (script: Script, source: ScriptSource): Script => {
 const heldReason = (
 	script: Script,
 	entry: RegistrySource | null | undefined,
-	verify: RegistryEntryCheck | undefined
+	verify: RegistryEntryCheck | undefined,
+	registryKeys: Readonly<Record<string, string>> | undefined,
+	now: number
 ): HeldScript['reason'] | undefined => {
 	if (entry === null) {
 		return 'refused';
@@ -276,7 +288,7 @@ const heldReason = (
 	if (!entry) {
 		return undefined;
 	}
-	const verdict = verify?.(script, entry) ?? 'load';
+	const verdict = verify?.(script, entry, registryKeys, now) ?? 'load';
 	if (verdict === 'load') {
 		return undefined;
 	}
@@ -292,7 +304,9 @@ const heldByRegistry = (
 	script: Script,
 	entry: RegistrySource | null | undefined,
 	verify: RegistryEntryCheck | undefined,
-	remote: boolean
+	registryKeys: Readonly<Record<string, string>> | undefined,
+	remote: boolean,
+	now: number
 ): HeldScript | undefined => {
 	const path =
 		entry && !remote ? refusedOption(script, entry.refuseIfSet) : undefined;
@@ -301,8 +315,29 @@ const heldByRegistry = (
 		// registry cannot pin, so neither URL may load it.
 		return { path, reason: 'option', script };
 	}
-	const reason = heldReason(script, entry, verify);
+	const reason = heldReason(script, entry, verify, registryKeys, now);
 	return reason ? { reason, script } : undefined;
+};
+
+const earliestSignatureExpiry = (
+	entry: RegistrySource,
+	now: number
+): number | undefined => {
+	const signatures = collectEntrySignatures(entry);
+	if (!signatures || signatures.length === 0) {
+		return undefined;
+	}
+	let earliest: number | undefined;
+	for (const signature of signatures) {
+		if (!isRegistrySignatureCurrent(signature, now)) {
+			continue;
+		}
+		const time = Date.parse(signature.expiresAt);
+		if (earliest === undefined || time < earliest) {
+			earliest = time;
+		}
+	}
+	return earliest;
 };
 
 /**
@@ -408,11 +443,17 @@ export const createScriptSourceResolver = function createScriptSourceResolver(
 				continue;
 			}
 			const entry = registryEntry(state, script, isRemote);
+			const registryKeys = state.status === 'listed' ? state.keys : undefined;
+			// Share one clock reading between verification and deadline recording
+			// so a signature cannot pass `verify` and then be skipped as expired.
+			const now = Date.now();
 			const held = heldByRegistry(
 				script,
 				entry,
 				verify,
-				Boolean(isRemote?.(script))
+				registryKeys,
+				Boolean(isRemote?.(script)),
+				now
 			);
 			if (held) {
 				resolved.held.push(held);
@@ -421,8 +462,11 @@ export const createScriptSourceResolver = function createScriptSourceResolver(
 				resolved.scripts.push(copy);
 				// A pin that does not allow the entry's hash keeps the script on
 				// its own URL, so the entry's expiry does not apply to it
-				if (entry.signature && copy !== script) {
-					resolved.expiresAt.set(copy, Date.parse(entry.signature.expiresAt));
+				if (copy !== script) {
+					const expiresAt = earliestSignatureExpiry(entry, now);
+					if (expiresAt !== undefined) {
+						resolved.expiresAt.set(copy, expiresAt);
+					}
 				}
 			} else {
 				resolved.scripts.push(script);

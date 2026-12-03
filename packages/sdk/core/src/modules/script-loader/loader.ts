@@ -53,6 +53,7 @@ import {
 	registryUnavailable,
 } from './script-registry.model';
 import {
+	collectEntrySignatures,
 	createRegistryVerifier,
 	isRegistrySignatureExpired,
 } from './script-signature.model';
@@ -338,13 +339,17 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			},
 			requireSignatures: options.registry.requireSignatures ?? false,
 		});
-		verifyEntry = (script, entry) => {
-			const verdict = verifier(script.src ?? '', entry);
+		verifyEntry = (script, entry, registryKeys, now) => {
+			const verdict = verifier(script.src ?? '', entry, registryKeys, now);
+			const signatures = collectEntrySignatures(entry) ?? [];
 			const expired =
-				!!entry.signature && isRegistrySignatureExpired(entry.signature);
+				signatures.length > 0 &&
+				signatures.every((signature) =>
+					isRegistrySignatureExpired(signature, now)
+				);
 			if (
 				verdict === 'load' &&
-				(!entry.signature || expired) &&
+				(signatures.length === 0 || expired) &&
 				!unsignedIds.has(script.id)
 			) {
 				unsignedIds.add(script.id);

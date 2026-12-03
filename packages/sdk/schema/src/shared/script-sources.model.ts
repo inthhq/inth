@@ -15,12 +15,22 @@ export interface ScriptSourceWire {
 	 */
 	attributes?: Record<string, string | null>;
 	/**
-	 * Inth's signature that it released these bytes. Inth rebuilds the
+	 * Inth's primary signature that it released these bytes. Inth rebuilds the
 	 * signed statement from the URL its integration would have loaded,
 	 * `integrity` and the fields here, then checks it against a key it
 	 * ships with. `null`, like an absent field, means the entry has none.
 	 */
 	signature?: ScriptSignatureWire | null;
+	/**
+	 * Additional release signatures for this entry, such as a post-quantum
+	 * signature paired with `signature` during an algorithm transition. When
+	 * current signatures are present across `signature` and `signatures`, Inth
+	 * checks every signature whose key it pins and whose algorithm the browser
+	 * supports, and requires at least one to verify. When an entry has no
+	 * current signatures (absent, empty, or all expired), it follows the
+	 * `requireSignatures` setting.
+	 */
+	signatures?: ScriptSignatureWire[] | null;
 	/**
 	 * Dotted paths into the integration's own options, such as
 	 * `initOptions.sdkServer`. When the options set any of them, the script
@@ -51,11 +61,18 @@ export interface ScriptSourceWire {
  * again before that, so one it withdraws stops verifying within 14 days.
  */
 export interface ScriptSignatureWire {
+	/**
+	 * Optional signing algorithm identifier, such as `ecdsa-p256` or `ml-dsa-65`.
+	 * Inth always takes the authoritative algorithm from its pinned key entry
+	 * and refuses a mismatch when this field is present.
+	 */
+	algorithm?: string;
 	/** The id of the signing key; Inth trusts only keys it ships with. */
 	keyId: string;
 	/**
-	 * The ECDSA P-256 signature over SHA-256 of the statement: 64 bytes,
-	 * `r` then `s` (IEEE P1363), in standard base64.
+	 * The raw signature bytes over the statement, in standard base64:
+	 * 64 bytes (`r` then `s`, IEEE P1363) for `ecdsa-p256`, or 3,309 raw
+	 * FIPS 204 bytes for `ml-dsa-65`.
 	 */
 	value: string;
 	/** The SHA-256 of the bytes, lowercase hex. */
@@ -97,6 +114,12 @@ export type ScriptFilesWire = Record<string, ScriptFileWire | null>;
 export interface ScriptRegistryWire {
 	/** Where the registry serves each script, by script `id`. */
 	sources?: ScriptSourcesWire;
+	/**
+	 * Public signing keys referenced by hash-pinned signatures, keyed by
+	 * `keyId`, as SubjectPublicKeyInfo in standard base64. Inth hashes each
+	 * key with SHA-256 and accepts it only when it matches the pinned digest.
+	 */
+	keys?: Record<string, string>;
 	/**
 	 * Files loaders download at run time, keyed by the exact absolute vendor
 	 * URL the loader requests.

@@ -186,9 +186,13 @@ export const rememberedRegistry = function rememberedRegistry(
 				forget();
 				return;
 			}
-			const { files, sources } = registry;
+			const { files, keys, sources } = registry;
+			const storedRegistry: Record<string, unknown> = { files, sources };
+			if (keys !== undefined) {
+				storedRegistry.keys = keys;
+			}
 			const value = JSON.stringify({
-				registry: { files, sources },
+				registry: storedRegistry,
 				savedAt: now(),
 				v: 1,
 			});
