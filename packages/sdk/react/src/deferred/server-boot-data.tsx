@@ -356,9 +356,12 @@ export const ServerBootData = ({
 	const streamed = useContext(StreamedPrefetchContext);
 	const surface = useSessionSurface();
 	const firstPaintLink = useFirstPaintPrivacyChoicesLink();
+	// `boot.p` must match what this render's `PrivacyChoicesLink` saw. A
+	// streamed state resolves `firstPaint` after the shell (footer included)
+	// rendered without one, so its link must not reach the boot data.
 	const privacyChoicesLink = surface
 		? sessionPrivacyChoicesLink(surface)
-		: (firstPaint?.privacyChoicesLink ?? firstPaintLink);
+		: firstPaintLink;
 	const server = kernel.getServerSnapshot();
 	return streamed ? (
 		<StreamedBootData
