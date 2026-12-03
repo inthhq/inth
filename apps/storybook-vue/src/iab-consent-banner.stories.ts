@@ -1,7 +1,6 @@
 import { customizeFlow } from '@inth/conformance/play/iab-consent-banner';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 
-import IabConsentDialog from '../../../packages/sdk/vue/src/runtime/components/iab-panel.vue';
 import IabConsentBanner from '../../../packages/sdk/vue/src/runtime/components/iab-prompt.vue';
 import { useStorybookIABConsent as setupStorybookIABConsent } from './storybook-consent-fixtures';
 
@@ -30,10 +29,10 @@ export const Default: Story = {
 export const CustomizeFlow: Story = {
 	play: customizeFlow,
 	render: () => ({
-		components: { IabConsentBanner, IabConsentDialog },
+		components: { IabConsentBanner },
 		setup() {
 			setupStorybookIABConsent('banner');
 		},
-		template: '<IabConsentBanner /><IabConsentDialog />',
+		template: '<IabConsentBanner />',
 	}),
 };

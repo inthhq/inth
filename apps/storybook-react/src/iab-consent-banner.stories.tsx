@@ -1,9 +1,7 @@
+import { customizeFlow } from '@inth/conformance/play/iab-consent-banner';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import {
-	IABConsentBanner,
-	IABConsentDialog,
-} from '../../../packages/sdk/react/src/iab';
+import { IABConsentBanner } from '../../../packages/sdk/react/src/iab';
 import { StorybookIABProvider } from './storybook-consent-fixtures';
 
 const meta = {
@@ -26,11 +24,11 @@ export const Default: Story = {
 	),
 };
 
-export const WithDialog: Story = {
+export const CustomizeFlow: Story = {
+	play: customizeFlow,
 	render: () => (
 		<StorybookIABProvider>
 			<IABConsentBanner />
-			<IABConsentDialog />
 		</StorybookIABProvider>
 	),
 };

@@ -6,8 +6,6 @@ import type { InthClientOptionsExtension } from '@inth/astro';
 import {
 	boot,
 	getConsentClient,
-	registerDialogAdapter,
-	registerDialogSurface,
 	registerIAB,
 	registerTransport,
 } from '@inth/astro/client';
@@ -30,16 +28,13 @@ import type {
 	StorybookSessionOptions,
 } from '../../storybook-session-policy';
 import { requireStoryVariant } from './story-variants';
-import type { AstroStoryVariant, AstroUIAdapter } from './story-variants';
-
-const DIALOG_HOST_ID = 'inth-dialog-host';
+import type { AstroStoryVariant } from './story-variants';
 
 const sessionFactory = createStorybookSessionFactory({
 	createSessionTestingTransport,
 	policyPacks,
 });
 
-const registered = new Set<string>();
 let activeContract: RuntimeContract = sessionFactory.createContract({
 	place: 'DE',
 });
@@ -125,46 +120,6 @@ const sessionOptionsForVariant = (
 	};
 };
 
-const registerAdapters = function registerAdapters(ui: AstroUIAdapter): void {
-	if (registered.has(ui)) {
-		return;
-	}
-	registered.add(ui);
-
-	if (ui === 'react') {
-		registerDialogAdapter(
-			'react',
-			async () => (await import('@inth/astro/ui/react')).reactDialogAdapter
-		);
-		registerDialogSurface(
-			'react',
-			() => import('@inth/astro/islands/iab-dialog-surface.tsx')
-		);
-		return;
-	}
-
-	if (ui === 'vue') {
-		registerDialogAdapter(
-			'vue',
-			async () => (await import('@inth/astro/ui/vue')).vueDialogAdapter
-		);
-		registerDialogSurface(
-			'vue',
-			() => import('@inth/astro/islands/iab-dialog-surface.vue')
-		);
-		return;
-	}
-
-	registerDialogAdapter(
-		'svelte',
-		async () => (await import('@inth/astro/ui/svelte')).svelteDialogAdapter
-	);
-	registerDialogSurface(
-		'svelte',
-		() => import('@inth/astro/islands/iab-dialog-surface.svelte')
-	);
-};
-
 const clearCookies = function clearCookies(): void {
 	for (const cookie of document.cookie.split(';')) {
 		const name = cookie.split('=')[0]?.trim();
@@ -176,7 +131,6 @@ const clearCookies = function clearCookies(): void {
 
 const resetPage = function resetPage(): void {
 	getConsentClient()?.dispose();
-	document.getElementById(DIALOG_HOST_ID)?.remove();
 	for (const host of document.querySelectorAll('[data-inth-story-host]')) {
 		host.remove();
 	}
@@ -198,7 +152,6 @@ export const renderAstroStory = function renderAstroStory(
 	resetPage();
 	const sessionOpts = sessionOptionsForVariant(variant);
 	activeContract = sessionFactory.createContract(sessionOpts);
-	registerAdapters(variant.ui ?? 'react');
 	if (variant.options?.iab) {
 		registerIAB({
 			...createLazyIABFactory(

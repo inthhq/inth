@@ -27,14 +27,14 @@ company's IAB Europe CMP ID:
 
 <include src="../../shared/examples/angular/iab-config.mdx" />
 
-Render `<inth-iab-consent-banner>` and `<inth-iab-consent-dialog>` alongside
-the standard components, which handle visitors outside IAB regions:
+Render `<inth-iab-consent-banner>` alongside the standard banner, which
+handles visitors outside IAB regions:
 
 <include src="../../shared/examples/angular/iab-surfaces.mdx" />
 
-The IAB banner injects its first-paint rules before rendering, and the IAB
-dialog injects its rules when it opens. Each stylesheet attaches once per
-page.
+`<inth-iab-consent-banner>` injects its first-paint rules before rendering,
+and injects its expanded preference center rules on demand when opened. Each
+stylesheet attaches once per page.
 
 To run styles through Tailwind CSS 3 or a named cascade layer, set
 `styles: false` in `provideInth()` and add `@inth/angular/styles.css`
@@ -60,11 +60,11 @@ receives an `IABUnavailableError` (code `INTH_IAB_UNAVAILABLE`). Either
 configure `iab` or remove the `iab` model from that region's policy. When
 `gvl: null` comes back for a request, the policy falls back to opt-in.
 
-[IABConsentBanner](./components/iab-consent-banner) and
-[IABConsentDialog](./components/iab-consent-dialog) list each component's
+[IABConsentBanner](./components/iab-consent-banner) lists the component's
 inputs.
 
-Both IAB components stay hidden until an IAB policy resolves for the visitor.
+`<inth-iab-consent-banner>` stays hidden until an IAB policy resolves for the
+visitor.
 
 ## Read the TCF state
 

@@ -8,7 +8,7 @@
 		"Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system",
 		"Headless hooks for a fully custom design",
 		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
-		"IAB TCF 2.4 banner, dialog, and hooks through the @inth/react/iab subpath",
+		"IAB TCF 2.4 banner (with built-in preference center) and hooks through the @inth/react/iab subpath",
 		"Translations for 53 languages through @inth/sdk/translations"
 	],
 	"prerequisites": [

@@ -20,13 +20,16 @@ import type {
 	AstroConsentSession,
 	InthResolvedOptions,
 } from './inth-options.model';
-import type { ConsentDialogKind } from './ui/register-dialog-adapter';
+
+/** Which preference surface a caller asked to open. */
+export type ConsentDialogKind = 'preferences' | 'iab';
 
 /** Actions the banner can trigger. */
 export type ConsentAction =
 	| 'accept'
 	| 'reject'
 	| 'customize'
+	| 'save'
 	| 'opt-out'
 	| 'dismiss'
 	| 'close';

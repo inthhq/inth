@@ -63,7 +63,7 @@ Pass `scripts`, `vendors`, `clearOnRevocation`, `persistence` and
 | `theme`, `components` | Action button styles and slot overrides (tokens render via `ConsentTheme`). |
 | `presentation` | Default banner and dialog layout options. |
 | `experiment` | Banner A/B test arm read once at mount ([Banner experiments](/docs/guides/banner-experiments)). |
-| `preloadDialog` | Deferral strategy for `IABConsentDialog`: `'idle'` (default) or `'intent'` ([IAB TCF](/docs/frameworks/next/iab)). |
+| `preloadDialog` | Deferral strategy for lazy preference panels (such as `IABConsentBanner`'s expanded TCF panel): `'idle'` (default) or `'intent'` ([IAB TCF](/docs/frameworks/next/iab)). |
 | `i18n` | Language overrides and message dictionary. |
 | `storageConfig` | Browser cookie/storage configuration (`storageKey` must match `resolveConsent` `cookieName`). |
 | `enabled` | Set `false` only to bypass consent enforcement completely (never use to hide errors in production). |

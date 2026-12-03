@@ -3,18 +3,17 @@
 ```ts title="src/app/iab/iab-surfaces.ts"
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ConsentBanner } from '@inth/angular';
-import { IABConsentBanner, IABConsentDialog } from '@inth/angular/iab';
+import { IABConsentBanner } from '@inth/angular/iab';
 
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ConsentBanner, IABConsentBanner, IABConsentDialog],
+	imports: [ConsentBanner, IABConsentBanner],
 	selector: 'app-consent-surfaces',
 	template: `
 		<!-- Visitors whose policy is not IAB get the standard banner. -->
 		<inth-consent-banner />
-		<!-- Visitors under an IAB policy get the TCF banner and preference center. -->
+		<!-- Visitors under an IAB policy get the folding TCF banner and preference center. -->
 		<inth-iab-consent-banner />
-		<inth-iab-consent-dialog />
 	`,
 })
 export class ConsentSurfaces {}

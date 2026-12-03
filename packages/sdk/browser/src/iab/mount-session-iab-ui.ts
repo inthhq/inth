@@ -20,7 +20,11 @@ import type { ConsentClient, ConsentUIOptions } from '../consent-client.model';
 import { stylesheet as iabStylesheet } from '../generated/iab-styles';
 import { stylesheet as baseStylesheet } from '../generated/styles';
 import { createSlotApplier } from '../ui/create-slot-applier';
-import { appendStylesheetLinks, createUIRoot } from '../ui/create-ui-root';
+import {
+	appendStylesheetLinks,
+	createStyle,
+	createUIRoot,
+} from '../ui/create-ui-root';
 import { mountClientSessionUI } from '../ui/mount-client-session-ui';
 import type {
 	ClientSessionUIHandle,
@@ -92,10 +96,32 @@ export const mountSessionIABUI = function mountSessionIABUI(
 		}
 	);
 	const slotApplier = createSlotApplier(options.theme?.slots);
+	const stylesOn = !(options.noStyle ?? false) && options.styles !== false;
+	const addedSheets = new Set<string>();
+	const addSheets = (sheets: readonly { id: string; css: string }[]): void => {
+		if (!stylesOn) {
+			return;
+		}
+		for (const sheet of sheets) {
+			if (addedSheets.has(sheet.id)) {
+				continue;
+			}
+			addedSheets.add(sheet.id);
+			const style = createStyle(
+				withDefaultTokenFallbacks(sheet.css),
+				client.options.nonce
+			);
+			style.setAttribute('data-inth-styles', sheet.id);
+			ui.root.insertBefore(
+				style,
+				ui.style?.parentNode === ui.root ? ui.style : ui.wrapper
+			);
+		}
+	};
 
 	const ctx: SurfaceContext = {
 		acceptFromBanner: () => client.acceptAll(),
-		addSheets: () => undefined,
+		addSheets,
 		client,
 		disableAnimation: options.disableAnimation ?? prefersReducedMotion(),
 		legalLinks: client.options.legalLinks,

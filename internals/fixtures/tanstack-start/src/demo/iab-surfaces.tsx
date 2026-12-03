@@ -1,12 +1,8 @@
-import {
-	IABConsentBanner,
-	IABConsentDialog,
-	IABProvider,
-} from '@inth/react/iab';
+import { IABConsentBanner, IABProvider } from '@inth/react/iab';
 import { useModel } from '@inth/tanstack-start';
 
 /**
- * IAB TCF banner and dialog for visitors the backend
+ * Folding IAB TCF banner and preference center for visitors the backend
  * resolves to its IAB policy (`?country=DE` in the region preview). The
  * stock banner stays closed under the `iab` model.
  */
@@ -18,7 +14,6 @@ export const IabSurfaces = ({ cmpId }: { cmpId: number }) => {
 	return (
 		<IABProvider cmpId={cmpId}>
 			<IABConsentBanner />
-			<IABConsentDialog />
 		</IABProvider>
 	);
 };

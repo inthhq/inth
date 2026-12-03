@@ -1,23 +1,21 @@
 import type { SurfaceStyleSheet } from '@inth/angular';
 import * as button from '@inth/sdk/ui/styles/sheets/button-deferred';
-import * as iabDialog from '@inth/sdk/ui/styles/sheets/iab-dialog';
+import * as expandSheet from '@inth/sdk/ui/styles/sheets/expand-deferred';
 import * as iabFirstPaint from '@inth/sdk/ui/styles/sheets/iab-first-paint';
-import * as parts from '@inth/sdk/ui/styles/sheets/parts-deferred';
-import * as primitives from '@inth/sdk/ui/styles/sheets/primitives';
+import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface-deferred';
 import * as tokens from '@inth/sdk/ui/styles/sheets/tokens-deferred';
-import * as widget from '@inth/sdk/ui/styles/sheets/widget';
+import * as widget from '@inth/sdk/ui/styles/sheets/widget-deferred';
 
 /**
- * All rules an IAB dialog needs, including one without a banner: the IAB
- * banner's sheets, then the widget rules, the primitives it renders and the
- * IAB dialog rules.
+ * All rules the expanded IAB preference centre needs: tokens, buttons,
+ * surface shell, expand rules, widget controls (switches and preference items)
+ * and IAB surface styles.
  */
 export const IAB_DIALOG_SHEETS: readonly SurfaceStyleSheet[] = [
 	tokens,
 	button,
-	parts,
-	iabFirstPaint,
+	surfaceSheet,
+	expandSheet,
 	widget,
-	primitives,
-	iabDialog,
+	iabFirstPaint,
 ];

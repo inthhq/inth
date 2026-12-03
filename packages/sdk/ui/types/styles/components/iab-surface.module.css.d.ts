@@ -1,11 +1,14 @@
 declare const styles: {
   readonly "alwaysOn": string;
   readonly "chevron": string;
+  readonly "consentNotice": string;
+  readonly "customBadge": string;
   readonly "details": string;
   readonly "detailsBody": string;
   readonly "detailsCopy": string;
   readonly "detailsInner": string;
   readonly "emptyState": string;
+  readonly "featureDesc": string;
   readonly "featuresCopy": string;
   readonly "groupReset": string;
   readonly "inlineLink": string;
@@ -13,6 +16,7 @@ declare const styles: {
   readonly "liHint": string;
   readonly "liLabel": string;
   readonly "liRow": string;
+  readonly "loadingState": string;
   readonly "moreChip": string;
   readonly "nestedList": string;
   readonly "nestedRow": string;
@@ -23,6 +27,9 @@ declare const styles: {
   readonly "purposeChip": string;
   readonly "purposeChips": string;
   readonly "purposeSubList": string;
+  readonly "purposeVendorLink": string;
+  readonly "purposeVendorRow": string;
+  readonly "purposeVendorsList": string;
   readonly "root": string;
   readonly "row": string;
   readonly "rowMain": string;
@@ -36,8 +43,11 @@ declare const styles: {
   readonly "secondaryBody": string;
   readonly "secondarySection": string;
   readonly "secondaryTrigger": string;
+  readonly "sectionHeading": string;
   readonly "sectionLabel": string;
   readonly "sectionStack": string;
+  readonly "selectedBanner": string;
+  readonly "selectedBannerClear": string;
   readonly "shell": string;
   readonly "tab": string;
   readonly "tabBar": string;
@@ -45,6 +55,7 @@ declare const styles: {
   readonly "tabCount": string;
   readonly "titleRow": string;
   readonly "vendorLink": string;
+  readonly "vendorLinks": string;
 };
 export = styles;
 

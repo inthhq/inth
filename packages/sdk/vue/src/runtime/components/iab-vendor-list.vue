@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AdTechProvider } from '@inth/sdk/engine';
 import {
+	formatVendorMaxAge,
 	isLegitimateInterestAllowed,
 	mapCustomVendor,
 	mapGvlVendor,
@@ -10,9 +11,15 @@ import type {
 	IABLegitimateInterestState,
 } from '@inth/sdk/iab/headless';
 import type { GlobalVendorList, NonIABVendor } from '@inth/sdk/schema/types';
-import dialogStyles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
 
-import '@inth/sdk/ui/styles/components/iab-consent-dialog.css';
+import '@inth/sdk/ui/styles/components/consent-expand.css';
+import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+
+import '@inth/sdk/ui/styles/components/iab-surface.css';
+import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
+
+import '@inth/sdk/ui/styles/components/switch.css';
+import switchStyles from '@inth/sdk/ui/styles/components/switch';
 import { computed, ref, toValue, watch } from 'vue';
 
 import {
@@ -21,8 +28,9 @@ import {
 	useIabTranslations,
 } from '#inth/composables';
 
+import { SwitchRoot, SwitchThumb } from '../primitives';
+import { slotAttrs } from '../utils/slot-attrs';
 import type { IabProcessedPurpose, IabVendorId } from './iab-purpose-item.vue';
-import ConsentSwitch from './switch.vue';
 
 const props = defineProps<{
 	vendorData: GlobalVendorList | null;
@@ -47,9 +55,22 @@ const emit = defineEmits<{
 
 const init = useConsentInit();
 const config = useConsentConfig();
-const searchTerm = ref('');
-
 const iabT = useIabTranslations();
+const searchTerm = ref('');
+const expandedVendors = ref<Record<string, boolean>>({});
+
+const purposeNames = computed(() => {
+	const map: Record<number, string> = {};
+	for (const p of props.purposes) {
+		map[p.id] = p.name;
+	}
+	if (props.vendorData?.purposes) {
+		for (const [idStr, p] of Object.entries(props.vendorData.purposes)) {
+			map[Number(idStr)] ??= p.name;
+		}
+	}
+	return map;
+});
 
 /** A row lists the legal bases the vendor uses on any purpose. */
 const toItem = function toItem(vendor: HeadlessIABProcessedVendor) {
@@ -65,16 +86,18 @@ const iabVendors = computed(() => {
 		return [];
 	}
 
-	// The panel passes declarations after publisher restrictions, so these
-	// are the legal bases each vendor actually uses.
+	// Declarations arrive after publisher restrictions, so these are the
+	// legal bases each vendor actually uses.
 	const language = toValue(init)?.translations?.language;
-	return Object.entries(props.vendorData.vendors).map(([id, vendor]) =>
-		toItem(mapGvlVendor(id, vendor, language))
-	);
+	return Object.entries(props.vendorData.vendors)
+		.map(([id, vendor]) => toItem(mapGvlVendor(id, vendor, language)))
+		.toSorted((a, b) => a.name.localeCompare(b.name));
 });
 
 const customVendorItems = computed(() =>
-	(props.customVendors ?? []).map((vendor) => toItem(mapCustomVendor(vendor)))
+	(props.customVendors ?? [])
+		.map((vendor) => toItem(mapCustomVendor(vendor)))
+		.toSorted((a, b) => a.name.localeCompare(b.name))
 );
 
 const filteredIabVendors = computed(() => {
@@ -154,6 +177,35 @@ const legitimateInterestAllowed = function legitimateInterestAllowed(
 	);
 };
 
+const isVendorExpanded = function isVendorExpanded(vendorId: IabVendorId) {
+	const key = String(vendorId);
+	if (
+		props.selectedVendorId !== null &&
+		String(props.selectedVendorId) === key
+	) {
+		return true;
+	}
+	return Boolean(expandedVendors.value[key]);
+};
+
+const toggleVendorExpanded = function toggleVendorExpanded(
+	vendorId: IabVendorId
+) {
+	const key = String(vendorId);
+	expandedVendors.value = {
+		...expandedVendors.value,
+		[key]: !isVendorExpanded(vendorId),
+	};
+};
+
+const vendorMaxAge = function vendorMaxAge(vendor: HeadlessIABProcessedVendor) {
+	return formatVendorMaxAge(
+		vendor.cookieMaxAgeSeconds,
+		vendor.cookieRefresh,
+		iabT.value.preferenceCenter.vendorList
+	);
+};
+
 // After the render that filters the list to the selected vendor's row.
 watch(
 	() => props.selectedVendorId,
@@ -172,289 +224,515 @@ watch(
 <template>
 	<div v-bind="config.components?.['iab-vendor-list']?.root">
 		<div
-			v-bind="config.components?.['iab-vendor-list']?.header"
-			:class="dialogStyles.vendorListHeader"
+			v-bind="
+				slotAttrs(
+					config.components?.['iab-vendor-list']?.header,
+					iabStyles.searchRow
+				)
+			"
 		>
-			<div
-				v-bind="config.components?.['iab-vendor-list']?.search"
-				:class="dialogStyles.searchContainer"
-			>
-				<svg
-					:class="dialogStyles.searchIcon"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					aria-hidden="true"
-				>
-					<circle
-						cx="11"
-						cy="11"
-						r="8"
-					/>
-					<line
-						x1="21"
-						y1="21"
-						x2="16.65"
-						y2="16.65"
-					/>
-				</svg>
-				<input
-					:value="searchTerm"
-					@input="
-						(event) => (searchTerm = (event.target as HTMLInputElement).value)
-					"
-					type="search"
-					:class="dialogStyles.searchInput"
-					:placeholder="iabT?.preferenceCenter?.vendorList?.search"
-					:disabled="selectedVendorId !== null"
-				/>
-			</div>
-			<p :class="dialogStyles.vendorCount">
-				{{
-					(iabT?.preferenceCenter?.vendorList?.showingCount ?? '')
-						.replace('{filtered}', String(filteredCount))
-						.replace('{total}', String(totalCount))
-				}}
-			</p>
+			<input
+				v-bind="
+					slotAttrs(
+						config.components?.['iab-vendor-list']?.search,
+						iabStyles.searchInput
+					)
+				"
+				:aria-label="iabT.preferenceCenter.vendorList.search"
+				:disabled="selectedVendorId !== null"
+				:placeholder="iabT.preferenceCenter.vendorList.search"
+				type="search"
+				:value="searchTerm"
+				@input="
+					(event) => (searchTerm = (event.target as HTMLInputElement).value)
+				"
+			/>
+			<span :class="iabStyles.searchCount">
+				{{ filteredCount }}/{{ totalCount }}
+			</span>
 		</div>
 
 		<div
 			v-if="selectedVendorId !== null"
-			v-bind="config.components?.['iab-vendor-list']?.selectedVendor"
-			:class="dialogStyles.selectedVendorBanner"
+			v-bind="
+				slotAttrs(
+					config.components?.['iab-vendor-list']?.selectedVendor,
+					iabStyles.selectedBanner
+				)
+			"
 		>
-			<p :class="dialogStyles.selectedVendorText">
-				{{ iabT?.common?.showingSelectedVendor }}
-			</p>
+			<span>{{ iabT.common.showingSelectedVendor }}</span>
 			<button
 				type="button"
-				:class="dialogStyles.clearSelectionButton"
+				:class="iabStyles.selectedBannerClear"
 				@click="emit('clearSelection')"
 			>
-				<svg
-					aria-hidden="true"
-					:class="dialogStyles.clearIcon"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-				>
-					<line
-						x1="18"
-						y1="6"
-						x2="6"
-						y2="18"
-					/>
-					<line
-						x1="6"
-						y1="6"
-						x2="18"
-						y2="18"
-					/>
-				</svg>
+				{{ iabT.common.clearSelection }}
 			</button>
 		</div>
 
+		<p
+			v-if="filteredCount === 0"
+			:class="iabStyles.emptyState"
+		>
+			No matching partners
+		</p>
+
 		<section v-if="filteredIabVendors.length > 0">
-			<h3 :class="dialogStyles.vendorSectionHeading">
-				{{ iabT?.preferenceCenter?.vendorList?.iabVendorsHeading }}
+			<h3 :class="iabStyles.sectionHeading">
+				{{ iabT.preferenceCenter.vendorList.iabVendorsHeading }}
 			</h3>
-			<ul>
-				<li
+			<div :class="[expandStyles.group, iabStyles.groupReset]">
+				<div
 					v-for="vendor in filteredIabVendors"
 					:id="`vendor-${String(vendor.id)}`"
 					:key="String(vendor.id)"
-					v-bind="config.components?.['iab-vendor-list']?.row"
-					:class="dialogStyles.vendorListItem"
+					v-bind="
+						slotAttrs(
+							config.components?.['iab-vendor-list']?.row,
+							iabStyles.row
+						)
+					"
+					:data-testid="`iab-vendor-${vendor.id}`"
 				>
 					<div
-						v-bind="config.components?.['iab-vendor-list']?.rowHeader"
-						:class="dialogStyles.vendorListItemHeader"
+						v-bind="
+							slotAttrs(
+								config.components?.['iab-vendor-list']?.rowHeader,
+								iabStyles.rowMain
+							)
+						"
 					>
-						<div :class="dialogStyles.vendorListInfo">
-							<p :class="dialogStyles.vendorListName">{{ vendor.name }}</p>
-						</div>
-						<div :class="dialogStyles.vendorConsentControl">
-							<ConsentSwitch
-								v-if="vendor.usesConsent"
-								:test-id="null"
-								:model-value="getVendorConsent(vendor.id)"
-								:class="dialogStyles.vendorConsentSwitch"
-								@update:model-value="
-									(value) => emit('vendorToggle', vendor.id, Boolean(value))
-								"
-							/>
-							<button
-								v-if="vendor.usesLegitimateInterest"
-								type="button"
-								:class="[
-									dialogStyles.objectButton,
-									legitimateInterestAllowed(vendor.id)
-										? ''
-										: dialogStyles.objectButtonActive,
-								]"
-								:aria-pressed="!legitimateInterestAllowed(vendor.id)"
-								@click="
-									emit(
-										'vendorLegitimateInterestToggle',
-										vendor.id,
-										!legitimateInterestAllowed(vendor.id)
+						<button
+							type="button"
+							:aria-expanded="isVendorExpanded(vendor.id)"
+							:class="iabStyles.rowTrigger"
+							@click="toggleVendorExpanded(vendor.id)"
+						>
+							<svg
+								aria-hidden="true"
+								:class="iabStyles.chevron"
+								:data-open="isVendorExpanded(vendor.id)"
+								fill="none"
+								height="14"
+								stroke="currentColor"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								viewBox="0 0 24 24"
+								width="14"
+							>
+								<path d="m9 18 6-6-6-6" />
+							</svg>
+							<span :class="iabStyles.rowMeta">
+								<span :class="iabStyles.rowTitle">{{ vendor.name }}</span>
+								<span :class="iabStyles.rowSub">
+									{{ vendor.purposes.length }} consent{{
+										vendor.usesLegitimateInterest
+											? ` · ${vendor.legIntPurposes.length} LI`
+											: ''
+									}}
+								</span>
+							</span>
+						</button>
+
+						<SwitchRoot
+							v-if="vendor.usesConsent"
+							:aria-label="vendor.name"
+							:model-value="getVendorConsent(vendor.id)"
+							:class="switchStyles.root"
+							data-size="small"
+							@update:model-value="
+								(value) => emit('vendorToggle', vendor.id, Boolean(value))
+							"
+						>
+							<span
+								data-slot="switch-track"
+								:class="switchStyles.track"
+							>
+								<SwitchThumb :class="switchStyles.thumb" />
+							</span>
+						</SwitchRoot>
+					</div>
+
+					<div
+						:class="iabStyles.details"
+						:data-open="isVendorExpanded(vendor.id)"
+						:inert="!isVendorExpanded(vendor.id) || undefined"
+					>
+						<div :class="iabStyles.detailsInner">
+							<div
+								v-bind="
+									slotAttrs(
+										config.components?.['iab-vendor-list']?.rowContent,
+										iabStyles.detailsBody
 									)
 								"
 							>
-								{{
-									legitimateInterestAllowed(vendor.id)
-										? iabT?.preferenceCenter?.purposeItem?.objectButton
-										: iabT?.preferenceCenter?.purposeItem?.objected
-								}}
-							</button>
+								<div
+									v-if="
+										vendor.usesCookies ||
+										vendor.usesNonCookieAccess ||
+										vendorMaxAge(vendor)
+									"
+									:class="iabStyles.pills"
+								>
+									<span
+										v-if="vendor.usesCookies"
+										:class="iabStyles.pill"
+									>
+										{{ iabT.preferenceCenter.vendorList.usesCookies }}
+									</span>
+									<span
+										v-if="vendor.usesNonCookieAccess"
+										:class="iabStyles.pill"
+									>
+										{{ iabT.preferenceCenter.vendorList.nonCookieAccess }}
+									</span>
+									<span
+										v-if="vendorMaxAge(vendor)"
+										:class="iabStyles.pill"
+									>
+										{{ iabT.preferenceCenter.vendorList.maxAge }}:
+										{{ vendorMaxAge(vendor) }}
+									</span>
+								</div>
+
+								<div
+									v-if="
+										vendor.policyUrl ||
+										vendor.legitimateInterestUrl ||
+										vendor.deviceStorageDisclosureUrl
+									"
+									:class="iabStyles.vendorLinks"
+								>
+									<a
+										v-if="vendor.policyUrl"
+										:href="vendor.policyUrl"
+										target="_blank"
+										rel="noopener noreferrer"
+										:class="iabStyles.vendorLink"
+									>
+										{{ iabT.preferenceCenter.vendorList.privacyPolicy }}
+									</a>
+									<a
+										v-if="vendor.legitimateInterestUrl"
+										:href="vendor.legitimateInterestUrl"
+										target="_blank"
+										rel="noopener noreferrer"
+										:class="iabStyles.vendorLink"
+									>
+										{{ iabT.preferenceCenter.vendorList.legitimateInterest }}
+									</a>
+									<a
+										v-if="vendor.deviceStorageDisclosureUrl"
+										:href="vendor.deviceStorageDisclosureUrl"
+										target="_blank"
+										rel="noopener noreferrer"
+										:class="iabStyles.vendorLink"
+									>
+										{{ iabT.preferenceCenter.vendorList.storageDisclosure }}
+									</a>
+								</div>
+
+								<div
+									v-if="vendor.usesLegitimateInterest"
+									:class="iabStyles.liRow"
+								>
+									<span :class="iabStyles.liLabel">
+										<span>{{
+											iabT.preferenceCenter.purposeItem.legitimateInterest
+										}}</span>
+										<span :class="iabStyles.liHint">
+											{{
+												legitimateInterestAllowed(vendor.id)
+													? iabT.preferenceCenter.purposeItem.rightToObject
+													: iabT.preferenceCenter.purposeItem.objected
+											}}
+										</span>
+									</span>
+									<SwitchRoot
+										:aria-label="`${vendor.name} — ${iabT.preferenceCenter.purposeItem.legitimateInterest}`"
+										:model-value="legitimateInterestAllowed(vendor.id)"
+										:class="switchStyles.root"
+										data-size="small"
+										data-li-toggle="vendor"
+										@update:model-value="
+											(value) =>
+												emit(
+													'vendorLegitimateInterestToggle',
+													vendor.id,
+													Boolean(value)
+												)
+										"
+									>
+										<span
+											data-slot="switch-track"
+											:class="switchStyles.track"
+										>
+											<SwitchThumb :class="switchStyles.thumb" />
+										</span>
+									</SwitchRoot>
+								</div>
+
+								<div v-if="vendor.purposes.length > 0">
+									<p :class="iabStyles.sectionLabel">
+										{{ iabT.preferenceCenter.vendorList.purposes }}
+									</p>
+									<ul :class="iabStyles.purposeSubList">
+										<li
+											v-for="pid in vendor.purposes"
+											:key="pid"
+										>
+											{{ purposeNames[pid] ?? `Purpose ${pid}` }}
+										</li>
+									</ul>
+								</div>
+							</div>
 						</div>
 					</div>
-					<div
-						v-if="vendor.policyUrl"
-						v-bind="config.components?.['iab-vendor-list']?.rowContent"
-						:class="dialogStyles.vendorListContent"
-					>
-						<a
-							:href="vendor.policyUrl"
-							target="_blank"
-							rel="noopener noreferrer"
-							:class="dialogStyles.vendorListMetaText"
-						>
-							{{ iabT?.preferenceCenter?.vendorList?.privacyPolicy }}
-						</a>
-					</div>
-				</li>
-			</ul>
+				</div>
+			</div>
 		</section>
 
 		<section v-if="filteredCustomVendors.length > 0">
-			<h3 :class="dialogStyles.vendorSectionHeading">
-				{{ iabT?.preferenceCenter?.vendorList?.customVendorsHeading }}
+			<h3 :class="iabStyles.sectionHeading">
+				{{ iabT.preferenceCenter.vendorList.customVendorsHeading }}
 			</h3>
-			<ul>
-				<li
+			<div :class="[expandStyles.group, iabStyles.groupReset]">
+				<div
 					v-for="vendor in filteredCustomVendors"
 					:id="`vendor-${String(vendor.id)}`"
 					:key="String(vendor.id)"
-					v-bind="config.components?.['iab-vendor-list']?.row"
-					:class="dialogStyles.vendorListItem"
+					v-bind="
+						slotAttrs(
+							config.components?.['iab-vendor-list']?.row,
+							iabStyles.row
+						)
+					"
+					:data-testid="`iab-vendor-${vendor.id}`"
 				>
 					<div
-						v-bind="config.components?.['iab-vendor-list']?.rowHeader"
-						:class="dialogStyles.vendorListItemHeader"
+						v-bind="
+							slotAttrs(
+								config.components?.['iab-vendor-list']?.rowHeader,
+								iabStyles.rowMain
+							)
+						"
 					>
-						<div :class="dialogStyles.vendorListInfo">
-							<p :class="dialogStyles.vendorListName">{{ vendor.name }}</p>
-						</div>
-						<div :class="dialogStyles.vendorConsentControl">
-							<ConsentSwitch
-								v-if="vendor.usesConsent"
-								:test-id="null"
-								:model-value="getVendorConsent(vendor.id)"
-								:class="dialogStyles.vendorConsentSwitch"
-								@update:model-value="
-									(value) => emit('vendorToggle', vendor.id, Boolean(value))
-								"
-							/>
-							<button
-								v-if="vendor.usesLegitimateInterest"
-								type="button"
-								:class="[
-									dialogStyles.objectButton,
-									legitimateInterestAllowed(vendor.id)
-										? ''
-										: dialogStyles.objectButtonActive,
-								]"
-								:aria-pressed="!legitimateInterestAllowed(vendor.id)"
-								@click="
-									emit(
-										'vendorLegitimateInterestToggle',
-										vendor.id,
-										!legitimateInterestAllowed(vendor.id)
+						<button
+							type="button"
+							:aria-expanded="isVendorExpanded(vendor.id)"
+							:class="iabStyles.rowTrigger"
+							@click="toggleVendorExpanded(vendor.id)"
+						>
+							<svg
+								aria-hidden="true"
+								:class="iabStyles.chevron"
+								:data-open="isVendorExpanded(vendor.id)"
+								fill="none"
+								height="14"
+								stroke="currentColor"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								viewBox="0 0 24 24"
+								width="14"
+							>
+								<path d="m9 18 6-6-6-6" />
+							</svg>
+							<span :class="iabStyles.rowMeta">
+								<span :class="iabStyles.rowTitle">
+									{{ vendor.name }}
+									<span :class="iabStyles.customBadge">
+										{{ iabT.common.customPartner }}
+									</span>
+								</span>
+								<span :class="iabStyles.rowSub">
+									{{ vendor.purposes.length }} consent{{
+										vendor.usesLegitimateInterest
+											? ` · ${vendor.legIntPurposes.length} LI`
+											: ''
+									}}
+								</span>
+							</span>
+						</button>
+
+						<SwitchRoot
+							v-if="vendor.usesConsent"
+							:aria-label="vendor.name"
+							:model-value="getVendorConsent(vendor.id)"
+							:class="switchStyles.root"
+							data-size="small"
+							@update:model-value="
+								(value) => emit('vendorToggle', vendor.id, Boolean(value))
+							"
+						>
+							<span
+								data-slot="switch-track"
+								:class="switchStyles.track"
+							>
+								<SwitchThumb :class="switchStyles.thumb" />
+							</span>
+						</SwitchRoot>
+					</div>
+
+					<div
+						:class="iabStyles.details"
+						:data-open="isVendorExpanded(vendor.id)"
+						:inert="!isVendorExpanded(vendor.id) || undefined"
+					>
+						<div :class="iabStyles.detailsInner">
+							<div
+								v-bind="
+									slotAttrs(
+										config.components?.['iab-vendor-list']?.rowContent,
+										iabStyles.detailsBody
 									)
 								"
 							>
-								{{
-									legitimateInterestAllowed(vendor.id)
-										? iabT?.preferenceCenter?.purposeItem?.objectButton
-										: iabT?.preferenceCenter?.purposeItem?.objected
-								}}
-							</button>
+								<div
+									v-if="vendor.policyUrl"
+									:class="iabStyles.vendorLinks"
+								>
+									<a
+										:href="vendor.policyUrl"
+										target="_blank"
+										rel="noopener noreferrer"
+										:class="iabStyles.vendorLink"
+									>
+										{{ iabT.preferenceCenter.vendorList.privacyPolicy }}
+									</a>
+								</div>
+
+								<div
+									v-if="vendor.usesLegitimateInterest"
+									:class="iabStyles.liRow"
+								>
+									<span :class="iabStyles.liLabel">
+										<span>{{
+											iabT.preferenceCenter.purposeItem.legitimateInterest
+										}}</span>
+										<span :class="iabStyles.liHint">
+											{{
+												legitimateInterestAllowed(vendor.id)
+													? iabT.preferenceCenter.purposeItem.rightToObject
+													: iabT.preferenceCenter.purposeItem.objected
+											}}
+										</span>
+									</span>
+									<SwitchRoot
+										:aria-label="`${vendor.name} — ${iabT.preferenceCenter.purposeItem.legitimateInterest}`"
+										:model-value="legitimateInterestAllowed(vendor.id)"
+										:class="switchStyles.root"
+										data-size="small"
+										data-li-toggle="vendor"
+										@update:model-value="
+											(value) =>
+												emit(
+													'vendorLegitimateInterestToggle',
+													vendor.id,
+													Boolean(value)
+												)
+										"
+									>
+										<span
+											data-slot="switch-track"
+											:class="switchStyles.track"
+										>
+											<SwitchThumb :class="switchStyles.thumb" />
+										</span>
+									</SwitchRoot>
+								</div>
+
+								<div v-if="vendor.purposes.length > 0">
+									<p :class="iabStyles.sectionLabel">
+										{{ iabT.preferenceCenter.vendorList.purposes }}
+									</p>
+									<ul :class="iabStyles.purposeSubList">
+										<li
+											v-for="pid in vendor.purposes"
+											:key="pid"
+										>
+											{{ purposeNames[pid] ?? `Purpose ${pid}` }}
+										</li>
+									</ul>
+								</div>
+							</div>
 						</div>
 					</div>
-					<div
-						v-if="vendor.policyUrl"
-						v-bind="config.components?.['iab-vendor-list']?.rowContent"
-						:class="dialogStyles.vendorListContent"
-					>
-						<a
-							:href="vendor.policyUrl"
-							target="_blank"
-							rel="noopener noreferrer"
-							:class="dialogStyles.vendorListMetaText"
-						>
-							{{ iabT?.preferenceCenter?.vendorList?.privacyPolicy }}
-						</a>
-					</div>
-				</li>
-			</ul>
+				</div>
+			</div>
 		</section>
 
 		<section v-if="filteredAdTechProviders.length > 0">
-			<h3 :class="dialogStyles.vendorSectionHeading">
-				{{ iabT?.preferenceCenter?.vendorList?.adTechProvidersHeading }}
+			<h3 :class="iabStyles.sectionHeading">
+				{{ iabT.preferenceCenter.vendorList.adTechProvidersHeading }}
 				({{ filteredAdTechProviders.length }})
 			</h3>
-			<p :class="dialogStyles.customVendorNotice">
-				{{ iabT?.preferenceCenter?.vendorList?.adTechProvidersNotice }}
+			<p
+				v-if="iabT.preferenceCenter.vendorList.adTechProvidersNotice"
+				:class="iabStyles.detailsCopy"
+			>
+				{{ iabT.preferenceCenter.vendorList.adTechProvidersNotice }}
 			</p>
-			<ul>
-				<li
+			<div :class="[expandStyles.group, iabStyles.groupReset]">
+				<div
 					v-for="provider in filteredAdTechProviders"
 					:id="`ad-tech-provider-${String(provider.id)}`"
 					:key="String(provider.id)"
-					v-bind="config.components?.['iab-vendor-list']?.row"
-					:class="dialogStyles.vendorListItem"
+					v-bind="
+						slotAttrs(
+							config.components?.['iab-vendor-list']?.row,
+							iabStyles.row
+						)
+					"
 				>
 					<div
-						v-bind="config.components?.['iab-vendor-list']?.rowHeader"
-						:class="dialogStyles.vendorListItemHeader"
+						v-bind="
+							slotAttrs(
+								config.components?.['iab-vendor-list']?.rowHeader,
+								iabStyles.rowMain
+							)
+						"
 					>
-						<div :class="dialogStyles.vendorListInfo">
-							<p :class="dialogStyles.vendorListName">{{ provider.name }}</p>
-						</div>
-						<div :class="dialogStyles.vendorConsentControl">
-							<ConsentSwitch
-								:test-id="null"
-								:aria-label="`Consent for ${provider.name}`"
-								:model-value="
-									adTechProviderConsents?.[String(provider.id)] ?? false
-								"
-								:class="dialogStyles.vendorConsentSwitch"
-								@update:model-value="
-									(value) =>
-										emit('adTechProviderToggle', provider.id, Boolean(value))
-								"
-							/>
-						</div>
-					</div>
-					<div
-						v-bind="config.components?.['iab-vendor-list']?.rowContent"
-						:class="dialogStyles.vendorListContent"
-					>
-						<a
-							:href="provider.policyUrl"
-							target="_blank"
-							rel="noopener noreferrer"
-							:class="dialogStyles.vendorListMetaText"
+						<span
+							:class="iabStyles.rowMeta"
+							style="flex: 1 1 auto"
 						>
-							{{ iabT?.preferenceCenter?.vendorList?.privacyPolicy }}
-						</a>
+							<span :class="iabStyles.rowTitle">{{ provider.name }}</span>
+							<a
+								v-if="provider.policyUrl"
+								:href="provider.policyUrl"
+								target="_blank"
+								rel="noopener noreferrer"
+								:class="iabStyles.vendorLink"
+							>
+								{{ iabT.preferenceCenter.vendorList.privacyPolicy }}
+							</a>
+						</span>
+						<SwitchRoot
+							:aria-label="`Consent for ${provider.name}`"
+							:model-value="
+								adTechProviderConsents?.[String(provider.id)] ?? false
+							"
+							:class="switchStyles.root"
+							data-size="small"
+							@update:model-value="
+								(value) =>
+									emit('adTechProviderToggle', provider.id, Boolean(value))
+							"
+						>
+							<span
+								data-slot="switch-track"
+								:class="switchStyles.track"
+							>
+								<SwitchThumb :class="switchStyles.thumb" />
+							</span>
+						</SwitchRoot>
 					</div>
-				</li>
-			</ul>
+				</div>
+			</div>
 		</section>
 	</div>
 </template>

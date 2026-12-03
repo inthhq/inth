@@ -5,8 +5,10 @@
  * @internal
  */
 
-import type { ConsentAction } from '../astro-consent-client.model';
-import type { ConsentDialogKind } from '../ui/register-dialog-adapter';
+import type {
+	ConsentAction,
+	ConsentDialogKind,
+} from '../astro-consent-client.model';
 
 /** Attribute the server-rendered banner puts on its action buttons. */
 export const ACTION_ATTRIBUTE = 'data-inth-action';
@@ -49,6 +51,7 @@ export const resolveAction = function resolveAction(
 		action !== 'accept' &&
 		action !== 'reject' &&
 		action !== 'customize' &&
+		action !== 'save' &&
 		action !== 'opt-out' &&
 		action !== 'dismiss' &&
 		action !== 'close'

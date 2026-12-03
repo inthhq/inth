@@ -21,7 +21,7 @@
 		"",
 		"For React UI components, use the @inth/react IAB subpath and stylesheet:",
 		"",
-		"```tsx\nimport { IABConsentBanner, IABConsentDialog } from '@inth/react/iab'\n```",
+		"```tsx\nimport { IABProvider, IABConsentBanner } from '@inth/react/iab'\n```",
 		"",
 		"```css\n@import \"@inth/react/iab/styles.css\";\n```"
 	],
@@ -36,6 +36,6 @@
 	"quickStartLink": "https://inth.com/docs/frameworks/react/iab",
 	"showCLIGeneration": false,
 	"customSections": {
-		"Related Packages": "- [@inth/react](https://www.npmjs.com/package/@inth/react): React IAB consent banner, dialog, and hooks through @inth/react/iab\n- [@inth/sdk](https://www.npmjs.com/package/@inth/sdk): the consent engine with this IAB TCF support"
+		"Related Packages": "- [@inth/react](https://www.npmjs.com/package/@inth/react): React folding IAB consent banner and hooks through @inth/react/iab\n- [@inth/sdk](https://www.npmjs.com/package/@inth/sdk): the consent engine with this IAB TCF support"
 	}
 }

@@ -1,9 +1,18 @@
 'use client';
 
-import type { IABTranslations } from '@inth/sdk/engine';
+import type {
+	AdTechProvider,
+	GlobalVendorList,
+	IABTranslations,
+} from '@inth/sdk/engine';
 import {
 	applyPublisherRestrictionsToGVL,
+	countIABPartners,
 	formatVendorMaxAge,
+	isLegitimateInterestAllowed,
+	mapCustomVendor,
+	mapGvlVendor,
+	resolveIABDialogDisplayModel,
 } from '@inth/sdk/iab/headless';
 import type {
 	HeadlessIABDialogDisplayModel,
@@ -12,16 +21,34 @@ import type {
 	HeadlessIABDisplayStackRow,
 	HeadlessIABPreferenceTab,
 	HeadlessIABProcessedVendor,
+	HeadlessIABVendorId,
 } from '@inth/sdk/iab/headless';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
-import { useMemo, useState } from 'react';
+import * as expandSheet from '@inth/sdk/ui/styles/sheets/expand';
+import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget';
+import { useCallback, useMemo, useState } from 'react';
 import type { RefObject } from 'react';
 
+import {
+	SurfaceStyles,
+	useSurfaceSheetsReady,
+} from '~/components/shared/surface-styles';
+import type { SurfaceStyleSheet } from '~/components/shared/surface-styles';
 import * as Switch from '~/components/shared/ui/switch';
+import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import type { useHeadlessIABConsentUI } from '~/hooks/use-headless-iab-consent-ui';
+import { inertProps } from '~/utils/inert-props';
 
 type IABState = NonNullable<ReturnType<typeof useHeadlessIABConsentUI>['iab']>;
+
+const IAB_FOLDING_SHEETS: readonly SurfaceStyleSheet[] = [
+	expandSheet,
+	widgetSheet,
+];
+
+const EMPTY_AD_TECH_PROVIDERS: readonly AdTechProvider[] = [];
+const EMPTY_CONSENTS: Readonly<Record<string, boolean>> = {};
 
 const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
 	noStyle ? undefined : names.filter(Boolean).join(' ') || undefined;
@@ -68,8 +95,30 @@ const ExternalLinkIcon = () => (
 	</svg>
 );
 
+const VendorExternalLink = ({
+	href,
+	label,
+	noStyle,
+}: {
+	href: string | null | undefined;
+	label: string;
+	noStyle?: boolean;
+}) =>
+	href ? (
+		<a
+			className={cx(noStyle, iabStyles.vendorLink)}
+			href={href}
+			rel="noopener noreferrer"
+			target="_blank"
+		>
+			<span>{label}</span>
+			<ExternalLinkIcon />
+		</a>
+	) : null;
+
 export const buildProcessedVendors = (
-	iabState: IABState | null | undefined
+	iabState: IABState | null | undefined,
+	language?: string
 ): HeadlessIABProcessedVendor[] => {
 	const rawGvl = iabState?.gvl;
 	if (!rawGvl) {
@@ -79,32 +128,17 @@ export const buildProcessedVendors = (
 		rawGvl,
 		iabState.publisherRestrictions
 	);
-	const list: HeadlessIABProcessedVendor[] = [];
-	for (const [idStr, v] of Object.entries(gvl.vendors)) {
-		const id = Number(idStr);
-		const urls = v.urls?.[0];
-		list.push({
-			cookieMaxAgeSeconds: v.cookieMaxAgeSeconds,
-			cookieRefresh: v.cookieRefresh,
-			dataDeclaration: v.dataCategories ?? [],
-			dataRetention: v.dataRetention,
-			deviceStorageDisclosureUrl: v.deviceStorageDisclosureUrl ?? null,
-			features: v.features ?? [],
-			id,
-			isCustom: false,
-			legIntPurposes: v.legIntPurposes ?? [],
-			legitimateInterestUrl: urls?.legIntClaim,
-			name: v.name,
-			policyUrl: urls?.privacy ?? '',
-			purposes: v.purposes ?? [],
-			specialFeatures: v.specialFeatures ?? [],
-			specialPurposes: v.specialPurposes ?? [],
-			usesCookies: v.usesCookies,
-			usesLegitimateInterest: (v.legIntPurposes?.length ?? 0) > 0,
-			usesNonCookieAccess: v.usesNonCookieAccess,
-		});
-	}
-	return list.sort((a, b) => a.name.localeCompare(b.name));
+	const gvlVendors = Object.entries(gvl.vendors).map(([id, vendor]) =>
+		mapGvlVendor(id, vendor, language)
+	);
+	const gvlVendorIds = new Set(Object.keys(rawGvl.vendors));
+	const customVendors = (iabState.nonIABVendors ?? [])
+		.filter((vendor) => !gvlVendorIds.has(String(vendor.id)))
+		.map((vendor) => mapCustomVendor(vendor));
+
+	return [...gvlVendors, ...customVendors].sort((a, b) =>
+		a.name.localeCompare(b.name)
+	);
 };
 
 export const buildPurposeNames = (
@@ -148,6 +182,197 @@ const PurposeRowTrailing = ({
 	return null;
 };
 
+const PurposeVendorToggle = ({
+	consented,
+	iabState,
+	iabT,
+	isLI,
+	liAllowed,
+	noStyle,
+	vendor,
+}: {
+	consented: boolean;
+	iabState: IABState;
+	iabT: IABTranslations;
+	isLI: boolean;
+	liAllowed: boolean;
+	noStyle?: boolean;
+	vendor: HeadlessIABProcessedVendor;
+}) =>
+	isLI ? (
+		<Switch.Root
+			aria-label={`${vendor.name} — ${iabT.preferenceCenter.purposeItem.legitimateInterest}`}
+			checked={liAllowed}
+			noStyle={noStyle}
+			onCheckedChange={(next) =>
+				iabState.setVendorLegitimateInterest(vendor.id, next)
+			}
+			size="small"
+		/>
+	) : (
+		<Switch.Root
+			aria-label={vendor.name}
+			checked={consented}
+			noStyle={noStyle}
+			onCheckedChange={(next) => iabState.setVendorConsent(vendor.id, next)}
+			size="small"
+		/>
+	);
+
+const PurposePartnerList = ({
+	row,
+	iabState,
+	iabT,
+	noStyle,
+	onSelectVendor,
+}: {
+	row: HeadlessIABDisplayRow;
+	iabState: IABState;
+	iabT: IABTranslations;
+	noStyle?: boolean;
+	onSelectVendor?: (vendorId: HeadlessIABVendorId) => void;
+}) => {
+	const [open, setOpen] = useState(false);
+	const adTechProviders = row.adTechProviders ?? EMPTY_AD_TECH_PROVIDERS;
+	const partnerCount = countIABPartners([row]);
+
+	if (partnerCount === 0) {
+		return null;
+	}
+
+	// TCF Policies v5.0.b: Features are informational and must never show controls.
+	if (row.kind === 'feature') {
+		return (
+			<div>
+				<button
+					aria-expanded={open}
+					className={cx(noStyle, iabStyles.rowTrigger)}
+					onClick={() => setOpen((v) => !v)}
+					type="button"
+				>
+					<ChevronIcon
+						className={cx(noStyle, iabStyles.chevron)}
+						open={open}
+					/>
+					<span className={cx(noStyle, iabStyles.rowSub)}>
+						{iabT.preferenceCenter.vendorList.iabVendorsHeading} (
+						{row.vendors.length})
+					</span>
+				</button>
+				{open ? (
+					<ul className={cx(noStyle, iabStyles.purposeSubList)}>
+						{row.vendors.map((vendor) => (
+							<li key={vendor.id}>{vendor.name}</li>
+						))}
+					</ul>
+				) : null}
+			</div>
+		);
+	}
+
+	const adTechProviderConsents =
+		iabState.adTechProviderConsents ?? EMPTY_CONSENTS;
+
+	return (
+		<div>
+			<button
+				aria-expanded={open}
+				className={cx(noStyle, iabStyles.rowTrigger)}
+				onClick={() => setOpen((v) => !v)}
+				type="button"
+			>
+				<ChevronIcon
+					className={cx(noStyle, iabStyles.chevron)}
+					open={open}
+				/>
+				<span className={cx(noStyle, iabStyles.rowSub)}>
+					{iabT.preferenceCenter.purposeItem.partnersUsingPurpose} (
+					{partnerCount})
+				</span>
+			</button>
+			{open ? (
+				<div className={cx(noStyle, iabStyles.purposeVendorsList)}>
+					{row.vendors.map((vendor) => {
+						const vendorKey = String(vendor.id);
+						const isLI = Boolean(vendor.usesLegitimateInterest);
+						const liAllowed = isLegitimateInterestAllowed(
+							iabState,
+							'vendor',
+							vendor.id
+						);
+						const consented = iabState.vendorConsents[vendorKey] ?? false;
+
+						return (
+							<div
+								className={cx(noStyle, iabStyles.purposeVendorRow)}
+								key={vendorKey}
+							>
+								<button
+									className={cx(noStyle, iabStyles.purposeVendorLink)}
+									onClick={() => onSelectVendor?.(vendor.id)}
+									type="button"
+								>
+									<span>{vendor.name}</span>
+									{vendor.isCustom ? (
+										<span className={cx(noStyle, iabStyles.customBadge)}>
+											{iabT.common.customPartner}
+										</span>
+									) : null}
+									{isLI ? (
+										<span className={cx(noStyle, iabStyles.customBadge)}>
+											{iabT.preferenceCenter.purposeItem.legitimateInterest}
+										</span>
+									) : null}
+								</button>
+								{row.locked ? null : (
+									<PurposeVendorToggle
+										consented={consented}
+										iabState={iabState}
+										iabT={iabT}
+										isLI={isLI}
+										liAllowed={liAllowed}
+										noStyle={noStyle}
+										vendor={vendor}
+									/>
+								)}
+							</div>
+						);
+					})}
+					{adTechProviders.map((provider) => {
+						const providerKey = String(provider.id);
+						return (
+							<div
+								className={cx(noStyle, iabStyles.purposeVendorRow)}
+								key={`atp-${providerKey}`}
+							>
+								<a
+									className={cx(noStyle, iabStyles.purposeVendorLink)}
+									href={provider.policyUrl}
+									rel="noopener noreferrer"
+									target="_blank"
+								>
+									{provider.name}
+								</a>
+								{row.locked ? null : (
+									<Switch.Root
+										aria-label={`Consent for ${provider.name}`}
+										checked={adTechProviderConsents[providerKey] ?? false}
+										noStyle={noStyle}
+										onCheckedChange={(next) =>
+											iabState.setAdTechProviderConsent(provider.id, next)
+										}
+										size="small"
+									/>
+								)}
+							</div>
+						);
+					})}
+				</div>
+			) : null}
+		</div>
+	);
+};
+
 const PurposeRow = ({
 	row,
 	checked,
@@ -156,6 +381,8 @@ const PurposeRow = ({
 	noStyle,
 	onToggleConsent,
 	onToggleLI,
+	onSelectVendor,
+	iabState,
 	iabT,
 }: {
 	row: HeadlessIABDisplayRow;
@@ -165,10 +392,12 @@ const PurposeRow = ({
 	noStyle?: boolean;
 	onToggleConsent?: (next: boolean) => void;
 	onToggleLI?: (next: boolean) => void;
+	onSelectVendor?: (vendorId: HeadlessIABVendorId) => void;
+	iabState: IABState;
 	iabT: IABTranslations;
 }) => {
 	const [open, setOpen] = useState(false);
-	const vendorCount = row.vendors.length + (row.adTechProviders?.length ?? 0);
+	const partnerCount = countIABPartners([row]);
 
 	return (
 		<div
@@ -188,9 +417,12 @@ const PurposeRow = ({
 					/>
 					<span className={cx(noStyle, iabStyles.rowMeta)}>
 						<span className={cx(noStyle, iabStyles.rowTitle)}>{row.name}</span>
-						{vendorCount > 0 ? (
+						{partnerCount > 0 ? (
 							<span className={cx(noStyle, iabStyles.rowSub)}>
-								{vendorCount} {vendorCount === 1 ? 'partner' : 'partners'}
+								{partnerCount}{' '}
+								{partnerCount === 1
+									? iabT.preferenceCenter.vendorList.partnerSingular
+									: iabT.preferenceCenter.vendorList.partnerPlural}
 								{liAllowed
 									? ` · ${iabT.preferenceCenter.purposeItem.legitimateInterest}`
 									: ''}
@@ -209,6 +441,7 @@ const PurposeRow = ({
 			<div
 				className={cx(noStyle, iabStyles.details)}
 				data-open={open}
+				{...inertProps(!open)}
 			>
 				<div className={cx(noStyle, iabStyles.detailsInner)}>
 					<div className={cx(noStyle, iabStyles.detailsBody)}>
@@ -245,6 +478,13 @@ const PurposeRow = ({
 								))}
 							</ul>
 						) : null}
+						<PurposePartnerList
+							iabState={iabState}
+							iabT={iabT}
+							noStyle={noStyle}
+							onSelectVendor={onSelectVendor}
+							row={row}
+						/>
 					</div>
 				</div>
 			</div>
@@ -252,32 +492,49 @@ const PurposeRow = ({
 	);
 };
 
+const togglePurposeAndVendors = (
+	iabState: IABState,
+	row: HeadlessIABDisplayRow,
+	next: boolean
+) => {
+	iabState.setPurposeConsent(row.id, next);
+	for (const vendor of row.vendors) {
+		if (!vendor.usesLegitimateInterest) {
+			iabState.setVendorConsent(vendor.id, next);
+		}
+	}
+};
+
 const StackRow = ({
 	stack,
 	iabState,
 	iabT,
 	noStyle,
+	onSelectVendor,
 }: {
 	stack: HeadlessIABDisplayStackRow;
 	iabState: IABState;
 	iabT: IABTranslations;
 	noStyle?: boolean;
+	onSelectVendor: (vendorId: HeadlessIABVendorId) => void;
 }) => {
 	const [open, setOpen] = useState(false);
 
-	const enabledCount = stack.purposes.filter(
+	const consentPurposes = stack.purposes.filter((p) => p.hasConsentBasis);
+	const enabledCount = consentPurposes.filter(
 		(p) => iabState.purposeConsents[p.id] ?? false
 	).length;
 	const allEnabled =
-		stack.purposes.length > 0 && enabledCount === stack.purposes.length;
+		consentPurposes.length > 0 && enabledCount === consentPurposes.length;
+	const partnerCount = countIABPartners(stack.purposes);
 
 	const toggleStack = (next: boolean) => {
-		for (const p of stack.purposes) {
-			iabState.setPurposeConsent(p.id, next);
+		for (const p of consentPurposes) {
+			togglePurposeAndVendors(iabState, p, next);
 		}
 	};
 
-	const hasConsentBasis = stack.purposes.some((p) => p.hasConsentBasis);
+	const hasConsentBasis = consentPurposes.length > 0;
 
 	return (
 		<div
@@ -300,7 +557,10 @@ const StackRow = ({
 							{stack.name}
 						</span>
 						<span className={cx(noStyle, iabStyles.rowSub)}>
-							{stack.purposes.length} purposes · {enabledCount} on
+							{stack.purposes.length} purposes · {partnerCount}{' '}
+							{partnerCount === 1
+								? iabT.preferenceCenter.vendorList.partnerSingular
+								: iabT.preferenceCenter.vendorList.partnerPlural}
 						</span>
 					</span>
 				</button>
@@ -318,6 +578,7 @@ const StackRow = ({
 			<div
 				className={cx(noStyle, iabStyles.details)}
 				data-open={open}
+				{...inertProps(!open)}
 			>
 				<div className={cx(noStyle, iabStyles.detailsInner)}>
 					<div className={cx(noStyle, iabStyles.detailsBody)}>
@@ -330,39 +591,31 @@ const StackRow = ({
 							{stack.purposes.map((p) => {
 								const checked = iabState.purposeConsents[p.id] ?? false;
 								const hasLI = p.vendors.some((v) => v.usesLegitimateInterest);
-								const liAllowed =
-									iabState.purposeLegitimateInterests[p.id] ?? true;
+								const liChecked = isLegitimateInterestAllowed(
+									iabState,
+									'purpose',
+									p.id
+								);
 								return (
-									<div
-										className={cx(noStyle, iabStyles.nestedRow)}
-										data-testid={p.testId}
-										key={p.id}
-									>
-										<span className={cx(noStyle, iabStyles.rowMeta)}>
-											<span className={cx(noStyle, iabStyles.rowTitle)}>
-												{p.name}
-											</span>
-											{hasLI ? (
-												<span className={cx(noStyle, iabStyles.rowSub)}>
-													{liAllowed
-														? iabT.preferenceCenter.purposeItem
-																.legitimateInterest
-														: iabT.preferenceCenter.purposeItem.objected}
-												</span>
-											) : null}
-										</span>
-										{p.hasConsentBasis ? (
-											<Switch.Root
-												aria-label={p.name}
-												checked={checked}
-												noStyle={noStyle}
-												onCheckedChange={(next) =>
-													iabState.setPurposeConsent(p.id, next)
-												}
-												size="small"
-											/>
-										) : null}
-									</div>
+									<PurposeRow
+										checked={checked}
+										iabState={iabState}
+										iabT={iabT}
+										key={p.testId}
+										liAllowed={hasLI}
+										liChecked={liChecked}
+										noStyle={noStyle}
+										onSelectVendor={onSelectVendor}
+										onToggleConsent={(next) =>
+											togglePurposeAndVendors(iabState, p, next)
+										}
+										onToggleLI={
+											hasLI
+												? (next) => iabState.setPurposeObjection(p.id, !next)
+												: undefined
+										}
+										row={p}
+									/>
 								);
 							})}
 						</div>
@@ -378,11 +631,13 @@ const ConsentRowItem = ({
 	iabState,
 	iabT,
 	noStyle,
+	onSelectVendor,
 }: {
 	row: HeadlessIABDisplayConsentRow;
 	iabState: IABState;
 	iabT: IABTranslations;
 	noStyle?: boolean;
+	onSelectVendor: (vendorId: HeadlessIABVendorId) => void;
 }) => {
 	if (row.kind === 'stack') {
 		return (
@@ -390,6 +645,7 @@ const ConsentRowItem = ({
 				iabState={iabState}
 				iabT={iabT}
 				noStyle={noStyle}
+				onSelectVendor={onSelectVendor}
 				stack={row}
 			/>
 		);
@@ -398,10 +654,12 @@ const ConsentRowItem = ({
 		return (
 			<PurposeRow
 				checked={iabState.specialFeatureOptIns[row.id] ?? false}
+				iabState={iabState}
 				iabT={iabT}
 				liAllowed={false}
 				liChecked={false}
 				noStyle={noStyle}
+				onSelectVendor={onSelectVendor}
 				onToggleConsent={(next) =>
 					iabState.setSpecialFeatureOptIn(row.id, next)
 				}
@@ -410,18 +668,20 @@ const ConsentRowItem = ({
 		);
 	}
 	const hasLI = row.vendors.some((v) => v.usesLegitimateInterest);
-	const liChecked = iabState.purposeLegitimateInterests[row.id] ?? true;
+	const liChecked = isLegitimateInterestAllowed(iabState, 'purpose', row.id);
 	return (
 		<PurposeRow
 			checked={iabState.purposeConsents[row.id] ?? false}
+			iabState={iabState}
 			iabT={iabT}
 			liAllowed={hasLI}
 			liChecked={liChecked}
 			noStyle={noStyle}
-			onToggleConsent={(next) => iabState.setPurposeConsent(row.id, next)}
+			onSelectVendor={onSelectVendor}
+			onToggleConsent={(next) => togglePurposeAndVendors(iabState, row, next)}
 			onToggleLI={
 				hasLI
-					? (next) => iabState.setPurposeLegitimateInterest(row.id, next)
+					? (next) => iabState.setPurposeObjection(row.id, !next)
 					: undefined
 			}
 			row={row}
@@ -434,14 +694,20 @@ const PurposesTabPanel = ({
 	iabState,
 	iabT,
 	noStyle,
+	onSelectVendor,
 }: {
 	displayModel: HeadlessIABDialogDisplayModel;
 	iabState: IABState;
 	iabT: IABTranslations;
 	noStyle?: boolean;
+	onSelectVendor: (vendorId: HeadlessIABVendorId) => void;
 }) => {
 	const [essentialOpen, setEssentialOpen] = useState(false);
-	const [featuresOpen, setFeaturesOpen] = useState(false);
+
+	const featuresTitle = iabT.preferenceCenter.features?.title ?? 'Features';
+	const featuresText =
+		displayModel.featuresStandardText ??
+		iabT.preferenceCenter.features?.description;
 
 	return (
 		<div
@@ -455,6 +721,7 @@ const PurposesTabPanel = ({
 						iabT={iabT}
 						key={row.testId}
 						noStyle={noStyle}
+						onSelectVendor={onSelectVendor}
 						row={row}
 					/>
 				))}
@@ -483,11 +750,13 @@ const PurposesTabPanel = ({
 							{displayModel.essentialRows.map((row) => (
 								<PurposeRow
 									checked
+									iabState={iabState}
 									iabT={iabT}
 									key={row.testId}
 									liAllowed={false}
 									liChecked={false}
 									noStyle={noStyle}
+									onSelectVendor={onSelectVendor}
 									row={row}
 								/>
 							))}
@@ -497,78 +766,134 @@ const PurposesTabPanel = ({
 			) : null}
 
 			{displayModel.featureRows.length > 0 ? (
-				<div className={cx(noStyle, iabStyles.secondarySection)}>
-					<button
-						aria-expanded={featuresOpen}
-						className={cx(noStyle, iabStyles.secondaryTrigger)}
-						onClick={() => setFeaturesOpen((v) => !v)}
-						type="button"
-					>
+				<section
+					aria-label={featuresTitle}
+					className={cx(noStyle, iabStyles.secondarySection)}
+					data-testid="iab-consent-dialog-features"
+				>
+					<div className={cx(noStyle, iabStyles.secondaryTrigger)}>
 						<span>
-							{iabT.preferenceCenter.features?.title ?? 'Technical features'} (
-							{displayModel.featureRows.length})
+							{featuresTitle} ({displayModel.featureRows.length})
 						</span>
-						<ChevronIcon
-							className={cx(noStyle, iabStyles.chevron)}
-							open={featuresOpen}
-						/>
-					</button>
-					{featuresOpen ? (
-						<div className={cx(noStyle, iabStyles.secondaryBody)}>
-							{displayModel.featuresStandardText ? (
-								<p className={cx(noStyle, iabStyles.featuresCopy)}>
-									{displayModel.featuresStandardText}
-								</p>
-							) : null}
-							{displayModel.featureRows.map((row) => (
-								<PurposeRow
-									checked={false}
-									iabT={iabT}
-									key={row.testId}
-									liAllowed={false}
-									liChecked={false}
-									noStyle={noStyle}
-									row={row}
-								/>
-							))}
-						</div>
-					) : null}
-				</div>
+					</div>
+					<div className={cx(noStyle, iabStyles.secondaryBody)}>
+						{featuresText ? (
+							<p className={cx(noStyle, iabStyles.featuresCopy)}>
+								{featuresText}
+							</p>
+						) : null}
+						{displayModel.featureRows.map((row) => (
+							<PurposeRow
+								checked={false}
+								iabState={iabState}
+								iabT={iabT}
+								key={row.testId}
+								liAllowed={false}
+								liChecked={false}
+								noStyle={noStyle}
+								row={row}
+							/>
+						))}
+					</div>
+				</section>
+			) : null}
+
+			{iabT.preferenceCenter.footer?.consentStorage ? (
+				<p className={cx(noStyle, iabStyles.consentNotice)}>
+					{iabT.preferenceCenter.footer.consentStorage}
+				</p>
 			) : null}
 		</div>
 	);
 };
 
+// oxlint-disable-next-line complexity -- Full TCF 2.4 vendor disclosure list.
 const VendorItemRow = ({
 	vendor,
+	gvl,
+	featuresStandardText,
 	iabState,
 	iabT,
 	noStyle,
 	purposeNames,
+	defaultOpen = false,
 }: {
 	vendor: HeadlessIABProcessedVendor;
+	gvl: GlobalVendorList | null;
+	featuresStandardText: string | undefined;
 	iabState: IABState;
 	iabT: IABTranslations;
 	noStyle?: boolean;
 	purposeNames: Record<number, string>;
+	defaultOpen?: boolean;
 }) => {
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(defaultOpen);
+	const [prevDefaultOpen, setPrevDefaultOpen] = useState(defaultOpen);
+	if (defaultOpen !== prevDefaultOpen) {
+		setPrevDefaultOpen(defaultOpen);
+		if (defaultOpen) {
+			setOpen(true);
+		}
+	}
+
 	const key = String(vendor.id);
 	const consented = iabState.vendorConsents[key] ?? false;
 	const hasConsent = vendor.purposes.length > 0;
 	const hasLI = vendor.legIntPurposes.length > 0;
-	const liAllowed = iabState.vendorLegitimateInterests[key] ?? true;
+	const liAllowed = isLegitimateInterestAllowed(iabState, 'vendor', vendor.id);
 
 	const maxAge = formatVendorMaxAge(
 		vendor.cookieMaxAgeSeconds,
 		vendor.cookieRefresh,
 		iabT.preferenceCenter.vendorList
 	);
+	const standardRetentionDays = vendor.dataRetention?.stdRetention;
+
+	const specialPurposes = useMemo(() => {
+		if (!gvl) {
+			return [];
+		}
+		return vendor.specialPurposes
+			.map((id) => gvl.specialPurposes?.[id])
+			.filter((sp): sp is NonNullable<typeof sp> => Boolean(sp));
+	}, [gvl, vendor.specialPurposes]);
+
+	const specialFeatures = useMemo(() => {
+		if (!gvl) {
+			return [];
+		}
+		return vendor.specialFeatures
+			.map((id) => gvl.specialFeatures?.[id])
+			.filter((sf): sf is NonNullable<typeof sf> => Boolean(sf));
+	}, [gvl, vendor.specialFeatures]);
+
+	const features = useMemo(() => {
+		if (!gvl) {
+			return [];
+		}
+		return (vendor.features ?? [])
+			.map((id) => gvl.features?.[id])
+			.filter((f): f is NonNullable<typeof f> => Boolean(f));
+	}, [gvl, vendor.features]);
+
+	const dataDeclaration = vendor.dataDeclaration ?? [];
+	const hasLinks = Boolean(
+		vendor.policyUrl ||
+		vendor.legitimateInterestUrl ||
+		vendor.deviceStorageDisclosureUrl
+	);
+	const hasPills = Boolean(
+		vendor.usesCookies ||
+		vendor.usesNonCookieAccess ||
+		maxAge ||
+		standardRetentionDays
+	);
 
 	return (
 		<div
 			className={cx(noStyle, iabStyles.row)}
 			data-testid={`iab-vendor-${vendor.id}`}
+			id={`vendor-${key}`}
 		>
 			<div className={cx(noStyle, iabStyles.rowMain)}>
 				<button
@@ -584,6 +909,11 @@ const VendorItemRow = ({
 					<span className={cx(noStyle, iabStyles.rowMeta)}>
 						<span className={cx(noStyle, iabStyles.rowTitle)}>
 							{vendor.name}
+							{vendor.isCustom ? (
+								<span className={cx(noStyle, iabStyles.customBadge)}>
+									{iabT.common.customPartner}
+								</span>
+							) : null}
 						</span>
 						<span className={cx(noStyle, iabStyles.rowSub)}>
 							{vendor.purposes.length} consent
@@ -593,7 +923,7 @@ const VendorItemRow = ({
 				</button>
 				{hasConsent ? (
 					<Switch.Root
-						aria-label={vendor.name}
+						aria-label={`Consent for ${vendor.name}`}
 						checked={consented}
 						noStyle={noStyle}
 						onCheckedChange={(next) =>
@@ -607,37 +937,54 @@ const VendorItemRow = ({
 			<div
 				className={cx(noStyle, iabStyles.details)}
 				data-open={open}
+				{...inertProps(!open)}
 			>
 				<div className={cx(noStyle, iabStyles.detailsInner)}>
 					<div className={cx(noStyle, iabStyles.detailsBody)}>
-						<div className={cx(noStyle, iabStyles.pills)}>
-							{vendor.usesCookies ? (
-								<span className={cx(noStyle, iabStyles.pill)}>
-									{iabT.preferenceCenter.vendorList.usesCookies}
-								</span>
-							) : null}
-							{vendor.usesNonCookieAccess ? (
-								<span className={cx(noStyle, iabStyles.pill)}>
-									{iabT.preferenceCenter.vendorList.nonCookieAccess}
-								</span>
-							) : null}
-							{maxAge ? (
-								<span className={cx(noStyle, iabStyles.pill)}>
-									{iabT.preferenceCenter.vendorList.maxAge}: {maxAge}
-								</span>
-							) : null}
-						</div>
+						{hasPills ? (
+							<div className={cx(noStyle, iabStyles.pills)}>
+								{vendor.usesCookies ? (
+									<span className={cx(noStyle, iabStyles.pill)}>
+										{iabT.preferenceCenter.vendorList.usesCookies}
+									</span>
+								) : null}
+								{vendor.usesNonCookieAccess ? (
+									<span className={cx(noStyle, iabStyles.pill)}>
+										{iabT.preferenceCenter.vendorList.nonCookieAccess}
+									</span>
+								) : null}
+								{maxAge ? (
+									<span className={cx(noStyle, iabStyles.pill)}>{maxAge}</span>
+								) : null}
+								{standardRetentionDays ? (
+									<span className={cx(noStyle, iabStyles.pill)}>
+										{iabT.preferenceCenter.vendorList.retention.replace(
+											'{days}',
+											String(standardRetentionDays)
+										)}
+									</span>
+								) : null}
+							</div>
+						) : null}
 
-						{vendor.policyUrl ? (
-							<a
-								className={cx(noStyle, iabStyles.vendorLink)}
-								href={vendor.policyUrl}
-								rel="noopener noreferrer"
-								target="_blank"
-							>
-								<span>{iabT.preferenceCenter.vendorList.privacyPolicy}</span>
-								<ExternalLinkIcon />
-							</a>
+						{hasLinks ? (
+							<div className={cx(noStyle, iabStyles.vendorLinks)}>
+								<VendorExternalLink
+									href={vendor.policyUrl}
+									label={iabT.preferenceCenter.vendorList.privacyPolicy}
+									noStyle={noStyle}
+								/>
+								<VendorExternalLink
+									href={vendor.legitimateInterestUrl}
+									label={iabT.preferenceCenter.purposeItem.legitimateInterest}
+									noStyle={noStyle}
+								/>
+								<VendorExternalLink
+									href={vendor.deviceStorageDisclosureUrl}
+									label={iabT.preferenceCenter.vendorList.storageDisclosure}
+									noStyle={noStyle}
+								/>
+							</div>
 						) : null}
 
 						{hasLI ? (
@@ -667,13 +1014,135 @@ const VendorItemRow = ({
 						{vendor.purposes.length > 0 ? (
 							<div>
 								<p className={cx(noStyle, iabStyles.sectionLabel)}>
-									{iabT.preferenceCenter.vendorList.purposes}
+									{iabT.preferenceCenter.vendorList.purposes} (
+									{vendor.purposes.length})
 								</p>
 								<ul className={cx(noStyle, iabStyles.purposeSubList)}>
-									{vendor.purposes.map((pid) => (
-										<li key={pid}>{purposeNames[pid] ?? `Purpose ${pid}`}</li>
+									{vendor.purposes.map((pid) => {
+										const retentionDays =
+											vendor.dataRetention?.purposes?.[pid] ??
+											standardRetentionDays;
+										return (
+											<li key={pid}>
+												{purposeNames[pid] ?? `Purpose ${pid}`}
+												{retentionDays ? ` (Retained: ${retentionDays}d)` : ''}
+											</li>
+										);
+									})}
+								</ul>
+							</div>
+						) : null}
+
+						{vendor.legIntPurposes.length > 0 ? (
+							<div>
+								<p className={cx(noStyle, iabStyles.sectionLabel)}>
+									{iabT.preferenceCenter.vendorList.legitimateInterest} (
+									{vendor.legIntPurposes.length})
+								</p>
+								<ul className={cx(noStyle, iabStyles.purposeSubList)}>
+									{vendor.legIntPurposes.map((pid) => {
+										const retentionDays =
+											vendor.dataRetention?.purposes?.[pid] ??
+											standardRetentionDays;
+										return (
+											<li key={pid}>
+												{purposeNames[pid] ?? `Purpose ${pid}`}
+												{retentionDays ? ` (Retained: ${retentionDays}d)` : ''}
+											</li>
+										);
+									})}
+								</ul>
+							</div>
+						) : null}
+
+						{dataDeclaration.length > 0 ? (
+							<div>
+								<p className={cx(noStyle, iabStyles.sectionLabel)}>
+									{iabT.preferenceCenter.vendorList.dataCategories} (
+									{dataDeclaration.length})
+								</p>
+								<ul className={cx(noStyle, iabStyles.purposeSubList)}>
+									{dataDeclaration.map((catId) => {
+										const category = gvl?.dataCategories?.[catId];
+										return (
+											<li
+												key={catId}
+												title={category?.description}
+											>
+												{category?.name ?? `Data Category ${catId}`}
+											</li>
+										);
+									})}
+								</ul>
+							</div>
+						) : null}
+
+						{specialPurposes.length > 0 ? (
+							<div>
+								<p className={cx(noStyle, iabStyles.sectionLabel)}>
+									{iabT.preferenceCenter.vendorList.specialPurposes} (
+									{specialPurposes.length})
+								</p>
+								<ul className={cx(noStyle, iabStyles.purposeSubList)}>
+									{specialPurposes.map((sp) => {
+										const retentionDays =
+											vendor.dataRetention?.specialPurposes?.[sp.id] ??
+											standardRetentionDays;
+										return (
+											<li key={sp.id}>
+												{sp.name}
+												{retentionDays ? ` (Retained: ${retentionDays}d)` : ''}
+											</li>
+										);
+									})}
+								</ul>
+								{iabT.preferenceCenter.vendorList.requiredNotice ? (
+									<p className={cx(noStyle, iabStyles.detailsCopy)}>
+										{iabT.preferenceCenter.vendorList.requiredNotice}
+									</p>
+								) : null}
+							</div>
+						) : null}
+
+						{specialFeatures.length > 0 ? (
+							<div>
+								<p className={cx(noStyle, iabStyles.sectionLabel)}>
+									{iabT.preferenceCenter.vendorList.specialFeatures} (
+									{specialFeatures.length})
+								</p>
+								<ul className={cx(noStyle, iabStyles.purposeSubList)}>
+									{specialFeatures.map((sf) => (
+										<li key={sf.id}>{sf.name}</li>
 									))}
 								</ul>
+							</div>
+						) : null}
+
+						{features.length > 0 ? (
+							<div>
+								<p className={cx(noStyle, iabStyles.sectionLabel)}>
+									{iabT.preferenceCenter.vendorList.features} ({features.length}
+									)
+								</p>
+								<ul className={cx(noStyle, iabStyles.purposeSubList)}>
+									{features.map((feature) => (
+										<li key={feature.id}>
+											{feature.name}
+											{feature.description ? (
+												<span className={cx(noStyle, iabStyles.featureDesc)}>
+													{' '}
+													{feature.description}
+												</span>
+											) : null}
+										</li>
+									))}
+								</ul>
+								<p
+									className={cx(noStyle, iabStyles.detailsCopy)}
+									data-testid={`vendor-${key}-features-standard-text`}
+								>
+									{featuresStandardText}
+								</p>
 							</div>
 						) : null}
 					</div>
@@ -683,146 +1152,423 @@ const VendorItemRow = ({
 	);
 };
 
+const AdTechProviderRow = ({
+	provider,
+	consented,
+	iabT,
+	noStyle,
+	onToggle,
+}: {
+	provider: AdTechProvider;
+	consented: boolean;
+	iabT: IABTranslations;
+	noStyle?: boolean;
+	onToggle: (next: boolean) => void;
+}) => (
+	<div
+		className={cx(noStyle, iabStyles.row)}
+		data-testid={`iab-ad-tech-provider-${provider.id}`}
+		id={`ad-tech-provider-${provider.id}`}
+	>
+		<div className={cx(noStyle, iabStyles.rowMain)}>
+			<div className={cx(noStyle, iabStyles.rowMeta)}>
+				<span className={cx(noStyle, iabStyles.rowTitle)}>{provider.name}</span>
+				<VendorExternalLink
+					href={provider.policyUrl}
+					label={iabT.preferenceCenter.vendorList.privacyPolicy}
+					noStyle={noStyle}
+				/>
+			</div>
+			<Switch.Root
+				aria-label={`Consent for ${provider.name}`}
+				checked={consented}
+				noStyle={noStyle}
+				onCheckedChange={onToggle}
+				size="small"
+			/>
+		</div>
+	</div>
+);
+
 const VendorsTabPanel = ({
 	vendors,
+	adTechProviders,
+	gvl,
+	featuresStandardText,
 	iabState,
 	iabT,
 	noStyle,
 	purposeNames,
+	selectedVendorId,
+	onClearSelectedVendor,
 }: {
 	vendors: readonly HeadlessIABProcessedVendor[];
+	adTechProviders: readonly AdTechProvider[];
+	gvl: GlobalVendorList | null;
+	featuresStandardText: string | undefined;
 	iabState: IABState;
 	iabT: IABTranslations;
 	noStyle?: boolean;
 	purposeNames: Record<number, string>;
+	selectedVendorId: HeadlessIABVendorId | null;
+	onClearSelectedVendor: () => void;
 }) => {
 	const [query, setQuery] = useState('');
-	const filtered = useMemo(() => {
+
+	const filteredVendors = useMemo(() => {
+		if (selectedVendorId !== null) {
+			return vendors.filter((v) => String(v.id) === String(selectedVendorId));
+		}
 		const q = query.trim().toLowerCase();
 		if (!q) {
 			return vendors;
 		}
 		return vendors.filter((v) => v.name.toLowerCase().includes(q));
-	}, [query, vendors]);
+	}, [query, selectedVendorId, vendors]);
+
+	const filteredAdTechProviders = useMemo(() => {
+		if (selectedVendorId !== null) {
+			return EMPTY_AD_TECH_PROVIDERS;
+		}
+		const q = query.trim().toLowerCase();
+		if (!q) {
+			return adTechProviders;
+		}
+		return adTechProviders.filter((p) => p.name.toLowerCase().includes(q));
+	}, [adTechProviders, query, selectedVendorId]);
+
+	const filteredIABVendors = useMemo(
+		() => filteredVendors.filter((v) => !v.isCustom),
+		[filteredVendors]
+	);
+	const filteredCustomVendors = useMemo(
+		() => filteredVendors.filter((v) => v.isCustom),
+		[filteredVendors]
+	);
+
+	const totalCount = vendors.length + adTechProviders.length;
+	const filteredCount = filteredVendors.length + filteredAdTechProviders.length;
+	const adTechProviderConsents =
+		iabState.adTechProviderConsents ?? EMPTY_CONSENTS;
 
 	return (
 		<div role="tabpanel">
-			<div className={cx(noStyle, iabStyles.searchRow)}>
-				<input
-					aria-label={iabT.preferenceCenter.vendorList.search}
-					className={cx(noStyle, iabStyles.searchInput)}
-					onChange={(e) => setQuery(e.target.value)}
-					placeholder={iabT.preferenceCenter.vendorList.search}
-					type="search"
-					value={query}
-				/>
-				<span className={cx(noStyle, iabStyles.searchCount)}>
-					{filtered.length}/{vendors.length}
-				</span>
-			</div>
-			<div className={cx(noStyle, expandStyles.group, iabStyles.groupReset)}>
-				{filtered.length === 0 ? (
+			{selectedVendorId === null ? (
+				<div className={cx(noStyle, iabStyles.searchRow)}>
+					<input
+						aria-label={iabT.preferenceCenter.vendorList.search}
+						className={cx(noStyle, iabStyles.searchInput)}
+						onChange={(e) => setQuery(e.target.value)}
+						placeholder={iabT.preferenceCenter.vendorList.search}
+						type="search"
+						value={query}
+					/>
+					<span className={cx(noStyle, iabStyles.searchCount)}>
+						{filteredCount}/{totalCount}
+					</span>
+				</div>
+			) : (
+				<div className={cx(noStyle, iabStyles.selectedBanner)}>
+					<span>{iabT.common.showingSelectedVendor}</span>
+					<button
+						className={cx(noStyle, iabStyles.selectedBannerClear)}
+						onClick={onClearSelectedVendor}
+						type="button"
+					>
+						{iabT.common.clearSelection}
+					</button>
+				</div>
+			)}
+
+			{filteredCount === 0 ? (
+				<div className={cx(noStyle, expandStyles.group, iabStyles.groupReset)}>
 					<p className={cx(noStyle, iabStyles.emptyState)}>
 						No matching partners
 					</p>
-				) : (
-					filtered.map((vendor) => (
-						<VendorItemRow
-							iabState={iabState}
-							iabT={iabT}
-							key={vendor.id}
-							noStyle={noStyle}
-							purposeNames={purposeNames}
-							vendor={vendor}
-						/>
-					))
-				)}
-			</div>
+				</div>
+			) : (
+				<>
+					{filteredIABVendors.length > 0 ? (
+						<div>
+							<p className={cx(noStyle, iabStyles.sectionHeading)}>
+								{iabT.preferenceCenter.vendorList.iabVendorsHeading} (
+								{filteredIABVendors.length})
+							</p>
+							<div
+								className={cx(
+									noStyle,
+									expandStyles.group,
+									iabStyles.groupReset
+								)}
+							>
+								{filteredIABVendors.map((vendor) => (
+									<VendorItemRow
+										defaultOpen={
+											selectedVendorId !== null &&
+											String(vendor.id) === String(selectedVendorId)
+										}
+										featuresStandardText={featuresStandardText}
+										gvl={gvl}
+										iabState={iabState}
+										iabT={iabT}
+										key={vendor.id}
+										noStyle={noStyle}
+										purposeNames={purposeNames}
+										vendor={vendor}
+									/>
+								))}
+							</div>
+						</div>
+					) : null}
+
+					{filteredCustomVendors.length > 0 ? (
+						<div>
+							<p className={cx(noStyle, iabStyles.sectionHeading)}>
+								{iabT.preferenceCenter.vendorList.customVendorsHeading} (
+								{filteredCustomVendors.length})
+							</p>
+							<div
+								className={cx(
+									noStyle,
+									expandStyles.group,
+									iabStyles.groupReset
+								)}
+							>
+								{filteredCustomVendors.map((vendor) => (
+									<VendorItemRow
+										defaultOpen={
+											selectedVendorId !== null &&
+											String(vendor.id) === String(selectedVendorId)
+										}
+										featuresStandardText={featuresStandardText}
+										gvl={gvl}
+										iabState={iabState}
+										iabT={iabT}
+										key={vendor.id}
+										noStyle={noStyle}
+										purposeNames={purposeNames}
+										vendor={vendor}
+									/>
+								))}
+							</div>
+						</div>
+					) : null}
+
+					{filteredAdTechProviders.length > 0 ? (
+						<div>
+							<p className={cx(noStyle, iabStyles.sectionHeading)}>
+								{iabT.preferenceCenter.vendorList.adTechProvidersHeading} (
+								{filteredAdTechProviders.length})
+							</p>
+							<div
+								className={cx(
+									noStyle,
+									expandStyles.group,
+									iabStyles.groupReset
+								)}
+							>
+								{filteredAdTechProviders.map((provider) => (
+									<AdTechProviderRow
+										consented={
+											adTechProviderConsents[String(provider.id)] ?? false
+										}
+										iabT={iabT}
+										key={provider.id}
+										noStyle={noStyle}
+										onToggle={(next) =>
+											iabState.setAdTechProviderConsent(provider.id, next)
+										}
+										provider={provider}
+									/>
+								))}
+							</div>
+						</div>
+					) : null}
+				</>
+			)}
 		</div>
 	);
 };
 
 export interface IABFoldingTabsBodyProps {
 	activeTab: HeadlessIABPreferenceTab;
-	displayModel: HeadlessIABDialogDisplayModel;
 	gutterClassName?: string;
 	iabState: IABState;
 	iabT: IABTranslations;
+	language?: string;
 	noStyle?: boolean;
+	onReady?: () => void;
 	onSelectTab: (tab: HeadlessIABPreferenceTab) => void;
-	purposeNames: Record<number, string>;
 	scrollRef: RefObject<HTMLDivElement | null>;
-	vendors: readonly HeadlessIABProcessedVendor[];
 }
 
 export const IABFoldingTabsBody = ({
 	activeTab,
-	displayModel,
 	gutterClassName,
 	iabState,
 	iabT,
+	language,
 	noStyle,
+	onReady,
 	onSelectTab,
-	purposeNames,
 	scrollRef,
-	vendors,
-}: IABFoldingTabsBodyProps) => (
-	<>
-		<div className={cx(noStyle, gutterClassName, iabStyles.tabBarWrap)}>
-			<div
-				aria-label={iabT.preferenceCenter.title}
-				className={cx(noStyle, iabStyles.tabBar)}
-				role="tablist"
-			>
-				<button
-					aria-selected={activeTab === 'purposes'}
-					className={cx(noStyle, iabStyles.tab)}
-					data-testid="iab-folding-tab-purposes"
-					onClick={() => onSelectTab('purposes')}
-					role="tab"
-					type="button"
-				>
-					<span>{iabT.preferenceCenter.tabs.purposes}</span>
-					<span className={cx(noStyle, iabStyles.tabCount)}>
-						({displayModel.purposeTabCount})
-					</span>
-				</button>
-				<button
-					aria-selected={activeTab === 'vendors'}
-					className={cx(noStyle, iabStyles.tab)}
-					data-testid="iab-folding-tab-vendors"
-					onClick={() => onSelectTab('vendors')}
-					role="tab"
-					type="button"
-				>
-					<span>{iabT.preferenceCenter.tabs.vendors}</span>
-					<span className={cx(noStyle, iabStyles.tabCount)}>
-						({vendors.length})
-					</span>
-				</button>
-			</div>
-		</div>
+}: IABFoldingTabsBodyProps) => {
+	const sheetsReady = useSurfaceSheetsReady(IAB_FOLDING_SHEETS, noStyle);
+	const [selectedVendorId, setSelectedVendorId] =
+		useState<HeadlessIABVendorId | null>(null);
+	const [prevActiveTab, setPrevActiveTab] = useState(activeTab);
+	if (activeTab !== prevActiveTab) {
+		setPrevActiveTab(activeTab);
+		if (activeTab === 'purposes' && selectedVendorId !== null) {
+			setSelectedVendorId(null);
+		}
+	}
 
-		<div
-			className={cx(noStyle, expandStyles.scroll)}
-			ref={scrollRef}
-		>
-			{activeTab === 'purposes' ? (
-				<PurposesTabPanel
-					displayModel={displayModel}
-					iabState={iabState}
-					iabT={iabT}
-					noStyle={noStyle}
-				/>
-			) : (
-				<VendorsTabPanel
-					iabState={iabState}
-					iabT={iabT}
-					noStyle={noStyle}
-					purposeNames={purposeNames}
-					vendors={vendors}
-				/>
-			)}
-		</div>
-	</>
-);
+	useBrowserLayoutEffect(() => {
+		if (sheetsReady) {
+			onReady?.();
+		}
+	}, [onReady, sheetsReady]);
+
+	const displayModel = useMemo(
+		() => resolveIABDialogDisplayModel({ ...iabState, language }),
+		[iabState, language]
+	);
+	const restrictedGvl = useMemo(
+		() =>
+			iabState.gvl
+				? applyPublisherRestrictionsToGVL(
+						iabState.gvl,
+						iabState.publisherRestrictions
+					)
+				: null,
+		[iabState.gvl, iabState.publisherRestrictions]
+	);
+	const vendors = useMemo(
+		() => buildProcessedVendors(iabState, language),
+		[iabState, language]
+	);
+	const purposeNames = useMemo(
+		() => buildPurposeNames(iabState.gvl?.purposes),
+		[iabState.gvl?.purposes]
+	);
+
+	const adTechProviders = iabState.adTechProviders ?? EMPTY_AD_TECH_PROVIDERS;
+	const totalVendorCount = vendors.length + adTechProviders.length;
+	const isLoading = iabState.isLoadingGVL || !iabState.gvl;
+	const featuresStandardText =
+		displayModel.featuresStandardText ??
+		iabT.preferenceCenter.features?.description;
+
+	const handleSelectVendor = useCallback(
+		(vendorId: HeadlessIABVendorId) => {
+			setSelectedVendorId(vendorId);
+			onSelectTab('vendors');
+		},
+		[onSelectTab]
+	);
+
+	const handleClearSelectedVendor = useCallback(() => {
+		setSelectedVendorId(null);
+	}, []);
+
+	const handleSelectTab = useCallback(
+		(tab: HeadlessIABPreferenceTab) => {
+			setSelectedVendorId(null);
+			onSelectTab(tab);
+		},
+		[onSelectTab]
+	);
+
+	let tabBody = (
+		<VendorsTabPanel
+			adTechProviders={adTechProviders}
+			featuresStandardText={featuresStandardText}
+			gvl={restrictedGvl}
+			iabState={iabState}
+			iabT={iabT}
+			noStyle={noStyle}
+			onClearSelectedVendor={handleClearSelectedVendor}
+			purposeNames={purposeNames}
+			selectedVendorId={selectedVendorId}
+			vendors={vendors}
+		/>
+	);
+	if (isLoading) {
+		tabBody = (
+			<output className={cx(noStyle, iabStyles.loadingState)}>
+				<span>{iabT.common.loading}</span>
+			</output>
+		);
+	} else if (activeTab === 'purposes') {
+		tabBody = (
+			<PurposesTabPanel
+				displayModel={displayModel}
+				iabState={iabState}
+				iabT={iabT}
+				noStyle={noStyle}
+				onSelectVendor={handleSelectVendor}
+			/>
+		);
+	}
+
+	return (
+		<>
+			<SurfaceStyles
+				noStyle={noStyle}
+				sheets={IAB_FOLDING_SHEETS}
+			/>
+			{sheetsReady ? (
+				<>
+					<div className={cx(noStyle, gutterClassName, iabStyles.tabBarWrap)}>
+						<div
+							aria-label={iabT.preferenceCenter.title}
+							className={cx(noStyle, iabStyles.tabBar)}
+							role="tablist"
+						>
+							<button
+								aria-selected={activeTab === 'purposes'}
+								className={cx(noStyle, iabStyles.tab)}
+								data-state={activeTab === 'purposes' ? 'active' : 'inactive'}
+								data-testid="iab-folding-tab-purposes"
+								onClick={() => handleSelectTab('purposes')}
+								role="tab"
+								type="button"
+							>
+								<span>{iabT.preferenceCenter.tabs.purposes}</span>
+								{isLoading ? null : (
+									<span className={cx(noStyle, iabStyles.tabCount)}>
+										({displayModel.purposeTabCount})
+									</span>
+								)}
+							</button>
+							<button
+								aria-selected={activeTab === 'vendors'}
+								className={cx(noStyle, iabStyles.tab)}
+								data-state={activeTab === 'vendors' ? 'active' : 'inactive'}
+								data-testid="iab-folding-tab-vendors"
+								onClick={() => handleSelectTab('vendors')}
+								role="tab"
+								type="button"
+							>
+								<span>{iabT.preferenceCenter.tabs.vendors}</span>
+								{isLoading ? null : (
+									<span className={cx(noStyle, iabStyles.tabCount)}>
+										({totalVendorCount})
+									</span>
+								)}
+							</button>
+						</div>
+					</div>
+
+					<div
+						className={cx(noStyle, expandStyles.scroll)}
+						ref={scrollRef}
+					>
+						{tabBody}
+					</div>
+				</>
+			) : null}
+		</>
+	);
+};

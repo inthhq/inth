@@ -210,7 +210,7 @@ export class ConsentManager {
 	readonly #kernel: WritableSignal<ConsentKernel>;
 	readonly #snapshot: WritableSignal<ConsentSnapshot>;
 	readonly #iabHandle = signal<IABHandle | null>(null);
-	readonly #iabTab = signal<'purposes' | 'vendors'>('purposes');
+	readonly #iabTab = signal<'purposes' | 'vendors' | null>(null);
 	readonly #stagedValues = signal<Partial<ConsentState>>({});
 	readonly #stagedVendors = signal<Readonly<Record<string, boolean>>>({});
 	readonly #stagedPolicyHash = signal<string | null>(null);
@@ -234,6 +234,10 @@ export class ConsentManager {
 	/** Server first paint boot from `TransferState`, if present. @internal */
 	readonly ɵfirstPaint: Signal<SessionFirstPaintBoot | null> =
 		this.#firstPaint.asReadonly();
+
+	/** Explicitly selected IAB preference centre tab, or `null` before any selection. @internal */
+	readonly ɵexplicitIabTab: Signal<'purposes' | 'vendors' | null> =
+		this.#iabTab.asReadonly();
 
 	/** The rendered session kernel. */
 	readonly kernel: Signal<ConsentKernel>;
@@ -1015,7 +1019,7 @@ export class ConsentManager {
 			config: { cmpId: iab.cmpId, enabled: iab.enabled },
 			isLoadingGVL: iab.enabled && !iab.gvl,
 			nonIABVendors: iab.customVendors,
-			preferenceCenterTab: tab(),
+			preferenceCenterTab: tab() ?? 'purposes',
 			setPreferenceCenterTab: (next) => tab.set(next),
 		};
 	}

@@ -57,21 +57,22 @@ as opt-in.
 | `gvlUrl` | Where the server fetches the vendor list, for `testing()` |
 | `enabled` | Set `false` to keep the configuration but turn IAB off |
 
-## Render the IAB banner and dialog
+## Render the IAB banner
 
-Replace the standard banner and dialog with the IAB pair. The footer trigger
-opens the IAB preference center:
+Replace the standard banner with `IABConsentBanner`. The footer trigger
+reopens the folding IAB preference center:
 
 <include src="../../shared/examples/astro/iab-layout.mdx" />
 
 `IABConsentBanner` lists the purposes and the number of partners from the
-vendor list, and renders nothing until a vendor list is available. Its
-partners link opens `IABConsentDialog` on the vendors tab. See
+vendor list, and renders nothing until a vendor list is available. Customize
+unfolds the preference center on the purposes tab, and its partners link
+unfolds it on the vendors tab. See
 [IABConsentBanner](/docs/frameworks/astro/components/iab-consent-banner) for props.
 
 With server output, the layout can choose per request. When only some visitors
-get an IAB policy, render the IAB pair when
-`Astro.locals.inth.snapshot.model` is `'iab'` and the standard pair otherwise.
+get an IAB policy, render `IABConsentBanner` when
+`Astro.locals.inth.snapshot.model` is `'iab'` and `ConsentBanner` otherwise.
 
 ## Where the vendor list comes from
 

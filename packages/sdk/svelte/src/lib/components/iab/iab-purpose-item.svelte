@@ -9,19 +9,13 @@
 		ProcessedPurpose,
 	} from '@inth/sdk/iab/headless';
 	import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
-	import styles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
+	import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 	import switchStyles from '@inth/sdk/ui/styles/components/switch';
 
 	import { PreferenceItem, Switch } from '../../primitives';
 	import ChevronRightIcon from '../icons/chevron-right-icon.svelte';
-	import GlobeIcon from '../icons/globe-icon.svelte';
-	import LegitimateInterestIcon from '../icons/legitimate-interest-icon.svelte';
-	import LockIcon from '../icons/lock-icon.svelte';
+	import { cx } from '../parts/surface-parts.model';
 
-	// The shared switch stylesheet, keyed off `data-size`, which is what
-	// the React and Vue switches use. The primitives sheet renders the same
-	// control through appended `root-small`/`track-small` classes; two
-	// sheets for one control is drift the IAB rows cannot afford.
 	const sw = switchStyles;
 
 	let {
@@ -116,7 +110,7 @@
 	// while every vendor kept processing; the objection control is the one
 	// that counts.
 	const showConsentSwitch = $derived(
-		purpose.hasConsentBasis !== false || !onPurposeObjection
+		!isLocked && (purpose.hasConsentBasis !== false || !onPurposeObjection)
 	);
 
 	const handlePurposeToggle = function handlePurposeToggle(value: boolean) {
@@ -129,378 +123,180 @@
 
 <PreferenceItem.Root
 	bind:open={isExpanded}
-	class={noStyle ? '' : styles.purposeItem || ''}
+	class={cx(noStyle, iabStyles.row)}
 	data-testid={testId ?? `purpose-item-${purpose.id}`}
 	noStyle
 >
-	<div class={noStyle ? '' : styles.purposeHeader || ''}>
-		<PreferenceItem.Trigger class={noStyle ? '' : styles.purposeTrigger || ''}>
-			<PreferenceItem.Leading>
-				<ChevronRightIcon
-					class={noStyle ? '' : styles.purposeArrow || ''}
-					expanded={isExpanded}
-				/>
-			</PreferenceItem.Leading>
-			<PreferenceItem.Header class={noStyle ? '' : styles.purposeInfo || ''}>
-				<PreferenceItem.Title class={noStyle ? '' : styles.purposeName || ''}>
+	<div class={cx(noStyle, iabStyles.rowMain)}>
+		<PreferenceItem.Trigger class={cx(noStyle, iabStyles.rowTrigger)}>
+			<ChevronRightIcon
+				class={cx(noStyle, iabStyles.chevron)}
+				width="14"
+				height="14"
+				aria-hidden={true}
+				data-open={isExpanded}
+			/>
+			<span class={cx(noStyle, iabStyles.rowMeta)}>
+				<span class={cx(noStyle, iabStyles.rowTitle)}>
 					{purpose.name}
-					{#if isLocked}
-						<LockIcon class={noStyle ? '' : styles.lockIcon || ''} />
-					{/if}
-				</PreferenceItem.Title>
-				<PreferenceItem.Meta class={noStyle ? '' : styles.purposeMeta || ''}>
-					{iabT.preferenceCenter.purposeItem.partners.replace(
-						'{count}',
-						String(partnerCount)
-					)}
-				</PreferenceItem.Meta>
-				{#if legIntVendors.length > 0}
-					<PreferenceItem.Auxiliary
-						class={noStyle ? '' : styles.legitimateInterestBadge || ''}
-					>
-						<LegitimateInterestIcon
-							class={noStyle ? '' : styles.legitimateInterestIcon || ''}
-						/>
+				</span>
+				{#if partnerCount > 0 || legIntVendors.length > 0}
+					<span class={cx(noStyle, iabStyles.rowSub)}>
+						{iabT.preferenceCenter.purposeItem.partners.replace(
+							'{count}',
+							String(partnerCount)
+						)}{legIntVendors.length > 0
+							? ` · ${iabT.preferenceCenter.purposeItem.legitimateInterest}`
+							: ''}
+					</span>
+				{/if}
+			</span>
+		</PreferenceItem.Trigger>
+
+		{#if isLocked}
+			<span class={cx(noStyle, iabStyles.alwaysOn)}>Always on</span>
+		{:else if showConsentSwitch}
+			<Switch.Root
+				aria-label={purpose.name}
+				bind:checked={purposeChecked}
+				onclick={() => handlePurposeToggle(purposeChecked)}
+				class={cx(noStyle, sw.root)}
+				data-size="small"
+			>
+				<Switch.Control class={cx(noStyle, sw.track)}>
+					<Switch.Thumb class={cx(noStyle, sw.thumb)} />
+				</Switch.Control>
+			</Switch.Root>
+		{/if}
+	</div>
+
+	<PreferenceItem.Content
+		class={cx(noStyle, iabStyles.details)}
+		viewportClassName={cx(noStyle, iabStyles.detailsInner)}
+		innerClassName={cx(noStyle, iabStyles.detailsBody)}
+		data-open={isExpanded}
+		noStyle
+	>
+		{#if purpose.description}
+			<p class={cx(noStyle, iabStyles.detailsCopy)}>
+				{purpose.description}
+			</p>
+		{/if}
+
+		{#if legIntVendors.length > 0 && onPurposeObjection}
+			<div class={cx(noStyle, iabStyles.liRow)}>
+				<span class={cx(noStyle, iabStyles.liLabel)}>
+					<span>
 						{iabT.preferenceCenter.purposeItem.vendorsUseLegitimateInterest.replace(
 							'{count}',
 							String(legIntVendors.length)
 						)}
-					</PreferenceItem.Auxiliary>
-				{/if}
-			</PreferenceItem.Header>
-		</PreferenceItem.Trigger>
-		{#if showConsentSwitch}
-			<PreferenceItem.Control>
-				<Switch.Root
-					aria-label={purpose.name}
-					bind:checked={purposeChecked}
-					onclick={() => handlePurposeToggle(purposeChecked)}
-					disabled={isLocked}
-					class={noStyle ? '' : sw.root}
-					data-size="medium"
+					</span>
+					<span class={cx(noStyle, iabStyles.liHint)}>
+						{iabT.preferenceCenter.purposeItem.rightToObject}
+					</span>
+				</span>
+				<button
+					type="button"
+					onclick={handlePurposeLIObjection}
+					class={cx(noStyle, iabStyles.moreChip)}
+					aria-pressed={!isPurposeLIAllowed}
 				>
-					<Switch.Control class={noStyle ? '' : sw.track}>
-						<Switch.Thumb class={noStyle ? '' : sw.thumb} />
-					</Switch.Control>
-				</Switch.Root>
-			</PreferenceItem.Control>
-		{/if}
-	</div>
-
-	<!-- The surface's padding goes on the inner element: the outer one is
-	     the collapsing grid, and padding there keeps a closed item open by
-	     its own padding's worth. -->
-	<PreferenceItem.Content
-		innerClassName={noStyle ? '' : styles.purposeContent || ''}
-		{noStyle}
-	>
-		<p class={noStyle ? '' : styles.purposeDescription || ''}>
-			{purpose.description}
-		</p>
-
-		{#if legIntVendors.length > 0 && onPurposeObjection}
-			<div class={noStyle ? '' : styles.purposeLiSection || ''}>
-				<div class={noStyle ? '' : styles.purposeLiSectionHeader || ''}>
-					<div class={noStyle ? '' : styles.purposeLiInfo || ''}>
-						<LegitimateInterestIcon
-							class={noStyle ? '' : styles.legitimateInterestIcon || ''}
-						/>
-						<span>
-							{iabT.preferenceCenter.purposeItem.vendorsUseLegitimateInterest.replace(
-								'{count}',
-								String(legIntVendors.length)
-							)}
-						</span>
-					</div>
-					<button
-						type="button"
-						onclick={handlePurposeLIObjection}
-						class={noStyle
-							? ''
-							: `${styles.objectButton || ''} ${!isPurposeLIAllowed ? styles.objectButtonActive || '' : ''}`}
-						aria-pressed={!isPurposeLIAllowed}
-					>
-						{isPurposeLIAllowed
-							? iabT.preferenceCenter.purposeItem.objectButton
-							: iabT.preferenceCenter.purposeItem.objected}
-					</button>
-				</div>
-				<p class={noStyle ? '' : styles.liExplanation || ''}>
-					{iabT.preferenceCenter.purposeItem.rightToObject}
-				</p>
+					{isPurposeLIAllowed
+						? iabT.preferenceCenter.purposeItem.objectButton
+						: iabT.preferenceCenter.purposeItem.objected}
+				</button>
 			</div>
-		{/if}
-
-		{#if legIntVendors.length > 0 && !onPurposeObjection}
-			<div class={noStyle ? '' : styles.legitimateInterestBadge || ''}>
-				<LegitimateInterestIcon
-					class={noStyle ? '' : styles.legitimateInterestIcon || ''}
-				/>
+		{:else if legIntVendors.length > 0}
+			<p class={cx(noStyle, iabStyles.detailsCopy)}>
 				{iabT.preferenceCenter.purposeItem.vendorsUseLegitimateInterest.replace(
 					'{count}',
 					String(legIntVendors.length)
 				)}
-			</div>
+			</p>
 		{/if}
 
 		{#if purpose.illustrations && purpose.illustrations.length > 0}
-			<div>
-				<PreferenceItem.Root
-					bind:open={showExamples}
+			<PreferenceItem.Root
+				bind:open={showExamples}
+				noStyle
+			>
+				<PreferenceItem.Trigger class={cx(noStyle, iabStyles.rowTrigger)}>
+					<ChevronRightIcon
+						class={cx(noStyle, iabStyles.chevron)}
+						width="12"
+						height="12"
+						aria-hidden={true}
+						data-open={showExamples}
+					/>
+					<span class={cx(noStyle, iabStyles.rowSub)}>
+						{iabT.preferenceCenter.purposeItem.examples} ({purpose.illustrations
+							.length})
+					</span>
+				</PreferenceItem.Trigger>
+				<PreferenceItem.Content
+					class={cx(noStyle, iabStyles.details)}
+					viewportClassName={cx(noStyle, iabStyles.detailsInner)}
+					data-open={showExamples}
 					noStyle
 				>
-					<PreferenceItem.Trigger
-						class={noStyle ? '' : styles.examplesToggle || ''}
-					>
-						<ChevronRightIcon
-							style="height:0.75rem;width:0.75rem"
-							expanded={showExamples}
-						/>
-						{iabT.preferenceCenter.purposeItem.examples}
-						({purpose.illustrations.length})
-					</PreferenceItem.Trigger>
-					<PreferenceItem.Content {noStyle}>
-						<ul class={noStyle ? '' : styles.examplesList || ''}>
-							{#each purpose.illustrations as illustration (illustration)}
-								<li>{illustration}</li>
-							{/each}
-						</ul>
-					</PreferenceItem.Content>
-				</PreferenceItem.Root>
-			</div>
+					<ul class={cx(noStyle, iabStyles.purposeSubList)}>
+						{#each purpose.illustrations as illustration (illustration)}
+							<li>{illustration}</li>
+						{/each}
+					</ul>
+				</PreferenceItem.Content>
+			</PreferenceItem.Root>
 		{/if}
 
-		<div>
+		{#if partnerCount > 0}
 			<PreferenceItem.Root
 				bind:open={showVendors}
 				noStyle
 			>
-				<PreferenceItem.Trigger
-					class={noStyle ? '' : styles.vendorsToggle || ''}
-				>
+				<PreferenceItem.Trigger class={cx(noStyle, iabStyles.rowTrigger)}>
 					<ChevronRightIcon
-						style="height:0.75rem;width:0.75rem"
-						expanded={showVendors}
+						class={cx(noStyle, iabStyles.chevron)}
+						width="12"
+						height="12"
+						aria-hidden={true}
+						data-open={showVendors}
 					/>
-					{iabT.preferenceCenter.purposeItem.partnersUsingPurpose}
-					({partnerCount})
+					<span class={cx(noStyle, iabStyles.rowSub)}>
+						{iabT.preferenceCenter.purposeItem.partnersUsingPurpose} ({partnerCount})
+					</span>
 				</PreferenceItem.Trigger>
 				<PreferenceItem.Content
-					innerClassName={noStyle ? '' : styles.vendorSection || ''}
-					{noStyle}
+					class={cx(noStyle, iabStyles.details)}
+					viewportClassName={cx(noStyle, iabStyles.detailsInner)}
+					data-open={showVendors}
+					noStyle
 				>
 					{#if iabConsentVendors.length > 0}
-						<h5 class={noStyle ? '' : styles.vendorSectionTitle || ''}>
-							{iabT.preferenceCenter.purposeItem.withYourPermission}
-							({iabConsentVendors.length})
-						</h5>
-						{#each iabConsentVendors as vendor (vendor.id)}
-							{@const isConsented = getVendorConsent(vendor.id)}
-							<div class={noStyle ? '' : styles.vendorRow || ''}>
-								<div class={noStyle ? '' : styles.vendorInfo || ''}>
-									<button
-										type="button"
-										onclick={() => onVendorClick(vendor.id)}
-										class={noStyle ? '' : styles.vendorName || ''}
-									>
-										<span>{vendor.name}</span>
-									</button>
-									<div class={noStyle ? '' : styles.vendorDetails || ''}>
-										{#if vendor.usesCookies}
-											<span class={noStyle ? '' : styles.vendorDetail || ''}>
-												{iabT.preferenceCenter.vendorList.usesCookies}
-											</span>
-										{/if}
-										{#if vendor.usesNonCookieAccess}
-											<span class={noStyle ? '' : styles.vendorDetail || ''}>
-												{iabT.preferenceCenter.vendorList.nonCookieAccess}
-											</span>
-										{/if}
-									</div>
-								</div>
-								<Switch.Root
-									aria-label={vendor.name}
-									checked={isConsented}
-									onclick={() => onVendorToggle(vendor.id, !isConsented)}
-									class={noStyle ? '' : sw.root}
-									data-size="small"
-								>
-									<Switch.Control class={noStyle ? '' : sw.track}>
-										<Switch.Thumb class={noStyle ? '' : sw.thumb} />
-									</Switch.Control>
-								</Switch.Root>
-							</div>
-						{/each}
-					{/if}
-
-					{#if iabLegIntVendors.length > 0}
-						<h5
-							class={noStyle
-								? ''
-								: `${styles.vendorSectionTitle || ''} ${styles.vendorSectionTitleLi || ''}`}
-						>
-							<LegitimateInterestIcon
-								class={noStyle ? '' : styles.legitimateInterestIcon || ''}
-							/>
-							{iabT.preferenceCenter.purposeItem.legitimateInterest}
-							({iabLegIntVendors.length})
-						</h5>
-						<p class={noStyle ? '' : styles.liExplanation || ''}>
-							{iabT.preferenceCenter.purposeItem.rightToObject}
+						<p class={cx(noStyle, iabStyles.sectionHeading)}>
+							{iabT.preferenceCenter.purposeItem.withYourPermission} ({iabConsentVendors.length})
 						</p>
-						{#each iabLegIntVendors as vendor (vendor.id)}
-							{@const isConsented = getVendorConsent(vendor.id)}
-							{@const isLIAllowed = getVendorLegitimateInterest(vendor.id)}
-							{@const showLIControl = !!onVendorLegitimateInterestToggle}
-							<div
-								class={noStyle
-									? ''
-									: `${styles.vendorRow || ''} ${styles.vendorRowLi || ''}`}
-							>
-								<div class={noStyle ? '' : styles.vendorInfo || ''}>
+						<div class={cx(noStyle, iabStyles.purposeVendorsList)}>
+							{#each iabConsentVendors as vendor (vendor.id)}
+								{@const isConsented = getVendorConsent(vendor.id)}
+								<div class={cx(noStyle, iabStyles.purposeVendorRow)}>
 									<button
 										type="button"
 										onclick={() => onVendorClick(vendor.id)}
-										class={noStyle ? '' : styles.vendorName || ''}
+										class={cx(noStyle, iabStyles.purposeVendorLink)}
 									>
-										<span>{vendor.name}</span>
+										{vendor.name}
 									</button>
-									<div class={noStyle ? '' : styles.vendorDetails || ''}>
-										<span
-											class={noStyle
-												? ''
-												: `${styles.vendorDetail || ''} ${styles.vendorDetailLi || ''}`}
-										>
-											{iabT.preferenceCenter.purposeItem.legitimateInterest}
-										</span>
-										{#if vendor.usesCookies}
-											<span class={noStyle ? '' : styles.vendorDetail || ''}>
-												{iabT.preferenceCenter.vendorList.usesCookies}
-											</span>
-										{/if}
-									</div>
-								</div>
-								{#if showLIControl}
-									<button
-										type="button"
-										onclick={() =>
-											onVendorLegitimateInterestToggle?.(
-												vendor.id,
-												!isLIAllowed
-											)}
-										class={noStyle
-											? ''
-											: `${styles.objectButton || ''} ${!isLIAllowed ? styles.objectButtonActive || '' : ''}`}
-										aria-pressed={!isLIAllowed}
-									>
-										{isLIAllowed
-											? iabT.preferenceCenter.purposeItem.objectButton
-											: iabT.preferenceCenter.purposeItem.objected}
-									</button>
-								{:else}
-									<Switch.Root
-										aria-label={vendor.name}
-										checked={isConsented}
-										onclick={() => onVendorToggle(vendor.id, !isConsented)}
-										class={noStyle ? '' : sw.root}
-										data-size="small"
-									>
-										<Switch.Control class={noStyle ? '' : sw.track}>
-											<Switch.Thumb class={noStyle ? '' : sw.thumb} />
-										</Switch.Control>
-									</Switch.Root>
-								{/if}
-							</div>
-						{/each}
-					{/if}
-
-					{#if customConsentVendors.length > 0 || customLegIntVendors.length > 0}
-						<div class={noStyle ? '' : styles.customVendorPurposeSection || ''}>
-							<h5 class={noStyle ? '' : styles.vendorSectionTitleCustom || ''}>
-								<GlobeIcon
-									class={noStyle ? '' : styles.legitimateInterestIcon || ''}
-								/>
-								{iabT.preferenceCenter.vendorList.customVendorsHeading}
-								({customConsentVendors.length + customLegIntVendors.length})
-							</h5>
-							{#each customConsentVendors as vendor (vendor.id)}
-								{@const isConsented = getVendorConsent(vendor.id)}
-								<div class={noStyle ? '' : styles.vendorRow || ''}>
-									<div class={noStyle ? '' : styles.vendorInfo || ''}>
-										<button
-											type="button"
-											onclick={() => onVendorClick(vendor.id)}
-											class={noStyle ? '' : styles.vendorName || ''}
-										>
-											<span>{vendor.name}</span>
-											<GlobeIcon
-												class={noStyle ? '' : styles.customVendorIcon || ''}
-												aria-label={iabT.common.customPartner}
-											/>
-										</button>
-									</div>
-									<Switch.Root
-										aria-label={vendor.name}
-										checked={isConsented}
-										onclick={() => onVendorToggle(vendor.id, !isConsented)}
-										class={noStyle ? '' : sw.root}
-										data-size="small"
-									>
-										<Switch.Control class={noStyle ? '' : sw.track}>
-											<Switch.Thumb class={noStyle ? '' : sw.thumb} />
-										</Switch.Control>
-									</Switch.Root>
-								</div>
-							{/each}
-							{#each customLegIntVendors as vendor (vendor.id)}
-								{@const isConsented = getVendorConsent(vendor.id)}
-								{@const isLIAllowed = getVendorLegitimateInterest(vendor.id)}
-								{@const showLIControl = !!onVendorLegitimateInterestToggle}
-								<div
-									class={noStyle
-										? ''
-										: `${styles.vendorRow || ''} ${styles.vendorRowLi || ''}`}
-								>
-									<div class={noStyle ? '' : styles.vendorInfo || ''}>
-										<button
-											type="button"
-											onclick={() => onVendorClick(vendor.id)}
-											class={noStyle ? '' : styles.vendorName || ''}
-										>
-											<span>{vendor.name}</span>
-											<GlobeIcon
-												class={noStyle ? '' : styles.customVendorIcon || ''}
-												aria-label={iabT.common.customPartner}
-											/>
-										</button>
-									</div>
-									{#if showLIControl}
-										<button
-											type="button"
-											onclick={() =>
-												onVendorLegitimateInterestToggle?.(
-													vendor.id,
-													!isLIAllowed
-												)}
-											class={noStyle
-												? ''
-												: `${styles.objectButton || ''} ${!isLIAllowed ? styles.objectButtonActive || '' : ''}`}
-											aria-pressed={!isLIAllowed}
-										>
-											{isLIAllowed
-												? iabT.preferenceCenter.purposeItem.objectButton
-												: iabT.preferenceCenter.purposeItem.objected}
-										</button>
-									{:else}
+									{#if !isLocked}
 										<Switch.Root
 											aria-label={vendor.name}
 											checked={isConsented}
 											onclick={() => onVendorToggle(vendor.id, !isConsented)}
-											class={noStyle ? '' : sw.root}
+											class={cx(noStyle, sw.root)}
 											data-size="small"
 										>
-											<Switch.Control class={noStyle ? '' : sw.track}>
-												<Switch.Thumb class={noStyle ? '' : sw.thumb} />
+											<Switch.Control class={cx(noStyle, sw.track)}>
+												<Switch.Thumb class={cx(noStyle, sw.thumb)} />
 											</Switch.Control>
 										</Switch.Root>
 									{/if}
@@ -509,28 +305,163 @@
 						</div>
 					{/if}
 
+					{#if iabLegIntVendors.length > 0}
+						<p class={cx(noStyle, iabStyles.sectionHeading)}>
+							{iabT.preferenceCenter.purposeItem.legitimateInterest} ({iabLegIntVendors.length})
+						</p>
+						<div class={cx(noStyle, iabStyles.purposeVendorsList)}>
+							{#each iabLegIntVendors as vendor (vendor.id)}
+								{@const isConsented = getVendorConsent(vendor.id)}
+								{@const isLIAllowed = getVendorLegitimateInterest(vendor.id)}
+								{@const showLIControl = !!onVendorLegitimateInterestToggle}
+								<div class={cx(noStyle, iabStyles.purposeVendorRow)}>
+									<button
+										type="button"
+										onclick={() => onVendorClick(vendor.id)}
+										class={cx(noStyle, iabStyles.purposeVendorLink)}
+									>
+										{vendor.name}
+									</button>
+									{#if !isLocked}
+										{#if showLIControl}
+											<button
+												type="button"
+												onclick={() =>
+													onVendorLegitimateInterestToggle?.(
+														vendor.id,
+														!isLIAllowed
+													)}
+												class={cx(noStyle, iabStyles.moreChip)}
+												aria-pressed={!isLIAllowed}
+											>
+												{isLIAllowed
+													? iabT.preferenceCenter.purposeItem.objectButton
+													: iabT.preferenceCenter.purposeItem.objected}
+											</button>
+										{:else}
+											<Switch.Root
+												aria-label={vendor.name}
+												checked={isConsented}
+												onclick={() => onVendorToggle(vendor.id, !isConsented)}
+												class={cx(noStyle, sw.root)}
+												data-size="small"
+											>
+												<Switch.Control class={cx(noStyle, sw.track)}>
+													<Switch.Thumb class={cx(noStyle, sw.thumb)} />
+												</Switch.Control>
+											</Switch.Root>
+										{/if}
+									{/if}
+								</div>
+							{/each}
+						</div>
+					{/if}
+
+					{#if customConsentVendors.length > 0 || customLegIntVendors.length > 0}
+						<p class={cx(noStyle, iabStyles.sectionHeading)}>
+							{iabT.preferenceCenter.vendorList.customVendorsHeading} ({customConsentVendors.length +
+								customLegIntVendors.length})
+						</p>
+						<div class={cx(noStyle, iabStyles.purposeVendorsList)}>
+							{#each customConsentVendors as vendor (vendor.id)}
+								{@const isConsented = getVendorConsent(vendor.id)}
+								<div class={cx(noStyle, iabStyles.purposeVendorRow)}>
+									<button
+										type="button"
+										onclick={() => onVendorClick(vendor.id)}
+										class={cx(noStyle, iabStyles.purposeVendorLink)}
+									>
+										{vendor.name}
+										<span class={cx(noStyle, iabStyles.customBadge)}>
+											{iabT.common.customPartner}
+										</span>
+									</button>
+									{#if !isLocked}
+										<Switch.Root
+											aria-label={vendor.name}
+											checked={isConsented}
+											onclick={() => onVendorToggle(vendor.id, !isConsented)}
+											class={cx(noStyle, sw.root)}
+											data-size="small"
+										>
+											<Switch.Control class={cx(noStyle, sw.track)}>
+												<Switch.Thumb class={cx(noStyle, sw.thumb)} />
+											</Switch.Control>
+										</Switch.Root>
+									{/if}
+								</div>
+							{/each}
+							{#each customLegIntVendors as vendor (vendor.id)}
+								{@const isConsented = getVendorConsent(vendor.id)}
+								{@const isLIAllowed = getVendorLegitimateInterest(vendor.id)}
+								{@const showLIControl = !!onVendorLegitimateInterestToggle}
+								<div class={cx(noStyle, iabStyles.purposeVendorRow)}>
+									<button
+										type="button"
+										onclick={() => onVendorClick(vendor.id)}
+										class={cx(noStyle, iabStyles.purposeVendorLink)}
+									>
+										{vendor.name}
+										<span class={cx(noStyle, iabStyles.customBadge)}>
+											{iabT.common.customPartner}
+										</span>
+									</button>
+									{#if !isLocked}
+										{#if showLIControl}
+											<button
+												type="button"
+												onclick={() =>
+													onVendorLegitimateInterestToggle?.(
+														vendor.id,
+														!isLIAllowed
+													)}
+												class={cx(noStyle, iabStyles.moreChip)}
+												aria-pressed={!isLIAllowed}
+											>
+												{isLIAllowed
+													? iabT.preferenceCenter.purposeItem.objectButton
+													: iabT.preferenceCenter.purposeItem.objected}
+											</button>
+										{:else}
+											<Switch.Root
+												aria-label={vendor.name}
+												checked={isConsented}
+												onclick={() => onVendorToggle(vendor.id, !isConsented)}
+												class={cx(noStyle, sw.root)}
+												data-size="small"
+											>
+												<Switch.Control class={cx(noStyle, sw.track)}>
+													<Switch.Thumb class={cx(noStyle, sw.thumb)} />
+												</Switch.Control>
+											</Switch.Root>
+										{/if}
+									{/if}
+								</div>
+							{/each}
+						</div>
+					{/if}
+
 					{#if adTechProviders.length > 0}
-						<h5 class={noStyle ? '' : styles.vendorSectionTitle || ''}>
-							{iabT.preferenceCenter.vendorList.adTechProvidersHeading}
-							({adTechProviders.length})
-						</h5>
-						{#each adTechProviders as provider (provider.id)}
-							<div class={noStyle ? '' : styles.vendorRow || ''}>
-								<div class={noStyle ? '' : styles.vendorInfo || ''}>
+						<p class={cx(noStyle, iabStyles.sectionHeading)}>
+							{iabT.preferenceCenter.vendorList.adTechProvidersHeading} ({adTechProviders.length})
+						</p>
+						<div class={cx(noStyle, iabStyles.purposeVendorsList)}>
+							{#each adTechProviders as provider (provider.id)}
+								<div class={cx(noStyle, iabStyles.purposeVendorRow)}>
 									<a
 										href={provider.policyUrl}
 										target="_blank"
 										rel="noopener noreferrer"
-										class={noStyle ? '' : styles.vendorName || ''}
+										class={cx(noStyle, iabStyles.vendorLink)}
 									>
 										{provider.name}
 									</a>
 								</div>
-							</div>
-						{/each}
+							{/each}
+						</div>
 					{/if}
 				</PreferenceItem.Content>
 			</PreferenceItem.Root>
-		</div>
+		{/if}
 	</PreferenceItem.Content>
 </PreferenceItem.Root>

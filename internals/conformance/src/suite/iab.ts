@@ -137,7 +137,7 @@ export const runIabUiConformance = function runIabUiConformance(
 						});
 						try {
 							const card = () =>
-								queryByTestId(document.body, `iab-consent-${surface}-card`);
+								queryByTestId(document.body, 'iab-consent-banner-card');
 							await waitForCondition(() => card() !== null);
 							api
 								.expect(card()?.getAttribute('role'))
@@ -147,10 +147,8 @@ export const runIabUiConformance = function runIabUiConformance(
 								.toBe(blocking ? 'true' : null);
 							api
 								.expect(
-									queryByTestId(
-										document.body,
-										`iab-consent-${surface}-overlay`
-									) !== null
+									queryByTestId(document.body, 'iab-consent-banner-overlay') !==
+										null
 								)
 								.toBe(blocking);
 							api
@@ -230,14 +228,14 @@ export const runIabUiConformance = function runIabUiConformance(
 				try {
 					await waitForCondition(
 						() =>
-							queryByTestId(mounted.root, TEST_IDS.iabConsentDialog.root) !==
+							queryByTestId(mounted.root, TEST_IDS.iabConsentBanner.root) !==
 							null
 					);
 					api
 						.expect(
 							queryByTestId(
 								mounted.root,
-								TEST_IDS.iabConsentDialog.root
+								TEST_IDS.iabConsentBanner.root
 							)?.getAttribute(SURFACE_ROOT_ATTRIBUTE)
 						)
 						.toBe('dialog');

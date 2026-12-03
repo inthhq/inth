@@ -13,7 +13,6 @@
 		ConsentBanner,
 		ConsentDialogTrigger,
 		IABConsentBanner,
-		IABConsentDialog,
 		InthProvider as BrowserProvider,
 	} from '@inth/svelte';
 	import type { ConsentManagerOptions } from '@inth/svelte';
@@ -123,7 +122,6 @@
 	{@render children()}
 	<ConsentBanner />
 	<IABConsentBanner />
-	<IABConsentDialog />
 	<ConsentDialogTrigger />
 	{#if devTools}
 		{#await devTools then { ConsentDevTools }}

@@ -54,7 +54,7 @@ group: reference
 
   The title, intro and button words come from the policy. The settings' own Close and Escape leave them without saving: the banner goes back to its first layer while a choice is still owed, and closes otherwise. Focus returns to whatever opened them. Settings block the page when the banner does: as a centred Card or when the policy enables scroll lock.
 
-  An opt-out confirmation, such as the one after a revocation reload, also reopens the banner in settings, unless you mount a standalone `OptOutConfirmation`. Under an IAB policy, `IABConsentDialog` handles settings instead; see the [IAB TCF guide](../iab).
+  An opt-out confirmation, such as the one after a revocation reload, also reopens the banner in settings, unless you mount a standalone `OptOutConfirmation`. Under an IAB policy, `IABConsentBanner` handles both the first-layer banner and reopened TCF preferences; see the [IAB TCF guide](../iab).
 
   While settings show, the banner root carries `data-reopened="true"`.
 </section>

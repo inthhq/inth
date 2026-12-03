@@ -1,11 +1,7 @@
 {/* Generated from internals/doc-snippets/react/src/iab-publisher-restrictions.tsx (docs:iab-publisher-restrictions) by scripts/sync-example-docs.ts. Edit the source file. */}
 
 ```tsx title="src/iab-consent.tsx"
-import {
-	IABProvider,
-	IABConsentBanner,
-	IABConsentDialog,
-} from '@inth/react/iab';
+import { IABConsentBanner, IABProvider } from '@inth/react/iab';
 
 const publisherRestrictions = [
 	// Vendors 10 and 755 may not use purpose 4.
@@ -17,7 +13,6 @@ const publisherRestrictions = [
 export const IABConsent = ({ cmpId }: { cmpId: number }) => (
 	<IABProvider cmpId={cmpId} publisherRestrictions={publisherRestrictions}>
 		<IABConsentBanner />
-		<IABConsentDialog />
 	</IABProvider>
 );
 ```

@@ -17,24 +17,18 @@
 		ProcessedVendor,
 	} from '@inth/sdk/iab/headless';
 	import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
-	import styles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
+	import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+	import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 	import switchStyles from '@inth/sdk/ui/styles/components/switch';
-	import { switchVariants } from '@inth/sdk/ui/styles/primitives';
 	import { tick, untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 	import { PreferenceItem, Switch } from '../../primitives';
-	import ChevronDownIcon from '../icons/chevron-down-icon.svelte';
-	import CloseIcon from '../icons/close-icon.svelte';
+	import ChevronRightIcon from '../icons/chevron-right-icon.svelte';
 	import ExternalLinkIcon from '../icons/external-link-icon.svelte';
-	import GlobeIcon from '../icons/globe-icon.svelte';
-	import LayersIcon from '../icons/layers-icon.svelte';
-	import LegitimateInterestIcon from '../icons/legitimate-interest-icon.svelte';
-	import LockIcon from '../icons/lock-icon.svelte';
-	import SearchIcon from '../icons/search-icon.svelte';
-	import ShareIcon from '../icons/share-icon.svelte';
+	import { cx } from '../parts/surface-parts.model';
 
-	const sw = switchVariants();
+	const sw = switchStyles;
 
 	let {
 		vendorData,
@@ -113,7 +107,7 @@
 			if (current) {
 				document
 					.getElementById(`vendor-${String(id)}`)
-					?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+					?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
 			}
 		};
 		void scrollToVendor();
@@ -126,8 +120,12 @@
 		if (selectedVendorId !== null) {
 			return vendors.filter((v) => String(v.id) === String(selectedVendorId));
 		}
+		const query = searchTerm.trim().toLowerCase();
+		if (!query) {
+			return vendors;
+		}
 		return vendors.filter((vendor) =>
-			vendor.name.toLowerCase().includes(searchTerm.toLowerCase())
+			vendor.name.toLowerCase().includes(query)
 		);
 	});
 
@@ -142,7 +140,7 @@
 	const filteredAdTechProviders = $derived(
 		selectedVendorId === null
 			? adTechProviders.filter((provider) =>
-					provider.name.toLowerCase().includes(searchTerm.toLowerCase())
+					provider.name.toLowerCase().includes(searchTerm.trim().toLowerCase())
 				)
 			: []
 	);
@@ -276,57 +274,42 @@
 	};
 </script>
 
-<div>
+<div class={cx(noStyle, iabStyles.sectionStack)}>
 	{#if selectedVendorId !== null}
-		<div class={noStyle ? '' : styles.selectedVendorBanner || ''}>
-			<p class={noStyle ? '' : styles.selectedVendorText || ''}>
-				{iabT.common.showingSelectedVendor}
-			</p>
+		<div class={cx(noStyle, iabStyles.selectedBanner)}>
+			<span>{iabT.common.showingSelectedVendor}</span>
 			<button
 				type="button"
 				onclick={onClearSelection}
-				class={noStyle ? '' : styles.clearSelectionButton || ''}
+				class={cx(noStyle, iabStyles.selectedBannerClear)}
 			>
-				<CloseIcon
-					class={noStyle ? '' : styles.clearIcon || ''}
-					width="16"
-					height="16"
-				/>
 				{iabT.common.clearSelection}
 			</button>
 		</div>
 	{:else}
-		<div class={noStyle ? '' : styles.vendorListHeader || ''}>
-			<div class={noStyle ? '' : styles.searchContainer || ''}>
-				<SearchIcon class={noStyle ? '' : styles.searchIcon || ''} />
-				<input
-					type="text"
-					placeholder={iabT.preferenceCenter.vendorList.search}
-					bind:value={searchTerm}
-					class={noStyle ? '' : styles.searchInput || ''}
-				/>
-			</div>
-			<p class={noStyle ? '' : styles.vendorCount || ''}>
-				{iabT.preferenceCenter.vendorList.showingCount
-					.replace('{filtered}', String(filteredCount))
-					.replace('{total}', String(totalCount))}
-			</p>
+		<div class={cx(noStyle, iabStyles.searchRow)}>
+			<input
+				type="search"
+				aria-label={iabT.preferenceCenter.vendorList.search}
+				placeholder={iabT.preferenceCenter.vendorList.search}
+				bind:value={searchTerm}
+				class={cx(noStyle, iabStyles.searchInput)}
+			/>
+			<span class={cx(noStyle, iabStyles.searchCount)}>
+				{filteredCount}/{totalCount}
+			</span>
 		</div>
 	{/if}
 
 	{#if filteredIABVendors.length > 0}
-		<div class={noStyle ? '' : styles.vendorSection || ''}>
-			<div class={noStyle ? '' : styles.iabVendorSectionHeader || ''}>
-				<h3 class={noStyle ? '' : styles.vendorSectionHeading || ''}>
-					<LayersIcon class={noStyle ? '' : styles.vendorSectionIcon || ''} />
-					{iabT.preferenceCenter.vendorList.iabVendorsHeading}
-					({filteredIABVendors.length})
-				</h3>
-				<p class={noStyle ? '' : styles.iabVendorNotice || ''}>
-					{iabT.preferenceCenter.vendorList.iabVendorsNotice}
-				</p>
-			</div>
-			<div>
+		<div>
+			<h3 class={cx(noStyle, iabStyles.sectionHeading)}>
+				{iabT.preferenceCenter.vendorList.iabVendorsHeading} ({filteredIABVendors.length})
+			</h3>
+			<p class={cx(noStyle, iabStyles.detailsCopy)}>
+				{iabT.preferenceCenter.vendorList.iabVendorsNotice}
+			</p>
+			<div class={cx(noStyle, expandStyles.group, iabStyles.groupReset)}>
 				{#each filteredIABVendors as vendor (vendor.id)}
 					{@const vendorKey = String(vendor.id)}
 					{@const vendorPurposes = getVendorPurposes(vendor.id)}
@@ -344,197 +327,172 @@
 					)}
 					{@const standardRetentionDays = vendor.dataRetention?.stdRetention}
 					{@const maxAgeText = getMaxAgeText(vendor)}
+					{@const isOpen = expandedVendors.has(vendor.id)}
 
 					<PreferenceItem.Root
-						open={expandedVendors.has(vendor.id)}
+						open={isOpen}
 						id={`vendor-${vendorKey}`}
-						class={noStyle
-							? ''
-							: `${styles.vendorListItem || ''} ${vendor.isCustom ? styles.customVendorItem || '' : ''}`}
+						data-testid={`iab-vendor-${vendorKey}`}
+						class={cx(noStyle, iabStyles.row)}
 						noStyle
 					>
-						<div class={noStyle ? '' : styles.vendorListItemHeader || ''}>
+						<div class={cx(noStyle, iabStyles.rowMain)}>
 							<PreferenceItem.Trigger
-								class={noStyle ? '' : styles.vendorListTrigger || ''}
-								onclick={() =>
-									handleVendorOpenChange(
-										vendor.id,
-										!expandedVendors.has(vendor.id)
-									)}
+								class={cx(noStyle, iabStyles.rowTrigger)}
+								onclick={() => handleVendorOpenChange(vendor.id, !isOpen)}
 							>
-								<div class={noStyle ? '' : styles.vendorListInfo || ''}>
-									<h3 class={noStyle ? '' : styles.vendorListName || ''}>
-										{vendor.name}
-									</h3>
-									<div class={noStyle ? '' : styles.vendorListMeta || ''}>
-										<span
-											class={noStyle ? '' : styles.vendorListMetaText || ''}
-										>
-											{vendorPurposes.length} purpose{vendorPurposes.length ===
-											1
-												? ''
-												: 's'}{vendorSpecialPurposes.length > 0
-												? `, ${vendorSpecialPurposes.length} special`
-												: ''}{vendorSpecialFeatures.length > 0
-												? `, ${vendorSpecialFeatures.length} feature${vendorSpecialFeatures.length === 1 ? '' : 's'}`
-												: ''}
-										</span>
-										{#if legIntCount > 0}
-											<span
-												class={noStyle ? '' : styles.vendorListLiBadge || ''}
-											>
-												<LegitimateInterestIcon
-													style="height:0.625rem;width:0.625rem"
-												/>
-												{legIntCount}
-												{iabT.preferenceCenter.vendorList.legitimateInterest}
-											</span>
-										{/if}
-									</div>
-								</div>
-								<ChevronDownIcon
-									class={noStyle ? '' : styles.purposeArrow || ''}
-									expanded={expandedVendors.has(vendor.id)}
+								<ChevronRightIcon
+									class={cx(noStyle, iabStyles.chevron)}
+									width="14"
+									height="14"
+									aria-hidden={true}
+									data-open={isOpen}
 								/>
+								<span class={cx(noStyle, iabStyles.rowMeta)}>
+									<span class={cx(noStyle, iabStyles.rowTitle)}>
+										{vendor.name}
+									</span>
+									<span class={cx(noStyle, iabStyles.rowSub)}>
+										{vendorPurposes.length} purpose{vendorPurposes.length === 1
+											? ''
+											: 's'}{vendorSpecialPurposes.length > 0
+											? `, ${vendorSpecialPurposes.length} special`
+											: ''}{vendorSpecialFeatures.length > 0
+											? `, ${vendorSpecialFeatures.length} feature${vendorSpecialFeatures.length === 1 ? '' : 's'}`
+											: ''}{legIntCount > 0
+											? ` · ${legIntCount} ${iabT.preferenceCenter.vendorList.legitimateInterest}`
+											: ''}
+									</span>
+								</span>
 							</PreferenceItem.Trigger>
-							<div class={noStyle ? '' : styles.vendorConsentControl || ''}>
-								<Switch.Root
-									aria-label={`Consent for ${vendor.name}`}
-									checked={vendorConsents[vendorKey] ?? false}
-									onclick={() =>
-										onVendorToggle(
-											vendor.id,
-											!(vendorConsents[vendorKey] ?? false)
-										)}
-									class={noStyle
-										? ''
-										: `${switchStyles.root} ${styles.vendorConsentSwitch || ''}`}
-									data-size="medium"
-								>
-									<Switch.Control class={noStyle ? '' : sw.track()}>
-										<Switch.Thumb class={noStyle ? '' : sw.thumb()} />
-									</Switch.Control>
-								</Switch.Root>
-							</div>
+
+							<Switch.Root
+								aria-label={`Consent for ${vendor.name}`}
+								checked={vendorConsents[vendorKey] ?? false}
+								onclick={() =>
+									onVendorToggle(
+										vendor.id,
+										!(vendorConsents[vendorKey] ?? false)
+									)}
+								class={cx(noStyle, sw.root)}
+								data-size="small"
+							>
+								<Switch.Control class={cx(noStyle, sw.track)}>
+									<Switch.Thumb class={cx(noStyle, sw.thumb)} />
+								</Switch.Control>
+							</Switch.Root>
 						</div>
 
 						<PreferenceItem.Content
-							innerClassName={noStyle ? '' : styles.vendorListContent || ''}
-							{noStyle}
+							class={cx(noStyle, iabStyles.details)}
+							viewportClassName={cx(noStyle, iabStyles.detailsInner)}
+							innerClassName={cx(noStyle, iabStyles.detailsBody)}
+							data-open={isOpen}
+							noStyle
 						>
-							<div class={noStyle ? '' : styles.vendorLinks || ''}>
-								{#if vendor.policyUrl}
-									<a
-										href={vendor.policyUrl}
-										target="_blank"
-										rel="noopener noreferrer"
-										class={noStyle ? '' : styles.vendorLink || ''}
-									>
-										<ExternalLinkIcon
-											class={noStyle ? '' : styles.vendorLinkIcon || ''}
-										/>
-										{iabT.preferenceCenter.vendorList.privacyPolicy}
-									</a>
-								{/if}
-								{#if vendor.legitimateInterestUrl}
-									<a
-										href={vendor.legitimateInterestUrl}
-										target="_blank"
-										rel="noopener noreferrer"
-										class={noStyle ? '' : styles.vendorLink || ''}
-									>
-										<ExternalLinkIcon
-											class={noStyle ? '' : styles.vendorLinkIcon || ''}
-										/>
-										{iabT.preferenceCenter.purposeItem.legitimateInterest}
-									</a>
-								{/if}
-								{#if vendor.deviceStorageDisclosureUrl}
-									<a
-										href={vendor.deviceStorageDisclosureUrl}
-										target="_blank"
-										rel="noopener noreferrer"
-										class={noStyle ? '' : styles.vendorLink || ''}
-									>
-										<ExternalLinkIcon
-											class={noStyle ? '' : styles.vendorLinkIcon || ''}
-										/>
-										{iabT.preferenceCenter.vendorList.storageDisclosure}
-									</a>
-								{/if}
-							</div>
+							{#if vendor.policyUrl || vendor.legitimateInterestUrl || vendor.deviceStorageDisclosureUrl}
+								<div class={cx(noStyle, iabStyles.vendorLinks)}>
+									{#if vendor.policyUrl}
+										<a
+											href={vendor.policyUrl}
+											target="_blank"
+											rel="noopener noreferrer"
+											class={cx(noStyle, iabStyles.vendorLink)}
+										>
+											<span
+												>{iabT.preferenceCenter.vendorList.privacyPolicy}</span
+											>
+											<ExternalLinkIcon
+												width="12"
+												height="12"
+												aria-hidden={true}
+											/>
+										</a>
+									{/if}
+									{#if vendor.legitimateInterestUrl}
+										<a
+											href={vendor.legitimateInterestUrl}
+											target="_blank"
+											rel="noopener noreferrer"
+											class={cx(noStyle, iabStyles.vendorLink)}
+										>
+											<span
+												>{iabT.preferenceCenter.purposeItem
+													.legitimateInterest}</span
+											>
+											<ExternalLinkIcon
+												width="12"
+												height="12"
+												aria-hidden={true}
+											/>
+										</a>
+									{/if}
+									{#if vendor.deviceStorageDisclosureUrl}
+										<a
+											href={vendor.deviceStorageDisclosureUrl}
+											target="_blank"
+											rel="noopener noreferrer"
+											class={cx(noStyle, iabStyles.vendorLink)}
+										>
+											<span
+												>{iabT.preferenceCenter.vendorList
+													.storageDisclosure}</span
+											>
+											<ExternalLinkIcon
+												width="12"
+												height="12"
+												aria-hidden={true}
+											/>
+										</a>
+									{/if}
+								</div>
+							{/if}
 
-							<div class={noStyle ? '' : styles.vendorBadges || ''}>
-								{#if vendor.usesCookies}
-									<span class={noStyle ? '' : styles.vendorBadge || ''}>
-										{iabT.preferenceCenter.vendorList.usesCookies}
-									</span>
-								{/if}
-								{#if vendor.usesNonCookieAccess}
-									<span class={noStyle ? '' : styles.vendorBadge || ''}>
-										{iabT.preferenceCenter.vendorList.nonCookieAccess}
-									</span>
-								{/if}
-								{#if maxAgeText}
-									<span class={noStyle ? '' : styles.vendorBadge || ''}>
-										{maxAgeText}
-									</span>
-								{/if}
-								{#if standardRetentionDays}
-									<span class={noStyle ? '' : styles.vendorBadge || ''}>
-										{iabT.preferenceCenter.vendorList.retention.replace(
-											'{days}',
-											String(standardRetentionDays)
-										)}
-									</span>
-								{/if}
-							</div>
+							{#if vendor.usesCookies || vendor.usesNonCookieAccess || maxAgeText || standardRetentionDays}
+								<div class={cx(noStyle, iabStyles.pills)}>
+									{#if vendor.usesCookies}
+										<span class={cx(noStyle, iabStyles.pill)}>
+											{iabT.preferenceCenter.vendorList.usesCookies}
+										</span>
+									{/if}
+									{#if vendor.usesNonCookieAccess}
+										<span class={cx(noStyle, iabStyles.pill)}>
+											{iabT.preferenceCenter.vendorList.nonCookieAccess}
+										</span>
+									{/if}
+									{#if maxAgeText}
+										<span class={cx(noStyle, iabStyles.pill)}>
+											{maxAgeText}
+										</span>
+									{/if}
+									{#if standardRetentionDays}
+										<span class={cx(noStyle, iabStyles.pill)}>
+											{iabT.preferenceCenter.vendorList.retention.replace(
+												'{days}',
+												String(standardRetentionDays)
+											)}
+										</span>
+									{/if}
+								</div>
+							{/if}
 
 							{#if vendorPurposes.length > 0}
-								<div class={noStyle ? '' : styles.vendorPurposesList || ''}>
-									<h4 class={noStyle ? '' : styles.vendorPurposesTitle || ''}>
-										{iabT.preferenceCenter.vendorList.purposes}
-										({vendorPurposes.length})
-									</h4>
-									<ul class={noStyle ? '' : styles.vendorPurposesItems || ''}>
+								<div>
+									<p class={cx(noStyle, iabStyles.sectionLabel)}>
+										{iabT.preferenceCenter.vendorList.purposes} ({vendorPurposes.length})
+									</p>
+									<ul class={cx(noStyle, iabStyles.purposeSubList)}>
 										{#each vendorPurposes as purpose (purpose.id)}
 											{@const retentionDays =
 												vendor.dataRetention?.purposes?.[purpose.id] ??
 												vendor.dataRetention?.stdRetention}
-											<li
-												class={noStyle
-													? ''
-													: `${styles.vendorPurposeItem || ''} ${purpose.usesLegitimateInterest ? styles.vendorPurposeItemLi || '' : ''}`}
-											>
-												<span>
-													{purpose.name}
-													{#if retentionDays}
-														<span
-															class={noStyle
-																? ''
-																: styles.vendorRetention || ''}
-														>
-															({iabT.preferenceCenter.vendorList.retainedDays.replace(
-																'{days}',
-																String(retentionDays)
-															)})
-														</span>
-													{/if}
-												</span>
-												{#if purpose.usesLegitimateInterest}
-													<span
-														class={noStyle
-															? ''
-															: styles.vendorListLiBadge || ''}
-													>
-														<LegitimateInterestIcon
-															width="10"
-															height="10"
-														/>
-														{iabT.preferenceCenter.vendorList
-															.legitimateInterest}
-													</span>
-												{/if}
+											<li>
+												{purpose.name}{#if retentionDays}{' '}({iabT.preferenceCenter.vendorList.retainedDays.replace(
+														'{days}',
+														String(retentionDays)
+													)}){/if}{#if purpose.usesLegitimateInterest}{' '}· {iabT
+														.preferenceCenter.vendorList
+														.legitimateInterest}{/if}
 											</li>
 										{/each}
 									</ul>
@@ -542,55 +500,40 @@
 							{/if}
 
 							{#if hasLegitimateInterest && onVendorLegitimateInterestToggle}
-								<div class={noStyle ? '' : styles.vendorLiSection || ''}>
-									<div
-										class={noStyle ? '' : styles.vendorLiSectionHeader || ''}
-									>
-										<h4 class={noStyle ? '' : styles.vendorPurposesTitle || ''}>
-											<LegitimateInterestIcon
-												class={noStyle
-													? ''
-													: styles.legitimateInterestIcon || ''}
-											/>
+								<div class={cx(noStyle, iabStyles.liRow)}>
+									<span class={cx(noStyle, iabStyles.liLabel)}>
+										<span>
 											{iabT.preferenceCenter.purposeItem.legitimateInterest}
-										</h4>
-										<button
-											type="button"
-											onclick={() =>
-												onVendorLegitimateInterestToggle?.(
-													vendor.id,
-													!liAllowed
-												)}
-											class={noStyle
-												? ''
-												: `${styles.objectButton || ''} ${!liAllowed ? styles.objectButtonActive || '' : ''}`}
-											aria-pressed={!liAllowed}
-										>
-											{liAllowed
-												? iabT.preferenceCenter.purposeItem.objectButton
-												: iabT.preferenceCenter.purposeItem.objected}
-										</button>
-									</div>
-									<p class={noStyle ? '' : styles.liExplanation || ''}>
-										{iabT.preferenceCenter.purposeItem.rightToObject}
-									</p>
+										</span>
+										<span class={cx(noStyle, iabStyles.liHint)}>
+											{iabT.preferenceCenter.purposeItem.rightToObject}
+										</span>
+									</span>
+									<button
+										type="button"
+										onclick={() =>
+											onVendorLegitimateInterestToggle?.(vendor.id, !liAllowed)}
+										class={cx(noStyle, iabStyles.moreChip)}
+										aria-pressed={!liAllowed}
+									>
+										{liAllowed
+											? iabT.preferenceCenter.purposeItem.objectButton
+											: iabT.preferenceCenter.purposeItem.objected}
+									</button>
 								</div>
 							{/if}
 
 							{#if vendor.dataDeclaration && vendor.dataDeclaration.length > 0}
-								<div class={noStyle ? '' : styles.vendorPurposesList || ''}>
-									<h4 class={noStyle ? '' : styles.vendorPurposesTitle || ''}>
-										{iabT.preferenceCenter.vendorList.dataCategories}
-										({vendor.dataDeclaration.length})
-									</h4>
-									<ul class={noStyle ? '' : styles.vendorPurposesItems || ''}>
+								<div>
+									<p class={cx(noStyle, iabStyles.sectionLabel)}>
+										{iabT.preferenceCenter.vendorList.dataCategories} ({vendor
+											.dataDeclaration.length})
+									</p>
+									<ul class={cx(noStyle, iabStyles.purposeSubList)}>
 										{#each vendor.dataDeclaration as categoryId (categoryId)}
 											{@const category =
 												vendorData?.dataCategories?.[categoryId]}
-											<li
-												class={noStyle ? '' : styles.vendorPurposeItem || ''}
-												title={category?.description}
-											>
+											<li title={category?.description}>
 												{category?.name || `Data Category ${categoryId}`}
 											</li>
 										{/each}
@@ -599,79 +542,53 @@
 							{/if}
 
 							{#if vendorSpecialPurposes.length > 0}
-								<div class={noStyle ? '' : styles.vendorPurposesList || ''}>
-									<h4 class={noStyle ? '' : styles.vendorPurposesTitle || ''}>
-										<LockIcon
-											aria-label={iabT.preferenceCenter.vendorList
-												.specialPurposes}
-											role="img"
-											class={noStyle ? '' : styles.legitimateInterestIcon || ''}
-										/>
-										{iabT.preferenceCenter.vendorList.specialPurposes}
-										({vendorSpecialPurposes.length})
-									</h4>
-									<ul class={noStyle ? '' : styles.vendorPurposesItems || ''}>
+								<div>
+									<p class={cx(noStyle, iabStyles.sectionLabel)}>
+										{iabT.preferenceCenter.vendorList.specialPurposes} ({vendorSpecialPurposes.length})
+									</p>
+									<ul class={cx(noStyle, iabStyles.purposeSubList)}>
 										{#each vendorSpecialPurposes as sp (sp.id)}
 											{@const retentionDays =
 												vendor.dataRetention?.specialPurposes?.[sp.id] ??
 												vendor.dataRetention?.stdRetention}
-											<li class={noStyle ? '' : styles.vendorPurposeItem || ''}>
-												<span>
-													{sp.name}
-													{#if retentionDays}
-														<span
-															class={noStyle
-																? ''
-																: styles.vendorRetention || ''}
-														>
-															({iabT.preferenceCenter.vendorList.retainedDays.replace(
-																'{days}',
-																String(retentionDays)
-															)})
-														</span>
-													{/if}
-												</span>
+											<li>
+												{sp.name}{#if retentionDays}{' '}({iabT.preferenceCenter.vendorList.retainedDays.replace(
+														'{days}',
+														String(retentionDays)
+													)}){/if}
 											</li>
 										{/each}
 									</ul>
-									<p class={noStyle ? '' : styles.liExplanation || ''}>
+									<p class={cx(noStyle, iabStyles.detailsCopy)}>
 										{iabT.preferenceCenter.vendorList.requiredNotice}
 									</p>
 								</div>
 							{/if}
 
 							{#if vendorSpecialFeatures.length > 0}
-								<div class={noStyle ? '' : styles.vendorPurposesList || ''}>
-									<h4 class={noStyle ? '' : styles.vendorPurposesTitle || ''}>
-										{iabT.preferenceCenter.vendorList.specialFeatures}
-										({vendorSpecialFeatures.length})
-									</h4>
-									<ul class={noStyle ? '' : styles.vendorPurposesItems || ''}>
+								<div>
+									<p class={cx(noStyle, iabStyles.sectionLabel)}>
+										{iabT.preferenceCenter.vendorList.specialFeatures} ({vendorSpecialFeatures.length})
+									</p>
+									<ul class={cx(noStyle, iabStyles.purposeSubList)}>
 										{#each vendorSpecialFeatures as sf (sf.id)}
-											<li class={noStyle ? '' : styles.vendorPurposeItem || ''}>
-												{sf.name}
-											</li>
+											<li>{sf.name}</li>
 										{/each}
 									</ul>
 								</div>
 							{/if}
 
 							{#if vendorFeatures.length > 0}
-								<div class={noStyle ? '' : styles.vendorPurposesList || ''}>
-									<h4 class={noStyle ? '' : styles.vendorPurposesTitle || ''}>
-										{iabT.preferenceCenter.vendorList.features}
-										({vendorFeatures.length})
-									</h4>
-									<ul class={noStyle ? '' : styles.vendorPurposesItems || ''}>
+								<div>
+									<p class={cx(noStyle, iabStyles.sectionLabel)}>
+										{iabT.preferenceCenter.vendorList.features} ({vendorFeatures.length})
+									</p>
+									<ul class={cx(noStyle, iabStyles.purposeSubList)}>
 										{#each vendorFeatures as f (f.id)}
-											<li class={noStyle ? '' : styles.vendorPurposeItem || ''}>
+											<li>
 												{f.name}
 												{#if f.description}
-													<span
-														class={noStyle
-															? ''
-															: styles.vendorListMetaText || ''}
-													>
+													<span class={cx(noStyle, iabStyles.featureDesc)}>
 														{f.description}
 													</span>
 												{/if}
@@ -680,7 +597,7 @@
 									</ul>
 									<!-- TCF policy check 14: Features always carry the standard explanation. -->
 									<p
-										class={noStyle ? '' : styles.vendorListMetaText || ''}
+										class={cx(noStyle, iabStyles.detailsCopy)}
 										data-testid={`vendor-${vendor.id}-features-standard-text`}
 									>
 										{vendorData?.standardTexts?.features ||
@@ -697,18 +614,14 @@
 	{/if}
 
 	{#if filteredCustomVendors.length > 0}
-		<div class={noStyle ? '' : styles.vendorSection || ''}>
-			<div class={noStyle ? '' : styles.customVendorSectionHeader || ''}>
-				<h3 class={noStyle ? '' : styles.vendorSectionHeading || ''}>
-					<GlobeIcon class={noStyle ? '' : styles.vendorSectionIcon || ''} />
-					{iabT.preferenceCenter.vendorList.customVendorsHeading}
-					({filteredCustomVendors.length})
-				</h3>
-				<p class={noStyle ? '' : styles.customVendorNotice || ''}>
-					{iabT.preferenceCenter.vendorList.customVendorsNotice}
-				</p>
-			</div>
-			<div>
+		<div>
+			<h3 class={cx(noStyle, iabStyles.sectionHeading)}>
+				{iabT.preferenceCenter.vendorList.customVendorsHeading} ({filteredCustomVendors.length})
+			</h3>
+			<p class={cx(noStyle, iabStyles.detailsCopy)}>
+				{iabT.preferenceCenter.vendorList.customVendorsNotice}
+			</p>
+			<div class={cx(noStyle, expandStyles.group, iabStyles.groupReset)}>
 				{#each filteredCustomVendors as vendor (vendor.id)}
 					{@const vendorKey = String(vendor.id)}
 					{@const vendorPurposes = getVendorPurposes(vendor.id)}
@@ -721,181 +634,161 @@
 						vendor.id
 					)}
 					{@const maxAgeText = getMaxAgeText(vendor)}
+					{@const isOpen = expandedVendors.has(vendor.id)}
 
 					<PreferenceItem.Root
-						open={expandedVendors.has(vendor.id)}
+						open={isOpen}
 						id={`vendor-${vendorKey}`}
-						class={noStyle
-							? ''
-							: `${styles.vendorListItem || ''} ${styles.customVendorItem || ''}`}
+						data-testid={`iab-vendor-${vendorKey}`}
+						class={cx(noStyle, iabStyles.row)}
 						noStyle
 					>
-						<div class={noStyle ? '' : styles.vendorListItemHeader || ''}>
+						<div class={cx(noStyle, iabStyles.rowMain)}>
 							<PreferenceItem.Trigger
-								class={noStyle ? '' : styles.vendorListTrigger || ''}
-								onclick={() =>
-									handleVendorOpenChange(
-										vendor.id,
-										!expandedVendors.has(vendor.id)
-									)}
+								class={cx(noStyle, iabStyles.rowTrigger)}
+								onclick={() => handleVendorOpenChange(vendor.id, !isOpen)}
 							>
-								<div class={noStyle ? '' : styles.vendorListInfo || ''}>
-									<h3 class={noStyle ? '' : styles.vendorListName || ''}>
-										{vendor.name}
-										<GlobeIcon
-											class={noStyle ? '' : styles.customVendorIcon || ''}
-											aria-label={iabT.common.customPartner}
-										/>
-									</h3>
-								</div>
-								<ChevronDownIcon
-									class={noStyle ? '' : styles.purposeArrow || ''}
-									expanded={expandedVendors.has(vendor.id)}
+								<ChevronRightIcon
+									class={cx(noStyle, iabStyles.chevron)}
+									width="14"
+									height="14"
+									aria-hidden={true}
+									data-open={isOpen}
 								/>
+								<span class={cx(noStyle, iabStyles.rowMeta)}>
+									<span class={cx(noStyle, iabStyles.rowTitle)}>
+										{vendor.name}
+										<span class={cx(noStyle, iabStyles.customBadge)}>
+											{iabT.common.customPartner}
+										</span>
+									</span>
+								</span>
 							</PreferenceItem.Trigger>
-							<div class={noStyle ? '' : styles.vendorConsentControl || ''}>
-								<Switch.Root
-									aria-label={`Consent for ${vendor.name}`}
-									checked={vendorConsents[vendorKey] ?? false}
-									onclick={() =>
-										onVendorToggle(
-											vendor.id,
-											!(vendorConsents[vendorKey] ?? false)
-										)}
-									class={noStyle
-										? ''
-										: `${switchStyles.root} ${styles.vendorConsentSwitch || ''}`}
-									data-size="medium"
-								>
-									<Switch.Control class={noStyle ? '' : sw.track()}>
-										<Switch.Thumb class={noStyle ? '' : sw.thumb()} />
-									</Switch.Control>
-								</Switch.Root>
-							</div>
+
+							<Switch.Root
+								aria-label={`Consent for ${vendor.name}`}
+								checked={vendorConsents[vendorKey] ?? false}
+								onclick={() =>
+									onVendorToggle(
+										vendor.id,
+										!(vendorConsents[vendorKey] ?? false)
+									)}
+								class={cx(noStyle, sw.root)}
+								data-size="small"
+							>
+								<Switch.Control class={cx(noStyle, sw.track)}>
+									<Switch.Thumb class={cx(noStyle, sw.thumb)} />
+								</Switch.Control>
+							</Switch.Root>
 						</div>
 
 						<PreferenceItem.Content
-							innerClassName={noStyle ? '' : styles.vendorListContent || ''}
-							{noStyle}
+							class={cx(noStyle, iabStyles.details)}
+							viewportClassName={cx(noStyle, iabStyles.detailsInner)}
+							innerClassName={cx(noStyle, iabStyles.detailsBody)}
+							data-open={isOpen}
+							noStyle
 						>
-							<div class={noStyle ? '' : styles.vendorLinks || ''}>
-								{#if vendor.policyUrl}
+							{#if vendor.policyUrl}
+								<div class={cx(noStyle, iabStyles.vendorLinks)}>
 									<a
 										href={vendor.policyUrl}
 										target="_blank"
 										rel="noopener noreferrer"
-										class={noStyle ? '' : styles.vendorLink || ''}
+										class={cx(noStyle, iabStyles.vendorLink)}
 									>
+										<span>{iabT.preferenceCenter.vendorList.privacyPolicy}</span
+										>
 										<ExternalLinkIcon
-											class={noStyle ? '' : styles.vendorLinkIcon || ''}
+											width="12"
+											height="12"
+											aria-hidden={true}
 										/>
-										{iabT.preferenceCenter.vendorList.privacyPolicy}
 									</a>
-								{/if}
-							</div>
+								</div>
+							{/if}
 
-							<div class={noStyle ? '' : styles.vendorBadges || ''}>
-								{#if vendor.usesCookies}
-									<span class={noStyle ? '' : styles.vendorBadge || ''}
-										>{iabT.preferenceCenter.vendorList.usesCookies}</span
-									>
-								{/if}
-								{#if vendor.usesNonCookieAccess}
-									<span class={noStyle ? '' : styles.vendorBadge || ''}
-										>{iabT.preferenceCenter.vendorList.nonCookieAccess}</span
-									>
-								{/if}
-								{#if maxAgeText}
-									<span class={noStyle ? '' : styles.vendorBadge || ''}
-										>{maxAgeText}</span
-									>
-								{/if}
-							</div>
+							{#if vendor.usesCookies || vendor.usesNonCookieAccess || maxAgeText}
+								<div class={cx(noStyle, iabStyles.pills)}>
+									{#if vendor.usesCookies}
+										<span class={cx(noStyle, iabStyles.pill)}>
+											{iabT.preferenceCenter.vendorList.usesCookies}
+										</span>
+									{/if}
+									{#if vendor.usesNonCookieAccess}
+										<span class={cx(noStyle, iabStyles.pill)}>
+											{iabT.preferenceCenter.vendorList.nonCookieAccess}
+										</span>
+									{/if}
+									{#if maxAgeText}
+										<span class={cx(noStyle, iabStyles.pill)}>
+											{maxAgeText}
+										</span>
+									{/if}
+								</div>
+							{/if}
 
 							{#if vendorPurposes.length > 0}
-								<div class={noStyle ? '' : styles.vendorPurposesList || ''}>
-									<h4 class={noStyle ? '' : styles.vendorPurposesTitle || ''}>
-										{iabT.preferenceCenter.vendorList.purposes}
-										({vendorPurposes.length})
-									</h4>
-									<ul class={noStyle ? '' : styles.vendorPurposesItems || ''}>
+								<div>
+									<p class={cx(noStyle, iabStyles.sectionLabel)}>
+										{iabT.preferenceCenter.vendorList.purposes} ({vendorPurposes.length})
+									</p>
+									<ul class={cx(noStyle, iabStyles.purposeSubList)}>
 										{#each vendorPurposes as purpose (purpose.id)}
-											<li class={noStyle ? '' : styles.vendorPurposeItem || ''}>
-												{purpose.name}
-											</li>
+											<li>{purpose.name}</li>
 										{/each}
 									</ul>
 								</div>
 							{/if}
 
 							{#if hasLegitimateInterest && onVendorLegitimateInterestToggle}
-								<div class={noStyle ? '' : styles.vendorLiSection || ''}>
-									<div
-										class={noStyle ? '' : styles.vendorLiSectionHeader || ''}
-									>
-										<h4 class={noStyle ? '' : styles.vendorPurposesTitle || ''}>
-											<LegitimateInterestIcon
-												class={noStyle
-													? ''
-													: styles.legitimateInterestIcon || ''}
-											/>
+								<div class={cx(noStyle, iabStyles.liRow)}>
+									<span class={cx(noStyle, iabStyles.liLabel)}>
+										<span>
 											{iabT.preferenceCenter.purposeItem.legitimateInterest}
-										</h4>
-										<button
-											type="button"
-											onclick={() =>
-												onVendorLegitimateInterestToggle?.(
-													vendor.id,
-													!liAllowed
-												)}
-											class={noStyle
-												? ''
-												: `${styles.objectButton || ''} ${!liAllowed ? styles.objectButtonActive || '' : ''}`}
-											aria-pressed={!liAllowed}
-										>
-											{liAllowed
-												? iabT.preferenceCenter.purposeItem.objectButton
-												: iabT.preferenceCenter.purposeItem.objected}
-										</button>
-									</div>
-									<p class={noStyle ? '' : styles.liExplanation || ''}>
-										{iabT.preferenceCenter.purposeItem.rightToObject}
-									</p>
+										</span>
+										<span class={cx(noStyle, iabStyles.liHint)}>
+											{iabT.preferenceCenter.purposeItem.rightToObject}
+										</span>
+									</span>
+									<button
+										type="button"
+										onclick={() =>
+											onVendorLegitimateInterestToggle?.(vendor.id, !liAllowed)}
+										class={cx(noStyle, iabStyles.moreChip)}
+										aria-pressed={!liAllowed}
+									>
+										{liAllowed
+											? iabT.preferenceCenter.purposeItem.objectButton
+											: iabT.preferenceCenter.purposeItem.objected}
+									</button>
 								</div>
 							{/if}
 
 							{#if vendorSpecialFeatures.length > 0}
-								<div class={noStyle ? '' : styles.vendorPurposesList || ''}>
-									<h4 class={noStyle ? '' : styles.vendorPurposesTitle || ''}>
-										{iabT.preferenceCenter.vendorList.specialFeatures}
-										({vendorSpecialFeatures.length})
-									</h4>
-									<ul class={noStyle ? '' : styles.vendorPurposesItems || ''}>
+								<div>
+									<p class={cx(noStyle, iabStyles.sectionLabel)}>
+										{iabT.preferenceCenter.vendorList.specialFeatures} ({vendorSpecialFeatures.length})
+									</p>
+									<ul class={cx(noStyle, iabStyles.purposeSubList)}>
 										{#each vendorSpecialFeatures as sf (sf.id)}
-											<li class={noStyle ? '' : styles.vendorPurposeItem || ''}>
-												{sf.name}
-											</li>
+											<li>{sf.name}</li>
 										{/each}
 									</ul>
 								</div>
 							{/if}
 
 							{#if vendorFeatures.length > 0}
-								<div class={noStyle ? '' : styles.vendorPurposesList || ''}>
-									<h4 class={noStyle ? '' : styles.vendorPurposesTitle || ''}>
-										{iabT.preferenceCenter.vendorList.features}
-										({vendorFeatures.length})
-									</h4>
-									<ul class={noStyle ? '' : styles.vendorPurposesItems || ''}>
+								<div>
+									<p class={cx(noStyle, iabStyles.sectionLabel)}>
+										{iabT.preferenceCenter.vendorList.features} ({vendorFeatures.length})
+									</p>
+									<ul class={cx(noStyle, iabStyles.purposeSubList)}>
 										{#each vendorFeatures as f (f.id)}
-											<li class={noStyle ? '' : styles.vendorPurposeItem || ''}>
+											<li>
 												{f.name}
 												{#if f.description}
-													<span
-														class={noStyle
-															? ''
-															: styles.vendorListMetaText || ''}
-													>
+													<span class={cx(noStyle, iabStyles.featureDesc)}>
 														{f.description}
 													</span>
 												{/if}
@@ -904,7 +797,7 @@
 									</ul>
 									<!-- TCF policy check 14: Features always carry the standard explanation. -->
 									<p
-										class={noStyle ? '' : styles.vendorListMetaText || ''}
+										class={cx(noStyle, iabStyles.detailsCopy)}
 										data-testid={`vendor-${vendor.id}-features-standard-text`}
 									>
 										{vendorData?.standardTexts?.features ||
@@ -922,65 +815,58 @@
 
 	<!-- Google Additional Consent providers -->
 	{#if filteredAdTechProviders.length > 0}
-		<div class={noStyle ? '' : styles.vendorSection || ''}>
-			<div class={noStyle ? '' : styles.customVendorSectionHeader || ''}>
-				<h3 class={noStyle ? '' : styles.vendorSectionHeading || ''}>
-					<ShareIcon
-						class={noStyle ? '' : styles.vendorSectionIcon || ''}
-						aria-hidden={true}
-					/>
-					{iabT.preferenceCenter.vendorList.adTechProvidersHeading}
-					({filteredAdTechProviders.length})
-				</h3>
-				<p class={noStyle ? '' : styles.customVendorNotice || ''}>
-					{iabT.preferenceCenter.vendorList.adTechProvidersNotice}
-				</p>
-			</div>
-			<div>
+		<div>
+			<h3 class={cx(noStyle, iabStyles.sectionHeading)}>
+				{iabT.preferenceCenter.vendorList.adTechProvidersHeading} ({filteredAdTechProviders.length})
+			</h3>
+			<p class={cx(noStyle, iabStyles.detailsCopy)}>
+				{iabT.preferenceCenter.vendorList.adTechProvidersNotice}
+			</p>
+			<div class={cx(noStyle, expandStyles.group, iabStyles.groupReset)}>
 				{#each filteredAdTechProviders as provider (provider.id)}
 					{@const providerKey = String(provider.id)}
 					<div
 						id={`ad-tech-provider-${providerKey}`}
-						class={noStyle ? '' : styles.vendorListItem || ''}
+						class={cx(noStyle, iabStyles.row)}
 					>
-						<div class={noStyle ? '' : styles.vendorListItemHeader || ''}>
-							<div class={noStyle ? '' : styles.vendorListInfo || ''}>
-								<h3 class={noStyle ? '' : styles.vendorListName || ''}>
+						<div class={cx(noStyle, iabStyles.rowMain)}>
+							<span class={cx(noStyle, iabStyles.rowMeta)}>
+								<span class={cx(noStyle, iabStyles.rowTitle)}>
 									{provider.name}
-								</h3>
-								<div class={noStyle ? '' : styles.vendorListMeta || ''}>
+								</span>
+								{#if provider.policyUrl}
 									<a
 										href={provider.policyUrl}
 										target="_blank"
 										rel="noopener noreferrer"
-										class={noStyle ? '' : styles.vendorLink || ''}
+										class={cx(noStyle, iabStyles.vendorLink)}
 									>
+										<span>{iabT.preferenceCenter.vendorList.privacyPolicy}</span
+										>
 										<ExternalLinkIcon
-											class={noStyle ? '' : styles.vendorLinkIcon || ''}
+											width="12"
+											height="12"
+											aria-hidden={true}
 										/>
-										{iabT.preferenceCenter.vendorList.privacyPolicy}
 									</a>
-								</div>
-							</div>
-							<div class={noStyle ? '' : styles.vendorConsentControl || ''}>
-								<Switch.Root
-									aria-label={`Consent for ${provider.name}`}
-									checked={adTechProviderConsents[providerKey] ?? false}
-									onclick={() =>
-										onAdTechProviderToggle?.(
-											provider.id,
-											!(adTechProviderConsents[providerKey] ?? false)
-										)}
-									class={noStyle
-										? ''
-										: `${switchStyles.root} ${styles.vendorConsentSwitch || ''}`}
-									data-size="medium"
-								>
-									<Switch.Control class={noStyle ? '' : sw.track()}>
-										<Switch.Thumb class={noStyle ? '' : sw.thumb()} />
-									</Switch.Control>
-								</Switch.Root>
-							</div>
+								{/if}
+							</span>
+
+							<Switch.Root
+								aria-label={`Consent for ${provider.name}`}
+								checked={adTechProviderConsents[providerKey] ?? false}
+								onclick={() =>
+									onAdTechProviderToggle?.(
+										provider.id,
+										!(adTechProviderConsents[providerKey] ?? false)
+									)}
+								class={cx(noStyle, sw.root)}
+								data-size="small"
+							>
+								<Switch.Control class={cx(noStyle, sw.track)}>
+									<Switch.Thumb class={cx(noStyle, sw.thumb)} />
+								</Switch.Control>
+							</Switch.Root>
 						</div>
 					</div>
 				{/each}
@@ -989,13 +875,11 @@
 	{/if}
 
 	{#if filteredCount === 0}
-		<div class={noStyle ? '' : styles.emptyState || ''}>
-			<p class={noStyle ? '' : styles.emptyStateText || ''}>
-				{iabT.preferenceCenter.vendorList.noVendorsFound.replace(
-					'{searchTerm}',
-					searchTerm
-				)}
-			</p>
-		</div>
+		<p class={cx(noStyle, iabStyles.emptyState)}>
+			{iabT.preferenceCenter.vendorList.noVendorsFound.replace(
+				'{searchTerm}',
+				searchTerm
+			)}
+		</p>
 	{/if}
 </div>

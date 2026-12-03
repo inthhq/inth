@@ -14,7 +14,7 @@ import type {
 	ProcessedStack,
 } from '@inth/sdk/iab/headless';
 import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
-import styles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
+import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
 
 import { ChevronRightIcon } from './chevron-right-icon';
@@ -46,34 +46,34 @@ export type IABStackRow = Omit<ProcessedStack, 'purposes'> & {
 			inthPreferenceItem
 			[(open)]="isExpanded"
 			[noStyle]="true"
-			[class]="cls(styles.stackItem)"
+			[class]="cls(iabStyles.row)"
 			[attr.data-testid]="'stack-item-' + stack().id"
 		>
-			<div [class]="cls(styles.stackHeader)">
+			<div [class]="cls(iabStyles.rowMain)">
 				<button
 					inthPreferenceItemTrigger
-					[class]="cls(styles.stackTrigger)"
+					[class]="cls(iabStyles.rowTrigger)"
 				>
 					<span inthPreferenceItemLeading>
 						<svg
 							inth-chevron-right-icon
-							[class]="cls(styles.purposeArrow)"
+							[class]="cls(iabStyles.chevron)"
 							[expanded]="isExpanded()"
 						></svg>
 					</span>
-					<div
+					<span
 						inthPreferenceItemHeader
-						[class]="cls(styles.stackInfo)"
+						[class]="cls(iabStyles.rowMeta)"
 					>
-						<h3
+						<span
 							inthPreferenceItemTitle
-							[class]="cls(styles.stackName)"
+							[class]="cls(iabStyles.rowTitle)"
 						>
 							{{ stack().name }}
-						</h3>
-						<p
+						</span>
+						<span
 							inthPreferenceItemMeta
-							[class]="cls(styles.stackMeta)"
+							[class]="cls(iabStyles.rowSub)"
 						>
 							{{ totalVendors() }}
 							{{
@@ -81,25 +81,19 @@ export type IABStackRow = Omit<ProcessedStack, 'purposes'> & {
 									? iabT().preferenceCenter.vendorList.partnerSingular
 									: iabT().preferenceCenter.vendorList.partnerPlural
 							}}
-						</p>
-					</div>
+							· {{ enabledCount() }}/{{ stack().purposes.length }} on
+						</span>
+					</span>
 				</button>
-				<div
-					inthPreferenceItemControl
-					[class]="cls(styles.stackControls)"
-				>
-					@if (someEnabled()) {
-						<span [class]="cls(styles.srOnly)">Partially enabled</span>
-						<div [class]="cls(styles.partialIndicator)"></div>
-					}
-					@if (consentPurposes().length > 0) {
+				@if (consentPurposes().length > 0) {
+					<div inthPreferenceItemControl>
 						<button
 							inthSwitch
 							[attr.aria-label]="stack().name"
 							[checked]="allEnabled()"
 							(checkedChange)="setStackConsent($event)"
 							[class]="cls(switchStyles.root)"
-							data-size="medium"
+							data-size="small"
 						>
 							<span
 								inthSwitchControl
@@ -111,19 +105,22 @@ export type IABStackRow = Omit<ProcessedStack, 'purposes'> & {
 								></span>
 							</span>
 						</button>
-					}
-				</div>
+					</div>
+				}
 			</div>
 
 			<div
 				inth-preference-item-content
+				[innerClassName]="cls(iabStyles.detailsBody)"
 				[noStyle]="resolvedNoStyle()"
 			>
 				<ng-template inthPreferenceItemBody>
-					<div [class]="cls(styles.stackDescription)">
-						<p>{{ stack().description }}</p>
-					</div>
-					<div [class]="cls(styles.stackContent)">
+					@if (stack().description) {
+						<p [class]="cls(iabStyles.detailsCopy)">
+							{{ stack().description }}
+						</p>
+					}
+					<div [class]="cls(iabStyles.nestedList)">
 						@for (purpose of stack().purposes; track purpose.id) {
 							<inth-iab-purpose-item
 								[purpose]="purpose"
@@ -187,7 +184,7 @@ export class IABStackItem {
 	readonly purposeLegitimateInterestToggle = output<IABPurposeChoice>();
 
 	/** @internal */
-	protected readonly styles = styles as Record<string, string | undefined>;
+	protected readonly iabStyles = iabStyles;
 	/** @internal */
 	protected readonly switchStyles = switchStyles as Record<
 		string,
@@ -209,14 +206,13 @@ export class IABStackItem {
 		)
 	);
 	/** @internal */
-	protected readonly allEnabled = computed(() =>
-		this.consentPurposes().every((p) => this.consents()[p.id] ?? false)
+	protected readonly enabledCount = computed(
+		() =>
+			this.stack().purposes.filter((p) => this.consents()[p.id] ?? false).length
 	);
 	/** @internal */
-	protected readonly someEnabled = computed(
-		() =>
-			this.consentPurposes().some((p) => this.consents()[p.id] ?? false) &&
-			!this.allEnabled()
+	protected readonly allEnabled = computed(() =>
+		this.consentPurposes().every((p) => this.consents()[p.id] ?? false)
 	);
 	/** @internal */
 	protected readonly totalVendors = computed(() =>

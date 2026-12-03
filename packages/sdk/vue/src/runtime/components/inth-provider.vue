@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onMounted, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { applyRootOverrides } from '../apply-root-overrides';
 import {
@@ -10,10 +10,8 @@ import {
 import { useConsentConfig } from '../composables/config';
 import { useMounted } from '../composables/use-mounted';
 import { useSessionSurface } from '../session-surface';
-import { LazyIabConsentDialog } from './lazy-iab-panel';
 import { LazyIabConsentBanner } from './lazy-iab-prompt';
 import { LazyConsentDialogTrigger } from './lazy-panel-trigger';
-import { prefetchIabConsentDialog } from './prefetch-iab-panel';
 import ConsentBanner from './prompt/prompt.vue';
 
 // The default slot renders after the surfaces, so a root that wraps the
@@ -39,11 +37,18 @@ const isIab = computed(() =>
 	)
 );
 
-onMounted(() => {
-	if (isIab.value) {
-		prefetchIabConsentDialog();
-	}
-});
+// Mount the folding IAB banner once first needed, then keep it mounted so
+// reopened settings and focus return work after the first layer closes.
+const iabBannerNeeded = ref(false);
+watch(
+	[isIab, activeUI],
+	([iab, ui]) => {
+		if (iab && (ui === 'banner' || ui === 'dialog')) {
+			iabBannerNeeded.value = true;
+		}
+	},
+	{ immediate: true }
+);
 
 watch(
 	() => ({
@@ -58,8 +63,7 @@ watch(
 
 <template>
 	<template v-if="!iabUnavailable">
-		<LazyIabConsentBanner v-if="isIab && activeUI === 'banner'" />
-		<LazyIabConsentDialog v-else-if="isIab && activeUI === 'dialog'" />
+		<LazyIabConsentBanner v-if="isIab && iabBannerNeeded" />
 		<template v-else-if="!isIab">
 			<ConsentBanner v-if="hasSession" />
 		</template>

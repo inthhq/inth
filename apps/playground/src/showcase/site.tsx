@@ -1,7 +1,7 @@
 /**
  * The customer's site inside the preview frame: a shop page exercising every
- * stock SDK surface — ConsentBanner (or IABProvider + IABConsentBanner +
- * IABConsentDialog in IAB TCF mode), ConsentGate, OptOutConfirmation,
+ * stock SDK surface — ConsentBanner (or IABProvider + IABConsentBanner in
+ * IAB TCF mode), ConsentGate, OptOutConfirmation,
  * PrivacyChoicesLink, ConsentBannerTrigger, and RTL/multi-language wording.
  */
 import {

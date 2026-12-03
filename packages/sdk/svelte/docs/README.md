@@ -32,14 +32,12 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 - [Components](./frameworks/svelte/components.md): Props and behavior of every @inth/svelte component in a Svelte app, from InthProvider and ConsentBanner to ConsentGate and DevTools.
 - [ConsentBanner](./frameworks/svelte/components/consent-banner.md): Render the Inth cookie banner in a Svelte app with ConsentBanner, choosing a Card, Banner or Drawer container, blocking, layout, copy, and styles.
 - [ConsentButton](./frameworks/svelte/components/consent-button.md): Accept, reject, save or open preferences from your own Svelte markup with ConsentButton, and what each action records.
-- [ConsentDialog](./frameworks/svelte/components/consent-dialog.md): Add the Inth preference dialog to a Svelte app with ConsentDialog, covering lazy loading, props, keyboard behavior, and slots.
 - [ConsentDialogLink](./frameworks/svelte/components/consent-dialog-link.md): Let visitors reopen Inth preferences from a Svelte footer with ConsentDialogLink, an unstyled button shown when required.
 - [ConsentDialogTrigger](./frameworks/svelte/components/consent-dialog-trigger.md): Add a floating, draggable privacy button to a Svelte app with ConsentDialogTrigger and configure its position and size.
 - [ConsentGate](./frameworks/svelte/components/consent-gate.md): Keep a YouTube video or map out of a Svelte page until its consent category is allowed with ConsentGate, and replace its placeholder.
 - [ConsentWidget](./frameworks/svelte/components/consent-widget.md): Render Inth category switches inline on a Svelte privacy settings page with ConsentWidget, including draft and vendor controls.
 - [DevTools](./frameworks/svelte/components/dev-tools.md): Inspect consent, scripts, location and events in a Svelte app with ConsentDevTools from @inth/svelte/devtools, loaded only in development.
 - [IABConsentBanner](./frameworks/svelte/components/iab-consent-banner.md): Show the IAB TCF 2.4 first-layer banner to visitors under an IAB policy in a Svelte app with IABConsentBanner, its props and behavior.
-- [IABConsentDialog](./frameworks/svelte/components/iab-consent-dialog.md): Show the IAB TCF 2.4 preference center with purposes, features and vendors in a Svelte app with IABConsentDialog.
 - [InthProvider](./frameworks/svelte/components/inth-provider.md): Mount InthProvider at the root of a Svelte app to start Inth, with every prop, default, and update rule.
 - [Primitives](./frameworks/svelte/components/primitives.md): Build an accessible consent dialog in Svelte with Dialog, Switch, Tabs, Accordion, and focus-management actions.
 - [Content Security Policy](./frameworks/svelte/content-security-policy.md): Configure a Content Security Policy for a Svelte app using Inth, covering allowed hosts, nonces, and injected styles.
@@ -48,7 +46,7 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 - [Context getters](./frameworks/svelte/getters.md): Reference for @inth/svelte context getters in a Svelte app, covering permissions, recorded choices, drafts, IAB state, and events.
 - [IAB GPP](./frameworks/svelte/gpp.md): Expose the IAB Global Privacy Platform API (__gpp) in a Svelte app so ad tech reads US state opt-outs and TCF consent.
 - [Headless](./frameworks/svelte/headless.md): Replace the Inth banner or preference dialog with custom Svelte markup while keeping policy, storage, and script gating.
-- [IAB TCF](./frameworks/svelte/iab.md): Turn on the IAB TCF 2.4 banner and preference center in a Svelte app with IABConsentBanner, IABConsentDialog and the provider's iab option.
+- [IAB TCF](./frameworks/svelte/iab.md): Turn on the IAB TCF 2.4 banner and preference center in a Svelte app with IABConsentBanner and the provider's iab option.
 - [Network blocker](./frameworks/svelte/network-blocker.md): Block fetch and XMLHttpRequest calls to tracking domains in a Svelte app until their consent category is allowed.
 - [Quickstart](./frameworks/svelte/quickstart.md): Add a cookie consent banner to a Svelte 5 Vite app and hold back analytics until consent allows them.
 - [Scripts](./frameworks/svelte/scripts.md): Load vendor scripts, iframes, and network requests in a Svelte app after consent is granted and stop them on revocation.
@@ -63,14 +61,12 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 - [Components](./frameworks/sveltekit/components.md): Props and behavior of every @inth/svelte component in a SvelteKit app, from InthProvider and ConsentBanner to ConsentGate and DevTools.
 - [ConsentBanner](./frameworks/sveltekit/components/consent-banner.md): Render the Inth cookie banner in SvelteKit server HTML with ConsentBanner, choosing a Card, Banner or Drawer container, blocking, layout, and styles.
 - [ConsentButton](./frameworks/sveltekit/components/consent-button.md): Accept, reject, save or open preferences from SvelteKit pages with ConsentButton, and what each action records.
-- [ConsentDialog](./frameworks/sveltekit/components/consent-dialog.md): Add the Inth preference dialog to a SvelteKit root layout with ConsentDialog, covering lazy loading, props, and theme slots.
 - [ConsentDialogLink](./frameworks/sveltekit/components/consent-dialog-link.md): Let visitors reopen Inth preferences from a SvelteKit footer with ConsentDialogLink, rendered in server HTML when required.
 - [ConsentDialogTrigger](./frameworks/sveltekit/components/consent-dialog-trigger.md): Add a floating, draggable privacy button to a SvelteKit layout with ConsentDialogTrigger and configure its position and size.
 - [ConsentGate](./frameworks/sveltekit/components/consent-gate.md): Keep a YouTube video or map out of SvelteKit server HTML until its consent category is allowed with ConsentGate, and replace its placeholder.
 - [ConsentWidget](./frameworks/sveltekit/components/consent-widget.md): Render Inth category switches inline on a SvelteKit privacy settings route with ConsentWidget, including draft and vendor controls.
 - [DevTools](./frameworks/sveltekit/components/dev-tools.md): Inspect consent, scripts, location and events in a SvelteKit app with ConsentDevTools, imported only when $app/env reports development.
 - [IABConsentBanner](./frameworks/sveltekit/components/iab-consent-banner.md): Show the IAB TCF 2.4 first-layer banner to visitors under an IAB policy in a SvelteKit app with IABConsentBanner, its props and behavior.
-- [IABConsentDialog](./frameworks/sveltekit/components/iab-consent-dialog.md): Show the IAB TCF 2.4 preference center with purposes, features and vendors in a SvelteKit app with IABConsentDialog.
 - [InthProvider](./frameworks/sveltekit/components/inth-provider.md): Mount InthProvider in a SvelteKit root layout with loadConsent state so the banner renders in server HTML.
 - [Primitives](./frameworks/sveltekit/components/primitives.md): Build an accessible consent dialog in SvelteKit with Dialog, Switch, Tabs, Accordion, and focus-management actions.
 - [Content Security Policy](./frameworks/sveltekit/content-security-policy.md): Configure a Content Security Policy for a SvelteKit app using Inth, covering vendor hosts, inline styles, and nonces.
@@ -80,7 +76,7 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 - [Context getters](./frameworks/sveltekit/getters.md): Reference for @inth/svelte context getters in SvelteKit components, covering permissions, recorded choices, drafts, and IAB state.
 - [IAB GPP](./frameworks/sveltekit/gpp.md): Expose the IAB Global Privacy Platform API (__gpp) in a SvelteKit app so ad tech reads US state opt-outs and TCF consent.
 - [Headless](./frameworks/sveltekit/headless.md): Replace the Inth banner or preference dialog with custom markup in SvelteKit while keeping policy, storage, and script gating.
-- [IAB TCF](./frameworks/sveltekit/iab.md): Turn on the IAB TCF 2.4 banner and preference center in a SvelteKit app with IABConsentBanner, IABConsentDialog and the provider's iab option.
+- [IAB TCF](./frameworks/sveltekit/iab.md): Turn on the IAB TCF 2.4 banner and preference center in a SvelteKit app with IABConsentBanner and the provider's iab option.
 - [Network blocker](./frameworks/sveltekit/network-blocker.md): Block browser fetch and XMLHttpRequest calls to tracking domains in a SvelteKit app until their consent category is allowed.
 - [Quickstart](./frameworks/sveltekit/quickstart.md): Add a cookie consent banner to a SvelteKit app with server-side resolution and hold back analytics until consent allows them.
 - [Rendering and deployment](./frameworks/sveltekit/rendering.md): Configure build-time manifests, runtime policy fetching, prerendered pages, static sites, and SPA mode in SvelteKit.

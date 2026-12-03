@@ -1,11 +1,7 @@
 // #region docs:iab-publisher-restrictions title="components/iab-consent.tsx"
 'use client';
 
-import {
-	IABProvider,
-	IABConsentBanner,
-	IABConsentDialog,
-} from '@inth/react/iab';
+import { IABConsentBanner, IABProvider } from '@inth/react/iab';
 
 const publisherRestrictions = [
 	// Vendors 10 and 755 may not use purpose 4.
@@ -20,7 +16,6 @@ export const IABConsent = ({ cmpId }: { cmpId: number }) => (
 		publisherRestrictions={publisherRestrictions}
 	>
 		<IABConsentBanner />
-		<IABConsentDialog />
 	</IABProvider>
 );
 // #endregion docs:iab-publisher-restrictions

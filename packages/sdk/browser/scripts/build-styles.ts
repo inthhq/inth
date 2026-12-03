@@ -100,8 +100,7 @@ const main = async function main(): Promise<void> {
 		Record<string, string>
 	>;
 	const iabClasses = {
-		banner: await readClassMap('iab-consent-banner'),
-		dialog: await readClassMap('iab-consent-dialog'),
+		surface: await readClassMap('iab-surface'),
 	};
 	// Both entries render into one shadow root, so a rule either surface can
 	// match stays in both sheets.

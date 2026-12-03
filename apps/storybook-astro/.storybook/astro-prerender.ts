@@ -49,7 +49,6 @@ const COMPONENT_FILES: Record<string, string> = {
 	'consent-banner': 'components/prompt.astro',
 	'consent-dialog-trigger': 'components/panel-link.astro',
 	'iab-consent-banner': 'components/iab-prompt.astro',
-	'iab-consent-dialog': 'components/iab-panel.astro',
 	'opt-out-confirmation': 'components/opt-out-confirmation.astro',
 };
 

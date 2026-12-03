@@ -9,7 +9,7 @@ import {
 	useActiveUI,
 	useSetActiveUI,
 } from '@inth/react';
-import { createIAB } from '@inth/sdk/iab';
+import { IABConsentBanner, IABProvider } from '@inth/react/iab';
 import { createConsentRuntime } from '@inth/sdk/runtime';
 import type {
 	ConsentRuntime,
@@ -20,9 +20,6 @@ import { policyPacks } from '@inth/sdk/session';
 import { createSessionTestingTransport } from '@inth/sdk/testing';
 import { useEffect, useRef, useState } from 'react';
 
-// Exercise the actual Astro island with the same React renderer as the other
-// cases. Shared test fixtures keep GVL data deterministic.
-import AstroDialog from '../../../../packages/sdk/astro/src/components/islands/iab-dialog-surface';
 import { mockGVL } from '../../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
 
 const options = { mode: hosted(), projectUrl: '/api/bench-consent' };
@@ -47,10 +44,6 @@ const createRuntime = (iab: boolean) => {
 		persistence: false,
 		pkg: 'loader-audit',
 	};
-	if (iab) {
-		runtimeOptions.createIAB = createIAB;
-		runtimeOptions.iab = { cmpId: 42, gvl: mockGVL };
-	}
 	return createConsentRuntime(runtimeOptions);
 };
 const LoadedSurface = ({
@@ -72,10 +65,14 @@ const LoadedSurface = ({
 	}
 	if (variant === 'astro-iab' && runtime) {
 		return (
-			<AstroDialog
-				runtime={runtime}
-				options={{ colorScheme: null, styles: false }}
-			/>
+			<InthProvider runtime={runtime}>
+				<IABProvider
+					cmpId={42}
+					gvl={mockGVL}
+				>
+					<IABConsentBanner />
+				</IABProvider>
+			</InthProvider>
 		);
 	}
 	return null;

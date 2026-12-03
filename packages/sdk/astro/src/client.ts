@@ -8,13 +8,13 @@ import type {
 	RuntimeEventDispatcherOptions,
 } from '@inth/sdk/events';
 
-import type { AstroConsentClient } from './astro-consent-client.model';
+import type {
+	AstroConsentClient,
+	ConsentDialogKind,
+} from './astro-consent-client.model';
 import { getWindow } from './browser/get-window';
-import { preloadDialogChunks } from './browser/load-dialog';
 import { GLOBAL_KEY } from './browser/page-state.model';
-import { readPageNonce } from './browser/read-page-nonce';
-import { warmDialogTarget } from './browser/warm-dialog';
-import type { ConsentDialogKind } from './ui/register-dialog-adapter';
+import { warmDialog } from './browser/warm-dialog';
 
 /** The page's consent client, once the page script has run. */
 export const getConsentClient =
@@ -40,7 +40,7 @@ export const subscribe = function subscribe(
 	return client.subscribe(listener);
 };
 
-/** Open a consent dialog (`'preferences'` or `'iab'`). */
+/** Open preferences (`'preferences'` or `'iab'`). */
 export const openDialog = async function openDialog(
 	kind: ConsentDialogKind = 'preferences',
 	tab?: 'purposes' | 'vendors'
@@ -96,18 +96,14 @@ export const getEventDispatcher = function getEventDispatcher(
 	};
 };
 
-/** Download the IAB dialog surface's chunks without mounting it. */
+/** Warm the deferred engine and lazy native preference panel chunks without opening. */
 export const preloadDialog = async function preloadDialog(): Promise<void> {
 	const client = getConsentClient();
 	if (!client) {
 		return;
 	}
 	try {
-		const { kind } = warmDialogTarget(client);
-		if (kind !== 'iab') {
-			return;
-		}
-		await preloadDialogChunks(client.options.ui, kind, readPageNonce());
+		await warmDialog(client);
 	} catch {
 		// The open reports its own failure.
 	}
@@ -117,6 +113,7 @@ export type {
 	AstroConsentClient,
 	AstroConsentSaveInput,
 	ConsentAction,
+	ConsentDialogKind,
 } from './astro-consent-client.model';
 export { attachBannerActions } from './browser/attach-banner-actions';
 export {
@@ -132,6 +129,7 @@ export {
 	setSessionSurfacesLoaderForTest,
 	syncBannerVisibility,
 } from './boot-client-engine';
+export { setIABFoldingPanelLoaderForTest } from './browser/warm-dialog';
 export { registerIAB } from './register-iab';
 export { registerRuntimeModules } from './register-runtime-modules';
 export { registerTransport } from './register-transport';
@@ -143,21 +141,9 @@ export type {
 	RuntimeEventDispatcherOptions as GetEventDispatcherOptions,
 } from '@inth/sdk/events';
 export type { ResolvedVendor, VendorChoice } from '@inth/sdk/engine';
-export type { ConsentDialogKind } from './ui/register-dialog-adapter';
-export {
-	registerDialogAdapter,
-	registerDialogSurface,
-} from './ui/register-dialog-adapter';
-export { registerDialogStyles } from './browser/load-dialog-styles';
 // The engine chunk registers one of these with `registerTransport()`.
 export {
 	hostedTransport,
 	manifestTransport,
 	testingTransport,
 } from './transport-resolvers.model';
-export type {
-	ConsentDialogAdapter,
-	ConsentDialogContext,
-	ConsentDialogHandle,
-	ConsentDialogSurfaceLoader,
-} from './ui/register-dialog-adapter';

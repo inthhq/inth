@@ -131,6 +131,8 @@ export interface ConsentManagerState extends Pick<
 
 export interface ConsentContextValue {
 	readonly clearRecords: () => void;
+	/** Explicitly selected IAB preference centre tab, or `null` before any selection. */
+	readonly explicitIabTab?: 'purposes' | 'vendors' | null;
 	/** The host's raw `presentation` option, before any experiment arm is applied. */
 	readonly hostPresentation?: ConsentPresentation;
 	readonly kernel: ConsentKernel;
@@ -163,6 +165,7 @@ export interface ConsentControllerOptions {
 	getSnapshot: () => ConsentSnapshot;
 	getSessionStore: () => SessionStore | null;
 	getIAB: () => SvelteIABState | null;
+	getExplicitIabTab?: () => 'purposes' | 'vendors' | null;
 	getConsentCategories: () => AllConsentNames[];
 	getLegalLinks: () => ConsentManagerOptions['legalLinks'];
 	getPresentation: () => ConsentPresentation | undefined;

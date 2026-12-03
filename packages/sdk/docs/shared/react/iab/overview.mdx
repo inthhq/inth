@@ -27,15 +27,15 @@ group: reference
 
   IAB is opt-in. The standard `ConsentBanner` does not handle the `iab` model. When a visitor's policy uses `iab`, your Inth project sends its vendor list, and no `IABProvider` is mounted, it throws `IABUnavailableError` with code `INTH_IAB_UNAVAILABLE`: `inth: this visitor's policy uses IAB TCF, but no <IABProvider> is mounted`. The error throws during render on the server and in the browser, so your error boundary or framework error overlay catches it. Render `IABProvider` from `@inth/react/iab` for those visitors, or remove the `iab` model from the policy.
 
-  ## When the dialog loads
+  ## When the preference center loads
 
-  `IABConsentDialog` loads its code on demand so the first page load carries the banner without the preference center. The browser downloads the dialog chunk at the first of these events:
+  `IABConsentBanner` unfolds the TCF preference center in place and loads its preference panel chunk on demand so the first page load carries the banner without the full purpose and vendor lists. The browser downloads the folding panel chunk at the first of these events:
 
   - The first idle period after the page's `load` event while the IAB banner is visible.
   - Hover or focus on the banner's Customize button or partners link.
-  - The dialog opening.
+  - Expanding Customize, clicking the partners link, or reopening preferences.
 
-  A visitor who opens the dialog before the download finishes waits for it. Passing `open={true}` or `showTrigger` loads the chunk on mount under a model listed in the dialog's `models` prop. Under another model, `showTrigger` loads only the trigger. Set `preloadDialog: 'intent'` in the consent provider options to skip idle downloading. Inth also skips idle loading when Save-Data is on, on `2g` and `slow-2g` connections, and while offline.
+  A visitor who expands preferences before the download finishes waits for it. Set `preloadDialog: 'intent'` in the consent provider options to skip idle downloading. Inth also skips idle loading when Save-Data is on, on `2g` and `slow-2g` connections, and while offline.
 
   ## Verify vendor and purpose choices
 
@@ -47,7 +47,7 @@ group: reference
 
   Fix it one of two ways:
 
-  - If the site uses IAB TCF, render `IABProvider` with `IABConsentBanner` and `IABConsentDialog` from `@inth/react/iab` inside your consent provider. They can sit next to the standard banner.
+  - If the site uses IAB TCF, render `IABProvider` with `IABConsentBanner` from `@inth/react/iab` inside your consent provider. It can sit next to the standard banner.
   - If it does not, remove the `iab` model from the policy for that region in your Inth project.
 
   A response with `gvl: null` turns IAB off for that request. The policy then runs as opt-in and nothing throws.

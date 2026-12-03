@@ -15,7 +15,6 @@ export type AstroComponentName =
 	| 'consent-banner'
 	| 'consent-dialog-trigger'
 	| 'iab-consent-banner'
-	| 'iab-consent-dialog'
 	| 'opt-out-confirmation';
 
 /** Which framework renders the on-demand dialog island. */
@@ -475,27 +474,6 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		id: 'iab-consent-banner--default',
 		options: { colorScheme: 'light', iab: true },
 		props: { force: true },
-	},
-	{
-		component: 'iab-consent-dialog',
-		id: 'iab-consent-dialog--overview',
-		openDialog: 'iab',
-		options: { colorScheme: 'light', iab: true },
-		ui: 'svelte',
-	},
-	{
-		component: 'iab-consent-dialog',
-		id: 'iab-consent-dialog--overview-react',
-		openDialog: 'iab',
-		options: { colorScheme: 'light', iab: true },
-		ui: 'react',
-	},
-	{
-		component: 'iab-consent-dialog',
-		id: 'iab-consent-dialog--overview-vue',
-		openDialog: 'iab',
-		options: { colorScheme: 'light', iab: true },
-		ui: 'vue',
 	},
 	{
 		component: 'consent-banner',

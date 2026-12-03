@@ -125,7 +125,7 @@
 	let iabHandle = $state.raw<IABHandle | null>(
 		untrack(() => runtime.iab as IABHandle | null)
 	);
-	let iabTab = $state<'purposes' | 'vendors'>('purposes');
+	let iabTab = $state<'purposes' | 'vendors' | null>(null);
 
 	let iabStoreRevision = $state(0);
 	let unsubscribeIABStore: (() => void) | null = null;
@@ -151,7 +151,7 @@
 				},
 				isLoadingGVL: iab.enabled && !iab.gvl,
 				nonIABVendors: iab.customVendors,
-				preferenceCenterTab: iabTab,
+				preferenceCenterTab: iabTab ?? 'purposes',
 				setPreferenceCenterTab(tab) {
 					iabTab = tab;
 				},
@@ -185,7 +185,7 @@
 				gvl,
 				isLoadingGVL: !gvl,
 				nonIABVendors: iabOpts.customVendors ?? [],
-				preferenceCenterTab: iabTab,
+				preferenceCenterTab: iabTab ?? 'purposes',
 				publisherRestrictions: iabOpts.publisherRestrictions ?? [],
 				purposeConsents: {},
 				purposeLegitimateInterests: {},
@@ -262,6 +262,7 @@
 			return runtime.consentCategories;
 		},
 		getExperiment: () => experiment,
+		getExplicitIabTab: () => iabTab,
 		getIAB: getIABState,
 		getLegalLinks: () => options.legalLinks,
 		getPresentation: () => options.presentation,

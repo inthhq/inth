@@ -29,6 +29,8 @@
 
 import { applyExperimentTheme } from '@inth/sdk/engine';
 import { isIABConfigured } from '@inth/sdk/runtime';
+import * as expandSheet from '@inth/sdk/ui/styles/sheets/expand';
+import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 
 import {
@@ -114,6 +116,8 @@ export const buildInlineCodeHashes = async function buildInlineCodeHashes(
 			...firstPaint,
 			iab ? INLINE_PARTS_STYLES_CSS : '',
 			iab ? INLINE_IAB_STYLES_CSS : '',
+			iab ? expandSheet.css : '',
+			iab ? widgetSheet.css : '',
 			...themes.map((theme) => buildThemeCSS(theme)),
 		]),
 	].filter(Boolean);

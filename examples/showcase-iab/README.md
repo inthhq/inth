@@ -28,8 +28,7 @@ are drawn with CSS and nothing contacts an ad network.
 ## Files that matter
 
 - [`components/consent.tsx`](components/consent.tsx) mounts `InthProvider`
-  with an IAB policy, then `IABProvider`, `IABConsentBanner` and
-  `IABConsentDialog`, and `ConsentGPP`.
+  with an IAB policy, then `IABProvider`, `IABConsentBanner`, and `ConsentGPP`.
 - [`lib/use-tcf-data.ts`](lib/use-tcf-data.ts) listens to `__tcfapi` and
   decides whether a vendor may serve. It calls the same API Google Publisher
   Tag and Prebid.js call, and has no Inth code in it.

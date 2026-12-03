@@ -5,7 +5,6 @@
 		ConsentDialogTrigger,
 		InthProvider,
 		IABConsentBanner,
-		IABConsentDialog,
 	} from '@inth/svelte';
 	import { testing } from '@inth/svelte/testing';
 
@@ -78,7 +77,6 @@
 >
 	<ConsentBanner />
 	<IABConsentBanner />
-	<IABConsentDialog />
 	<ConsentDialogTrigger />
 	{@render children()}
 </InthProvider>

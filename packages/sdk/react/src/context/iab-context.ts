@@ -32,6 +32,10 @@ export interface IABContextValue {
 	run?: (action: (handle: IABHandle) => void | Promise<void>) => Promise<void>;
 	/** Which preference-centre tab is showing. */
 	tab: 'purposes' | 'vendors';
+	/** Tab explicitly requested via `setTab`, or `null` while using the default. */
+	requestedTab?: 'purposes' | 'vendors' | null;
+	/** Monotonic counter incremented on every explicit `setTab` call. */
+	requestedTabVersion?: number;
 	/** Switch preference-centre tabs. */
 	setTab: (tab: 'purposes' | 'vendors') => void;
 }

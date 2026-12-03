@@ -31,18 +31,17 @@ automatically:
 <InthProvider state={data.consent} {scripts} iab={{ cmpId: registeredCmpId }}>
 ```
 
-Then render `IABConsentBanner` and `IABConsentDialog` next to the standard
-components.
+Then render `IABConsentBanner` next to the standard components. It unfolds the
+TCF preference center in place on Customize or when reopened.
 The standard components cover visitors whose policy is not IAB, such as those
 outside Europe:
 
 <include src="../examples/storybook-svelte/iab-surfaces.mdx" />
 
-The IAB banner adds its first-paint rules before its elements render. The
-IAB dialog adds its rules when it opens, including the base rules it needs
-when rendered without a banner. Each sheet appears once per page. On a
-server-rendered SvelteKit page, `inthHandle` writes the rendered components'
-rules into `<head>` before hydration.
+The IAB banner adds its first-paint rules before its elements render, and
+loads its expanded preference center rules on demand when opened. Each sheet
+appears once per page. On a server-rendered SvelteKit page, `inthHandle`
+writes the rendered components' rules into `<head>` before hydration.
 
 To run the CSS through Tailwind CSS 3 or put it in a named cascade layer,
 set `styles={false}` on the provider and import
@@ -69,13 +68,13 @@ UI. Set `iab`, or remove the `iab` model from the policy. A backend that
 answers `gvl: null` turns IAB off for the request, and the policy runs as
 opt-in.
 
-[IABConsentBanner](./components/iab-consent-banner) and
-[IABConsentDialog](./components/iab-consent-dialog) list each component's
+[IABConsentBanner](./components/iab-consent-banner) lists the component's
 props.
 
-`IABConsentBanner` and `IABConsentDialog` stay hidden until an IAB policy resolves for the visitor. Forcing the
-dialog open does not create a policy or a vendor list, so check the policy
-resolution and the vendor list request before changing how they render.
+`IABConsentBanner` stays hidden until an IAB policy resolves for the visitor.
+Forcing preferences open does not create a policy or a vendor list, so check
+the policy resolution and the vendor list request before changing how it
+renders.
 
 ## Read the TCF state
 

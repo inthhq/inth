@@ -1,53 +1,22 @@
 <script setup lang="ts">
 import type { AdTechProvider } from '@inth/sdk/engine';
-
-import '@inth/sdk/ui/styles/components/iab-consent-dialog.css';
 import {
 	countIABPartners,
 	isLegitimateInterestAllowed,
 } from '@inth/sdk/iab/headless';
 import type { IABLegitimateInterestState } from '@inth/sdk/iab/headless';
 
+import '@inth/sdk/ui/styles/components/iab-surface.css';
+import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
+
 import '@inth/sdk/ui/styles/components/switch.css';
-import dialogStyles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
-/**
- * One row in the IAB preference centre: a purpose, a special purpose or a
- * special feature. Features have their own informational row,
- * `iab-feature-item.vue`, because they must not sit next to a control.
- *
- * Built on the shared `PreferenceItem` primitive rather than a hand-rolled
- * trigger and a `v-if` body, because the React and Svelte rows are, and a
- * row that mounts its content only while open cannot be compared against
- * one that keeps it collapsed in the DOM. Same slots, same collapsing
- * three-element content, same switch stylesheet.
- */
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
-import { computed, ref, toValue } from 'vue';
+import { computed, ref } from 'vue';
 
-import {
-	useConsentConfig,
-	useConsentInit,
-	useIabTranslations,
-} from '#inth/composables';
+import { useConsentConfig, useIabTranslations } from '#inth/composables';
 
-import {
-	PreferenceItemAuxiliary,
-	PreferenceItemContent,
-	PreferenceItemControl,
-	PreferenceItemHeader,
-	PreferenceItemLeading,
-	PreferenceItemMeta,
-	PreferenceItemRoot,
-	PreferenceItemTitle,
-	PreferenceItemTrigger,
-	SwitchRoot,
-	SwitchThumb,
-} from '../primitives';
+import { SwitchRoot, SwitchThumb } from '../primitives';
 import { slotAttrs } from '../utils/slot-attrs';
-import ChevronRightIcon from './icons/chevron-right-icon.vue';
-import GlobeIcon from './icons/globe-icon.vue';
-import LegitimateInterestIcon from './icons/legitimate-interest-icon.vue';
-import LockIcon from './icons/lock-icon.vue';
 
 export type IabVendorId = number | string;
 
@@ -101,13 +70,9 @@ const emit = defineEmits<{
 	vendorLegitimateInterestToggle: [vendorId: IabVendorId, value: boolean];
 }>();
 
-const init = useConsentInit();
 const config = useConsentConfig();
-const isExpanded = ref(false);
-const showExamples = ref(false);
-const showVendors = ref(false);
-
 const iabT = useIabTranslations();
+const isExpanded = ref(false);
 
 const legIntVendors = computed(() =>
 	props.purpose.vendors.filter((vendor) => vendor.usesLegitimateInterest)
@@ -119,19 +84,6 @@ const consentVendors = computed(() =>
 
 const adTechProviders = computed(() => props.purpose.adTechProviders ?? []);
 const partnerCount = computed(() => countIABPartners([props.purpose]));
-
-const iabConsentVendors = computed(() =>
-	consentVendors.value.filter((vendor) => !vendor.isCustom)
-);
-const customConsentVendors = computed(() =>
-	consentVendors.value.filter((vendor) => vendor.isCustom)
-);
-const iabLegIntVendors = computed(() =>
-	legIntVendors.value.filter((vendor) => !vendor.isCustom)
-);
-const customLegIntVendors = computed(() =>
-	legIntVendors.value.filter((vendor) => vendor.isCustom)
-);
 
 const isPurposeLiAllowed = computed(() =>
 	isLegitimateInterestAllowed(
@@ -145,7 +97,7 @@ const isPurposeLiAllowed = computed(() =>
 // while every vendor kept processing; the objection control is the one
 // that counts.
 const showConsentSwitch = computed(
-	() => props.purpose.hasConsentBasis !== false
+	() => !props.isLocked && props.purpose.hasConsentBasis !== false
 );
 
 const checked = computed({
@@ -172,10 +124,6 @@ const getVendorLegitimateInterest = function getVendorLegitimateInterest(
 	);
 };
 
-const handlePurposeLiObjection = function handlePurposeLiObjection() {
-	emit('purposeObjection', isPurposeLiAllowed.value);
-};
-
 const interpolate = function interpolate(
 	template: string | undefined,
 	count: number
@@ -185,215 +133,202 @@ const interpolate = function interpolate(
 </script>
 
 <template>
-	<PreferenceItemRoot
-		v-model:open="isExpanded"
-		v-bind="config.components?.['iab-purpose-item']?.root"
-		:class="dialogStyles.purposeItem"
+	<div
+		v-bind="
+			slotAttrs(config.components?.['iab-purpose-item']?.root, iabStyles.row)
+		"
 		:data-testid="testId ?? `purpose-item-${purpose.id}`"
-		no-style
 	>
 		<div
-			v-bind="config.components?.['iab-purpose-item']?.header"
-			:class="dialogStyles.purposeHeader"
+			v-bind="
+				slotAttrs(
+					config.components?.['iab-purpose-item']?.header,
+					iabStyles.rowMain
+				)
+			"
 		>
-			<PreferenceItemTrigger
-				v-bind="config.components?.['iab-purpose-item']?.trigger"
-				:class="dialogStyles.purposeTrigger"
+			<button
+				type="button"
+				v-bind="
+					slotAttrs(
+						config.components?.['iab-purpose-item']?.trigger,
+						iabStyles.rowTrigger
+					)
+				"
+				:aria-expanded="isExpanded"
+				@click="isExpanded = !isExpanded"
 			>
-				<PreferenceItemLeading>
-					<ChevronRightIcon
-						:class="dialogStyles.purposeArrow"
-						:expanded="isExpanded"
-					/>
-				</PreferenceItemLeading>
-				<PreferenceItemHeader :class="dialogStyles.purposeInfo">
-					<PreferenceItemTitle :class="dialogStyles.purposeName">
-						{{ purpose.name }}
-						<LockIcon
-							v-if="isLocked"
-							:class="dialogStyles.lockIcon"
-						/>
-					</PreferenceItemTitle>
-					<PreferenceItemMeta :class="dialogStyles.purposeMeta">
+				<svg
+					aria-hidden="true"
+					:class="iabStyles.chevron"
+					:data-open="isExpanded"
+					fill="none"
+					height="14"
+					stroke="currentColor"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					stroke-width="2"
+					viewBox="0 0 24 24"
+					width="14"
+				>
+					<path d="m9 18 6-6-6-6" />
+				</svg>
+				<span :class="iabStyles.rowMeta">
+					<span :class="iabStyles.rowTitle">{{ purpose.name }}</span>
+					<span
+						v-if="partnerCount > 0"
+						:class="iabStyles.rowSub"
+					>
 						{{
 							interpolate(
-								iabT?.preferenceCenter?.purposeItem?.partners,
+								iabT.preferenceCenter.purposeItem.partners,
 								partnerCount
 							)
+						}}{{
+							legIntVendors.length > 0 && !isLocked
+								? ` · ${iabT.preferenceCenter.purposeItem.legitimateInterest}`
+								: ''
 						}}
-					</PreferenceItemMeta>
-					<PreferenceItemAuxiliary
-						v-if="legIntVendors.length > 0"
-						:class="dialogStyles.legitimateInterestBadge"
-					>
-						<LegitimateInterestIcon
-							:class="dialogStyles.legitimateInterestIcon"
-						/>
-						{{
-							interpolate(
-								iabT?.preferenceCenter?.purposeItem
-									?.vendorsUseLegitimateInterest,
-								legIntVendors.length
-							)
-						}}
-					</PreferenceItemAuxiliary>
-				</PreferenceItemHeader>
-			</PreferenceItemTrigger>
-			<PreferenceItemControl v-if="showConsentSwitch">
-				<SwitchRoot
-					v-model="checked"
-					v-bind="slotAttrs(config.components?.switch?.root, switchStyles.root)"
-					:aria-label="purpose.name"
-					:disabled="isLocked"
-					data-size="medium"
-				>
-					<span
-						v-bind="config.components?.switch?.track"
-						data-slot="switch-track"
-						:class="switchStyles.track"
-					>
-						<SwitchThumb
-							v-bind="config.components?.switch?.thumb"
-							:class="switchStyles.thumb"
-						/>
 					</span>
-				</SwitchRoot>
-			</PreferenceItemControl>
+				</span>
+			</button>
+
+			<span
+				v-if="isLocked"
+				:class="iabStyles.alwaysOn"
+			>
+				Always on
+			</span>
+			<SwitchRoot
+				v-else-if="showConsentSwitch"
+				v-model="checked"
+				v-bind="slotAttrs(config.components?.switch?.root, switchStyles.root)"
+				:aria-label="purpose.name"
+				data-size="small"
+			>
+				<span
+					v-bind="config.components?.switch?.track"
+					data-slot="switch-track"
+					:class="switchStyles.track"
+				>
+					<SwitchThumb
+						v-bind="config.components?.switch?.thumb"
+						:class="switchStyles.thumb"
+					/>
+				</span>
+			</SwitchRoot>
 		</div>
 
-		<!-- The surface's padding goes on the inner element: the outer one is
-		     the collapsing grid, and padding there keeps a closed item open by
-		     its own padding's worth. -->
-		<PreferenceItemContent
-			:inner-attrs="config.components?.['iab-purpose-item']?.content"
-			:inner-class="dialogStyles.purposeContent"
-			:no-style="false"
+		<div
+			:class="iabStyles.details"
+			:data-open="isExpanded"
+			:inert="!isExpanded || undefined"
 		>
-			<p :class="dialogStyles.purposeDescription">{{ purpose.description }}</p>
-
-			<div
-				v-if="legIntVendors.length > 0"
-				v-bind="config.components?.['iab-purpose-item']?.legitimateInterest"
-				:class="dialogStyles.purposeLiSection"
-			>
-				<div :class="dialogStyles.purposeLiSectionHeader">
-					<div :class="dialogStyles.purposeLiInfo">
-						<LegitimateInterestIcon
-							:class="dialogStyles.legitimateInterestIcon"
-						/>
-						<span>
-							{{
-								interpolate(
-									iabT?.preferenceCenter?.purposeItem
-										?.vendorsUseLegitimateInterest,
-									legIntVendors.length
-								)
-							}}
-						</span>
-					</div>
-					<button
-						type="button"
-						:class="[
-							dialogStyles.objectButton,
-							isPurposeLiAllowed ? '' : dialogStyles.objectButtonActive,
-						]"
-						:aria-pressed="!isPurposeLiAllowed"
-						@click="handlePurposeLiObjection"
-					>
-						{{
-							isPurposeLiAllowed
-								? iabT?.preferenceCenter?.purposeItem?.objectButton
-								: iabT?.preferenceCenter?.purposeItem?.objected
-						}}
-					</button>
-				</div>
-				<p :class="dialogStyles.liExplanation">
-					{{ iabT?.preferenceCenter?.purposeItem?.rightToObject }}
-				</p>
-			</div>
-
-			<div
-				v-if="purpose.illustrations.length > 0"
-				v-bind="config.components?.['iab-purpose-item']?.examples"
-			>
-				<PreferenceItemRoot
-					v-model:open="showExamples"
-					no-style
+			<div :class="iabStyles.detailsInner">
+				<div
+					v-bind="
+						slotAttrs(
+							config.components?.['iab-purpose-item']?.content,
+							iabStyles.detailsBody
+						)
+					"
 				>
-					<PreferenceItemTrigger :class="dialogStyles.examplesToggle">
-						<ChevronRightIcon
-							style="height: 0.75rem; width: 0.75rem"
-							:expanded="showExamples"
-						/>
-						{{ iabT?.preferenceCenter?.purposeItem?.examples }} ({{
-							purpose.illustrations.length
-						}})
-					</PreferenceItemTrigger>
-					<PreferenceItemContent :no-style="false">
-						<ul :class="dialogStyles.examplesList">
+					<p
+						v-if="purpose.description"
+						:class="iabStyles.detailsCopy"
+					>
+						{{ purpose.description }}
+					</p>
+
+					<div
+						v-if="legIntVendors.length > 0 && !isLocked"
+						v-bind="
+							slotAttrs(
+								config.components?.['iab-purpose-item']?.legitimateInterest,
+								iabStyles.liRow
+							)
+						"
+					>
+						<span :class="iabStyles.liLabel">
+							<span>{{
+								iabT.preferenceCenter.purposeItem.legitimateInterest
+							}}</span>
+							<span :class="iabStyles.liHint">
+								{{
+									isPurposeLiAllowed
+										? iabT.preferenceCenter.purposeItem.rightToObject
+										: iabT.preferenceCenter.purposeItem.objected
+								}}
+							</span>
+						</span>
+						<SwitchRoot
+							:aria-label="`${purpose.name} — ${iabT.preferenceCenter.purposeItem.legitimateInterest}`"
+							:model-value="isPurposeLiAllowed"
+							:class="switchStyles.root"
+							data-size="small"
+							data-li-toggle="purpose"
+							@update:model-value="
+								(value) => emit('purposeObjection', !Boolean(value))
+							"
+						>
+							<span
+								data-slot="switch-track"
+								:class="switchStyles.track"
+							>
+								<SwitchThumb :class="switchStyles.thumb" />
+							</span>
+						</SwitchRoot>
+					</div>
+
+					<div
+						v-if="purpose.illustrations.length > 0"
+						v-bind="config.components?.['iab-purpose-item']?.examples"
+					>
+						<p :class="iabStyles.sectionLabel">
+							{{ iabT.preferenceCenter.purposeItem.examples }} ({{
+								purpose.illustrations.length
+							}})
+						</p>
+						<ul :class="iabStyles.purposeSubList">
 							<li
-								v-for="illustration in purpose.illustrations"
-								:key="illustration"
+								v-for="(illustration, index) in purpose.illustrations"
+								:key="`${index}-${illustration}`"
 							>
 								{{ illustration }}
 							</li>
 						</ul>
-					</PreferenceItemContent>
-				</PreferenceItemRoot>
-			</div>
+					</div>
 
-			<div v-bind="config.components?.['iab-purpose-item']?.vendors">
-				<PreferenceItemRoot
-					v-model:open="showVendors"
-					no-style
-				>
-					<PreferenceItemTrigger :class="dialogStyles.vendorsToggle">
-						<ChevronRightIcon
-							style="height: 0.75rem; width: 0.75rem"
-							:expanded="showVendors"
-						/>
-						{{ iabT?.preferenceCenter?.purposeItem?.partnersUsingPurpose }} ({{
-							partnerCount
-						}})
-					</PreferenceItemTrigger>
-					<PreferenceItemContent
-						:inner-class="dialogStyles.vendorSection"
-						:no-style="false"
+					<div
+						v-if="partnerCount > 0"
+						v-bind="config.components?.['iab-purpose-item']?.vendors"
 					>
-						<template v-if="iabConsentVendors.length > 0">
-							<h5 :class="dialogStyles.vendorSectionTitle">
-								{{ iabT?.preferenceCenter?.purposeItem?.withYourPermission }}
-								({{ iabConsentVendors.length }})
-							</h5>
+						<p :class="iabStyles.sectionLabel">
+							{{ iabT.preferenceCenter.purposeItem.partnersUsingPurpose }} ({{
+								partnerCount
+							}})
+						</p>
+						<div :class="iabStyles.purposeVendorsList">
 							<div
-								v-for="vendor in iabConsentVendors"
-								:key="String(vendor.id)"
-								:class="dialogStyles.vendorRow"
+								v-for="vendor in consentVendors"
+								:key="`consent-${String(vendor.id)}`"
+								:class="iabStyles.purposeVendorRow"
 							>
-								<div :class="dialogStyles.vendorInfo">
-									<button
-										type="button"
-										:class="dialogStyles.vendorName"
-										@click="emit('vendorClick', vendor.id)"
+								<button
+									type="button"
+									:class="iabStyles.purposeVendorLink"
+									@click="emit('vendorClick', vendor.id)"
+								>
+									<span>{{ vendor.name }}</span>
+									<span
+										v-if="vendor.isCustom"
+										:class="iabStyles.customBadge"
 									>
-										<span>{{ vendor.name }}</span>
-									</button>
-									<div :class="dialogStyles.vendorDetails">
-										<span
-											v-if="vendor.usesCookies"
-											:class="dialogStyles.vendorDetail"
-										>
-											{{ iabT?.preferenceCenter?.vendorList?.usesCookies }}
-										</span>
-										<span
-											v-if="vendor.usesNonCookieAccess"
-											:class="dialogStyles.vendorDetail"
-										>
-											{{ iabT?.preferenceCenter?.vendorList?.nonCookieAccess }}
-										</span>
-									</div>
-								</div>
+										{{ iabT.common.customPartner }}
+									</span>
+								</button>
 								<SwitchRoot
+									v-if="!isLocked"
 									:aria-label="vendor.name"
 									:model-value="getVendorConsent(vendor.id)"
 									:class="switchStyles.root"
@@ -410,119 +345,39 @@ const interpolate = function interpolate(
 									</span>
 								</SwitchRoot>
 							</div>
-						</template>
 
-						<template v-if="iabLegIntVendors.length > 0">
-							<h5
-								:class="[
-									dialogStyles.vendorSectionTitle,
-									dialogStyles.vendorSectionTitleLi,
-								]"
-							>
-								<LegitimateInterestIcon
-									:class="dialogStyles.legitimateInterestIcon"
-								/>
-								{{ iabT?.preferenceCenter?.purposeItem?.legitimateInterest }}
-								({{ iabLegIntVendors.length }})
-							</h5>
-							<p :class="dialogStyles.liExplanation">
-								{{ iabT?.preferenceCenter?.purposeItem?.rightToObject }}
-							</p>
 							<div
-								v-for="vendor in iabLegIntVendors"
-								:key="String(vendor.id)"
-								:class="[dialogStyles.vendorRow, dialogStyles.vendorRowLi]"
+								v-for="vendor in legIntVendors"
+								:key="`li-${String(vendor.id)}`"
+								:class="iabStyles.purposeVendorRow"
 							>
-								<div :class="dialogStyles.vendorInfo">
-									<button
-										type="button"
-										:class="dialogStyles.vendorName"
-										@click="emit('vendorClick', vendor.id)"
-									>
-										<span>{{ vendor.name }}</span>
-									</button>
-									<div :class="dialogStyles.vendorDetails">
-										<span
-											:class="[
-												dialogStyles.vendorDetail,
-												dialogStyles.vendorDetailLi,
-											]"
-										>
-											{{
-												iabT?.preferenceCenter?.purposeItem?.legitimateInterest
-											}}
-										</span>
-										<span
-											v-if="vendor.usesCookies"
-											:class="dialogStyles.vendorDetail"
-										>
-											{{ iabT?.preferenceCenter?.vendorList?.usesCookies }}
-										</span>
-									</div>
-								</div>
 								<button
 									type="button"
-									:class="[
-										dialogStyles.objectButton,
-										getVendorLegitimateInterest(vendor.id)
-											? ''
-											: dialogStyles.objectButtonActive,
-									]"
-									:aria-pressed="!getVendorLegitimateInterest(vendor.id)"
-									@click="
-										emit(
-											'vendorLegitimateInterestToggle',
-											vendor.id,
-											!getVendorLegitimateInterest(vendor.id)
-										)
-									"
+									:class="iabStyles.purposeVendorLink"
+									@click="emit('vendorClick', vendor.id)"
 								>
-									{{
-										getVendorLegitimateInterest(vendor.id)
-											? iabT?.preferenceCenter?.purposeItem?.objectButton
-											: iabT?.preferenceCenter?.purposeItem?.objected
-									}}
-								</button>
-							</div>
-						</template>
-
-						<div
-							v-if="
-								customConsentVendors.length > 0 ||
-								customLegIntVendors.length > 0
-							"
-							:class="dialogStyles.customVendorPurposeSection"
-						>
-							<h5 :class="dialogStyles.vendorSectionTitleCustom">
-								<GlobeIcon :class="dialogStyles.legitimateInterestIcon" />
-								{{ iabT?.preferenceCenter?.vendorList?.customVendorsHeading }}
-								({{ customConsentVendors.length + customLegIntVendors.length }})
-							</h5>
-							<div
-								v-for="vendor in customConsentVendors"
-								:key="String(vendor.id)"
-								:class="dialogStyles.vendorRow"
-							>
-								<div :class="dialogStyles.vendorInfo">
-									<button
-										type="button"
-										:class="dialogStyles.vendorName"
-										@click="emit('vendorClick', vendor.id)"
+									<span>{{ vendor.name }}</span>
+									<span
+										v-if="vendor.isCustom"
+										:class="iabStyles.customBadge"
 									>
-										<span>{{ vendor.name }}</span>
-										<GlobeIcon
-											:class="dialogStyles.customVendorIcon"
-											:aria-label="iabT?.common?.customPartner"
-										/>
-									</button>
-								</div>
+										{{ iabT.common.customPartner }}
+									</span>
+								</button>
 								<SwitchRoot
-									:aria-label="vendor.name"
-									:model-value="getVendorConsent(vendor.id)"
+									v-if="!isLocked"
+									:aria-label="`${vendor.name} — ${iabT.preferenceCenter.purposeItem.legitimateInterest}`"
+									:model-value="getVendorLegitimateInterest(vendor.id)"
 									:class="switchStyles.root"
 									data-size="small"
+									data-li-toggle="vendor"
 									@update:model-value="
-										(value) => emit('vendorToggle', vendor.id, Boolean(value))
+										(value) =>
+											emit(
+												'vendorLegitimateInterestToggle',
+												vendor.id,
+												Boolean(value)
+											)
 									"
 								>
 									<span
@@ -533,75 +388,25 @@ const interpolate = function interpolate(
 									</span>
 								</SwitchRoot>
 							</div>
-							<div
-								v-for="vendor in customLegIntVendors"
-								:key="String(vendor.id)"
-								:class="[dialogStyles.vendorRow, dialogStyles.vendorRowLi]"
-							>
-								<div :class="dialogStyles.vendorInfo">
-									<button
-										type="button"
-										:class="dialogStyles.vendorName"
-										@click="emit('vendorClick', vendor.id)"
-									>
-										<span>{{ vendor.name }}</span>
-										<GlobeIcon
-											:class="dialogStyles.customVendorIcon"
-											:aria-label="iabT?.common?.customPartner"
-										/>
-									</button>
-								</div>
-								<button
-									type="button"
-									:class="[
-										dialogStyles.objectButton,
-										getVendorLegitimateInterest(vendor.id)
-											? ''
-											: dialogStyles.objectButtonActive,
-									]"
-									:aria-pressed="!getVendorLegitimateInterest(vendor.id)"
-									@click="
-										emit(
-											'vendorLegitimateInterestToggle',
-											vendor.id,
-											!getVendorLegitimateInterest(vendor.id)
-										)
-									"
-								>
-									{{
-										getVendorLegitimateInterest(vendor.id)
-											? iabT?.preferenceCenter?.purposeItem?.objectButton
-											: iabT?.preferenceCenter?.purposeItem?.objected
-									}}
-								</button>
-							</div>
-						</div>
 
-						<template v-if="adTechProviders.length > 0">
-							<h5 :class="dialogStyles.vendorSectionTitle">
-								{{ iabT?.preferenceCenter?.vendorList?.adTechProvidersHeading }}
-								({{ adTechProviders.length }})
-							</h5>
 							<div
 								v-for="provider in adTechProviders"
-								:key="provider.id"
-								:class="dialogStyles.vendorRow"
+								:key="`atp-${provider.id}`"
+								:class="iabStyles.purposeVendorRow"
 							>
-								<div :class="dialogStyles.vendorInfo">
-									<a
-										:href="provider.policyUrl"
-										target="_blank"
-										rel="noopener noreferrer"
-										:class="dialogStyles.vendorName"
-									>
-										{{ provider.name }}
-									</a>
-								</div>
+								<a
+									:href="provider.policyUrl"
+									target="_blank"
+									rel="noopener noreferrer"
+									:class="iabStyles.vendorLink"
+								>
+									{{ provider.name }}
+								</a>
 							</div>
-						</template>
-					</PreferenceItemContent>
-				</PreferenceItemRoot>
+						</div>
+					</div>
+				</div>
 			</div>
-		</PreferenceItemContent>
-	</PreferenceItemRoot>
+		</div>
+	</div>
 </template>

@@ -18,8 +18,5 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 export const CustomizeFlow: Story = {
-	args: {
-		includeDialog: true,
-	},
 	play: customizeFlow,
 };

@@ -16,8 +16,14 @@
  * @internal
  */
 
-import { applyExperimentTheme, contractTwoHas } from '@inth/sdk/engine';
+import {
+	applyExperimentAssignment,
+	applyExperimentTheme,
+	contractTwoHas,
+	resolveConsentPresentation,
+} from '@inth/sdk/engine';
 import type {
+	ConsentPresentation,
 	ConsentSnapshot,
 	KernelIABState,
 	KernelUser,
@@ -28,7 +34,11 @@ import type { RuntimeEventDispatcherOptions } from '@inth/sdk/events';
 import { isIABConfigured } from '@inth/sdk/runtime';
 import type { RuntimeContract, RuntimeIABOptions } from '@inth/sdk/runtime';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
-import { EARLY_TAP_ROOT, earlyTapQueue } from '@inth/sdk/runtime/page-globals';
+import {
+	EARLY_TAP_ROOT,
+	earlyTapQueue,
+	SURFACE_ROOT_ATTRIBUTE,
+} from '@inth/sdk/runtime/page-globals';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import {
 	acceptedSessionExperiment,
@@ -51,6 +61,7 @@ import {
 	POLICY_APPEARANCE_STYLE_ID,
 	THEME_STYLE_ELEMENT_ID,
 } from '@inth/sdk/ui/theme';
+import type { Theme } from '@inth/sdk/ui/theme';
 import { setupColorScheme } from '@inth/sdk/ui/utils/color-scheme';
 import { setupFocusTrap, setupScrollLock } from '@inth/sdk/ui/utils/dom';
 import { isLateEntry } from '@inth/sdk/ui/utils/late-entry';
@@ -59,19 +70,17 @@ import type {
 	AstroConsentClient,
 	AstroConsentSaveInput,
 	AstroEngineClient,
+	ConsentDialogKind,
 } from './astro-consent-client.model';
 import { IAB_PROMPT_SLOT_ATTRIBUTE } from './banner/prompt-slot.model';
+import { resolveSlotBinding } from './banner/theme-slots.model';
 import { activateGatedScripts } from './browser/activate-gated-scripts';
 import { attachBannerActions } from './browser/attach-banner-actions';
 import type { OptOutConfirmationSurface } from './browser/confirmation-surface';
-import {
-	ensureDialogHost,
-	readDialogDisableAnimation,
-	readDialogLegalLinks,
-} from './browser/ensure-dialog-host';
 import { getWindow } from './browser/get-window';
-import { loadDialog } from './browser/load-dialog';
-import { keepDialogStylesOnSwap } from './browser/load-dialog-styles';
+import type { AstroIABFoldingPanel } from './browser/iab-folding-panel';
+import { getIABOverlayMeta } from './browser/iab-overlay-meta';
+import { registerIABSurfaceHooks } from './browser/iab-surface-hooks';
 import {
 	COLOR_SCHEME_KEY,
 	CONFIG_KEY,
@@ -82,12 +91,13 @@ import {
 	nonceOf,
 	readPageNonce,
 } from './browser/read-page-nonce';
+import { readSpot } from './browser/read-spot';
 import type * as IABPromptRenderer from './browser/render-iab-prompt-into-slot';
 import { reportUnhashedScripts } from './browser/report-unhashed-scripts';
 import { unhideEarlyTap } from './browser/schedule-deferred-engine';
 import type * as SessionSurfacesModule from './browser/session-surfaces';
 import type { SessionSurfaces } from './browser/session-surfaces';
-import { resetDialogWarming } from './browser/warm-dialog';
+import { loadIABFoldingPanel, resetDialogWarming } from './browser/warm-dialog';
 import type {
 	AstroConsentSession,
 	AstroServerConfig,
@@ -105,10 +115,6 @@ import {
 	registeredRuntimeModules,
 } from './register-runtime-modules';
 import { registeredTransport } from './register-transport';
-import type {
-	ConsentDialogHandle,
-	ConsentDialogKind,
-} from './ui/register-dialog-adapter';
 
 /**
  * Property of the engine's client that makes an event dispatcher for its
@@ -199,8 +205,11 @@ const applyColorScheme = function applyColorScheme(
 };
 
 let releaseBlocking: (() => void) | null = null;
+let blockingCard: HTMLElement | null = null;
+let blockingBody: HTMLElement | null = null;
 
 const dialogRecovery = new WeakMap<AstroConsentClient, () => Promise<void>>();
+const iabSurfaceSync = new WeakMap<AstroConsentClient, () => void>();
 
 const sessionSurfaces = new WeakMap<
 	AstroConsentClient,
@@ -213,6 +222,76 @@ const IAB_BANNER_OVERLAY_SELECTOR =
 
 const iabBannerRoot = (): HTMLElement | null =>
 	document.querySelector<HTMLElement>(IAB_BANNER_ROOT_SELECTOR);
+
+const applyIABBannerState = function applyIABBannerState(
+	banner: HTMLElement,
+	expanded: boolean,
+	reopened: boolean,
+	blocking: boolean
+): void {
+	const allInOne = banner.dataset.flow === 'all-in-one';
+	const isExpanded = allInOne || reopened || expanded;
+	if (blocking) {
+		banner.setAttribute('data-blocking', 'true');
+	} else {
+		banner.removeAttribute('data-blocking');
+	}
+	if (isExpanded) {
+		banner.setAttribute('data-expanded', 'true');
+	} else {
+		banner.removeAttribute('data-expanded');
+	}
+	if (reopened) {
+		banner.setAttribute('data-reopened', 'true');
+		banner.setAttribute('data-close', 'true');
+		banner.setAttribute(SURFACE_ROOT_ATTRIBUTE, 'dialog');
+	} else {
+		banner.removeAttribute('data-reopened');
+		banner.removeAttribute('data-close');
+		banner.setAttribute(SURFACE_ROOT_ATTRIBUTE, 'banner');
+	}
+	const card = banner.querySelector<HTMLElement>(
+		'[data-testid="iab-consent-banner-card"]'
+	);
+	if (card) {
+		card.setAttribute('role', reopened || blocking ? 'dialog' : 'region');
+		if (blocking) {
+			card.setAttribute('aria-modal', 'true');
+		} else {
+			card.removeAttribute('aria-modal');
+		}
+	}
+	const preview = banner.querySelector<HTMLElement>('[data-inth-iab-preview]');
+	if (preview) {
+		preview.toggleAttribute('inert', isExpanded);
+	}
+	const expandPanel = banner.querySelector<HTMLElement>(
+		'[data-testid="iab-consent-banner-expand-panel"]'
+	);
+	if (expandPanel && !allInOne) {
+		expandPanel.setAttribute('data-open', String(isExpanded));
+		expandPanel.toggleAttribute('inert', !isExpanded);
+	}
+	const customizeButton = banner.querySelector<HTMLButtonElement>(
+		'[data-testid="iab-consent-banner-customize-button"]'
+	);
+	if (customizeButton) {
+		customizeButton.hidden = isExpanded;
+		customizeButton.setAttribute('aria-expanded', String(isExpanded));
+	}
+	const saveButton = banner.querySelector<HTMLButtonElement>(
+		'[data-testid="iab-consent-dialog-save-button"]'
+	);
+	if (saveButton) {
+		saveButton.hidden = !isExpanded;
+	}
+	const closeButton = banner.querySelector<HTMLButtonElement>(
+		'[data-testid="iab-consent-banner-close-button"]'
+	);
+	if (closeButton) {
+		closeButton.hidden = !reopened;
+	}
+};
 
 /**
  * Whether the IAB banner owns the first layer: under an IAB policy, when the
@@ -228,11 +307,131 @@ const iabOwnsFirstLayer = (
 
 let brandingSyncToken = 0;
 
+const ensureBlockingOverlay = function ensureBlockingOverlay(
+	banner: HTMLElement,
+	theme?: Theme
+): HTMLElement {
+	const overlay = document.createElement('div');
+	overlay.setAttribute('aria-hidden', 'true');
+	overlay.setAttribute('data-testid', 'iab-consent-banner-overlay');
+	const meta = getIABOverlayMeta(banner);
+	if (meta) {
+		if (meta.class) {
+			overlay.className = meta.class;
+		}
+		if (meta.style) {
+			overlay.setAttribute('style', meta.style);
+		}
+	} else {
+		const slot = document.querySelector<HTMLElement>(
+			`[${IAB_PROMPT_SLOT_ATTRIBUTE}]`
+		);
+		const parsed = slot
+			? (readSpot(slot, IAB_PROMPT_SLOT_ATTRIBUTE) as {
+					classNames?: { surface?: { scrim?: string } };
+					props?: { noStyle?: boolean };
+				} | null)
+			: null;
+		const stockClass =
+			parsed?.props?.noStyle === true
+				? ''
+				: (parsed?.classNames?.surface?.scrim ?? '');
+		const binding = resolveSlotBinding(
+			theme,
+			'iabConsentBannerOverlay',
+			stockClass
+		);
+		if (binding.class) {
+			overlay.className = binding.class;
+		}
+		if (binding.style) {
+			overlay.setAttribute('style', binding.style);
+		}
+	}
+	overlay.hidden = true;
+	banner.prepend(overlay);
+	return overlay;
+};
+
+const syncBlockingOverlay = function syncBlockingOverlay(
+	banner: HTMLElement,
+	blocking: boolean,
+	reveal: (element: HTMLElement) => void,
+	reopened: boolean,
+	theme?: Theme
+): void {
+	let overlays = [
+		...document.querySelectorAll<HTMLElement>(IAB_BANNER_OVERLAY_SELECTOR),
+	];
+	if (blocking && overlays.length === 0) {
+		overlays = [ensureBlockingOverlay(banner, theme)];
+	}
+	for (const overlay of overlays) {
+		if (blocking) {
+			reveal(overlay);
+		}
+		overlay.hidden = !blocking;
+	}
+	if (!blocking) {
+		releaseBlocking?.();
+		return;
+	}
+	const card =
+		banner.querySelector<HTMLElement>(
+			'[data-testid="iab-consent-banner-card"]'
+		) ?? banner;
+	if (releaseBlocking) {
+		if (blockingCard === card && blockingBody === document.body) {
+			return;
+		}
+		releaseBlocking();
+	}
+	const unlockScroll = setupScrollLock();
+	const releaseFocus = setupFocusTrap(card, {
+		initialFocus: reopened ? 'first-tabbable' : 'container',
+	});
+	blockingCard = card;
+	blockingBody = document.body;
+	releaseBlocking = () => {
+		releaseFocus();
+		unlockScroll();
+		releaseBlocking = null;
+		blockingCard = null;
+		blockingBody = null;
+	};
+};
+
+const resolveEffectiveIABBlocking = function resolveEffectiveIABBlocking(
+	banner: HTMLElement,
+	snapshot: ConsentSnapshot,
+	reopened: boolean,
+	presentation?: ConsentPresentation
+): boolean {
+	if (banner.dataset.promptBlocking === undefined) {
+		banner.dataset.promptBlocking =
+			banner.dataset.blocking === 'true' ? 'true' : 'false';
+	}
+	if (!reopened) {
+		return banner.dataset.promptBlocking === 'true';
+	}
+	if (snapshot.policyRule) {
+		return resolveConsentPresentation({
+			policy: snapshot.policyRule,
+			presentation,
+			surface: 'preferences',
+		}).blocking;
+	}
+	return presentation?.preferences?.blocking ?? true;
+};
+
 /**
  * Show or hide the IAB banner to match the session snapshot.
  */
 export const syncBannerVisibility = function syncBannerVisibility(
-	snapshot: ConsentSnapshot
+	snapshot: ConsentSnapshot,
+	expanded = false,
+	presentation?: ConsentPresentation,
+	theme?: Theme
 ): void {
 	const banner = iabBannerRoot();
 	if (!banner) {
@@ -250,7 +449,15 @@ export const syncBannerVisibility = function syncBannerVisibility(
 			}
 		})();
 	}
-	const shouldShow = isIabPolicy(snapshot) && snapshot.activeUI === 'banner';
+	const reopened = isIabPolicy(snapshot) && snapshot.activeUI === 'dialog';
+	const shouldShow =
+		isIabPolicy(snapshot) && (snapshot.activeUI === 'banner' || reopened);
+	const effectiveBlocking = resolveEffectiveIABBlocking(
+		banner,
+		snapshot,
+		reopened,
+		presentation
+	);
 	const entry = shouldShow && banner.hidden && isLateEntry() ? 'late' : null;
 	const reveal = function reveal(element: HTMLElement): void {
 		if (!element.hidden) {
@@ -267,34 +474,19 @@ export const syncBannerVisibility = function syncBannerVisibility(
 	}
 	banner.hidden = !shouldShow;
 	banner.setAttribute('data-inth-visible', shouldShow ? 'true' : 'false');
-
-	const blocking = shouldShow && banner.dataset.blocking === 'true';
-	for (const overlay of document.querySelectorAll<HTMLElement>(
-		IAB_BANNER_OVERLAY_SELECTOR
-	)) {
-		if (blocking) {
-			reveal(overlay);
-		}
-		overlay.hidden = !blocking;
-	}
-	if (!blocking) {
-		releaseBlocking?.();
-		return;
-	}
-	if (releaseBlocking) {
-		return;
-	}
-	const card =
-		banner.querySelector<HTMLElement>(
-			'[data-testid="iab-consent-banner-card"]'
-		) ?? banner;
-	const unlockScroll = setupScrollLock();
-	const releaseFocus = setupFocusTrap(card);
-	releaseBlocking = () => {
-		releaseFocus();
-		unlockScroll();
-		releaseBlocking = null;
-	};
+	applyIABBannerState(
+		banner,
+		shouldShow && expanded,
+		reopened,
+		effectiveBlocking
+	);
+	syncBlockingOverlay(
+		banner,
+		shouldShow && effectiveBlocking,
+		reveal,
+		reopened,
+		theme
+	);
 };
 
 const NO_VENDORS: readonly ResolvedVendor[] = [];
@@ -426,24 +618,41 @@ const createClient = function createClient(
 			: registeredRuntimeModules()
 	);
 
-	let dialog: ConsentDialogHandle | null = null;
-	let dialogKind: ConsentDialogKind | null = null;
-	let dialogTab: 'purposes' | 'vendors' | undefined;
-	let dialogTarget: HTMLElement | null = null;
-	let opening: Promise<void> | null = null;
+	let iabPanel: AstroIABFoldingPanel | null = null;
+	let iabPanelContainer: HTMLElement | null = null;
+	let iabPanelOpening: Promise<boolean> | null = null;
+	let iabExpandedInBanner = false;
+	let iabActiveTab: 'purposes' | 'vendors' = 'purposes';
+	let saveGeneration = 0;
 	let optOutConfirmation: OptOutConfirmationSurface | null = null;
 	let optOutConfirmationLoading: Promise<void> | null = null;
 	let disposed = false;
 
-	const releaseDetachedDialog = function releaseDetachedDialog(): boolean {
-		if (!dialog || dialogTarget?.isConnected) {
+	const destroyIABPanel = function destroyIABPanel(): void {
+		iabPanel?.destroy();
+		iabPanel = null;
+		iabPanelContainer = null;
+	};
+
+	const releaseDetachedIABPanel = function releaseDetachedIABPanel(): boolean {
+		if (!iabPanel || iabPanelContainer?.isConnected) {
 			return false;
 		}
-		void dialog.destroy();
-		dialog = null;
-		dialogKind = null;
-		dialogTarget = null;
+		destroyIABPanel();
 		return true;
+	};
+
+	const readIABSlotNoStyle = function readIABSlotNoStyle(): boolean {
+		const slot = document.querySelector<HTMLElement>(
+			`[${IAB_PROMPT_SLOT_ATTRIBUTE}]`
+		);
+		if (!slot) {
+			return false;
+		}
+		const parsed = readSpot(slot, IAB_PROMPT_SLOT_ATTRIBUTE) as {
+			props?: { noStyle?: boolean };
+		} | null;
+		return parsed?.props?.noStyle === true;
 	};
 
 	const settledWaiters = new Set<() => void>();
@@ -647,86 +856,165 @@ const createClient = function createClient(
 		return pendingSurfaces ? await pendingSurfaces : null;
 	};
 
-	const ensureDialogMounted = async (
-		kind: ConsentDialogKind,
-		tab?: 'purposes' | 'vendors'
+	const mountIABPanelIntoBanner = async (
+		banner: HTMLElement,
+		tab: 'purposes' | 'vendors'
 	): Promise<boolean> => {
-		if (opening) {
-			await opening;
-		}
+		iabActiveTab = tab;
 		if (disposed) {
 			return false;
 		}
-		releaseDetachedDialog();
-		if (
-			dialog &&
-			(dialogKind !== kind || (tab !== undefined && tab !== dialogTab))
-		) {
-			await dialog.destroy();
-			dialog = null;
-		}
-		if (!dialog) {
-			opening = (async () => {
-				const surfaces = await getSurfaces();
-				const adapter = await loadDialog(options.ui, kind, pageNonce);
-				if (disposed) {
-					return;
-				}
-				if (kind === 'iab') {
-					await iab?.whenReady();
-					if (disposed) {
-						return;
-					}
-				}
-				const target = ensureDialogHost();
-				const handle = await adapter.mount({
-					kind,
-					legalLinks:
-						kind === 'preferences' ? readDialogLegalLinks() : undefined,
-					options: {
-						...options,
-						disableAnimation:
-							readDialogDisableAnimation(kind) ?? options.disableAnimation,
-					},
-					runtime,
-					session:
-						activeSession && surfaces
-							? { controller: surfaces.controller, session: activeSession }
-							: undefined,
-					tab,
-					target,
-				});
-				if (disposed) {
-					await handle.destroy();
-					return;
-				}
-				dialog = handle;
-				dialogKind = kind;
-				dialogTab = tab;
-				dialogTarget = target;
-			})();
-			try {
-				await opening;
-			} finally {
-				opening = null;
+		if (iabPanelOpening) {
+			await iabPanelOpening;
+			if (disposed) {
+				return false;
 			}
 		}
-		return !disposed;
+		releaseDetachedIABPanel();
+		const inner = banner.querySelector<HTMLElement>(
+			'[data-inth-iab-expand-inner]'
+		);
+		if (!inner) {
+			return false;
+		}
+		if (iabPanel && iabPanelContainer === inner) {
+			iabPanel.selectTab(iabActiveTab);
+			iabPanel.sync();
+			return true;
+		}
+		if (iabPanel) {
+			destroyIABPanel();
+		}
+		const openingTask = (async (): Promise<boolean> => {
+			await iab?.whenReady();
+			const handle = runtime.iab;
+			await handle?.whenReady?.();
+			if (disposed || !handle || !inner.isConnected) {
+				return false;
+			}
+			const { mountIABFoldingPanel } = await loadIABFoldingPanel();
+			if (disposed || !inner.isConnected) {
+				return false;
+			}
+			const mounted = mountIABFoldingPanel({
+				container: inner,
+				getSnapshot: () => runtime.kernel.getSnapshot(),
+				handle,
+				initialTab: iabActiveTab,
+				inlineStyles: options.inlineStyles,
+				noStyle: readIABSlotNoStyle(),
+				nonce: pageNonce ?? readPageNonce(),
+			});
+			if (disposed) {
+				mounted.destroy();
+				return false;
+			}
+			iabPanel = mounted;
+			iabPanelContainer = inner;
+			return true;
+		})();
+		iabPanelOpening = openingTask;
+		try {
+			return await openingTask;
+		} finally {
+			if (iabPanelOpening === openingTask) {
+				iabPanelOpening = null;
+			}
+		}
 	};
 
-	const saveIAB = async (blanket: 'acceptAll' | 'rejectAll'): Promise<void> => {
+	const openIABSurface = async (
+		tab: 'purposes' | 'vendors' = 'purposes'
+	): Promise<boolean> => {
+		iabActiveTab = tab;
+		await iab?.whenReady();
+		await runtime.iab?.whenReady?.();
+		if (disposed) {
+			return false;
+		}
+		let banner = iabBannerRoot();
+		if (!banner) {
+			// oxlint-disable-next-line no-use-before-define -- `loadPromptRenderer` is initialized at module scope.
+			const { ensureIABPromptElement } = await loadPromptRenderer();
+			if (disposed) {
+				return false;
+			}
+			banner = await ensureIABPromptElement(
+				runtime.kernel.getSnapshot(),
+				runtime.iab?.getState?.() ?? null,
+				options
+			);
+		}
+		if (disposed || !banner) {
+			return false;
+		}
+		return await mountIABPanelIntoBanner(banner, tab);
+	};
+
+	const syncIABSurface = (): void => {
+		if (disposed) {
+			return;
+		}
+		const snapshot = runtime.kernel.getSnapshot();
+		const active =
+			isIabPolicy(snapshot) &&
+			(snapshot.activeUI === 'banner' || snapshot.activeUI === 'dialog');
+		if (!active) {
+			iabExpandedInBanner = false;
+			iabActiveTab = 'purposes';
+		}
+		const presentation = applyExperimentAssignment(
+			options.presentation,
+			options.experiment,
+			snapshot.experiment
+		);
+		const theme = applyExperimentTheme(
+			options.theme,
+			options.experiment,
+			snapshot.experiment
+		);
+		syncBannerVisibility(snapshot, iabExpandedInBanner, presentation, theme);
+		if (!active) {
+			return;
+		}
+		releaseDetachedIABPanel();
+		const banner = iabBannerRoot();
+		if (!banner) {
+			return;
+		}
+		if (
+			banner.dataset.flow === 'all-in-one' &&
+			!iabPanel &&
+			!iabPanelOpening &&
+			runtime.iab?.getState?.()?.gvl
+		) {
+			void mountIABPanelIntoBanner(banner, iabActiveTab);
+			return;
+		}
+		iabPanel?.sync();
+	};
+
+	const saveIAB = async (
+		blanket?: 'acceptAll' | 'rejectAll'
+	): Promise<void> => {
 		const handle = runtime.iab;
 		if (!handle) {
 			return;
 		}
+		saveGeneration += 1;
+		const token = saveGeneration;
 		await iab?.whenReady();
 		await handle.whenReady?.();
-		if (disposed) {
+		if (disposed || token !== saveGeneration) {
 			return;
 		}
-		handle[blanket]();
+		if (blanket) {
+			handle[blanket]();
+		}
 		await handle.save();
-		if (!disposed) {
+		if (!disposed && token === saveGeneration) {
+			iabExpandedInBanner = false;
+			iabActiveTab = 'purposes';
 			runtime.kernel.set.activeUI('none');
 		}
 	};
@@ -803,6 +1091,37 @@ const createClient = function createClient(
 		}
 	);
 
+	const onIABKeyDown = (event: KeyboardEvent): void => {
+		if (event.key !== 'Escape' || event.defaultPrevented || disposed) {
+			return;
+		}
+		const banner = iabBannerRoot();
+		if (!banner || banner.hidden) {
+			return;
+		}
+		const snapshot = runtime.kernel.getSnapshot();
+		if (!isIabPolicy(snapshot)) {
+			return;
+		}
+		if (snapshot.activeUI === 'dialog') {
+			event.preventDefault();
+			// oxlint-disable-next-line no-use-before-define -- `client` is initialized synchronously below.
+			client.closeDialog();
+			return;
+		}
+		if (iabExpandedInBanner && banner.dataset.flow !== 'all-in-one') {
+			event.preventDefault();
+			iabExpandedInBanner = false;
+			syncIABSurface();
+			banner
+				.querySelector<HTMLElement>(
+					'[data-testid="iab-consent-banner-customize-button"]'
+				)
+				?.focus({ preventScroll: true });
+		}
+	};
+	document.addEventListener('keydown', onIABKeyDown);
+
 	const client: AstroEngineClient = {
 		async acceptAll() {
 			const prior = closeOptimistically();
@@ -840,19 +1159,23 @@ const createClient = function createClient(
 			}
 		},
 		closeDialog() {
+			saveGeneration += 1;
 			const snap = runtime.kernel.getSnapshot();
+			iabExpandedInBanner = false;
+			iabActiveTab = 'purposes';
 			runtime.kernel.set.activeUI(
 				snap.activeUI === 'dialog' && snap.firstLayer !== 'none'
 					? 'banner'
 					: 'none'
 			);
-			dialog?.close();
+			syncIABSurface();
 		},
 		dispose() {
 			if (disposed) {
 				return;
 			}
 			disposed = true;
+			document.removeEventListener('keydown', onIABKeyDown);
 			stopOptOutConfirmation();
 			for (const finish of [...settledWaiters]) {
 				finish();
@@ -879,9 +1202,7 @@ const createClient = function createClient(
 			releaseBlocking?.();
 			optOutConfirmation?.dispose();
 			optOutConfirmation = null;
-			void dialog?.destroy();
-			dialog = null;
-			dialogKind = null;
+			destroyIABPanel();
 			runtime.dispose();
 			const browserWindow = getWindow();
 			if (browserWindow) {
@@ -929,6 +1250,7 @@ const createClient = function createClient(
 			if (disposed) {
 				return;
 			}
+			saveGeneration += 1;
 			if (extension.consentSource) {
 				runtime.kernel.set.activeUI('dialog');
 				return;
@@ -941,10 +1263,11 @@ const createClient = function createClient(
 			}
 			const isIab = isIabPolicy(runtime.kernel.getSnapshot());
 			if (kind === 'iab' || isIab) {
-				if (!isIab || !(await ensureDialogMounted('iab', tab))) {
+				if (!isIab || !(await openIABSurface(tab))) {
 					return;
 				}
 				runtime.kernel.set.activeUI('dialog');
+				syncIABSurface();
 				return;
 			}
 			if (!externalSession && runtime.kernel.getSnapshot().policy === null) {
@@ -1062,6 +1385,37 @@ const createClient = function createClient(
 	};
 
 	sessionSurfaces.set(client, getSurfaces);
+	iabSurfaceSync.set(client, syncIABSurface);
+
+	registerIABSurfaceHooks(client, {
+		async expand(tab) {
+			if (disposed) {
+				return;
+			}
+			saveGeneration += 1;
+			if (!externalSession) {
+				await waitForPolicy();
+			}
+			if (disposed || !isIabPolicy(runtime.kernel.getSnapshot())) {
+				return;
+			}
+			iabActiveTab = tab;
+			const banner = iabBannerRoot();
+			if (!banner) {
+				await client.openDialog('iab', tab);
+				return;
+			}
+			const mounted = await mountIABPanelIntoBanner(banner, tab);
+			if (disposed || !mounted) {
+				return;
+			}
+			iabExpandedInBanner = true;
+			syncIABSurface();
+		},
+		async save() {
+			await saveIAB();
+		},
+	});
 
 	Object.defineProperty(client, EVENTS_KEY, {
 		configurable: true,
@@ -1074,14 +1428,25 @@ const createClient = function createClient(
 			return;
 		}
 		optOutConfirmation?.sync();
-		await opening?.catch(() => undefined);
-		const kind = dialogKind;
-		const tab = dialogTab;
-		const dialogOpen = runtime.kernel.getSnapshot().activeUI === 'dialog';
-		if (disposed || kind !== 'iab' || !releaseDetachedDialog() || !dialogOpen) {
+		await iabPanelOpening?.catch(() => undefined);
+		const snapshot = runtime.kernel.getSnapshot();
+		if (disposed || !isIabPolicy(snapshot)) {
 			return;
 		}
-		await client.openDialog('iab', tab);
+		releaseDetachedIABPanel();
+		if (snapshot.activeUI === 'dialog') {
+			await client.openDialog('iab', iabActiveTab);
+			return;
+		}
+		if (snapshot.activeUI === 'banner' && iabExpandedInBanner) {
+			const banner = iabBannerRoot();
+			if (banner) {
+				await mountIABPanelIntoBanner(banner, iabActiveTab);
+				if (!disposed) {
+					syncIABSurface();
+				}
+			}
+		}
 	});
 
 	return client;
@@ -1169,6 +1534,20 @@ const renderIntoIABSpot = async function renderIntoIABSpot(
 	return true;
 };
 
+const syncClientIAB = function syncClientIAB(client: AstroEngineClient): void {
+	const sync = iabSurfaceSync.get(client);
+	if (sync) {
+		sync();
+	} else {
+		syncBannerVisibility(
+			client.getConsent(),
+			false,
+			client.options.presentation,
+			client.options.theme
+		);
+	}
+};
+
 const renderPrompt = async function renderPrompt(
 	client: AstroEngineClient
 ): Promise<boolean> {
@@ -1177,7 +1556,7 @@ const renderPrompt = async function renderPrompt(
 			await renderIntoIABSpot(client);
 		}
 		if (currentClient() === client) {
-			syncBannerVisibility(client.getConsent());
+			syncClientIAB(client);
 		}
 		return true;
 	} catch (error) {
@@ -1245,7 +1624,7 @@ const ensureIABPromptRendered = function ensureIABPromptRendered(
 const attach = function attach(client: AstroEngineClient): void {
 	const snapshot = client.getConsent();
 	ensureIABPromptRendered(client, snapshot);
-	syncBannerVisibility(snapshot);
+	syncClientIAB(client);
 	const getSurfaces = sessionSurfaces.get(client);
 	if (getSurfaces) {
 		void (async () => (await getSurfaces())?.refresh())();
@@ -1288,7 +1667,7 @@ export const boot = function boot(
 		unsubscribeIabState = client.runtime.iab?.subscribe?.(() => {
 			const snap = client.getConsent();
 			ensureIABPromptRendered(client, snap);
-			syncBannerVisibility(snap);
+			syncClientIAB(client);
 		});
 	};
 	bindIabHandle();
@@ -1296,7 +1675,7 @@ export const boot = function boot(
 		bindIabHandle();
 		const snap = client.getConsent();
 		ensureIABPromptRendered(client, snap);
-		syncBannerVisibility(snap);
+		syncClientIAB(client);
 	});
 
 	client.subscribe((snapshot) => {
@@ -1308,7 +1687,7 @@ export const boot = function boot(
 			return;
 		}
 		ensureIABPromptRendered(client, snapshot);
-		syncBannerVisibility(snapshot);
+		syncClientIAB(client);
 		const getSurfaces = sessionSurfaces.get(client);
 		if (getSurfaces) {
 			void (async () => (await getSurfaces())?.sync())();
@@ -1328,7 +1707,6 @@ export const boot = function boot(
 		const incoming = (event as Event & { newDocument?: Document }).newDocument;
 		if (incoming) {
 			adoptPageNonce(incoming);
-			keepDialogStylesOnSwap(incoming);
 		}
 	};
 	document.addEventListener('astro:before-swap', onBeforeSwap);

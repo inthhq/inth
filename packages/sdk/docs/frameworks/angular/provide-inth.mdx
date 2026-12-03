@@ -46,7 +46,7 @@ other option is optional.
 | `styles` | `boolean` | `true` | `false` stops components from adding `<style>` elements, for apps that import `@inth/angular/styles.css` themselves. |
 | `disableAnimation` | `boolean` | follows `prefers-reduced-motion` | Turns off enter and exit transitions. |
 | `scrollLock`, `trapFocus` | `boolean` | unset | Defaults for the IAB banner and dialog and the opt-in and opt-out confirmations. The consent banner uses `blockUntilChoice`, and the consent dialog always blocks. |
-| `preloadDialog` | `'idle'` or `'intent'` | `'idle'` | When deferred dialog chunks (such as `<inth-iab-consent-dialog>`) start loading before their first open. See [IAB TCF](./iab). |
+| `preloadDialog` | `'idle'` or `'intent'` | `'idle'` | When deferred preference panel chunks (such as `<inth-iab-consent-banner>`'s expanded TCF body) start loading before their first open. See [IAB TCF](./iab). |
 | `nonce` | `string` | Angular's `CSP_NONCE` for styles | Content Security Policy nonce for `<script>` elements the script loader adds and `<style>` elements components add. See [Content Security Policy](./content-security-policy). |
 | `networkBlocker` | options or `false` | off | Holds `fetch` and XHR requests to listed domains until their category is allowed. See [network blocker](./network-blocker). |
 | `iframeBlocker` | `{ disableAutomaticBlocking?: boolean }` or `false` | on | Gates iframes that carry `data-category`. See [embeds](./embeds). |

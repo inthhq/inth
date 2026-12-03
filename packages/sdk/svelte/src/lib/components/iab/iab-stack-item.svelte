@@ -6,17 +6,19 @@
 		ProcessedStack,
 	} from '@inth/sdk/iab/headless';
 	import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
-	import styles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
+	import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 	import switchStyles from '@inth/sdk/ui/styles/components/switch';
 
 	import { PreferenceItem, Switch } from '../../primitives';
 	import ChevronRightIcon from '../icons/chevron-right-icon.svelte';
+	import { cx } from '../parts/surface-parts.model';
 	import IABPurposeItem from './iab-purpose-item.svelte';
 
 	const sw = switchStyles;
 
 	let {
 		stack,
+		testId,
 		consents,
 		onToggle,
 		vendorConsents,
@@ -32,8 +34,10 @@
 		stack: Omit<ProcessedStack, 'purposes'> & {
 			purposes: (ProcessedStack['purposes'][number] & {
 				hasConsentBasis?: boolean;
+				testId?: string;
 			})[];
 		};
+		testId?: string;
 		consents: Record<number, boolean>;
 		onToggle: (purposeId: number, value: boolean) => void;
 		vendorConsents: Record<string, boolean>;
@@ -63,10 +67,11 @@
 		)
 	);
 	const allEnabled = $derived(
-		consentPurposes.every((p) => consents[p.id] ?? false)
+		consentPurposes.length > 0 &&
+			consentPurposes.every((p) => consents[p.id] ?? false)
 	);
-	const someEnabled = $derived(
-		consentPurposes.some((p) => consents[p.id] ?? false) && !allEnabled
+	const enabledCount = $derived(
+		consentPurposes.filter((p) => consents[p.id] ?? false).length
 	);
 
 	$effect(() => {
@@ -89,60 +94,62 @@
 
 <PreferenceItem.Root
 	bind:open={isExpanded}
-	class={noStyle ? '' : styles.stackItem || ''}
-	data-testid={`stack-item-${stack.id}`}
+	class={cx(noStyle, iabStyles.row)}
+	data-testid={testId ?? `stack-item-${stack.id}`}
 	noStyle
 >
-	<div class={noStyle ? '' : styles.stackHeader || ''}>
-		<PreferenceItem.Trigger class={noStyle ? '' : styles.stackTrigger || ''}>
-			<PreferenceItem.Leading>
-				<ChevronRightIcon
-					class={noStyle ? '' : styles.purposeArrow || ''}
-					expanded={isExpanded}
-				/>
-			</PreferenceItem.Leading>
-			<PreferenceItem.Header class={noStyle ? '' : styles.stackInfo || ''}>
-				<PreferenceItem.Title class={noStyle ? '' : styles.stackName || ''}>
+	<div class={cx(noStyle, iabStyles.rowMain)}>
+		<PreferenceItem.Trigger class={cx(noStyle, iabStyles.rowTrigger)}>
+			<ChevronRightIcon
+				class={cx(noStyle, iabStyles.chevron)}
+				width="14"
+				height="14"
+				aria-hidden={true}
+				data-open={isExpanded}
+			/>
+			<span class={cx(noStyle, iabStyles.rowMeta)}>
+				<span class={cx(noStyle, iabStyles.rowTitle)}>
 					{stack.name}
-				</PreferenceItem.Title>
-				<PreferenceItem.Meta class={noStyle ? '' : styles.stackMeta || ''}>
-					{totalVendors}
+				</span>
+				<span class={cx(noStyle, iabStyles.rowSub)}>
+					{stack.purposes.length} purposes · {enabledCount} on · {totalVendors}
 					{totalVendors === 1
 						? iabT.preferenceCenter.vendorList.partnerSingular
 						: iabT.preferenceCenter.vendorList.partnerPlural}
-				</PreferenceItem.Meta>
-			</PreferenceItem.Header>
+				</span>
+			</span>
 		</PreferenceItem.Trigger>
-		<PreferenceItem.Control class={noStyle ? '' : styles.stackControls || ''}>
-			{#if someEnabled}
-				<span class={noStyle ? '' : styles.srOnly || ''}>Partially enabled</span
-				>
-				<div class={noStyle ? '' : styles.partialIndicator || ''}></div>
-			{/if}
-			{#if consentPurposes.length > 0}
-				<Switch.Root
-					aria-label={stack.name}
-					bind:checked={stackChecked}
-					onclick={() => handleStackToggle(stackChecked)}
-					class={noStyle ? '' : sw.root}
-					data-size="medium"
-				>
-					<Switch.Control class={noStyle ? '' : sw.track}>
-						<Switch.Thumb class={noStyle ? '' : sw.thumb} />
-					</Switch.Control>
-				</Switch.Root>
-			{/if}
-		</PreferenceItem.Control>
+
+		{#if consentPurposes.length > 0}
+			<Switch.Root
+				aria-label={stack.name}
+				bind:checked={stackChecked}
+				onclick={() => handleStackToggle(stackChecked)}
+				class={cx(noStyle, sw.root)}
+				data-size="small"
+			>
+				<Switch.Control class={cx(noStyle, sw.track)}>
+					<Switch.Thumb class={cx(noStyle, sw.thumb)} />
+				</Switch.Control>
+			</Switch.Root>
+		{/if}
 	</div>
 
-	<PreferenceItem.Content {noStyle}>
-		<div class={noStyle ? '' : styles.stackDescription || ''}>
-			<p>{stack.description}</p>
-		</div>
-		<div class={noStyle ? '' : styles.stackContent || ''}>
+	<PreferenceItem.Content
+		class={cx(noStyle, iabStyles.details)}
+		viewportClassName={cx(noStyle, iabStyles.detailsInner)}
+		innerClassName={cx(noStyle, iabStyles.detailsBody)}
+		data-open={isExpanded}
+		noStyle
+	>
+		{#if stack.description}
+			<p class={cx(noStyle, iabStyles.detailsCopy)}>{stack.description}</p>
+		{/if}
+		<div class={cx(noStyle, iabStyles.nestedList)}>
 			{#each stack.purposes as purpose (purpose.id)}
 				<IABPurposeItem
 					{purpose}
+					testId={purpose.testId}
 					isEnabled={consents[purpose.id] ?? false}
 					onToggle={(value) => onToggle(purpose.id, value)}
 					{vendorConsents}

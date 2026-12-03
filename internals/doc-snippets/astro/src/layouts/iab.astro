@@ -5,7 +5,6 @@ import {
 	ConsentDialogLink,
 	ConsentScript,
 	IABConsentBanner,
-	IABConsentDialog,
 } from '@inth/astro/components';
 
 interface Props {
@@ -29,7 +28,6 @@ const { title } = Astro.props;
 			<ConsentDialogLink kind="iab">Privacy settings</ConsentDialogLink>
 		</footer>
 		<IABConsentBanner />
-		<IABConsentDialog />
 	</body>
 </html>
 <!-- #endregion docs:iab-layout -->

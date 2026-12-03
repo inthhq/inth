@@ -41,7 +41,7 @@ const CONTAINERS: Record<PromptContainerType, StyleSheet> = {
  * would otherwise beat the user-agent rule.
  */
 const HIDDEN_SHEET: StyleSheet = {
-	css: '[data-testid=consent-banner-root][hidden]{display:none!important}',
+	css: '[data-testid=consent-banner-root][hidden],[data-testid=iab-consent-banner-root][hidden],[data-testid=iab-consent-banner-overlay][hidden]{display:none!important}',
 	id: 'inth-astro-hidden-banner',
 };
 

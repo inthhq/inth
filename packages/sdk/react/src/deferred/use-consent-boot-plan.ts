@@ -102,6 +102,13 @@ export const startsScriptsWithoutEngine = function startsScriptsWithoutEngine(
  * @returns `true` when the engine loads at once.
  * @internal
  */
+const isIabSnapshot = (snapshot: ConsentSnapshot | null): boolean =>
+	Boolean(
+		snapshot &&
+		(snapshot.model === 'iab' ||
+			snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true)
+	);
+
 export const engineNeededAtLoad = function engineNeededAtLoad(
 	root: ParentNode = document
 ): boolean {
@@ -111,7 +118,9 @@ export const engineNeededAtLoad = function engineNeededAtLoad(
 	const boot = readConsentBoot(root);
 	const snapshot = boot && (boot.r ?? boot.s);
 	return Boolean(
-		snapshot && !awaitsChoice(snapshot) && !startsScriptsWithoutEngine(snapshot)
+		snapshot &&
+		(isIabSnapshot(snapshot) ||
+			(!awaitsChoice(snapshot) && !startsScriptsWithoutEngine(snapshot)))
 	);
 };
 
@@ -307,7 +316,7 @@ export const planFirstPaintRoot = (
 		(requireState && props.state === undefined) ||
 		rootNeedsEngine(props) ||
 		hasFirstPaintExperiment(props, firstPaint, snapshot) ||
-		snapshot.model === 'iab' ||
+		isIabSnapshot(snapshot) ||
 		iabProviderLoaded()
 	) {
 		return { kind: 'eager' };

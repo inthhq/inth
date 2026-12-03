@@ -46,7 +46,7 @@ Keep `InthProvider` mounted across route navigation. It reads `mode`, `firstPain
 | `journey` | Random ID linking `/v1/consent/init` to the save that follows. See [Data fetching](/docs/concepts/data-fetching#link-an-init-to-the-save-that-follows) |
 | `colorScheme` | `'light'`, `'dark'`, `'system'`, or `null` to leave the `inth-dark` class untouched |
 | `noStyle`, `disableAnimation` | Drops built-in styles or turns off animations |
-| `preloadDialog` | Controls when the deferred `IABConsentDialog` downloads: `'idle'` (default) or `'intent'`. See [IAB TCF](/docs/frameworks/react/iab) |
+| `preloadDialog` | Controls when the deferred preference panel chunk (such as `IABConsentBanner`'s expanded TCF panel) downloads: `'idle'` (default) or `'intent'`. See [IAB TCF](/docs/frameworks/react/iab) |
 | `nonce` | Content Security Policy nonce applied to Inth `<script>` and `<style>` elements |
 | `enabled` | Set `false` only to deliberately bypass consent enforcement |
 

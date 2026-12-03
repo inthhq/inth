@@ -9,10 +9,10 @@ Add a consent banner to an Astro site on static or server output. The banner ren
 <Prompt title="Add Inth consent to this Astro site" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this Astro site.
 
-  1. Check `astro.config.mjs` for `output: 'server'` with an adapter versus `output: 'static'`, and check if `@astrojs/svelte`, `@astrojs/react`, or `@astrojs/vue` is already installed.
-  2. Install `@inth/astro` and `@inth/integrations`. Read `node_modules/@inth/astro/AGENTS.md`, then follow the Astro quickstart it links to, in order. Do not guess the API from memory. Only install `@astrojs/svelte`, `@astrojs/react`, or `@astrojs/vue` if you also enable IAB TCF.
+  1. Check `astro.config.mjs` for `output: 'server'` with an adapter versus `output: 'static'`.
+  2. Install `@inth/astro` and `@inth/integrations`. Read `node_modules/@inth/astro/AGENTS.md`, then follow the Astro quickstart it links to, in order. Do not guess the API from memory. Neither `ConsentBanner` nor `IABConsentBanner` requires a UI framework integration.
   3. Set `PUBLIC_INTH_PROJECT_URL` in `.env`. Ask me for my project URL. `PUBLIC_INTH_PROJECT_URL` wins over any legacy `PUBLIC_C15T_BACKEND_URL`.
-  4. In `astro.config.mjs`, register `inth()` from `@inth/astro` on server output and `inth({ mode: hosted() })` on static output. If you enable IAB TCF, register your UI framework integration before `inth()` and pass `ui: 'react'` or `ui: 'vue'` if multiple UI frameworks are registered.
+  4. In `astro.config.mjs`, register `inth()` from `@inth/astro` on server output and `inth({ mode: hosted() })` on static output.
   5. Create `src/inth.client.ts` exporting `{ scripts: [...] }` as default. Move analytics and marketing scripts into it with `@inth/integrations`, carrying over settings like PostHog's `region` or `apiHost`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me.
   6. In the shared layout, render `ConsentScript` in `<head>`, plus `ConsentBanner` and a footer `ConsentDialogLink` from `@inth/astro/components`.
   7. Run `astro build` and `astro preview`. Verify no vendor request fires before consent, rejection survives reload, and granting analytics from the footer loads the vendor.
@@ -29,7 +29,8 @@ Add a consent banner to an Astro site on static or server output. The banner ren
 
 <CommandTabs command="@inth/astro @inth/integrations" mode="install" />
 
-`ConsentBanner` renders plain `.astro` HTML and reopens settings natively without a UI framework island. If you also enable IAB TCF (`IABConsentDialog`), install `@inth/svelte @astrojs/svelte svelte` (or `@inth/react @astrojs/react react react-dom` / `@inth/vue @astrojs/vue vue`) and register the framework integration before `inth()`; with multiple UI frameworks registered, pass `ui: 'react'` or `ui: 'vue'` to `inth()`.
+`ConsentBanner` and `IABConsentBanner` both render plain `.astro` HTML and
+unfold settings natively with no UI framework island required.
 
 ## Set the project URL
 

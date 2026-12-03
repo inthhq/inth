@@ -32,8 +32,6 @@ export const SURFACE_ROOT_TEST_IDS: readonly string[] = [
 	'consent-widget-root',
 	'iab-consent-banner-overlay',
 	'iab-consent-banner-root',
-	'iab-consent-dialog-overlay',
-	'iab-consent-dialog-root',
 ];
 
 /** The attribute {@link markSurfaceRoots} stamps on each surface root. */

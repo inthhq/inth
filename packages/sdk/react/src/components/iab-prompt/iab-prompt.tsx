@@ -7,31 +7,40 @@ import type {
 	ResolvedConsentLayout,
 } from '@inth/sdk/engine';
 import type * as CoreTypes from '@inth/sdk/engine';
-import {
-	resolveIABBannerCopy,
-	resolveIABDialogDisplayModel,
-} from '@inth/sdk/iab/headless';
+import { resolveIABBannerCopy } from '@inth/sdk/iab/headless';
 import type { HeadlessIABPreferenceTab } from '@inth/sdk/iab/headless';
+import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-import { attachScrollFades } from '@inth/sdk/ui/primitives/surface';
+import {
+	attachScrollFades,
+	deepActiveElement,
+	restoreFocus,
+} from '@inth/sdk/ui/primitives/surface';
 import bannerPresentation from '@inth/sdk/ui/styles/components/consent-banner';
 import cardPresentation from '@inth/sdk/ui/styles/components/consent-card';
 import drawerPresentation from '@inth/sdk/ui/styles/components/consent-drawer';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
-import * as bannerSheet from '@inth/sdk/ui/styles/sheets/banner';
+import * as bannerDeferred from '@inth/sdk/ui/styles/sheets/banner-deferred';
 import * as buttonSheet from '@inth/sdk/ui/styles/sheets/button';
 import * as cardSheet from '@inth/sdk/ui/styles/sheets/card';
-import * as drawerSheet from '@inth/sdk/ui/styles/sheets/drawer';
-import * as expandSheet from '@inth/sdk/ui/styles/sheets/expand';
+import * as drawerDeferred from '@inth/sdk/ui/styles/sheets/drawer-deferred';
 import * as iabFirstPaintSheet from '@inth/sdk/ui/styles/sheets/iab-first-paint';
 import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
 import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
-import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import { getTextDirection, resolveBrandingTag } from '@inth/sdk/ui/utils';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+	Component,
+	useCallback,
+	useContext,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from 'react';
 import type { FC, ReactNode } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
@@ -45,6 +54,7 @@ import { BrandMarkIcon } from '~/components/shared/ui/brand-mark-icon';
 import * as Button from '~/components/shared/ui/button';
 import { CloseIcon } from '~/components/shared/ui/close-icon';
 import { ConsentTrackingContext } from '~/context/consent-tracking-context';
+import { IABContext } from '~/context/iab-context';
 import { useSessionSurface } from '~/context/session-surface-context';
 import { LocalThemeContext } from '~/context/theme-context';
 import {
@@ -62,22 +72,107 @@ import { useLateEntry } from '~/hooks/use-late-entry';
 import { useScrollLock } from '~/hooks/use-scroll-lock';
 import { useTextDirection } from '~/hooks/use-text-direction';
 import { useTheme } from '~/hooks/use-theme';
-import { useKernel } from '~/use-kernel';
+import { useIdleDialogWarming } from '~/use-idle-dialog-warming';
 import { useKernelSelector } from '~/use-kernel-selector';
 import { useUIConfig } from '~/use-ui-config';
+import { createDeferredModule } from '~/utils/create-deferred-module';
 import { inertProps } from '~/utils/inert-props';
 import { mergeSlotProps } from '~/utils/merge-slot-props';
-import { warmDialogChunk } from '~/warm-dialog-chunk';
-
-import { useIABTranslations } from '../iab-panel/use-iab-translations';
-import { useRegisterIABBannerHost } from './iab-banner-host';
 import {
-	buildProcessedVendors,
-	buildPurposeNames,
-	IABFoldingTabsBody,
-} from './iab-folding-panel';
+	registerDialogChunkWarmer,
+	warmDialogChunk,
+} from '~/warm-dialog-chunk';
+
+import type { IABFoldingTabsBody } from './iab-folding-panel';
+import { useIABTranslations } from './use-iab-translations';
 
 const DEFAULT_MODELS: CoreTypes.Model[] = ['iab'];
+
+const RETURN_TARGETS = [
+	'[data-testid="privacy-choices-link"]',
+	'[data-testid="consent-dialog-trigger"]',
+];
+
+interface FoldingPanelModule {
+	IABFoldingTabsBody: typeof IABFoldingTabsBody;
+}
+
+const createFoldingPanelModule = (
+	load: () => Promise<FoldingPanelModule> = () =>
+		importChunk(
+			() => import('./iab-folding-panel'),
+			(module) =>
+				typeof module.IABFoldingTabsBody === 'function' ? module : undefined
+		)
+) => {
+	const deferred = createDeferredModule(load);
+	return {
+		LazyIABFoldingTabsBody: deferred.component(
+			(module) => module.IABFoldingTabsBody
+		),
+		preload: deferred.preload,
+	};
+};
+
+let foldingPanelModule = createFoldingPanelModule();
+
+/**
+ * Replace or reset the lazy folding-panel loader in tests.
+ *
+ * @internal
+ */
+export const setIABFoldingPanelLoaderForTests = (
+	load?: () => Promise<FoldingPanelModule>
+): void => {
+	foldingPanelModule = createFoldingPanelModule(load);
+};
+
+interface FoldingPanelErrorBoundaryProps {
+	children: ReactNode;
+	fallback: ReactNode;
+	onError?: () => void;
+	resetKey: string;
+}
+
+interface FoldingPanelErrorBoundaryState {
+	hasError: boolean;
+	resetKey: string;
+}
+
+class FoldingPanelErrorBoundary extends Component<
+	FoldingPanelErrorBoundaryProps,
+	FoldingPanelErrorBoundaryState
+> {
+	constructor(props: FoldingPanelErrorBoundaryProps) {
+		super(props);
+		this.state = { hasError: false, resetKey: props.resetKey };
+	}
+
+	static getDerivedStateFromError(): Partial<FoldingPanelErrorBoundaryState> {
+		return { hasError: true };
+	}
+
+	static getDerivedStateFromProps(
+		props: FoldingPanelErrorBoundaryProps,
+		state: FoldingPanelErrorBoundaryState
+	): FoldingPanelErrorBoundaryState | null {
+		if (props.resetKey !== state.resetKey) {
+			return { hasError: false, resetKey: props.resetKey };
+		}
+		return null;
+	}
+
+	componentDidCatch(): void {
+		this.props.onError?.();
+	}
+
+	render(): ReactNode {
+		if (this.state.hasError) {
+			return this.props.fallback;
+		}
+		return this.props.children;
+	}
+}
 
 const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
 	noStyle ? undefined : names.filter(Boolean).join(' ') || undefined;
@@ -89,9 +184,7 @@ const CONTAINER_RESOURCES = {
 			tokensSheet,
 			buttonSheet,
 			surfaceSheet,
-			bannerSheet,
-			expandSheet,
-			widgetSheet,
+			bannerDeferred,
 			iabFirstPaintSheet,
 		] as readonly SurfaceStyleSheet[],
 	},
@@ -102,8 +195,6 @@ const CONTAINER_RESOURCES = {
 			buttonSheet,
 			surfaceSheet,
 			cardSheet,
-			expandSheet,
-			widgetSheet,
 			iabFirstPaintSheet,
 		] as readonly SurfaceStyleSheet[],
 	},
@@ -113,9 +204,7 @@ const CONTAINER_RESOURCES = {
 			tokensSheet,
 			buttonSheet,
 			surfaceSheet,
-			drawerSheet,
-			expandSheet,
-			widgetSheet,
+			drawerDeferred,
 			iabFirstPaintSheet,
 		] as readonly SurfaceStyleSheet[],
 	},
@@ -158,6 +247,12 @@ export interface IABConsentBannerProps {
 	 * @default 'customize'
 	 */
 	primaryButton?: 'reject' | 'accept' | 'customize';
+
+	/**
+	 * Which preference-centre tab to open on when expanded or reopened.
+	 * @default 'purposes'
+	 */
+	initialTab?: HeadlessIABPreferenceTab;
 
 	/**
 	 * Which consent models this banner responds to.
@@ -348,28 +443,31 @@ const resolveBannerLayout = (
  * @remarks
  * Uses the same Card, Bar and Drawer shell as `ConsentBanner` and unfolds the
  * TCF 2.4 Purposes and Vendors preference centre in place. Reopening via
- * `<ConsentBannerTrigger />`, `<PrivacyChoicesLink />`, or `openDialog()`
+ * `<ConsentDialogTrigger />`, `<PrivacyChoicesLink />`, or `openDialog()`
  * reopens the same surface already expanded with a close control.
+ *
+ * The preference-centre body and its styles load on demand: in idle time
+ * while the banner shows, on hover or focus of Customize / partners link, or
+ * when expanded.
  *
  * @public
  */
-// oxlint-disable-next-line complexity -- Surface coordinates layout, folding state, focus trapping and IAB disclosures.
+// oxlint-disable-next-line complexity -- Surface coordinates layout, folding state, lazy panel warming, focus trapping and IAB disclosures.
 export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	noStyle: localNoStyle,
 	disableAnimation: localDisableAnimation,
 	scrollLock: localScrollLock,
 	trapFocus: localTrapFocus,
 	primaryButton = 'customize',
+	initialTab,
 	models = DEFAULT_MODELS,
 	uiSource = 'iab_banner',
 	container,
 	edgeStyle,
 	blockUntilChoice,
 }) => {
-	const kernel = useKernel();
-	useRegisterIABBannerHost(kernel);
-
 	const iabT = useIABTranslations();
+	const iabContext = useContext(IABContext);
 	const {
 		activeUI,
 		banner,
@@ -379,13 +477,19 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 		performDialogAction,
 	} = useHeadlessIABConsentUI();
 
-	const legacyBlocking = useFocusBlocking(
+	const legacyBannerBlocking = useFocusBlocking(
 		'prompt',
 		localScrollLock,
 		localTrapFocus
 	);
-	const { policyBanner, language } = useIABConsentManager({
-		prompt: { blockUntilChoice: blockUntilChoice ?? legacyBlocking },
+	const legacyDialogBlocking = useFocusBlocking(
+		'preferences',
+		localScrollLock,
+		localTrapFocus
+	);
+	const { policyBanner, policyDialog, language } = useIABConsentManager({
+		preferences: { blocking: legacyDialogBlocking },
+		prompt: { blockUntilChoice: blockUntilChoice ?? legacyBannerBlocking },
 	});
 	const presentation = useResolvedPresentation();
 	const session = useSessionSurface();
@@ -405,11 +509,22 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 		sessionLayout: session?.layout ?? null,
 	});
 
+	const isTcfPolicy = useKernelSelector(isTcfPolicySnapshot);
+	const asksAgain = iabState?.askAgain === true;
+	const isChoiceFirstLayer = useKernelSelector(
+		(snapshot) => snapshot.firstLayer === 'choice'
+	);
+	const modelMatches = isTcfPolicy && models.includes('iab');
+	const isReopened = activeUI === 'dialog';
+	const effectiveBlocking = isReopened
+		? policyDialog.blocking
+		: layout.blocking;
+
 	const config = useComponentConfig({
 		disableAnimation: localDisableAnimation,
 		noStyle: localNoStyle,
-		scrollLock: layout.blocking,
-		trapFocus: layout.blocking,
+		scrollLock: effectiveBlocking,
+		trapFocus: effectiveBlocking,
 	});
 
 	const resources = CONTAINER_RESOURCES[layout.type];
@@ -419,19 +534,13 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 		true
 	);
 
-	const isTcfPolicy = useKernelSelector(isTcfPolicySnapshot);
-	const asksAgain = iabState?.askAgain === true;
-	const isChoiceFirstLayer = useKernelSelector(
-		(snapshot) => snapshot.firstLayer === 'choice'
-	);
-	const modelMatches = isTcfPolicy && models.includes('iab');
-	const isReopened = activeUI === 'dialog';
 	const shouldShow =
 		sheetsReady &&
 		Boolean(iabState?.config.enabled) &&
-		banner.isReady &&
 		modelMatches &&
-		((activeUI === 'banner' && (isChoiceFirstLayer || asksAgain)) ||
+		((activeUI === 'banner' &&
+			banner.isReady &&
+			(isChoiceFirstLayer || asksAgain)) ||
 			isReopened);
 
 	const lateEntry = useLateEntry(shouldShow) && !config.disableAnimation;
@@ -440,50 +549,144 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	const [expandedInBanner, setExpandedInBanner] = useState(false);
 	const [selectedTab, setSelectedTab] =
 		useState<HeadlessIABPreferenceTab | null>(null);
+	const requestedTabVersion =
+		iabContext && 'requestedTabVersion' in iabContext
+			? (iabContext.requestedTabVersion ?? 0)
+			: 0;
+	const [prevIsReopened, setPrevIsReopened] = useState(isReopened);
+	const [prevShouldShow, setPrevShouldShow] = useState(shouldShow);
+	const [prevRequestedTabVersion, setPrevRequestedTabVersion] =
+		useState(requestedTabVersion);
+	if (isReopened !== prevIsReopened) {
+		setPrevIsReopened(isReopened);
+		setSelectedTab(null);
+		setExpandedInBanner(false);
+	}
+	if (shouldShow !== prevShouldShow) {
+		setPrevShouldShow(shouldShow);
+		if (!shouldShow) {
+			setExpandedInBanner(false);
+			setSelectedTab(null);
+		}
+	}
+	if (requestedTabVersion !== prevRequestedTabVersion) {
+		setPrevRequestedTabVersion(requestedTabVersion);
+		setSelectedTab(null);
+	}
+	const [panelReady, setPanelReady] = useState(false);
+	const [panelError, setPanelError] = useState(false);
+	const [panelRetryKey, setPanelRetryKey] = useState(0);
 	const expanded = allInOne || isReopened || expandedInBanner;
+	const [panelWanted, setPanelWanted] = useState(expanded && shouldShow);
+	if (expanded && shouldShow && !panelWanted) {
+		setPanelWanted(true);
+	}
+	if ((!expanded || !shouldShow) && panelError) {
+		setPanelError(false);
+		setPanelReady(false);
+		setPanelWanted(false);
+		setPanelRetryKey((count) => count + 1);
+	}
+
+	const requestedPreferenceTab =
+		iabContext && 'requestedTab' in iabContext
+			? (iabContext.requestedTab ?? undefined)
+			: iabState?.preferenceCenterTab;
 	const activeTab: HeadlessIABPreferenceTab =
 		selectedTab ??
-		(isReopened ? iabState?.preferenceCenterTab : undefined) ??
+		(isReopened ? requestedPreferenceTab : undefined) ??
+		initialTab ??
 		'purposes';
 
+	const rootRef = useRef<HTMLDivElement>(null);
 	const cardRef = useRef<HTMLElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
+	const openerRef = useRef<Element | null>(null);
+	const wasReopenedRef = useRef(false);
 
-	useScrollLock(shouldShow && layout.blocking);
-	useFocusTrap(shouldShow && layout.blocking, cardRef);
+	useScrollLock(shouldShow && effectiveBlocking);
+	useFocusTrap(shouldShow && effectiveBlocking, cardRef);
+
+	// Capture opener when reopened settings open; restore focus when they close.
+	useEffect(() => {
+		if (isReopened && shouldShow && !wasReopenedRef.current) {
+			openerRef.current = deepActiveElement(document);
+			wasReopenedRef.current = true;
+		} else if (!(isReopened && shouldShow) && wasReopenedRef.current) {
+			wasReopenedRef.current = false;
+			const opener = openerRef.current;
+			openerRef.current = null;
+			const active = deepActiveElement(document);
+			const lost =
+				active === null ||
+				active === document.body ||
+				Boolean(rootRef.current?.contains(active));
+			if (lost) {
+				restoreFocus({ fallbacks: RETURN_TARGETS, opener });
+			}
+		}
+	}, [isReopened, shouldShow]);
+
+	// Warm the lazy folding-panel chunk on idle while the banner is shown,
+	// or whenever a shared warm signal fires under a matching IAB model.
+	const canWarm =
+		Boolean(iabState?.config.enabled) && modelMatches && !allInOne;
+
+	useEffect(() => {
+		if (!canWarm) {
+			return;
+		}
+		return registerDialogChunkWarmer(() => {
+			void foldingPanelModule.preload();
+		});
+	}, [canWarm]);
+
+	useIdleDialogWarming(canWarm && activeUI === 'banner');
 
 	useEffect(() => {
 		const el = scrollRef.current;
-		if (!(el && expanded && shouldShow)) {
+		if (!(el && expanded && shouldShow && panelReady)) {
 			return;
 		}
 		return attachScrollFades(el);
-	}, [expanded, shouldShow]);
+	}, [expanded, panelReady, shouldShow]);
 
 	const sessionClose = Boolean(session?.banner?.close);
 	const showClose = isReopened || sessionClose;
+
+	const handleClose = useCallback(() => {
+		setExpandedInBanner(false);
+		setSelectedTab(null);
+		closeUI();
+	}, [closeUI]);
+
+	const handleFold = useCallback(() => {
+		setExpandedInBanner(false);
+		setSelectedTab(null);
+	}, []);
+
+	const handlePanelReady = useCallback(() => {
+		setPanelReady(true);
+	}, []);
+
+	const handlePanelError = useCallback(() => {
+		setPanelReady(false);
+		setPanelError(true);
+	}, []);
+
+	const handlePanelRetry = useCallback(() => {
+		setPanelError(false);
+		setPanelRetryKey((count) => count + 1);
+	}, []);
 
 	useEscapeFold({
 		active: shouldShow,
 		allInOne,
 		expandedInBanner,
 		isReopened,
-		onClose: () => {
-			setExpandedInBanner(false);
-			closeUI();
-		},
-		onFold: () => setExpandedInBanner(false),
+		onClose: handleClose,
+		onFold: handleFold,
 	});
-
-	const displayModel = useMemo(
-		() => resolveIABDialogDisplayModel(iabState),
-		[iabState]
-	);
-	const vendors = useMemo(() => buildProcessedVendors(iabState), [iabState]);
-	const purposeNames = useMemo(
-		() => buildPurposeNames(iabState?.gvl?.purposes),
-		[iabState?.gvl?.purposes]
-	);
 
 	const id = useId().replace(/:/gu, '');
 	const titleId = `inth-iab-${id}-title`;
@@ -493,10 +696,10 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 		() => ({
 			disableAnimation: config.disableAnimation,
 			noStyle: config.noStyle,
-			scrollLock: layout.blocking,
-			trapFocus: layout.blocking,
+			scrollLock: effectiveBlocking,
+			trapFocus: effectiveBlocking,
 		}),
-		[config.disableAnimation, config.noStyle, layout.blocking]
+		[config.disableAnimation, config.noStyle, effectiveBlocking]
 	);
 	const trackingContextValue = useMemo(
 		() => ({ uiSource: isReopened ? 'iab_dialog' : uiSource }),
@@ -508,6 +711,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	}
 
 	const bannerCopy = resolveIABBannerCopy(iabT, banner);
+	const isGvlLoading = iabState.isLoadingGVL || !iabState.gvl;
 	// The buttons take their look the way the standard banner's do: from the
 	// theme, which carries a published policy's button style, then from
 	// which one leads. Save leads once the options are open.
@@ -521,15 +725,15 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	const acceptLook = lookOf('accept');
 	const trailingLook = lookOf(expanded ? 'save' : 'customize');
 
-	const openFold = (tab: HeadlessIABPreferenceTab) => {
-		setSelectedTab(tab);
-		setExpandedInBanner(true);
+	const warmFoldingPanel = () => {
+		void foldingPanelModule.preload();
+		warmDialogChunk();
 	};
 
-	const handleClose = () => {
-		setExpandedInBanner(false);
-		setSelectedTab(null);
-		closeUI();
+	const openFold = (tab: HeadlessIABPreferenceTab) => {
+		setPanelWanted(true);
+		setSelectedTab(tab);
+		setExpandedInBanner(true);
 	};
 
 	const handleAction = (kind: 'accept' | 'reject') => {
@@ -580,20 +784,46 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 			<IABConsentTag className={resources.presentation.tag} />
 		);
 
-	const tabsBody = (
-		<IABFoldingTabsBody
-			activeTab={activeTab}
-			displayModel={displayModel}
-			gutterClassName={resources.presentation.head}
-			iabState={iabState}
-			iabT={iabT}
-			noStyle={config.noStyle}
-			onSelectTab={setSelectedTab}
-			purposeNames={purposeNames}
-			scrollRef={scrollRef}
-			vendors={vendors}
-		/>
-	);
+	const { LazyIABFoldingTabsBody } = foldingPanelModule;
+	const tabsBody = panelWanted ? (
+		<FoldingPanelErrorBoundary
+			fallback={
+				<div
+					className={cx(config.noStyle, iabStyles.loadingState)}
+					data-testid="iab-folding-panel-error"
+					role="alert"
+				>
+					<span>Unable to load preferences.</span>
+					<Button.Root
+						data-testid="iab-folding-panel-retry"
+						mode="stroke"
+						noStyle={config.noStyle}
+						onClick={handlePanelRetry}
+						size="small"
+						type="button"
+						variant="neutral"
+					>
+						Retry
+					</Button.Root>
+				</div>
+			}
+			onError={handlePanelError}
+			resetKey={`${expanded}:${panelRetryKey}`}
+		>
+			<LazyIABFoldingTabsBody
+				activeTab={activeTab}
+				gutterClassName={resources.presentation.head}
+				iabState={iabState}
+				iabT={iabT}
+				key={panelRetryKey}
+				language={language}
+				noStyle={config.noStyle}
+				onReady={handlePanelReady}
+				onSelectTab={setSelectedTab}
+				scrollRef={scrollRef}
+			/>
+		</FoldingPanelErrorBoundary>
+	) : null;
 
 	return (
 		<ConsentTrackingContext.Provider value={trackingContextValue}>
@@ -606,7 +836,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 				<div
 					{...rootProps}
 					data-animation={config.disableAnimation ? 'off' : undefined}
-					data-blocking={layout.blocking ? 'true' : undefined}
+					data-blocking={effectiveBlocking ? 'true' : undefined}
 					data-close={showClose ? 'true' : undefined}
 					data-edge-style={layout.edgeStyle}
 					data-entry={lateEntry ? 'late' : undefined}
@@ -618,10 +848,11 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 					data-state="open"
 					data-testid="iab-consent-banner-root"
 					dir={textDirection}
+					ref={rootRef}
 					{...{ [SURFACE_ROOT_ATTRIBUTE]: isReopened ? 'dialog' : 'banner' }}
 					tabIndex={-1}
 				>
-					{layout.blocking ? (
+					{effectiveBlocking ? (
 						<div
 							aria-hidden="true"
 							className={cx(config.noStyle, surfaceStyles.scrim)}
@@ -643,7 +874,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 						<section
 							aria-label={iabT.banner.title}
 							aria-labelledby={titleId}
-							aria-modal={layout.blocking ? 'true' : undefined}
+							aria-modal={effectiveBlocking ? 'true' : undefined}
 							className={cx(
 								config.noStyle,
 								surfaceStyles.card,
@@ -651,7 +882,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 							)}
 							data-testid="iab-consent-banner-card"
 							ref={cardRef}
-							role={layout.blocking ? 'dialog' : 'region'}
+							role={isReopened || effectiveBlocking ? 'dialog' : 'region'}
 							tabIndex={-1}
 						>
 							<div
@@ -672,27 +903,33 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 								</div>
 
 								<p {...descriptionProps}>
-									{bannerCopy.descriptionBefore}
-									<button
-										{...partnersLinkProps}
-										data-testid="iab-consent-banner-partners-link"
-										onClick={(event) => {
-											partnersLinkProps.onClick?.(event);
-											openFold('vendors');
-										}}
-										onFocus={(event) => {
-											partnersLinkProps.onFocus?.(event);
-											warmDialogChunk();
-										}}
-										onPointerEnter={(event) => {
-											partnersLinkProps.onPointerEnter?.(event);
-											warmDialogChunk();
-										}}
-										type="button"
-									>
-										{bannerCopy.partnersLink}
-									</button>
-									{bannerCopy.descriptionAfter}
+									{banner.isReady ? (
+										<>
+											{bannerCopy.descriptionBefore}
+											<button
+												{...partnersLinkProps}
+												data-testid="iab-consent-banner-partners-link"
+												onClick={(event) => {
+													partnersLinkProps.onClick?.(event);
+													openFold('vendors');
+												}}
+												onFocus={(event) => {
+													partnersLinkProps.onFocus?.(event);
+													warmFoldingPanel();
+												}}
+												onPointerEnter={(event) => {
+													partnersLinkProps.onPointerEnter?.(event);
+													warmFoldingPanel();
+												}}
+												type="button"
+											>
+												{bannerCopy.partnersLink}
+											</button>
+											{bannerCopy.descriptionAfter}
+										</>
+									) : (
+										iabT.preferenceCenter.description
+									)}
 								</p>
 
 								<div
@@ -714,6 +951,8 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 													<button
 														className={cx(config.noStyle, iabStyles.moreChip)}
 														onClick={() => openFold('purposes')}
+														onFocus={warmFoldingPanel}
+														onPointerEnter={warmFoldingPanel}
 														type="button"
 													>
 														+{banner.remainingCount} more
@@ -790,9 +1029,9 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 										data-action="customize"
 										data-testid="iab-consent-banner-customize-button"
 										mode={trailingLook.mode}
-										onClick={() => openFold('purposes')}
-										onFocus={warmDialogChunk}
-										onPointerEnter={warmDialogChunk}
+										onClick={() => openFold(initialTab ?? 'purposes')}
+										onFocus={warmFoldingPanel}
+										onPointerEnter={warmFoldingPanel}
 										size="small"
 										variant={trailingLook.variant}
 									>
@@ -804,6 +1043,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 									<Button.Root
 										data-action="reject"
 										data-testid="iab-consent-banner-reject-button"
+										disabled={!banner.isReady}
 										mode={rejectLook.mode}
 										onClick={() => handleAction('reject')}
 										size="small"
@@ -814,6 +1054,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 									<Button.Root
 										data-action="accept"
 										data-testid="iab-consent-banner-accept-button"
+										disabled={!banner.isReady}
 										mode={acceptLook.mode}
 										onClick={() => handleAction('accept')}
 										size="small"
@@ -827,6 +1068,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 									<Button.Root
 										data-action="save"
 										data-testid="iab-consent-dialog-save-button"
+										disabled={isGvlLoading}
 										mode={trailingLook.mode}
 										onClick={handleSave}
 										size="small"

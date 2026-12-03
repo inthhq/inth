@@ -103,31 +103,12 @@
 			"import": "./dist/testing.js",
 			"default": "./dist/testing.js"
 		},
-		"./ui/svelte": {
-			"types": "./dist-types/ui/svelte.d.ts",
-			"import": "./dist/ui/svelte.js",
-			"default": "./dist/ui/svelte.js"
-		},
-		"./ui/react": {
-			"types": "./dist-types/ui/react.d.ts",
-			"import": "./dist/ui/react.js",
-			"default": "./dist/ui/react.js"
-		},
-		"./ui/vue": {
-			"types": "./dist-types/ui/vue.d.ts",
-			"import": "./dist/ui/vue.js",
-			"default": "./dist/ui/vue.js"
-		},
 		"./components": {
 			"types": "./src/components/index.ts",
 			"import": "./src/components/index.ts",
 			"default": "./src/components/index.ts"
 		},
 		"./components/*": "./src/components/*",
-		"./islands/*": {
-			"svelte": "./src/components/islands/*",
-			"default": "./src/components/islands/*"
-		},
 		"./styles.css": "./dist/styles.css",
 		"./iab/styles.css": "./dist/iab/styles.css",
 		"./dialog.css": "./dist/dialog.css",
@@ -153,7 +134,6 @@
 		"./components/consent-banner.astro": "./src/components/prompt.astro",
 		"./components/consent-dialog-link.astro": "./src/components/panel-link.astro",
 		"./components/iab-consent-banner.astro": "./src/components/iab-prompt.astro",
-		"./components/iab-consent-dialog.astro": "./src/components/iab-panel.astro",
 		"./components/opt-out-confirmation.astro": "./src/components/opt-out-confirmation.astro",
 		"./components/privacy-choices-link.astro": "./src/components/privacy-choices-link.astro"
 	},

@@ -137,11 +137,6 @@
 			"import": "./dist/runtime/components/iab-prompt.vue",
 			"default": "./dist/runtime/components/iab-prompt.vue"
 		},
-		"./runtime/components/iab-consent-dialog.vue": {
-			"types": "./dist/runtime/components/iab-panel.d.vue.ts",
-			"import": "./dist/runtime/components/iab-panel.vue",
-			"default": "./dist/runtime/components/iab-panel.vue"
-		},
 		"./runtime/components/consent-branding-icon.vue": {
 			"types": "./dist/runtime/components/branding-icon.d.vue.ts",
 			"import": "./dist/runtime/components/branding-icon.vue",

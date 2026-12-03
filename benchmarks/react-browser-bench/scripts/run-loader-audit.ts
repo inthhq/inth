@@ -24,9 +24,9 @@ const url =
 		? 'http://localhost:4313/client'
 		: `http://localhost:3217/loader-audit?variant=${variant}`);
 const selectors: Record<string, string> = {
-	'astro-iab': '[data-testid="iab-consent-dialog-root"]',
+	'astro-iab': '[data-testid="iab-consent-banner-root"]',
 	external: '[data-testid="loader-probe"]',
-	nuxt: '[data-testid="consent-dialog-root"]',
+	nuxt: '[data-testid="consent-banner-root"]',
 	widget: '[data-testid="consent-widget-root"]',
 };
 const rootSelector = selectors[variant];

@@ -84,7 +84,6 @@ encapsulation. Angular components read these slots:
 | `<inth-consent-widget>` | `consentWidget`, `consentWidgetOptOut`, `consentWidgetOptOutStatus`, `consentWidgetAccordion`, `consentWidgetFooter`, `consentWidgetFooterSubGroup` |
 | `<inth-consent-dialog-trigger>` | `consentDialogTrigger`, `consentDialogTriggerIcon`, and with dev tools `consentDialogTriggerToolbar`, `consentDialogTriggerToolbarItem`, `consentDialogTriggerToolbarIcon` |
 | `<inth-iab-consent-banner>` | `iabConsentBanner`, `iabConsentBannerCard`, `iabConsentBannerHeader`, `iabConsentBannerFooter`, `iabConsentBannerOverlay` |
-| `<inth-iab-consent-dialog>` | `iabConsentDialog`, `iabConsentDialogCard`, `iabConsentDialogHeader`, `iabConsentDialogFooter`, `iabConsentDialogOverlay` |
 | `<inth-consent-gate>` | `consentGate`, `consentGateTitle`, `consentGateButton` |
 | Buttons in every component | `buttonPrimary`, `buttonSecondary` |
 
@@ -131,10 +130,10 @@ state.
 
 ## Turn off animations
 
-`disableAnimation` in `provideInth()` disables banner and IAB dialog transitions,
-and the same input on `<inth-consent-banner>`, `<inth-iab-consent-banner>` or
-`<inth-iab-consent-dialog>` overrides it per surface. When unset, components
-follow `prefers-reduced-motion`.
+`disableAnimation` in `provideInth()` disables banner and dialog transitions,
+and the same input on `<inth-consent-banner>` or `<inth-iab-consent-banner>`
+overrides it per surface. When unset, components follow
+`prefers-reduced-motion`.
 [Motion and animation](/docs/customization/motion) covers duration and easing
 tokens.
 

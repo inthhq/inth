@@ -3,9 +3,9 @@
  * with no backend, and Angular CDK component harnesses for the Inth
  * consent surfaces, for your own TestBed tests.
  *
- * The trigger and IAB surfaces render into `<body>`: find them with
- * `TestbedHarnessEnvironment.documentRootLoader(fixture)`. The banner,
- * dialog, widget, gate, buttons and switches render in place, so
+ * The trigger renders into `<body>`: find it with
+ * `TestbedHarnessEnvironment.documentRootLoader(fixture)`. The banners,
+ * widget, gate, buttons and switches render in place, so
  * `TestbedHarnessEnvironment.loader(fixture)` finds them too.
  *
  * @packageDocumentation
@@ -22,12 +22,10 @@ export type { ConsentGateHarnessFilters } from './consent-gate-harness';
 export { ConsentWidgetHarness } from './consent-widget-harness';
 export type { ConsentWidgetHarnessFilters } from './consent-widget-harness';
 export { IABConsentBannerHarness } from './iab-consent-banner-harness';
-export type { IABConsentBannerHarnessFilters } from './iab-consent-banner-harness';
-export { IABConsentDialogHarness } from './iab-consent-dialog-harness';
 export type {
-	IABConsentDialogHarnessFilters,
-	IABConsentDialogTab,
-} from './iab-consent-dialog-harness';
+	IABConsentBannerHarnessFilters,
+	IABConsentBannerTab,
+} from './iab-consent-banner-harness';
 export { SwitchHarness } from './switch-harness';
 export type { SwitchHarnessFilters } from './switch-harness';
 export { testing } from './testing';

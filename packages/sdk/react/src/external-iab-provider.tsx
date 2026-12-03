@@ -82,7 +82,15 @@ export const ExternalIABProvider = ({
 	runtime,
 	children,
 }: ExternalIABProviderProps) => {
-	const [tab, setTab] = useState<'purposes' | 'vendors'>('purposes');
+	const [requestedTab, setRequestedTab] = useState<
+		'purposes' | 'vendors' | null
+	>(null);
+	const [requestedTabVersion, setRequestedTabVersion] = useState(0);
+	const tab = requestedTab ?? 'purposes';
+	const setTab = useCallback((next: 'purposes' | 'vendors') => {
+		setRequestedTab(next);
+		setRequestedTabVersion((version) => version + 1);
+	}, []);
 	const handle = useSyncExternalStore(
 		(listener) => runtime.subscribe(listener),
 		() => runtime.iab as IABHandle | null,
@@ -152,8 +160,8 @@ export const ExternalIABProvider = ({
 	);
 
 	const value = useMemo<IABContextValue>(
-		() => ({ handle, run, setTab, tab }),
-		[handle, run, tab]
+		() => ({ handle, requestedTab, requestedTabVersion, run, setTab, tab }),
+		[handle, requestedTab, requestedTabVersion, run, setTab, tab]
 	);
 
 	return <IABContext.Provider value={value}>{children}</IABContext.Provider>;

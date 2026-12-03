@@ -1,4 +1,9 @@
-import type { ConsentSnapshot, PresentationAction } from '@inth/sdk-core';
+import { resolveLayout } from '@inth/sdk-core';
+import type {
+	ConsentSnapshot,
+	PresentationAction,
+	ResolvedConsentLayout,
+} from '@inth/sdk-core';
 import type { ConsentRuntimeIABHandle } from '@inth/sdk-core/runtime';
 import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 import type { StateScope } from '@inth/sdk-core/runtime/fsm';
@@ -7,16 +12,33 @@ import {
 	resolveIABBannerCopy,
 	resolveIABBannerSummary,
 } from '@inth/sdk-iab/headless';
-import { mergePolicyAppearanceTheme } from '@inth/sdk-ui/theme';
+import { attachScrollFades } from '@inth/sdk-ui/primitives/surface';
+import type { ScrollFades } from '@inth/sdk-ui/primitives/surface';
+import * as bannerSheet from '@inth/sdk-ui/styles/sheets/banner';
+import * as cardSheet from '@inth/sdk-ui/styles/sheets/card';
+import * as drawerSheet from '@inth/sdk-ui/styles/sheets/drawer';
+import * as expandSheet from '@inth/sdk-ui/styles/sheets/expand';
+import * as surfaceSheet from '@inth/sdk-ui/styles/sheets/surface';
+import {
+	mergePolicyAppearanceTheme,
+	resolveActionAppearance,
+} from '@inth/sdk-ui/theme';
 import type { PolicyAppearance } from '@inth/sdk-ui/theme';
 import { setupFocusTrap, setupScrollLock } from '@inth/sdk-ui/utils';
 
 import type { ConsentUIOptions } from '../consent-client.model';
-import { classes } from '../generated/iab-styles';
+import { classes as iabGenerated } from '../generated/iab-styles';
+import { classes as sharedClasses } from '../generated/styles';
+import { classes as bannerStyles } from '../generated/ui/banner';
+import { classes as cardStyles } from '../generated/ui/card';
+import { classes as drawerStyles } from '../generated/ui/drawer';
+import { classes as expandStyles } from '../generated/ui/expand';
+import { classes as surfaceStyles } from '../generated/ui/surface';
 import { renderBranding } from '../ui/branding';
-import { cx, h } from '../ui/h';
-import { markLateEntry, supportsStartingStyle } from '../ui/mark-late-entry';
-import { renderActionFooter, resolveActions } from '../ui/render-action-footer';
+import { cx, h, svg } from '../ui/h';
+import { markLateEntry } from '../ui/mark-late-entry';
+import { watchPhoneLayout } from '../ui/parts/watch-phone-layout';
+import { resolveActions } from '../ui/render-action-footer';
 import { renderLegalLinks } from '../ui/render-legal-links';
 import { resolveCopy } from '../ui/resolve-copy';
 import type { Surface, SurfaceContext } from '../ui/surface.model';
@@ -35,6 +57,23 @@ import {
  */
 const IAB_READY_TIMEOUT_MS = 10_000;
 
+const CONTAINER_RESOURCES = {
+	banner: {
+		classes: bannerStyles as Readonly<Record<string, string>>,
+		sheet: bannerSheet,
+	},
+	card: {
+		classes: cardStyles as Readonly<Record<string, string>>,
+		sheet: cardSheet,
+	},
+	drawer: {
+		classes: drawerStyles as Readonly<Record<string, string>>,
+		sheet: drawerSheet,
+	},
+} as const;
+
+type IABContainerType = keyof typeof CONTAINER_RESOURCES;
+
 /**
  * Whether the IAB module behind `handle` has its vendor list.
  *
@@ -46,9 +85,6 @@ const IAB_READY_TIMEOUT_MS = 10_000;
  *   surface shows the load error until a vendor list arrives; watching the
  *   same handle again tries once more.
  * - `disposed`: nothing runs.
- *
- * Each state ends when `handle` changes, so a wait for an older handle, or
- * one a retry replaced, can no longer change the phase.
  */
 const readinessMachine = createFSM<
 	{ handle: ConsentRuntimeIABHandle | null },
@@ -66,7 +102,6 @@ const readinessMachine = createFSM<
 			on: {
 				dispose: { target: 'disposed' },
 				gvl: { target: 'ready' },
-				// The same handle again retries; `whenReady()` sets up again.
 				watch: ({ event }) => ({
 					context: { handle: event.handle },
 					target: 'loading',
@@ -105,12 +140,32 @@ const readinessMachine = createFSM<
 	},
 });
 
-/** One IAB banner/dialog lifecycle on the client's existing kernel. */
+const closeIcon = (): SVGSVGElement =>
+	svg('0 0 24 24', ['M18 6 6 18M6 6l12 12'], {
+		fill: 'none',
+		height: '16',
+		stroke: 'currentColor',
+		'stroke-linecap': 'round',
+		'stroke-linejoin': 'round',
+		'stroke-width': '2',
+		width: '16',
+	});
+
+/**
+ * One unified folding IAB TCF 2.4 surface on the client's existing kernel.
+ *
+ * Uses the shared Card, Banner and Drawer shell (`consent-surface`,
+ * `consent-card` / `consent-banner` / `consent-drawer`, `consent-expand`) plus
+ * `iab-surface` for both the initial first-layer prompt (`activeUI === 'banner'`)
+ * and reopened preferences (`activeUI === 'dialog'`, `data-reopened="true"`).
+ */
+// oxlint-disable-next-line max-lines-per-function, max-statements -- Coordinates readiness, folding, focus trapping, and TCF actions for one surface.
 export const createIABSurface = (
 	ctx: SurfaceContext,
 	options: ConsentUIOptions
 ): Surface => {
 	const { client, noStyle, slot } = ctx;
+	const iabStyles = iabGenerated.surface;
 	const bannerOptions =
 		typeof options.banner === 'object' ? options.banner : {};
 	const dialogOptions =
@@ -120,14 +175,9 @@ export const createIABSurface = (
 		saveErrorText = 'Unable to save your privacy settings. Try again.',
 		moreVendorsText,
 	} = options.iab ?? {};
-	const css = (...values: string[]): string => (noStyle ? '' : cx(...values));
+	const css = (...values: (string | undefined)[]): string =>
+		noStyle ? '' : cx(...values);
 	const animate = !(bannerOptions.disableAnimation ?? ctx.disableAnimation);
-	/**
-	 * The blocking the banner's `scrollLock` and `trapFocus` ask for, as
-	 * React's IAB banner reads them: an explicit
-	 * `presentation.prompt.blockUntilChoice` wins over both, and `false` in
-	 * either turns blocking off.
-	 */
 	const bannerBlocking = (): boolean | undefined => {
 		const prompt = client.presentation?.prompt;
 		if (prompt?.blockUntilChoice !== undefined) {
@@ -138,17 +188,31 @@ export const createIABSurface = (
 			? false
 			: (scrollLock ?? trapFocus);
 	};
+
 	let root: HTMLElement | null = null;
-	let overlay: HTMLElement | null = null;
+	let previewWrapEl: HTMLElement | null = null;
+	let expandPanelEl: HTMLElement | null = null;
+	let expandInnerEl: HTMLElement | null = null;
+	let footerEl: HTMLElement | null = null;
+	let customizeBtnEl: HTMLButtonElement | null = null;
+	let saveBtnEl: HTMLButtonElement | null = null;
 	let preferences: IABPreferences | null = null;
+	let scrollFades: ScrollFades | undefined;
 	let release: (() => void)[] = [];
-	/** What had focus before the first surface showed; a rebuild returns focus there. */
+	/** What had focus before the first surface showed; closing returns focus there. */
 	let opener: HTMLElement | null = null;
 	let busy = false;
 	let saveFailed = false;
-	let vendorsFirst = false;
+	let expandedInBanner = false;
+	let activeTab: 'purposes' | 'vendors' = 'purposes';
+	let activeGutterClass: string | undefined;
+	let activeAllInOne = false;
+	let activeReopened = false;
+	let status: HTMLElement | null = null;
+
 	let rendered: {
 		ui: string;
+		phone: boolean;
 		snapshot: ConsentSnapshot;
 		gvl: ReturnType<typeof readIabState> extends infer S
 			? S extends { gvl: infer G } | null
@@ -157,23 +221,11 @@ export const createIABSurface = (
 			: never;
 		phase: 'idle' | 'loading' | 'ready' | 'failed' | 'disposed';
 	} | null = null;
+
 	const phase = () =>
 		// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
 		readiness.getSnapshot().value;
-	let status: HTMLElement | null = null;
-	const clear = (): void => {
-		for (const cleanup of release) {
-			cleanup();
-		}
-		release = [];
-		root?.remove();
-		overlay?.remove();
-		root = null;
-		overlay = null;
-		preferences = null;
-		rendered = null;
-	};
-	/** Whether focus is in a surface this mount shows. */
+
 	const holdsFocus = (): boolean => {
 		const active = document.activeElement;
 		const rootNode = ctx.root.getRootNode();
@@ -183,7 +235,7 @@ export const createIABSurface = (
 				(rootNode instanceof ShadowRoot && active === rootNode.host))
 		);
 	};
-	/** Whether focus went with a surface a rebuild removed. */
+
 	const focusLeft = (): boolean => {
 		const active = document.activeElement;
 		if (!active || active === document.body) {
@@ -196,6 +248,30 @@ export const createIABSurface = (
 			rootNode.activeElement === null
 		);
 	};
+
+	const clear = (restoreOpener = false): void => {
+		const hadFocus = holdsFocus();
+		scrollFades?.();
+		scrollFades = undefined;
+		for (const cleanup of release) {
+			cleanup();
+		}
+		release = [];
+		root?.remove();
+		root = null;
+		previewWrapEl = null;
+		expandPanelEl = null;
+		expandInnerEl = null;
+		footerEl = null;
+		customizeBtnEl = null;
+		saveBtnEl = null;
+		preferences = null;
+		rendered = null;
+		if (restoreOpener && (hadFocus || focusLeft()) && opener?.isConnected) {
+			opener.focus({ preventScroll: true });
+		}
+	};
+
 	const updateFeedback = (): void => {
 		if (!root) {
 			return;
@@ -211,13 +287,75 @@ export const createIABSurface = (
 			status.hidden = !saveFailed;
 		}
 	};
+
+	const ensurePreferencesMounted = (): void => {
+		if (preferences || phase() !== 'ready' || !expandInnerEl) {
+			return;
+		}
+		preferences = createIABPreferences(
+			ctx,
+			activeTab,
+			activeGutterClass,
+			moreVendorsText
+		);
+		expandInnerEl.append(preferences.tabBarWrap, preferences.scroll);
+		scrollFades?.();
+		scrollFades = attachScrollFades(preferences.scroll);
+	};
+
+	const applyFoldState = (expanded: boolean): void => {
+		if (!root) {
+			return;
+		}
+		if (expanded) {
+			root.setAttribute('data-expanded', 'true');
+			ensurePreferencesMounted();
+			preferences?.selectTab(activeTab);
+		} else {
+			root.removeAttribute('data-expanded');
+		}
+		if (previewWrapEl) {
+			previewWrapEl.inert = expanded;
+		}
+		if (expandPanelEl && !activeAllInOne) {
+			expandPanelEl.setAttribute('data-open', String(expanded));
+			expandPanelEl.inert = !expanded;
+		}
+		if (customizeBtnEl) {
+			customizeBtnEl.hidden = expanded;
+			customizeBtnEl.setAttribute('aria-expanded', String(expanded));
+		}
+		if (saveBtnEl) {
+			saveBtnEl.hidden = !expanded;
+		}
+		scrollFades?.update();
+	};
+
+	const openFold = (tab: 'purposes' | 'vendors'): void => {
+		if (busy || phase() !== 'ready') {
+			return;
+		}
+		activeTab = tab;
+		expandedInBanner = true;
+		applyFoldState(true);
+		updateFeedback();
+	};
+
+	const closeFold = (): void => {
+		if (activeAllInOne || !expandedInBanner) {
+			return;
+		}
+		expandedInBanner = false;
+		applyFoldState(false);
+		customizeBtnEl?.focus({ preventScroll: true });
+	};
+
 	const perform = async (action: PresentationAction): Promise<void> => {
 		if (busy) {
 			return;
 		}
 		if (action === 'customize') {
-			vendorsFirst = false;
-			client.openDialog();
+			openFold('purposes');
 			return;
 		}
 		busy = true;
@@ -231,95 +369,143 @@ export const createIABSurface = (
 		};
 		const result = await save[action]();
 		busy = false;
+		if (result.ok) {
+			expandedInBanner = false;
+			activeTab = 'purposes';
+		}
 		// A backend failure after the choice was recorded leaves the surface
 		// closed; the message is only for a surface that came back to retry.
 		saveFailed = !result.ok && client.getSnapshot().activeUI !== 'none';
 		client.ui?.update();
 		updateFeedback();
 	};
-	// oxlint-disable-next-line complexity -- Banner and dialog share one lifecycle with per-surface copy, layout, and policy constraints.
+
+	const resolveSurfaceLayout = (
+		snapshot: ConsentSnapshot,
+		reopened: boolean,
+		phone: boolean
+	): {
+		actions: ReturnType<typeof resolveActions>;
+		layout: ResolvedConsentLayout & { type: IABContainerType };
+	} => {
+		const actions = resolveActions(
+			snapshot,
+			reopened ? 'preferences' : 'prompt',
+			client.presentation,
+			reopened ? undefined : { blockUntilChoice: bannerBlocking() }
+		);
+		const raw = resolveLayout({
+			blockUntilChoice: actions.blocking,
+			container: client.presentation?.prompt?.container,
+			edgeStyle: client.presentation?.prompt?.edgeStyle,
+			model: 'iab',
+			prompt: 'choice',
+			viewport: phone ? 'phone' : 'desktop',
+		});
+		const base = (
+			raw.type === 'pill'
+				? resolveLayout({
+						blockUntilChoice: raw.blocking,
+						container: {
+							edge: raw.placement === 'pill-top' ? 'top' : 'bottom',
+							type: 'banner',
+						},
+						edgeStyle: 'inset',
+						model: 'iab',
+						prompt: 'choice',
+						viewport: phone ? 'phone' : 'desktop',
+					})
+				: raw
+		) as ResolvedConsentLayout & { type: IABContainerType };
+		const blocking = reopened
+			? actions.blocking
+			: actions.blocking || base.placement === 'card-center';
+		return {
+			actions,
+			layout: blocking === base.blocking ? base : { ...base, blocking },
+		};
+	};
+
+	const onKeyDown = (event: KeyboardEvent): void => {
+		if (event.key !== 'Escape' || event.defaultPrevented || busy || !root) {
+			return;
+		}
+		if (activeReopened) {
+			event.preventDefault();
+			client.closeDialog();
+			return;
+		}
+		if (expandedInBanner && !activeAllInOne) {
+			event.preventDefault();
+			closeFold();
+		}
+	};
+
+	// oxlint-disable-next-line complexity, max-statements -- Builds the unified folding IAB banner for both initial prompt and reopened settings.
 	const build = (
 		snapshot: ConsentSnapshot,
-		dialog: boolean,
+		reopened: boolean,
 		entering: boolean,
-		replacing: boolean
+		replacing: boolean,
+		phone: boolean
 	): void => {
 		const { t: all, dir, language } = resolveCopy(snapshot);
 		const t = all.iab;
-		const styles = dialog ? classes.dialog : classes.banner;
-		const actions = resolveActions(
-			snapshot,
-			dialog ? 'preferences' : 'prompt',
-			client.presentation,
-			dialog ? undefined : { blockUntilChoice: bannerBlocking() }
-		);
-		const prefix = dialog ? 'iab-consent-dialog' : 'iab-consent-banner';
-		const surfaceOptions = dialog ? dialogOptions : bannerOptions;
-		const title = dialog
+		const { actions, layout } = resolveSurfaceLayout(snapshot, reopened, phone);
+		const container = CONTAINER_RESOURCES[layout.type];
+		ctx.addSheets?.([surfaceSheet, container.sheet, expandSheet]);
+
+		const allInOne = layout.flow === 'all-in-one';
+		const expanded = allInOne || reopened || expandedInBanner;
+		activeAllInOne = allInOne;
+		activeReopened = reopened;
+		activeGutterClass = container.classes.head;
+
+		const titleId = 'iab-consent-banner-title';
+		const panelId = 'iab-consent-banner-panel';
+		const surfaceOptions = reopened ? dialogOptions : bannerOptions;
+		const titleText = reopened
 			? t.preferenceCenter.title
 			: (bannerOptions.title ?? t.banner.title);
-		const content = slot(
-			h('div', {
-				'aria-describedby': dialog ? `${prefix}-description` : undefined,
-				'aria-labelledby': `${prefix}-title`,
-				'aria-modal': actions.blocking ? 'true' : undefined,
-				class: css(styles.card),
-				'data-testid': `${prefix}-card`,
-				role: dialog || actions.blocking ? 'dialog' : 'region',
-				tabindex: '-1',
-			}),
-			dialog ? 'iabConsentDialogCard' : 'iabConsentBannerCard'
-		);
-		const headerCopy = h(
+
+		const titleRow = h(
 			'div',
-			{ class: dialog ? css(classes.dialog.headerContent) : '' },
-			h('h2', { class: css(styles.title), id: `${prefix}-title` }, title)
+			{ class: css(iabStyles.titleRow) },
+			h('h2', { class: css(surfaceStyles.title), id: titleId }, titleText)
 		);
+
 		const header = slot(
-			h('div', { class: css(styles.header) }, headerCopy),
-			dialog ? 'iabConsentDialogHeader' : 'iabConsentBannerHeader'
+			h(
+				'div',
+				{
+					class: css(surfaceStyles.head, container.classes.head),
+					'data-testid': 'iab-consent-banner-header',
+				},
+				titleRow
+			),
+			'iabConsentBannerHeader'
 		);
-		content.append(header);
-		if (dialog) {
+
+		const loadFailed = phase() === 'failed';
+		previewWrapEl = null;
+		if (phase() !== 'ready') {
 			header.append(
 				h(
-					'button',
-					{
-						'aria-label': all.common.close,
-						class: css(classes.dialog.closeButton),
-						onclick: () => client.closeDialog(),
-						type: 'button',
-					},
-					all.common.close
-				)
-			);
-			content.addEventListener('keydown', (event) => {
-				if (event.key === 'Escape') {
-					event.preventDefault();
-					client.closeDialog();
-				}
-			});
-		}
-		const loadFailed = phase() === 'failed';
-		if (phase() !== 'ready') {
-			headerCopy.append(
-				h(
 					'p',
-					{ role: loadFailed ? 'alert' : 'status' },
+					{
+						class: css(surfaceStyles.description),
+						role: loadFailed ? 'alert' : 'status',
+					},
 					loadFailed ? loadErrorText : t.common.loading
 				)
 			);
-		} else if (dialog) {
-			headerCopy.append(
+		} else if (reopened) {
+			header.append(
 				h(
 					'p',
-					{ class: css(styles.description), id: `${prefix}-description` },
+					{ class: css(surfaceStyles.description) },
 					t.preferenceCenter.description
 				)
-			);
-			preferences = createIABPreferences(ctx, vendorsFirst, moreVendorsText);
-			content.append(
-				h('div', { class: css(classes.dialog.body) }, preferences.element)
 			);
 		} else {
 			const summary = resolveIABBannerSummary(readIabState(client, snapshot));
@@ -328,21 +514,17 @@ export const createIABSurface = (
 				summary,
 				bannerOptions.description
 			);
-			// The link sits inside the sentence, as in the framework banners.
-			headerCopy.append(
+			header.append(
 				h(
 					'p',
-					{ class: css(styles.description) },
+					{ class: css(surfaceStyles.description) },
 					bannerCopy.descriptionBefore,
 					h(
 						'button',
 						{
-							class: css(classes.banner.partnersLink),
+							class: css(iabStyles.inlineLink),
 							'data-testid': 'iab-consent-banner-partners-link',
-							onclick: () => {
-								vendorsFirst = true;
-								client.openDialog();
-							},
+							onclick: () => openFold('vendors'),
 							type: 'button',
 						},
 						bannerCopy.partnersLink
@@ -350,169 +532,307 @@ export const createIABSurface = (
 					bannerCopy.descriptionAfter
 				)
 			);
-			headerCopy.append(
+			const chips = h(
+				'ul',
+				{ class: css(iabStyles.purposeChips) },
+				...summary.displayItems.map((name) =>
+					h('li', { class: css(iabStyles.purposeChip) }, name)
+				),
+				summary.remainingCount > 0
+					? h(
+							'li',
+							{},
+							h(
+								'button',
+								{
+									class: css(iabStyles.moreChip),
+									onclick: () => openFold('purposes'),
+									type: 'button',
+								},
+								bannerCopy.andMore ?? `+${summary.remainingCount} more`
+							)
+						)
+					: null
+			);
+			previewWrapEl = h(
+				'div',
+				{ class: css(iabStyles.previewWrap) },
 				h(
-					'ul',
-					{ class: css(classes.banner.purposeList) },
-					...summary.displayItems.map((name) => h('li', {}, name)),
-					bannerCopy.andMore ? h('li', {}, bannerCopy.andMore) : null
+					'div',
+					{ class: css(iabStyles.previewInner) },
+					chips,
+					h(
+						'p',
+						{ class: css(iabStyles.legalNote) },
+						t.banner.legitimateInterestNotice,
+						' ',
+						t.banner.scopeServiceSpecific
+					)
 				)
 			);
-			headerCopy.append(
-				h(
-					'p',
-					{ class: css(classes.banner.legitimateInterestNotice) },
-					t.banner.legitimateInterestNotice,
-					' ',
-					t.banner.scopeServiceSpecific
-				)
-			);
+			previewWrapEl.inert = expanded;
+			header.append(previewWrapEl);
 		}
-		headerCopy.append(
+
+		header.append(
 			...renderLegalLinks({
 				keys:
-					dialog && surfaceOptions.legalLinks === undefined
+					reopened && surfaceOptions.legalLinks === undefined
 						? bannerOptions.legalLinks
 						: surfaceOptions.legalLinks,
 				labels: all.legalLinks,
 				legalLinks: ctx.legalLinks,
 				noStyle,
-				testIdPrefix: `${prefix}-legal-link`,
+				testIdPrefix: 'iab-consent-banner-legal-link',
 			})
 		);
-		status = h('p', { hidden: true, role: 'alert' });
-		content.append(status);
-		const labels: Record<PresentationAction, string> = {
-			accept: dialog
-				? t.common.acceptAll
-				: (bannerOptions.acceptButtonText ?? t.common.acceptAll),
-			customize: bannerOptions.customizeButtonText ?? t.common.customize,
-			dismiss: all.common.dismiss,
-			reject: dialog
-				? t.common.rejectAll
-				: (bannerOptions.rejectButtonText ?? t.common.rejectAll),
-			save: t.common.saveSettings,
-		};
-		content.append(
-			renderActionFooter({
-				actions,
-				buttonTestId: (action) => `${prefix}-${action}-button`,
-				footerClassName: styles.footer,
-				footerSlot: dialog
-					? 'iabConsentDialogFooter'
-					: 'iabConsentBannerFooter',
-				label: (action) => labels[action],
-				noStyle,
-				onAction: (action) => {
-					void perform(action);
-				},
-				slot,
-				subGroupTestId: `${prefix}-footer-group`,
-				testId: `${prefix}-footer`,
-				// The banner's buttons take their look the way the standard
-				// banner's do: from the theme, with the published policy's
-				// button style under the site's own. The dialog keeps its own.
-				theme: dialog
-					? undefined
-					: mergePolicyAppearanceTheme(
-							client.theme,
-							snapshot.policy?.appearance as PolicyAppearance | undefined
-						),
-			})
-		);
-		// No slot: only the Inth backend decides whether the tag shows.
+
+		if (reopened) {
+			header.append(
+				h(
+					'button',
+					{
+						'aria-label': all.common.close,
+						class: css(surfaceStyles.close),
+						'data-testid': 'iab-consent-banner-close-button',
+						onclick: () => client.closeDialog(),
+						type: 'button',
+					},
+					closeIcon()
+				)
+			);
+		}
+
 		const branding = renderBranding({
 			branding: snapshot.branding,
 			securedBy: all.common.securedBy,
-			surface: dialog ? 'iab-dialog' : 'iab-banner',
+			surface: reopened ? 'iab-dialog' : 'iab-banner',
 		});
-		if (dialog) {
-			if (branding) {
-				content.append(branding);
-			}
-			root = slot(
-				h(
-					'div',
-					{
-						[SURFACE_ROOT_ATTRIBUTE]: 'dialog',
-						class: css(classes.dialog.root, classes.dialog.dialogVisible),
-						'data-testid': `${prefix}-root`,
-						dir,
-						lang: language,
-					},
-					content
-				),
-				'iabConsentDialog'
+
+		if (allInOne) {
+			expandInnerEl = h('div', { class: css(container.classes.body) });
+			expandPanelEl = h(
+				'div',
+				{
+					class: css(container.classes.body),
+					'data-testid': 'iab-consent-banner-expand-panel',
+					id: panelId,
+				},
+				expandInnerEl,
+				branding
+					? h('div', { class: css(container.classes.tagSlot) }, branding)
+					: null
 			);
 		} else {
-			root = slot(
+			expandInnerEl = h('div', { class: css(expandStyles.inner) });
+			expandPanelEl = h(
+				'div',
+				{
+					class: css(expandStyles.panel),
+					'data-open': String(expanded),
+					'data-testid': 'iab-consent-banner-expand-panel',
+					id: panelId,
+				},
+				expandInnerEl
+			);
+			expandPanelEl.inert = !expanded;
+		}
+
+		status = h('p', {
+			class: css(surfaceStyles.description),
+			hidden: true,
+			role: 'alert',
+		});
+
+		const effectiveTheme = mergePolicyAppearanceTheme(
+			client.theme,
+			snapshot.policy?.appearance as PolicyAppearance | undefined
+		);
+		const makeButton = (
+			action: PresentationAction,
+			testId: string,
+			label: string,
+			isPrimary: boolean
+		): HTMLButtonElement => {
+			const { mode, variant } = resolveActionAppearance(
+				effectiveTheme,
+				action,
+				isPrimary
+			);
+			return slot(
 				h(
-					'div',
+					'button',
 					{
-						[SURFACE_ROOT_ATTRIBUTE]: 'banner',
-						class: css(
-							classes.banner.root,
-							classes.banner.bannerVisible,
-							animate ? classes.banner.bannerEntering : ''
-						),
-						'data-blocking': String(actions.blocking),
-						'data-position': 'bottom-left',
-						'data-testid': `${prefix}-root`,
-						dir,
-						lang: language,
+						class: css(sharedClasses.button.button),
+						'data-action': action,
+						'data-mode': noStyle ? undefined : mode,
+						'data-size': noStyle ? undefined : 'small',
+						'data-testid': testId,
+						'data-variant': noStyle ? undefined : variant,
+						onclick: () => {
+							void perform(action);
+						},
+						type: 'button',
 					},
-					h('div', { class: css(classes.banner.cardShell) }, branding, content)
+					label
 				),
-				'iabConsentBanner'
+				variant === 'primary' ? 'buttonPrimary' : 'buttonSecondary'
 			);
-		}
-		if (actions.blocking) {
-			overlay = slot(
-				h('div', {
-					'aria-hidden': 'true',
+		};
+
+		const acceptLabel = reopened
+			? t.common.acceptAll
+			: (bannerOptions.acceptButtonText ?? t.common.acceptAll);
+		const rejectLabel = reopened
+			? t.common.rejectAll
+			: (bannerOptions.rejectButtonText ?? t.common.rejectAll);
+		const customizeLabel =
+			bannerOptions.customizeButtonText ?? t.common.customize;
+
+		customizeBtnEl = makeButton(
+			'customize',
+			'iab-consent-banner-customize-button',
+			customizeLabel,
+			actions.primaryActions.includes('customize')
+		);
+		customizeBtnEl.setAttribute('aria-controls', panelId);
+		customizeBtnEl.setAttribute('aria-expanded', String(expanded));
+		customizeBtnEl.hidden = expanded;
+
+		const rejectBtn = makeButton(
+			'reject',
+			'iab-consent-banner-reject-button',
+			rejectLabel,
+			actions.primaryActions.includes('reject')
+		);
+		const acceptBtn = makeButton(
+			'accept',
+			'iab-consent-banner-accept-button',
+			acceptLabel,
+			actions.primaryActions.includes('accept')
+		);
+
+		saveBtnEl = makeButton(
+			'save',
+			'iab-consent-dialog-save-button',
+			t.common.saveSettings,
+			true
+		);
+		saveBtnEl.hidden = !expanded;
+
+		const choiceGroup = h(
+			'div',
+			{
+				class: css(surfaceStyles.actionGroup),
+				'data-testid': 'iab-consent-banner-footer-group',
+			},
+			rejectBtn,
+			acceptBtn
+		);
+
+		footerEl = slot(
+			h(
+				'div',
+				{
+					class: css(surfaceStyles.footer, container.classes.footer),
+					'data-testid': 'iab-consent-banner-footer',
+				},
+				customizeBtnEl,
+				choiceGroup,
+				saveBtnEl
+			),
+			'iabConsentBannerFooter'
+		);
+
+		const card = slot(
+			h(
+				'section',
+				{
+					'aria-labelledby': titleId,
+					'aria-modal': layout.blocking ? 'true' : undefined,
+					class: css(surfaceStyles.card, container.classes.card),
+					'data-testid': 'iab-consent-banner-card',
+					role: reopened || layout.blocking ? 'dialog' : 'region',
+					tabindex: '-1',
+				},
+				header,
+				expandPanelEl,
+				status,
+				footerEl
+			),
+			'iabConsentBannerCard'
+		);
+
+		const shell = h(
+			'div',
+			{
+				class: css(
+					surfaceStyles.shell,
+					container.classes.shell,
+					iabStyles.shell
+				),
+				'data-testid': 'iab-consent-banner-shell',
+			},
+			allInOne ? null : branding,
+			card
+		);
+
+		const scrim = layout.blocking
+			? slot(
+					h('div', {
+						'aria-hidden': 'true',
+						class: css(surfaceStyles.scrim),
+						'data-testid': 'iab-consent-banner-overlay',
+						role: 'presentation',
+					}),
+					'iabConsentBannerOverlay'
+				)
+			: null;
+
+		root = slot(
+			h(
+				'div',
+				{
+					[SURFACE_ROOT_ATTRIBUTE]: reopened ? 'dialog' : 'banner',
 					class: css(
-						styles.overlay,
-						styles.overlayVisible,
-						!dialog && animate ? classes.banner.overlayEntering : ''
+						surfaceStyles.root,
+						container.classes.root,
+						iabStyles.root
 					),
-					'data-testid': `${prefix}-overlay`,
-					role: 'presentation',
-				}),
-				dialog ? 'iabConsentDialogOverlay' : 'iabConsentBannerOverlay'
-			);
+					'data-animation': animate ? undefined : 'off',
+					'data-blocking': layout.blocking ? 'true' : undefined,
+					'data-close': reopened ? 'true' : undefined,
+					'data-edge-style': layout.edgeStyle,
+					'data-expanded': expanded ? 'true' : undefined,
+					'data-flow': layout.flow,
+					'data-placement': layout.placement,
+					'data-reopened': reopened ? 'true' : undefined,
+					'data-state': 'open',
+					'data-testid': 'iab-consent-banner-root',
+					dir,
+					lang: language,
+					tabindex: '-1',
+				},
+				scrim,
+				shell
+			),
+			'iabConsentBanner'
+		);
+
+		if (!reopened && entering && animate) {
+			markLateEntry([root, scrim]);
 		}
-		// A banner that arrives after the page painted fades in. Without
-		// `@starting-style` it starts hidden and flips to visible once it
-		// is in the document, so the fade still runs.
-		const late =
-			!dialog && entering && animate && markLateEntry([root, overlay]);
-		const flip = late && !noStyle && !supportsStartingStyle();
-		if (flip) {
-			root.classList.replace(
-				classes.banner.bannerVisible,
-				classes.banner.bannerHidden
-			);
-			overlay?.classList.replace(
-				classes.banner.overlayVisible,
-				classes.banner.overlayHidden
-			);
-		}
-		if (overlay) {
-			ctx.root.append(overlay);
-		}
+
 		ctx.root.append(root);
-		if (flip) {
-			void root.offsetHeight;
-			root.classList.replace(
-				classes.banner.bannerHidden,
-				classes.banner.bannerVisible
-			);
-			overlay?.classList.replace(
-				classes.banner.overlayHidden,
-				classes.banner.overlayVisible
-			);
+
+		if (expanded) {
+			ensurePreferencesMounted();
 		}
-		if (actions.blocking) {
+
+		document.addEventListener('keydown', onKeyDown);
+		release.push(() => document.removeEventListener('keydown', onKeyDown));
+
+		if (layout.blocking) {
 			// The trap returns focus to what had it when it started. A rebuild
 			// removed what had it, so hand the new trap the surface's opener.
 			if (replacing && opener?.isConnected && focusLeft()) {
@@ -520,13 +840,19 @@ export const createIABSurface = (
 			}
 			release.push(
 				setupScrollLock(),
-				setupFocusTrap(content, {
-					initialFocus: dialog ? 'first-tabbable' : 'container',
+				setupFocusTrap(card, {
+					initialFocus: reopened ? 'first-tabbable' : 'container',
 				})
 			);
 		}
 		updateFeedback();
 	};
+
+	const phoneLayout = watchPhoneLayout(() => {
+		// oxlint-disable-next-line no-use-before-define -- `sync` is declared below and invoked only on viewport media changes.
+		sync(client.getSnapshot());
+	});
+
 	// oxlint-disable-next-line complexity -- Reconcile policy, readiness, and the active surface without rebuilding focused controls.
 	const sync = function sync(snapshot: ConsentSnapshot): void {
 		if (phase() === 'disposed') {
@@ -545,14 +871,18 @@ export const createIABSurface = (
 					!iabOwnsFirstLayer(snapshot, readIabState(client, snapshot)))) ||
 			(ui === 'dialog' && options.dialog === false)
 		) {
+			expandedInBanner = false;
+			activeTab = 'purposes';
+			clear(true);
 			opener = null;
-			clear();
 			return;
 		}
 		const iabState = readIabState(client, snapshot);
+		const phone = phoneLayout.matches();
 		if (
 			rendered &&
 			rendered.ui === ui &&
+			rendered.phone === phone &&
 			rendered.phase === phase() &&
 			rendered.gvl === iabState?.gvl &&
 			rendered.snapshot.translations === snapshot.translations &&
@@ -565,21 +895,26 @@ export const createIABSurface = (
 			preferences?.sync(snapshot);
 			return;
 		}
-		// A rebuild of the surface already on screen, such as when the
-		// vendor list arrives, swaps it in place rather than entering again.
 		const entering = rendered?.ui !== ui;
 		const replacing = rendered !== null;
 		const active = document.activeElement;
 		if (active instanceof HTMLElement && !(focusLeft() || holdsFocus())) {
 			opener = active;
 		}
-		clear();
-		build(snapshot, ui === 'dialog', entering, replacing);
-		rendered = { gvl: iabState?.gvl, phase: phase(), snapshot, ui };
+		clear(false);
+		build(snapshot, ui === 'dialog', entering, replacing, phone);
+		rendered = {
+			gvl: iabState?.gvl,
+			phase: phase(),
+			phone,
+			snapshot,
+			ui,
+		};
 	};
+
 	const hasGvl = (): boolean =>
 		Boolean(readIabState(client, client.getSnapshot())?.gvl);
-	/** Redraw on each change to the IAB store, and note the vendor list. */
+
 	const watchStore = (
 		handle: ConsentRuntimeIABHandle | null,
 		scope: StateScope
@@ -596,6 +931,7 @@ export const createIABSurface = (
 		}
 		sync(client.getSnapshot());
 	};
+
 	const readiness = runFSM(readinessMachine, {
 		failed: ({ context }, scope) => watchStore(context.handle, scope),
 		loading: ({ context: { handle } }, scope) => {
@@ -624,16 +960,20 @@ export const createIABSurface = (
 		},
 		ready: ({ context }, scope) => watchStore(context.handle, scope),
 	});
+
 	const watch = (): void => {
 		readiness.send({ handle: client.runtime.iab, type: 'watch' });
 	};
 	const unsubscribe = client.runtime.subscribe(watch);
 	watch();
+
 	return {
 		destroy: () => {
 			readiness.send({ type: 'dispose' });
 			unsubscribe();
-			clear();
+			phoneLayout.stop();
+			clear(false);
+			opener = null;
 		},
 		sync,
 	};

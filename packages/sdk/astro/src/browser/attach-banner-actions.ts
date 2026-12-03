@@ -8,6 +8,7 @@
 
 import { resolveAction } from './banner-actions.model';
 import { getWindow } from './get-window';
+import { readIABSurfaceHooks } from './iab-surface-hooks';
 import { ACTIONS_KEY } from './page-state.model';
 import { readDeferredClientHooks } from './register-deferred-client';
 import { warmDialog } from './warm-dialog';
@@ -17,8 +18,7 @@ const warmDialogOnIntent = function warmDialogOnIntent(event: Event): void {
 	const client = getWindow()?.__inthAstro;
 	if (
 		!client ||
-		(resolved?.action !== 'customize' && resolved?.action !== 'opt-out') ||
-		resolved.dialog !== 'preferences'
+		(resolved?.action !== 'customize' && resolved?.action !== 'opt-out')
 	) {
 		return;
 	}
@@ -71,11 +71,36 @@ export const attachBannerActions = function attachBannerActions(): void {
 			void client.rejectAll();
 			return;
 		}
+		if (resolved.action === 'save') {
+			const deferred = readDeferredClientHooks(client);
+			void (async () => {
+				const target = deferred ? await deferred.engine() : client;
+				await readIABSurfaceHooks(target)?.save();
+			})();
+			return;
+		}
 		if (resolved.action === 'opt-out') {
 			void client.optOut(resolved.element);
 			return;
 		}
 		if (resolved.action === 'customize') {
+			const insideIABBanner =
+				resolved.dialog === 'iab' &&
+				resolved.element?.closest('[data-testid="iab-consent-banner-root"]') !==
+					null;
+			if (insideIABBanner) {
+				const deferred = readDeferredClientHooks(client);
+				void (async () => {
+					const target = deferred ? await deferred.engine() : client;
+					const iabHooks = readIABSurfaceHooks(target);
+					if (iabHooks) {
+						await iabHooks.expand(resolved.tab ?? 'purposes');
+					} else {
+						await target.openDialog('iab', resolved.tab);
+					}
+				})();
+				return;
+			}
 			void client.openDialog(resolved.dialog, resolved.tab);
 			return;
 		}

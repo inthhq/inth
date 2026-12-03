@@ -1,13 +1,22 @@
-import type { AstroConsentClient } from '../astro-consent-client.model';
+import type {
+	AstroConsentClient,
+	ConsentDialogKind,
+} from '../astro-consent-client.model';
 import { isIabPolicy } from '../libs/iab-unavailable.model';
-import type { ConsentDialogKind } from '../ui/register-dialog-adapter';
-import { preloadDialogChunks } from './load-dialog';
-import { readPageNonce } from './read-page-nonce';
+import type * as IABFoldingPanelModule from './iab-folding-panel';
 import { readDeferredClientHooks } from './register-deferred-client';
 
+type IABFoldingPanelLoader = () => Promise<typeof IABFoldingPanelModule>;
+
+const loadDefaultIABFoldingPanel: IABFoldingPanelLoader = () =>
+	import('./iab-folding-panel');
+
+let loadIABFoldingPanelModule: IABFoldingPanelLoader =
+	loadDefaultIABFoldingPanel;
+
 /**
- * The dialog an open would mount for `client`: the IAB preference centre
- * under an IAB policy, else the preferences dialog.
+ * The preference surface an open would show for `client`: `'iab'` under an
+ * IAB policy, else `'preferences'`.
  *
  * @internal
  */
@@ -27,9 +36,28 @@ export const resetDialogWarming = function resetDialogWarming(): void {
 };
 
 /**
- * Download the IAB dialog for `client` without mounting it, and warm the
- * deferred engine for standard preferences (which render natively inside
- * `<ConsentBanner />` with no framework island).
+ * Replaces how the lazy IAB folding panel chunk is loaded, so a test can
+ * count, hold, or fail it. Call with no argument to restore the real one.
+ *
+ * Tests only.
+ *
+ * @internal
+ */
+export const setIABFoldingPanelLoaderForTest =
+	function setIABFoldingPanelLoaderForTest(
+		loader?: IABFoldingPanelLoader
+	): void {
+		loadIABFoldingPanelModule = loader ?? loadDefaultIABFoldingPanel;
+		warming = null;
+	};
+
+/** Load the lazy native IAB folding panel chunk. @internal */
+export const loadIABFoldingPanel = (): Promise<typeof IABFoldingPanelModule> =>
+	loadIABFoldingPanelModule();
+
+/**
+ * Warm the deferred engine and, under an IAB policy, the lazy native IAB
+ * preferences panel chunk (zero framework islands).
  *
  * @internal
  */
@@ -44,7 +72,7 @@ export const warmDialog = function warmDialog(
 	if (!warming) {
 		const attempt = (async () => {
 			try {
-				await preloadDialogChunks(client.options.ui, kind, readPageNonce());
+				await loadIABFoldingPanelModule();
 			} catch {
 				warming = null;
 			}

@@ -28,17 +28,7 @@ export type {
 	InthResolvedOptions,
 	InthUIAdapterName,
 } from './inth-options.model';
-export type {
-	ConsentDialogAdapter,
-	ConsentDialogContext,
-	ConsentDialogHandle,
-	ConsentDialogKind,
-	ConsentDialogSurfaceLoader,
-} from './ui/register-dialog-adapter';
-export {
-	registerDialogAdapter,
-	registerDialogSurface,
-} from './ui/register-dialog-adapter';
+export type { ConsentDialogKind } from './astro-consent-client.model';
 export type { ConsentRuntime, ConsentRuntimeOptions } from '@inth/sdk/runtime';
 
 // Re-exported so an app can stay inside `@inth/astro` for the common types.

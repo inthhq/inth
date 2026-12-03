@@ -115,7 +115,15 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 		);
 	}
 
-	const [tab, setTab] = useState<'purposes' | 'vendors'>('purposes');
+	const [requestedTab, setRequestedTab] = useState<
+		'purposes' | 'vendors' | null
+	>(null);
+	const [requestedTabVersion, setRequestedTabVersion] = useState(0);
+	const tab = requestedTab ?? 'purposes';
+	const setTab = useCallback((next: 'purposes' | 'vendors') => {
+		setRequestedTab(next);
+		setRequestedTabVersion((version) => version + 1);
+	}, []);
 	const selection = useKernelSelection(kernel);
 	const committedSelectionRef = useCommittedRef(selection);
 	const [mountedHandle, setMountedHandle] = useState<{
@@ -252,6 +260,8 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 			initialCmpId: options.cmpId,
 			initialGvl,
 			publisherRestrictions: options.publisherRestrictions,
+			requestedTab,
+			requestedTabVersion,
 			run,
 			setTab,
 			tab,
@@ -259,7 +269,10 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 		}),
 		[
 			handle,
+			requestedTab,
+			requestedTabVersion,
 			run,
+			setTab,
 			tab,
 			options.vendors,
 			options.customVendors,

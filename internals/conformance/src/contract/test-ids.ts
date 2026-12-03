@@ -160,9 +160,11 @@ export const TEST_IDS = {
 		root: 'iab-consent-dialog-root',
 		saveButton: 'iab-consent-dialog-save-button',
 	},
-	/** The React IAB prompt's folding panel: its purposes and vendors tabs. */
+	/** The IAB folding panel: its purposes/vendors tabs and load-error fallback. */
 	iabFoldingPanel: {
+		error: 'iab-folding-panel-error',
 		purposesTab: 'iab-folding-tab-purposes',
+		retryButton: 'iab-folding-panel-retry',
 		vendorsTab: 'iab-folding-tab-vendors',
 	},
 	optInConfirmation: {
@@ -277,6 +279,8 @@ export const TEST_ID_PATTERNS = [
 	/^vendor-[a-z0-9][a-z0-9-]*$/u,
 	// One row per GVL vendor in the IAB vendor lists, keyed by vendor id.
 	/^iab-vendor-[a-z0-9][a-z0-9-]*$/u,
+	// One row per Google Ad Tech Provider in the IAB vendor list, keyed by provider id.
+	/^iab-ad-tech-provider-[a-z0-9][a-z0-9-]*$/u,
 	// Contract-2 session surfaces. The links group is keyed by the surface
 	// (`banner`, `dialog`); the others by envelope control id or right id,
 	// which may contain `:`, `@`, `#` and dots (`right:us-ca:sale-share`).

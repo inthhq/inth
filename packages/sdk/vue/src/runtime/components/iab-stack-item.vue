@@ -2,42 +2,19 @@
 import { countIABPartners } from '@inth/sdk/iab/headless';
 import type { IABLegitimateInterestState } from '@inth/sdk/iab/headless';
 
-import '@inth/sdk/ui/styles/components/iab-consent-dialog.css';
-import dialogStyles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
+import '@inth/sdk/ui/styles/components/iab-surface.css';
+import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 
 import '@inth/sdk/ui/styles/components/switch.css';
-/**
- * A TCF stack: one toggle standing for the purposes it absorbed.
- *
- * Built on the same `PreferenceItem` primitive as the purpose rows, so the
- * purposes it nests stay in the DOM while it is closed — which is what
- * lets the four adapters be compared row for row.
- */
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
-import { computed, ref, toValue } from 'vue';
+import { computed, ref } from 'vue';
 
-import {
-	useConsentConfig,
-	useConsentInit,
-	useIabTranslations,
-} from '#inth/composables';
+import { useConsentConfig, useIabTranslations } from '#inth/composables';
 
-import {
-	PreferenceItemContent,
-	PreferenceItemControl,
-	PreferenceItemHeader,
-	PreferenceItemLeading,
-	PreferenceItemMeta,
-	PreferenceItemRoot,
-	PreferenceItemTitle,
-	PreferenceItemTrigger,
-	SwitchRoot,
-	SwitchThumb,
-} from '../primitives';
+import { SwitchRoot, SwitchThumb } from '../primitives';
 import { slotAttrs } from '../utils/slot-attrs';
 import type { IabProcessedPurpose, IabVendorId } from './iab-purpose-item.vue';
 import IabPurposeItem from './iab-purpose-item.vue';
-import ChevronRightIcon from './icons/chevron-right-icon.vue';
 
 export interface IabProcessedStack {
 	id: number;
@@ -64,8 +41,6 @@ const emit = defineEmits<{
 
 const isExpanded = ref(false);
 const config = useConsentConfig();
-const init = useConsentInit();
-
 const iabT = useIabTranslations();
 
 // The stack switch covers the purposes some vendor processes on consent.
@@ -74,23 +49,25 @@ const consentPurposes = computed(() =>
 	props.stack.purposes.filter((purpose) => purpose.hasConsentBasis !== false)
 );
 
-const allEnabled = computed(() =>
-	consentPurposes.value.every((purpose) => props.consents[purpose.id] ?? false)
+const enabledCount = computed(
+	() =>
+		consentPurposes.value.filter(
+			(purpose) => props.consents[purpose.id] ?? false
+		).length
 );
 
-const someEnabled = computed(
+const allEnabled = computed(
 	() =>
-		consentPurposes.value.some(
-			(purpose) => props.consents[purpose.id] ?? false
-		) && !allEnabled.value
+		consentPurposes.value.length > 0 &&
+		enabledCount.value === consentPurposes.value.length
 );
 
 const totalVendors = computed(() => countIABPartners(props.stack.purposes));
 
 const partnerLabel = computed(() =>
 	totalVendors.value === 1
-		? iabT.value?.preferenceCenter?.vendorList?.partnerSingular
-		: iabT.value?.preferenceCenter?.vendorList?.partnerPlural
+		? iabT.value.preferenceCenter.vendorList.partnerSingular
+		: iabT.value.preferenceCenter.vendorList.partnerPlural
 );
 
 const stackChecked = computed({
@@ -109,91 +86,118 @@ const stackChecked = computed({
 </script>
 
 <template>
-	<PreferenceItemRoot
-		v-model:open="isExpanded"
-		v-bind="config.components?.['iab-stack-item']?.root"
-		:class="dialogStyles.stackItem"
+	<div
+		v-bind="
+			slotAttrs(config.components?.['iab-stack-item']?.root, iabStyles.row)
+		"
 		:data-testid="`stack-item-${stack.id}`"
-		no-style
 	>
 		<div
-			v-bind="config.components?.['iab-stack-item']?.header"
-			:class="dialogStyles.stackHeader"
+			v-bind="
+				slotAttrs(
+					config.components?.['iab-stack-item']?.header,
+					iabStyles.rowMain
+				)
+			"
 		>
-			<PreferenceItemTrigger
-				v-bind="config.components?.['iab-stack-item']?.trigger"
-				:class="dialogStyles.stackTrigger"
+			<button
+				type="button"
+				v-bind="
+					slotAttrs(
+						config.components?.['iab-stack-item']?.trigger,
+						iabStyles.rowTrigger
+					)
+				"
+				:aria-expanded="isExpanded"
+				@click="isExpanded = !isExpanded"
 			>
-				<PreferenceItemLeading>
-					<ChevronRightIcon
-						:class="dialogStyles.purposeArrow"
-						:expanded="isExpanded"
-					/>
-				</PreferenceItemLeading>
-				<PreferenceItemHeader :class="dialogStyles.stackInfo">
-					<PreferenceItemTitle :class="dialogStyles.stackName">
-						{{ stack.name }}
-					</PreferenceItemTitle>
-					<PreferenceItemMeta :class="dialogStyles.stackMeta">
-						{{ totalVendors }} {{ partnerLabel }}
-					</PreferenceItemMeta>
-				</PreferenceItemHeader>
-			</PreferenceItemTrigger>
-			<PreferenceItemControl :class="dialogStyles.stackControls">
-				<template v-if="someEnabled">
-					<span :class="dialogStyles.srOnly">Partially enabled</span>
-					<div :class="dialogStyles.partialIndicator" />
-				</template>
-				<SwitchRoot
-					v-if="consentPurposes.length > 0"
-					v-model="stackChecked"
-					v-bind="slotAttrs(config.components?.switch?.root, switchStyles.root)"
-					:aria-label="stack.name"
-					data-size="medium"
+				<svg
+					aria-hidden="true"
+					:class="iabStyles.chevron"
+					:data-open="isExpanded"
+					fill="none"
+					height="14"
+					stroke="currentColor"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					stroke-width="2"
+					viewBox="0 0 24 24"
+					width="14"
 				>
-					<span
-						v-bind="config.components?.switch?.track"
-						data-slot="switch-track"
-						:class="switchStyles.track"
-					>
-						<SwitchThumb
-							v-bind="config.components?.switch?.thumb"
-							:class="switchStyles.thumb"
-						/>
+					<path d="m9 18 6-6-6-6" />
+				</svg>
+				<span :class="iabStyles.rowMeta">
+					<span :class="iabStyles.rowTitle">{{ stack.name }}</span>
+					<span :class="iabStyles.rowSub">
+						{{ stack.purposes.length }} purposes · {{ enabledCount }} on ·
+						{{ totalVendors }} {{ partnerLabel }}
 					</span>
-				</SwitchRoot>
-			</PreferenceItemControl>
+				</span>
+			</button>
+			<SwitchRoot
+				v-if="consentPurposes.length > 0"
+				v-model="stackChecked"
+				v-bind="slotAttrs(config.components?.switch?.root, switchStyles.root)"
+				:aria-label="stack.name"
+				data-size="small"
+			>
+				<span
+					v-bind="config.components?.switch?.track"
+					data-slot="switch-track"
+					:class="switchStyles.track"
+				>
+					<SwitchThumb
+						v-bind="config.components?.switch?.thumb"
+						:class="switchStyles.thumb"
+					/>
+				</span>
+			</SwitchRoot>
 		</div>
 
-		<PreferenceItemContent :no-style="false">
-			<div :class="dialogStyles.stackDescription">
-				<p>{{ stack.description }}</p>
+		<div
+			:class="iabStyles.details"
+			:data-open="isExpanded"
+			:inert="!isExpanded || undefined"
+		>
+			<div :class="iabStyles.detailsInner">
+				<div :class="iabStyles.detailsBody">
+					<p
+						v-if="stack.description"
+						:class="iabStyles.detailsCopy"
+					>
+						{{ stack.description }}
+					</p>
+					<div
+						v-bind="
+							slotAttrs(
+								config.components?.['iab-stack-item']?.content,
+								iabStyles.nestedList
+							)
+						"
+					>
+						<IabPurposeItem
+							v-for="purpose in stack.purposes"
+							:key="purpose.id"
+							:purpose="purpose"
+							:is-enabled="consents[purpose.id] ?? false"
+							:vendor-consents="vendorConsents"
+							:legitimate-interests="legitimateInterests"
+							@toggle="(value) => emit('toggle', purpose.id, value)"
+							@vendor-toggle="
+								(vendorId, value) => emit('vendorToggle', vendorId, value)
+							"
+							@vendor-click="(vendorId) => emit('vendorClick', vendorId)"
+							@vendor-legitimate-interest-toggle="
+								(vendorId, value) =>
+									emit('vendorLegitimateInterestToggle', vendorId, value)
+							"
+							@purpose-objection="
+								(objected) => emit('purposeObjection', purpose.id, objected)
+							"
+						/>
+					</div>
+				</div>
 			</div>
-			<div
-				v-bind="config.components?.['iab-stack-item']?.content"
-				:class="dialogStyles.stackContent"
-			>
-				<IabPurposeItem
-					v-for="purpose in stack.purposes"
-					:key="purpose.id"
-					:purpose="purpose"
-					:is-enabled="consents[purpose.id] ?? false"
-					:vendor-consents="vendorConsents"
-					:legitimate-interests="legitimateInterests"
-					@toggle="(value) => emit('toggle', purpose.id, value)"
-					@vendor-toggle="
-						(vendorId, value) => emit('vendorToggle', vendorId, value)
-					"
-					@vendor-click="(vendorId) => emit('vendorClick', vendorId)"
-					@vendor-legitimate-interest-toggle="
-						(vendorId, value) =>
-							emit('vendorLegitimateInterestToggle', vendorId, value)
-					"
-					@purpose-objection="
-						(objected) => emit('purposeObjection', purpose.id, objected)
-					"
-				/>
-			</div>
-		</PreferenceItemContent>
-	</PreferenceItemRoot>
+		</div>
+	</div>
 </template>

@@ -9,10 +9,11 @@
 	 * per-vendor toggles. It shows the name, the description, the
 	 * illustrations and the names of the vendors that use the feature.
 	 */
-	import styles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
+	import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 
 	import { PreferenceItem } from '../../primitives';
 	import ChevronRightIcon from '../icons/chevron-right-icon.svelte';
+	import { cx } from '../parts/surface-parts.model';
 
 	let {
 		feature,
@@ -34,96 +35,111 @@
 
 <PreferenceItem.Root
 	bind:open={isExpanded}
-	class={noStyle ? '' : styles.purposeItem || ''}
+	class={cx(noStyle, iabStyles.row)}
 	data-testid={testId ?? `feature-item-${feature.id}`}
 	noStyle
 >
-	<div class={noStyle ? '' : styles.purposeHeader || ''}>
-		<PreferenceItem.Trigger class={noStyle ? '' : styles.purposeTrigger || ''}>
-			<PreferenceItem.Leading>
-				<ChevronRightIcon
-					class={noStyle ? '' : styles.purposeArrow || ''}
-					aria-hidden={true}
-					expanded={isExpanded}
-				/>
-			</PreferenceItem.Leading>
-			<PreferenceItem.Header class={noStyle ? '' : styles.purposeInfo || ''}>
-				<PreferenceItem.Title class={noStyle ? '' : styles.purposeName || ''}>
+	<div class={cx(noStyle, iabStyles.rowMain)}>
+		<PreferenceItem.Trigger class={cx(noStyle, iabStyles.rowTrigger)}>
+			<ChevronRightIcon
+				class={cx(noStyle, iabStyles.chevron)}
+				width="14"
+				height="14"
+				aria-hidden={true}
+				data-open={isExpanded}
+			/>
+			<span class={cx(noStyle, iabStyles.rowMeta)}>
+				<span class={cx(noStyle, iabStyles.rowTitle)}>
 					{feature.name}
-				</PreferenceItem.Title>
-				<PreferenceItem.Meta class={noStyle ? '' : styles.purposeMeta || ''}>
+				</span>
+				<span class={cx(noStyle, iabStyles.rowSub)}>
 					{iabT.preferenceCenter.purposeItem.partners.replace(
 						'{count}',
 						String(feature.vendors.length)
 					)}
-				</PreferenceItem.Meta>
-			</PreferenceItem.Header>
+				</span>
+			</span>
 		</PreferenceItem.Trigger>
 	</div>
 
 	<PreferenceItem.Content
-		innerClassName={noStyle ? '' : styles.purposeContent || ''}
-		{noStyle}
+		class={cx(noStyle, iabStyles.details)}
+		viewportClassName={cx(noStyle, iabStyles.detailsInner)}
+		innerClassName={cx(noStyle, iabStyles.detailsBody)}
+		data-open={isExpanded}
+		noStyle
 	>
-		<p class={noStyle ? '' : styles.purposeDescription || ''}>
-			{feature.description}
-		</p>
+		{#if feature.description}
+			<p class={cx(noStyle, iabStyles.detailsCopy)}>
+				{feature.description}
+			</p>
+		{/if}
 
 		{#if feature.illustrations.length > 0}
-			<div>
-				<PreferenceItem.Root
-					bind:open={showExamples}
+			<PreferenceItem.Root
+				bind:open={showExamples}
+				noStyle
+			>
+				<PreferenceItem.Trigger class={cx(noStyle, iabStyles.rowTrigger)}>
+					<ChevronRightIcon
+						class={cx(noStyle, iabStyles.chevron)}
+						width="12"
+						height="12"
+						aria-hidden={true}
+						data-open={showExamples}
+					/>
+					<span class={cx(noStyle, iabStyles.rowSub)}>
+						{iabT.preferenceCenter.purposeItem.examples} ({feature.illustrations
+							.length})
+					</span>
+				</PreferenceItem.Trigger>
+				<PreferenceItem.Content
+					class={cx(noStyle, iabStyles.details)}
+					viewportClassName={cx(noStyle, iabStyles.detailsInner)}
+					data-open={showExamples}
 					noStyle
 				>
-					<PreferenceItem.Trigger
-						class={noStyle ? '' : styles.examplesToggle || ''}
-					>
-						<ChevronRightIcon
-							style="height:0.75rem;width:0.75rem"
-							aria-hidden={true}
-							expanded={showExamples}
-						/>
-						{iabT.preferenceCenter.purposeItem.examples}
-						({feature.illustrations.length})
-					</PreferenceItem.Trigger>
-					<PreferenceItem.Content {noStyle}>
-						<ul class={noStyle ? '' : styles.examplesList || ''}>
-							{#each feature.illustrations as illustration (illustration)}
-								<li>{illustration}</li>
-							{/each}
-						</ul>
-					</PreferenceItem.Content>
-				</PreferenceItem.Root>
-			</div>
+					<ul class={cx(noStyle, iabStyles.purposeSubList)}>
+						{#each feature.illustrations as illustration (illustration)}
+							<li>{illustration}</li>
+						{/each}
+					</ul>
+				</PreferenceItem.Content>
+			</PreferenceItem.Root>
 		{/if}
 
 		<!-- Vendors using the feature: names only, no controls -->
 		{#if feature.vendors.length > 0}
-			<div>
-				<PreferenceItem.Root
-					bind:open={showVendors}
+			<PreferenceItem.Root
+				bind:open={showVendors}
+				noStyle
+			>
+				<PreferenceItem.Trigger class={cx(noStyle, iabStyles.rowTrigger)}>
+					<ChevronRightIcon
+						class={cx(noStyle, iabStyles.chevron)}
+						width="12"
+						height="12"
+						aria-hidden={true}
+						data-open={showVendors}
+					/>
+					<span class={cx(noStyle, iabStyles.rowSub)}>
+						{iabT.preferenceCenter.vendorList.iabVendorsHeading} ({feature
+							.vendors.length})
+					</span>
+				</PreferenceItem.Trigger>
+				<PreferenceItem.Content
+					class={cx(noStyle, iabStyles.details)}
+					viewportClassName={cx(noStyle, iabStyles.detailsInner)}
+					data-open={showVendors}
 					noStyle
 				>
-					<PreferenceItem.Trigger
-						class={noStyle ? '' : styles.vendorsToggle || ''}
-					>
-						<ChevronRightIcon
-							style="height:0.75rem;width:0.75rem"
-							aria-hidden={true}
-							expanded={showVendors}
-						/>
-						{iabT.preferenceCenter.vendorList.iabVendorsHeading}
-						({feature.vendors.length})
-					</PreferenceItem.Trigger>
-					<PreferenceItem.Content {noStyle}>
-						<ul class={noStyle ? '' : styles.examplesList || ''}>
-							{#each feature.vendors as vendor (vendor.id)}
-								<li>{vendor.name}</li>
-							{/each}
-						</ul>
-					</PreferenceItem.Content>
-				</PreferenceItem.Root>
-			</div>
+					<ul class={cx(noStyle, iabStyles.purposeSubList)}>
+						{#each feature.vendors as vendor (vendor.id)}
+							<li>{vendor.name}</li>
+						{/each}
+					</ul>
+				</PreferenceItem.Content>
+			</PreferenceItem.Root>
 		{/if}
 	</PreferenceItem.Content>
 </PreferenceItem.Root>

@@ -114,32 +114,9 @@ export const PARITY_ALLOWLIST: readonly ParityAllowEntry[] = [
 	// ---------------------------------------------------------------------
 	// IAB. The banner is converged on every check bar the one DOM entry
 	// above, for the boot attributes only Astro's server render carries. The
-	// preference centre is converged everywhere the eye can reach; what is
-	// left is the vendor list's collapsed internals.
+	// expanded preference centre is converged everywhere the eye can reach;
+	// what is left is the vendor list's collapsed internals.
 	// ---------------------------------------------------------------------
-	{
-		check: 'dom',
-		framework: 'svelte',
-		reason: IAB_VENDOR_LIST_REASON,
-		slot: '*',
-		story: 'IAB/IAB Consent Dialog/Overview',
-	},
-	{
-		check: 'dom',
-		framework: 'astro',
-		reason: IAB_VENDOR_LIST_REASON,
-		slot: '*',
-		story: 'IAB/IAB Consent Dialog/Overview',
-	},
-	{
-		check: 'dom',
-		framework: 'vue',
-		reason: IAB_VENDOR_LIST_REASON,
-		slot: '*',
-		story: 'IAB/IAB Consent Dialog/Overview',
-	},
-	// No React pair, so this compares Svelte against Vue: the Customize
-	// step opens the preference centre, whose vendor list is the same gap.
 	{
 		check: 'dom',
 		framework: 'vue',

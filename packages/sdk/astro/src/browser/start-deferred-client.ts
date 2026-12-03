@@ -44,20 +44,17 @@ import type {
 	InthClientOptionsExtension,
 	InthResolvedOptions,
 } from '../inth-options.model';
-import type { ConsentDialogKind } from '../ui/register-dialog-adapter';
 import { attachBannerActions } from './attach-banner-actions';
 import type { ConsentBoot } from './consent-boot.model';
 import { getWindow } from './get-window';
-import { loadDialog } from './load-dialog';
 import { GLOBAL_KEY } from './page-state.model';
 import { readConsentBoot } from './read-consent-boot';
-import { readPageNonce } from './read-page-nonce';
 import { registerDeferredClient } from './register-deferred-client';
 import {
 	scheduleDeferredEngine,
 	unhideEarlyTap,
 } from './schedule-deferred-engine';
-import { warmDialog } from './warm-dialog';
+import { loadIABFoldingPanel, warmDialog } from './warm-dialog';
 
 /** What the engine hands over to, from the shell. @internal */
 export type EngineHandoff = Record<string, never>;
@@ -215,7 +212,6 @@ export const startDeferredClient = function startDeferredClient(
 		return null;
 	}
 
-	const nonce = readPageNonce();
 	const snapshot = firstPaintSnapshot(boot);
 	const gateView = boot.fp ? firstPaintGateView(boot.fp) : null;
 	const replays: ('all' | 'none')[] = [];
@@ -307,9 +303,6 @@ export const startDeferredClient = function startDeferredClient(
 		})();
 	};
 
-	const loadOpenDialog = (kind: ConsentDialogKind): Promise<unknown> =>
-		loadDialog(options.ui, kind, nonce);
-
 	const client: AstroConsentClient = {
 		async acceptAll() {
 			await (engine ?? (await start())).acceptAll();
@@ -364,7 +357,7 @@ export const startDeferredClient = function startDeferredClient(
 			if (kind === 'iab' || boot.iab) {
 				void (async () => {
 					try {
-						await loadOpenDialog('iab');
+						await loadIABFoldingPanel();
 					} catch {
 						// The open reports its own failure.
 					}

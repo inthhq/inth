@@ -20,6 +20,13 @@ import type {
 	KernelEvent,
 } from '../consent-kernel.model';
 import { runFSM } from '../libs/run-fsm';
+import {
+	commitDeferredFirstPaintTap,
+	getKernelSession,
+	onKernelSession,
+	registerSessionKernel,
+	wakeKernelSession,
+} from '../session/session-kernel-bridge';
 import { createFSM } from '../vendor/xstate-fsm';
 
 /** @internal */
@@ -273,6 +280,10 @@ export const createStandInKernel = function createStandInKernel(
 			}
 			// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
 			scope.onExit(engine.subscribe(notify));
+			// Forward live session creation from the attached engine kernel to
+			// any optional module (such as IABProvider) registered on the stand-in.
+			// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
+			scope.onExit(onKernelSession(engine, notifySessionCreated));
 			// The handover itself: a no-op when an engine replaces another.
 			eventListeners.clear();
 			pending.length = 0;
@@ -461,8 +472,42 @@ export const createStandInKernel = function createStandInKernel(
 		},
 	};
 
+	const SESSION_BRIDGE_SYMBOL = Symbol.for('inth.sessionKernelBridge');
+	const notifySessionCreated = registerSessionKernel(
+		stub,
+		() => {
+			const engine = engineOf();
+			return engine ? getKernelSession(engine) : null;
+		},
+		async () => {
+			const engine = engineOf();
+			if (engine) {
+				return wakeKernelSession(engine);
+			}
+			if (handover.matches('disposed')) {
+				return null;
+			}
+			try {
+				await later(() => undefined);
+			} catch {
+				return null;
+			}
+			const attached = engineOf();
+			return attached ? wakeKernelSession(attached) : null;
+		},
+		(action, actionAt) => {
+			const engine = engineOf();
+			return engine
+				? commitDeferredFirstPaintTap(engine, action, actionAt)
+				: false;
+		}
+	);
+
 	const kernel = new Proxy(stub, {
 		get(target, key) {
+			if (key === SESSION_BRIDGE_SYMBOL) {
+				return (target as unknown as Record<symbol, unknown>)[key];
+			}
 			// Subscribers stay on the stand-in, which forwards the engine's
 			// notifications, so they survive the engine swapping kernels.
 			// The server snapshot stays the one the server rendered with.

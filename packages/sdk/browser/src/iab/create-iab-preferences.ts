@@ -8,9 +8,10 @@ import {
 } from '@inth/sdk-iab/headless';
 import type { HeadlessIABDisplayRow } from '@inth/sdk-iab/headless';
 
-import { classes } from '../generated/iab-styles';
+import { classes as iabClasses } from '../generated/iab-styles';
 import { classes as shared } from '../generated/styles';
-import { h } from '../ui/h';
+import { classes as expandStyles } from '../generated/ui/expand';
+import { cx, h } from '../ui/h';
 import { resolveCopy } from '../ui/resolve-copy';
 import type { SurfaceContext } from '../ui/surface.model';
 import { createVendorDisclosures } from './create-vendor-disclosures';
@@ -18,7 +19,9 @@ import { readIabState } from './iab-state-source';
 
 /** Preference content preserves focused controls while the IAB draft changes. */
 export interface IABPreferences {
-	element: HTMLElement;
+	tabBarWrap: HTMLElement;
+	scroll: HTMLElement;
+	selectTab: (tab: 'purposes' | 'vendors') => void;
 	sync: (snapshot: ConsentSnapshot) => void;
 }
 
@@ -26,9 +29,11 @@ export interface IABPreferences {
  * Render purpose, special-feature, and vendor choices from the shared model,
  * plus the locked special purposes and the informational Features section.
  */
+// oxlint-disable-next-line max-lines-per-function, max-statements -- Builds the tabbed TCF 2.4 preference center DOM once and syncs controls in place.
 export const createIABPreferences = (
 	ctx: SurfaceContext,
-	vendorsFirst: boolean,
+	initialTab: 'purposes' | 'vendors',
+	gutterClassName?: string,
 	moreVendorsText = 'Show more partners'
 ): IABPreferences => {
 	const { client, noStyle } = ctx;
@@ -37,23 +42,29 @@ export const createIABPreferences = (
 	const copy = resolveCopy(snapshot);
 	const t = copy.t.iab;
 	const model = resolveIABDialogDisplayModel(iabOf(snapshot));
-	const styles = classes.dialog;
-	const css = (value: string): string => (noStyle ? '' : value);
+	const styles = iabClasses.surface;
+	const css = (...values: (string | undefined)[]): string =>
+		noStyle ? '' : cx(...values);
 	const updates: ((value: ConsentSnapshot) => void)[] = [];
 	// The purposes tab is rebuilt on its own, so its controls keep their
 	// own list. `collect` is the list new controls join.
 	const purposeUpdates: ((value: ConsentSnapshot) => void)[] = [];
 	let collect = updates;
-	const element = h('div', { class: css(styles.body) });
+	let selectedVendorId: number | string | null = null;
+	const vendorNav = {
+		select: (_vendorId: number | string): void => {
+			// Wired after the vendor list and tab controls initialize.
+		},
+	};
+
 	const purposes = h('div', {
 		'aria-labelledby': 'inth-iab-purposes-tab',
-		class: css(styles.tabPanel),
+		class: css(styles.sectionStack),
 		id: 'inth-iab-purposes',
 		role: 'tabpanel',
 	});
 	const vendors = h('div', {
 		'aria-labelledby': 'inth-iab-vendors-tab',
-		class: css(styles.tabPanel),
 		id: 'inth-iab-vendors',
 		role: 'tabpanel',
 	});
@@ -88,9 +99,9 @@ export const createIABPreferences = (
 			'span',
 			{
 				'aria-hidden': 'true',
-				class: css(styles.partialIndicator),
+				class: css(styles.alwaysOn),
 			},
-			noStyle ? '−' : ''
+			'−'
 		);
 		const update = (current: ConsentSnapshot): void => {
 			const checked = read(current);
@@ -103,8 +114,8 @@ export const createIABPreferences = (
 		update(client.getSnapshot());
 		return h(
 			'div',
-			{ class: css(styles.purposeHeader) },
-			h('label', { for: testId }, label),
+			{ class: css(styles.liRow) },
+			h('label', { class: css(styles.liLabel), for: testId }, label),
 			...(isMixed ? [partial] : []),
 			button
 		);
@@ -147,27 +158,33 @@ export const createIABPreferences = (
 		const details = h(
 			'details',
 			{
-				class: css(styles.purposeItem),
+				class: css(styles.row),
 				'data-inth-iab-disclosure': '',
 				'data-testid': row.testId,
 			},
 			h(
 				'summary',
-				{ class: css(styles.purposeHeader) },
+				{},
 				h('span', { 'aria-hidden': 'true', 'data-inth-iab-chevron': '' }, '›'),
-				h('span', { class: css(styles.purposeName) }, row.name)
+				h('span', { class: css(styles.rowTitle) }, row.name)
 			)
 		);
 		const body = h(
 			'div',
-			{ class: css(styles.purposeContent) },
-			h('p', { class: css(styles.purposeDescription) }, row.description)
+			{ class: css(styles.detailsBody) },
+			h('p', { class: css(styles.detailsCopy) }, row.description)
 		);
 		for (const illustration of row.illustrations) {
-			body.append(h('p', {}, illustration));
+			body.append(h('p', { class: css(styles.detailsCopy) }, illustration));
 		}
 		if (row.locked) {
-			body.append(h('p', {}, t.preferenceCenter.vendorList.requiredNotice));
+			body.append(
+				h(
+					'p',
+					{ class: css(styles.alwaysOn) },
+					t.preferenceCenter.vendorList.requiredNotice
+				)
+			);
 		} else if (row.toggle !== 'none') {
 			// With no vendor on consent, a consent switch would look like an
 			// opt-out while every vendor kept processing; the objection below is
@@ -188,7 +205,11 @@ export const createIABPreferences = (
 				row.vendors.some((vendor) => vendor.usesLegitimateInterest)
 			) {
 				body.append(
-					h('p', {}, t.preferenceCenter.purposeItem.rightToObject),
+					h(
+						'p',
+						{ class: css(styles.liHint) },
+						t.preferenceCenter.purposeItem.rightToObject
+					),
 					toggle(
 						t.preferenceCenter.purposeItem.legitimateInterest,
 						`${row.testId}-li`,
@@ -203,16 +224,30 @@ export const createIABPreferences = (
 		body.append(
 			h(
 				'p',
-				{},
+				{ class: css(styles.sectionLabel) },
 				t.preferenceCenter.purposeItem.partners.replace(
 					'{count}',
 					String(countIABPartners([row]))
 				)
 			)
 		);
-		const partners = h('ul');
+		const partners = h('ul', { class: css(styles.purposeSubList) });
 		for (const vendor of row.vendors) {
-			partners.append(h('li', {}, vendor.name));
+			partners.append(
+				h(
+					'li',
+					{},
+					h(
+						'button',
+						{
+							class: css(styles.purposeVendorLink),
+							onclick: () => vendorNav.select(vendor.id),
+							type: 'button',
+						},
+						vendor.name
+					)
+				)
+			);
 		}
 		// Google ad tech providers can be the only partners of a purpose.
 		for (const provider of row.adTechProviders ?? []) {
@@ -222,6 +257,7 @@ export const createIABPreferences = (
 		details.append(body);
 		return details;
 	};
+
 	/**
 	 * Which purposes offer a consent switch. Google ad tech providers add
 	 * one for the purposes they need, so this changes when they land.
@@ -235,12 +271,16 @@ export const createIABPreferences = (
 			)
 		);
 	let renderedSwitches = consentSwitches(snapshot);
+
 	const renderPurposes = (current: ConsentSnapshot): void => {
 		const display = resolveIABDialogDisplayModel(iabOf(current));
 		renderedSwitches = consentSwitches(current);
 		purposes.replaceChildren();
 		purposeUpdates.splice(0);
 		collect = purposeUpdates;
+		const consentGroup = h('div', {
+			class: css(expandStyles.group, styles.groupReset),
+		});
 		for (const row of display.consentRows) {
 			if (row.kind === 'stack') {
 				// The stack switch covers the purposes some vendor processes on
@@ -273,40 +313,58 @@ export const createIABPreferences = (
 							),
 						]
 					: [];
-				purposes.append(
+				const stackBody = h(
+					'div',
+					{ class: css(styles.detailsBody) },
+					h('p', { class: css(styles.detailsCopy) }, row.description),
+					...stackToggle,
+					h(
+						'div',
+						{ class: css(styles.nestedList) },
+						...row.purposes.map(renderPurpose)
+					)
+				);
+				consentGroup.append(
 					h(
 						'details',
 						{
-							class: css(styles.stackItem),
+							class: css(styles.row),
 							'data-inth-iab-disclosure': '',
 							'data-testid': row.testId,
 						},
 						h(
 							'summary',
-							{ class: css(styles.stackHeader) },
+							{},
 							h(
 								'span',
 								{ 'aria-hidden': 'true', 'data-inth-iab-chevron': '' },
 								'›'
 							),
-							h('span', { class: css(styles.stackName) }, row.name)
+							h('span', { class: css(styles.rowTitle) }, row.name)
 						),
-						h('p', {}, row.description),
-						...stackToggle,
-						...row.purposes.map(renderPurpose)
+						stackBody
 					)
 				);
 			} else {
-				purposes.append(renderPurpose(row));
+				consentGroup.append(renderPurpose(row));
 			}
 		}
+		purposes.append(consentGroup);
 		if (display.essentialRows.length) {
 			purposes.append(
 				h(
 					'section',
-					{},
-					h('h3', {}, t.preferenceCenter.specialPurposes.title),
-					...display.essentialRows.map(renderPurpose)
+					{ class: css(styles.secondarySection) },
+					h(
+						'h3',
+						{ class: css(styles.secondaryTrigger) },
+						t.preferenceCenter.specialPurposes.title
+					),
+					h(
+						'div',
+						{ class: css(styles.secondaryBody) },
+						...display.essentialRows.map(renderPurpose)
+					)
 				)
 			);
 		}
@@ -322,24 +380,20 @@ export const createIABPreferences = (
 					'section',
 					{
 						'aria-label': featuresTitle,
-						class: css(styles.featuresSection),
+						class: css(styles.secondarySection),
 						'data-testid': 'iab-consent-dialog-features',
 					},
+					h('h3', { class: css(styles.secondaryTrigger) }, featuresTitle),
 					h(
 						'div',
-						{ class: css(styles.featuresHeader) },
-						h('h3', { class: css(styles.featuresTitle) }, featuresTitle),
+						{ class: css(styles.secondaryBody) },
 						h(
 							'p',
-							{ class: css(styles.featuresDescription) },
+							{ class: css(styles.featuresCopy) },
 							display.featuresStandardText ??
 								t.preferenceCenter.features?.description ??
 								''
-						)
-					),
-					h(
-						'div',
-						{ class: css(styles.featuresList) },
+						),
 						...display.featureRows.map(renderPurpose)
 					)
 				)
@@ -378,17 +432,15 @@ export const createIABPreferences = (
 			),
 		})),
 	];
-	const list = h('div', { class: css(styles.vendorListContent) });
+	const list = h('div', {
+		class: css(expandStyles.group, styles.groupReset),
+	});
 	// Google Additional Consent providers: few, outside the TCF, and listed
 	// with the privacy policy the spec requires before they count as shown.
-	const providerList = h('div', { class: css(styles.vendorSection) });
+	const providerList = h('div', { class: css(styles.sectionStack) });
 	// The list rendered last, so a sync can tell when another one lands.
 	let renderedProviders = initialIab?.adTechProviders;
-	// Returns how many providers match, all of which it shows: the list is
-	// short enough that it never pages. It reads the current state, not the
-	// snapshot this panel was built from: a provider list from the backend
-	// can land after the dialog rendered without changing the vendor list,
-	// and then the surface syncs rather than rebuilds.
+
 	const renderAdTechProviders = (query: string): number => {
 		providerList.replaceChildren();
 		renderedProviders = iabOf(client.getSnapshot())?.adTechProviders;
@@ -402,36 +454,39 @@ export const createIABPreferences = (
 		const { vendorList } = t.preferenceCenter;
 		providerList.append(
 			h(
-				'div',
-				{ class: css(styles.customVendorSectionHeader) },
-				h(
-					'h3',
-					{ class: css(styles.vendorSectionHeading) },
-					`${vendorList.adTechProvidersHeading} (${shown.length})`
-				),
-				h(
-					'p',
-					{ class: css(styles.customVendorNotice) },
-					vendorList.adTechProvidersNotice ?? ''
-				)
+				'h3',
+				{ class: css(styles.sectionHeading) },
+				`${vendorList.adTechProvidersHeading} (${shown.length})`
 			)
 		);
+		if (vendorList.adTechProvidersNotice) {
+			providerList.append(
+				h(
+					'p',
+					{ class: css(styles.detailsCopy) },
+					vendorList.adTechProvidersNotice
+				)
+			);
+		}
+		const providerGroup = h('div', {
+			class: css(expandStyles.group, styles.groupReset),
+		});
 		for (const provider of shown) {
 			const id = String(provider.id);
-			providerList.append(
+			providerGroup.append(
 				h(
 					'div',
 					{
-						class: css(styles.vendorListItem),
+						class: css(styles.row),
 						'data-testid': `iab-ad-tech-provider-${id}`,
 					},
 					h(
 						'div',
-						{ class: css(styles.vendorListItemHeader) },
+						{ class: css(styles.rowMain) },
 						h(
 							'div',
-							{ class: css(styles.vendorListInfo) },
-							h('h4', { class: css(styles.vendorListName) }, provider.name),
+							{ class: css(styles.rowMeta) },
+							h('span', { class: css(styles.rowTitle) }, provider.name),
 							h(
 								'a',
 								{
@@ -458,34 +513,74 @@ export const createIABPreferences = (
 				)
 			);
 		}
+		providerList.append(providerGroup);
 		return shown.length;
 	};
+
 	const search = h('input', {
 		'aria-label': t.preferenceCenter.vendorList.search,
 		class: css(styles.searchInput),
 		placeholder: t.preferenceCenter.vendorList.search,
 		type: 'search',
 	});
-	const count = h('p', { 'aria-live': 'polite' });
+	const searchRow = h('div', { class: css(styles.searchRow) }, search);
+	const clearSelectedButton = h(
+		'button',
+		{
+			class: css(styles.selectedBannerClear),
+			'data-testid': 'iab-selected-vendor-clear',
+			type: 'button',
+		},
+		t.common.clearSelection
+	);
+	const selectedBanner = h(
+		'div',
+		{
+			class: css(styles.selectedBanner),
+			'data-testid': 'iab-selected-vendor-banner',
+		},
+		h('span', {}, t.common.showingSelectedVendor),
+		clearSelectedButton
+	);
+	selectedBanner.hidden = true;
+	const count = h('p', {
+		'aria-live': 'polite',
+		class: css(styles.searchCount),
+	});
 	let limit = 50;
 	let vendorUpdatesStart = updates.length;
 	const more = h(
 		'button',
 		{
 			class: css(shared.button.button),
-
 			type: 'button',
 		},
 		moreVendorsText
 	);
+
 	const renderVendors = (): void => {
 		updates.splice(vendorUpdatesStart);
 		list.replaceChildren();
-		const query = search.value.trim().toLocaleLowerCase();
-		const filtered = vendorRows.filter((vendor) =>
-			vendor.name.toLocaleLowerCase().includes(query)
-		);
-		const providers = renderAdTechProviders(query);
+		const hasSelectedVendor = selectedVendorId !== null;
+		selectedBanner.hidden = !hasSelectedVendor;
+		searchRow.hidden = hasSelectedVendor;
+		const query = hasSelectedVendor
+			? ''
+			: search.value.trim().toLocaleLowerCase();
+		const filtered = hasSelectedVendor
+			? vendorRows.filter(
+					(vendor) => String(vendor.id) === String(selectedVendorId)
+				)
+			: vendorRows.filter((vendor) =>
+					vendor.name.toLocaleLowerCase().includes(query)
+				);
+		let providers = 0;
+		if (hasSelectedVendor) {
+			providerList.replaceChildren();
+			providerList.hidden = true;
+		} else {
+			providers = renderAdTechProviders(query);
+		}
 		count.textContent = t.preferenceCenter.vendorList.showingCount
 			.replace(
 				'{filtered}',
@@ -493,6 +588,7 @@ export const createIABPreferences = (
 			)
 			.replace('{total}', String(filtered.length + providers));
 		more.hidden = filtered.length <= limit;
+		list.hidden = filtered.length === 0;
 		for (const vendor of filtered.slice(0, limit)) {
 			const id = String(vendor.id);
 			const custom = initialIab?.customVendors.some(
@@ -501,23 +597,37 @@ export const createIABPreferences = (
 			const details = h(
 				'details',
 				{
-					class: css(styles.vendorListItem),
+					class: css(styles.row),
 					'data-inth-iab-disclosure': '',
 					'data-testid': `iab-vendor-${id}`,
 				},
 				h(
 					'summary',
-					{ class: css(styles.vendorListItemHeader) },
+					{},
 					h(
 						'span',
 						{ 'aria-hidden': 'true', 'data-inth-iab-chevron': '' },
 						'›'
 					),
-					h('span', { class: css(styles.vendorListName) }, vendor.name)
+					h(
+						'span',
+						{ class: css(styles.rowTitle) },
+						vendor.name,
+						custom
+							? h(
+									'span',
+									{ class: css(styles.customBadge) },
+									t.common.customPartner
+								)
+							: null
+					)
 				)
 			);
+			if (hasSelectedVendor && id === String(selectedVendorId)) {
+				details.open = true;
+			}
 			const body = h('div', {
-				class: css(styles.vendorDetails),
+				class: css(styles.detailsBody),
 				'data-inth-iab-vendor-details': '',
 			});
 			if (custom) {
@@ -554,6 +664,12 @@ export const createIABPreferences = (
 			update(client.getSnapshot());
 		}
 	};
+
+	clearSelectedButton.addEventListener('click', () => {
+		selectedVendorId = null;
+		limit = 50;
+		renderVendors();
+	});
 	more.addEventListener('click', () => {
 		limit += 50;
 		renderVendors();
@@ -562,42 +678,53 @@ export const createIABPreferences = (
 		limit = 50;
 		renderVendors();
 	});
-	vendors.append(
-		h('div', { class: css(styles.searchContainer) }, search),
-		count,
-		list,
-		more,
-		providerList
-	);
+	vendors.append(selectedBanner, searchRow, count, list, more, providerList);
+
 	let vendorsRendered = false;
 	const tabs = h('div', {
 		'aria-label': t.preferenceCenter.title,
-		class: css(styles.tabsList),
+		class: css(styles.tabBar),
 		role: 'tablist',
 	});
+	const purposeCountSpan = h(
+		'span',
+		{ class: css(styles.tabCount) },
+		`(${model.purposeTabCount})`
+	);
+	const vendorCountSpan = h(
+		'span',
+		{ class: css(styles.tabCount) },
+		`(${model.vendorTabCount})`
+	);
 	const purposeTab = h(
 		'button',
 		{
 			'aria-controls': purposes.id,
-			class: css(styles.tabButton),
+			class: css(styles.tab),
+			'data-testid': 'iab-folding-tab-purposes',
 			id: 'inth-iab-purposes-tab',
 			role: 'tab',
 			type: 'button',
 		},
-		`${t.preferenceCenter.tabs.purposes} (${model.purposeTabCount})`
+		h('span', {}, t.preferenceCenter.tabs.purposes),
+		purposeCountSpan
 	);
 	const vendorTab = h(
 		'button',
 		{
 			'aria-controls': vendors.id,
-			class: css(styles.tabButton),
+			class: css(styles.tab),
+			'data-testid': 'iab-folding-tab-vendors',
 			id: 'inth-iab-vendors-tab',
 			role: 'tab',
 			type: 'button',
 		},
-		`${t.preferenceCenter.tabs.vendors} (${model.vendorTabCount})`
+		h('span', {}, t.preferenceCenter.tabs.vendors),
+		vendorCountSpan
 	);
-	const select = (showVendors: boolean): void => {
+
+	const applyTab = (tab: 'purposes' | 'vendors'): void => {
+		const showVendors = tab === 'vendors';
 		if (showVendors && !vendorsRendered) {
 			vendorUpdatesStart = updates.length;
 			renderVendors();
@@ -605,17 +732,38 @@ export const createIABPreferences = (
 		}
 		purposes.hidden = showVendors;
 		vendors.hidden = !showVendors;
-		for (const [tab, selected] of [
+		for (const [button, selected] of [
 			[purposeTab, !showVendors],
 			[vendorTab, showVendors],
 		] as const) {
-			tab.setAttribute('aria-selected', String(selected));
-			tab.setAttribute('data-state', selected ? 'active' : 'inactive');
-			tab.tabIndex = selected ? 0 : -1;
+			button.setAttribute('aria-selected', String(selected));
+			button.setAttribute('data-state', selected ? 'active' : 'inactive');
+			button.tabIndex = selected ? 0 : -1;
 		}
 	};
-	purposeTab.addEventListener('click', () => select(false));
-	vendorTab.addEventListener('click', () => select(true));
+
+	const selectTab = (tab: 'purposes' | 'vendors'): void => {
+		const hadSelection = selectedVendorId !== null;
+		selectedVendorId = null;
+		const wasRendered = vendorsRendered;
+		applyTab(tab);
+		if (hadSelection && wasRendered) {
+			renderVendors();
+		}
+	};
+
+	vendorNav.select = (vendorId: number | string): void => {
+		selectedVendorId = vendorId;
+		limit = 50;
+		const wasRendered = vendorsRendered;
+		applyTab('vendors');
+		if (wasRendered) {
+			renderVendors();
+		}
+	};
+
+	purposeTab.addEventListener('click', () => selectTab('purposes'));
+	vendorTab.addEventListener('click', () => selectTab('vendors'));
 	tabs.addEventListener('keydown', (event) => {
 		if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
 			return;
@@ -626,25 +774,38 @@ export const createIABPreferences = (
 			(event.key !== 'Home' &&
 				document.activeElement !== vendorTab &&
 				vendorTab.tabIndex !== 0);
-		select(showVendors);
+		selectTab(showVendors ? 'vendors' : 'purposes');
 		(showVendors ? vendorTab : purposeTab).focus();
 	});
 	tabs.append(purposeTab, vendorTab);
-	element.append(
-		h('div', { class: css(styles.tabsContainer) }, tabs),
-		h('div', { class: css(styles.content) }, purposes, vendors)
+
+	const tabBarWrap = h(
+		'div',
+		{ class: css(gutterClassName, styles.tabBarWrap) },
+		tabs
 	);
-	select(vendorsFirst);
+	const scroll = h(
+		'div',
+		{
+			class: css(expandStyles.scroll),
+			'data-testid': 'iab-consent-banner-body',
+		},
+		purposes,
+		vendors
+	);
+	selectTab(initialTab);
+
 	return {
-		element,
+		scroll,
+		selectTab,
 		sync: (value) => {
 			const iabValue = iabOf(value);
 			const providers = iabValue?.adTechProviders;
 			if (providers !== renderedProviders) {
 				renderedProviders = providers;
 				const display = resolveIABDialogDisplayModel(iabValue);
-				purposeTab.textContent = `${t.preferenceCenter.tabs.purposes} (${display.purposeTabCount})`;
-				vendorTab.textContent = `${t.preferenceCenter.tabs.vendors} (${display.vendorTabCount})`;
+				purposeCountSpan.textContent = `(${display.purposeTabCount})`;
+				vendorCountSpan.textContent = `(${display.vendorTabCount})`;
 				// Providers can add the consent switch a purpose they need
 				// lacked, and without it Save could not grant them.
 				if (consentSwitches(value) !== renderedSwitches) {
@@ -658,5 +819,6 @@ export const createIABPreferences = (
 				update(value);
 			}
 		},
+		tabBarWrap,
 	};
 };

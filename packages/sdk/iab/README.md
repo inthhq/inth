@@ -34,7 +34,7 @@ pnpm add @inth/sdk-iab
 For React UI components, use the @inth/react IAB subpath and stylesheet:
 
 ```tsx
-import { IABConsentBanner, IABConsentDialog } from '@inth/react/iab'
+import { IABProvider, IABConsentBanner } from '@inth/react/iab'
 ```
 
 ```css
@@ -55,7 +55,7 @@ See the [documentation](https://inth.com/docs/frameworks/react/iab) for guides, 
 
 ## Related Packages
 
-- [@inth/react](https://www.npmjs.com/package/@inth/react): React IAB consent banner, dialog, and hooks through @inth/react/iab
+- [@inth/react](https://www.npmjs.com/package/@inth/react): React folding IAB consent banner and hooks through @inth/react/iab
 - [@inth/sdk](https://www.npmjs.com/package/@inth/sdk): the consent engine with this IAB TCF support
 
 ## Support

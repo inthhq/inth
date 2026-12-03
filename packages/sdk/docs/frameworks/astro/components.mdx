@@ -28,20 +28,19 @@ own path.
 | [`ConsentScript`](/docs/frameworks/astro/components/consent-script) | `@inth/astro/components` | Inline scripts for the boot payload and color scheme, and the theme `<style>` |
 | [`ConsentBanner`](/docs/frameworks/astro/components/consent-banner) | `@inth/astro/components` | The consent banner as server HTML, and reopened settings when visitors return to their choices |
 | [`ConsentBannerDeferred`](/docs/frameworks/astro/components/consent-banner-deferred) | `@inth/astro/components/consent-banner-deferred.astro` | The banner, in a server island |
-| [`ConsentDialogLink`](/docs/frameworks/astro/components/consent-dialog-link) | `@inth/astro/components` | A button or link that reopens preferences in the banner, opens the IAB dialog, or records an opt-out with `right="opt-out"` |
-| [`IABConsentBanner`](/docs/frameworks/astro/components/iab-consent-banner) | `@inth/astro/components` | The IAB TCF banner, as server HTML |
-| [`IABConsentDialog`](/docs/frameworks/astro/components/iab-consent-dialog) | `@inth/astro/components` | An empty host for the IAB TCF dialog island |
+| [`ConsentDialogLink`](/docs/frameworks/astro/components/consent-dialog-link) | `@inth/astro/components` | A button or link that reopens preferences in the banner (`ConsentBanner` or `IABConsentBanner`), or records an opt-out with `right="opt-out"` |
+| [`IABConsentBanner`](/docs/frameworks/astro/components/iab-consent-banner) | `@inth/astro/components` | The folding IAB TCF banner and preference center, as server HTML |
 
 ## How much JavaScript each component ships
 
 The banners and the link are plain `.astro` markup and ship no framework
 JavaScript. One small shared script turns their buttons into consent actions,
-reopens `ConsentBanner` in settings when a link asks for preferences, and
-records a banner choice before the consent engine loads. See
+reopens `ConsentBanner` or `IABConsentBanner` in settings when a link asks for
+preferences, and records a banner choice before the consent engine loads. See
 [when the consent engine loads](/docs/frameworks/astro/rendering#know-when-the-consent-engine-loads).
-`IABConsentDialog` is an island in the framework the integration's `ui` option
-names, and it downloads only when an IAB visitor first opens it. See
-[Dialog islands and your own islands](/docs/frameworks/astro/islands).
+When a visitor expands `IABConsentBanner` (via Customize, the partners link,
+or `ConsentDialogLink`), Inth lazy-loads the native TCF preference panel with
+no UI framework island required.
 
 Astro has no floating preferences widget, consent gate component or dev tools
 component. Gate embeds with the pattern in
@@ -55,5 +54,3 @@ component. Gate embeds with the pattern in
   missing, and the others render nothing useful without it.
 - A route that the middleware does not skip. A route in `middleware.skip` has
   no `Astro.locals.inth`.
-- For `IABConsentDialog`, the Astro integration of the `ui` framework, listed
-  before `inth()`.

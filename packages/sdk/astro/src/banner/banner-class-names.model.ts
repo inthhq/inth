@@ -1,5 +1,5 @@
 /**
- * The stylesheet class names the IAB banner's markup uses.
+ * The stylesheet class names the unified folding IAB banner's markup uses.
  *
  * Imported on the server only. The browser-rendered banner receives these
  * through the spot `<IABConsentBanner />` leaves for it rather than importing
@@ -11,16 +11,24 @@
 
 import brandingStyles from '@inth/sdk/ui/styles/components/branding';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
-import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
-import iabBannerStyles from '@inth/sdk/ui/styles/components/iab-consent-banner';
+import bannerStyles from '@inth/sdk/ui/styles/components/consent-banner';
+import cardStyles from '@inth/sdk/ui/styles/components/consent-card';
+import drawerStyles from '@inth/sdk/ui/styles/components/consent-drawer';
+import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
+import iabSurfaceStyles from '@inth/sdk/ui/styles/components/iab-surface';
 
 /** Class names for one component, keyed by the stylesheet's own names. */
 export type ClassNameMap = Record<string, string | undefined>;
 
-/** The class maps the IAB banner and its branding tag read. */
+/** The class maps the unified folding IAB banner and its branding tag read. */
 export interface IABPromptClassNames {
-	iabBanner: ClassNameMap;
-	actions: ClassNameMap;
+	surface: ClassNameMap;
+	card: ClassNameMap;
+	banner: ClassNameMap;
+	drawer: ClassNameMap;
+	expand: ClassNameMap;
+	iabSurface: ClassNameMap;
 	button: ClassNameMap;
 	branding: ClassNameMap;
 }
@@ -44,9 +52,21 @@ export const joinClasses = function joinClasses(
 	return names.filter(Boolean).join(' ');
 };
 
-/** The IAB banner's class names, trimmed to the ones its markup uses. */
+const CONTAINER_KEYS = [
+	'actionGroup',
+	'body',
+	'card',
+	'footer',
+	'head',
+	'root',
+	'shell',
+	'tag',
+	'tagSlot',
+];
+
+/** The unified folding IAB banner's class names, trimmed to the ones its markup uses. */
 export const iabPromptClassNames: IABPromptClassNames = {
-	actions: pick(actionStyles, ['actionGroup', 'actionRoot']),
+	banner: pick(bannerStyles, CONTAINER_KEYS),
 	branding: pick(brandingStyles, [
 		'branding',
 		'brandingC15T',
@@ -62,22 +82,34 @@ export const iabPromptClassNames: IABPromptClassNames = {
 		'brandingWordmarkLabel',
 	]),
 	button: pick(buttonStyles, ['button']),
-	iabBanner: pick(iabBannerStyles, [
-		'bannerEntering',
-		'bannerVisible',
+	card: pick(cardStyles, CONTAINER_KEYS),
+	drawer: pick(drawerStyles, CONTAINER_KEYS),
+	expand: pick(expandStyles, ['group', 'inner', 'panel', 'scroll']),
+	iabSurface: pick(iabSurfaceStyles, [
+		'inlineLink',
+		'legalNote',
+		'moreChip',
+		'previewInner',
+		'previewWrap',
+		'purposeChip',
+		'purposeChips',
+		'root',
+		'shell',
+		'titleRow',
+	]),
+	surface: pick(surfaceStyles, [
+		'actionGroup',
 		'card',
-		'cardShell',
+		'close',
 		'description',
 		'footer',
-		'header',
-		'legitimateInterestNotice',
-		'overlay',
-		'overlayEntering',
-		'overlayVisible',
-		'partnersLink',
-		'purposeList',
-		'purposeMore',
+		'head',
 		'root',
+		'scrim',
+		'shell',
+		'tag',
+		'tagMark',
 		'title',
+		'visuallyHidden',
 	]),
 };

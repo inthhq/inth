@@ -8,12 +8,12 @@ group: frameworks
 
 <import src="../../shared/react/iab/overview.mdx#prepare" />
 
-Import `IABProvider`, `IABConsentBanner` and `IABConsentDialog` from
-`@inth/react/iab` (there is no `@inth/nextjs/iab` JS entry point) and render
-this Client Component inside `InthProvider` from your
-[App Router](/docs/frameworks/next/app-router) or
-[Pages Router](/docs/frameworks/next/pages-router) setup. Both components
-render their own inline styles by default.
+Import `IABProvider` and `IABConsentBanner` from `@inth/react/iab` (there is no
+`@inth/nextjs/iab` JS entry point) and render this Client Component inside
+`InthProvider` from your [App Router](/docs/frameworks/next/app-router) or
+[Pages Router](/docs/frameworks/next/pages-router) setup. `IABConsentBanner`
+unfolds the TCF preference center in place and renders its own inline styles by
+default.
 
 <include src="../../shared/examples/nextjs/iab-consent.mdx" />
 

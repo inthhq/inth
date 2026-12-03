@@ -25,7 +25,8 @@
  * - consent-widget-root, consent-widget-footer-save-button,
  *   consent-widget-accordion-trigger-{name}, consent-widget-accordion-content-{name},
  *   consent-widget-switch-{name}
- * - iab-consent-banner-customize-button, iab-consent-dialog-root
+ * - iab-consent-banner-root, iab-consent-banner-customize-button,
+ *   iab-consent-banner-expand-panel
  *
  * ### Structural invariants
  *

@@ -334,6 +334,9 @@ export const setConsentContext = function setConsentContext(
 	const consentState = createConsentState(getKernel, options);
 	setContext(CONSENT_CONTEXT_KEY, {
 		clearRecords: options.clearRecords,
+		get explicitIabTab() {
+			return options.getExplicitIabTab?.() ?? null;
+		},
 		get hostPresentation() {
 			return options.getPresentation();
 		},
