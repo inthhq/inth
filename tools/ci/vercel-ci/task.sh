@@ -22,11 +22,22 @@ source "$(dirname "$0")/lib.sh"
 # Service keyring, then the packed CLI on Debian 12's older glibc. Runs on the
 # Amazon Linux image, the one that can run Docker.
 cli_native() {
-	vci_packages clang make zlib-devel libsecret gnome-keyring dbus dbus-x11 procps-ng --
-	vci_install_zig
-	# Amazon Linux's CMake 3.22 drops CMAKE_C_COMPILER_ARG1 in its compiler
-	# check, so it calls `zig` without `cc`.
-	vci_install_cmake
+	vci_packages clang make zlib-devel libsecret gnome-keyring dbus dbus-x11 procps-ng -- &
+	local pid_pkgs=$!
+	vci_install_zig &
+	local pid_zig=$!
+	vci_install_cmake &
+	local pid_cmake=$!
+	vci_install_tini &
+	local pid_tini=$!
+
+	local status=0 pid
+	for pid in "${pid_pkgs}" "${pid_zig}" "${pid_cmake}" "${pid_tini}"; do
+		wait "${pid}" || status=1
+	done
+	[[ "${status}" -eq 0 ]] || exit "${status}"
+
+	export PATH="${VCI_TOOLS}/zig-x86_64-linux-0.15.2:${VCI_TOOLS}/cmake-3.31.6-linux-x86_64/bin:${PATH}"
 	# Pin the Linux ABI instead of inheriting the image's newer glibc.
 	export SCRIPTC_CC=zigcc SCRIPTC_TARGET=x86_64-linux-gnu.2.36
 	# Each fixture build is single-threaded; one at a time took 10 of the
@@ -58,7 +69,6 @@ sdk_tests() {
 		exit 2
 		;;
 	esac
-	vci_install_browsers
 	export NODE_OPTIONS=--max-old-space-size=6144
 	local filters
 	mapfile -t filters < <(vci_filters "$(vci_plan sdk | jq -c ".${key}")")
@@ -66,6 +76,29 @@ sdk_tests() {
 		# @inth/svelte's tests import a SvelteKit doc snippet whose tsconfig
 		# extends $app/tsconfig, which only `svelte-kit sync` writes.
 		pnpm --dir internals/doc-snippets/sveltekit exec svelte-kit sync
+	fi
+	# Check remote cache status before installing Chromium (~27s). Read the
+	# dry-run JSON from a temp file so large plans never hit ARG_MAX.
+	local dry_json misses
+	dry_json="$(mktemp)"
+	if pnpm turbo run test --dry=json "${filters[@]}" > "${dry_json}" 2>/dev/null; then
+		misses="$(jq '[.tasks[] | select(.task == "test" and .cache.status != "HIT")] | length' "${dry_json}")"
+	else
+		misses=1
+	fi
+	rm -f "${dry_json}"
+	if [[ "${misses}" -gt 0 ]]; then
+		vci_install_browsers &
+		local pid_browsers=$!
+		vci_install_tini &
+		local pid_tini=$!
+		local status=0
+		wait "${pid_browsers}" || status=1
+		wait "${pid_tini}" || status=1
+		[[ "${status}" -eq 0 ]] || exit "${status}"
+	else
+		vci_log "All ${key} test tasks are cached; skipping Playwright browser install"
+		vci_install_tini
 	fi
 	# Two at a time, as on GitHub: the browser suites each start Chromium.
 	vci_log "turbo run test ${filters[*]}"
@@ -96,10 +129,26 @@ browser() {
 		targets="$(jq -rn --arg targets "${targets}" --argjson i "${slice%/*}" --argjson n "${slice#*/}" \
 			'[$targets | split(",") | to_entries[] | select(.key % $n == $i - 1) | .value] | join(",")')"
 	fi
-	vci_install_browsers
 	export NODE_OPTIONS=--max-old-space-size=6144
-	vci_log "Build the SDK packages"
-	pnpm turbo run build --concurrency=4 --filter='./packages/sdk/*'
+	vci_install_browsers &
+	local pid_browsers=$!
+	vci_install_tini &
+	local pid_tini=$!
+	local pid_build=''
+	# `parity` and `styles` immediately run targeted Turbo builds for their
+	# Storybooks / style benches, which already restore upstream SDK builds.
+	if [[ "${kind}" != parity && "${kind}" != styles ]]; then
+		vci_log "Build the SDK packages"
+		pnpm turbo run build --concurrency=4 --filter='./packages/sdk/*' &
+		pid_build=$!
+	fi
+	local status=0
+	wait "${pid_browsers}" || status=1
+	wait "${pid_tini}" || status=1
+	if [[ -n "${pid_build}" ]]; then
+		wait "${pid_build}" || status=1
+	fi
+	[[ "${status}" -eq 0 ]] || exit "${status}"
 	vci_log "Browser integration (${kind}): ${targets}"
 	local server_logs=''
 	[[ "${kind}" == compat ]] && server_logs=1
@@ -130,15 +179,30 @@ react_native_compat() {
 # JDK 17 and the Android SDK command-line tools. Gradle downloads the
 # platforms and build-tools each project needs once the licenses are accepted.
 install_android() {
-	vci_packages -- openjdk-17-jdk-headless unzip
 	export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 	export ANDROID_HOME="${VCI_TOOLS}/android-sdk"
 	export ANDROID_SDK_ROOT="${ANDROID_HOME}"
-	if [[ ! -d "${ANDROID_HOME}/cmdline-tools/latest/bin" ]]; then
+	local zip=commandlinetools-linux-17093898_latest.zip
+	local need_tools=false
+	[[ ! -d "${ANDROID_HOME}/cmdline-tools/latest/bin" ]] && need_tools=true
+
+	vci_packages -- openjdk-17-jdk-headless unzip &
+	local pid_pkgs=$!
+	local pid_fetch=''
+	if [[ "${need_tools}" == true ]]; then
 		vci_log "Install the Android SDK command-line tools"
-		local zip=commandlinetools-linux-17093898_latest.zip
 		vci_fetch "https://dl.google.com/android/repository/${zip}" \
-			c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3 "${VCI_TOOLS}/${zip}"
+			c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3 "${VCI_TOOLS}/${zip}" &
+		pid_fetch=$!
+	fi
+	local status=0
+	wait "${pid_pkgs}" || status=1
+	if [[ -n "${pid_fetch}" ]]; then
+		wait "${pid_fetch}" || status=1
+	fi
+	[[ "${status}" -eq 0 ]] || exit "${status}"
+
+	if [[ "${need_tools}" == true ]]; then
 		unzip -q "${VCI_TOOLS}/${zip}" -d "${VCI_TOOLS}"
 		mkdir -p "${ANDROID_HOME}/cmdline-tools"
 		mv "${VCI_TOOLS}/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest"

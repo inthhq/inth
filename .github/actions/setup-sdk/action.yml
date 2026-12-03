@@ -25,7 +25,14 @@ runs:
         bun-version: 1.3.11
         no-cache: ${{ github.event_name != 'pull_request' }}
     - shell: bash
-      run: pnpm install --frozen-lockfile
+      env:
+        TRUST_LOCKFILE: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+      run: |
+        if [[ "${TRUST_LOCKFILE}" == "true" ]]; then
+          pnpm install --frozen-lockfile --trust-lockfile
+        else
+          pnpm install --frozen-lockfile
+        fi
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       if: github.event_name == 'pull_request'
       with:

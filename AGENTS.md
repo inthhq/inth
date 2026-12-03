@@ -40,3 +40,18 @@ Read `docs/README.md` inside that installed package first, then read the relevan
 
 This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
 <!-- END:turborepo-agent-rules -->
+
+## CI & Caching
+
+When editing `turbo.json`, `vercel.json`, `tools/ci/**`, `.github/workflows/**`,
+`.github/actions/**`, or `package.json` scripts/dependencies, read the
+`inth-ci-performance` skill (`.agents/skills/inth-ci-performance/SKILL.md`):
+
+- Never add `"cache": false` to root (`//#...`) Vercel CI tasks; give them
+  explicit `inputs`, `outputs: []`, and `dependsOn` for upstream builds so
+  Vercel CI skips booting containers on cache hits and shards never race builds.
+- Add `!$TURBO_ROOT$/<dir>/node_modules/**` to cross-package `$TURBO_ROOT$`
+  input globs, and keep test files out of `#build` inputs.
+- Verify hash counts and isolation locally with `turbo run ... --dry=json`
+  before pushing.
+
