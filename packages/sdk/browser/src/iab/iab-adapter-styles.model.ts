@@ -1,4 +1,10 @@
-/** Native disclosure and touch-target adjustments for the IAB DOM adapter. */
+/**
+ * Native disclosure and touch-target adjustments for the IAB DOM adapter.
+ *
+ * A toggle grows to a 44px target around its track by centering it, not by
+ * padding: the switch keeps `padding: 0 !important` so host `button` rules
+ * cannot change its size, and that beats any padding set here.
+ */
 export const adapterStyles = `
 [data-testid="iab-consent-banner-root"], [data-testid="iab-consent-dialog-root"] { pointer-events: none; }
 [data-testid="iab-consent-banner-card"], [data-testid="iab-consent-dialog-card"] { pointer-events: auto; }
@@ -10,7 +16,8 @@ export const adapterStyles = `
 [data-inth-iab-chevron] { display: inline-block; color: var(--inth-text-muted); }
 [data-inth-iab-disclosure][open] > summary [data-inth-iab-chevron] { transform: rotate(90deg); }
 [data-testid^="iab-consent-"] button { min-height: 44px; touch-action: manipulation; }
-[data-inth-iab-toggle] { width: 44px; height: 44px; padding: 12px 6px; }
+[data-inth-iab-toggle] { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
+[data-inth-iab-toggle] > span { flex: none; width: var(--switch-width); height: var(--switch-height); }
 [data-inth-iab-vendor-details] { display: block; padding: 0 0.75rem 0.75rem; font-size: 0.875rem; line-height: 1.5; }
 [data-inth-iab-vendor-details] h3 { margin: 1rem 0 0.375rem; font-size: 0.875rem; font-weight: 600; }
 [data-inth-iab-vendor-details] p { margin: 0.5rem 0; }

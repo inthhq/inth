@@ -1431,14 +1431,14 @@
 					},
 					"duties": {
 						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
 						"gpc": [
 							{
 								"activity": "share",
 								"handling": "required"
 							}
-						],
-						"noticeAtCollection": true,
-						"signalStatus": true
+						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -1996,14 +1996,14 @@
 					},
 					"duties": {
 						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
 						"gpc": [
 							{
 								"activity": "share",
 								"handling": "required"
 							}
-						],
-						"noticeAtCollection": true,
-						"signalStatus": true
+						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -3880,14 +3880,14 @@
 					},
 					"duties": {
 						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
 						"gpc": [
 							{
 								"activity": "share",
 								"handling": "required"
 							}
-						],
-						"noticeAtCollection": true,
-						"signalStatus": true
+						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -4468,14 +4468,14 @@
 					},
 					"duties": {
 						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
 						"gpc": [
 							{
 								"activity": "share",
 								"handling": "required"
 							}
-						],
-						"noticeAtCollection": true,
-						"signalStatus": true
+						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",

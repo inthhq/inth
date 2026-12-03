@@ -344,7 +344,23 @@ export class ConsentSession {
 					}
 				};
 				untracked(follow);
-				onCleanup(kernel.subscribe(follow));
+				// The kernel hears a session notify before the controller does
+				// when it subscribed first, so on `ready` it shows the banner
+				// while the controller has none yet. Follow once every
+				// listener of that notify ran, or a stale controller closes
+				// the banner the session is about to show.
+				let stopped = false;
+				const stop = kernel.subscribe(() => {
+					queueMicrotask(() => {
+						if (!stopped) {
+							follow();
+						}
+					});
+				});
+				onCleanup(() => {
+					stopped = true;
+					stop();
+				});
 			});
 		}
 
