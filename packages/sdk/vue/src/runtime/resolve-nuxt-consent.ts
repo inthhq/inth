@@ -17,6 +17,7 @@ import {
 	acceptedSessionExperiment,
 	createManifestTransport,
 	createV2Transport,
+	declaredConsentCategories,
 	firstPaintPayload,
 	resolveFirstPaint,
 } from '@inth/sdk/session';
@@ -197,7 +198,14 @@ export const resolveNuxtConsent = async function resolveNuxtConsent(
 	if (requestInputs.language) {
 		requestOverrides.language = requestInputs.language;
 	}
+	const declaredCategories = declaredConsentCategories({
+		consentCategories: config.consentCategories,
+		networkBlocker: config.networkBlocker,
+		scripts: config.scripts,
+		vendors: config.vendors,
+	});
 	const options: FirstPaintOptions = {
+		consentCategories: declaredCategories,
 		// A refused experiment is left out, so the page keeps its first paint.
 		experiment: acceptedSessionExperiment(config.experiment, '@inth/nuxt'),
 		headers: request.headers,

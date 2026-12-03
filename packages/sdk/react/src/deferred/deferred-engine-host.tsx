@@ -12,7 +12,7 @@
 import { declareScripts, forgetOwnedVendors } from '@inth/sdk/engine';
 import type { ConsentKernel, ConsentSnapshot } from '@inth/sdk/engine';
 import { wakeKernelSession } from '@inth/sdk/iab-support';
-import { firstPaintPayload } from '@inth/sdk/session';
+import { canonicalChoicePurposes, firstPaintPayload } from '@inth/sdk/session';
 import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
 import { clearPendingSessionTap } from '@inth/sdk/surface-actions/instant-commit';
 import type { ReactNode } from 'react';
@@ -211,6 +211,18 @@ const chose = (snapshot: ConsentSnapshot): boolean =>
  * `PENDING_ATTACH_MS`, records nothing, and the tap stays kept for the
  * next page.
  */
+const liveChoicePurposesOf = (snapshot: ConsentSnapshot): readonly string[] =>
+	snapshot.session?.choicePurposes ??
+	canonicalChoicePurposes(snapshot.consentCategories, snapshot.scriptRegistry);
+
+const samePurposeScope = (
+	left: readonly string[] | undefined,
+	right: readonly string[]
+): boolean =>
+	left === undefined ||
+	(left.length === right.length &&
+		left.every((value, index) => value === right[index]));
+
 const recordTap = async (
 	kernel: ConsentKernel,
 	tap: SessionTapRecord,
@@ -222,7 +234,11 @@ const recordTap = async (
 	if (snapshot.session?.status !== 'ready') {
 		return;
 	}
-	if (snapshot.session.policy === tap.policy && !chose(snapshot)) {
+	if (
+		snapshot.session.policy === tap.policy &&
+		!chose(snapshot) &&
+		samePurposeScope(tap.choicePurposes, liveChoicePurposesOf(snapshot))
+	) {
 		const action = tap.choice === 'all' ? 'accept' : 'reject';
 		const replayed = await until(() => {
 			const live = surface();

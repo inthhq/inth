@@ -32,6 +32,7 @@ import type {
 	OptionalConsentCategory,
 	RestrictionReason,
 } from '../consent-record/types';
+import type { AllConsentNames } from '../consent/consent-types';
 import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
 import { PENDING_TAP_KEY } from '../libs/page-globals';
 import { resolveStorageKeys } from '../libs/storage-keys';
@@ -39,6 +40,10 @@ import { generateUuidV7 } from '../libs/subject-uuid.model';
 import type { StorageConfig } from '../modules/persistence/persistence.model';
 
 export { generateUuidV7 } from '../libs/subject-uuid.model';
+export {
+	canonicalChoicePurposes,
+	declaredConsentCategories,
+} from '../session/choice-purposes.model';
 
 /** Latest valid epoch milliseconds, as the record validator reads them. */
 const MAX_DATE_MS = 8_640_000_000_000_000;
@@ -436,6 +441,8 @@ export interface SessionTapOutcome {
 export interface SessionTaps {
 	/** The policy hash the outcomes were computed for. */
 	readonly policy: string;
+	/** Canonical consent-choice purposes the server resolved these outcomes for. */
+	readonly choicePurposes?: readonly AllConsentNames[];
 	readonly accept?: SessionTapOutcome;
 	readonly reject?: SessionTapOutcome;
 }
@@ -551,6 +558,8 @@ export interface PendingSessionTap {
 	at: number;
 	/** The policy hash of the outcome it applied ({@link SessionTaps}). */
 	policy: string;
+	/** Canonical consent-choice purposes shown when the tap was made. */
+	choicePurposes?: readonly AllConsentNames[];
 }
 
 /**
@@ -563,10 +572,15 @@ export const storePendingSessionTap = function storePendingSessionTap(
 	tap: PendingSessionTap
 ): boolean {
 	try {
-		window.localStorage.setItem(
-			PENDING_TAP_KEY,
-			JSON.stringify({ a: tap.action, p: tap.policy, t: tap.at })
-		);
+		const payload: Record<string, unknown> = {
+			a: tap.action,
+			p: tap.policy,
+			t: tap.at,
+		};
+		if (tap.choicePurposes !== undefined) {
+			payload.c = [...tap.choicePurposes];
+		}
+		window.localStorage.setItem(PENDING_TAP_KEY, JSON.stringify(payload));
 		return true;
 	} catch {
 		return false;
@@ -595,15 +609,34 @@ export const readPendingSessionTap = function readPendingSessionTap():
 	try {
 		const raw = JSON.parse(text) as {
 			a?: unknown;
+			c?: unknown;
 			p?: unknown;
 			t?: unknown;
 		} | null;
-		return raw &&
-			(raw.a === 'accept' || raw.a === 'reject') &&
-			typeof raw.p === 'string' &&
-			Number.isSafeInteger(raw.t)
-			? { action: raw.a, at: raw.t as number, policy: raw.p }
-			: null;
+		if (
+			!raw ||
+			(raw.a !== 'accept' && raw.a !== 'reject') ||
+			typeof raw.p !== 'string' ||
+			!Number.isSafeInteger(raw.t)
+		) {
+			return null;
+		}
+		if (
+			raw.c !== undefined &&
+			(!Array.isArray(raw.c) ||
+				!raw.c.every((item) => typeof item === 'string'))
+		) {
+			return null;
+		}
+		const tap: PendingSessionTap = {
+			action: raw.a,
+			at: raw.t as number,
+			policy: raw.p,
+		};
+		if (raw.c !== undefined) {
+			tap.choicePurposes = raw.c as readonly AllConsentNames[];
+		}
+		return tap;
 	} catch {
 		return null;
 	}

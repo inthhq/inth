@@ -34,6 +34,8 @@ export interface SessionTapRecord {
 	uiSource: SaveUISource;
 	/** The policy hash of the outcome the root applied. */
 	policy: string;
+	/** Canonical consent-choice purposes shown when the tap was made. */
+	choicePurposes?: readonly string[];
 }
 
 /** One deferred root's engine load. @internal */

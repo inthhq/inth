@@ -34,6 +34,7 @@ import type {
 	OperationKey,
 	Pack,
 	Period,
+	Purpose,
 	ResolvedPolicy,
 	Territory,
 } from '../types';
@@ -260,6 +261,7 @@ export interface EnvelopeVectorInput {
 	delivered: Deliveries;
 	at: Instant;
 	view: ViewContext;
+	choicePurposes?: readonly Purpose[];
 }
 
 export const runEnvelope = function runEnvelope(
@@ -1547,6 +1549,189 @@ export const vectorInputs = function vectorInputs(): Record<
 							view: { scope: 'device' as const },
 						},
 						name: 'vendors-choice-separate-guardian-sibling-accept-all',
+					},
+				];
+			})(),
+			...(() => {
+				const categoryEuPolicy = resolveFrom({
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput({
+						coverage: { FR: [{ effective: { from: T0 }, packs: ['eu'] }] },
+						packs: [
+							pack({
+								activities: {
+									processing: rule('processing', { default: 'consent' }),
+								},
+								appliesTo: ['FR'],
+								duties: [
+									{
+										id: 'duties',
+										sources: ['law'],
+										value: {
+											equalProminence: true,
+											firstLayerFloor: 'choice',
+											rejectOnFirstLayer: true,
+										},
+									},
+								],
+								id: 'eu',
+								interpretations: [
+									{
+										activity: 'processing',
+										id: 'optional',
+										sources: ['law'],
+										when: [
+											{
+												fact: 'purpose',
+												in: [
+													'functionality',
+													'experience',
+													'measurement',
+													'marketing',
+												],
+											},
+										],
+									},
+								],
+							}),
+						],
+						services: [],
+					}),
+					place: 'FR',
+				});
+				const categoryCaOptInPolicy = resolveFrom({
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput({
+						coverage: {
+							'US-CA': [{ effective: { from: T0 }, packs: ['ca'] }],
+						},
+						packs: [
+							pack({
+								activities: {
+									processing: rule('processing', { default: 'consent' }),
+									sale: rule('sale', { default: 'opt-out' }),
+								},
+								appliesTo: ['US-CA'],
+								duties: [
+									{
+										id: 'duties',
+										sources: ['law'],
+										value: {
+											equalProminence: true,
+											firstLayerFloor: 'choice',
+											gpc: [{ activity: 'sale', handling: 'required' }],
+											noticeAtCollection: true,
+											rejectOnFirstLayer: true,
+											signalStatus: true,
+										},
+									},
+								],
+								id: 'ca',
+								interpretations: [
+									{
+										activity: 'processing',
+										id: 'optional',
+										sources: ['law'],
+										when: [
+											{
+												fact: 'purpose',
+												in: [
+													'functionality',
+													'experience',
+													'measurement',
+													'marketing',
+												],
+											},
+										],
+									},
+									{
+										activity: 'sale',
+										id: 'sale-opt-out',
+										sources: ['law'],
+										when: [
+											{ fact: 'purpose', in: ['marketing', 'measurement'] },
+										],
+									},
+								],
+								rights: [
+									{
+										activities: ['sale'],
+										id: 'opt-out-sale-share',
+										key: 'opt-out-sale-share',
+										placement: ['persistent-link', 'settings'],
+										scope: 'both',
+										sources: ['law'],
+										titles: {
+											en: 'Do Not Sell or Share My Personal Information',
+										},
+									},
+								],
+							}),
+						],
+						services: [],
+					}),
+					place: 'US-CA',
+				});
+				const rejectedMarketing = reduceState(
+					[
+						vact(1, {
+							action: 'refuse',
+							expectedRevision: 'root',
+							target: { kind: 'purposes', purposes: ['marketing'] },
+						}),
+					],
+					{ policy: categoryEuPolicy }
+				);
+				return [
+					{
+						input: {
+							at: AT,
+							choicePurposes: ['necessary', 'marketing'] as const,
+							delivered: nothingDelivered,
+							policy: categoryEuPolicy,
+							state: initialState(),
+							view: { scope: 'device' as const },
+						},
+						name: 'category-only-narrowed-marketing',
+					},
+					{
+						input: {
+							at: AT,
+							choicePurposes: ['necessary'] as const,
+							delivered: nothingDelivered,
+							policy: categoryEuPolicy,
+							state: initialState(),
+							view: { scope: 'device' as const },
+						},
+						name: 'category-only-necessary-only-eu',
+					},
+					{
+						input: {
+							at: AT,
+							choicePurposes: ['necessary'] as const,
+							delivered: nothingDelivered,
+							policy: categoryCaOptInPolicy,
+							state: initialState(),
+							view: { scope: 'device' as const, signalsPresent: true },
+						},
+						name: 'category-only-necessary-only-ca-opt-in-notice',
+					},
+					{
+						input: {
+							at: AT,
+							choicePurposes: [
+								'necessary',
+								'marketing',
+								'measurement',
+							] as const,
+							delivered: nothingDelivered,
+							policy: categoryEuPolicy,
+							state: rejectedMarketing,
+							view: { scope: 'device' as const },
+						},
+						name: 'category-only-refusal-suppresses-added-category',
 					},
 				];
 			})(),

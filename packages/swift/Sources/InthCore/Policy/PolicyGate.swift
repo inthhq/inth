@@ -25,6 +25,9 @@ extension Policy {
         public let scope: Scope
         /// Semantics flags the client supports; `nil` assumes every flag.
         public let semantics: [String]?
+        /// Optional consent-choice purpose scope for category-only, non-IAB policies.
+        /// Read only by ``PolicyEnvelopeEngine/firstLayer(_:)`` and ``Policy/envelope(_:)``.
+        public let choicePurposes: [Purpose]?
 
         public init(
             policy: ResolvedPolicy,
@@ -32,7 +35,8 @@ extension Policy {
             delivered: Deliveries,
             at: String,
             scope: Scope = .device,
-            semantics: [String]? = nil
+            semantics: [String]? = nil,
+            choicePurposes: [Purpose]? = nil
         ) {
             self.policy = policy
             self.state = state
@@ -40,6 +44,7 @@ extension Policy {
             self.at = at
             self.scope = scope
             self.semantics = semantics
+            self.choicePurposes = choicePurposes
         }
     }
 

@@ -32,6 +32,7 @@ import type { ManifestFetch } from '@inth/sdk/server';
 import {
 	createManifestTransport,
 	createV2Transport,
+	declaredConsentCategories,
 	resolveFirstPaint,
 } from '@inth/sdk/session';
 import type {
@@ -56,6 +57,7 @@ const DEFAULT_TIMEOUT_MS = 500;
 /** Inputs for policies first paint on a server request. */
 export interface ServerFirstPaintInput {
 	readonly age?: FirstPaintOptions['age'];
+	readonly consentCategories?: FirstPaintOptions['consentCategories'];
 	readonly property?: string | null;
 	readonly registration?: string;
 	readonly state?: VerifiedState;
@@ -423,6 +425,15 @@ const buildServerPaintOptions = function buildServerPaintOptions(input: {
 	if (firstPaintInput?.age !== undefined) {
 		paintOptions.age = firstPaintInput.age;
 	}
+	paintOptions.consentCategories = declaredConsentCategories({
+		consentCategories: [
+			...(provider.consentCategories ?? []),
+			...(firstPaintInput?.consentCategories ?? []),
+		],
+		networkBlocker: provider.networkBlocker,
+		scripts: provider.scripts,
+		vendors: provider.vendors,
+	});
 	if (provider.experiment) {
 		paintOptions.experiment = provider.experiment;
 	}

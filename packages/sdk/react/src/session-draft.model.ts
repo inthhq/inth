@@ -61,9 +61,9 @@ const displayedOf = (
 	snapshot: ConsentSnapshot
 ): readonly AllConsentNames[] => {
 	const found = new Set<AllConsentNames>(['necessary']);
-	const controls = session?.envelope?.controls;
-	if (controls && controls.length > 0) {
-		for (const control of controls) {
+	const envelope = session?.envelope;
+	if (envelope !== undefined && envelope !== null) {
+		for (const control of envelope.controls) {
 			if (control.kind === 'purpose-switch' && control.disabled !== true) {
 				const purpose = control.purposes?.[0];
 				if (purpose && OPTIONAL_SET.has(purpose)) {

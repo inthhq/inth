@@ -273,7 +273,10 @@ export const buildSessionRuntime = function buildSessionRuntime(
 	const kernelConfig: KernelConfig = {
 		consentCategories: options.consentCategories,
 		i18nLocale,
-		inferredConsentCategories: inferConsentCategories(options),
+		inferredConsentCategories: inferConsentCategories(
+			options,
+			resolvedConfigVendors
+		),
 		initialExternalPermissions,
 		initialFirstPaint: options.firstPaint,
 		initialOverrides: options.overrides,

@@ -56,6 +56,14 @@ export interface GateInput {
 	 * flag outside it stays closed. Absent: every flag (the engine itself).
 	 */
 	semantics?: readonly string[];
+	/**
+	 * Optional consent-choice purpose scope for category-only, non-IAB policies.
+	 * Read only by `firstLayer()` and `envelope()` to narrow consent controls
+	 * (`accept-all`, `reject-all`, `purpose-switch`, and choice prompting).
+	 * Ignored by `gate()` and ignored whenever the policy declares services or
+	 * carries an `iab-tcf` adapter. Always includes `'necessary'` when supplied.
+	 */
+	choicePurposes?: readonly Purpose[];
 }
 
 export type GateReason =

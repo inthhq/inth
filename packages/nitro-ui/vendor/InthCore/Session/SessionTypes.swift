@@ -348,6 +348,8 @@ public struct SessionOptions: Sendable {
     /// Optional identity token known at launch so the first `/v1/consent/state` read
     /// starts signed in (`initialIdentity` in session.ts).
     public var identityToken: String?
+    /// Optional consent-choice purpose scope for category-only, non-IAB policies.
+    public var choicePurposes: [Policy.Purpose]?
     /// Where the session's timers run (the retries of a first `/state` read).
     /// Tests inject a fake clock.
     @_spi(InthInternal) public var scheduler: any StateMachineScheduler = TaskScheduler()
@@ -371,7 +373,8 @@ public struct SessionOptions: Sendable {
         onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
         experiment: SessionExperiment? = nil,
         random: @escaping @Sendable () -> Double = { Double.random(in: 0 ..< 1) },
-        identityToken: String? = nil
+        identityToken: String? = nil,
+        choicePurposes: [Policy.Purpose]? = nil
     ) {
         self.property = property
         self.subjectId = subjectId
@@ -392,5 +395,6 @@ public struct SessionOptions: Sendable {
         self.experiment = experiment
         self.random = random
         self.identityToken = identityToken
+        self.choicePurposes = choicePurposes
     }
 }

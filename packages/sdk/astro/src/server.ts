@@ -43,6 +43,7 @@ import type {
 } from '@inth/sdk/server';
 import {
 	createManifestTransport,
+	declaredConsentCategories,
 	firstPaintGateView,
 	firstPaintHas,
 	firstPaintPayload,
@@ -163,6 +164,20 @@ const resolveExperiment = function resolveExperiment(
 	return arm === undefined ? undefined : { ...configured, arm };
 };
 
+const declaredFirstPaintCategories = (
+	options: ResolveConsentContextOptions['options'],
+	firstPaintInput: ResolveConsentContextOptions['firstPaintInput']
+) =>
+	declaredConsentCategories({
+		consentCategories: [
+			...(options.consentCategories ?? []),
+			...(firstPaintInput?.consentCategories ?? []),
+		],
+		networkBlocker: options.networkBlocker,
+		scripts: options.scripts,
+		vendors: options.vendors,
+	});
+
 const buildFirstPaintOptions = function buildFirstPaintOptions(
 	input: ResolveConsentContextOptions,
 	effectiveHeaders: Headers,
@@ -179,6 +194,10 @@ const buildFirstPaintOptions = function buildFirstPaintOptions(
 	if (input.firstPaintInput?.age !== undefined) {
 		common.age = input.firstPaintInput.age as FirstPaintOptions['age'];
 	}
+	common.consentCategories = declaredFirstPaintCategories(
+		options,
+		input.firstPaintInput
+	);
 	if (experiment) {
 		common.experiment = experiment;
 	}

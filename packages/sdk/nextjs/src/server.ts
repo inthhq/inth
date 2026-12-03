@@ -10,6 +10,7 @@ import { resolveRequestConsent } from '@inth/sdk/server';
 import type { FirstPaintInput, FirstPaintResolver } from '@inth/sdk/server';
 import {
 	assertRemovedOptionsAbsent,
+	declaredConsentCategories,
 	firstPaintForRequest,
 	firstPaintPayload,
 	readCookie,
@@ -161,6 +162,31 @@ const reportPrefetchError = function reportPrefetchError(
 	);
 };
 
+const firstPaintInputFor = (
+	source: ReturnType<typeof resolveConsentSource>,
+	options: ResolveConsentOptions
+): FirstPaintInput | undefined => {
+	const hasKnownScope =
+		source.config !== undefined ||
+		options.firstPaintInput?.consentCategories !== undefined;
+	if (!hasKnownScope) {
+		return options.firstPaintInput;
+	}
+	const declaredCategories = declaredConsentCategories({
+		consentCategories: [
+			...(source.config?.options?.consentCategories ?? []),
+			...(options.firstPaintInput?.consentCategories ?? []),
+		],
+		networkBlocker: source.config?.networkBlocker,
+		scripts: source.config?.scripts,
+		vendors: source.config?.vendors,
+	});
+	return {
+		...options.firstPaintInput,
+		consentCategories: declaredCategories,
+	};
+};
+
 export const resolveConsent = async function resolveConsent(
 	options: ResolveConsentOptions = {}
 ): Promise<ConsentState> {
@@ -178,13 +204,14 @@ export const resolveConsent = async function resolveConsent(
 	if (options.cookieName) {
 		storage = { ...baseStorage, storageKey: options.cookieName };
 	}
+	const firstPaintInput = firstPaintInputFor(source, options);
 	const raw = await resolveRequestConsent({
 		...source.server.consent,
 		adapter: '@inth/nextjs',
 		experiment: options.experiment,
 		fetch: options.fetch,
 		firstPaint: options.firstPaint ?? firstPaintForRequest,
-		firstPaintInput: options.firstPaintInput,
+		firstPaintInput,
 		forwardHeaders: options.forwardHeaders,
 		manifestFetchInit: { next: createManifestFetchInit().next } as Omit<
 			RequestInit,

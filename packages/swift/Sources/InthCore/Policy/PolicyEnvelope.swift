@@ -218,6 +218,8 @@ extension Policy {
         public let view: ViewContext
         /// Semantics flags the client supports; `nil` assumes every flag.
         public let semantics: [String]?
+        /// Optional consent-choice purpose scope for category-only, non-IAB policies.
+        public let choicePurposes: [Purpose]?
 
         public init(
             policy: ResolvedPolicy,
@@ -225,7 +227,8 @@ extension Policy {
             delivered: Deliveries,
             at: String,
             view: ViewContext,
-            semantics: [String]? = nil
+            semantics: [String]? = nil,
+            choicePurposes: [Purpose]? = nil
         ) {
             self.policy = policy
             self.state = state
@@ -233,6 +236,7 @@ extension Policy {
             self.at = at
             self.view = view
             self.semantics = semantics
+            self.choicePurposes = choicePurposes
         }
     }
 
@@ -470,30 +474,83 @@ enum PolicyEnvelopeEngine {
         return try firstLayer(input, atExact: &atExact)
     }
 
+    private static func effectiveChoicePurposes(_ input: Policy.GateInput) -> Set<Policy.Purpose>? {
+        guard let choicePurposes = input.choicePurposes else { return nil }
+        guard input.policy.operations.allSatisfy({ $0.key.hasPrefix("purpose:") }),
+              !(input.policy.adapters?.contains(where: { $0.kind == .iabTCF }) ?? false)
+        else {
+            return nil
+        }
+        var allowed = Set<Policy.Purpose>([.necessary])
+        for purpose in choicePurposes {
+            allowed.insert(purpose)
+        }
+        return allowed
+    }
+
+    private static func inChoiceScope(
+        _ op: Policy.ResolvedOperation,
+        _ choiceSet: Set<Policy.Purpose>?
+    ) -> Bool {
+        guard let choiceSet else { return true }
+        return op.purposes.contains { choiceSet.contains($0) }
+    }
+
+    private static func hasRememberedChoiceRefusal(
+        _ input: Policy.GateInput,
+        _ choiceSet: Set<Policy.Purpose>,
+        atExact: inout PolicyCalendar.ExactInstant?
+    ) throws -> Bool {
+        for r in input.state.refusals {
+            if r.migrated == true || r.activity != nil || !r.target.hasPrefix("purpose:") {
+                continue
+            }
+            guard let purpose = Policy.Purpose(rawValue: String(r.target.dropFirst("purpose:".count))),
+                  purpose != .necessary,
+                  choiceSet.contains(purpose)
+            else {
+                continue
+            }
+            let now = try resolveAt(input.at, cache: &atExact)
+            if !(try PolicyStateEngine.canResolicit(refusedAt: r.at, policy: input.policy, at: now)) {
+                return true
+            }
+        }
+        return false
+    }
+
     private static func firstLayer(
         _ input: Policy.GateInput,
         atExact: inout PolicyCalendar.ExactInstant?
     ) throws -> Policy.FirstLayer {
         let site = siteOperations(input)
-        var needsChoice = false
-        for op in site {
-            if try grantable(input, op, atExact: &atExact) {
-                needsChoice = true
-                break
-            }
+        let choiceSet = effectiveChoicePurposes(input)
+        let choiceOps = choiceSet == nil ? site : site.filter { inChoiceScope($0, choiceSet) }
+        let choiceSuppressed: Bool
+        if let choiceSet {
+            choiceSuppressed = try hasRememberedChoiceRefusal(input, choiceSet, atExact: &atExact)
+        } else {
+            choiceSuppressed = false
         }
-        var needsNotice = false
-        if !needsChoice {
-            for op in site {
-                if try noticeOutstanding(input, op, atExact: &atExact) {
-                    needsNotice = true
+        var needsChoice = false
+        if !choiceSuppressed {
+            for op in choiceOps {
+                if try grantable(input, op, atExact: &atExact) {
+                    needsChoice = true
                     break
                 }
             }
-            if !needsNotice {
-                needsNotice = input.policy.operations.contains {
-                    !PolicyGateEngine.collectionNoticeDelivered(input, key: $0.key)
-                }
+        }
+        var needsNotice = false
+        for op in site {
+            if try noticeOutstanding(input, op, atExact: &atExact) {
+                needsNotice = true
+                break
+            }
+        }
+        if !needsNotice {
+            needsNotice = input.policy.operations.contains {
+                !PolicyGateEngine.collectionNoticeDelivered(input, key: $0.key)
             }
         }
         var layer: Policy.FirstLayer = needsChoice ? .choice : (needsNotice ? .notice : .none)
@@ -503,14 +560,21 @@ enum PolicyEnvelopeEngine {
         case .notice: floor = .notice
         case .choice: floor = .choice
         }
-        if layerRank(floor) > layerRank(layer) {
+        let effectiveFloor: Policy.FirstLayer =
+            (choiceSet != nil && floor == .choice && !needsChoice)
+                ? (needsNotice ? .notice : .none)
+                : floor
+        if layerRank(effectiveFloor) > layerRank(layer) {
             var outstanding = false
             for op in site {
                 if !(try rememberedRefusal(input, op, atExact: &atExact)),
                    try othersSatisfiable(input, op, atExact: &atExact)
                 {
-                    if try grantable(input, op, atExact: &atExact)
-                        || (try noticeOutstanding(input, op, atExact: &atExact))
+                    let grantableInScope = try !choiceSuppressed
+                        && inChoiceScope(op, choiceSet)
+                        && grantable(input, op, atExact: &atExact)
+                    if try grantableInScope
+                        || noticeOutstanding(input, op, atExact: &atExact)
                         || !PolicyGateEngine.collectionNoticeDelivered(input, key: op.key)
                     {
                         outstanding = true
@@ -519,7 +583,7 @@ enum PolicyEnvelopeEngine {
                 }
             }
             if outstanding {
-                layer = floor
+                layer = effectiveFloor
             }
         }
         return layer
@@ -692,7 +756,8 @@ enum PolicyEnvelopeEngine {
             delivered: viewInput.delivered,
             at: viewInput.at,
             scope: viewInput.view.scope,
-            semantics: viewInput.semantics
+            semantics: viewInput.semantics,
+            choicePurposes: viewInput.choicePurposes
         )
         let policy = input.policy
         let duties = policy.duties
@@ -725,13 +790,16 @@ enum PolicyEnvelopeEngine {
         }
 
         // 1. Choice controls (accept-all, reject-all)
+        let choiceSet = effectiveChoicePurposes(input)
         if layer == .choice {
             var acceptOps = Set<String>()
             var acceptPurposes = Set<Policy.Purpose>()
             var refuseOps = Set<String>()
             var refusePurposes = Set<Policy.Purpose>()
             var operationPurposes = Set<Policy.Purpose>()
-            let siteOps = siteOperations(input)
+            let siteOps = choiceSet == nil
+                ? siteOperations(input)
+                : siteOperations(input).filter { inChoiceScope($0, choiceSet) }
 
             for op in siteOps {
                 func perPurpose(_ c: Policy.Constraint) -> Bool {
@@ -806,35 +874,42 @@ enum PolicyEnvelopeEngine {
                     acceptPurposes.insert(q)
                 }
             }
-            let weight: Policy.ControlWeight? = duties.equalProminence == true ? .equal : nil
-            push(
-                id: "accept-all",
-                layer: .first,
-                group: "primary",
-                required: true,
-                locked: false,
-                payload: .acceptAll(
-                    weight: weight,
-                    grants: Policy.ControlTargets(
-                        operations: uniqueSortedStrings(acceptOps),
-                        purposes: uniqueSortedPurposes(acceptPurposes)
+            if !(choiceSet != nil
+                && acceptOps.isEmpty
+                && acceptPurposes.isEmpty
+                && refuseOps.isEmpty
+                && refusePurposes.isEmpty)
+            {
+                let weight: Policy.ControlWeight? = duties.equalProminence == true ? .equal : nil
+                push(
+                    id: "accept-all",
+                    layer: .first,
+                    group: "primary",
+                    required: true,
+                    locked: false,
+                    payload: .acceptAll(
+                        weight: weight,
+                        grants: Policy.ControlTargets(
+                            operations: uniqueSortedStrings(acceptOps),
+                            purposes: uniqueSortedPurposes(acceptPurposes)
+                        )
                     )
                 )
-            )
-            push(
-                id: "reject-all",
-                layer: duties.rejectOnFirstLayer == true ? .first : .settings,
-                group: "primary",
-                required: duties.rejectOnFirstLayer == true,
-                locked: false,
-                payload: .rejectAll(
-                    weight: weight,
-                    refuses: Policy.ControlTargets(
-                        operations: uniqueSortedStrings(refuseOps),
-                        purposes: uniqueSortedPurposes(refusePurposes)
+                push(
+                    id: "reject-all",
+                    layer: duties.rejectOnFirstLayer == true ? .first : .settings,
+                    group: "primary",
+                    required: duties.rejectOnFirstLayer == true,
+                    locked: false,
+                    payload: .rejectAll(
+                        weight: weight,
+                        refuses: Policy.ControlTargets(
+                            operations: uniqueSortedStrings(refuseOps),
+                            purposes: uniqueSortedPurposes(refusePurposes)
+                        )
                     )
                 )
-            )
+            }
         }
 
         // 2. Switch controls (purpose-switch, operation-switch, then deferred separate-switch & consent-step)
@@ -848,6 +923,7 @@ enum PolicyEnvelopeEngine {
 
         var deferredControls: [Policy.Control] = []
         for q in Policy.Purpose.allCases {
+            if let choiceSet, !choiceSet.contains(q) { continue }
             let ops = policy.operations.filter { op in
                 (!op.synthetic || op.key == q.syntheticOperationKey)
                     && (constraintsOf(input, op.key).contains { $0.requirement == .consent && $0.purpose == q }

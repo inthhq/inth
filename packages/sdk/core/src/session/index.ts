@@ -73,6 +73,11 @@ export {
 } from './session';
 export { createConsentSession } from './create-consent-session';
 export {
+	canonicalChoicePurposes,
+	declaredConsentCategories,
+	sameChoicePurposes,
+} from './choice-purposes.model';
+export {
 	type ClientPolicy,
 	type PolicyView,
 	SUPPORTED_SEMANTICS,

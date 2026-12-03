@@ -361,6 +361,56 @@ const readyMachine = createFSM<
  * Construction has no DOM or storage effects. Call {@link ConsentClient.start}
  * to hydrate legacy stored records, resolve the policy and mount the UI.
  */
+const BOOT_PURPOSES: ReadonlySet<string> = new Set<AllConsentNames>([
+	'necessary',
+	'functionality',
+	'experience',
+	'measurement',
+	'marketing',
+]);
+
+const readBootDomCategories = (): AllConsentNames[] => {
+	if (typeof document === 'undefined') {
+		return [];
+	}
+	const out = new Set<AllConsentNames>();
+	const add = (raw: string | null) => {
+		const trimmed = raw?.trim();
+		if (trimmed && BOOT_PURPOSES.has(trimmed)) {
+			out.add(trimmed as AllConsentNames);
+		}
+	};
+	for (const el of document.querySelectorAll(
+		'script[data-inth-purpose], script[data-inth-category]'
+	)) {
+		add(
+			el.getAttribute('data-inth-purpose') ??
+				el.getAttribute('data-inth-category')
+		);
+	}
+	for (const el of document.querySelectorAll(
+		'iframe[data-inth-purpose], iframe[data-purpose], iframe[data-inth-category], iframe[data-category]'
+	)) {
+		add(
+			el.getAttribute('data-inth-purpose') ??
+				el.getAttribute('data-purpose') ??
+				el.getAttribute('data-inth-category') ??
+				el.getAttribute('data-category')
+		);
+	}
+	return [...out];
+};
+
+const initialClientConsentCategories = (
+	configured: AllConsentNames[] | undefined
+): AllConsentNames[] | undefined => {
+	const domCategories = readBootDomCategories();
+	if (domCategories.length === 0) {
+		return configured;
+	}
+	return [...new Set([...(configured ?? []), ...domCategories])];
+};
+
 // oxlint-disable-next-line max-lines-per-function -- One cohesive lifecycle: construct, start, dispose.
 export const createConsentClientWith = function createConsentClientWith(
 	options: Omit<ScriptTagClientOptions, 'mode'>,
@@ -395,7 +445,9 @@ export const createConsentClientWith = function createConsentClientWith(
 		{
 			callbacks: options.callbacks,
 			clearOnRevocation: options.clearOnRevocation,
-			consentCategories: options.consentCategories,
+			consentCategories: initialClientConsentCategories(
+				options.consentCategories
+			),
 			consentSource: options.consentSource,
 			createIAB: context.createIAB,
 			enabled: options.enabled,

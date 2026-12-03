@@ -49,7 +49,18 @@ export const inferConsentCategories = function inferConsentCategories(
 		...(options.scripts ?? []),
 		...(options.networkBlocker ? (options.networkBlocker.rules ?? []) : []),
 		...vendors,
-	].flatMap((declaration) =>
-		extractConsentNamesFromCondition(declaration.category)
-	);
+	].flatMap((declaration) => {
+		const target =
+			'purpose' in declaration && declaration.purpose !== undefined
+				? declaration.purpose
+				: declaration.category;
+		const categories = extractConsentNamesFromCondition(target);
+		if (
+			'consentCategories' in declaration &&
+			declaration.consentCategories !== undefined
+		) {
+			return [...categories, ...declaration.consentCategories];
+		}
+		return categories;
+	});
 };

@@ -52,6 +52,7 @@ import type {
 } from '@inth/sdk-schema/v3';
 
 import type {
+	FirstPaintPayload,
 	FirstPaintRequest,
 	FirstPaintResolver,
 	VerifiedState as VerifiedStateBrand,
@@ -70,6 +71,7 @@ import {
 } from '../libs/property.model';
 import { v3RecordNames } from '../libs/storage-keys';
 import { acceptedSessionExperiment } from './accepted-experiment';
+import { canonicalChoicePurposes } from './choice-purposes.model';
 import type { ClientPolicy } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toClientPolicy } from './client-policy.model';
 import { acceptAllActs, rejectAllActs } from './commands.model';
@@ -238,6 +240,8 @@ export interface FirstPaintOptions {
 	storageConfig?: StorageConfig;
 	/** Hex part of the build's `code-registration:` digest. */
 	registration?: string;
+	/** Configured or inferred consent categories the site uses on this render. */
+	consentCategories?: readonly Purpose[];
 	age?: AgeInput;
 	language?: string;
 	/** Request instant (default now). */
@@ -280,6 +284,8 @@ export interface FirstPaint {
 	claimedOpen?: readonly OperationKey[];
 	firstLayer: FirstLayer;
 	envelope: Envelope;
+	/** Canonical consent-choice purposes the server resolved this first paint with. */
+	choicePurposes?: readonly Purpose[];
 	instantOutcomes: InstantOutcomes;
 	/** The server gate for `serverStart`: an operation key's gate is open. */
 	isOpen: (key: OperationKey) => boolean;
@@ -583,15 +589,23 @@ export const serverState = function serverState(
 		([short, value]): DeltaRead => ({ target: targets.get(short), value })
 	);
 	const refusals = cookieRefusals(cookie, deltas, policy);
-	const state = applyRefusals(baseState, refusals, at);
 	if (
 		cookie === null ||
 		cookie.policy !== shortPolicy(policyHash) ||
 		cookie.deltas === null ||
 		deltas.some((d) => !d.value && !d.target)
 	) {
+		const state = applyRefusals(baseState, refusals, at);
 		return { answered: state, state };
 	}
+	// A claimed answer or refusal ages from the cookie's last act, so the first
+	// layer and envelope agree once `reaskAfter` / `consentMax` passes. `gate()`
+	// checks sequence order rather than `r.at`, so gates remain closed.
+	const answeredAt =
+		cookie.lastActAt === null
+			? at
+			: iso(Math.min(cookie.lastActAt, Date.parse(at)));
+	const state = applyRefusals(baseState, refusals, answeredAt);
 	const claimed: GrantTarget[] = [
 		...cookie.grantedPurposes.map((q): GrantTarget => ({
 			by: 'subject',
@@ -603,15 +617,9 @@ export const serverState = function serverState(
 	if (claimed.length === 0) {
 		return { answered: state, state };
 	}
-	// A claimed answer ages from the cookie's last act, so the first layer
-	// asks again once its period would have passed. Broader purpose decisions
-	// apply before narrower operation decisions so a specific service grant
-	// survives a broader purpose refusal while a specific service refusal still
-	// overrides a broader purpose grant.
-	const answeredAt =
-		cookie.lastActAt === null
-			? at
-			: iso(Math.min(cookie.lastActAt, Date.parse(at)));
+	// Broader purpose decisions apply before narrower operation decisions so a
+	// specific service grant survives a broader purpose refusal while a specific
+	// service refusal still overrides a broader purpose grant.
 	const purposeGrants = claimed.filter((grant) =>
 		isPurposeTarget(grant.target)
 	);
@@ -625,9 +633,9 @@ export const serverState = function serverState(
 		(refusal) => !isPurposeTarget(refusal.target)
 	);
 	let answered = applyGrants(baseState, purposeGrants, answeredAt);
-	answered = applyRefusals(answered, purposeRefusals, at);
+	answered = applyRefusals(answered, purposeRefusals, answeredAt);
 	answered = applyGrants(answered, operationGrants, answeredAt);
-	answered = applyRefusals(answered, operationRefusals, at);
+	answered = applyRefusals(answered, operationRefusals, answeredAt);
 	return { answered, state };
 };
 
@@ -640,9 +648,11 @@ const NO_DELIVERIES: GateInput['delivered'] = {
 const serverGateInput = (
 	policy: ClientPolicy,
 	state: SessionState,
-	at: string
+	at: string,
+	choicePurposes?: readonly Purpose[]
 ): GateInput => ({
 	at,
+	...(choicePurposes !== undefined && { choicePurposes }),
 	delivered: NO_DELIVERIES,
 	policy,
 	scope: 'device',
@@ -792,6 +802,14 @@ const attachExperiment = function attachExperiment(
  * sends the subject, the cookie or `Sec-GPC` upstream, and never throws on
  * what the cookie holds.
  */
+const firstPaintChoicePurposes = (
+	consentCategories: readonly string[] | undefined,
+	scriptRegistry: FirstPaintPayload['scriptRegistry']
+): readonly Purpose[] | undefined =>
+	consentCategories === undefined
+		? undefined
+		: canonicalChoicePurposes(consentCategories, scriptRegistry);
+
 export const resolveFirstPaint = async function resolveFirstPaint(
 	options: FirstPaintOptions
 ): Promise<FirstPaintResult> {
@@ -843,9 +861,17 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 			? state
 			: observeSignals(answered, { gpc: true }, policy).state;
 	}
-	const input = serverGateInput(policy, state, at);
+	// Narrow on the server only when the caller passed a known category scope
+	// (including `[]` for a known necessary-only config). Adapters that cannot
+	// read client-only provider config omit `consentCategories` (`undefined`),
+	// leaving `choicePurposes` unset so SSR does not falsely hide the banner.
+	const choicePurposes = firstPaintChoicePurposes(
+		options.consentCategories,
+		init.scriptRegistry as FirstPaintPayload['scriptRegistry']
+	);
+	const input = serverGateInput(policy, state, at, choicePurposes);
 	const gates = gatesFor(input);
-	const answeredInput = serverGateInput(policy, answered, at);
+	const answeredInput = serverGateInput(policy, answered, at, choicePurposes);
 	const paintFirstLayer = firstLayer(answeredInput);
 	if (experiment && experimentLayout !== undefined) {
 		const conflict = experimentLayoutConflict(
@@ -888,6 +914,9 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		policy,
 		property,
 	};
+	if (choicePurposes !== undefined) {
+		paint.choicePurposes = choicePurposes;
+	}
 	if (claimedOpen.length > 0) {
 		paint.claimedOpen = claimedOpen;
 	}
@@ -951,6 +980,9 @@ export const firstPaintForRequest: FirstPaintResolver =
 		};
 		if (request.age !== undefined) {
 			options.age = request.age as AgeInput;
+		}
+		if (request.consentCategories !== undefined) {
+			options.consentCategories = request.consentCategories;
 		}
 		if (request.hostname !== undefined) {
 			options.hostname = request.hostname;

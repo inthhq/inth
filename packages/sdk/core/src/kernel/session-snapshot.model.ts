@@ -255,7 +255,8 @@ const sessionViewOf = function sessionViewOf(
 	if (session === null) {
 		return null;
 	}
-	return {
+	const choicePurposes = session.gateInput?.input.choicePurposes;
+	const view: { -readonly [Key in keyof SessionView]: SessionView[Key] } = {
 		contract: session.contract,
 		firstLayer,
 		held: input.view?.held ?? false,
@@ -264,6 +265,10 @@ const sessionViewOf = function sessionViewOf(
 		revision: input.view?.revision ?? 'root',
 		status: session.status,
 	};
+	if (choicePurposes !== undefined) {
+		view.choicePurposes = choicePurposes;
+	}
+	return view;
 };
 
 const subjectOf = function subjectOf(
@@ -1147,6 +1152,31 @@ export const sessionSnapshotChanged = function sessionSnapshotChanged(
  * @param firstPaint - The resolved first paint.
  * @internal
  */
+const isIABFirstPaint = (firstPaint: FirstPaintPayload): boolean => {
+	const initAdapters = (
+		firstPaint.init?.view as
+			| { policy?: { adapters?: readonly { kind: string }[] } }
+			| undefined
+	)?.policy?.adapters;
+	if (initAdapters?.some((adapter) => adapter.kind === 'iab-tcf')) {
+		return true;
+	}
+	const surfaceAdapters = (
+		firstPaint.surface?.view as
+			| { policy?: { adapters?: readonly { kind: string }[] } }
+			| undefined
+	)?.policy?.adapters;
+	return (
+		surfaceAdapters?.some((adapter) => adapter.kind === 'iab-tcf') ?? false
+	);
+};
+
+const isCategoryOnlyFirstPaintPayload = (
+	firstPaint: FirstPaintPayload
+): boolean =>
+	firstPaint.operations.every((key) => key.startsWith('purpose:')) &&
+	!isIABFirstPaint(firstPaint);
+
 export const sessionTapsOf = function sessionTapsOf(
 	firstPaint: FirstPaintPayload
 ): SessionTaps | undefined {
@@ -1183,9 +1213,19 @@ export const sessionTapsOf = function sessionTapsOf(
 		}
 		return { decided, open: [...firstPaint.instantOutcomes[kind]] };
 	};
+	const isCategoryOnly = isCategoryOnlyFirstPaintPayload(firstPaint);
+	// When the server did not know the client's category scope on a
+	// category-only policy, defer tap application to the live engine instead of
+	// optimistically opening all 5 purposes before client scope verification.
+	if (isCategoryOnly && firstPaint.choicePurposes === undefined) {
+		return undefined;
+	}
 	const taps: { -readonly [Key in keyof SessionTaps]: SessionTaps[Key] } = {
 		policy,
 	};
+	if (isCategoryOnly) {
+		taps.choicePurposes = firstPaint.choicePurposes;
+	}
 	const accept = outcome('accept-all');
 	const reject = outcome('reject-all');
 	if (accept) {

@@ -159,6 +159,64 @@ export interface ViewContext {
 const siteOperations = (input: GateInput): ResolvedOperation[] =>
 	input.policy.operations.filter((o) => !o.synthetic);
 
+/**
+ * Active consent-choice purposes for category-only, non-IAB policies when the
+ * caller supplies `choicePurposes`. Always includes `'necessary'`. Returns
+ * `null` when narrowing does not apply (absent input, any declared service
+ * operation, or an IAB TCF policy).
+ */
+const effectiveChoicePurposes = function effectiveChoicePurposes(
+	input: GateInput
+): ReadonlySet<Purpose> | null {
+	if (input.choicePurposes === undefined) {
+		return null;
+	}
+	if (
+		!input.policy.operations.every((o) => isSyntheticKey(o.key)) ||
+		input.policy.adapters?.some((a) => a.kind === 'iab-tcf')
+	) {
+		return null;
+	}
+	const allowed = new Set<Purpose>(['necessary']);
+	for (const purpose of input.choicePurposes) {
+		if ((PURPOSES as readonly string[]).includes(purpose)) {
+			allowed.add(purpose);
+		}
+	}
+	return allowed;
+};
+
+const inChoiceScope = (
+	op: ResolvedOperation,
+	choiceSet: ReadonlySet<Purpose> | null
+): boolean => choiceSet === null || op.purposes.some((q) => choiceSet.has(q));
+
+/**
+ * In category-only narrowed mode, any remembered non-migrated ordinary purpose
+ * refusal for an active optional purpose suppresses automatic choice prompts
+ * for newly added categories until `canResolicit` passes.
+ */
+const hasRememberedChoiceRefusal = function hasRememberedChoiceRefusal(
+	input: GateInput,
+	choiceSet: ReadonlySet<Purpose>
+): boolean {
+	return input.state.refusals.some((r) => {
+		if (
+			r.migrated === true ||
+			r.activity !== undefined ||
+			!isSyntheticKey(r.target)
+		) {
+			return false;
+		}
+		const purpose = r.target.slice('purpose:'.length) as Purpose;
+		return (
+			purpose !== 'necessary' &&
+			choiceSet.has(purpose) &&
+			!canResolicit(r.at, input.policy, input.at)
+		);
+	});
+};
+
 const constraintsOf = (input: GateInput, key: OperationKey): Constraint[] =>
 	policyIndex(input.policy).constraints.get(key) ?? [];
 
@@ -249,7 +307,15 @@ const LAYER_ORDER: readonly FirstLayer[] = ['none', 'notice', 'choice'];
 /** §5 firstLayer: choice, notice or none, raised to the floor only for outstanding obligations. */
 export const firstLayer = function firstLayer(input: GateInput): FirstLayer {
 	const site = siteOperations(input);
-	const needsChoice = site.some((op) => grantable(input, op));
+	const choiceSet = effectiveChoicePurposes(input);
+	const choiceOps =
+		choiceSet === null
+			? site
+			: site.filter((op) => inChoiceScope(op, choiceSet));
+	const choiceSuppressed =
+		choiceSet !== null && hasRememberedChoiceRefusal(input, choiceSet);
+	const needsChoice =
+		!choiceSuppressed && choiceOps.some((op) => grantable(input, op));
 	const needsNotice =
 		site.some((op) => noticeOutstanding(input, op)) ||
 		input.policy.operations.some(
@@ -262,18 +328,31 @@ export const firstLayer = function firstLayer(input: GateInput): FirstLayer {
 		layer = 'notice';
 	}
 	const floor = input.policy.duties.firstLayerFloor ?? 'none';
+	// When category narrowing is active, never promote a notice/none layer to
+	// 'choice' unless a narrowed consent operation is actually grantable (avoids
+	// empty Accept/Reject traps on necessary-only or already-granted views with
+	// an undelivered Notice at Collection, e.g. california_opt_in).
+	let effectiveFloor: FirstLayer = floor;
+	if (choiceSet !== null && floor === 'choice' && !needsChoice) {
+		effectiveFloor = needsNotice ? 'notice' : 'none';
+	}
 	// An eligible outstanding obligation is one the first layer can still
 	// answer: a grantable consent, or a notice not yet delivered (§4, §5).
 	const outstanding = site.some(
 		(op) =>
 			!rememberedRefusal(input, op) &&
 			othersSatisfiable(input, op) &&
-			(grantable(input, op) ||
+			((!choiceSuppressed &&
+				inChoiceScope(op, choiceSet) &&
+				grantable(input, op)) ||
 				noticeOutstanding(input, op) ||
 				!collectionNoticeDelivered(input, op.key))
 	);
-	if (outstanding && LAYER_ORDER.indexOf(floor) > LAYER_ORDER.indexOf(layer)) {
-		layer = floor;
+	if (
+		outstanding &&
+		LAYER_ORDER.indexOf(effectiveFloor) > LAYER_ORDER.indexOf(layer)
+	) {
+		layer = effectiveFloor;
 	}
 	return layer;
 };
@@ -401,6 +480,26 @@ const switchValue = function switchValue(
 const acceptAllMeets = (c: Constraint): boolean =>
 	!c.separate && c.grantBy !== 'guardian';
 
+const hasEmptyChoiceTargets = (
+	accept: { operations: Set<OperationKey>; purposes: Set<Purpose> },
+	refuse: { operations: Set<OperationKey>; purposes: Set<Purpose> }
+): boolean =>
+	accept.operations.size === 0 &&
+	accept.purposes.size === 0 &&
+	refuse.operations.size === 0 &&
+	refuse.purposes.size === 0;
+
+const choiceSiteOperations = (
+	input: GateInput,
+	choiceSet: ReadonlySet<Purpose> | null
+): ResolvedOperation[] => {
+	const ops = siteOperations(input);
+	if (choiceSet === null) {
+		return ops;
+	}
+	return ops.filter((op) => inChoiceScope(op, choiceSet));
+};
+
 const choiceControls = function choiceControls(
 	b: Builder,
 	layer: FirstLayer
@@ -418,7 +517,8 @@ const choiceControls = function choiceControls(
 		operations: new Set<OperationKey>(),
 		purposes: new Set<Purpose>(),
 	};
-	const siteOps = siteOperations(input);
+	const choiceSet = effectiveChoicePurposes(input);
+	const siteOps = choiceSiteOperations(input, choiceSet);
 	const operationPurposes = new Set<Purpose>();
 	// Scope is the site's base and declared operations, never synthetic
 	// purpose operations (§5). Under per-operation granularity, each purpose
@@ -490,6 +590,9 @@ const choiceControls = function choiceControls(
 		if (allCovered) {
 			accept.purposes.add(q);
 		}
+	}
+	if (choiceSet !== null && hasEmptyChoiceTargets(accept, refuse)) {
+		return;
 	}
 	const weight =
 		duties.equalProminence === true ? { weight: 'equal' as const } : {};
@@ -626,8 +729,12 @@ const switchControls = function switchControls(b: Builder): void {
 				(c) => c.requirement === 'consent' && c.purpose === p
 			)
 		);
+	const choiceSet = effectiveChoicePurposes(input);
 	const later: (() => void)[] = [];
 	for (const q of PURPOSES) {
+		if (choiceSet !== null && !choiceSet.has(q)) {
+			continue;
+		}
 		const ops = input.policy.operations.filter(
 			(op) =>
 				(!op.synthetic || op.key === syntheticKey(q)) &&

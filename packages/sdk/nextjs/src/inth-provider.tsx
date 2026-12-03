@@ -140,7 +140,13 @@ const ClientRoot = (props: InthProviderProps) => {
 			live={liveRootKey(merged)}
 			loadEngine={loadEngine}
 			startScripts={plan.startScripts}
-			options={{ ...(merged.options ?? {}), firstPaint: resolvedFirstPaint }}
+			options={{
+				...(merged.options ?? {}),
+				firstPaint: resolvedFirstPaint,
+				networkBlocker: merged.networkBlocker,
+				scripts: merged.scripts,
+				vendors: merged.vendors,
+			}}
 			prefetch={merged.state}
 			renderEngine={(engine: EngineModule, attach, committed) => (
 				<engine.DeferredEngineRoot

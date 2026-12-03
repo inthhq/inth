@@ -104,6 +104,10 @@ import { generateUuidV7 } from '../libs/subject-uuid.model';
 import type { IABVendorGateCheck } from '../modules/gate-key';
 import type { ExternalConsentSource } from '../runtime/consent-runtime.model';
 import { version as sdkVersion } from '../version';
+import {
+	canonicalChoicePurposes,
+	sameChoicePurposes,
+} from './choice-purposes.model';
 import type { ClientPolicy, PolicyView } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toPolicyView } from './client-policy.model';
 import type { SessionClock } from './clock';
@@ -567,6 +571,8 @@ export interface ConsentSession {
 	setCodeServices?: (
 		services: Readonly<Record<string, HasCondition<Purpose>>> | null
 	) => void;
+	/** Updates the category-only consent-choice scope and recomputes envelopes. */
+	setChoicePurposes?: (purposes: readonly Purpose[] | undefined) => void;
 	/** Code-declared vendor overlay attached by the session kernel, if any. */
 	codeVendors?: SessionCodeVendorsController;
 	readonly subjectId: string;
@@ -746,6 +752,13 @@ export interface ConsentSessionOptions {
 	setTimer?: ((run: () => void, ms: number) => unknown) | null;
 	/** Send queued acts after each press (default true). */
 	autoFlush?: boolean;
+	/**
+	 * Optional consent-choice purpose scope for category-only, non-IAB policies.
+	 * Merged with any remote script categories from `/init`'s `scriptRegistry`.
+	 * Omit to keep the un-narrowed policy scope; pass `['necessary']` or `[]`
+	 * for necessary-only.
+	 */
+	choicePurposes?: readonly Purpose[];
 	codeServices?: Readonly<Record<string, HasCondition<Purpose>>>;
 	onDiagnostic?: (code: string, detail?: unknown) => void;
 	/** Fired after a visitor's act closes an open gate, once the act is queued and stored. @internal */
@@ -858,6 +871,7 @@ interface LiftMemory {
 
 interface Core {
 	options: ConsentSessionOptions;
+	choicePurposes: readonly Purpose[] | undefined;
 	codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
 	codeVendors: SessionCodeVendorsController | undefined;
 	property: string | null;
@@ -1577,6 +1591,13 @@ const initialExperimentExcluded = (
 	initialExperiment: ExperimentAssignment | null | undefined
 ): boolean => layout !== undefined && !initialExperiment;
 
+const initialChoicePurposes = (
+	options: ConsentSessionOptions
+): readonly Purpose[] | undefined =>
+	options.choicePurposes === undefined
+		? undefined
+		: canonicalChoicePurposes(options.choicePurposes);
+
 export const createConsentSession = function createConsentSession(
 	options: ConsentSessionOptions
 ): ConsentSession {
@@ -1655,6 +1676,7 @@ export const createConsentSession = function createConsentSession(
 		bodies: new Map(),
 		bodiesKey: `${outboxKey}-envelope:`,
 		cancelledLifts: new Map(),
+		choicePurposes: initialChoicePurposes(sessionOptions),
 		clearGen: 0,
 		clearHold: null,
 		clearPendingSubject: null,
@@ -4022,8 +4044,13 @@ const gateInput = function gateInput(
 					grants: core.mirror.grants.filter((g) => !hidden(g.scope)),
 				};
 	const observed = withObservedSignals(core, policy, state, at);
+	const choicePurposes =
+		core.choicePurposes === undefined
+			? undefined
+			: canonicalChoicePurposes(core.choicePurposes, core.view?.scriptRegistry);
 	return {
 		at,
+		...(choicePurposes !== undefined && { choicePurposes }),
 		delivered:
 			core.externalPermissions === null
 				? deliveries(core)
@@ -10782,6 +10809,16 @@ const facade = function facade(
 			} else {
 				await refresh(core);
 			}
+		},
+		setChoicePurposes(purposes) {
+			const next =
+				purposes === undefined ? undefined : canonicalChoicePurposes(purposes);
+			if (sameChoicePurposes(core.choicePurposes, next)) {
+				return;
+			}
+			core.choicePurposes = next;
+			core.envelopes.clear();
+			recompute(core, { persist: false });
 		},
 		setCodeServices(services) {
 			core.codeServices = services;

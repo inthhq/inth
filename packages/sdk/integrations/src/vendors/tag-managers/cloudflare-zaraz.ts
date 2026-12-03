@@ -170,6 +170,7 @@ export const cloudflareZaraz = (options: CloudflareZarazOptions): Script => {
 		alwaysLoad: true,
 		callbackOnly: true,
 		category: 'necessary',
+		consentCategories: [...new Set(mappings.values())],
 		id: vendorId,
 		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: stateful vendor lifecycle stays npm-only
 		onConsentChange: (info) => {

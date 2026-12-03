@@ -29,7 +29,9 @@ import {
 	earlyTapQueue,
 } from '@inth/sdk/runtime/page-globals';
 import {
+	canonicalChoicePurposes,
 	clearPendingSessionTap,
+	declaredConsentCategories,
 	pendingIsInert,
 	planSessionTap,
 	readPendingSessionTap,
@@ -126,15 +128,18 @@ export type DeferredShellOptions = Pick<
 	| 'disableAnimation'
 	| 'firstPaint'
 	| 'legalLinks'
+	| 'networkBlocker'
 	| 'noStyle'
 	| 'nonce'
 	| 'preloadDialog'
 	| 'presentation'
+	| 'scripts'
 	| 'scrollLock'
 	| 'streamBanner'
 	| 'styles'
 	| 'theme'
 	| 'trapFocus'
+	| 'vendors'
 >;
 
 /** @internal */
@@ -850,13 +855,54 @@ const createSession = function createSession<EngineModule>(
 	const canApplySessionTap = (): boolean =>
 		Boolean(commitConfig) && !routing && !handle.attached() && liveStillHolds();
 
+	const samePurposeScope = (
+		left: readonly string[] | undefined,
+		right: readonly string[] | undefined
+	): boolean =>
+		left === undefined ||
+		(right !== undefined &&
+			left.length === right.length &&
+			left.every((value, index) => value === right[index]));
+
+	const shellChoicePurposes = (): readonly string[] => {
+		const activeCommit = commitNow ?? commitConfig;
+		const declared = declaredConsentCategories({
+			consentCategories: options.consentCategories,
+			networkBlocker: options.networkBlocker,
+			scripts: activeCommit?.scripts ?? options.scripts,
+			vendors: options.vendors,
+		});
+		const fp = options.firstPaint;
+		let registry: Parameters<typeof canonicalChoicePurposes>[1];
+		if (fp) {
+			if ('scriptRegistry' in fp) {
+				registry = fp.scriptRegistry;
+			} else if (
+				'init' in fp &&
+				fp.init !== undefined &&
+				fp.init !== null &&
+				'scriptRegistry' in fp.init
+			) {
+				registry = fp.init.scriptRegistry as Parameters<
+					typeof canonicalChoicePurposes
+				>[1];
+			}
+		}
+		return canonicalChoicePurposes(declared, registry);
+	};
+
 	const applySessionTap = (
 		action: 'accept' | 'reject',
 		actionAt: number,
 		uiSource: SaveUISource | undefined,
 		pending: boolean
 	): boolean => {
-		if (!canApplySessionTap() || !boot.t || !pendingIsInert(handle)) {
+		if (
+			!canApplySessionTap() ||
+			!boot.t ||
+			!pendingIsInert(handle) ||
+			!samePurposeScope(boot.t.choicePurposes, shellChoicePurposes())
+		) {
 			return false;
 		}
 		const next = planSessionTap(
@@ -899,6 +945,7 @@ const createSession = function createSession<EngineModule>(
 		tapped = {
 			actionAt,
 			choice: action === 'accept' ? 'all' : 'none',
+			choicePurposes: boot.t.choicePurposes,
 			policy: boot.t.policy,
 			uiSource: uiSource ?? 'banner',
 		};
@@ -906,6 +953,7 @@ const createSession = function createSession<EngineModule>(
 			storePendingSessionTap({
 				action,
 				at: actionAt,
+				choicePurposes: boot.t.choicePurposes,
 				policy: boot.t.policy,
 			});
 		}
@@ -1027,6 +1075,7 @@ const createSession = function createSession<EngineModule>(
 		if (
 			kept === null ||
 			kept.policy !== boot.t?.policy ||
+			!samePurposeScope(kept.choicePurposes, boot.t?.choicePurposes) ||
 			!applySessionTap(kept.action, kept.at, 'banner', true)
 		) {
 			// Unreadable, another policy, a choice the visitor has since

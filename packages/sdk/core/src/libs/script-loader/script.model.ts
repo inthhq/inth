@@ -234,6 +234,13 @@ export interface ScriptFields {
 	operation?: string;
 
 	/**
+	 * Additional consent categories this script observes or signals beyond its
+	 * own load gate (for example Google Consent Mode v2 or Cloudflare Zaraz
+	 * mappings), so category-only policies keep controls for them visible.
+	 */
+	consentCategories?: readonly AllConsentNames[];
+
+	/**
 	 * Whether this is a callback-only script that doesn't need to load an external resource.
 	 * When true, no script tag will be added to the DOM, only callbacks will be executed.
 	 * A zero-argument predicate checks the current runtime before each new mount,

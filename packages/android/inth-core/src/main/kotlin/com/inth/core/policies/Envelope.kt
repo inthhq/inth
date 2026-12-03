@@ -296,6 +296,7 @@ public data class EnvelopeInput(
 	val at: String,
 	val view: ViewContext,
 	val semantics: List<String>? = null,
+	val choicePurposes: List<Purpose>? = null,
 )
 
 /**
@@ -381,9 +382,39 @@ private fun layerRank(layer: FirstLayer): Int =
 		FirstLayer.CHOICE -> 2
 	}
 
+private fun effectiveChoicePurposes(input: GateInput): Set<Purpose>? {
+	val choicePurposes = input.choicePurposes ?: return null
+	if (!input.policy.operations.all { isSyntheticKey(it.key) } ||
+		input.policy.adapters?.any { it.kind == AdapterKind.IAB_TCF } == true
+	) {
+		return null
+	}
+	val allowed = LinkedHashSet<Purpose>()
+	allowed.add(Purpose.NECESSARY)
+	allowed.addAll(choicePurposes)
+	return allowed
+}
+
+private fun inChoiceScope(op: ResolvedOperation, choiceSet: Set<Purpose>?): Boolean =
+	choiceSet == null || op.purposes.any { it in choiceSet }
+
+private fun hasRememberedChoiceRefusal(input: GateInput, choiceSet: Set<Purpose>): Boolean =
+	input.state.refusals.any { r ->
+		if (r.migrated == true || r.activity != null || !isSyntheticKey(r.target)) {
+			return@any false
+		}
+		val purpose = Purpose.fromWireOrNull(r.target.removePrefix("purpose:")) ?: return@any false
+		purpose != Purpose.NECESSARY &&
+			purpose in choiceSet &&
+			!canResolicit(r.at, input.policy, input.at)
+	}
+
 internal fun firstLayer(input: GateInput): FirstLayer {
 	val site = siteOperations(input)
-	val needsChoice = site.any { grantable(input, it) }
+	val choiceSet = effectiveChoicePurposes(input)
+	val choiceOps = if (choiceSet == null) site else site.filter { inChoiceScope(it, choiceSet) }
+	val choiceSuppressed = choiceSet != null && hasRememberedChoiceRefusal(input, choiceSet)
+	val needsChoice = !choiceSuppressed && choiceOps.any { grantable(input, it) }
 	val needsNotice = site.any { noticeOutstanding(input, it) } ||
 		input.policy.operations.any { !collectionNoticeDelivered(input, it.key) }
 	var layer =
@@ -393,13 +424,21 @@ internal fun firstLayer(input: GateInput): FirstLayer {
 			else -> FirstLayer.NONE
 		}
 	val floor = input.policy.duties.firstLayerFloor ?: FirstLayer.NONE
+	val effectiveFloor =
+		if (choiceSet != null && floor == FirstLayer.CHOICE && !needsChoice) {
+			if (needsNotice) FirstLayer.NOTICE else FirstLayer.NONE
+		} else {
+			floor
+		}
 	val outstanding = site.any { op ->
 		!rememberedRefusal(input, op) &&
 			othersSatisfiable(input, op) &&
-			(grantable(input, op) || noticeOutstanding(input, op) || !collectionNoticeDelivered(input, op.key))
+			((!choiceSuppressed && inChoiceScope(op, choiceSet) && grantable(input, op)) ||
+				noticeOutstanding(input, op) ||
+				!collectionNoticeDelivered(input, op.key))
 	}
-	if (outstanding && layerRank(floor) > layerRank(layer)) {
-		layer = floor
+	if (outstanding && layerRank(effectiveFloor) > layerRank(layer)) {
+		layer = effectiveFloor
 	}
 	return layer
 }
@@ -510,7 +549,9 @@ private fun addChoiceControls(
 	val refuseOps = LinkedHashSet<String>()
 	val refusePurposes = LinkedHashSet<Purpose>()
 	val operationPurposes = LinkedHashSet<Purpose>()
-	val siteOps = siteOperations(input)
+	val choiceSet = effectiveChoicePurposes(input)
+	val siteOps =
+		if (choiceSet == null) siteOperations(input) else siteOperations(input).filter { inChoiceScope(it, choiceSet) }
 
 	for (op in siteOps) {
 		fun perPurpose(c: Constraint): Boolean =
@@ -564,6 +605,14 @@ private fun addChoiceControls(
 		if (allCovered) {
 			acceptPurposes.add(q)
 		}
+	}
+	if (choiceSet != null &&
+		acceptOps.isEmpty() &&
+		acceptPurposes.isEmpty() &&
+		refuseOps.isEmpty() &&
+		refusePurposes.isEmpty()
+	) {
+		return
 	}
 
 	val weight = if (duties.equalProminence == true) ControlWeight.EQUAL else null
@@ -641,8 +690,10 @@ private fun addSwitchControls(
 			constraintsOf(input, op.key).any { c -> c.requirement == Requirement.CONSENT && c.purpose == p }
 		}
 
+	val choiceSet = effectiveChoicePurposes(input)
 	val later = ArrayList<() -> Unit>()
 	for (q in Purpose.entries) {
+		if (choiceSet != null && q !in choiceSet) continue
 		val ops = input.policy.operations.filter { op ->
 			(!op.synthetic || op.key == syntheticKey(q)) && (
 				constraintsOf(input, op.key).any { c -> c.requirement == Requirement.CONSENT && c.purpose == q } ||
@@ -896,6 +947,7 @@ public fun envelope(input: EnvelopeInput): Envelope {
 		at = input.at,
 		scope = view.scope,
 		semantics = input.semantics,
+		choicePurposes = input.choicePurposes,
 	)
 	val scope = view.scope
 	val viewRevision = view.viewRevision ?: state.revisions[scope]

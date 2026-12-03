@@ -185,7 +185,8 @@ extension ConsentCore {
             },
             onIdentityTokenExpired: config.onIdentityTokenExpired,
             experiment: config.experiment,
-            identityToken: config.identityToken
+            identityToken: config.identityToken,
+            choicePurposes: (config.consentCategories ?? []).map(\.policyPurpose)
         ))
 
         let (initialSnapshot, busPub, fetchPlan): (
@@ -1153,7 +1154,7 @@ extension ConsentCore {
         }
 
         let explicitChoice = deriveExplicitChoice(from: session)
-        let consentCategories = deriveConsentCategories(from: view)
+        let consentCategories = deriveConsentCategories(from: view, envelope: session.envelope())
         let resolution: PolicyResolutionInfo
         if let view {
             resolution = PolicyResolutionInfo(
@@ -1268,7 +1269,23 @@ extension ConsentCore {
         return entries.isEmpty ? nil : ExplicitChoice(categories: entries)
     }
 
-    private func deriveConsentCategories(from view: SessionPolicyView?) -> [ConsentCategory]? {
+    private func deriveConsentCategories(
+        from view: SessionPolicyView?,
+        envelope: Policy.Envelope?
+    ) -> [ConsentCategory]? {
+        if let envelope {
+            var set = Set<ConsentCategory>([.necessary])
+            for control in envelope.controls {
+                if case let .purposeSwitch(purposes, _, _) = control.payload {
+                    for p in purposes {
+                        if let cat = ConsentCategory(policyPurpose: p) {
+                            set.insert(cat)
+                        }
+                    }
+                }
+            }
+            return ConsentCategory.allCases.filter { set.contains($0) }
+        }
         guard let policy = view?.policy else { return nil }
         var set = Set<ConsentCategory>([.necessary])
         for op in policy.operations {

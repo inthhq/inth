@@ -2322,7 +2322,8 @@ public final class ConsentSession: @unchecked Sendable {
             delivered: deliveriesLocked(),
             at: at,
             scope: scope,
-            semantics: SessionWire.supportedSemantics
+            semantics: SessionWire.supportedSemantics,
+            choicePurposes: options.choicePurposes
         )
     }
 
@@ -2375,7 +2376,8 @@ public final class ConsentSession: @unchecked Sendable {
                 viewRevision: server?.revision ?? SessionWire.rootRevision,
                 signalsPresent: false
             ),
-            semantics: input.semantics
+            semantics: input.semantics,
+            choicePurposes: input.choicePurposes
         )
         guard let env = try? Policy.envelope(envInput) else { return nil }
         envelopes[scope] = env

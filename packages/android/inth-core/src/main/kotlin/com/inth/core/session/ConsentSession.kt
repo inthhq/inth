@@ -289,6 +289,8 @@ public data class ConsentSessionConfig(
 	val random: () -> Double = { Math.random() },
 	/** Signed test context header (`x-inth-test-context`); when non-empty, skips experiment persistence. */
 	val testContext: String? = null,
+	/** Optional consent-choice purpose scope for category-only, non-IAB policies. */
+	val choicePurposes: List<Purpose>? = null,
 	/**
 	 * Where the session's timers run: the backoff between `/state` attempts and the
 	 * retries of a first `/state` read that failed. `null` turns timers off, as
@@ -3278,6 +3280,7 @@ public class ConsentSession(
 			at = at,
 			scope = scope,
 			semantics = SUPPORTED_SEMANTICS,
+			choicePurposes = config.choicePurposes,
 		)
 	}
 
@@ -3359,6 +3362,7 @@ public class ConsentSession(
 					signalsPresent = readGpcSafe(),
 				),
 				semantics = SUPPORTED_SEMANTICS,
+				choicePurposes = config.choicePurposes,
 			),
 		)
 		envelopes[scope] = env

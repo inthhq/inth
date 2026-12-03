@@ -110,7 +110,13 @@ const ClientRoot = (props: InthProviderProps) => {
 			live={liveRootKey(props)}
 			loadEngine={loadEngine}
 			startScripts={plan.startScripts}
-			options={{ ...(props.options ?? {}), firstPaint: resolvedFirstPaint }}
+			options={{
+				...(props.options ?? {}),
+				firstPaint: resolvedFirstPaint,
+				networkBlocker: props.networkBlocker,
+				scripts: props.scripts,
+				vendors: props.vendors,
+			}}
 			prefetch={props.state}
 			renderEngine={(engine: EngineModule, attach, committed) => (
 				<engine.DeferredEngineRoot

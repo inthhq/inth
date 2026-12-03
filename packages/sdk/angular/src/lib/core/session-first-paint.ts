@@ -50,6 +50,7 @@ export interface SessionFirstPaintBoot {
 		readonly name: string;
 		readonly value: string | null;
 	};
+	readonly choicePurposes?: readonly AllConsentNames[];
 	readonly gpc: boolean;
 	readonly instantOutcomes: {
 		readonly 'accept-all': readonly string[];
@@ -90,6 +91,9 @@ export const toFirstPaintBoot = function toFirstPaintBoot(
 		open: payload.open,
 		operations: payload.operations,
 	};
+	if (payload.choicePurposes !== undefined) {
+		boot.choicePurposes = payload.choicePurposes;
+	}
 	if (payload.experiment !== undefined) {
 		boot.experiment = payload.experiment;
 	}
@@ -156,6 +160,12 @@ export const bootToFirstPaintPayload = function bootToFirstPaintPayload(
 		operations: [...boot.operations],
 		registration: boot.init.resolution.registration,
 	};
+	if (boot.choicePurposes !== undefined) {
+		payload.choicePurposes = [...boot.choicePurposes];
+	}
+	if (boot.init.scriptRegistry !== undefined) {
+		payload.scriptRegistry = boot.init.scriptRegistry;
+	}
 	if (boot.experiment !== undefined) {
 		payload.experiment = boot.experiment;
 	}

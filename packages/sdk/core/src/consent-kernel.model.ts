@@ -240,6 +240,8 @@ export interface FirstPaintPayload {
 	readonly experiment?: { readonly id: string; readonly arm: string } | null;
 	/** Serializable envelope and view for server/hydration surface rendering. */
 	readonly surface?: FirstPaintSurfaceData;
+	/** Canonical consent-choice purposes the server resolved this first paint with. */
+	readonly choicePurposes?: readonly AllConsentNames[];
 	/** Projected `PrivacyChoicesLink` state for deferred SSR hydration, when the policy exposes controls. */
 	readonly privacyChoicesLink?: FirstPaintPrivacyChoicesLink;
 	/** Script registry sources carried by `/init` or the manifest, when present. */
@@ -275,6 +277,8 @@ export type FirstPaintAge =
 export interface FirstPaintInput {
 	/** Sent as `/init`'s `age`; `'unknown'` when omitted. Never a birth date. */
 	readonly age?: FirstPaintAge;
+	/** Configured or inferred consent categories the site uses on this render. */
+	readonly consentCategories?: readonly AllConsentNames[];
 	/** Explicit property override; wins over the host / shared cookie domain rule. */
 	readonly property?: string | null;
 	/** Hex part of the build's `code-registration:` digest, sent as `/init`'s `b`. */

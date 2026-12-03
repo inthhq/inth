@@ -38,6 +38,7 @@ public data class GateInput(
 	val at: String,
 	val scope: Scope = Scope.DEVICE,
 	val semantics: List<String>? = null,
+	val choicePurposes: List<Purpose>? = null,
 )
 
 /**

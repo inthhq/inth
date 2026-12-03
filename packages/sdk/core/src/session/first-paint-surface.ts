@@ -310,6 +310,9 @@ export const firstPaintPayload = function firstPaintPayload(
 		registration: paint.init.resolution.registration,
 		surface: firstPaintSurfaceOf(paint),
 	};
+	if (paint.choicePurposes !== undefined) {
+		payload.choicePurposes = paint.choicePurposes;
+	}
 	if (paint.claimedOpen && paint.claimedOpen.length > 0) {
 		payload.claimedOpen = paint.claimedOpen;
 	}

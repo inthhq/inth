@@ -47,6 +47,7 @@ import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
 import type { ExperimentAssignment } from '../libs/experiment';
 import type { HasCondition } from '../libs/has';
 import { extractConsentNamesFromCondition } from '../libs/has';
+import { warnInDevelopment } from '../libs/is-production';
 import { PENDING_TAP_KEY } from '../libs/page-globals';
 import { sharedPropertyForConfig } from '../libs/property.model';
 import { hasGlobalPrivacyControlSignal as readGpc } from '../libs/read-global-privacy-control';
@@ -73,6 +74,10 @@ import {
 	withoutSourceVendors,
 } from '../libs/vendors';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
+import {
+	canonicalChoicePurposes,
+	sameChoicePurposes,
+} from '../session/choice-purposes.model';
 import { isSessionIABPolicy } from '../session/client-location.model';
 import { registerContractTwoHas } from '../session/contract-two-has';
 import {
@@ -1436,10 +1441,43 @@ const hasCustomSessionInputs = (
 		config.initialFirstPaint
 	);
 
+const isCategoryOnlyFirstPaint = (
+	paint: NonNullable<SessionKernelConfig['initialFirstPaint']>
+): boolean => {
+	const policy = (
+		paint.init?.view as
+			| {
+					policy?: {
+						adapters?: readonly { kind: string }[];
+					};
+			  }
+			| undefined
+	)?.policy;
+	return (
+		paint.operations.every((key) => key.startsWith('purpose:')) &&
+		!isSessionIABPolicy(policy)
+	);
+};
+
+const choicePurposesMatchFirstPaint = (
+	paint: NonNullable<SessionKernelConfig['initialFirstPaint']>,
+	choicePurposes: readonly Purpose[]
+): boolean => {
+	if (paint.choicePurposes !== undefined) {
+		return sameChoicePurposes(paint.choicePurposes, choicePurposes);
+	}
+	// When the server did not know the site's category scope (e.g. SvelteKit /
+	// TanStack Start without `firstPaintInput.consentCategories`), the server
+	// rendered all 5 standard purposes. Stay deferred only if the client also
+	// uses all 5 purposes (or the policy is not category-only).
+	return !isCategoryOnlyFirstPaint(paint) || choicePurposes.length === 5;
+};
+
 const canDeferSessionOnFirstPaint = function canDeferSessionOnFirstPaint(
 	config: SessionKernelConfig,
 	seams: SessionKernelSeams,
 	state: {
+		choicePurposes: readonly Purpose[];
 		elapsedMs: number | undefined;
 		externalPermissions: Readonly<ConsentState> | undefined;
 		gpcActive: boolean;
@@ -1455,6 +1493,7 @@ const canDeferSessionOnFirstPaint = function canDeferSessionOnFirstPaint(
 		!paint?.init ||
 		paint.gpc === true ||
 		state.gpcActive ||
+		!choicePurposesMatchFirstPaint(paint, state.choicePurposes) ||
 		isSessionIABPolicy(
 			(
 				paint.init.view as {
@@ -1506,10 +1545,35 @@ export const createSessionKernel = function createSessionKernel(
 	const listeners = createListenerSet<ConsentSnapshot>();
 	const eventBus = createEventBus(dispatcher);
 	const explicitCodeServices = config.session.codeServices ?? null;
+	let configuredCategories: readonly AllConsentNames[] =
+		config.consentCategories ?? [];
+	const staticInferredCategories: readonly AllConsentNames[] =
+		config.inferredConsentCategories ?? [];
+	const undeclaredCategoryWarnings = new Set<string>();
+	const pendingRuntimeCategories = new Set<AllConsentNames>();
 	let scriptServiceIds: ReadonlySet<string> = new Set();
 	let vendorsState: KernelVendorsState | null = initialVendorsOf(
 		config.initialVendors
 	);
+	const declaredVendorCategories = (): AllConsentNames[] => {
+		const out: AllConsentNames[] = [];
+		for (const entry of vendorsState?.declared ?? []) {
+			if (entry.source === 'script') {
+				continue;
+			}
+			out.push(...extractConsentNamesFromCondition(entry.category));
+		}
+		for (const condition of Object.values(explicitCodeServices ?? {})) {
+			out.push(...extractConsentNamesFromCondition(condition));
+		}
+		return out;
+	};
+	const baseChoicePurposes = (): readonly Purpose[] =>
+		canonicalChoicePurposes([
+			...configuredCategories,
+			...staticInferredCategories,
+			...declaredVendorCategories(),
+		]);
 	const initialCodeMaps = deriveCodeServiceMaps(
 		vendorsState?.declared ?? [],
 		scriptServiceIds,
@@ -1662,6 +1726,7 @@ export const createSessionKernel = function createSessionKernel(
 	let pendingDeferredTap: {
 		action: 'accept' | 'reject';
 		at: number;
+		choicePurposes?: readonly AllConsentNames[];
 		policy: string;
 	} | null = null;
 	let now = config.now ?? Date.now();
@@ -1772,6 +1837,51 @@ export const createSessionKernel = function createSessionKernel(
 	let nextDeferredChoiceSink:
 		| Extract<KernelEvent, { type: 'choice:recorded' }>[]
 		| null = null;
+	const warnUndeclaredRuntimeCategories = (
+		categories: Iterable<AllConsentNames>
+	): void => {
+		if (snapshot.policy === null || snapshot.policy === undefined) {
+			for (const category of categories) {
+				pendingRuntimeCategories.add(category);
+			}
+			return;
+		}
+		const isCategoryOnly =
+			snapshot.policy.operations.every((op) => op.key.startsWith('purpose:')) &&
+			!snapshot.policy.adapters?.some((adapter) => adapter.kind === 'iab-tcf');
+		if (!isCategoryOnly) {
+			return;
+		}
+		const activePurposes = canonicalChoicePurposes(
+			config.session.choicePurposes ?? baseChoicePurposes(),
+			live()?.view?.scriptRegistry ?? snapshot.scriptRegistry
+		);
+		for (const category of categories) {
+			if (
+				category !== 'necessary' &&
+				isPurpose(category) &&
+				!activePurposes.includes(category) &&
+				!undeclaredCategoryWarnings.has(category)
+			) {
+				undeclaredCategoryWarnings.add(category);
+				warnInDevelopment(
+					`[inth] "${category}" is used at runtime but not declared in consentCategories or scripts; add it to consentCategories so visitors can grant consent.`
+				);
+			}
+		}
+	};
+	const flushPendingRuntimeCategoryWarnings = (): void => {
+		if (
+			pendingRuntimeCategories.size === 0 ||
+			snapshot.policy === null ||
+			snapshot.policy === undefined
+		) {
+			return;
+		}
+		const queued = [...pendingRuntimeCategories];
+		pendingRuntimeCategories.clear();
+		warnUndeclaredRuntimeCategories(queued);
+	};
 	const currentWallMs = (): number =>
 		config.session.clock?.wallMs() ?? Date.now();
 	const commit = function commit(
@@ -1832,6 +1942,7 @@ export const createSessionKernel = function createSessionKernel(
 				bannerShown = true;
 			}
 			snapshot = adopted;
+			flushPendingRuntimeCategoryWarnings();
 			dispatcher.deliver(listeners, snapshot);
 			if (previous.effectivePermissions !== adopted.effectivePermissions) {
 				eventBus.emit({
@@ -2440,6 +2551,7 @@ export const createSessionKernel = function createSessionKernel(
 		const sessionConfig: ConsentSessionOptions = {
 			...config.session,
 			age: pendingAge ?? config.session.age,
+			choicePurposes: config.session.choicePurposes ?? baseChoicePurposes(),
 			codeServices: codeServices ?? undefined,
 			contract: 2,
 			cookieDomain:
@@ -2756,9 +2868,15 @@ export const createSessionKernel = function createSessionKernel(
 			return;
 		}
 		try {
+			const effectivePurposes = canonicalChoicePurposes(
+				config.session.choicePurposes ?? baseChoicePurposes(),
+				current.view?.scriptRegistry
+			);
 			if (
 				current.policy?.hash === tap.policy &&
-				current.envelope?.firstLayer === 'choice'
+				current.envelope?.firstLayer === 'choice' &&
+				(tap.choicePurposes === undefined ||
+					sameChoicePurposes(tap.choicePurposes, effectivePurposes))
 			) {
 				try {
 					await saveAll(current, tap.action === 'accept', {
@@ -2872,6 +2990,18 @@ export const createSessionKernel = function createSessionKernel(
 		const taps = config.initialFirstPaint
 			? sessionTapsOf(config.initialFirstPaint)
 			: undefined;
+		if (
+			taps?.choicePurposes !== undefined &&
+			!sameChoicePurposes(
+				taps.choicePurposes,
+				canonicalChoicePurposes(
+					config.session.choicePurposes ?? baseChoicePurposes(),
+					snapshot.scriptRegistry
+				)
+			)
+		) {
+			return false;
+		}
 		const nowMs = currentNowMs();
 		const at = actionAt ?? nowMs;
 		const planned = planSessionTap(snapshot, taps, action, at, nowMs);
@@ -2879,8 +3009,18 @@ export const createSessionKernel = function createSessionKernel(
 			return false;
 		}
 		const previous = snapshot;
-		storePendingSessionTap({ action, at, policy: taps.policy });
-		pendingDeferredTap = { action, at, policy: taps.policy };
+		storePendingSessionTap({
+			action,
+			at,
+			choicePurposes: taps.choicePurposes,
+			policy: taps.policy,
+		});
+		pendingDeferredTap = {
+			action,
+			at,
+			choicePurposes: taps.choicePurposes,
+			policy: taps.policy,
+		};
 		activeUI = 'none';
 		now = nowMs;
 		snapshot = planned;
@@ -2936,6 +3076,10 @@ export const createSessionKernel = function createSessionKernel(
 			!deferredFirstPaint &&
 			config.initialFirstPaint &&
 			canDeferSessionOnFirstPaint(config, seams, {
+				choicePurposes: canonicalChoicePurposes(
+					config.session.choicePurposes ?? baseChoicePurposes(),
+					config.initialFirstPaint.scriptRegistry
+				),
 				elapsedMs:
 					config.session.clock !== undefined && bootClockMs !== undefined
 						? Math.max(0, config.session.clock.nowMs() - bootClockMs)
@@ -3526,7 +3670,31 @@ export const createSessionKernel = function createSessionKernel(
 				}
 			},
 			consentCategories(categories) {
-				const next = sortedCategories(categories ?? []);
+				const registry =
+					live()?.view?.scriptRegistry ?? snapshot.scriptRegistry;
+				const prevChoicePurposes = canonicalChoicePurposes(
+					config.session.choicePurposes ?? baseChoicePurposes(),
+					registry
+				);
+				configuredCategories = categories ?? [];
+				const next = sortedCategories([
+					...configuredCategories,
+					...staticInferredCategories,
+				]);
+				const nextBasePurposes =
+					config.session.choicePurposes ?? baseChoicePurposes();
+				const nextChoicePurposes = canonicalChoicePurposes(
+					nextBasePurposes,
+					registry
+				);
+				live()?.setChoicePurposes?.(nextBasePurposes);
+				if (
+					deferredFirstPaint &&
+					!live() &&
+					!sameChoicePurposes(prevChoicePurposes, nextChoicePurposes)
+				) {
+					void wakeSession();
+				}
 				if (!sameCategories(snapshot.consentCategories, next)) {
 					commit({ consentCategories: next });
 				}
@@ -3629,13 +3797,7 @@ export const createSessionKernel = function createSessionKernel(
 				if (categories.length === 0) {
 					return;
 				}
-				const next = sortedCategories([
-					...(snapshot.consentCategories ?? []),
-					...categories,
-				]);
-				if (!sameCategories(snapshot.consentCategories, next)) {
-					commit({ consentCategories: next });
-				}
+				warnUndeclaredRuntimeCategories(categories);
 			},
 			subjectId(id) {
 				// The session owns the subject id once it is created.
@@ -3679,10 +3841,30 @@ export const createSessionKernel = function createSessionKernel(
 				) {
 					return;
 				}
+				const registry =
+					live()?.view?.scriptRegistry ?? snapshot.scriptRegistry;
+				const prevChoicePurposes = canonicalChoicePurposes(
+					config.session.choicePurposes ?? baseChoicePurposes(),
+					registry
+				);
 				vendorsState = nextVendorsState;
 				scriptServiceIds = nextScriptServiceIds;
 				({ codeServices, codeVendors } = nextMaps);
+				const nextBasePurposes =
+					config.session.choicePurposes ?? baseChoicePurposes();
+				const nextChoicePurposes = canonicalChoicePurposes(
+					nextBasePurposes,
+					registry
+				);
 				live()?.setCodeServices?.(codeServices);
+				live()?.setChoicePurposes?.(nextBasePurposes);
+				if (
+					deferredFirstPaint &&
+					!live() &&
+					!sameChoicePurposes(prevChoicePurposes, nextChoicePurposes)
+				) {
+					void wakeSession();
+				}
 				commit();
 				notifyCodeVendorListeners();
 			},

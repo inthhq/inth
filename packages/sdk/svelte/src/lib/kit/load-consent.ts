@@ -318,6 +318,7 @@ const firstPaintOptionsFor = function firstPaintOptionsFor(input: {
 	const { firstPaintInput } = options;
 	return {
 		age: firstPaintInput?.age as Parameters<typeof resolveFirstPaint>[0]['age'],
+		consentCategories: firstPaintInput?.consentCategories,
 		// A refused experiment is left out, so the page keeps its first paint.
 		experiment: acceptedSessionExperiment(options.experiment, '@inth/svelte'),
 		headers: requestHeaders,

@@ -17,4 +17,6 @@ export interface SessionView {
 	readonly policy: string | null;
 	/** The view is for another age than the site's current input: every gate reads closed (§3.3). */
 	readonly held: boolean;
+	/** Canonical choice purposes evaluated on the live session's gate input, when present. */
+	readonly choicePurposes?: readonly string[];
 }

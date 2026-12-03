@@ -335,6 +335,7 @@ class ConsentCore private constructor(
 			onIdentityTokenExpired = config.onIdentityTokenExpired,
 			experiment = config.experiment,
 			testContext = config.testContext,
+			choicePurposes = (config.consentCategories ?: emptyList()).mapNotNull { Purpose.fromWireOrNull(it.wireName) },
 		),
 	)
 
@@ -1440,8 +1441,18 @@ class ConsentCore private constructor(
 
 			val territory = view.resolution.place.territory
 			val (country, region) = splitTerritory(territory)
-			val categories = listOf(ConsentCategory.NECESSARY.wireName) +
-				(config.consentCategories?.filter { it.optional } ?: ConsentCategory.OPTIONAL).map { it.wireName }
+			val categories = if (env != null) {
+				val fromEnv = env.controls
+					.filterIsInstance<Control.PurposeSwitch>()
+					.flatMap { it.purposes }
+					.map { it.wire }
+					.toSet()
+				listOf(ConsentCategory.NECESSARY.wireName) +
+					ConsentCategory.OPTIONAL.map { it.wireName }.filter { it in fromEnv }
+			} else {
+				listOf(ConsentCategory.NECESSARY.wireName) +
+					(config.consentCategories?.filter { it.optional } ?: emptyList()).map { it.wireName }
+			}
 
 			val explicitChoice = buildExplicitChoiceFromMirror(st, env, policy.hash)
 			val optOut = buildOptOutRecordFromMirror(st, policy)
