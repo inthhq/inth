@@ -84,29 +84,17 @@ probe. The test checks PostHog's own opt-out state at each step, but it cannot
 see the traffic. It logs the run id, the expected outcome per step and the
 anonymous `distinct_id` under the `inth-vendor-evidence` logcat tag.
 
-Run it by dispatching the Depot CI workflow on `main`:
+Run it by dispatching the GitHub Actions workflow on `main`:
 
 ```sh
-depot ci dispatch --org YOUR_DEPOT_ORG_ID --repo inthhq/inth \
-  --workflow android-posthog-live.yml --ref main
+gh workflow run android-posthog-live.yml --ref main
 ```
 
-The key is the Depot CI secret `POSTHOG_E2E_PROJECT_KEY`. Scope its variant
-to this repository, the `main` branch and this workflow file, so pull request
-branches never receive it; Depot CI does not run pull requests from forks.
-Without the secret the job prints a notice and skips. The workflow has only a
-manual trigger, and its job refuses every `pull_request` event.
-
-`depot ci run` from a working tree resolves only organization-wide and
-repository-wide variants, so it cannot read this key. To try changes before
-they reach `main`, an organization owner can add a repository-wide variant,
-run the job, and remove the variant afterwards:
-
-```sh
-git add -A   # depot ci run uploads tracked files only
-depot ci run --workflow .depot/workflows/android-posthog-live.yml \
-  --job posthog-live --org YOUR_DEPOT_ORG_ID --follow
-```
+The key is the secret `POSTHOG_E2E_PROJECT_KEY` in the `posthog-live`
+environment. Limit that environment's deployment branches to `main`, so pull
+request branches never receive the key. Without the secret the job prints a
+notice and skips. The workflow has only a manual trigger, and its job runs
+only for a dispatch on `main`.
 
 The run id appears in the job log, the step summary and the
 `android-posthog-live-<run_id>` artifact. Its `evidence.json` lists each step,

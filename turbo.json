@@ -1,5 +1,5 @@
 {
-  "$schema": "https://v2-10-12.turborepo.dev/schema.json",
+  "$schema": "https://v2-11-7.turborepo.dev/schema.json",
   "ui": "tui",
   "concurrency": "20",
   "tasks": {
@@ -12,6 +12,17 @@
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"],
       "env": ["INTH_CODESIGN_IDENTITY"]
+    },
+    "@inth/cli#check-types": {
+      "tags": ["!ci"]
+    },
+    "@inth/cli#check-types:test": {
+      "tags": ["!ci"]
+    },
+    "@inth/cli#typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+      "tags": ["ci"]
     },
     "typecheck": {
       "dependsOn": ["^build"],
@@ -256,7 +267,8 @@
       "dependsOn": ["transit"]
     },
     "check-types": {
-      "dependsOn": ["build", "^build"]
+      "dependsOn": ["build", "^build"],
+      "tags": ["ci", "ci:cpus:4"]
     },
     "dev": {
       "cache": false,
@@ -641,10 +653,12 @@
         "$TURBO_ROOT$/scripts/rewrite-package-doc-links.ts",
         "package.json"
       ],
-      "outputs": ["docs/**", "skills/**", "AGENTS.md", "SKILL.md"]
+      "outputs": ["docs/**", "skills/**", "AGENTS.md", "SKILL.md"],
+      "tags": ["ci"]
     },
     "check-types:test": {
-      "dependsOn": ["build", "^build"]
+      "dependsOn": ["build", "^build"],
+      "tags": ["ci"]
     },
     "@inth/next-bundle-bench#test": {
       "dependsOn": ["^build"],
@@ -718,6 +732,265 @@
     "@inth/playground#test": {
       "dependsOn": ["build", "^build", "transit"],
       "outputs": []
+    },
+    "//#docs:check": {
+      "cache": false,
+      "tags": ["ci"]
+    },
+    "//#lint": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4"]
+    },
+    "//#test:unit": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#sdk:lint": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4"]
+    },
+    "//#sdk:fmt:check": {
+      "cache": false,
+      "tags": ["ci"]
+    },
+    "//#ci:sdk-scripts": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:cli-native": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:8"],
+      "passThroughEnv": ["CI"]
+    },
+    "//#ci:sdk-tests": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:sdk-workspace-tests": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:examples-1": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:examples-2": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:examples-3": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:starters": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:compat": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:parity:rest": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:parity:stories-1": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:parity:stories-2": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:parity:stories-3": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:parity:stories-4": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:parity:stories-5": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:parity:stories-6": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:parity:stories-7": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:parity:stories-8": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:journeys": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:browser:styles": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:react-native": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:4"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:react-native-compat:expo-55": {
+      "cache": false,
+      "tags": ["ci"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:react-native-compat:rn-84": {
+      "cache": false,
+      "tags": ["ci"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:react-native-compat:expo-56": {
+      "cache": false,
+      "tags": ["ci"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:react-native-compat:expo-57": {
+      "cache": false,
+      "tags": ["ci"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:react-native-compat:rn-87": {
+      "cache": false,
+      "tags": ["ci"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:react-native-compat:expo-58": {
+      "cache": false,
+      "tags": ["ci"],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ]
+    },
+    "//#ci:android": {
+      "cache": false,
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"],
+      "passThroughEnv": ["CI"]
     }
   }
 }

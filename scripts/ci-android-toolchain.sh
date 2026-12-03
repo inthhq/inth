@@ -107,8 +107,8 @@ fi
 if [[ "${mode}" == emulator ]]; then
 	echo "Emulator $(sed -n 's/^Pkg.Revision=//p' "${sdk}/emulator/source.properties"), ${image}"
 else
-	# Depot CI's preinstalled init.gradle points the build cache at Depot Cache, so
-	# this shares task outputs between runs. Elsewhere it is a local cache.
+	# Gradle's local build cache, so the apps one job builds share task outputs.
+	# It used to share them between runs through Depot Cache.
 	mkdir -p "${HOME}/.gradle"
 	echo 'org.gradle.caching=true' >> "${HOME}/.gradle/gradle.properties"
 fi

@@ -1,8 +1,19 @@
 # CI and releases
 
-This repository ships three products: the Inth CLI, the web SDK and the mobile SDKs (React Native, Swift and Android). Pull requests run only the checks their files need. Each product releases from its own workflow, with its own checks and versions.
+This repository ships three products: the Inth CLI, the web SDK and the mobile SDKs (React Native, Swift and Android). GitHub Actions runs only the jobs a change needs, and Vercel CI restores every task whose inputs did not change from the Turborepo cache. Each product releases from its own workflow, with its own checks and versions.
 
-## How checks are selected
+## Where checks run
+
+Two systems run the checks.
+
+- **Vercel CI** runs every task tagged `ci` in `turbo.json`, on each push. That covers the CLI documentation, lint, types and unit tests, the native CLI on Linux x64, all the SDK checks (lint, format, repository tooling tests, build and types, package and workspace tests, the browser integration groups), React Native and its compatibility matrix, and Android's JVM and Robolectric tests. Turborepo's task graph and remote cache decide what actually runs: a task whose inputs did not change is restored from the cache. `vercel.json` sets the install command, `tools/ci/vercel-ci/bootstrap.sh`.
+- **GitHub Actions** runs what Vercel CI cannot, on GitHub-hosted runners: the native CLI on macOS arm64, Windows x64 and Linux arm64, Swift, the Android emulator suites, the release workflows and the small repository workflows. See [Runners](#runners). A release also runs the Vercel CI checks here; see [Releases](#releases).
+
+The Vercel CI tasks that are not package scripts are root `ci:*` scripts in `package.json`. They run `tools/ci/vercel-ci/task.sh`, which installs the system packages, browsers or JDK a task needs in the task's container (each download pinned by version and SHA-256), then runs the same commands the GitHub Actions job ran. The SDK test and browser tasks read their package lists from `tools/ci/plan.ts`'s full plan. Each task has a hard 15-minute limit, so the example acceptance group runs as three tasks (`ci:browser:examples-1` to `-3`), each taking every third target, and the framework parity group runs as nine: `ci:browser:parity:rest`, and `ci:browser:parity:stories-1` to `-8`, which each compare one eighth of the paired Storybook stories (`PARITY_STORY_SHARD`).
+
+Inspect a run with `vercel ci list`, `vercel ci inspect <run>` and `vercel ci logs <run> --failed`, each with `--scope inth`. Vercel CI is turned on for this repository; turn it off with `vercel ci disable --scope inth`.
+
+## How GitHub Actions selects checks
 
 `.github/workflows/ci.yml` starts with a **Select checks** job that runs `tools/ci/plan.ts`. The planner lists the changed files against the pull request's base (or the previous tip on a push to `main`) and reads the pnpm workspace graph with `pnpm ls --recursive`. A changed file selects the workspace that owns it and every workspace that depends on that one. Run it locally:
 
@@ -12,33 +23,39 @@ node tools/ci/plan.ts                            # full run
 CI_PRODUCTS=cli node tools/ci/plan.ts            # one product, as a release does
 ```
 
-| Change | Jobs that run |
+| Change | GitHub Actions jobs that run |
 | --- | --- |
-| `packages/cli/**`, `npm/**`, `docs/**`, `.tegami/**`, `install.sh`, root lint and test configs | CLI: Documentation; Lint, types, and unit tests; Native CLI on four platforms |
-| `packages/sdk/**` | SDK lint and format, SDK repository tooling tests, SDK build and types, SDK package tests, SDK workspace tests, and the browser integration groups. Only the changed packages and their dependents build and test. |
-| `apps/**`, `examples/**`, `benchmarks/**`, `internals/**`, `scripts/**` | The same SDK jobs, for the changed workspaces and their dependents |
-| `packages/react-native/**` and the React Native fixtures | React Native and the React Native compatibility matrix, plus the SDK lint and format jobs. Its `ios/` half also runs Swift, its `android/` half also runs Android, and its Codegen specs and manifest run both. |
-| `packages/swift/**`, root `Package.swift` | Swift, plus SDK lint and format |
-| `packages/android/**` | Android, plus SDK lint and format |
-| `packages/native-protocol/**`, `examples/native/**` | React Native, Swift and Android, and all SDK package tests, because the web packages read the shared fixtures |
-| Markdown in the SDK or mobile trees | SDK lint and format only |
+| `packages/cli/**`, `npm/**`, `docs/**`, `.tegami/**`, `install.sh`, root lint and test configs | Native CLI on macOS arm64, Windows x64 and Linux arm64 |
+| `packages/swift/**`, root `Package.swift`, the `ios/` half of `packages/react-native`, its Codegen specs and manifest | Swift |
+| `packages/native-protocol/**`, `examples/native/**` | Swift |
 | `pnpm-lock.yaml`, `package.json`, `turbo.json`, `pnpm-workspace.yaml`, `.github/workflows/**`, `.github/actions/**`, `tools/ci/**`, `patches/**`, any file the planner does not know | Everything |
 
-The browser integration groups come from c15t's planner (`tools/ci/browser-groups.ts`) and run through `scripts/ci-browser.ts`: example acceptance, starter smoke tests, Next.js compatibility cells, framework parity across the Storybooks, SSR journeys and CSS compatibility. A group runs when a fixture, starter, Storybook or bench it covers is selected.
+The planner still computes the SDK, React Native and Android selections. On pull requests and pushes, `ci.yml` does not use them; the Vercel CI tasks read the full plan instead. A release run uses them for its release-only jobs.
 
-The React Native compatibility matrix packs `@inth/react-native` and installs it in a fresh app for each React Native and Expo release in `scripts/mobile-compatibility.json`, then checks types, Codegen and Expo prebuild.
+The three **Native CLI** jobs always run. When a change has no CLI work, each one prints a line and reports success. On pull requests, they also hash CLI-only inputs (`tools/ci/cli-cache-key.ts`: `packages/cli/**`, `npm/**`, `docs/**`, `patches/**`, `.node-version`, and `@inth/cli` / `@scriptc/*` entries in `pnpm-lock.yaml`) and restore the verified `packages/cli/artifacts/*.tgz` from the Actions cache when nothing in the CLI changed; `main` pushes, releases (`workflow_call`), and manual runs always build fresh.
 
-A web SDK change never runs the mobile jobs, even when it reaches `@inth/react-native` through `@inth/sdk/engine` or `@inth/sdk/iab`. The planner lists those workspaces as `mobileReached` in the job summary. The React Native release runs their checks before it publishes.
-
-The six CLI jobs are required checks on `main` under their exact names. They always run. When a change has no CLI work, each one prints a line and reports success, so a required check never waits forever. On pull requests, the **Native CLI** jobs also hash CLI-only inputs (`tools/ci/cli-cache-key.ts`: `packages/cli/**`, `npm/**`, `docs/**`, `patches/**`, `.node-version`, and `@inth/cli` / `@scriptc/*` entries in `pnpm-lock.yaml`) and restore the verified `packages/cli/artifacts/*.tgz` from the Actions cache when nothing in the CLI changed; `main` pushes, releases (`workflow_call`), and manual runs always build fresh.
-
-**CI result** runs last, every time. It passes only when **Select checks** passed and every other job passed or was not selected. Requiring **CI result** alone in the `main` ruleset covers all products, and lets the CLI jobs drop their always-run steps later.
+**CI result** runs last, every time. It passes only when **Select checks** passed and every other `ci.yml` job passed or was not selected. The release-only jobs count as not selected on pull requests and pushes. It does not cover Vercel CI, which reports its own status on the commit.
 
 ## Runners
 
-Depot runs the CI jobs. The CLI jobs use `depot-ubuntu-24.04-4`, `depot-ubuntu-24.04-arm-4`, `depot-windows-2025-4` and `depot-macos-15`; they used Blacksmith until its GitHub app was removed from the organization. The SDK and mobile jobs, the Android emulator failure report, and the small workflows use `depot-ubuntu-24.04`, and Swift uses `depot-macos-26`. Depot bills us directly, so these jobs do not count against the organization's GitHub Actions budget. Three kinds of job stay on GitHub-hosted runners: the release workflows, because npm trusted publishing works only on GitHub-hosted runners; the jobs that boot an Android emulator; and the emulator plan job, which must read the passed-suite markers from the same GitHub Actions cache those jobs write to (a Depot runner reads Depot Cache). These still use the GitHub Actions budget. When that budget runs out, GitHub does not start them, and they fail after a few seconds with "The job was not started because an Actions budget is preventing further use". Artifacts are different: `actions/upload-artifact` stores files in GitHub on every runner, Depot included, and that storage uses the same budget. When it runs out, uploads fail with "Artifact storage quota has been hit". So the steps that save evidence (coverage, logs, screenshots, reports) have `continue-on-error: true`, and a test that passed does not fail because its evidence was not saved. The native CLI package upload is allowed to fail only on pull requests, because the release workflow needs it. The APKs that a build job hands to an emulator job are kept for 1 day. After that, **Re-run failed jobs** cannot download them; use **Re-run all jobs**, which builds them again. Depot Cache is shared by every branch of the repository, unlike the GitHub Actions cache. A pull request also runs its own copy of the workflows and of `setup-sdk`, so it can write any cache key, and a key prefix cannot keep its entries away from `main`. So jobs on Depot use caches (Turbo, the pnpm store, the bun and Zig setup caches, Playwright, SwiftPM, Gradle, Robolectric and the NDK) only on pull requests; the ones whose key we set start with `pr-<number>`. The CLI package cache was already restored only on pull requests. Runs on `main`, releases and manual runs never restore a cache and build from scratch, which costs Depot minutes but nothing from the GitHub budget. One pull request could still write an entry that another pull request restores; that never reaches `main` or a release. The Turbo remote cache (`TURBO_TOKEN`) is separate and is also shared between pull requests and `main`. The Android emulator suites in `android-emulator.yml` need KVM. Depot turned off nested virtualization on its Linux runners in November 2026 (CVE-2026-99312), so the jobs that boot an emulator run on GitHub-hosted `ubuntu-24.04`, which has KVM. Every app and test APK builds first on Depot runners (`depot-ubuntu-24.04-8`, or `ubuntu-24.04` for pull requests from forks) and is handed over as an artifact, so the emulator jobs only boot, install and run. The RN and Expo journey scripts take `INTH_APP_E2E_PHASE=build` or `run` for this split; unset, they still do both. The native suites run through `scripts/ci-android-instrument.py`, which does what `connectedAndroidTest` does with prebuilt APKs and writes a JUnit report.
+Every GitHub Actions job runs on a GitHub-hosted runner: `ubuntu-24.04`, `ubuntu-24.04-arm` (Native CLI on Linux arm64), `windows-2025` (Native CLI on Windows x64), `macos-15` (Native CLI on macOS arm64, and macOS signing in the CLI release) and `macos-26` (Swift). They stay on GitHub because Vercel CI runs only Linux x64 containers with no KVM:
 
-A suite runs only when its inputs changed since it last passed. `scripts/ci-android-fingerprint.py` lists each suite's inputs and hashes them; a passing suite saves a marker under that hash in the Actions cache, and the plan job skips a suite whose marker exists. Its summary says which suites ran. Scheduled and manual runs always run every suite. When a suite starts depending on a new path, add it to the fingerprint script; the plan job fails if the workflow's pull request path filter does not cover it. These checks are not covered by **CI result**, because they are not jobs in `ci.yml`. A failed main or nightly run opens an issue titled "Android emulator suites are failing on main", or comments on the open one. The manual live PostHog check in `.depot/workflows` still runs on Depot CI, which holds its secret, so it cannot boot an emulator until Depot restores nested virtualization.
+- The native CLI on macOS, Windows and Linux arm64 needs those operating systems and architectures.
+- Swift needs macOS and Xcode.
+- `android-emulator.yml` and `android-posthog-live.yml` boot an Android emulator, which needs KVM. GitHub's `ubuntu-24.04` has it.
+- The release workflows publish with npm trusted publishing, which works only on GitHub-hosted runners.
+- `e2e.yml` runs only by hand, and Vercel CI runs only on pushes.
+- **Select checks**, **CI result** and the small workflows (`draft-prs.yml`, `actions-security.yml`, `validation.yml`) gate or maintain the GitHub side.
+
+These jobs ran on Depot until it was removed; they now use the organization's GitHub Actions budget again. When that budget runs out, GitHub does not start them, and they fail after a few seconds with "The job was not started because an Actions budget is preventing further use". Artifacts use the same budget: when it runs out, uploads fail with "Artifact storage quota has been hit". So the steps that save evidence (logs, screenshots, reports) have `continue-on-error: true`, and a test that passed does not fail because its evidence was not saved. The native CLI package upload is allowed to fail only on pull requests, because the release workflow needs it. The APKs that a build job hands to an emulator job are kept for 1 day. After that, **Re-run failed jobs** cannot download them; use **Re-run all jobs**, which builds them again.
+
+Jobs use caches (the pnpm store, the bun and Zig setup caches, Playwright, SwiftPM, Gradle, Robolectric and the NDK) only on pull requests; the ones whose key we set start with `pr-<number>`. Runs on `main`, releases and manual runs never restore a cache and build from scratch. The rule dates from Depot, whose cache every branch of the repository shared. It still holds on GitHub: a pull request runs its own copy of the workflows and of `setup-sdk`, so it can write any cache key, and the rule keeps its entries away from `main` and releases. One pull request could still write an entry that another pull request restores. The CLI package cache was always restored only on pull requests.
+
+The Android emulator suites in `android-emulator.yml` build every app and test APK in a build job first and hand it over as an artifact, so the emulator jobs only boot, install and run. The RN and Expo journey scripts take `INTH_APP_E2E_PHASE=build` or `run` for this split; unset, they still do both. The native suites run through `scripts/ci-android-instrument.py`, which does what `connectedAndroidTest` does with prebuilt APKs and writes a JUnit report.
+
+A suite runs only when its inputs changed since it last passed. `scripts/ci-android-fingerprint.py` lists each suite's inputs and hashes them; a passing suite saves a marker under that hash in the Actions cache, and the plan job skips a suite whose marker exists. Its summary says which suites ran. Scheduled and manual runs always run every suite. When a suite starts depending on a new path, add it to the fingerprint script; the plan job fails if the workflow's pull request path filter does not cover it. These checks are not covered by **CI result**, because they are not jobs in `ci.yml`. A failed main or nightly run opens an issue titled "Android emulator suites are failing on main", or comments on the open one.
+
+The manual live PostHog check, `android-posthog-live.yml`, runs by hand on `main` only. Its key is a secret in the `posthog-live` environment; see [Secrets and variables](#secrets-and-variables).
 
 ## Releases
 
@@ -49,6 +66,8 @@ A suite runs only when its inputs changed since it last passed. `scripts/ci-andr
 | React Native | `release-react-native.yml` | React Native jobs | npm | `react-native@<version>` | Disabled |
 | Swift | `release-swift.yml` | Swift jobs | Git tags read by SwiftPM | `<version>`, no prefix | Disabled |
 | Android | `release-android.yml` | Android jobs | Maven Central | `android@<version>` | Disabled |
+
+The release workflows run only in the public `inthhq/inth` repository. Each calls `ci.yml` with its product and `release: true` to verify before it publishes. Vercel CI does not run for a workflow call, and its output is not a GitHub artifact, so `release: true` turns on the jobs Vercel CI covers, on GitHub-hosted runners: Documentation, lint, types and unit tests, the SDK jobs, React Native and its compatibility matrix, and Android. It also adds Linux x64 to the **Native CLI** matrix, whose job uploads the `inth-Linux-X64` package that `release.yml` publishes. The planner selects which of these jobs a release runs from its `products`, as before Vercel CI. Pull requests and pushes never set `release`, so they skip those jobs. To run a release's checks without releasing, run CI by hand with `release` checked and the product in `products`.
 
 SwiftPM resolves the root `Package.swift` from plain semver tags such as `1.2.3`. Only the Swift line may create those, so every other product uses a prefixed tag.
 
@@ -67,7 +86,6 @@ Tegami publishes the SDK line with npm trusted publishing. [.tegami/sdk/README.m
 | npm trusted publishers for the SDK packages, and the `npm-sdk` environment they name, limited to `main` | npm settings, after the first publish by hand; repository environments | `release-sdk.yml` | npm rejects the publish |
 | npm trusted publisher for the React Native package | npm settings | `release-react-native.yml` | Not wired yet |
 | Maven Central user token and a GPG signing key and password | Secrets | `release-android.yml` | Not wired yet |
-| `POSTHOG_E2E_PROJECT_KEY` | Depot CI secret | `.depot/workflows/android-posthog-live.yml` | The job prints a notice and skips |
-| `TURBO_TOKEN`, `TURBO_TEAM` | Repository secret and variable | `ci.yml` Turbo jobs (`check`, `sdk-*`, `react-native*`) | Falls back to the per-job `.turbo/cache` Actions cache |
+| `POSTHOG_E2E_PROJECT_KEY` | Secret in the `posthog-live` environment, whose deployment branches are limited to `main` | `android-posthog-live.yml` | The job prints a notice and skips |
 
 No CI job needs Apple signing. The Swift job builds and tests SwiftPM targets only.

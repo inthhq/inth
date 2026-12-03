@@ -153,8 +153,8 @@ install_apk() {
   "${ADB}" -s "${DEVICE}" install -r "${APK}" > "${OUT}/install-apk.log" 2>&1
 }
 
-# On Depot CI the emulator's adb connection sometimes drops right after boot, about
-# one job in ten: adb still lists the device, but offline, and the install fails.
+# When these suites ran on Depot CI, the emulator's adb connection sometimes
+# dropped right after boot, about one job in ten: adb still lists the device, but offline, and the install fails.
 # The cause is unknown; memory, crashes, guest init and log streaming are ruled out.
 # `adb reconnect offline` brings the device back in about 2 s. Recover once, say so
 # as a CI warning and in adb-recovered.txt, and fail as before if that does not work.

@@ -221,6 +221,32 @@ export const findAllowEntry = function findAllowEntry(
 };
 
 /**
+ * The stories a sharded run compared, out of every paired story.
+ *
+ * A shard can only call an entry unused when it compared every story the
+ * entry matches. An entry that matches stories in several shards is not
+ * judged by any of them, and an entry that matches no story at all is
+ * judged by the shard holding the first one.
+ */
+export interface AllowlistStoryScope {
+	/** Every paired story key, in pair order. */
+	all: readonly string[];
+	/** The keys this run compared. */
+	compared: ReadonlySet<string>;
+}
+
+/** The scope of a run that compared `compared` out of `all`. */
+export const storyScopeOf = function storyScopeOf(
+	all: readonly { key: string }[],
+	compared: readonly { key: string }[]
+): AllowlistStoryScope {
+	return {
+		all: all.map((pair) => pair.key),
+		compared: new Set(compared.map((pair) => pair.key)),
+	};
+};
+
+/**
  * Entries for one check that matched nothing in a run.
  *
  * Scoped to a single check because each check runs in its own Playwright
@@ -234,22 +260,40 @@ export const findAllowEntry = function findAllowEntry(
  * one signal this check exists to give. A `'*'` entry is in scope whenever
  * any framework is.
  *
+ * @param stories - Limits the check to what a sharded run compared.
  * @returns Entries that can be deleted.
  */
 export const unusedAllowlistEntries = function unusedAllowlistEntries(
 	used: ReadonlySet<ParityAllowEntry>,
 	checks: readonly ParityCheck[],
 	frameworks: readonly string[],
-	allowlist: readonly ParityAllowEntry[] = PARITY_ALLOWLIST
+	allowlist: readonly ParityAllowEntry[] = PARITY_ALLOWLIST,
+	stories?: AllowlistStoryScope
 ): ParityAllowEntry[] {
 	const inScope = function inScope(entry: ParityAllowEntry): boolean {
 		return entry.framework === '*'
 			? frameworks.length > 0
 			: frameworks.includes(entry.framework);
 	};
+	const inStoryScope = function inStoryScope(entry: ParityAllowEntry): boolean {
+		if (!stories) {
+			return true;
+		}
+		const matched = stories.all.filter((key) =>
+			matches(entry.story, key, false)
+		);
+		if (matched.length === 0) {
+			const [first] = stories.all;
+			return first !== undefined && stories.compared.has(first);
+		}
+		return matched.every((key) => stories.compared.has(key));
+	};
 
 	return allowlist.filter(
 		(entry) =>
-			checks.includes(entry.check) && inScope(entry) && !used.has(entry)
+			checks.includes(entry.check) &&
+			inScope(entry) &&
+			inStoryScope(entry) &&
+			!used.has(entry)
 	);
 };

@@ -150,6 +150,54 @@ export const selectComparablePairs = function selectComparablePairs(
 		}));
 };
 
+/** One slice of the paired stories, such as the 2nd of 6. */
+export interface StoryShard {
+	/** 1-based. */
+	index: number;
+	total: number;
+}
+
+/**
+ * Read a story shard such as `2/6` (from `PARITY_STORY_SHARD`). Each long
+ * comparison opens every paired story in one Playwright test, so
+ * Playwright's own `--shard` cannot split it; CI splits the stories instead.
+ *
+ * @returns `undefined` when `value` is unset or empty: compare every pair.
+ */
+export const parseStoryShard = function parseStoryShard(
+	value: string | undefined
+): StoryShard | undefined {
+	if (!value) {
+		return undefined;
+	}
+	const match = /^(?<index>\d+)\/(?<total>\d+)$/u.exec(value);
+	const index = Number(match?.groups?.index);
+	const total = Number(match?.groups?.total);
+	if (!match || index < 1 || index > total) {
+		throw new Error(
+			`PARITY_STORY_SHARD must be i/n with 1 <= i <= n: ${value}`
+		);
+	}
+	return { index, total };
+};
+
+/**
+ * The pairs in `shard`: every `total`-th pair, starting at `index`. Pairs
+ * are sorted by key, so every shard of a run agrees on the split, and
+ * interleaving keeps slow titles from landing in one shard.
+ */
+export const shardPairs = function shardPairs<T>(
+	pairs: readonly T[],
+	shard: StoryShard | undefined
+): T[] {
+	if (!shard) {
+		return [...pairs];
+	}
+	return pairs.filter(
+		(_, position) => position % shard.total === shard.index - 1
+	);
+};
+
 /** The longest one story may take to reach network idle. */
 export const STORY_LOAD_TIMEOUT_MS = 30_000;
 

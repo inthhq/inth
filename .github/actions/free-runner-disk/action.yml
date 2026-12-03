@@ -1,6 +1,6 @@
-name: Free runner disk for the emulator
+name: Free runner disk for Android builds and the emulator
 description: >-
-  Remove preinstalled toolchains the emulator jobs never use, so a GitHub-hosted ubuntu-24.04 runner has room for the AVD's userdata partition. The Android SDK, NDK and JDK stay.
+  Remove preinstalled toolchains the Android jobs never use, so a GitHub-hosted ubuntu-24.04 runner has room for the NDK builds of the React Native and Expo apps and for the AVD's userdata partition. The Android SDK, NDK and JDK stay.
 runs:
   using: composite
   steps:
@@ -9,7 +9,7 @@ runs:
       run: |
         df -h /
         # .NET, Haskell, CodeQL, Boost, Swift, PowerShell, Julia and Chromium:
-        # nothing in the emulator jobs reads them.
+        # nothing in the Android jobs reads them.
         sudo rm -rf \
           /usr/share/dotnet \
           /opt/ghc \

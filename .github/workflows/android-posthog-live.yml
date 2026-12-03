@@ -4,18 +4,16 @@
 # itself, so it uploads a run id for the PostHog query described in
 # examples/native/consent-demo/README.md.
 #
-# Manual dispatch only, on main. Scope the Depot CI secret
-# POSTHOG_E2E_PROJECT_KEY to this repository, the main branch and this
-# workflow file; Depot CI does not run pull requests from forks. Without the
-# secret the job reports a notice and skips. Do not add pull_request, push or
-# schedule triggers.
+# Manual dispatch only, on main. The key POSTHOG_E2E_PROJECT_KEY is a secret
+# in the posthog-live environment, which only main may deploy to, so pull
+# request branches never receive it. Without the secret the job reports a
+# notice and skips. Do not add pull_request, push or schedule triggers.
 name: Android live PostHog consent
 
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: android-posthog-live-${{ github.run_id }}
@@ -30,12 +28,15 @@ env:
 jobs:
   posthog-live:
     name: Consent demo against live PostHog
-    # Belt and braces for the trigger list above: never run for a pull request
-    # event. `depot ci run` from a working tree reports its own event name, so
-    # this cannot require workflow_dispatch.
-    if: ${{ !startsWith(github.event_name, 'pull_request') }}
-    runs-on: depot-ubuntu-24.04-8
+    # The environment's branch rule is what keeps the key on main; this check
+    # skips a dispatch from another branch before it waits on the environment.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    # GitHub-hosted ubuntu-24.04 has KVM for the emulator; Vercel CI does not.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
+    environment: posthog-live
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

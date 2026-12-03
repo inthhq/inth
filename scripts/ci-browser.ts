@@ -9,6 +9,15 @@ const targets = (process.env.CI_TARGETS ?? '').split(',').filter(Boolean);
 if (!targets.length) {
 	throw new Error('An integration target is required.');
 }
+// Vercel CI stops a task after 15 minutes, and the parity group takes far
+// longer, so it runs in parts. `stories` runs the tests tagged @stories,
+// each over the PARITY_STORY_SHARD slice of the paired stories; `rest` runs
+// every other parity test and the Storybook interaction tests. Unset runs
+// the whole group.
+const parityPart = process.env.CI_PARITY_PART ?? '';
+if (!['', 'rest', 'stories'].includes(parityPart)) {
+	throw new Error(`Unknown CI_PARITY_PART: ${parityPart}`);
+}
 const failures: string[] = [];
 const results: string[] = [];
 mkdirSync('.ci-reports', { recursive: true });
@@ -61,8 +70,18 @@ const parity = async function parity() {
 			servers.push(server);
 			env[`${target.toUpperCase()}_STORYBOOK_URL`] = server.url;
 		}
+		const select = {
+			'': [],
+			rest: ['--grep-invert', '@stories'],
+			// One retry, not the config's two: a slice's comparisons take about
+			// 4.5 minutes, and three tries of a failing slice came within
+			// seconds of the 15-minute limit.
+			stories: ['--grep', '@stories', '--retries=1'],
+		}[parityPart];
 		await check(
-			'Framework parity',
+			parityPart === 'stories'
+				? `Framework parity, stories ${process.env.PARITY_STORY_SHARD ?? ''}`
+				: 'Framework parity',
 			[
 				'pnpm',
 				'--dir',
@@ -70,9 +89,13 @@ const parity = async function parity() {
 				'run',
 				'test:parity',
 				'--ignore-snapshots',
+				...(select ?? []),
 			],
 			env
 		);
+		if (parityPart === 'stories') {
+			return;
+		}
 		for (const [index, target] of targets.entries()) {
 			// oxlint-disable-next-line no-await-in-loop -- Reuse each built Storybook without competing browser runs.
 			await check(

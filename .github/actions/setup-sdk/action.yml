@@ -10,10 +10,11 @@ runs:
     - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
       with:
         node-version-file: .node-version
-    # Depot Cache is shared by every branch of the repository, and a pull request
-    # runs its own copy of this action, so it can write any cache key. Every cache
-    # here, the pnpm store included, runs only on pull requests; runs on main and
-    # releases never restore one.
+    # Every cache here, the pnpm store included, runs only on pull requests; runs
+    # on main and releases never restore one. The rule dates from Depot, whose
+    # cache every branch shared. A pull request runs its own copy of this action
+    # and can write any cache key, so the rule still keeps its entries away from
+    # main.
     - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       with:
         cache: ${{ github.event_name == 'pull_request' }}
