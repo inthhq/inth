@@ -37,9 +37,9 @@ SUITES = {
         'examples/native',
         'scripts/vendor_capture.py',
     ],
-    # The release RN journey and the Expo cells. @inth/sdk is assembled from the
-    # other packages/sdk packages, and the policy export reaches into the CLI's
-    # vendored mobile exporter, so both are listed whole.
+    # The Expo cells, which also copy the bare RN fixture's sources. @inth/sdk
+    # is assembled from the other packages/sdk packages, and the policy export
+    # reaches into the CLI's vendored mobile exporter, so both are listed whole.
     'apps': [
         'packages/sdk',
         'packages/react-native',

@@ -120,8 +120,8 @@ def reveal(resource_id: str) -> ET.Element:
     for _ in range(12):
         root = hierarchy()
         node = find(root, resource_id)
-        # Reject All is always in the footer. Save can sit in the top app bar, so it is no floor.
-        pinned = [find(root, 'inth.prefs.reject-all')]
+        # The settings footer (Save, and Reject all when the policy offers it) is pinned below the list.
+        pinned = [find(root, 'inth.footer'), find(root, 'inth.prefs.reject-all')]
         floor = min((bounds(item)[1] for item in pinned if item is not None), default=10**6)
         if node is not None and bounds(node)[3] < floor - 8:
             return node
@@ -354,6 +354,9 @@ def vendor_traffic_settles(after: int) -> tuple[int, list[dict]]:
 
 # MARK: Journey
 
+# The settings screen names each purpose switch after the policy's control.
+MEASUREMENT_SWITCH = 'inth.prefs.control.purpose:measurement.switch'
+
 def journey() -> None:
     # The runner installs into a new AVD, so the app has no stored subject.
     launch()
@@ -370,11 +373,17 @@ def journey() -> None:
 
     tap('fixture.open-preferences')
 
+    def switch_measurement(on: bool) -> None:
+        switch = reveal(MEASUREMENT_SWITCH)
+        check(switch.get('checked') == str(not on).lower(), f'Measurement already {"on" if on else "off"}: {switch.attrib}')
+        tap(MEASUREMENT_SWITCH)
+        await_node(MEASUREMENT_SWITCH, matches=lambda node: node.get('checked') == str(on).lower())
+
     def switch_measurement_on() -> None:
-        switch = reveal('inth.prefs.category.measurement.switch')
-        check(switch.get('checked') == 'false', f'Measurement started on: {switch.attrib}')
-        tap('inth.prefs.category.measurement.switch')
-        await_node('inth.prefs.category.measurement.switch', matches=lambda node: node.get('checked') == 'true')
+        switch_measurement(True)
+
+    def switch_measurement_off() -> None:
+        switch_measurement(False)
 
     switch_measurement_on()
     capture('03-measurement-switched-on')
@@ -396,9 +405,15 @@ def journey() -> None:
     await_firebase_event(grant_probe['name'])
 
     tap('fixture.open-preferences')
-    await_node('inth.prefs.reject-all')
+    # The settings list is lazy: scroll the switch into view before reading it.
+    await_node('inth.footer')
+    reveal(MEASUREMENT_SWITCH)
+    await_node(MEASUREMENT_SWITCH, matches=lambda node: node.get('checked') == 'true')
     capture('05-preferences-before-withdrawal')
-    commit_preferences('inth.prefs.reject-all', 'fixture.measurement', 'measurement:denied')
+    # The fixture policy's settings surface offers Save and no Reject all, so withdraw
+    # the way a visitor would there: switch measurement off and save.
+    switch_measurement_off()
+    commit_preferences('inth.prefs.save', 'fixture.measurement', 'measurement:denied', switch_measurement_off)
     capture('06-withdrawn')
     # Vendor step 4: after in-flight uploads settle, a withdrawal stops every vendor.
     withdraw_seq, in_flight = vendor_traffic_settles(governed_capture(0)[0])
