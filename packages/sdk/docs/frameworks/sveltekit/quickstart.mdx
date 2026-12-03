@@ -4,7 +4,7 @@ description: Add a cookie consent banner to a SvelteKit app with server-side res
 group: frameworks
 ---
 
-Add a consent banner and preference dialog to a SvelteKit app. Your server resolves each visitor's consent from a build-time manifest, and analytics wait until consent allows them.
+Add a consent banner to a SvelteKit app. Your server resolves each visitor's consent from a build-time manifest, and analytics wait until consent allows them.
 
 <Prompt title="Add Inth consent to this SvelteKit app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this SvelteKit app.
@@ -14,7 +14,7 @@ Add a consent banner and preference dialog to a SvelteKit app. Your server resol
   3. Set `PUBLIC_INTH_PROJECT_URL` in `.env`. Ask me for my project URL. `PUBLIC_INTH_PROJECT_URL` wins over any legacy `PUBLIC_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/svelte/vite` to `plugins` in `vite.config.ts`. Add nothing to `.gitignore`: the plugin writes no files to the project.
   5. Export `inthHandle()` from `@inth/svelte/kit` in `src/hooks.server.ts`, type `locals.inth` in `src/app.d.ts`, and export `loadConsent as load` from `@inth/svelte/kit` in `src/routes/+layout.server.ts`.
-  6. In `src/routes/+layout.svelte`, render `InthProvider` with `state={data.consent}`, `ConsentBanner`, `ConsentDialog`, and a footer `ConsentDialogLink`. Move analytics and marketing scripts into `InthProvider`'s `scripts` prop using `@inth/integrations`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me.
+  6. In `src/routes/+layout.svelte`, render `InthProvider` with `state={data.consent}`, `ConsentBanner`, and a footer `ConsentDialogLink`. Move analytics and marketing scripts into `InthProvider`'s `scripts` prop using `@inth/integrations`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me.
   7. Run `vite build` and `vite preview`. Confirm `data-testid="consent-banner-root"` is in the page source, no vendor request fires before consent, rejection survives reload, and granting analytics loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.

@@ -792,9 +792,64 @@ export class ConsentManager {
 		if (this.#browser && !storedBoot) {
 			deferred.load();
 			const done = inject(PendingTasks).add();
-			inject(DestroyRef).onDestroy(done);
+			let destroyed = false;
+			let finished = false;
+			let stopWait: (() => void) | undefined;
+			const finish = () => {
+				stopWait?.();
+				stopWait = undefined;
+				if (!finished) {
+					finished = true;
+					done();
+				}
+			};
+			inject(DestroyRef).onDestroy(() => {
+				destroyed = true;
+				finish();
+			});
 			// oxlint-disable-next-line promise/prefer-await-to-then -- Settles the task; `ready` never rejects.
-			void deferred.ready.finally(done);
+			void deferred.ready.then((runtime) => {
+				if (destroyed) {
+					return;
+				}
+				const initialSnap = runtime?.kernel.getSnapshot();
+				if (
+					!runtime ||
+					!initialSnap ||
+					untracked(this.#options).enabled === false ||
+					!initialSnap.policyPending ||
+					initialSnap.resolution.status === 'failed'
+				) {
+					finish();
+					return;
+				}
+				const unsubSnapshot = runtime.kernel.subscribe((snap) => {
+					if (!snap.policyPending || snap.resolution.status === 'failed') {
+						finish();
+					}
+				});
+				const unsubInitFailed = runtime.kernel.events.on(
+					'init:failed',
+					({ nextRetryMs }) => {
+						if (nextRetryMs === null) {
+							finish();
+						}
+					}
+				);
+				const unsubCommandError = runtime.kernel.events.on(
+					'command:error',
+					({ command }) => {
+						if (command === 'init') {
+							finish();
+						}
+					}
+				);
+				stopWait = () => {
+					unsubSnapshot();
+					unsubInitFailed();
+					unsubCommandError();
+				};
+			});
 		}
 		return deferred;
 	}

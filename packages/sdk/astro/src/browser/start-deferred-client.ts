@@ -361,13 +361,15 @@ export const startDeferredClient = function startDeferredClient(
 			if (disposed) {
 				return;
 			}
-			void (async () => {
-				try {
-					await loadOpenDialog(kind);
-				} catch {
-					// The open reports its own failure.
-				}
-			})();
+			if (kind === 'iab' || boot.iab) {
+				void (async () => {
+					try {
+						await loadOpenDialog('iab');
+					} catch {
+						// The open reports its own failure.
+					}
+				})();
+			}
 			await (await start()).openDialog(kind, tab);
 		},
 		async optOut(opener?: HTMLElement | null) {

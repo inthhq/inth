@@ -4,14 +4,13 @@
 
 `ConsentWidget` renders the preference controls inline: one switch per
 category, an expandable description for each, and the save buttons the policy
-allows. It is the same widget `ConsentDialog` shows, without the dialog
-around it. Use it for a privacy settings page:
+allows. Use it for a privacy settings page:
 
 <include src="../../examples/storybook-svelte/privacy-settings-page.mdx" />
 
-Render the page inside `InthProvider`. The widget works without
-`ConsentDialog`, but keep the dialog mounted elsewhere if `PrivacyChoicesLink` or
-`ConsentDialogLink` should also work.
+Render the page inside `InthProvider`. Keep `ConsentBanner` mounted in your
+layout if `PrivacyChoicesLink` or `ConsentDialogLink` should also reopen
+preferences.
 
 ## Props
 

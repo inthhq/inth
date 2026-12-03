@@ -7,7 +7,6 @@ import { createConsentSession } from '@inth/sdk-core/session';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { defineComponent, h, onMounted, shallowRef, toRaw } from 'vue';
 
-import ConsentDialog from '../../../packages/sdk/vue/src/runtime/components/dialog/manager.vue';
 import ConsentDialogTrigger from '../../../packages/sdk/vue/src/runtime/components/panel-trigger.vue';
 import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prompt/prompt.vue';
 import { provideConsentSession } from '../../../packages/sdk/vue/src/runtime/composables/provide-consent-session';
@@ -50,12 +49,7 @@ const SessionScope = defineComponent({
 	setup(props) {
 		provideConsentSession(() => props.session);
 		// Where focus returns after a choice, as on a real page.
-		return () => [
-			h(DemoPage),
-			h(ConsentBanner),
-			h(ConsentDialog),
-			h(ConsentDialogTrigger),
-		];
+		return () => [h(DemoPage), h(ConsentBanner), h(ConsentDialogTrigger)];
 	},
 });
 

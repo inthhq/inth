@@ -3,15 +3,13 @@
 ## Add a floating privacy button
 
 `ConsentDialogTrigger` is a small round button, fixed to a corner of the
-viewport, that opens the preference dialog. It keeps preferences one click
-away on every page without a footer link. Render it next to `ConsentDialog`:
+viewport, that reopens `ConsentBanner` in settings. It keeps preferences one
+click away on every page without a footer link. Render it next to
+`ConsentBanner`:
 
 <include src="../../examples/storybook-svelte/floating-trigger.mdx" />
 
-Render the component inside `InthProvider`. `ConsentDialog`'s
-`showTrigger` prop renders the same button for you, but only after the dialog
-chunk loads; a separate `ConsentDialogTrigger` is part of the page from the
-first render.
+Render the component inside `InthProvider`.
 
 ## Props
 

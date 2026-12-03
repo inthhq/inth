@@ -9,11 +9,10 @@ in SvelteKit). A component outside it throws `inth: no v3 consent context`.
 
 | Component | Renders | Page |
 | --- | --- | --- |
-| `ConsentBanner` | The first-layer banner when the policy asks for one. | [ConsentBanner](./components/consent-banner) |
-| `ConsentDialog` | The preference dialog, loaded on first use. | [ConsentDialog](./components/consent-dialog) |
+| `ConsentBanner` | The consent banner when the policy asks for one, and the visitor's settings when something reopens it. | [ConsentBanner](./components/consent-banner) |
 | `ConsentWidget` | The preference controls inline, for a settings page. | [ConsentWidget](./components/consent-widget) |
-| `ConsentDialogLink` | An unstyled button that opens preferences, for your footer. | [ConsentDialogLink](./components/consent-dialog-link) |
-| `ConsentDialogTrigger` | A floating, draggable button that opens preferences. | [ConsentDialogTrigger](./components/consent-dialog-trigger) |
+| `ConsentDialogLink` | An unstyled button that reopens the banner in settings, for your footer. | [ConsentDialogLink](./components/consent-dialog-link) |
+| `ConsentDialogTrigger` | A floating, draggable button that reopens the banner in settings. | [ConsentDialogTrigger](./components/consent-dialog-trigger) |
 | `ConsentGate` | Its children only while a category is allowed. | [ConsentGate](./components/consent-gate) |
 | `ConsentButton` | A button that accepts, rejects, saves or opens preferences. | [ConsentButton](./components/consent-button) |
 | `IABConsentBanner` | The IAB TCF banner, for visitors under an IAB policy. | [IABConsentBanner](./components/iab-consent-banner) |

@@ -64,8 +64,10 @@ export const ReactIsland: Story = {
 		await userEvent.click(
 			body.getByRole('button', { name: /^change cookie settings$/iu })
 		);
+		const root = await body.findByTestId('consent-banner-root');
 		await waitFor(() => {
-			expect(body.getByRole('dialog')).toBeVisible();
+			expect(root).toBeVisible();
+			expect(root).toHaveAttribute('data-reopened', 'true');
 		});
 	},
 	render: () => {

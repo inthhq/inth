@@ -3,15 +3,12 @@ import type {
 	V2Place,
 	V2Presentation,
 } from '@inth/conformance/fixtures/v2-envelopes';
-import {
-	sessionCustomizeOpen,
-	sessionDialogOpen,
-} from '@inth/conformance/play/consent-session';
+import { sessionCustomizeOpen } from '@inth/conformance/play/consent-session';
 import { createConsentSession } from '@inth/sdk-core/session';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { defineComponent, onMounted, shallowRef, toRaw } from 'vue';
 
-import ConsentDialog from '../../../packages/sdk/vue/src/runtime/components/dialog/manager.vue';
 import ConsentDialogTrigger from '../../../packages/sdk/vue/src/runtime/components/panel-trigger.vue';
 import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prompt/prompt.vue';
 import { provideConsentSession } from '../../../packages/sdk/vue/src/runtime/composables/provide-consent-session';
@@ -20,14 +17,14 @@ import { useStorybookConsent as setupStorybookConsent } from './storybook-consen
 
 /** Provides the session to the stock components below it. */
 const SessionScope = defineComponent({
-	components: { ConsentBanner, ConsentDialog, ConsentDialogTrigger },
+	components: { ConsentBanner, ConsentDialogTrigger },
 	props: {
 		session: { required: true, type: Object as () => VueConsentSession },
 	},
 	setup(props) {
 		provideConsentSession(() => props.session);
 	},
-	template: '<ConsentBanner /><ConsentDialog /><ConsentDialogTrigger />',
+	template: '<ConsentBanner /><ConsentDialogTrigger />',
 });
 
 /**
@@ -135,8 +132,26 @@ export const CustomizeOpen: Story = {
 	play: sessionCustomizeOpen,
 };
 
-/** DE after the first layer's choice: the Privacy Choices dialog from the trigger. */
-export const PrivacyChoicesDialogOpen: Story = {
+/** Reject, then the trigger reopens the banner with its settings. */
+const sessionSettingsOpen: Story['play'] = async () => {
+	const body = within(document.body);
+	const reject = await body.findByTestId('consent-banner-reject-button');
+	await waitFor(() => expect(reject).toBeVisible());
+	await userEvent.click(reject);
+	await waitFor(() =>
+		expect(body.queryByTestId('consent-banner-root')).not.toBeInTheDocument()
+	);
+	const trigger = await body.findByTestId('consent-dialog-trigger');
+	await userEvent.click(
+		trigger.tagName === 'BUTTON'
+			? trigger
+			: (trigger.querySelector<HTMLElement>('button') ?? trigger)
+	);
+	const root = await body.findByTestId('consent-banner-root');
+	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
+};
+
+export const PrivacyChoicesSettingsOpen: Story = {
 	args: { place: 'DE' },
-	play: sessionDialogOpen,
+	play: sessionSettingsOpen,
 };

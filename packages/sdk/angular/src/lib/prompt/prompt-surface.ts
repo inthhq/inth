@@ -110,6 +110,7 @@ type SessionAction =
 interface HeldChoice {
 	readonly state: SurfaceState | null;
 	readonly expanded: boolean;
+	readonly reopened: boolean;
 }
 
 interface ShownText {
@@ -174,8 +175,9 @@ type Phase = 'hidden' | 'shown';
 				[attr.data-flow]="layout().flow"
 				[attr.data-edge-style]="layout().edgeStyle"
 				[attr.data-blocking]="layout().blocking ? 'true' : null"
-				[attr.data-close]="sessionClose() ? 'true' : null"
+				[attr.data-close]="sessionClose() || asSettings() ? 'true' : null"
 				[attr.data-expanded]="expanded() ? 'true' : null"
+				[attr.data-reopened]="asSettings() ? 'true' : null"
 				data-state="open"
 				[attr.data-variant]="variant()"
 				[attr.data-animation]="options().disableAnimation ? 'off' : null"
@@ -277,11 +279,15 @@ type Phase = 'hidden' | 'shown';
 										[ngTemplateOutletContext]="{ inBar: true }"
 									/>
 								</div>
-								@if (sessionClose(); as close) {
-									<ng-container
-										[ngTemplateOutlet]="closeTemplate"
-										[ngTemplateOutletContext]="{ $implicit: close }"
-									/>
+								@if (asSettings()) {
+									<ng-container [ngTemplateOutlet]="settingsCloseTemplate" />
+								} @else {
+									@if (sessionClose(); as close) {
+										<ng-container
+											[ngTemplateOutlet]="closeTemplate"
+											[ngTemplateOutletContext]="{ $implicit: close }"
+										/>
+									}
 								}
 							</div>
 							<ng-container [ngTemplateOutlet]="statusTemplate" />
@@ -336,11 +342,15 @@ type Phase = 'hidden' | 'shown';
 										></span>
 									}
 								</p>
-								@if (sessionClose(); as close) {
-									<ng-container
-										[ngTemplateOutlet]="closeTemplate"
-										[ngTemplateOutletContext]="{ $implicit: close }"
-									/>
+								@if (asSettings()) {
+									<ng-container [ngTemplateOutlet]="settingsCloseTemplate" />
+								} @else {
+									@if (sessionClose(); as close) {
+										<ng-container
+											[ngTemplateOutlet]="closeTemplate"
+											[ngTemplateOutletContext]="{ $implicit: close }"
+										/>
+									}
 								}
 							</div>
 							@if (allInOne()) {
@@ -387,10 +397,21 @@ type Phase = 'hidden' | 'shown';
 								[attr.style]="part('consentBannerFooter').style"
 								data-testid="consent-banner-footer"
 							>
-								<ng-container
-									[ngTemplateOutlet]="summaryRowTemplate"
-									[ngTemplateOutletContext]="{ inBar: false }"
-								/>
+								@if (showDoneFooter()) {
+									<button
+										inth-choice-button
+										[primary]="true"
+										data-testid="consent-banner-done-button"
+										(click)="closeReopened()"
+									>
+										{{ doneLabel() }}
+									</button>
+								} @else {
+									<ng-container
+										[ngTemplateOutlet]="summaryRowTemplate"
+										[ngTemplateOutletContext]="{ inBar: false }"
+									/>
+								}
 							</div>
 						}
 					</section>
@@ -436,7 +457,7 @@ type Phase = 'hidden' | 'shown';
 								inth-session-rights-row
 								[surface]="'consent-banner'"
 								[idPrefix]="idPrefix"
-								[source]="'banner'"
+								[source]="panelSource()"
 								[right]="right"
 								[slot]="'consentBannerRightsRow'"
 								[inthSessionBind]="right.control.id"
@@ -454,7 +475,7 @@ type Phase = 'hidden' | 'shown';
 								inth-session-category-group
 								[surface]="'consent-banner'"
 								[idPrefix]="idPrefix"
-								[source]="'banner'"
+								[source]="panelSource()"
 							></div>
 						}
 					</ng-container>
@@ -522,6 +543,17 @@ type Phase = 'hidden' | 'shown';
 					}
 				</button>
 			}
+		</ng-template>
+		<ng-template #settingsCloseTemplate>
+			<button
+				type="button"
+				[attr.class]="cx(surfaceStyles.close)"
+				[attr.aria-label]="settingsCloseLabel()"
+				data-testid="consent-banner-settings-close"
+				(click)="closeReopened()"
+			>
+				<svg inth-close-glyph></svg>
+			</button>
 		</ng-template>
 		<ng-template
 			#closeTemplate
@@ -697,21 +729,41 @@ export class PromptSurface {
 
 	/** @internal */
 	protected readonly session = inject(ConsentSession);
+	readonly #activeUI = computed(() => this.#consent.activeUI() ?? 'none');
 	readonly #liveState = computed(() => this.session.state());
+	readonly #reopened = computed(
+		() =>
+			!this.#consent.isIabActive() &&
+			this.#liveState().settings !== null &&
+			this.#activeUI() === 'dialog'
+	);
 	readonly #heldState = linkedSignal<SurfaceState | null, SurfaceState | null>({
 		computation: (live, previous) =>
 			!live?.banner && previous?.value?.banner ? previous.value : live,
 		source: this.#liveState,
 	});
 	readonly #choice = signal<HeldChoice | null>(null);
+	readonly #held = computed(() => {
+		const live = this.#liveState();
+		const held = this.#heldState();
+		return !live.banner && !this.#reopened() && held?.banner ? held : live;
+	});
 	readonly #sessionState: Signal<SurfaceState | null> = computed(
-		() => this.#choice()?.state ?? this.#heldState()
+		() => this.#choice()?.state ?? this.#held()
+	);
+	/** @internal */
+	protected readonly asSettings = computed(
+		() => this.#choice()?.reopened ?? this.#reopened()
 	);
 
 	/** @internal */
 	protected readonly bannerHost: SurfaceHost = {
 		closeSettings: () => undefined,
 		openSettings: () => this.#openInPlace(),
+	};
+	readonly #settingsHost: SurfaceHost = {
+		closeSettings: () => this.session.closeSettings(),
+		openSettings: () => this.session.openSettings(),
 	};
 
 	/** @internal */
@@ -776,12 +828,13 @@ export class PromptSurface {
 		const state = this.#sessionState();
 		return state ? packLegalLabels(state) : undefined;
 	});
-	readonly #activeUI = computed(() => this.#consent.activeUI() ?? 'none');
 	readonly #wantsShow = computed(
 		() =>
 			!this.#consent.isIabActive() &&
-			this.#liveState().banner !== null &&
-			this.#activeUI() !== 'dialog'
+			((this.#liveState().banner !== null &&
+				this.#activeUI() !== 'dialog' &&
+				this.options().showPrompt) ||
+				this.#reopened())
 	);
 
 	/**
@@ -796,6 +849,10 @@ export class PromptSurface {
 	protected readonly allInOne = computed(
 		() => this.layout().flow === 'all-in-one'
 	);
+	readonly #liveExpanded = computed(
+		() =>
+			!this.allInOne() && (this.#surface.state().expanded || this.#reopened())
+	);
 	readonly #heldExpanded = linkedSignal<
 		{ wantsShow: boolean; expanded: boolean },
 		boolean
@@ -803,7 +860,7 @@ export class PromptSurface {
 		computation: ({ wantsShow, expanded }, previous) =>
 			wantsShow || previous === undefined ? expanded : previous.value,
 		source: () => ({
-			expanded: this.#surface.state().expanded,
+			expanded: this.#liveExpanded(),
 			wantsShow: this.#wantsShow(),
 		}),
 	});
@@ -812,9 +869,7 @@ export class PromptSurface {
 		() =>
 			!this.allInOne() &&
 			(this.#choice()?.expanded ??
-				(this.#wantsShow()
-					? this.#surface.state().expanded
-					: this.#heldExpanded()))
+				(this.#wantsShow() ? this.#liveExpanded() : this.#heldExpanded()))
 	);
 	/** @internal */
 	protected readonly frozen = computed(
@@ -844,8 +899,41 @@ export class PromptSurface {
 	protected readonly warmPanel = signal(false);
 	/** @internal */
 	protected readonly panelReady = signal(false);
+	/** @internal */
+	protected readonly panelSource = computed<'banner' | 'dialog'>(() =>
+		this.asSettings() ? 'dialog' : 'banner'
+	);
+	/** @internal */
+	protected readonly settingsEU = computed(
+		() =>
+			this.#sessionState()?.settings?.orderedActions.includes('save') === true
+	);
+	readonly #rightLocked = computed(() => {
+		const state = this.#sessionState();
+		if (!state) {
+			return false;
+		}
+		return state.rightEntries.some(
+			({ control }) =>
+				control.disabled === true && state.text.noteOf(control) !== null
+		);
+	});
+	/** @internal */
+	protected readonly showDoneFooter = computed(
+		() => this.asSettings() && !this.settingsEU()
+	);
+	/** @internal */
+	protected readonly doneLabel = computed(
+		() => this.#sessionState()?.slots['dialog.done'] ?? ''
+	);
+	/** @internal */
+	protected readonly settingsCloseLabel = computed(
+		() => this.#sessionState()?.slots['dialog.close'] ?? ''
+	);
 	readonly #footerLayer = computed((): 'first' | 'settings' =>
-		this.optionsOpen() && this.variant() !== 'notice' ? 'settings' : 'first'
+		this.asSettings() || (this.optionsOpen() && this.variant() !== 'notice')
+			? 'settings'
+			: 'first'
 	);
 	/** @internal */
 	protected readonly sessionNotice = computed(() => {
@@ -860,7 +948,7 @@ export class PromptSurface {
 	/** @internal */
 	protected readonly sessionRights = computed(() => {
 		const state = this.#sessionState();
-		return state ? envelopePanel(state, 'banner').rights : [];
+		return state ? envelopePanel(state, this.panelSource()).rights : [];
 	});
 	/** @internal */
 	protected readonly sessionCategoriesShown = computed(
@@ -908,6 +996,9 @@ export class PromptSurface {
 	);
 	readonly #shownText = (which: 'title' | 'body') =>
 		computed((): ShownText => {
+			if (this.asSettings()) {
+				return NO_TEXT;
+			}
 			const state = this.#sessionState();
 			if (!state) {
 				return NO_TEXT;
@@ -932,10 +1023,27 @@ export class PromptSurface {
 	protected readonly bodyText = this.#shownText('body');
 	/** @internal */
 	protected readonly carriesFirstLayer = computed(
-		() => (this.#sessionState()?.banner?.body ?? null) !== null
+		() =>
+			!this.asSettings() &&
+			(this.#sessionState()?.banner?.body ?? null) !== null
 	);
 	/** @internal */
-	protected readonly heading = computed(() => this.titleText().text ?? '');
+	protected readonly heading = computed(() => {
+		const state = this.#sessionState();
+		if (this.asSettings() && state) {
+			return state.slots['dialog.title'] ?? '';
+		}
+		return this.titleText().text ?? '';
+	});
+	readonly #descriptionText = computed(() => {
+		const state = this.#sessionState();
+		if (this.asSettings() && state) {
+			return !this.settingsEU() && this.#rightLocked()
+				? ''
+				: (state.slots['dialog.intro'] ?? '');
+		}
+		return this.bodyText().text ?? '';
+	});
 	/** @internal */
 	protected readonly statusText = computed(() =>
 		announcementText(this.#surface.state().announcement)
@@ -1012,6 +1120,8 @@ export class PromptSurface {
 	#openTask: (() => void) | undefined;
 	#pendingPanelFocus = false;
 	#pendingExpandFocus = false;
+	#settingsOpener: Element | null = null;
+	#wasReopened = false;
 	#pageRegionController: LiveRegion | null = null;
 
 	constructor() {
@@ -1046,11 +1156,12 @@ export class PromptSurface {
 		this.#followBlocking();
 		this.#followCommit();
 		effect((onCleanup) => {
-			if (this.phase() === 'shown') {
+			if (this.phase() === 'shown' && !this.asSettings()) {
 				onCleanup(this.session.mountBanner());
 			}
 		});
 		this.#followEscape();
+		this.#followReopenedFocus();
 		this.#followFocus();
 		this.#followPendingOpen();
 		this.#followHold();
@@ -1092,7 +1203,7 @@ export class PromptSurface {
 
 	/** @internal */
 	protected description(): string {
-		return this.bodyText().text ?? '';
+		return this.#descriptionText();
 	}
 
 	/** @internal */
@@ -1248,6 +1359,11 @@ export class PromptSurface {
 					event.preventDefault();
 					return;
 				}
+				if (untracked(this.#reopened) && (blocking || focusInside)) {
+					this.closeReopened();
+					event.preventDefault();
+					return;
+				}
 				const outcome = session.escape({ blocking, focusInside });
 				if (outcome === 'ignore') {
 					return;
@@ -1262,9 +1378,89 @@ export class PromptSurface {
 		});
 	}
 
+	#followReopenedFocus(): void {
+		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+			return;
+		}
+		let restoreTimer: ReturnType<typeof setTimeout> | undefined;
+		let restoreFrame = 0;
+		const cancelRestore = () => {
+			clearTimeout(restoreTimer);
+			if (restoreFrame && typeof cancelAnimationFrame === 'function') {
+				cancelAnimationFrame(restoreFrame);
+			}
+			restoreFrame = 0;
+		};
+		inject(DestroyRef).onDestroy(cancelRestore);
+		effect(() => {
+			if (this.#reopened() && !this.#wasReopened) {
+				this.#settingsOpener = deepActiveElement(document);
+				this.#pendingPanelFocus = true;
+			}
+		});
+		afterRenderEffect(() => {
+			const reopened = this.#reopened();
+			const wantsShow = this.#wantsShow();
+			if (reopened && !this.#wasReopened) {
+				this.#wasReopened = true;
+				cancelRestore();
+				return;
+			}
+			if (!reopened && this.#wasReopened) {
+				this.#wasReopened = false;
+				this.#pendingPanelFocus = false;
+				const opener = this.#settingsOpener;
+				this.#settingsOpener = null;
+				const active = deepActiveElement(document);
+				const root = untracked(this.root)?.nativeElement;
+				const lost =
+					active === null ||
+					active === document.body ||
+					active === document.documentElement ||
+					Boolean(root?.contains(active));
+				if (lost && this.#committed === null) {
+					if (wantsShow) {
+						untracked(this.card)?.nativeElement.focus({ preventScroll: true });
+					} else {
+						restoreFocus({ fallbacks: RETURN_TARGETS, opener });
+						// A portaled fallback (such as `<inth-consent-dialog-trigger>`)
+						// moves to `<body>` after its first render, which drops focus
+						// back to `document.body`; restore once the move settles.
+						const tryRestore = () => {
+							const settled = deepActiveElement(document);
+							if (
+								settled === null ||
+								settled === document.body ||
+								settled === document.documentElement
+							) {
+								return restoreFocus({ fallbacks: RETURN_TARGETS, opener });
+							}
+							return settled;
+						};
+						cancelRestore();
+						restoreTimer = setTimeout(() => {
+							if (
+								!tryRestore() &&
+								typeof requestAnimationFrame === 'function'
+							) {
+								restoreFrame = requestAnimationFrame(() => {
+									restoreFrame = 0;
+									tryRestore();
+								});
+							}
+						}, 0);
+					}
+				}
+			}
+		});
+	}
+
 	#followFocus(): void {
 		afterRenderEffect((onCleanup) => {
-			if (!(this.expanded() && this.panelReady() && this.#pendingPanelFocus)) {
+			const expanded = this.expanded();
+			const reopened = this.#reopened();
+			const panelReady = this.panelReady();
+			if (!((expanded || reopened) && panelReady && this.#pendingPanelFocus)) {
 				return;
 			}
 			this.#pendingPanelFocus = false;
@@ -1316,12 +1512,14 @@ export class PromptSurface {
 		effect(() => {
 			const choice = this.#choice();
 			const live = this.#liveState().banner ?? null;
+			const reopened = this.#reopened();
 			const phase = this.phase();
 			if (
 				choice !== null &&
-				live !== null &&
-				choice.state?.banner !== null &&
-				choice.state?.banner.policy !== live.policy
+				((reopened && !choice.reopened) ||
+					(live !== null &&
+						choice.state?.banner !== null &&
+						choice.state?.banner.policy !== live.policy))
 			) {
 				untracked(() => this.#choice.set(null));
 			}
@@ -1448,6 +1646,11 @@ export class PromptSurface {
 	}
 
 	/** @internal */
+	protected closeReopened(): void {
+		this.session.closeSettings();
+	}
+
+	/** @internal */
 	protected closeNow(): void {
 		const actions = untracked(this.#sessionState)?.banner?.actions;
 		if (!actions) {
@@ -1463,12 +1666,15 @@ export class PromptSurface {
 			return;
 		}
 		const layer = action === 'save' ? 'settings' : untracked(this.#footerLayer);
-		const actions =
+		const reopened = untracked(this.#reopened);
+		const baseActions =
 			layer === 'first'
 				? (state.banner?.actions ?? state.actions)
-				: state.actions.as('banner');
+				: state.actions;
+		const actions = baseActions.as(reopened ? 'dialog' : 'banner');
+		const host = reopened ? this.#settingsHost : this.bannerHost;
 		if (action === 'customize') {
-			actions.act(action, this.bannerHost);
+			actions.act(action, host);
 			return;
 		}
 		let said = state.slots['announce.saved'];
@@ -1477,13 +1683,14 @@ export class PromptSurface {
 		} else if (action === 'dismiss') {
 			said = '';
 		}
-		this.#heldUntil(said, () => actions.acted(action, this.bannerHost));
+		this.#heldUntil(said, () => actions.acted(action, host));
 	}
 
 	#hold(): HeldChoice {
 		this.#cancelPendingOpen();
 		const made: HeldChoice = {
 			expanded: untracked(this.expanded),
+			reopened: untracked(this.#reopened),
 			state: untracked(this.#sessionState),
 		};
 		this.#choice.set(made);

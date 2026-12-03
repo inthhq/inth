@@ -1,8 +1,7 @@
 <script lang="ts">
 	import {
 		ConsentBanner,
-		ConsentDialog,
-		ConsentDialogTrigger,
+		ConsentBannerTrigger,
 		setConsentSession,
 	} from '@inth/svelte';
 	import type { SvelteConsentSession } from '@inth/svelte';
@@ -48,7 +47,6 @@
 		</main>
 	{/if}
 	<ConsentBanner />
-	<ConsentDialog />
 	<!-- Where focus returns after a choice, as on a real page. -->
-	<ConsentDialogTrigger />
+	<ConsentBannerTrigger />
 </StorybookConsentProvider>

@@ -1,6 +1,6 @@
 # @inth/react
 
-React cookie banner, consent dialog, and preference center for React 18 and 19. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.
+React cookie banner and preference center for React 18 and 19. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.
 
 ```bash
 pnpm add @inth/react
@@ -9,7 +9,7 @@ pnpm add @inth/react
 ## Key Features
 
 - Works with React 18 and 19, including React Server Components through 'use client' entry points
-- Prebuilt cookie banner, consent dialog, and preference center with a theme system
+- Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system
 - Headless hooks and compound components for a fully custom design
 - Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more
 - IAB TCF 2.4 banner, dialog, and hooks through the @inth/react/iab subpath
@@ -39,15 +39,14 @@ If you use the prebuilt IAB TCF UI, also import `@inth/react/iab/styles.css`. It
 ## Usage
 
 1. Wrap your app in `InthProvider` with the project URL from your Inth dashboard
-2. Render `ConsentBanner`, `ConsentDialog` and `ConsentDialogLink` inside the provider, and mount it once for the life of the app
+2. Render `ConsentBanner` and `PrivacyChoicesLink` inside the provider, and mount it once for the life of the app
 
 ```tsx
 // src/consent.tsx
 import {
   ConsentBanner,
-  ConsentDialog,
-  ConsentDialogLink,
   InthProvider,
+  PrivacyChoicesLink,
   hosted,
 } from '@inth/react'
 import type { ReactNode } from 'react'
@@ -58,8 +57,7 @@ export const Consent = ({ children }: { children: ReactNode }) => (
   <InthProvider options={{ mode }}>
     {children}
     <ConsentBanner />
-    <ConsentDialog />
-    <ConsentDialogLink>Privacy settings</ConsentDialogLink>
+    <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
   </InthProvider>
 )
 ```

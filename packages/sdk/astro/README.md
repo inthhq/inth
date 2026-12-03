@@ -1,6 +1,6 @@
 # @inth/astro
 
-Cookie banner, preference dialog, and consent-gated scripts for Astro 5, 6, and 7. Middleware resolves each request's consent policy, such as GDPR opt-in in the EU. The banner is plain `.astro` markup with no framework JavaScript. The preference dialog loads as a Svelte, React, or Vue island only when a visitor opens it.
+Cookie banner and consent-gated scripts for Astro 5, 6, and 7. Middleware resolves each request's consent policy, such as GDPR opt-in in the EU. The banner and its customize settings render as plain `.astro` markup with no UI framework JavaScript required.
 
 ```bash
 pnpm add @inth/astro
@@ -8,8 +8,8 @@ pnpm add @inth/astro
 
 ## Key Features
 
-- Visitors download no UI framework for the banner. The dialog's framework loads only when a visitor opens it
-- Write the dialog island in Svelte, React, or Vue, so it uses the framework your site already ships
+- Visitors download no UI framework for the banner or its customize settings
+- Optional Svelte, React, or Vue island support when using IAB TCF
 - Static output works on any static host with `hosted()`. Server output resolves each visitor's policy, so the banner is in the first HTML
 - Geo-aware middleware reads location and language headers from your host
 - Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more
@@ -18,38 +18,37 @@ pnpm add @inth/astro
 ## Prerequisites
 
 - Astro 5, 6, or 7
-- One of `@astrojs/svelte`, `@astrojs/react`, or `@astrojs/vue` for the preference dialog
 - A server adapter for server output, or none for static output
+- One of `@astrojs/svelte`, `@astrojs/react`, or `@astrojs/vue` only if you enable IAB TCF
 - An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests
 
 ## Installation
 
 ```bash
-pnpm add @inth/astro @astrojs/svelte svelte @astrojs/node
+pnpm add @inth/astro @astrojs/node
 ```
 
-For React or Vue dialogs, install `@astrojs/react react react-dom` or `@astrojs/vue vue` instead of Svelte. `@astrojs/node` is the server adapter in the example below. Use your host's adapter instead, or leave it out for static output.
+`@astrojs/node` is the server adapter in the example below. Use your host's adapter instead, or leave it out for static output.
 
 ## Usage
 
 1. Set `PUBLIC_INTH_PROJECT_URL` to your Inth project URL in `.env`
-2. Register your UI framework, then `inth()`, in `astro.config.mjs`
+2. Register `inth()` in `astro.config.mjs`
 
 ```js
 // astro.config.mjs
 import node from '@astrojs/node'
-import svelte from '@astrojs/svelte'
 import { defineConfig } from 'astro/config'
 import inth from '@inth/astro'
 
 export default defineConfig({
   adapter: node({ mode: 'standalone' }),
-  integrations: [svelte(), inth()],
+  integrations: [inth()],
   output: 'server',
 })
 ```
 
-3. Add `ConsentScript` to `<head>`, and `ConsentBanner`, `ConsentDialog`, and `ConsentDialogLink` to your layout, from `@inth/astro/components`
+3. Add `ConsentScript` to `<head>`, and `ConsentBanner` and `ConsentDialogLink` to your layout, from `@inth/astro/components`
 4. For static output, the full layout, and island options, see the [Astro quickstart](https://inth.com/docs/frameworks/astro/quickstart)
 
 ## Hosting

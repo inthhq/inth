@@ -1,13 +1,13 @@
 {
 	"title": "@inth/tanstack-start: TanStack Start cookie banner and cookie consent management",
-	"description": "Cookie banner, consent dialog, and preference center for TanStack Start. A server function in the root loader resolves each visitor's consent policy, such as GDPR opt-in in the EU, so the banner is in the first HTML.",
+	"description": "Cookie banner and preference center for TanStack Start. A server function in the root loader resolves each visitor's consent policy, such as GDPR opt-in in the EU, so the banner is in the first HTML.",
 	"features": [
 		"Works with `@tanstack/react-start` 1.168.60 or a later 1.x release, including TanStack Start 1.0, on React 18 or 19",
 		"The root route loader resolves each visitor's policy on the server, so the banner is in the first HTML and does not appear late",
 		"Your policy downloads at build time with `consentManifest()` and stays on the server",
 		"Request middleware reads CDN location, language, and Global Privacy Control headers",
 		"Prerendered pages and static hosts work too, with `createConsentRoute()` for same-origin consent requests",
-		"Prebuilt cookie banner, consent dialog, and preference center with a theme system",
+		"Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system",
 		"Headless hooks for a fully custom design",
 		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
 		"IAB TCF 2.4 banner, dialog, and hooks through the @inth/react/iab subpath",
@@ -34,7 +34,7 @@
 		"Add `consentManifest()` from `@inth/tanstack-start/build` to `vite.config.ts`, before `tanstackStart()`. It downloads your policy at build time and keeps it on the server",
 		"```ts\n// vite.config.ts\nimport { consentManifest } from '@inth/tanstack-start/build';\nimport { tanstackStart } from '@tanstack/react-start/plugin/vite';\nimport viteReact from '@vitejs/plugin-react';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({\n  plugins: [consentManifest(), tanstackStart(), viteReact()],\n});\n```",
 		"Resolve the consent state in the root route loader with `createConsentStateHandler()` in a server function, and pass it to `InthProvider`",
-		"```tsx\n// src/routes/__root.tsx\nimport { createRootRoute, Outlet } from '@tanstack/react-router';\nimport { createServerFn } from '@tanstack/react-start';\nimport {\n  ConsentBanner,\n  ConsentDialog,\n  ConsentDialogLink,\n  InthProvider,\n} from '@inth/tanstack-start';\nimport {\n  consentLoaderOptions,\n  createConsentStateHandler,\n} from '@inth/tanstack-start/server';\n\nconst getConsentState = createServerFn({ method: 'GET' }).handler(\n  createConsentStateHandler()\n);\n\nexport const Route = createRootRoute({\n  ...consentLoaderOptions,\n  loader: async () => ({ consent: await getConsentState() }),\n  component: RootComponent,\n});\n\nfunction RootComponent() {\n  const { consent } = Route.useLoaderData();\n  return (\n    <InthProvider state={consent}>\n      <Outlet />\n      <ConsentBanner />\n      <ConsentDialog />\n      <ConsentDialogLink>Privacy settings</ConsentDialogLink>\n    </InthProvider>\n  );\n}\n```",
+		"```tsx\n// src/routes/__root.tsx\nimport { createRootRoute, Outlet } from '@tanstack/react-router';\nimport { createServerFn } from '@tanstack/react-start';\nimport {\n  ConsentBanner,\n  InthProvider,\n  PrivacyChoicesLink,\n} from '@inth/tanstack-start';\nimport {\n  consentLoaderOptions,\n  createConsentStateHandler,\n} from '@inth/tanstack-start/server';\n\nconst getConsentState = createServerFn({ method: 'GET' }).handler(\n  createConsentStateHandler()\n);\n\nexport const Route = createRootRoute({\n  ...consentLoaderOptions,\n  loader: async () => ({ consent: await getConsentState() }),\n  component: RootComponent,\n});\n\nfunction RootComponent() {\n  const { consent } = Route.useLoaderData();\n  return (\n    <InthProvider state={consent}>\n      <Outlet />\n      <ConsentBanner />\n      <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>\n    </InthProvider>\n  );\n}\n```",
 		"For the full setup, see the [TanStack Start quickstart](https://inth.com/docs/frameworks/tanstack-start/quickstart)"
 	],
 	"docsLink": "https://inth.com/docs/frameworks/tanstack-start/quickstart",

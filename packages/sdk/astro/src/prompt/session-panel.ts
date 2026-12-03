@@ -46,8 +46,10 @@ export const sessionRightTestIds = (right: PanelRight): RightsRowTestIds =>
 	rightsRowTestIds(SESSION_PANEL_SURFACE, right.key);
 
 /** The banner's panel inputs for `state`. */
-export const sessionPanelOf = (state: SurfaceState): EnvelopePanel =>
-	envelopePanel(state, 'banner');
+export const sessionPanelOf = (
+	state: SurfaceState,
+	surface: 'banner' | 'dialog' = 'banner'
+): EnvelopePanel => envelopePanel(state, surface);
 
 /** Whether `control` is one of the banner's first-layer objections, which press on its own view. */
 export const isFirstLayerObjection = (
@@ -96,6 +98,8 @@ export interface SessionPanelParams {
 	idPrefix: string;
 	/** Which categories have their vendor table open. */
 	isOpen: (category: string) => boolean;
+	/** `'dialog'` when reopened as settings, `'banner'` when expanded from first layer. */
+	source?: 'banner' | 'dialog';
 }
 
 /**
@@ -107,7 +111,7 @@ export const renderSessionPanel = function renderSessionPanel(
 	state: SurfaceState,
 	params: SessionPanelParams
 ): VChild[] {
-	const panel = sessionPanelOf(state);
+	const panel = sessionPanelOf(state, params.source ?? 'banner');
 	const { copy } = panel;
 	const rights = panel.rights.map((right) =>
 		rightsRowView(env, {

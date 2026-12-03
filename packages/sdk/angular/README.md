@@ -32,7 +32,7 @@ pnpm add @inth/angular
 
 1. Add `provideInth()` to your application providers with a `mode`
 2. Read consent anywhere with `inject(ConsentManager)`
-3. Render `<inth-consent-banner />` and `<inth-consent-dialog />` once in your root component, and add `<inth-privacy-choices-link />` to your footer
+3. Render `<inth-consent-banner />` once in your root component, and add `<inth-privacy-choices-link />` to your footer
 
 ```ts
 // app.config.ts

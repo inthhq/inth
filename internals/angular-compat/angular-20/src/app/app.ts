@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ConsentBanner, ConsentDialogLink } from '@inth/angular';
-import { ConsentDialog } from '@inth/angular/consent-dialog';
 
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ConsentBanner, ConsentDialog, ConsentDialogLink],
+	imports: [ConsentBanner, ConsentDialogLink],
 	selector: 'app-root',
 	template: `
 		<main>
@@ -20,7 +19,6 @@ import { ConsentDialog } from '@inth/angular/consent-dialog';
 			</button>
 		</footer>
 		<inth-consent-banner />
-		<inth-consent-dialog />
 	`,
 })
 // oxlint-disable-next-line typescript/no-extraneous-class -- An Angular component is a decorated class.

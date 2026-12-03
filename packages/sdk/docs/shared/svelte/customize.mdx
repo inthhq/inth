@@ -37,7 +37,6 @@ slots:
 | Component | Slots |
 | --- | --- |
 | `ConsentBanner` | `consentBanner`, `consentBannerOverlay`, `consentBannerCard`, `consentBannerHeader`, `consentBannerTitle`, `consentBannerDescription`, `consentBannerExpand`, `consentBannerRightsRow`, `consentBannerSaveButton`, `consentBannerFooter`, `consentBannerFooterSubGroup`, `consentBannerRightLink` |
-| `ConsentDialog` | `consentDialog` (the backdrop), `consentDialogOverlay` (the same element), `consentDialogCard`, `consentDialogSheet`, `consentDialogHeader`, `consentDialogTitle`, `consentDialogDescription`, `consentDialogContent`, `consentDialogFooter`, `consentDialogCategoryGroup`, `consentDialogVendorTable`, `consentDialogRightsRow`, `consentDialogReceipt`, `consentDialogPreferencesRow`, `consentDialogSaveButton`, `consentDialogDoneButton` |
 | `ConsentWidget` | `consentWidget`, `consentWidgetOptOut`, `consentWidgetOptOutStatus`, `consentWidgetAccordion`, `consentWidgetFooter`, `consentWidgetFooterSubGroup` |
 | `ConsentDialogTrigger` | `consentDialogTrigger`, `consentDialogTriggerIcon` |
 | `IABConsentBanner` | `iabConsentBanner`, `iabConsentBannerOverlay` |
@@ -103,7 +102,7 @@ session. For site-wide language settings or non-banner surfaces, see
 ## Turn off animations
 
 `disableAnimation` on the provider turns off the banner and dialog animations,
-and the same prop on `ConsentBanner`, `ConsentDialog`, `IABConsentBanner` or
+and the same prop on `ConsentBanner`, `IABConsentBanner` or
 `IABConsentDialog` overrides it for one surface. Left unset, the provider
 follows the visitor's reduced motion setting.
 [Motion and animation](/docs/customization/motion) covers the duration and

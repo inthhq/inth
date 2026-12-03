@@ -88,15 +88,6 @@ const config: StorybookConfig = {
 							'prompt.vue'
 						),
 					},
-					{
-						find: /^@inth\/vue\/runtime\/components\/consent-dialog\.vue$/u,
-						replacement: vuePackage(
-							'runtime',
-							'components',
-							'dialog',
-							'manager.vue'
-						),
-					},
 					// @inth/sdk/ui — resolve all subpath imports to source
 					{
 						find: /^@inth\/sdk\/ui\/primitives\/data-state$/u,

@@ -9,8 +9,8 @@ headless when you need markup the stock components cannot produce.
 | Goal | Approach |
 | --- | --- |
 | Keep the markup, drop Inth's styles | Set `noStyle` on the provider or on one component, and style the `data-*` attributes and slot classes. |
-| Your own banner, stock dialog | `getHeadlessConsent()` for the banner, `ConsentDialog` for preferences. This page's example. |
-| Your own dialog too | Add `getConsentManager()` for the category list and the draft. |
+| Your own banner, stock settings | `getHeadlessConsent()` for the banner, `<ConsentBanner showPrompt={false} />` for reopened settings. This page's example. |
+| Your own settings too | Add `getConsentManager()` for the category list and the draft. |
 
 The provider, scripts, `ConsentGate` and the stored choice work the same with
 any of them. You only replace the markup.
@@ -26,9 +26,9 @@ the policy asks, and hides itself when no banner is due:
 
 <include src="../examples/sveltekit/custom-banner.mdx" />
 
-Render it where the stock `ConsentBanner` would go. The stock dialog still
-handles Customize and the preferences link, so keep `ConsentDialog`. It adds
-its own rules when it opens:
+Render it where the stock `ConsentBanner` would go, and mount
+`<ConsentBanner showPrompt={false} />` so Customize and the preferences link
+reopen the stock settings:
 
 <include src="../examples/sveltekit/headless-layout.mdx" />
 

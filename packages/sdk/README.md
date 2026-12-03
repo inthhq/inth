@@ -82,9 +82,8 @@ export default defineConsentConfig({
 // app/layout.tsx
 import {
   ConsentBanner,
-  ConsentDialog,
-  ConsentDialogLink,
   InthProvider,
+  PrivacyChoicesLink,
 } from '@inth/nextjs'
 import { resolveConsent } from '@inth/nextjs/server'
 import type { ReactNode } from 'react'
@@ -98,9 +97,8 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
       <InthProvider state={resolveConsent()}>
         {children}
         <ConsentBanner />
-        <ConsentDialog />
         <footer>
-          <ConsentDialogLink>Privacy settings</ConsentDialogLink>
+          <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
         </footer>
       </InthProvider>
     </body>

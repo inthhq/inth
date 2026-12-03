@@ -48,9 +48,6 @@ export interface ParityAllowEntry {
 const IAB_VENDOR_LIST_REASON =
 	"The IAB preference centre's vendor list. Every other IAB check is clean — geometry, pixel and a11y pass with no allowance on either surface, and the banner passes all five — so what is left is the markup inside the collapsed vendor rows, which the DOM snapshot compares byte for byte even while it is closed. Two known differences remain. React sizes several icons with inline `style` where Svelte and Vue use the `legitimateInterestIcon` class, and React's vendor purpose headings carry the `role` and `focusable` attributes its icons elsewhere do not; converging them is a `packages/sdk/react` icon pass, not an adapter fix. And Vue's `iab-vendor-list.vue` is a much thinner component than React's — flat rows with no expandable detail, no legitimate-interest or custom-vendor sections — so roughly 600 lines of it have no counterpart to compare. Porting it is its own change.";
 
-const SIGNAL_HONORED_ONE_COMPONENT_REASON =
-	"React's Signal Honored story uses React's one-component design (PrivacyChoicesLink reopening ConsentBanner on its rights row), whereas Svelte, Vue, Angular and Astro still test standalone ConsentDialogLink, OptOutConfirmation and ConsentDialog until the one-component design reaches those adapters.";
-
 const WIDGET_OPT_OUT_BLOCK_REASON =
 	"React's ConsentWidget still renders the standalone ConsentWidgetOptOut section (data-testid='consent-widget-opt-out') alongside the session links, whereas Svelte, Vue and Angular render only the session's consent-dialog-links.";
 
@@ -94,36 +91,6 @@ export const PARITY_ALLOWLIST: readonly ParityAllowEntry[] = [
 		slot: '*',
 		story: 'Core/Opt Out Confirmation/Account Adopted',
 	},
-	{
-		check: 'dom',
-		framework: 'astro',
-		reason: SIGNAL_HONORED_ONE_COMPONENT_REASON,
-		slot: '*',
-		story: 'Core/Opt Out Confirmation/Signal Honored',
-	},
-	{
-		check: 'a11y',
-		framework: 'astro',
-		reason: SIGNAL_HONORED_ONE_COMPONENT_REASON,
-		slot: '*',
-		story: 'Core/Opt Out Confirmation/Signal Honored',
-	},
-	{
-		check: 'css',
-		framework: 'astro',
-		reason: SIGNAL_HONORED_ONE_COMPONENT_REASON,
-		slot: '*',
-		story: 'Core/Opt Out Confirmation/Signal Honored',
-	},
-	...(['svelte', 'vue', 'angular'] as const).flatMap((framework) =>
-		(['dom', 'a11y', 'css'] as const).map((check) => ({
-			check,
-			framework,
-			reason: SIGNAL_HONORED_ONE_COMPONENT_REASON,
-			slot: '*',
-			story: 'Core/Opt Out Confirmation/Signal Honored',
-		}))
-	),
 	...WIDGET_OPT_OUT_STORIES.flatMap((story) =>
 		(['svelte', 'vue', 'angular'] as const).flatMap((framework) =>
 			(['dom', 'a11y', 'css'] as const).map((check) => ({

@@ -4,10 +4,10 @@ import type { ConsentDialogTriggerProps } from '~/components/panel-trigger';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 
 /**
- * Props for `<ConsentDialog />`, the consent dialog ("Your Privacy
+ * Props for `<ConsentDialog />`, the internal consent dialog ("Your Privacy
  * Choices").
  *
- * @public
+ * @internal
  */
 export interface ConsentDialogProps {
 	/**

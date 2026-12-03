@@ -1,6 +1,6 @@
 <script lang="ts">
 	import {
-		ConsentDialog,
+		ConsentBanner,
 		ConsentDialogLink,
 		InthProvider,
 		hosted,
@@ -27,5 +27,5 @@
 		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
 	</footer>
 	<CustomConsentBanner />
-	<ConsentDialog />
+	<ConsentBanner showPrompt={false} />
 </InthProvider>

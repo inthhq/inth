@@ -9,12 +9,13 @@ group: reference
 <section id="behavior">
   ## What ConsentBanner renders
 
-  `ConsentBanner` renders the consent prompt while `activeUI` is `'banner'`:
+  `ConsentBanner` renders the consent prompt while `activeUI` is `'banner'`
+  and reopens in settings when `activeUI` is `'dialog'`:
   a Card, a Banner, or a Drawer. It renders nothing until the visitor's
-  policy resolves, when the policy asks for no prompt, or when
-  `bannerModels` or `models` excludes the policy's model. Each container
-  loads in a chunk of its own with its stylesheet, so a page downloads only
-  the container it shows.
+  policy resolves, when the policy asks for no prompt and nothing reopens it,
+  or when `bannerModels` or `models` excludes the policy's model. Each
+  container loads in a chunk of its own with its stylesheet, so a page
+  downloads only the container it shows.
 
   The policy decides which buttons appear:
 
@@ -79,6 +80,7 @@ group: reference
   | Prop | Type | Default | Behavior |
   | --- | --- | --- | --- |
   | `disableAnimation` | `boolean` | the config's `disableAnimation` | Skips the entry animation. |
+  | `showPrompt` | `boolean` | `true` | Shows the first layer when the policy owes a choice. Set `false` when your own headless prompt asks first: the banner then shows only when something reopens its settings. |
 
   Banner container, edge style, and blocking come from the resolved policy in
   the Inth Dashboard. Host `container`, `edgeStyle`, and `blockUntilChoice`

@@ -96,7 +96,7 @@ export const getEventDispatcher = function getEventDispatcher(
 	};
 };
 
-/** Download the dialog surface's chunks without mounting it. */
+/** Download the IAB dialog surface's chunks without mounting it. */
 export const preloadDialog = async function preloadDialog(): Promise<void> {
 	const client = getConsentClient();
 	if (!client) {
@@ -104,6 +104,9 @@ export const preloadDialog = async function preloadDialog(): Promise<void> {
 	}
 	try {
 		const { kind } = warmDialogTarget(client);
+		if (kind !== 'iab') {
+			return;
+		}
 		await preloadDialogChunks(client.options.ui, kind, readPageNonce());
 	} catch {
 		// The open reports its own failure.

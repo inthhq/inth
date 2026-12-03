@@ -2,11 +2,10 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { ConsentBanner, ConsentDialogLink } from '@inth/angular';
-import { ConsentDialog } from '@inth/angular/consent-dialog';
 
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ConsentBanner, ConsentDialog, ConsentDialogLink, RouterOutlet],
+	imports: [ConsentBanner, ConsentDialogLink, RouterOutlet],
 	selector: 'app-root',
 	template: `
 		<router-outlet />
@@ -19,7 +18,6 @@ import { ConsentDialog } from '@inth/angular/consent-dialog';
 			</button>
 		</footer>
 		<inth-consent-banner />
-		<inth-consent-dialog />
 	`,
 })
 export class App {}

@@ -1,9 +1,10 @@
 <script lang="ts">
 	import type { OptOutLinkVariant } from '@inth/sdk/engine';
 	import {
-		ConsentDialog,
+		ConsentBanner,
 		ConsentDialogLink,
 		OptOutConfirmation,
+		PrivacyChoicesLink,
 	} from '@inth/svelte';
 
 	import type { StorybookOptOutConfirmationKind } from '../../storybook-consent-policy';
@@ -17,10 +18,6 @@
 		variant?: StorybookOptOutConfirmationKind;
 		optOutLink?: OptOutLinkVariant;
 	} = $props();
-
-	const showLink = $derived(
-		variant === 'signal' || variant === 'account-adopted'
-	);
 </script>
 
 <StorybookConsentProvider
@@ -36,10 +33,13 @@
 		reloadOnConsentRevoked: false,
 	}}
 >
-	{#if showLink}
+	{#if variant === 'signal'}
+		<PrivacyChoicesLink />
+		<ConsentBanner disableAnimation />
+	{:else if variant === 'account-adopted'}
 		<ConsentDialogLink right="opt-out" />
 		<OptOutConfirmation disableAnimation />
-		<ConsentDialog disableAnimation />
+		<ConsentBanner disableAnimation />
 	{:else}
 		<OptOutConfirmation
 			disableAnimation

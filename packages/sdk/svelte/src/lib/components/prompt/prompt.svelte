@@ -11,6 +11,7 @@
 		ConsentEdgeStyle,
 		LegalLinks as LegalLinksType,
 	} from '@inth/sdk/engine';
+	import { showConsentSurface } from '@inth/sdk/surface-actions';
 	import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 	import { untrack } from 'svelte';
 
@@ -24,6 +25,7 @@
 		ignoreHostProp,
 		setSessionSource,
 	} from '../../session-binding';
+	import { useOptOutConfirmationState } from '../confirmation/use-opt-out-confirmation-state.svelte';
 	import Surface from './surface.svelte';
 
 	let {
@@ -36,6 +38,7 @@
 		acceptButtonText,
 		dismissButtonText,
 		legalLinks,
+		showPrompt = true,
 		container,
 		edgeStyle,
 		blockUntilChoice,
@@ -62,6 +65,13 @@
 		 * keys to show. Set the links in the provider options.
 		 */
 		legalLinks?: (keyof LegalLinksType)[] | null;
+		/**
+		 * Show the first layer when the policy owes a choice. Set `false` when
+		 * your own headless prompt asks first: the banner then shows only when a
+		 * link, the trigger, a ConsentGate or `setActiveUI('dialog')` reopens it.
+		 * @default true
+		 */
+		showPrompt?: boolean;
 		/** @deprecated Ignored: the container comes from the policy. */
 		container?: ConsentContainer;
 		/** @deprecated Ignored: the edge style comes from the policy. */
@@ -79,6 +89,23 @@
 	const theme = getThemeContext();
 	setSessionSource('banner');
 	const envelopeSurface = getSessionSurface();
+
+	// The banner confirms an opt-out in its settings, as the dialog did: the
+	// opt-out confirmation (after a revocation reload, or from a one-click
+	// opt-out link) reopens the banner. A standalone `OptOutConfirmation` the
+	// host mounted still shows it itself.
+	const confirmation = useOptOutConfirmationState(() => consent.kernel);
+	const adoptConfirmation = $derived(
+		confirmation.open && !confirmation.hasStandaloneHost
+	);
+	$effect(() => {
+		if (adoptConfirmation) {
+			const { kernel } = consent;
+			untrack(() => {
+				showConsentSurface(kernel, 'dialog');
+			});
+		}
+	});
 
 	if (envelopeSurface) {
 		$effect(() => {
@@ -109,12 +136,19 @@
 		localDisableAnimation ?? theme.disableAnimation ?? false
 	);
 
-	// Mounted once a non-IAB first layer is due, then kept.
+	// Mounted once a non-IAB first layer is due, or an opener asks for settings
+	// (which a returning visitor who owes nothing can do too), then kept so
+	// exit, page announcement, and focus return outlive the prompt.
 	const due = $derived(
 		Boolean(
 			envelopeSurface &&
 			!isSessionIAB(consent.snapshot) &&
-			envelopeSurface.state.banner !== null
+			(envelopeSurface.state.banner !== null ||
+				(consent.snapshot.activeUI === 'dialog' &&
+					envelopeSurface.state.settings !== null &&
+					(envelopeSurface.state.settings.orderedActions.length > 0 ||
+						envelopeSurface.state.rowViews.length > 0 ||
+						envelopeSurface.state.rightEntries.length > 0)))
 		)
 	);
 	let owed = $state(untrack(() => due));
@@ -133,5 +167,6 @@
 		{noStyle}
 		{disableAnimation}
 		{legalLinks}
+		{showPrompt}
 	/>
 {/if}

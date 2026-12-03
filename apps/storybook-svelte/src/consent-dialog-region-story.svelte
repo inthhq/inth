@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { ConsentContainer } from '@inth/sdk/engine';
-	import { ConsentBanner, ConsentDialog } from '@inth/svelte';
+	import { ConsentBanner } from '@inth/svelte';
 
+	import { storybookVendors } from '../../storybook-consent-policy';
 	import { storybookPlaceForRegion } from '../../storybook-session-policy';
 	import ConsentDialogDemoPage from './consent-dialog-demo-page.svelte';
 	import type { StoryRegion } from './consent-story-policies';
@@ -17,7 +18,7 @@
 		gpc = false,
 	}: {
 		region?: StoryRegion;
-		/** Start on the banner instead of the open dialog. */
+		/** Start on the first layer instead of open settings. */
 		flow?: boolean;
 		container?: ConsentContainer;
 		edgeStyle?: 'inset' | 'flush';
@@ -42,11 +43,11 @@
 			cookiePolicy: { href: '#cookies' },
 			privacyPolicy: { href: '#privacy' },
 		},
+		vendors: storybookVendors,
 	}}
 >
 	<ConsentDialogDemoPage {region} />
 	<ConsentBanner />
-	<ConsentDialog />
 	{#if !flow}
 		<OpenDialogOnMount />
 	{/if}

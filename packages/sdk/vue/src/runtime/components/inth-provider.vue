@@ -12,7 +12,6 @@ import { useMounted } from '../composables/use-mounted';
 import { useSessionSurface } from '../session-surface';
 import { LazyIabConsentDialog } from './lazy-iab-panel';
 import { LazyIabConsentBanner } from './lazy-iab-prompt';
-import { LazyConsentDialog } from './lazy-manager';
 import { LazyConsentDialogTrigger } from './lazy-panel-trigger';
 import { prefetchIabConsentDialog } from './prefetch-iab-panel';
 import ConsentBanner from './prompt/prompt.vue';
@@ -63,7 +62,6 @@ watch(
 		<LazyIabConsentDialog v-else-if="isIab && activeUI === 'dialog'" />
 		<template v-else-if="!isIab">
 			<ConsentBanner v-if="hasSession" />
-			<LazyConsentDialog v-if="activeUI === 'dialog'" />
 		</template>
 		<LazyConsentDialogTrigger v-if="config.showTrigger && mounted" />
 	</template>

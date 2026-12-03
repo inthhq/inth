@@ -1,20 +1,13 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { ConsentBanner, ConsentDialogLink } from '@inth/angular';
-import { ConsentDialog } from '@inth/angular/consent-dialog';
 
 import { GateBridge } from './gate-bridge';
 
 /** The quickstart's root component, plus the gate bridge. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [
-		ConsentBanner,
-		ConsentDialog,
-		ConsentDialogLink,
-		GateBridge,
-		RouterOutlet,
-	],
+	imports: [ConsentBanner, ConsentDialogLink, GateBridge, RouterOutlet],
 	selector: 'app-root',
 	template: `
 		<router-outlet />
@@ -29,7 +22,6 @@ import { GateBridge } from './gate-bridge';
 			</button>
 		</footer>
 		<inth-consent-banner />
-		<inth-consent-dialog />
 	`,
 })
 export class App {}

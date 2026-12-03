@@ -70,7 +70,6 @@ const svelteFiles = (options: BoilerplateOptions): Record<string, string> => {
 			[
 				`import {
 	ConsentBanner,
-	ConsentDialog,
 	ConsentDialogLink,
 	InthProvider,
 	${mode},
@@ -88,7 +87,6 @@ ${openingTag('InthProvider', withScripts(options, [`mode={${mode}()}`]), '')}
 		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
 	</footer>
 	<ConsentBanner />
-	<ConsentDialog />
 </InthProvider>
 `,
 		'vite.config.ts': viteConfig(options, false),
@@ -128,7 +126,6 @@ export const handle = inthHandle(${offline ? '{ mode: offline() }' : ''});
 			[
 				`import {
 	ConsentBanner,
-	ConsentDialog,
 	ConsentDialogLink,
 } from '@inth/svelte';
 import { InthProvider } from '@inth/svelte/kit';`,
@@ -142,7 +139,6 @@ ${openingTag('InthProvider', withScripts(options, ['state={data.consent}']), '')
 		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
 	</footer>
 	<ConsentBanner />
-	<ConsentDialog />
 </InthProvider>
 `,
 		'vite.config.ts': viteConfig(options, true),

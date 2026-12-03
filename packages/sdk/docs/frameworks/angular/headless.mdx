@@ -18,8 +18,8 @@ components cannot produce.
 | Goal | Approach |
 | --- | --- |
 | Keep the markup, drop Inth's styles | Set `noStyle` in `provideInth()` or on one component, and style `data-*` attributes and slot classes. |
-| Custom banner, stock dialog | Use `HeadlessConsent` for the banner and `<inth-consent-dialog>` for preferences. |
-| Custom dialog too | Add `ConsentManager` for the category list and draft, plus [primitives](./components/primitives) for accessible parts. |
+| Custom banner, stock settings | Use `HeadlessConsent` for the banner and `<inth-consent-banner [showPrompt]="false" />` for reopened settings. |
+| Custom settings too | Add `ConsentManager` for the category list and draft, plus [primitives](./components/primitives) for accessible parts. |
 
 `provideInth()`, scripts, `<inth-consent-gate>` and stored choices work the
 same in every option.
@@ -35,8 +35,9 @@ policy requires, and hides itself when no banner is due:
 
 <include src="../../shared/examples/angular/custom-banner.mdx" />
 
-Render it where `<inth-consent-banner>` would go. Keep `<inth-consent-dialog>`
-if you want the stock dialog to handle Customize and preferences links:
+Render it where `<inth-consent-banner>` would go. Mount
+`<inth-consent-banner [showPrompt]="false" />` if you want the stock banner to
+handle Customize and preferences links:
 
 <include src="../../shared/examples/angular/headless-layout.mdx" />
 
@@ -92,8 +93,9 @@ and ARIA attributes. Open your dialog from `activeUI()` so Customize and
 
 <include src="../../shared/examples/angular/primitives-dialog.mdx" />
 
-Render it instead of `<inth-consent-dialog>`, not alongside it, or both open.
-[Primitives](./components/primitives) lists every directive.
+Render it instead of `<inth-consent-banner [showPrompt]="false" />`, not
+alongside it, or both open. [Primitives](./components/primitives) lists every
+directive.
 
 ## Verify a custom UI
 

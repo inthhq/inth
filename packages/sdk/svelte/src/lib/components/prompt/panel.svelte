@@ -8,7 +8,10 @@
 	 */
 	import * as dialog from '@inth/sdk/ui/styles/sheets/dialog';
 	import * as expand from '@inth/sdk/ui/styles/sheets/expand';
-	import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
+	import type {
+		SurfaceSource,
+		SurfaceState,
+	} from '@inth/sdk/ui/utils/envelope-controller';
 	import { onMount } from 'svelte';
 
 	import { getSessionSurface } from '../../session-binding';
@@ -21,6 +24,7 @@
 	let {
 		idPrefix,
 		sessionState,
+		source = 'banner',
 		noStyle = false,
 		onReady,
 	}: {
@@ -31,6 +35,8 @@
 		 * do not redraw on the way out.
 		 */
 		sessionState?: SurfaceState;
+		/** Records under this source; reopened settings record `dialog`. */
+		source?: SurfaceSource;
 		noStyle?: boolean;
 		/** Called once the options render, so the prompt can focus the first one. */
 		onReady?: () => void;
@@ -54,7 +60,7 @@
 		state={sessionState}
 		testIdPrefix="consent-banner"
 		{idPrefix}
-		source="banner"
+		{source}
 		themeKey="consentBannerRightsRow"
 		{noStyle}
 	/>
@@ -63,7 +69,7 @@
 		state={sessionState}
 		testIdPrefix="consent-banner"
 		{idPrefix}
-		source="banner"
+		{source}
 		{noStyle}
 		stale
 	/>

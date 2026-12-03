@@ -39,9 +39,6 @@ export const BannerContract: Story = {
 };
 
 export const BannerToDialogFlow: Story = {
-	args: {
-		includeDialog: true,
-	},
 	play: bannerToDialogFlow,
 };
 

@@ -26,9 +26,8 @@ const root = (options: BoilerplateOptions): string => {
 		"import { createServerFn } from '@tanstack/react-start';",
 		`import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,${offline ? '\n\toffline,' : ''}
+	InthProvider,
+	PrivacyChoicesLink,${offline ? '\n\toffline,' : ''}
 } from '@inth/tanstack-start';`,
 		`import {
 	consentLoaderOptions,
@@ -52,9 +51,8 @@ const RootComponent = () => {
 				${openingTag('InthProvider', ['state={consent}', ...(scripts ? ['scripts={scripts}'] : [])], '\t\t\t\t')}
 					<Outlet />
 					<ConsentBanner />
-					<ConsentDialog />
 					<footer>
-						<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+						<PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
 					</footer>
 				</InthProvider>
 				<Scripts />

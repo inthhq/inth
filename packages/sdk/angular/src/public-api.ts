@@ -182,6 +182,7 @@ export type {
 } from './lib/shared';
 export { ConsentBanner } from './lib/prompt';
 export type { ConsentBannerButton, ConsentBannerLayout } from './lib/prompt';
+export { OptOutConfirmation } from './lib/opt-out-confirmation/opt-out-confirmation';
 
 // links
 export { PrivacyChoicesLink } from './lib/dialog/privacy-choices-link';
@@ -213,8 +214,6 @@ export {
 	SessionBinding as ɵSessionBinding,
 } from './lib/shared';
 export type { LegalLinkSelection as ɵLegalLinkSelection } from './lib/shared';
-export { loadConsentDialogBody as ɵloadConsentDialogBody } from './lib/dialog/load-panel-body';
-export type { ConsentDialogBody as ɵConsentDialogBody } from './lib/dialog/dialog';
 
 // Engine types the guides use; the helpers are in the `engine` entry.
 export type {

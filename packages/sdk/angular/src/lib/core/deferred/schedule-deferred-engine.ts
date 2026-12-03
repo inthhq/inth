@@ -13,8 +13,9 @@ import {
 
 export { whenIdle };
 
-/** The stock dialog's root. @internal */
-export const DIALOG_ROOT = '[data-testid="consent-dialog-root"]';
+/** The stock dialog or reopened settings banner root. @internal */
+export const DIALOG_ROOT =
+	'[data-testid="consent-banner-root"][data-reopened="true"], [data-testid="consent-dialog-root"]';
 
 /**
  * Calls `start` once when the first wake condition outside the banner fires.

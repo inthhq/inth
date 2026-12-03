@@ -164,7 +164,13 @@ const SESSION_SETTLE_MS = 5000;
 const sessionSettled = (runtime: ConsentProviderRuntime): Promise<void> => {
 	const settled = () => {
 		const snapshot = runtime.kernel.getSnapshot();
-		return !snapshot.policyPending && snapshot.session?.status !== 'pending';
+		return (
+			!snapshot.policyPending &&
+			(snapshot.externalPermissions !== undefined ||
+				(snapshot.session !== null &&
+					snapshot.session !== undefined &&
+					snapshot.session.status !== 'pending'))
+		);
 	};
 	if (settled()) {
 		return Promise.resolve();

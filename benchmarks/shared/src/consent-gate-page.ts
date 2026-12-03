@@ -45,9 +45,10 @@ export const gateSelectors = {
 	// banner expands it in place and opens no dialog.
 	preferencesLink:
 		'[data-testid="privacy-choices-link"], [data-testid="consent-dialog-link"], [data-testid="consent-dialog-trigger"]',
-	preferencesPanel: '[data-testid="consent-dialog-root"]',
+	preferencesPanel:
+		'[data-testid="consent-banner-root"][data-reopened="true"], [data-testid="consent-dialog-root"]',
 	preferencesReject:
-		'[data-testid="consent-dialog-reject-all"], [data-testid="consent-widget-reject-button"]',
+		'[data-testid="consent-banner-reject-button"], [data-testid="consent-dialog-reject-all"], [data-testid="consent-widget-reject-button"]',
 	primaryContent: '#primary-content',
 	ready: 'html[data-consent-ready="true"]',
 } as const;

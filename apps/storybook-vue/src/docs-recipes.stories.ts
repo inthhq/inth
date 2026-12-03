@@ -3,7 +3,7 @@ import {
 	recipeRejects,
 	recipeRenders,
 } from '@inth/conformance/play/docs-recipes';
-import ConsentDialog from '@inth/vue/runtime/components/consent-dialog.vue';
+import ConsentBanner from '@inth/vue/runtime/components/consent-banner.vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import type { Component } from 'vue';
 
@@ -28,18 +28,23 @@ type Story = StoryObj<typeof meta>;
 const recipe =
 	(
 		banner: Component,
-		options?: Parameters<typeof useStorybookConsent>[1]
+		options?: Parameters<typeof useStorybookConsent>[1],
+		settingsBanner = false
 	): Story['render'] =>
 	() => ({
-		components: { Banner: banner, ConsentDialog, RecipePage },
+		components: settingsBanner
+			? { Banner: banner, ConsentBanner, RecipePage }
+			: { Banner: banner, RecipePage },
 		setup() {
 			useStorybookConsent('banner', options);
 		},
-		template: '<RecipePage><Banner /><ConsentDialog /></RecipePage>',
+		template: settingsBanner
+			? '<RecipePage><Banner /><ConsentBanner :show-prompt="false" /></RecipePage>'
+			: '<RecipePage><Banner /></RecipePage>',
 	});
 
 const bottomBar = recipe(BottomBar);
-const headlessBar = recipe(HeadlessBar);
+const headlessBar = recipe(HeadlessBar, undefined, true);
 
 /** Stock banner, `container: { type: 'banner', edge: 'bottom' }`. */
 export const BottomBarDesign: Story = {

@@ -20,7 +20,6 @@
 	},
 	"include": [
 		"src",
-		"consent-dialog/src",
 		"consent-dialog-trigger/src",
 		"consent-gate/src",
 		"provider/src",

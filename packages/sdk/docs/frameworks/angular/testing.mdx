@@ -17,10 +17,9 @@ not already installed:
 
 ## Write a test
 
-This test mounts the banner and dialog under `provideInth()` with `testing()`
-so no network requests fire, then drives the banner with
-`ConsentBannerHarness`. Customize opens the categories inside the banner, so
-the second test saves a category without the dialog:
+This test mounts the banner under `provideInth()` with `testing()` so no
+network requests fire, then drives the banner with `ConsentBannerHarness`.
+Customize opens the categories inside the banner:
 
 <include src="../../shared/examples/angular/harness-banner-test.mdx" />
 
@@ -53,7 +52,6 @@ test working wherever you render each one.
 | Harness | Drives | Loader |
 | --- | --- | --- |
 | `ConsentBannerHarness` | `<inth-consent-banner>` and the banner in `<inth-provider>` | fixture or document root |
-| `ConsentDialogHarness` | `<inth-consent-dialog>` | fixture or document root |
 | `ConsentDialogTriggerHarness` | `<inth-consent-dialog-trigger>` | document root |
 | `IABConsentBannerHarness` | `<inth-iab-consent-banner>` | document root |
 | `IABConsentDialogHarness` | `<inth-iab-consent-dialog>` | document root |
@@ -73,7 +71,6 @@ throw if the active policy does not expose that action.
 | Harness | Methods |
 | --- | --- |
 | `ConsentBannerHarness` | `getTitle()`, `getDescription()`, `getPrompt()`, `isBlocking()`, `getPlacement()`, `isExpanded()`, `getActions()`, `acceptAll()`, `rejectAll()`, `openPreferences()`, `isCategoryEnabled(category)`, `setCategory(category, enabled)`, `save()`, `dismiss()` |
-| `ConsentDialogHarness` | `getTitle()`, `getDescription()`, `isBlocking()`, `getRegime()`, `openPreferences()`, `getCategories()`, `isCategoryEnabled(category)`, `setCategory(category, enabled)`, `close()`, `acceptAll()`, `rejectAll()`, `save()` |
 | `ConsentWidgetHarness` | `getCategories()`, `getCategoryTitle(category)`, `getCategorySwitch(category)`, `isCategoryChecked(category)`, `isCategoryDisabled(category)`, `toggleCategory(category)`, `setCategory(category, allowed)`, `getActions()`, `acceptAll()`, `rejectAll()`, `save()` |
 | `ConsentDialogTriggerHarness` | `getLabel()`, `openPreferences()` |
 | `ConsentGateHarness` | `isPlaceholderShown()`, `getPlaceholderText()`, `canOpenPreferences()`, `openPreferences()`, `getText()`, plus container loader methods |
@@ -82,27 +79,15 @@ throw if the active policy does not expose that action.
 | `IABConsentDialogHarness` | `getTitle()`, `getDescription()`, `isBlocking()`, `getSelectedTab()`, `selectTab(tab)`, `getSwitches(filters)`, `close()`, `acceptAll()`, `rejectAll()`, `save()` |
 | `SwitchHarness` | `isChecked()`, `isDisabled()`, `getLabel()`, `toggle()`, `check()`, `uncheck()`, `focus()`, `blur()`, `isFocused()` |
 
-The banner and dialog harnesses follow the UI, so they differ by region:
+The banner harness follows the UI, so it differs by region:
 
 - `ConsentBannerHarness.openPreferences()` expands the choices inside the
-  banner. It does not open the dialog. Under a notice it clicks the rights
-  link. `setCategory()` opens the choices first (and Preferences under a US
-  policy), and the switch stays staged until `save()`.
+  banner. Under a notice it clicks the rights link. `setCategory()` opens the
+  choices first (and Preferences under a US policy), and the switch stays
+  staged until `save()`.
 - `getPlacement()` returns the banner's `data-placement`, such as
   `card-start` or `banner-bottom`. `getPrompt()` returns `'notice'` or
   `'choice'`.
-- `ConsentDialogHarness.getRegime()` returns `'eu'` or `'us'`. In the EU,
-  `setCategory()` stages a switch until `save()`, Accept all or Reject all.
-  Under a US policy, `setCategory()` opens Preferences first and the change
-  applies at once; `acceptAll()`, `rejectAll()` and `save()` throw because
-  the US dialog has no such buttons. `openPreferences()` works under a US
-  policy only.
-- `ConsentDialogHarness.save()` throws while Save is disabled, which is when
-  no switch differs from the recorded choice.
-- `ConsentDialogHarness.getDescription()` returns `null` when the Global
-  Privacy Control note replaces the intro.
-- `ConsentDialogHarness.close()` presses Escape and records nothing, as Close
-  and Done do.
 
 `ConsentWidgetHarness.setCategory()` and `toggleCategory()` edit the widget's
 draft only until `save()` runs. `isCategoryChecked()` reads the draft, which
@@ -116,7 +101,7 @@ Each harness provides `with()` returning a `HarnessPredicate`. All accept
 | Harness | Filters |
 | --- | --- |
 | `ConsentBannerHarness` | `title`, `prompt` (`'choice'` or `'notice'`) |
-| `ConsentDialogHarness`, `IABConsentBannerHarness`, `IABConsentDialogHarness` | `title` |
+| `IABConsentBannerHarness`, `IABConsentDialogHarness` | `title` |
 | `ConsentDialogTriggerHarness` | `label` |
 | `ConsentButtonHarness` | `text`, `action` |
 | `SwitchHarness` | `label`, `checked`, `disabled` |

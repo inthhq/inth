@@ -29,7 +29,7 @@ during SSR.
 
 | Policy | Banner | Preferences |
 | --- | --- | --- |
-| Standard, opt-in, or opt-out | [`ConsentBanner`](/docs/frameworks/nuxt/components/consent-banner) | [`ConsentDialog`](/docs/frameworks/nuxt/components/consent-dialog) |
+| Standard, opt-in, or opt-out | [`ConsentBanner`](/docs/frameworks/nuxt/components/consent-banner) | [`ConsentBanner`](/docs/frameworks/nuxt/components/consent-banner) (reopened in settings) |
 | IAB TCF with vendor list | [`IABConsentBanner`](/docs/frameworks/nuxt/components/iab-consent-banner) | [`IABConsentDialog`](/docs/frameworks/nuxt/components/iab-consent-dialog) |
 
 It also renders [`ConsentDialogTrigger`](/docs/frameworks/nuxt/components/consent-dialog-trigger)
@@ -41,12 +41,10 @@ routes, it mounts after browser resolution. See
 [rendering](/docs/frameworks/nuxt/rendering).
 
 IAB surfaces activate only when `iab` is enabled and the policy uses `iab`.
-The banner, dialog, trigger, and IAB surfaces load as separate chunks: Nuxt
-inlines SSR banner styles with `features.inlineStyles` so no external consent
-stylesheet blocks first paint, loads the dialog chunk when the visitor
-reaches for a banner button or the dialog opens (and keeps it mounted after
-opening for close animations), and loads the trigger
-chunk only when `showTrigger: true`.
+`ConsentBanner` handles both the first-layer prompt and reopened settings.
+Nuxt inlines SSR banner styles with `features.inlineStyles` so no external
+consent stylesheet blocks first paint, and loads the trigger chunk only when
+`showTrigger: true`.
 
 ## Theme tokens
 
@@ -69,8 +67,8 @@ See [translations](/docs/frameworks/nuxt/translations).
 
 ## Compose the surfaces yourself
 
-To place or configure `ConsentBanner`, `ConsentDialog`, and IAB components
-directly, render them instead of `InthProvider`. See
+To place or configure `ConsentBanner` and IAB components directly, render them
+instead of `InthProvider`. See
 [ConsentBanner](/docs/frameworks/nuxt/components/consent-banner#import-the-banner-in-place-of-inthprovider).
 Never mount both `InthProvider` and individual surfaces together, or visitors
 see two banners.

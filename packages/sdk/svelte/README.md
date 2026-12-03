@@ -1,6 +1,6 @@
 # @inth/svelte
 
-Cookie banner, consent dialog, and preference center for Svelte 5 and SvelteKit. Configure location-based consent policies, such as GDPR opt-in for EU visitors. Use headless state when you want your own design.
+Cookie banner and preference center for Svelte 5 and SvelteKit. Configure location-based consent policies, such as GDPR opt-in for EU visitors. Use headless state when you want your own design.
 
 ```bash
 pnpm add @inth/svelte
@@ -10,7 +10,7 @@ pnpm add @inth/svelte
 
 - Works with Svelte 5.20 and later, and SvelteKit 2 and 3
 - On SvelteKit, `loadConsent` resolves the policy on the server, so the banner is in the first HTML
-- Prebuilt cookie banner, consent dialog, and preference center with a theme system
+- Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system
 - Headless state for a fully custom design
 - Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more
 - Translations for 53 languages through @inth/sdk/translations
@@ -35,7 +35,7 @@ To manually install, follow the [quickstart](https://inth.com/docs/frameworks/sv
 
 1. Add `consentManifest()` from `@inth/svelte/vite` to `vite.config.ts`. It downloads your policy from `VITE_INTH_PROJECT_URL` (SvelteKit: `PUBLIC_INTH_PROJECT_URL`)
 2. Wrap your app with `InthProvider` in `manifest()` mode
-3. Add `ConsentBanner` and `ConsentDialog` near the root
+3. Add `ConsentBanner` near the root
 4. In SvelteKit, render `InthProvider` from `@inth/svelte/kit` with the state its `loadConsent` returns; see the [SvelteKit quickstart](https://inth.com/docs/frameworks/sveltekit/quickstart)
 5. For the full setup, see the [Svelte quickstart docs](https://inth.com/docs/frameworks/svelte/quickstart)
 
@@ -44,7 +44,6 @@ To manually install, follow the [quickstart](https://inth.com/docs/frameworks/sv
 <script lang="ts">
   import {
     ConsentBanner,
-    ConsentDialog,
     ConsentDialogLink,
     InthProvider,
     manifest,
@@ -54,7 +53,6 @@ To manually install, follow the [quickstart](https://inth.com/docs/frameworks/sv
 <InthProvider mode={manifest()}>
   <main>Your app goes here.</main>
   <ConsentBanner />
-  <ConsentDialog />
   <ConsentDialogLink>Privacy settings</ConsentDialogLink>
 </InthProvider>
 ```

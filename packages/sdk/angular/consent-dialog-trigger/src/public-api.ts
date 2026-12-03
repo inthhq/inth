@@ -7,6 +7,7 @@
 
 export { ConsentDialogTrigger } from './consent-dialog-trigger';
 export type {
+	ConsentDialogTriggerOptions,
 	ConsentDialogTriggerPosition,
 	ConsentDialogTriggerSize,
 	ConsentDialogTriggerVisibility,

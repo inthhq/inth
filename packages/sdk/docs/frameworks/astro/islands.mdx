@@ -6,19 +6,21 @@ group: frameworks
 
 ## How the dialog islands work
 
-The Inth banner is plain `.astro` markup. The preference dialog and the IAB
-TCF dialog need component state, so each one is an island in a UI framework.
-The integration's `ui` option picks that framework:
+The Inth banner (`ConsentBanner`) and its reopened settings are plain `.astro`
+markup with zero framework island JavaScript. The IAB TCF preference center
+(`IABConsentDialog`) needs component state, so it renders as an island in a UI
+framework when `iab` is enabled. The integration's `ui` option picks that
+framework:
 
 | `ui` | Dialog comes from | Install |
 | --- | --- | --- |
-| `'svelte'` (default) | `@inth/svelte`, bundled with `@inth/astro` | `@astrojs/svelte svelte` |
-| `'react'` | `@inth/react` | `@astrojs/react react react-dom` |
-| `'vue'` | `@inth/vue` | `@astrojs/vue vue` |
+| `'svelte'` (default) | `@inth/svelte` | `@inth/svelte @astrojs/svelte svelte` |
+| `'react'` | `@inth/react` | `@inth/react @astrojs/react react react-dom` |
+| `'vue'` | `@inth/vue` | `@inth/vue @astrojs/vue vue` |
 
 The island is not a `client:load` island. Inth mounts it into
-`ConsentDialog`'s empty host the first time something opens the dialog. A
-visitor who only accepts or rejects from the banner downloads no framework
+`IABConsentDialog`'s empty host the first time something opens the IAB dialog.
+A visitor who only accepts or rejects from the banner downloads no framework
 code for the dialog at all.
 
 ## Pick the framework your site ships

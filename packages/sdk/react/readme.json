@@ -1,9 +1,9 @@
 {
 	"title": "@inth/react: React cookie banner and cookie consent components",
-	"description": "React cookie banner, consent dialog, and preference center for React 18 and 19. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.",
+	"description": "React cookie banner and preference center for React 18 and 19. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.",
 	"features": [
 		"Works with React 18 and 19, including React Server Components through 'use client' entry points",
-		"Prebuilt cookie banner, consent dialog, and preference center with a theme system",
+		"Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system",
 		"Headless hooks and compound components for a fully custom design",
 		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
 		"IAB TCF 2.4 banner, dialog, and hooks through the @inth/react/iab subpath",
@@ -26,8 +26,8 @@
 	],
 	"usage": [
 		"Wrap your app in `InthProvider` with the project URL from your Inth dashboard",
-		"Render `ConsentBanner`, `ConsentDialog` and `ConsentDialogLink` inside the provider, and mount it once for the life of the app",
-		"```tsx\n// src/consent.tsx\nimport {\n  ConsentBanner,\n  ConsentDialog,\n  ConsentDialogLink,\n  InthProvider,\n  hosted,\n} from '@inth/react'\nimport type { ReactNode } from 'react'\n\nconst mode = hosted({ projectUrl: 'https://your-project.inth.app' })\n\nexport const Consent = ({ children }: { children: ReactNode }) => (\n  <InthProvider options={{ mode }}>\n    {children}\n    <ConsentBanner />\n    <ConsentDialog />\n    <ConsentDialogLink>Privacy settings</ConsentDialogLink>\n  </InthProvider>\n)\n```",
+		"Render `ConsentBanner` and `PrivacyChoicesLink` inside the provider, and mount it once for the life of the app",
+		"```tsx\n// src/consent.tsx\nimport {\n  ConsentBanner,\n  InthProvider,\n  PrivacyChoicesLink,\n  hosted,\n} from '@inth/react'\nimport type { ReactNode } from 'react'\n\nconst mode = hosted({ projectUrl: 'https://your-project.inth.app' })\n\nexport const Consent = ({ children }: { children: ReactNode }) => (\n  <InthProvider options={{ mode }}>\n    {children}\n    <ConsentBanner />\n    <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>\n  </InthProvider>\n)\n```",
 		"For the full setup, see the [React quickstart](https://inth.com/docs/frameworks/react/quickstart)"
 	],
 	"docsLink": "https://inth.com/docs/frameworks/react/quickstart",

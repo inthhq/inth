@@ -27,7 +27,7 @@ type Story = StoryObj<typeof meta>;
 
 const bottomBar = { recipe: BottomBar };
 const slim = { options: slimBar, recipe: ConsentBanner };
-const headlessBar = { recipe: HeadlessBar };
+const headlessBar = { recipe: HeadlessBar, settingsBanner: true };
 
 /** Stock banner, `container={{ type: 'banner', edge: 'bottom' }}`. */
 export const BottomBarDesign: Story = { args: bottomBar, play: recipeRenders };

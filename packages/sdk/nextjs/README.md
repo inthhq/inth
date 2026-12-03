@@ -1,6 +1,6 @@
 # @inth/nextjs
 
-Next.js cookie banner, consent dialog, and preference center for the App Router and Pages Router. The server resolves each visitor's consent policy, such as GDPR opt-in in the EU, and renders the banner in the first HTML. Use headless hooks for your own UI.
+Next.js cookie banner and preference center for the App Router and Pages Router. The server resolves each visitor's consent policy, such as GDPR opt-in in the EU, and renders the banner in the first HTML. Use headless hooks for your own UI.
 
 ```bash
 pnpm add @inth/nextjs
@@ -11,7 +11,7 @@ pnpm add @inth/nextjs
 - Works with Next.js 15 and 16, on the App Router and the Pages Router
 - On dynamic pages, the server resolves each visitor's policy and sends it in the same response. Await `resolveConsent()` to put the banner in the first HTML
 - Your policy downloads at build time with `withConsentManifest`, so rendering never waits on the consent backend
-- Prebuilt cookie banner, consent dialog, and preference center with a theme system
+- Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system
 - Headless hooks for a fully custom design
 - Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more
 - IAB TCF 2.4 banner, dialog, and hooks through the @inth/react/iab subpath
@@ -61,15 +61,14 @@ import { defineConsentConfig } from '@inth/nextjs'
 export default defineConsentConfig({})
 ```
 
-4. Render `InthProvider` with `ConsentBanner` and `ConsentDialog` in the root layout, and pass it `resolveConsent()`
+4. Render `InthProvider` with `ConsentBanner` and `PrivacyChoicesLink` in the root layout, and pass it `resolveConsent()`
 
 ```tsx
 // app/layout.tsx
 import {
   ConsentBanner,
-  ConsentDialog,
-  ConsentDialogLink,
   InthProvider,
+  PrivacyChoicesLink,
 } from '@inth/nextjs'
 import { resolveConsent } from '@inth/nextjs/server'
 import type { ReactNode } from 'react'
@@ -84,8 +83,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <InthProvider state={resolveConsent()}>
           {children}
           <ConsentBanner />
-          <ConsentDialog />
-          <ConsentDialogLink>Privacy settings</ConsentDialogLink>
+          <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
         </InthProvider>
       </body>
     </html>

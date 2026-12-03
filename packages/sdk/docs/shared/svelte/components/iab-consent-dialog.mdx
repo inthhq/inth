@@ -22,9 +22,9 @@ Render it next to `IABConsentBanner`; the banner's Customize button opens it:
 ## Behavior
 
 - It opens when the active surface is `'dialog'` under an IAB policy, the
-  same state `ConsentDialog` uses for other policies. Opening preferences
-  from `ConsentDialogLink` therefore shows this dialog to IAB visitors and
-  `ConsentDialog` to everyone else.
+  same state `ConsentBanner` uses to reopen settings for other policies.
+  Opening preferences from `ConsentDialogLink` therefore shows this dialog to
+  IAB visitors and reopens `ConsentBanner` in settings for everyone else.
 - Switches change purpose consent, legitimate interest, special feature
   opt-ins and vendor consent in the TCF state. Save writes a new TC String.
 - It needs the Global Vendor List. While the list loads,

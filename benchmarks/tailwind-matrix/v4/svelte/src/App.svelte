@@ -1,10 +1,5 @@
 <script lang="ts">
-	import {
-		ConsentBanner,
-		ConsentDialog,
-		ConsentDialogLink,
-		InthProvider,
-	} from '@inth/svelte';
+	import { ConsentBanner, ConsentDialogLink, InthProvider } from '@inth/svelte';
 
 	const projectUrl = 'https://your-project.inth.app';
 </script>
@@ -23,5 +18,4 @@
 	<!-- #region docs:slot -->
 	<ConsentBanner class="p-[7px] dark:p-[11px]" />
 	<!-- #endregion docs:slot -->
-	<ConsentDialog />
 </InthProvider>

@@ -439,7 +439,7 @@ export const sessionRightsRows = function sessionRightsRows(
 	}
 ): HTMLElement[] {
 	const { state } = env;
-	const where = whereOf(params.surface);
+	const where = params.source === 'dialog' ? 'dialog' : whereOf(params.surface);
 	const panel = envelopePanel(state, where);
 	const { copy } = panel;
 	const actions = () => {
@@ -545,7 +545,7 @@ export const sessionCategoryGroup = function sessionCategoryGroup(
 	}
 ): HTMLElement[] {
 	const { noStyle, state } = env;
-	const where = whereOf(params.surface);
+	const where = params.source === 'dialog' ? 'dialog' : whereOf(params.surface);
 	const panel = envelopePanel(state, where);
 	const listed = panel.categories;
 	const shown =

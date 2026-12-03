@@ -19,7 +19,7 @@
 	"usage": [
 		"Add `provideInth()` to your application providers with a `mode`",
 		"Read consent anywhere with `inject(ConsentManager)`",
-		"Render `<inth-consent-banner />` and `<inth-consent-dialog />` once in your root component, and add `<inth-privacy-choices-link />` to your footer",
+		"Render `<inth-consent-banner />` once in your root component, and add `<inth-privacy-choices-link />` to your footer",
 		"```ts\n// app.config.ts\nimport { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';\nimport { hosted, provideInth } from '@inth/angular';\n\nexport const appConfig: ApplicationConfig = {\n  providers: [\n    provideZonelessChangeDetection(),\n    provideInth({ mode: hosted({ projectUrl: 'https://your-project.inth.app' }) }),\n  ],\n};\n```",
 		"```html\n<!-- Rendered only once the visitor allows marketing -->\n<iframe *inthIfConsent=\"'marketing'; else blocked\" src=\"https://www.youtube.com/embed/…\"></iframe>\n<ng-template #blocked>Allow marketing cookies to watch this video.</ng-template>\n```"
 	],

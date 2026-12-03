@@ -55,9 +55,9 @@ first browser render. For gated content in the initial server HTML, use
 
 The built-in placeholder displays `consentGate.title` and a button labelled
 with `consentGate.actionButton` (replacing `{category}` with the translated
-category name). Clicking the button opens `<inth-consent-dialog>`, so keep
-the dialog rendered. When a policy blocks the category completely, the button
-is omitted.
+category name). Clicking the button reopens `<inth-consent-banner>` in
+settings, so keep the banner rendered. When a policy blocks the category
+completely, the button is omitted.
 
 `<inth-consent-gate>` does not add its category to the preference dialog; keep
 the category in your policy scope and `consentCategories`.

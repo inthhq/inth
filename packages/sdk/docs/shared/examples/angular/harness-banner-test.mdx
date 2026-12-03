@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ConsentBanner, ConsentDialog],
+	imports: [ConsentBanner],
 	selector: 'app-consent-test-host',
-	template: '<inth-consent-banner /><inth-consent-dialog />',
+	template: '<inth-consent-banner />',
 })
 class ConsentTestHost {}
 

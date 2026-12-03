@@ -41,10 +41,10 @@ export const BannerFocusManagement: Story = {
 	render: () => renderAstroStory('consent-banner--blocking'),
 };
 
-/** Customize opens the choices inside the banner; `<ConsentDialog />` stays closed. */
+/** Customize opens the choices inside the banner. */
 export const BannerToDialogFlow: Story = {
+	...Default,
 	play: afterPrompt(bannerToDialogFlow),
-	render: () => renderAstroStory('consent-banner--with-dialog'),
 };
 
 export const Dark: Story = {

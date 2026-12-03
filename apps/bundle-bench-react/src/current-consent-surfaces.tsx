@@ -2,7 +2,6 @@ import { createElement } from 'react';
 
 import {
 	ConsentBanner,
-	ConsentDialog,
 	InthProvider,
 } from '../../../packages/sdk/react/src/index';
 import { testing } from '../../../packages/sdk/react/src/testing';
@@ -16,7 +15,6 @@ export const CurrentConsentSurfaces = () => (
 		}}
 	>
 		<ConsentBanner />
-		<ConsentDialog />
 	</InthProvider>
 );
 

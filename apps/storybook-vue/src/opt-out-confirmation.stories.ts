@@ -1,13 +1,11 @@
-import {
-	accountAdopted,
-	signalHonored,
-} from '@inth/conformance/play/opt-out-confirmation';
+import { accountAdopted } from '@inth/conformance/play/opt-out-confirmation';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import ConsentDialogLink from '../../../packages/sdk/vue/src/runtime/components/consent-dialog-link.vue';
-import ConsentDialog from '../../../packages/sdk/vue/src/runtime/components/dialog/manager.vue';
 import OptOutConfirmation from '../../../packages/sdk/vue/src/runtime/components/opt-out-confirmation.vue';
+import PrivacyChoicesLink from '../../../packages/sdk/vue/src/runtime/components/privacy-choices-link.vue';
+import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prompt/prompt.vue';
 import { useStorybookOptOutConsent as setupStorybookOptOutConsent } from './storybook-consent-fixtures';
 
 const expectRequestHonored = async () => {
@@ -82,10 +80,24 @@ export const AccountCovered: Story = {
 	}),
 };
 
+const signalHonored: Story['play'] = async () => {
+	const body = within(document.body);
+	await userEvent.click(await body.findByTestId('privacy-choices-link'));
+	const root = await body.findByTestId('consent-banner-root');
+	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
+	const row = await body.findByTestId(
+		'consent-banner-rights-row-us-ca:sale-share'
+	);
+	await waitFor(() => expect(row).toHaveTextContent(/Request honored/u));
+	expect(
+		body.getByTestId('consent-banner-right-option-us-ca:sale-share-protect')
+	).toHaveAttribute('aria-pressed', 'true');
+};
+
 export const SignalHonored: Story = {
 	play: signalHonored,
 	render: () => ({
-		components: { ConsentDialog, ConsentDialogLink, OptOutConfirmation },
+		components: { ConsentBanner, PrivacyChoicesLink },
 		setup() {
 			setupStorybookOptOutConsent('signal', {
 				configOverrides: {
@@ -95,15 +107,14 @@ export const SignalHonored: Story = {
 				},
 			});
 		},
-		template:
-			'<ConsentDialogLink right="opt-out" /><OptOutConfirmation disable-animation /><ConsentDialog disable-animation />',
+		template: '<PrivacyChoicesLink /><ConsentBanner disable-animation />',
 	}),
 };
 
 export const AccountAdopted: Story = {
 	play: accountAdopted,
 	render: () => ({
-		components: { ConsentDialog, ConsentDialogLink, OptOutConfirmation },
+		components: { ConsentBanner, ConsentDialogLink, OptOutConfirmation },
 		setup() {
 			setupStorybookOptOutConsent('account-adopted', {
 				configOverrides: {
@@ -114,6 +125,6 @@ export const AccountAdopted: Story = {
 			});
 		},
 		template:
-			'<ConsentDialogLink right="opt-out" /><OptOutConfirmation disable-animation /><ConsentDialog disable-animation />',
+			'<ConsentDialogLink right="opt-out" /><OptOutConfirmation disable-animation /><ConsentBanner disable-animation />',
 	}),
 };

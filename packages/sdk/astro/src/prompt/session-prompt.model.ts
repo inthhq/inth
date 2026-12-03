@@ -122,10 +122,23 @@ export interface PromptSessionGroup {
 	actions: PromptSessionAction[];
 }
 
+/** Settings-mode copy and button styling when the banner is reopened as settings. */
+export interface PromptSessionSettings {
+	title: string;
+	intro: string | null;
+	done: string;
+	closeLabel: string;
+	/** EU-style settings offer Save; US-style apply immediately and show Done. */
+	hasSave: boolean;
+	doneButton: PromptButton;
+}
+
 /** The parts of the prompt only a contract-2 session has. */
 export interface PromptSession {
 	/** The first layer is open; without it only the required links render. */
 	banner: boolean;
+	/** Settings-mode copy and structure when reopened. */
+	settings: PromptSessionSettings;
 	/** The banner envelope's hash, which an early tap must match (§2.5 rule 2). */
 	prompt: string | undefined;
 	/**
@@ -184,6 +197,8 @@ export interface SessionPromptModelInput {
 	 * over the host's.
 	 */
 	sessionLegalLinks?: Readonly<Record<string, string>>;
+	/** Whether the banner is reopened as settings (even when no first layer is owed). */
+	reopened?: boolean;
 }
 
 type TranslationBundle = Partial<Translations>;
@@ -538,7 +553,13 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 	const { state, props, options, classNames } = input;
 	const { banner: shown, layout, text } = state;
 	const required = requiredLinks(state);
-	if (!(layout && state.envelope && (shown || required.length > 0))) {
+	if (
+		!(
+			layout &&
+			state.envelope &&
+			(shown || input.reopened || required.length > 0)
+		)
+	) {
 		return null;
 	}
 	warnHostText(props);
@@ -578,11 +599,26 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 
 	const title = shown?.title ?? null;
 	const description = shown?.body ?? null;
-	const links = shown
-		? legalLinksOf(state, props, options, input.sessionLegalLinks ?? {})
-		: { bar: [], card: [] };
+	const links =
+		shown || input.reopened
+			? legalLinksOf(state, props, options, input.sessionLegalLinks ?? {})
+			: { bar: [], card: [] };
 	const notice = panelNoticeAction(state);
 	const close = panelClose(state);
+	const settingsHasSave =
+		state.settings?.orderedActions.includes('save') === true;
+	const rightLocked = state.rightEntries.some(
+		({ control }) =>
+			control.disabled === true && state.text.noteOf(control) !== null
+	);
+	const settings: PromptSessionSettings = {
+		closeLabel: text.ui('dialog.close'),
+		done: text.ui('dialog.done'),
+		doneButton: buttonFor(theme, classNames, noStyle, 'save', true),
+		hasSave: settingsHasSave,
+		intro: !settingsHasSave && rightLocked ? null : text.ui('dialog.intro'),
+		title: text.ui('dialog.title'),
+	};
 
 	return {
 		barLinks: links.bar,
@@ -647,6 +683,7 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 			prompt: shown?.view.envelope.hash,
 			required,
 			requiredLabel: state.persistent.label,
+			settings,
 			titleLang: langOf(title, text.language),
 		},
 		tag: tagOf(input, classNames, presentation),

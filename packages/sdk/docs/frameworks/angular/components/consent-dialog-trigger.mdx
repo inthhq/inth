@@ -9,18 +9,17 @@ every page using `<inth-consent-dialog-trigger>`.
 
 ## Add a floating privacy button
 
-Import `ConsentDialogTrigger` and render it beside `<inth-consent-dialog>`:
+Import `ConsentDialogTrigger` and render it beside `<inth-consent-banner>`:
 
 {/* example: fragment */}
 
 ```html
-<inth-consent-dialog />
+<inth-consent-banner />
 <inth-consent-dialog-trigger defaultPosition="bottom-left" size="sm" />
 ```
 
-`<inth-consent-dialog [showTrigger]="true" />` renders the same button only
-after the dialog chunk loads. Rendering `<inth-consent-dialog-trigger>`
-directly shows it from the first render.
+`<inth-provider [showTrigger]="true" />` renders the same button alongside the
+banner.
 
 ## Inputs and outputs
 
@@ -30,7 +29,7 @@ directly shows it from the first render.
 | `persistPosition` | `boolean` | `true` | Saves the dragged corner in `localStorage`. |
 | `showWhen` | `'always'` or `'never'` | `'always'` | `'never'` hides the button. |
 | `size` | `'sm'`, `'md'` or `'lg'` | `'md'` | Button size. |
-| `label` | `string` | Resolved opt-out link title or `trigger.label` translation | Accessible `aria-label`. Activating the trigger opens `<inth-consent-dialog>`. |
+| `label` | `string` | Resolved opt-out link title or `trigger.label` translation | Accessible `aria-label`. Activating the trigger reopens `<inth-consent-banner>` in settings. |
 | `noStyle` | `boolean` | `false` | Drops `inth` classes, including fixed positioning. Does not inherit provider `noStyle`. |
 | `rootClass` | `string` | none | Extra class on the button. |
 | `(triggerClick)` | `MouseEvent` | | Fires before opening the dialog. Call `$event.preventDefault()` to cancel. |

@@ -12,18 +12,16 @@ Rendering one without the provider throws `NullInjectorError` for
 ## Every component
 
 Core components come from `@inth/angular`. Additional components ship from
-dedicated subpaths so pages download only what they render. The dialog body
-lazy-loads before first open.
+dedicated subpaths so pages download only what they render.
 
 | Selector | Class | Import from | Renders | Page |
 | --- | --- | --- | --- | --- |
-| `<inth-consent-banner>` | `ConsentBanner` | `@inth/angular` | First-layer banner as a Card, Banner or Drawer when the policy requires one. | [ConsentBanner](./components/consent-banner) |
+| `<inth-consent-banner>` | `ConsentBanner` | `@inth/angular` | Consent banner as a Card, Banner or Drawer when the policy requires one, and the visitor's settings when reopened. | [ConsentBanner](./components/consent-banner) |
 | `[inthConsentDialogLink]` | `ConsentDialogLink` | `@inth/angular` | Button or link that reopens preferences. | [ConsentDialogLink](./components/consent-dialog-link) |
-| `<inth-privacy-choices-link>` | `PrivacyChoicesLink` | `@inth/angular` | "Your Privacy Choices" footer link that reopens the dialog. | [PrivacyChoicesLink](./components/privacy-choices-link) |
+| `<inth-privacy-choices-link>` | `PrivacyChoicesLink` | `@inth/angular` | "Your Privacy Choices" footer link that reopens the banner in settings. | [PrivacyChoicesLink](./components/privacy-choices-link) |
 | `*inthIfConsent` | `IfConsent` | `@inth/angular` | Template rendered only while a consent condition holds. | [Embeds](./embeds#render-content-only-while-consent-holds) |
 | `button[inth-consent-button]` | `ConsentButton` | `@inth/angular` | Button that accepts, rejects, saves or opens preferences. | [ConsentButton](./components/consent-button) |
-| `<inth-consent-dialog>` | `ConsentDialog` | `@inth/angular/consent-dialog` | "Your Privacy Choices" dialog that loads its body on demand. | [ConsentDialog](./components/consent-dialog) |
-| `<inth-provider>` | `InthProvider` | `@inth/angular/provider` | Banner and preference dialog in one tag. | [InthProvider](./components/inth-provider) |
+| `<inth-provider>` | `InthProvider` | `@inth/angular/provider` | Consent banner and optional floating trigger in one tag. | [InthProvider](./components/inth-provider) |
 | `<inth-consent-widget>` | `ConsentWidget` | `@inth/angular/consent-widget` | Inline preference controls for a settings page. | [ConsentWidget](./components/consent-widget) |
 | `<inth-consent-dialog-trigger>` | `ConsentDialogTrigger` | `@inth/angular/consent-dialog-trigger` | Floating, draggable button that reopens preferences. | [ConsentDialogTrigger](./components/consent-dialog-trigger) |
 | `<inth-consent-gate>` | `ConsentGate` | `@inth/angular/consent-gate` | Content gated behind a category or vendor. | [ConsentGate](./components/consent-gate) |
@@ -39,8 +37,8 @@ zoneless change detection and `zone.js`.
 
 No stylesheet import is required. Each stock component injects its rules into
 `<head>` as a `<style>` element once per page on first render. Server-rendered
-pages include those rules in the HTML, and the dialog loads its styles with
-its deferred chunk.
+pages include those rules in the HTML, and expanded banner settings load their
+extra rules on demand.
 
 IAB components inject their own sheets only when rendered.
 
@@ -62,7 +60,7 @@ the policy requires no prompt and exposes no preferences. See
 | Input | Behavior |
 | --- | --- |
 | `noStyle` | Drops `inth` classes while keeping markup and behavior. Set on `provideInth()` or per component. |
-| `rootClass` | Adds a class to the root element of the widget, the trigger, `<inth-privacy-choices-link>` and the IAB surfaces. The banner and dialog take theme slots instead. |
+| `rootClass` | Adds a class to the root element of the widget, the trigger, `<inth-privacy-choices-link>` and the IAB surfaces. The banner takes theme slots instead. |
 | `models` | Policy models the surface renders for: `opt-in`, `opt-out`, `iab` and `none`. |
 | `legalLinks` | Provider `legalLinks` keys to display, or `null` for none. |
 | `disableAnimation` | Disables enter and exit transitions for that surface. |

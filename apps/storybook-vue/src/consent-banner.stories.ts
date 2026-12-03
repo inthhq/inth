@@ -10,7 +10,6 @@ import type {
 	ConsentContainer,
 	ConsentEdgeStyle,
 } from '../../../packages/sdk/core/src/libs/consent-layout.model';
-import ConsentDialog from '../../../packages/sdk/vue/src/runtime/components/dialog/manager.vue';
 import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prompt/prompt.vue';
 import {
 	BannerDemoPage,
@@ -45,11 +44,11 @@ export const Default: Story = {
 /** Opt-out notice: an underlined opt-out link beside the primary dismiss button. */
 export const Notice: Story = {
 	render: () => ({
-		components: { ConsentBanner, ConsentDialog },
+		components: { ConsentBanner },
 		setup() {
 			setupStorybookConsent('banner', undefined, { place: 'US-CA' });
 		},
-		template: '<ConsentBanner /><ConsentDialog />',
+		template: '<ConsentBanner />',
 	}),
 };
 
@@ -67,11 +66,11 @@ export const BannerContract: Story = {
 export const BannerToDialogFlow: Story = {
 	play: bannerToDialogFlow,
 	render: () => ({
-		components: { ConsentBanner, ConsentDialog },
+		components: { ConsentBanner },
 		setup() {
 			setupStorybookConsent('banner');
 		},
-		template: '<ConsentBanner /><ConsentDialog />',
+		template: '<ConsentBanner />',
 	}),
 };
 
@@ -108,7 +107,7 @@ export const BannerFocusManagement: Story = {
 /** Notice banner with the statutory opt-out link. */
 export const OptOutLink: Story = {
 	render: () => ({
-		components: { ConsentBanner, ConsentDialog },
+		components: { ConsentBanner },
 		setup() {
 			setupStorybookConsent(
 				'banner',
@@ -116,15 +115,14 @@ export const OptOutLink: Story = {
 				{ place: 'US-CA' }
 			);
 		},
-		template:
-			'<ConsentBanner disable-animation /><ConsentDialog disable-animation />',
+		template: '<ConsentBanner disable-animation />',
 	}),
 };
 
 /** Notice banner with the Privacy Choices link and CPPA opt-out icon. */
 export const PrivacyChoicesLink: Story = {
 	render: () => ({
-		components: { ConsentBanner, ConsentDialog },
+		components: { ConsentBanner },
 		setup() {
 			setupStorybookConsent(
 				'banner',
@@ -132,8 +130,7 @@ export const PrivacyChoicesLink: Story = {
 				{ place: 'US-CA' }
 			);
 		},
-		template:
-			'<ConsentBanner disable-animation /><ConsentDialog disable-animation />',
+		template: '<ConsentBanner disable-animation />',
 	}),
 };
 
@@ -144,7 +141,7 @@ const containerStory = function containerStory(
 ): Story {
 	return {
 		render: () => ({
-			components: { BannerDemoPage, ConsentBanner, ConsentDialog },
+			components: { BannerDemoPage, ConsentBanner },
 			setup() {
 				setupStorybookConsent(
 					'banner',
@@ -152,7 +149,7 @@ const containerStory = function containerStory(
 					regionSessionOptions(region, container, options)
 				);
 			},
-			template: '<BannerDemoPage /><ConsentBanner /><ConsentDialog />',
+			template: '<BannerDemoPage /><ConsentBanner />',
 		}),
 	};
 };

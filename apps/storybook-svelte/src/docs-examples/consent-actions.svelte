@@ -1,6 +1,6 @@
 <!-- #region docs:consent-actions title="src/lib/cookie-choices.svelte" -->
 <script lang="ts">
-	import { ConsentButton, ConsentDialog } from '@inth/svelte';
+	import { ConsentBanner, ConsentButton } from '@inth/svelte';
 </script>
 
 <section aria-labelledby="cookie-choices">
@@ -20,5 +20,5 @@
 		Choose cookies
 	</ConsentButton>
 </section>
-<ConsentDialog />
+<ConsentBanner showPrompt={false} />
 <!-- #endregion docs:consent-actions -->

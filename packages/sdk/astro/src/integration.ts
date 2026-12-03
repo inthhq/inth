@@ -100,21 +100,21 @@ const UI_ADAPTERS: Record<
 		adapterModule: '@inth/astro/ui/react',
 		astroIntegration: '@astrojs/react',
 		packages: ['@astrojs/react', '@inth/react', 'react', 'react-dom'],
-		surfaceModule: '@inth/astro/islands/panel-surface.tsx',
+		surfaceModule: '@inth/astro/islands/iab-dialog-surface.tsx',
 	},
 	svelte: {
 		adapterExport: 'svelteDialogAdapter',
 		adapterModule: '@inth/astro/ui/svelte',
 		astroIntegration: '@astrojs/svelte',
-		packages: ['@astrojs/svelte', 'svelte'],
-		surfaceModule: '@inth/astro/islands/panel-surface.svelte',
+		packages: ['@astrojs/svelte', '@inth/svelte', 'svelte'],
+		surfaceModule: '@inth/astro/islands/iab-dialog-surface.svelte',
 	},
 	vue: {
 		adapterExport: 'vueDialogAdapter',
 		adapterModule: '@inth/astro/ui/vue',
 		astroIntegration: '@astrojs/vue',
 		packages: ['@astrojs/vue', '@inth/vue', 'vue'],
-		surfaceModule: '@inth/astro/islands/panel-surface.vue',
+		surfaceModule: '@inth/astro/islands/iab-dialog-surface.vue',
 	},
 };
 
@@ -342,6 +342,11 @@ export const toClientOptions = function toClientOptions(
 	return client;
 };
 
+/** Matches Windows drive paths and URI/virtual module scheme prefixes (`C:`, `virtual:`). */
+const SCHEME_PREFIX = /^[a-z][a-z0-9+.-]*:/iu;
+/** Matches leading path/alias characters that must never be resolved from project root. */
+const NON_RELATIVE_SPECIFIER_PREFIX = /^[/\\@#~]/u;
+
 /**
  * Where the `clientEntrypoint` module is.
  *
@@ -352,8 +357,12 @@ export const resolveClientEntrypoint = async function resolveClientEntrypoint(
 	root: URL | undefined
 ): Promise<string | undefined> {
 	const { existsSync } = await import('node:fs');
-	const { fileURLToPath } = await import('node:url');
-	const rootURL = root ?? new URL(`file://${process.cwd()}/`);
+	const { isAbsolute } = await import('node:path');
+	const { fileURLToPath, pathToFileURL } = await import('node:url');
+	const rawRoot = root ?? pathToFileURL(process.cwd());
+	const rootURL = rawRoot.href.endsWith('/')
+		? rawRoot
+		: new URL(`${rawRoot.href}/`);
 	const fromRoot = (path: string): string =>
 		fileURLToPath(new URL(path, rootURL));
 	if (configured === undefined) {
@@ -361,16 +370,26 @@ export const resolveClientEntrypoint = async function resolveClientEntrypoint(
 			existsSync(path)
 		);
 	}
-	if (!configured.startsWith('.')) {
-		return configured;
+	if (configured.startsWith('.')) {
+		const path = fromRoot(configured);
+		if (!existsSync(path)) {
+			throw new Error(
+				`@inth/astro: clientEntrypoint ${JSON.stringify(configured)} resolves to ${path}, which does not exist. Relative paths start from the project root.`
+			);
+		}
+		return path;
 	}
-	const path = fromRoot(configured);
-	if (!existsSync(path)) {
-		throw new Error(
-			`@inth/astro: clientEntrypoint ${JSON.stringify(configured)} resolves to ${path}, which does not exist. Relative paths start from the project root.`
-		);
+	if (
+		!isAbsolute(configured) &&
+		!SCHEME_PREFIX.test(configured) &&
+		!NON_RELATIVE_SPECIFIER_PREFIX.test(configured)
+	) {
+		const candidate = fromRoot(configured);
+		if (existsSync(candidate)) {
+			return candidate;
+		}
 	}
-	return path;
+	return configured;
 };
 
 /**
@@ -510,23 +529,24 @@ export const buildBootScript = function buildBootScript(
 	const quote = (specifier: string): string =>
 		JSON.stringify(resolveEntry(specifier));
 	const client = quote('@inth/astro/client');
-	const page = [
-		`import options from '${VIRTUAL_ID}';`,
-		`import { registerDialogAdapter, registerDialogStyles, registerDialogSurface, startDeferredClient } from ${client};`,
-		`registerDialogAdapter(${serializedUI}, async () => (await import(${quote(adapter.adapterModule)})).${adapter.adapterExport});`,
-		`registerDialogSurface(${serializedUI}, () => import(${quote(adapter.surfaceModule)}));`,
-	];
+	const iabConfigured = isIABConfigured(resolved.iab);
+	const page = [`import options from '${VIRTUAL_ID}';`];
+	if (iabConfigured) {
+		page.push(
+			`import { registerDialogAdapter, registerDialogStyles, registerDialogSurface, startDeferredClient } from ${client};`,
+			`registerDialogAdapter(${serializedUI}, async () => (await import(${quote(adapter.adapterModule)})).${adapter.adapterExport});`,
+			`registerDialogSurface(${serializedUI}, () => import(${quote(adapter.surfaceModule)}));`
+		);
+	} else {
+		page.push(`import { startDeferredClient } from ${client};`);
+	}
 	const iabStyles = [
 		...(resolved.inlineStyles
 			? [WIDGET_STYLESHEET, IAB_DIALOG_STYLESHEET]
 			: []),
 		...(ui === 'svelte' ? [PRIMITIVES_STYLESHEET] : []),
 	];
-	if (
-		resolved.styles !== false &&
-		isIABConfigured(resolved.iab) &&
-		iabStyles.length > 0
-	) {
+	if (resolved.styles !== false && iabConfigured && iabStyles.length > 0) {
 		const names = iabStyles.map((_, index) => `iabDialogStyle${index}`);
 		iabStyles.forEach((specifier, index) => {
 			page.push(
@@ -802,7 +822,10 @@ export const inth = function inth(
 					throw new Error(missingAdapterMessage(resolved.routePrefix));
 				}
 
-				if (options.requireUIIntegration === false) {
+				if (
+					options.requireUIIntegration === false ||
+					!isIABConfigured(resolved.iab)
+				) {
 					return;
 				}
 				const installed = new Set(
@@ -813,10 +836,10 @@ export const inth = function inth(
 					return;
 				}
 				logger.error(
-					`the preference-centre and IAB dialogs render as ${resolved.ui} islands, so ${adapter.astroIntegration} must be installed and listed in astro.config before inth(). Install ${adapter.packages.join(', ')} and run \`npx astro add ${resolved.ui}\`, or pass \`requireUIIntegration: false\` if you only use the server-rendered banner.`
+					`IAB TCF dialogs render as ${resolved.ui} islands, so ${adapter.astroIntegration} must be installed and listed in astro.config before inth(). Install ${adapter.packages.join(', ')} and run \`npx astro add ${resolved.ui}\`, or pass \`requireUIIntegration: false\` if you only use the server-rendered banner.`
 				);
 				throw new Error(
-					`@inth/astro: ui: ${JSON.stringify(resolved.ui)} needs ${adapter.astroIntegration}. Install it, or set \`requireUIIntegration: false\` for a banner-only site.`
+					`@inth/astro: ui: ${JSON.stringify(resolved.ui)} needs ${adapter.astroIntegration} for IAB dialogs. Install it, or set \`requireUIIntegration: false\`.`
 				);
 			},
 
@@ -850,9 +873,16 @@ export const inth = function inth(
 				const csp = await buildAstroCsp(config, site);
 				const serialized = csp?.browser ? { ...site, csp: csp.browser } : site;
 				const bootScripts = buildBootScript(site, resolveEntry);
-				updateConfig({
-					vite: { plugins: buildVitePlugins(serialized, bootScripts.engine) },
-				});
+				const viteConfig: {
+					plugins: VitePluginLike[];
+					ssr?: { noExternal: RegExp[] };
+				} = {
+					plugins: buildVitePlugins(serialized, bootScripts.engine),
+				};
+				if (config?.vite?.ssr?.noExternal !== true) {
+					viteConfig.ssr = { noExternal: [/^@inth\//u] };
+				}
+				updateConfig({ vite: viteConfig });
 				if (csp) {
 					updateConfig(csp.update);
 				}

@@ -163,7 +163,13 @@ export const rejectButton = (page: Page) =>
 		.first();
 export const saveButton = (page: Page) =>
 	page
-		.getByRole('button', { name: /^(?:save|save preferences|save choices)$/iu })
+		.getByTestId('consent-banner-save-button')
+		.or(page.getByTestId('consent-dialog-save-button'))
+		.or(
+			page.getByRole('button', {
+				name: /^(?:save|save preferences|save choices)$/iu,
+			})
+		)
 		.first();
 // An iframe that has a `src`. Plain HTML keeps the element in the page and
 // gives it a `src` only once the category is allowed.
@@ -223,21 +229,29 @@ export const openPreferences = async function openPreferences(
 };
 
 /**
- * Leaves the preference dialog without changing anything. The stock dialog
- * keeps Save disabled until a switch moves (EU-01), so Escape closes it
- * there. A custom dialog on the headless runtime may keep Save enabled;
+ * Leaves the preference surface without changing anything. The stock surface
+ * keeps Save disabled until a switch moves (EU-01), so close or Escape closes
+ * it there. A custom dialog on the headless runtime may keep Save enabled;
  * saving it unchanged records the same choice.
  */
 export const closePreferences = async function closePreferences(
 	page: Page
 ): Promise<void> {
 	const save = saveButton(page);
+	const reopened = page.locator(
+		'[data-testid="consent-banner-root"][data-reopened="true"]'
+	);
+	const close = page.getByTestId('consent-banner-close').first();
 	if (await save.isEnabled()) {
 		await save.click();
+	} else if (await close.isVisible()) {
+		await close.click();
 	} else {
 		await page.keyboard.press('Escape');
 	}
-	await expect.poll(() => save.isVisible()).toBe(false);
+	await expect
+		.poll(async () => (await save.isVisible()) || (await reopened.isVisible()))
+		.toBe(false);
 };
 
 const categoryLabelPattern = (category: string): RegExp =>
@@ -270,28 +284,34 @@ export const setCategory = async function setCategory(
 	await expect.poll(() => control.isChecked()).toBe(checked);
 };
 
-/** One vendor's switch under a category in the preference dialog. */
+/** One vendor's switch under a category in the preference surface. */
 export const vendorSwitch = (page: Page, category: string, vendor: string) =>
-	page.getByTestId(`consent-dialog-vendor-switch-${category}-${vendor}`);
+	page
+		.getByTestId(`consent-banner-vendor-switch-${category}-${vendor}`)
+		.or(page.getByTestId(`consent-dialog-vendor-switch-${category}-${vendor}`))
+		.first();
 
 /**
- * Open one category's vendor table in the preference dialog, where its
+ * Open one category's vendor table in the preference surface, where its
  * vendor switches sit.
  */
 export const expandCategory = async function expandCategory(
 	page: Page,
 	category: string
 ): Promise<void> {
-	const trigger = page.getByTestId(`consent-dialog-vendor-trigger-${category}`);
+	const trigger = page
+		.getByTestId(`consent-banner-vendor-trigger-${category}`)
+		.or(page.getByTestId(`consent-dialog-vendor-trigger-${category}`))
+		.first();
+	const table = page
+		.getByTestId(`consent-banner-vendor-table-${category}`)
+		.or(page.getByTestId(`consent-dialog-vendor-table-${category}`))
+		.first();
 	await expect.poll(() => trigger.isVisible()).toBe(true);
 	if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
 		await trigger.click();
 	}
-	await expect
-		.poll(() =>
-			page.getByTestId(`consent-dialog-vendor-table-${category}`).isVisible()
-		)
-		.toBe(true);
+	await expect.poll(() => table.isVisible()).toBe(true);
 };
 
 /** Turn one vendor on or off in the preference dialog's draft. */

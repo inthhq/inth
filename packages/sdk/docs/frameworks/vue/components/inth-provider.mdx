@@ -28,17 +28,16 @@ as a sibling to your layout rather than wrapping your app in it.
 
 | Policy | `activeUI` is `'banner'` | `activeUI` is `'dialog'` |
 | --- | --- | --- |
-| Standard, opt-in, or opt-out | [`ConsentBanner`](/docs/frameworks/vue/components/consent-banner) | [`ConsentDialog`](/docs/frameworks/vue/components/consent-dialog) |
+| Standard, opt-in, or opt-out | [`ConsentBanner`](/docs/frameworks/vue/components/consent-banner) | [`ConsentBanner`](/docs/frameworks/vue/components/consent-banner) (reopened in settings) |
 | IAB TCF with vendor list | [`IABConsentBanner`](/docs/frameworks/vue/components/iab-consent-banner) | [`IABConsentDialog`](/docs/frameworks/vue/components/iab-consent-dialog) |
 
 It also renders [`ConsentDialogTrigger`](/docs/frameworks/vue/components/consent-dialog-trigger)
 when `showTrigger: true` is configured.
 
-Nothing renders until the policy resolves. The dialog and IAB surfaces load as
-separate chunks (with IAB surfaces active only when `iab` is set and the
-policy uses `iab`). The banner starts loading the dialog chunk when the
-visitor reaches for one of its buttons, so the dialog opens without waiting
-on the network. The dialog unmounts when closed.
+Nothing renders until the policy resolves. `ConsentBanner` handles both the
+first-layer prompt and reopened preferences (`activeUI === 'dialog'`). IAB
+surfaces load as separate chunks (active only when `iab` is set and the policy
+uses `iab`).
 
 ## Theme tokens
 
@@ -66,8 +65,8 @@ Use `country` and `region` to preview regional policies locally, and bind
 
 ## Compose the surfaces yourself
 
-To place or configure `ConsentBanner`, `ConsentDialog`, and the IAB
-components yourself, render them instead of `InthProvider`. See
+To place or configure `ConsentBanner` and the IAB components yourself, render
+them instead of `InthProvider`. See
 [ConsentBanner](/docs/frameworks/vue/components/consent-banner#import-the-banner-into-your-root-component).
 Never mount both `InthProvider` and individual surfaces together, or visitors
 see two banners.

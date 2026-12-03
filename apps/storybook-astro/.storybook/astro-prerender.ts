@@ -47,7 +47,6 @@ const extractConfig = function extractConfig(html: string): unknown {
 
 const COMPONENT_FILES: Record<string, string> = {
 	'consent-banner': 'components/prompt.astro',
-	'consent-dialog': 'components/panel.astro',
 	'consent-dialog-trigger': 'components/panel-link.astro',
 	'iab-consent-banner': 'components/iab-prompt.astro',
 	'iab-consent-dialog': 'components/iab-panel.astro',
@@ -148,10 +147,11 @@ const buildVariantOptions = function buildVariantOptions(
 		storybookPresentation: {
 			prompt: Record<string, unknown>;
 		};
+		storybookVendors: unknown;
 	}
 ): Record<string, unknown> {
 	if (variant.prompt) {
-		return {
+		const promptOptions: Record<string, unknown> = {
 			colorScheme: 'light',
 			consentCategories: variant.options?.consentCategories,
 			legalLinks: {
@@ -164,6 +164,10 @@ const buildVariantOptions = function buildVariantOptions(
 			routePrefix: false,
 			ui: variant.ui ?? 'react',
 		};
+		if (variant.prompt.dialog) {
+			promptOptions.vendors = storybook.storybookVendors;
+		}
+		return promptOptions;
 	}
 	const presentation =
 		variant.options?.policy === 'opt-out'
@@ -228,9 +232,6 @@ const promptPage = async function promptPage(
 			: '',
 		label ? '' : clean(await renderPart(PRIVACY_CHOICES_LINK_FILE, {})),
 	].join('');
-	const dialog = story.dialog
-		? clean(await renderPart(COMPONENT_FILES['consent-dialog'] as string, {}))
-		: '';
 	return [
 		'<main style="font-family:system-ui,sans-serif;line-height:1.6;margin:0 auto;max-width:720px;min-height:160vh;padding:48px 24px">',
 		'<h1>Acme Outdoor</h1>',
@@ -240,7 +241,6 @@ const promptPage = async function promptPage(
 			: `<p><a href="#catalogue">Catalogue</a> · <a href="#guides">Field guides</a></p><footer style="margin-top:48px">${links}</footer>`,
 		'</main>',
 		prompt,
-		dialog,
 	].join('');
 };
 
@@ -371,27 +371,16 @@ const renderVariants = async function renderVariants(
 				const link = await renderPart(PRIVACY_CHOICES_LINK_FILE, {});
 				html = `${clean(link)}${html}`;
 			}
-			if (variant.withDialog) {
-				// oxlint-disable-next-line no-await-in-loop -- One shared container.
-				const dialog = await renderPart(
-					COMPONENT_FILES['consent-dialog'] as string,
-					{}
-				);
-				html = `${html}${clean(dialog)}`;
-			}
 			if (variant.recipePage) {
 				// oxlint-disable-next-line no-await-in-loop -- See above.
-				const [trigger, dialog] = await Promise.all([
-					renderPart(
-						COMPONENT_FILES['consent-dialog-trigger'] as string,
-						{},
-						{ default: 'Privacy settings' }
-					),
-					renderPart(COMPONENT_FILES['consent-dialog'] as string, {}),
-				]);
+				const trigger = await renderPart(
+					COMPONENT_FILES['consent-dialog-trigger'] as string,
+					{},
+					{ default: 'Privacy settings' }
+				);
 				html = recipePageHtml({
 					preferencesControl: clean(trigger),
-					recipe: `${html}${clean(dialog)}`,
+					recipe: html,
 				});
 			}
 			if (story) {

@@ -18,9 +18,9 @@
 		},
 		"components": {
 			"type": "boolean",
-			"description": "Add <inth-consent-banner> and <inth-consent-dialog> to the root component.",
+			"description": "Add <inth-consent-banner> to the root component.",
 			"default": true,
-			"x-prompt": "Add the consent banner and dialog to the root component?"
+			"x-prompt": "Add the consent banner to the root component?"
 		}
 	},
 	"required": []

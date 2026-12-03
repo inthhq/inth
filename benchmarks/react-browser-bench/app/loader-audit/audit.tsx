@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from 'react';
 
 // Exercise the actual Astro island with the same React renderer as the other
 // cases. Shared test fixtures keep GVL data deterministic.
-import AstroDialog from '../../../../packages/sdk/astro/src/components/islands/panel-surface';
+import AstroDialog from '../../../../packages/sdk/astro/src/components/islands/iab-dialog-surface';
 import { mockGVL } from '../../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
 
 const options = { mode: hosted(), projectUrl: '/api/bench-consent' };
@@ -75,7 +75,6 @@ const LoadedSurface = ({
 			<AstroDialog
 				runtime={runtime}
 				options={{ colorScheme: null, styles: false }}
-				kind="iab"
 			/>
 		);
 	}

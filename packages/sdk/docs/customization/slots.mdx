@@ -19,7 +19,7 @@ Frameworks use nested `components` keys or flat `theme.slots` keys. Keys do not 
 | Svelte, SvelteKit | `theme.slots` on `InthProvider` | String or `className` |
 | HTML, JavaScript | `ui.theme.slots` | String or `className` |
 
-React and Vue also map `theme.slots` onto `components`, combining classes and merging inline styles with `components` winning per property. Vue and Nuxt bind objects via `v-bind`, so use `class` instead of `className`. Svelte stock components other than `ConsentDialog`, and Astro's `ConsentBanner`, `IABConsentBanner`, and `ConsentDialogTrigger`, also accept a root `class` prop.
+React and Vue also map `theme.slots` onto `components`, combining classes and merging inline styles with `components` winning per property. Vue and Nuxt bind objects via `v-bind`, so use `class` instead of `className`. Svelte stock components, and Astro's `ConsentBanner` and `IABConsentBanner`, also accept a root `class` prop.
 
 {/* example: fragment */}
 

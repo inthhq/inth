@@ -36,7 +36,7 @@ accepting or rejecting, or if the dialog chunk fails to load:
 
 - Opens when `activeUI` is `'dialog'` under an IAB policy, so
   `inthConsentDialogLink` automatically opens this dialog for IAB visitors
-  and `<inth-consent-dialog>` for everyone else.
+  and reopens `<inth-consent-banner>` in settings for everyone else.
 - Lazy-loads its body chunk on first open (prefetched during idle time). If
   loading fails, the next open retries and the banner restores in the
   meantime.

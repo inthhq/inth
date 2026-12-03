@@ -5,16 +5,15 @@ group: frameworks
 ---
 
 Give visitors a lasting way back to their consent choices with
-`<inth-privacy-choices-link>`, a footer link that opens
-`<inth-consent-dialog>`.
+`<inth-privacy-choices-link>`, a footer link that reopens
+`<inth-consent-banner>` in settings.
 
 ## Add the link to your footer
 
-The banner closes once a visitor chooses, and its Customize button no longer
-opens the dialog. This link is how visitors change their minds later. Import
-`PrivacyChoicesLink` from `@inth/angular`, add it to your component's
-`imports`, and place it in the footer of the component that renders
-`<inth-consent-dialog>`:
+The banner closes once a visitor chooses. This link is how visitors change
+their minds later. Import `PrivacyChoicesLink` from `@inth/angular`, add it to
+your component's `imports`, and place it in the footer of the component that
+renders `<inth-consent-banner>`:
 
 {/* example: fragment */}
 
@@ -52,10 +51,10 @@ Under an `opt-in` policy, in the US or the EU, it reads "Your Privacy
 Choices" with no icon, because no opt-out right is offered. It is still the
 way back into the dialog.
 
-Clicking it always opens `<inth-consent-dialog>`. It never records an
-opt-out on its own, so the visitor sees the choice before making it. A click
-handler that runs first and calls `event.preventDefault()` keeps the dialog
-closed.
+Clicking it always reopens `<inth-consent-banner>` in settings. It never
+records an opt-out on its own, so the visitor sees the choice before making it.
+A click handler that runs first and calls `event.preventDefault()` keeps the
+settings closed.
 
 It renders nothing when no policy has resolved yet, under an IAB policy, or
 when an external consent source owns consent.
@@ -85,6 +84,6 @@ visible label once.
 Open the page under a US opt-out policy and check the footer. Confirm the
 link shows the opt-out icon for `'privacy-choices'` and
 `'california-privacy-choices'`, and no icon for `'do-not-sell'`. Click it and
-confirm `<inth-consent-dialog>` opens without recording an opt-out. Switch to
-an EU opt-in region and confirm the link reads "Your Privacy Choices" without
-an icon and still opens the dialog.
+confirm `<inth-consent-banner>` reopens in settings without recording an
+opt-out. Switch to an EU opt-in region and confirm the link reads "Your Privacy
+Choices" without an icon and still reopens settings.

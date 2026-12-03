@@ -12,6 +12,8 @@ import {
 	EARLY_TAP_STYLE_ID,
 	earlyTapQueue,
 } from '@inth/sdk/runtime/page-globals';
+import { isSessionIABPolicy } from '@inth/sdk/session';
+import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { attachLiveRegion } from '@inth/sdk/ui/primitives/surface';
 import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
 import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
@@ -28,7 +30,12 @@ import {
 } from 'vue';
 
 import { useConsentConfig } from '../../composables/config';
-import { useConsentSnapshot } from '../../composables/use-consent-kernel';
+import {
+	useConsentKernel,
+	useConsentSnapshot,
+	useHasOptOutConfirmationHost,
+	useOptOutConfirmationOpen,
+} from '../../composables/use-consent-kernel';
 import { useMounted } from '../../composables/use-mounted';
 import { useSessionSurface } from '../../session-surface';
 import { symbolSessionPromptPending } from '../../utils/consent-symbols.model';
@@ -53,17 +60,26 @@ const props = withDefaults(
 		blockUntilChoice?: boolean;
 		/** Skip the enter and exit animations. Defaults to the config's. */
 		disableAnimation?: boolean;
+		/**
+		 * Show the first layer when the policy owes a choice. Set `false` when
+		 * your own headless prompt asks first: the banner then shows only when
+		 * a link, the trigger, a ConsentGate or `openDialog()` reopens it.
+		 */
+		showPrompt?: boolean;
 	}>(),
 	{
 		blockUntilChoice: undefined,
 		container: undefined,
 		disableAnimation: undefined,
 		edgeStyle: undefined,
+		showPrompt: true,
 	}
 );
 
 const sessionSurface = useSessionSurface();
 const consentConfig = useConsentConfig();
+const kernel = useConsentKernel();
+const mounted = useMounted();
 watch(
 	() =>
 		sessionSurface.value !== null && {
@@ -85,7 +101,33 @@ watch(
 const resolvedContainer = computed(() => sessionSurface.value?.layout ?? null);
 
 const snapshot = useConsentSnapshot();
-const owedNow = () => (sessionSurface.value?.banner ?? null) !== null;
+const isIab = computed(() => isSessionIABPolicy(snapshot.value));
+
+// The banner confirms an opt-out in its settings, as the dialog did: the
+// opt-out confirmation (after a revocation reload, or from a one-click
+// opt-out link) reopens the banner. A standalone `OptOutConfirmation` the
+// host mounted still shows it itself.
+const confirmationOpen = useOptOutConfirmationOpen();
+const hasStandaloneConfirmation = useHasOptOutConfirmationHost();
+const adoptConfirmation = computed(
+	() =>
+		confirmationOpen.value && !hasStandaloneConfirmation.value && !isIab.value
+);
+watch(
+	[mounted, adoptConfirmation],
+	([isMounted, adopt]) => {
+		if (isMounted && adopt) {
+			showConsentSurface(kernel, 'dialog');
+		}
+	},
+	{ flush: 'post', immediate: true }
+);
+
+const owedNow = () =>
+	!isIab.value &&
+	sessionSurface.value !== null &&
+	((props.showPrompt && (sessionSurface.value.banner ?? null) !== null) ||
+		snapshot.value.activeUI === 'dialog');
 const owed = ref(owedNow());
 
 const releaseHydration = owed.value ? useHydrationHold() : () => undefined;
@@ -161,9 +203,9 @@ const retry = () => {
 	}
 };
 watch(
-	() => sessionSurface.value?.banner ?? null,
-	(banner) => {
-		if (banner) {
+	owedNow,
+	(due) => {
+		if (due) {
 			owed.value = true;
 		}
 	},
@@ -172,7 +214,7 @@ watch(
 watch(
 	() => snapshot.value.activeUI,
 	(ui) => {
-		if (ui === 'banner') {
+		if (ui === 'banner' || ui === 'dialog') {
 			retry();
 		}
 	}
@@ -197,7 +239,6 @@ if (promptPending) {
 	});
 }
 
-const mounted = useMounted();
 const regionRef = ref<HTMLElement | null>(null);
 const regionClass = ref<string | undefined>(undefined);
 let region: LiveRegion | null = null;
@@ -243,6 +284,7 @@ provide(bannerPageRegionKey, {
 		v-if="resolvedContainer && owed && !current.failed.value"
 		:container="resolvedContainer"
 		:disable-animation="props.disableAnimation"
+		:show-prompt="props.showPrompt"
 		@vue:mounted="onContainerMounted"
 	/>
 </template>

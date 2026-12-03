@@ -73,6 +73,20 @@ export type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
 
 export type ConsentDialogTriggerSize = 'sm' | 'md' | 'lg';
 
+/**
+ * The trigger `<inth-provider>` renders when `showTrigger` is an object:
+ * the inputs of `<inth-consent-dialog-trigger>`.
+ */
+export interface ConsentDialogTriggerOptions {
+	defaultPosition?: ConsentDialogTriggerPosition;
+	persistPosition?: boolean;
+	showWhen?: ConsentDialogTriggerVisibility;
+	size?: ConsentDialogTriggerSize;
+	label?: string;
+	noStyle?: boolean;
+	rootClass?: string;
+}
+
 const joinStyles = function joinStyles(
 	...parts: (string | undefined)[]
 ): string | null {

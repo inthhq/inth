@@ -45,7 +45,10 @@ import {
 
 import { useConsentConfig } from '../../composables/config';
 import { useConsentInit } from '../../composables/use-consent-init';
-import { useConsentSnapshot } from '../../composables/use-consent-kernel';
+import {
+	useConsentKernel,
+	useConsentSnapshot,
+} from '../../composables/use-consent-kernel';
 import { useMounted } from '../../composables/use-mounted';
 import { useSessionRefs } from '../../session-adapter';
 import { useSessionSurface } from '../../session-surface';
@@ -53,7 +56,6 @@ import type { SessionSurface } from '../../session-surface';
 import { symbolSessionSurface } from '../../utils/consent-symbols.model';
 import { slotAttrs } from '../../utils/slot-attrs';
 import type { RuntimeConsentConfig } from '../../vue-consent-kernel-context.model';
-import { loadConsentDialog } from '../dialog/load-panel';
 import ChoiceButton from '../parts/choice-button.vue';
 import { importComponent } from '../parts/import-component';
 import InlineLegalLinks from '../parts/inline-legal-links.vue';
@@ -89,14 +91,22 @@ const RETURN_TARGETS = [
 	'[data-testid="consent-dialog-link"]',
 ];
 
-const props = defineProps<{
-	container: PromptContainer;
-	presentation: ContainerStyles;
-	disableAnimation?: boolean;
-}>();
+const props = withDefaults(
+	defineProps<{
+		container: PromptContainer;
+		presentation: ContainerStyles;
+		disableAnimation?: boolean;
+		showPrompt?: boolean;
+	}>(),
+	{
+		disableAnimation: undefined,
+		showPrompt: true,
+	}
+);
 
 type Phase = 'hidden' | 'shown';
 
+const kernel = useConsentKernel();
 const snapshot = useConsentSnapshot();
 const config = useConsentConfig();
 const init = useConsentInit();
@@ -113,6 +123,18 @@ const ids = {
 const liveEnvelope = useSessionSurface();
 const refs = useSessionRefs();
 const liveBanner = computed(() => liveEnvelope.value?.banner ?? null);
+// The banner is the only consent UI. An opener (the Privacy Choices link,
+// the trigger, a ConsentGate, `openDialog()`) asks for the session's
+// settings, the kernel's `dialog` surface, and the banner answers it: it
+// shows in its own container with the choices open, whether or not a
+// first layer is still owed.
+const reopened = computed(
+	() =>
+		(liveEnvelope.value?.settings ?? null) !== null &&
+		snapshot.value.activeUI === 'dialog'
+);
+const closeSettingsHost = computed(() => liveEnvelope.value?.host ?? null);
+const closeReopened = () => closeSettingsHost.value?.closeSettings();
 
 const heldEnvelope = shallowRef<SessionSurface | null>(liveEnvelope.value);
 watch(
@@ -128,12 +150,15 @@ watch(
 interface Choice {
 	envelope: SessionSurface | null;
 	expanded: boolean;
+	/** Made in reopened settings: the exit keeps showing them. */
+	reopened: boolean;
 }
 const choice = shallowRef<Choice | null>(null);
 const held = computed(() => {
 	const live = liveEnvelope.value;
 	const kept = heldEnvelope.value;
 	return !liveBanner.value &&
+		!reopened.value &&
 		kept?.banner &&
 		kept.controller === live?.controller
 		? kept
@@ -170,8 +195,14 @@ const disableAnimation = computed(() =>
 	Boolean(props.disableAnimation ?? config.value.disableAnimation)
 );
 const wantsShow = computed(
-	() => liveBanner.value !== null && activeUI.value !== 'dialog'
+	() =>
+		sessionSurface.value !== null &&
+		((liveBanner.value !== null &&
+			activeUI.value !== 'dialog' &&
+			props.showPrompt) ||
+			reopened.value)
 );
+const asSettings = computed(() => choice.value?.reopened ?? reopened.value);
 
 const phase = ref<Phase>(wantsShow.value ? 'shown' : 'hidden');
 // The prompt has no exit animation: it goes as soon as it is answered.
@@ -197,7 +228,10 @@ watch(
 );
 
 watch(
-	[() => phase.value === 'shown', () => liveEnvelope.value?.controller],
+	[
+		() => phase.value === 'shown' && !asSettings.value,
+		() => liveEnvelope.value?.controller,
+	],
 	([open, controller], _previous, onCleanup) => {
 		if (open && controller) {
 			onCleanup(controller.mountBanner());
@@ -228,7 +262,9 @@ const allInOne = computed(() => layout.value.flow === 'all-in-one');
 const bar = computed(
 	() => layout.value.type === 'banner' || layout.value.type === 'pill'
 );
-const liveExpanded = computed(() => !allInOne.value && state.value.expanded);
+const liveExpanded = computed(
+	() => !allInOne.value && (state.value.expanded || reopened.value)
+);
 const heldExpanded = ref(liveExpanded.value);
 watch(
 	[wantsShow, liveExpanded],
@@ -248,7 +284,7 @@ const expanded = computed(
 const barCollapsed = computed(() => bar.value && !expanded.value);
 
 watch(
-	[choice, wantsShow, phase, liveEnvelope],
+	[choice, wantsShow, phase, liveEnvelope, reopened],
 	() => {
 		const made = choice.value;
 		if (made === null) {
@@ -257,9 +293,10 @@ watch(
 		const live = liveEnvelope.value;
 		const banner = liveBanner.value;
 		if (
-			made.envelope !== null &&
-			(made.envelope.controller !== live?.controller ||
-				(banner !== null && made.envelope.banner?.policy !== banner.policy))
+			(reopened.value && !made.reopened) ||
+			(made.envelope !== null &&
+				(made.envelope.controller !== live?.controller ||
+					(banner !== null && made.envelope.banner?.policy !== banner.policy)))
 		) {
 			choice.value = null;
 		}
@@ -329,6 +366,15 @@ watch(
 );
 
 const showing = computed(() => phase.value !== 'hidden');
+watch(
+	showing,
+	(isShowing) => {
+		if (!isShowing) {
+			panelReady.value = false;
+		}
+	},
+	{ flush: 'sync' }
+);
 const blocking = computed(
 	() => layout.value.blocking && phase.value === 'shown'
 );
@@ -359,7 +405,7 @@ const focusReturnTarget = () => {
 };
 
 watch(
-	[phase, activeUI, recordedBy],
+	[phase, recordedBy],
 	() => {
 		if (
 			phase.value === 'shown' ||
@@ -371,9 +417,6 @@ watch(
 		const message = committed;
 		committed = null;
 		committedBy = null;
-		if (activeUI.value === 'dialog') {
-			return;
-		}
 		if (message) {
 			pageRegion?.announce(message);
 		}
@@ -437,6 +480,13 @@ const onKeyDown = (event: KeyboardEvent) => {
 		event.preventDefault();
 		return;
 	}
+	// Reopened settings close, as the dialog did: back to the first
+	// layer while a choice is still owed, else away.
+	if (reopened.value && reach) {
+		closeSettingsHost.value?.closeSettings();
+		event.preventDefault();
+		return;
+	}
 	const outcome = session.escape({
 		blocking: layout.value.blocking,
 		focusInside,
@@ -461,10 +511,59 @@ watch(
 	{ immediate: true }
 );
 
+// Closed without a choice, settings give focus back as the dialog did
+// (FOC-03): to the first layer if it is still owed, else to what opened
+// them, or a Privacy Choices link or trigger. A choice made in them
+// returns focus as the prompt goes instead.
+let settingsOpener: Element | null = null;
+let wasReopened = false;
 watch(
-	[expanded, panelReady],
+	reopened,
+	(isReopened) => {
+		if (isReopened && !wasReopened) {
+			settingsOpener =
+				typeof document === 'undefined' ? null : deepActiveElement(document);
+			pendingPanelFocus = true;
+		}
+	},
+	{ flush: 'sync', immediate: true }
+);
+watch(
+	[reopened, wantsShow],
+	([isReopened, shows]) => {
+		if (!isReopened && wasReopened) {
+			const opener = settingsOpener;
+			settingsOpener = null;
+			const active =
+				typeof document === 'undefined' ? null : deepActiveElement(document);
+			const lost =
+				active === null ||
+				active === document.body ||
+				Boolean(rootRef.value?.contains(active));
+			if (lost && committed === null) {
+				if (shows) {
+					cardRef.value?.focus({ preventScroll: true });
+				} else {
+					restoreFocus({ fallbacks: RETURN_TARGETS, opener });
+				}
+			}
+		}
+		wasReopened = isReopened;
+	},
+	{ flush: 'post', immediate: true }
+);
+
+watch(
+	[optionsOpen, panelReady, showing, reopened],
 	(_value, _previous, onCleanup) => {
-		if (!(expanded.value && panelReady.value && pendingPanelFocus)) {
+		if (
+			!(
+				showing.value &&
+				optionsOpen.value &&
+				panelReady.value &&
+				pendingPanelFocus
+			)
+		) {
 			return;
 		}
 		pendingPanelFocus = false;
@@ -485,7 +584,7 @@ watch(
 		focusFirst();
 		onCleanup(() => cancelAnimationFrame(handle));
 	},
-	{ flush: 'post' }
+	{ flush: 'post', immediate: true }
 );
 
 watch(
@@ -524,20 +623,51 @@ const sessionBody = computed(() => {
 	const current = sessionSurface.value;
 	return current ? current.parts.bannerText(current, 'body') : null;
 });
-const titleText = computed(() => sessionTitle.value?.content ?? '');
-const bodyText = computed(() => sessionBody.value?.content ?? '');
+// Reopened, the banner reads as settings: the pack's settings title and
+// intro. US settings with a locked right show no intro, as the dialog's.
+const settingsEU = computed(
+	() => sessionSurface.value?.settings?.orderedActions.includes('save') === true
+);
+const rightLocked = computed(
+	() =>
+		sessionSurface.value?.rightEntries.some(
+			({ control }) =>
+				control.disabled === true &&
+				sessionSurface.value?.text.noteOf(control) !== null
+		) ?? false
+);
+const titleText = computed(() =>
+	asSettings.value && sessionSurface.value
+		? sessionSurface.value.slots['dialog.title']
+		: (sessionTitle.value?.content ?? '')
+);
+const bodyText = computed(() => {
+	if (asSettings.value && sessionSurface.value) {
+		return !settingsEU.value && rightLocked.value
+			? ''
+			: sessionSurface.value.slots['dialog.intro'];
+	}
+	return sessionBody.value?.content ?? '';
+});
 const sessionTextAttrs = (which: 'title' | 'body') => {
 	const shown = which === 'title' ? sessionTitle.value : sessionBody.value;
 	return shown?.lang ? { dir: shown.dir, lang: shown.lang } : {};
 };
-const descriptionAttrs = computed(() =>
-	sessionBanner.value?.body
+const descriptionAttrs = computed(() => {
+	if (asSettings.value) {
+		return {};
+	}
+	return sessionBanner.value?.body
 		? { ...sessionTextAttrs('body'), 'data-inth-carrier': 'firstLayer' }
-		: sessionTextAttrs('body')
+		: sessionTextAttrs('body');
+});
+const titleAttrs = computed(() =>
+	asSettings.value ? {} : sessionTextAttrs('title')
 );
-const titleAttrs = computed(() => sessionTextAttrs('title'));
 const descriptionRef = computed(() =>
-	sessionBanner.value?.body ? refs.carrier('firstLayer') : undefined
+	!asSettings.value && sessionBanner.value?.body
+		? refs.carrier('firstLayer')
+		: undefined
 );
 
 const preload = async (load: () => Promise<unknown>) => {
@@ -548,6 +678,9 @@ const preload = async (load: () => Promise<unknown>) => {
 	}
 };
 const openOptions = () => {
+	if (liveBanner.value && kernel.getSnapshot().activeUI === 'none') {
+		kernel.set.activeUI('banner');
+	}
 	session.expand();
 	session.announce(slotText('announce.expanded'));
 };
@@ -604,7 +737,6 @@ const openFromFolded = () => {
 };
 const warm = () => {
 	void preload(loadPanel);
-	void preload(loadConsentDialog);
 };
 
 const bannerHost: SurfaceHost = {
@@ -699,7 +831,11 @@ watch(
 const hold = (): Choice => {
 	pendingOpen = false;
 	clearTimeout(openDeadline);
-	const made = { envelope: sessionSurface.value, expanded: expanded.value };
+	const made = {
+		envelope: sessionSurface.value,
+		expanded: expanded.value,
+		reopened: reopened.value,
+	};
 	choice.value = made;
 	return made;
 };
@@ -740,12 +876,18 @@ const sessionAct = (action: SurfaceAction, layer: 'first' | 'settings') => {
 	if (!current) {
 		return;
 	}
-	const actions =
+	const baseActions =
 		layer === 'first'
 			? (current.banner?.actions ?? current.actions)
-			: current.actions.as('banner');
+			: current.actions;
+	// Reopened settings record as settings did, and a choice closes them.
+	const actions = baseActions.as(reopened.value ? 'dialog' : 'banner');
+	const host =
+		reopened.value && closeSettingsHost.value
+			? closeSettingsHost.value
+			: bannerHost;
 	if (action === 'customize') {
-		actions.act(action, bannerHost);
+		actions.act(action, host);
 		return;
 	}
 	let said = slotText('announce.saved');
@@ -754,7 +896,7 @@ const sessionAct = (action: SurfaceAction, layer: 'first' | 'settings') => {
 	} else if (action === 'dismiss') {
 		said = '';
 	}
-	heldUntil(said, () => actions.acted(action, bannerHost));
+	heldUntil(said, () => actions.acted(action, host));
 };
 
 const sessionClose = computed(() => {
@@ -920,8 +1062,9 @@ watch(
 			:data-flow="layout.flow"
 			:data-edge-style="layout.edgeStyle"
 			:data-blocking="layout.blocking ? 'true' : undefined"
-			:data-close="sessionClose ? 'true' : undefined"
+			:data-close="sessionClose || asSettings ? 'true' : undefined"
 			:data-expanded="expanded ? 'true' : undefined"
+			:data-reopened="asSettings ? 'true' : undefined"
 			data-state="open"
 			:data-variant="variant"
 			:data-animation="disableAnimation ? 'off' : undefined"
@@ -1072,8 +1215,30 @@ watch(
 									:entries="sessionLinkEntries(links)"
 								/>
 							</p>
+							<button
+								v-if="asSettings"
+								type="button"
+								:class="surfaceStyles.close"
+								:aria-label="slotText('dialog.close')"
+								data-testid="consent-banner-settings-close"
+								@click="closeReopened"
+							>
+								<svg
+									width="16"
+									height="16"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+								>
+									<path d="M18 6 6 18M6 6l12 12" />
+								</svg>
+							</button>
 							<PromptCloseButton
-								v-if="sessionClose"
+								v-else-if="sessionClose"
 								:close="sessionClose"
 								:bind-ref="refs.bind(sessionClose.control.id)"
 								@close="closeNow"
@@ -1095,6 +1260,7 @@ watch(
 									:is="panel.component.value"
 									v-if="wantPanel && !panel.failed.value"
 									:id-prefix="ids.prefix"
+									:source="asSettings ? 'dialog' : 'banner'"
 									@ready="onPanelReady"
 								/>
 							</div>
@@ -1129,6 +1295,7 @@ watch(
 										:is="panel.component.value"
 										v-if="wantPanel && !panel.failed.value"
 										:id-prefix="ids.prefix"
+										:source="asSettings ? 'dialog' : 'banner'"
 										@ready="onPanelReady"
 									/>
 								</div>
@@ -1150,8 +1317,16 @@ watch(
 							"
 							data-testid="consent-banner-footer"
 						>
+							<ChoiceButton
+								v-if="asSettings && !settingsEU"
+								is-primary
+								data-testid="consent-banner-done-button"
+								@click="closeReopened"
+							>
+								{{ slotText('dialog.done') }}
+							</ChoiceButton>
 							<SessionActionRow
-								v-if="optionsOpen && !notice"
+								v-else-if="asSettings || (optionsOpen && !notice)"
 								layer="settings"
 								:in-bar="false"
 							/>

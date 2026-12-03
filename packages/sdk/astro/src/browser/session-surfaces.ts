@@ -16,13 +16,18 @@
 
 import { getSurfaceSession, PHONE_LAYOUT_QUERY } from '@inth/sdk/engine';
 import type { ConsentKernel, ConsentSnapshot } from '@inth/sdk/engine';
-import { showConsentSurface } from '@inth/sdk/surface-actions';
+import {
+	isOptOutConfirmationOpen,
+	showConsentSurface,
+	subscribeOptOutConfirmation,
+} from '@inth/sdk/surface-actions';
 import { announcementText } from '@inth/sdk/surface-state';
 import {
 	attachLiveRegion,
 	attachPageBlock,
 	attachScrollFades,
 	attachTopLayerTrap,
+	deepActiveElement,
 	restoreFocus,
 	revealDisclosure,
 	revealInScrollBody,
@@ -113,9 +118,14 @@ export const ICON_CLASS_ATTRIBUTE = 'data-inth-icon-class';
 /** Marks a `<PrivacyChoicesLink />` whose host passed the ignored `variant` prop. */
 export const IGNORED_VARIANT_ATTRIBUTE = 'data-inth-ignored-variant';
 
+/** Marks an icon-only trigger whose children must not be overwritten with text. */
+export const ICON_ONLY_ATTRIBUTE = 'data-inth-icon-only';
+
 const CONTROL = 'data-inth-control';
 const CARRIER = 'data-inth-carrier';
 const TRIGGER_SELECTOR = '[data-inth-surface="trigger"]';
+const OPT_OUT_CONFIRMATION_HOST_SELECTOR =
+	'[data-inth-opt-out-confirmation-host]';
 const ROOT_SELECTOR = `[data-testid="consent-banner-root"][${SESSION_BANNER_ATTRIBUTE}]`;
 const PAGE_STATUS_SELECTOR = '[data-testid="consent-banner-announcement"]';
 const REQUIRED_SELECTOR = `[data-testid="consent-persistent-links"][${SESSION_BANNER_ATTRIBUTE}]`;
@@ -123,6 +133,7 @@ const REQUIRED_SELECTOR = `[data-testid="consent-persistent-links"][${SESSION_BA
 const RETURN_TARGETS = [
 	'[data-testid="privacy-choices-link"]',
 	'[data-testid="consent-dialog-trigger"]',
+	'[data-testid="consent-dialog-link"]',
 ];
 /** Folding the choices without Save drops the draft; nothing else to close. */
 const NO_HOST: SurfaceHost = {
@@ -153,10 +164,12 @@ export interface SessionSurfacesOptions {
 	};
 	/** The page's kernel: the prompt's expansion and announcements live on its surface session. */
 	kernel: ConsentKernel;
-	/** Opens and closes the Privacy Choices dialog. */
+	/** Opens and closes the Privacy Choices settings. */
 	host: SurfaceHost;
-	/** Whether the preference dialog is open; the banner steps aside. */
+	/** Whether an external/IAB dialog island is open; the banner steps aside. */
 	dialogOpen: () => boolean;
+	/** Whether the banner itself is reopened as preferences settings. */
+	reopened?: () => boolean;
 	/** Suppress the ordinary session banner when another surface (such as IAB TCF) owns the first layer. */
 	suppressBanner?: () => boolean;
 	branding: () => ConsentSnapshot['branding'] | undefined;
@@ -364,6 +377,47 @@ const setPackLabel = function setPackLabel(
 	}
 };
 
+/** Whether `node` contains any non-whitespace text outside `<svg>` elements. */
+const hasNonSvgText = function hasNonSvgText(node: Node): boolean {
+	for (const child of node.childNodes) {
+		if (child.nodeType === Node.TEXT_NODE) {
+			if (child.textContent && child.textContent.trim().length > 0) {
+				return true;
+			}
+		} else if (child.nodeType === Node.ELEMENT_NODE) {
+			const element = child as Element;
+			if (element.tagName.toLowerCase() === 'svg') {
+				continue;
+			}
+			if (hasNonSvgText(element)) {
+				return true;
+			}
+		}
+	}
+	return false;
+};
+
+/**
+ * Whether a `[data-inth-surface="trigger"]` is an icon-only button whose
+ * icon children must be preserved instead of replaced with `"Privacy settings"`.
+ */
+const isIconOnlyTrigger = function isIconOnlyTrigger(
+	element: HTMLElement
+): boolean {
+	if (element.hasAttribute(ICON_ONLY_ATTRIBUTE)) {
+		return true;
+	}
+	if (element.hasAttribute(DEFAULT_LABEL_ATTRIBUTE)) {
+		return false;
+	}
+	const hasAccessibleName =
+		Boolean(element.getAttribute('aria-label')?.trim()) ||
+		Boolean(element.getAttribute('aria-labelledby')?.trim());
+	return (
+		hasAccessibleName && element.children.length > 0 && !hasNonSvgText(element)
+	);
+};
+
 const matches = (query: string): boolean =>
 	typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
 
@@ -459,6 +513,8 @@ interface Hold {
 	readonly model: SessionPromptModel;
 	readonly state: SurfaceState;
 	readonly expanded: boolean;
+	/** Made in reopened settings: the exit keeps showing them. */
+	readonly reopened: boolean;
 	/** The policy hash of the banner it was made on. */
 	readonly policy: string | undefined;
 	/** The button that made it, which takes focus back if core refuses. */
@@ -488,6 +544,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const ids = promptIds(PROMPT_ID_PREFIX);
 	const cleanups: (() => void)[] = [];
 	const sheetsReady = new Set<string>();
+	const sheetsFailed = new Set<string>();
 	const sheetsLoading = new Set<string>();
 	let phone = matches(PHONE_LAYOUT_QUERY);
 	let root: HTMLElement | null = null;
@@ -509,7 +566,11 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	let pendingExpandFocus = false;
 	let focusFrame = 0;
 	let wasExpanded = false;
+	let wasReopened = false;
+	let settingsOpener: Element | null = null;
 	let choicesWereShown = false;
+	let fallbackClassNames: PromptClassNames | null = null;
+	let fallbackClassNamesLoading = false;
 	/** The categories whose vendor table is open, and the one to bring into view. */
 	const openVendors = new Set<string>();
 	let revealing: string | null = null;
@@ -547,12 +608,54 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const layoutOf = (model: SessionPromptModel) =>
 		phone ? model.container.phone : model.container.desktop;
 
-	const expandedNow = (model: SessionPromptModel): boolean =>
-		layoutOf(model).flow !== 'all-in-one' &&
-		(hold ? hold.expanded : surfaceSession.getState().expanded);
+	const isReopened = (state: SurfaceState | null): boolean =>
+		surfaceOptions.reopened?.() === true &&
+		state !== null &&
+		state.envelope !== null &&
+		(state.settings !== null ||
+			state.rightEntries.length > 0 ||
+			state.envelope.controls.length > 0);
 
-	const optionsOpen = (model: SessionPromptModel): boolean =>
-		layoutOf(model).flow === 'all-in-one' || expandedNow(model);
+	const asSettingsNow = (state: SurfaceState | null): boolean =>
+		hold?.reopened ?? isReopened(state);
+
+	const expandedNow = (
+		model: SessionPromptModel,
+		state: SurfaceState | null = rendered.state
+	): boolean =>
+		layoutOf(model).flow !== 'all-in-one' &&
+		(hold
+			? hold.expanded
+			: surfaceSession.getState().expanded || isReopened(state));
+
+	const optionsOpen = (
+		model: SessionPromptModel,
+		state: SurfaceState | null = rendered.state
+	): boolean =>
+		layoutOf(model).flow === 'all-in-one' || expandedNow(model, state);
+
+	const ensureFallbackClassNames = (): PromptClassNames | null => {
+		if (fallbackClassNames) {
+			return fallbackClassNames;
+		}
+		if (!fallbackClassNamesLoading) {
+			fallbackClassNamesLoading = true;
+			void (async () => {
+				try {
+					const mod = await import('../prompt/prompt-class-names');
+					fallbackClassNames = mod.sessionPromptClassNames;
+				} catch {
+					fallbackClassNames = NO_SPOT.classNames;
+				}
+				fallbackClassNamesLoading = false;
+				if (!disposed) {
+					// oxlint-disable-next-line no-use-before-define -- Defined below; runs asynchronously after dynamic import.
+					refresh();
+				}
+			})();
+		}
+		return null;
+	};
 
 	const effectiveTheme = (): Theme | undefined =>
 		surfaceOptions.theme ? surfaceOptions.theme() : options.theme;
@@ -652,7 +755,8 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	 */
 	const heldUntil = function heldUntil(
 		said: string,
-		answer: () => Promise<boolean>
+		answer: () => Promise<boolean>,
+		reopened = false
 	): void {
 		const model = lastModel;
 		const { state } = rendered;
@@ -662,13 +766,14 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		cancelPendingOpen();
 		presses += 1;
 		const token: PressToken = { press: presses };
-		const active = document.activeElement;
+		const active = deepActiveElement(document);
 		hold = {
-			expanded: expandedNow(model),
+			expanded: expandedNow(model, state),
 			model,
 			policy: state.banner?.policy,
 			pressed:
 				active instanceof HTMLElement && root?.contains(active) ? active : null,
+			reopened,
 			state,
 			timer: setTimeout(() => releaseHold(token, false), CHOICE_LIMIT_MS),
 			token,
@@ -699,22 +804,25 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		})();
 	};
 
-	/** A footer button: the first layer's set, or settings' (as `banner`) once a choice's options are open. */
+	/** A footer button: the first layer's set, or settings' once options are open or reopened. */
 	const act = function act(
 		state: SurfaceState,
 		action: SurfaceAction,
-		layer: 'first' | 'settings'
+		layer: 'first' | 'settings',
+		asSettings = false
 	): void {
 		const model = lastModel;
 		if (!model) {
 			return;
 		}
-		const actions =
+		const baseActions =
 			layer === 'settings'
-				? state.actions.as('banner')
+				? state.actions
 				: (state.banner?.actions ?? state.actions);
+		const actions = baseActions.as(asSettings ? 'dialog' : 'banner');
+		const actionHost = asSettings ? host : inPlaceHost;
 		if (action === 'customize') {
-			actions.act(action, inPlaceHost);
+			actions.act(action, actionHost);
 			return;
 		}
 		const { announcements } = model.session;
@@ -724,14 +832,14 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		} else if (action === 'dismiss') {
 			said = '';
 		}
-		heldUntil(said, () => actions.acted(action, inPlaceHost));
+		heldUntil(said, () => actions.acted(action, actionHost), asSettings);
 	};
 
 	/** Close: ends the prompt as the pack says closing does, announcing nothing. */
 	const closeNow = function closeNow(state: SurfaceState): void {
 		const actions = state.banner?.actions;
 		if (actions) {
-			heldUntil('', () => actions.closed());
+			heldUntil('', () => actions.closed(), false);
 		}
 	};
 
@@ -739,12 +847,16 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const toggle = function toggle(
 		state: SurfaceState,
 		control: string,
-		on: boolean
+		on: boolean,
+		source: 'banner' | 'dialog'
 	): void {
-		if (isFirstLayerObjection(sessionPanelOf(state), control)) {
+		if (
+			source === 'banner' &&
+			isFirstLayerObjection(sessionPanelOf(state, source), control)
+		) {
 			void state.banner?.actions.press(control, { value: on });
 		} else {
-			state.actions.as('banner').toggle(control, on);
+			state.actions.as(source).toggle(control, on);
 		}
 	};
 
@@ -752,15 +864,16 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const pressRight = function pressRight(
 		state: SurfaceState,
 		key: string,
-		option: 'protect' | 'allow'
+		option: 'protect' | 'allow',
+		source: 'banner' | 'dialog'
 	): void {
-		const panel = sessionPanelOf(state);
+		const panel = sessionPanelOf(state, source);
 		const right = panel.rights.find((r) => r.key === key);
 		if (!right) {
 			return;
 		}
 		const asked = right.confirming;
-		const press = pressPanelRight(state.actions.as('banner'), right, option);
+		const press = pressPanelRight(state.actions.as(source), right, option);
 		if (press.outcome === 'cancel') {
 			// Opt out with the question open: it stays opted out.
 			controller.cancelLift();
@@ -780,9 +893,10 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	};
 
 	const confirmLift = async function confirmLift(
-		state: SurfaceState
+		state: SurfaceState,
+		source: 'banner' | 'dialog'
 	): Promise<void> {
-		const result = await controller.confirmLift('banner');
+		const result = await controller.confirmLift(source);
 		if (result.ok) {
 			surfaceSession.announce(state.text.ui('announce.saved'));
 		}
@@ -792,7 +906,8 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	// oxlint-disable-next-line complexity -- One delegated handler for every control in the options.
 	const panelClick = function panelClick(
 		state: SurfaceState,
-		event: Event
+		event: Event,
+		source: 'banner' | 'dialog'
 	): boolean {
 		const target = event.target as Element | null;
 		const control = target?.closest<HTMLElement>('[data-testid]');
@@ -804,7 +919,12 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			(testId.startsWith('consent-banner-category-switch-') ||
 				testId.startsWith('consent-banner-vendor-switch-'))
 		) {
-			toggle(state, bound, control.getAttribute('aria-checked') !== 'true');
+			toggle(
+				state,
+				bound,
+				control.getAttribute('aria-checked') !== 'true',
+				source
+			);
 			return true;
 		}
 		if (control && testId.startsWith('consent-banner-vendor-trigger-')) {
@@ -826,7 +946,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		if (control && (option === 'protect' || option === 'allow')) {
 			const prefix = 'consent-banner-right-option-';
 			const key = testId.slice(prefix.length, -`-${option}`.length);
-			pressRight(state, key, option);
+			pressRight(state, key, option, source);
 			return true;
 		}
 		if (testId === 'consent-banner-confirm-cancel') {
@@ -834,7 +954,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			return true;
 		}
 		if (testId === 'consent-banner-confirm-allow') {
-			void confirmLift(state);
+			void confirmLift(state, source);
 			return true;
 		}
 		// A pointer shortcut like a label's; the switch stays the only
@@ -845,19 +965,14 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			const sw = row.querySelector(`[role="switch"][${CONTROL}]`);
 			const id = sw?.getAttribute(CONTROL);
 			if (sw && id && (!selection || selection.isCollapsed)) {
-				toggle(state, id, sw.getAttribute('aria-checked') !== 'true');
+				toggle(state, id, sw.getAttribute('aria-checked') !== 'true', source);
 			}
 			return true;
 		}
 		return false;
 	};
 
-	/**
-	 * A click by what was clicked, through the action set of the state it
-	 * was rendered from: Close, the notice's action, a footer button, the
-	 * options, then a control by its kind on the required links.
-	 */
-	/** A click on the banner: Close, the notice's action, a footer button, then the options. */
+	/** A click on the banner: Close, Done, the notice's action, a footer button, then the options. */
 	const bannerClick = function bannerClick(
 		state: SurfaceState,
 		event: Event
@@ -868,6 +983,14 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		if (hold || !model) {
 			return;
 		}
+		const asSettings = isReopened(state);
+		if (
+			clicked.closest('[data-testid="consent-banner-settings-close"]') ||
+			clicked.closest('[data-testid="consent-banner-done-button"]')
+		) {
+			host.closeSettings();
+			return;
+		}
 		if (clicked.closest('[data-testid="consent-banner-close"]')) {
 			closeNow(state);
 			return;
@@ -876,7 +999,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			// The notice's action opens the rights in place; the settings
 			// link's records its press as Customize does.
 			if (model.session.noticeAction?.kind === 'settings') {
-				act(state, 'customize', 'first');
+				act(state, 'customize', 'first', false);
 			} else {
 				expand();
 			}
@@ -887,11 +1010,13 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			?.getAttribute('data-action');
 		if (action && action !== 'right') {
 			const layer =
-				optionsOpen(model) && model.variant !== 'notice' ? 'settings' : 'first';
-			act(state, action as SurfaceAction, layer);
+				asSettings || (optionsOpen(model, state) && model.variant !== 'notice')
+					? 'settings'
+					: 'first';
+			act(state, action as SurfaceAction, layer, asSettings);
 			return;
 		}
-		if (panelClick(state, event)) {
+		if (panelClick(state, event, asSettings ? 'dialog' : 'banner')) {
 			refresh();
 		}
 	};
@@ -971,8 +1096,15 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		present: () => boolean,
 		load: () => Promise<StyleSheet[]>
 	): boolean {
-		if (sheetsReady.has(key)) {
+		if (sheetsFailed.has(key)) {
 			return true;
+		}
+		if (sheetsReady.has(key)) {
+			if (present()) {
+				return true;
+			}
+			// ClientRouter view transitions can replace `<head>` and drop injected sheets.
+			sheetsReady.delete(key);
 		}
 		if (present()) {
 			sheetsReady.add(key);
@@ -983,11 +1115,16 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			void (async () => {
 				try {
 					insertSheets(await load(), surfaceOptions.nonce);
+					if (present()) {
+						sheetsReady.add(key);
+					} else {
+						sheetsFailed.add(key);
+					}
 				} catch {
 					// An unstyled consent prompt beats a hidden one.
+					sheetsFailed.add(key);
 				}
 				sheetsLoading.delete(key);
-				sheetsReady.add(key);
 				if (!disposed) {
 					refresh();
 				}
@@ -1030,12 +1167,16 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	/** The page's status region, which outlives the banner (BNR-06). */
 	const ensurePageStatus = function ensurePageStatus(
 		model: SessionPromptModel,
-		spot: Element
+		spot: Element | null
 	): Element {
 		let status = document.querySelector(PAGE_STATUS_SELECTOR);
 		if (!status) {
 			status = build(renderPageStatus(model));
-			spot.after(status);
+			if (spot) {
+				spot.after(status);
+			} else {
+				document.body.append(status);
+			}
 		}
 		if (!pageRegion) {
 			pageRegion = attachLiveRegion(status as HTMLElement);
@@ -1118,10 +1259,12 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const afterRender = function afterRender(
 		element: HTMLElement,
 		model: SessionPromptModel,
-		state: SurfaceState
+		state: SurfaceState,
+		asSettings: boolean
 	): void {
-		const expanded = expandedNow(model);
-		const showsOptions = optionsOpen(model);
+		const expanded = expandedNow(model, state);
+		const showsOptions = asSettings || optionsOpen(model, state);
+		const source = asSettings ? 'dialog' : 'banner';
 		// Customize waited for the options to render folded: open them now,
 		// from the folded panel (React's layout effect).
 		if (pendingOpen && panelReady && !hold) {
@@ -1151,7 +1294,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 				}
 			});
 		}
-		if (expanded && panelReady && pendingPanelFocus) {
+		if ((expanded || asSettings) && panelReady && pendingPanelFocus) {
 			pendingPanelFocus = false;
 			focusPanel(element);
 		}
@@ -1167,7 +1310,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		if (panelReady) {
 			// Each rights row's confirmation: Cancel takes focus as it opens,
 			// Allow as it closes from inside, and a nudge shakes it.
-			for (const right of sessionPanelOf(state).rights) {
+			for (const right of sessionPanelOf(state, source).rights) {
 				const testIds = sessionRightTestIds(right);
 				const memory = confirmations.get(right.key) ?? {
 					nudges: 0,
@@ -1266,10 +1409,13 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const showPrompt = function showPrompt(
 		model: SessionPromptModel,
 		state: SurfaceState,
-		spot: Element
+		spot: Element | null,
+		asSettings: boolean
 	): void {
 		const layout = layoutOf(model);
-		const open = optionsOpen(model);
+		const expanded = expandedNow(model, state);
+		const open = asSettings || optionsOpen(model, state);
+		const source = asSettings ? 'dialog' : 'banner';
 		const injectStyles =
 			options.inlineStyles !== false &&
 			model.noStyle !== true &&
@@ -1277,9 +1423,9 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		if (open) {
 			panelWanted = true;
 		}
-		// The rows' sheets load once the rows are wanted (Customize, or a side
-		// Drawer from the start), as contract 1's options panel loads them;
-		// the rows render only with them, never unfolded before they apply.
+		// The rows' sheets load once the rows are wanted (Customize, reopened
+		// settings, or a side Drawer from the start); the rows render only with
+		// them, never unfolded before they apply.
 		const panelStyled =
 			!injectStyles ||
 			(panelWanted &&
@@ -1289,7 +1435,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		}
 		const withPanel = panelWanted && panelStyled;
 		const tree = renderPrompt(model, {
-			expanded: expandedNow(model),
+			expanded,
 			frozen: hold !== null,
 			ids,
 			layout,
@@ -1297,8 +1443,10 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 				? renderSessionPanel(viewEnv(model), state, {
 						idPrefix: ids.prefix,
 						isOpen: (category) => openVendors.has(category),
+						source,
 					})
 				: null,
+			reopened: asSettings,
 			status: announcementText(surfaceSession.getState().announcement),
 		});
 		if (root) {
@@ -1320,7 +1468,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		cleanups.push(controller.bind('surface', root));
 		bindAll(root);
 		syncBlocking(root, layout.blocking);
-		afterRender(root, model, state);
+		afterRender(root, model, state, asSettings);
 	};
 
 	/** The required links, patched in place or inserted after the prompt. */
@@ -1348,17 +1496,20 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	};
 
 	/**
-	 * Showing the choices in place loads the wording formatter; folding
-	 * them without Save drops the draft (§3.4: nothing is recorded).
+	 * Showing the choices in place loads the wording formatter; folding or
+	 * closing reopened settings without Save drops the draft (§3.4).
 	 */
 	const syncChoices = function syncChoices(
 		model: SessionPromptModel | null,
-		shows: boolean
+		shows: boolean,
+		state: SurfaceState,
+		asSettings: boolean
 	): void {
-		const choicesShown = shows && model !== null && optionsOpen(model);
+		const choicesShown =
+			shows && model !== null && (asSettings || optionsOpen(model, state));
 		if (choicesShown && !choicesWereShown) {
 			controller.settingsOpened();
-		} else if (!choicesShown && choicesWereShown && shows) {
+		} else if (!choicesShown && choicesWereShown) {
 			controller.closeSettings(NO_HOST);
 		}
 		choicesWereShown = choicesShown;
@@ -1366,14 +1517,20 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 
 	/**
 	 * A hold belongs to the banner its choice was made on: one that shows
-	 * again after it left, or another policy's banner that replaced it,
-	 * starts clean and takes input; a press made on it says nothing.
+	 * again after it left, another policy's banner that replaced it, or
+	 * reopened settings opening over a first-layer hold starts clean.
 	 */
-	const checkHold = function checkHold(state: SurfaceState): void {
-		if (!hold || !state.banner) {
+	const checkHold = function checkHold(
+		state: SurfaceState,
+		reopened: boolean
+	): void {
+		if (!hold) {
 			return;
 		}
-		if (state.banner.policy !== hold.policy) {
+		if (
+			(reopened && !hold.reopened) ||
+			(state.banner !== null && state.banner.policy !== hold.policy)
+		) {
 			dropped.add(hold.token);
 			clearTimeout(hold.timer);
 			hold = null;
@@ -1384,7 +1541,15 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	// oxlint-disable-next-line complexity -- The phase follows React's prompt surface step for step.
 	const renderSurfaces = function renderSurfaces(state: SurfaceState): void {
 		const spot = document.querySelector(`[${SESSION_PROMPT_SLOT_ATTRIBUTE}]`);
-		const { props, classNames } = readSpot(spot);
+		const reopened = isReopened(state);
+		const spotData = readSpot(spot);
+		const { props } = spotData;
+		let { classNames } = spotData;
+		if (spot === null && reopened) {
+			classNames = ensureFallbackClassNames() ?? classNames;
+		}
+		const fallbackPending =
+			spot === null && reopened && fallbackClassNames === null;
 		const colorScheme =
 			options.colorScheme === 'none' ? null : options.colorScheme;
 		syncPolicyAppearanceStyle(
@@ -1407,6 +1572,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 					? options
 					: { ...options, theme: resolvedTheme },
 			props,
+			reopened,
 			sessionLegalLinks: session.view?.legalLinks,
 			state,
 		});
@@ -1416,7 +1582,22 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		if (root && phase === 'hidden') {
 			phase = 'shown';
 		}
-		checkHold(state);
+		checkHold(state, reopened);
+		if (reopened && !wasReopened) {
+			settingsOpener = deepActiveElement(document);
+			panelWanted = true;
+			pendingPanelFocus = true;
+			if (surfaceSession.getState().expanded) {
+				surfaceSession.collapse();
+			}
+		}
+		const closedReopened = !reopened && wasReopened;
+		const closedOpener = closedReopened ? settingsOpener : null;
+		if (closedReopened) {
+			settingsOpener = null;
+		}
+		const focusWasInsideBeforeClose =
+			closedReopened && Boolean(root?.contains(deepActiveElement(document)));
 		const injectStyles =
 			options.inlineStyles !== false &&
 			props.noStyle !== true &&
@@ -1429,14 +1610,14 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		const dialog = surfaceOptions.dialogOpen();
 		const suppressed = surfaceOptions.suppressBanner?.() === true;
 		// Under a session the banner shows from the first time a first layer
-		// is due until it is answered, and gives way to the dialog (§4.3).
-		// It waits for its container's sheets, unless it is already on
-		// screen (the server rendered it with them).
+		// is due until it is answered, and again whenever preferences settings
+		// are reopened in it (§4.3). It gives way only to an IAB dialog.
 		const wantsShow =
-			model?.session.banner === true &&
-			spot !== null &&
+			model !== null &&
+			!fallbackPending &&
 			!dialog &&
 			!suppressed &&
+			((model.session.banner && spot !== null) || reopened) &&
 			(!injectStyles ||
 				root !== null ||
 				ensureSheets(
@@ -1461,16 +1642,40 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		) {
 			cancelPendingOpen();
 		}
-		syncChoices(model, wantsShow);
-		if (wantsShow && model && spot) {
+		const asSettings = asSettingsNow(state);
+		syncChoices(model, wantsShow, state, asSettings);
+		if (wantsShow && model) {
 			phase = 'shown';
 			// A choice in flight renders as it stood at the press.
-			showPrompt(hold?.model ?? model, hold?.state ?? state, spot);
+			showPrompt(
+				hold?.model ?? model,
+				hold?.state ?? state,
+				spot,
+				hold?.reopened ?? reopened
+			);
 		} else {
 			// The prompt has no exit animation: it goes as soon as it is
-			// answered.
+			// answered or reopened settings close.
 			removeRoot();
 		}
+		if (closedReopened) {
+			const active = deepActiveElement(document);
+			const lost =
+				active === null ||
+				active === document.body ||
+				focusWasInsideBeforeClose ||
+				Boolean(root?.contains(active));
+			if (lost && committed === null) {
+				if (wantsShow && root) {
+					root
+						.querySelector<HTMLElement>('[data-testid="consent-banner-card"]')
+						?.focus({ preventScroll: true });
+				} else {
+					restoreFocus({ fallbacks: RETURN_TARGETS, opener: closedOpener });
+				}
+			}
+		}
+		wasReopened = reopened;
 		const links = model ? renderRequiredLinks(model, root !== null) : null;
 		const wantsLinks =
 			links !== null &&
@@ -1494,7 +1699,11 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			TRIGGER_SELECTOR
 		)) {
 			trigger.hidden = !hasConsentUi;
-			if (hasConsentUi && trigger.getAttribute('data-inth-dialog') !== 'iab') {
+			if (
+				hasConsentUi &&
+				trigger.getAttribute('data-inth-dialog') !== 'iab' &&
+				!isIconOnlyTrigger(trigger)
+			) {
 				// The settings link's words, from the pack (`settingsLink.label`).
 				setPackLabel(
 					trigger,
@@ -1570,9 +1779,12 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 				state,
 				surfaceOptions.branding(),
 				surfaceOptions.dialogOpen(),
+				surfaceOptions.reopened?.() === true,
 				surfaceOptions.suppressBanner?.() === true,
 				phone,
 				sheetsReady.size,
+				sheetsFailed.size,
+				fallbackClassNames,
 				surfaceSession.getState(),
 				hold,
 			];
@@ -1627,6 +1839,13 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			event.preventDefault();
 			return;
 		}
+		// Reopened settings close: back to the first layer while a choice is
+		// still owed, else away.
+		if (isReopened(rendered.state) && (blocking || focusInside)) {
+			host.closeSettings();
+			event.preventDefault();
+			return;
+		}
 		const wasOpen = surfaceSession.getState().expanded;
 		if (wasOpen) {
 			pendingExpandFocus = true;
@@ -1657,10 +1876,27 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	media?.addEventListener('change', onMedia);
 
 	ensureStyles(surfaceOptions.nonce);
+	const adoptOptOutConfirmation = (): void => {
+		if (
+			disposed ||
+			!isOptOutConfirmationOpen(kernel) ||
+			surfaceOptions.suppressBanner?.() === true ||
+			document.querySelector(OPT_OUT_CONFIRMATION_HOST_SELECTOR) !== null ||
+			document.querySelector(`[${SESSION_PROMPT_SLOT_ATTRIBUTE}]`) === null
+		) {
+			return;
+		}
+		showConsentSurface(kernel, 'dialog');
+	};
+	const unsubscribeOptOutConfirmation = subscribeOptOutConfirmation(
+		kernel,
+		adoptOptOutConfirmation
+	);
 	const unsubscribe = controller.subscribe(sync);
 	const unsubscribeSurface = surfaceSession.subscribe(sync);
 	// A kernel that settles its own surface later is followed too.
-	const unsubscribeKernel = kernel.subscribe(followBanner);
+	const unsubscribeKernel = kernel.subscribe(sync);
+	adoptOptOutConfirmation();
 	sync();
 	// A tap on the server-rendered banner before this ran replays once the
 	// session's envelope has arrived, on the envelope it was made on.
@@ -1728,6 +1964,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			disposed = true;
 			unsubscribeTaps();
 			stopTaps();
+			unsubscribeOptOutConfirmation();
 			unsubscribe();
 			unsubscribeSurface();
 			unsubscribeKernel();

@@ -1,12 +1,9 @@
 /**
- * The contract-2 banner: the Privacy Choices prompt (a Card, Banner or
+ * The contract-2 banner: the Privacy Choices prompt (a Card, Banner, Pill or
  * Drawer, the container the session's `state.layout` resolves) drawn with
- * contract 1's parts, from the envelope (`envelopePanel`). The markup and
- * class names are `../prompt/create-prompt-surface.ts`'s; the choices
- * Customize opens are contract 1's rights rows and category group, which
- * this file takes from the options module (`inth.choices.js` on a script
- * tag) with their stylesheets. So a contract-2 page and a contract-1 page
- * show one banner; only the words differ, and they are the pack's.
+ * contract 1's parts, from the envelope (`envelopePanel`). Handles both the
+ * first-layer prompt (with choices expanded in place on Customize) and
+ * reopened settings (`reopened: true`, `data-reopened="true"`).
  *
  * @packageDocumentation
  * @internal
@@ -28,6 +25,7 @@ import type { SurfaceAction } from '@inth/sdk-ui/utils/envelope-surface';
 
 import { classes as expandStyles } from '../../generated/ui/expand';
 import { classes as surfaceStyles } from '../../generated/ui/surface';
+import { consentButton } from '../parts/consent-button';
 import { cx, el, icon } from '../parts/el';
 import type { PartChild, PartRef } from '../parts/el';
 import { renderLegalLinks } from '../render-legal-links';
@@ -50,24 +48,28 @@ import type {
 /** What one render of the banner takes. */
 export interface SessionBannerParams {
 	env: SessionEnv;
-	shown: SurfaceBanner;
+	shown: SurfaceBanner | null;
 	layout: ResolvedConsentLayout;
-	/** The container's class names (`generated/ui/{card,banner,drawer}`). */
+	/** The container's class names (`generated/ui/{card,banner,pill,drawer}`). */
 	styles: ClassMap;
 	/** The options module once it loaded and its rules are in, else `null`. */
 	options: SessionPanelModule | null;
 	/** The stateful parts the choices render with. */
 	views: SessionViews;
-	/** Customize opened the choices in place. */
+	/** Customize or reopened settings have the choices open in place. */
 	expanded: boolean;
+	/** Reopened in settings mode (`openDialog()` / `openSettings()`). */
+	reopened: boolean;
 	/** The choices are mounted (folded until `expanded`). */
 	panelWanted: boolean;
 	/** A choice is in flight: the prompt takes no input until core answers. */
 	frozen: boolean;
 	/** What the banner's status region reads. */
 	status: string;
-	/** A footer action or the Close was pressed. */
+	/** A footer action or the first-layer Close was pressed. */
 	onAct: (action: SurfaceAction | 'close', open: boolean) => void;
+	/** Reopened settings' Close × or US Done was pressed. */
+	onCloseSettings: () => void;
 	/** The notice's action: opens the rights in place. */
 	onNotice: (kind: 'right' | 'settings') => void;
 	/** A rights row recorded a choice: announce it. */
@@ -97,7 +99,7 @@ const BANNER_BUTTON: Record<SurfaceAction, string> = {
 	save: 'consent-banner-save-button',
 };
 
-/** The dialog's ×, as the prompt's Close draws it. */
+/** The × glyph, as the prompt's Close draws it. */
 const closeIcon = () => icon(16, ['M18 6 6 18M6 6l12 12']);
 
 /** `lang` and `dir` of panel text in another language than the surface's. */
@@ -107,9 +109,9 @@ const textAttrs = (text: PanelText | null | undefined) => ({
 });
 
 /**
- * The footer: the first layer's actions, or settings' once a choice's
- * options show. A notice keeps its first layer's footer (OK) with its
- * options open, as contract 1 does.
+ * The footer: Done for reopened US settings (rights apply immediately),
+ * settings' actions for reopened EU settings or expanded choices, or the
+ * first layer's actions (a notice keeps OK with its options open).
  */
 const footer = function footer(
 	params: SessionBannerParams,
@@ -118,16 +120,36 @@ const footer = function footer(
 	inBar: boolean
 ): PartChild[] {
 	const { env, shown, styles } = params;
-	const { settings } = env.state;
+	const { settings, slots } = env.state;
 	const notice = panel.variant === 'notice';
-	const useSettings = open && !notice && settings !== null;
-	const actions = useSettings ? settings : shown.footer;
+	const settingsEU = settings?.orderedActions.includes('save') === true;
+	if (params.reopened && !settingsEU) {
+		return [
+			consentButton({
+				attrs: {
+					'data-testid': 'consent-banner-done-button',
+					on: { click: params.onCloseSettings },
+				},
+				children: [slots['dialog.done']],
+				env: env.view,
+				isPrimary: true,
+			}),
+		];
+	}
+	const useSettings =
+		(params.reopened || (open && !notice)) && settings !== null;
+	const actions = useSettings ? settings : (shown?.footer ?? null);
+	if (!actions) {
+		return [];
+	}
 	const allInOne = params.layout.flow === 'all-in-one';
 	const group = actionGroups(env, {
 		actions,
 		groupClass: cx(env.noStyle, surfaceStyles.actionGroup, styles.actionGroup),
 		groupTestId: 'consent-banner-footer-sub-group',
 		onAction: (action) => params.onAct(action, useSettings),
+		saveDisabled: params.reopened ? !env.state.canSave : false,
+		saveSlot: 'consentBannerSaveButton',
 		// Customize opens the choices in place: all-in-one shows them
 		// already, and a notice's is its own action. The first layer has
 		// no Save.
@@ -197,13 +219,14 @@ const choices = function choices(
 ): PartChild[] {
 	const { env, ids } = params;
 	const idPrefix = ids.prefix;
+	const source = params.reopened ? 'dialog' : 'banner';
 	return [
 		...sessionRightsRows(env, {
 			announce: params.announce,
 			idPrefix,
 			module: options,
 			slotKey: 'consentBannerRightsRow',
-			source: 'banner',
+			source,
 			surface: 'consent-banner',
 			views: params.views,
 		}),
@@ -211,7 +234,7 @@ const choices = function choices(
 			idPrefix,
 			module: options,
 			rerender: params.rerender,
-			source: 'banner',
+			source,
 			stale: true,
 			surface: 'consent-banner',
 			view: params.views.categories('banner'),
@@ -223,19 +246,25 @@ const choices = function choices(
  * The banner for one render. Builds the tree only; `mountSessionUI`
  * morphs it onto the mounted one and runs its effects.
  */
-// oxlint-disable-next-line max-lines-per-function, complexity -- The tree mirrors `createPromptSurface`'s.
+// oxlint-disable-next-line max-lines-per-function, complexity -- The tree mirrors `PromptSurface`'s.
 export const buildSessionBanner = function buildSessionBanner(
 	params: SessionBannerParams
 ): HTMLElement {
-	const { env, layout, shown, styles, ids, refs } = params;
+	const { env, layout, reopened, shown, styles, ids, refs } = params;
 	const { noStyle, state } = env;
 	const { slot } = env.view.ctx;
-	const { text } = state;
-	const panel = envelopePanel(state, 'banner');
+	const { slots, text } = state;
+	const panel = envelopePanel(state, reopened ? 'dialog' : 'banner');
 	const allInOne = layout.flow === 'all-in-one';
 	const open = allInOne || params.expanded;
-	const barCollapsed = layout.type === 'banner' && !params.expanded;
+	const barCollapsed =
+		(layout.type === 'banner' || layout.type === 'pill') && !params.expanded;
 	const { blocking } = layout;
+	const settingsEU = state.settings?.orderedActions.includes('save') === true;
+	const rightLocked = state.rightEntries.some(
+		({ control }) =>
+			control.disabled === true && state.text.noteOf(control) !== null
+	);
 	const panelContent =
 		(params.panelWanted || open) && params.options
 			? choices(params, params.options)
@@ -257,6 +286,9 @@ export const buildSessionBanner = function buildSessionBanner(
 		});
 	const barKeys =
 		params.legalKeys?.filter((key) => key === 'privacyPolicy') ?? null;
+	const titleText = reopened
+		? slots['dialog.title']
+		: (shown?.title?.text ?? '');
 	const title = slot(
 		el(
 			'h2',
@@ -267,50 +299,68 @@ export const buildSessionBanner = function buildSessionBanner(
 				),
 				'data-testid': 'consent-banner-title',
 				id: ids.title,
-				...langOf(shown.title, text.language),
+				...langOf(reopened ? null : (shown?.title ?? null), text.language),
 			},
-			shown.title?.text ?? ''
+			titleText
 		),
 		'consentBannerTitle'
 	);
+	let descText = shown?.body?.text ?? '';
+	if (reopened) {
+		descText = !settingsEU && rightLocked ? '' : slots['dialog.intro'];
+	}
+	const descElement = el(
+		'p',
+		{
+			class: cx(
+				noStyle,
+				barCollapsed ? styles.text : surfaceStyles.description
+			),
+			'data-testid': 'consent-banner-description',
+			...langOf(reopened ? null : (shown?.body ?? null), text.language),
+		},
+		descText,
+		...legal(barCollapsed ? barKeys : params.legalKeys)
+	);
 	const description = slot(
-		carrying(
-			'firstLayer',
-			el(
-				'p',
-				{
-					class: cx(
-						noStyle,
-						barCollapsed ? styles.text : surfaceStyles.description
-					),
-					'data-testid': 'consent-banner-description',
-					...langOf(shown.body, text.language),
-				},
-				shown.body?.text ?? '',
-				...legal(barCollapsed ? barKeys : params.legalKeys)
-			)
-		),
+		!reopened && shown?.body
+			? carrying('firstLayer', descElement)
+			: descElement,
 		'consentBannerDescription'
 	);
-	// The × in the container's top corner: after the text in the head, and
-	// at the end of a collapsed Banner's row. Its name is the pack's.
-	const close = panel.close
-		? bound(
-				panel.close.control.id,
-				el(
-					'button',
-					{
-						'aria-label': panel.close.label.text,
-						class: cx(noStyle, surfaceStyles.close),
-						'data-testid': 'consent-banner-close',
-						on: { click: () => params.onAct('close', false) },
-						type: 'button',
-						...textAttrs(panel.close.label),
-					},
-					closeIcon()
-				)
+	// The × in the container's top corner: reopened settings can always close
+	// without a choice; on the first layer, Close appears only when the
+	// presentation asks for it.
+	let close: HTMLElement | null = null;
+	if (reopened) {
+		close = el(
+			'button',
+			{
+				'aria-label': slots['dialog.close'],
+				class: cx(noStyle, surfaceStyles.close),
+				'data-testid': 'consent-banner-settings-close',
+				on: { click: params.onCloseSettings },
+				type: 'button',
+			},
+			closeIcon()
+		);
+	} else if (panel.close) {
+		close = bound(
+			panel.close.control.id,
+			el(
+				'button',
+				{
+					'aria-label': panel.close.label.text,
+					class: cx(noStyle, surfaceStyles.close),
+					'data-testid': 'consent-banner-close',
+					on: { click: () => params.onAct('close', false) },
+					type: 'button',
+					...textAttrs(panel.close.label),
+				},
+				closeIcon()
 			)
-		: null;
+		);
+	}
 	const status = el(
 		'output',
 		{
@@ -411,8 +461,8 @@ export const buildSessionBanner = function buildSessionBanner(
 				[SURFACE_ROOT_ATTRIBUTE]: 'banner',
 				class: cx(noStyle, surfaceStyles.root, styles.root),
 				'data-blocking': blocking ? 'true' : undefined,
-				// The envelope offers Close: the text leaves room for its ×.
-				'data-close': panel.close ? 'true' : undefined,
+				// The envelope offers Close or reopened settings show their ×.
+				'data-close': reopened || panel.close ? 'true' : undefined,
 				// The site's container from the envelope, as placed on desktop.
 				'data-container': state.layout?.desktop.placement,
 				'data-edge-style': layout.edgeStyle,
@@ -420,7 +470,8 @@ export const buildSessionBanner = function buildSessionBanner(
 				'data-flow': layout.flow,
 				'data-placement': layout.placement,
 				// The envelope the banner shows, as React's contract-2 root names it.
-				'data-prompt': shown.view.envelope.hash,
+				'data-prompt': shown?.view.envelope.hash,
+				'data-reopened': reopened ? 'true' : undefined,
 				// The prompt has no exit animation, so it is always open.
 				'data-state': 'open',
 				'data-testid': 'consent-banner-root',

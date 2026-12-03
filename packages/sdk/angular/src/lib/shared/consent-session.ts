@@ -237,6 +237,7 @@ export class ConsentSession {
 
 		// Follow the live CoreConsentSession on ConsentManager's kernel when no
 		// explicit session was supplied through `provideConsentSession()`.
+		const browser = isPlatformBrowser(inject(PLATFORM_ID));
 		if (!this.#explicit) {
 			effect((onCleanup) => {
 				const kernel = this.#consent.kernel();
@@ -307,7 +308,7 @@ export class ConsentSession {
 
 		// Keep kernel activeUI aligned with the envelope's banner unless IAB TCF
 		// owns the first layer.
-		if (isPlatformBrowser(inject(PLATFORM_ID))) {
+		if (browser) {
 			effect((onCleanup) => {
 				const kernel = this.#consent.kernel();
 				const iabActive = this.#consent.isIabActive();

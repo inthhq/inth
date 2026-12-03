@@ -1,7 +1,7 @@
 <!-- #region docs:privacy-controls title="src/lib/privacy-controls.svelte" -->
 <script lang="ts">
 	import {
-		ConsentDialog,
+		ConsentBanner,
 		getConsentKernel,
 		getConsentManager,
 	} from '@inth/svelte';
@@ -27,5 +27,5 @@
 >
 	Allow analytics
 </button>
-<ConsentDialog />
+<ConsentBanner showPrompt={false} />
 <!-- #endregion docs:privacy-controls -->

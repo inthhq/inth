@@ -112,7 +112,7 @@ export default function RootLayout({
 }
 ```
 
-Mount `InthProvider` once at the root layout. It manages both server hydration and client state. Drop `ConsentDialog`: in React, Next.js and TanStack Start, `ConsentBanner` shows the visitor's settings when something reopens it.
+Mount `InthProvider` once at the root layout. It manages both server hydration and client state. Drop `ConsentDialog`: `ConsentBanner` shows the visitor's settings when something reopens it.
 
 ### React and single-page apps
 
@@ -160,7 +160,7 @@ For build-time manifest error handling, set `INTH_ON_BUILD_ERROR`; `C15T_ON_BUIL
 | `c15tHandle` | `inthHandle` (`@inth/svelte/kit`) |
 | `c15tProxy` | `inthProxy` (`@inth/nextjs/proxy`) |
 | `CookieBanner`, `@c15t/react/cookie-banner` | `ConsentBanner`, `@inth/react/consent-banner` |
-| `ConsentManagerDialog` | `ConsentDialog`. Removed in React, Next.js and TanStack Start, where `ConsentBanner` shows settings |
+| `ConsentManagerDialog` | Removed across web SDKs; `ConsentBanner` shows settings when reopened |
 | `ConsentManagerWidget` | `ConsentWidget` |
 | `Frame`, `FrameRoot`, `FrameTitle`, `FrameButton`, `FrameProps` | `ConsentGate`, `ConsentGate.Root`, `ConsentGate.Title`, `ConsentGate.Button`, `ConsentGateProps` |
 | `YouTubeEmbed`, `GoogleMap` | Removed. Wrap your embed in `ConsentGate` |

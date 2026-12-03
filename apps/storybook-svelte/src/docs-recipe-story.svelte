@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ConsentDialog } from '@inth/svelte';
+	import { ConsentBanner } from '@inth/svelte';
 	import type { ConsentManagerOptions } from '@inth/svelte';
 	import type { Component } from 'svelte';
 
@@ -10,9 +10,12 @@
 	let {
 		recipe,
 		options = {},
+		settingsBanner = false,
 	}: {
 		recipe: Component;
 		options?: Partial<ConsentManagerOptions>;
+		/** A headless recipe's Preferences reopens the stock banner, which shows no prompt. */
+		settingsBanner?: boolean;
 	} = $props();
 
 	const Recipe = $derived(recipe);
@@ -21,6 +24,8 @@
 <StorybookConsentProvider options={{ ...editableConsentOptions, ...options }}>
 	<RecipePage>
 		<Recipe />
-		<ConsentDialog />
+		{#if settingsBanner}
+			<ConsentBanner showPrompt={false} />
+		{/if}
 	</RecipePage>
 </StorybookConsentProvider>

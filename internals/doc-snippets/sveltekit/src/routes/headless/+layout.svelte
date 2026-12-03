@@ -1,7 +1,7 @@
 <!-- #region docs:headless-layout title="src/routes/+layout.svelte" -->
 <script lang="ts">
 	import {
-		ConsentDialog,
+		ConsentBanner,
 		ConsentDialogLink,
 		InthProvider,
 		hosted,
@@ -24,6 +24,6 @@
 		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
 	</footer>
 	<CustomConsentBanner />
-	<ConsentDialog />
+	<ConsentBanner showPrompt={false} />
 </InthProvider>
 <!-- #endregion docs:headless-layout -->

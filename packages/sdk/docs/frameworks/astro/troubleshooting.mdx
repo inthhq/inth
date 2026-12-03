@@ -164,9 +164,9 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 
 ## The banner shows no links to my policies
 
-**Check.** `ConsentBanner` and `ConsentDialog` render only keys listed in their `legalLinks` prop.
+**Check.** `ConsentBanner` renders only keys listed in its `legalLinks` prop.
 
-**Fix.** Define keys in `inth({ legalLinks })` and pass `legalLinks={['privacyPolicy', 'cookiePolicy']}` to each component. See [ConsentBanner legal links](/docs/frameworks/astro/components/consent-banner#legal-links).
+**Fix.** Define keys in `inth({ legalLinks })` and pass `legalLinks={['privacyPolicy', 'cookiePolicy']}` to `ConsentBanner`. See [ConsentBanner legal links](/docs/frameworks/astro/components/consent-banner#legal-links).
 
 ## An iframe loads before the visitor chooses
 

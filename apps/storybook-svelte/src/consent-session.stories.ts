@@ -1,8 +1,6 @@
-import {
-	sessionCustomizeOpen,
-	sessionDialogOpen,
-} from '@inth/conformance/play/consent-session';
+import { sessionCustomizeOpen } from '@inth/conformance/play/consent-session';
 import type { Meta, StoryObj } from '@storybook/svelte-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import ConsentSessionStory from './consent-session-story.svelte';
 
@@ -64,8 +62,26 @@ export const CustomizeOpen: Story = {
 	play: sessionCustomizeOpen,
 };
 
-/** DE after the first layer's choice: the Privacy Choices dialog from the trigger. */
-export const PrivacyChoicesDialogOpen: Story = {
+/** Reject, then the trigger reopens the banner with its settings. */
+const sessionSettingsOpen: Story['play'] = async () => {
+	const body = within(document.body);
+	const reject = await body.findByTestId('consent-banner-reject-button');
+	await waitFor(() => expect(reject).toBeVisible());
+	await userEvent.click(reject);
+	await waitFor(() =>
+		expect(body.queryByTestId('consent-banner-root')).not.toBeInTheDocument()
+	);
+	const trigger = await body.findByTestId('consent-dialog-trigger');
+	await userEvent.click(
+		trigger.tagName === 'BUTTON'
+			? trigger
+			: (trigger.querySelector<HTMLElement>('button') ?? trigger)
+	);
+	const root = await body.findByTestId('consent-banner-root');
+	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
+};
+
+export const PrivacyChoicesSettingsOpen: Story = {
 	args: { place: 'DE' },
-	play: sessionDialogOpen,
+	play: sessionSettingsOpen,
 };

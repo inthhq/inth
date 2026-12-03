@@ -6,7 +6,6 @@ import {
 	ConsentBanner,
 	PrivacyChoicesLink as PrivacyChoicesFooterLink,
 } from '@inth/angular';
-import { ConsentDialog } from '@inth/angular/consent-dialog';
 import {
 	bannerAcceptViaKeyboard,
 	bannerContract,
@@ -27,7 +26,6 @@ import {
 } from './storybook-consent-fixtures';
 
 interface BannerStoryArgs {
-	includeDialog?: boolean;
 	blockUntilChoice?: boolean;
 	notice?: boolean;
 	optOutLink?: OptOutLinkVariant;
@@ -64,16 +62,13 @@ const meta = {
 				},
 			}),
 			moduleMetadata: {
-				imports: [ConsentBanner, ConsentDialog],
+				imports: [ConsentBanner],
 			},
 			props: args,
 			template: `
 			<inth-consent-banner
 				[disableAnimation]="disableAnimation"
 			/>
-			@if (includeDialog || notice) {
-				<inth-consent-dialog [disableAnimation]="disableAnimation" />
-			}
 		`,
 		};
 	},
@@ -122,9 +117,6 @@ const containerStory = function containerStory(
 export const Default: Story = {};
 
 export const BannerToDialogFlow: Story = {
-	args: {
-		includeDialog: true,
-	},
 	play: bannerToDialogFlow,
 };
 

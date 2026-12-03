@@ -1,15 +1,34 @@
 <!--
 	The IAB TCF preference centre, on its own chunk.
 
-	The TCF surface is the biggest thing either dialog can render — vendor
-	lists, purposes, stacks — and only a site that configured IAB ever shows
-	it. Keeping it in its own island means the preference-centre chunk that
-	every other site downloads does not carry it.
+	The TCF surface is only loaded when an IAB policy opens the TCF dialog.
 -->
-<script lang="ts">
-	import { IABConsentDialog } from '@inth/svelte';
-
-	let { tab }: { tab?: 'purposes' | 'vendors' } = $props();
+<script
+	lang="ts"
+	module
+>
+	export { mount, unmount } from 'svelte';
 </script>
 
-<IABConsentDialog initialTab={tab} />
+<script lang="ts">
+	import type { ConsentRuntime } from '@inth/sdk/runtime';
+	import { IABConsentDialog } from '@inth/svelte';
+	import { ConsentRuntimeProvider } from '@inth/svelte/dialog-panel';
+
+	let {
+		options,
+		runtime,
+		tab,
+	}: {
+		options: Record<string, unknown>;
+		runtime: ConsentRuntime;
+		tab?: 'purposes' | 'vendors';
+	} = $props();
+</script>
+
+<ConsentRuntimeProvider
+	{runtime}
+	options={options as never}
+>
+	<IABConsentDialog initialTab={tab} />
+</ConsentRuntimeProvider>

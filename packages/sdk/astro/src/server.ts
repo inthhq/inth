@@ -812,4 +812,12 @@ export type {
 	ConsentRouteHandlerOptions,
 	RequestLifetime,
 } from './api/create-consent-route-handlers';
+export { createConsentRoute } from './api/create-consent-route';
+export type {
+	AstroConsentRouteContext,
+	AstroConsentRouteHandler,
+	AstroConsentRouteHandlersFor,
+	AstroConsentRouteOptions,
+	ConsentProxyOptions,
+} from './api/create-consent-route';
 export type { AllConsentNames };

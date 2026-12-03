@@ -45,8 +45,25 @@
 	];
 
 	/** Move focus to "Your Privacy Choices", or leave it where it is. */
-	const focusReturnTarget = function focusReturnTarget(): void {
-		restoreFocus({ fallbacks: RETURN_TARGETS });
+	const focusReturnTarget = function focusReturnTarget(
+		opener: Element | null = null
+	): (() => void) | undefined {
+		if (restoreFocus({ fallbacks: RETURN_TARGETS, opener })) {
+			return undefined;
+		}
+		// A sibling trigger that hides while settings are open may re-mount
+		// via `use:portal` later in the same flush or next frame.
+		const timer = setTimeout(() => {
+			const current = deepActiveElement(document);
+			if (
+				current === null ||
+				current === document.body ||
+				current === document.documentElement
+			) {
+				restoreFocus({ fallbacks: RETURN_TARGETS, opener });
+			}
+		}, 0);
+		return () => clearTimeout(timer);
 	};
 
 	/**
@@ -119,6 +136,7 @@
 	import ConsentButton from '../action-button.svelte';
 	import BrandMark from '../icons/brand-mark.svelte';
 	import InlineLegalLinks from '../inline-legal-links.svelte';
+	import Icon from '../parts/icon.svelte';
 	import { cx, part } from '../parts/surface-parts.model';
 	import { usePhoneLayout } from '../parts/use-phone-layout.svelte';
 	import { useSurfaceSession } from '../parts/use-surface-session.svelte';
@@ -135,6 +153,8 @@
 	interface Choice {
 		readonly state: SurfaceState;
 		readonly expanded: boolean;
+		/** Made in reopened settings: the exit keeps showing them. */
+		readonly reopened: boolean;
 	}
 
 	const CARD_LINKS: (keyof LegalLinksType)[] = [
@@ -147,12 +167,15 @@
 		noStyle = false,
 		disableAnimation: localDisableAnimation,
 		legalLinks,
+		showPrompt = true,
 		class: className,
 	}: {
 		container: NonNullable<ResolvedConsentPresentation['container']>;
 		noStyle?: boolean;
 		disableAnimation?: boolean;
 		legalLinks?: (keyof LegalLinksType)[] | null;
+		/** Show the first layer when a choice is owed. `false`: only when reopened. */
+		showPrompt?: boolean;
 		/** `ConsentBanner`'s `class`, merged into the root's `consentBanner` slot. */
 		class?: string;
 	} = $props();
@@ -163,6 +186,22 @@
 	const envelopeSurface = getSessionSurface();
 	const liveState = $derived(envelopeSurface?.state ?? null);
 	const liveBanner = $derived(liveState?.banner ?? null);
+	const snapshot = $derived(consent.snapshot);
+	const activeUI = $derived(snapshot.activeUI ?? 'none');
+	// The banner is the only consent UI. An opener (Privacy Choices link,
+	// trigger, ConsentGate, `setActiveUI('dialog')`) asks for the session's
+	// settings, the kernel's `dialog` surface, and the banner answers it: it
+	// shows in its own container with the choices open, whether or not a
+	// first layer is still owed.
+	const reopened = $derived(
+		liveState !== null &&
+			liveState.settings !== null &&
+			(liveState.settings.orderedActions.length > 0 ||
+				liveState.rowViews.length > 0 ||
+				liveState.rightEntries.length > 0) &&
+			activeUI === 'dialog'
+	);
+	const closeSettingsHost = $derived(envelopeSurface?.host ?? null);
 	const phoneLayout = usePhoneLayout();
 	const uid = $props.id();
 	const ids = {
@@ -190,11 +229,13 @@
 		if (choice) {
 			return choice.state;
 		}
-		return !liveBanner && heldState?.banner ? heldState : liveState;
+		return !liveBanner && !reopened && heldState?.banner
+			? heldState
+			: liveState;
 	});
 	const shownBanner = $derived(env?.banner ?? null);
+	const asSettings = $derived(choice?.reopened ?? reopened);
 
-	const snapshot = $derived(consent.snapshot);
 	const translations = $derived(consent.state.copy);
 	const shownContainer = $derived(
 		env !== liveState && env?.layout ? env.layout : container
@@ -215,13 +256,13 @@
 		}
 	});
 	const sheets = $derived(presentationSheets(shownContainer.desktop.type));
-	const activeUI = $derived(snapshot.activeUI ?? 'none');
 	const shownEnvelope = $derived(shownBanner?.view.envelope ?? env?.envelope);
 	const variant = $derived(
 		shownEnvelope?.firstLayer === 'notice' ? 'notice' : 'choice'
 	);
 	const wantsShow = $derived(
-		!isSessionIAB(snapshot) && liveBanner !== null && activeUI !== 'dialog'
+		!isSessionIAB(snapshot) &&
+			((liveBanner !== null && activeUI !== 'dialog' && showPrompt) || reopened)
 	);
 	const animationOff = $derived(
 		localDisableAnimation ?? theme.disableAnimation ?? false
@@ -251,12 +292,15 @@
 	const allInOne = $derived(layout.flow === 'all-in-one');
 	const bar = $derived(layout.type === 'banner' || layout.type === 'pill');
 	let expandedState = $state(false);
-	const liveExpanded = $derived(!allInOne && expandedState);
-	let heldExpanded = $state(false);
+	const liveExpanded = $derived(!allInOne && (expandedState || reopened));
+	let heldExpanded = $state(untrack(() => liveExpanded));
 	$effect.pre(() => {
 		const now = liveExpanded;
 		if (wantsShow) {
 			heldExpanded = now;
+			if (reopened) {
+				expandedState = false;
+			}
 		} else {
 			expandedState = false;
 		}
@@ -269,7 +313,7 @@
 	const showing = $derived(phase !== 'hidden');
 	const blocking = $derived(layout.blocking && phase === 'shown');
 	const optionsOpen = $derived(allInOne || expanded);
-	let panelWanted = $state(false);
+	let panelWanted = $state(untrack(() => allInOne || reopened));
 	const wantPanel = $derived(panelWanted || optionsOpen);
 	const confirmOpen = $derived(Boolean(liveState?.confirm));
 	const controller = $derived(envelopeSurface?.store.controller);
@@ -280,6 +324,9 @@
 		untrack(() => {
 			if (next !== phase) {
 				phase = next;
+				if (next === 'hidden') {
+					panelReady = false;
+				}
 			}
 		});
 	});
@@ -288,10 +335,12 @@
 		const current = choice;
 		const now = phase;
 		const live = liveBanner;
+		const isReopened = reopened;
 		untrack(() => {
 			if (
 				current !== null &&
 				(now === 'hidden' ||
+					(isReopened && !current.reopened) ||
 					(live !== null && current.state.banner?.policy !== live.policy))
 			) {
 				choice = null;
@@ -368,9 +417,10 @@
 		}
 	});
 
+	const bannerShowing = $derived(phase === 'shown' && !asSettings);
 	$effect(() => {
 		const current = controller;
-		if (phase === 'shown' && current) {
+		if (bannerShowing && current) {
 			return current.mountBanner();
 		}
 	});
@@ -425,8 +475,8 @@
 
 	$effect(() => {
 		const current = phase;
-		const ui = activeUI;
 		const answered = recordedBy;
+		let cancelFocus: (() => void) | undefined;
 		untrack(() => {
 			if (
 				current === 'shown' ||
@@ -438,17 +488,15 @@
 			const message = committed;
 			committed = null;
 			committedBy = null;
-			if (ui === 'dialog') {
-				return;
-			}
 			if (message) {
 				pageRegion?.announce(message);
 			}
 			const active = document.activeElement;
 			if (!active || active === document.body || rootEl?.contains(active)) {
-				focusReturnTarget();
+				cancelFocus = focusReturnTarget();
 			}
 		});
+		return () => cancelFocus?.();
 	});
 
 	$effect.pre(() => {
@@ -459,6 +507,8 @@
 		const layoutBlocking = layout.blocking;
 		const lifting = confirmOpen;
 		const current = controller;
+		const isReopened = reopened;
+		const host = closeSettingsHost;
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape' || event.defaultPrevented) {
 				return;
@@ -472,6 +522,13 @@
 			}
 			if (lifting && current && (layoutBlocking || focusInside)) {
 				current.cancelLift();
+				event.preventDefault();
+				return;
+			}
+			// Reopened settings close, as the dialog did: back to the first
+			// layer while a choice is still owed, else away.
+			if (isReopened && (layoutBlocking || focusInside)) {
+				host?.closeSettings();
 				event.preventDefault();
 				return;
 			}
@@ -507,6 +564,7 @@
 		}
 	};
 	$effect(() => {
+		void reopened;
 		if (phase === 'shown') {
 			untrack(retryPanel);
 		}
@@ -520,6 +578,52 @@
 			void preloadPanel();
 			retryPanel();
 		});
+	});
+
+	// Reopened settings capture the opener before any trigger hides and take
+	// focus at their first control once rendered.
+	let settingsOpener: Element | null = null;
+	let preReopened = false;
+	$effect.pre(() => {
+		const isReopened = reopened;
+		untrack(() => {
+			if (isReopened && !preReopened) {
+				settingsOpener = deepActiveElement(document);
+				pendingPanelFocus = true;
+			}
+			preReopened = isReopened;
+		});
+	});
+
+	// Closed without a choice, reopened settings give focus back (FOC-03): to
+	// the first layer if it is still owed, else to what opened them, or a
+	// Privacy Choices link or trigger. A choice made in them returns focus as
+	// the prompt goes instead.
+	let wasReopened = false;
+	$effect(() => {
+		const isReopened = reopened;
+		const want = wantsShow;
+		let cancelFocus: (() => void) | undefined;
+		untrack(() => {
+			if (!isReopened && wasReopened) {
+				const opener = settingsOpener;
+				settingsOpener = null;
+				const active = deepActiveElement(document);
+				const lost =
+					active === null ||
+					active === document.body ||
+					Boolean(rootEl?.contains(active));
+				if (lost && committed === null) {
+					if (want) {
+						cardEl?.focus({ preventScroll: true });
+					} else {
+						cancelFocus = focusReturnTarget(opener);
+					}
+				}
+			}
+			wasReopened = isReopened;
+		});
+		return () => cancelFocus?.();
 	});
 
 	$effect(() => {
@@ -547,14 +651,16 @@
 	});
 
 	$effect(() => {
-		if (!(expanded && panelReady && pendingPanelFocus)) {
+		const area = scrollEl;
+		const isReopened = reopened;
+		if (!((expanded || isReopened) && panelReady && pendingPanelFocus)) {
 			return;
 		}
 		pendingPanelFocus = false;
 		let frames = 0;
 		let handle = 0;
 		const focusFirst = () => {
-			const first = scrollEl ? tabbableElements(scrollEl)[0] : undefined;
+			const first = area ? tabbableElements(area)[0] : undefined;
 			first?.focus({ preventScroll: true });
 			if (!first || document.activeElement !== first) {
 				frames += 1;
@@ -596,18 +702,40 @@
 	};
 	const langAttributes = (lang: string | undefined) =>
 		lang ? { dir: getTextDirection(lang), lang } : {};
-	const titleText = $derived(bannerText('title'));
-	const bodyText = $derived(bannerText('body'));
-	const titleLang = $derived(bannerLang('title'));
-	const bodyLang = $derived(bannerLang('body'));
-	const bodyCarrier = $derived(shownBanner?.body ? 'firstLayer' : undefined);
+	const settingsEU = $derived(
+		env?.settings?.orderedActions.includes('save') === true
+	);
+	const rightLocked = $derived(
+		env?.rightEntries.some(
+			({ control }) =>
+				control.disabled === true && env.text.noteOf(control) !== null
+		) === true
+	);
+	const titleText = $derived(
+		asSettings && env ? env.slots['dialog.title'] : bannerText('title')
+	);
+	const bodyText = $derived.by(() => {
+		if (asSettings && env) {
+			return !settingsEU && rightLocked ? null : env.slots['dialog.intro'];
+		}
+		return bannerText('body');
+	});
+	const titleLang = $derived(asSettings ? undefined : bannerLang('title'));
+	const bodyLang = $derived(asSettings ? undefined : bannerLang('body'));
+	const bodyCarrier = $derived(
+		!asSettings && shownBanner?.body ? 'firstLayer' : undefined
+	);
 	const notice = $derived(variant === 'notice');
 
-	const sessionFooter = $derived(
-		optionsOpen && !notice
-			? (env?.settings ?? shownBanner?.footer)
-			: shownBanner?.footer
-	);
+	const sessionFooter = $derived.by(() => {
+		if (asSettings) {
+			return env?.settings ?? undefined;
+		}
+		if (optionsOpen && !notice) {
+			return env?.settings ?? shownBanner?.footer;
+		}
+		return shownBanner?.footer;
+	});
 	const equalWeight = $derived(
 		envelopeSurface && sessionFooter
 			? envelopeSurface.parts.equalWeight(sessionFooter, theme.theme)
@@ -635,6 +763,12 @@
 
 	const expandedText = $derived(env?.slots['announce.expanded'] ?? '');
 	const open = function open() {
+		// Notice delivery can transition `firstLayer` to `'none'` (and kernel
+		// `activeUI` to `'none'`) while the notice banner stays on screen;
+		// restore `'banner'` so the options expand in place.
+		if (liveBanner && consent.kernel.getSnapshot().activeUI === 'none') {
+			consent.kernel.set.activeUI('banner');
+		}
 		expandedState = true;
 		surface.session.announce(expandedText);
 	};
@@ -698,7 +832,7 @@
 	const hold = function hold(state: SurfaceState): Choice {
 		pendingOpen = false;
 		clearTimeout(openDeadline);
-		const made: Choice = { expanded, state };
+		const made: Choice = { expanded, reopened, state };
 		choice = made;
 		return made;
 	};
@@ -710,6 +844,10 @@
 				expand();
 			}
 		},
+	};
+
+	const closeReopened = function closeReopened() {
+		closeSettingsHost?.closeSettings();
 	};
 
 	const heldUntil = function heldUntil(
@@ -759,11 +897,18 @@
 		const onSettings =
 			layer === 'settings' &&
 			(action === 'save' || env.settings?.controls[action] !== undefined);
-		const actions = onSettings
-			? env.actions.as('banner')
+		const baseActions = onSettings
+			? env.actions
 			: (shownBanner?.actions ?? env.actions);
+		// Reopened settings record as settings did, and a choice closes them.
+		const actions =
+			reopened || onSettings
+				? baseActions.as(reopened ? 'dialog' : 'banner')
+				: baseActions;
+		const host =
+			reopened && closeSettingsHost ? closeSettingsHost : inPlaceHost;
 		if (action === 'customize') {
-			actions.act(action, inPlaceHost);
+			actions.act(action, host);
 			return;
 		}
 		let said = env.slots['announce.saved'];
@@ -772,7 +917,7 @@
 		} else if (action === 'dismiss') {
 			said = '';
 		}
-		heldUntil(env, said, () => actions.acted(action, inPlaceHost));
+		heldUntil(env, said, () => actions.acted(action, host));
 	};
 
 	const closeNow = function closeNow() {
@@ -1007,7 +1152,10 @@
 		data-testid="consent-banner-reject-button"
 		envelopeControl={controlOf('reject')}
 		onclick={() =>
-			sessionAct('reject', optionsOpen && !notice ? 'settings' : 'first')}
+			sessionAct(
+				'reject',
+				asSettings || (optionsOpen && !notice) ? 'settings' : 'first'
+			)}
 	>
 		{sessionLabel('reject')}
 	</ConsentButton>
@@ -1023,7 +1171,10 @@
 		data-testid="consent-banner-accept-button"
 		envelopeControl={controlOf('accept')}
 		onclick={() =>
-			sessionAct('accept', optionsOpen && !notice ? 'settings' : 'first')}
+			sessionAct(
+				'accept',
+				asSettings || (optionsOpen && !notice) ? 'settings' : 'first'
+			)}
 	>
 		{sessionLabel('accept')}
 	</ConsentButton>
@@ -1056,6 +1207,19 @@
 		onclick={() => sessionAct('save', 'settings')}
 	>
 		{sessionLabel('save')}
+	</ConsentButton>
+{/snippet}
+
+{#snippet doneButton()}
+	<ConsentButton
+		action="custom-consent"
+		performDefaultAction={false}
+		{...resolveActionAppearance(theme.theme, 'save', true)}
+		{noStyle}
+		data-testid="consent-banner-done-button"
+		onclick={closeReopened}
+	>
+		{env?.slots['dialog.done'] ?? ''}
 	</ConsentButton>
 {/snippet}
 
@@ -1127,7 +1291,20 @@
 {/snippet}
 
 {#snippet closeButton()}
-	{#if sessionClose && envelopeSurface}
+	{#if asSettings && env}
+		<button
+			type="button"
+			class={cx(noStyle, surfaceStyles.close)}
+			aria-label={env.slots['dialog.close']}
+			data-testid="consent-banner-settings-close"
+			onclick={closeReopened}
+		>
+			<Icon
+				name="close"
+				size={16}
+			/>
+		</button>
+	{:else if sessionClose && envelopeSurface}
 		<CloseButton
 			close={sessionClose}
 			surface={envelopeSurface}
@@ -1167,6 +1344,7 @@
 			<Panel
 				idPrefix={ids.prefix}
 				sessionState={env ?? undefined}
+				source={asSettings ? 'dialog' : 'banner'}
 				{noStyle}
 				onReady={onPanelReady}
 			/>
@@ -1210,8 +1388,9 @@
 		data-flow={layout.flow}
 		data-edge-style={layout.edgeStyle}
 		data-blocking={layout.blocking ? 'true' : undefined}
-		data-close={sessionClose ? 'true' : undefined}
+		data-close={sessionClose || asSettings ? 'true' : undefined}
 		data-expanded={expanded ? 'true' : undefined}
+		data-reopened={asSettings ? 'true' : undefined}
 		data-state="open"
 		data-variant={variant}
 		data-animation={animationOff ? 'off' : undefined}
@@ -1273,7 +1452,7 @@
 								surface: envelopeSurface,
 							}}
 						>
-							{bodyText}<InlineLegalLinks
+							{bodyText ?? ''}<InlineLegalLinks
 								links={barLinks}
 								testIdPrefix="consent-banner-legal-link"
 							/>
@@ -1315,7 +1494,7 @@
 								surface: envelopeSurface,
 							}}
 						>
-							{bodyText}<InlineLegalLinks
+							{bodyText ?? ''}<InlineLegalLinks
 								{links}
 								testIdPrefix="consent-banner-legal-link"
 							/>
@@ -1356,7 +1535,9 @@
 						style={footerPart.style}
 						data-testid="consent-banner-footer"
 					>
-						{#if optionsOpen && !notice}
+						{#if asSettings && !settingsEU}
+							{@render doneButton()}
+						{:else if asSettings || (optionsOpen && !notice)}
 							{@render sessionOptionsFooter()}
 						{:else}
 							{@render sessionNoticeButton(false)}

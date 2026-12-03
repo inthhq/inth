@@ -1,7 +1,7 @@
 // Promise chains, not async functions.
 /* oxlint-disable promise/prefer-await-to-then */
 /**
- * Loads the consent UI's presentation and dialog parts on demand in ES
+ * Loads the consent UI's presentation and options parts on demand in ES
  * module builds. `rslib.config.ts` swaps in `./load-static.ts` for
  * `inth.session.js` and `inth.testing.js`.
  *
@@ -11,7 +11,6 @@
 
 import type { ConsentContainer } from '@inth/sdk-core';
 
-import type * as dialog from '../dialog/dialog';
 import type * as card from '../prompt/card';
 import type * as panel from '../prompt/panel';
 
@@ -35,10 +34,6 @@ export const importPresentation = (
 	return import('../prompt/card');
 };
 
-/** Load the options the prompt shows in place. */
+/** Load the options the prompt shows in place and when reopened. */
 export const importPanel = (_nonce?: string): Promise<typeof panel> =>
 	import('../prompt/panel');
-
-/** Load the "Your Privacy Choices" dialog parts. */
-export const importDialog = (_nonce?: string): Promise<typeof dialog> =>
-	import('../dialog/dialog');

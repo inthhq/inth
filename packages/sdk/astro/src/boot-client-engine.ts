@@ -63,6 +63,7 @@ import type {
 import { IAB_PROMPT_SLOT_ATTRIBUTE } from './banner/prompt-slot.model';
 import { activateGatedScripts } from './browser/activate-gated-scripts';
 import { attachBannerActions } from './browser/attach-banner-actions';
+import type { OptOutConfirmationSurface } from './browser/confirmation-surface';
 import {
 	ensureDialogHost,
 	readDialogDisableAnimation,
@@ -430,6 +431,8 @@ const createClient = function createClient(
 	let dialogTab: 'purposes' | 'vendors' | undefined;
 	let dialogTarget: HTMLElement | null = null;
 	let opening: Promise<void> | null = null;
+	let optOutConfirmation: OptOutConfirmationSurface | null = null;
+	let optOutConfirmationLoading: Promise<void> | null = null;
 	let disposed = false;
 
 	const releaseDetachedDialog = function releaseDetachedDialog(): boolean {
@@ -526,7 +529,9 @@ const createClient = function createClient(
 						const snap = runtime.kernel.getSnapshot();
 						return snap.policyPending ? undefined : snap.branding;
 					},
-					dialogOpen: () => runtime.kernel.getSnapshot().activeUI === 'dialog',
+					dialogOpen: () =>
+						isIabPolicy(runtime.kernel.getSnapshot()) &&
+						runtime.kernel.getSnapshot().activeUI === 'dialog',
 					host: {
 						closeSettings: () => {
 							// oxlint-disable-next-line no-use-before-define -- `client` is initialized before any user click.
@@ -540,6 +545,9 @@ const createClient = function createClient(
 					kernel: runtime.kernel,
 					nonce: pageNonce ?? readPageNonce(),
 					options,
+					reopened: () =>
+						!isIabPolicy(runtime.kernel.getSnapshot()) &&
+						runtime.kernel.getSnapshot().activeUI === 'dialog',
 					suppressBanner: () => {
 						const sessionView = session as unknown as {
 							policy?: { adapters?: readonly { kind: string }[] } | null;
@@ -600,12 +608,31 @@ const createClient = function createClient(
 	};
 
 	let stopKernelSession: (() => void) | null = null;
+	let stopSessionLoadError: (() => void) | null = null;
 	if (externalSession) {
 		startSurfaces(externalSession);
 	} else {
 		stopKernelSession = onKernelSession(runtime.kernel, (created) => {
 			startSurfaces(created as unknown as AstroConsentSession);
 		});
+		stopSessionLoadError = runtime.kernel.events.on(
+			'command:error',
+			({ command, error }) => {
+				if (
+					disposed ||
+					command !== 'init' ||
+					activeSession !== null ||
+					getKernelSession(runtime.kernel) !== null
+				) {
+					return;
+				}
+				unhideEarlyTap();
+				armSurfaceTapRetry(() => {
+					void runtime.kernel.commands.init();
+				});
+				console.warn('@inth/astro: the consent engine failed to load.', error);
+			}
+		);
 	}
 
 	const getSurfaces = async (): Promise<SessionSurfaces | null> => {
@@ -729,6 +756,39 @@ const createClient = function createClient(
 		}
 	};
 
+	const ensureOptOutConfirmationMounted = async (): Promise<void> => {
+		if (disposed) {
+			return;
+		}
+		if (optOutConfirmation) {
+			optOutConfirmation.sync();
+			return;
+		}
+		optOutConfirmationLoading ??= (async () => {
+			try {
+				const { attachOptOutConfirmationSurface } =
+					await import('./browser/confirmation-surface');
+				if (disposed) {
+					return;
+				}
+				optOutConfirmation = attachOptOutConfirmationSurface({
+					kernel: runtime.kernel,
+					nonce: pageNonce ?? readPageNonce(),
+					options,
+					theme: () =>
+						applyExperimentTheme(
+							options.theme,
+							options.experiment,
+							runtime.kernel.getSnapshot().experiment
+						),
+				});
+			} finally {
+				optOutConfirmationLoading = null;
+			}
+		})();
+		await optOutConfirmationLoading;
+	};
+
 	const stopOptOutConfirmation = subscribeOptOutConfirmation(
 		runtime.kernel,
 		() => {
@@ -738,7 +798,7 @@ const createClient = function createClient(
 				typeof document !== 'undefined' &&
 				document.querySelector('[data-inth-opt-out-confirmation-host]') !== null
 			) {
-				void ensureDialogMounted('preferences');
+				void ensureOptOutConfirmationMounted();
 			}
 		}
 	);
@@ -801,6 +861,8 @@ const createClient = function createClient(
 			detachPageSwapListeners();
 			stopKernelSession?.();
 			stopKernelSession = null;
+			stopSessionLoadError?.();
+			stopSessionLoadError = null;
 			disarmSurfaceTapRetry?.();
 			pendingSurfaceActions.length = 0;
 			const inflightSurfaces = pendingSurfaces;
@@ -815,6 +877,8 @@ const createClient = function createClient(
 				})();
 			}
 			releaseBlocking?.();
+			optOutConfirmation?.dispose();
+			optOutConfirmation = null;
 			void dialog?.destroy();
 			dialog = null;
 			dialogKind = null;
@@ -872,12 +936,18 @@ const createClient = function createClient(
 			if (!externalSession) {
 				await waitForPolicy();
 			}
-			if (
-				disposed ||
-				(kind === 'preferences' &&
-					!externalSession &&
-					runtime.kernel.getSnapshot().policy === null)
-			) {
+			if (disposed) {
+				return;
+			}
+			const isIab = isIabPolicy(runtime.kernel.getSnapshot());
+			if (kind === 'iab' || isIab) {
+				if (!isIab || !(await ensureDialogMounted('iab', tab))) {
+					return;
+				}
+				runtime.kernel.set.activeUI('dialog');
+				return;
+			}
+			if (!externalSession && runtime.kernel.getSnapshot().policy === null) {
 				return;
 			}
 			const surfaces = await getSurfaces();
@@ -885,19 +955,13 @@ const createClient = function createClient(
 			const hasConsentUi =
 				envelope !== null &&
 				(envelope.firstLayer !== 'none' || envelope.controls.length > 0);
-			if (
-				disposed ||
-				(kind === 'preferences' && surfaces !== null && !hasConsentUi)
-			) {
+			if (disposed || (surfaces !== null && !hasConsentUi)) {
 				return;
 			}
-			if (kind === 'iab' && !isIabPolicy(runtime.kernel.getSnapshot())) {
-				return;
-			}
-			if (!(await ensureDialogMounted(kind, tab))) {
-				return;
-			}
+			// Standard preferences reopen natively inside the Astro `<ConsentBanner />`
+			// with zero framework island download.
 			runtime.kernel.set.activeUI('dialog');
+			surfaces?.sync();
 		},
 		async optOut(opener?: HTMLElement | null) {
 			const resolvedOpener = opener ?? readFocusedElement();
@@ -926,7 +990,7 @@ const createClient = function createClient(
 				typeof document !== 'undefined' &&
 				document.querySelector('[data-inth-opt-out-confirmation-host]') !== null
 			) {
-				await ensureDialogMounted('preferences');
+				await ensureOptOutConfirmationMounted();
 			}
 		},
 		options,
@@ -1006,14 +1070,18 @@ const createClient = function createClient(
 	});
 
 	dialogRecovery.set(client, async () => {
-		await opening?.catch(() => undefined);
-		const kind = dialogKind ?? 'preferences';
-		const tab = dialogTab;
-		const dialogOpen = runtime.kernel.getSnapshot().activeUI === 'dialog';
-		if (disposed || !releaseDetachedDialog() || !dialogOpen) {
+		if (disposed) {
 			return;
 		}
-		await client.openDialog(kind, tab);
+		optOutConfirmation?.sync();
+		await opening?.catch(() => undefined);
+		const kind = dialogKind;
+		const tab = dialogTab;
+		const dialogOpen = runtime.kernel.getSnapshot().activeUI === 'dialog';
+		if (disposed || kind !== 'iab' || !releaseDetachedDialog() || !dialogOpen) {
+			return;
+		}
+		await client.openDialog('iab', tab);
 	});
 
 	return client;
@@ -1276,6 +1344,9 @@ export const boot = function boot(
 	};
 
 	attach(client);
+	if (browserWindow.location?.hash === '#inth-preferences') {
+		void client.openDialog('preferences');
+	}
 	return client;
 };
 

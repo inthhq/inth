@@ -1,7 +1,6 @@
 'use client';
 
 import { ConsentBanner } from '@inth/react/consent-banner';
-import { ConsentDialog } from '@inth/react/consent-dialog';
 import { ConsentDialogLink } from '@inth/react/consent-dialog-link';
 import { InthProvider } from '@inth/react/provider';
 import type { InthProviderOptions } from '@inth/react/provider';
@@ -31,7 +30,6 @@ export const Consent = ({
 	>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 		<footer className="mx-auto max-w-3xl px-6 py-8">
 			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
 		</footer>

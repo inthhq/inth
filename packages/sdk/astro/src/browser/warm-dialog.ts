@@ -27,7 +27,9 @@ export const resetDialogWarming = function resetDialogWarming(): void {
 };
 
 /**
- * Download the dialog for `client` without mounting it.
+ * Download the IAB dialog for `client` without mounting it, and warm the
+ * deferred engine for standard preferences (which render natively inside
+ * `<ConsentBanner />` with no framework island).
  *
  * @internal
  */
@@ -35,10 +37,13 @@ export const warmDialog = function warmDialog(
 	client: AstroConsentClient
 ): Promise<void> {
 	readDeferredClientHooks(client)?.warm();
+	const { kind } = warmDialogTarget(client);
+	if (kind !== 'iab') {
+		return Promise.resolve();
+	}
 	if (!warming) {
 		const attempt = (async () => {
 			try {
-				const { kind } = warmDialogTarget(client);
 				await preloadDialogChunks(client.options.ui, kind, readPageNonce());
 			} catch {
 				warming = null;

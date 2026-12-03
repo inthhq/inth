@@ -1,7 +1,6 @@
 'use client';
 
 import { ConsentTheme } from '@inth/react';
-import { ConsentDialog } from '@inth/react/components/consent-dialog';
 import { ConsentWidget } from '@inth/react/components/consent-widget';
 import { ConsentBanner } from '@inth/react/consent-banner';
 import { ConsentDraftProvider } from '@inth/react/draft';
@@ -97,18 +96,9 @@ const ForceSurface = ({ surface }: { surface: CssLayerSurface | 'widget' }) => {
 };
 
 const Surface = ({ surface }: { surface: CssLayerSurface | 'widget' }) => {
-	if (surface === 'banner') {
+	if (surface === 'banner' || surface === 'dialog') {
 		return (
 			<ConsentBanner
-				disableAnimation
-				legalLinks={['privacyPolicy', 'termsOfService']}
-			/>
-		);
-	}
-
-	if (surface === 'dialog') {
-		return (
-			<ConsentDialog
 				disableAnimation
 				legalLinks={['privacyPolicy', 'termsOfService']}
 			/>

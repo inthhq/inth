@@ -2,9 +2,9 @@
 /**
  * The IAB TCF preference centre.
  *
- * Like `<ConsentDialog />`, this renders only a host element; the TCF
- * surface and `@inth/sdk/iab` are both loaded on first open, so a site with IAB
- * configured still serves a banner-only page with no TCF bytes.
+ * Renders only a host element; the TCF surface and `@inth/sdk/iab` are both
+ * loaded on first open, so a site with IAB configured still serves a
+ * banner-only page with no TCF bytes.
  *
  * ```astro
  * ---
@@ -41,8 +41,8 @@ const { preload = false, disableAnimation } = Astro.props;
 <script>
 	import { preloadDialog } from '@inth/astro/client';
 
-	// The integration registers the island for the configured `ui`; see
-	// `<ConsentDialog />` for why the specifier does not live here.
+	// The integration registers the IAB island for the configured `ui` from the
+	// injected page script so builds only resolve the selected framework.
 	const host = document.querySelector('[data-inth-dialog-host="iab"]');
 
 	if (host?.getAttribute('data-preload') === 'true') {

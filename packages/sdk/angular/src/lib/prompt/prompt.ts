@@ -1,5 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
+	afterRenderEffect,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -18,6 +19,7 @@ import {
 import type { ComponentRef } from '@angular/core';
 import type { ConsentContainer, ConsentEdgeStyle } from '@inth/sdk/engine';
 import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
+import { showConsentSurface } from '@inth/sdk/surface-actions';
 
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
@@ -100,6 +102,13 @@ export class ConsentBanner {
 	readonly dismissButtonText = input<string | undefined>(undefined);
 	/** Which legal links follow the description. Unset shows privacy and cookie policies; `null` shows none. */
 	readonly legalLinks = input<LegalLinkSelection | undefined>(undefined);
+	/**
+	 * Show the first layer when the policy owes a choice. Set `false` when
+	 * your own headless prompt asks first: the banner then shows only when a
+	 * link, the trigger, a ConsentGate or `setActiveUI('dialog')` reopens it.
+	 * @default true
+	 */
+	readonly showPrompt = input(true);
 	/** @deprecated Ignored: container comes from the policy. */
 	readonly container = input<ConsentContainer | undefined>(undefined);
 	/** @deprecated Ignored: edge style comes from the policy. */
@@ -117,9 +126,15 @@ export class ConsentBanner {
 		() => this.disableAnimation() ?? this.#theme.disableAnimation()
 	);
 
-	readonly #sessionOwed = computed(
-		() => !this.#consent.isIabActive() && this.#session.state().banner !== null
-	);
+	readonly #sessionOwed = computed(() => {
+		if (this.#consent.isIabActive()) {
+			return false;
+		}
+		const state = this.#session.state();
+		const reopened =
+			state.settings !== null && this.#consent.activeUI() === 'dialog';
+		return (state.banner !== null && this.showPrompt()) || reopened;
+	});
 
 	/** @internal */
 	protected readonly options = computed(
@@ -135,6 +150,7 @@ export class ConsentBanner {
 				disableAnimation: this.resolvedDisableAnimation(),
 				legalLinks: this.legalLinks(),
 				noStyle: this.resolvedNoStyle(),
+				showPrompt: this.showPrompt(),
 			};
 		},
 		{ equal: sameOptions }
@@ -169,6 +185,23 @@ export class ConsentBanner {
 		inject(DestroyRef).onDestroy(() =>
 			session.setBannerPresentation(undefined)
 		);
+		// The banner confirms an opt-out in its settings, as the dialog did:
+		// the opt-out confirmation (after a revocation reload, or from a
+		// one-click opt-out link) reopens the banner. A standalone
+		// `<inth-opt-out-confirmation>` the host mounted still shows it
+		// itself; running after render ensures any standalone host has
+		// already claimed ownership in its effect.
+		afterRenderEffect(() => {
+			if (
+				this.#consent.optOutConfirmationOpen() &&
+				!this.#consent.ɵhasStandaloneOptOutConfirmation()
+			) {
+				const kernel = this.#consent.kernel();
+				untracked(() => {
+					showConsentSurface(kernel, 'dialog');
+				});
+			}
+		});
 		effect(() => {
 			if (this.#sessionOwed()) {
 				this.#owed.set(true);

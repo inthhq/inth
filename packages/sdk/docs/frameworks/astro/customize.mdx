@@ -154,8 +154,8 @@ inth({
 });
 ```
 
-`ConsentBanner` and `ConsentDialog` show only the ones you list in their
-`legalLinks` prop, such as `legalLinks={['privacyPolicy', 'cookiePolicy']}`.
+`ConsentBanner` shows only the ones you list in its `legalLinks` prop, such as
+`legalLinks={['privacyPolicy', 'cookiePolicy']}`.
 A link without a `label` reads as the translated name for its type, such as
 "Privacy Policy". See
 [ConsentBanner legal links](/docs/frameworks/astro/components/consent-banner#legal-links).
@@ -183,9 +183,9 @@ for Tailwind 4 and 3.
 ## Turn off animations
 
 `disableAnimation` in the integration options skips the banner's entry
-animation and the dialogs' enter and exit animations. The same prop on
-`ConsentBanner`, `ConsentDialog`, `IABConsentBanner` or `IABConsentDialog`
-overrides it for one surface. Inth's stylesheet already stops these
+animation and the IAB dialog's enter and exit animations. The same prop on
+`ConsentBanner`, `IABConsentBanner` or `IABConsentDialog` overrides it for one
+surface. Inth's stylesheet already stops these
 animations for visitors who ask for reduced motion. [Motion and animation](/docs/customization/motion) covers the duration
 and easing tokens.
 

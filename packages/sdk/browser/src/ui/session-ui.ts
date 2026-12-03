@@ -1,13 +1,12 @@
 // Promise chains, not async functions, as in `./prompt/prompt.ts`.
 /* oxlint-disable promise/prefer-await-to-then, promise/prefer-await-to-callbacks, promise/prefer-catch */
 /**
- * The stock UI on the Privacy Choices surfaces: the banner in the container
- * the session's layout resolves (Card, Banner or Drawer) with its choices in
- * place on Customize, the "Your Privacy Choices" dialog, and the links
- * required on every page. The banner and the dialog are drawn from the
- * envelope (`envelopePanel`): the rights rows, the category group with its
- * vendor tables, the notice's action, the inline legal links and the
- * optional Close.
+ * The stock UI on the Privacy Choices surfaces: the single banner in the
+ * container the session's layout resolves (Card, Banner, Pill or Drawer) —
+ * handling both the initial prompt (with choices in place on Customize) and
+ * reopened settings (`data-reopened="true"`, expanded settings view, close ×,
+ * `dialog.title`/`dialog.intro`/`dialog.done`) — plus the links required on
+ * every page.
  *
  * On a script tag, `inth.session.js` bundles the session UI and is loaded on
  * demand by `inth.hosted.js` (or `inth.iab.js`) when a surface needs to render.
@@ -22,14 +21,13 @@ import type {
 } from '@inth/sdk-core';
 import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 import {
-	attachBackdropGuard,
 	attachLiveRegion,
 	attachPageBlock,
 	attachScrollFades,
 	attachTopLayerTrap,
 	deepActiveElement,
 } from '@inth/sdk-ui/primitives/surface';
-import type { LiveRegion, ScrollFades } from '@inth/sdk-ui/primitives/surface';
+import type { ScrollFades } from '@inth/sdk-ui/primitives/surface';
 import * as linksSheet from '@inth/sdk-ui/styles/sheets/links';
 import {
 	generatePolicyAppearanceCSS,
@@ -76,16 +74,10 @@ import type { PartSheet } from './dialog/options-sheets';
 import { cx, el } from './parts/el';
 import type { PartRef } from './parts/el';
 import { activeElementOf, focusFirstIn } from './parts/focus-first-in';
-import { importDialog, importPanel, importPresentation } from './parts/load';
+import { importPanel, importPresentation } from './parts/load';
 import { patch } from './parts/morph';
-import { prefersReducedMotionNow } from './parts/prefers-reduced-motion-now';
 import type { ViewEnv } from './parts/view-env.model';
 import { watchPhoneLayout } from './parts/watch-phone-layout';
-import { buildSessionDialog } from './session/session-dialog';
-import type {
-	SessionDialogModule,
-	SessionDialogSheet,
-} from './session/session-dialog';
 import {
 	CARRIER_ATTRIBUTE,
 	carrying,
@@ -138,8 +130,9 @@ interface SessionUIBaseOptions {
 	noStyle?: boolean;
 	nonce?: string;
 	/**
-	 * The banner. `false` leaves it to the page; the required links (§4.2) still
-	 * render. Its container, edge style and blocking come from the policy.
+	 * The banner. `false` leaves the first layer to the page; reopened settings
+	 * and required links (§4.2) still render. Its container, edge style and
+	 * blocking come from the policy.
 	 */
 	banner?: boolean | SessionBannerOptions;
 	/**
@@ -149,19 +142,17 @@ interface SessionUIBaseOptions {
 	text?: Readonly<Record<string, string>>;
 	/**
 	 * The site's legal links' URLs, when `/init` sends none. Their labels
-	 * come from the resolved policy (`link.*`). The banner shows the Privacy and Cookie
-	 * Policy in its description (`banner.legalLinks` picks), the dialog
-	 * its regime's one in its footer.
+	 * come from the resolved policy (`link.*`). The banner shows the Privacy
+	 * and Cookie Policy in its description (`banner.legalLinks` picks).
 	 */
 	legalLinks?: LegalLinks;
 	/** Called whenever the active rendered surface changes (`'none' | 'banner' | 'dialog'`). */
 	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void;
-	/** Called when the settings surface is opened, before its dialog chunk finishes loading. @internal */
+	/** Called when settings are opened, before the options chunk finishes loading. @internal */
 	onSettingsOpen?: () => void;
 	/**
 	 * When true, suppresses the ordinary session banner while keeping
-	 * required links and dialog active (used when an IAB surface owns the
-	 * first layer).
+	 * required links active (used when an IAB surface owns the first layer).
 	 *
 	 * @internal
 	 */
@@ -171,7 +162,7 @@ interface SessionUIBaseOptions {
 export type SessionUIOptions = SessionUIBaseOptions &
 	(
 		| {
-				/** The Privacy Choices dialog. Defaults to `true`. */
+				/** Reopenable Privacy Choices settings on the banner. Defaults to `true`. */
 				dialog?: true;
 				onOpenSettings?: never;
 		  }
@@ -193,11 +184,11 @@ export interface SessionUIHandle {
 	controller: SurfaceController;
 	/** Current active surface rendered by this UI (`'none' | 'banner' | 'dialog'`). */
 	getActiveUI: () => 'none' | 'banner' | 'dialog';
-	/** Opens the "Your Privacy Choices" dialog. */
+	/** Opens Privacy Choices settings on the banner (`data-reopened="true"`). */
 	openSettings: () => void;
-	/** Closes the "Your Privacy Choices" dialog and drops its draft. */
+	/** Closes reopened settings and drops any unsaved draft. */
 	closeSettings: () => void;
-	/** Closes both the dialog and any open banner immediately. */
+	/** Closes both reopened settings and any open banner immediately. */
 	closeSurfaces: () => void;
 	/** Reopens the banner when the envelope owes a first layer; returns whether it opened. */
 	showBanner: () => boolean;
@@ -209,11 +200,12 @@ interface LoadedPart {
 	presentation: { classes: ClassMap; sheets: readonly PartSheet[] };
 }
 
-/** The banner as one render shows it: the state, its banner, whether its options are open. */
+/** The banner as one render shows it: the state, its banner, whether expanded/reopened. */
 interface ShownBanner {
 	state: SurfaceState;
-	banner: SurfaceBanner;
+	banner: SurfaceBanner | null;
 	expanded: boolean;
+	reopened: boolean;
 }
 
 /** A choice in flight: the prompt shows `shown` until core answers. */
@@ -282,7 +274,8 @@ const PART_RETRY_MAX_MS = 30_000;
  * Where the banner is.
  *
  * - `hidden`: not drawn.
- * - `shown`: drawn. A choice in flight (`hold`) freezes what it shows.
+ * - `shown`: drawn (either as the first-layer prompt or reopened settings).
+ *   A choice in flight (`hold`) freezes what it shows.
  *
  * The banner has no exit animation: it goes as soon as it is answered.
  */
@@ -298,36 +291,22 @@ const bannerMachine = createFSM<
 	},
 });
 
-/** Leaving a state with a sheet: no sheet. */
-const NO_SHEET = { sheet: null };
-
 /**
- * The Privacy Choices dialog.
+ * Reopened Privacy Choices settings on the banner.
  *
- * - `closed`: not open; the banner may show.
- * - `loading`: open, its part still loading. The banner stays away. A
- *   failed load goes back to `closed`, so the banner returns and the next
- *   open loads again.
- * - `open`: drawn, no phone sheet.
- * - `sheet`: drawn, with the phone sheet for `sheet.category` on top.
- * - `sheetClosing`: the sheet animates out for {@link SHEET_EXIT_MS}.
- *
- * `sheetOpener` names the row that opened the last sheet, which takes
- * focus back when it closes.
+ * - `closed`: not reopened; the first-layer banner shows if owed.
+ * - `loading`: settings were requested, waiting for container and options parts.
+ *   A failed load returns to `closed`, keeping the first-layer banner intact.
+ * - `open`: the banner shows in expanded settings mode (`data-reopened="true"`).
  */
-const dialogMachine = createFSM<
-	{ sheet: SessionDialogSheet | null; sheetOpener: string | null },
+const settingsMachine = createFSM<
+	Record<string, never>,
 	| { type: 'open'; loaded: boolean }
 	| { type: 'loaded' }
 	| { type: 'loadFailed' }
-	| { type: 'close' }
-	| { type: 'openSheet'; category: string; opener: string }
-	| { type: 'closeSheet'; animate: boolean }
-	| { type: 'dropSheet' }
-	| { type: 'sheetGone' },
-	Record<'closed' | 'loading' | 'open' | 'sheet' | 'sheetClosing', unknown>
+	| { type: 'close' },
+	Record<'closed' | 'loading' | 'open', unknown>
 >({
-	context: { sheet: null, sheetOpener: null },
 	initial: 'closed',
 	states: {
 		closed: {
@@ -345,56 +324,11 @@ const dialogMachine = createFSM<
 		open: {
 			on: {
 				close: { target: 'closed' },
-				openSheet: ({ event }) => ({
-					context: {
-						sheet: { category: event.category, closing: false },
-						sheetOpener: event.opener,
-					},
-					target: 'sheet',
-				}),
-			},
-		},
-		sheet: {
-			on: {
-				close: { context: NO_SHEET, target: 'closed' },
-				closeSheet: ({ context, event }) =>
-					event.animate && context.sheet
-						? {
-								context: { sheet: { ...context.sheet, closing: true } },
-								target: 'sheetClosing',
-							}
-						: { context: NO_SHEET, target: 'open' },
-				dropSheet: { context: NO_SHEET, target: 'open' },
-				openSheet: ({ event }) => ({
-					context: {
-						sheet: { category: event.category, closing: false },
-						sheetOpener: event.opener,
-					},
-					target: 'sheet',
-				}),
-			},
-		},
-		sheetClosing: {
-			on: {
-				close: { context: NO_SHEET, target: 'closed' },
-				dropSheet: { context: NO_SHEET, target: 'open' },
-				openSheet: ({ event }) => ({
-					context: {
-						sheet: { category: event.category, closing: false },
-						sheetOpener: event.opener,
-					},
-					target: 'sheet',
-				}),
-				sheetGone: { context: NO_SHEET, target: 'open' },
 			},
 		},
 	},
 });
 
-/** A closing sheet animates out this long, inert (NEST-03). */
-const SHEET_EXIT_MS = 160;
-/** The "Saved" cue stays this long, on a timer, not an animation (MOT-03). */
-const CUE_MS = 1700;
 /** Customize waits this long for the folded options before it opens them anyway. */
 const OPEN_WAIT_MS = 200;
 /** A choice core has not answered after this long lets the prompt go. */
@@ -414,11 +348,11 @@ const reportLoadError = (what: string) => (error: unknown) => {
 };
 
 /**
- * Renders the stock banner, the Privacy Choices dialog and the required
- * links from a policies session. The required links
- * (rights, the notice at collection, the signal line and the settings
- * link carrying an objectable notice) mount whatever `banner` and
- * `dialog` say.
+ * Renders the stock banner (for both the initial prompt and reopened
+ * settings) and the required links from a policies session. The required
+ * links (rights, the notice at collection, the signal line and the settings
+ * link carrying an objectable notice) mount whatever `banner` and `dialog`
+ * say.
  *
  * @example
  * ```ts
@@ -559,7 +493,7 @@ export const mountSessionUI = function mountSessionUI(
 
 	// The banner and the required links share one scope: a blocking banner
 	// leaves the links operable (§4.2), and the links, after the banner at
-	// its z-index, stay above its scrim. The dialog, after both, covers them.
+	// its z-index, stay above its scrim.
 	const bannerScope = el('div');
 	const linksRegion = el('div');
 	// The page's status region outlives the banner, so a choice's outcome
@@ -573,15 +507,13 @@ export const mountSessionUI = function mountSessionUI(
 	ui.themeRoot.append(bannerScope);
 	let linksEl: HTMLElement | null = null;
 	let bannerEl: HTMLElement | null = null;
-	let dialogEl: HTMLElement | null = null;
 	const bindings = new Map<Element, { key: string; stop: () => void }>();
 
-	// What the banner and the dialog load: the container's class names and
-	// stylesheets, the options' parts and the dialog's.
+	// What the banner loads: the container's class names and stylesheets,
+	// and the choices panel's parts.
 	const containers = new Map<ConsentContainer['type'], ClassMap>();
 	const loading = new Set<string>();
 	let panelModule: SessionPanelModule | null = null;
-	let dialogModule: SessionDialogModule | null = null;
 	let destroyed = false;
 	const repaint = { render: (): void => undefined };
 	/** When a render may ask again for a part whose load failed. */
@@ -629,6 +561,14 @@ export const mountSessionUI = function mountSessionUI(
 			}
 		);
 	};
+	const bannerPhase = runFSM(bannerMachine);
+	const settingsPhase = runFSM(settingsMachine);
+	const failSettingsLoad = (): void => {
+		if (settingsPhase.matches('loading')) {
+			settingsPhase.send({ type: 'loadFailed' });
+			repaint.render();
+		}
+	};
 	const loadContainer = (type: ConsentContainer['type']) => {
 		if (containers.has(type)) {
 			return;
@@ -637,7 +577,8 @@ export const mountSessionUI = function mountSessionUI(
 			`container:${type}`,
 			() => importPresentation(type, options.nonce),
 			(part) => containers.set(type, part.presentation.classes),
-			'consent banner'
+			'consent banner',
+			failSettingsLoad
 		);
 	};
 	const loadChoices = () => {
@@ -650,33 +591,14 @@ export const mountSessionUI = function mountSessionUI(
 			(part) => {
 				panelModule = part;
 			},
-			'consent options'
-		);
-	};
-	const loadDialog = () => {
-		if (dialogModule) {
-			return;
-		}
-		load(
-			'dialog',
-			() => importDialog(options.nonce),
-			(part) => {
-				dialogModule = part;
-				// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
-				dialogPhase.send({ type: 'loaded' });
-			},
-			'preference centre',
-			() => {
-				// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
-				dialogPhase.send({ type: 'loadFailed' });
-				repaint.render();
-			}
+			'consent options',
+			failSettingsLoad
 		);
 	};
 	// Contract 1's parts, one per place, for the mount's lifetime.
-	const views = createSessionViews(() => panelModule ?? dialogModule);
+	const views = createSessionViews(() => panelModule);
 
-	/** Customize opened the choices in place. */
+	/** Customize opened the choices in place on the first-layer banner. */
 	let expanded = false;
 	/** The choices are mounted, folded until `expanded`. */
 	let panelWanted = false;
@@ -685,8 +607,15 @@ export const mountSessionUI = function mountSessionUI(
 	/** The banner the last render showed. */
 	let lastShown: ShownBanner | null = null;
 	let hold: Hold | null = null;
+	/** The slot for a choice currently in flight (before core confirms). */
+	let inFlightCommitted: 'announce.saved' | 'announce.rejected' | '' | null =
+		null;
 	/** The slot announced once the banner leaves after a recorded choice. */
 	let committed: 'announce.saved' | 'announce.rejected' | '' | null = null;
+	/** Focus was inside the banner when an in-flight choice removed it. */
+	let pendingChoiceFocusReturn = false;
+	/** Focus was inside `bannerEl` when `removeBanner` detached it this render. */
+	let bannerRemovedWithFocus = false;
 	/** What the banner's status region reads. */
 	let bannerStatus = '';
 	/** Alternates so the same words are read again. */
@@ -696,35 +625,34 @@ export const mountSessionUI = function mountSessionUI(
 	let openerKey: string | null = null;
 	let pendingChoicesFocus = false;
 	let pendingCustomizeFocus = false;
-	let cue = 0;
-	let cueCount = 0;
-	let lastCue = 0;
-	let cueTimer: ReturnType<typeof setTimeout> | undefined;
+	let focusFrame = 0;
+	let wasReopened = false;
 	/** Bumped as a surface closes, so a reveal scheduled before is dropped. */
 	let surfaceToken = 0;
 	const phoneLayout = watchPhoneLayout(() => repaint.render());
-	const bannerPhase = runFSM(bannerMachine);
-	const dialogPhase = runFSM(dialogMachine, {
-		loading: () => loadDialog(),
-		sheetClosing: (_snapshot, scope) => {
-			scope.setTimeout(() => {
-				dialogPhase.send({ type: 'sheetGone' });
-				repaint.render();
-			}, SHEET_EXIT_MS);
-		},
-	});
-	/** The dialog is open, or loading to open; the banner stays away. */
-	const dialogOpen = (): boolean => !dialogPhase.matches('closed');
-	/** The phone sheet the dialog shows, if any. */
-	const sheetNow = (): SessionDialogSheet | null =>
-		dialogPhase.getSnapshot().context.sheet;
+
+	/** Reopened settings are active (loaded and shown) on the banner. */
+	const settingsActive = (): boolean =>
+		ownSettings && settingsPhase.matches('open');
+	/** Reopened settings are open or loading. */
+	const settingsOpen = (): boolean =>
+		ownSettings && !settingsPhase.matches('closed');
+
+	const layoutOf = (state: SurfaceState): ResolvedConsentLayout | null => {
+		if (!state.layout) {
+			return null;
+		}
+		return phoneLayout.matches() ? state.layout.phone : state.layout.desktop;
+	};
 
 	const bannerAllowed = () => showBanner && options.suppressBanner?.() !== true;
 	const bannerShown = (state: SurfaceState) =>
 		bannerAllowed() &&
 		state.banner !== null &&
 		state.layout !== null &&
-		!dialogOpen();
+		!settingsActive();
+	const reopenedShown = (state: SurfaceState) =>
+		settingsActive() && state.envelope !== null && state.layout !== null;
 
 	const cancelPendingOpen = () => {
 		if (pendingOpen !== null) {
@@ -733,13 +661,13 @@ export const mountSessionUI = function mountSessionUI(
 		}
 	};
 
-	/** The dialog's host: the settings link, the rights and `openSettings`. */
-	const dialogHost: SurfaceHost = {
+	/** Settings host: opens/closes reopened settings mode on the single banner. */
+	const settingsHost: SurfaceHost = {
 		closeSettings() {
-			if (!dialogOpen()) {
+			if (!settingsOpen()) {
 				return;
 			}
-			dialogPhase.send({ type: 'close' });
+			settingsPhase.send({ type: 'close' });
 			surfaceToken += 1;
 			repaint.render();
 		},
@@ -756,16 +684,25 @@ export const mountSessionUI = function mountSessionUI(
 				}
 				return;
 			}
-			if (dialogOpen()) {
+			if (settingsOpen()) {
 				return;
 			}
 			opener = deepActiveElement(document);
 			openerKey = keyOf(opener);
-			// Opening the dialog sends the banner away (PERM-05).
 			expanded = false;
 			cancelPendingOpen();
 			retryPartsNow();
-			dialogPhase.send({ loaded: dialogModule !== null, type: 'open' });
+			const state = controller.getState();
+			const layout = layoutOf(state);
+			const loaded =
+				state.envelope !== null &&
+				layout !== null &&
+				containers.has(layout.type) &&
+				panelModule !== null;
+			settingsPhase.send({ loaded, type: 'open' });
+			if (loaded) {
+				pendingChoicesFocus = true;
+			}
 			options.onSettingsOpen?.();
 			controller.settingsOpened();
 			repaint.render();
@@ -786,8 +723,8 @@ export const mountSessionUI = function mountSessionUI(
 	/** The banner's host: Customize opens its choices in place (BNR-14). */
 	const bannerHost: SurfaceHost = {
 		closeSettings() {
-			if (dialogOpen()) {
-				dialogHost.closeSettings();
+			if (settingsOpen()) {
+				settingsHost.closeSettings();
 				return;
 			}
 			cancelPendingOpen();
@@ -814,7 +751,7 @@ export const mountSessionUI = function mountSessionUI(
 			}
 			const state = controller.getState();
 			if (!bannerShown(state)) {
-				dialogHost.openSettings();
+				settingsHost.openSettings();
 				return;
 			}
 			if (expanded || pendingOpen !== null || hold) {
@@ -824,11 +761,10 @@ export const mountSessionUI = function mountSessionUI(
 			retryPartsNow();
 			loadChoices();
 			panelWanted = true;
-			// A collapsed Banner has no folded options to open from: it
+			// A collapsed Banner or Pill has no folded options to open from: it
 			// expands at once. A Card or Drawer mounts them folded and opens
 			// them once their rules are in, so they animate open; a slow load
 			// opens anyway, so the press is answered.
-			// oxlint-disable-next-line no-use-before-define -- Defined below.
 			const layout = layoutOf(state);
 			if (layout?.type === 'banner' || layout?.type === 'pill') {
 				openChoices();
@@ -849,49 +785,13 @@ export const mountSessionUI = function mountSessionUI(
 		view: viewEnv,
 	});
 
-	/** Say `text` in the surface the visitor is in: the dialog's top layer, else the banner. */
-	let dialogRegions = new Map<HTMLElement, LiveRegion>();
+	/** Say `text` in the banner's live status region. */
 	const announce = function announce(text: string): void {
 		if (!text) {
 			return;
 		}
-		if (dialogOpen()) {
-			// oxlint-disable-next-line no-use-before-define -- Defined below.
-			const status = sheetNow() ? dialogRefs.sheetStatus : dialogRefs.status;
-			const region = status.current
-				? dialogRegions.get(status.current)
-				: undefined;
-			region?.announce(text);
-			return;
-		}
 		echo = !echo;
-		bannerStatus = echo ? text : `${text}​`;
-		repaint.render();
-	};
-
-	const showCue = () => {
-		cueCount += 1;
-		cue = cueCount;
-		if (cueTimer !== undefined) {
-			clearTimeout(cueTimer);
-		}
-		cueTimer = setTimeout(() => {
-			cueTimer = undefined;
-			cue = 0;
-			repaint.render();
-		}, CUE_MS);
-		repaint.render();
-	};
-
-	const openSheet = (category: string, openerName: string) => {
-		dialogPhase.send({ category, opener: openerName, type: 'openSheet' });
-		repaint.render();
-	};
-	const closeSheet = () => {
-		dialogPhase.send({
-			animate: !prefersReducedMotionNow() && phoneLayout.matches(),
-			type: 'closeSheet',
-		});
+		bannerStatus = echo ? text : `${text}\u200B`;
 		repaint.render();
 	};
 
@@ -905,7 +805,7 @@ export const mountSessionUI = function mountSessionUI(
 			const link = linkButton(env, {
 				className: surfaceStyles.rightLink,
 				control: settings,
-				onClick: () => dialogHost.openSettings(),
+				onClick: () => settingsHost.openSettings(),
 				testId: `consent-control-${settings.id}`,
 				text: text.label(settings),
 			});
@@ -921,7 +821,7 @@ export const mountSessionUI = function mountSessionUI(
 					exercised: (right.exercised?.length ?? 0) > 0,
 					label,
 					onClick: () =>
-						now().persistent.actions.pressRight(right.id, dialogHost),
+						now().persistent.actions.pressRight(right.id, settingsHost),
 					testId: `consent-control-${right.id}`,
 					text: label?.text ?? '',
 				})
@@ -968,7 +868,8 @@ export const mountSessionUI = function mountSessionUI(
 		return el(
 			'nav',
 			{
-				[BANNER_OPEN_ATTRIBUTE]: bannerShown(state) ? true : undefined,
+				[BANNER_OPEN_ATTRIBUTE]:
+					bannerShown(state) || reopenedShown(state) ? true : undefined,
 				'aria-label': persistent.label,
 				class: cx(noStyle, SESSION_CLASSES.persistentLinks),
 				'data-testid': 'consent-persistent-links',
@@ -979,29 +880,12 @@ export const mountSessionUI = function mountSessionUI(
 		);
 	};
 
-	const layoutOf = (state: SurfaceState): ResolvedConsentLayout | null => {
-		if (!state.layout) {
-			return null;
-		}
-		return phoneLayout.matches() ? state.layout.phone : state.layout.desktop;
-	};
-
 	const bannerRefs = {
 		card: { current: null } as PartRef,
 		expand: { current: null } as PartRef,
 		panel: { current: null } as PartRef,
 		scroll: { current: null } as PartRef,
 		shell: { current: null } as PartRef,
-	};
-	const dialogRefs = {
-		body: { current: null } as PartRef,
-		card: { current: null } as PartRef,
-		sheet: { current: null } as PartRef,
-		sheetBody: { current: null } as PartRef,
-		sheetStatus: { current: null } as PartRef,
-		sheetTitle: { current: null } as PartRef,
-		status: { current: null } as PartRef,
-		title: { current: null } as PartRef,
 	};
 	const ids = {
 		panel: 'inth-sess-b-panel',
@@ -1050,6 +934,14 @@ export const mountSessionUI = function mountSessionUI(
 		return started;
 	};
 
+	const focusAfterChoice = (): void => {
+		for (const selector of AFTER_CHOICE_TARGETS) {
+			if (focusFirstIn(selector, ui.themeRoot)) {
+				break;
+			}
+		}
+	};
+
 	/** A footer action or the Close, through the state the banner rendered. */
 	const onAct = function onAct(
 		action: SurfaceAction | 'close',
@@ -1060,31 +952,53 @@ export const mountSessionUI = function mountSessionUI(
 			return;
 		}
 		if (action === 'customize') {
-			shown.banner.actions.act('customize', bannerHost);
+			shown.banner?.actions.act('customize', bannerHost);
 			return;
 		}
 		const started = startHold();
-		const answer =
-			action === 'close'
-				? shown.banner.actions.closed()
-				: (useSettings
-						? shown.state.actions.as('banner')
-						: shown.banner.actions
-					).acted(action, bannerHost);
+		const pendingSlot =
+			action === 'close' ? '' : (COMMIT_ANNOUNCEMENT[action] ?? '');
+		inFlightCommitted = pendingSlot;
+		let answer: Promise<boolean>;
+		if (action === 'close') {
+			answer = shown.banner?.actions.closed() ?? Promise.resolve(false);
+		} else if (shown.reopened) {
+			answer = shown.state.actions.as('dialog').acted(action, settingsHost);
+		} else {
+			const actions = useSettings
+				? shown.state.actions.as('banner')
+				: shown.banner?.actions;
+			answer = actions
+				? actions.acted(action, bannerHost)
+				: Promise.resolve(false);
+		}
 		void answer.then((ok) => {
 			if (hold !== started) {
 				return;
 			}
+			inFlightCommitted = null;
 			if (ok) {
 				// Say how once the banner leaves, never for a refused press.
-				committed =
-					action === 'close' ? '' : (COMMIT_ANNOUNCEMENT[action] ?? '');
+				committed = pendingSlot;
 				if (bannerPhase.matches('hidden')) {
+					const currentState = controller.getState();
+					const slot = committed;
+					committed = null;
+					if (slot) {
+						pageRegion.announce(currentState.slots[slot]);
+					}
+					if (pendingChoiceFocusReturn) {
+						pendingChoiceFocusReturn = false;
+						focusAfterChoice();
+					}
+					opener = null;
+					openerKey = null;
 					releaseHold(false);
 				} else {
 					repaint.render();
 				}
 			} else {
+				pendingChoiceFocusReturn = false;
 				releaseHold(true);
 			}
 		});
@@ -1097,36 +1011,49 @@ export const mountSessionUI = function mountSessionUI(
 			return;
 		}
 		if (kind === 'settings') {
-			shown.banner.actions.act('customize', bannerHost);
+			shown.banner?.actions.act('customize', bannerHost);
 		} else {
 			bannerHost.openSettings();
 		}
 	};
 
-	// oxlint-disable-next-line complexity -- The phase follows contract 1's prompt.
+	// oxlint-disable-next-line complexity -- Handles both first-layer prompt and reopened settings on one banner.
 	const renderBanner = function renderBanner(state: SurfaceState): boolean {
 		const live = state.banner;
 		const allowed = bannerAllowed();
+		const reopened = reopenedShown(state);
 		if (
 			hold &&
-			(!allowed ||
-				dialogOpen() ||
-				(live !== null && live.policy !== hold.shown.banner.policy))
+			((reopened && !hold.shown.reopened) ||
+				(!reopened && !allowed) ||
+				(!hold.shown.reopened &&
+					live !== null &&
+					hold.shown.banner !== null &&
+					live.policy !== hold.shown.banner.policy))
 		) {
-			// The dialog took over, or another policy's banner replaced the
-			// one the choice was made on: that is another prompt.
+			// Reopened settings took over, or another policy's banner replaced
+			// the one the choice was made on: that is another prompt.
 			releaseHold(false);
 		}
-		if (!allowed || dialogOpen()) {
-			bannerPhase.send({ type: 'hide' });
-		} else if (live && state.layout && !hold) {
+		const wantsShow =
+			reopened ||
+			(allowed &&
+				live !== null &&
+				state.layout !== null &&
+				(!settingsOpen() || bannerEl?.isConnected === true));
+		if (wantsShow) {
 			bannerPhase.send({ type: 'show' });
-			lastShown = {
-				banner: live,
-				expanded: expanded && layoutOf(state)?.flow !== 'all-in-one',
-				state,
-			};
-		} else if (!live && bannerPhase.matches('shown')) {
+			if (!hold) {
+				const nextLayout = layoutOf(state);
+				const allInOne = nextLayout?.flow === 'all-in-one';
+				lastShown = {
+					banner: live,
+					expanded: !allInOne && (expanded || reopened),
+					reopened,
+					state,
+				};
+			}
+		} else if (bannerPhase.matches('shown')) {
 			// The banner has no exit animation: it goes as soon as it is
 			// answered. A choice core has answered lets go of its hold now;
 			// one still in flight lets go when its answer comes.
@@ -1148,7 +1075,7 @@ export const mountSessionUI = function mountSessionUI(
 			return false;
 		}
 		const allInOne = layout.flow === 'all-in-one';
-		if (allInOne) {
+		if (allInOne || shown.reopened) {
 			panelWanted = true;
 		}
 		if (panelWanted) {
@@ -1162,16 +1089,18 @@ export const mountSessionUI = function mountSessionUI(
 				env: envOf(shown.state),
 				expanded: shown.expanded,
 				frozen: hold !== null,
-				host: bannerHost,
+				host: shown.reopened ? settingsHost : bannerHost,
 				ids,
 				layout,
 				legalKeys,
 				legalLinks: options.legalLinks,
 				onAct,
+				onCloseSettings: () => controller.closeSettings(settingsHost),
 				onNotice,
 				options: panelModule,
 				panelWanted,
 				refs: bannerRefs,
+				reopened: shown.reopened,
 				rerender: () => repaint.render(),
 				shown: shown.banner,
 				status: bannerStatus,
@@ -1183,41 +1112,6 @@ export const mountSessionUI = function mountSessionUI(
 		if (!mounted) {
 			bannerScope.insertBefore(bannerEl, linksRegion);
 		}
-		return true;
-	};
-
-	const renderDialog = function renderDialog(state: SurfaceState): boolean {
-		// While `loading`, the part loads; the dialog draws once it is in.
-		if (!(ownSettings && dialogOpen() && state.envelope && dialogModule)) {
-			return false;
-		}
-		const phone = phoneLayout.matches();
-		if (!phone && sheetNow()) {
-			// Desktop never nests, and a viewport change drops an open sheet
-			// (NEST-01, NEST-06).
-			dialogPhase.send({ type: 'dropSheet' });
-		}
-		dialogEl = patch(
-			dialogEl,
-			buildSessionDialog({
-				announce,
-				closeSheet,
-				cue,
-				env: envOf(state),
-				host: dialogHost,
-				idPrefix: 'inth-sess-d',
-				legalLinks: options.legalLinks,
-				module: dialogModule,
-				onRecorded: showCue,
-				openSheet,
-				phone,
-				refs: dialogRefs,
-				rerender: () => repaint.render(),
-				sheet: sheetNow(),
-				views,
-			}),
-			ui.themeRoot
-		);
 		return true;
 	};
 
@@ -1262,31 +1156,8 @@ export const mountSessionUI = function mountSessionUI(
 	};
 
 	let releaseBannerBlock: (() => void) | undefined;
-	let releaseDialog: (() => void) | undefined;
-	let releaseSheet: (() => void) | undefined;
-	let trappedSheet: HTMLElement | null = null;
-	let releaseGuard: (() => void) | undefined;
 	let bannerFades: ScrollFades | undefined;
 	let fadedBanner: HTMLElement | null = null;
-	let dialogFades: ScrollFades | undefined;
-	let fadedDialog: HTMLElement | null = null;
-	let sheetFades: ScrollFades | undefined;
-	let fadedSheet: HTMLElement | null = null;
-
-	const releaseDialogTrap = () => {
-		releaseSheet?.();
-		releaseSheet = undefined;
-		trappedSheet = null;
-		releaseGuard?.();
-		releaseGuard = undefined;
-		for (const region of dialogRegions.values()) {
-			region();
-		}
-		dialogRegions = new Map();
-		const release = releaseDialog;
-		releaseDialog = undefined;
-		release?.();
-	};
 
 	const fades = function fades(
 		area: HTMLElement | null,
@@ -1307,6 +1178,7 @@ export const mountSessionUI = function mountSessionUI(
 		const focusWasInside = Boolean(
 			bannerEl && bannerEl.contains(activeElementOf(bannerEl))
 		);
+		bannerRemovedWithFocus = focusWasInside;
 		bannerEl?.remove();
 		bannerEl = null;
 		surfaceToken += 1;
@@ -1317,21 +1189,51 @@ export const mountSessionUI = function mountSessionUI(
 			bannerStatus = '';
 			cancelPendingOpen();
 		}
-		if (focusWasInside && !dialogOpen() && committed !== null) {
-			for (const selector of AFTER_CHOICE_TARGETS) {
-				if (focusFirstIn(selector, ui.themeRoot)) {
-					break;
-				}
+		if (focusWasInside && !settingsActive()) {
+			if (committed !== null) {
+				focusAfterChoice();
+			} else if (inFlightCommitted !== null) {
+				pendingChoiceFocusReturn = true;
 			}
 		}
 	};
 
-	// oxlint-disable-next-line complexity, max-statements -- The banner's and the dialog's effects, in their order.
-	const effects = function effects(
-		state: SurfaceState,
-		banner: boolean,
-		dialog: boolean
-	): void {
+	const restoreSettingsOpenerFocus = (bannerStillShown: boolean): void => {
+		const savedOpener = opener;
+		const savedOpenerKey = openerKey;
+		opener = null;
+		openerKey = null;
+		const active = deepActiveElement(document);
+		const lost =
+			bannerRemovedWithFocus ||
+			active === null ||
+			active === document.body ||
+			Boolean(bannerEl?.contains(active));
+		if (!lost || inFlightCommitted !== null || committed !== null) {
+			return;
+		}
+		const target = savedOpener?.isConnected
+			? savedOpener
+			: savedOpenerKey && ui.themeRoot.querySelector(savedOpenerKey);
+		if (target instanceof HTMLElement && target.isConnected) {
+			target.focus({ preventScroll: true });
+			if (activeElementOf(target) === target) {
+				return;
+			}
+		}
+		if (bannerStillShown) {
+			bannerRefs.card.current?.focus({ preventScroll: true });
+			return;
+		}
+		for (const selector of RETURN_TARGETS) {
+			if (focusFirstIn(selector, ui.themeRoot)) {
+				break;
+			}
+		}
+	};
+
+	// oxlint-disable-next-line complexity, max-statements -- The banner's effects, in their order.
+	const effects = function effects(banner: boolean): void {
 		const token = surfaceToken;
 		const isCurrent = () => surfaceToken === token;
 		const layout = lastShown ? layoutOf(lastShown.state) : null;
@@ -1374,100 +1276,51 @@ export const mountSessionUI = function mountSessionUI(
 			}
 			openChoices();
 		}
-		// Open, the dialog blocks the page, takes focus on its title and holds
-		// it, and gives it back to its opener on close (FOC-01..03).
-		if (dialog && !releaseDialog && dialogEl && dialogRefs.card.current) {
-			const release = attachPageBlock(dialogEl);
-			const untrap = attachTopLayerTrap(dialogRefs.card.current, {
-				initialFocus: dialogRefs.title.current,
-				returnFocus: () => {
-					const target = opener?.isConnected
-						? opener
-						: openerKey && ui.themeRoot.querySelector(openerKey);
-					opener = null;
-					openerKey = null;
-					if (target instanceof HTMLElement && target.isConnected) {
-						target.focus({ preventScroll: true });
-						if (activeElementOf(target) === target) {
-							return target;
-						}
-					}
-					for (const selector of RETURN_TARGETS) {
-						const fallback = focusFirstIn(selector, ui.themeRoot);
-						if (fallback) {
-							return fallback;
-						}
-					}
-					return null;
-				},
-			});
-			releaseDialog = () => {
-				// Release the page first: focus can't return to an inert opener.
-				release();
-				untrap();
-			};
+		// Closed without a choice, reopened settings return focus to their
+		// opener (or to the restored banner / Privacy Choices fallback).
+		const isReopened =
+			banner && bannerEl?.getAttribute('data-reopened') === 'true';
+		if (!isReopened && wasReopened) {
+			cancelAnimationFrame(focusFrame);
+			restoreSettingsOpenerFocus(banner);
 		}
-		// A sheet is the top layer while it shows: it holds focus, and
-		// closing it returns focus to the row that opened it (NEST-04).
-		const sheet = sheetNow();
-		const sheetElement =
-			dialog && sheet && !sheet.closing ? dialogRefs.sheet.current : null;
-		if (sheetElement !== trappedSheet) {
-			releaseSheet?.();
-			releaseSheet = undefined;
-			trappedSheet = sheetElement;
-			if (sheetElement) {
-				const openerName = dialogPhase.getSnapshot().context.sheetOpener ?? '';
-				releaseSheet = attachTopLayerTrap(sheetElement, {
-					initialFocus: dialogRefs.sheetTitle.current,
-					returnFocus: () =>
-						dialogRefs.card.current?.querySelector<HTMLElement>(
-							`[data-opener="${openerName}"]`
-						) ?? dialogRefs.title.current,
-				});
-			}
-		}
-		// A tap on the dimmed parent closes only the sheet, and the tap's
-		// click never lands on what is under it (NEST-04, NEST-05).
-		if (dialog && dialogEl && !releaseGuard) {
-			releaseGuard = attachBackdropGuard(dialogEl, {
-				isBackdrop: (target) =>
-					sheetNow()?.closing === false &&
-					!(dialogRefs.sheet.current?.contains(target) ?? false),
-				onBackdrop: () => closeSheet(),
-			});
-		}
-		// Each dialog layer's own status region (SR-01).
-		if (dialog) {
-			const wanted = [dialogRefs.status.current, dialogRefs.sheetStatus.current]
-				.filter((node): node is HTMLElement => node?.isConnected === true)
-				.filter((node) => node !== dialogRefs.sheetStatus.current || sheet);
-			for (const [element, region] of dialogRegions) {
-				if (!wanted.includes(element)) {
-					region();
-					dialogRegions.delete(element);
-				}
-			}
-			for (const element of wanted) {
-				if (!dialogRegions.has(element)) {
-					dialogRegions.set(element, attachLiveRegion(element));
-				}
-			}
-		}
-		// Replay the "Saved" cue on every change (SR-07, MOT-03).
-		if (dialog && cue > 0 && cue !== lastCue && dialogEl) {
-			for (const node of dialogEl.querySelectorAll(
-				'[data-testid="consent-dialog-saved-cue"]'
-			)) {
-				node.replaceWith(node.cloneNode(true));
-			}
-		}
-		lastCue = cue;
-		if (banner && pendingChoicesFocus && bannerRefs.scroll.current) {
+		wasReopened = isReopened;
+		bannerRemovedWithFocus = false;
+
+		const optionsInteractive =
+			lastShown !== null &&
+			(lastShown.expanded || layout?.flow === 'all-in-one') &&
+			bannerRefs.panel.current?.inert !== true;
+		if (
+			banner &&
+			pendingChoicesFocus &&
+			panelModule &&
+			optionsInteractive &&
+			bannerRefs.scroll.current
+		) {
 			const [first] = tabbableElements(bannerRefs.scroll.current);
-			if (first) {
+			const target =
+				first ??
+				(bannerRefs.scroll.current.childElementCount > 0 &&
+				bannerRefs.card.current
+					? (tabbableElements(bannerRefs.card.current)[0] ??
+						bannerRefs.card.current)
+					: undefined);
+			if (target) {
 				pendingChoicesFocus = false;
-				first.focus({ preventScroll: true });
+				cancelAnimationFrame(focusFrame);
+				let frames = 0;
+				const focusNow = () => {
+					if (destroyed || !target.isConnected) {
+						return;
+					}
+					target.focus({ preventScroll: true });
+					if (activeElementOf(target) !== target && frames < 20) {
+						frames += 1;
+						focusFrame = requestAnimationFrame(focusNow);
+					}
+				};
+				focusNow();
 			}
 		}
 		if (banner && pendingCustomizeFocus) {
@@ -1476,7 +1329,7 @@ export const mountSessionUI = function mountSessionUI(
 				?.querySelector<HTMLElement>('[data-action="customize"]')
 				?.focus({ preventScroll: true });
 		}
-		// Scroll-edge fades (LAY-08) on the choices and the dialog bodies.
+		// Scroll-edge fades (LAY-08) on the choices scroll area.
 		const bannerArea =
 			banner && bannerRefs.scroll.current?.childElementCount
 				? bannerRefs.scroll.current
@@ -1485,14 +1338,6 @@ export const mountSessionUI = function mountSessionUI(
 			area: fadedBanner,
 			stop: bannerFades,
 		}));
-		({ area: fadedDialog, stop: dialogFades } = fades(
-			dialog ? dialogRefs.body.current : null,
-			{ area: fadedDialog, stop: dialogFades }
-		));
-		({ area: fadedSheet, stop: sheetFades } = fades(
-			dialog && sheet ? dialogRefs.sheetBody.current : null,
-			{ area: fadedSheet, stop: sheetFades }
-		));
 		views.after({
 			isCurrent,
 			root: ui.themeRoot.getRootNode() as Document | ShadowRoot,
@@ -1505,16 +1350,16 @@ export const mountSessionUI = function mountSessionUI(
 	let lastActiveUI: 'none' | 'banner' | 'dialog' | null = null;
 	const activeUIOf = (state: SurfaceState): 'none' | 'banner' | 'dialog' => {
 		if (
-			ownSettings &&
-			dialogOpen() &&
+			settingsActive() &&
 			state.envelope !== null &&
-			dialogEl?.isConnected === true
+			bannerEl?.isConnected === true &&
+			bannerEl.getAttribute('data-reopened') === 'true'
 		) {
 			return 'dialog';
 		}
 		if (
-			showBanner &&
-			!dialogOpen() &&
+			bannerAllowed() &&
+			!settingsActive() &&
 			bannerPhase.matches('shown') &&
 			bannerEl?.isConnected === true
 		) {
@@ -1541,6 +1386,20 @@ export const mountSessionUI = function mountSessionUI(
 		try {
 			syncTheme();
 			const state = controller.getState();
+			const liveLayout = layoutOf(state);
+			if (settingsPhase.matches('loading') && state.envelope && liveLayout) {
+				if (containers.has(liveLayout.type) && panelModule) {
+					settingsPhase.send({ type: 'loaded' });
+					pendingChoicesFocus = true;
+				} else {
+					if (!containers.has(liveLayout.type)) {
+						loadContainer(liveLayout.type);
+					}
+					if (!panelModule) {
+						loadChoices();
+					}
+				}
+			}
 			views.reset();
 			linksEl = patch(linksEl, renderLinks(state), linksRegion);
 			const banner = renderBanner(state);
@@ -1552,22 +1411,16 @@ export const mountSessionUI = function mountSessionUI(
 				panelWanted = false;
 				cancelPendingOpen();
 			}
-			if (!state.banner && committed !== null) {
-				// The choice closed the banner: say how, unless the dialog took over.
+			if (!banner && committed !== null && !settingsActive()) {
+				// The choice closed the banner: say how.
 				const slot = committed;
 				committed = null;
-				if (slot && !dialogOpen()) {
+				if (slot) {
 					pageRegion.announce(state.slots[slot]);
 				}
 			}
-			const dialog = renderDialog(state);
-			if (!dialog && dialogEl) {
-				dialogEl.remove();
-				dialogEl = null;
-				releaseDialogTrap();
-			}
 			sync();
-			effects(state, banner, dialog);
+			effects(banner);
 			renderedUI = activeUIOf(state);
 		} finally {
 			rendering = false;
@@ -1580,35 +1433,39 @@ export const mountSessionUI = function mountSessionUI(
 		notifyActiveUI(renderedUI);
 	};
 
-	// Escape closes a rights row's open question first; then it folds the
-	// choices, closes the top sheet or the dialog, and records nothing. It
-	// never dismisses a banner (PERM-03), nor acts while a choice is in
-	// flight.
+	// Escape closes a rights row's open question first; then closes reopened
+	// settings or folds expanded in-place choices, and records nothing. It
+	// never dismisses a first-layer banner (PERM-03), nor acts while a choice
+	// is in flight.
 	// oxlint-disable-next-line complexity -- One key, in the order contract 1 hears it.
 	const onKeyDown = (event: KeyboardEvent) => {
 		if (event.key !== 'Escape' || event.defaultPrevented || hold) {
 			return;
 		}
 		const state = now();
-		if (dialogOpen()) {
+		const shell = bannerRefs.shell.current;
+		const active = activeElementOf(shell);
+		const focusInside = Boolean(
+			shell?.isConnected && active && shell.contains(active)
+		);
+		const layout = lastShown ? layoutOf(lastShown.state) : layoutOf(state);
+		const blocking = layout?.blocking === true;
+		if (settingsOpen()) {
+			if (!(blocking || focusInside)) {
+				return;
+			}
 			event.preventDefault();
-			if (sheetNow()?.closing === false) {
-				closeSheet();
-			} else if (state.confirm) {
+			if (state.confirm) {
 				controller.cancelLift();
 			} else {
-				controller.closeSettings(dialogHost);
+				controller.closeSettings(settingsHost);
 			}
 			return;
 		}
 		if (!bannerPhase.matches('shown')) {
 			return;
 		}
-		const shell = bannerRefs.shell.current;
-		const active = activeElementOf(shell);
-		const focusInside = Boolean(shell && active && shell.contains(active));
-		const layout = lastShown ? layoutOf(lastShown.state) : null;
-		if (state.confirm && (layout?.blocking === true || focusInside)) {
+		if (state.confirm && (blocking || focusInside)) {
 			event.preventDefault();
 			controller.cancelLift();
 		} else if (expanded || pendingOpen !== null) {
@@ -1629,12 +1486,18 @@ export const mountSessionUI = function mountSessionUI(
 		try {
 			// Both close at once (the handle's contract): the page asked for
 			// no surface now.
-			dialogPhase.send({ type: 'close' });
+			settingsPhase.send({ type: 'close' });
 			bannerPhase.send({ type: 'hide' });
+			expanded = false;
+			panelWanted = false;
 			lastShown = null;
+			inFlightCommitted = null;
+			committed = null;
+			pendingChoiceFocusReturn = false;
+			cancelPendingOpen();
 			controller.hideBanner();
 			releaseHold(false);
-			controller.closeSettings(dialogHost);
+			controller.closeSettings(settingsHost);
 		} finally {
 			batching = false;
 		}
@@ -1651,7 +1514,7 @@ export const mountSessionUI = function mountSessionUI(
 				retryPartsNow();
 				opened = controller.showBanner();
 				if (opened) {
-					dialogPhase.send({ type: 'close' });
+					settingsPhase.send({ type: 'close' });
 					bannerPhase.send({ type: 'show' });
 				}
 			} finally {
@@ -1662,14 +1525,15 @@ export const mountSessionUI = function mountSessionUI(
 				return true;
 			}
 		}
-		// No first layer is owed (or banner: false): open settings so sites'
-		// "Manage cookies" links still let the visitor change their choice.
-		dialogHost.openSettings();
+		// No first layer is owed (or banner: false): reopen the banner in
+		// settings mode so sites' "Manage cookies" links still let the visitor
+		// change their choice.
+		settingsHost.openSettings();
 		return false;
 	};
 
 	return {
-		closeSettings: () => controller.closeSettings(dialogHost),
+		closeSettings: () => controller.closeSettings(settingsHost),
 		closeSurfaces,
 		controller,
 		destroy() {
@@ -1682,19 +1546,16 @@ export const mountSessionUI = function mountSessionUI(
 			phoneLayout.stop();
 			pageRegion();
 			cancelPendingOpen();
+			cancelAnimationFrame(focusFrame);
 			if (hold) {
 				clearTimeout(hold.timer);
 				hold = null;
 			}
-			clearTimeout(cueTimer);
-			dialogPhase.send({ type: 'close' });
+			settingsPhase.send({ type: 'close' });
 			bannerPhase.send({ type: 'hide' });
 			releaseBannerBlock?.();
 			releaseBannerBlock = undefined;
-			releaseDialogTrap();
 			bannerFades?.();
-			dialogFades?.();
-			sheetFades?.();
 			views.dispose();
 			for (const entry of bindings.values()) {
 				entry.stop();
@@ -1704,12 +1565,11 @@ export const mountSessionUI = function mountSessionUI(
 			ui.releaseScheme();
 			ui.host.remove();
 			bannerEl = null;
-			dialogEl = null;
 			notifyActiveUI('none');
 		},
 		getActiveUI: () => (destroyed ? 'none' : activeUIOf(controller.getState())),
 		host: ui.host,
-		openSettings: () => dialogHost.openSettings(),
+		openSettings: () => settingsHost.openSettings(),
 		showBanner: showBannerSurface,
 	};
 };

@@ -7,11 +7,13 @@
 
 import {
 	afterRenderEffect,
+	DestroyRef,
 	Directive,
 	effect,
 	inject,
 	input,
 	output,
+	PendingTasks,
 	signal,
 	untracked,
 } from '@angular/core';
@@ -39,6 +41,7 @@ export const PANEL_SHEETS: readonly SurfaceStyleSheet[] = [expand, dialog];
 })
 export class PromptOptionsPanel {
 	readonly #styles = inject(ConsentStyles);
+	readonly #pendingTasks = inject(PendingTasks);
 
 	readonly noStyle = input<boolean | undefined>(undefined);
 	/** Emits once the options render with their rules. */
@@ -51,18 +54,34 @@ export class PromptOptionsPanel {
 
 	constructor() {
 		let waiting = 0;
+		let finishPending: (() => void) | undefined;
+		const clearPending = () => {
+			finishPending?.();
+			finishPending = undefined;
+		};
+		inject(DestroyRef).onDestroy(clearPending);
 		const load = (noStyle: boolean) => {
 			waiting += 1;
 			const mine = waiting;
 			const wait = this.#styles.whenReady(PANEL_SHEETS, noStyle);
+			clearPending();
 			if (!wait) {
 				this.sheetsReady.set(true);
 				return;
 			}
+			const done = this.#pendingTasks.add();
+			finishPending = done;
 			const settle = async () => {
-				await wait;
-				if (mine === waiting) {
-					this.sheetsReady.set(true);
+				try {
+					await wait;
+					if (mine === waiting) {
+						this.sheetsReady.set(true);
+					}
+				} finally {
+					done();
+					if (finishPending === done) {
+						finishPending = undefined;
+					}
 				}
 			};
 			void settle();

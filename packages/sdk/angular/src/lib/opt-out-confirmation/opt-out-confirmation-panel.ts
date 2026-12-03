@@ -10,19 +10,6 @@ import {
 	untracked,
 } from '@angular/core';
 import {
-	ConsentManager,
-	ConsentStyles,
-	ConsentTheme,
-	FocusTrap,
-	Portal,
-	ScrollLock,
-	SURFACE_SCOPES,
-	ɵInitialFocus as InitialFocus,
-	ɵNoStyleScope as NoStyleScope,
-	ɵresolveNoStyle as resolveNoStyle,
-} from '@inth/angular';
-import { WIDGET_SHEETS } from '@inth/angular/consent-widget';
-import {
 	closeOptOutConfirmation,
 	takeOptOutConfirmationOpener,
 } from '@inth/sdk/surface-actions';
@@ -35,6 +22,11 @@ import {
 import { isDialogDismissKey, onDialogDismiss } from '@inth/sdk/ui/primitives';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import styles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
+import * as buttonSheet from '@inth/sdk/ui/styles/sheets/button-deferred';
+import * as partsSheet from '@inth/sdk/ui/styles/sheets/parts-deferred';
+import * as primitivesSheet from '@inth/sdk/ui/styles/sheets/primitives';
+import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens-deferred';
+import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget';
 import type { ClassNameStyle } from '@inth/sdk/ui/theme';
 import {
 	formatOptOutRecordedAt,
@@ -45,6 +37,24 @@ import {
 	restoreOptOutConfirmationOpener,
 	toStyleAttributeValue,
 } from '@inth/sdk/ui/utils';
+
+import { ConsentManager } from '../core/consent-manager';
+import { ConsentStyles, SURFACE_SCOPES } from '../core/consent-styles';
+import type { SurfaceStyleSheet } from '../core/consent-styles';
+import { ConsentTheme } from '../core/consent-theme';
+import { NoStyleScope, resolveNoStyle } from '../core/no-style-scope';
+import { FocusTrap } from '../overlay/focus-trap';
+import { InitialFocus } from '../overlay/initial-focus';
+import { Portal } from '../overlay/portal';
+import { ScrollLock } from '../overlay/scroll-lock';
+
+const CONFIRMATION_SHEETS: readonly SurfaceStyleSheet[] = [
+	tokensSheet,
+	buttonSheet,
+	partsSheet,
+	widgetSheet,
+	primitivesSheet,
+];
 
 /**
  * The opt-out confirmation view body, loaded lazily by `<inth-opt-out-confirmation>`.
@@ -411,7 +421,7 @@ export class OptOutConfirmationPanel {
 	constructor() {
 		effect(() => {
 			this.#styles.ensure(
-				WIDGET_SHEETS,
+				CONFIRMATION_SHEETS,
 				this.resolvedNoStyle(),
 				SURFACE_SCOPES.dialog
 			);

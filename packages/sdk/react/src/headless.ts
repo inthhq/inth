@@ -74,6 +74,7 @@ export {
 	useSessionSurface,
 } from './context/session-surface-context';
 export {
+	ConsentDialogHost,
 	ConsentSessionProvider,
 	type ConsentSessionProviderProps,
 } from './session/consent-session-provider';

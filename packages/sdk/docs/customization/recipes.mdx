@@ -70,13 +70,13 @@ The headless bar pairs your own HTML and CSS with Inth's headless API while the 
   </Tab>
 
   <Tab value="Vue">
-    Composables from `@inth/vue/vue-plugin` provide policy actions and active UI state. Mount `CookieBar.vue` and `ConsentDialog` instead of `InthProvider`.
+    Composables from `@inth/vue/vue-plugin` provide policy actions and active UI state. Mount `CookieBar.vue` and `<ConsentBanner :show-prompt="false" />` instead of `InthProvider`.
 
     <include src="../shared/examples/storybook-vue/headless-bar.mdx" />
   </Tab>
 
   <Tab value="Svelte">
-    `getHeadlessConsent()` exposes banner state and `performAction`. Mount `cookie-bar.svelte` instead of `ConsentBanner` inside `InthProvider` and keep `ConsentDialog`.
+    `getHeadlessConsent()` exposes banner state and `performAction`. Mount `cookie-bar.svelte` next to `<ConsentBanner showPrompt={false} />` inside `InthProvider`.
 
     <include src="../shared/examples/storybook-svelte/headless-bar.mdx" />
   </Tab>

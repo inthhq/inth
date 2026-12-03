@@ -11,7 +11,6 @@ import { useMounted } from '../composables/use-mounted';
 import { consentConfigKey } from '../utils/consent-symbols.model';
 import { LazyIabConsentDialog } from './lazy-iab-panel';
 import { LazyIabConsentBanner } from './lazy-iab-prompt';
-import { LazyConsentDialog } from './lazy-manager';
 import { LazyConsentDialogTrigger } from './lazy-panel-trigger';
 import { prefetchIabConsentDialog } from './prefetch-iab-panel';
 import { ConsentBannerHost as ConsentBanner } from './prompt-host';
@@ -50,18 +49,13 @@ watch(
 	{ immediate: true }
 );
 
-// Mount dialog surfaces once first needed, then keep them mounted.
-const managerNeeded = ref(false);
+// Mount the IAB dialog once first needed, then keep it mounted.
 const iabDialogNeeded = ref(false);
 watch(
 	activeUI,
 	(ui) => {
-		if (ui === 'dialog') {
-			if (isIab.value) {
-				iabDialogNeeded.value = true;
-			} else {
-				managerNeeded.value = true;
-			}
+		if (ui === 'dialog' && isIab.value) {
+			iabDialogNeeded.value = true;
 		}
 	},
 	{ immediate: true }
@@ -78,7 +72,6 @@ onMounted(() => {
 		<LazyIabConsentBanner v-if="isIab" />
 		<ConsentBanner v-else />
 		<LazyIabConsentDialog v-if="isIab && iabDialogNeeded" />
-		<LazyConsentDialog v-else-if="!isIab && managerNeeded" />
 		<LazyConsentDialogTrigger v-if="showTrigger && mounted" />
 	</template>
 	<slot />

@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * The stock Privacy Choices dialog as a lazy component. React apps draw
- * settings in the banner; Astro's dialog island still mounts this through
- * `@inth/react/consent-dialog`. It lives apart from the package's other
- * lazy components so their bundles never carry the dialog's chunk.
+ * The internal Privacy Choices dialog as a lazy component. Public apps draw
+ * settings in `ConsentBanner`; this module remains internal for conformance
+ * and unit tests and lives apart from the package's other lazy components so
+ * their bundles never carry the dialog's chunk.
  *
  * @internal
  */

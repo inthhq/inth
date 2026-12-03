@@ -121,7 +121,7 @@ try {
 	await runConsentGate({
 		framework: 'angular',
 		notes: [
-			'@inth/angular as the quickstart and rendering guide set it up: provideInth() with hosted() on the /api/inth consent route, provideInthServer() with that route, and the stock banner, dialog and inthConsentDialogLink in the root component. The control is a second Angular SSR app without inth.',
+			'@inth/angular as the quickstart and rendering guide set it up: provideInth() with hosted() on the /api/inth consent route, provideInthServer() with that route, and the stock banner and inthConsentDialogLink in the root component. The control is a second Angular SSR app without inth.',
 		],
 		packageName: '@inth/angular-browser-bench',
 		paths: { control: `${CONTROL_PREFIX}/`, gate: '/gate' },

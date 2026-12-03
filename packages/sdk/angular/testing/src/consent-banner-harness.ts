@@ -82,6 +82,12 @@ export class ConsentBannerHarness extends ComponentHarness {
 	readonly #save = this.locatorForOptional(
 		'[data-testid="consent-banner-save-button"]'
 	);
+	readonly #settingsClose = this.locatorForOptional(
+		'[data-testid="consent-banner-settings-close"]'
+	);
+	readonly #done = this.locatorForOptional(
+		'[data-testid="consent-banner-done-button"]'
+	);
 
 	#action(action: ConsentBannerButton) {
 		return this.locatorForOptional(
@@ -131,10 +137,16 @@ export class ConsentBannerHarness extends ComponentHarness {
 		return host.getAttribute('data-placement');
 	}
 
-	/** Whether the options show in the banner, after Customize. */
+	/** Whether the options show in the banner, after Customize or when reopened. */
 	async isExpanded(): Promise<boolean> {
 		const host = await this.host();
 		return (await host.getAttribute('data-expanded')) === 'true';
+	}
+
+	/** Whether the banner is showing reopened settings (`activeUI === 'dialog'`). */
+	async isReopened(): Promise<boolean> {
+		const host = await this.host();
+		return (await host.getAttribute('data-reopened')) === 'true';
 	}
 
 	/**
@@ -244,5 +256,31 @@ export class ConsentBannerHarness extends ComponentHarness {
 	 */
 	async dismiss(): Promise<void> {
 		await clickAction(await this.#action('dismiss'), 'banner', 'dismiss');
+	}
+
+	/**
+	 * Close reopened settings without recording a choice, via its × button.
+	 *
+	 * @throws {Error} When the banner is not showing reopened settings.
+	 */
+	async close(): Promise<void> {
+		const button = await this.#settingsClose();
+		if (!button) {
+			throw new Error('The banner has no reopened settings close button.');
+		}
+		await button.click();
+	}
+
+	/**
+	 * Click Done in reopened settings (under policies where choices apply at once).
+	 *
+	 * @throws {Error} When the banner has no Done button.
+	 */
+	async done(): Promise<void> {
+		const button = await this.#done();
+		if (!button) {
+			throw new Error('The banner has no "done" button.');
+		}
+		await button.click();
 	}
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ConsentDialog, ConsentDialogTrigger } from '@inth/svelte';
+	import { ConsentBanner, ConsentBannerTrigger } from '@inth/svelte';
 
 	import {
 		editableConsentOptions,
@@ -22,8 +22,8 @@
 	options={editableConsentOptions}
 	storedConsent={editableStoredConsent}
 >
-	<ConsentDialog />
-	<ConsentDialogTrigger
+	<ConsentBanner />
+	<ConsentBannerTrigger
 		{defaultPosition}
 		{showWhen}
 		{size}

@@ -127,8 +127,6 @@ tab. A link without a `label` reads as the translated name for its type, such
 as "Privacy Policy" in English or "Datenschutzerklärung" in German. Set
 `label` in the integration options, such as
 `{ href: '/privacy', label: 'Privacy notice' }`, to use your own wording.
-[`ConsentDialog`](/docs/frameworks/astro/components/consent-dialog#props)
-takes the same `legalLinks` list.
 
 ## Accessibility
 
@@ -170,7 +168,7 @@ the prompt's `display` rule.
 
 - [ConsentBannerDeferred](/docs/frameworks/astro/components/consent-banner-deferred)
   renders this banner in a server island for cached pages.
-- [ConsentDialog](/docs/frameworks/astro/components/consent-dialog) is what
-  "Your Privacy Choices" opens.
+- [ConsentDialogLink](/docs/frameworks/astro/components/consent-dialog-link)
+  adds a footer link that reopens this banner in settings.
 - [IABConsentBanner](/docs/frameworks/astro/components/iab-consent-banner)
   replaces this banner under an IAB TCF policy.

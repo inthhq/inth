@@ -15,6 +15,7 @@ import PromptSurface from './surface.vue';
 defineProps<{
 	container: PromptContainer;
 	disableAnimation?: boolean;
+	showPrompt?: boolean;
 }>();
 </script>
 
@@ -23,5 +24,6 @@ defineProps<{
 		:container="container"
 		:presentation="containerStyles"
 		:disable-animation="disableAnimation"
+		:show-prompt="showPrompt"
 	/>
 </template>

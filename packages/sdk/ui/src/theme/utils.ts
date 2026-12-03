@@ -599,7 +599,13 @@ const themeCSSVariableResolvers: Record<
 > = {
 	border: (_theme, colors) => colors?.border,
 	'border-hover': (_theme, colors) => colors?.borderHover,
-	'border-strong': (_theme, colors) => colors?.borderStrong,
+	'border-strong': (theme, colors, isDark) =>
+		isDark
+			? (theme.dark?.borderStrong ??
+				theme.dark?.border ??
+				theme.colors?.borderStrong ??
+				theme.colors?.border)
+			: (colors?.borderStrong ?? colors?.border),
 	danger: (_theme, colors) => colors?.danger,
 	'duration-fast': (theme) => theme.motion?.duration?.fast,
 	'duration-normal': (theme) => theme.motion?.duration?.normal,

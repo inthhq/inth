@@ -9,7 +9,7 @@ renders.
 | Prop | Type | Default | Behavior |
 | --- | --- | --- | --- |
 | `children` | `Snippet` | dialog title or opt-out link label | The visible label, such as "Privacy settings". When `right="opt-out"` is set and omitted, uses the resolved opt-out link title from `presentation.optOutLink`. |
-| `right` | `'opt-out' \| 'preferences'` | none | With `right="opt-out"`, presses the policy envelope's opt-out right link and shows the California Privacy Protection Agency opt-out icon when the right requests it. Otherwise opens `ConsentDialog`. |
+| `right` | `'opt-out' \| 'preferences'` | none | With `right="opt-out"`, presses the policy envelope's opt-out right link and shows the California Privacy Protection Agency opt-out icon when the right requests it. Otherwise reopens `ConsentBanner` in settings (or `IABConsentDialog` under an IAB policy). |
 | `noStyle` | `boolean` | `true` | Unstyled by default so it matches your footer links. Set `false` for Inth's button style. |
 | `onclick` | `(event: MouseEvent) => void` | none | Runs before the dialog opens. Call `event.preventDefault()` to stop it opening. |
 | any button attribute | | | Passed to the `<button>`. |
@@ -25,9 +25,9 @@ and reset the button's border, background and padding in that class.
   a prompt or a visitor right. Visitors in a
   region with no consent law and no rights see no link.
 - A click sets the active surface to `'dialog'`. It needs a mounted
-  `ConsentDialog` in the same provider to show anything.
-- It starts loading the dialog chunk in browser idle time while mounted, and
-  on hover or focus. See [ConsentDialog](./consent-dialog#how-the-dialog-loads).
+  `ConsentBanner` (or `IABConsentDialog` under an IAB policy) in the same
+  provider to show settings.
+- See [ConsentBanner](./consent-banner) for how reopened settings behave.
 
 ## Accessibility
 

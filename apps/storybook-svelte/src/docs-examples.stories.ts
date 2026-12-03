@@ -44,14 +44,13 @@ const acceptBanner: PlayFunction = async () => {
 	});
 };
 
-/** The trigger opens the preference dialog. */
+/** The trigger reopens the banner with its settings. */
 export const FloatingTriggerExample: Story = {
 	args: { example: FloatingTrigger },
 	play: async () => {
 		await userEvent.click(await body().findByTestId('consent-dialog-trigger'));
-		await expect(
-			await body().findByTestId('consent-dialog-root')
-		).toBeInTheDocument();
+		const root = await body().findByTestId('consent-banner-root');
+		await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
 	},
 };
 

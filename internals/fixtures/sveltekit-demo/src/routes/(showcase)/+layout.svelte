@@ -11,7 +11,6 @@
 	import { baseTranslations } from '@inth/sdk/translations/all';
 	import {
 		ConsentBanner,
-		ConsentDialog,
 		ConsentDialogTrigger,
 		IABConsentBanner,
 		IABConsentDialog,
@@ -126,7 +125,6 @@
 	<IABConsentBanner />
 	<IABConsentDialog />
 	<ConsentDialogTrigger />
-	<ConsentDialog />
 	{#if devTools}
 		{#await devTools then { ConsentDevTools }}
 			<ConsentDevTools position="bottom-right" />

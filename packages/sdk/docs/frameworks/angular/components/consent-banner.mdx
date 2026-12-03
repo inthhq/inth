@@ -9,8 +9,7 @@ Show the first-layer consent prompt in Angular with `<inth-consent-banner>`.
 ## Render the banner
 
 Import `ConsentBanner` and render `<inth-consent-banner>` once in your root
-component, next to `<inth-consent-dialog>` and a footer link that reopens
-the dialog:
+component, alongside a footer link that reopens it in settings:
 
 <include src="../../../shared/examples/angular/app-component.mdx" />
 
@@ -40,6 +39,7 @@ change permissions. Edit notice wording in your policy in the Inth Dashboard.
 | `models` | `Model[]` | `['opt-in', 'opt-out']` | Policy models this banner renders for. IAB uses `<inth-iab-consent-banner>`. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes while keeping markup and behavior. |
 | `disableAnimation` | `boolean` | provider value | Skips the entry motion. |
+| `showPrompt` | `boolean` | `true` | Shows the first layer when the policy owes a choice. Set `false` when your own headless prompt asks first: the banner then shows only when something reopens its settings. |
 
 Banner container, edge style, blocking, action layout, and copy come from the
 resolved policy in the Inth Dashboard. Host `container`, `edgeStyle`,
@@ -96,12 +96,17 @@ Style the primary action with `theme.consentActions`; see
 
 ## When the banner shows
 
-`<inth-consent-banner>` renders when:
+`<inth-consent-banner>` renders when either:
 
-- A policy has resolved and requires a prompt.
-- The visitor has not recorded a choice, or the policy requires re-prompting.
-- `activeUI()` is `'banner'`.
-- The resolved model is listed in `models`.
+- A policy has resolved and requires a prompt, the visitor has not recorded a
+  choice (or the policy requires re-prompting), `showPrompt` is `true`, and
+  `activeUI()` is `'banner'`.
+- Something reopens settings (`activeUI()` is `'dialog'`), such as
+  `<inth-privacy-choices-link>`, `[inthConsentDialogLink]`,
+  `<inth-consent-dialog-trigger>`, or an `<inth-consent-gate>` placeholder
+  button.
+
+In both cases, the resolved model must be listed in `models`.
 
 See [why the banner may be absent](/docs/concepts/policies#why-the-banner-may-be-absent)
 when no banner appears.

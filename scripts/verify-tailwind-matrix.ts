@@ -6,10 +6,10 @@
  *
  * - Inth's component styles survive Tailwind's preflight: the banner card
  *   keeps its background and border, the header, footer and buttons keep
- *   their padding, and the lazily loaded dialog is styled too: its card
- *   keeps its background and the box-shadow ring it draws instead of a
- *   border, and its footer keeps its top border and padding. On Tailwind 3
- *   this also proves the Inth rules were not purged.
+ *   their padding, and the lazily loaded expanded settings panel is styled
+ *   too: its card keeps its background and border, and its footer keeps its
+ *   top border and padding. On Tailwind 3 this also proves the Inth rules
+ *   were not purged.
  * - A utility passed to an Inth part wins over Inth's own rule for the same
  *   property: a bare utility on Tailwind 4, an important one (`!p-[7px]`)
  *   on Tailwind 3. The fixtures put padding on the banner root, which Inth
@@ -167,15 +167,6 @@ const hasBorder = (styles: Styles) =>
 	styles.borderTopStyle !== 'none' &&
 	Number.parseFloat(styles.borderTopWidth) > 0 &&
 	!TRANSPARENT.has(styles.borderTopColor);
-
-/**
- * The dialog card draws its edge as a spread-only box-shadow ring
- * (`0 0 0 1px`) instead of a border. The ring is the first shadow.
- */
-const hasRing = (styles: Styles) => {
-	const ring = /\b0px 0px 0px (?<spread>[\d.]+)px\b/u.exec(styles.boxShadow);
-	return Number.parseFloat(ring?.groups?.spread ?? '0') > 0;
-};
 
 const byTestId = (page: Page, id: string) =>
 	page.locator(`[data-testid="${id}"]`).first();
@@ -349,60 +340,45 @@ const checkPage = async function checkPage(
 
 	await checkDark(page, options, expect);
 
-	// React-family fixtures use `PrivacyChoicesLink`, which reopens the banner
-	// with its lazily loaded settings panel expanded (`display: grid`). The
-	// other adapters open the standalone dialog from `ConsentDialogLink`.
+	// All adapters reopen the banner with its lazily loaded settings panel
+	// expanded (`display: grid`) from `PrivacyChoicesLink` or `ConsentDialogLink`.
 	const privacyLink = byTestId(page, 'privacy-choices-link');
 	const dialogLink = byTestId(page, 'consent-dialog-link');
 	try {
-		if ((await privacyLink.count()) > 0) {
-			await privacyLink.click({ timeout: 15_000 });
-			const panel = page
-				.locator(
-					'[data-testid="consent-banner-expand-panel"][data-open="true"]'
-				)
-				.first();
-			await panel.waitFor({ state: 'visible', timeout: 15_000 });
-			const panelDisplay = await panel.evaluate(
-				(element) => window.getComputedStyle(element).display
-			);
-			expect(
-				panelDisplay === 'grid',
-				`expanded settings panel lost its grid layout (display ${panelDisplay})`
-			);
-			const [expandedCard, footer] = await Promise.all([
-				readStyles(byTestId(page, 'consent-banner-card')),
-				readStyles(byTestId(page, 'consent-banner-footer')),
-			]);
-			expect(
-				!TRANSPARENT.has(expandedCard.backgroundColor),
-				`expanded settings card lost its background (${expandedCard.backgroundColor})`
-			);
-			expect(hasPadding(footer), 'expanded settings footer lost its padding');
-		} else {
-			const dialogCard = byTestId(page, 'consent-dialog-card');
-			await dialogLink.click({ timeout: 15_000 });
-			await dialogCard.waitFor({ timeout: 15_000 });
-			const [dialog, footer] = await Promise.all([
-				readStyles(dialogCard),
-				readStyles(byTestId(page, 'consent-dialog-footer')),
-			]);
-			expect(
-				!TRANSPARENT.has(dialog.backgroundColor),
-				`dialog card lost its background (${dialog.backgroundColor})`
-			);
-			expect(
-				hasRing(dialog),
-				`dialog card lost its ring (box-shadow ${dialog.boxShadow})`
-			);
-			expect(
-				hasBorder(footer),
-				`dialog footer lost its top border (${footer.borderTopStyle} ${footer.borderTopWidth} ${footer.borderTopColor})`
-			);
-			expect(hasPadding(footer), 'dialog footer lost its padding');
-		}
+		const link = (await privacyLink.count()) > 0 ? privacyLink : dialogLink;
+		await link.click({ timeout: 15_000 });
+		const panel = page
+			.locator('[data-testid="consent-banner-expand-panel"][data-open="true"]')
+			.first();
+		await panel.waitFor({ state: 'visible', timeout: 15_000 });
+		const panelDisplay = await panel.evaluate(
+			(element) => window.getComputedStyle(element).display
+		);
+		expect(
+			panelDisplay === 'grid',
+			`expanded settings panel lost its grid layout (display ${panelDisplay})`
+		);
+		const [expandedCard, footer] = await Promise.all([
+			readStyles(byTestId(page, 'consent-banner-card')),
+			readStyles(byTestId(page, 'consent-banner-footer')),
+		]);
+		expect(
+			!TRANSPARENT.has(expandedCard.backgroundColor),
+			`expanded settings card lost its background (${expandedCard.backgroundColor})`
+		);
+		expect(
+			hasBorder(expandedCard),
+			`expanded settings card lost its border (${expandedCard.borderTopStyle} ${expandedCard.borderTopWidth} ${expandedCard.borderTopColor})`
+		);
+		expect(
+			hasBorder(footer),
+			`expanded settings footer lost its top border (${footer.borderTopStyle} ${footer.borderTopWidth} ${footer.borderTopColor})`
+		);
+		expect(hasPadding(footer), 'expanded settings footer lost its padding');
 	} catch (error) {
-		problems.push(`dialog did not open: ${String(error).split('\n')[0]}`);
+		problems.push(
+			`settings panel did not open: ${String(error).split('\n')[0]}`
+		);
 	}
 
 	return { note, problems };

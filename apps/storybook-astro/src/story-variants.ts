@@ -13,7 +13,6 @@ import { bottomBarOptions } from './docs-recipes/bottom-bar';
 /** The `.astro` components the Storybook renders. */
 export type AstroComponentName =
 	| 'consent-banner'
-	| 'consent-dialog'
 	| 'consent-dialog-trigger'
 	| 'iab-consent-banner'
 	| 'iab-consent-dialog'
@@ -32,7 +31,7 @@ export interface PromptStory {
 	container: Record<string, unknown>;
 	blockUntilChoice?: boolean;
 	edgeStyle?: 'inset' | 'flush';
-	/** A dialog story: the page carries `<ConsentDialog />` and the dialog's vendors. */
+	/** A settings story: the page carries the settings link and vendors. */
 	dialog?: boolean;
 	/** A Global Privacy Control signal is on. */
 	gpc?: boolean;
@@ -91,9 +90,8 @@ export interface AstroStoryVariant {
 	/** Put `inth-dark` on `<html>` while the story is mounted. */
 	dark?: boolean;
 	/**
-	 * Open a dialog once the runtime has booted. `<ConsentDialog />` only
-	 * renders a host element; the surface is an island mounted on demand,
-	 * so a story that wants the dialog visible has to ask for it.
+	 * Reopen the banner's preferences settings or open the IAB dialog once
+	 * the runtime has booted.
 	 */
 	openDialog?: 'preferences' | 'iab';
 	/**
@@ -112,20 +110,13 @@ export interface AstroStoryVariant {
 	/** Include a server-rendered `<ConsentDialogLink right="opt-out" />` beside the host. */
 	withOptOutLink?: boolean;
 	/**
-	 * Include a server-rendered `<PrivacyChoicesLink />` before the host, the
-	 * page link that opens `<ConsentDialog />`, as React's banner-and-dialog
-	 * stories render it.
+	 * Include a server-rendered `<PrivacyChoicesLink />` before the host.
 	 */
 	withPrivacyChoicesLink?: boolean;
 	/**
-	 * Render `<ConsentDialog />` after the component, as React's stories
-	 * put `<ConsentDialog />` beside the banner or link that opens it.
-	 */
-	withDialog?: boolean;
-	/**
 	 * Render the component as a docs design recipe: over the demo page, with
-	 * a "Privacy settings" `<ConsentDialogTrigger>` in its footer and a
-	 * `<ConsentDialog />`, the scene every framework's recipe stories share.
+	 * a "Privacy settings" `<ConsentDialogLink>` in its footer, the scene
+	 * every framework's recipe stories share.
 	 */
 	recipePage?: boolean;
 }
@@ -152,10 +143,10 @@ const bannerStory = function bannerStory(
 };
 
 /**
- * A regime dialog story's variant: the dialog opens on boot, unless the
- * story walks the full flow from the banner.
+ * A regime settings story's variant: the banner reopens its settings on
+ * boot, unless the story walks the full flow from the first layer.
  */
-const dialogStory = function dialogStory(
+const settingsStory = function settingsStory(
 	id: string,
 	story: Omit<PromptStory, 'container' | 'dialog'> & {
 		container?: Record<string, unknown>;
@@ -165,7 +156,7 @@ const dialogStory = function dialogStory(
 	const { flow, ...rest } = story;
 	return {
 		component: 'consent-banner',
-		id: `consent-dialog--${id}`,
+		id: `consent-banner-settings--${id}`,
 		openDialog: flow ? undefined : 'preferences',
 		options: { colorScheme: 'light', consentCategories: CATEGORIES },
 		prompt: {
@@ -316,22 +307,18 @@ const regionVariants: readonly AstroStoryVariant[] = [
 		edgeStyle: 'flush',
 		region: 'eu',
 	}),
-	dialogStory('us-opt-out', { region: 'us-opt-out' }),
-	dialogStory('us-opt-in', { region: 'us-opt-in' }),
-	dialogStory('us-with-gpc', { gpc: true, region: 'us-opt-out' }),
-	dialogStory('eu', { region: 'eu' }),
-	dialogStory('phone-us-preferences-sheet', { region: 'us-opt-out' }),
-	dialogStory('phone-eu-vendor-sheets', { region: 'eu' }),
-	dialogStory('phone-flush-sheets', {
+	settingsStory('us-opt-out', { region: 'us-opt-out' }),
+	settingsStory('us-with-gpc', { gpc: true, region: 'us-opt-out' }),
+	settingsStory('eu', { region: 'eu' }),
+	settingsStory('phone-us', { region: 'us-opt-out' }),
+	settingsStory('phone-eu', { region: 'eu' }),
+	settingsStory('phone-flush-bar', {
+		container: { edge: 'bottom', type: 'banner' },
 		edgeStyle: 'flush',
-		region: 'us-opt-in',
+		region: 'eu',
 	}),
-	dialogStory('full-flow-eu', { flow: true, region: 'eu' }),
-	dialogStory('full-flow-us-opt-in', {
-		flow: true,
-		region: 'us-opt-in',
-	}),
-	dialogStory('full-flow-us-notice', {
+	settingsStory('full-flow-eu', { flow: true, region: 'eu' }),
+	settingsStory('full-flow-us', {
 		container: { edge: 'bottom', type: 'banner' },
 		flow: true,
 		region: 'us-notice',
@@ -355,23 +342,6 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		props: { force: true },
 	},
 	{
-		component: 'consent-banner',
-		id: 'consent-banner--with-dialog',
-		options: { colorScheme: 'light', consentCategories: CATEGORIES },
-		props: { force: true },
-		withDialog: true,
-	},
-	{
-		// The dialog stories: the page link opens the dialog, as Customize
-		// now opens the choices inside the banner.
-		component: 'consent-banner',
-		id: 'consent-banner--with-dialog-and-link',
-		options: { colorScheme: 'light', consentCategories: CATEGORIES },
-		props: { force: true },
-		withDialog: true,
-		withPrivacyChoicesLink: true,
-	},
-	{
 		// React's focus story blocks the page until a choice, as this does.
 		component: 'consent-banner',
 		id: 'consent-banner--blocking',
@@ -381,13 +351,6 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		},
 		policyBlock: true,
 		props: { force: true },
-	},
-	{
-		component: 'consent-dialog-trigger',
-		id: 'consent-dialog-link--default',
-		options: { colorScheme: 'light', consentCategories: CATEGORIES },
-		slots: { default: 'Privacy preferences' },
-		withDialog: true,
 	},
 	{
 		component: 'consent-banner',
@@ -473,9 +436,8 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		props: { disableAnimation: true },
 	},
 	{
-		component: 'opt-out-confirmation',
+		component: 'consent-banner',
 		id: 'opt-out-confirmation--signal-honored',
-		openOptOutConfirmation: 'signal',
 		optOutState: 'signal',
 		options: {
 			colorScheme: 'light',
@@ -485,8 +447,7 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 			reloadOnConsentRevoked: false,
 		},
 		props: { disableAnimation: true },
-		withDialog: true,
-		withOptOutLink: true,
+		withPrivacyChoicesLink: true,
 	},
 	{
 		component: 'opt-out-confirmation',
@@ -501,106 +462,11 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 			reloadOnConsentRevoked: false,
 		},
 		props: { disableAnimation: true },
-		withDialog: true,
 		withOptOutLink: true,
 	},
 	{
-		component: 'consent-dialog',
-		id: 'consent-dialog--default',
-		options: { colorScheme: 'light', consentCategories: CATEGORIES },
-	},
-	{
-		component: 'consent-dialog',
-		id: 'consent-dialog--opened',
-		openDialog: 'preferences',
-		options: { colorScheme: 'light', consentCategories: CATEGORIES },
-	},
-	{
-		component: 'consent-dialog',
-		id: 'consent-dialog--opt-out-not-opted-out',
-		openDialog: 'preferences',
-		options: {
-			colorScheme: 'light',
-			consentCategories: CATEGORIES,
-			policy: 'opt-out',
-			presentation: { optOutLink: 'do-not-sell' },
-			reloadOnConsentRevoked: false,
-		},
-		props: { disableAnimation: true },
-	},
-	{
-		component: 'consent-dialog',
-		id: 'consent-dialog--opt-out-honored-by-request',
-		openDialog: 'preferences',
-		optOutState: 'request',
-		options: {
-			colorScheme: 'light',
-			consentCategories: CATEGORIES,
-			policy: 'opt-out',
-			presentation: { optOutLink: 'do-not-sell' },
-			reloadOnConsentRevoked: false,
-		},
-		props: { disableAnimation: true },
-	},
-	{
-		component: 'consent-dialog',
-		id: 'consent-dialog--opt-out-confirmed-sale-and-share',
-		openDialog: 'preferences',
-		optOutState: 'request-confirmed',
-		options: {
-			colorScheme: 'light',
-			consentCategories: CATEGORIES,
-			policy: 'opt-out',
-			presentation: { optOutLink: 'do-not-sell' },
-			reloadOnConsentRevoked: false,
-		},
-		props: { disableAnimation: true },
-	},
-	{
-		component: 'consent-dialog',
-		id: 'consent-dialog--opt-out-gpc-locked',
-		openDialog: 'preferences',
-		optOutState: 'gpc',
-		options: {
-			colorScheme: 'light',
-			consentCategories: CATEGORIES,
-			policy: 'opt-out',
-			presentation: { optOutLink: 'privacy-choices' },
-			reloadOnConsentRevoked: false,
-		},
-		props: { disableAnimation: true },
-	},
-	{
-		component: 'consent-dialog',
-		id: 'consent-dialog--opt-in-confirmation',
-		openDialog: 'preferences',
-		optOutState: 'request',
-		options: {
-			colorScheme: 'light',
-			consentCategories: CATEGORIES,
-			policy: 'opt-out',
-			presentation: { optOutLink: 'do-not-sell' },
-			reloadOnConsentRevoked: false,
-		},
-		props: { disableAnimation: true },
-	},
-	{
-		component: 'consent-dialog',
-		id: 'consent-dialog--opt-in-confirmation-confirmed-rights',
-		openDialog: 'preferences',
-		optOutState: 'request-confirmed',
-		options: {
-			colorScheme: 'light',
-			consentCategories: CATEGORIES,
-			policy: 'opt-out',
-			presentation: { optOutLink: 'do-not-sell' },
-			reloadOnConsentRevoked: false,
-		},
-		props: { disableAnimation: true },
-	},
-	{
 		component: 'consent-dialog-trigger',
-		id: 'consent-dialog-trigger--default',
+		id: 'consent-banner-trigger--default',
 		options: { colorScheme: 'light', consentCategories: CATEGORIES },
 		slots: { default: 'Cookie preferences' },
 	},

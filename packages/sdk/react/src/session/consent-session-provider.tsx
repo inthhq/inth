@@ -58,13 +58,27 @@ import { ConsentRequiredLinks } from './required-links';
 
 /**
  * Set by an external host (such as Astro's dialog island via
- * `@inth/react/consent-dialog`) that already renders the page's required
+ * `@inth/react/headless`) that already renders the page's required
  * persistent links, so `InthProvider`'s `SessionSurfaceBridge` does not mount
  * a duplicate `<nav data-testid="consent-persistent-links">`.
  *
  * @internal
  */
 export const ExternalSessionHostContext = createContext(false);
+
+/**
+ * Marks a dialog island mounted beside an external page host (such as Astro's
+ * `session-surfaces.ts`) that already renders the page's required persistent
+ * links, so `InthProvider` inside the island does not render a second
+ * `<nav data-testid="consent-persistent-links">`.
+ *
+ * @internal
+ */
+export const ConsentDialogHost = ({ children }: { children?: ReactNode }) => (
+	<ExternalSessionHostContext.Provider value={true}>
+		{children}
+	</ExternalSessionHostContext.Provider>
+);
 
 export interface ConsentSessionProviderProps {
 	/**

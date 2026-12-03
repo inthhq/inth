@@ -5,7 +5,6 @@
 	 */
 	import {
 		ConsentBanner,
-		ConsentDialog,
 		ConsentDialogLink,
 		InthProvider,
 		hosted,
@@ -39,5 +38,4 @@
 		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
 	</footer>
 	<ConsentBanner />
-	<ConsentDialog />
 </InthProvider>

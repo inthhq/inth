@@ -138,7 +138,7 @@ const registerAdapters = function registerAdapters(ui: AstroUIAdapter): void {
 		);
 		registerDialogSurface(
 			'react',
-			() => import('@inth/astro/islands/panel-surface.tsx')
+			() => import('@inth/astro/islands/iab-dialog-surface.tsx')
 		);
 		return;
 	}
@@ -150,7 +150,7 @@ const registerAdapters = function registerAdapters(ui: AstroUIAdapter): void {
 		);
 		registerDialogSurface(
 			'vue',
-			() => import('@inth/astro/islands/panel-surface.vue')
+			() => import('@inth/astro/islands/iab-dialog-surface.vue')
 		);
 		return;
 	}
@@ -161,7 +161,7 @@ const registerAdapters = function registerAdapters(ui: AstroUIAdapter): void {
 	);
 	registerDialogSurface(
 		'svelte',
-		() => import('@inth/astro/islands/panel-surface.svelte')
+		() => import('@inth/astro/islands/iab-dialog-surface.svelte')
 	);
 };
 

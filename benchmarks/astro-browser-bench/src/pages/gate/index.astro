@@ -1,12 +1,11 @@
 ---
 /**
  * Consent gate page (`scripts/run-gate.ts`), measured from the `gate` build:
- * CookieBench's article with the server-rendered banner and dialog, laid out
+ * CookieBench's article with the server-rendered banner, laid out
  * as CookieBench's Astro fixture (`src/pages/index.astro`) does it. The
  * snapshot is bridged once the boot script has created the client.
  */
 import ConsentBanner from '@inth/astro/components/consent-banner.astro';
-import ConsentDialog from '@inth/astro/components/consent-dialog.astro';
 import ConsentDialogLink from '@inth/astro/components/consent-dialog-link.astro';
 import ConsentScript from '@inth/astro/components/consent-script.astro';
 import {
@@ -34,7 +33,6 @@ export const prerender = false;
 	<body>
 		<Fragment set:html={gatePageHTML} />
 		<ConsentBanner />
-		<ConsentDialog />
 		<!-- The gate reopens the choice here to replay a change of mind. -->
 		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
 		<script>

@@ -1,14 +1,12 @@
 import type { Meta, StoryObj } from '@analogjs/storybook-angular';
-import { ConsentDialogLink } from '@inth/angular';
 import {
-	ConsentDialog,
+	ConsentBanner,
+	ConsentDialogLink,
 	OptOutConfirmation,
-} from '@inth/angular/consent-dialog';
-import {
-	accountAdopted,
-	signalHonored,
-} from '@inth/conformance/play/opt-out-confirmation';
-import { expect, waitFor, within } from 'storybook/test';
+	PrivacyChoicesLink,
+} from '@inth/angular';
+import { accountAdopted } from '@inth/conformance/play/opt-out-confirmation';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
 	consentApplication,
@@ -24,6 +22,20 @@ const expectRequestHonored = async () => {
 	);
 };
 
+const signalHonored: Story['play'] = async () => {
+	const body = within(document.body);
+	await userEvent.click(await body.findByTestId('privacy-choices-link'));
+	const root = await body.findByTestId('consent-banner-root');
+	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
+	const row = await body.findByTestId(
+		'consent-banner-rights-row-us-ca:sale-share'
+	);
+	await waitFor(() => expect(row).toHaveTextContent(/Request honored/u));
+	expect(
+		body.getByTestId('consent-banner-right-option-us-ca:sale-share-protect')
+	).toHaveAttribute('aria-pressed', 'true');
+};
+
 const openConfirmationTemplate = `
 	<inth-opt-out-confirmation [disableAnimation]="true" [open]="true" />
 `;
@@ -31,7 +43,7 @@ const openConfirmationTemplate = `
 const linkConfirmationTemplate = `
 	<button inthConsentDialogLink [right]="'opt-out'" type="button"></button>
 	<inth-opt-out-confirmation [disableAnimation]="true" />
-	<inth-consent-dialog [disableAnimation]="true" />
+	<inth-consent-banner [disableAnimation]="true" />
 `;
 
 const meta = {
@@ -119,9 +131,12 @@ export const SignalHonored: Story = {
 			sessionOptions: { gpc: true, place: 'US-CA' },
 		}),
 		moduleMetadata: {
-			imports: [ConsentDialog, ConsentDialogLink, OptOutConfirmation],
+			imports: [ConsentBanner, PrivacyChoicesLink],
 		},
-		template: linkConfirmationTemplate,
+		template: `
+			<inth-privacy-choices-link />
+			<inth-consent-banner [disableAnimation]="true" />
+		`,
 	}),
 };
 
@@ -139,7 +154,7 @@ export const AccountAdopted: Story = {
 			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: {
-			imports: [ConsentDialog, ConsentDialogLink, OptOutConfirmation],
+			imports: [ConsentBanner, ConsentDialogLink, OptOutConfirmation],
 		},
 		template: linkConfirmationTemplate,
 	}),

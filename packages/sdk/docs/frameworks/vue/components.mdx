@@ -15,9 +15,8 @@ Import every component except `ConsentDevTools` by name from
 
 | Component | What it renders |
 | --- | --- |
-| [`InthProvider`](/docs/frameworks/vue/components/inth-provider) | Banner and preference dialog (switching to IAB surfaces under an IAB policy when `iab` is set). |
-| [`ConsentBanner`](/docs/frameworks/vue/components/consent-banner) | First-layer banner on its own. |
-| [`ConsentDialog`](/docs/frameworks/vue/components/consent-dialog) | Preference dialog on its own. |
+| [`InthProvider`](/docs/frameworks/vue/components/inth-provider) | Consent banner and optional floating trigger (switching to IAB surfaces under an IAB policy when `iab` is set). |
+| [`ConsentBanner`](/docs/frameworks/vue/components/consent-banner) | Consent banner and reopened settings on its own. |
 | [`ConsentWidget`](/docs/frameworks/vue/components/consent-widget) | Inline category switches and save buttons for a privacy page. |
 | [`ConsentDialogLink`](/docs/frameworks/vue/components/consent-dialog-link) | Button that reopens preferences. |
 | [`ConsentDialogTrigger`](/docs/frameworks/vue/components/consent-dialog-trigger) | Floating, draggable button that reopens preferences. |
@@ -38,11 +37,10 @@ Because the components ship as `.vue` files, keep
 
 ## InthProvider or the parts
 
-`InthProvider` renders `ConsentBanner` and `ConsentDialog` (or the IAB
-components when `iab` is enabled) automatically for each visitor's policy.
-Mount either `InthProvider` or the individual surfaces, never both, so visitors
-do not see two banners. Compose the individual components only when you need
-custom placement.
+`InthProvider` renders `ConsentBanner` (or the IAB components when `iab` is
+enabled) automatically for each visitor's policy. Mount either `InthProvider`
+or the individual surfaces, never both, so visitors do not see two banners.
+Compose the individual components only when you need custom placement.
 
 ## Building blocks
 

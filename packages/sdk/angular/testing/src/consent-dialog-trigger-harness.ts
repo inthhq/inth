@@ -9,12 +9,12 @@ export interface ConsentDialogTriggerHarnessFilters extends BaseHarnessFilters {
 
 /**
  * Drives `<inth-consent-dialog-trigger>`, the floating button that reopens
- * the consent dialog, and the trigger `<inth-consent-dialog>` renders with
- * `showTrigger`.
+ * `<inth-consent-banner>` in settings mode, and the trigger `<inth-provider>`
+ * renders with `showTrigger`.
  *
  * The trigger renders into `<body>`, so find it with
  * `TestbedHarnessEnvironment.documentRootLoader(fixture)`. It exists only
- * while it shows: after a policy is resolved, and not while the dialog is
+ * while it shows: after a policy is resolved, and not while settings are
  * open. With `<inth-consent-dev-tools>` mounted, the harness drives the
  * toolbar's preferences button.
  *
@@ -23,7 +23,7 @@ export interface ConsentDialogTriggerHarnessFilters extends BaseHarnessFilters {
  * const loader = TestbedHarnessEnvironment.documentRootLoader(fixture);
  * const trigger = await loader.getHarness(ConsentDialogTriggerHarness);
  * await trigger.openPreferences();
- * expect(await loader.getHarness(ConsentDialogHarness)).toBeTruthy();
+ * expect(await (await loader.getHarness(ConsentBannerHarness)).isReopened()).toBe(true);
  * ```
  */
 export class ConsentDialogTriggerHarness extends ComponentHarness {

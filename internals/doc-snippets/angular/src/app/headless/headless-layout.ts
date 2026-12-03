@@ -1,15 +1,14 @@
 // #region docs:headless-layout
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { ConsentDialogLink } from '@inth/angular';
-import { ConsentDialog } from '@inth/angular/consent-dialog';
+import { ConsentBanner, ConsentDialogLink } from '@inth/angular';
 
 import { CustomConsentBanner } from './custom-consent-banner';
 
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
-		ConsentDialog,
+		ConsentBanner,
 		ConsentDialogLink,
 		CustomConsentBanner,
 		RouterOutlet,
@@ -25,9 +24,9 @@ import { CustomConsentBanner } from './custom-consent-banner';
 				Privacy settings
 			</button>
 		</footer>
-		<!-- Your banner; the stock dialog handles Customize. -->
+		<!-- Your banner; the stock banner handles Customize and settings. -->
 		<app-custom-consent-banner />
-		<inth-consent-dialog />
+		<inth-consent-banner [showPrompt]="false" />
 	`,
 })
 export class App {}

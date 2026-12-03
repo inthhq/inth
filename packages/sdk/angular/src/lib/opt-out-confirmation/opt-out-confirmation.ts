@@ -18,10 +18,10 @@ import {
 	ViewContainerRef,
 } from '@angular/core';
 import type { ComponentRef, Type } from '@angular/core';
-import { ConsentManager } from '@inth/angular';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { claimOptOutConfirmationHost } from '@inth/sdk/surface-actions';
 
+import { ConsentManager } from '../core/consent-manager';
 import type { OptOutConfirmationPanel } from './opt-out-confirmation-panel';
 
 /**

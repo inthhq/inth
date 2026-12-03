@@ -4,7 +4,7 @@ description: Add a cookie consent banner to a Svelte 5 Vite app and hold back an
 group: frameworks
 ---
 
-Add a consent banner and preference dialog to a Svelte 5 Vite app. The browser resolves each visitor's policy from Inth, and analytics wait until consent allows them.
+Add a consent banner to a Svelte 5 Vite app. The browser resolves each visitor's policy from Inth, and analytics wait until consent allows them.
 
 <Prompt title="Add Inth consent to this Svelte app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this Svelte 5 Vite app.
@@ -14,7 +14,7 @@ Add a consent banner and preference dialog to a Svelte 5 Vite app. The browser r
   3. Set `VITE_INTH_PROJECT_URL` in `.env`. Ask me for my project URL. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/svelte/vite` to `plugins` in `vite.config.ts`. Add nothing to `.gitignore`: the plugin writes no files to the project.
   5. In `src/App.svelte`, wrap the app in `InthProvider` with `mode={hosted()}` and move analytics and marketing scripts into `scripts` using helpers from `@inth/integrations`. Carry over vendor settings such as PostHog's `region` or `apiHost`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me.
-  6. Render `ConsentBanner`, `ConsentDialog`, and a `ConsentDialogLink` in the footer inside `InthProvider`.
+  6. Render `ConsentBanner` and a `ConsentDialogLink` in the footer inside `InthProvider`.
   7. Run `vite build` and `vite preview`. Check in a browser that no vendor request fires before consent, rejection survives a reload, and granting analytics from the footer loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
@@ -57,7 +57,7 @@ Wrap your app in `InthProvider` in `src/App.svelte` and register your vendor scr
 
 Replace `phc_your_project_key` with your key, or pick another [integration](/docs/integrations/overview). Keep `cookieless_mode: 'never'`, or PostHog falls back to cookieless capture after a rejection. Remove any existing PostHog `<script>` tags or SDK imports so PostHog loads only through Inth.
 
-Keep `InthProvider` at the root of your app. `ConsentDialog` loads lazily in its own chunk, and `ConsentDialogLink` lets visitors reopen preferences from the footer.
+Keep `InthProvider` at the root of your app. `ConsentBanner` shows the first-layer prompt and reopens in settings when visitors click `ConsentDialogLink` in the footer.
 
 ## Check it works
 

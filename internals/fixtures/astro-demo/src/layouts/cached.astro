@@ -1,7 +1,6 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import ConsentBannerDeferred from '@inth/astro/components/consent-banner-deferred.astro';
-import ConsentDialog from '@inth/astro/components/consent-dialog.astro';
 import ConsentDialogLink from '@inth/astro/components/consent-dialog-link.astro';
 import ConsentScript from '@inth/astro/components/consent-script.astro';
 
@@ -26,6 +25,5 @@ const { title } = Astro.props;
 			<ConsentDialogLink>Cookie preferences</ConsentDialogLink>
 		</footer>
 		<ConsentBannerDeferred />
-		<ConsentDialog />
 	</body>
 </html>

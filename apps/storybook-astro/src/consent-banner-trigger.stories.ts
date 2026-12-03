@@ -6,7 +6,7 @@ const meta = {
 	parameters: {
 		layout: 'fullscreen',
 	},
-	title: 'COMPONENTS - ASTRO/Core/Consent Dialog Trigger',
+	title: 'COMPONENTS - ASTRO/Core/Consent Banner Trigger',
 } satisfies Meta;
 
 export default meta;
@@ -21,5 +21,5 @@ type Story = StoryObj<typeof meta>;
  * name the other frameworks pair on.
  */
 export const InlineButton: Story = {
-	render: () => renderAstroStory('consent-dialog-trigger--default'),
+	render: () => renderAstroStory('consent-banner-trigger--default'),
 };

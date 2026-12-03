@@ -23,7 +23,7 @@ const categoryFromItemId = (id: string): string | null => {
  * Drives the preference center, `<inth-consent-widget>`, on a page. It
  * renders in place, so the fixture's loader finds it. The consent dialog
  * has no widget inside it: drive its switches with
- * {@link ConsentDialogHarness}.
+ * {@link ConsentBannerHarness}.
  *
  * The category switches stage a draft. `save()` records it; `acceptAll()`
  * and `rejectAll()` record a choice for every category.

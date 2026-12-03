@@ -1,11 +1,11 @@
 ---
 /**
- * The opt-out confirmation view host.
+ * The standalone opt-out confirmation view host.
  *
- * Renders an empty host element. The confirmation surface mounts lazily in the
- * configured UI island when the visitor activates an opt-out link or calls
+ * Renders an empty host element. The confirmation surface mounts lazily with
+ * native Astro DOM code when the visitor activates an opt-out link or calls
  * `optOut()` from `@inth/astro/client`, so visitors who never opt out download
- * no framework code.
+ * no extra code and no framework island is required.
  *
  * ```astro
  * ---
@@ -18,8 +18,7 @@ import ComponentStyles from './component-styles.astro';
 
 interface Props {
 	/**
-	 * Warm the island's chunk once the browser is idle, so the first open
-	 * is instant. Costs a background download on every page.
+	 * @deprecated Kept for backwards compatibility; no framework island is loaded.
 	 *
 	 * @default false
 	 */
@@ -44,20 +43,3 @@ const { preload = false, disableAnimation } = Astro.props;
 	data-preload={preload ? 'true' : undefined}
 >
 </div>
-
-<script>
-	import { preloadDialog } from '@inth/astro/client';
-
-	const host = document.querySelector('[data-inth-opt-out-confirmation-host]');
-
-	if (host?.getAttribute('data-preload') === 'true') {
-		const schedule = () => {
-			void preloadDialog();
-		};
-		if ('requestIdleCallback' in window) {
-			window.requestIdleCallback(schedule);
-		} else {
-			window.setTimeout(schedule, 2000);
-		}
-	}
-</script>

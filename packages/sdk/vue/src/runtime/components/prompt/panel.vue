@@ -6,16 +6,22 @@
  */
 import '@inth/sdk/ui/styles/components/consent-expand.css';
 import '@inth/sdk/ui/styles/components/consent-dialog.css';
+import type { SurfaceSource } from '@inth/sdk/ui/utils/envelope-controller';
 import { onMounted } from 'vue';
 
 import { useConsentConfig } from '../../composables/config';
 import SessionCategoryGroup from '../parts/session-category-group.vue';
 import SessionRightsRows from '../parts/session-rights-rows.vue';
 
-defineProps<{
-	/** Prefix for element ids inside the panel. */
-	idPrefix: string;
-}>();
+withDefaults(
+	defineProps<{
+		/** Prefix for element ids inside the panel. */
+		idPrefix: string;
+		/** Records under this source; reopened settings record `dialog`. */
+		source?: SurfaceSource;
+	}>(),
+	{ source: 'banner' }
+);
 
 const emit = defineEmits<{
 	/** The options rendered, so the prompt can focus the first one. */
@@ -30,13 +36,13 @@ const config = useConsentConfig();
 	<SessionRightsRows
 		surface="consent-banner"
 		:id-prefix="idPrefix"
-		source="banner"
+		:source="source"
 		:part="config.components?.banner?.rightsRow"
 	/>
 	<SessionCategoryGroup
 		surface="consent-banner"
 		:id-prefix="idPrefix"
-		source="banner"
+		:source="source"
 		stale
 	/>
 </template>

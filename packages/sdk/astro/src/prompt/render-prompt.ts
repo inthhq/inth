@@ -32,6 +32,8 @@ export interface PromptViewState {
 	frozen?: boolean;
 	/** The session's expanded flag, ignored all-in-one. */
 	expanded: boolean;
+	/** Reopened as settings (Privacy Choices / Preferences). */
+	reopened?: boolean;
 	/** The card's status text. */
 	status: string;
 	/** The options, once loaded; rendered inside the scroll area. */
@@ -329,7 +331,8 @@ export const renderPrompt = function renderPrompt(
 	const expandClasses = classNames.expand;
 	const allInOne = layout.flow === 'all-in-one';
 	const bar = layout.type === 'banner' || layout.type === 'pill';
-	const expanded = !allInOne && state.expanded;
+	const asSettings = state.reopened === true;
+	const expanded = !allInOne && (state.expanded || asSettings);
 	const barCollapsed = bar && !expanded;
 	const optionsOpen = allInOne || expanded;
 	const notice = model.variant === 'notice';
@@ -428,10 +431,31 @@ export const renderPrompt = function renderPrompt(
 		return expandButton(label, inBar, action.control);
 	};
 
-	const footer: VChild =
-		optionsOpen && !notice
-			? sessionRow(session, 'settings', false)
-			: [noticeAction(false), sessionRow(session, 'first', false)];
+	const { settings } = session;
+	let footer: VChild;
+	if (asSettings && !settings.hasSave) {
+		// US settings apply as options are pressed: Done only closes.
+		footer = h(
+			'button',
+			{
+				class: settings.doneButton.class,
+				'data-mode': settings.doneButton.mode,
+				'data-size': model.noStyle ? undefined : 'small',
+				'data-testid': 'consent-banner-done-button',
+				'data-variant': settings.doneButton.variant,
+				style: settings.doneButton.style,
+				type: 'button',
+			},
+			settings.done
+		);
+	} else if (asSettings) {
+		footer = sessionRow(session, 'settings', false);
+	} else {
+		footer =
+			optionsOpen && !notice
+				? sessionRow(session, 'settings', false)
+				: [noticeAction(false), sessionRow(session, 'first', false)];
+	}
 
 	const tag = consentTag(model);
 	const scroll = h(
@@ -459,38 +483,65 @@ export const renderPrompt = function renderPrompt(
 		sessionRow(session, 'first', true),
 	];
 
-	// Contract 2: Close, only when the site's presentation asks for it: the
-	// dialog's × with the pack's name, in the container's top corner (§11).
+	const closeIcon = (): VElement =>
+		raw(
+			'svg',
+			{
+				'aria-hidden': 'true',
+				fill: 'none',
+				height: '16',
+				stroke: 'currentColor',
+				'stroke-linecap': 'round',
+				'stroke-linejoin': 'round',
+				'stroke-width': '2',
+				viewBox: '0 0 24 24',
+				width: '16',
+			},
+			CLOSE_ICON
+		);
+
+	// Reopened settings can always close without a choice; otherwise Close
+	// appears only when the site's presentation asks for it (§11).
 	const close = session?.close;
-	const closeButton = close
-		? h(
-				'button',
-				{
-					'aria-label': close.label.text,
-					class: cx(model, surface.close),
-					'data-inth-control': close.control,
-					'data-testid': 'consent-banner-close',
-					dir: close.label.dir,
-					lang: close.label.lang,
-					type: 'button',
-				},
-				raw(
-					'svg',
-					{
-						'aria-hidden': 'true',
-						fill: 'none',
-						height: '16',
-						stroke: 'currentColor',
-						'stroke-linecap': 'round',
-						'stroke-linejoin': 'round',
-						'stroke-width': '2',
-						viewBox: '0 0 24 24',
-						width: '16',
-					},
-					CLOSE_ICON
-				)
-			)
-		: null;
+	let closeButton: VElement | null = null;
+	if (asSettings) {
+		closeButton = h(
+			'button',
+			{
+				'aria-label': settings.closeLabel,
+				class: cx(model, surface.close),
+				'data-testid': 'consent-banner-settings-close',
+				type: 'button',
+			},
+			closeIcon()
+		);
+	} else if (close) {
+		closeButton = h(
+			'button',
+			{
+				'aria-label': close.label.text,
+				class: cx(model, surface.close),
+				'data-inth-control': close.control,
+				'data-testid': 'consent-banner-close',
+				dir: close.label.dir,
+				lang: close.label.lang,
+				type: 'button',
+			},
+			closeIcon()
+		);
+	}
+
+	const shownTitle = asSettings ? settings.title : labels.title;
+	const shownDescription = asSettings
+		? (settings.intro ?? '')
+		: labels.description;
+	const titleLangAttrs = asSettings ? {} : langAttributes(session?.titleLang);
+	const descriptionAttrs: VAttributes = asSettings
+		? {}
+		: {
+				'data-inth-carrier': session?.descriptionCarrier,
+				...langAttributes(session?.descriptionLang),
+			};
 
 	// Under the head: the side Drawer's body or the in-place panel.
 	let optionsArea: VChild;
@@ -524,9 +575,9 @@ export const renderPrompt = function renderPrompt(
 				bound(parts.barTitle, {
 					'data-testid': 'consent-banner-title',
 					id: ids.title,
-					...langAttributes(session?.titleLang),
+					...titleLangAttrs,
 				}),
-				labels.title
+				shownTitle
 			),
 			h(
 				'div',
@@ -534,9 +585,8 @@ export const renderPrompt = function renderPrompt(
 				h(
 					'p',
 					bound(parts.barText, {
-						'data-inth-carrier': session?.descriptionCarrier,
 						'data-testid': 'consent-banner-description',
-						...langAttributes(session?.descriptionLang),
+						...descriptionAttrs,
 					}),
 					labels.barDescription,
 					legalLinks(model, model.barLinks)
@@ -563,18 +613,17 @@ export const renderPrompt = function renderPrompt(
 					bound(parts.title, {
 						'data-testid': 'consent-banner-title',
 						id: ids.title,
-						...langAttributes(session?.titleLang),
+						...titleLangAttrs,
 					}),
-					labels.title
+					shownTitle
 				),
 				h(
 					'p',
 					bound(parts.description, {
-						'data-inth-carrier': session?.descriptionCarrier,
 						'data-testid': 'consent-banner-description',
-						...langAttributes(session?.descriptionLang),
+						...descriptionAttrs,
 					}),
-					labels.description,
+					shownDescription,
 					legalLinks(model, model.links)
 				),
 				// The × is the header's last child, in its top corner.
@@ -598,8 +647,8 @@ export const renderPrompt = function renderPrompt(
 			[SURFACE_ROOT_ATTRIBUTE]: 'banner',
 			'data-animation': model.disableAnimation ? 'off' : undefined,
 			'data-blocking': layout.blocking ? 'true' : undefined,
-			// The envelope offers Close: the text leaves room for its ×.
-			'data-close': close ? 'true' : undefined,
+			// The envelope offers Close or reopened settings: the text leaves room for its ×.
+			'data-close': close || asSettings ? 'true' : undefined,
 			// Contract 2: the envelope's container as placed on desktop
 			// (`card-start`, `drawer-end`…), for CSS and tests.
 			'data-container': session?.container,
@@ -611,6 +660,7 @@ export const renderPrompt = function renderPrompt(
 			'data-model': session ? undefined : model.rule.model,
 			'data-placement': layout.placement,
 			'data-prompt': model.rule.prompt,
+			'data-reopened': asSettings ? 'true' : undefined,
 			// The prompt has no exit animation, so it is always open.
 			'data-state': 'open',
 			'data-testid': 'consent-banner-root',

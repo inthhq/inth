@@ -14,11 +14,10 @@ using `InthProvider`.
 
 <include src="../../../shared/examples/vue/consent-surfaces.mdx" />
 
-Mount this in `src/App.vue` instead of `InthProvider`, alongside
-`ConsentDialog` so your page links can open the dialog. Statically importing
-`ConsentDialog` includes it in your main bundle, whereas `InthProvider`
-code-splits it. Direct composition does not switch to IAB surfaces under an
-IAB policy. `inth` still injects your `tokens`.
+Mount this in `src/App.vue` instead of `InthProvider`. `ConsentBanner` handles
+both the first-layer prompt and reopened preferences when a footer link or
+trigger sets `activeUI` to `'dialog'`. Direct composition does not switch to
+IAB surfaces under an IAB policy. `inth` still injects your `tokens`.
 
 <import src="../../../shared/vue/components/consent-banner.mdx#behavior" />
 
@@ -32,8 +31,8 @@ IAB policy. `inth` still injects your `tokens`.
 
 ## Next steps
 
-- [ConsentDialog](/docs/frameworks/vue/components/consent-dialog): the
-  "Your Privacy Choices" dialog.
+- [ConsentDialogLink](/docs/frameworks/vue/components/consent-dialog-link):
+  add a footer link that reopens `ConsentBanner` in settings.
 - [Headless](/docs/frameworks/vue/headless): build a banner with your own
   markup.
 - [Banner designs](/docs/customization/recipes): explore ready-made

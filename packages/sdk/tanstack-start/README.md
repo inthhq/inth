@@ -1,6 +1,6 @@
 # @inth/tanstack-start
 
-Cookie banner, consent dialog, and preference center for TanStack Start. A server function in the root loader resolves each visitor's consent policy, such as GDPR opt-in in the EU, so the banner is in the first HTML.
+Cookie banner and preference center for TanStack Start. A server function in the root loader resolves each visitor's consent policy, such as GDPR opt-in in the EU, so the banner is in the first HTML.
 
 ```bash
 pnpm add @inth/tanstack-start
@@ -13,7 +13,7 @@ pnpm add @inth/tanstack-start
 - Your policy downloads at build time with `consentManifest()` and stays on the server
 - Request middleware reads CDN location, language, and Global Privacy Control headers
 - Prerendered pages and static hosts work too, with `createConsentRoute()` for same-origin consent requests
-- Prebuilt cookie banner, consent dialog, and preference center with a theme system
+- Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system
 - Headless hooks for a fully custom design
 - Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more
 - IAB TCF 2.4 banner, dialog, and hooks through the @inth/react/iab subpath
@@ -66,9 +66,8 @@ import { createRootRoute, Outlet } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import {
   ConsentBanner,
-  ConsentDialog,
-  ConsentDialogLink,
   InthProvider,
+  PrivacyChoicesLink,
 } from '@inth/tanstack-start';
 import {
   consentLoaderOptions,
@@ -91,8 +90,7 @@ function RootComponent() {
     <InthProvider state={consent}>
       <Outlet />
       <ConsentBanner />
-      <ConsentDialog />
-      <ConsentDialogLink>Privacy settings</ConsentDialogLink>
+      <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
     </InthProvider>
   );
 }

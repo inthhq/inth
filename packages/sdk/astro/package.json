@@ -68,6 +68,11 @@
 			"import": "./dist/index.js",
 			"default": "./dist/index.js"
 		},
+		"./build": {
+			"types": "./dist-types/build.d.ts",
+			"import": "./dist/build.js",
+			"default": "./dist/build.js"
+		},
 		"./client": {
 			"types": "./dist-types/client.d.ts",
 			"import": "./dist/client.js",
@@ -147,17 +152,10 @@
 		"./components/consent-banner-deferred.astro": "./src/components/prompt-deferred.astro",
 		"./components/consent-banner.astro": "./src/components/prompt.astro",
 		"./components/consent-dialog-link.astro": "./src/components/panel-link.astro",
-		"./components/consent-dialog.astro": "./src/components/panel.astro",
 		"./components/iab-consent-banner.astro": "./src/components/iab-prompt.astro",
 		"./components/iab-consent-dialog.astro": "./src/components/iab-panel.astro",
 		"./components/opt-out-confirmation.astro": "./src/components/opt-out-confirmation.astro",
-		"./components/privacy-choices-link.astro": "./src/components/privacy-choices-link.astro",
-		"./components/islands/consent-dialog-surface.svelte": "./src/components/islands/panel-surface.svelte",
-		"./islands/consent-dialog-surface.svelte": "./src/components/islands/panel-surface.svelte",
-		"./components/islands/consent-dialog-surface.tsx": "./src/components/islands/panel-surface.tsx",
-		"./islands/consent-dialog-surface.tsx": "./src/components/islands/panel-surface.tsx",
-		"./components/islands/consent-dialog-surface.vue": "./src/components/islands/panel-surface.vue",
-		"./islands/consent-dialog-surface.vue": "./src/components/islands/panel-surface.vue"
+		"./components/privacy-choices-link.astro": "./src/components/privacy-choices-link.astro"
 	},
 	"publishConfig": {
 		"access": "public",
@@ -175,8 +173,7 @@
 		"test:watch": "vp test"
 	},
 	"dependencies": {
-		"@inth/sdk": "workspace:*",
-		"@inth/svelte": "workspace:*"
+		"@inth/sdk": "workspace:*"
 	},
 	"devDependencies": {
 		"@astrojs/react": "^6.0.6",
@@ -206,6 +203,7 @@
 	},
 	"peerDependencies": {
 		"@inth/react": "workspace:^",
+		"@inth/svelte": "workspace:^",
 		"@inth/vue": "workspace:^",
 		"astro": "^5.0.0 || ^6.0.0 || ^7.0.0",
 		"react": "^18.0.0 || ^19.0.0",
@@ -218,6 +216,9 @@
 			"optional": true
 		},
 		"@inth/react": {
+			"optional": true
+		},
+		"@inth/svelte": {
 			"optional": true
 		},
 		"@inth/vue": {

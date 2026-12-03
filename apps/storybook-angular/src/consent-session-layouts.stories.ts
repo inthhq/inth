@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@analogjs/storybook-angular';
 import { ConsentBanner, provideConsentSession } from '@inth/angular';
 import type { AngularConsentSession } from '@inth/angular';
-import { ConsentDialog } from '@inth/angular/consent-dialog';
 import { ConsentDialogTrigger } from '@inth/angular/consent-dialog-trigger';
 import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
 import type {
@@ -71,7 +70,7 @@ const meta = {
 				],
 			},
 			moduleMetadata: {
-				imports: [ConsentBanner, ConsentDialog, ConsentDialogTrigger],
+				imports: [ConsentBanner, ConsentDialogTrigger],
 			},
 			props: args,
 			// The page under the prompt, as the contract-1 container stories
@@ -91,7 +90,6 @@ const meta = {
 					</p>
 				</main>
 				<inth-consent-banner />
-				<inth-consent-dialog />
 				<inth-consent-dialog-trigger />
 			`,
 		};

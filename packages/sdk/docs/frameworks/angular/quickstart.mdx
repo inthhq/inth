@@ -4,9 +4,8 @@ description: Add a cookie consent banner to an Angular app and hold back analyti
 group: frameworks
 ---
 
-Add a consent banner and preference dialog to an Angular app. The browser
-resolves each visitor's policy after bootstrap, and analytics wait until
-consent allows them.
+Add a consent banner to an Angular app. The browser resolves each visitor's
+policy after bootstrap, and analytics wait until consent allows them.
 
 <Prompt title="Add Inth consent to this Angular app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this Angular app.
@@ -15,7 +14,7 @@ consent allows them.
   2. Install `@inth/angular` and `@inth/integrations`. Read `node_modules/@inth/angular/AGENTS.md`, then follow the Angular quickstart it links to, in order. Do not guess the API from memory.
   3. Create `src/scripts.ts`. Move every analytics and marketing script into it with the matching helper from `@inth/integrations`, carrying over each vendor's settings. Remove the old script tags from `index.html`, `angular.json` and SDK imports. If a vendor has no helper, tell me.
   4. In `src/app/app.config.ts`, add `provideInth({ projectUrl, scripts })`. Ask me for my Inth project URL. Keep `provideInth()` in `app.config.ts` so server configs inherit it.
-  5. In the root component (`src/app/app.ts`), render `<inth-consent-banner />`, `<inth-consent-dialog />` from `@inth/angular/consent-dialog`, and a footer button with `inthConsentDialogLink`.
+  5. In the root component (`src/app/app.ts`), render `<inth-consent-banner />` and a footer button with `inthConsentDialogLink`.
   6. Run `ng build` and serve `dist/<app>/browser`. In a private browser window, verify no vendor request fires before consent, rejecting survives a reload, and granting analytics from the footer button loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
@@ -63,15 +62,15 @@ project URL.</ProjectUrlHint> `provideInth()` registers
 from Inth after first render. See
 [provideInth](/docs/frameworks/angular/provide-inth).
 
-## Render the banner and dialog
+## Render the banner
 
 Add the components to `src/app/app.ts`:
 
 <include src="../../shared/examples/angular/app-component.mdx" />
 
-`<inth-consent-banner>` renders when the policy requires a prompt,
-`<inth-consent-dialog>` lazy-loads during idle time, and
-`inthConsentDialogLink` wires a footer button to reopen preferences.
+`<inth-consent-banner>` renders when the policy requires a prompt and reopens
+in settings when visitors return to their choices, and `inthConsentDialogLink`
+wires a footer button to reopen preferences.
 
 ## Check it works
 
