@@ -379,14 +379,14 @@ export const defineCompatSuite = function defineCompatSuite({
 							// The layout handed the root the pending promise. The
 							// server still called /init with the forwarded country, and
 							// the banner followed the shell in a later chunk of the same
-							// response. On schema 3 the first paint omits the policy, so
-							// the browser session sends one /init of its own when it
-							// boots, as it does after the awaited `ssr` render.
+							// response. The streamed state carries the server's /init
+							// answer, and the browser session answers its first init()
+							// from it, so the browser sends none.
 							expect(serverSide.length).toBeGreaterThanOrEqual(1);
 							expect(serverSide[0]?.headers['x-inth-country']).toBe(
 								TEST_COUNTRY
 							);
-							expect(browserSide).toHaveLength(1);
+							expect(browserSide).toHaveLength(0);
 							expect(initialHTML).toContain(BANNER_MARKER);
 							break;
 						}

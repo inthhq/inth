@@ -18,8 +18,10 @@ import type { ComponentType, ReactNode } from 'react';
 import {
 	Fragment,
 	Suspense,
+	createContext,
 	createElement,
 	startTransition,
+	useCallback,
 	useContext,
 	useEffect,
 	useLayoutEffect,
@@ -58,12 +60,17 @@ const subscribeNothing = () => () => undefined;
 const clientSnapshot = () => false;
 const serverSnapshot = () => true;
 
+/** Called by the banner once it hydrated, for a root without a hold. */
+const BannerHydratedContext = createContext<(() => void) | null>(null);
+
 /**
- * The root's values a held banner hydrates against: those it had when the
- * page hydrated. A provider above a boundary that is still the server's
- * markup must not change, or React drops the markup and renders the
- * banner again (`banner-hold.ts`). Once the banner hydrated it takes the
- * current ones.
+ * The root's values a banner hydrates against: those it had when the page
+ * hydrated, so they match the server's markup. The banner's code can
+ * arrive after the root's values changed, such as a policy the browser
+ * resolved on a prerendered page; hydrating against those renders what
+ * the server did not, and React fails the hydration. A held banner keeps
+ * them until it wakes (`banner-hold.ts`); any other takes the current
+ * ones once it hydrated.
  */
 const HeldValues = ({ children }: { children: ReactNode }): ReactNode => {
 	const session = useContext(DeferredSessionContext);
@@ -78,13 +85,18 @@ const HeldValues = ({ children }: { children: ReactNode }): ReactNode => {
 	);
 	// oxlint-disable-next-line react/hook-use-state -- Read once, at mount.
 	const [frozen] = useState(() => {
-		if (!(hold && hydrating)) {
+		if (!hydrating) {
 			return null;
 		}
-		hold.claim();
+		hold?.claim();
 		return { session, surface, theme, ui };
 	});
 	const [live, setLive] = useState(() => frozen === null);
+	const hydrated = useCallback(() => {
+		if (!hold) {
+			setLive(true);
+		}
+	}, [hold]);
 	useEffect(() => {
 		if (!(hold && frozen)) {
 			return undefined;
@@ -121,13 +133,15 @@ const HeldValues = ({ children }: { children: ReactNode }): ReactNode => {
 	const values = frozen && !live ? frozen : { session, surface, theme, ui };
 	// Markup the engine no longer shows is not hydrated: another element in
 	// its place drops it, and the banner renders anew, as without a hold.
-	const stale = Boolean(frozen && live && !hold?.inPlace());
+	const stale = Boolean(hold && frozen && live && !hold.inPlace());
 	return (
 		<DeferredSessionContext.Provider value={values.session}>
 			<SessionSurfaceContext.Provider value={values.surface}>
 				<GlobalThemeContext.Provider value={values.theme}>
 					<V3UIConfigContext.Provider value={values.ui}>
-						{stale ? <Fragment key="anew">{children}</Fragment> : children}
+						<BannerHydratedContext.Provider value={hydrated}>
+							{stale ? <Fragment key="anew">{children}</Fragment> : children}
+						</BannerHydratedContext.Provider>
 					</V3UIConfigContext.Provider>
 				</GlobalThemeContext.Provider>
 			</SessionSurfaceContext.Provider>
@@ -147,13 +161,15 @@ const Hydrated = ({
 	children: ReactNode;
 	hold: BannerHold | undefined;
 }): ReactNode => {
+	const onHydrated = useContext(BannerHydratedContext);
 	// A render that replaced the markup moved focus to the page.
 	useLayoutEffect(() => {
 		hold?.keepFocus();
 	});
 	useEffect(() => {
 		hold?.hydrated();
-	}, [hold]);
+		onHydrated?.();
+	}, [hold, onHydrated]);
 	return children;
 };
 
