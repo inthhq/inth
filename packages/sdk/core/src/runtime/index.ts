@@ -255,16 +255,26 @@ const hostedSessionOptions = function hostedSessionOptions(
 	const sessionOptions: PolicyPacksOptions = {};
 	if (projectUrl !== undefined) {
 		const initHeaders = allowedInitHeaders(hostedOptions.headers);
+		const initUrl =
+			typeof hostedOptions.initUrl === 'string' &&
+			hostedOptions.initUrl.length > 0
+				? hostedOptions.initUrl
+				: undefined;
 		sessionOptions.backendURL = projectUrl;
-		sessionOptions.transport = createV2Transport({
-			backendURL: projectUrl,
-			fetch: hostedOptions.fetch as FetchLike | undefined,
-			...(initHeaders !== undefined && { initHeaders }),
-			...(typeof hostedOptions.initUrl === 'string' &&
-				hostedOptions.initUrl.length > 0 && {
-					initUrl: hostedOptions.initUrl,
-				}),
-		});
+		// With nothing custom, the session builds its default transport, which
+		// answers the first `/init` from the page's inline prefetch.
+		if (
+			hostedOptions.fetch !== undefined ||
+			initHeaders !== undefined ||
+			initUrl !== undefined
+		) {
+			sessionOptions.transport = createV2Transport({
+				backendURL: projectUrl,
+				fetch: hostedOptions.fetch as FetchLike | undefined,
+				...(initHeaders !== undefined && { initHeaders }),
+				...(initUrl !== undefined && { initUrl }),
+			});
+		}
 	}
 	if (typeof hostedOptions.property === 'string') {
 		sessionOptions.property = hostedOptions.property;

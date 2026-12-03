@@ -546,17 +546,23 @@ export interface ConsentManifestPluginOptions extends ManifestBuildOptions {
 	source?: 'build' | 'runtime';
 	/**
 	 * Adds an inline script to `index.html` that sends the `/v1/consent/init` request
-	 * as the browser parses `<head>`, while the bundle downloads. `hosted()`
-	 * then reads that response instead of sending its own request.
+	 * as the browser parses `<head>`, while the bundle downloads. The app's
+	 * first `/v1/consent/init`, from the provider's default session or from
+	 * `hosted()`, then uses that response instead of sending its own
+	 * request. The default session sends no cookies with `/v1/consent/init`,
+	 * so for a same-origin project URL it uses the response only when the
+	 * script sets `credentials: 'omit'`.
 	 *
 	 * On by default. A production build that bundles the snapshot, as
 	 * `manifest()` does, or sets `source: 'runtime'` leaves the script out,
 	 * and so does a server-rendered app. The dev server can't tell which
 	 * mode the app uses and always adds it, so a `manifest()` app sends one
 	 * unused `/v1/consent/init` per page load in dev. Pass `false` to turn it off, or
-	 * an object when the app sets `credentials`, `overrides` or `storageKey`
-	 * on `hosted()` or the provider, turns `journey` off or runs an
-	 * `experiment`, so the early request matches the one the app would send.
+	 * an object when the app sets `credentials`, a language override or
+	 * `storageKey` on `hosted()` or the provider, or turns `journey` off, so
+	 * the early request matches the one the app would send. The app never
+	 * uses an early response sent with a country or region override or an
+	 * `experiment`, so set `false` for those.
 	 * Under a Content Security Policy, set Vite's `html.cspNonce` or allow
 	 * the script's hash.
 	 *

@@ -23,7 +23,7 @@ export type { ServerInit } from '../consent-kernel.model';
 const viewOf = (server: ServerInit): V2View => server.view as unknown as V2View;
 
 /** Milliseconds since the page started loading, in a browser; else 0. */
-const pageAgeMs = (): number => {
+export const pageAgeMs = (): number => {
 	const perf = (globalThis as { performance?: { now?: () => number } })
 		.performance;
 	return typeof document === 'undefined' || typeof perf?.now !== 'function'

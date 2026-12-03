@@ -22,7 +22,7 @@ Use the Next.js or TanStack Start adapter if you run those frameworks: they read
 The [quickstart](/docs/frameworks/react/quickstart) connects `InthProvider` to your Inth project URL, which uses `hosted()` mode by default. Policy edits apply on the next page load without a rebuild:
 
 1. The page loads with no consent state and every optional category denied.
-2. The browser sends `/v1/consent/init` to your Inth project URL. A [script in `index.html`](#send-init-before-the-app-loads) starts it while JavaScript downloads, and Inth picks the policy from the visitor's location. With an `experiment`, pass `initPrefetch: { experiment }` to `consentManifest()` so the early request carries the visitor's arm; otherwise the provider sends its own `/v1/consent/init` on mount.
+2. The browser sends `/v1/consent/init` to your Inth project URL. A [script in `index.html`](#send-init-before-the-app-loads) starts it while JavaScript downloads, and Inth picks the policy from the visitor's location. With an `experiment`, the provider sends its own `/v1/consent/init` on mount, so set `initPrefetch: false`.
 3. The provider applies the policy and any stored choice, shows the banner if required, and loads allowed scripts.
 
 Until step 3 finishes, gated scripts and `ConsentGate` embeds stay blocked. If `/v1/consent/init` fails, they remain blocked and no banner renders.

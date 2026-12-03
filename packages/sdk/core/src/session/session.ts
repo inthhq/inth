@@ -191,6 +191,7 @@ import {
 	TAB_STALE_MS,
 	TEST_OUTBOX_V2_KEY,
 } from './outbox';
+import { withPagePrefetch } from './page-prefetch';
 import type { StoredLift, StoredStateV4 } from './record-v4.model';
 import {
 	cookieRestrictions,
@@ -1538,11 +1539,16 @@ const baseTransportFor = function baseTransportFor(
 	if (!options.backendURL) {
 		return null;
 	}
-	return createV2Transport({
+	const transport = createV2Transport({
 		backendURL: options.backendURL,
 		fetch: options.fetch,
 		testContext: options.testContext ?? null,
 	});
+	// The inline script sends `/init` with the global `fetch` and no test
+	// context, so a custom `fetch` or a test session never takes its answer.
+	return options.fetch === undefined && !isTestSession(options)
+		? withPagePrefetch(transport, options.backendURL)
+		: transport;
 };
 
 const transportFor = function transportFor(
