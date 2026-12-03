@@ -158,6 +158,7 @@ const manifestSchema: v.GenericSchema<unknown, ConsentManifest> = v.looseObject(
 				),
 			})
 		),
+		unclaimed: v.optional(v.object({ expiresAt: v.string() })),
 		vendorListVersion: v.optional(v.string()),
 		vendors: v.optional(v.array(vendorSchema)),
 	}

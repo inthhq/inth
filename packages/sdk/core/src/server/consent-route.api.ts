@@ -1036,6 +1036,7 @@ export const createConsentRouteHandler = function createConsentRouteHandler(
 			),
 			subjectId: mapped.subjectId,
 			translations: payload.translations,
+			...(mapped.unclaimed !== undefined && { unclaimed: mapped.unclaimed }),
 			vendorListVersion: mapped.vendorListVersion,
 			vendors: mapped.vendors,
 		} as InitOutput;

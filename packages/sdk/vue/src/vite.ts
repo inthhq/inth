@@ -11,12 +11,16 @@
  * @packageDocumentation
  */
 import {
+	assertManifestClaimedForBuild,
 	CONSENT_CHUNK_GROUP,
 	consentChunkGroupsConfig,
 	createDialogChunkPlugin,
+	isTemporarySandboxUrl,
 	readBuildEnv,
 	readBuildEnvEntry,
 	shouldGroupConsentChunks,
+	UnclaimedSandboxBuildError,
+	verifyProjectClaimedForBuild,
 } from '@inth/sdk/build';
 import type {
 	BuildEnvSource,
@@ -95,6 +99,7 @@ const resolveErrorMode = (
 
 const fetchV3Manifest = async function fetchV3Manifest(
 	projectUrl: string,
+	command: 'build' | 'dev',
 	customFetch?: typeof globalThis.fetch
 ): Promise<V3Manifest> {
 	const url = new URL(projectUrl);
@@ -110,6 +115,18 @@ const fetchV3Manifest = async function fetchV3Manifest(
 		method: 'GET',
 		signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
 	});
+	if (response.status === 410 && command === 'build') {
+		const text = await response.text().catch(() => '');
+		if (
+			isTemporarySandboxUrl(projectUrl) ||
+			text.includes('sandbox_expired')
+		) {
+			assertManifestClaimedForBuild(
+				{ unclaimed: { expiresAt: 'expired' } },
+				{ command: 'build', label: '@inth/vue/vite' }
+			);
+		}
+	}
 	if (!response.ok) {
 		throw new Error(
 			`manifest request failed with HTTP ${response.status} ${response.statusText}`.trim()
@@ -121,6 +138,7 @@ const fetchV3Manifest = async function fetchV3Manifest(
 /** The Vite plugin returned by {@link consentManifest}. */
 export interface ConsentManifestPlugin {
 	apply: (config: unknown, environment: { isPreview?: boolean }) => boolean;
+	buildStart: () => Promise<void> | void;
 	config: (
 		this: unknown,
 		config?: ConsentManifestUserConfig,
@@ -140,6 +158,7 @@ export interface ConsentManifestPlugin {
 		root: string;
 	}) => void;
 	enforce: 'pre';
+	generateBundle: () => Promise<void>;
 	load: (id: string) => Promise<string | undefined>;
 	name: string;
 	options: DialogChunkPlugin['options'];
@@ -178,7 +197,9 @@ export const consentManifest = function consentManifest(
 
 	const logger = () => resolved?.logger ?? console;
 
+	let manifestChecked = false;
 	const loadSnapshot = (): Promise<V3Manifest | undefined> => {
+		manifestChecked = true;
 		snapshotPromise ??= (async () => {
 			const errorMode = resolveErrorMode(options.onBuildError, envSource());
 			if (!projectUrl) {
@@ -196,9 +217,33 @@ export const consentManifest = function consentManifest(
 				return undefined;
 			}
 			try {
-				return await fetchV3Manifest(projectUrl, options.fetch);
+				const buildCommand = resolved?.command === 'serve' ? 'dev' : 'build';
+				const snapshot = await fetchV3Manifest(
+					projectUrl,
+					buildCommand,
+					options.fetch
+				);
+				assertManifestClaimedForBuild(snapshot, {
+					command: buildCommand,
+					label: '@inth/vue/vite',
+				});
+				return snapshot;
 			} catch (error) {
 				snapshotPromise = undefined;
+				if (error instanceof UnclaimedSandboxBuildError) {
+					throw error;
+				}
+				if (resolved?.command !== 'serve' && errorMode !== 'fail') {
+					await verifyProjectClaimedForBuild(
+						{ fetch: options.fetch, projectUrl },
+						{
+							command: 'build',
+							label: '@inth/vue/vite',
+							logger: logger(),
+							skipIfNoLocalBreadcrumb: { rootDir: resolved?.root },
+						}
+					);
+				}
 				const reason = error instanceof Error ? error.message : String(error);
 				const message = `@inth/vue/vite: could not fetch the schema-3 consent manifest (${reason}).`;
 				if (errorMode === 'fail') {
@@ -213,6 +258,21 @@ export const consentManifest = function consentManifest(
 
 	return {
 		apply: (_config, environment) => !environment.isPreview,
+		async buildStart() {
+			manifestChecked = false;
+			if (resolved?.command !== 'serve' && projectUrl && runtimeOnly) {
+				manifestChecked = true;
+				await verifyProjectClaimedForBuild(
+					{ fetch: options.fetch, projectUrl },
+					{
+						command: 'build',
+						label: '@inth/vue/vite',
+						logger: logger(),
+						skipIfNoLocalBreadcrumb: { rootDir: resolved?.root },
+					}
+				);
+			}
+		},
 		config(this, userConfig, env) {
 			const base = {
 				optimizeDeps: {
@@ -253,6 +313,20 @@ export const consentManifest = function consentManifest(
 			}
 		},
 		enforce: 'pre',
+		async generateBundle() {
+			if (resolved?.command !== 'serve' && projectUrl && !manifestChecked) {
+				manifestChecked = true;
+				await verifyProjectClaimedForBuild(
+					{ fetch: options.fetch, projectUrl },
+					{
+						command: 'build',
+						label: '@inth/vue/vite',
+						logger: logger(),
+						skipIfNoLocalBreadcrumb: { rootDir: resolved?.root },
+					}
+				);
+			}
+		},
 		async load(id) {
 			if (id !== VIRTUAL_GENERATED_ID) {
 				return undefined;

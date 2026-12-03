@@ -3,9 +3,13 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 
 import {
+	assertManifestClaimedForBuild,
 	createDialogChunkPlugin,
+	isTemporarySandboxUrl,
 	legacyEnvName,
 	readBuildEnvEntry,
+	UnclaimedSandboxBuildError,
+	verifyProjectClaimedForBuild,
 } from '@inth/sdk/build';
 import type { BuildEnvSource } from '@inth/sdk/build';
 import { isIABConfigured } from '@inth/sdk/runtime';
@@ -202,7 +206,8 @@ const resolveBuildErrorMode = (
 };
 
 const fetchV3BuildManifest = async function fetchV3BuildManifest(
-	projectUrl: string
+	projectUrl: string,
+	isProdBuild: boolean
 ): Promise<V3Manifest> {
 	const url = new URL(projectUrl);
 	url.pathname = `${url.pathname.replace(/\/+$/u, '')}${V3_ROUTES.manifest}`;
@@ -211,12 +216,103 @@ const fetchV3BuildManifest = async function fetchV3BuildManifest(
 		method: 'GET',
 		signal: AbortSignal.timeout(BUILD_MANIFEST_TIMEOUT_MS),
 	});
+	if (response.status === 410 && isProdBuild) {
+		const text = await response.text().catch(() => '');
+		if (
+			isTemporarySandboxUrl(projectUrl) ||
+			text.includes('sandbox_expired')
+		) {
+			assertManifestClaimedForBuild(
+				{ unclaimed: { expiresAt: 'expired' } },
+				{ command: 'build', label: '@inth/nuxt' }
+			);
+		}
+	}
 	if (!response.ok) {
 		throw new Error(
 			`manifest request failed with HTTP ${response.status} ${response.statusText}`.trim()
 		);
 	}
 	return parseV3Manifest(await response.json());
+};
+
+const verifySkippedNuxtClaim = async (
+	mode: NuxtMode,
+	projectUrl: string | undefined,
+	nuxt: Nuxt,
+	logger: ReturnType<typeof useLogger>
+): Promise<void> => {
+	const isProdBuild = !nuxt.options._prepare && !nuxt.options.dev;
+	if (!isProdBuild) {
+		return;
+	}
+	if (mode.type === 'manifest' && mode.snapshot) {
+		assertManifestClaimedForBuild(mode.snapshot, {
+			command: 'build',
+			label: '@inth/nuxt',
+		});
+	}
+	const serverProjectUrl = readBuildEnvEntry(
+		[NUXT_SERVER_PROJECT_URL_ENV],
+		nuxtEnvSource(nuxt)
+	)?.value;
+	const modeProjectUrl =
+		'projectUrl' in mode && mode.projectUrl ? mode.projectUrl : undefined;
+	const rawManifestUrl =
+		mode.type === 'manifest' && 'manifestUrl' in mode
+			? mode.manifestUrl
+			: undefined;
+	const absoluteManifestUrl =
+		typeof rawManifestUrl === 'string' && /^https?:\/\//iu.test(rawManifestUrl)
+			? rawManifestUrl
+			: undefined;
+	const claimPolicy = {
+		command: 'build' as const,
+		label: '@inth/nuxt',
+		logger: {
+			info: (message: string) => logger.info(message),
+			warn: (message: string) => logger.warn(message),
+		},
+		mode,
+		skipIfNoLocalBreadcrumb: { rootDir: nuxt.options.rootDir },
+	};
+	const candidateProjectUrls = new Set<string>();
+	const shouldProbeProjects =
+		mode.type !== 'manifest' ||
+		mode.source === 'runtime' ||
+		Boolean(mode.snapshot);
+	if (shouldProbeProjects) {
+		if (modeProjectUrl) {
+			candidateProjectUrls.add(modeProjectUrl);
+		}
+		if (projectUrl) {
+			candidateProjectUrls.add(projectUrl);
+		}
+	}
+	// Server runtime config reads NUXT_INTH_PROJECT_URL independently of the
+	// public projectUrl; verify it whenever it differs from the checked public URL.
+	if (serverProjectUrl && serverProjectUrl !== projectUrl) {
+		candidateProjectUrls.add(serverProjectUrl);
+	}
+	for (const candidateUrl of candidateProjectUrls) {
+		await verifyProjectClaimedForBuild(
+			{ projectUrl: candidateUrl },
+			claimPolicy
+		);
+	}
+	if (
+		mode.type === 'manifest' &&
+		mode.source === 'runtime' &&
+		absoluteManifestUrl
+	) {
+		await verifyProjectClaimedForBuild(
+			{
+				manifestUrl: absoluteManifestUrl,
+				projectUrl: modeProjectUrl ?? projectUrl,
+			},
+			claimPolicy
+		);
+	}
 };
 
 const resolveSnapshots = async function resolveSnapshots(
@@ -228,10 +324,12 @@ const resolveSnapshots = async function resolveSnapshots(
 	clientSnapshot: V3Manifest | undefined;
 	serverSnapshot: V3Manifest | undefined;
 }> {
+	const logger = useLogger('@inth/nuxt');
+	const isProdBuild = !nuxt.options._prepare && !nuxt.options.dev;
+	await verifySkippedNuxtClaim(mode, projectUrl, nuxt, logger);
 	if (mode.type !== 'manifest') {
 		return { clientSnapshot: undefined, serverSnapshot: undefined };
 	}
-	const logger = useLogger('@inth/nuxt');
 	const errorMode = resolveBuildErrorMode(onBuildError, nuxtEnvSource(nuxt));
 	let serverSnapshot = mode.snapshot;
 	if (!serverSnapshot && !nuxt.options._prepare && mode.source !== 'runtime') {
@@ -243,8 +341,29 @@ const resolveSnapshots = async function resolveSnapshots(
 			logger.warn(message);
 		} else if (/^https?:\/\//iu.test(projectUrl)) {
 			try {
-				serverSnapshot = await fetchV3BuildManifest(projectUrl);
+				serverSnapshot = await fetchV3BuildManifest(projectUrl, isProdBuild);
+				if (isProdBuild && serverSnapshot) {
+					assertManifestClaimedForBuild(serverSnapshot, {
+						command: 'build',
+						label: '@inth/nuxt',
+					});
+				}
 			} catch (error) {
+				if (error instanceof UnclaimedSandboxBuildError) {
+					throw error;
+				}
+				if (isProdBuild && errorMode !== 'fail') {
+					await verifyProjectClaimedForBuild(
+						{ projectUrl },
+						{
+							command: 'build',
+							label: '@inth/nuxt',
+							logger,
+							mode,
+							skipIfNoLocalBreadcrumb: { rootDir: nuxt.options.rootDir },
+						}
+					);
+				}
 				const reason = error instanceof Error ? error.message : String(error);
 				const message = `could not fetch the schema-3 consent manifest from ${projectUrl} (${reason}).`;
 				if (errorMode === 'fail') {

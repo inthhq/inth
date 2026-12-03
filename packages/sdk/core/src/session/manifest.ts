@@ -210,6 +210,9 @@ export const initFromManifest = function initFromManifest(
 	if (manifest.branding !== undefined) {
 		output.branding = manifest.branding;
 	}
+	if (manifest.unclaimed) {
+		output.unclaimed = manifest.unclaimed;
+	}
 	return output;
 };
 

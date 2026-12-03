@@ -17,7 +17,13 @@
  * 5. The component stylesheet, on every page.
  */
 
-import { readBuildEnv } from '@inth/sdk/build';
+import {
+	assertManifestClaimedForBuild,
+	isTemporarySandboxUrl,
+	readBuildEnv,
+	UnclaimedSandboxBuildError,
+	verifyProjectClaimedForBuild,
+} from '@inth/sdk/build';
 import type { BuildEnvSource } from '@inth/sdk/build';
 import { isIABConfigured } from '@inth/sdk/runtime';
 import { parseV3Manifest, V3_ROUTES } from '@inth/sdk/schema/v3';
@@ -682,34 +688,136 @@ const resolveBuildErrorMode = function resolveBuildErrorMode(
 	return 'runtime';
 };
 
+const verifySkippedAstroClaim = async (
+	resolved: InthResolvedOptions,
+	command: 'build' | 'dev',
+	logger: { info: (message: string) => void; warn: (message: string) => void },
+	envSource: BuildEnvSource
+): Promise<boolean> => {
+	const { mode } = resolved;
+	const claimCheckProjectUrl =
+		'projectUrl' in mode && mode.projectUrl
+			? mode.projectUrl
+			: resolved.projectUrl;
+	const rawManifestUrl = 'manifestUrl' in mode ? mode.manifestUrl : undefined;
+	const absoluteManifestUrl =
+		rawManifestUrl && /^https?:\/\//iu.test(rawManifestUrl)
+			? rawManifestUrl
+			: undefined;
+
+	if (mode.type !== 'manifest') {
+		if (command === 'build' && claimCheckProjectUrl) {
+			await verifyProjectClaimedForBuild(
+				{ projectUrl: claimCheckProjectUrl },
+				{
+					command: 'build',
+					label: '@inth/astro',
+					logger,
+					mode,
+					skipIfNoLocalBreadcrumb: { rootDir: envSource.root },
+				}
+			);
+		}
+		return true;
+	}
+	if (mode.snapshot) {
+		assertManifestClaimedForBuild(mode.snapshot, {
+			command,
+			label: '@inth/astro',
+		});
+		if (command === 'build' && claimCheckProjectUrl) {
+			await verifyProjectClaimedForBuild(
+				{ projectUrl: claimCheckProjectUrl },
+				{
+					command: 'build',
+					label: '@inth/astro',
+					logger,
+					mode,
+					skipIfNoLocalBreadcrumb: { rootDir: envSource.root },
+				}
+			);
+		}
+		logger.info(
+			'skipped the consent manifest fetch because manifest({ snapshot }) is already set.'
+		);
+		return true;
+	}
+	if (mode.source === 'runtime') {
+		if (command === 'build' && (claimCheckProjectUrl || absoluteManifestUrl)) {
+			await verifyProjectClaimedForBuild(
+				{
+					headers: mode.headers,
+					manifestUrl: absoluteManifestUrl,
+					projectUrl: claimCheckProjectUrl,
+				},
+				{
+					command: 'build',
+					label: '@inth/astro',
+					logger,
+					mode,
+					skipIfNoLocalBreadcrumb: { rootDir: envSource.root },
+				}
+			);
+		}
+		logger.info(
+			"skipped the consent manifest fetch because manifest({ source: 'runtime' }) is set."
+		);
+		return true;
+	}
+	return false;
+};
+
 /**
  * Fetch the schema-3 manifest during `astro build` or `astro dev` and attach
  * it as `mode.snapshot` unless `mode` is not `manifest()`, already has a
  * `snapshot`, or sets `source: 'runtime'`.
  */
+const verifyAstroSandboxFallback = async (
+	mode: InthResolvedOptions['mode'],
+	base: string | undefined,
+	command: 'build' | 'dev',
+	logger: { info: (message: string) => void; warn: (message: string) => void },
+	envSource: BuildEnvSource
+): Promise<void> => {
+	if (command !== 'build') {
+		return;
+	}
+	const rawManifestUrl =
+		mode.type === 'manifest' ? mode.manifestUrl : undefined;
+	const absoluteManifestUrl =
+		rawManifestUrl && /^https?:\/\//iu.test(rawManifestUrl)
+			? rawManifestUrl
+			: undefined;
+	await verifyProjectClaimedForBuild(
+		{
+			headers: mode.type === 'manifest' ? mode.headers : undefined,
+			manifestUrl: absoluteManifestUrl,
+			projectUrl: base,
+		},
+		{
+			command,
+			label: '@inth/astro',
+			logger,
+			mode,
+			skipIfNoLocalBreadcrumb: { rootDir: envSource.root },
+		}
+	);
+};
+
 const bundleBuildManifest = async function bundleBuildManifest(
 	resolved: InthResolvedOptions,
 	command: 'build' | 'dev',
 	logger: { info: (message: string) => void; warn: (message: string) => void },
 	envSource: BuildEnvSource
 ): Promise<void> {
+	if (await verifySkippedAstroClaim(resolved, command, logger, envSource)) {
+		return;
+	}
 	const { mode } = resolved;
-	const errorMode = resolveBuildErrorMode(resolved.onBuildError, envSource);
 	if (mode.type !== 'manifest') {
 		return;
 	}
-	if (mode.snapshot) {
-		logger.info(
-			'skipped the consent manifest fetch because manifest({ snapshot }) is already set.'
-		);
-		return;
-	}
-	if (mode.source === 'runtime') {
-		logger.info(
-			"skipped the consent manifest fetch because manifest({ source: 'runtime' }) is set."
-		);
-		return;
-	}
+	const errorMode = resolveBuildErrorMode(resolved.onBuildError, envSource);
 	const base = mode.projectUrl ?? resolved.projectUrl;
 	const rawUrl =
 		mode.manifestUrl ??
@@ -725,6 +833,7 @@ const bundleBuildManifest = async function bundleBuildManifest(
 		logger.info(
 			`skipped the consent manifest fetch because ${JSON.stringify(rawUrl ?? '')} is not an absolute http(s) URL; the server fetches it at runtime.`
 		);
+		await verifyAstroSandboxFallback(mode, base, command, logger, envSource);
 		return;
 	}
 	try {
@@ -733,13 +842,32 @@ const bundleBuildManifest = async function bundleBuildManifest(
 			method: 'GET',
 			signal: AbortSignal.timeout(BUILD_MANIFEST_TIMEOUT_MS),
 		});
+		if (response.status === 410 && command === 'build') {
+			const text = await response.text().catch(() => '');
+			if (isTemporarySandboxUrl(rawUrl) || text.includes('sandbox_expired')) {
+				assertManifestClaimedForBuild(
+					{ unclaimed: { expiresAt: 'expired' } },
+					{ command, label: '@inth/astro' }
+				);
+			}
+		}
 		if (!response.ok) {
 			throw new Error(`HTTP ${response.status}`);
 		}
 		const snapshot: V3Manifest = parseV3Manifest(await response.json());
+		assertManifestClaimedForBuild(snapshot, {
+			command,
+			label: '@inth/astro',
+		});
 		const { source: _source, ...rest } = mode;
 		resolved.mode = { ...rest, snapshot };
 	} catch (error) {
+		if (error instanceof UnclaimedSandboxBuildError) {
+			throw error;
+		}
+		if (errorMode !== 'fail') {
+			await verifyAstroSandboxFallback(mode, base, command, logger, envSource);
+		}
 		const reason = error instanceof Error ? error.message : String(error);
 		if (errorMode === 'fail') {
 			throw new Error(

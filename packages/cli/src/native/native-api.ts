@@ -121,6 +121,32 @@ export class NativeApi {
     );
     return result.response;
   }
+  async executeAllowError(
+    path: string,
+    method: string,
+    body?: string,
+    organization?: string,
+    accept = "application/json",
+    once = false,
+    observeDispatch?: RequestDispatchObserver
+  ): Promise<OAuthResponse> {
+    const url = apiUrl(path, organization, this.origin);
+    downloadAccept(accept);
+    const result = await this.request(
+      url,
+      this.key ? undefined : this.auth(),
+      undefined,
+      body,
+      method,
+      accept,
+      false,
+      false,
+      once,
+      observeDispatch,
+      true
+    );
+    return result.response;
+  }
   async putImage(
     path: string,
     bytes: Uint8Array,
@@ -249,7 +275,8 @@ export class NativeApi {
     download = false,
     upload = false,
     once = false,
-    observeDispatch?: RequestDispatchObserver
+    observeDispatch?: RequestDispatchObserver,
+    allowNonOk = false
   ): Promise<AuthorizedResponse> {
     let token = providedToken || this.key;
     if (auth && !token) {
@@ -285,7 +312,7 @@ export class NativeApi {
         once
       );
     }
-    if (!response.ok) {
+    if (!response.ok && !allowNonOk) {
       throw await responseError(response);
     }
     return { response, token };

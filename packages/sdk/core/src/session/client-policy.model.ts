@@ -77,6 +77,7 @@ export interface PolicyView {
 	readonly adapters: V3InitOutput['envelopeInputs']['adapters'];
 	readonly legalLinks: Readonly<Record<string, string>>;
 	readonly scriptRegistry: Readonly<ScriptRegistryWire> | null;
+	readonly unclaimed?: Readonly<{ expiresAt: string }> | null;
 	readonly hashes: {
 		readonly artifact: string;
 		readonly release: string;
@@ -247,6 +248,7 @@ export const toPolicyView = function toPolicyView(
 		scriptRegistry:
 			(init.scriptRegistry as Readonly<ScriptRegistryWire> | undefined) ?? null,
 		services: init.envelopeInputs.services,
+		unclaimed: init.unclaimed ?? null,
 		wording: init.wording,
 	};
 	if (init.branding !== undefined) {

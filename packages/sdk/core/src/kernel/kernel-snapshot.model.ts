@@ -536,6 +536,9 @@ export const buildInitialKernelState = function buildInitialKernelState(
 					config.translationOverrides
 				)
 			: null,
+		unclaimed: config.initialUnclaimed
+			? Object.freeze({ expiresAt: config.initialUnclaimed.expiresAt })
+			: null,
 		user,
 		userConsentPending,
 		vendorChoice,

@@ -10,11 +10,15 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
+	assertManifestClaimedForBuild,
 	CORE_CHUNK_MODULES,
 	CORE_FIRST_LOAD_MODULES,
 	coreModulePattern,
+	isTemporarySandboxUrl,
 	readBuildEnv,
 	readBuildEnvEntry,
+	UnclaimedSandboxBuildError,
+	verifyProjectClaimedForBuild,
 } from '@inth/sdk/build';
 import type {
 	BuildEnvSource,
@@ -96,13 +100,14 @@ export interface ManifestPluginContext {
 /** The schema-3 Vite manifest plugin returned first by {@link consentManifest}. */
 export interface ConsentManifestPlugin {
 	apply: (config: unknown, environment: { isPreview?: boolean }) => boolean;
-	buildStart: () => void;
+	buildStart: () => Promise<void> | void;
 	config: () => {
 		optimizeDeps: { exclude: string[] };
 		ssr: { noExternal: string[] };
 	};
 	configResolved: (config: ManifestPluginConfig) => void;
 	enforce: 'pre';
+	generateBundle: () => Promise<void>;
 	load: (
 		this: ManifestPluginContext | undefined,
 		id: string,
@@ -185,13 +190,40 @@ const createV3ManifestPlugin = function createV3ManifestPlugin(
 				method: 'GET',
 				signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS),
 			});
+			if (response.status === 410 && command() === 'build') {
+				const text = await response.text().catch(() => '');
+				if (isTemporarySandboxUrl(url) || text.includes('sandbox_expired')) {
+					assertManifestClaimedForBuild(
+						{ unclaimed: { expiresAt: 'expired' } },
+						{ command: 'build', label: '@inth/svelte/vite' }
+					);
+				}
+			}
 			if (!response.ok) {
 				throw new Error(`HTTP ${response.status}`);
 			}
 			const parsed = parseV3Manifest(await response.json());
+			assertManifestClaimedForBuild(parsed, {
+				command: command(),
+				label: '@inth/svelte/vite',
+			});
 			return parsed;
 		} catch (error) {
 			generation = undefined;
+			if (error instanceof UnclaimedSandboxBuildError) {
+				throw error;
+			}
+			if (command() === 'build' && errorMode !== 'fail') {
+				await verifyProjectClaimedForBuild(
+					{ fetch: options.fetch, projectUrl },
+					{
+						command: 'build',
+						label: '@inth/svelte/vite',
+						logger: logger(),
+						skipIfNoLocalBreadcrumb: { rootDir: resolved?.root },
+					}
+				);
+			}
 			const reason = error instanceof Error ? error.message : String(error);
 			const msg = `@inth/svelte/vite: could not fetch schema-3 consent manifest from ${url} (${reason}).`;
 			if (errorMode === 'fail') {
@@ -204,15 +236,30 @@ const createV3ManifestPlugin = function createV3ManifestPlugin(
 		}
 	};
 
+	let manifestChecked = false;
 	const loadSnapshot = (): Promise<V3Manifest | undefined> => {
+		manifestChecked = true;
 		generation ??= fetchManifest();
 		return generation;
 	};
 
 	return {
 		apply: (_config, environment) => !environment.isPreview,
-		buildStart: () => {
+		buildStart: async () => {
 			generation = undefined;
+			manifestChecked = false;
+			if (resolved?.command !== 'serve' && projectUrl && runtimeOnly) {
+				manifestChecked = true;
+				await verifyProjectClaimedForBuild(
+					{ fetch: options.fetch, projectUrl },
+					{
+						command: 'build',
+						label: '@inth/svelte/vite',
+						logger: logger(),
+						skipIfNoLocalBreadcrumb: { rootDir: resolved?.root },
+					}
+				);
+			}
 		},
 		config: () => ({
 			optimizeDeps: { exclude: [...GENERATED_IDS] },
@@ -239,6 +286,20 @@ const createV3ManifestPlugin = function createV3ManifestPlugin(
 			}
 		},
 		enforce: 'pre',
+		generateBundle: async () => {
+			if (resolved?.command !== 'serve' && projectUrl && !manifestChecked) {
+				manifestChecked = true;
+				await verifyProjectClaimedForBuild(
+					{ fetch: options.fetch, projectUrl },
+					{
+						command: 'build',
+						label: '@inth/svelte/vite',
+						logger: logger(),
+						skipIfNoLocalBreadcrumb: { rootDir: resolved?.root },
+					}
+				);
+			}
+		},
 		async load(id, loadOptions) {
 			if (id !== VIRTUAL_GENERATED_ID) {
 				return undefined;

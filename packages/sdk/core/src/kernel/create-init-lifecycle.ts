@@ -271,6 +271,7 @@ const foldInitResponse = function foldInitResponse(
 	if (response.hosting !== undefined) {
 		patch.hosting = response.hosting;
 	}
+	patch.unclaimed = response.unclaimed ?? null;
 	// Set unless the registry was unavailable (with no list beside it):
 	// an init without a list means the backend has none now, so a list a
 	// prefetch or cache carried must not outlive it. When the backend

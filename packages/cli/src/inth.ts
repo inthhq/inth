@@ -23,6 +23,7 @@ import { colorEnabled, organizationReference } from "./display.ts";
 import { hashDocument } from "./document.ts";
 import { diagnosticStep, startErrorDiagnostics } from "./error-diagnostics.ts";
 import { helpCommands } from "./help.ts";
+import { HttpError } from "./http-error.ts";
 import { identitySummary } from "./identity.ts";
 import { runCodemods } from "./native/c15t-codemods/command.ts";
 import { mobileSetupMessage, runMobileSetup } from "./native/mobile/setup.ts";
@@ -37,7 +38,7 @@ import { runSetup } from "./native/native-c15t.ts";
 import { nativeClock, nativeHttp } from "./native/native-http.ts";
 import { NativeKeychain } from "./native/native-keychain.ts";
 import { runMcp } from "./native/native-mcp.ts";
-import { httpsUrl } from "./native/native-protocol.ts";
+import { httpsUrl, responseError } from "./native/native-protocol.ts";
 import { formatNativeResource } from "./native/native-resource-output.ts";
 import { reportUnexpectedError } from "./native/native-sentry.ts";
 import { NativeContext } from "./native/native-state.ts";
@@ -52,6 +53,7 @@ import {
   runUpdate,
   UpdateNotifier,
 } from "./native/native-update.ts";
+import type { Organization } from "./organizations.ts";
 import {
   chooseOrganization,
   createdOrganizationMessage,
@@ -84,6 +86,17 @@ import {
   telemetryError,
   telemetryPayload,
 } from "./telemetry.ts";
+import {
+  assertLocalCredentialFilesSafe,
+  fetchClaimStatus,
+  formatClaimStatusLabel,
+  formatExpirySummary,
+  readClaimBreadcrumb,
+  readEffectiveProjectUrl,
+  removeClaimBreadcrumb,
+  writePrivateProjectEnv,
+} from "./unclaimed-claim.ts";
+import type { ClaimProjectResult } from "./unclaimed-claim.ts";
 import type { InstallMethod } from "./update.ts";
 import { updateChecksDisabled, updateNoticeMethod } from "./update.ts";
 
@@ -102,13 +115,524 @@ const observeIdentity = (token: string, userId: string): void => {
 const controller = new AbortController();
 process.once("SIGINT", () => controller.abort());
 process.once("SIGTERM", () => controller.abort());
-const runLogin = async (
+const slugifyOrganizationName = (name: string): string => {
+  const base = name
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/gu, "-")
+    .replaceAll(/^-+|-+$/gu, "")
+    .slice(0, 20)
+    .replaceAll(/-+$/gu, "");
+  return base.length >= 3 ? base : "my-org";
+};
+
+const promptLineFromTerminal = async (
+  question: string,
+  signal: AbortSignal
+): Promise<string> => {
+  signal.throwIfAborted();
+  process.stderr.write(question);
+  let buffer = "";
+  for await (const chunk of process.stdin) {
+    signal.throwIfAborted();
+    // SAFETY: Node and Scriptc yield byte buffers from stdin without setEncoding.
+    buffer += Buffer.from(chunk as Uint8Array).toString("utf-8");
+    const newlineIndex = buffer.search(/\r?\n/u);
+    if (newlineIndex !== -1) {
+      process.stdin.pause();
+      return buffer.slice(0, newlineIndex).trim();
+    }
+  }
+  return buffer.trim();
+};
+
+const createFirstOrganizationIfInteractive = async (
+  api: NativeApi,
+  allowInteractive: boolean,
+  jsonOutput: boolean,
+  signal: AbortSignal
+): Promise<Organization | null> => {
+  if (
+    jsonOutput ||
+    !allowInteractive ||
+    !process.stdin.isTTY ||
+    !process.stderr.isTTY
+  ) {
+    return null;
+  }
+  const decision = await nativeUI(
+    signal,
+    allowInteractive,
+    "You don't have an organization yet",
+    false
+  ).select([
+    {
+      id: "create",
+      name: "Create your first organization now",
+      role: "",
+      slug: "",
+    },
+    { id: "skip", name: "Skip for now", role: "", slug: "" },
+  ]);
+  if (decision !== "create") {
+    return null;
+  }
+  const name = await promptLineFromTerminal("Organization name: ", signal);
+  if (!name) {
+    throw new CliError("usage_error", "Organization name cannot be empty.");
+  }
+  const slug = slugifyOrganizationName(name);
+  const created = await api.createOrganization({ name, slug });
+  console.error(
+    `Created organization ${created.data.name} (${created.data.slug}).`
+  );
+  return {
+    id: created.data.id,
+    name: created.data.name,
+    role: created.data.role,
+    slug: created.data.slug,
+  };
+};
+
+interface ClaimApiErrorBody {
+  error?: {
+    details?: { reason?: string };
+    message?: string;
+  };
+}
+
+interface ClaimApiSuccessBody {
+  data?: ClaimProjectResult;
+}
+
+interface ParsedClaimError {
+  message: string;
+  reason: string;
+}
+
+interface ClaimProjectRequestBody {
+  claimToken: string;
+  organizationId: string;
+  projectName?: string;
+  website?: string;
+}
+
+const parseClaimError = (body: string, status: number): ParsedClaimError => {
+  const fallback = `Could not claim project (HTTP ${status}).`;
+  try {
+    // SAFETY: External API error payload; optional properties are read with fallback defaults.
+    const parsed = JSON.parse(body) as ClaimApiErrorBody;
+    return {
+      message: parsed.error?.message ?? fallback,
+      reason: parsed.error?.details?.reason ?? "",
+    };
+  } catch {
+    return { message: fallback, reason: "" };
+  }
+};
+
+const confirmInteractiveClaim = async (input: {
+  allowInteractive: boolean;
+  autoConfirm: boolean;
+  envFile: string;
+  jsonOutput: boolean;
+  organizationLabel: string;
+  projectName: string;
+}): Promise<boolean> => {
+  if (
+    input.autoConfirm ||
+    input.jsonOutput ||
+    !input.allowInteractive ||
+    !process.stdin.isTTY ||
+    !process.stderr.isTTY
+  ) {
+    return true;
+  }
+  const choice = await nativeUI(
+    controller.signal,
+    input.allowInteractive,
+    `Claim sandbox "${terminalText(input.projectName)}" into ${input.organizationLabel}?`,
+    false,
+    `Updates ${input.envFile} and rotates INTH_SECRET_KEY.`
+  ).select([
+    { id: "claim", name: "Claim project", role: "", slug: "" },
+    { id: "skip", name: "Skip for now", role: "", slug: "" },
+  ]);
+  if (choice !== "claim") {
+    console.error(
+      `Skipped claiming "${terminalText(input.projectName)}". Run "npx inth claim" when ready.`
+    );
+    return false;
+  }
+  return true;
+};
+
+const handleClaimConflict = (input: {
+  claimToken: string;
+  cwd: string;
+  dashboardOrigin: string;
+  envFile: string;
+  explicit: boolean;
+  jsonOutput: boolean;
+  projectId: string;
+  responseBody: string;
+}): boolean => {
+  const { message: errorMessage, reason } = parseClaimError(
+    input.responseBody,
+    409
+  );
+  const isAlreadyClaimed =
+    reason === "already_claimed" ||
+    errorMessage.toLowerCase().includes("already been claimed");
+  if (isAlreadyClaimed) {
+    const latest = readClaimBreadcrumb(input.cwd);
+    if (latest?.claimToken === input.claimToken) {
+      removeClaimBreadcrumb(input.cwd);
+    }
+    const message = `This sandbox project was already claimed. Removed stale .inth/claim.json. Warning: ${input.envFile} still holds the revoked temporary key and old URL—update ${input.envFile} with the new project URL and a runtime key from ${input.dashboardOrigin}/dashboard.`;
+    printResult(
+      input.jsonOutput,
+      message,
+      JSON.stringify({
+        alreadyClaimed: true,
+        envFile: input.envFile,
+        envFileNeedsUpdate: true,
+        projectId: input.projectId,
+      })
+    );
+    return true;
+  }
+  if (!input.explicit) {
+    console.error(
+      `Signed in, but could not auto-claim sandbox: ${errorMessage} Run "npx inth claim" to retry.`
+    );
+    return false;
+  }
+  throw new CliError("command_failed", errorMessage, 409);
+};
+
+const parseClaimSuccessResponse = (
+  body: string
+): NonNullable<ClaimApiSuccessBody["data"]> => {
+  let parsed: ClaimApiSuccessBody;
+  try {
+    // SAFETY: External API claim response; verified for `data.canonicalProjectUrl` immediately below.
+    parsed = JSON.parse(body) as ClaimApiSuccessBody;
+  } catch {
+    throw new CliError("invalid_response", "Invalid project claim response.");
+  }
+  if (!parsed?.data?.canonicalProjectUrl?.trim()) {
+    throw new CliError(
+      "invalid_response",
+      "Invalid project claim response (missing canonicalProjectUrl). Kept .inth/claim.json so you can verify status with `npx inth claim status`."
+    );
+  }
+  return parsed.data;
+};
+
+const finalizeClaimedProjectEnv = (input: {
+  breadcrumb: {
+    claimToken: string;
+    envFile: string;
+    frameworkEnvVar: string | null;
+    projectUrl: string;
+  };
+  claimed: NonNullable<ClaimApiSuccessBody["data"]>;
+  cwd: string;
+  dashboardOrigin: string;
+}): string => {
+  const latestBreadcrumb = readClaimBreadcrumb(input.cwd);
+  const breadcrumbStillMatches =
+    latestBreadcrumb?.claimToken === input.breadcrumb.claimToken;
+  const currentUrlAfterClaim = readEffectiveProjectUrl(
+    input.cwd,
+    input.breadcrumb.envFile,
+    input.breadcrumb.frameworkEnvVar
+  );
+  const envStillMatches =
+    !currentUrlAfterClaim ||
+    currentUrlAfterClaim === input.breadcrumb.projectUrl;
+  if (breadcrumbStillMatches && envStillMatches) {
+    writePrivateProjectEnv(input.cwd, {
+      envFile: input.breadcrumb.envFile,
+      frameworkEnvVar: input.breadcrumb.frameworkEnvVar,
+      projectUrl: input.claimed.canonicalProjectUrl,
+      removeSecretKey: !input.claimed.secretKey,
+      secretKey: input.claimed.secretKey,
+    });
+    removeClaimBreadcrumb(input.cwd);
+    if (input.claimed.secretKey) {
+      return `Rotated INTH_SECRET_KEY and updated ${input.breadcrumb.envFile}.`;
+    }
+    return `Updated ${input.breadcrumb.envFile}. Create a new runtime key at ${input.dashboardOrigin}/dashboard/${input.claimed.organizationSlug}/${input.claimed.projectSlug}.`;
+  }
+  return `Local files changed during claim; left ${input.breadcrumb.envFile} and .inth/claim.json untouched.`;
+};
+
+const runAutoClaimIfPresent = async (
+  cwd: string,
+  organizationId: string,
+  organizationLabel: string,
+  projectName: string | undefined,
+  api: NativeApi,
+  dashboardOrigin: string,
+  jsonOutput: boolean,
+  explicit: boolean,
+  allowInteractive: boolean,
+  autoConfirm: boolean
+): Promise<boolean> => {
+  const breadcrumb = readClaimBreadcrumb(cwd);
+  if (!breadcrumb) {
+    if (explicit) {
+      throw new CliError(
+        "not_found",
+        "No pending sandbox claim found in .inth/claim.json."
+      );
+    }
+    return false;
+  }
+  const currentUrl = readEffectiveProjectUrl(
+    cwd,
+    breadcrumb.envFile,
+    breadcrumb.frameworkEnvVar
+  );
+  if (currentUrl && currentUrl !== breadcrumb.projectUrl) {
+    if (explicit) {
+      throw new CliError(
+        "invalid_config",
+        `${breadcrumb.envFile} points to ${currentUrl}, which does not match .inth/claim.json (${breadcrumb.projectUrl}). Update or remove .inth/claim.json before claiming.`
+      );
+    }
+    console.error(
+      `Skipped claiming .inth/claim.json because ${breadcrumb.envFile} points to a different project URL.`
+    );
+    return false;
+  }
+  const confirmed = await confirmInteractiveClaim({
+    allowInteractive,
+    autoConfirm,
+    envFile: breadcrumb.envFile,
+    jsonOutput,
+    organizationLabel,
+    projectName: breadcrumb.projectName,
+  });
+  if (!confirmed) {
+    return false;
+  }
+  assertLocalCredentialFilesSafe(cwd, breadcrumb.envFile);
+  if (!jsonOutput) {
+    console.error(
+      `Claiming "${terminalText(breadcrumb.projectName)}" into ${organizationLabel}…`
+    );
+  }
+  const requestPayload: ClaimProjectRequestBody = {
+    claimToken: breadcrumb.claimToken,
+    organizationId,
+  };
+  if (projectName) {
+    requestPayload.projectName = projectName;
+  }
+  if (breadcrumb.website) {
+    requestPayload.website = breadcrumb.website;
+  }
+  const response = await api.executeAllowError(
+    "/v1/projects/claim",
+    "POST",
+    JSON.stringify(requestPayload),
+    organizationId
+  );
+  if (response.status === 409) {
+    return handleClaimConflict({
+      claimToken: breadcrumb.claimToken,
+      cwd,
+      dashboardOrigin,
+      envFile: breadcrumb.envFile,
+      explicit,
+      jsonOutput,
+      projectId: breadcrumb.projectId,
+      responseBody: response.body,
+    });
+  }
+  if (response.status === 410 && !explicit) {
+    const latest = readClaimBreadcrumb(cwd);
+    if (latest?.claimToken === breadcrumb.claimToken) {
+      removeClaimBreadcrumb(cwd);
+    }
+    if (!jsonOutput) {
+      console.error(
+        "Temporary sandbox expired; removed .inth/claim.json. Run `npx inth init` to create a new project."
+      );
+    }
+    return false;
+  }
+  if (!response.ok) {
+    throw await responseError(response);
+  }
+  const claimed = parseClaimSuccessResponse(response.body);
+  const keyNote = finalizeClaimedProjectEnv({
+    breadcrumb,
+    claimed,
+    cwd,
+    dashboardOrigin,
+  });
+  printResult(
+    jsonOutput,
+    `Claimed project into ${claimed.organizationSlug}/${claimed.projectSlug} (${claimed.canonicalProjectUrl}). ${keyNote}`,
+    JSON.stringify({
+      canonicalProjectUrl: claimed.canonicalProjectUrl,
+      claimed: true,
+      envFile: breadcrumb.envFile,
+      organizationSlug: claimed.organizationSlug,
+      projectId: claimed.projectId,
+      projectSlug: claimed.projectSlug,
+      secretKeyRotated: Boolean(claimed.secretKey),
+    })
+  );
+  return true;
+};
+
+const signInViaBrowser = async (
+  options: CliArguments,
+  getAuth: () => AuthFlow,
+  context: NativeContext,
+  allowInteractive: boolean
+): Promise<void> => {
+  requireInteractiveLogin(
+    allowInteractive && Boolean(process.stdin.isTTY && process.stdout.isTTY)
+  );
+  await getAuth().login({
+    show: async (device) => {
+      if (!httpsUrl(device.verification_uri_complete)) {
+        throw new Error("Invalid browser approval URL.");
+      }
+      console.log(
+        `Your code: ${device.user_code.replaceAll(/[^\u0020-\u007E]/gu, "")}`
+      );
+      console.log(`Approve sign-in: ${device.verification_uri_complete}`);
+      if (
+        !options.noBrowser &&
+        openBrowser(device.verification_uri_complete) !== 0
+      ) {
+        console.error(
+          "Could not open the browser. Open the approval link above."
+        );
+      }
+      console.log("Waiting for approval. Press Ctrl+C to cancel.");
+    },
+  });
+  await context.selectConnection("browser");
+  options.authMode = "browser";
+  console.log("Signed in.");
+};
+
+const loadOrganizationsForClaim = async (
   options: CliArguments,
   key: string | undefined,
   getAuth: () => AuthFlow,
   api: NativeApi,
   context: NativeContext,
   allowInteractive: boolean
+): Promise<Organization[]> => {
+  try {
+    return await api.organizations();
+  } catch (error) {
+    const isAuthError =
+      (error instanceof CliError &&
+        (error.code === "authentication_required" ||
+          error.code === "authentication_expired")) ||
+      (error instanceof HttpError && error.status === 401);
+    if (isAuthError && !key) {
+      await signInViaBrowser(options, getAuth, context, allowInteractive);
+      return await api.organizations();
+    }
+    throw error;
+  }
+};
+
+const runClaimCommand = async (
+  options: CliArguments,
+  key: string | undefined,
+  getAuth: () => AuthFlow,
+  api: NativeApi,
+  context: NativeContext,
+  allowInteractive: boolean,
+  apiOrigin: string,
+  dashboardOrigin: string
+): Promise<void> => {
+  if (options.argument === "status") {
+    const breadcrumb = readClaimBreadcrumb(process.cwd());
+    if (!breadcrumb) {
+      throw new CliError(
+        "not_found",
+        "No pending sandbox claim found in .inth/claim.json."
+      );
+    }
+    const status = await fetchClaimStatus(apiOrigin, breadcrumb.claimToken);
+    printResult(
+      options.json,
+      `Project ${status.projectSlug ?? breadcrumb.projectSlug} (${formatClaimStatusLabel(status.status)}) · expires ${formatExpirySummary(status.expiresAt)}`,
+      JSON.stringify(status)
+    );
+    return;
+  }
+  if (!readClaimBreadcrumb(process.cwd())) {
+    throw new CliError(
+      "not_found",
+      "No pending sandbox claim found in .inth/claim.json."
+    );
+  }
+  let organizations = await loadOrganizationsForClaim(
+    options,
+    key,
+    getAuth,
+    api,
+    context,
+    allowInteractive
+  );
+  if (organizations.length === 0 && !options.organization) {
+    const createdOrg = await createFirstOrganizationIfInteractive(
+      api,
+      allowInteractive,
+      options.json,
+      controller.signal
+    );
+    if (createdOrg) {
+      organizations = [createdOrg];
+    } else {
+      throw new CliError(
+        "usage_error",
+        "Create an organization first with npx inth org create --name <name> --slug <slug>, then re-run npx inth claim."
+      );
+    }
+  }
+  const selected = await chooseOrganization(
+    organizations,
+    options.organization,
+    await context.defaultOrganization(),
+    nativeUI(controller.signal, allowInteractive)
+  );
+  const organizationLabel = organizationReference(organizations, selected);
+  await runAutoClaimIfPresent(
+    process.cwd(),
+    selected,
+    organizationLabel,
+    options.name,
+    api,
+    dashboardOrigin,
+    options.json,
+    true,
+    allowInteractive,
+    options.values.some((entry) => entry.name === "yes")
+  );
+};
+
+const runLogin = async (
+  options: CliArguments,
+  key: string | undefined,
+  getAuth: () => AuthFlow,
+  api: NativeApi,
+  context: NativeContext,
+  allowInteractive: boolean,
+  dashboardOrigin: string
 ): Promise<void> => {
   if (key) {
     printResult(
@@ -117,37 +641,26 @@ const runLogin = async (
       JSON.stringify({ credentialSource: "api_key", validated: false })
     );
   } else {
-    requireInteractiveLogin(
-      allowInteractive && Boolean(process.stdin.isTTY && process.stdout.isTTY)
-    );
-    await getAuth().login({
-      show: async (device) => {
-        if (!httpsUrl(device.verification_uri_complete)) {
-          throw new Error("Invalid browser approval URL.");
-        }
-        console.log(
-          `Your code: ${device.user_code.replaceAll(/[^\u0020-\u007E]/gu, "")}`
-        );
-        console.log(`Approve sign-in: ${device.verification_uri_complete}`);
-        if (
-          !options.noBrowser &&
-          openBrowser(device.verification_uri_complete) !== 0
-        ) {
-          console.error(
-            "Could not open the browser. Open the approval link above."
-          );
-        }
-        console.log("Waiting for approval. Press Ctrl+C to cancel.");
-      },
-    });
-    await context.selectConnection("browser");
-    console.log("Signed in.");
-    const organizations = await api.organizations();
+    await signInViaBrowser(options, getAuth, context, allowInteractive);
+    let organizations = await api.organizations();
     if (organizations.length === 0 && !options.organization) {
-      console.log(
-        "Create your first organization with inth org create --name <name> --slug <slug>."
+      const createdOrg = await createFirstOrganizationIfInteractive(
+        api,
+        allowInteractive,
+        options.json,
+        controller.signal
       );
-      return;
+      if (createdOrg) {
+        organizations = [createdOrg];
+      } else {
+        const hasClaim = Boolean(readClaimBreadcrumb(process.cwd()));
+        console.log(
+          hasClaim
+            ? "Create your first organization with npx inth org create --name <name> --slug <slug>, then run npx inth claim to claim your sandbox project."
+            : "Create your first organization with npx inth org create --name <name> --slug <slug>."
+        );
+        return;
+      }
     }
     const selected = await chooseOrganization(
       organizations,
@@ -156,11 +669,34 @@ const runLogin = async (
       nativeUI(controller.signal, allowInteractive)
     );
     await context.select(selected);
-    printResult(
-      options.json,
-      `Default organization: ${organizationReference(organizations, selected)}`,
-      JSON.stringify({ organizationId: selected, scope: "user" })
-    );
+    const organizationLabel = organizationReference(organizations, selected);
+    let claimed = false;
+    try {
+      claimed = await runAutoClaimIfPresent(
+        process.cwd(),
+        selected,
+        organizationLabel,
+        options.name,
+        api,
+        dashboardOrigin,
+        options.json,
+        false,
+        allowInteractive,
+        options.values.some((entry) => entry.name === "yes")
+      );
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      console.error(
+        `Signed in, but could not auto-claim sandbox: ${reason} Run "npx inth claim" to retry.`
+      );
+    }
+    if (!claimed) {
+      printResult(
+        options.json,
+        `Default organization: ${organizationLabel}`,
+        JSON.stringify({ organizationId: selected, scope: "user" })
+      );
+    }
   }
 };
 
@@ -429,10 +965,18 @@ const runApiCommand = async (
   options: CliArguments,
   api: NativeApi,
   context: NativeContext,
-  allowInteractive: boolean
+  allowInteractive: boolean,
+  apiOrigin: string
 ): Promise<boolean> => {
   if (options.command === "c15t" || options.command === "init") {
-    await runSetup(options, api, context, controller.signal, allowInteractive);
+    await runSetup(
+      options,
+      api,
+      context,
+      controller.signal,
+      allowInteractive,
+      apiOrigin
+    );
     return true;
   }
   if (options.command === "org" && options.argument === "create") {
@@ -552,11 +1096,40 @@ const run = async (options: CliArguments): Promise<void> => {
   ) {
     return;
   }
-  if (await runApiCommand(options, api, context, allowInteractive)) {
+  if (
+    await runApiCommand(
+      options,
+      api,
+      context,
+      allowInteractive,
+      environment.apiOrigin
+    )
+  ) {
+    return;
+  }
+  if (options.command === "claim") {
+    await runClaimCommand(
+      options,
+      key,
+      getAuth,
+      api,
+      context,
+      allowInteractive,
+      environment.apiOrigin,
+      environment.dashboardOrigin
+    );
     return;
   }
   if (options.command === "login") {
-    await runLogin(options, key, getAuth, api, context, allowInteractive);
+    await runLogin(
+      options,
+      key,
+      getAuth,
+      api,
+      context,
+      allowInteractive,
+      environment.dashboardOrigin
+    );
   } else if (options.command === "logout") {
     await getAuth().logout();
     let message = "Signed out.";

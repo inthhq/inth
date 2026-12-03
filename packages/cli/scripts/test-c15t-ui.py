@@ -94,19 +94,16 @@ def run_default(installed_agent):
             child = subprocess.Popen(
                 [sys.argv[1], "c15t", "--project", "Website", "--organization", "org_acme"],
                 cwd=directory, stdin=slave, stdout=slave, stderr=slave,
-                env=dict(os.environ, PATH=bin_directory + ":/usr/bin:/bin",
+                env=dict(os.environ, PATH=bin_directory,
                          TERM="xterm-256color", NO_COLOR="1", INTH_TELEMETRY_DISABLED="1",
                          INTH_TEST_C15T_INTERACTIVE="1"),
             )
             output = bytearray()
             try:
-                recommended = (b"Use a coding agent (recommended)" if installed_agent
-                               else b"Show the setup prompt for your agent (recommended)")
+                recommended = (b"Start Codex (recommended)" if installed_agent
+                               else b"Copy setup prompt to clipboard (recommended)")
                 read_until(master, child, output, recommended)
-                os.write(master, b"\r")
-                if installed_agent:
-                    read_until(master, child, output, b"Pick an agent")
-                    os.write(master, b"\r")
+                os.write(master, b"\r" if installed_agent else b"\x1b[B\r")
                 read_until(master, child, output, b"CALLS ")
                 child.wait(timeout=15)
                 while select.select([master], [], [], 0.05)[0]:
@@ -149,7 +146,7 @@ def run_html_site():
         output = bytearray()
         try:
             read_until(master, child, output, b"Scaffold the framework quickstart files")
-            os.write(master, b"\x1b[B\r")
+            os.write(master, b"\x1b[B\x1b[B\r")
             read_until(master, child, output, b"Write these files?")
             os.write(master, b"\r")
             read_until(master, child, output, b"CALLS ")

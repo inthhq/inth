@@ -63,6 +63,11 @@ const validateCommandOptions = (result: CliArguments): void => {
         command === "auth" &&
         result.argument === "start" &&
         ["email", "scopes", "yes"].includes(entry.name)
+      ) &&
+      !(
+        (command === "login" ||
+          (command === "claim" && result.argument !== "status")) &&
+        ["name", "yes"].includes(entry.name)
       )
     ) {
       throw new CliError(
@@ -217,25 +222,41 @@ const validateAuthArguments = (result: CliArguments): void => {
     );
   }
 };
+const validateHelpCommand = (result: CliArguments): void => {
+  if (
+    !COMMAND_METADATA.some(
+      (entry) =>
+        entry.command === result.command &&
+        (!result.argument || !entry.action || entry.action === result.argument)
+    )
+  ) {
+    throw new CliError(
+      "usage_error",
+      `Unknown command "${terminalText(`${result.command} ${result.argument}`.trim())}". Run inth --help.`
+    );
+  }
+};
+
+const validateClaimArgument = (result: CliArguments): void => {
+  if (
+    result.command === "claim" &&
+    result.argument &&
+    result.argument !== "status"
+  ) {
+    throw new CliError(
+      "usage_error",
+      "Usage: inth claim [status] [--organization <id>] [--name <name>] [--json]"
+    );
+  }
+};
+
 const validateArguments = (result: CliArguments, count: number): void => {
   if (result.version || !result.command) {
     return;
   }
+  validateClaimArgument(result);
   if (result.help) {
-    if (
-      !COMMAND_METADATA.some(
-        (entry) =>
-          entry.command === result.command &&
-          (!result.argument ||
-            !entry.action ||
-            entry.action === result.argument)
-      )
-    ) {
-      throw new CliError(
-        "usage_error",
-        `Unknown command "${terminalText(`${result.command} ${result.argument}`.trim())}". Run inth --help.`
-      );
-    }
+    validateHelpCommand(result);
     return;
   }
   validateCredentialMode(result);
@@ -275,15 +296,23 @@ const validateArguments = (result: CliArguments, count: number): void => {
     return;
   }
   if (
-    !["login", "logout", "auth", "api", "switch", "link", "whoami"].includes(
-      command
-    )
+    ![
+      "login",
+      "logout",
+      "auth",
+      "api",
+      "switch",
+      "link",
+      "whoami",
+      "claim",
+    ].includes(command)
   ) {
     throw new CliError(
       "usage_error",
       'Unknown command. Run "inth --help" for available commands.'
     );
   }
+  validateClaimArgument(result);
   if (["login", "logout", "whoami"].includes(command) && result.argument) {
     throw new CliError(
       "usage_error",

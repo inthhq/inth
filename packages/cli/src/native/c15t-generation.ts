@@ -155,6 +155,8 @@ export interface SetupGenerationOptions extends GenerationRuntimeOptions {
    * the generator's release line.
    */
   inthRelease?: string;
+  /** Skip generated `.env` files when the caller owns private env writing. */
+  omitEnvFiles?: boolean;
 }
 
 /** Install the `@inth` packages from `release` instead of the generator's line. */
@@ -170,6 +172,19 @@ const pinInthPackages = (generation: GenerationPlan, release: string): void => {
       : instruction
   );
   generation.dependencies = pinned;
+};
+
+const stripGeneratedEnvFiles = (
+  data: GenerationPlan,
+  omitEnvFiles: boolean | undefined
+): void => {
+  if (!omitEnvFiles) {
+    return;
+  }
+  delete data.files[".env"];
+  if (data.merge) {
+    delete data.merge[".env"];
+  }
 };
 
 /** Adapt upstream plans before using its filesystem and installation runtime. */
@@ -211,6 +226,7 @@ export const runGenerationWorkflow = async (
   adaptNuxtGeneration(generation.data, options.cwd);
   adaptReactGeneration(generation.data, options.cwd);
   adaptSvelteKitGeneration(generation.data, options.cwd);
+  stripGeneratedEnvFiles(generation.data, options.omitEnvFiles);
   const plan = planGeneration(options.cwd, generation.data);
   addNextConfigInstructions(plan, generation.data);
   missingInsertInstructions(plan, generation.data);

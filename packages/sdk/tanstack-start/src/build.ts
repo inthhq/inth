@@ -82,6 +82,7 @@ export const consentManifest = (
 		config: plugin.config,
 		configResolved: plugin.configResolved,
 		enforce: plugin.enforce,
+		generateBundle: plugin.generateBundle,
 		load: plugin.load,
 		name: plugin.name,
 		renderChunk: plugin.renderChunk,

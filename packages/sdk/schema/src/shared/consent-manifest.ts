@@ -125,6 +125,8 @@ export interface ConsentManifest {
 	 * Absent from producers without a registry.
 	 */
 	scriptRegistry?: ScriptRegistryWire;
+	/** Present when this project is an unclaimed temporary sandbox. */
+	unclaimed?: { readonly expiresAt: string };
 }
 
 export interface ResolveInitFromManifestInputs {
@@ -373,6 +375,7 @@ export const resolveInitFromManifest = function resolveInitFromManifest(
 				inputs.manifestLevel ?? 1
 			),
 		}),
+		...(manifest.unclaimed !== undefined && { unclaimed: manifest.unclaimed }),
 	};
 };
 

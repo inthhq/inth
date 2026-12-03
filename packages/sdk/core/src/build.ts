@@ -1,5 +1,5 @@
 /** Node-only manifest generation for framework build integrations. */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
@@ -417,11 +417,347 @@ interface ManifestBuildSource {
 	fetch?: typeof globalThis.fetch;
 }
 
+const ALLOW_UNCLAIMED_BUILD_ENV = 'INTH_ALLOW_UNCLAIMED';
+
+export class UnclaimedSandboxBuildError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'UnclaimedSandboxBuildError';
+	}
+}
+
+const isUnclaimedBuildAllowed = (): boolean =>
+	process.env[ALLOW_UNCLAIMED_BUILD_ENV] === '1' ||
+	process.env[ALLOW_UNCLAIMED_BUILD_ENV] === 'true';
+
+export const assertManifestClaimedForBuild = (
+	manifest: { unclaimed?: { expiresAt: string } },
+	policy: Pick<ManifestBuildPolicy, 'command' | 'label'>
+): void => {
+	if (
+		policy.command !== 'build' ||
+		!manifest.unclaimed ||
+		isUnclaimedBuildAllowed()
+	) {
+		return;
+	}
+	if (manifest.unclaimed.expiresAt === 'expired') {
+		throw new UnclaimedSandboxBuildError(
+			`${policy.label}: this temporary sandbox project has expired (HTTP 410). Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`
+		);
+	}
+	const parsedExpiry = Date.parse(manifest.unclaimed.expiresAt);
+	if (Number.isFinite(parsedExpiry) && parsedExpiry <= Date.now()) {
+		throw new UnclaimedSandboxBuildError(
+			`${policy.label}: this temporary sandbox project has expired (${manifest.unclaimed.expiresAt}). Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`
+		);
+	}
+	throw new UnclaimedSandboxBuildError(
+		`${policy.label}: this Inth project is an unclaimed temporary sandbox (expires ${manifest.unclaimed.expiresAt}). Run \`npx inth login\` to claim it into your organization before deploying, or set \`${ALLOW_UNCLAIMED_BUILD_ENV}=1\` for preview builds.`
+	);
+};
+
+const isStructuredSandboxExpiredError = (error: unknown): boolean =>
+	error instanceof Error && /sandbox_expired/u.test(error.message);
+
+const isHttp410Error = (error: unknown): boolean => {
+	if (!(error instanceof Error)) {
+		return false;
+	}
+	const { status } = error as { status?: unknown };
+	return (
+		status === 410 || /\b(?:HTTP|status|responded)\s+410\b/iu.test(error.message)
+	);
+};
+
+const expiredSandboxMessage = (label: string): string =>
+	`${label}: this temporary sandbox project has expired (HTTP 410). Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`;
+
+const unverifiedSandboxMessage = (label: string, error: unknown): string =>
+	`${label}: could not verify whether this temporary sandbox project has been claimed (${describeFailure(error, label)}). Claim it with \`npx inth login\` before deploying, or set \`${ALLOW_UNCLAIMED_BUILD_ENV}=1\` for preview builds.`;
+
+const rethrowIfUnclaimedOrExpired = (
+	error: unknown,
+	policy: Pick<ManifestBuildPolicy, 'command' | 'label'>,
+	isKnownSandbox: boolean
+): void => {
+	if (error instanceof UnclaimedSandboxBuildError) {
+		throw error;
+	}
+	if (policy.command !== 'build' || isUnclaimedBuildAllowed()) {
+		return;
+	}
+	if (
+		isStructuredSandboxExpiredError(error) ||
+		(isKnownSandbox && isHttp410Error(error))
+	) {
+		throw new UnclaimedSandboxBuildError(expiredSandboxMessage(policy.label));
+	}
+	if (isKnownSandbox) {
+		throw new UnclaimedSandboxBuildError(
+			unverifiedSandboxMessage(policy.label, error)
+		);
+	}
+};
+
+const normalizeComparableOrigin = (rawUrl: string): string | undefined => {
+	try {
+		return new URL(rawUrl.trim()).origin.toLowerCase();
+	} catch {
+		return undefined;
+	}
+};
+
+const hasMatchingLocalClaimBreadcrumb = (
+	urls: readonly (string | undefined)[],
+	rootDir?: string
+): boolean => {
+	const dir = rootDir ?? process.cwd();
+	const claimPath = join(dir, '.inth', 'claim.json');
+	if (!existsSync(claimPath)) {
+		return false;
+	}
+	try {
+		const raw = JSON.parse(readFileSync(claimPath, 'utf-8')) as {
+			projectUrl?: unknown;
+		};
+		if (typeof raw?.projectUrl !== 'string') {
+			return false;
+		}
+		const breadcrumbOrigin = normalizeComparableOrigin(raw.projectUrl);
+		if (!breadcrumbOrigin) {
+			return false;
+		}
+		return urls.some(
+			(url) =>
+				Boolean(url) && normalizeComparableOrigin(url!) === breadcrumbOrigin
+		);
+	} catch {
+		return false;
+	}
+};
+
+const isValidManifestProbePayload = (
+	payload: unknown
+): payload is { unclaimed?: { expiresAt?: unknown } } => {
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+		return false;
+	}
+	const record = payload as Record<string, unknown>;
+	if (record.unclaimed !== undefined) {
+		if (
+			!record.unclaimed ||
+			typeof record.unclaimed !== 'object' ||
+			Array.isArray(record.unclaimed) ||
+			typeof (record.unclaimed as { expiresAt?: unknown }).expiresAt !==
+				'string'
+		) {
+			return false;
+		}
+		return true;
+	}
+	// Accept either schema-3 manifest (`schema: 3` + `policies`) or schema-2 manifest (`schemaVersion: 2` + `policyPacks`).
+	const isV3 =
+		record.schema === 3 &&
+		typeof record.policies === 'object' &&
+		record.policies !== null &&
+		!Array.isArray(record.policies);
+	const isV2 =
+		record.schemaVersion === 2 && Array.isArray(record.policyPacks);
+	return isV3 || isV2;
+};
+
+const fetchManifestClaimProbe = async (
+	rawUrl: string,
+	fetchImpl: typeof globalThis.fetch,
+	policy: Pick<ManifestBuildPolicy, 'command' | 'label'>,
+	options: {
+		isKnownSandbox: boolean;
+		headers?: Record<string, string>;
+		headersOrigin?: string;
+	}
+): Promise<void> => {
+	const targetOrigin = normalizeComparableOrigin(rawUrl);
+	const extraHeaders =
+		options.headers &&
+		options.headersOrigin &&
+		targetOrigin === options.headersOrigin
+			? options.headers
+			: undefined;
+	const response = await fetchImpl(rawUrl, {
+		headers: { accept: 'application/json', ...extraHeaders },
+		method: 'GET',
+		signal: AbortSignal.timeout(BUILD_MANIFEST_TIMEOUT_MS),
+	});
+	if (response.status === 410) {
+		const text = await response.text().catch(() => '');
+		if (options.isKnownSandbox || text.includes('sandbox_expired')) {
+			throw new UnclaimedSandboxBuildError(
+				`${policy.label}: this temporary sandbox project has expired (HTTP 410). Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`
+			);
+		}
+		throw new Error('HTTP 410');
+	}
+	if (!response.ok) {
+		const text = await response.text().catch(() => '');
+		if (text.includes('sandbox_expired')) {
+			throw new UnclaimedSandboxBuildError(
+				`${policy.label}: this temporary sandbox project has expired. Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`
+			);
+		}
+		throw new Error(`HTTP ${response.status}`);
+	}
+	const payload: unknown = await response.json();
+	if (!isValidManifestProbePayload(payload)) {
+		throw new Error('response was not a valid consent manifest');
+	}
+	if (payload.unclaimed && typeof payload.unclaimed.expiresAt === 'string') {
+		assertManifestClaimedForBuild(
+			{ unclaimed: { expiresAt: payload.unclaimed.expiresAt } },
+			policy
+		);
+	}
+};
+
+export const isTemporarySandboxUrl = (rawUrl: string): boolean => {
+	try {
+		const host = new URL(rawUrl.trim()).hostname.toLowerCase();
+		return host.startsWith('sandbox-') && host.includes('-inth-sandbox.');
+	} catch {
+		return false;
+	}
+};
+
+const isKnownSandboxSource = (
+	urls: readonly (string | undefined)[],
+	rootDir?: string
+): boolean =>
+	urls.some((url) => Boolean(url && isTemporarySandboxUrl(url))) ||
+	hasMatchingLocalClaimBreadcrumb(urls, rootDir);
+
+const resolveProbeManifestUrl = (projectUrl: string): string | undefined => {
+	try {
+		const parsed = new URL(projectUrl.trim());
+		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+			return undefined;
+		}
+		parsed.pathname = `${parsed.pathname.replace(/\/+$/u, '')}/v1/consent/manifest`;
+		return parsed.toString();
+	} catch {
+		return undefined;
+	}
+};
+
+const resolveClaimProbeTarget = (
+	source: { projectUrl?: string; manifestUrl?: string },
+	skipIfNoLocalBreadcrumb?: { rootDir?: string }
+): { isKnownSandbox: boolean; probeUrl: string } | undefined => {
+	const trimmedManifestUrl = source.manifestUrl?.trim();
+	const absoluteManifestUrl =
+		trimmedManifestUrl && /^https?:\/\//iu.test(trimmedManifestUrl)
+			? trimmedManifestUrl
+			: undefined;
+	const resolvedProjectManifestUrl = source.projectUrl
+		? resolveProbeManifestUrl(source.projectUrl)
+		: undefined;
+	const rawUrl = absoluteManifestUrl ?? resolvedProjectManifestUrl;
+	if (!rawUrl || !/^https?:\/\//iu.test(rawUrl)) {
+		return undefined;
+	}
+	const projectIsSandbox = Boolean(
+		source.projectUrl && isTemporarySandboxUrl(source.projectUrl)
+	);
+	const isSandboxHost = projectIsSandbox || isTemporarySandboxUrl(rawUrl);
+	const hasBreadcrumb = Boolean(
+		skipIfNoLocalBreadcrumb &&
+			hasMatchingLocalClaimBreadcrumb(
+				[source.projectUrl, absoluteManifestUrl, rawUrl],
+				skipIfNoLocalBreadcrumb.rootDir
+			)
+	);
+	if (skipIfNoLocalBreadcrumb && !hasBreadcrumb && !isSandboxHost) {
+		return undefined;
+	}
+	const probeUrl =
+		projectIsSandbox && resolvedProjectManifestUrl
+			? resolvedProjectManifestUrl
+			: rawUrl;
+	return { isKnownSandbox: hasBreadcrumb || isSandboxHost, probeUrl };
+};
+
+export const verifyProjectClaimedForBuild = async (
+	source: {
+		projectUrl?: string;
+		manifestUrl?: string;
+		headers?: Record<string, string>;
+		fetch?: typeof globalThis.fetch;
+	},
+	policy: Pick<ManifestBuildPolicy, 'command' | 'label' | 'logger'> & {
+		mode?: { type: string };
+		skipIfNoLocalBreadcrumb?: { rootDir?: string };
+	}
+): Promise<void> => {
+	if (
+		policy.command !== 'build' ||
+		policy.mode?.type === 'testing' ||
+		isUnclaimedBuildAllowed() ||
+		!hasBuildManifestSource(source)
+	) {
+		return;
+	}
+	const target = resolveClaimProbeTarget(
+		source,
+		policy.skipIfNoLocalBreadcrumb
+	);
+	if (!target) {
+		return;
+	}
+	const headersOrigin = source.manifestUrl
+		? normalizeComparableOrigin(source.manifestUrl)
+		: undefined;
+	try {
+		await fetchManifestClaimProbe(
+			target.probeUrl,
+			source.fetch ?? globalThis.fetch,
+			policy,
+			{
+				headers: source.headers,
+				headersOrigin,
+				isKnownSandbox: target.isKnownSandbox,
+			}
+		);
+	} catch (error) {
+		rethrowIfUnclaimedOrExpired(error, policy, target.isKnownSandbox);
+		policy.logger.warn(
+			`could not verify whether the configured Inth project is claimed (${describeFailure(error, policy.label)}). Continuing build.`
+		);
+	}
+};
+
+const verifySkippedBuildClaim = async (
+	source: ManifestBuildSource,
+	policy: ManifestBuildPolicy
+): Promise<void> => {
+	if (
+		policy.mode?.type === 'manifest' &&
+		'snapshot' in policy.mode &&
+		policy.mode.snapshot
+	) {
+		assertManifestClaimedForBuild(policy.mode.snapshot, policy);
+	}
+	await verifyProjectClaimedForBuild(source, {
+		...policy,
+		skipIfNoLocalBreadcrumb: { rootDir: policy.envSource?.root },
+	});
+};
+
 /**
  * Applies the build policy around one manifest loader: `schema` picks the
  * URL (schema 2 asks for `manifestLevel`) and `load` fetches and validates.
  */
-const loadUnderBuildPolicy = async <Manifest>(
+const loadUnderBuildPolicy = async <
+	Manifest extends { unclaimed?: { expiresAt: string } },
+>(
 	source: ManifestBuildSource,
 	policy: ManifestBuildPolicy,
 	schema: 2 | 3,
@@ -431,6 +767,7 @@ const loadUnderBuildPolicy = async <Manifest>(
 	const { explicit, mode } = failureModeFor(policy);
 	const skipReason = policy.skipReason ?? buildSnapshotSkipReason(policy.mode);
 	if (skipReason) {
+		await verifySkippedBuildClaim(source, policy);
 		logger.info(`skipped the consent manifest fetch because ${skipReason}.`);
 		return undefined;
 	}
@@ -459,8 +796,15 @@ const loadUnderBuildPolicy = async <Manifest>(
 	}
 	const url = resolveBuildManifestUrl(source, label, schema);
 	try {
-		return await load(source, label);
+		const manifest = await load(source, label);
+		assertManifestClaimedForBuild(manifest, policy);
+		return manifest;
 	} catch (error) {
+		rethrowIfUnclaimedOrExpired(
+			error,
+			policy,
+			isKnownSandboxSource([url, source.projectUrl], policy.envSource?.root)
+		);
 		reportFetchFailure(policy, { explicit, mode }, url, error);
 		return undefined;
 	}
@@ -741,8 +1085,33 @@ export const writeManifestCacheModule = async (
 	logger: ManifestBuildLogger = labelledBuildLogger(defaults.label)
 ): Promise<ManifestCacheFiles> => {
 	const rootDir = defaults.rootDir ?? process.cwd();
+	const modeProjectUrl =
+		defaults.mode &&
+		'projectUrl' in defaults.mode &&
+		typeof defaults.mode.projectUrl === 'string'
+			? defaults.mode.projectUrl
+			: undefined;
+	const rawModeManifestUrl =
+		defaults.mode &&
+		'manifestUrl' in defaults.mode &&
+		typeof defaults.mode.manifestUrl === 'string'
+			? defaults.mode.manifestUrl
+			: undefined;
+	// Only forward an absolute http(s) manifestUrl; a `/`-relative manifestUrl
+	// still bundles its snapshot from `${projectUrl}/v1/consent/manifest`.
+	const absoluteModeManifestUrl =
+		rawModeManifestUrl && /^https?:\/\//iu.test(rawModeManifestUrl)
+			? rawModeManifestUrl
+			: undefined;
+	// Match server precedence (`server-mode.model.ts`): mode.projectUrl beats
+	// the top-level projectUrl when both are configured.
+	const effectiveProjectUrl = modeProjectUrl || options.projectUrl;
 	const snapshot = await loadV3ManifestForBuild(
-		{ fetch: options.fetch, projectUrl: options.projectUrl },
+		{
+			fetch: options.fetch,
+			manifestUrl: absoluteModeManifestUrl,
+			projectUrl: effectiveProjectUrl,
+		},
 		{
 			command: defaults.command,
 			envNames: defaults.envNames,
@@ -758,7 +1127,7 @@ export const writeManifestCacheModule = async (
 		}
 	);
 	const directory = resolve(rootDir, MANIFEST_CACHE_DIR);
-	const module = { projectUrl: options.projectUrl, snapshot };
+	const module = { projectUrl: effectiveProjectUrl, snapshot };
 	const [server, browser] = await Promise.all([
 		writeModuleFile(
 			join(directory, 'manifest.js'),
@@ -987,7 +1356,7 @@ export const consentChunkGroupsConfig = function consentChunkGroupsConfig(
  */
 export interface ConsentManifestPlugin {
 	apply: (config: unknown, environment: { isPreview?: boolean }) => boolean;
-	buildStart: () => void;
+	buildStart: () => Promise<void> | void;
 	/**
 	 * `this` is Vite's plugin context, which differs between Vite versions, or
 	 * nothing when called directly; the hook reads it as
@@ -1005,6 +1374,7 @@ export interface ConsentManifestPlugin {
 	};
 	configResolved: (config: ManifestPluginConfig) => void;
 	enforce: 'pre';
+	generateBundle: () => Promise<void>;
 	load: (
 		this: ManifestPluginContext | undefined,
 		id: string,
@@ -1233,7 +1603,9 @@ export const createConsentManifestPlugin = (
 			throw error;
 		}
 	};
+	let manifestChecked = false;
 	const loadSnapshot = (): Promise<BuildSnapshot | undefined> => {
+		manifestChecked = true;
 		generation ??= fetchSnapshot();
 		return generation;
 	};
@@ -1325,6 +1697,7 @@ export const createConsentManifestPlugin = (
 	};
 	let manifestForBanner: Promise<ConsentManifest | undefined> | undefined;
 	const loadManifestForBanner = (): Promise<ConsentManifest | undefined> => {
+		manifestChecked = true;
 		manifestForBanner ??= loadManifestForBuild(
 			{ fetch: options.fetch, projectUrl },
 			{
@@ -1383,9 +1756,22 @@ export const createConsentManifestPlugin = (
 	return {
 		apply: (_config: unknown, environment: { isPreview?: boolean }) =>
 			!environment.isPreview,
-		buildStart: () => {
+		buildStart: async () => {
 			// `vite build --watch` reuses the plugin: each rebuild decides anew.
 			bundlesSnapshot = false;
+			manifestChecked = false;
+			if (command() === 'build' && projectUrl && runtimeOnly) {
+				manifestChecked = true;
+				await verifyProjectClaimedForBuild(
+					{ fetch: options.fetch, projectUrl },
+					{
+						command: 'build',
+						label: defaults.label,
+						logger: logger(),
+						skipIfNoLocalBreadcrumb: { rootDir: resolved?.root },
+					}
+				);
+			}
 		},
 		config(this, userConfig, env) {
 			const base = {
@@ -1455,6 +1841,20 @@ export const createConsentManifestPlugin = (
 			}
 		},
 		enforce: 'pre' as const,
+		generateBundle: async () => {
+			if (command() === 'build' && projectUrl && !manifestChecked) {
+				manifestChecked = true;
+				await verifyProjectClaimedForBuild(
+					{ fetch: options.fetch, projectUrl },
+					{
+						command: 'build',
+						label: defaults.label,
+						logger: logger(),
+						skipIfNoLocalBreadcrumb: { rootDir: resolved?.root },
+					}
+				);
+			}
+		},
 		async load(
 			this: ManifestPluginContext | undefined,
 			id: string,

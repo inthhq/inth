@@ -183,6 +183,10 @@ export const initOutputSchema = v.object({
 		translations: translationsSchema,
 	}),
 	/**
+	 * Present when the backend is serving an unclaimed temporary sandbox project.
+	 */
+	unclaimed: v.optional(v.object({ expiresAt: v.string() })),
+	/**
 	 * Version label of the declared vendor list. Shown in the preference
 	 * surface and recorded for audit; it never forces re-consent.
 	 */

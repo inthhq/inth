@@ -70,6 +70,7 @@ export interface SnapshotPatch {
 	translations?: KernelTranslations | null;
 	branding?: KernelBranding;
 	hosting?: KernelHosting | null;
+	unclaimed?: Readonly<{ expiresAt: string }> | null;
 	scriptRegistry?: Readonly<ScriptRegistryWire> | null;
 
 	policySnapshotToken?: string | null;
@@ -134,6 +135,8 @@ export const isUnchangedPatch = function isUnchangedPatch(
 		pick(patch.translations, current.translations) === current.translations &&
 		pick(patch.branding, current.branding) === current.branding &&
 		pick(patch.hosting, current.hosting) === current.hosting &&
+		pick(patch.unclaimed, current.unclaimed ?? null) ===
+			(current.unclaimed ?? null) &&
 		pick(patch.scriptRegistry, current.scriptRegistry) ===
 			current.scriptRegistry &&
 		pick(patch.policySnapshotToken, current.policySnapshotToken) ===
@@ -478,6 +481,7 @@ export const buildNextSnapshot = function buildNextSnapshot(
 		// derivation only carries the record through.
 		surfaceShownAt: current.surfaceShownAt,
 		translations: pick(patch.translations, current.translations),
+		unclaimed: pick(patch.unclaimed, current.unclaimed ?? null),
 		user: pick(patch.user, current.user),
 		userConsentPending,
 		vendorChoice: pick(patch.vendorChoice, current.vendorChoice),

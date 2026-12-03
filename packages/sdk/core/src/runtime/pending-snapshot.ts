@@ -165,6 +165,7 @@ export const pendingBootSnapshot = function pendingBootSnapshot(
 		subject: null,
 		surfaceShownAt: { banner: null, dialog: null },
 		translations: null,
+		unclaimed: null,
 		user: null,
 		userConsentPending: false,
 		vendorChoice: null,

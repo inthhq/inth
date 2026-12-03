@@ -46,6 +46,15 @@ const envelope = z.object({
   ok: z.literal(true),
 });
 
+const dryRunPromptEnvelope = z.object({
+  data: z.object({
+    action: z.string(),
+    dryRun: z.boolean(),
+    prompt: z.string(),
+  }),
+  ok: z.literal(true),
+});
+
 const run = (
   binary: string,
   args: string[],
@@ -427,7 +436,10 @@ const verifyAgents = async (
     env
   );
   assert.equal(missing.status, 1);
-  assert.match(missing.stderr, /Grok is not installed: grok is not on PATH/u);
+  assert.match(
+    missing.stderr,
+    /Grok Build is not installed: grok is not on PATH/u
+  );
   // Local checks run before any request that could create a project.
   assert.deepEqual(calls(missing.stderr), []);
 };
@@ -1818,7 +1830,7 @@ const verifyExistingViteApp = async (
     "export default function App() { return null; }\n"
   );
   const args = [
-    "init",
+    "c15t",
     "scaffold",
     "--project",
     "Website",
@@ -1916,7 +1928,7 @@ const verifyInit = (
   );
   assert.equal(prompt.status, 0, prompt.stderr);
   const promptData = envelope.parse(JSON.parse(prompt.stdout)).data;
-  assert.equal(promptData.project.backendUrl, BACKEND);
+  assert.equal(promptData.project?.backendUrl, BACKEND);
   assert.match(promptData.prompt ?? "", /^Set up Inth consent management/u);
   assert.match(
     promptData.prompt ?? "",
@@ -1928,7 +1940,16 @@ const verifyInit = (
   );
   assert.doesNotMatch(promptData.prompt ?? "", /c15t\.com|backendURL/u);
 
-  // A dry run without an action previews the scaffold; it starts no agent.
+  // `inth init` is agent-first and rejects scaffold.
+  const scaffoldRejected = run(
+    test,
+    ["init", "scaffold", "--project", "Website", "--organization", "org_acme"],
+    react
+  );
+  assert.equal(scaffoldRejected.status, 1);
+  assert.match(scaffoldRejected.stderr, /uses coding agent setup/u);
+
+  // A dry run without an action previews the prompt; it starts no agent.
   const preview = run(
     test,
     [
@@ -1943,38 +1964,31 @@ const verifyInit = (
     react
   );
   assert.equal(preview.status, 0, preview.stderr);
-  assert.equal(
-    envelope.parse(JSON.parse(preview.stdout)).data.action,
-    "scaffold"
-  );
+  const previewData = dryRunPromptEnvelope.parse(
+    JSON.parse(preview.stdout)
+  ).data;
+  assert.equal(previewData.action, "prompt");
+  assert.equal(previewData.dryRun, true);
 
   const created = run(
     test,
     [
       "init",
-      "scaffold",
+      "prompt",
       "--name",
       "Created",
       "--region",
       "eu",
       "--organization",
       "org_acme",
-      "--yes",
-      "--skip-install",
       "--json",
     ],
     react
   );
   assert.equal(created.status, 0, created.stderr);
   const { data } = envelope.parse(JSON.parse(created.stdout));
-  assert.equal(data.framework, "react");
-  assert.deepEqual(data.plan?.dependencies, ["@inth/react@latest"]);
-  assert.ok(
-    data.plan?.instructions.includes(
-      "Install dependencies: @inth/react@latest."
-    ),
-    JSON.stringify(data.plan?.instructions)
-  );
+  assert.equal(data.action, "prompt");
+  assert.match(data.prompt ?? "", /^Set up Inth consent management/u);
   assert.deepEqual(calls(created.stderr), [
     'POST /v1/projects?organizationId=org_acme {"consent":{"branding":"inth"},"name":"Created","region":"eu"}',
     "GET /v1/projects/prj_created",

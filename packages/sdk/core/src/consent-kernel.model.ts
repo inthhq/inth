@@ -771,6 +771,8 @@ export interface ConsentSnapshot {
 	 * resolves, and for transports or older backends that do not say.
 	 */
 	readonly hosting: KernelHosting | null;
+	/** Present while the project is an unclaimed temporary sandbox. */
+	readonly unclaimed?: Readonly<{ expiresAt: string }> | null;
 	/** Signed token for write-time consistency — sent back on save. */
 	readonly policySnapshotToken: string | null;
 	/**
@@ -905,6 +907,7 @@ export interface KernelConfig {
 	initialBranding?: KernelBranding;
 	/** Initial backend hosting (e.g. from prefetch). */
 	initialHosting?: KernelHosting;
+	initialUnclaimed?: Readonly<{ expiresAt: string }> | null;
 	/** Initial script registry data (e.g. from prefetch). */
 	initialScriptRegistry?: ScriptRegistryWire;
 	/**
@@ -1026,6 +1029,8 @@ export interface InitResponse {
 	branding?: KernelBranding;
 	/** Who runs the backend that answered. */
 	hosting?: KernelHosting;
+	/** Present when the backend is serving an unclaimed temporary sandbox project. */
+	unclaimed?: Readonly<{ expiresAt: string }> | null;
 	/** What the Inth script registry tells Inth, such as its `sources`. */
 	scriptRegistry?: ScriptRegistryWire;
 	/** Signed token for write-time consistency. Sent back on save. */

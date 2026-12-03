@@ -1477,3 +1477,26 @@ label.inth-dev-tools__check:has(input:disabled) {
 		grid-column: 1 / -1;
 	}
 }
+
+.inth-dev-tools__unclaimed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.5rem 0.75rem;
+	font-size: 0.75rem;
+	line-height: 1.4;
+	background: color-mix(
+		in oklch,
+		var(--inth-dev-tools-accent) 10%,
+		var(--inth-dev-tools-surface)
+	);
+	border-bottom: 1px solid var(--inth-dev-tools-border);
+	color: var(--inth-dev-tools-text);
+}
+
+.inth-dev-tools__unclaimed-text {
+	min-width: 0;
+	font-variant-numeric: tabular-nums;
+}

@@ -156,6 +156,9 @@ export const mapInitOutputToInitResponse = function mapInitOutputToInitResponse(
 	if (payload.hosting !== undefined) {
 		mapped.hosting = payload.hosting;
 	}
+	if (payload.unclaimed !== undefined) {
+		mapped.unclaimed = payload.unclaimed;
+	}
 	if (payload.scriptRegistry !== undefined) {
 		mapped.scriptRegistry = payload.scriptRegistry;
 	}
@@ -242,6 +245,9 @@ export const mergeInitResponseIntoKernelConfig =
 		}
 		if (response.hosting !== undefined) {
 			merged.initialHosting = response.hosting;
+		}
+		if (response.unclaimed !== undefined) {
+			merged.initialUnclaimed = response.unclaimed;
 		}
 		if (response.scriptRegistry !== undefined) {
 			merged.initialScriptRegistry = response.scriptRegistry;
@@ -383,6 +389,9 @@ export const kernelConfigToInitResponse = function kernelConfigToInitResponse(
 	}
 	if (config.initialHosting !== undefined) {
 		response.hosting = config.initialHosting;
+	}
+	if (config.initialUnclaimed !== undefined) {
+		response.unclaimed = config.initialUnclaimed;
 	}
 	if (config.initialScriptRegistry !== undefined) {
 		response.scriptRegistry = config.initialScriptRegistry;

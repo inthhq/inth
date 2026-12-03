@@ -46,6 +46,12 @@ export const v3ManifestSchema = v.object({
 			split: v.optional(v.boolean()),
 		})
 	),
+	/** Present when this project is an unclaimed temporary sandbox. */
+	unclaimed: v.optional(
+		v.object({
+			expiresAt: v.string(),
+		})
+	),
 	/** `null` when no row in the table changes later. */
 	validUntil: v.nullable(v3InstantSchema),
 	wording: v3WordingRefSchema,

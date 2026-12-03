@@ -1113,6 +1113,7 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		signals: stable(current.signals, { gpc }),
 		subject: subjectOf(current.subject, session?.subjectId),
 		surfaceShownAt: patch.surfaceShownAt ?? current.surfaceShownAt,
+		unclaimed: view ? (view.unclaimed ?? null) : current.unclaimed,
 		vendorChoice: input.vendorChoice ?? null,
 		vendors: input.vendors ?? null,
 		wording:

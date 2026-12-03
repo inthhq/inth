@@ -1167,6 +1167,83 @@ export function createDevToolsView(options: ViewOptions): DevToolsView {
 		}
 	}
 
+	const formatUnclaimedSummary = (
+		expiresAt: string
+	): {
+		actionLabel: string;
+		command: string;
+		summaryText: string;
+	} => {
+		const remainingMs = Date.parse(expiresAt) - Date.now();
+		if (!Number.isFinite(remainingMs) || remainingMs <= 0) {
+			return {
+				actionLabel: 'Create new sandbox',
+				command: 'npx inth init',
+				summaryText: 'Sandbox expired',
+			};
+		}
+		const remainingLabel =
+			remainingMs < 60 * 60 * 1000
+				? `${Math.max(1, Math.ceil(remainingMs / 60_000))}m`
+				: `${Math.ceil(remainingMs / (60 * 60 * 1000))}h`;
+		return {
+			actionLabel: 'Claim project',
+			command: 'npx inth login',
+			summaryText: `Unclaimed sandbox · expires in ${remainingLabel}`,
+		};
+	};
+
+	const appendUnclaimedNotice = (
+		panel: HTMLElement,
+		unclaimed: DevToolsState['snapshot']['unclaimed']
+	): void => {
+		if (!unclaimed?.expiresAt) {
+			return;
+		}
+		const { actionLabel, summaryText } = formatUnclaimedSummary(
+			unclaimed.expiresAt
+		);
+		const notice = createElement(document, 'div', 'inth-dev-tools__unclaimed');
+		const copy = createButton(
+			document,
+			actionLabel,
+			() => {
+				const { command } = formatUnclaimedSummary(unclaimed.expiresAt);
+				run(
+					'Copying command…',
+					async () => {
+						const clipboard = document.defaultView?.navigator.clipboard;
+						if (!clipboard) {
+							throw new Error(
+								`Clipboard unavailable. Run ${command} in your terminal.`
+							);
+						}
+						try {
+							await clipboard.writeText(command);
+						} catch {
+							throw new Error(
+								`Could not copy to clipboard. Run ${command} in your terminal.`
+							);
+						}
+					},
+					`Copied ${command}. Run it in your terminal.`
+				);
+			},
+			'secondary'
+		);
+		copy.setAttribute('data-focus-key', 'unclaimed:claim');
+		notice.append(
+			createElement(
+				document,
+				'span',
+				'inth-dev-tools__unclaimed-text',
+				summaryText
+			),
+			copy
+		);
+		panel.append(notice);
+	};
+
 	// oxlint-disable-next-line func-style -- Shared by initial render and subscriptions.
 	function renderPanel(state: DevToolsState): void {
 		const sameTab = renderedState?.activeTab === state.activeTab;
@@ -1228,6 +1305,8 @@ export function createDevToolsView(options: ViewOptions): DevToolsView {
 		close.classList.add('inth-dev-tools__close');
 		header.append(title, close);
 		panel.append(header);
+
+		appendUnclaimedNotice(panel, state.snapshot.unclaimed);
 
 		const tabList = createElement(document, 'div', 'inth-dev-tools__tabs');
 		tabList.setAttribute('role', 'tablist');

@@ -85,9 +85,11 @@ export const loadStaticV3Manifest = async function loadStaticV3Manifest(
 		method: 'GET',
 	});
 	if (!response.ok) {
-		throw new Error(
+		const error = new Error(
 			`${pkg}: ${V3_ROUTES.manifest} responded with status ${response.status}.`
 		);
+		(error as { status?: number }).status = response.status;
+		throw error;
 	}
 	try {
 		return parseV3Manifest(await response.json());

@@ -1002,6 +1002,9 @@ const isValidResolution = (value: unknown): boolean =>
 	typeof value.registration === 'string' &&
 	REGISTRATION_SET.has(value.registration);
 
+const isValidUnclaimed = (value: unknown): boolean =>
+	isRecord(value) && isInstant(value.expiresAt);
+
 export const parseV3InitOutputWire = (input: unknown): V3InitOutput => {
 	if (
 		!isRecord(input) ||
@@ -1025,6 +1028,9 @@ export const parseV3InitOutputWire = (input: unknown): V3InitOutput => {
 		(typeof input.branding !== 'string' || !BRANDING_SET.has(input.branding))
 	) {
 		throw wireError('init.branding');
+	}
+	if (input.unclaimed !== undefined && !isValidUnclaimed(input.unclaimed)) {
+		throw wireError('init.unclaimed');
 	}
 	return {
 		...(input as unknown as V3InitOutput),
@@ -1053,6 +1059,13 @@ const isValidTerritoryEntry = (value: unknown): boolean =>
 	(value.parent === undefined || typeof value.parent === 'string') &&
 	(value.split === undefined || typeof value.split === 'boolean');
 
+const isValidManifestTableRow = (row: unknown): boolean =>
+	Array.isArray(row) &&
+	row.length === 3 &&
+	typeof row[0] === 'string' &&
+	typeof row[1] === 'string' &&
+	isHash(row[2]);
+
 export const parseV3ManifestWire = (input: unknown): V3Manifest => {
 	if (
 		!isRecord(input) ||
@@ -1074,6 +1087,9 @@ export const parseV3ManifestWire = (input: unknown): V3Manifest => {
 	) {
 		throw wireError('manifest.branding');
 	}
+	if (input.unclaimed !== undefined && !isValidUnclaimed(input.unclaimed)) {
+		throw wireError('manifest.unclaimed');
+	}
 	const policies: Record<string, V3Policy> = {};
 	for (const [key, value] of Object.entries(input.policies)) {
 		if (!isHash(key)) {
@@ -1082,13 +1098,7 @@ export const parseV3ManifestWire = (input: unknown): V3Manifest => {
 		policies[key] = parsePolicy(value);
 	}
 	for (const row of input.table) {
-		if (
-			!Array.isArray(row) ||
-			row.length !== 3 ||
-			typeof row[0] !== 'string' ||
-			typeof row[1] !== 'string' ||
-			!isHash(row[2])
-		) {
+		if (!isValidManifestTableRow(row)) {
 			throw wireError('manifest.table row');
 		}
 	}
