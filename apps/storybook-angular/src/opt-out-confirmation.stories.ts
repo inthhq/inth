@@ -30,7 +30,10 @@ const signalHonored: Story['play'] = async () => {
 	const row = await body.findByTestId(
 		'consent-banner-rights-row-us-ca:sale-share'
 	);
-	await waitFor(() => expect(row).toHaveTextContent(/Request honored/u));
+	// A right the browser's GPC signal holds names the signal, not a request.
+	await waitFor(() =>
+		expect(row).toHaveTextContent(/Global Privacy Control signal is on/u)
+	);
 	expect(
 		body.getByTestId('consent-banner-right-option-us-ca:sale-share-protect')
 	).toHaveAttribute('aria-pressed', 'true');
