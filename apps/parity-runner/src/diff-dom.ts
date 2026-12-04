@@ -35,6 +35,16 @@ export const captureDomSnapshot = function captureDomSnapshot(
 		const OPT_OUT_UUID =
 			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 		const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+		// The receipt's slots in the standalone confirmation and in the
+		// widget's opt-out block.
+		const OPT_OUT_RECORDED_AT = new Set([
+			'opt-out-confirmation-recorded-at',
+			'consent-widget-opt-out-recorded-at',
+		]);
+		const OPT_OUT_REFERENCE = new Set([
+			'opt-out-confirmation-reference',
+			'consent-widget-opt-out-reference',
+		]);
 		// React writes its `useId` counter in base 32 (`0-9a-v`), so a word
 		// such as `row` is never its token. A bare `r…` token must hold a
 		// digit: `right` is all base-32 letters, and is a word.
@@ -533,8 +543,7 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			value: string
 		): string =>
 			name === 'datetime' &&
-			element.getAttribute('data-testid') ===
-				'opt-out-confirmation-recorded-at' &&
+			OPT_OUT_RECORDED_AT.has(element.getAttribute('data-testid') ?? '') &&
 			ISO_TIMESTAMP.test(value)
 				? '__OPT_OUT_AT__'
 				: value;
@@ -658,13 +667,10 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			let pendingText = '';
 			const flushText = () => {
 				let text = pendingText.replace(/\s+/gu, ' ').trim();
-				if (
-					testId === 'opt-out-confirmation-reference' &&
-					OPT_OUT_UUID.test(text)
-				) {
+				if (OPT_OUT_REFERENCE.has(testId ?? '') && OPT_OUT_UUID.test(text)) {
 					text = '__OPT_OUT_REF__';
 				} else if (
-					testId === 'opt-out-confirmation-recorded-at' &&
+					OPT_OUT_RECORDED_AT.has(testId ?? '') &&
 					element.hasAttribute('datetime') &&
 					ISO_TIMESTAMP.test(element.getAttribute('datetime') ?? '')
 				) {
