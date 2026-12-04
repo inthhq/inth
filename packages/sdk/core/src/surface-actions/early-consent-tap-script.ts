@@ -25,7 +25,8 @@ export const EARLY_TAP_OPT_OUT = 'data-early-tap';
 /**
  * Source of the inline script a server-rendered banner puts before its
  * markup. Render it in a `<script>` element (with the page's CSP nonce, if
- * any) only in server HTML: a script inserted by client code never runs.
+ * any) only in HTML the browser parses, such as server HTML or an Astro
+ * server island: a script set through `innerHTML` never runs.
  *
  * Plain ES5 with no dependencies, because it runs before any bundle. It
  * captures clicks on `[data-action]` inside the stock banner root, skips

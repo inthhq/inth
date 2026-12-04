@@ -114,11 +114,18 @@ const GET_NULL_STATE = () => null;
  * disposes its own controller once no effect holds it: Strict Mode's unmount
  * and remount in one commit keeps it, and a new session disposes the old one.
  * A shared controller belongs to the page and is never disposed here.
+ *
+ * While `recording`, the kernel is still recording on `session` a first-layer
+ * tap the first paint took (`commitDeferredFirstPaintTap`): until it has,
+ * the session owes that first layer, and a controller over it would open
+ * the banner the tap answered. No controller takes the session until then.
  */
 const useOptionalController = function useOptionalController(
-	session: ReactConsentSession | null,
-	shared: SurfaceController | undefined
+	live: ReactConsentSession | null,
+	shared: SurfaceController | undefined,
+	recording: boolean
 ): SurfaceController | null {
+	const session = recording ? null : live;
 	const prompt = useUIConfig().presentation?.prompt;
 	// oxlint-disable-next-line react/hook-use-state -- Read once, at mount.
 	const [presentation] = useState(() =>
@@ -151,6 +158,22 @@ const useOptionalController = function useOptionalController(
 	return controller;
 };
 
+/**
+ * Calls `done` once `kernel`'s session started, and recorded the tap a
+ * first paint took, or failed to start.
+ */
+const afterSessionStarted = async function afterSessionStarted(
+	kernel: ConsentKernel,
+	done: () => void
+): Promise<void> {
+	try {
+		await wakeKernelSession(kernel);
+	} catch {
+		// A session that cannot start records nothing: the banner asks again.
+	}
+	done();
+};
+
 const firstPaintLinkOf = (
 	surface: SessionSurface | null,
 	state: { readonly envelope: unknown } | null,
@@ -179,7 +202,16 @@ const StableSessionSurfaceProvider = ({
 	syncKernel?: boolean;
 	children?: ReactNode;
 }) => {
-	const controller = useOptionalController(session, shared);
+	// A first-layer accept or reject tapped on the first paint, which the
+	// kernel records on its session as that session starts.
+	const [earlyTap, setEarlyTap] = useState<'recording' | 'recorded' | null>(
+		null
+	);
+	const controller = useOptionalController(
+		session,
+		shared,
+		earlyTap === 'recording'
+	);
 	const state = useSyncExternalStore(
 		controller ? controller.subscribe : SUBSCRIBE_NOTHING,
 		controller ? controller.getState : GET_NULL_STATE,
@@ -203,7 +235,6 @@ const StableSessionSurfaceProvider = ({
 	const [stagedDraft, setStagedDraft] = useState<ReadonlyMap<string, boolean>>(
 		() => new Map()
 	);
-	const [earlyDecided, setEarlyDecided] = useState(false);
 	const stagedDraftRef = useRef(stagedDraft);
 	const queueEarlyToggle = useCallback(
 		(control: string, value: boolean) => {
@@ -236,7 +267,10 @@ const StableSessionSurfaceProvider = ({
 				(action === 'accept' || action === 'reject') &&
 				commitDeferredFirstPaintTap(kernel, action, actionAt)
 			) {
-				setEarlyDecided(true);
+				setEarlyTap('recording');
+				void afterSessionStarted(kernel, () => {
+					setEarlyTap('recorded');
+				});
 				return Promise.resolve(true);
 			}
 			void wakeKernelSession(kernel);
@@ -249,13 +283,13 @@ const StableSessionSurfaceProvider = ({
 
 	const firstPaintSurface = useMemo(() => {
 		if (
-			earlyDecided ||
+			earlyTap === 'recorded' ||
 			(state !== null && state.envelope !== null) ||
 			!firstPaint?.surface
 		) {
 			return null;
 		}
-		return buildFirstPaintSurface(
+		const built = buildFirstPaintSurface(
 			firstPaint.surface,
 			firstPaint,
 			prompt?.blockUntilChoice,
@@ -263,8 +297,12 @@ const StableSessionSurfaceProvider = ({
 			queueEarlyAct,
 			{ draft: stagedDraft, onToggle: queueEarlyToggle }
 		);
+		// The tap answered the first layer: its banner stays closed until the
+		// live session, which recorded it, takes over. No surface at all
+		// would let a streamed banner show the first paint's again.
+		return earlyTap === 'recording' ? { ...built, banner: null } : built;
 	}, [
-		earlyDecided,
+		earlyTap,
 		state,
 		firstPaint,
 		prompt?.blockUntilChoice,

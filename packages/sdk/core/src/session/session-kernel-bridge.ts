@@ -90,6 +90,10 @@ export const commitDeferredFirstPaintTap = function commitDeferredFirstPaintTap(
  * and started (waking a kernel that deferred session creation on a clean
  * SSR first paint). Returns `null` for non-contract-2 or disposed kernels.
  *
+ * A session the kernel is still waking already exists before it started:
+ * this settles once it started and recorded the tap a first paint kept
+ * (`commitDeferredFirstPaintTap`).
+ *
  * @internal
  */
 export const wakeKernelSession = function wakeKernelSession(
@@ -99,11 +103,9 @@ export const wakeKernelSession = function wakeKernelSession(
 	if (!entry) {
 		return Promise.resolve(null);
 	}
-	const existing = entry.getSession();
-	if (existing !== null) {
-		return Promise.resolve(existing);
-	}
-	return entry.wakeSession ? entry.wakeSession() : Promise.resolve(null);
+	return entry.wakeSession
+		? entry.wakeSession()
+		: Promise.resolve(entry.getSession());
 };
 
 /**

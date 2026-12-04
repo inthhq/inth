@@ -140,7 +140,7 @@ const policyAppearanceCSS =
 		? buildPolicyAppearanceCSS(policyAppearance, inth.options.colorScheme)
 		: '';
 const themeCSS = emitConfig ? buildThemeCSS(baseTheme) : '';
-const earlyTaps = inlineStyles && shouldRender && !hidden && !inth.prerendered;
+const earlyTaps = shouldRender && !hidden && !inth.prerendered;
 ---
 
 {

@@ -2801,12 +2801,14 @@ export const createSessionKernel = function createSessionKernel(
 		lifecycle.send({ session: created, type: 'create' });
 		let lastSessionExperiment = created.experiment;
 		unsubscribeSession = created.subscribe((next) => {
-			// An open dialog survives the first layer arriving after `/init`, and
-			// a notice being delivered behind it. A choice answered from the
-			// dialog still closes it.
+			// An open dialog survives the first layer arriving after `/init`, a
+			// notice being delivered behind it, and the session recording a
+			// first-paint tap the banner took before the dialog opened. A choice
+			// answered from the dialog still closes it.
 			const keepsDialog =
 				activeUI === 'dialog' &&
 				(view === null ||
+					pendingDeferredTap !== null ||
 					(view.firstLayer === 'notice' && next.firstLayer === 'none'));
 			if (next.firstLayer !== view?.firstLayer && !keepsDialog) {
 				activeUI = undefined;
