@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/html-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import type { ConsentContainer } from '../../../packages/sdk/core/src/libs/consent-layout.model';
-import { renderAstroStory } from './render-astro-story';
+import { renderAstroStory, whenPromptReady } from './render-astro-story';
 
 const expectedContainer = function expectedContainer(
 	container: ConsentContainer
@@ -66,6 +66,9 @@ const flowPlay =
 	): Story['play'] =>
 	async () => {
 		const body = within(document.body);
+		// The page's links come from server HTML and only work once the
+		// client has booted, which React's links do from their first render.
+		await whenPromptReady();
 		const link =
 			body.queryByTestId('consent-dialog-trigger') ??
 			(await body.findByTestId('privacy-choices-link'));
