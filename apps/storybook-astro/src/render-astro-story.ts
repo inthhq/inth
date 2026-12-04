@@ -214,9 +214,11 @@ export const renderAstroStory = function renderAstroStory(
 					}
 				});
 			}
+			// The receipt is the seeded one, recorded at a fixed time, as React's
+			// stories show it; opening the confirmation then records nothing new.
 			if (
-				!variant.openOptOutConfirmation &&
-				(sessionOpts.optOut === 'request' || sessionOpts.optOut === 'confirmed')
+				sessionOpts.optOut === 'request' ||
+				sessionOpts.optOut === 'confirmed'
 			) {
 				await seedStorybookSessionKernel(kernel, {
 					optOut: sessionOpts.optOut,

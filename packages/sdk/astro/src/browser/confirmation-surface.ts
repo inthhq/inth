@@ -387,8 +387,12 @@ export const attachOptOutConfirmationSurface =
 				overlay = document.createElement('div');
 				overlay.className = styles.overlay;
 				overlay.setAttribute('aria-hidden', 'true');
+				if (readHostDisableAnimation(options)) {
+					overlay.setAttribute('data-disable-animation', '');
+				}
 				overlay.setAttribute('data-state', 'open');
 				overlay.setAttribute('data-testid', 'opt-out-confirmation-overlay');
+				overlay.setAttribute('role', 'presentation');
 				document.body.append(overlay);
 
 				positioner = document.createElement('div');
