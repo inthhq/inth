@@ -6,18 +6,32 @@
 # A suite runs only when its inputs changed since it last passed with them:
 # scripts/ci-android-fingerprint.py hashes them, and a passing suite leaves a
 # marker in the Actions cache. Scheduled and manual runs always run every suite.
+#
+# A pull request stacked on another branch runs only the native suites. The
+# Expo cells take most of a run's minutes, and a restack pushes every branch of
+# the stack at once, so they wait until the pull request targets main.
 name: Android emulator
 
 on:
   pull_request:
-    # Every input in scripts/ci-android-fingerprint.py must be listed here; the
-    # plan job fails when one is missing. More is fine: the plan skips suites
-    # whose inputs did not change.
+    # Every input in scripts/ci-android-fingerprint.py must be listed here, and
+    # the list must end with its EXCLUDE patterns, each after "!"; the plan job
+    # fails otherwise. More is fine: the plan skips suites whose inputs did not
+    # change.
     paths:
       - "packages/android/**"
       - "packages/native-protocol/**"
       - "packages/react-native/**"
-      - "packages/sdk/**"
+      - "packages/sdk/sdk/**"
+      - "packages/sdk/shared/**"
+      - "packages/sdk/browser/**"
+      - "packages/sdk/core/**"
+      - "packages/sdk/dev-tools/**"
+      - "packages/sdk/iab/**"
+      - "packages/sdk/schema/**"
+      - "packages/sdk/translations/**"
+      - "packages/sdk/ui/**"
+      - "packages/policy-packs/**"
       - "packages/cli/vendor/c15t-mobile/**"
       - "packages/cli/src/native/mobile/**"
       - "examples/native/**"
@@ -54,6 +68,20 @@ on:
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - "turbo.json"
+      # No Android build reads these.
+      - "!packages/react-native/vendor/**"
+      - "!packages/react-native/ios/**"
+      - "!packages/react-native/*.podspec"
+      - "!packages/react-native/Package.swift"
+      - "!examples/native/consent-demo/ios/**"
+      - "!**/*.md"
+      - "!**/*.css"
+      - "!**/__tests__/**"
+      - "!**/*.test.ts"
+      - "!**/*.test.tsx"
+    # edited: a stacked pull request retargeted to main runs the Expo cells.
+    # Other edits do not start a run; see concurrency and the plan job.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: ["main"]
   workflow_dispatch:
@@ -62,9 +90,10 @@ permissions:
   contents: read
 
 # A newer push to the same pull request replaces its run. Every other run gets
-# its own group, so parallel manual runs never cancel each other.
+# its own group, so parallel manual runs never cancel each other, and editing a
+# pull request's title or body never cancels its run.
 concurrency:
-  group: android-emulator-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  group: android-emulator-${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base) && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -82,6 +111,8 @@ jobs:
     name: Plan which Android suites to run
     # Reads the passed-suite markers the emulator jobs save to the GitHub
     # Actions cache.
+    # An edit that keeps the base branch changes nothing a suite reads.
+    if: ${{ github.event.action != 'edited' || github.event.changes.base }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -140,12 +171,19 @@ jobs:
           EXPO_FIXTURE: ${{ steps.passed-expo-fixture.outputs.cache-hit }}
           EXPO_55: ${{ steps.passed-expo-55.outputs.cache-hit }}
           EXPO_57: ${{ steps.passed-expo-57.outputs.cache-hit }}
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           run() { [[ "$1" == true ]] && echo false || echo true; }
+          stacked=false
+          if [[ "${EVENT}" == pull_request && "${BASE_REF}" != main ]]; then
+            stacked=true
+            EXPO_FIXTURE=stacked EXPO_55=stacked EXPO_57=stacked
+          fi
           cells=()
-          [[ "${EXPO_FIXTURE}" == true ]] || cells+=('"fixture"')
-          [[ "${EXPO_55}" == true ]] || cells+=('"expo-55"')
-          [[ "${EXPO_57}" == true ]] || cells+=('"expo-57"')
+          [[ "${EXPO_FIXTURE}" == true || "${stacked}" == true ]] || cells+=('"fixture"')
+          [[ "${EXPO_55}" == true || "${stacked}" == true ]] || cells+=('"expo-55"')
+          [[ "${EXPO_57}" == true || "${stacked}" == true ]] || cells+=('"expo-57"')
           {
             echo "run_native=$(run "${NATIVE}")"
             echo "expo_cells=[$(IFS=,; echo "${cells[*]}")]"
@@ -156,7 +194,11 @@ jobs:
             echo "| Suite | Plan |"
             echo "| --- | --- |"
             for suite in NATIVE EXPO_FIXTURE EXPO_55 EXPO_57; do
-              if [[ "${!suite}" == true ]]; then echo "| ${suite} | skipped: passed with these inputs |"; else echo "| ${suite} | runs |"; fi
+              case "${!suite}" in
+                true) echo "| ${suite} | skipped: passed with these inputs |" ;;
+                stacked) echo "| ${suite} | skipped: stacked on ${BASE_REF}; runs once the pull request targets main |" ;;
+                *) echo "| ${suite} | runs |" ;;
+              esac
             done
           } >> "${GITHUB_STEP_SUMMARY}"
 
@@ -349,7 +391,7 @@ jobs:
     needs: [plan, expo-build]
     # One cell's failed build must not skip the others. A failed cell has no APK,
     # and its job stops at the APK check.
-    if: ${{ !cancelled() && needs.plan.outputs.expo_cells != '[]' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.expo_cells != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
