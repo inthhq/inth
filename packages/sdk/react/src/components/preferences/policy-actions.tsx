@@ -93,7 +93,8 @@ export const ConsentWidgetPolicyActions = ({
 				</div>
 			) : null}
 			<PolicyActionsRenderer
-				state={dialog}
+				// The settings' `weight: 'equal'` group sizes its actions alike (§4.6).
+				state={{ ...dialog, equal: session?.settings?.equal }}
 				Footer={ConsentWidgetFooter}
 				FooterSubGroup={ConsentWidgetFooterSubGroup}
 				classNames={{}}
