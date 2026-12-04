@@ -42,8 +42,9 @@
 	--opt-out-confirmation-card-radius: var(--inth-radius-lg);
 	--opt-out-confirmation-card-shadow: var(--inth-shadow-md);
 	--opt-out-confirmation-max-width: 24rem;
-	--opt-out-confirmation-z-index: 999999;
-	--opt-out-confirmation-overlay-z-index: 999998;
+	/* A modal: above the banner (999998), whichever mounted first. */
+	--opt-out-confirmation-z-index: 1000000;
+	--opt-out-confirmation-overlay-z-index: 999999;
 	--opt-out-confirmation-animation-duration: var(--inth-duration-normal);
 	--opt-out-confirmation-animation-timing: var(--inth-easing-out);
 }
