@@ -379,12 +379,29 @@ else
     APK="${BUILD}/apk/app-release.apk"
   else
     ARCH="${INTH_ANDROID_ARCH:-arm64-v8a}"
-    export INTH_MAVEN_URL="file://${REPO_ROOT}/packages/android/build/maven-staging"
-    sh "${REPO_ROOT}/packages/android/gradlew" -p "${REPO_ROOT}/packages/android" --max-workers=4 \
-      :inth-core:publishAllPublicationsToStagingRepository :inth-android:publishAllPublicationsToStagingRepository :inth-consent-ui:publishAllPublicationsToStagingRepository > "${OUT}/native-artifacts.log" 2>&1
+    STAGING="${REPO_ROOT}/packages/android/build/maven-staging"
+    export INTH_MAVEN_URL="file://${STAGING}"
+    # CI stages the Android libraries once per run, puts them in ${STAGING} and sets
+    # INTH_ANDROID_STAGED=1. --no-daemon: a daemon left idle here would keep its heap
+    # through the app build below.
+    if [[ "${INTH_ANDROID_STAGED:-}" != 1 ]]; then
+      sh "${REPO_ROOT}/packages/android/gradlew" -p "${REPO_ROOT}/packages/android" --no-daemon --max-workers=4 \
+        :inth-core:publishAllPublicationsToStagingRepository :inth-android:publishAllPublicationsToStagingRepository :inth-consent-ui:publishAllPublicationsToStagingRepository > "${OUT}/native-artifacts.log" 2>&1
+    fi
+    compgen -G "${STAGING}/com/inth/inth-android/*/*.aar" > /dev/null || { echo "No staged Android libraries in ${STAGING}" >&2; exit 1; }
     (cd "${APP}" && bun x expo prebuild --platform android --clean --no-install) > "${OUT}/prebuild.log" 2>&1
-    sh "${APP}/android/gradlew" -p "${APP}/android" --refresh-dependencies :app:assembleRelease \
-      -PreactNativeArchitectures="${ARCH}" > "${OUT}/build.log" 2>&1
+    # A private repository's GitHub runner has 8 GB of memory. The build used to
+    # fill it: the prebuild's gradle.properties caps metaspace at 512 MiB, which the
+    # Release build runs out of, a separate Kotlin daemon held another 2 GiB heap,
+    # and the staging daemon above stayed alive, so the build swapped until the job
+    # timed out. Compiling Kotlin inside the Gradle process loads the compiler into
+    # its metaspace, hence 1.5 GiB. A -D property outranks gradle.properties. The
+    # staged libraries come from a file repository, which Gradle reads in place and
+    # never caches, so the build needs no --refresh-dependencies.
+    sh "${APP}/android/gradlew" -p "${APP}/android" --no-daemon \
+      "-Dorg.gradle.jvmargs=${INTH_ANDROID_GRADLE_JVMARGS:--Xmx2g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8}" \
+      -Pkotlin.compiler.execution.strategy=in-process \
+      :app:assembleRelease -PreactNativeArchitectures="${ARCH}" > "${OUT}/build.log" 2>&1
     # The journey must run on R8 output, as users' Release builds do. R8 writes this map.
     MAPPING="${APP}/android/app/build/outputs/mapping/release/mapping.txt"
     [[ -s "${MAPPING}" ]] || { echo "The Release build did not run R8: no ${MAPPING}" >&2; exit 1; }
