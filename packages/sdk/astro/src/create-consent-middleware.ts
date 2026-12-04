@@ -5,7 +5,10 @@
 import type { APIContext, MiddlewareHandler } from 'astro';
 
 import { waitUntilFromLocals } from './api/create-consent-route-handlers';
-import type { InthResolvedOptions } from './inth-options.model';
+import type {
+	InthClientOptionsExtension,
+	InthResolvedOptions,
+} from './inth-options.model';
 import { resolveConsentContext } from './server';
 import type { ResolveConsentContextOptions } from './server';
 
@@ -32,6 +35,28 @@ export interface ConsentMiddlewareOptions {
 		context: APIContext
 	) => string | undefined | Promise<string | undefined>;
 }
+
+/**
+ * The integration options with the `scripts` and `networkBlocker` of the
+ * site's `inth.client.ts`, merged as the browser merges them, so the
+ * server's first paint offers the categories the browser offers.
+ */
+export const withClientDeclarations = function withClientDeclarations(
+	options: InthResolvedOptions,
+	declarations: Pick<InthClientOptionsExtension, 'networkBlocker' | 'scripts'>
+): InthResolvedOptions {
+	if (
+		declarations.scripts === undefined &&
+		declarations.networkBlocker === undefined
+	) {
+		return options;
+	}
+	return {
+		...options,
+		networkBlocker: declarations.networkBlocker ?? options.networkBlocker,
+		scripts: [...(options.scripts ?? []), ...(declarations.scripts ?? [])],
+	};
+};
 
 const matchesPrefix = function matchesPrefix(
 	pathname: string,

@@ -46,6 +46,8 @@ import type { AstroConsentMode } from './mode';
 
 const VIRTUAL_ID = 'virtual:inth/options';
 const RESOLVED_VIRTUAL_ID = `\0${VIRTUAL_ID}`;
+const DECLARATIONS_ID = 'virtual:inth/client-declarations';
+const RESOLVED_DECLARATIONS_ID = `\0${DECLARATIONS_ID}`;
 const ENGINE_ID = 'virtual:inth/engine';
 const RESOLVED_ENGINE_ID = `\0${ENGINE_ID}`;
 
@@ -412,6 +414,17 @@ const createVirtualOptionsPlugin = function createVirtualOptionsPlugin(
 	const serializedClient = JSON.stringify(toClientOptions(resolved));
 	return {
 		load(id, options) {
+			if (id === RESOLVED_DECLARATIONS_ID) {
+				// The middleware reads the client entrypoint's scripts and
+				// network rules, so the server offers the categories the
+				// browser does. The browser never imports this module.
+				return options?.ssr && resolved.clientEntrypoint
+					? [
+							`import extension from ${JSON.stringify(resolved.clientEntrypoint)};`,
+							'export default { networkBlocker: extension.networkBlocker, scripts: extension.scripts };',
+						].join('\n')
+					: 'export default {};';
+			}
 			if (id !== RESOLVED_VIRTUAL_ID) {
 				return undefined;
 			}
@@ -419,6 +432,9 @@ const createVirtualOptionsPlugin = function createVirtualOptionsPlugin(
 		},
 		name: 'inth:options',
 		resolveId(id: string) {
+			if (id === DECLARATIONS_ID) {
+				return RESOLVED_DECLARATIONS_ID;
+			}
 			return id === VIRTUAL_ID ? RESOLVED_VIRTUAL_ID : undefined;
 		},
 	};

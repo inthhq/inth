@@ -139,6 +139,8 @@ The default export is an `InthClientOptionsExtension` from `@inth/astro`:
 
 The browser imports this module into the page script, so every page shares one copy. Keep it small because it loads on every page.
 
+The middleware imports it too and reads the categories of its `scripts` and `networkBlocker` rules. The banner offers only the categories the site declares, so the server's banner then offers the same choices as the browser's. Keep browser-only code, such as `window` access, inside callbacks rather than at the top of the module.
+
 ## Errors the integration raises
 
 | Message contains | Cause |

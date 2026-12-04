@@ -7,9 +7,13 @@
  */
 
 import type { MiddlewareHandler } from 'astro';
-import options from 'virtual:inth/options';
+import clientDeclarations from 'virtual:inth/client-declarations';
+import integrationOptions from 'virtual:inth/options';
 
-import { createConsentMiddleware } from './create-consent-middleware';
+import {
+	createConsentMiddleware,
+	withClientDeclarations,
+} from './create-consent-middleware';
 import type { ConsentMiddlewareOptions } from './create-consent-middleware';
 import type { InthLocals } from './inth-options.model';
 
@@ -22,6 +26,9 @@ declare global {
 		}
 	}
 }
+
+// The categories of the scripts in `inth.client.ts` count on the server too.
+const options = withClientDeclarations(integrationOptions, clientDeclarations);
 
 export const onRequest = createConsentMiddleware(options);
 export default onRequest;
