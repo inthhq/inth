@@ -41,12 +41,12 @@ import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 	imports: [OptOutIcon],
 	selector: 'inth-privacy-choices-link',
 	// Single-quoted template concatenation keeps icon and label adjacent without
-	// formatter-injected whitespace between </svg> and {{ link.label }}.
+	// formatter-injected whitespace between {{ link.label }} and <svg>.
 	template:
 		'@if (link(); as link) {' +
 		'<button type="button" [attr.class]="rootClass() ?? null" data-testid="privacy-choices-link" (click)="open($event)" (focus)="warm()" (pointerenter)="warm()">' +
-		'@if (link.icon) {<svg inth-opt-out-icon [attr.class]="iconClass()" [attr.width]="iconSize()?.width ?? null" [attr.height]="iconSize()?.height ?? null"></svg>}' +
 		'{{ link.label }}' +
+		'@if (link.icon) {<svg inth-opt-out-icon [attr.class]="iconClass()" [attr.width]="iconSize()?.width ?? null" [attr.height]="iconSize()?.height ?? null"></svg>}' +
 		'</button>' +
 		'}' +
 		'<span #projected hidden aria-hidden="true"><ng-content /></span>',
@@ -91,8 +91,9 @@ export class PrivacyChoicesLink {
 				variant: 'privacy-choices',
 			};
 		}
+		// The link carries the CPPA opt-out icon in every region.
 		return {
-			icon: null,
+			icon: 'cppa-opt-out',
 			label: state.slots['link.privacy-choices'],
 			variant: 'choices',
 		};

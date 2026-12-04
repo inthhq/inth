@@ -14,7 +14,6 @@ import type { PolicyRight } from '@inth/sdk/schema/types';
 import { resolveOptOutLink } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 import { CPPA_OPT_OUT_ICON } from '@inth/sdk/ui/utils';
-import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
@@ -142,19 +141,14 @@ export class ConsentDialogLink {
 				this.#labelNode = null;
 				return;
 			}
-			const needsIcon = this.#session
-				.rightControls()
-				.some((control) => control.icon === OPT_OUT_ICON_KIND);
-			if (needsIcon) {
-				if (this.#icon) {
-					styleOptOutIcon(this.#icon, noStyle);
-				} else {
-					this.#icon = createOptOutIconElement(host.ownerDocument, noStyle);
-					host.prepend(this.#icon);
-				}
-			} else if (this.#icon) {
-				this.#icon.remove();
-				this.#icon = null;
+			// The opt-out link carries the CPPA opt-out icon in every region,
+			// after its label, as in the persistent privacy links.
+			let icon = this.#icon;
+			if (icon) {
+				styleOptOutIcon(icon, noStyle);
+			} else {
+				icon = createOptOutIconElement(host.ownerDocument, noStyle);
+				this.#icon = icon;
 			}
 			const customText = [...host.childNodes]
 				.filter((node) => node !== this.#icon && node !== this.#labelNode)
@@ -171,6 +165,9 @@ export class ConsentDialogLink {
 			} else if (this.#labelNode) {
 				this.#labelNode.remove();
 				this.#labelNode = null;
+			}
+			if (host.lastChild !== icon) {
+				host.append(icon);
 			}
 		});
 

@@ -49,8 +49,8 @@ const link = computed(() => {
 		...current.rightEntries.map((entry) => entry.control),
 	];
 	const marked = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
+	// The link carries the CPPA opt-out icon in every region.
 	return {
-		icon: marked !== undefined,
 		label: marked
 			? current.text.persistentLinkLabel(marked)
 			: current.slots['link.privacy-choices'],
@@ -79,9 +79,6 @@ watchEffect(() => {
 		data-testid="privacy-choices-link"
 		@click="onClick"
 	>
-		<OptOutIcon
-			v-if="link.icon"
-			:class="iconClass"
-		/>{{ link.label }}
+		{{ link.label }}<OptOutIcon :class="iconClass" />
 	</button>
 </template>

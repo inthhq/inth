@@ -20,7 +20,6 @@ import {
 	resolveLayout,
 } from '@inth/sdk-core/surface-state';
 
-import { OPT_OUT_ICON_KIND } from './opt-out-icon';
 import {
 	controlDescriptionSlot,
 	controlLabelSlot,
@@ -181,11 +180,13 @@ export interface SurfaceText {
 	/** {@link SurfaceText.labelOf}'s text, empty when it is missing. */
 	label: (control: SurfaceControl, _fallback?: string) => string;
 	/**
-	 * A persistent link's label with its language. A right carrying the
-	 * California privacy options icon (`ca-privacy-options`) reads the
-	 * `link.privacy-choices` slot when present and non-empty, falling back
-	 * to {@link SurfaceText.labelOf}. Every other control uses
-	 * {@link SurfaceText.labelOf}.
+	 * A persistent link's label with its language: the control's own label,
+	 * as {@link SurfaceText.labelOf}. A right link reads its locked title,
+	 * such as "Do Not Sell or Share My Personal Information", even with the
+	 * California privacy options icon. "Your Privacy Choices" is the
+	 * Alternative Opt-out Link's title (Cal. Code Regs. tit. 11 § 7015), and
+	 * that link must offer the right to limit as well as the sale/share
+	 * opt-out, so a right shows it only when its pack titles it so.
 	 */
 	persistentLinkLabelOf: (control: SurfaceControl) => SurfaceLabel | null;
 	/** {@link SurfaceText.persistentLinkLabelOf}'s text, empty when it is missing. */
@@ -306,15 +307,7 @@ export const createSurfaceText = function createSurfaceText(
 	};
 	const persistentLinkLabelOf = (
 		control: SurfaceControl
-	): SurfaceLabel | null => {
-		if (control.kind === 'right-link' && control.icon === OPT_OUT_ICON_KIND) {
-			const privacyChoices = slot('link.privacy-choices');
-			if (privacyChoices !== null && privacyChoices.text !== '') {
-				return privacyChoices;
-			}
-		}
-		return labelOf(control);
-	};
+	): SurfaceLabel | null => labelOf(control);
 	const optional = (id: string | null): SurfaceLabel | null =>
 		id === null ? null : required(id);
 	const panelOf = (

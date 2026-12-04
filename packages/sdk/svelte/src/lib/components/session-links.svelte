@@ -115,9 +115,10 @@
 	{/if}
 {/snippet}
 
-<!-- The CPPA opt-out icon, as `PrivacyChoicesLink` shows it, for right links that ask for it (§4.6 icon). -->
-{#snippet optOutIcon(control: SurfaceControl)}
-	{#if control.icon === OPT_OUT_ICON_KIND}
+<!-- The CPPA opt-out icon, as `PrivacyChoicesLink` shows it, for right links that ask for it (§4.6 icon).
+     `always` shows it on any right link, as a persistent privacy link does in every region. -->
+{#snippet optOutIcon(control: SurfaceControl, always = false)}
+	{#if (always && control.kind === 'right-link') || control.icon === OPT_OUT_ICON_KIND}
 		<svg
 			aria-hidden="true"
 			focusable="false"

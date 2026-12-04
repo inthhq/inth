@@ -10,10 +10,10 @@ group: reference
   ## What ConsentDialogLink renders
 
   `ConsentDialogLink` renders a `button` that sets `activeUI` to `'dialog'`
-  to open the preference dialog. With `right="opt-out"` under a policy that
-  grants an opt-out right, the link shows the opt-out icon when required by
-  the policy and opens the preference dialog without recording an opt-out on
-  its own. Programmatic calls to `useOptOut()` record an opt-out through the
+  to open the preference dialog. With `right="opt-out"`, the link shows the
+  California Privacy Protection Agency opt-out icon in every region. Under a
+  policy that grants an opt-out right, it opens the preference dialog without
+  recording an opt-out on its own. Programmatic calls to `useOptOut()` record an opt-out through the
   session directly. When `right` is omitted, the default label comes from the
   policy wording ("Privacy Settings" in English). Pass default slot content to
   replace the label.

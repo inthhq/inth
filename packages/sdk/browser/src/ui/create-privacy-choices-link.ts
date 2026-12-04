@@ -55,8 +55,7 @@ export interface PrivacyChoicesLinkHandle {
  * A "Your Privacy Choices" button that opens the preference dialog.
  *
  * Hidden before a policy resolves or while an external consent source owns
- * consent. Shows the California opt-out icon when the active policy offers
- * persistent opt-out rights.
+ * consent. Shows the CPPA opt-out icon in every region.
  *
  * @example
  * ```ts
@@ -112,7 +111,6 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 			(control) => control.icon === OPT_OUT_ICON_KIND
 		);
 		const hasOptOut = rightLinks.length > 0;
-		const showIcon = marked !== undefined;
 		const text = createSurfaceText({
 			language: session.view?.wording?.language ?? 'en',
 			slotText: (slot) => session.slotText(slot),
@@ -121,38 +119,30 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 			(marked
 				? text.persistentLinkLabel(marked)
 				: text.slot('link.privacy-choices')?.text) || 'Your Privacy Choices';
-		const key = `${hasOptOut ? 'opt-out' : 'choices'}|${label}|${showIcon ? 1 : 0}|${rights}`;
+		const key = `${hasOptOut ? 'opt-out' : 'choices'}|${label}|${rights}`;
 		if (key === rendered) {
 			return;
 		}
 		rendered = key;
 		element.hidden = false;
 		element.setAttribute('data-inth-rights', rights);
-		if (showIcon) {
-			element.setAttribute('data-opt-out-variant', 'privacy-choices');
-		} else {
-			element.removeAttribute('data-opt-out-variant');
-		}
-		if (showIcon) {
-			const icon = createOptOutIcon(
-				options.noStyle ? undefined : classes.legalLinks.optOutIcon
+		element.setAttribute('data-opt-out-variant', 'privacy-choices');
+		const icon = createOptOutIcon(
+			options.noStyle ? undefined : classes.legalLinks.optOutIcon
+		);
+		if (!options.noStyle) {
+			const [, , width = 30, height = 14] = CPPA_OPT_OUT_ICON.viewBox
+				.split(/\s+/u)
+				.map(Number);
+			icon.setAttribute('height', String(OPT_OUT_ICON_HEIGHT));
+			icon.setAttribute(
+				'width',
+				String(Math.round((OPT_OUT_ICON_HEIGHT * width) / height))
 			);
-			if (!options.noStyle) {
-				const [, , width = 30, height = 14] = CPPA_OPT_OUT_ICON.viewBox
-					.split(/\s+/u)
-					.map(Number);
-				icon.setAttribute('height', String(OPT_OUT_ICON_HEIGHT));
-				icon.setAttribute(
-					'width',
-					String(Math.round((OPT_OUT_ICON_HEIGHT * width) / height))
-				);
-				icon.style.verticalAlign = 'middle';
-				icon.style.marginInlineEnd = '0.25em';
-			}
-			element.replaceChildren(icon, label);
-		} else {
-			element.replaceChildren(label);
+			icon.style.verticalAlign = 'middle';
+			icon.style.marginInlineStart = '0.25em';
 		}
+		element.replaceChildren(label, icon);
 	};
 
 	render();

@@ -424,7 +424,7 @@ const matches = (query: string): boolean =>
 /**
  * Keeps every `<PrivacyChoicesLink />` in step with the session: shown
  * while the envelope requires a link or a right, with the CPPA opt-out
- * icon when a right asks for it. A click opens the Privacy Choices
+ * icon in every region. A click opens the Privacy Choices
  * dialog, whose rights section acts through the envelope's right links.
  */
 const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
@@ -472,15 +472,16 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 				: state.text.uiOf('link.privacy-choices'),
 			state.text.language
 		);
+		// The icon follows the label, as in the persistent privacy links.
 		const icon = link.querySelector(ICON_SELECTOR);
-		if (!iconRight) {
-			icon?.remove();
-			continue;
-		}
-		if (!icon) {
+		if (icon) {
+			if (icon !== link.lastChild) {
+				link.append(icon);
+			}
+		} else {
 			const iconClass = link.getAttribute(ICON_CLASS_ATTRIBUTE) ?? undefined;
 			link.insertAdjacentHTML(
-				'afterbegin',
+				'beforeend',
 				privacyChoicesLinkIconSvg(iconClass, iconClass !== undefined)
 			);
 		}

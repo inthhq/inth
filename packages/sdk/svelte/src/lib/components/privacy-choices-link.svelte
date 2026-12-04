@@ -2,7 +2,7 @@
 	/**
 	 * `PrivacyChoicesLink`: the footer link that opens the Privacy Choices
 	 * dialog. Reads the policy's rights and wording from the session envelope,
-	 * showing the CPPA opt-out icon when a right requests it.
+	 * and shows the CPPA opt-out icon in every region.
 	 */
 	import type { OptOutLinkVariant } from '@inth/sdk/surface-state';
 	import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
@@ -48,7 +48,6 @@
 			return null;
 		}
 		return {
-			icon: iconRight !== undefined,
 			label: iconRight
 				? state.text.persistentLinkLabel(iconRight)
 				: state.slots['link.privacy-choices'],
@@ -73,9 +72,9 @@
 		data-testid="privacy-choices-link"
 		{...restProps}
 	>
-		{#if sessionLink.icon}<OptOutIcon
-				class={theme.noStyle ? '' : legalLinkStyles.optOutIcon || ''}
-				sized={!theme.noStyle}
-			/>{/if}{sessionLink.label}
+		{sessionLink.label}<OptOutIcon
+			class={theme.noStyle ? '' : legalLinkStyles.optOutIcon || ''}
+			sized={!theme.noStyle}
+		/>
 	</ConsentButton>
 {/if}

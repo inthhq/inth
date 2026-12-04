@@ -29,7 +29,11 @@ export const sessionPrivacyChoicesLink = function sessionPrivacyChoicesLink(
 		...session.rightEntries.map((entry) => entry.control),
 	];
 	const marked = rights.find((control) => control.icon === OPT_OUT_ICON_KIND);
-	return marked
-		? { icon: true, label: session.text.persistentLinkLabel(marked) }
-		: { icon: false, label: session.text.ui('link.privacy-choices') };
+	// The link carries the CPPA opt-out icon in every region.
+	return {
+		icon: true,
+		label: marked
+			? session.text.persistentLinkLabel(marked)
+			: session.text.ui('link.privacy-choices'),
+	};
 };

@@ -59,7 +59,6 @@ const shows =
 		rights.length > 0 ||
 		state.rightEntries.length > 0);
 const iconRight = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
-const showIcon = iconRight !== undefined;
 const label = state
 	? (iconRight
 			? state.text.persistentLinkLabel(iconRight)
@@ -91,7 +90,7 @@ if (state?.envelope !== null && state !== null) {
 	hidden={shows ? undefined : true}
 	href={as === 'a' ? '#inth-preferences' : undefined}
 	type={as === 'button' ? 'button' : undefined}
->{showIcon && <Fragment set:html={privacyChoicesLinkIconSvg(iconClass, !noStyle)} />}{label}</Tag>
+>{label}{shows && <Fragment set:html={privacyChoicesLinkIconSvg(iconClass, !noStyle)} />}</Tag>
 
 <script>
 	import { attachBannerActions } from '@inth/astro/client';

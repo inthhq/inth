@@ -48,9 +48,10 @@
 		}
 	}
 
-	/* The CPPA opt-out icon beside a "Your Privacy Choices" link. */
+	/* The CPPA opt-out icon after a privacy link's label. */
 	.optOutIcon:not(:global(.headless)) {
 		display: inline-block;
+		margin-inline-start: 0.25em;
 		flex: none;
 		height: 1em;
 		width: auto;

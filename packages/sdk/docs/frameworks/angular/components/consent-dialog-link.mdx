@@ -17,17 +17,18 @@ Import `ConsentDialogLink` and add `inthConsentDialogLink` to your own
 <include src="../../../shared/examples/angular/app-component.mdx" />
 
 Clicking the element sets `activeUI` to `'dialog'`, reopening
-`<inth-consent-banner>` in settings. With `right="opt-out"` under an opt-out
-policy, the action follows the resolved `presentation.optOutLink` title:
-`'do-not-sell'` (the default) records an opt-out in one click and reopens the
-banner on its receipt, while `'privacy-choices'` and
-`'california-privacy-choices'` prepend the California Privacy Protection Agency
-opt-out icon and reopen `<inth-consent-banner>` in settings without recording
-an opt-out. When the host element is empty, the directive supplies the resolved
-statutory label. Programmatic calls to `ConsentManager.requestOptOut()` still
-opt out in one step whatever `presentation.optOutLink` is set to. Under other
-models, the link reopens `<inth-consent-banner>` in settings. Keep
-`<inth-consent-banner>` rendered in your root component. A click handler
+`<inth-consent-banner>` in settings. With `right="opt-out"`, the directive adds
+the California Privacy Protection Agency opt-out icon after the label in every
+region. Under an opt-out policy, the action follows the resolved
+`presentation.optOutLink` title: `'do-not-sell'` (the default) records an
+opt-out in one click and reopens the banner on its receipt, while
+`'privacy-choices'` and `'california-privacy-choices'` reopen
+`<inth-consent-banner>` in settings without recording an opt-out. When the host
+element is empty, the directive supplies the resolved statutory label.
+Programmatic calls to `ConsentManager.requestOptOut()` still opt out in one
+step whatever `presentation.optOutLink` is set to. Under other models, the link
+reopens `<inth-consent-banner>` in settings. Keep `<inth-consent-banner>`
+rendered in your root component. A click handler
 that runs first and calls `event.preventDefault()` cancels the action.
 
 <include src="../../../shared/privacy-choices-link.mdx" />

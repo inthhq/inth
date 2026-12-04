@@ -104,8 +104,16 @@ export const controlLabel = function controlLabel(
 			);
 };
 
-/** The CPPA opt-out icon in its official colours, for right links that ask for it (§4.6 icon). */
-export const optOutIcon = (control: SurfaceControl): VNode | null =>
+/**
+ * The CPPA opt-out icon in its official colours, for right links that ask
+ * for it (§4.6 icon). `always` shows it on any right link, as a persistent
+ * privacy link does in every region.
+ */
+export const optOutIcon = (
+	control: SurfaceControl,
+	always = false
+): VNode | null =>
+	(always && control.kind === 'right-link') ||
 	control.icon === OPT_OUT_ICON_KIND
 		? h(
 				'svg',
@@ -428,7 +436,7 @@ const requiredLink = function requiredLink(
 				control,
 				surface.text.persistentLinkLabelOf(control)
 			),
-			optOutIcon(control),
+			optOutIcon(control, true),
 		]
 	);
 };

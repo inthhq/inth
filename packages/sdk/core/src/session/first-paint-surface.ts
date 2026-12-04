@@ -67,13 +67,12 @@ export const firstPaintPrivacyChoicesLink =
 		const marked = [...persistentRights, ...entryRights].find(
 			(control) => control.icon === OPT_OUT_ICON_KIND
 		);
-		const privacyChoices = slots.get('link.privacy-choices') ?? '';
+		// The link carries the CPPA opt-out icon in every region.
 		if (!marked) {
-			return { icon: false, label: privacyChoices };
+			return { icon: true, label: slots.get('link.privacy-choices') ?? '' };
 		}
-		if (privacyChoices !== '') {
-			return { icon: true, label: privacyChoices };
-		}
+		// The right's own title, as the hydrated link: § 7015 reserves
+		// "Your Privacy Choices" for a link that also offers the right to limit.
 		const controlSlot = slots.get(`control.${marked.id}`);
 		if (controlSlot !== undefined) {
 			return { icon: true, label: controlSlot };

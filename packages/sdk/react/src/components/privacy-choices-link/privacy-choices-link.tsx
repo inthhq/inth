@@ -93,11 +93,11 @@ export const PrivacyChoicesLink = createForwardRef<
 		buttonContent = createElement(
 			asChildElement.type,
 			{ ...asChildElement.props, key: asChildElement.key },
-			icon,
-			sessionLink.label
+			sessionLink.label,
+			icon
 		);
 	} else if (icon) {
-		buttonContent = createElement(Fragment, null, icon, sessionLink.label);
+		buttonContent = createElement(Fragment, null, sessionLink.label, icon);
 	}
 
 	return (

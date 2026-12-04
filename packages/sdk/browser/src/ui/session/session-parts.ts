@@ -209,8 +209,8 @@ const optOutIcon = function optOutIcon(noStyle: boolean): SVGSVGElement {
 
 /**
  * A right link, the notice at collection or the settings link: the
- * Privacy Choices UI's right-link look, with the CPPA icon on a right
- * whose control names it.
+ * Privacy Choices UI's right-link look, with the CPPA icon on every right
+ * link, in every region.
  */
 export const linkButton = function linkButton(
 	env: SessionEnv,
@@ -238,7 +238,9 @@ export const linkButton = function linkButton(
 	};
 	const children = [
 		labelSpan(env.state, control, params.text, params.label),
-		control.icon === OPT_OUT_ICON_KIND ? optOutIcon(env.noStyle) : null,
+		control.kind === 'right-link' || control.icon === OPT_OUT_ICON_KIND
+			? optOutIcon(env.noStyle)
+			: null,
 	];
 	return bound(
 		control.id,

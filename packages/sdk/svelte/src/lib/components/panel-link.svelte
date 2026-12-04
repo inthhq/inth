@@ -3,7 +3,6 @@
 	import { optOutConsentSurface } from '@inth/sdk/surface-actions';
 	import { resolveOptOutLink } from '@inth/sdk/surface-state';
 	import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
-	import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 	import type { Snippet } from 'svelte';
 
 	import { getConsentContext } from '../get-consent-context.svelte';
@@ -54,7 +53,8 @@
 			ignoreHostProp('ConsentDialogLink', 'children', 'text');
 		}
 	});
-	const showOptOutIcon = $derived(sessionRight?.icon === OPT_OUT_ICON_KIND);
+	// The opt-out link carries the CPPA opt-out icon in every region.
+	const showOptOutIcon = $derived(sessionRight !== undefined);
 	const defaultLabel = $derived.by(() => {
 		if (!surface) {
 			return 'Privacy settings';
@@ -89,9 +89,9 @@
 		onclick={handleClick}
 		{...restProps}
 	>
-		{#if showOptOutIcon}<OptOutIcon
+		{defaultLabel}{#if showOptOutIcon}<OptOutIcon
 				class={theme.noStyle ? '' : legalLinkStyles.optOutIcon || ''}
 				sized={!theme.noStyle}
-			/>{/if}{defaultLabel}
+			/>{/if}
 	</ConsentButton>
 {/if}

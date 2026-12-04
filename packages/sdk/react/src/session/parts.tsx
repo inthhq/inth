@@ -88,8 +88,19 @@ export const ControlLabel = ({
 	);
 };
 
-/** The CPPA opt-out icon in its official colours, for right links that ask for it (§4.6 icon). */
-export const OptOutIcon = ({ control }: { control: SurfaceControl }) =>
+/**
+ * The CPPA opt-out icon in its official colours, for right links that ask
+ * for it (§4.6 icon). `always` shows it on any right link, as a persistent
+ * privacy link does in every region.
+ */
+export const OptOutIcon = ({
+	always = false,
+	control,
+}: {
+	always?: boolean;
+	control: SurfaceControl;
+}) =>
+	(always && control.kind === 'right-link') ||
 	control.icon === OPT_OUT_ICON_KIND ? (
 		<svg
 			aria-hidden="true"

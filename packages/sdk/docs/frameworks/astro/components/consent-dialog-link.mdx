@@ -29,10 +29,10 @@ other models the link opens the preference dialog.
 | Prop | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `kind` | `'preferences' \| 'iab'` | `'preferences'` | Which dialog to open |
-| `right` | `'opt-out' \| 'preferences'` | None | Under an opt-out rule, `'opt-out'` follows `presentation.optOutLink`: `'do-not-sell'` records an opt-out in one click and opens the confirmation view, while `'privacy-choices'` and `'california-privacy-choices'` render with the California Privacy Protection Agency opt-out icon and open the preference dialog without recording an opt-out. When the slot is empty, uses the label resolved from `presentation.optOutLink` |
+| `right` | `'opt-out' \| 'preferences'` | None | `'opt-out'` renders the California Privacy Protection Agency opt-out icon in every region. Under an opt-out rule, it follows `presentation.optOutLink`: `'do-not-sell'` records an opt-out in one click and opens the confirmation view, while `'privacy-choices'` and `'california-privacy-choices'` open the preference dialog without recording an opt-out. When the slot is empty, uses the label resolved from `presentation.optOutLink` |
 | `as` | `'button' \| 'a'` | `'button'` | Renders a `<button type="button">`, or an `<a href="#inth-preferences">` |
 | `class` | `string` | None | Class names for your own styles |
-| `noStyle` | `boolean` | `false` | Omits the bundled icon class name when `right="opt-out"` renders the Privacy Choices icon |
+| `noStyle` | `boolean` | `false` | Omits the bundled icon class name and size when `right="opt-out"` renders the opt-out icon |
 
 <include src="../../../shared/privacy-choices-link.mdx" />
 

@@ -155,7 +155,7 @@
 				state.text,
 				control,
 				state.text.persistentLinkLabelOf(control)
-			)}{@render optOutIcon(control)}
+			)}{@render optOutIcon(control, true)}
 		</button>
 	{:else}
 		<a
@@ -171,7 +171,7 @@
 				state.text,
 				control,
 				state.text.persistentLinkLabelOf(control)
-			)}{@render optOutIcon(control)}
+			)}{@render optOutIcon(control, true)}
 		</a>
 	{/if}
 {/snippet}

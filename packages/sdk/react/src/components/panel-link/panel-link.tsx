@@ -3,7 +3,6 @@
 import type { PolicyRight } from '@inth/sdk/schema/types';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
-import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 import { forwardRef as createForwardRef } from 'react';
 import type { MouseEvent, ReactNode, Ref } from 'react';
 
@@ -68,12 +67,10 @@ const SessionOptOutLink = createForwardRef<
 				children,
 				asChild,
 				session.text.persistentLinkLabel(control),
-				control.icon === OPT_OUT_ICON_KIND ? (
-					<OptOutIcon
-						className={iconStyled ? legalLinkStyles.optOutIcon : undefined}
-						sized={iconStyled}
-					/>
-				) : null
+				<OptOutIcon
+					className={iconStyled ? legalLinkStyles.optOutIcon : undefined}
+					sized={iconStyled}
+				/>
 			)}
 		</ConsentButton>
 	)

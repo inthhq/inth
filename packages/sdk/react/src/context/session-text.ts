@@ -70,17 +70,17 @@ export const packChildren = function packChildren(
 	children: ReactNode,
 	asChild: boolean | undefined,
 	label: ReactNode,
-	before?: ReactNode
+	after?: ReactNode
 ): ReactNode {
 	if (asChild && isValidElement<{ children?: ReactNode }>(children)) {
 		const child = children as ReactElement<{ children?: ReactNode }>;
 		return createElement(
 			child.type,
 			{ ...child.props, key: child.key },
-			before,
-			label
+			label,
+			after
 		);
 	}
 	ignoreHostText(component, { children });
-	return before ? createElement(Fragment, null, before, label) : label;
+	return after ? createElement(Fragment, null, label, after) : label;
 };
