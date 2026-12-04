@@ -2,7 +2,6 @@
 	import type { OptOutLinkVariant } from '@inth/sdk/engine';
 	import {
 		ConsentBanner,
-		ConsentDialogLink,
 		OptOutConfirmation,
 		PrivacyChoicesLink,
 	} from '@inth/svelte';
@@ -37,8 +36,10 @@
 		<PrivacyChoicesLink />
 		<ConsentBanner disableAnimation />
 	{:else if variant === 'account-adopted'}
-		<ConsentDialogLink right="opt-out" />
-		<OptOutConfirmation disableAnimation />
+		<OptOutConfirmation
+			disableAnimation
+			open
+		/>
 		<ConsentBanner disableAnimation />
 	{:else}
 		<OptOutConfirmation

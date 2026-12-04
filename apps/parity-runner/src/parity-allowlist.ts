@@ -59,30 +59,6 @@ export const PARITY_ALLOWLIST: readonly ParityAllowEntry[] = [
 		check: 'dom',
 		framework: 'astro',
 		reason:
-			'Astro\'s server-rendered opt-out link marks itself `data-inth-surface="trigger"` and labels via syncTriggers, which Svelte, Vue and Angular `ConsentDialogLink` do not. The confirmation view matches across adapters.',
-		slot: '*',
-		story: 'Core/Opt Out Confirmation/Account Adopted',
-	},
-	{
-		check: 'a11y',
-		framework: 'astro',
-		reason:
-			'Astro\'s server-rendered opt-out link labels itself via syncTriggers ("Privacy settings"), whereas Svelte, Vue and Angular `ConsentDialogLink` render the policy right label ("Your Privacy Choices").',
-		slot: '*',
-		story: 'Core/Opt Out Confirmation/Account Adopted',
-	},
-	{
-		check: 'css',
-		framework: 'astro',
-		reason:
-			"Astro's server-rendered opt-out link uses syncTriggers without the CPPA icon, so `consent-dialog-link` width differs from Svelte, Vue and Angular.",
-		slot: '*',
-		story: 'Core/Opt Out Confirmation/Account Adopted',
-	},
-	{
-		check: 'dom',
-		framework: 'astro',
-		reason:
 			'Astro\'s server-rendered IAB banner carries the `lang` the server resolved. It also still differs from React\'s on markup the eye and the accessibility tree do not reach: its root carries `data-blocking="true"`, and its partners link the `data-inth-tab` hook its client boot reads.',
 		slot: '*',
 		story: 'IAB/IAB Consent Banner/Default',

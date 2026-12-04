@@ -354,16 +354,21 @@ const renderVariants = async function renderVariants(
 			const clean = (html: string) =>
 				stripDevAttributes(html.replace(SCRIPT_TAG, '')).trim();
 			let html = clean(raw);
-			if (
-				variant.withOptOutLink ||
-				variant.openOptOutConfirmation === 'signal'
-			) {
+			if (variant.openOptOutConfirmation === 'signal') {
 				// oxlint-disable-next-line no-await-in-loop -- One shared container.
 				const link = await renderPart(
 					COMPONENT_FILES['consent-dialog-trigger'] as string,
 					{ right: 'opt-out' }
 				);
 				html = `${clean(link)}${html}`;
+			}
+			if (variant.withConsentBanner) {
+				// oxlint-disable-next-line no-await-in-loop -- One shared container.
+				const banner = await renderPart(
+					COMPONENT_FILES['consent-banner'] as string,
+					{ disableAnimation: true }
+				);
+				html = `${html}${clean(banner)}`;
 			}
 			if (variant.withPrivacyChoicesLink) {
 				// oxlint-disable-next-line no-await-in-loop -- One shared container.

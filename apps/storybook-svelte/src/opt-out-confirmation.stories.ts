@@ -1,4 +1,4 @@
-import { accountAdopted } from '@inth/conformance/play/opt-out-confirmation';
+import { accountReceiptShown } from '@inth/conformance/play/opt-out-confirmation';
 import type { Meta, StoryObj } from '@storybook/svelte-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
@@ -79,5 +79,5 @@ export const AccountAdopted: Story = {
 		optOutLink: 'do-not-sell',
 		variant: 'account-adopted',
 	},
-	play: accountAdopted,
+	play: accountReceiptShown,
 };

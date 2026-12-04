@@ -1,11 +1,10 @@
 import type { Meta, StoryObj } from '@analogjs/storybook-angular';
 import {
 	ConsentBanner,
-	ConsentDialogLink,
 	OptOutConfirmation,
 	PrivacyChoicesLink,
 } from '@inth/angular';
-import { accountAdopted } from '@inth/conformance/play/opt-out-confirmation';
+import { accountReceiptShown } from '@inth/conformance/play/opt-out-confirmation';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
@@ -43,9 +42,8 @@ const openConfirmationTemplate = `
 	<inth-opt-out-confirmation [disableAnimation]="true" [open]="true" />
 `;
 
-const linkConfirmationTemplate = `
-	<button inthConsentDialogLink [right]="'opt-out'" type="button"></button>
-	<inth-opt-out-confirmation [disableAnimation]="true" />
+const bannerConfirmationTemplate = `
+	<inth-opt-out-confirmation [disableAnimation]="true" [open]="true" />
 	<inth-consent-banner [disableAnimation]="true" />
 `;
 
@@ -144,7 +142,7 @@ export const SignalHonored: Story = {
 };
 
 export const AccountAdopted: Story = {
-	play: accountAdopted,
+	play: accountReceiptShown,
 	render: () => ({
 		applicationConfig: consentApplication({
 			optOut: 'account-adopted',
@@ -157,8 +155,8 @@ export const AccountAdopted: Story = {
 			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: {
-			imports: [ConsentBanner, ConsentDialogLink, OptOutConfirmation],
+			imports: [ConsentBanner, OptOutConfirmation],
 		},
-		template: linkConfirmationTemplate,
+		template: bannerConfirmationTemplate,
 	}),
 };

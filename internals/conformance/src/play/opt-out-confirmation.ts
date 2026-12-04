@@ -48,9 +48,3 @@ export const signalHonored: PlayFunction = async () => {
 	await clickOptOutLink();
 	await expectSignalReceipt();
 };
-
-/** Follows the opt-out link, then checks {@link accountReceiptShown}. */
-export const accountAdopted: PlayFunction = async () => {
-	await clickOptOutLink();
-	await expectAccountReceipt();
-};

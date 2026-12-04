@@ -1,8 +1,7 @@
-import { accountAdopted } from '@inth/conformance/play/opt-out-confirmation';
+import { accountReceiptShown } from '@inth/conformance/play/opt-out-confirmation';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import ConsentDialogLink from '../../../packages/sdk/vue/src/runtime/components/consent-dialog-link.vue';
 import OptOutConfirmation from '../../../packages/sdk/vue/src/runtime/components/opt-out-confirmation.vue';
 import PrivacyChoicesLink from '../../../packages/sdk/vue/src/runtime/components/privacy-choices-link.vue';
 import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prompt/prompt.vue';
@@ -115,9 +114,9 @@ export const SignalHonored: Story = {
 };
 
 export const AccountAdopted: Story = {
-	play: accountAdopted,
+	play: accountReceiptShown,
 	render: () => ({
-		components: { ConsentBanner, ConsentDialogLink, OptOutConfirmation },
+		components: { ConsentBanner, OptOutConfirmation },
 		setup() {
 			setupStorybookOptOutConsent('account-adopted', {
 				configOverrides: {
@@ -128,6 +127,6 @@ export const AccountAdopted: Story = {
 			});
 		},
 		template:
-			'<ConsentDialogLink right="opt-out" /><OptOutConfirmation disable-animation /><ConsentBanner disable-animation />',
+			'<OptOutConfirmation disable-animation open /><ConsentBanner disable-animation />',
 	}),
 };

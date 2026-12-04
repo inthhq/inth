@@ -1,3 +1,4 @@
+import { accountReceiptShown } from '@inth/conformance/play/opt-out-confirmation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
@@ -122,6 +123,31 @@ export const SignalHonored: Story = {
 			sessionOptions={{ gpc: true, optOut: 'signal', place: 'US-CA' }}
 		>
 			<PrivacyChoicesLink />
+			<ConsentBanner disableAnimation />
+		</StorybookConsentProvider>
+	),
+};
+
+/**
+ * An opt-out saved on the visitor's account reaches this browser when they
+ * sign in. Its confirmation names the account. The notice at collection
+ * was never shown on this browser, so the first layer stays up beside it.
+ */
+export const AccountAdopted: Story = {
+	play: accountReceiptShown,
+	render: () => (
+		<StorybookConsentProvider
+			options={{
+				...editableConsentOptions,
+				presentation: { optOutLink: 'do-not-sell' },
+				reloadOnConsentRevoked: false,
+			}}
+			sessionOptions={{ optOut: 'account-adopted', place: 'US-CA' }}
+		>
+			<OptOutConfirmation
+				disableAnimation
+				open
+			/>
 			<ConsentBanner disableAnimation />
 		</StorybookConsentProvider>
 	),

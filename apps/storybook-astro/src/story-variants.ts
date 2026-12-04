@@ -106,8 +106,8 @@ export interface AstroStoryVariant {
 		| 'gpc'
 		| 'signal'
 		| 'account-adopted';
-	/** Include a server-rendered `<ConsentDialogLink right="opt-out" />` beside the host. */
-	withOptOutLink?: boolean;
+	/** Include a server-rendered `<ConsentBanner />` after the host. */
+	withConsentBanner?: boolean;
 	/**
 	 * Include a server-rendered `<PrivacyChoicesLink />` before the host.
 	 */
@@ -461,7 +461,7 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 			reloadOnConsentRevoked: false,
 		},
 		props: { disableAnimation: true },
-		withOptOutLink: true,
+		withConsentBanner: true,
 	},
 	{
 		component: 'consent-dialog-trigger',
