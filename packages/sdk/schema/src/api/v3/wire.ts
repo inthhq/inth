@@ -1005,6 +1005,9 @@ const isValidResolution = (value: unknown): boolean =>
 const isValidUnclaimed = (value: unknown): boolean =>
 	isRecord(value) && isInstant(value.expiresAt);
 
+const isValidBranding = (value: unknown): boolean =>
+	value === undefined || (typeof value === 'string' && BRANDING_SET.has(value));
+
 export const parseV3InitOutputWire = (input: unknown): V3InitOutput => {
 	if (
 		!isRecord(input) ||
@@ -1023,10 +1026,7 @@ export const parseV3InitOutputWire = (input: unknown): V3InitOutput => {
 	) {
 		throw wireError('init.validUntil');
 	}
-	if (
-		input.branding !== undefined &&
-		(typeof input.branding !== 'string' || !BRANDING_SET.has(input.branding))
-	) {
+	if (!isValidBranding(input.branding)) {
 		throw wireError('init.branding');
 	}
 	if (input.unclaimed !== undefined && !isValidUnclaimed(input.unclaimed)) {
@@ -1081,10 +1081,7 @@ export const parseV3ManifestWire = (input: unknown): V3Manifest => {
 	) {
 		throw wireError('manifest');
 	}
-	if (
-		input.branding !== undefined &&
-		(typeof input.branding !== 'string' || !BRANDING_SET.has(input.branding))
-	) {
+	if (!isValidBranding(input.branding)) {
 		throw wireError('manifest.branding');
 	}
 	if (input.unclaimed !== undefined && !isValidUnclaimed(input.unclaimed)) {

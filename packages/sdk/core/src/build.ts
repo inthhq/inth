@@ -466,7 +466,8 @@ const isHttp410Error = (error: unknown): boolean => {
 	}
 	const { status } = error as { status?: unknown };
 	return (
-		status === 410 || /\b(?:HTTP|status|responded)\s+410\b/iu.test(error.message)
+		status === 410 ||
+		/\b(?:HTTP|status|responded)\s+410\b/iu.test(error.message)
 	);
 };
 
@@ -530,7 +531,7 @@ const hasMatchingLocalClaimBreadcrumb = (
 		}
 		return urls.some(
 			(url) =>
-				Boolean(url) && normalizeComparableOrigin(url!) === breadcrumbOrigin
+				url !== undefined && normalizeComparableOrigin(url) === breadcrumbOrigin
 		);
 	} catch {
 		return false;
@@ -562,8 +563,7 @@ const isValidManifestProbePayload = (
 		typeof record.policies === 'object' &&
 		record.policies !== null &&
 		!Array.isArray(record.policies);
-	const isV2 =
-		record.schemaVersion === 2 && Array.isArray(record.policyPacks);
+	const isV2 = record.schemaVersion === 2 && Array.isArray(record.policyPacks);
 	return isV3 || isV2;
 };
 
@@ -670,10 +670,10 @@ const resolveClaimProbeTarget = (
 	const isSandboxHost = projectIsSandbox || isTemporarySandboxUrl(rawUrl);
 	const hasBreadcrumb = Boolean(
 		skipIfNoLocalBreadcrumb &&
-			hasMatchingLocalClaimBreadcrumb(
-				[source.projectUrl, absoluteManifestUrl, rawUrl],
-				skipIfNoLocalBreadcrumb.rootDir
-			)
+		hasMatchingLocalClaimBreadcrumb(
+			[source.projectUrl, absoluteManifestUrl, rawUrl],
+			skipIfNoLocalBreadcrumb.rootDir
+		)
 	);
 	if (skipIfNoLocalBreadcrumb && !hasBreadcrumb && !isSandboxHost) {
 		return undefined;

@@ -753,6 +753,11 @@ const verifyAstroSandboxFallback = async (
 	);
 };
 
+const manifestUrlForProject = (base: string | undefined): string | undefined =>
+	base
+		? `${base.endsWith('/') ? base.slice(0, -1) : base}${V3_ROUTES.manifest}`
+		: undefined;
+
 const bundleBuildManifest = async function bundleBuildManifest(
 	resolved: InthResolvedOptions,
 	command: 'build' | 'dev',
@@ -768,11 +773,7 @@ const bundleBuildManifest = async function bundleBuildManifest(
 	}
 	const errorMode = resolveBuildErrorMode(resolved.onBuildError, envSource);
 	const base = mode.projectUrl ?? resolved.projectUrl;
-	const rawUrl =
-		mode.manifestUrl ??
-		(base
-			? `${base.endsWith('/') ? base.slice(0, -1) : base}${V3_ROUTES.manifest}`
-			: undefined);
+	const rawUrl = mode.manifestUrl ?? manifestUrlForProject(base);
 	if (!rawUrl || !/^https?:\/\//iu.test(rawUrl)) {
 		if (errorMode === 'fail') {
 			throw new Error(

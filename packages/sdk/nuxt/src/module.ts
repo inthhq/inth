@@ -218,10 +218,7 @@ const fetchV3BuildManifest = async function fetchV3BuildManifest(
 	});
 	if (response.status === 410 && isProdBuild) {
 		const text = await response.text().catch(() => '');
-		if (
-			isTemporarySandboxUrl(projectUrl) ||
-			text.includes('sandbox_expired')
-		) {
+		if (isTemporarySandboxUrl(projectUrl) || text.includes('sandbox_expired')) {
 			assertManifestClaimedForBuild(
 				{ unclaimed: { expiresAt: 'expired' } },
 				{ command: 'build', label: '@inth/nuxt' }
@@ -234,6 +231,47 @@ const fetchV3BuildManifest = async function fetchV3BuildManifest(
 		);
 	}
 	return parseV3Manifest(await response.json());
+};
+
+/**
+ * The manifest URL a runtime-sourced manifest mode names, when it is an
+ * absolute http(s) URL the build can probe.
+ */
+const absoluteRuntimeManifestUrl = (mode: NuxtMode): string | undefined => {
+	if (mode.type !== 'manifest' || mode.source !== 'runtime') {
+		return undefined;
+	}
+	const raw = 'manifestUrl' in mode ? mode.manifestUrl : undefined;
+	return typeof raw === 'string' && /^https?:\/\//iu.test(raw)
+		? raw
+		: undefined;
+};
+
+/**
+ * The project URLs a production build probes for a claim. The public URLs
+ * count only when the build did not already fetch the manifest itself. Server
+ * runtime config reads NUXT_INTH_PROJECT_URL independently of the public
+ * projectUrl, so a different server URL is always checked.
+ */
+const claimProbeProjectUrls = (
+	mode: NuxtMode,
+	publicUrls: readonly (string | undefined)[],
+	serverProjectUrl: string | undefined
+): string[] => {
+	const urls = new Set<string>();
+	const shouldProbeProjects =
+		mode.type !== 'manifest' ||
+		mode.source === 'runtime' ||
+		Boolean(mode.snapshot);
+	for (const url of shouldProbeProjects ? publicUrls : []) {
+		if (url) {
+			urls.add(url);
+		}
+	}
+	if (serverProjectUrl) {
+		urls.add(serverProjectUrl);
+	}
+	return [...urls];
 };
 
 const verifySkippedNuxtClaim = async (
@@ -258,14 +296,7 @@ const verifySkippedNuxtClaim = async (
 	)?.value;
 	const modeProjectUrl =
 		'projectUrl' in mode && mode.projectUrl ? mode.projectUrl : undefined;
-	const rawManifestUrl =
-		mode.type === 'manifest' && 'manifestUrl' in mode
-			? mode.manifestUrl
-			: undefined;
-	const absoluteManifestUrl =
-		typeof rawManifestUrl === 'string' && /^https?:\/\//iu.test(rawManifestUrl)
-			? rawManifestUrl
-			: undefined;
+	const absoluteManifestUrl = absoluteRuntimeManifestUrl(mode);
 	const claimPolicy = {
 		command: 'build' as const,
 		label: '@inth/nuxt',
@@ -276,35 +307,17 @@ const verifySkippedNuxtClaim = async (
 		mode,
 		skipIfNoLocalBreadcrumb: { rootDir: nuxt.options.rootDir },
 	};
-	const candidateProjectUrls = new Set<string>();
-	const shouldProbeProjects =
-		mode.type !== 'manifest' ||
-		mode.source === 'runtime' ||
-		Boolean(mode.snapshot);
-	if (shouldProbeProjects) {
-		if (modeProjectUrl) {
-			candidateProjectUrls.add(modeProjectUrl);
-		}
-		if (projectUrl) {
-			candidateProjectUrls.add(projectUrl);
-		}
-	}
-	// Server runtime config reads NUXT_INTH_PROJECT_URL independently of the
-	// public projectUrl; verify it whenever it differs from the checked public URL.
-	if (serverProjectUrl && serverProjectUrl !== projectUrl) {
-		candidateProjectUrls.add(serverProjectUrl);
-	}
-	for (const candidateUrl of candidateProjectUrls) {
-		await verifyProjectClaimedForBuild(
-			{ projectUrl: candidateUrl },
-			claimPolicy
-		);
-	}
-	if (
-		mode.type === 'manifest' &&
-		mode.source === 'runtime' &&
-		absoluteManifestUrl
-	) {
+	const candidateProjectUrls = claimProbeProjectUrls(
+		mode,
+		[modeProjectUrl, projectUrl],
+		serverProjectUrl === projectUrl ? undefined : serverProjectUrl
+	);
+	await Promise.all(
+		candidateProjectUrls.map((candidateUrl) =>
+			verifyProjectClaimedForBuild({ projectUrl: candidateUrl }, claimPolicy)
+		)
+	);
+	if (absoluteManifestUrl) {
 		await verifyProjectClaimedForBuild(
 			{
 				manifestUrl: absoluteManifestUrl,

@@ -117,10 +117,7 @@ const fetchV3Manifest = async function fetchV3Manifest(
 	});
 	if (response.status === 410 && command === 'build') {
 		const text = await response.text().catch(() => '');
-		if (
-			isTemporarySandboxUrl(projectUrl) ||
-			text.includes('sandbox_expired')
-		) {
+		if (isTemporarySandboxUrl(projectUrl) || text.includes('sandbox_expired')) {
 			assertManifestClaimedForBuild(
 				{ unclaimed: { expiresAt: 'expired' } },
 				{ command: 'build', label: '@inth/vue/vite' }
