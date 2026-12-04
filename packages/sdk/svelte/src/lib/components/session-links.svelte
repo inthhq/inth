@@ -20,6 +20,7 @@
 		SurfaceLabel,
 		SurfaceText,
 	} from '@inth/sdk/ui/utils/envelope-surface';
+	import { isLocked } from '@inth/sdk/ui/utils/envelope-surface';
 	import {
 		OPT_OUT_ICON,
 		OPT_OUT_ICON_KIND,
@@ -167,7 +168,7 @@
 				}
 			}}
 		>
-			{#if groupLabel === undefined}
+			{#if groupLabel === undefined || isLocked(entry, state.text)}
 				{@render controlLabel(state.text, entry)}{@render optOutIcon(entry)}
 			{:else}
 				{groupLabel}
