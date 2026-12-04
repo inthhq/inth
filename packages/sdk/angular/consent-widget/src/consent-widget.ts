@@ -23,6 +23,7 @@ import {
 	ɵPolicyActions as PolicyActions,
 	ɵresolveNoStyle as resolveNoStyle,
 	ɵSessionBinding as SessionBinding,
+	ɵuniqueId as uniqueId,
 } from '@inth/angular';
 import {
 	PreferenceItem,
@@ -34,12 +35,24 @@ import {
 	SwitchThumb,
 } from '@inth/angular/primitives';
 import type { SaveUISource } from '@inth/sdk/engine';
+import { optInConsentSurface } from '@inth/sdk/surface-actions';
+import {
+	resolveOptOutBlockHeading,
+	resolveOptOutCopy,
+	resolveOptOutReceiptSentence,
+} from '@inth/sdk/surface-state';
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
+import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
+import optOutConfirmationStyles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey } from '@inth/sdk/ui/theme';
-import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
+import {
+	formatOptOutRecordedAt,
+	resolveStyles,
+	toStyleAttributeValue,
+} from '@inth/sdk/ui/utils';
 
 import { WIDGET_SHEETS } from './widget-sheets';
 
@@ -73,7 +86,154 @@ import { WIDGET_SHEETS } from './widget-sheets';
 	],
 	providers: [NoStyleScope],
 	selector: 'div[data-testid="consent-widget-root"]',
-	template: `<div
+	template: `@if (optOutState().available) {
+			<section
+				[attr.aria-labelledby]="optOutHeadingId"
+				[class]="optOutBlockStyle().className || ''"
+				[attr.style]="styleOf(optOutBlockStyle())"
+				data-testid="consent-widget-opt-out"
+			>
+				<h3
+					[id]="optOutHeadingId"
+					[class]="resolvedNoStyle() ? '' : manager.optOutHeading || ''"
+					data-testid="consent-widget-opt-out-heading"
+				>
+					{{ optOutBlockHeading() }}
+				</h3>
+				@if (optOutState().honored) {
+					<ng-container [ngTemplateOutlet]="optOutStatus" />
+					<p
+						[class]="
+							resolvedNoStyle() ? '' : optOutConfirmation.description || ''
+						"
+						data-testid="consent-widget-opt-out-description"
+					>
+						{{ receiptSentence() }}
+					</p>
+					@if (hasReceiptDetails()) {
+						<dl
+							[class]="
+								resolvedNoStyle() ? '' : optOutConfirmation.receipt || ''
+							"
+							data-testid="consent-widget-opt-out-receipt"
+						>
+							@if (recordedAt(); as recorded) {
+								<div
+									[class]="
+										resolvedNoStyle() ? '' : optOutConfirmation.receiptRow || ''
+									"
+								>
+									<dt
+										[class]="
+											resolvedNoStyle()
+												? ''
+												: optOutConfirmation.receiptLabel || ''
+										"
+									>
+										{{ optOutCopy().recordedLabel }}
+									</dt>
+									<dd
+										[class]="
+											resolvedNoStyle()
+												? ''
+												: optOutConfirmation.receiptValue || ''
+										"
+									>
+										<time
+											[attr.datetime]="recorded.iso"
+											data-testid="consent-widget-opt-out-recorded-at"
+										>
+											{{ recorded.formatted }}
+										</time>
+									</dd>
+								</div>
+							}
+							@if (optOutState().reference; as reference) {
+								<div
+									[class]="
+										resolvedNoStyle() ? '' : optOutConfirmation.receiptRow || ''
+									"
+								>
+									<dt
+										[class]="
+											resolvedNoStyle()
+												? ''
+												: optOutConfirmation.receiptLabel || ''
+										"
+									>
+										{{ optOutCopy().referenceLabel }}
+									</dt>
+									<dd
+										[class]="
+											resolvedNoStyle()
+												? ''
+												: optOutConfirmation.receiptValue || ''
+										"
+									>
+										<code
+											[class]="
+												resolvedNoStyle()
+													? ''
+													: optOutConfirmation.reference || ''
+											"
+											data-testid="consent-widget-opt-out-reference"
+										>
+											{{ reference }}
+										</code>
+									</dd>
+								</div>
+							}
+						</dl>
+					}
+					@if (optOutState().lock !== 'gpc-active') {
+						<button
+							type="button"
+							[class]="resolvedNoStyle() ? '' : manager.optInLink || ''"
+							data-testid="consent-widget-opt-in-link"
+							(click)="optIn()"
+						>
+							{{ optOutCopy().optInLink }}
+						</button>
+					}
+				} @else {
+					<p
+						[class]="resolvedNoStyle() ? '' : manager.optOutDescription || ''"
+						data-testid="consent-widget-opt-out-description"
+					>
+						{{ optOutCopy().notOptedOut }}
+					</p>
+					<div [class]="resolvedNoStyle() ? '' : manager.optOutActions || ''">
+						<button
+							type="button"
+							[attr.data-mode]="resolvedNoStyle() ? null : 'filled'"
+							[attr.data-size]="resolvedNoStyle() ? null : 'small'"
+							[attr.data-variant]="resolvedNoStyle() ? null : 'primary'"
+							[class]="optOutButtonStyle().className || ''"
+							[attr.style]="styleOf(optOutButtonStyle())"
+							data-testid="consent-widget-opt-out-button"
+							(click)="optOut()"
+						>
+							{{ optOutCopy().action }}
+						</button>
+					</div>
+				}
+			</section>
+		} @else {
+			<ng-container [ngTemplateOutlet]="optOutStatus" />
+		}
+		<ng-template #optOutStatus>
+			@if (optOutState().honored) {
+				<p
+					[class]="optOutStatusStyle().className || ''"
+					[attr.style]="styleOf(optOutStatusStyle())"
+					data-testid="consent-widget-opt-out-status"
+					role="status"
+				>
+					{{ optOutStatusText() }}
+				</p>
+			}
+		</ng-template>
+		<div
 			[class]="accordionStyle().className || ''"
 			[attr.style]="styleOf(accordionStyle())"
 			data-testid="consent-widget-accordion"
@@ -354,6 +514,65 @@ export class ConsentWidgetRoot {
 	/** @internal */
 	protected readonly switches = switchStyles;
 	/** @internal */
+	protected readonly optOutConfirmation = optOutConfirmationStyles;
+	/** @internal */
+	protected readonly optOutHeadingId = uniqueId('inth-opt-out-heading');
+	/** @internal */
+	protected readonly optOutState = this.consent.optOutState;
+	/** @internal */
+	protected readonly optOutCopy = computed(() =>
+		resolveOptOutCopy(this.consent.copy())
+	);
+	/** @internal */
+	protected readonly optOutStatusText = computed(() =>
+		this.optOutState().via === 'signal'
+			? this.optOutCopy().statusSignal
+			: this.optOutCopy().statusRequest
+	);
+	/** @internal */
+	protected readonly optOutBlockHeading = computed(() =>
+		resolveOptOutBlockHeading(
+			this.consent.copy(),
+			this.optOutState(),
+			this.consent.presentation()?.optOutLink
+		)
+	);
+	/** @internal */
+	protected readonly receiptSentence = computed(() =>
+		resolveOptOutReceiptSentence(this.consent.copy(), this.optOutState())
+	);
+	/** @internal */
+	protected readonly hasReceiptDetails = computed(() => {
+		const receipt = this.optOutState();
+		return receipt.at !== null || receipt.reference !== null;
+	});
+	/** @internal */
+	protected readonly recordedAt = computed(() => {
+		const { at } = this.optOutState();
+		if (at === null) {
+			return null;
+		}
+		return {
+			formatted: formatOptOutRecordedAt(
+				at,
+				this.consent.translations()?.language ?? 'en'
+			),
+			iso: new Date(at).toISOString(),
+		};
+	});
+	/** @internal */
+	protected readonly optOutBlockStyle = computed(() =>
+		this.#slot('consentWidgetOptOut', managerStyles.optOut)
+	);
+	/** @internal */
+	protected readonly optOutStatusStyle = computed(() =>
+		this.#slot('consentWidgetOptOutStatus', managerStyles.optOutStatus)
+	);
+	/** @internal */
+	protected readonly optOutButtonStyle = computed(() =>
+		this.#slot('buttonPrimary', buttonStyles.button)
+	);
+	/** @internal */
 	protected readonly linkClasses = signal({
 		confirm: '',
 		note: '',
@@ -522,6 +741,14 @@ export class ConsentWidgetRoot {
 		});
 	}
 
+	/** @internal */
+	protected optOut(): void {
+		void this.consent.requestOptOut({ uiSource: this.uiSource() });
+	}
+	/** @internal */
+	protected optIn(): void {
+		optInConsentSurface(this.consent.kernel(), { uiSource: this.uiSource() });
+	}
 	/** @internal */
 	protected styleOf(style: { style?: unknown }): string | null {
 		return (
