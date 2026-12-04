@@ -1677,7 +1677,14 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			}
 		}
 		wasReopened = reopened;
-		const links = model ? renderRequiredLinks(model, root !== null) : null;
+		// The links move above a first layer on screen, not above reopened
+		// settings, as React, Svelte and Angular mount the banner (§4.2).
+		const links = model
+			? renderRequiredLinks(
+					model,
+					root !== null && !asSettings && state.banner !== null
+				)
+			: null;
 		const wantsLinks =
 			links !== null &&
 			(!injectStyles ||
