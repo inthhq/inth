@@ -8,6 +8,7 @@
 	 */
 	import {
 		applyPublisherRestrictionsToGVL,
+		isLegitimateInterestAllowed,
 		resolveIABDialogDisplayModel,
 	} from '@inth/sdk/iab/headless';
 	import type {
@@ -23,11 +24,11 @@
 
 	import type { SvelteIABState } from '../../consent-context.model';
 	import type { SurfaceStyleSheet } from '../../surface-styles';
-	import ChevronRightIcon from '../icons/chevron-right-icon.svelte';
 	import { cx } from '../parts/surface-parts.model';
 	import SurfaceStyles from '../surface-styles.svelte';
-	import IABFeatureItem from './iab-feature-item.svelte';
+	import IABChevronIcon from './iab-chevron-icon.svelte';
 	import IABPurposeItem from './iab-purpose-item.svelte';
+	import { togglePurposeAndVendors } from './iab-purpose-toggle';
 	import IABStackItem from './iab-stack-item.svelte';
 	import IABVendorList from './iab-vendor-list.svelte';
 
@@ -97,20 +98,9 @@
 	);
 
 	const isLoading = $derived(iabState.isLoadingGVL || !iabState.gvl);
-
-	const handlePurposeToggle = function handlePurposeToggle(
-		purposeId: number,
-		value: boolean
-	) {
-		iabState.setPurposeConsent(purposeId, value);
-	};
-
-	const handleSpecialFeatureToggle = function handleSpecialFeatureToggle(
-		featureId: number,
-		value: boolean
-	) {
-		iabState.setSpecialFeatureOptIn(featureId, value);
-	};
+	const featuresText = $derived(
+		display.featuresStandardText ?? iabT.preferenceCenter.features?.description
+	);
 
 	const handleVendorToggle = function handleVendorToggle(
 		vendorId: VendorId,
@@ -133,13 +123,6 @@
 		) {
 			iabState.setVendorLegitimateInterest(vendorId, value);
 		};
-
-	const handlePurposeObjection = function handlePurposeObjection(
-		purposeId: number,
-		objected: boolean
-	) {
-		iabState.setPurposeObjection(purposeId, objected);
-	};
 
 	const handleVendorClick = function handleVendorClick(vendorId: VendorId) {
 		selectedVendorId = vendorId;
@@ -168,6 +151,7 @@
 		<button
 			aria-selected={activeTab === 'purposes'}
 			class={cx(noStyle, iabStyles.tab)}
+			data-state={activeTab === 'purposes' ? 'active' : 'inactive'}
 			data-testid="iab-folding-tab-purposes"
 			onclick={() => handleTabSelect('purposes')}
 			role="tab"
@@ -183,6 +167,7 @@
 		<button
 			aria-selected={activeTab === 'vendors'}
 			class={cx(noStyle, iabStyles.tab)}
+			data-state={activeTab === 'vendors' ? 'active' : 'inactive'}
 			data-testid="iab-folding-tab-vendors"
 			onclick={() => handleTabSelect('vendors')}
 			role="tab"
@@ -217,46 +202,44 @@
 						{#if row.kind === 'stack'}
 							<IABStackItem
 								stack={row}
-								testId={row.testId}
-								consents={iabState.purposeConsents}
-								onToggle={handlePurposeToggle}
-								vendorConsents={iabState.vendorConsents}
-								onVendorToggle={handleVendorToggle}
-								onVendorClick={handleVendorClick}
-								legitimateInterests={iabState}
-								onVendorLegitimateInterestToggle={handleVendorLegitimateInterestToggle}
-								onPurposeObjection={handlePurposeObjection}
-								{noStyle}
+								{iabState}
 								{iabT}
+								{noStyle}
+								onSelectVendor={handleVendorClick}
 							/>
-						{:else if row.toggle === 'special-feature'}
+						{:else if row.kind === 'special-feature'}
 							<IABPurposeItem
-								purpose={row}
-								testId={row.testId}
-								isEnabled={iabState.specialFeatureOptIns[row.id] ?? false}
-								onToggle={(value) => handleSpecialFeatureToggle(row.id, value)}
-								vendorConsents={iabState.vendorConsents}
-								onVendorToggle={handleVendorToggle}
-								onVendorClick={handleVendorClick}
-								legitimateInterests={iabState}
-								onVendorLegitimateInterestToggle={handleVendorLegitimateInterestToggle}
-								{noStyle}
+								{row}
+								checked={iabState.specialFeatureOptIns[row.id] ?? false}
+								liAllowed={false}
+								liChecked={false}
+								{iabState}
 								{iabT}
+								{noStyle}
+								onSelectVendor={handleVendorClick}
+								onToggleConsent={(next) =>
+									iabState.setSpecialFeatureOptIn(row.id, next)}
 							/>
 						{:else}
+							{@const hasLI = row.vendors.some((v) => v.usesLegitimateInterest)}
 							<IABPurposeItem
-								purpose={row}
-								testId={row.testId}
-								isEnabled={iabState.purposeConsents[row.id] ?? false}
-								onToggle={(value) => handlePurposeToggle(row.id, value)}
-								vendorConsents={iabState.vendorConsents}
-								onVendorToggle={handleVendorToggle}
-								onVendorClick={handleVendorClick}
-								legitimateInterests={iabState}
-								onVendorLegitimateInterestToggle={handleVendorLegitimateInterestToggle}
-								onPurposeObjection={handlePurposeObjection}
-								{noStyle}
+								{row}
+								checked={iabState.purposeConsents[row.id] ?? false}
+								liAllowed={hasLI}
+								liChecked={isLegitimateInterestAllowed(
+									iabState,
+									'purpose',
+									row.id
+								)}
+								{iabState}
 								{iabT}
+								{noStyle}
+								onSelectVendor={handleVendorClick}
+								onToggleConsent={(next) =>
+									togglePurposeAndVendors(iabState, row, next)}
+								onToggleLI={hasLI
+									? (next) => iabState.setPurposeObjection(row.id, !next)
+									: undefined}
 							/>
 						{/if}
 					{/each}
@@ -272,35 +255,28 @@
 							onclick={() =>
 								(specialPurposesExpanded = !specialPurposesExpanded)}
 						>
-							<span>
-								{iabT.preferenceCenter.specialPurposes.title} ({display
-									.essentialRows.length}) · {display.essentialPartnerCount}
-								{display.essentialPartnerCount === 1
-									? iabT.preferenceCenter.vendorList.partnerSingular
-									: iabT.preferenceCenter.vendorList.partnerPlural}
-							</span>
-							<ChevronRightIcon
+							<span
+								>{iabT.preferenceCenter.specialPurposes?.title ??
+									'Essential functions'} ({display.essentialRows.length}) ·
+								Always on</span
+							>
+							<IABChevronIcon
 								class={cx(noStyle, iabStyles.chevron)}
-								width="14"
-								height="14"
-								aria-hidden={true}
-								data-open={specialPurposesExpanded}
+								open={specialPurposesExpanded}
 							/>
 						</button>
 						{#if specialPurposesExpanded}
 							<div class={cx(noStyle, iabStyles.secondaryBody)}>
 								{#each display.essentialRows as row (row.testId)}
 									<IABPurposeItem
-										purpose={row}
-										testId={row.testId}
-										isEnabled={true}
-										onToggle={() => {}}
-										vendorConsents={iabState.vendorConsents}
-										onVendorToggle={handleVendorToggle}
-										onVendorClick={handleVendorClick}
-										isLocked={true}
-										{noStyle}
+										{row}
+										checked
+										liAllowed={false}
+										liChecked={false}
+										{iabState}
 										{iabT}
+										{noStyle}
+										onSelectVendor={handleVendorClick}
 									/>
 								{/each}
 							</div>
@@ -322,25 +298,31 @@
 							</span>
 						</div>
 						<div class={cx(noStyle, iabStyles.secondaryBody)}>
-							<p class={cx(noStyle, iabStyles.featuresCopy)}>
-								{display.featuresStandardText ??
-									iabT.preferenceCenter.features.description}
-							</p>
+							{#if featuresText}
+								<p class={cx(noStyle, iabStyles.featuresCopy)}>
+									{featuresText}
+								</p>
+							{/if}
 							{#each display.featureRows as row (row.testId)}
-								<IABFeatureItem
-									feature={row}
-									testId={row.testId}
-									{noStyle}
+								<IABPurposeItem
+									{row}
+									checked={false}
+									liAllowed={false}
+									liChecked={false}
+									{iabState}
 									{iabT}
+									{noStyle}
 								/>
 							{/each}
 						</div>
 					</section>
 				{/if}
 
-				<p class={cx(noStyle, iabStyles.consentNotice)}>
-					{iabT.preferenceCenter.footer.consentStorage}
-				</p>
+				{#if iabT.preferenceCenter.footer?.consentStorage}
+					<p class={cx(noStyle, iabStyles.consentNotice)}>
+						{iabT.preferenceCenter.footer.consentStorage}
+					</p>
+				{/if}
 			{/if}
 		</div>
 	{:else}

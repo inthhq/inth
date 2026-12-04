@@ -1,164 +1,126 @@
 <script lang="ts">
-	import { countIABPartners } from '@inth/sdk/iab/headless';
+	/** A stack and the purposes it covers (React's `StackRow`). */
+	import {
+		countIABPartners,
+		isLegitimateInterestAllowed,
+	} from '@inth/sdk/iab/headless';
 	import type {
+		HeadlessIABDisplayStackRow,
 		HeadlessIABVendorId as VendorId,
-		IABLegitimateInterestState,
-		ProcessedStack,
 	} from '@inth/sdk/iab/headless';
 	import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
 	import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
-	import switchStyles from '@inth/sdk/ui/styles/components/switch';
 
-	import { PreferenceItem, Switch } from '../../primitives';
-	import ChevronRightIcon from '../icons/chevron-right-icon.svelte';
+	import type { SvelteIABState } from '../../consent-context.model';
 	import { cx } from '../parts/surface-parts.model';
+	import IABChevronIcon from './iab-chevron-icon.svelte';
 	import IABPurposeItem from './iab-purpose-item.svelte';
-
-	const sw = switchStyles;
+	import { togglePurposeAndVendors } from './iab-purpose-toggle';
+	import IABRowSwitch from './iab-row-switch.svelte';
 
 	let {
 		stack,
-		testId,
-		consents,
-		onToggle,
-		vendorConsents,
-		onVendorToggle,
-		onVendorClick,
-		legitimateInterests,
-		onVendorLegitimateInterestToggle,
-		onPurposeObjection,
-		noStyle = false,
+		iabState,
 		iabT,
+		noStyle = false,
+		onSelectVendor,
 	}: {
-		/** A stack, or a display-model row whose purposes carry `hasConsentBasis`. */
-		stack: Omit<ProcessedStack, 'purposes'> & {
-			purposes: (ProcessedStack['purposes'][number] & {
-				hasConsentBasis?: boolean;
-				testId?: string;
-			})[];
-		};
-		testId?: string;
-		consents: Record<number, boolean>;
-		onToggle: (purposeId: number, value: boolean) => void;
-		vendorConsents: Record<string, boolean>;
-		onVendorToggle: (vendorId: VendorId, value: boolean) => void;
-		onVendorClick: (vendorId: VendorId) => void;
-		/** Draft and vendor list the legitimate interest controls read. */
-		legitimateInterests?: IABLegitimateInterestState;
-		onVendorLegitimateInterestToggle?: (
-			vendorId: VendorId,
-			value: boolean
-		) => void;
-		/** Object to a purpose's legitimate interest, or withdraw the objection. */
-		onPurposeObjection?: (purposeId: number, objected: boolean) => void;
-		noStyle?: boolean;
+		stack: HeadlessIABDisplayStackRow;
+		iabState: SvelteIABState;
 		iabT: ResolvedIABCopy;
+		noStyle?: boolean;
+		onSelectVendor: (vendorId: VendorId) => void;
 	} = $props();
 
-	let isExpanded = $state(false);
-	let stackChecked = $state(false);
-
-	// The stack switch covers the purposes some vendor processes on consent.
-	// The others offer only their own objection control; without one, the
-	// rows keep their consent switch and the stack covers them too.
+	let open = $state(false);
 	const consentPurposes = $derived(
-		stack.purposes.filter(
-			(p) => p.hasConsentBasis !== false || !onPurposeObjection
-		)
+		stack.purposes.filter((p) => p.hasConsentBasis)
 	);
 	const allEnabled = $derived(
 		consentPurposes.length > 0 &&
-			consentPurposes.every((p) => consents[p.id] ?? false)
+			consentPurposes.every((p) => iabState.purposeConsents[p.id] ?? false)
 	);
+	const partnerCount = $derived(countIABPartners(stack.purposes));
 
-	$effect(() => {
-		stackChecked = allEnabled;
-	});
-
-	const handleStackToggle = function handleStackToggle(value: boolean) {
+	const toggleStack = function toggleStack(next: boolean) {
 		for (const purpose of consentPurposes) {
-			onToggle(purpose.id, value);
-			for (const vendor of purpose.vendors) {
-				if (!vendor.usesLegitimateInterest) {
-					onVendorToggle(vendor.id, value);
-				}
-			}
+			togglePurposeAndVendors(iabState, purpose, next);
 		}
 	};
-
-	const totalVendors = $derived(countIABPartners(stack.purposes));
 </script>
 
-<PreferenceItem.Root
-	bind:open={isExpanded}
+<div
 	class={cx(noStyle, iabStyles.row)}
-	data-testid={testId ?? `stack-item-${stack.id}`}
-	noStyle
+	data-testid={stack.testId}
 >
 	<div class={cx(noStyle, iabStyles.rowMain)}>
-		<PreferenceItem.Trigger class={cx(noStyle, iabStyles.rowTrigger)}>
-			<ChevronRightIcon
+		<button
+			aria-expanded={open}
+			class={cx(noStyle, iabStyles.rowTrigger)}
+			onclick={() => (open = !open)}
+			type="button"
+		>
+			<IABChevronIcon
 				class={cx(noStyle, iabStyles.chevron)}
-				width="14"
-				height="14"
-				aria-hidden={true}
-				data-open={isExpanded}
+				{open}
 			/>
 			<span class={cx(noStyle, iabStyles.rowMeta)}>
-				<span class={cx(noStyle, iabStyles.rowTitle)}>
-					{stack.name}
-				</span>
-				<span class={cx(noStyle, iabStyles.rowSub)}>
-					{stack.purposes.length} purposes · {totalVendors}
-					{totalVendors === 1
+				<span class={cx(noStyle, iabStyles.rowTitle)}>{stack.name}</span>
+				<span class={cx(noStyle, iabStyles.rowSub)}
+					>{stack.purposes.length} purposes · {partnerCount}
+					{partnerCount === 1
 						? iabT.preferenceCenter.vendorList.partnerSingular
-						: iabT.preferenceCenter.vendorList.partnerPlural}
-				</span>
+						: iabT.preferenceCenter.vendorList.partnerPlural}</span
+				>
 			</span>
-		</PreferenceItem.Trigger>
-
+		</button>
 		{#if consentPurposes.length > 0}
-			<Switch.Root
-				aria-label={stack.name}
-				bind:checked={stackChecked}
-				onclick={() => handleStackToggle(stackChecked)}
-				class={cx(noStyle, sw.root)}
-				data-size="small"
-			>
-				<Switch.Control class={cx(noStyle, sw.track)}>
-					<Switch.Thumb class={cx(noStyle, sw.thumb)} />
-				</Switch.Control>
-			</Switch.Root>
+			<IABRowSwitch
+				label={stack.name}
+				checked={allEnabled}
+				{noStyle}
+				onCheckedChange={toggleStack}
+			/>
 		{/if}
 	</div>
 
-	<PreferenceItem.Content
+	<div
 		class={cx(noStyle, iabStyles.details)}
-		viewportClassName={cx(noStyle, iabStyles.detailsInner)}
-		innerClassName={cx(noStyle, iabStyles.detailsBody)}
-		data-open={isExpanded}
-		noStyle
+		data-open={open}
+		inert={!open}
 	>
-		{#if stack.description}
-			<p class={cx(noStyle, iabStyles.detailsCopy)}>{stack.description}</p>
-		{/if}
-		<div class={cx(noStyle, iabStyles.nestedList)}>
-			{#each stack.purposes as purpose (purpose.id)}
-				<IABPurposeItem
-					{purpose}
-					testId={purpose.testId}
-					isEnabled={consents[purpose.id] ?? false}
-					onToggle={(value) => onToggle(purpose.id, value)}
-					{vendorConsents}
-					{onVendorToggle}
-					{onVendorClick}
-					{legitimateInterests}
-					{onVendorLegitimateInterestToggle}
-					{onPurposeObjection}
-					{noStyle}
-					{iabT}
-				/>
-			{/each}
+		<div class={cx(noStyle, iabStyles.detailsInner)}>
+			<div class={cx(noStyle, iabStyles.detailsBody)}>
+				{#if stack.description}
+					<p class={cx(noStyle, iabStyles.detailsCopy)}>{stack.description}</p>
+				{/if}
+				<div class={cx(noStyle, iabStyles.nestedList)}>
+					{#each stack.purposes as purpose (purpose.testId)}
+						{@const hasLI = purpose.vendors.some(
+							(v) => v.usesLegitimateInterest
+						)}
+						<IABPurposeItem
+							row={purpose}
+							checked={iabState.purposeConsents[purpose.id] ?? false}
+							liAllowed={hasLI}
+							liChecked={isLegitimateInterestAllowed(
+								iabState,
+								'purpose',
+								purpose.id
+							)}
+							{iabState}
+							{iabT}
+							{noStyle}
+							{onSelectVendor}
+							onToggleConsent={(next) =>
+								togglePurposeAndVendors(iabState, purpose, next)}
+							onToggleLI={hasLI
+								? (next) => iabState.setPurposeObjection(purpose.id, !next)
+								: undefined}
+						/>
+					{/each}
+				</div>
+			</div>
 		</div>
-	</PreferenceItem.Content>
-</PreferenceItem.Root>
+	</div>
+</div>
