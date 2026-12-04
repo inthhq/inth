@@ -97,7 +97,10 @@
 		PresentationAction,
 		ResolvedConsentPresentation,
 	} from '@inth/sdk/engine';
-	import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
+	import {
+		EARLY_TAP_STYLE_ID,
+		SURFACE_ROOT_ATTRIBUTE,
+	} from '@inth/sdk/runtime/page-globals';
 	import { EARLY_CONSENT_TAP_SCRIPT } from '@inth/sdk/surface-actions';
 	import { announcementText } from '@inth/sdk/surface-state';
 	import {
@@ -126,6 +129,7 @@
 	import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 	import { onMount, untrack } from 'svelte';
 
+	import { isFirstPaintSession } from '../../first-paint-session';
 	import {
 		getConsentContext,
 		isSessionIAB,
@@ -932,11 +936,32 @@
 		theme.nonce ? ` nonce="${theme.nonce.replaceAll('"', '&quot;')}"` : ''
 	}>${EARLY_CONSENT_TAP_SCRIPT}</${'script'}>`;
 
-	onMount(() => {
-		if (envelopeSurface) {
-			return replayEarlyTaps(envelopeSurface.store.controller, inPlaceHost);
+	// The early-tap script keeps taking banner taps until the live session
+	// can record them: hydrated over first paint, the banner's session
+	// answers every press `policy-pending`, so a tap there would be lost.
+	let stopReplay: (() => void) | null = null;
+	$effect(() => {
+		// Reading the state reruns this once the live session attaches.
+		void liveState;
+		const sessionSurface = envelopeSurface;
+		if (
+			stopReplay ||
+			!sessionSurface ||
+			isFirstPaintSession(sessionSurface.store.session)
+		) {
+			return;
 		}
-		return undefined;
+		stopReplay = untrack(() =>
+			replayEarlyTaps(sessionSurface.store.controller, inPlaceHost)
+		);
+	});
+	onMount(() => () => {
+		if (stopReplay) {
+			stopReplay();
+			return;
+		}
+		// Gone before the live session: show again what a tap hid.
+		document.getElementById(EARLY_TAP_STYLE_ID)?.remove();
 	});
 
 	let hostname = $state<string | undefined>(undefined);

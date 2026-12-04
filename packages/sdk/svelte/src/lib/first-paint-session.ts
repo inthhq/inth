@@ -21,6 +21,18 @@ const PENDING_PRESS: Promise<SurfacePressResult> = Promise.resolve({
 	reason: 'policy-pending',
 });
 
+/** Sessions {@link createFirstPaintSession} built. */
+const firstPaintSessions = new WeakSet<SvelteConsentSession>();
+
+/**
+ * Whether `session` is a read-only first-paint session, which records no
+ * choice: its presses answer `policy-pending`.
+ *
+ * @internal
+ */
+export const isFirstPaintSession = (session: SvelteConsentSession): boolean =>
+	firstPaintSessions.has(session);
+
 /**
  * Builds a read-only `SvelteConsentSession` over a {@link SerializedFirstPaint}.
  *
@@ -53,7 +65,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		services: init.envelopeInputs.services,
 		wording: init.wording,
 	};
-	return {
+	const session: SvelteConsentSession = {
 		acknowledge: () => PENDING_PRESS,
 		bind: () => () => undefined,
 		cancel: () => undefined,
@@ -73,4 +85,6 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		subscribe: () => () => undefined,
 		view,
 	};
+	firstPaintSessions.add(session);
+	return session;
 };
