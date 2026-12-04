@@ -218,14 +218,30 @@ jobs:
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y clang cmake zlib1g-dev libsecret-1-0 gnome-keyring dbus-x11
       - if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
-        run: pnpm install --frozen-lockfile
+        shell: bash
+        env:
+          TRUST_LOCKFILE: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+        run: |
+          if [[ "${TRUST_LOCKFILE}" == "true" ]]; then
+            pnpm install --frozen-lockfile --trust-lockfile
+          else
+            pnpm install --frozen-lockfile
+          fi
       - name: Native and package tests on Linux
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: |
+          export SCRIPTC_BUILD_JOBS="$(nproc)"
           dbus-run-session -- sh -c 'printf "test-only\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null; pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package'
       - name: Native and package tests on macOS and Windows
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os != 'Linux'
-        run: pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package
+        shell: bash
+        run: |
+          if command -v sysctl >/dev/null 2>&1; then
+            export SCRIPTC_BUILD_JOBS="$(sysctl -n hw.ncpu)"
+          else
+            export SCRIPTC_BUILD_JOBS="${NUMBER_OF_PROCESSORS:-4}"
+          fi
+          pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package
       - name: Test Linux package on the oldest supported glibc
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: sh packages/cli/scripts/test-linux-baseline.sh packages/cli/artifacts/inth-cli-linux-*.tgz packages/cli/build/native-linux-*

@@ -71,6 +71,8 @@ export const isDocumentation = (file: string) =>
 // as the lockfile, turbo.json, pnpm-workspace.yaml and .github/workflows,
 // selects every product.
 const cliRootFiles = [
+  ".agents/",
+  ".claude/",
   ".github/CODEOWNERS",
   ".github/ISSUE_TEMPLATE/",
   ".github/labels.yml",
