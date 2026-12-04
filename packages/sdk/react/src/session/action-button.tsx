@@ -7,6 +7,7 @@
  * `envelopePanel`, or `panel.css` before options open.
  */
 
+import { SAVE_CONTROL } from '@inth/sdk/ui/utils/envelope-surface';
 import { forwardRef as createForwardRef, useMemo } from 'react';
 import type { Ref } from 'react';
 
@@ -16,6 +17,18 @@ import { useSessionSurface } from '~/context/session-surface-context';
 import type { SessionActionButtonProps } from '~/context/session-surface-context';
 
 import { ControlLabel, withoutName } from './parts';
+
+/**
+ * The control a footer action presses: the envelope's, or once the first
+ * layer is answered, the controller's own settings Reject all and Accept
+ * all (`reject-all`, `accept-all`), which its bind marks all the same.
+ * Save commits the draft; it is no control of its own.
+ */
+const pressedControl = (
+	id: string | undefined,
+	envelopeControl: string | undefined
+): string | undefined =>
+	envelopeControl ?? (id === SAVE_CONTROL ? undefined : id);
 
 /**
  * A footer button of the Privacy Choices prompt or dialog under a
@@ -48,10 +61,9 @@ export const SessionActionButton = createForwardRef<
 		const id = actions?.controls[action];
 		const view =
 			layer === 'first' ? surface?.banner?.view.envelope : surface?.envelope;
-		// Save commits the draft; it is no envelope control of its own.
 		const control = view?.controls.find((c) => c.id === id);
 		const bindRef = surface?.bindRef;
-		const controlId = control?.id;
+		const controlId = pressedControl(id, control?.id);
 		const controlRef = useMemo(
 			() => (controlId ? bindRef?.(controlId) : undefined),
 			[bindRef, controlId]
