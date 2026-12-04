@@ -426,7 +426,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-font-family',
 		defaultValue: 'var(--inth-font-family)',
 		hooks: [],
-		parts: 'Dialog: the dialog font',
+		parts: 'Reopened settings: the settings view font',
 		probes: [
 			{
 				part: 'backdrop',
@@ -440,7 +440,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-line-height',
 		defaultValue: 'var(--inth-line-height-tight)',
 		hooks: [],
-		parts: 'Dialog: the dialog line height',
+		parts: 'Reopened settings: the settings view line height',
 		probes: [
 			{
 				part: 'backdrop',
@@ -454,7 +454,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-title-font-size',
 		defaultValue: 'var(--inth-font-size-sm)',
 		hooks: [],
-		parts: 'Dialog: the title size',
+		parts: 'Reopened settings: the title size',
 		probes: [
 			{
 				part: 'title',
@@ -468,7 +468,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-title-font-weight',
 		defaultValue: 'var(--inth-font-weight-semibold)',
 		hooks: [],
-		parts: 'Dialog: the title weight',
+		parts: 'Reopened settings: the title weight',
 		probes: [
 			{
 				part: 'title',
@@ -482,7 +482,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-title-letter-spacing',
 		defaultValue: '-0.025em',
 		hooks: [],
-		parts: 'Dialog: the title tracking',
+		parts: 'Reopened settings: the title tracking',
 		probes: [
 			{
 				part: 'title',
@@ -496,7 +496,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-description-font-size',
 		defaultValue: 'var(--inth-font-size-base)',
 		hooks: [],
-		parts: 'Dialog: the intro size',
+		parts: 'Reopened settings: the intro size',
 		probes: [
 			{
 				part: 'intro',
@@ -510,7 +510,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-description-font-weight',
 		defaultValue: 'var(--inth-font-weight-normal)',
 		hooks: [],
-		parts: 'Dialog: the intro weight',
+		parts: 'Reopened settings: the intro weight',
 		probes: [
 			{
 				part: 'intro',
@@ -524,7 +524,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-description-line-height',
 		defaultValue: 'var(--inth-line-height-normal)',
 		hooks: [],
-		parts: 'Dialog: the intro line height',
+		parts: 'Reopened settings: the intro line height',
 		probes: [
 			{
 				part: 'intro',
@@ -538,7 +538,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-footer-gap',
 		defaultValue: 'var(--inth-space-sm)',
 		hooks: [],
-		parts: 'Dialog: the footer gap',
+		parts: 'Reopened settings: the footer gap',
 		probes: [
 			{
 				part: 'footer',
@@ -552,7 +552,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-footer-font-size',
 		defaultValue: 'var(--inth-font-size-sm)',
 		hooks: [],
-		parts: 'Dialog: the footer note size',
+		parts: 'Reopened settings: the footer note size',
 		probes: [
 			{
 				part: 'footerNote',
@@ -599,7 +599,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 			classic: `--consent-dialog-${name}${dark ? '-dark' : ''}`,
 			defaultValue,
 			hooks: [],
-			parts: `Dialog: ${target}${dark ? ' in dark mode' : ''}`,
+			parts: `Reopened settings: ${target}${dark ? ' in dark mode' : ''}`,
 			probes: [colorProbe({ part, property, surface: 'dialog' }, dark)],
 		}))
 	),
@@ -607,7 +607,8 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-card-padding',
 		defaultValue: 'var(--inth-space-lg)',
 		hooks: [],
-		parts: 'Dialog: the outer gap and the inset of the header, body and footer',
+		parts:
+			'Reopened settings: the outer gap and the inset of the header, body and footer',
 		probes: [
 			{
 				part: 'backdrop',
@@ -633,7 +634,8 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-card-padding-mobile',
 		defaultValue: 'var(--inth-space-md)',
 		hooks: [],
-		parts: 'Dialog: the inset of the header, body and footer on phone',
+		parts:
+			'Reopened settings: the inset of the header, body and footer on phone',
 		probes: [
 			{
 				part: 'header',
@@ -648,7 +650,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-card-gap',
 		defaultValue: 'var(--inth-space-xs)',
 		hooks: [],
-		parts: 'Dialog: the space above the intro',
+		parts: 'Reopened settings: the space above the intro',
 		probes: [
 			{
 				part: 'intro',
@@ -662,7 +664,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-footer-padding-y',
 		defaultValue: 'var(--inth-space-md)',
 		hooks: [],
-		parts: 'Dialog: the footer padding above and below',
+		parts: 'Reopened settings: the footer padding above and below',
 		probes: [
 			{
 				part: 'footer',
@@ -682,7 +684,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-card-radius',
 		defaultValue: 'var(--inth-radius-lg)',
 		hooks: ['--consent-dialog-radius'],
-		parts: 'Dialog: the card corners',
+		parts: 'Reopened settings: the card corners',
 		probes: [
 			{
 				hook: '--consent-dialog-radius',
@@ -697,7 +699,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-max-width',
 		defaultValue: '28rem',
 		hooks: ['--consent-dialog-width'],
-		parts: 'Dialog: the card width',
+		parts: 'Reopened settings: the card width',
 		probes: [
 			{
 				hook: '--consent-dialog-width',
@@ -713,7 +715,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		defaultValue:
 			'calc(100dvh - 2 * var(--consent-dialog-card-padding-mobile))',
 		hooks: [],
-		parts: 'Dialog: the card height cap (read under the same name)',
+		parts: 'Reopened settings: the card height cap (read under the same name)',
 		probes: [
 			{
 				part: 'card',
@@ -727,7 +729,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-z-index',
 		defaultValue: '999999',
 		hooks: [],
-		parts: 'Dialog: the layer stacking (read under the same name)',
+		parts: 'Standalone dialog sheet layer stacking (read under the same name)',
 		probes: [
 			{ part: 'backdrop', property: 'z-index', surface: 'dialog', value: '43' },
 		],
@@ -736,7 +738,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-card-shadow',
 		defaultValue: 'var(--inth-shadow-sm)',
 		hooks: [],
-		parts: 'Dialog: the card shadow, under its edge',
+		parts: 'Reopened settings: the card shadow, under its edge',
 		probes: [
 			{
 				part: 'card',
@@ -750,7 +752,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-border-width',
 		defaultValue: '1px',
 		hooks: [],
-		parts: 'Dialog: the card edge and the footer divider',
+		parts: 'Reopened settings: the card edge and the footer divider',
 		probes: [
 			{ part: 'card', property: 'box-shadow', surface: 'dialog', value: '3px' },
 			{
@@ -765,7 +767,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-border-style',
 		defaultValue: 'solid',
 		hooks: [],
-		parts: 'Dialog: the footer divider style',
+		parts: 'Reopened settings: the footer divider style',
 		probes: [
 			{
 				part: 'footer',
@@ -780,7 +782,7 @@ export const CLASSIC_DIALOG_VARIABLES: readonly ClassicMapping[] = [
 		classic: '--consent-dialog-animation-timing',
 		defaultValue: 'var(--inth-easing-out)',
 		hooks: [],
-		parts: 'Dialog: the backdrop and card entrance easing',
+		parts: 'Reopened settings: the backdrop and card entrance easing',
 		probes: [
 			{
 				part: 'card',
@@ -810,7 +812,7 @@ export const CLASSIC_UNMAPPED: readonly ClassicUnmapped[] = [
 	{
 		classic: '--consent-banner-border-radius-sm',
 		reason:
-			'Rounded the focus ring of the old footer rights links. The prompt has no rights links; they live in the dialog.',
+			'Rounded the focus ring of the old footer rights links. The prompt has no rights links; they live in the settings view.',
 	},
 	{
 		classic: '--consent-banner-branding-tag-offset',
@@ -841,7 +843,7 @@ export const CLASSIC_UNMAPPED: readonly ClassicUnmapped[] = [
 	{
 		classic: '--consent-dialog-animation-duration',
 		reason:
-			'The dialog keeps its own duration. Adapters that still time an exit read it and fall back to `--inth-duration-normal`.',
+			'Reopened settings keep their own duration. Adapters that still time an exit read it and fall back to `--inth-duration-normal`.',
 	},
 	{
 		classic: '--consent-dialog-border-width-hairline',
@@ -887,11 +889,11 @@ export const CLASSIC_UNMAPPED: readonly ClassicUnmapped[] = [
 	{
 		classic: '--consent-manager-text-muted-color',
 		reason:
-			'The preference widget declares and reads it for its own descriptions; the prompt and the dialog do not.',
+			'The preference widget declares and reads it for its own descriptions; `ConsentBanner` does not.',
 	},
 	{
 		classic: '--consent-manager-text-muted-color-dark',
 		reason:
-			'The preference widget declares and reads it for its own descriptions; the prompt and the dialog do not.',
+			'The preference widget declares and reads it for its own descriptions; `ConsentBanner` does not.',
 	},
 ];

@@ -1934,10 +1934,7 @@ const verifyInit = (
     promptData.prompt ?? "",
     new RegExp(`"projectUrl": "${BACKEND}"`, "u")
   );
-  assert.match(
-    promptData.prompt ?? "",
-    /https:\/\/inth\.com\/docs\/frameworks/u
-  );
+  assert.match(promptData.prompt ?? "", /https:\/\/inth\.com\/docs\/sdk\//u);
   assert.doesNotMatch(promptData.prompt ?? "", /c15t\.com|backendURL/u);
 
   // `inth init` is agent-first and rejects scaffold.

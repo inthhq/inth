@@ -51,7 +51,7 @@
 	/* The CPPA opt-out icon after a privacy link's label. */
 	.optOutIcon:not(:global(.headless)) {
 		display: inline-block;
-		margin-inline-start: 0.25em;
+		margin-inline-start: var(--inth-space-xs);
 		flex: none;
 		height: 1em;
 		width: auto;
