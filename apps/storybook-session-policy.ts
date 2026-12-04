@@ -128,8 +128,8 @@ export const seedStorybookSessionKernel =
 			if (options.withServices) {
 				await kernel.commands.save('all');
 			} else {
-				const offered = new Set(
-					kernel.getSnapshot().policy?.operations.map((op) => op.purpose)
+				const offered = new Set<string>(
+					kernel.getSnapshot().policy?.operations.flatMap((op) => op.purposes)
 				);
 				const filtered = Object.fromEntries(
 					Object.entries(options.consents).filter(

@@ -277,11 +277,15 @@ export const StorybookConsentProvider = ({
 		mergedSessionOptions
 	);
 
+	// Without session options the stored record boots the session, which
+	// takes only its refusals from a record of that age; the seeder records
+	// the grants, as the other adapters' fixtures do.
+	const seed =
+		mergedSessionOptions ??
+		(storedConsent ? { consents: storedConsent } : null);
 	return (
 		<InthProvider options={sessionProviderOptions}>
-			{mergedSessionOptions ? (
-				<SessionSeeder session={mergedSessionOptions} />
-			) : null}
+			{seed ? <SessionSeeder session={seed} /> : null}
 			{children}
 		</InthProvider>
 	);

@@ -61,6 +61,10 @@
 		}
 	);
 
+	// A stored choice is there before the page renders, as React's fixture
+	// boots it from storage: the story renders once it is recorded.
+	let seeded = $state(!initialStoredConsent);
+
 	if (typeof window !== 'undefined') {
 		resetStorybookConsentState();
 		seedTCString(initialTcString);
@@ -73,7 +77,12 @@
 			consents={initialStoredConsent}
 			optOut={initialOptOut}
 			withServices={effectiveSessionOptions.withServices}
+			onseeded={() => {
+				seeded = true;
+			}}
 		/>
 	{/if}
-	{@render props.children()}
+	{#if seeded}
+		{@render props.children()}
+	{/if}
 </InthProvider>
