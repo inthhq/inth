@@ -70,9 +70,6 @@
 		consentPurposes.length > 0 &&
 			consentPurposes.every((p) => consents[p.id] ?? false)
 	);
-	const enabledCount = $derived(
-		consentPurposes.filter((p) => consents[p.id] ?? false).length
-	);
 
 	$effect(() => {
 		stackChecked = allEnabled;
@@ -112,7 +109,7 @@
 					{stack.name}
 				</span>
 				<span class={cx(noStyle, iabStyles.rowSub)}>
-					{stack.purposes.length} purposes · {enabledCount} on · {totalVendors}
+					{stack.purposes.length} purposes · {totalVendors}
 					{totalVendors === 1
 						? iabT.preferenceCenter.vendorList.partnerSingular
 						: iabT.preferenceCenter.vendorList.partnerPlural}

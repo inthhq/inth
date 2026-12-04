@@ -75,13 +75,12 @@ export type IABStackRow = Omit<ProcessedStack, 'purposes'> & {
 							inthPreferenceItemMeta
 							[class]="cls(iabStyles.rowSub)"
 						>
-							{{ totalVendors() }}
+							{{ stack().purposes.length }} purposes · {{ totalVendors() }}
 							{{
 								totalVendors() === 1
 									? iabT().preferenceCenter.vendorList.partnerSingular
 									: iabT().preferenceCenter.vendorList.partnerPlural
 							}}
-							· {{ enabledCount() }}/{{ stack().purposes.length }} on
 						</span>
 					</span>
 				</button>
@@ -204,11 +203,6 @@ export class IABStackItem {
 		this.stack().purposes.filter(
 			(p) => p.hasConsentBasis !== false || !this.purposeObjection()
 		)
-	);
-	/** @internal */
-	protected readonly enabledCount = computed(
-		() =>
-			this.stack().purposes.filter((p) => this.consents()[p.id] ?? false).length
 	);
 	/** @internal */
 	protected readonly allEnabled = computed(() =>

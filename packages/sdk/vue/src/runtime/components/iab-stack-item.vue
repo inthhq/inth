@@ -129,8 +129,8 @@ const stackChecked = computed({
 				<span :class="iabStyles.rowMeta">
 					<span :class="iabStyles.rowTitle">{{ stack.name }}</span>
 					<span :class="iabStyles.rowSub">
-						{{ stack.purposes.length }} purposes · {{ enabledCount }} on ·
-						{{ totalVendors }} {{ partnerLabel }}
+						{{ stack.purposes.length }} purposes · {{ totalVendors }}
+						{{ partnerLabel }}
 					</span>
 				</span>
 			</button>
