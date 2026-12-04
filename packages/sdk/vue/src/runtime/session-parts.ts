@@ -33,6 +33,7 @@ import type {
 	SurfaceControl,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import { isLocked } from '@inth/sdk/ui/utils/envelope-surface';
 import {
 	OPT_OUT_ICON,
 	OPT_OUT_ICON_KIND,
@@ -190,9 +191,12 @@ const rightLink = function rightLink(
 	if (!entry) {
 		return null;
 	}
-	const groupLabel = surface.rightEntries.find(
-		(e) => e.control.id === control && e.right === controlRight
-	)?.label;
+	// A locked label is the pack's text with its icon, whatever the group's (§4.2).
+	const groupLabel = isLocked(entry, surface.text)
+		? undefined
+		: surface.rightEntries.find(
+				(e) => e.control.id === control && e.right === controlRight
+			)?.label;
 	return h(
 		'button',
 		mergeProps(
