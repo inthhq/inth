@@ -200,7 +200,13 @@ export const useConsentGate = function useConsentGate(
 	const surface = useSessionSurface();
 	const session = surface?.session;
 	let isAllowed: boolean;
-	if (session) {
+	// The kernel's grant stands while the session catches up: a banner tap
+	// the page applied before the engine is in the kernel's snapshot before
+	// the session records it. Reading only the session then would close the
+	// gate for a moment and load its content again.
+	if (kernelAllowed) {
+		isAllowed = true;
+	} else if (session) {
 		if (session.has(category)) {
 			isAllowed = true;
 		} else {
@@ -223,7 +229,7 @@ export const useConsentGate = function useConsentGate(
 				);
 		}
 	} else {
-		isAllowed = kernelAllowed;
+		isAllowed = false;
 	}
 	const isHydrated = useIsHydrated();
 	const registerConsentCategories = useRegisterConsentCategories();

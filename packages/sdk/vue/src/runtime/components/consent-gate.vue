@@ -32,12 +32,15 @@ const effectiveTarget = computed<HasTarget>(
 	() => props.target ?? props.category ?? 'necessary'
 );
 
-const allowed = computed(() => {
-	if (session.value) {
-		return session.value.session.has(effectiveTarget.value);
-	}
-	return contractTwoHas(snapshot.value, effectiveTarget.value);
-});
+// The kernel's grant stands while the session catches up: a banner tap the
+// page applied before the engine is in the kernel's snapshot before the
+// session records it. Reading only the session then would close the gate
+// for a moment and load its content again.
+const allowed = computed(
+	() =>
+		contractTwoHas(snapshot.value, effectiveTarget.value) ||
+		session.value?.session.has(effectiveTarget.value) === true
+);
 
 watch(
 	() => props.category,
