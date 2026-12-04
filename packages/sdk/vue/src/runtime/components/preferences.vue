@@ -30,6 +30,7 @@ import { useSessionSurface } from '../session-surface';
 import type { SessionSurface } from '../session-surface';
 import { slotAttrs } from '../utils/slot-attrs';
 import ConsentTag from './tag.vue';
+import WidgetOptOut from './widget-opt-out.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -293,6 +294,7 @@ const onAction = function onAction(action: PresentationAction) {
 		data-testid="consent-widget-root"
 		:data-disable-animation="config.disableAnimation ? true : undefined"
 	>
+		<WidgetOptOut :no-style="noStyle" />
 		<div
 			v-bind="
 				slotAttrs(
