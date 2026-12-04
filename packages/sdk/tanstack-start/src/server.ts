@@ -9,6 +9,7 @@
  */
 
 import type {
+	AllConsentNames,
 	KernelOverrides,
 	KernelUser,
 	ServerExperiment,
@@ -32,6 +33,7 @@ import type {
 } from '@inth/sdk/server';
 import {
 	assertRemovedOptionsAbsent,
+	declaredConsentCategories,
 	firstPaintForRequest,
 	firstPaintPayload,
 	readCookie,
@@ -46,6 +48,7 @@ import {
 } from './consent-request/consent-request-inputs.model';
 import { handledRequestFor } from './consent-request/handled-request-for';
 import { isPrerendering } from './consent-request/is-prerendering';
+import type { InthProviderProps } from './inth-provider-options.model';
 import type { TestingMode } from './testing';
 
 type Awaitable<Value> = Promise<Value> | Value;
@@ -136,8 +139,28 @@ export interface ConsentState extends ConsentClientConfig {
 	experiment?: ServerExperiment;
 }
 
+/**
+ * The categories the site uses, declared as `InthProvider` declares them.
+ * Pass the same `scripts`, `vendors` and `networkBlocker` the provider gets,
+ * and the categories in its `options.consentCategories`, so the server's
+ * first paint offers the same choices as the browser. Without any of them
+ * the server does not know the site's categories: the browser then narrows
+ * the banner after hydration, and choices tapped before it are dropped.
+ */
+export interface ConsentDeclarations {
+	/** Categories the site uses beyond its scripts, vendors and network rules. */
+	consentCategories?: readonly AllConsentNames[];
+	/** The provider's `scripts`. Only their categories are read. */
+	scripts?: InthProviderProps['scripts'];
+	/** The provider's `vendors`. Only their categories are read. */
+	vendors?: InthProviderProps['vendors'];
+	/** The provider's `networkBlocker`. Only its rules' categories are read. */
+	networkBlocker?: InthProviderProps['networkBlocker'];
+}
+
 /** Options for {@link resolveConsent}. */
-export interface ResolveConsentOptions extends ConsentRequestOptions {
+export interface ResolveConsentOptions
+	extends ConsentRequestOptions, ConsentDeclarations {
 	/** Custom first-paint resolver. Defaults to `firstPaintForRequest`. */
 	firstPaint?: FirstPaintResolver;
 	/** Visitor inputs for first paint (`age`, `registration`, verified `state`). */
@@ -188,6 +211,39 @@ const readRoutePrefix = function readRoutePrefix(
 		: normalizeRoutePrefix('@inth/tanstack-start', options.routePrefix);
 };
 
+const DECLARATION_KEYS = [
+	'consentCategories',
+	'networkBlocker',
+	'scripts',
+	'vendors',
+] as const satisfies readonly (keyof ConsentDeclarations)[];
+
+/**
+ * `firstPaintInput` with the categories the options declare. Options that
+ * declare nothing leave the site's categories unknown.
+ */
+const firstPaintInputFor = function firstPaintInputFor(
+	options: ResolveConsentOptions
+): FirstPaintInput | undefined {
+	const { firstPaintInput } = options;
+	const declares = DECLARATION_KEYS.some((key) => options[key] !== undefined);
+	if (!declares) {
+		return firstPaintInput;
+	}
+	return {
+		...firstPaintInput,
+		consentCategories: declaredConsentCategories({
+			consentCategories: [
+				...(options.consentCategories ?? []),
+				...(firstPaintInput?.consentCategories ?? []),
+			],
+			networkBlocker: options.networkBlocker,
+			scripts: options.scripts,
+			vendors: options.vendors,
+		}),
+	};
+};
+
 const resolveConsentState = async function resolveConsentState(
 	options: ResolveConsentOptions
 ): Promise<ConsentState> {
@@ -229,7 +285,7 @@ const resolveConsentState = async function resolveConsentState(
 		experiment: options.experiment,
 		fetch: options.fetch,
 		firstPaint: options.firstPaint ?? firstPaintForRequest,
-		firstPaintInput: options.firstPaintInput,
+		firstPaintInput: firstPaintInputFor(options),
 		forwardHeaders: options.forwardHeaders,
 		now: options.now,
 		onError: options.onError,

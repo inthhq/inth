@@ -22,7 +22,7 @@ import { scripts } from '../scripts';
 // Declare the server function in your own module. Start's compiler splits
 // the server code out of the browser bundle at this call site.
 const getConsentState = createServerFn({ method: 'GET' }).handler(
-	createConsentStateHandler()
+	createConsentStateHandler({ scripts })
 );
 
 const RootComponent = () => {

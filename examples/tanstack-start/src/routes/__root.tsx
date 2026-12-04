@@ -18,11 +18,6 @@ import {
 } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 
-// Start's compiler keeps the handler and the bundled policy on the server.
-const getConsentState = createServerFn({ method: 'GET' }).handler(
-	createConsentStateHandler()
-);
-
 // #region docs:scripts
 const scripts = [
 	posthog({
@@ -32,6 +27,13 @@ const scripts = [
 	}),
 ];
 // #endregion docs:scripts
+
+// Start's compiler keeps the handler and the bundled policy on the server.
+// It reads the scripts' categories, so the server's banner offers the same
+// choices as the browser's.
+const getConsentState = createServerFn({ method: 'GET' }).handler(
+	createConsentStateHandler({ scripts })
+);
 
 function RootComponent() {
 	const { consent } = Route.useLoaderData();

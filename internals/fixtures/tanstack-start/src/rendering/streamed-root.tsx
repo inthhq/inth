@@ -27,6 +27,8 @@ const getConsentState = createServerFn({ method: 'GET' }).handler(
 	createConsentStateHandler({
 		projectUrl,
 		...testBackend('projectUrl'),
+		// The server offers the categories of the scripts the provider loads.
+		scripts,
 	})
 );
 

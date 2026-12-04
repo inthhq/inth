@@ -28,6 +28,8 @@ const getConsentState = createServerFn({ method: 'GET' }).handler(
 		...testBackend('projectUrl'),
 		proxy: true,
 		routePrefix: '/api/inth',
+		// The server offers the categories of the scripts the provider loads.
+		scripts,
 	})
 );
 

@@ -21,7 +21,7 @@ npx @inth/cli init
   2. Install `@inth/tanstack-start` and `@inth/integrations`. Read `node_modules/@inth/tanstack-start/AGENTS.md`, then follow the TanStack Start quickstart it links to, in order. Do not guess the API from memory.
   3. Set `VITE_INTH_PROJECT_URL` in `.env.local` (or the active mode file such as `.env.production` for `vite build`). Ask me for my project URL. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/tanstack-start/build` before `tanstackStart()` in `vite.config.ts`. Add nothing to `.gitignore`.
-  5. Update `src/routes/__root.tsx`: define a top-level `getConsentState` server function wrapping `createConsentStateHandler()`, await it in the root loader with `...consentLoaderOptions`, and render `InthProvider`, `ConsentBanner`, and a footer `PrivacyChoicesLink`.
+  5. Update `src/routes/__root.tsx`: define a top-level `getConsentState` server function wrapping `createConsentStateHandler({ scripts })`, await it in the root loader with `...consentLoaderOptions`, and render `InthProvider`, `ConsentBanner`, and a footer `PrivacyChoicesLink`.
   6. Move every analytics and marketing script into `scripts` in `src/routes/__root.tsx` using helpers from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders from `head()` or app code. If a vendor has no helper, tell me.
   7. Run `vite build` and start the production server. Check that the server HTML contains `data-testid="consent-banner-root"` under an opt-in policy, that no vendor request fires before consent, that rejecting survives a reload, and that granting analytics from the footer link loads PostHog.
 
@@ -63,7 +63,7 @@ Update `src/routes/__root.tsx`:
 
 <include src="../../shared/examples/tanstack-start/root.mdx" />
 
-Keep `createServerFn()` at top level and keep `scripts` in the route module. Replace `phc_your_project_key` (or pick another [integration](/docs/integrations/overview)), add `region: 'us'` or `apiHost` if needed, keep `cookieless_mode: 'never'`, and remove old PostHog loaders.
+Keep `createServerFn()` at top level and keep `scripts` in the route module. Pass the same `scripts` to `createConsentStateHandler` and `InthProvider`: the server reads their categories, so its banner offers the same choices as the browser's. Pass `vendors`, `networkBlocker` and any `consentCategories` you give the provider to both too. Replace `phc_your_project_key` (or pick another [integration](/docs/integrations/overview)), add `region: 'us'` or `apiHost` if needed, keep `cookieless_mode: 'never'`, and remove old PostHog loaders.
 
 ## Gate your own features
 

@@ -23,7 +23,7 @@ import { scripts } from '../scripts';
 // the server code out of the browser bundle at this call site. The browser
 // sends init and saves to the consent route in src/routes/api/inth/$.ts.
 const getConsentState = createServerFn({ method: 'GET' }).handler(
-	createConsentStateHandler({ proxy: true, routePrefix: '/api/inth' })
+	createConsentStateHandler({ proxy: true, routePrefix: '/api/inth', scripts })
 );
 
 const RootComponent = () => {

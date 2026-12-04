@@ -45,7 +45,7 @@ Render all consent components inside a single `InthProvider` from `@inth/tanstac
 | Import | Exports | Use |
 | --- | --- | --- |
 | `@inth/tanstack-start` | `manifest`, `hosted`, `testing` | Serializable mode config for `createConsentStateHandler({ mode })`. See [Consent modes](/docs/concepts/modes) |
-| `@inth/tanstack-start/server` | `createConsentStateHandler`, `resolveConsent`, `consentLoaderOptions`, `mergeInitIntoConsentState` | Resolve visitor state in a server function |
+| `@inth/tanstack-start/server` | `createConsentStateHandler`, `resolveConsent`, `consentLoaderOptions`, `mergeInitIntoConsentState` | Resolve visitor state in a server function. Pass them the `scripts`, `vendors`, `networkBlocker` and `consentCategories` you give `InthProvider` |
 | `@inth/tanstack-start/middleware` | `consentRequestMiddleware` | Normalize location, language, and GPC headers on every request. See [Geography headers](/docs/frameworks/tanstack-start/geography-headers) |
 | `@inth/tanstack-start/api` | `createConsentRoute` | Serve `/api/inth/*` from `src/routes/api/inth/$.ts` |
 | `@inth/tanstack-start/build` | `consentManifest` | Vite plugin bundling the policy manifest at build time. See [Quickstart](/docs/frameworks/tanstack-start/quickstart#bundle-your-policy-at-build-time) |

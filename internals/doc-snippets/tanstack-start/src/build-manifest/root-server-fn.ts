@@ -5,9 +5,12 @@ import { createConsentRoute } from '@inth/tanstack-start/api';
 import { createConsentStateHandler } from '@inth/tanstack-start/server';
 import { createServerFn } from '@tanstack/react-start';
 
-// Reads the backend URL and the policy consentManifest() downloaded.
+import { scripts } from '../scripts';
+
+// Reads the backend URL and the policy consentManifest() downloaded, and the
+// categories of the scripts InthProvider loads.
 const getConsentState = createServerFn({ method: 'GET' }).handler(
-	createConsentStateHandler()
+	createConsentStateHandler({ scripts })
 );
 // #endregion docs:build-manifest-server-fn
 
