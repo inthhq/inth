@@ -512,6 +512,14 @@ export interface ConsentSession {
 	readonly policy: ClientPolicy | null;
 	readonly view: PolicyView | null;
 	readonly envelope: Envelope | null;
+	/**
+	 * The envelope this page load first owed its first layer on, while its
+	 * policy is the current one; else `null`. A banner shows the envelope it
+	 * opened on, so a surface that attaches after the session moved on (a
+	 * lazily loaded banner) opens on this one, as a surface listening from
+	 * the start does. A clear forgets it.
+	 */
+	readonly firstDueEnvelope: Envelope | null;
 	readonly firstLayer: FirstLayer;
 	/**
 	 * The last Close or Continue core accepted on this page load, whoever
@@ -1096,6 +1104,13 @@ interface Core {
 	watching: boolean;
 	/** The last dismissal core accepted on this page load since the last clear (`ConsentSession.dismissed`). */
 	dismissed: SessionDismissal | null;
+	/** Per scope, the envelope its first layer was first due on, with that policy's hash (`ConsentSession.firstDueEnvelope`). */
+	firstDue: Map<
+		Scope,
+		{ readonly policy: string; readonly envelope: Envelope }
+	>;
+	/** The scopes a facade reads: `notify` records their first-due envelopes. */
+	dueScopes: Set<Scope>;
 	/** Non-restrictive acts the server refused as `stale-view` on this page load. */
 	staleRejections: number;
 	/** Stops listening to other tabs. */
@@ -1698,6 +1713,7 @@ export const createConsentSession = function createConsentSession(
 		disconnectExternal: null,
 		dismissed: null,
 		draft: new Map(),
+		dueScopes: new Set(),
 		envelopeObserved: new WeakMap(),
 		envelopes: new Map(),
 		epoch,
@@ -1717,6 +1733,7 @@ export const createConsentSession = function createConsentSession(
 		experimentStored: false,
 		experimentTheme,
 		externalPermissions,
+		firstDue: new Map(),
 		firstStateAttempt: 'none',
 		flushing: null,
 		formatWording: options.formatWording ?? null,
@@ -2590,6 +2607,7 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.mirrorPending = [];
 	// The person is asked again after a clear, on this page too.
 	core.dismissed = null;
+	core.firstDue.clear();
 	core.experimentExcludedPolicyHash = null;
 };
 
@@ -4238,8 +4256,42 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 
 const notify = function notify(core: Core): void {
 	const view = sessionView(core);
+	recordFirstDue(core, view.firstLayer);
 	for (const listener of core.listeners) {
 		listener(view);
+	}
+};
+
+/**
+ * Keeps, per scope a facade reads, the envelope this page load first owed
+ * its first layer on: the one a surface listening from the start opens its
+ * banner on. A surface that attaches later (a lazily loaded banner) reads
+ * it from `firstDueEnvelope`, so it shows the same prompt even when the
+ * session has moved on since, as it does when it writes a Global Privacy
+ * Control signal back right after it starts.
+ */
+const recordFirstDue = function recordFirstDue(
+	core: Core,
+	firstLayer: FirstLayer
+): void {
+	const policy = core.view?.policy.hash;
+	// Not while the session still asks the server what this visitor chose:
+	// a surface holds its banner until then (`awaitingFirstState`).
+	if (
+		policy === undefined ||
+		firstLayer === 'none' ||
+		core.firstStateAttempt === 'out' ||
+		ageHeld(core)
+	) {
+		return;
+	}
+	for (const scope of core.dueScopes) {
+		if (core.firstDue.get(scope)?.policy !== policy) {
+			const envelope = envelopeFor(core, scope);
+			if (envelope !== null && envelope.firstLayer !== 'none') {
+				core.firstDue.set(scope, { envelope, policy });
+			}
+		}
 	}
 };
 
@@ -10393,6 +10445,7 @@ const facade = function facade(
 	actor: ActorInfo,
 	scope: Scope
 ): ConsentSession {
+	core.dueScopes.add(scope);
 	const policyOf = () => core.view?.policy ?? null;
 	const warnHas = (message: string) => diagnostic(core, 'has', message);
 	const gateOf = (target: HasTarget): SessionGateResult => {
@@ -10617,6 +10670,14 @@ const facade = function facade(
 		},
 		get externalPermissions() {
 			return core.externalPermissions;
+		},
+		get firstDueEnvelope() {
+			const due = core.firstDue.get(scope);
+			return due !== undefined &&
+				due.policy === policyOf()?.hash &&
+				!ageHeld(core)
+				? due.envelope
+				: null;
 		},
 		get firstLayer() {
 			return currentFirstLayer(core);

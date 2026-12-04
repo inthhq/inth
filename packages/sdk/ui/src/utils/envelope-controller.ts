@@ -157,6 +157,12 @@ export interface SurfaceCodeVendorsController {
 /** The contract-2 session members the controller uses. */
 export interface ControllerSession extends BindingSession {
 	readonly envelope: SurfaceEnvelope | null;
+	/**
+	 * The envelope this page load first owed its first layer on. The banner
+	 * opens on it, so a controller created after the session moved on shows
+	 * what one created with the session would.
+	 */
+	readonly firstDueEnvelope?: SurfaceEnvelope | null;
 	/** Code-declared vendor overlay attached by the session kernel, if any. */
 	readonly codeVendors?: SurfaceCodeVendorsController;
 	/** Active policy gates, used to avoid rendering code-vendor switches for policy-owned services. */
@@ -1228,7 +1234,11 @@ export const createSurfaceController = function createSurfaceController(
 			// that nothing is owed.
 			session.awaitingFirstState !== true
 		) {
-			moveBanner({ policy, shown: snapshotBanner(env), type: 'open' });
+			moveBanner({
+				policy,
+				shown: snapshotBanner(session.firstDueEnvelope ?? env),
+				type: 'open',
+			});
 		}
 		// The next read builds the state again.
 		if (banner.getSnapshot() !== before || confirm !== asked) {
