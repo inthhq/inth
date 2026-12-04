@@ -63,7 +63,7 @@
 		overflow: hidden;
 		opacity: 0;
 		visibility: hidden;
-		border-top: 1px solid var(--inth-border);
+		border-top: 0 solid transparent;
 		/* Visibility stays visible for the whole fold, then hides, so a
 		   folded panel drops out of the tab order. */
 		transition:
@@ -71,21 +71,23 @@
 			visibility var(--inth-duration-slow) linear;
 	}
 
+	/* The content fades in once the height is under way. */
+	.panel[data-open='true'] > .inner {
+		border-top: 1px solid var(--inth-border);
+		opacity: 1;
+		visibility: visible;
+		transition: opacity calc(var(--inth-duration-slow) * 0.6)
+			var(--inth-easing-out) calc(var(--inth-duration-slow) * 0.3);
+	}
+
 	/* The divider is the prompt's own, between its header and the options
 	   it opens. A disclosure that reuses these classes inside the options
 	   (the rights row's confirmation, Preferences) draws none: in the
 	   panel, in a side Drawer, which has no outer `.inner`, and in the
 	   dialog, whose body is a scroll area too. */
-	.scroll .inner {
+	.scroll .inner,
+	.scroll .panel[data-open='true'] > .inner {
 		border-top: 0;
-	}
-
-	/* The content fades in once the height is under way. */
-	.panel[data-open='true'] > .inner {
-		opacity: 1;
-		visibility: visible;
-		transition: opacity calc(var(--inth-duration-slow) * 0.6)
-			var(--inth-easing-out) calc(var(--inth-duration-slow) * 0.3);
 	}
 
 	/* A mask, not an overlay colour, so the fade works on any surface. */

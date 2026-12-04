@@ -316,9 +316,16 @@ const requiredLinks = function requiredLinks(
 	];
 };
 
+const SYNTHESIZED_ACTION_SLOTS: Partial<Record<SurfaceAction, SurfaceSlot>> = {
+	accept: 'control.accept-all',
+	reject: 'control.reject-all',
+	save: 'control.save',
+};
+
 /**
  * A footer button's label, from the pack only: its control's slot
- * (`control.<id>`), or `control.save` for Save, which presses no control.
+ * (`control.<id>`), or the pack's stock slot for synthesized settings actions
+ * (`control.save`, `control.accept-all`, `control.reject-all`).
  */
 const footerLabel = function footerLabel(
 	state: SurfaceState,
@@ -333,7 +340,8 @@ const footerLabel = function footerLabel(
 	if (control) {
 		return state.text.labelOf(control);
 	}
-	return action === 'save' ? state.text.uiOf('control.save') : null;
+	const fallbackSlot = SYNTHESIZED_ACTION_SLOTS[action];
+	return fallbackSlot ? state.text.uiOf(fallbackSlot) : null;
 };
 
 /** One stock consent button's class, style and appearance. */
@@ -346,10 +354,13 @@ const buttonFor = function buttonFor(
 	slot?: AllThemeKeys
 ): PromptButton {
 	const appearance = resolveActionAppearance(theme, action, primary);
+	const fallbackSlot: AllThemeKeys =
+		appearance.variant === 'primary' ? 'buttonPrimary' : 'buttonSecondary';
+	const resolvedSlot: AllThemeKeys =
+		slot && theme?.slots?.[slot] !== undefined ? slot : fallbackSlot;
 	const binding = resolveSlotBinding(
 		theme,
-		slot ??
-			(appearance.variant === 'primary' ? 'buttonPrimary' : 'buttonSecondary'),
+		resolvedSlot,
 		noStyle ? '' : join(classNames.button.button)
 	);
 	return {
