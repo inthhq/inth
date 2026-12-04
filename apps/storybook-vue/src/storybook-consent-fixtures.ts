@@ -217,7 +217,9 @@ export const useStorybookOptOutConsent = function useStorybookOptOutConsent(
 	const context = createVueConsentKernelContext({ config });
 	provideStorybookConsentContext(null, context, config);
 	const unmountLinks = mountStorybookRequiredLinks(context, config);
-	const stopWatch = syncInitialState(context, options.activeUI ?? null, {
+	// A first layer the session still owes stays up, as React's provider
+	// leaves it: `null` would put it away before the story starts.
+	const stopWatch = syncInitialState(context, options.activeUI ?? 'banner', {
 		optOut: kind,
 	});
 	context.start();
