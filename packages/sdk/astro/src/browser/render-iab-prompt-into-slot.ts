@@ -133,7 +133,7 @@ const renderHeader = function renderHeader(model: IABPromptModel): HTMLElement {
 						'data-inth-tab': 'purposes',
 						type: 'button',
 					},
-					[model.copy.andMore ?? `+${model.copy.remainingCount} more`]
+					[`+${model.copy.remainingCount} more`]
 				),
 			])
 		);

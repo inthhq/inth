@@ -549,7 +549,7 @@ export const createIABSurface = (
 									onclick: () => openFold('purposes'),
 									type: 'button',
 								},
-								bannerCopy.andMore ?? `+${summary.remainingCount} more`
+								`+${summary.remainingCount} more`
 							)
 						)
 					: null

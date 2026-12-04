@@ -223,6 +223,54 @@ const IAB_BANNER_OVERLAY_SELECTOR =
 const iabBannerRoot = (): HTMLElement | null =>
 	document.querySelector<HTMLElement>(IAB_BANNER_ROOT_SELECTOR);
 
+/** Parts of a banner taken out of the page, each with the marker where it goes back. */
+const parkedParts = new WeakMap<
+	HTMLElement,
+	Map<string, { element: HTMLElement; marker: Comment }>
+>();
+
+/**
+ * Puts a part of the server-rendered banner in the page only while it
+ * shows, as the other adapters render Save and Close: a hidden part is
+ * taken out, with a marker that puts it back in the same place.
+ */
+const showPart = function showPart(
+	banner: HTMLElement,
+	testId: string,
+	show: boolean
+): void {
+	let parts = parkedParts.get(banner);
+	if (!parts) {
+		parts = new Map();
+		parkedParts.set(banner, parts);
+	}
+	const parked = parts.get(testId);
+	if (show) {
+		if (parked) {
+			parked.marker.replaceWith(parked.element);
+			parts.delete(testId);
+		}
+		const element =
+			parked?.element ??
+			banner.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+		if (element) {
+			element.hidden = false;
+		}
+		return;
+	}
+	if (parked) {
+		return;
+	}
+	const element = banner.querySelector<HTMLElement>(
+		`[data-testid="${testId}"]`
+	);
+	if (element) {
+		const marker = document.createComment(testId);
+		element.replaceWith(marker);
+		parts.set(testId, { element, marker });
+	}
+};
+
 const applyIABBannerState = function applyIABBannerState(
 	banner: HTMLElement,
 	expanded: boolean,
@@ -279,18 +327,8 @@ const applyIABBannerState = function applyIABBannerState(
 		customizeButton.hidden = isExpanded;
 		customizeButton.setAttribute('aria-expanded', String(isExpanded));
 	}
-	const saveButton = banner.querySelector<HTMLButtonElement>(
-		'[data-testid="iab-consent-dialog-save-button"]'
-	);
-	if (saveButton) {
-		saveButton.hidden = !isExpanded;
-	}
-	const closeButton = banner.querySelector<HTMLButtonElement>(
-		'[data-testid="iab-consent-banner-close-button"]'
-	);
-	if (closeButton) {
-		closeButton.hidden = !reopened;
-	}
+	showPart(banner, 'iab-consent-dialog-save-button', isExpanded);
+	showPart(banner, 'iab-consent-banner-close-button', reopened);
 };
 
 /**
