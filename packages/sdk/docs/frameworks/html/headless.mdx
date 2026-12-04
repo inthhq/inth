@@ -55,11 +55,12 @@ Read `inth.getSnapshot()` to render policy-compliant controls:
 | `policyRule.actions.allowed` | Every button allowed on the first prompt. |
 | `policyRule.rights` | Visitor rights such as `preferences` and `opt-out`. |
 | `policyRule.scope` | Categories governed by the policy. |
+| `consentCategories` | Categories the page declares or loads scripts for. Offer switches for the ones also in `policyRule.scope`; saving any other category is rejected. |
 | `effectivePermissions` | Current permission per category. |
 | `explicitChoice` | Recorded visitor choice, if any. |
 
-Initialize checkboxes with `inth.has(category)` and save them with
-`inth.save({ measurement: true, marketing: false })`.
+Initialize checkboxes with `inth.has(category)` and save the ones you offer
+with `inth.save({ measurement: true, marketing: false })`.
 
 ## What your UI must handle
 

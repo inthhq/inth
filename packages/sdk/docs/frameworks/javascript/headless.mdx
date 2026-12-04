@@ -52,7 +52,8 @@ field:
 | `policyPending`, `resolution.status` | Wait until `resolution.status === 'matched'` before rendering consent UI. |
 | `activeUI` | Active surface: `'banner'`, `'dialog'` or `'none'`. |
 | `promptRequirement.kind` | `'choice'`, `'notice'` or `'none'`. |
-| `policyRule.scope` | Categories offered in preferences. |
+| `policyRule.scope` | Categories governed by the policy. |
+| `consentCategories` | Categories the site declares or loads scripts for. Preferences offer the ones also in `policyRule.scope`; saving any other category is rejected. |
 | `effectivePermissions` | Current permission per category (use to gate features). |
 | `explicitChoice` | Recorded visitor choice, if any. |
 

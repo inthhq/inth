@@ -59,7 +59,8 @@ function ConsentControls() {
 	const [draft, setDraft] = createSignal<Partial<ConsentState>>({});
 	const [busy, setBusy] = createSignal(false);
 	const [message, setMessage] = createSignal('');
-	const categories = () => snapshot()?.policyRule.scope ?? [];
+	// The policy's scope, narrowed to the categories this app declares or loads scripts for.
+	const categories = () => { const current = snapshot(); return current?.policyRule.scope.filter((category) => current.consentCategories?.includes(category) ?? true) ?? []; };
 	const available = () => snapshot() && !snapshot()?.policyPending && snapshot()?.model !== 'none' && snapshot()?.model !== 'iab';
 	const can = (action: 'accept' | 'reject' | 'customize' | 'dismiss') => preferences() || snapshot()?.policyRule.actions.allowed.includes(action);
 	const openPreferences = () => { setDraft({}); setMessage(''); runtime()?.kernel.set.activeUI('dialog'); setPreferences(true); };

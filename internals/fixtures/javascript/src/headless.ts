@@ -37,6 +37,14 @@ const mountHeadless = async function mountHeadless(): Promise<void> {
 		save: 'Save preferences',
 	};
 
+	// The categories the preferences offer: the policy's scope, narrowed to the
+	// ones this site declares or loads scripts for. Saving any other category
+	// is rejected.
+	const offeredCategories = (snapshot: ConsentSnapshot) =>
+		snapshot.policyRule.scope.filter(
+			(category) => snapshot.consentCategories?.includes(category) ?? true
+		);
+
 	// Each button is a visitor action. Only these calls record a choice.
 	const perform = async function perform(action: PresentationAction) {
 		if (action === 'customize') {
@@ -52,7 +60,7 @@ const mountHeadless = async function mountHeadless(): Promise<void> {
 		if (action === 'save') {
 			choice = {};
 			for (const input of fields.querySelectorAll<HTMLInputElement>('input')) {
-				const category = latest.policyRule.scope.find(
+				const category = offeredCategories(latest).find(
 					(name) => name === input.name
 				);
 				if (category) {
@@ -115,7 +123,7 @@ const mountHeadless = async function mountHeadless(): Promise<void> {
 		const dialogOpen = ready && snapshot.activeUI === 'dialog';
 		if (dialogOpen && !dialog.open) {
 			fields.replaceChildren(
-				...snapshot.policyRule.scope.map((category) => {
+				...offeredCategories(snapshot).map((category) => {
 					const row = document.createElement('label');
 					const input = document.createElement('input');
 					input.type = 'checkbox';
