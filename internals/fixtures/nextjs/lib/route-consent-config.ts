@@ -1,5 +1,6 @@
 import { defineConsentConfig } from '@inth/nextjs';
 
+import { scripts } from './scripts';
 import { testBackend } from './test-backend';
 
 /**
@@ -12,4 +13,5 @@ export default defineConsentConfig({
 	...testBackend('projectUrl'),
 	proxy: true,
 	routePrefix: '/api/inth-route',
+	scripts,
 });

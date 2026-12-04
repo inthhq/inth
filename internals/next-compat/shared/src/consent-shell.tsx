@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import {
 	COMPAT_BACKEND_URL,
 	COMPAT_CONSENT_CONFIG,
+	COMPAT_CONSENT_OPTIONS,
 	COMPAT_HOSTED_CONFIG,
 	COMPAT_MANIFEST_URL,
 } from './config';
@@ -107,7 +108,11 @@ const createConfig = function createConfig(
 	if (projectUrl === COMPAT_BACKEND_URL) {
 		return COMPAT_HOSTED_CONFIG;
 	}
-	return defineConsentConfig({ mode: hosted(), projectUrl });
+	return defineConsentConfig({
+		mode: hosted(),
+		options: COMPAT_CONSENT_OPTIONS,
+		projectUrl,
+	});
 };
 
 /**
@@ -160,7 +165,6 @@ export const ConsentShell = ({
 						}
 					},
 				},
-				consentCategories: ['necessary', 'measurement', 'marketing'],
 				...transportOptions,
 				nonce,
 				styles,

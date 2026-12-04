@@ -35,15 +35,17 @@ To send events to your own PostHog and X projects, replace
 ## Follow the setup files
 
 - `inth.config.ts` default-exports the backend, the consent route prefix
-  `/api/inth`, and `manifest({ resolve: 'browser' })` for pages that resolve
-  consent in the browser. `next.config.ts` has no `withConsentManifest`, so
+  `/api/inth`, the scripts from `lib/scripts.ts`, and
+  `manifest({ resolve: 'browser' })` for pages that resolve consent in the
+  browser. The server and the browser both read the scripts from it, so the
+  server's banner offers the same categories the browser does. `next.config.ts` has no `withConsentManifest`, so
   the server reads the manifest at runtime and each file that needs the
   config imports it.
 - `app/api/inth/v1/consent/manifest/route.ts` passes that config to
   `createConsentRoute` and serves the cached public manifest for both
   routers.
-- `components/consent.tsx` is the client wrapper: `InthProvider`, scripts,
-  banner, dialog and the Privacy settings link. Layouts pass it only `state`.
+- `components/consent.tsx` is the client wrapper: `InthProvider`, banner,
+  dialog and the Privacy settings link. Layouts pass it only `state`.
 - Each App Router route group has its own root layout:
   - `app/(streamed)/layout.tsx` starts `resolveConsent` without awaiting it,
     for `/app-router` and `/branded`. The page renders first and the banner

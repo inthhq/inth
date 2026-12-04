@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 
 import { Consent } from '@/components/consent';
-import routeConsentConfig from '@/lib/route-consent-config';
 
 import '@/styles/globals.css';
 
@@ -10,8 +9,8 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
 	<html lang="en">
 		<body>
 			<Consent
-				config={routeConsentConfig}
 				state={{}}
+				viaRoute
 			>
 				{children}
 			</Consent>

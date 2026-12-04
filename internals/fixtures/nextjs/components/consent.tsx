@@ -5,24 +5,27 @@ import type { InthProviderProps } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
 import consentConfig from '@/inth.config';
-import { scripts } from '@/lib/scripts';
+import routeConsentConfig from '@/lib/route-consent-config';
 
 interface ConsentProps {
 	children: ReactNode;
-	/** The consent config. Defaults to `inth.config.ts`. */
-	config?: InthProviderProps['config'];
 	state: InthProviderProps['state'];
+	/**
+	 * Use `lib/route-consent-config.ts`, the app's own consent route, instead
+	 * of `inth.config.ts`. The configs hold scripts, whose functions a server
+	 * layout cannot pass to this client component, so it picks one here.
+	 */
+	viaRoute?: boolean;
 }
 
 export const Consent = ({
 	children,
-	config = consentConfig,
 	state,
+	viaRoute = false,
 }: ConsentProps) => (
 	<InthProvider
 		state={state}
-		config={config}
-		scripts={scripts}
+		config={viaRoute ? routeConsentConfig : consentConfig}
 	>
 		{children}
 		<ConsentBanner />
