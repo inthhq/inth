@@ -476,7 +476,7 @@ export const createManifestTransport = function createManifestTransport(
 		cacheControl: string | null;
 	}> {
 		const response = await fetchImpl(url, {
-			credentials: 'omit',
+			credentials: 'same-origin',
 			headers,
 			method: 'GET',
 		});

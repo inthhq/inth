@@ -190,7 +190,7 @@ export const createV2Transport = function createV2Transport(
 			withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
 				const response = await doFetch(`${base}${V3_ROUTES.commands}`, {
 					body: JSON.stringify(batch),
-					credentials: 'omit',
+					credentials: 'same-origin',
 					headers: { ...options.headers, ...json },
 					keepalive: true,
 					method: 'POST',
@@ -205,7 +205,7 @@ export const createV2Transport = function createV2Transport(
 			withTimeout(IMPRESSION_TIMEOUT_MS, async (signal) => {
 				const response = await doFetch(`${base}${V3_ROUTES.impressions}`, {
 					body: JSON.stringify(body),
-					credentials: 'omit',
+					credentials: 'same-origin',
 					headers: { ...options.headers, ...json },
 					keepalive: true,
 					method: 'POST',
@@ -219,7 +219,7 @@ export const createV2Transport = function createV2Transport(
 			withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
 				const qs = query(params);
 				const response = await doFetch(initUrlFor(qs), {
-					credentials: 'omit',
+					credentials: 'same-origin',
 					headers: {
 						...options.headers,
 						...options.initHeaders,
@@ -241,7 +241,7 @@ export const createV2Transport = function createV2Transport(
 			withTimeout(STATE_TIMEOUT_MS, async (signal) => {
 				const response = await doFetch(`${base}${V3_ROUTES.state}`, {
 					body: JSON.stringify(body),
-					credentials: 'omit',
+					credentials: 'same-origin',
 					headers: { ...options.headers, ...testHeaders, ...json },
 					method: 'POST',
 					signal,
