@@ -21,6 +21,12 @@ export const devToolsCategories = [
 ] as const;
 export const getDevToolsCategories = () => devToolsCategories;
 
+/**
+ * The subject every framework's DevTools story starts with, so their
+ * Policy tabs show the same ID instead of one generated at startup.
+ */
+export const devToolsSubjectId = '019b796d-d600-7000-8000-000000000000';
+
 export const devToolsPrefetch = {
 	initialLocation: { countryCode: 'CA', regionCode: 'QC' },
 	initialOverrides: { country: 'CA', language: 'en', region: 'QC' },

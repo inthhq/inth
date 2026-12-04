@@ -57,6 +57,8 @@ export interface StorybookSessionOptions {
 	purposes?: SessionTestingTransportOptions['purposes'];
 	/** Clock override (defaults to `Date.now`). */
 	now?: () => number;
+	/** The session's subject, for stories that show it (DevTools' Policy tab). */
+	subjectId?: string;
 }
 
 export interface StorybookSessionDeps {
@@ -258,6 +260,7 @@ export const createStorybookSessionFactory =
 				readGpc: () => gpc,
 				setTimer: null,
 				storage: null,
+				subjectId: options.subjectId,
 				transport: createTransport(options),
 				...extra,
 			});

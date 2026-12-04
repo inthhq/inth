@@ -3,6 +3,7 @@ import { ConsentDevTools } from '@inth/angular/devtools';
 import {
 	devToolsPresentation,
 	devToolsScripts,
+	devToolsSubjectId,
 	getDevToolsCategories,
 } from '@inth/conformance/fixtures/devtools';
 import { devToolsFlow, devToolsReady } from '@inth/conformance/play/devtools';
@@ -20,7 +21,7 @@ const meta = {
 				reloadOnConsentRevoked: false,
 				scripts: devToolsScripts,
 			},
-			sessionOptions: { place: 'DE' },
+			sessionOptions: { place: 'DE', subjectId: devToolsSubjectId },
 		}),
 		moduleMetadata: { imports: [ConsentDevTools] },
 		props: { getConsentCategories: getDevToolsCategories },

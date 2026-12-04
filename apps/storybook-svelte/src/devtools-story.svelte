@@ -2,6 +2,7 @@
 	import {
 		devToolsPresentation,
 		devToolsScripts,
+		devToolsSubjectId,
 		getDevToolsCategories,
 	} from '@inth/conformance/fixtures/devtools';
 	import { InthProvider } from '@inth/svelte';
@@ -10,7 +11,7 @@
 	import { buildConsentOptions } from './storybook-consent-fixtures';
 
 	const options = buildConsentOptions(
-		{ place: 'DE' },
+		{ place: 'DE', subjectId: devToolsSubjectId },
 		{
 			consentCategories: [...getDevToolsCategories()],
 			presentation: devToolsPresentation,

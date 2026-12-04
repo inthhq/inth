@@ -1,6 +1,7 @@
 import {
 	devToolsPresentation,
 	devToolsScripts,
+	devToolsSubjectId,
 	getDevToolsCategories,
 } from '@inth/conformance/fixtures/devtools';
 import { devToolsFlow, devToolsReady } from '@inth/conformance/play/devtools';
@@ -29,7 +30,10 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
 	play: devToolsReady,
 	render: () => (
-		<StorybookConsentProvider options={devToolsOptions}>
+		<StorybookConsentProvider
+			options={devToolsOptions}
+			sessionOptions={{ place: 'DE', subjectId: devToolsSubjectId }}
+		>
 			<DevTools
 				defaultOpen
 				getConsentCategories={getDevToolsCategories}

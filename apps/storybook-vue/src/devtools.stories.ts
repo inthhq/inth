@@ -1,6 +1,7 @@
 import {
 	devToolsPresentation,
 	devToolsScripts,
+	devToolsSubjectId,
 	getDevToolsCategories,
 } from '@inth/conformance/fixtures/devtools';
 import { devToolsFlow, devToolsReady } from '@inth/conformance/play/devtools';
@@ -33,7 +34,10 @@ export const Default: Story = {
 			const config = {
 				...storybookConsentConfig,
 				consentCategories: [...getDevToolsCategories()],
-				contract: createStorybookSessionContract({ place: 'DE' }),
+				contract: createStorybookSessionContract({
+					place: 'DE',
+					subjectId: devToolsSubjectId,
+				}),
 				presentation: devToolsPresentation,
 				reloadOnConsentRevoked: false,
 				scripts: devToolsScripts,
