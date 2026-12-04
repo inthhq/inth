@@ -1,18 +1,11 @@
 <!-- #region docs:layout -->
 <script lang="ts">
-	import { posthog } from '@inth/integrations/posthog';
 	import { ConsentBanner, PrivacyChoicesLink } from '@inth/svelte';
 	import { InthProvider } from '@inth/svelte/kit';
 
-	let { children, data } = $props();
+	import { scripts } from '../lib/scripts';
 
-	const scripts = [
-		posthog({
-			id: 'phc_your_project_key',
-			initOptions: { cookieless_mode: 'never' },
-			loadMode: 'after-consent',
-		}),
-	];
+	let { children, data } = $props();
 </script>
 
 <InthProvider

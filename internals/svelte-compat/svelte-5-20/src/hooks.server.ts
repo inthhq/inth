@@ -1,3 +1,5 @@
 import { inthHandle } from '@inth/svelte/kit';
 
-export const handle = inthHandle();
+import { scripts } from './lib/scripts';
+
+export const handle = inthHandle({ scripts });

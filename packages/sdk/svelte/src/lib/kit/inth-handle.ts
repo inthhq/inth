@@ -10,8 +10,10 @@ import {
 	readRequestConsent,
 	writeConsentInputHeaders,
 } from '@inth/sdk/server';
+import { declaredConsentCategories } from '@inth/sdk/session';
 import type { RequestEvent } from '@sveltejs/kit';
 
+import type { ConsentManagerOptions } from '../manager-options.model';
 import { manifest } from '../transports/manifest';
 import { injectModulePreloads } from './inject-module-preloads';
 import {
@@ -28,7 +30,21 @@ import {
 	loadServerScriptStart,
 } from './load-server-script-start';
 
-export interface InthHandleOptions extends ConsentRequestOptions {
+/**
+ * The categories the site uses, declared as `InthProvider` declares them.
+ * Pass the same `scripts`, `vendors`, `networkBlocker` and
+ * `consentCategories` the provider gets, so `loadConsent`'s first paint
+ * offers the same choices as the browser. Without any of them the server
+ * does not know the site's categories: the browser then narrows the banner
+ * after hydration, and choices tapped before it are dropped.
+ */
+export type ConsentDeclarations = Pick<
+	ConsentManagerOptions,
+	'consentCategories' | 'networkBlocker' | 'scripts' | 'vendors'
+>;
+
+export interface InthHandleOptions
+	extends ConsentRequestOptions, ConsentDeclarations {
 	/**
 	 * The Inth backend. Defaults to the URL `consentManifest()` read from
 	 * `PUBLIC_INTH_PROJECT_URL`. Required unless `mode` is `testing()`.
@@ -134,6 +150,20 @@ export const inthHandle = function inthHandle(
 		);
 	}
 	const mode: KitMode = options.mode ?? manifest();
+	const declares =
+		options.consentCategories !== undefined ||
+		options.networkBlocker !== undefined ||
+		options.scripts !== undefined ||
+		options.vendors !== undefined;
+	// Only the names are kept, so the locals hold no script callbacks.
+	const consentCategories = declares
+		? declaredConsentCategories({
+				consentCategories: options.consentCategories,
+				networkBlocker: options.networkBlocker,
+				scripts: options.scripts,
+				vendors: options.vendors,
+			})
+		: undefined;
 
 	return async ({ event, resolve }) => {
 		const { headers } = event.request;
@@ -172,6 +202,9 @@ export const inthHandle = function inthHandle(
 		}
 		if (options.storageConfig !== undefined) {
 			locals.storageConfig = options.storageConfig;
+		}
+		if (consentCategories !== undefined) {
+			locals.consentCategories = consentCategories;
 		}
 		if (building) {
 			locals.shared = true;

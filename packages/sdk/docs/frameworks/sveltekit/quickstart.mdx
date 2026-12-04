@@ -23,8 +23,8 @@ When signed out, the CLI provisions a temporary 72-hour sandbox, writes your pro
   2. Install `@inth/svelte` and `@inth/integrations`. Read `node_modules/@inth/svelte/AGENTS.md`, then follow the SvelteKit quickstart it links to, in order. Do not guess the API from memory.
   3. Set `PUBLIC_INTH_PROJECT_URL` in `.env.local` (or the active mode file such as `.env.production` for `vite build`). Ask me for my project URL. `PUBLIC_INTH_PROJECT_URL` wins over any legacy `PUBLIC_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/svelte/vite` to `plugins` in `vite.config.ts`. Add nothing to `.gitignore`: the plugin writes no files to the project.
-  5. Export `inthHandle()` from `@inth/svelte/kit` in `src/hooks.server.ts`, type `locals.inth` in `src/app.d.ts`, and export `loadConsent as load` from `@inth/svelte/kit` in `src/routes/+layout.server.ts`.
-  6. In `src/routes/+layout.svelte`, render `InthProvider` with `state={data.consent}`, `ConsentBanner`, and a footer `PrivacyChoicesLink` (or `ConsentDialogLink`). Move analytics and marketing scripts into `InthProvider`'s `scripts` prop using `@inth/integrations`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me.
+  5. Move analytics and marketing scripts into an exported `scripts` array in `src/lib/scripts.ts` using `@inth/integrations`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me. Export `inthHandle({ scripts })` from `@inth/svelte/kit` in `src/hooks.server.ts`, type `locals.inth` in `src/app.d.ts`, and export `loadConsent as load` from `@inth/svelte/kit` in `src/routes/+layout.server.ts`.
+  6. In `src/routes/+layout.svelte`, render `InthProvider` with `state={data.consent}`, the same `scripts`, `ConsentBanner`, and a footer `PrivacyChoicesLink` (or `ConsentDialogLink`).
   7. Run `vite build` and `vite preview`. Confirm `data-testid="consent-banner-root"` is in the page source, no vendor request fires before consent, rejection survives reload, `POST /v1/consent/commands` succeeds on save, and granting analytics loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
@@ -61,7 +61,13 @@ Add `consentManifest()` to `plugins` in `vite.config.ts` (on SvelteKit 2, keep y
 
 ## Add the server hook
 
-Export `inthHandle()` in `src/hooks.server.ts` to read cookies, location headers, and Global Privacy Control once per request:
+Put your vendor scripts in `src/lib/scripts.ts`:
+
+<include src="../../shared/examples/sveltekit/lib-scripts.mdx" />
+
+Replace `phc_your_project_key` with your key, or pick another [integration](/docs/integrations/overview). Keep `cookieless_mode: 'never'`, and remove existing PostHog `<script>` tags or SDK imports so PostHog loads once.
+
+Export `inthHandle({ scripts })` in `src/hooks.server.ts` to read cookies, location headers, and Global Privacy Control once per request. The banner offers only the categories your scripts use, and the handle gives them to `loadConsent`, so the server's banner offers the same choices as the browser's:
 
 <include src="../../shared/examples/sveltekit/hooks.mdx" />
 
@@ -79,11 +85,11 @@ Export `loadConsent` from `src/routes/+layout.server.ts`:
 
 ## Render InthProvider in the root layout
 
-Pass `data.consent` and your vendor scripts to `InthProvider` in `src/routes/+layout.svelte`:
+Pass `data.consent` and the same scripts to `InthProvider` in `src/routes/+layout.svelte`:
 
 <include src="../../shared/examples/sveltekit/layout.mdx" />
 
-Replace `phc_your_project_key` with your key, or pick another [integration](/docs/integrations/overview). Keep `cookieless_mode: 'never'`, and remove existing PostHog `<script>` tags or SDK imports so PostHog loads once. Define `scripts` in `+layout.svelte`, not `+layout.server.ts`, because scripts hold functions.
+Import `scripts` from `src/lib/scripts.ts` here, not through `+layout.server.ts`, because scripts hold functions and `load` returns data only.
 
 ## Check it works
 

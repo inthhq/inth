@@ -52,6 +52,7 @@ headers either: the page goes to every visitor.
 | `cookieName` | `string` | `inth` | The consent cookie. Match the provider's `storageConfig.storageKey`. |
 | `proxy` | `boolean` | `false` | Sends the browser's consent saves through the route at `routePrefix`, which needs `createConsentRoute({ proxy: true })`. Requires `routePrefix`. |
 | `country`, `region`, `language` | `string` | from headers | Forces the input for every request. |
+| `scripts`, `vendors`, `networkBlocker`, `consentCategories` | as on `InthProvider` | none | The declarations you give `InthProvider`. `loadConsent`'s banner offers their categories, as the browser's does. Without any of them the server does not know your categories: the browser narrows the banner after hydration and drops choices tapped before it. Only the category names are kept. |
 
 `event.locals.inth` has this shape, exported as `InthLocals`:
 
