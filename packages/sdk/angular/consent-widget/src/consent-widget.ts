@@ -280,7 +280,6 @@ import { WIDGET_SHEETS } from './widget-sheets';
 								type="button"
 								[class]="resolvedNoStyle() ? '' : linkClasses().rightLink"
 								data-action="right"
-								[attr.data-right]="entry.right ?? null"
 								[attr.data-inth-control]="entry.control.id"
 								[attr.data-inth-rights]="rights()"
 								[attr.data-testid]="
