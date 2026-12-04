@@ -54,7 +54,7 @@ const versionLookup = (
 const initFailure =
 	"Block the request that initializes consent: the project's `/v1/consent/init`, a same-origin consent route, a manifest fetch, or the init request a bundled manifest falls back to when a regional policy needs a location the browser does not know (the quickstart shows which this setup uses). If the server resolves consent before the page loads, the browser never sees that request; make it fail on the server instead, for example by pointing the project URL at an unreachable address for one run.";
 
-const instructions = (origin: string, distTag: string): string => `Every docs link below uses ${origin}/docs, which documents the \`@inth\` packages on the \`${distTag}\` npm dist-tag. c15t docs and remembered c15t examples use other package names and APIs, so do not use them for this setup.
+const instructions = (origin: string, distTag: string): string => `Every docs link below uses ${origin}/docs/sdk, which documents the \`@inth\` packages on the \`${distTag}\` npm dist-tag. c15t docs and remembered c15t examples use other package names and APIs, so do not use them for this setup.
 
 ## 1. Inventory the application
 
@@ -88,13 +88,13 @@ Show the inventory as a short checklist and continue. Ask the questions from the
 
 ## 2. Install Inth
 
-Install only the packages the framework's quickstart installs (the \`quickstart\` setup input, or \`${origin}/docs/frameworks/<framework>/quickstart.md\` with <framework> one of ${DOCS_FOLDERS}), and skip \`@inth/integrations\` when no vendor helper is used. Each framework installs its own package, such as \`@inth/nextjs\` or \`@inth/svelte\`, and a plain HTML site that loads Inth with a script tag installs nothing. Resolve the exact version of each \`@inth/*\` package from the \`${distTag}\` dist-tag first. Use the command for the project's package manager; \`npm view\` also works anywhere npm is installed:
+Install only the packages the framework's quickstart installs (the \`quickstart\` setup input, or \`${origin}/docs/sdk/<framework>/quickstart.md\` with <framework> one of ${DOCS_FOLDERS}), and skip \`@inth/integrations\` when no vendor helper is used. Each framework installs its own package, such as \`@inth/nextjs\` or \`@inth/svelte\`, and a plain HTML site that loads Inth with a script tag installs nothing. Resolve the exact version of each \`@inth/*\` package from the \`${distTag}\` dist-tag first. Use the command for the project's package manager; \`npm view\` also works anywhere npm is installed:
 
 ${versionLookup(distTag)}
 
 Install other packages the quickstart lists, such as \`svelte\` or \`@astrojs/svelte\`, with the quickstart's own specifiers; the Inth dist-tag does not apply to them. Install each package at its exact resolved version with the project's package manager. Never install by tag or without a version: a tagged install can resolve to an older release per package when the package manager delays new releases (pnpm's \`minimumReleaseAge\`), and mixing releases installs two copies of the consent engine. After installing, check that exactly one version of \`@inth/sdk\` is installed (\`pnpm why @inth/sdk\`, \`npm ls @inth/sdk\`, \`yarn why @inth/sdk\`, \`bun why @inth/sdk\`, or the lockfile). Two copies keep two separate consent states. Do not add overrides or resolutions to force it; install the versions the dist-tag resolves instead.
 
-After installing, read \`SKILL.md\` and \`AGENTS.md\` in the framework package's folder, such as \`node_modules/@inth/nextjs\` (for a script tag or plain JavaScript, \`node_modules/@inth/sdk\`). They index the bundled docs for the installed version. Read the bundled choose-your-setup page and the full quickstart for this framework before writing code. If the bundled docs are missing, use \`${origin}/docs/concepts/choose-your-setup.md\` and \`${origin}/docs/frameworks/<framework>/quickstart.md\`. Check each API you use against the installed package's exports and types.
+After installing, read \`SKILL.md\` and \`AGENTS.md\` in the framework package's folder, such as \`node_modules/@inth/nextjs\` (for a script tag or plain JavaScript, \`node_modules/@inth/sdk\`). They index the bundled docs for the installed version. Read the bundled choose-your-setup page and the full quickstart for this framework before writing code. If the bundled docs are missing, use \`${origin}/docs/sdk/concepts/choose-your-setup.md\` and \`${origin}/docs/sdk/<framework>/quickstart.md\`. Check each API you use against the installed package's exports and types.
 
 ### Project URL
 
@@ -102,7 +102,7 @@ Use the project URL from the setup inputs, exactly as given. Never construct or 
 
 ### Migrate path
 
-Migrate before any other change. Read \`${origin}/docs/migrate-from-c15t.md\` and follow it in order. Run its codemod command exactly as the guide writes it, with every listed transform, first with \`--dry-run\`, then for real, before editing consent code by hand. The transforms depend on each other, so a subset leaves broken imports, and they cover files you have not read. Then replace each c15t package with the \`@inth\` package the guide names, rename the APIs it lists, and resolve every \`TODO(c15t v3)\` the codemods leave. Replace the app's backend URL with the project URL. If the app runs its own \`@c15t/backend\`, stop and tell the user: moving its consent records to an Inth project is their decision.
+Migrate before any other change. Read \`${origin}/docs/sdk/migrate-from-c15t.md\` and follow it in order. Run its codemod command exactly as the guide writes it, with every listed transform, first with \`--dry-run\`, then for real, before editing consent code by hand. The transforms depend on each other, so a subset leaves broken imports, and they cover files you have not read. Then replace each c15t package with the \`@inth\` package the guide names, rename the APIs it lists, and resolve every \`TODO(c15t v3)\` the codemods leave. Replace the app's backend URL with the project URL. If the app runs its own \`@c15t/backend\`, stop and tell the user: moving its consent records to an Inth project is their decision.
 
 ### Replace path
 
@@ -116,7 +116,7 @@ Configure the project URL (Project URL above). Mount one consent provider at the
 
 Work one tool at a time from the inventory.
 
-1. **Read before editing.** Read the integrations overview bundled with the framework package (its \`AGENTS.md\` links it), or \`${origin}/docs/integrations/overview.md\`, then the tool's full guide and the framework's scripts guide. The overview lists each helper's loading behavior; a search excerpt does not. Note the package version, the guide you read, the helper's import, its required options, and what it does before consent and on withdrawal. Never infer that no helper exists because the app does not use one.
+1. **Read before editing.** Read the integrations overview bundled with the framework package (its \`AGENTS.md\` links it), or \`${origin}/docs/sdk/integrations/overview.md\`, then the tool's full guide and the framework's scripts guide. The overview lists each helper's loading behavior; a search excerpt does not. Note the package version, the guide you read, the helper's import, its required options, and what it does before consent and on withdrawal. Never infer that no helper exists because the app does not use one.
 2. **Pick the mechanism against the site's requirement.**
    - An \`@inth/integrations\` helper exists and its loading behavior meets the site's requirement recorded in the inventory → use it through the provider's documented scripts option.
    - The helper loads before a choice (for example "Always loads; signals Google consent") and the site forbids requests before opt-in → do not use it silently. Use the documented gated alternative if the guide gives one; otherwise register a custom script with a consent category that waits for consent, and tell the user which vendor features that loses (such as consent-mode modeling).
@@ -146,7 +146,7 @@ Denied consent does not always mean zero network traffic, and choosing Inth does
 
 ## 4. Verify in a browser
 
-Run the project's typecheck, tests and production build. Serve the production build from an origin the Inth project trusts and use a fresh browser profile for each journey. Follow the bundled guides/verify-consent page (\`${origin}/docs/guides/verify-consent.md\`). Check, by network requests and storage rather than by what the page shows:
+Run the project's typecheck, tests and production build. Serve the production build from an origin the Inth project trusts and use a fresh browser profile for each journey. Follow the bundled guides/verify-consent page (\`${origin}/docs/sdk/guides/verify-consent.md\`). Check, by network requests and storage rather than by what the page shows:
 
 1. First visit: under a policy that asks for a choice, the banner shows; under any policy, no optional tool sends a request that the site's requirement forbids. Also check a location without a prompt as the guide describes: no banner is correct there. Then make initialization fail. ${initFailure} No banner shows and tools that wait for consent send no requests. Then undo the failure and confirm consent initializes again. Skip this check only if the app makes no initialization request at all. An always-loading helper loads before any choice; check that it signals denied consent.
 2. Reject all: tools that wait for consent send no requests, and always-loading helpers signal denied consent or stay opted out; the choice is written to the project (a successful POST); it survives a reload and a client-side navigation.
@@ -186,7 +186,7 @@ export const createInthAgentSetupPlan = (
 		throw new Error(`Unknown framework: ${options.framework}`);
 	}
 	const quickstart = options.framework
-		? `${INTH_DOCS_ORIGIN}/docs/frameworks/${DOCS_FRAMEWORKS[options.framework as BoilerplateFramework]}/quickstart.md`
+		? `${INTH_DOCS_ORIGIN}/docs/sdk/${DOCS_FRAMEWORKS[options.framework as BoilerplateFramework]}/quickstart.md`
 		: undefined;
 	// Select named fields so host authentication state cannot enter the prompt.
 	const configuration = JSON.stringify(

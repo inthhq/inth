@@ -17,7 +17,7 @@ The Android SDK is a private prerelease. Read its guides from either place:
   under `docs/frameworks/android/`.
 
 Once the mobile SDKs are public, the pages are at
-`https://inth.com/docs/frameworks/android`.
+`https://inth.com/docs/sdk/android`.
 
 ## Rules the integration keeps
 

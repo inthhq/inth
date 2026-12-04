@@ -16,7 +16,7 @@ The Swift SDK is a private prerelease. Read its guides from either place:
   under `docs/frameworks/swift/`.
 
 `packages/swift/README.md` beside this file lists the products. Once the
-mobile SDKs are public, the pages are at `https://inth.com/docs/frameworks/swift`.
+mobile SDKs are public, the pages are at `https://inth.com/docs/sdk/swift`.
 
 ## Rules the integration keeps
 

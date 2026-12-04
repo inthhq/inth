@@ -2,13 +2,13 @@
   <a href="https://www.npmjs.com/package/@inth/sdk"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/@inth/sdk.svg?variant=outline&size=xs&mode=dark"><img src="https://shieldcn.dev/npm/@inth/sdk.svg?variant=outline&size=xs&mode=light" alt="Latest NPM Version"></picture></a>
   <a href="https://github.com/inthhq/inth"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&size=xs&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&size=xs&mode=light" alt="Stars"></picture></a>
   <a href="https://github.com/inthhq/inth/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/license.svg?variant=outline&size=xs&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/license.svg?variant=outline&size=xs&mode=light" alt="License"></picture></a>
-  <a href="https://c15t.link/discord"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline&size=xs&mode=dark"><img src="https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline&size=xs&mode=light" alt="Discord"></picture></a>
+  <a href="https://inth.com/discord"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline&size=xs&mode=dark"><img src="https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline&size=xs&mode=light" alt="Discord"></picture></a>
   <a href="https://inth.com?utm_source=github&utm_medium=repo_homepage"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?size=xs&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&color=ffc803&labelTextColor=000000&valueColor=000000&mode=dark"><img src="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?size=xs&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&color=ffc803&labelTextColor=000000&valueColor=000000&mode=light" alt="Made by Inth"></picture></a>
 </p>
 
-Inth is the open standard for cookie banners. It's an open-source cookie consent manager and consent management platform (CMP) for JavaScript. You get a GDPR cookie banner, a preference dialog, and consent-gated scripts for React, Next.js, Vue, Nuxt, Svelte, Astro, TanStack Start, Angular, and plain HTML. Google Consent Mode v2 works through `@inth/integrations`, and IAB TCF through an optional add-on.
+Inth is an open-source cookie consent manager and consent management platform (CMP) for JavaScript. You get a GDPR cookie banner, a preference dialog, and consent-gated scripts for React, Next.js, Vue, Nuxt, Svelte, Astro, TanStack Start, Angular, and plain HTML. Google Consent Mode v2 works through `@inth/integrations`, and IAB TCF through an optional add-on. [c15t](https://c15t.com) is the open-source community edition; Inth is the commercial platform and full SDK suite.
 
-**[Docs](https://inth.com/docs)** · **[Hosted on Inth](https://inth.com?utm_source=github&utm_medium=repo_homepage)** · **[Discord](https://c15t.link/discord)**
+**[Docs](https://inth.com/docs)** · **[Hosted on Inth](https://inth.com?utm_source=github&utm_medium=repo_homepage)** · **[Pricing](https://inth.com/pricing)** · **[Migrate from c15t](https://inth.com/docs/sdk/migrate-from-c15t)** · **[Discord](https://inth.com/discord)**
 
 ## Why Inth
 
@@ -24,16 +24,16 @@ Inth is the open standard for cookie banners. It's an open-source cookie consent
 
 | Framework | Install | Import from | Quickstart |
 | --- | --- | --- | --- |
-| React 18 and 19 (Vite, React Router) | `@inth/react` | `@inth/react` | [React](https://inth.com/docs/frameworks/react/quickstart) |
-| Next.js 15 and 16 (App Router, Pages Router) | `@inth/nextjs` | `@inth/nextjs` | [Next.js](https://inth.com/docs/frameworks/next/quickstart) |
-| Vue 3 | `@inth/vue` | `@inth/vue/vue-plugin` | [Vue](https://inth.com/docs/frameworks/vue/quickstart) |
-| Nuxt 3 and 4 | `@inth/nuxt` | `@inth/nuxt` (Nuxt module) | [Nuxt](https://inth.com/docs/frameworks/nuxt/quickstart) |
-| Astro 5, 6, and 7 | `@inth/astro` | `@inth/astro` | [Astro](https://inth.com/docs/frameworks/astro/quickstart) |
-| TanStack Start | `@inth/tanstack-start` | `@inth/tanstack-start` | [TanStack Start](https://inth.com/docs/frameworks/tanstack-start/quickstart) |
-| Svelte 5 and SvelteKit | `@inth/svelte` | `@inth/svelte` | [Svelte](https://inth.com/docs/frameworks/svelte/quickstart), [SvelteKit](https://inth.com/docs/frameworks/sveltekit/quickstart) |
-| Angular 20, 21, and 22 | `@inth/angular` | `@inth/angular` | [Angular](https://inth.com/docs/frameworks/angular/quickstart) |
-| JavaScript, headless | `@inth/sdk` | `@inth/sdk/engine`, `@inth/sdk/runtime` | [Headless runtime](https://inth.com/docs/frameworks/javascript/headless) |
-| Script tag, no build step (Webflow, WordPress, Framer, Squarespace) | `@inth/sdk` | `<script>` from a CDN | [HTML](https://inth.com/docs/frameworks/html/quickstart) |
+| React 18 and 19 (Vite, React Router) | `@inth/react` | `@inth/react` | [React](https://inth.com/docs/sdk/react/quickstart) |
+| Next.js 15 and 16 (App Router, Pages Router) | `@inth/nextjs` | `@inth/nextjs` | [Next.js](https://inth.com/docs/sdk/next/quickstart) |
+| Vue 3 | `@inth/vue` | `@inth/vue/vue-plugin` | [Vue](https://inth.com/docs/sdk/vue/quickstart) |
+| Nuxt 3 and 4 | `@inth/nuxt` | `@inth/nuxt` (Nuxt module) | [Nuxt](https://inth.com/docs/sdk/nuxt/quickstart) |
+| Astro 5, 6, and 7 | `@inth/astro` | `@inth/astro` | [Astro](https://inth.com/docs/sdk/astro/quickstart) |
+| TanStack Start | `@inth/tanstack-start` | `@inth/tanstack-start` | [TanStack Start](https://inth.com/docs/sdk/tanstack-start/quickstart) |
+| Svelte 5 and SvelteKit | `@inth/svelte` | `@inth/svelte` | [Svelte](https://inth.com/docs/sdk/svelte/quickstart), [SvelteKit](https://inth.com/docs/sdk/sveltekit/quickstart) |
+| Angular 20, 21, and 22 | `@inth/angular` | `@inth/angular` | [Angular](https://inth.com/docs/sdk/angular/quickstart) |
+| JavaScript, headless | `@inth/sdk` | `@inth/sdk/engine`, `@inth/sdk/runtime` | [Headless runtime](https://inth.com/docs/sdk/javascript/headless) |
+| Script tag, no build step (Webflow, WordPress, Framer, Squarespace) | `@inth/sdk` | `<script>` from a CDN | [HTML](https://inth.com/docs/sdk/html/quickstart) |
 
 ## Hosting
 
@@ -108,16 +108,16 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
 export default RootLayout
 ```
 
-The layout stays a Server Component. You write no `'use client'` wrapper and need no Inth stylesheet import. The [Next.js quickstart](https://inth.com/docs/frameworks/next/quickstart) walks through each file. The quickstart for each other framework has the same example.
+The layout stays a Server Component. You write no `'use client'` wrapper and need no Inth stylesheet import. The [Next.js quickstart](https://inth.com/docs/sdk/next/quickstart) walks through each file. The quickstart for each other framework has the same example.
 
 ## Integrations
 
-[`@inth/integrations`](./integrations) has a loader for each vendor below. Most wait until the visitor allows the vendor's consent category. A few, such as Google Tag Manager and Mixpanel, load at once and pass the choice to the vendor's own consent API. The [integrations overview](https://inth.com/docs/integrations/overview) shows what each loader does.
+[`@inth/integrations`](./integrations) has a loader for each vendor below. Most wait until the visitor allows the vendor's consent category. A few, such as Google Tag Manager and Mixpanel, load at once and pass the choice to the vendor's own consent API. The [integrations overview](https://inth.com/docs/sdk/integrations/overview) shows what each loader does.
 
 - **Tag managers**: Google Tag Manager, Cloudflare Zaraz
 - **Analytics**: Google tag (GA4 and Google Ads), Adobe Analytics, Ahrefs Analytics, Amplitude, Clay, Cloudflare Web Analytics, Databuddy, Fathom, FullStory, Gainsight PX, Heap, Hightouch, Hotjar, LogRocket, Lucky Orange, Matomo, Microsoft Clarity, Mixpanel, OneDollarStats, Oracle Eloqua, Pendo, Pirsch, Plausible, PostHog, Promptwatch, RB2B, RudderStack, Rybbit, Segment, Statable, Umami, Vercel Analytics, Vercel Speed Insights
 - **Experimentation and personalization**: Adobe Target, Appcues, Dynamic Yield, Optimizely Web Experimentation, Wisepops
-- **Default**: Pixel after measurement consent or standalone Forms SDK after functionality consent, with configurable categories and an opt-in always mode for the Pixel ([guide](https://inth.com/docs/integrations/default-com))
+- **Default**: Pixel after measurement consent or standalone Forms SDK after functionality consent, with configurable categories and an opt-in always mode for the Pixel ([guide](https://inth.com/docs/sdk/integrations/default-com))
 - **Ads and pixels**: AdRoll, Meta Pixel, OpenAI Pixel, TikTok Pixel, LinkedIn Insight Tag, LiveIntent, Microsoft UET, Pinterest Tag, Reddit Pixel, Snapchat Pixel, The Trade Desk, Vector, X Pixel
 - **Enrichment, email, and SMS**: ActiveCampaign, Attentive, Clearbit, Customer.io, Insider, Klaviyo, Marketo Munchkin, Salesforce Account Engagement
 - **Chat and support**: Ada, Intercom, Crisp, Front Chat, Gorgias Chat, Zendesk Messaging
@@ -168,7 +168,7 @@ pnpm sdk:lint && pnpm sdk:fmt:check
 
 ## Support
 
-- Join our [Discord community](https://c15t.link/discord)
+- Join our [Discord community](https://inth.com/discord)
 - Open an issue on our [GitHub repository](https://github.com/inthhq/inth/issues)
 - Visit [inth.com](https://inth.com?utm_source=github&utm_medium=repo_homepage) and use the chat widget
 - Email our support team at [support@inth.com](mailto:support@inth.com)

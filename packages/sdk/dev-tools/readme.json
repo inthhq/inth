@@ -24,7 +24,7 @@
 		"Use the framework adapter when the kernel is held in framework context",
 		"Load DevTools only during development"
 	],
-	"docsLink": "https://inth.com/docs/frameworks/react/components/dev-tools",
-	"quickStartLink": "https://inth.com/docs/frameworks/react/components/dev-tools",
+	"docsLink": "https://inth.com/docs/sdk/react/components/dev-tools",
+	"quickStartLink": "https://inth.com/docs/sdk/react/components/dev-tools",
 	"showCLIGeneration": false
 }

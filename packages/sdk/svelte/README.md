@@ -29,15 +29,15 @@ pnpm add @inth/svelte
 
 Import the Svelte components from `@inth/svelte`.
 
-To manually install, follow the [quickstart](https://inth.com/docs/frameworks/svelte/quickstart).
+To manually install, follow the [quickstart](https://inth.com/docs/sdk/svelte/quickstart).
 
 ## Usage
 
 1. Add `consentManifest()` from `@inth/svelte/vite` to `vite.config.ts`. It downloads your policy from `VITE_INTH_PROJECT_URL` (SvelteKit: `PUBLIC_INTH_PROJECT_URL`)
 2. Wrap your app with `InthProvider` in `manifest()` mode
 3. Add `ConsentBanner` near the root
-4. In SvelteKit, render `InthProvider` from `@inth/svelte/kit` with the state its `loadConsent` returns; see the [SvelteKit quickstart](https://inth.com/docs/frameworks/sveltekit/quickstart)
-5. For the full setup, see the [Svelte quickstart docs](https://inth.com/docs/frameworks/svelte/quickstart)
+4. In SvelteKit, render `InthProvider` from `@inth/svelte/kit` with the state its `loadConsent` returns; see the [SvelteKit quickstart](https://inth.com/docs/sdk/sveltekit/quickstart)
+5. For the full setup, see the [Svelte quickstart docs](https://inth.com/docs/sdk/svelte/quickstart)
 
 ```svelte
 <!-- src/App.svelte -->
@@ -65,7 +65,7 @@ For local development, previews, and tests, `testing()` keeps choices in the bro
 
 ## Documentation
 
-See the [documentation](https://inth.com/docs/frameworks/svelte/quickstart) for guides, API reference, and examples.
+See the [documentation](https://inth.com/docs/sdk/svelte/quickstart) for guides, API reference, and examples.
 
 ## Docs for AI Agents
 
@@ -75,7 +75,7 @@ On the web, every page of the [Inth docs](https://inth.com/docs) has a Markdown 
 
 ## Support
 
-- Join our [Discord community](https://c15t.link/discord)
+- Join our [Discord community](https://inth.com/discord)
 - Open an issue on our [GitHub repository](https://github.com/inthhq/inth/issues)
 - Visit [inth.com](https://inth.com) and use the chat widget
 - Contact our support team via email [support@inth.com](mailto:support@inth.com)

@@ -31,7 +31,7 @@ pnpm add @inth/vue
 
 1. Add `consentManifest()` from `@inth/vue/vite` to `vite.config.ts`
 2. Install the plugin with `app.use(inth, { mode: hosted() })` from `@inth/vue/vue-plugin`, and render `InthProvider` in `App.vue`
-3. For the full setup, see the [Vue quickstart](https://inth.com/docs/frameworks/vue/quickstart)
+3. For the full setup, see the [Vue quickstart](https://inth.com/docs/sdk/vue/quickstart)
 
 ## Hosting
 
@@ -41,7 +41,7 @@ For local development, previews, and tests, `testing()` keeps choices in the bro
 
 ## Documentation
 
-See the [documentation](https://inth.com/docs/frameworks/vue/quickstart) for guides, API reference, and examples.
+See the [documentation](https://inth.com/docs/sdk/vue/quickstart) for guides, API reference, and examples.
 
 ## Docs for AI Agents
 
@@ -51,7 +51,7 @@ On the web, every page of the [Inth docs](https://inth.com/docs) has a Markdown 
 
 ## Support
 
-- Join our [Discord community](https://c15t.link/discord)
+- Join our [Discord community](https://inth.com/discord)
 - Open an issue on our [GitHub repository](https://github.com/inthhq/inth/issues)
 - Visit [inth.com](https://inth.com) and use the chat widget
 - Contact our support team via email [support@inth.com](mailto:support@inth.com)

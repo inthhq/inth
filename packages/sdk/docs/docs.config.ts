@@ -81,7 +81,7 @@ export default defineDocsConfig({
 				type: 'links',
 			},
 			{
-				body: '[Documentation index](/docs/llms.txt) · [Full Markdown context](/llms-full.txt). Prefer the index and individual pages for focused tasks.',
+				body: '[Documentation index](/docs/llms.txt) · [Full Markdown context](/docs/llms-full.txt). Prefer the index and individual pages for focused tasks.',
 				heading: 'More documentation',
 				type: 'markdown',
 			},

@@ -28,10 +28,10 @@
 		"Wrap your app in `InthProvider` with the project URL from your Inth dashboard",
 		"Render `ConsentBanner` and `PrivacyChoicesLink` inside the provider, and mount it once for the life of the app",
 		"```tsx\n// src/consent.tsx\nimport {\n  ConsentBanner,\n  InthProvider,\n  PrivacyChoicesLink,\n  hosted,\n} from '@inth/react'\nimport type { ReactNode } from 'react'\n\nconst mode = hosted({ projectUrl: 'https://your-project.inth.app' })\n\nexport const Consent = ({ children }: { children: ReactNode }) => (\n  <InthProvider options={{ mode }}>\n    {children}\n    <ConsentBanner />\n    <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>\n  </InthProvider>\n)\n```",
-		"For the full setup, see the [React quickstart](https://inth.com/docs/frameworks/react/quickstart)"
+		"For the full setup, see the [React quickstart](https://inth.com/docs/sdk/react/quickstart)"
 	],
-	"docsLink": "https://inth.com/docs/frameworks/react/quickstart",
-	"quickStartLink": "https://inth.com/docs/frameworks/react/quickstart",
+	"docsLink": "https://inth.com/docs/sdk/react/quickstart",
+	"quickStartLink": "https://inth.com/docs/sdk/react/quickstart",
 	"showCLIGeneration": false,
 	"showHosting": true
 }

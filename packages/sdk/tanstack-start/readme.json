@@ -35,10 +35,10 @@
 		"```ts\n// vite.config.ts\nimport { consentManifest } from '@inth/tanstack-start/build';\nimport { tanstackStart } from '@tanstack/react-start/plugin/vite';\nimport viteReact from '@vitejs/plugin-react';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({\n  plugins: [consentManifest(), tanstackStart(), viteReact()],\n});\n```",
 		"Resolve the consent state in the root route loader with `createConsentStateHandler()` in a server function, and pass it to `InthProvider`",
 		"```tsx\n// src/routes/__root.tsx\nimport { createRootRoute, Outlet } from '@tanstack/react-router';\nimport { createServerFn } from '@tanstack/react-start';\nimport {\n  ConsentBanner,\n  InthProvider,\n  PrivacyChoicesLink,\n} from '@inth/tanstack-start';\nimport {\n  consentLoaderOptions,\n  createConsentStateHandler,\n} from '@inth/tanstack-start/server';\n\nconst getConsentState = createServerFn({ method: 'GET' }).handler(\n  createConsentStateHandler()\n);\n\nexport const Route = createRootRoute({\n  ...consentLoaderOptions,\n  loader: async () => ({ consent: await getConsentState() }),\n  component: RootComponent,\n});\n\nfunction RootComponent() {\n  const { consent } = Route.useLoaderData();\n  return (\n    <InthProvider state={consent}>\n      <Outlet />\n      <ConsentBanner />\n      <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>\n    </InthProvider>\n  );\n}\n```",
-		"For the full setup, see the [TanStack Start quickstart](https://inth.com/docs/frameworks/tanstack-start/quickstart)"
+		"For the full setup, see the [TanStack Start quickstart](https://inth.com/docs/sdk/tanstack-start/quickstart)"
 	],
-	"docsLink": "https://inth.com/docs/frameworks/tanstack-start/quickstart",
-	"quickStartLink": "https://inth.com/docs/frameworks/tanstack-start/quickstart",
+	"docsLink": "https://inth.com/docs/sdk/tanstack-start/quickstart",
+	"quickStartLink": "https://inth.com/docs/sdk/tanstack-start/quickstart",
 	"showCLIGeneration": false,
 	"showHosting": true
 }

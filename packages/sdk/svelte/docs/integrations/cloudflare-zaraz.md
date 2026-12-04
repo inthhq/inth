@@ -53,7 +53,7 @@ Register one bridge per app. Keep Zaraz's own loader and dashboard tools when fo
 
 ## Register the scripts
 
-Complete your [framework quickstart](https://inth.com/docs/frameworks) first, and remove the vendor's original snippet, SDK initializer, or tag manager entry so the vendor loads only through Inth.
+Complete your [framework quickstart](https://inth.com/docs/sdk/frameworks) first, and remove the vendor's original snippet, SDK initializer, or tag manager entry so the vendor loads only through Inth.
 
 The vendor guides put helpers in `src/consent-scripts.ts`. If your quickstart already defines a `scripts` array, add the helper to that array instead. Pass `scripts` to your existing Inth provider below rather than mounting a second provider.
 
@@ -68,11 +68,11 @@ import { scripts } from './src/consent-scripts';
 export default defineConsentConfig({ scripts });
 ```
 
-Keep your existing options, such as `mode` and `routePrefix`, in the same call. `InthProvider` reads this file in the browser for App Router, Pages Router, and static export, so your layout keeps passing only `state`. See [Next.js scripts and embeds](https://inth.com/docs/frameworks/next/scripts).
+Keep your existing options, such as `mode` and `routePrefix`, in the same call. `InthProvider` reads this file in the browser for App Router, Pages Router, and static export, so your layout keeps passing only `state`. See [Next.js scripts and embeds](https://inth.com/docs/sdk/next/scripts).
 
 **TanStack Start**
 
-Import `scripts` in your root route and pass them as a top-level prop on your existing `InthProvider`. Keep the loader from the [TanStack Start quickstart](https://inth.com/docs/frameworks/tanstack-start/quickstart):
+Import `scripts` in your root route and pass them as a top-level prop on your existing `InthProvider`. Keep the loader from the [TanStack Start quickstart](https://inth.com/docs/sdk/tanstack-start/quickstart):
 
 ```tsx title="src/routes/__root.tsx"
 import { scripts } from '../consent-scripts';
@@ -80,7 +80,7 @@ import { scripts } from '../consent-scripts';
 <InthProvider state={consent} scripts={scripts}>
 ```
 
-Import vendor helpers in the root route module, not in a server function, because script configurations carry callbacks that cannot be serialized. See [TanStack Start scripts](https://inth.com/docs/frameworks/tanstack-start/scripts).
+Import vendor helpers in the root route module, not in a server function, because script configurations carry callbacks that cannot be serialized. See [TanStack Start scripts](https://inth.com/docs/sdk/tanstack-start/scripts).
 
 **React**
 
@@ -92,7 +92,7 @@ import { scripts } from './consent-scripts';
 <InthProvider options={{ mode, scripts }}>
 ```
 
-`mode` is the `manifest()` value from the [React quickstart](https://inth.com/docs/frameworks/react/quickstart). Keep your banner, dialog, and preferences link inside the provider. See [React scripts and embeds](https://inth.com/docs/frameworks/react/scripts).
+`mode` is the `manifest()` value from the [React quickstart](https://inth.com/docs/sdk/react/quickstart). Keep your banner, dialog, and preferences link inside the provider. See [React scripts and embeds](https://inth.com/docs/sdk/react/scripts).
 
 **Nuxt**
 
@@ -106,7 +106,7 @@ export default defineAppConfig({
 });
 ```
 
-The Nuxt module merges this over `nuxt.config.ts` and starts one script loader in the browser after hydration. Keep `scripts` out of `nuxt.config.ts`, which serializes to JSON and strips vendor callbacks. See [Nuxt scripts and embeds](https://inth.com/docs/frameworks/nuxt/scripts).
+The Nuxt module merges this over `nuxt.config.ts` and starts one script loader in the browser after hydration. Keep `scripts` out of `nuxt.config.ts`, which serializes to JSON and strips vendor callbacks. See [Nuxt scripts and embeds](https://inth.com/docs/sdk/nuxt/scripts).
 
 **Vue**
 
@@ -122,11 +122,11 @@ app.use(inth, {
 });
 ```
 
-Keep your existing `mode` and other options. The plugin owns the script loader, so do not call `createScriptLoader` from a component. See [Vue scripts and embeds](https://inth.com/docs/frameworks/vue/scripts).
+Keep your existing `mode` and other options. The plugin owns the script loader, so do not call `createScriptLoader` from a component. See [Vue scripts and embeds](https://inth.com/docs/sdk/vue/scripts).
 
 **Astro**
 
-Export `scripts` from the client entrypoint `src/inth.client.ts` created in the [Astro quickstart](https://inth.com/docs/frameworks/astro/quickstart). If it already exports scripts, merge the arrays. Leave `astro.config.mjs` unchanged.
+Export `scripts` from the client entrypoint `src/inth.client.ts` created in the [Astro quickstart](https://inth.com/docs/sdk/astro/quickstart). If it already exports scripts, merge the arrays. Leave `astro.config.mjs` unchanged.
 
 ```ts title="src/inth.client.ts"
 import type { InthClientOptionsExtension } from '@inth/astro';
@@ -198,7 +198,7 @@ export const appConfig: ApplicationConfig = {
 };
 ```
 
-Keep your mode, styles, and consent UI from the [Angular quickstart](https://inth.com/docs/frameworks/angular/quickstart). Keep `provideInth()` in `app.config.ts`, which the server config merges, rather than in a server-only file. See [Angular scripts](https://inth.com/docs/frameworks/angular/scripts).
+Keep your mode, styles, and consent UI from the [Angular quickstart](https://inth.com/docs/sdk/angular/quickstart). Keep `provideInth()` in `app.config.ts`, which the server config merges, rather than in a server-only file. See [Angular scripts](https://inth.com/docs/sdk/angular/scripts).
 
 **HTML**
 
@@ -210,7 +210,7 @@ Keep your mode, styles, and consent UI from the [Angular quickstart](https://int
 </script>
 ```
 
-Use the category listed for the vendor on this page. Inth runs the snippet once that category is allowed and reloads the page on withdrawal. Helper options such as `loadMode` do not apply to pasted snippets. See [HTML scripts](https://inth.com/docs/frameworks/html/scripts).
+Use the category listed for the vendor on this page. Inth runs the snippet once that category is allowed and reloads the page on withdrawal. Helper options such as `loadMode` do not apply to pasted snippets. See [HTML scripts](https://inth.com/docs/sdk/html/scripts).
 
 **JavaScript**
 
@@ -226,7 +226,7 @@ const consent = init({
 });
 ```
 
-With `createConsentRuntime` from `@inth/sdk/runtime`, pass `scripts` there instead. If you construct a kernel manually, attach one loader from `@inth/sdk/modules/script-loader`. See [JavaScript scripts](https://inth.com/docs/frameworks/javascript/scripts).
+With `createConsentRuntime` from `@inth/sdk/runtime`, pass `scripts` there instead. If you construct a kernel manually, attach one loader from `@inth/sdk/modules/script-loader`. See [JavaScript scripts](https://inth.com/docs/sdk/javascript/scripts).
 
 ## Options
 

@@ -21,7 +21,7 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 
 ## More documentation
 
-[Documentation index](https://inth.com/docs/llms.txt) · [Full Markdown context](https://inth.com/llms-full.txt). Prefer the index and individual pages for focused tasks.
+[Documentation index](https://inth.com/docs/llms.txt) · [Full Markdown context](https://inth.com/docs/llms-full.txt). Prefer the index and individual pages for focused tasks.
 
 ## Frameworks
 

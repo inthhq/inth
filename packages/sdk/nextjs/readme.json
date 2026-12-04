@@ -33,10 +33,10 @@
 		"```ts\n// inth.config.ts\nimport { defineConsentConfig } from '@inth/nextjs'\n\nexport default defineConsentConfig({})\n```",
 		"Render `InthProvider` with `ConsentBanner` and `PrivacyChoicesLink` in the root layout, and pass it `resolveConsent()`",
 		"```tsx\n// app/layout.tsx\nimport {\n  ConsentBanner,\n  InthProvider,\n  PrivacyChoicesLink,\n} from '@inth/nextjs'\nimport { resolveConsent } from '@inth/nextjs/server'\nimport type { ReactNode } from 'react'\n\nimport './globals.css'\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body>\n        {/* Not awaited: the page renders while consent resolves. */}\n        <InthProvider state={resolveConsent()}>\n          {children}\n          <ConsentBanner />\n          <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>\n        </InthProvider>\n      </body>\n    </html>\n  )\n}\n```",
-		"For the full setup, see the [Next.js quickstart](https://inth.com/docs/frameworks/next/quickstart)"
+		"For the full setup, see the [Next.js quickstart](https://inth.com/docs/sdk/next/quickstart)"
 	],
-	"docsLink": "https://inth.com/docs/frameworks/next/quickstart",
-	"quickStartLink": "https://inth.com/docs/frameworks/next/quickstart",
+	"docsLink": "https://inth.com/docs/sdk/next/quickstart",
+	"quickStartLink": "https://inth.com/docs/sdk/next/quickstart",
 	"showCLIGeneration": false,
 	"showHosting": true
 }

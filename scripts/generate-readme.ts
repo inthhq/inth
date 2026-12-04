@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const DEFAULT_SUPPORT_SECTIONS = [
-	'Join our [Discord community](https://c15t.link/discord)',
+	'Join our [Discord community](https://inth.com/discord)',
 	'Open an issue on our [GitHub repository](https://github.com/inthhq/inth/issues)',
 	'Visit [inth.com](https://inth.com) and use the chat widget',
 	'Contact our support team via email [support@inth.com](mailto:support@inth.com)',
@@ -196,7 +196,7 @@ ${[
 	}),
 	renderThemeAwareBadge({
 		alt: 'Discord',
-		href: 'https://c15t.link/discord',
+		href: 'https://inth.com/discord',
 		src: 'https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline',
 	}),
 	renderThemeAwareBadge({
@@ -239,10 +239,10 @@ Easiest setup with @inth/cli:
 
 \`\`\`bash
 # Set up Inth in your project
-pnpm dlx @inth/cli c15t
+pnpm dlx @inth/cli init
 # Alternatives:
-# npx @inth/cli c15t
-# bunx --bun @inth/cli c15t
+# npx @inth/cli init
+# bunx --bun @inth/cli init
 \`\`\`
 
 The CLI will:

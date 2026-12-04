@@ -26,10 +26,10 @@
 		"Register `inth()` in `astro.config.mjs`",
 		"```js\n// astro.config.mjs\nimport node from '@astrojs/node'\nimport { defineConfig } from 'astro/config'\nimport inth from '@inth/astro'\n\nexport default defineConfig({\n  adapter: node({ mode: 'standalone' }),\n  integrations: [inth()],\n  output: 'server',\n})\n```",
 		"Add `ConsentScript` to `<head>`, and `ConsentBanner` and `ConsentDialogLink` to your layout, from `@inth/astro/components`",
-		"For static output, the full layout, and island options, see the [Astro quickstart](https://inth.com/docs/frameworks/astro/quickstart)"
+		"For static output, the full layout, and island options, see the [Astro quickstart](https://inth.com/docs/sdk/astro/quickstart)"
 	],
-	"docsLink": "https://inth.com/docs/frameworks/astro/quickstart",
-	"quickStartLink": "https://inth.com/docs/frameworks/astro/quickstart",
+	"docsLink": "https://inth.com/docs/sdk/astro/quickstart",
+	"quickStartLink": "https://inth.com/docs/sdk/astro/quickstart",
 	"showCLIGeneration": false,
 	"showHosting": true
 }

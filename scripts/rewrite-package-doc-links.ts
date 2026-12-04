@@ -25,6 +25,96 @@ export const restorePackageDocIncludes = async (
 const isRootRelative = (url: string): boolean =>
 	url.startsWith('/') && !url.startsWith('//');
 
+const SDK_FRAMEWORK_SLUGS = new Set([
+	'next',
+	'tanstack-start',
+	'react',
+	'nuxt',
+	'vue',
+	'astro',
+	'svelte',
+	'sveltekit',
+	'angular',
+	'html',
+	'javascript',
+	'react-native',
+	'swift',
+	'android',
+]);
+
+const SDK_SECTION_SEGMENTS = new Set([
+	'concepts',
+	'customization',
+	'guides',
+	'integrations',
+	'node',
+]);
+
+const SDK_TOP_LEVEL_PAGES = new Set([
+	'performance',
+	'migrate-from-c15t',
+	'examples',
+]);
+
+/**
+ * Map an internal SDK docs pathname (where source pages assume `/docs/...` and
+ * `/docs/frameworks/<fw>/...`) to its published URL on inth.com (`/docs/sdk/...`,
+ * with frameworks flattened to `/docs/sdk/<fw>/...`, and `/llms-full.txt` at
+ * `/docs/llms-full.txt`).
+ */
+export const publishedSdkDocPathname = (pathname: string): string => {
+	if (pathname === '/llms-full.txt') {
+		return '/docs/llms-full.txt';
+	}
+
+	const hasMdExt = pathname.endsWith('.md');
+	const pathWithoutExt = hasMdExt ? pathname.slice(0, -3) : pathname;
+	const mdExt = hasMdExt ? '.md' : '';
+
+	if (!pathWithoutExt.startsWith('/docs/')) {
+		return pathname;
+	}
+
+	const afterDocs = pathWithoutExt.slice('/docs/'.length);
+	const segments = afterDocs.split('/').filter(Boolean);
+	const [first, second, ...rest] = segments;
+
+	if (!first || first === 'sdk') {
+		return pathname;
+	}
+
+	if (first === 'frameworks') {
+		if (!second || second === 'index') {
+			return `/docs/sdk/frameworks${mdExt}`;
+		}
+		if (SDK_FRAMEWORK_SLUGS.has(second)) {
+			const tail = rest.length > 0 ? `/${rest.join('/')}` : '';
+			return `/docs/sdk/${second}${tail}${mdExt}`;
+		}
+		return `/docs/sdk/frameworks/${[second, ...rest].join('/')}${mdExt}`;
+	}
+
+	if (SDK_SECTION_SEGMENTS.has(first)) {
+		return `/docs/sdk/${segments.join('/')}${mdExt}`;
+	}
+
+	if (segments.length === 1 && SDK_TOP_LEVEL_PAGES.has(first)) {
+		return `/docs/sdk/${first}${mdExt}`;
+	}
+
+	if (afterDocs === 'cli/commands/mobile-manifest') {
+		return `/docs/sdk/${afterDocs}${mdExt}`;
+	}
+
+	return pathname;
+};
+
+const toPublishedSiteHref = (parsed: URL): string => {
+	const mapped = new URL(parsed.href);
+	mapped.pathname = publishedSdkDocPathname(mapped.pathname);
+	return mapped.href;
+};
+
 /**
  * Resolve site documentation URLs to version-matched files when bundled.
  * Pages missing from the package's filtered bundle point at `siteOrigin`,
@@ -40,7 +130,9 @@ export const packageDocLink = (
 	if (!isRelative && !/^\/docs(?:\/|[?#]|$)/u.test(url)) {
 		// Other site paths, such as /llms-full.txt, do not exist inside the
 		// package, so they point at the website.
-		return isRootRelative(url) ? new URL(url, siteOrigin).href : url;
+		return isRootRelative(url)
+			? toPublishedSiteHref(new URL(url, siteOrigin))
+			: url;
 	}
 	const parsed = new URL(url, `${siteOrigin}/docs/${fromFile}`);
 	const route = parsed.pathname.replace(/^\/docs\/?/u, '').replace(/\/$/u, '');
@@ -50,7 +142,9 @@ export const packageDocLink = (
 		`${route}/index.md`,
 	].find((candidate) => bundledFiles.has(candidate));
 	if (!target) {
-		return isRelative && posix.extname(parsed.pathname) ? url : parsed.href;
+		return isRelative && posix.extname(parsed.pathname)
+			? url
+			: toPublishedSiteHref(parsed);
 	}
 	const relative = posix.relative(posix.dirname(fromFile), target);
 	return `${relative.startsWith('.') ? relative : `./${relative}`}${parsed.search}${parsed.hash}`;
@@ -100,7 +194,7 @@ export const packagePromptLinks = (
 			const path = absolute ? url.slice(PROMPT_DOCS_ORIGIN.length) : url;
 			const link = packageDocLink(path, fromFile, bundledFiles, siteOrigin);
 			if (absolute && !link.startsWith('.')) {
-				return match;
+				return `${open}${link}${close}`;
 			}
 			return open && close ? link : `${open}${link}${close}`;
 		}

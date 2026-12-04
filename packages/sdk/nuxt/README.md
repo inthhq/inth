@@ -51,7 +51,7 @@ export default defineNuxtConfig({
 </template>
 ```
 
-3. For the full setup, see the [Nuxt quickstart](https://inth.com/docs/frameworks/nuxt/quickstart)
+3. For the full setup, see the [Nuxt quickstart](https://inth.com/docs/sdk/nuxt/quickstart)
 
 ## Hosting
 
@@ -61,7 +61,7 @@ For local development, previews, and tests, `testing()` keeps choices in the bro
 
 ## Documentation
 
-See the [documentation](https://inth.com/docs/frameworks/nuxt/quickstart) for guides, API reference, and examples.
+See the [documentation](https://inth.com/docs/sdk/nuxt/quickstart) for guides, API reference, and examples.
 
 ## Docs for AI Agents
 
@@ -71,7 +71,7 @@ On the web, every page of the [Inth docs](https://inth.com/docs) has a Markdown 
 
 ## Support
 
-- Join our [Discord community](https://c15t.link/discord)
+- Join our [Discord community](https://inth.com/discord)
 - Open an issue on our [GitHub repository](https://github.com/inthhq/inth/issues)
 - Visit [inth.com](https://inth.com) and use the chat widget
 - Contact our support team via email [support@inth.com](mailto:support@inth.com)
