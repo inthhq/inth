@@ -332,13 +332,10 @@ export const buildIABPrompt = function buildIABPrompt(
 	const footer = renderFooter(props, model, allInOne);
 
 	const branding = renderBrandingTag(
-		{
-			branding: snapshot.branding,
-			styles: slot.classNames.branding,
-			surface: 'iab-banner',
-		},
+		{ branding: snapshot.branding, surface: 'iab-banner' },
 		model.copy.securedBy,
-		model.textDirection
+		model.textDirection,
+		model.classes
 	);
 
 	const expandPanel = renderExpandPanel(model, allInOne, branding);

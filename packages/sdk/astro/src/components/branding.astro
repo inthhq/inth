@@ -2,16 +2,16 @@
 /**
  * The "Consent by" tag.
  *
- * The IAB banner's tag, server-rendered with the same markup and static
- * CSS-module classes as the React and Svelte IAB banners. Only the Inth
+ * The IAB banner's tag, server-rendered with the same markup and classes
+ * as the React, Vue, Svelte and Angular IAB banners. Only the Inth
  * backend hides it (`branding: 'none'`). When branding is unknown on the
  * server, server HTML leaves it out and the browser inserts it once the
  * snapshot resolves.
  */
 import type { ConsentSnapshot } from '@inth/sdk/engine';
-import { brandMarkSvg } from '@inth/sdk/ui/utils/branding';
 import type { BrandingSurface } from '@inth/sdk/ui/utils/branding';
-import { iabPromptClassNames, resolveBrandingModel } from '@inth/astro/server';
+import { consentTagHTML, resolveBrandingModel } from '@inth/astro/server';
+import type { ConsentTagClasses } from '@inth/astro/server';
 
 interface Props {
 	/** The surface the tag sits on. */
@@ -24,37 +24,12 @@ interface Props {
 	dir?: 'ltr' | 'rtl';
 	/** The host to attribute the referral to. */
 	hostname?: string;
+	/** The tag's classes. */
+	classes: ConsentTagClasses;
 }
 
-const { securedBy, dir = 'ltr', ...input } = Astro.props;
-const tag = resolveBrandingModel({
-	...input,
-	styles: iabPromptClassNames.branding,
-});
-const label = tag?.brand === 'inth' ? 'Inth' : 'c15t';
+const { securedBy, dir = 'ltr', classes, ...input } = Astro.props;
+const tag = resolveBrandingModel({ ...input, styles: {} });
 ---
 
-{
-	tag && (
-		<a
-			aria-label={`${securedBy} ${label}`}
-			class={tag.classes.root}
-			dir={dir}
-			href={tag.href}
-		>
-			<span class={tag.classes.content}>
-				<span class={tag.classes.copy}>
-					<span class={tag.classes.text}>{securedBy}</span>
-				</span>
-				{tag.brand === 'inth' ? (
-					<span class={tag.classes.wordmark} dir="ltr" set:html={brandMarkSvg('inth')} />
-				) : (
-					<span class={tag.classes.wordmark} dir="ltr">
-						<span class={tag.classes.mark} set:html={brandMarkSvg('c15t')} />
-						<span class={tag.classes.label}>c15t</span>
-					</span>
-				)}
-			</span>
-		</a>
-	)
-}
+{tag && <Fragment set:html={consentTagHTML(tag, securedBy, dir, classes)} />}

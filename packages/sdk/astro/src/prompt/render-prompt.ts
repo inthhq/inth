@@ -9,12 +9,13 @@
 
 import type { ResolvedConsentLayout } from '@inth/sdk/engine';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-import { BRAND_MARKS, getTextDirection } from '@inth/sdk/ui/utils';
+import { getTextDirection } from '@inth/sdk/ui/utils';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
 import { BANNER_OPEN_ATTRIBUTE } from '@inth/sdk/ui/utils/envelope-styles';
 import { OPT_OUT_ICON } from '@inth/sdk/ui/utils/opt-out-icon';
 
 import { SESSION_BANNER_ATTRIBUTE } from '../banner/prompt-slot.model';
+import { brandMark } from '../parts/brand-mark';
 import { h, raw } from '../parts/vnode.model';
 import type { VAttributes, VChild, VElement } from '../parts/vnode.model';
 import type { PromptButton, PromptView } from './prompt.model';
@@ -87,32 +88,6 @@ const cx = function cx(
 		return undefined;
 	}
 	return names.filter(Boolean).join(' ') || undefined;
-};
-
-/** The brand mark, as React's `BrandMarkIcon` renders it. */
-const brandMark = function brandMark(
-	mark: 'inth' | 'c15t',
-	className: string | undefined
-): VElement {
-	const glyph = BRAND_MARKS[mark];
-	const paths = glyph.paths
-		.map((path) =>
-			path.evenOdd
-				? `<path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="${path.d}"></path>`
-				: `<path fill="currentColor" d="${path.d}"></path>`
-		)
-		.join('');
-	return raw(
-		'svg',
-		{
-			'aria-hidden': 'true',
-			class: className,
-			fill: 'none',
-			viewBox: glyph.viewBox,
-			xmlns: 'http://www.w3.org/2000/svg',
-		},
-		paths
-	);
 };
 
 /** The "Consent by [INTH]" tag (BNR-11). Only the Inth backend hides it. */

@@ -4,63 +4,59 @@
 
 import { defaultTranslationConfig } from '@inth/sdk/engine';
 import type { ConsentSnapshot } from '@inth/sdk/engine';
-import brandingStyles from '@inth/sdk/ui/styles/components/branding';
-import { brandMarkSvg, resolveBrandMark } from '@inth/sdk/ui/utils/branding';
+import { resolveBrandMark } from '@inth/sdk/ui/utils/branding';
 
-import { brandName, resolveBrandingModel } from '../banner/branding.model';
-import type { BrandingModelInput } from '../banner/branding.model';
-import { createElement } from './create-element';
+import {
+	iabPromptClassNames,
+	joinClasses,
+} from '../banner/banner-class-names.model';
+import { consentTagTree, resolveBrandingModel } from '../banner/branding.model';
+import type {
+	BrandingModelInput,
+	ConsentTagClasses,
+} from '../banner/branding.model';
+import { patchElement } from '../parts/patch-element';
 
 /**
  * Build the "Consent by" tag `branding.astro` renders.
  *
- * @param input - The snapshot's brand and the banner's classes.
+ * @param input - The snapshot's brand and the surface.
  * @param securedBy - "Consent by", already translated.
  * @param dir - The text direction of `securedBy`.
+ * @param classes - The tag's classes.
  * @returns The tag, or `null` when branding is unknown or the Inth backend sent `branding: 'none'`.
  */
 export const renderBrandingTag = function renderBrandingTag(
-	input: Omit<BrandingModelInput, 'hostname'>,
+	input: Omit<BrandingModelInput, 'hostname' | 'styles'>,
 	securedBy: string,
-	dir: 'ltr' | 'rtl' = 'ltr'
+	dir: 'ltr' | 'rtl',
+	classes: ConsentTagClasses
 ): HTMLElement | null {
 	const tag = resolveBrandingModel({
 		...input,
 		hostname: window.location.hostname,
+		styles: {},
 	});
 	if (!tag) {
 		return null;
 	}
-	const { classes } = tag;
-	let wordmark: HTMLElement;
-	if (tag.brand === 'inth') {
-		wordmark = createElement('span', { class: classes.wordmark, dir: 'ltr' });
-		wordmark.innerHTML = brandMarkSvg('inth');
-	} else {
-		const mark = createElement('span', { class: classes.mark });
-		mark.innerHTML = brandMarkSvg('c15t');
-		wordmark = createElement('span', { class: classes.wordmark, dir: 'ltr' }, [
-			mark,
-			createElement('span', { class: classes.label }, ['c15t']),
-		]);
-	}
-	return createElement(
-		'a',
-		{
-			'aria-label': `${securedBy} ${brandName(tag)}`,
-			class: classes.root,
-			dir,
-			href: tag.href,
-		},
-		[
-			createElement('span', { class: classes.content }, [
-				createElement('span', { class: classes.copy }, [
-					createElement('span', { class: classes.text }, [securedBy]),
-				]),
-				wordmark,
-			]),
-		]
-	);
+	const element = document.createElement('a');
+	patchElement(element, consentTagTree(tag, securedBy, dir, classes));
+	return element;
+};
+
+/** The tag's classes on a banner, from the container it is placed in. */
+const tagClassesFor = function tagClassesFor(
+	banner: HTMLElement
+): ConsentTagClasses {
+	const { banner: bar, card, drawer, surface } = iabPromptClassNames;
+	const containers: Record<string, typeof card> = { banner: bar, card, drawer };
+	const container = (banner.dataset.placement ?? '').split('-')[0] ?? '';
+	return {
+		tag: joinClasses(surface.tag, containers[container]?.tag),
+		tagMark: joinClasses(surface.tagMark),
+		visuallyHidden: joinClasses(surface.visuallyHidden),
+	};
 };
 
 const BRANDING_HREF_PREFIXES = ['https://inth.com', 'https://c15t.com'];
@@ -134,13 +130,10 @@ export const syncIABBannerBranding = function syncIABBannerBranding(
 	existing?.remove();
 	const dir = banner.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr';
 	const node = renderBrandingTag(
-		{
-			branding: snapshot.branding,
-			styles: brandingStyles,
-			surface: 'iab-banner',
-		},
+		{ branding: snapshot.branding, surface: 'iab-banner' },
 		resolveSecuredBy(snapshot),
-		dir
+		dir,
+		tagClassesFor(banner)
 	);
 	if (node) {
 		card.before(node);

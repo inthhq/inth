@@ -712,7 +712,8 @@ export const buildBannerRevealScript = function buildBannerRevealScript(
 	return `(function(){try{if((${STORED_NAMES_CHECK})(${json}))return;var root=document.querySelector('[data-testid="${testId}-root"][hidden]'),overlay=document.querySelector('[data-testid="${testId}-overlay"][hidden]');if(root){root.hidden=false;root.setAttribute('data-inth-visible','true');if(overlay)overlay.hidden=false}}catch(e){}})();`;
 };
 
-export { resolveBrandingModel } from './banner/branding.model';
+export { consentTagHTML, resolveBrandingModel } from './banner/branding.model';
+export type { ConsentTagClasses } from './banner/branding.model';
 export type {
 	BrandingModel,
 	BrandingModelInput,
