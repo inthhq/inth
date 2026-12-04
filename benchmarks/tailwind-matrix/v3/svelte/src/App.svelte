@@ -5,7 +5,9 @@
 </script>
 
 <!-- Tailwind 3 builds Inth's stylesheet from app.css. -->
+<!-- The banner offers the categories the site declares. -->
 <InthProvider
+	consentCategories={['measurement', 'marketing']}
 	{projectUrl}
 	persistence={false}
 	styles={false}

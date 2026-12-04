@@ -30,6 +30,10 @@ const RootComponent = () => (
 							root: { className: '!p-[7px] dark:!p-[11px]' },
 						},
 					},
+					// #hide docs
+					// The banner offers the categories the site declares.
+					consentCategories: ['measurement', 'marketing'],
+					// #endhide docs
 					// Tailwind 3 builds Inth's stylesheet from styles.css.
 					styles: false,
 				}}

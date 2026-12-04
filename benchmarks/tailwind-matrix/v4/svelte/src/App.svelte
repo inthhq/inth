@@ -4,7 +4,9 @@
 	const projectUrl = 'https://your-project.inth.app';
 </script>
 
+<!-- The banner offers the categories the site declares. -->
 <InthProvider
+	consentCategories={['measurement', 'marketing']}
 	{projectUrl}
 	persistence={false}
 >

@@ -12,6 +12,10 @@ createApp(App)
 				root: { class: 'p-[7px] dark:p-[11px]' },
 			},
 		},
+		// #hide docs
+		// The banner offers the categories the site declares.
+		consentCategories: ['measurement', 'marketing'],
+		// #endhide docs
 		mode: hosted(),
 	})
 	// #endregion docs:slot

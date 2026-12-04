@@ -7,7 +7,11 @@ const projectUrl = 'https://your-project.inth.app';
 
 export const Consent = ({ children }: { children: ReactNode }) => (
 	<InthProvider
-		config={{ projectUrl }}
+		// The banner offers the categories the site declares.
+		config={{
+			options: { consentCategories: ['measurement', 'marketing'] },
+			projectUrl,
+		}}
 		persistence={false}
 		state={{}}
 		// #region docs:slot

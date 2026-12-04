@@ -26,7 +26,14 @@ if (!root) {
 
 createRoot(root).render(
 	<StrictMode>
-		<InthProvider options={{ ...options, persistence: false }}>
+		<InthProvider
+			options={{
+				...options,
+				// The banner offers the categories the site declares.
+				consentCategories: ['measurement', 'marketing'],
+				persistence: false,
+			}}
+		>
 			<p
 				className="bg-emerald-600 text-white"
 				data-testid="tailwind-probe"
