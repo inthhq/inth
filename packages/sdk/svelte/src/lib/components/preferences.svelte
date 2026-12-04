@@ -19,6 +19,7 @@
 	import Branding from './branding.svelte';
 	import PolicyActionsRenderer from './policy-actions-renderer.svelte';
 	import SurfaceStyles from './surface-styles.svelte';
+	import WidgetOptOut from './widget-opt-out.svelte';
 
 	let {
 		noStyle: localNoStyle,
@@ -190,6 +191,7 @@
 		data-testid="consent-widget-root"
 		use:sessionControl={{ control: 'surface', surface }}
 	>
+		<WidgetOptOut {noStyle} />
 		<div
 			class={accordionStyle.className || ''}
 			style={toStyleAttributeValue(accordionStyle.style)}
