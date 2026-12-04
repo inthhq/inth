@@ -34,6 +34,12 @@ export interface PromptViewState {
 	expanded: boolean;
 	/** Reopened as settings (Privacy Choices / Preferences). */
 	reopened?: boolean;
+	/**
+	 * Shown after the page painted, as React's `useLateEntry` decides: it
+	 * fades in. Without it, a banner that shows with the first paint skips
+	 * its entrance animation.
+	 */
+	lateEntry?: boolean;
 	/** The card's status text. */
 	status: string;
 	/** The options, once loaded; rendered inside the scroll area. */
@@ -653,6 +659,10 @@ export const renderPrompt = function renderPrompt(
 			// (`card-start`, `drawer-end`…), for CSS and tests.
 			'data-container': session?.container,
 			'data-edge-style': layout.edgeStyle,
+			'data-entry':
+				state.lateEntry === true && !model.disableAnimation
+					? 'late'
+					: 'immediate',
 			'data-expanded': expanded ? 'true' : undefined,
 			'data-flow': layout.flow,
 			// The policy a held tap was made under: the replay drops a tap

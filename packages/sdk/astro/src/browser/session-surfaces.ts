@@ -63,6 +63,7 @@ import type {
 	SurfaceControl,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import { isLateEntry } from '@inth/sdk/ui/utils/late-entry';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 
@@ -556,6 +557,8 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	let pageRegion: LiveRegion | null = null;
 	let disposed = false;
 	let phase: Phase = 'hidden';
+	/** Whether the prompt showed after the page painted, decided each time it shows. */
+	let lateEntry = false;
 	/** Rows render once wanted: all-in-one, or once Customize asked for them. */
 	let panelWanted = false;
 	/** The options rendered with their rules, folded or open. */
@@ -1439,6 +1442,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			expanded,
 			frozen: hold !== null,
 			ids,
+			lateEntry,
 			layout,
 			panel: withPanel
 				? renderSessionPanel(viewEnv(model), state, {
@@ -1646,6 +1650,9 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		const asSettings = asSettingsNow(state);
 		syncChoices(model, wantsShow, state, asSettings);
 		if (wantsShow && model) {
+			if (phase === 'hidden') {
+				lateEntry = isLateEntry();
+			}
 			phase = 'shown';
 			// A choice in flight renders as it stood at the press.
 			showPrompt(

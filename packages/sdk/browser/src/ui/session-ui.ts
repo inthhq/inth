@@ -58,6 +58,7 @@ import type {
 	CarrierId,
 	SurfaceAction,
 } from '@inth/sdk-ui/utils/envelope-surface';
+import { isLateEntry } from '@inth/sdk-ui/utils/late-entry';
 import { RETURN_TARGETS } from '@inth/sdk-ui/utils/surface-parts';
 
 import type { ConsentBannerOptions } from '../consent-client.model';
@@ -507,6 +508,8 @@ export const mountSessionUI = function mountSessionUI(
 	ui.themeRoot.append(bannerScope);
 	let linksEl: HTMLElement | null = null;
 	let bannerEl: HTMLElement | null = null;
+	/** Whether the banner on screen showed after the page painted. */
+	let bannerLate = false;
 	const bindings = new Map<Element, { key: string; stop: () => void }>();
 
 	// What the banner loads: the container's class names and stylesheets,
@@ -1082,6 +1085,10 @@ export const mountSessionUI = function mountSessionUI(
 			loadChoices();
 		}
 		const mounted = bannerEl?.isConnected === true;
+		if (!mounted) {
+			// Decided each time the banner shows, as React's `useLateEntry`.
+			bannerLate = isLateEntry();
+		}
 		bannerEl = patch(
 			bannerEl,
 			buildSessionBanner({
@@ -1091,6 +1098,7 @@ export const mountSessionUI = function mountSessionUI(
 				frozen: hold !== null,
 				host: shown.reopened ? settingsHost : bannerHost,
 				ids,
+				lateEntry: bannerLate,
 				layout,
 				legalKeys,
 				legalLinks: options.legalLinks,

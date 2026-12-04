@@ -126,6 +126,7 @@
 	} from '@inth/sdk/ui/utils/envelope-controller';
 	import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 	import type { SurfaceAction } from '@inth/sdk/ui/utils/envelope-surface';
+	import { isLateEntry } from '@inth/sdk/ui/utils/late-entry';
 	import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 	import { onMount, untrack } from 'svelte';
 
@@ -273,6 +274,10 @@
 	);
 
 	let phase = $state<Phase>(untrack(() => (wantsShow ? 'shown' : 'hidden')));
+	// Whether the banner showed after the page painted, decided each time it
+	// shows, as React's `useLateEntry`. One that shows with the first paint
+	// (server HTML, or a fast load) skips its entrance animation.
+	let lateEntry = $state(false);
 	let panelReady = $state(false);
 	let Panel = $state<typeof PanelComponent | null>(null);
 
@@ -327,6 +332,9 @@
 		const next: Phase = wantsShow ? 'shown' : 'hidden';
 		untrack(() => {
 			if (next !== phase) {
+				if (next === 'shown') {
+					lateEntry = isLateEntry();
+				}
 				phase = next;
 				if (next === 'hidden') {
 					panelReady = false;
@@ -1419,6 +1427,7 @@
 		data-state="open"
 		data-variant={variant}
 		data-animation={animationOff ? 'off' : undefined}
+		data-entry={lateEntry && !animationOff ? 'late' : 'immediate'}
 		data-testid="consent-banner-root"
 		{...{ [SURFACE_ROOT_ATTRIBUTE]: 'banner' }}
 		dir={env.text.dir}

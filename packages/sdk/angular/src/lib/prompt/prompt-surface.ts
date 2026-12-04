@@ -60,6 +60,7 @@ import type {
 	SurfaceAction,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import { isLateEntry } from '@inth/sdk/ui/utils/late-entry';
 import { equalWeight } from '@inth/sdk/ui/utils/surface-parts';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
@@ -181,6 +182,9 @@ type Phase = 'hidden' | 'shown';
 				data-state="open"
 				[attr.data-variant]="variant()"
 				[attr.data-animation]="options().disableAnimation ? 'off' : null"
+				[attr.data-entry]="
+					lateEntry() && !options().disableAnimation ? 'late' : 'immediate'
+				"
 				data-testid="consent-banner-root"
 				data-inth-surface="banner"
 				[attr.dir]="sessionDir()"
@@ -844,6 +848,22 @@ export class PromptSurface {
 	protected readonly phase = computed<Phase>(() =>
 		this.#wantsShow() ? 'shown' : 'hidden'
 	);
+
+	/**
+	 * Whether the banner showed after the page painted, decided each time it
+	 * shows, as React's `useLateEntry`. One that shows with the first paint
+	 * (server HTML, or a fast load) skips its entrance animation.
+	 * @internal
+	 */
+	protected readonly lateEntry = linkedSignal<boolean, boolean>({
+		computation: (wantsShow, previous) => {
+			if (!wantsShow || previous === undefined) {
+				return false;
+			}
+			return previous.source ? previous.value : isLateEntry();
+		},
+		source: () => this.#wantsShow(),
+	});
 
 	/** @internal */
 	protected readonly allInOne = computed(

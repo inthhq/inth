@@ -583,7 +583,7 @@
 	/* `disableAnimation`: every animation is off. `data-entry="immediate"` marks
 	   a banner that arrived with first paint (SSR, static handoff, or fast load),
 	   so only its entrance animations (`.scrim`, `.shell`, `.tag`) stay off,
-	   leaving `.card`'s Customize grow animations and adapters that omit
+	   leaving `.card`'s Customize grow animations and a root without
 	   `data-entry` untouched. */
 	.root[data-animation='off'] .scrim,
 	.root[data-animation='off'] .shell,

@@ -49,6 +49,7 @@ import {
 	useConsentKernel,
 	useConsentSnapshot,
 } from '../../composables/use-consent-kernel';
+import { useLateEntry } from '../../composables/use-late-entry';
 import { useMounted } from '../../composables/use-mounted';
 import { useSessionRefs } from '../../session-adapter';
 import { useSessionSurface } from '../../session-surface';
@@ -203,6 +204,10 @@ const wantsShow = computed(
 			reopened.value)
 );
 const asSettings = computed(() => choice.value?.reopened ?? reopened.value);
+// Whether the banner showed after the page painted, decided each time it
+// shows, as React's `useLateEntry`. One that shows with the first paint
+// (server HTML, or a fast load) skips its entrance animation.
+const lateEntry = useLateEntry(wantsShow);
 
 const phase = ref<Phase>(wantsShow.value ? 'shown' : 'hidden');
 // The prompt has no exit animation: it goes as soon as it is answered.
@@ -1068,6 +1073,7 @@ watch(
 			data-state="open"
 			:data-variant="variant"
 			:data-animation="disableAnimation ? 'off' : undefined"
+			:data-entry="lateEntry && !disableAnimation ? 'late' : 'immediate'"
 			data-testid="consent-banner-root"
 			:[SURFACE_ROOT_ATTRIBUTE]="'banner'"
 			:dir="sessionSurface.text.dir"

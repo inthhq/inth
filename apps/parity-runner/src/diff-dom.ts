@@ -501,10 +501,9 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			attribute: Attr
 		): boolean =>
 			STRIP.has(attribute.name) ||
-			// A banner that skips its entrance animation. Only the React banner
-			// marks it; the other adapters leave it out and animate as before.
-			// Styles are compared once the entrance has ended. A late entry,
-			// which every adapter marks, is still compared.
+			// A banner that skips its entrance animation. Styles are compared
+			// once the entrance has ended. A late entry, which every adapter
+			// marks, is still compared.
 			(attribute.name === 'data-entry' && attribute.value === 'immediate') ||
 			angularSelectorMarker(attribute) ||
 			astroBootHook(attribute) ||

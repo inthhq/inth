@@ -1,0 +1,14 @@
+{
+	"$schema": "https://turbo.build/schema.json",
+	"extends": ["//"],
+	"tasks": {
+		"build": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				".env*",
+				"$TURBO_ROOT$/apps/storybook-*.ts",
+				"$TURBO_ROOT$/internals/conformance/src/**"
+			]
+		}
+	}
+}

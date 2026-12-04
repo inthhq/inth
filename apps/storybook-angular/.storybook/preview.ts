@@ -1,3 +1,4 @@
+import '../../storybook-first-paint';
 import type { Preview } from '@analogjs/storybook-angular';
 
 // The same stylesheet set every other Storybook loads: the parity runner

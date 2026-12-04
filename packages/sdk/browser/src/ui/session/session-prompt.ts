@@ -60,6 +60,12 @@ export interface SessionBannerParams {
 	expanded: boolean;
 	/** Reopened in settings mode (`openDialog()` / `openSettings()`). */
 	reopened: boolean;
+	/**
+	 * Shown after the page painted, as React's `useLateEntry` decides: it
+	 * fades in. Without it, a banner that shows with the first paint skips
+	 * its entrance animation.
+	 */
+	lateEntry?: boolean;
 	/** The choices are mounted (folded until `expanded`). */
 	panelWanted: boolean;
 	/** A choice is in flight: the prompt takes no input until core answers. */
@@ -466,6 +472,7 @@ export const buildSessionBanner = function buildSessionBanner(
 				// The site's container from the envelope, as placed on desktop.
 				'data-container': state.layout?.desktop.placement,
 				'data-edge-style': layout.edgeStyle,
+				'data-entry': params.lateEntry === true ? 'late' : 'immediate',
 				'data-expanded': params.expanded ? 'true' : undefined,
 				'data-flow': layout.flow,
 				'data-placement': layout.placement,

@@ -1,3 +1,4 @@
+import '../../storybook-first-paint';
 import type { Preview } from '@storybook/html-vite';
 
 // The shipped stylesheet, the same one an Astro site imports. It now
