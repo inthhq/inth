@@ -13,6 +13,9 @@ import '@inth/sdk/ui/styles/components/button.css';
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
 
 import '@inth/sdk/ui/styles/components/consent-actions.css';
+import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
+
+import '@inth/sdk/ui/styles/components/consent-dialog.css';
 import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
 
 import '@inth/sdk/ui/styles/components/consent-manager.css';
@@ -71,6 +74,15 @@ const actionControl = function actionControl(action: PresentationAction) {
 const SessionLinks = () =>
 	session.value?.parts.links(
 		{
+			// React's widget lists its rights in the dialog's rows.
+			classes: props.noStyle
+				? undefined
+				: {
+						confirm: dialogStyles.confirm,
+						note: dialogStyles.note,
+						right: dialogStyles.right,
+						textButton: dialogStyles.textButton,
+					},
 			components: config.value.components,
 			refs,
 			rights: session.value.rightEntries.map((entry) => entry.right),
