@@ -450,11 +450,12 @@ export interface ConsentRuntimeModules {
  */
 export interface ExperimentalScriptRegistryOptions {
 	/**
-	 * Refuse an entry with no release signature, as the registry's `null`
-	 * does. Opt-in: by default such an entry loads from the registry on its
-	 * integrity hash, and `scriptLoader.onDebug` reports it; a server start
-	 * can run it before that report arrives.
-	 * @default false
+	 * Refuse an entry with no current release signature, as the
+	 * registry's `null` does: the script loads neither from the registry
+	 * nor from its vendor. With `false`, such an entry loads from the
+	 * registry on its integrity hash, and `scriptLoader.onDebug` reports
+	 * it; a server start can run it before that report arrives.
+	 * @default true
 	 */
 	requireSignatures?: boolean;
 	/**

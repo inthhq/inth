@@ -47,9 +47,10 @@ export interface ConsentConfig
 	/**
 	 * Load `@inth/integrations` scripts from the Inth script registry: each
 	 * script the consent manifest lists loads from the registry's URL with an
-	 * integrity hash the browser checks. An entry with a release signature
-	 * loads once it verifies; pass `{ requireSignatures: true }` to refuse
-	 * entries without one, and `signingKeys` to pick the keys. Initial-only. Experimental: its name
+	 * integrity hash the browser checks, once its release signature
+	 * verifies. An entry without a current signature does not load; pass
+	 * `{ requireSignatures: false }` to load it on its hash, and
+	 * `signingKeys` to pick the keys. Initial-only. Experimental: its name
 	 * and behaviour can change in a minor release.
 	 * @default false
 	 */

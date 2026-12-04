@@ -156,11 +156,11 @@ export interface ScriptLoaderOptions {
 		 */
 		waitForInit: boolean;
 		/**
-		 * Whether an entry with no release signature is refused like
-		 * `null`. Without it, such an entry loads on its integrity hash. An
-		 * invalid signature is refused either way, and a script waits while
-		 * its entry's signature is checked.
-		 * @default false
+		 * Whether an entry with no current release signature is refused
+		 * like `null`. With `false`, such an entry loads on its integrity
+		 * hash. An invalid signature is refused either way, and a script
+		 * waits while its entry's signature is checked.
+		 * @default true
 		 */
 		requireSignatures?: boolean;
 		/** Whose signing keys to trust. @default 'production' */

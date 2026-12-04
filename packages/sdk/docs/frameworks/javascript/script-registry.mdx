@@ -139,19 +139,23 @@ another list. A registry entry can also carry Inth's release `signature`. Before
 a script loads from an entry with one, Inth checks it against public keys that
 ship in `@inth/sdk`. The signature must cover the URL the integration would
 load from the vendor and the entry's `integrity`, and it must be current. A
-script waits while its signature is checked.
+script waits while its signature is checked. By default, an entry without a
+current signature does not load.
 
 {/* example: fragment */}
 
 ```ts
-experimentalScriptRegistry: { requireSignatures: false, signingKeys: 'production' }
+experimentalScriptRegistry: { requireSignatures: true, signingKeys: 'production' }
 ```
 
-| Entry | `requireSignatures: false` (default) | `requireSignatures: true` |
+| Entry | `requireSignatures: true` (default) | `requireSignatures: false` |
 | --- | --- | --- |
 | Valid signature | Loads from the registry. | Loads from the registry. |
 | Invalid signature | Does not load, from either URL. | Does not load, from either URL. |
-| Expired or no signature | Loads on its integrity hash; `onDebug` reports it. | Does not load, from either URL. |
+| Expired or no signature | Does not load, from either URL. | Loads on its integrity hash; `onDebug` reports it. |
+
+With `requireSignatures: false`, a backend that sends a list can drop an entry's
+signature, and the script still loads on the hash that backend chose.
 
 `signingKeys: 'preview'` trusts the keys of an Inth preview deployment instead
 of production's. Each set of keys trusts its own signatures alone.

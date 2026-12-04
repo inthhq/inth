@@ -26,13 +26,13 @@ export const scriptRegistrySignatures = function scriptRegistrySignatures(
 	  >
 	| undefined {
 	if (option === true) {
-		return { requireSignatures: false, signingKeys: 'production' };
+		return { requireSignatures: true, signingKeys: 'production' };
 	}
 	if (typeof option !== 'object' || option === null) {
 		return undefined;
 	}
 	return {
-		requireSignatures: option.requireSignatures === true,
+		requireSignatures: option.requireSignatures !== false,
 		signingKeys: option.signingKeys === 'preview' ? 'preview' : 'production',
 	};
 };

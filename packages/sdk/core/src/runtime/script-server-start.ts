@@ -448,8 +448,8 @@ const serverStartCandidates = function serverStartCandidates(
 	// A render cannot wait for a signature check, so a script whose entry
 	// has not been verified in this process is left to the loader, which
 	// checks it; the check started here lets a later render start it.
-	// Without required signatures, an unsigned entry starts here, before
-	// the browser's loader reports it to `onDebug`.
+	// With `requireSignatures: false`, an unsigned entry starts here,
+	// before the browser's loader reports it to `onDebug`.
 	const { prefetch } = options;
 	const signatures = scriptRegistrySignatures(
 		options.experimentalScriptRegistry
@@ -457,7 +457,7 @@ const serverStartCandidates = function serverStartCandidates(
 	const verifier = signatures
 		? createRegistryVerifier({
 				keys: signatures.signingKeys ?? 'production',
-				requireSignatures: signatures.requireSignatures ?? false,
+				requireSignatures: signatures.requireSignatures ?? true,
 			})
 		: undefined;
 	const registry = signatures ? prefetchedRegistry(prefetch) : undefined;

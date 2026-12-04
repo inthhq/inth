@@ -337,7 +337,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			onSettled: () => {
 				signatureSettled();
 			},
-			requireSignatures: options.registry.requireSignatures ?? false,
+			requireSignatures: options.registry.requireSignatures ?? true,
 		});
 		verifyEntry = (script, entry, registryKeys, now) => {
 			const verdict = verifier(script.src ?? '', entry, registryKeys, now);
@@ -356,7 +356,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				// Reported, not counted as a failure: the script loads.
 				emitDebug({
 					action: 'error',
-					message: `The script registry lists ${script.id} with ${expired ? 'an expired' : 'no'} release signature. It loads from the registry on its integrity hash; set experimentalScriptRegistry.requireSignatures to refuse entries without a current one.`,
+					message: `The script registry lists ${script.id} with ${expired ? 'an expired' : 'no'} release signature. It loads from the registry on its integrity hash because experimentalScriptRegistry.requireSignatures is false.`,
 					scope: 'step',
 					scriptId: script.id,
 					source: 'script-loader',
@@ -431,7 +431,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		}
 		// Only a site that requires signatures refuses an expired one, so
 		// only there must a script not mount past its expiry
-		if (options.registry?.requireSignatures) {
+		if (options.registry?.requireSignatures !== false) {
 			for (const [script, expiresAt] of resolved.expiresAt) {
 				signatureExpiry.set(script, expiresAt);
 			}
