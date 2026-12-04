@@ -29,6 +29,7 @@ const props = defineProps<{
 	vendorConsents: Record<string, boolean>;
 	/** Draft and vendor list the legitimate interest controls read. */
 	legitimateInterests?: IABLegitimateInterestState | null;
+	adTechProviderConsents?: Record<string, boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -37,6 +38,7 @@ const emit = defineEmits<{
 	vendorClick: [vendorId: IabVendorId];
 	purposeObjection: [purposeId: number, objected: boolean];
 	vendorLegitimateInterestToggle: [vendorId: IabVendorId, value: boolean];
+	adTechProviderToggle: [providerId: number, value: boolean];
 }>();
 
 const isExpanded = ref(false);
@@ -182,7 +184,12 @@ const stackChecked = computed({
 							:is-enabled="consents[purpose.id] ?? false"
 							:vendor-consents="vendorConsents"
 							:legitimate-interests="legitimateInterests"
+							:ad-tech-provider-consents="adTechProviderConsents"
 							@toggle="(value) => emit('toggle', purpose.id, value)"
+							@ad-tech-provider-toggle="
+								(providerId, value) =>
+									emit('adTechProviderToggle', providerId, value)
+							"
 							@vendor-toggle="
 								(vendorId, value) => emit('vendorToggle', vendorId, value)
 							"

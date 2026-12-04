@@ -25,13 +25,7 @@ defineProps<{
 const config = useConsentConfig();
 const iabT = useIabTranslations();
 const isExpanded = ref(false);
-
-const interpolate = function interpolate(
-	template: string | undefined,
-	count: number
-) {
-	return (template ?? '').replace('{count}', String(count));
-};
+const vendorsOpen = ref(false);
 </script>
 
 <template>
@@ -81,11 +75,11 @@ const interpolate = function interpolate(
 						v-if="feature.vendors.length > 0"
 						:class="iabStyles.rowSub"
 					>
+						{{ feature.vendors.length }}
 						{{
-							interpolate(
-								iabT.preferenceCenter.purposeItem.partners,
-								feature.vendors.length
-							)
+							feature.vendors.length === 1
+								? iabT.preferenceCenter.vendorList.partnerSingular
+								: iabT.preferenceCenter.vendorList.partnerPlural
 						}}
 					</span>
 				</span>
@@ -106,40 +100,62 @@ const interpolate = function interpolate(
 						)
 					"
 				>
-					<p :class="[iabStyles.detailsCopy, iabStyles.featureDesc]">
+					<p
+						v-if="feature.description"
+						:class="iabStyles.detailsCopy"
+					>
 						{{ feature.description }}
 					</p>
 
-					<div
+					<ul
 						v-if="feature.illustrations.length > 0"
 						v-bind="config.components?.['iab-purpose-item']?.examples"
+						:class="iabStyles.purposeSubList"
 					>
-						<p :class="iabStyles.sectionLabel">
-							{{ iabT.preferenceCenter.purposeItem.examples }} ({{
-								feature.illustrations.length
-							}})
-						</p>
-						<ul :class="iabStyles.purposeSubList">
-							<li
-								v-for="(illustration, index) in feature.illustrations"
-								:key="`${index}-${illustration}`"
-							>
-								{{ illustration }}
-							</li>
-						</ul>
-					</div>
+						<li
+							v-for="(illustration, index) in feature.illustrations"
+							:key="`${index}-${illustration}`"
+						>
+							{{ illustration }}
+						</li>
+					</ul>
 
-					<!-- Vendors using the feature: names only, no controls -->
+					<!-- Vendors using the feature: names only, no controls (TCF Policies v5.0.b) -->
 					<div
 						v-if="feature.vendors.length > 0"
 						v-bind="config.components?.['iab-purpose-item']?.vendors"
 					>
-						<p :class="iabStyles.sectionLabel">
-							{{ iabT.preferenceCenter.vendorList.iabVendorsHeading }} ({{
-								feature.vendors.length
-							}})
-						</p>
-						<ul :class="iabStyles.purposeSubList">
+						<button
+							type="button"
+							:class="iabStyles.rowTrigger"
+							:aria-expanded="vendorsOpen"
+							@click="vendorsOpen = !vendorsOpen"
+						>
+							<svg
+								aria-hidden="true"
+								:class="iabStyles.chevron"
+								:data-open="vendorsOpen"
+								fill="none"
+								height="14"
+								stroke="currentColor"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								viewBox="0 0 24 24"
+								width="14"
+							>
+								<path d="m9 18 6-6-6-6" />
+							</svg>
+							<span :class="iabStyles.rowSub">
+								{{ iabT.preferenceCenter.vendorList.iabVendorsHeading }} ({{
+									feature.vendors.length
+								}})
+							</span>
+						</button>
+						<ul
+							v-if="vendorsOpen"
+							:class="iabStyles.purposeSubList"
+						>
 							<li
 								v-for="vendor in feature.vendors"
 								:key="vendor.id"

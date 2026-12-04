@@ -156,13 +156,13 @@ const handleTabClick = function handleTabClick(tab: IabPreferenceTab) {
 		<div
 			:aria-label="iabT.preferenceCenter.title"
 			:class="iabStyles.tabBar"
-			:data-active-tab="activeTab"
 			role="tablist"
 		>
 			<button
 				type="button"
 				:aria-selected="activeTab === 'purposes'"
 				:class="iabStyles.tab"
+				:data-state="activeTab === 'purposes' ? 'active' : 'inactive'"
 				data-testid="iab-folding-tab-purposes"
 				role="tab"
 				@click="handleTabClick('purposes')"
@@ -179,6 +179,7 @@ const handleTabClick = function handleTabClick(tab: IabPreferenceTab) {
 				type="button"
 				:aria-selected="activeTab === 'vendors'"
 				:class="iabStyles.tab"
+				:data-state="activeTab === 'vendors' ? 'active' : 'inactive'"
 				data-testid="iab-folding-tab-vendors"
 				role="tab"
 				@click="handleTabClick('vendors')"
@@ -221,6 +222,10 @@ const handleTabClick = function handleTabClick(tab: IabPreferenceTab) {
 						:consents="iabSelection.purposeConsents"
 						:vendor-consents="iabSelection.vendorConsents"
 						:legitimate-interests="iabState"
+						:ad-tech-provider-consents="adTechProviderConsents"
+						@ad-tech-provider-toggle="
+							(providerId, value) => setAdTechProviderConsent(providerId, value)
+						"
 						@toggle="(purposeId, value) => setPurposeConsent(purposeId, value)"
 						@vendor-toggle="
 							(vendorId, value) => setVendorConsent(vendorId, value)
@@ -240,6 +245,10 @@ const handleTabClick = function handleTabClick(tab: IabPreferenceTab) {
 						:is-enabled="iabSelection.specialFeatureOptIns[row.id] ?? false"
 						:vendor-consents="iabSelection.vendorConsents"
 						:legitimate-interests="iabState"
+						:ad-tech-provider-consents="adTechProviderConsents"
+						@ad-tech-provider-toggle="
+							(providerId, value) => setAdTechProviderConsent(providerId, value)
+						"
 						@toggle="(value) => setSpecialFeatureOptIn(row.id, value)"
 						@vendor-toggle="
 							(vendorId, value) => setVendorConsent(vendorId, value)
@@ -256,6 +265,10 @@ const handleTabClick = function handleTabClick(tab: IabPreferenceTab) {
 						:is-enabled="iabSelection.purposeConsents[row.id] ?? false"
 						:vendor-consents="iabSelection.vendorConsents"
 						:legitimate-interests="iabState"
+						:ad-tech-provider-consents="adTechProviderConsents"
+						@ad-tech-provider-toggle="
+							(providerId, value) => setAdTechProviderConsent(providerId, value)
+						"
 						@toggle="(value) => setPurposeConsent(row.id, value)"
 						@vendor-toggle="
 							(vendorId, value) => setVendorConsent(vendorId, value)

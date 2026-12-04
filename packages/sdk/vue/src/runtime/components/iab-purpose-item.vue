@@ -60,6 +60,7 @@ const props = defineProps<{
 	vendorConsents: Record<string, boolean>;
 	/** Draft and vendor list the legitimate interest controls read. */
 	legitimateInterests?: IABLegitimateInterestState | null;
+	adTechProviderConsents?: Record<string, boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -68,11 +69,14 @@ const emit = defineEmits<{
 	vendorClick: [vendorId: IabVendorId];
 	purposeObjection: [objected: boolean];
 	vendorLegitimateInterestToggle: [vendorId: IabVendorId, value: boolean];
+	adTechProviderToggle: [providerId: number, value: boolean];
 }>();
 
 const config = useConsentConfig();
 const iabT = useIabTranslations();
 const isExpanded = ref(false);
+/** The partner list folds on its own, as React's does. */
+const partnersOpen = ref(false);
 
 const legIntVendors = computed(() =>
 	props.purpose.vendors.filter((vendor) => vendor.usesLegitimateInterest)
@@ -123,13 +127,6 @@ const getVendorLegitimateInterest = function getVendorLegitimateInterest(
 		vendorId
 	);
 };
-
-const interpolate = function interpolate(
-	template: string | undefined,
-	count: number
-) {
-	return (template ?? '').replace('{count}', String(count));
-};
 </script>
 
 <template>
@@ -179,11 +176,11 @@ const interpolate = function interpolate(
 						v-if="partnerCount > 0"
 						:class="iabStyles.rowSub"
 					>
+						{{ partnerCount }}
 						{{
-							interpolate(
-								iabT.preferenceCenter.purposeItem.partners,
-								partnerCount
-							)
+							partnerCount === 1
+								? iabT.preferenceCenter.vendorList.partnerSingular
+								: iabT.preferenceCenter.vendorList.partnerPlural
 						}}{{
 							legIntVendors.length > 0 && !isLocked
 								? ` · ${iabT.preferenceCenter.purposeItem.legitimateInterest}`
@@ -266,7 +263,6 @@ const interpolate = function interpolate(
 							:model-value="isPurposeLiAllowed"
 							:class="switchStyles.root"
 							data-size="small"
-							data-li-toggle="purpose"
 							@update:model-value="
 								(value) => emit('purposeObjection', !Boolean(value))
 							"
@@ -280,38 +276,57 @@ const interpolate = function interpolate(
 						</SwitchRoot>
 					</div>
 
-					<div
+					<ul
 						v-if="purpose.illustrations.length > 0"
 						v-bind="config.components?.['iab-purpose-item']?.examples"
+						:class="iabStyles.purposeSubList"
 					>
-						<p :class="iabStyles.sectionLabel">
-							{{ iabT.preferenceCenter.purposeItem.examples }} ({{
-								purpose.illustrations.length
-							}})
-						</p>
-						<ul :class="iabStyles.purposeSubList">
-							<li
-								v-for="(illustration, index) in purpose.illustrations"
-								:key="`${index}-${illustration}`"
-							>
-								{{ illustration }}
-							</li>
-						</ul>
-					</div>
+						<li
+							v-for="(illustration, index) in purpose.illustrations"
+							:key="`${index}-${illustration}`"
+						>
+							{{ illustration }}
+						</li>
+					</ul>
 
 					<div
 						v-if="partnerCount > 0"
 						v-bind="config.components?.['iab-purpose-item']?.vendors"
 					>
-						<p :class="iabStyles.sectionLabel">
-							{{ iabT.preferenceCenter.purposeItem.partnersUsingPurpose }} ({{
-								partnerCount
-							}})
-						</p>
-						<div :class="iabStyles.purposeVendorsList">
+						<button
+							type="button"
+							:class="iabStyles.rowTrigger"
+							:aria-expanded="partnersOpen"
+							@click="partnersOpen = !partnersOpen"
+						>
+							<svg
+								aria-hidden="true"
+								:class="iabStyles.chevron"
+								:data-open="partnersOpen"
+								fill="none"
+								height="14"
+								stroke="currentColor"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								viewBox="0 0 24 24"
+								width="14"
+							>
+								<path d="m9 18 6-6-6-6" />
+							</svg>
+							<span :class="iabStyles.rowSub">
+								{{ iabT.preferenceCenter.purposeItem.partnersUsingPurpose }} ({{
+									partnerCount
+								}})
+							</span>
+						</button>
+						<div
+							v-if="partnersOpen"
+							:class="iabStyles.purposeVendorsList"
+						>
 							<div
-								v-for="vendor in consentVendors"
-								:key="`consent-${String(vendor.id)}`"
+								v-for="vendor in purpose.vendors"
+								:key="String(vendor.id)"
 								:class="iabStyles.purposeVendorRow"
 							>
 								<button
@@ -326,67 +341,54 @@ const interpolate = function interpolate(
 									>
 										{{ iabT.common.customPartner }}
 									</span>
-								</button>
-								<SwitchRoot
-									v-if="!isLocked"
-									:aria-label="vendor.name"
-									:model-value="getVendorConsent(vendor.id)"
-									:class="switchStyles.root"
-									data-size="small"
-									@update:model-value="
-										(value) => emit('vendorToggle', vendor.id, Boolean(value))
-									"
-								>
 									<span
-										data-slot="switch-track"
-										:class="switchStyles.track"
-									>
-										<SwitchThumb :class="switchStyles.thumb" />
-									</span>
-								</SwitchRoot>
-							</div>
-
-							<div
-								v-for="vendor in legIntVendors"
-								:key="`li-${String(vendor.id)}`"
-								:class="iabStyles.purposeVendorRow"
-							>
-								<button
-									type="button"
-									:class="iabStyles.purposeVendorLink"
-									@click="emit('vendorClick', vendor.id)"
-								>
-									<span>{{ vendor.name }}</span>
-									<span
-										v-if="vendor.isCustom"
+										v-if="vendor.usesLegitimateInterest"
 										:class="iabStyles.customBadge"
 									>
-										{{ iabT.common.customPartner }}
+										{{ iabT.preferenceCenter.purposeItem.legitimateInterest }}
 									</span>
 								</button>
-								<SwitchRoot
-									v-if="!isLocked"
-									:aria-label="`${vendor.name} — ${iabT.preferenceCenter.purposeItem.legitimateInterest}`"
-									:model-value="getVendorLegitimateInterest(vendor.id)"
-									:class="switchStyles.root"
-									data-size="small"
-									data-li-toggle="vendor"
-									@update:model-value="
-										(value) =>
-											emit(
-												'vendorLegitimateInterestToggle',
-												vendor.id,
-												Boolean(value)
-											)
-									"
-								>
-									<span
-										data-slot="switch-track"
-										:class="switchStyles.track"
+								<template v-if="!isLocked">
+									<SwitchRoot
+										v-if="vendor.usesLegitimateInterest"
+										:aria-label="`${vendor.name} — ${iabT.preferenceCenter.purposeItem.legitimateInterest}`"
+										:model-value="getVendorLegitimateInterest(vendor.id)"
+										:class="switchStyles.root"
+										data-size="small"
+										@update:model-value="
+											(value) =>
+												emit(
+													'vendorLegitimateInterestToggle',
+													vendor.id,
+													Boolean(value)
+												)
+										"
 									>
-										<SwitchThumb :class="switchStyles.thumb" />
-									</span>
-								</SwitchRoot>
+										<span
+											data-slot="switch-track"
+											:class="switchStyles.track"
+										>
+											<SwitchThumb :class="switchStyles.thumb" />
+										</span>
+									</SwitchRoot>
+									<SwitchRoot
+										v-else
+										:aria-label="vendor.name"
+										:model-value="getVendorConsent(vendor.id)"
+										:class="switchStyles.root"
+										data-size="small"
+										@update:model-value="
+											(value) => emit('vendorToggle', vendor.id, Boolean(value))
+										"
+									>
+										<span
+											data-slot="switch-track"
+											:class="switchStyles.track"
+										>
+											<SwitchThumb :class="switchStyles.thumb" />
+										</span>
+									</SwitchRoot>
+								</template>
 							</div>
 
 							<div
@@ -398,10 +400,30 @@ const interpolate = function interpolate(
 									:href="provider.policyUrl"
 									target="_blank"
 									rel="noopener noreferrer"
-									:class="iabStyles.vendorLink"
+									:class="iabStyles.purposeVendorLink"
 								>
 									{{ provider.name }}
 								</a>
+								<SwitchRoot
+									v-if="!isLocked"
+									:aria-label="`Consent for ${provider.name}`"
+									:model-value="
+										adTechProviderConsents?.[String(provider.id)] ?? false
+									"
+									:class="switchStyles.root"
+									data-size="small"
+									@update:model-value="
+										(value) =>
+											emit('adTechProviderToggle', provider.id, Boolean(value))
+									"
+								>
+									<span
+										data-slot="switch-track"
+										:class="switchStyles.track"
+									>
+										<SwitchThumb :class="switchStyles.thumb" />
+									</span>
+								</SwitchRoot>
 							</div>
 						</div>
 					</div>
