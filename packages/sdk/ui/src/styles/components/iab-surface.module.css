@@ -43,7 +43,7 @@
 		display: inline-block;
 		flex: none;
 		color: var(--inth-text-muted);
-		transition: transform 150ms ease;
+		transition: transform var(--inth-duration-normal) var(--inth-easing-out);
 	}
 
 	.root [data-inth-iab-disclosure][open] > summary [data-inth-iab-chevron] {
@@ -59,12 +59,6 @@
 		flex: none;
 	}
 
-	.root [data-inth-iab-toggle] > span {
-		flex: none;
-		width: var(--switch-width);
-		height: var(--switch-height);
-	}
-
 	.root [data-inth-iab-vendor-details] {
 		display: block;
 		padding: 0 calc(var(--inth-space-xs) * 3.5) calc(var(--inth-space-xs) * 3.5);
@@ -72,8 +66,9 @@
 		line-height: var(--inth-line-height-normal);
 	}
 
+	/* 16px at the default theme size, so iOS does not zoom into the field. */
 	.root input[type='search'] {
-		font-size: 16px;
+		font-size: var(--inth-font-size-base);
 	}
 
 	.root [role='tab'] > span:last-child {
@@ -720,6 +715,7 @@
 		.moreChip,
 		.tab,
 		.chevron,
+		.root [data-inth-iab-chevron],
 		.details {
 			transition: none;
 		}
