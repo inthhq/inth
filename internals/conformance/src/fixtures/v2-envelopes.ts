@@ -136,8 +136,8 @@ const ccpaRight: V3InitOutput['policy']['rights'][number] = {
 		{ activity: 'share', operation: 'google-ads', purpose: 'marketing' },
 	],
 	titles: {
-		en: 'Your Privacy Choices',
-		es: 'Sus opciones de privacidad',
+		en: 'Do Not Sell or Share My Personal Information',
+		es: 'No vender ni compartir mi información personal',
 	},
 	twoStepLift: true,
 };

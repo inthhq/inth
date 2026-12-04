@@ -222,7 +222,7 @@ const US_OPT_OUT_PACK: Pack = basePack({
 			placement: ['persistent-link'],
 			scope: 'both',
 			sources: ['law'],
-			titles: { en: 'Your Privacy Choices' },
+			titles: { en: 'Do Not Sell or Share My Personal Information' },
 		},
 	],
 });
