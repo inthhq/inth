@@ -68,6 +68,7 @@
 			? (shown?.rights ?? []).map((control) => ({
 					control,
 					exercised: (control.exercised?.length ?? 0) > 0,
+					liftNote: undefined,
 					right: undefined,
 				}))
 			: state.rightEntries
@@ -190,7 +191,7 @@
 {/if}
 {#if rights.length + objections.length > 0 || (layer === 'settings' && state.confirm)}
 	<div data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}>
-		{#each rights as { control: c, right, exercised } (`${c.id}:${right ?? ''}`)}
+		{#each rights as { control: c, right, exercised, liftNote } (`${c.id}:${right ?? ''}`)}
 			<span
 				class={layer === 'settings' && !noStyle
 					? dialogStyles.right
@@ -203,10 +204,19 @@
 						type="button"
 						class={noStyle ? undefined : dialogStyles.textButton}
 						data-testid={`consent-control-lift-${right ?? c.id}`}
+						aria-disabled={liftNote ? true : undefined}
+						aria-describedby={liftNote
+							? `consent-lift-note-${right ?? c.id}`
+							: undefined}
 						onclick={() => actions().lift(c.id, right)}
 					>
 						{state.liftText}
-					</button>{/if}
+					</button>{/if}{#if exercised && layer === 'settings' && liftNote}<!-- Held by a live signal: shown, not pressable, and it says why. --><span
+						id={`consent-lift-note-${right ?? c.id}`}
+						class={noStyle ? undefined : dialogStyles.note}
+						data-testid={`consent-control-lift-note-${right ?? c.id}`}
+						>{' '}{liftNote}</span
+					>{/if}
 			</span>
 		{/each}
 		{#each objections as c (c.id)}

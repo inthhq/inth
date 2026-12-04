@@ -145,10 +145,30 @@ import { WIDGET_SHEETS } from './widget-sheets';
 									[attr.data-testid]="
 										'consent-control-lift-' + (entry.right ?? entry.control.id)
 									"
+									[attr.aria-disabled]="entry.liftNote ? true : null"
+									[attr.aria-describedby]="
+										entry.liftNote
+											? 'consent-lift-note-' + (entry.right ?? entry.control.id)
+											: null
+									"
 									(click)="session.lift(entry.control.id, entry.right)"
 								>
 									{{ links.liftText }}
 								</button>
+								<!-- Held by a live signal: shown, not pressable, and it says why. -->
+								@if (entry.liftNote; as liftNote) {
+									<span
+										[attr.id]="
+											'consent-lift-note-' + (entry.right ?? entry.control.id)
+										"
+										[class]="resolvedNoStyle() ? '' : linkClasses().note"
+										[attr.data-testid]="
+											'consent-control-lift-note-' +
+											(entry.right ?? entry.control.id)
+										"
+										>{{ ' ' + liftNote }}</span
+									>
+								}
 							}
 						</span>
 					}

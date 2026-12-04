@@ -155,7 +155,7 @@ export interface SessionLinkClasses {
 	readonly right?: string;
 	/** Allow again and the confirmation's buttons. */
 	readonly textButton?: string;
-	/** The stale-view note. */
+	/** The stale-view note and the reason Allow again is refused. */
 	readonly note?: string;
 	/** The two-step lift's confirmation. */
 	readonly confirm?: string;
@@ -305,6 +305,8 @@ const objectionSwitch = (
 interface LinkEntry {
 	readonly control: SurfaceControl;
 	readonly exercised: boolean;
+	/** Why "allow again" is refused now, in the visitor's words. */
+	readonly liftNote?: string | undefined;
 	readonly right: string | undefined;
 }
 
@@ -324,7 +326,7 @@ const rightsOf = (
 /** One right: its link, its status once exercised and, in settings, Allow again. */
 const rightEntry = function rightEntry(
 	context: PartsContext,
-	{ control: c, right, exercised }: LinkEntry,
+	{ control: c, right, exercised, liftNote }: LinkEntry,
 	layer: 'first' | 'settings'
 ): VNode {
 	const { surface, classes } = context;
@@ -348,12 +350,28 @@ const rightEntry = function rightEntry(
 				? h(
 						'button',
 						{
+							// Held by a live signal: shown, not pressable, and it says why.
+							'aria-describedby': liftNote
+								? `consent-lift-note-${right ?? c.id}`
+								: undefined,
+							'aria-disabled': liftNote ? true : undefined,
 							class: classes?.textButton,
 							'data-testid': `consent-control-lift-${right ?? c.id}`,
 							onClick: () => surface.actions.lift(c.id, right),
 							type: 'button',
 						},
 						surface.liftText
+					)
+				: null,
+			exercised && settings && liftNote
+				? h(
+						'span',
+						{
+							class: classes?.note,
+							'data-testid': `consent-control-lift-note-${right ?? c.id}`,
+							id: `consent-lift-note-${right ?? c.id}`,
+						},
+						` ${liftNote}`
 					)
 				: null,
 		]
