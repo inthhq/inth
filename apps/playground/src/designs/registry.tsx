@@ -404,7 +404,6 @@ export function App({ children }: { children?: React.ReactNode }) {
 				},
 			},
 			description: { banner: { className: 'text-violet-100' } },
-			tag: { banner: { className: 'hidden' } },
 		},
 		id: 'tailwind',
 		layer: 'Tailwind',
@@ -436,7 +435,6 @@ export function App({ children }: { children?: React.ReactNode }) {
             },
           },
           description: { banner: { className: 'text-violet-100' } },
-          tag: { banner: { className: 'hidden' } },
         },
       }}
     >

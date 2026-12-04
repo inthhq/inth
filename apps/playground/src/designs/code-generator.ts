@@ -289,7 +289,6 @@ const COMPONENTS_SNIPPET: Partial<Record<DesignId, string>> = {
             },
           },
           description: { banner: { className: 'text-violet-100' } },
-          tag: { banner: { className: 'hidden' } },
         },`,
 	'zed-style': `        components: {
           banner: {
