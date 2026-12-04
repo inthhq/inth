@@ -179,6 +179,16 @@ export default defineConfig({
 				rules: next.rules,
 			},
 			{
+				// Examples are synced into user-facing docs snippets, so they use
+				// standard React/Next.js function declarations rather than forced
+				// arrow expressions. Correctness rules still apply.
+				files: ['examples/**/*.{ts,tsx}'],
+				rules: {
+					'func-style': 'off',
+					'react/function-component-definition': 'off',
+				},
+			},
+			{
 				// shadcn copies these files into users' projects, so they follow
 				// shadcn's code style. Correctness rules still apply.
 				files: ['apps/shadcn-registry/registry/**/*.{ts,tsx}'],

@@ -8,6 +8,14 @@ Add a consent banner, preference dialog and script gating to a Vite or
 bundled JavaScript app. Your build bundles the policy manifest, and analytics
 wait until consent allows them.
 
+## Set up with the CLI
+
+Run `npx @inth/cli init` at your app root (or `npx @inth/cli init copy` / `npx @inth/cli init prompt` on the first run to paste the prompt yourself). When signed out, it provisions a 72-hour temporary sandbox, writes your project URL to `.env.local`, and hands off to your coding agent; when signed in, it selects or creates a project and passes its URL to your agent or prompt. Claim sandboxes with `npx @inth/cli login` before production builds.
+
+```sh
+npx @inth/cli init
+```
+
 <Prompt title="Add Inth consent to this JavaScript app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this JavaScript app.
 
@@ -27,7 +35,8 @@ wait until consent allows them.
 - A JavaScript app built with Vite or another bundler. For a UI framework or
   plain HTML site, see the [framework list](/docs/frameworks).
 - An [Inth project](https://inth.com/dashboard/sign-up?framework=javascript)
-  with your app's origin in trusted origins.
+  with your origin in trusted origins, or a temporary 72-hour sandbox from
+  `npx @inth/cli init`.
 
 ## Install the SDK
 
@@ -44,9 +53,7 @@ Add your public Inth project URL to `.env` and your host's build settings:
 VITE_INTH_PROJECT_URL=https://your-project.inth.app
 ```
 
-Vite reads this at build time, so rebuild after changes. `VITE_INTH_PROJECT_URL`
-wins over any legacy `VITE_C15T_BACKEND_URL`, which is read as a fallback if
-`VITE_INTH_PROJECT_URL` is unset.
+Rebuild after changes; `VITE_INTH_PROJECT_URL` overrides legacy `VITE_C15T_BACKEND_URL`.
 
 ## Bundle your policy
 
@@ -96,12 +103,16 @@ Build and preview in a private window with DevTools Network open:
    and the YouTube iframe has no `src`.
 2. Click **Reject All** and reload. The banner stays closed and PostHog does
    not load.
-3. Click **Privacy settings**, turn on **Analytics** (`measurement`) and
-   save. PostHog and YouTube load.
-4. Turn **Analytics** off and save. The page reloads and neither loads again.
+3. Click the footer privacy link (**Privacy settings**, or with
+   `createPrivacyChoicesLink`, the active policy's right title and trailing
+   opt-out icon such as **Your Privacy Choices** or **Do Not Sell or Share My
+   Personal Information**), turn on **Analytics** (`measurement`), and save.
+   PostHog and YouTube load, and `POST /v1/consent/commands` succeeds.
+4. Reopen the footer link, turn **Analytics** off, and save. The page reloads
+   and neither loads again.
 
 If no banner appears, check
-[why is there no banner](/docs/guides/troubleshooting#why-is-there-no-banner)
+[banner does not appear](/docs/guides/troubleshooting#banner-does-not-appear)
 and [verify consent](/docs/guides/verify-consent).
 
 ## Next steps

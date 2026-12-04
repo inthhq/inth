@@ -36,6 +36,23 @@ itself through its own consent API; see
 
 <include src="../../shared/vite-build-manifest-troubleshooting.mdx" />
 
+## `UnclaimedSandboxBuildError` during `vite build`
+
+**Cause.** `vite build` refuses an unclaimed, expired, or unreachable temporary sandbox
+created by `npx @inth/cli init` so a 72-hour sandbox never ships to production. You
+see one of these errors from `@inth/sdk/build`:
+
+- `this Inth project is an unclaimed temporary sandbox (expires <timestamp>). Run \`npx inth login\` to claim it into your organization before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+- `this temporary sandbox project has expired (HTTP 410). Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`
+- `could not verify whether this temporary sandbox project has been claimed (...). Claim it with \`npx inth login\` before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization (or
+run `npx @inth/cli init` then `npx @inth/cli login` if it expired), then rebuild. If the
+error says it could not verify claim status, restore network connectivity to Inth
+before rebuilding. For throwaway preview builds, set `INTH_ALLOW_UNCLAIMED=1`.
+
+**Confirm.** Re-run `vite build` and confirm `UnclaimedSandboxBuildError` clears.
+
 ## Why does /init fail with a CORS or CSP error?
 
 **Check.** A CORS error means your origin is missing from your Inth project's

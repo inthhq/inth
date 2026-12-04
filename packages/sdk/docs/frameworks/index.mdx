@@ -4,9 +4,15 @@ description: Choose an Inth setup guide for your web framework, React Native, Ex
 group: frameworks
 ---
 
-Pick the package for your framework. Every web framework package includes
-`@inth/sdk`, so install only the adapter and import everything from it. Install
-`@inth/integrations` separately for vendor script helpers.
+Pick the package for your framework, or run `npx @inth/cli init` at the root of your
+app to provision an Inth project (or a temporary 72-hour sandbox when signed
+out), write your project URL to `.env.local`, and hand off setup to your coding
+agent. Use `npx @inth/cli init copy` to copy the setup prompt manually, and run
+`npx @inth/cli login` to claim a temporary sandbox before production builds.
+
+Every web framework package includes `@inth/sdk`, so install only the adapter
+and import everything from it. Install `@inth/integrations` separately for
+vendor script helpers.
 
 ## Pick your framework
 

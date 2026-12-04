@@ -10,13 +10,18 @@ group: reference
   ## What ConsentDialogLink renders
 
   `ConsentDialogLink` renders a `button` that sets `activeUI` to `'dialog'`
-  to open the preference dialog. With `right="opt-out"`, the link shows the
-  California Privacy Protection Agency opt-out icon in every region. Under a
-  policy that grants an opt-out right, it opens the preference dialog without
-  recording an opt-out on its own. Programmatic calls to `useOptOut()` record an opt-out through the
-  session directly. When `right` is omitted, the default label comes from the
-  policy wording ("Privacy Settings" in English). Pass default slot content to
-  replace the label.
+  to reopen `ConsentBanner` in its settings view. For a policy-labeled footer
+  link that always shows the California Privacy Protection Agency opt-out icon
+  and reopens settings without recording an opt-out, use
+  [`PrivacyChoicesLink`](./privacy-choices-link).
+
+  With `right="opt-out"`, `ConsentDialogLink` shows the California Privacy
+  Protection Agency opt-out icon in every region. Under an opt-out policy with
+  the `'privacy-choices'` variant, it reopens `ConsentBanner` in settings
+  without recording an opt-out on its own; otherwise it exercises the opt-out
+  right through the session. Programmatic calls to `useOptOut()` record an
+  opt-out through the session directly. When `right` is omitted, the label
+  comes from the policy wording.
 
   <include src="../../privacy-choices-link.mdx" />
 
@@ -26,7 +31,7 @@ group: reference
   - It stays hidden when the policy requires no consent UI (no prompt and no
     rights).
 
-  Opening preferences requires `ConsentBanner` to be mounted, which
+  Reopening settings requires `ConsentBanner` to be mounted, which
   `InthProvider` handles automatically.
 </section>
 
@@ -36,13 +41,13 @@ group: reference
   The component renders a native `button` with `type="button"`, supporting
   Enter and Space without link semantics. Attributes such as `class` fall
   through to the button. It carries `data-testid="consent-dialog-link"` and
-  `data-inth-rights` containing the policy's space-separated rights.
+  `data-right` when `right` is set.
 </section>
 
 <section id="verify">
   ## Verify
 
   Load the page under a policy that asks for consent and click **Privacy
-  Settings** to confirm the preference dialog opens. Under a policy with no
-  prompt and no rights, confirm the button is absent from the DOM.
+  Settings** to confirm `ConsentBanner` reopens in settings. Under a policy
+  with no prompt and no rights, confirm the button is absent from the DOM.
 </section>

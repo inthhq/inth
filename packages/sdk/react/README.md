@@ -1,6 +1,6 @@
 # @inth/react
 
-React cookie banner and preference center for React 18 and 19. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.
+React folding ConsentBanner and consent-gated scripts for React 18 and 19. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.
 
 ```bash
 pnpm add @inth/react
@@ -9,17 +9,17 @@ pnpm add @inth/react
 ## Key Features
 
 - Works with React 18 and 19, including React Server Components through 'use client' entry points
-- Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system
+- Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system
 - Headless hooks and compound components for a fully custom design
 - Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more
-- IAB TCF 2.4 banner (with built-in preference center) and hooks through the @inth/react/iab subpath
+- Folding IAB TCF 2.4 IABConsentBanner and hooks through the @inth/react/iab subpath
 - Translations for 53 languages through @inth/sdk/translations
 
 ## Prerequisites
 
 - React 18 or 19
 - Node.js 20.19 or later
-- An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests
+- An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests
 
 ## Installation
 
@@ -27,14 +27,7 @@ pnpm add @inth/react
 pnpm add @inth/react
 ```
 
-Then add the prebuilt stylesheet to your app-level CSS entry point:
-
-```css
-/* src/index.css */
-@import "@inth/react/styles.css";
-```
-
-If you use the prebuilt IAB TCF UI, also import `@inth/react/iab/styles.css`. It is published separately so apps without IAB do not ship those styles.
+Components inject their own styles automatically, including IAB TCF components. Only Tailwind CSS 3 apps need a manual CSS import; see [stylesheets and CSS layers](https://inth.com/docs/sdk/customization/stylesheets).
 
 ## Usage
 
@@ -43,30 +36,27 @@ If you use the prebuilt IAB TCF UI, also import `@inth/react/iab/styles.css`. It
 
 ```tsx
 // src/consent.tsx
-import {
-  ConsentBanner,
-  InthProvider,
-  PrivacyChoicesLink,
-  hosted,
-} from '@inth/react'
-import type { ReactNode } from 'react'
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/react';
+import type { ReactNode } from 'react';
 
-const mode = hosted({ projectUrl: 'https://your-project.inth.app' })
-
-export const Consent = ({ children }: { children: ReactNode }) => (
-  <InthProvider options={{ mode }}>
-    {children}
-    <ConsentBanner />
-    <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
-  </InthProvider>
-)
+export function Consent({ children }: { children: ReactNode }) {
+  return (
+    <InthProvider options={{ projectUrl: 'https://your-project.inth.app' }}>
+      {children}
+      <ConsentBanner />
+      <footer>
+        <PrivacyChoicesLink />
+      </footer>
+    </InthProvider>
+  );
+}
 ```
 
 3. For the full setup, see the [React quickstart](https://inth.com/docs/sdk/react/quickstart)
 
 ## Hosting
 
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Freact) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Sign-up is free. Set the project URL from your Inth dashboard as `projectUrl`.
+[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Freact) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds. Set the project URL from your Inth dashboard as `projectUrl`.
 
 For local development, previews, and tests, `testing()` keeps choices in the browser and sends no consent records. It throws in production builds.
 

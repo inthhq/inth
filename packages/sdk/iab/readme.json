@@ -19,15 +19,15 @@
 		"",
 		"```bash\npnpm add @inth/sdk-iab\n```",
 		"",
-		"For React UI components, use the @inth/react IAB subpath and stylesheet:",
+		"For React UI components, use the `@inth/react/iab` subpath:",
 		"",
 		"```tsx\nimport { IABProvider, IABConsentBanner } from '@inth/react/iab'\n```",
 		"",
-		"```css\n@import \"@inth/react/iab/styles.css\";\n```"
+		"`IABConsentBanner` injects its own styles automatically. Only Tailwind CSS 3 apps need a manual CSS import (`@import \"@inth/react/iab/styles.css\";`); see [stylesheets and CSS layers](https://inth.com/docs/sdk/customization/stylesheets)."
 	],
 	"usage": [
 		"Configure Inth with the IAB consent model for jurisdictions that require TCF workflows",
-		"Use the React IAB components for a prebuilt TCF banner and preference center",
+		"Use the React folding `IABConsentBanner` for a prebuilt TCF banner and settings view",
 		"Use headless APIs when you need a custom IAB consent experience",
 		"Use `createGPP` from `@inth/sdk-iab/gpp` to signal US state opt-outs and GPC to ad tech; see the [IAB GPP docs](https://inth.com/docs/sdk/javascript/gpp)",
 		"For full implementation details, see the [IAB TCF 2.4 docs](https://inth.com/docs/sdk/react/iab)"

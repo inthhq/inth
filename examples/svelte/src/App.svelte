@@ -3,8 +3,8 @@
 	import { posthog } from '@inth/integrations/posthog';
 	import {
 		ConsentBanner,
-		ConsentDialogLink,
 		InthProvider,
+		PrivacyChoicesLink,
 		hosted,
 	} from '@inth/svelte';
 
@@ -26,7 +26,7 @@
 		<p>Your app goes here.</p>
 	</main>
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 	<ConsentBanner />
 </InthProvider>

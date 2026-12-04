@@ -18,7 +18,7 @@ Inth places its stock rules inside `@layer components`. Any unlayered class rule
 | Astro | `theme.slots` in `inth()` or `class` on `ConsentBanner` | String or `className` | Yes | Global stylesheet |
 | HTML, JavaScript | `ui.theme.slots` | String or `className` | Yes | Inside shadow root via `ui.stylesheetUrls`, or anywhere with `shadow: false` |
 
-See [Component parts](/docs/customization/slots) for every part key. Each example below adds a 3px colored border and 4px corners to the banner card.
+See [Component parts](/docs/customization/slots) for every part key. Each example below adds a 3px colored border and 4px corners to the banner card. The server-controlled "Consent by" attribution tag has no part class or slot and keeps its own styles even when `noStyle` is set.
 
 ## CSS Modules
 

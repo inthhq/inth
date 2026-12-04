@@ -1,6 +1,6 @@
 # @inth/svelte
 
-Cookie banner and preference center for Svelte 5 and SvelteKit. Configure location-based consent policies, such as GDPR opt-in for EU visitors. Use headless state when you want your own design.
+Folding ConsentBanner and consent-gated scripts for Svelte 5 and SvelteKit. Configure location-based consent policies, such as GDPR opt-in for EU visitors. Use headless state when you want your own design.
 
 ```bash
 pnpm add @inth/svelte
@@ -10,7 +10,7 @@ pnpm add @inth/svelte
 
 - Works with Svelte 5.20 and later, and SvelteKit 2 and 3
 - On SvelteKit, `loadConsent` resolves the policy on the server, so the banner is in the first HTML
-- Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system
+- Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system
 - Headless state for a fully custom design
 - Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more
 - Translations for 53 languages through @inth/sdk/translations
@@ -19,7 +19,7 @@ pnpm add @inth/svelte
 
 - Svelte 5.20 or later, or SvelteKit 2 or 3
 - Node.js 20.19 or later
-- An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests
+- An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests
 
 ## Installation
 
@@ -44,8 +44,8 @@ To manually install, follow the [quickstart](https://inth.com/docs/sdk/svelte/qu
 <script lang="ts">
   import {
     ConsentBanner,
-    ConsentDialogLink,
     InthProvider,
+    PrivacyChoicesLink,
     manifest,
   } from '@inth/svelte';
 </script>
@@ -53,13 +53,15 @@ To manually install, follow the [quickstart](https://inth.com/docs/sdk/svelte/qu
 <InthProvider mode={manifest()}>
   <main>Your app goes here.</main>
   <ConsentBanner />
-  <ConsentDialogLink>Privacy settings</ConsentDialogLink>
+  <footer>
+    <PrivacyChoicesLink />
+  </footer>
 </InthProvider>
 ```
 
 ## Hosting
 
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fsvelte) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Sign-up is free. Set the project URL from your Inth dashboard as `projectUrl`.
+[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fsvelte) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds. Set the project URL from your Inth dashboard as `projectUrl`.
 
 For local development, previews, and tests, `testing()` keeps choices in the browser and sends no consent records. It throws in production builds.
 

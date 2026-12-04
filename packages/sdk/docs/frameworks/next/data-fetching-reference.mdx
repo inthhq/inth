@@ -17,7 +17,7 @@ browser bundle includes this file, so never put secrets in it.
 
 | Property | Default | Behavior |
 | --- | --- | --- |
-| `projectUrl` | `NEXT_PUBLIC_INTH_PROJECT_URL` (`NEXT_PUBLIC_C15T_BACKEND_URL` fallback) | Absolute Inth base URL (`/v1/consent/records`, `/v1/consent/manifest`, `/v1/consent/init`). Avoid `/`-relative paths in production to prevent `Host`-header spoofing. |
+| `projectUrl` | `NEXT_PUBLIC_INTH_PROJECT_URL` (`NEXT_PUBLIC_C15T_BACKEND_URL` fallback) | Absolute Inth base URL (`/v1/consent/init`, `/v1/consent/manifest`, `/v1/consent/wording`, `/v1/consent/state`, `/v1/consent/commands`, `/v1/consent/impressions`). Avoid `/`-relative paths in production to prevent `Host`-header spoofing. |
 | `mode` | `manifest()` | `manifest()` or `hosted()` from `@inth/nextjs`, or `testing()` from `@inth/nextjs/testing` ([consent modes](/docs/concepts/modes)). |
 | `routePrefix` | none | Catch-all consent route path (for example `/api/inth`). Browser init calls `${routePrefix}/v1/consent/init` instead of `${projectUrl}/v1/consent/init`. |
 | `proxy` | `false` | Routes browser saves through `routePrefix` (pair with `createConsentRoute({ proxy: true })`). Requires `routePrefix` ([Performance](/docs/frameworks/next/optimization#keep-browser-consent-requests-on-your-origin)). |
@@ -65,7 +65,7 @@ request location headers, and `GET ${routePrefix}/v1/consent/manifest` for
 | `hosted()` | Calls `${projectUrl}/v1/consent/init` | Calls `${projectUrl}/v1/consent/init` |
 | `testing()` | No policy request | Resolves local test rules |
 
-All modes except `testing()` post choices to `${projectUrl}/v1/consent/records`. The
+All modes except `testing()` post choices to `${projectUrl}/v1/consent/commands`. The
 browser loads only the active mode's code
 ([first-load JS by mode](/docs/concepts/modes#what-each-mode-adds-to-first-load-javascript)).
 To use per-request `/v1/consent/init` instead of manifests, set `mode: hosted()` (see
@@ -170,9 +170,9 @@ export function resolveRequestConsent(req: IncomingMessage) {
 ## Route handler options
 
 `createConsentRoute(options?)` from `@inth/nextjs/api` exports `GET` for
-`/v1/consent/init` and `/v1/consent/manifest` (404 for other paths). With `proxy: true`, it also
-exports `POST`, `PATCH`, `PUT`, `DELETE` and `OPTIONS` to forward `/v1/consent/records`,
-`/v1/consent/sessions`, `/v1/subjects/:id/link`, `health` and `status` to Inth.
+`/v1/consent/init`, `/v1/consent/manifest`, and `/v1/consent/wording` (404 for other paths). With `proxy: true`, it also
+exports `POST`, `PATCH`, `PUT`, `DELETE` and `OPTIONS` to forward `/v1/consent/state`,
+`/v1/consent/commands`, `/v1/consent/impressions`, `/v1/subjects/:id/link`, and other allowlisted paths to Inth.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
@@ -209,7 +209,7 @@ In [App Router](/docs/frameworks/next/app-router) and
 `/v1/consent/manifest` (or runtime mode fetches/caches it), (2) `resolveConsent()`
 resolves locally from headers and cookies, (3) `InthProvider` hydrates with that
 `state`, (4) pages without server state call `${routePrefix}/v1/consent/init` (else
-`${projectUrl}/v1/consent/init`), and (5) saves post to `${projectUrl}/v1/consent/records`.
+`${projectUrl}/v1/consent/init`), and (5) saves post to `${projectUrl}/v1/consent/commands`.
 
 ## Static manifest helpers
 

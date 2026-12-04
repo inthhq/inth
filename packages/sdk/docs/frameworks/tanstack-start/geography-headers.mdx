@@ -68,7 +68,7 @@ What happens next depends on your [rendering setup](/docs/frameworks/tanstack-st
 | --- | --- |
 | `createConsentStateHandler` and `resolveConsent` | Resolves policy on the Start server from the bundled or cached manifest. Manifest fetches to Inth send no visitor location, only headers listed in `forwardHeaders` |
 | `/api/inth/v1/consent/init` from `createConsentRoute` | Resolves policy on the Start server from request headers for browser init |
-| `createConsentRoute({ proxy: true })` | Forwards location headers, `accept-language`, `sec-gpc`, `user-agent`, `origin`, `sec-fetch-site`, and `referer` to Inth on proxied requests such as `POST /v1/consent/records` |
+| `createConsentRoute({ proxy: true })` | Forwards location headers, `accept-language`, `sec-gpc`, `user-agent`, `origin`, `sec-fetch-site`, and `referer` to Inth on proxied requests such as `POST /v1/consent/commands` |
 | State without `routePrefix` | Browser calls `/v1/consent/init` on your Inth project directly, and Inth reads its own edge headers |
 
 ## Forwarding headers are ignored by default

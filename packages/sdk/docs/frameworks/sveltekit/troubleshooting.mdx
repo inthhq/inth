@@ -16,7 +16,7 @@ group: frameworks
 | `/v1/consent/manifest returned an invalid consent manifest.` | The URL responds, but not with an Inth manifest. |
 | `fetch failed` or `no response within 10 seconds` | The machine running the command cannot reach Inth. |
 
-**Fix.** Set `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL` if unset) to your project's absolute URL in `.env` or your CI environment. Make sure the build machine can reach Inth. To deploy during an outage when `onBuildError: 'fail'` is set, build with `INTH_ON_BUILD_ERROR=runtime`. A `check-types` script that starts with `svelte-kit sync` needs access to Inth too.
+**Fix.** Set `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL` if unset) to your project's absolute URL in `.env` or your CI environment. Make sure the build machine can reach Inth. To deploy a claimed project during an outage when `onBuildError: 'fail'` is set, build with `INTH_ON_BUILD_ERROR=runtime`. Builds for known temporary sandboxes fail closed when Inth is unreachable even with `INTH_ON_BUILD_ERROR=runtime`, so restore connectivity before rebuilding; `INTH_ALLOW_UNCLAIMED=1` is for preview builds with unclaimed sandboxes. A `check-types` script that starts with `svelte-kit sync` needs access to Inth too. If the build stops with `UnclaimedSandboxBuildError`, claim the temporary sandbox with `npx @inth/cli login` or set `INTH_ALLOW_UNCLAIMED=1` for preview builds (see [UnclaimedSandboxBuildError](#unclaimedsandboxbuilderror-stops-vite-build)).
 
 ## The server fetches the manifest at runtime
 

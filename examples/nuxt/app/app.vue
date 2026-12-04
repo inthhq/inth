@@ -3,7 +3,7 @@
 	<InthProvider />
 	<NuxtPage />
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 </template>
 <!-- #endregion docs:root -->

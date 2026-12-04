@@ -25,7 +25,7 @@ The options are written into every page, so keep secrets out of them. The projec
 
 ## `projectUrl`
 
-Your Inth project URL. The browser saves consent there with `POST /v1/consent/records`, `hosted()` asks its `/v1/consent/init`, and `manifest()` reads `${projectUrl}/v1/consent/manifest`. It defaults to `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL` if unset), read from the environment or `.env` when `astro.config.mjs` loads.
+Your Inth project URL. The browser saves consent there with `POST /v1/consent/commands`, `hosted()` asks its `/v1/consent/init`, and `manifest()` reads `${projectUrl}/v1/consent/manifest` and `${projectUrl}/v1/consent/wording`. It defaults to `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL` if unset), read from the environment or `.env` when `astro.config.mjs` loads.
 
 On the server, a relative `projectUrl` or `manifestUrl`, such as `/api/consent-proxy`, resolves against `Astro.url`. Inth does not read `x-forwarded-host` or other forwarding headers to build it.
 

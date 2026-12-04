@@ -51,7 +51,7 @@ raise `timeoutMs` if runtime fetching is slow.
 
 ## The banner comes back after a visitor rejects
 
-**Check.** Look for a failed `POST /v1/consent/records` request in the Network tab, a
+**Check.** Look for a failed `POST /v1/consent/commands` request in the Network tab, a
 mismatched `storageConfig.storageKey` between `nuxt.config.ts` and
 `app.config.ts`, or an upstream CDN caching SSR HTML without a Nuxt route
 rule.
@@ -99,6 +99,19 @@ Inth project URL. To deploy during an outage when `onBuildError: 'fail'` is
 set, run with `INTH_ON_BUILD_ERROR=runtime`, or switch to
 `mode: manifest({ source: 'runtime' })`. `nuxt prepare` skips the fetch so
 installs work offline.
+
+## `UnclaimedSandboxBuildError` stops `nuxt build`
+
+**Check.** `nuxt build` fails with `UnclaimedSandboxBuildError` because your
+project URL points to an unclaimed, expired, or unreachable temporary sandbox
+created by `npx @inth/cli init`.
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization
+before deploying. If the sandbox already expired (HTTP 410), run
+`npx @inth/cli init` to create a new project and `npx @inth/cli login` to claim it. If
+the error says it could not verify claim status, restore network connectivity
+to Inth before rebuilding. For preview builds, set `INTH_ALLOW_UNCLAIMED=1`. See
+[troubleshoot consent](/docs/guides/troubleshooting).
 
 ## Policy edits don't show up
 

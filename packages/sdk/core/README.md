@@ -21,7 +21,7 @@ The headless JavaScript cookie consent engine behind every Inth adapter. It reso
 ## Prerequisites
 
 - Node.js 20.19 or later
-- An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests
+- An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests
 
 ## Installation
 
@@ -31,7 +31,7 @@ pnpm add @inth/sdk-core
 
 ## Usage
 
-1. Create one runtime for the page with `createConsentRuntime` and a mode such as `hosted()`
+1. Create one runtime for the page with `createConsentRuntime`, your `projectUrl`, and a mode such as `hosted()`
 2. Call `runtime.start()` in the browser
 3. Render your banner from `runtime.kernel.getSnapshot()` and update it from `runtime.kernel.subscribe()`
 4. Record choices with `runtime.kernel.commands.save('all')`, `save('none')`, or an object such as `{ measurement: true }`
@@ -43,13 +43,14 @@ import { hosted } from '@inth/sdk-core'
 import { createConsentRuntime } from '@inth/sdk-core/runtime'
 
 export const runtime = createConsentRuntime({
-  mode: hosted({ projectUrl: 'https://your-project.inth.app' }),
+  mode: hosted(),
+  projectUrl: 'https://your-project.inth.app',
 })
 ```
 
 ## Hosting
 
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fsdk-core) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Sign-up is free. Set the project URL from your Inth dashboard as `projectUrl`.
+[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fsdk-core) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds. Set the project URL from your Inth dashboard as `projectUrl`.
 
 For local development, previews, and tests, `testing()` keeps choices in the browser and sends no consent records. It throws in production builds.
 
@@ -59,14 +60,8 @@ See the [documentation](https://inth.com/docs/sdk/javascript/headless) for guide
 
 ## Related Packages
 
-- [@inth/sdk](https://www.npmjs.com/package/@inth/sdk): this engine with a stock banner and preference dialog for plain JavaScript and script-tag sites
+- [@inth/sdk](https://www.npmjs.com/package/@inth/sdk): this engine with a folding ConsentBanner for plain JavaScript and script-tag sites
 - [@inth/integrations](https://www.npmjs.com/package/@inth/integrations): consent-aware analytics, tag manager, pixel, and widget loaders
-
-## Docs for AI Agents
-
-This package ships its documentation as Markdown, matched to the installed version. After you install it, point your coding agent at `node_modules/@inth/sdk-core/AGENTS.md`. It indexes every guide in `node_modules/@inth/sdk-core/docs/`.
-
-On the web, every page of the [Inth docs](https://inth.com/docs) has a Markdown version, and [llms.txt](https://inth.com/docs/llms.txt) lists them all.
 
 ## Support
 

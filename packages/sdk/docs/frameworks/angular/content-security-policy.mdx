@@ -28,7 +28,7 @@ Allow each resource Inth or your vendors add:
 
 | Inth does | Directive | Allow |
 | --- | --- | --- |
-| Requests policies from `/v1/consent/init` and saves choices to `/v1/consent/records` | `connect-src` | Your Inth project origin. `'self'` covers a same-origin route such as `/api/inth`. |
+| Requests policies from `/v1/consent/init`, reads synced state from `/v1/consent/state`, and saves choices to `/v1/consent/commands` | `connect-src` | Your Inth project origin. `'self'` covers a same-origin route such as `/api/inth`. |
 | Inserts a `<script>` for each allowed entry in `scripts` | `script-src` | Each vendor's script host or the provider's `nonce`. |
 | Lets vendor scripts load secondary scripts, pixels and API calls | `script-src`, `img-src`, `connect-src` | The hosts each vendor documents. |
 | Sets `src` on gated iframes or renders `<inth-consent-gate>` content | `frame-src` | Each embed host, such as `https://www.youtube-nocookie.com`. |
@@ -62,8 +62,8 @@ causes browsers to ignore host allowlists in `script-src`).
 Enforce the policy (not report-only), clear site data and check the console:
 
 1. The banner renders styled with no `Refused to` errors for Inth elements,
-   `<style data-inth-styles>` or `@inth/angular/styles.css`. Open the
-   preference dialog and check again.
+   `<style data-inth-styles>` or `@inth/angular/styles.css`. Reopen
+   `<inth-consent-banner>` in settings and check again.
 2. Allow a category. Its vendor scripts load without `script-src` violations.
-3. Save a choice. `POST /v1/consent/records` succeeds without `connect-src` errors.
+3. Save a choice. `POST /v1/consent/commands` succeeds without `connect-src` errors.
 4. Allow a gated embed's category. The embed loads without `frame-src` errors.

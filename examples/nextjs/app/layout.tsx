@@ -5,20 +5,20 @@ import type { ReactNode } from 'react';
 
 import './globals.css';
 
-const RootLayout = ({ children }: { children: ReactNode }) => (
-	<html lang="en">
-		<body>
-			{/* Not awaited: the page renders while consent resolves. */}
-			<InthProvider state={resolveConsent()}>
-				{children}
-				<ConsentBanner />
-				<footer>
-					<PrivacyChoicesLink />
-				</footer>
-			</InthProvider>
-		</body>
-	</html>
-);
-
-export default RootLayout;
+export default function RootLayout({ children }: { children: ReactNode }) {
+	return (
+		<html lang="en">
+			<body>
+				{/* Not awaited: the page renders while consent resolves. */}
+				<InthProvider state={resolveConsent()}>
+					{children}
+					<ConsentBanner />
+					<footer>
+						<PrivacyChoicesLink />
+					</footer>
+				</InthProvider>
+			</body>
+		</html>
+	);
+}
 // #endregion docs:quickstart-layout

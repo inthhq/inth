@@ -154,7 +154,7 @@ export const renderPackageSkill = function renderPackageSkill(
 			'- Branch on `error.retryable` to decide whether to try again later. NEVER resend `documents.publish` blindly: a failed publish may have been stored, so call `documents.current` first.',
 			'- Read the subject ID with `readRequestConsent` from `@inth/sdk/server`. NEVER parse the consent cookie: its format changes between releases.',
 			'- `consents.check` returns the full `UserConsent` document (`categories`, `optOut`, `sync`). Read category booleans from `data.categories`. A category absent from `data.categories` was never answered or has expired; apply the policy default (refused under opt-in).',
-			'- Omit `property` from `consents.check` when passing the returned document to a browser provider as `userConsent` for cross-domain sync.',
+			'- For cross-domain sync, mint a short-lived token with `inth.users.createIdentityToken()`, pass `user: { externalId, identityToken }` to the browser provider, and on server-rendered pages call `readVerifiedState()` and pass the result in `firstPaintInput.state`. Do not pass `userConsent`.',
 			"- Record acceptance with the `hash` that `documents.current` gave when the form was shown, and the visitor's IP address and user agent from the request. NEVER take the first entry of `x-forwarded-for`: the visitor writes it.",
 			'',
 			'## Finish with a check',
@@ -207,6 +207,7 @@ export const renderPackageSkill = function renderPackageSkill(
 		'',
 		'## Rules',
 		'',
+		'- Run `npx @inth/cli init` for the fastest setup: it connects an Inth project or creates a temporary 72-hour sandbox when signed out. Claim the sandbox with `npx @inth/cli login` before production builds.',
 		`- Install with ${skill.install}. Keep every Inth package on the same release.`,
 		"- `projectUrl` is the user's Inth project URL. It is public configuration. Never invent one; ask for it or read it from the environment.",
 		'- Register analytics, pixels and embeds through Inth and remove the vendor\'s own loader or plugin. With a bundler, use `@inth/integrations` helpers and `ConsentGate`. On a plain HTML page, change the vendor\'s `<script>` to `type="text/plain"` with `data-inth-category`. A banner does not block code loaded elsewhere.',
@@ -216,7 +217,7 @@ export const renderPackageSkill = function renderPackageSkill(
 		'',
 		'## Customize with the smallest change',
 		'',
-		"Copy and languages use i18n configuration. Where the banner sits uses `container` (a Card, Banner or Drawer), `edgeStyle` and `blockUntilChoice`, on `ConsentBanner`, in `presentation.prompt` or from the policy's `surface`. Colors, type, radius and spacing use theme tokens. One part of a component uses slots. Different markup uses the headless API. Keep a `PrivacyChoicesLink` in the footer so visitors can reopen the dialog."
+		"Copy and languages use i18n configuration. The active policy controls banner layout and surface from the server. Colors, type, radius and spacing use theme tokens. One part of a component uses slots. Different markup uses the headless API. Keep a `PrivacyChoicesLink` in the footer so visitors can reopen consent settings in `ConsentBanner`; it renders the active policy's right title and trailing opt-out icon."
 	);
 	const customize =
 		link(bundledFiles, 'customization/overview.md', 'Customization overview') ??

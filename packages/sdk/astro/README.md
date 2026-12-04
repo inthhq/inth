@@ -1,6 +1,6 @@
 # @inth/astro
 
-Cookie banner and consent-gated scripts for Astro 5, 6, and 7. Middleware resolves each request's consent policy, such as GDPR opt-in in the EU. The banner and its customize settings render as plain `.astro` markup with no UI framework JavaScript required.
+Folding ConsentBanner and consent-gated scripts for Astro 5, 6, and 7. Middleware resolves each request's consent policy, such as GDPR opt-in in the EU. The banner and its reopened settings render as plain `.astro` markup with no UI framework JavaScript required.
 
 ```bash
 pnpm add @inth/astro
@@ -8,19 +8,18 @@ pnpm add @inth/astro
 
 ## Key Features
 
-- Visitors download no UI framework for the banner or its customize settings
-- Optional Svelte, React, or Vue island support when using IAB TCF
+- Visitors download no UI framework for the folding `ConsentBanner` or its reopened settings
+- Optional Svelte, React, or Vue island support when you want framework components
 - Static output works on any static host with `hosted()`. Server output resolves each visitor's policy, so the banner is in the first HTML
 - Geo-aware middleware reads location and language headers from your host
 - Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more
-- IAB TCF 2.4 banner and dialog components
+- Folding IAB TCF 2.4 `IABConsentBanner` component rendered in plain `.astro` markup
 
 ## Prerequisites
 
 - Astro 5, 6, or 7
 - A server adapter for server output, or none for static output
-- One of `@astrojs/svelte`, `@astrojs/react`, or `@astrojs/vue` only if you enable IAB TCF
-- An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests
+- An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests
 
 ## Installation
 
@@ -48,12 +47,32 @@ export default defineConfig({
 })
 ```
 
-3. Add `ConsentScript` to `<head>`, and `ConsentBanner` and `ConsentDialogLink` to your layout, from `@inth/astro/components`
+3. Add `ConsentScript` to `<head>`, and `ConsentBanner` and `PrivacyChoicesLink` to your layout, from `@inth/astro/components`
+
+```astro
+---
+// src/layouts/base.astro
+import { ConsentBanner, ConsentScript, PrivacyChoicesLink } from '@inth/astro/components';
+---
+<html lang="en">
+  <head>
+    <ConsentScript />
+  </head>
+  <body>
+    <slot />
+    <footer>
+      <PrivacyChoicesLink />
+    </footer>
+    <ConsentBanner />
+  </body>
+</html>
+```
+
 4. For static output, the full layout, and island options, see the [Astro quickstart](https://inth.com/docs/sdk/astro/quickstart)
 
 ## Hosting
 
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fastro) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Sign-up is free. Set the project URL from your Inth dashboard as `projectUrl`.
+[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fastro) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds. Set the project URL from your Inth dashboard as `projectUrl`.
 
 For local development, previews, and tests, `testing()` keeps choices in the browser and sends no consent records. It throws in production builds.
 

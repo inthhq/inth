@@ -59,9 +59,10 @@ Create it in a server-only module:
 
 <include src="../../shared/examples/angular/consent-route.mdx" />
 
-The route answers `/v1/consent/manifest` and `/v1/consent/init` below `/api/inth`, resolved
-in-process from your project's manifest. With `proxy: true` it also forwards
-consent writes, such as saves to `/v1/consent/records`, to `projectUrl`. Only an
+The route answers `/v1/consent/manifest`, `/v1/consent/wording`, and
+`/v1/consent/init` below `/api/inth`, resolved in-process from your project's
+manifest. With `proxy: true` it also forwards `/v1/consent/commands`,
+`/v1/consent/state`, and `/v1/consent/impressions` to `projectUrl`. Only an
 allowlist of paths is forwarded, so the route is never an open proxy. Without
 `proxy`, anything other than `GET` and `HEAD` returns `405`.
 
@@ -155,8 +156,8 @@ and open a private window:
 2. The Network panel has no `/v1/consent/init` request from the browser, and no request
    to your Inth project's origin.
 3. Click **Accept All** and reload. The page source has no banner.
-4. Click **Privacy settings** and save. The save goes to `/api/inth` on
-   your origin.
+4. Click **Privacy settings** and save. `POST /api/inth/v1/consent/commands`
+   succeeds on your origin.
 
 The console shows no Angular hydration errors. If it does, see
 [troubleshooting](./troubleshooting#the-server-html-and-the-browser-disagree).

@@ -51,6 +51,23 @@ imports. To fail builds instead of falling back to runtime, set
 `INTH_ON_BUILD_ERROR=fail`; to skip build-time fetching entirely, use
 [runtime manifest caching](/docs/frameworks/next/optimization#reuse-cached-policy-data).
 
+## `UnclaimedSandboxBuildError` during `next build`
+
+**Cause.** `next build` refuses an unclaimed, expired, or unreachable temporary sandbox
+created by `npx @inth/cli init` so a 72-hour sandbox never ships to production. You
+see one of these errors from `@inth/nextjs/build`:
+
+- `this Inth project is an unclaimed temporary sandbox (expires <timestamp>). Run \`npx inth login\` to claim it into your organization before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+- `this temporary sandbox project has expired (HTTP 410). Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`
+- `could not verify whether this temporary sandbox project has been claimed (...). Claim it with \`npx inth login\` before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization (or
+run `npx @inth/cli init` then `npx @inth/cli login` if it expired), then rebuild. If the
+error says it could not verify claim status, restore network connectivity to Inth
+before rebuilding. For throwaway preview builds, set `INTH_ALLOW_UNCLAIMED=1`.
+
+**Confirm.** Re-run `next build` and confirm `UnclaimedSandboxBuildError` clears.
+
 ## `server-only` cannot be imported from a Client Component
 
 **Cause.** A Client Component imports `@inth/nextjs/generated`.
@@ -150,7 +167,7 @@ browser layout (`InthProvider` without `state`). See
 ## Verify manifest fetching and inspect active policy
 
 1. Load a server-rendered page twice: no upstream `/v1/consent/init` request fires, and
-   choices post to `/v1/consent/records` (or `/api/inth/v1/consent/records` with `proxy: true`).
+   choices post to `/v1/consent/commands` (or `/api/inth/v1/consent/commands` with `proxy: true`).
 2. Test two regions with different policies and rebuild after policy edits (or
    wait for cache refresh under runtime caching).
 

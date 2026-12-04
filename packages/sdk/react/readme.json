@@ -1,33 +1,29 @@
 {
 	"title": "@inth/react: React cookie banner and cookie consent components",
-	"description": "React cookie banner and preference center for React 18 and 19. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.",
+	"description": "React folding ConsentBanner and consent-gated scripts for React 18 and 19. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.",
 	"features": [
 		"Works with React 18 and 19, including React Server Components through 'use client' entry points",
-		"Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system",
+		"Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system",
 		"Headless hooks and compound components for a fully custom design",
 		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
-		"IAB TCF 2.4 banner (with built-in preference center) and hooks through the @inth/react/iab subpath",
+		"Folding IAB TCF 2.4 IABConsentBanner and hooks through the @inth/react/iab subpath",
 		"Translations for 53 languages through @inth/sdk/translations"
 	],
 	"prerequisites": [
 		"React 18 or 19",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
 	],
 	"manualInstallation": [
 		"",
 		"```bash\npnpm add @inth/react\n```",
 		"",
-		"Then add the prebuilt stylesheet to your app-level CSS entry point:",
-		"",
-		"```css\n/* src/index.css */\n@import \"@inth/react/styles.css\";\n```",
-		"",
-		"If you use the prebuilt IAB TCF UI, also import `@inth/react/iab/styles.css`. It is published separately so apps without IAB do not ship those styles."
+		"Components inject their own styles automatically, including IAB TCF components. Only Tailwind CSS 3 apps need a manual CSS import; see [stylesheets and CSS layers](https://inth.com/docs/sdk/customization/stylesheets)."
 	],
 	"usage": [
 		"Wrap your app in `InthProvider` with the project URL from your Inth dashboard",
 		"Render `ConsentBanner` and `PrivacyChoicesLink` inside the provider, and mount it once for the life of the app",
-		"```tsx\n// src/consent.tsx\nimport {\n  ConsentBanner,\n  InthProvider,\n  PrivacyChoicesLink,\n  hosted,\n} from '@inth/react'\nimport type { ReactNode } from 'react'\n\nconst mode = hosted({ projectUrl: 'https://your-project.inth.app' })\n\nexport const Consent = ({ children }: { children: ReactNode }) => (\n  <InthProvider options={{ mode }}>\n    {children}\n    <ConsentBanner />\n    <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>\n  </InthProvider>\n)\n```",
+		"```tsx\n// src/consent.tsx\nimport { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/react';\nimport type { ReactNode } from 'react';\n\nexport function Consent({ children }: { children: ReactNode }) {\n  return (\n    <InthProvider options={{ projectUrl: 'https://your-project.inth.app' }}>\n      {children}\n      <ConsentBanner />\n      <footer>\n        <PrivacyChoicesLink />\n      </footer>\n    </InthProvider>\n  );\n}\n```",
 		"For the full setup, see the [React quickstart](https://inth.com/docs/sdk/react/quickstart)"
 	],
 	"docsLink": "https://inth.com/docs/sdk/react/quickstart",

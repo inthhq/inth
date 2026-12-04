@@ -1,10 +1,10 @@
 ---
 title: Examples
-description: Run Inth SDK starters, showcases, Shopify storefront and mobile demos locally from your Inth workspace checkout.
+description: Run Inth SDK starters, showcases, Shopify storefront, and mobile demos locally from your Inth workspace checkout.
 group: guides
 ---
 
-Run complete starter apps, product showcases and acceptance tests locally from your Inth workspace checkout.
+Run complete starter apps, product showcases, and acceptance tests locally from your Inth workspace checkout.
 
 ## Run an example locally
 
@@ -21,19 +21,19 @@ Then start any example by directory:
 pnpm --dir examples/nextjs dev
 ```
 
-Each example includes a README listing the key files and how to point it at your Inth project. To add Inth to an existing app instead, follow your [framework quickstart](/docs/frameworks). You can also create and manage Inth projects from the terminal with the `inth` command from `@inth/cli`.
+Each example includes a README listing its key files and how to point it at your Inth project. To add Inth to an existing app instead, run `npx @inth/cli init` to provision a project or a 72-hour temporary sandbox without signing up, or follow your [framework quickstart](/docs/frameworks). Claim temporary sandboxes with `npx @inth/cli login` before deploying.
 
 ## Starters
 
-Each starter shows the smallest production setup for one framework and rendering mode. Every starter connects to Inth, renders the stock banner and dialog, keeps a **Privacy settings** link on the page, and loads PostHog only after the visitor allows measurement.
+Each starter shows the smallest production setup for one framework and rendering mode. Every starter connects to Inth, renders the stock folding `ConsentBanner`, keeps a **Privacy settings** link on the page, and loads PostHog only after the visitor allows `measurement`.
 
 | Framework | Directory | What it shows |
 | --- | --- | --- |
 | Next.js | `examples/nextjs` | App Router with a build-time manifest and streamed SSR |
 | Next.js | `examples/nextjs-pages-router` | Pages Router with `getServerSideProps` |
-| TanStack Start | `examples/tanstack-start` | Request middleware, a server function and the root route |
+| TanStack Start | `examples/tanstack-start` | Request middleware, a server function, and the root route |
 | React | `examples/react` | Vite single-page app |
-| Nuxt | `examples/nuxt` | Nuxt module with build-time manifest resolved on the server |
+| Nuxt | `examples/nuxt` | Nuxt module with a build-time manifest resolved on the server |
 | Nuxt | `examples/nuxt-static` | `nuxt generate` with the manifest resolved in the browser |
 | Vue | `examples/vue` | Vue plugin in a Vite single-page app |
 | Astro | `examples/astro` | Server output with the Node adapter |
@@ -42,8 +42,9 @@ Each starter shows the smallest production setup for one framework and rendering
 | SvelteKit | `examples/sveltekit` | Server hooks and server-rendered layouts |
 | HTML | `examples/html` | Single script tag on plain HTML pages |
 | JavaScript | `examples/javascript` | `@inth/sdk` with a bundler |
+| JavaScript (policy packs) | `examples/javascript-policy-packs` | `@inth/sdk/hosted` running an explicit `policyPacks()` session |
 
-Starters that download a manifest at build time commit a `.env` pointing at a demo project so they build on a fresh clone. To connect your own project, set your project URL in `.env.local`, such as `NEXT_PUBLIC_INTH_PROJECT_URL` in Next.js or `NUXT_PUBLIC_INTH_PROJECT_URL` in Nuxt, add the local origin to your project's trusted origins, and replace or remove the placeholder PostHog key.
+Starters that download a manifest at build time commit a `.env` pointing at a demo project so they build on a fresh clone. To connect your own project, set your project URL in `.env.local` (such as `NEXT_PUBLIC_INTH_PROJECT_URL` in Next.js or `NUXT_PUBLIC_INTH_PROJECT_URL` in Nuxt), or run `npx @inth/cli init` inside the example directory and apply the `.env` replacement it prints (or copy the sandbox URL into `.env.local`), add the local origin to your project's trusted origins, and replace or remove the placeholder PostHog key.
 
 ## Showcases
 
@@ -52,21 +53,21 @@ Showcases are apps for Northwind Coffee, a sample coffee roaster. Each app focus
 | Showcase | Directory | What it shows |
 | --- | --- | --- |
 | Custom banner | `examples/showcase-custom-banner` | Banner and preferences sheet built with headless hooks and no Inth stylesheet |
-| Preference center | `examples/showcase-preference-center` | Dedicated account privacy page with categories, vendors and last saved time |
-| Gated embeds | `examples/showcase-gated-embeds` | YouTube, Google Maps and support chat behind placeholders that load in place |
-| Analytics | `examples/showcase-analytics` | Google Tag Manager with Consent Mode v2, GA4, PostHog and Meta Pixel, vendor switches and DevTools |
+| Preference center | `examples/showcase-preference-center` | Dedicated account privacy page with categories, vendors, and last saved time |
+| Gated embeds | `examples/showcase-gated-embeds` | YouTube, Google Maps, and support chat behind placeholders that load in place |
+| Analytics | `examples/showcase-analytics` | Google Tag Manager with Consent Mode v2, GA4, PostHog, and Meta Pixel, vendor switches, and DevTools |
 | IAB TCF | `examples/showcase-iab` | Publisher ad slots filled from the TC string, with GPP |
 | Banner experiment | `examples/showcase-experiment` | A/B test between two banner layouts with exposure and choice events per arm |
 | Multilingual | `examples/showcase-multilingual` | Banner language from the route and policy from the visitor's region |
-| Nuxt theme | `examples/showcase-nuxt-theme` | Stock Nuxt banner and dialog styled in brand colors, layout and dark mode |
+| Nuxt theme | `examples/showcase-nuxt-theme` | Stock Nuxt `ConsentBanner` styled in brand colors, layout, and dark mode |
 
 Point any showcase at your Inth project by setting `NEXT_PUBLIC_INTH_PROJECT_URL` in `.env.local`, or `NUXT_PUBLIC_INTH_PROJECT_URL` for `examples/showcase-nuxt-theme`.
 
-Vendor switches are optional. The analytics showcase enables them in the preference dialog, the preference center lists them inline, and the IAB showcase lists TCF vendors from a demo `public/vendor-list.json`. Its README notes what to change for production.
+Vendor switches are optional. The analytics showcase enables them inside `ConsentBanner` settings, the preference center lists them inline, and the IAB showcase lists TCF vendors from a demo `public/vendor-list.json`. Its README notes what to change for production.
 
 ## Mobile
 
-The [mobile demo index](/docs/frameworks/react-native/examples) lists runnable SwiftUI, UIKit, Android, bare React Native and Expo apps covering category, notice, IAB TCF and Additional Consent modes. Mobile SDKs are private prereleases; see mobile availability ([Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), [React Native](/docs/frameworks/react-native/availability)) for access details.
+The [mobile demo index](/docs/frameworks/react-native/examples) lists runnable SwiftUI, UIKit, Android, bare React Native, and Expo apps covering category, notice, IAB TCF, and Additional Consent modes. Mobile SDKs are private prereleases; see mobile availability ([Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), [React Native](/docs/frameworks/react-native/availability)) for access details.
 
 ## Shopify
 
@@ -83,7 +84,7 @@ Replace the placeholder PostHog key in `examples/showcase-analytics/lib/scripts.
 1. Before you choose, confirm no PostHog request appears.
 2. Click **Reject All** and reload. Confirm the banner stays closed and PostHog stays absent.
 3. Open **Privacy settings** and enable **Analytics**, the `measurement` category. Confirm PostHog loads.
-4. Withdraw **Analytics**. The page reloads without PostHog so code that already ran stops.
+4. Withdraw **Analytics**. The page reloads without PostHog so already-executed code stops.
 
 Run the Playwright starter smoke tests or full acceptance fixtures from the repository root:
 

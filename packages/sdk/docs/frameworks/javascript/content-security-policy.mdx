@@ -14,7 +14,7 @@ it. Add rules for the remaining resources:
 
 | Directive | Allow | Why |
 | --- | --- | --- |
-| `connect-src` | Your Inth project origin (`https://your-project.inth.app`) | `/v1/consent/init`, `/v1/consent/records`, and `/v1/consent/manifest` in manifest mode. |
+| `connect-src` | Your Inth project origin (`https://your-project.inth.app`) | `/v1/consent/init`, `/v1/consent/state`, `/v1/consent/commands`, `/v1/consent/impressions`, plus `/v1/consent/manifest` and `/v1/consent/wording` in manifest mode. |
 | `script-src` | Vendor script origins or a per-response nonce | Dynamically inserted `scripts` and gated `text/plain` tags. |
 | `style-src` | A nonce or your bundled CSS origin | Stock UI `<style>` element or external stylesheet. |
 | `frame-src` | Embed origins | Iframes unlocked by the iframe blocker. |
@@ -67,6 +67,6 @@ builds.
 
 1. Deploy `Content-Security-Policy-Report-Only` first and inspect the
    Console.
-2. Confirm no CSP errors fire for `/v1/consent/init`, `/v1/consent/records` or banner styles.
+2. Confirm no CSP errors fire for `/v1/consent/init`, `/v1/consent/commands` or banner styles.
 3. Grant each category and verify vendor scripts load without violations.
 4. Switch to enforcing `Content-Security-Policy` and re-test.

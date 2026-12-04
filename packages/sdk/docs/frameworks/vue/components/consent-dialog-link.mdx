@@ -1,18 +1,34 @@
 ---
 title: ConsentDialogLink
-description: Add a button that reopens the Inth preference dialog in Vue and hides itself when no preferences apply.
+description: Add a button that reopens ConsentBanner in settings in Vue and hides itself when no preferences apply.
 group: frameworks
 ---
 
 Place `ConsentDialogLink` in your footer or embed placeholders so visitors can
-reopen privacy preferences at any time.
+reopen `ConsentBanner` in settings at any time. For a policy-labeled footer
+link with the opt-out icon, use
+[`PrivacyChoicesLink`](/docs/frameworks/vue/components/privacy-choices-link).
 
 ## Import the link into your footer
 
 Import `ConsentDialogLink` from `@inth/vue/vue-plugin` and render it beside
 your privacy policy link:
 
-<include src="../../../shared/examples/vue/app.mdx" />
+{/* example: fragment */}
+
+```vue title="src/App.vue"
+<script setup lang="ts">
+import { ConsentDialogLink, InthProvider } from '@inth/vue/vue-plugin';
+</script>
+
+<template>
+	<InthProvider />
+	<main>Your app goes here.</main>
+	<footer>
+		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+	</footer>
+</template>
+```
 
 Pass default slot content to override the label. The
 [embeds guide](/docs/frameworks/vue/embeds) uses it inside a placeholder as

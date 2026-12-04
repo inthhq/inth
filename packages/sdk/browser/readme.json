@@ -1,9 +1,9 @@
 {
 	"title": "@inth/sdk-browser: Cookie banner and cookie consent for any website, with one script tag",
-	"description": "Cookie banner, preference center, and consent-gated scripts for sites without a build step: Webflow, WordPress, Framer, Squarespace, and plain HTML. Configure consent policies for GDPR and other privacy laws, then paste one script tag. Bundled apps can import the same runtime as an ES module.",
+	"description": "Folding ConsentBanner and consent-gated scripts for sites without a build step: Webflow, WordPress, Framer, Squarespace, and plain HTML. Configure consent policies for GDPR and other privacy laws, then paste one script tag. Bundled apps can import the same runtime as an ES module.",
 	"features": [
 		"One script tag from a CDN, configured with data attributes or calls queued on `window.inth`",
-		"Prebuilt banner and preference dialog in a shadow root, so your site's CSS does not change them",
+		"Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) in a shadow root, so your site's CSS does not change it",
 		"Vendor scripts use `<script type=\"text/plain\" data-inth-category>` and iframes use `data-src` and `data-category`. They load when the resolved policy allows their categories",
 		"Buttons with `data-inth-action` and links to `#inth-preferences` work without code",
 		"A headless build with the same runtime and `window.inth` API, for your own banner",
@@ -12,7 +12,7 @@
 	],
 	"prerequisites": [
 		"A page where you can add a `<script>` tag",
-		"An [Inth project](https://inth.com) (free sign-up), or `inth.testing.js` on test pages"
+		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `inth.testing.js` on test pages"
 	],
 	"manualInstallation": [
 		"",
@@ -29,7 +29,7 @@
 	"usage": [
 		"Add the tag and reload. The banner appears when the visitor's policy asks for one",
 		"Change vendor tags to `type=\"text/plain\"` with `data-inth-category=\"measurement\"` so they load when the resolved policy allows that category",
-		"Link to `#inth-preferences` so visitors can reopen the preference dialog",
+		"Link to `#inth-preferences` so visitors can reopen consent settings in `ConsentBanner`",
 		"For every attribute and method, see the [HTML docs](https://inth.com/docs/sdk/html/attributes-and-api)",
 		"```js\nwindow.inth = window.inth || [];\ninth.push(['on', 'consent', () => {\n  if (inth.has('measurement')) {\n    startAnalytics();\n  }\n}]);\n```"
 	],

@@ -61,7 +61,7 @@ hold `scripts` and callbacks, but never secrets.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `projectUrl` | `NEXT_PUBLIC_INTH_PROJECT_URL` (`NEXT_PUBLIC_C15T_BACKEND_URL` fallback) | Inth base URL. Choices post to `${projectUrl}/v1/consent/records`. |
+| `projectUrl` | `NEXT_PUBLIC_INTH_PROJECT_URL` (`NEXT_PUBLIC_C15T_BACKEND_URL` fallback) | Inth base URL. Choices post to `${projectUrl}/v1/consent/commands`. |
 | `mode` | `manifest()` | `manifest()`, `hosted()` or `testing()` from `@inth/nextjs`. See [consent modes](/docs/concepts/modes). |
 | `routePrefix` | none | Mount path for the [consent route](#initialize-in-the-browser) when some pages resolve in the browser. |
 | `proxy` | `false` | Route browser saves through the consent route too. See [Performance](/docs/frameworks/next/optimization#keep-browser-consent-requests-on-your-origin). |
@@ -171,7 +171,7 @@ DevTools Network open:
 4. Open **Privacy settings**, turn **Analytics** off and save. The page reloads
    and PostHog stays blocked.
 5. Confirm there is no `/v1/consent/init` request and saves post to
-   `${projectUrl}/v1/consent/records`.
+   `${projectUrl}/v1/consent/commands`.
 
 See [Scripts](/docs/frameworks/next/scripts) for vendor contracts and
 [Verify consent](/docs/guides/verify-consent) for the release checklist.

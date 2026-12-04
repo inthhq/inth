@@ -1,11 +1,11 @@
 ---
 title: IAB TCF
-description: Enable IAB TCF in a Vue app with inth's iab option to render the IAB banner, preference center, and __tcfapi.
+description: Enable IAB TCF in a Vue app with inth's iab option to render the folding IABConsentBanner and __tcfapi.
 group: frameworks
 ---
 
 Enable IAB TCF in your Vue app so visitors under an IAB policy receive the
-IAB banner, preference center, and `window.__tcfapi`.
+folding `IABConsentBanner` and `window.__tcfapi`.
 
 ## Turn on IAB TCF
 
@@ -14,8 +14,8 @@ object enables it:
 
 <include src="../../shared/examples/vue/iab-opt-in.mdx" />
 
-With `iab` enabled, `InthProvider` automatically switches to the IAB banner and
-preference center whenever the visitor's policy uses the `iab` model with a
+With `iab` enabled, `InthProvider` automatically switches to the folding
+`IABConsentBanner` whenever the visitor's policy uses the `iab` model with a
 CMP ID, and Inth installs `__tcfapi`. Configure your CMP ID and vendors in
 your Inth project. No extra component or stylesheet is required.
 

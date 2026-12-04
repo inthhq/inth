@@ -4,7 +4,38 @@ description: Configure Inth dark mode with colorScheme, theme.dark tokens, .dark
 group: customization
 ---
 
-Switch Inth's banner and preference dialog to dark mode with `colorScheme`, custom `theme.dark` tokens, or your site's `.dark` class, without a light flash on SSR.
+Switch `ConsentBanner` (including its reopened settings view) and `IABConsentBanner` to dark mode with `colorScheme`, custom `theme.dark` tokens, or your site's `.dark` class, without a light flash on SSR.
+
+## Customize dark colors with `theme.dark`
+
+Colors set in `colors` stay active in dark mode unless `theme.dark` overrides them. Define both sets together:
+
+{/* example: fragment */}
+
+```ts title="consent-theme.ts"
+export const theme = {
+	colors: { primary: '#2f6f4e', primaryHover: '#24563c', surface: '#fbf8f3' },
+	dark: { primary: '#7fd1a8', primaryHover: '#9fdcbd', surface: '#1b1f1d' },
+};
+```
+
+Pass `theme` to `<ConsentTheme theme={theme} colorScheme="system" />` or `generateThemeCSS(theme, colorScheme)` from `@inth/react/utils` in React frameworks, `theme` in Vue, Nuxt, and Astro options, `generateThemeCSS(theme, colorScheme)` from `@inth/svelte`, `generateThemeCSS(theme)` from `@inth/angular`, or `ui.theme` in HTML and JavaScript.
+
+This Nuxt snippet follows the OS scheme and overrides only the dark primary color:
+
+<include src="../shared/examples/nuxt/color-scheme.mdx" />
+
+To override dark colors in plain CSS instead, target both classes:
+
+```css
+:root.dark,
+:root.inth-dark {
+  --inth-primary: #7fd1a8;
+  --inth-surface: #1b1f1d;
+}
+```
+
+Generated themes from `ConsentTheme` or `generateThemeCSS()` write dark values onto `:root:root.dark` and `:root:root.inth-dark`, which outrank single `:root` rules. Put dark values in your theme object or repeat `:root:root`. See [theme tokens](/docs/customization/tokens) for every color token.
 
 ## Configure `colorScheme`
 
@@ -42,37 +73,6 @@ In Astro, set `colorScheme: 'none'` and toggle `inth-dark` alongside your class.
 
 With the script tag, set `data-color-scheme="none"`. With `init()`, pass `ui: { colorScheme: null }`. Because the UI renders inside a shadow root, Inth mirrors `.dark` and `.inth-dark` from `<html>` onto the shadow host.
 
-## Customize dark colors with `theme.dark`
-
-Colors set in `colors` stay active in dark mode unless `theme.dark` overrides them. Define both sets together:
-
-{/* example: fragment */}
-
-```ts title="consent-theme.ts"
-export const theme = {
-	colors: { primary: '#2f6f4e', primaryHover: '#24563c', surface: '#fbf8f3' },
-	dark: { primary: '#7fd1a8', primaryHover: '#9fdcbd', surface: '#1b1f1d' },
-};
-```
-
-Pass `theme` to `<ConsentTheme theme={theme} />` or `generateThemeCSS(theme, colorScheme)` from `@inth/react/utils` in React frameworks, `theme` in Vue, Nuxt, and Astro options, `generateThemeCSS(theme, colorScheme)` from `@inth/svelte`, `generateThemeCSS(theme)` from `@inth/angular`, or `ui.theme` in HTML and JavaScript.
-
-This Nuxt snippet follows the OS scheme and overrides only the dark primary color:
-
-<include src="../shared/examples/nuxt/color-scheme.mdx" />
-
-To override dark colors in plain CSS instead, target both classes:
-
-```css
-:root.dark,
-:root.inth-dark {
-  --inth-primary: #7fd1a8;
-  --inth-surface: #1b1f1d;
-}
-```
-
-Generated themes from `ConsentTheme` or `generateThemeCSS()` write dark values onto `:root:root.dark` and `:root:root.inth-dark`, which outrank single `:root` rules. Put dark values in your theme object or repeat `:root:root`. See [theme tokens](/docs/customization/tokens) for every color token.
-
 ## Prevent a light-mode flash on SSR
 
 Match your framework's server rendering path so dark tokens arrive on the first frame:
@@ -92,5 +92,5 @@ Match your framework's server rendering path so dark tokens arrive on the first 
 
 1. Open the page in a private window with dark OS appearance, or add `.dark` to `<html>`.
 2. Reload with DevTools Network throttled and confirm the banner paints dark on frame one.
-3. Open the preference dialog and confirm it shares the same dark tokens.
-4. Toggle your theme switch or OS appearance live and verify both surfaces update with readable button contrast.
+3. Expand or reopen settings inside `ConsentBanner` and confirm they share the same dark tokens.
+4. Toggle your theme switch or OS appearance live and verify initial and reopened views update with readable button contrast.

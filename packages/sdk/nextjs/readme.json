@@ -1,29 +1,27 @@
 {
 	"title": "@inth/nextjs: Next.js cookie banner and cookie consent management",
-	"description": "Next.js cookie banner and preference center for the App Router and Pages Router. The server resolves each visitor's consent policy, such as GDPR opt-in in the EU, and renders the banner in the first HTML. Use headless hooks for your own UI.",
+	"description": "Next.js folding ConsentBanner and consent-gated scripts for the App Router and Pages Router. The server resolves each visitor's consent policy, such as GDPR opt-in in the EU, and streams it in the same response (or renders the banner in the first HTML when you await `resolveConsent()`). Use headless hooks for your own UI.",
 	"features": [
 		"Works with Next.js 15 and 16, on the App Router and the Pages Router",
 		"On dynamic pages, the server resolves each visitor's policy and sends it in the same response. Await `resolveConsent()` to put the banner in the first HTML",
 		"Your policy downloads at build time with `withConsentManifest`, so rendering never waits on the consent backend",
-		"Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system",
+		"Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system",
 		"Headless hooks for a fully custom design",
 		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
-		"IAB TCF 2.4 banner (with built-in preference center) and hooks through the @inth/react/iab subpath",
+		"Folding IAB TCF 2.4 IABConsentBanner and hooks through the @inth/react/iab subpath",
 		"Translations for 53 languages through @inth/sdk/translations"
 	],
 	"prerequisites": [
 		"Next.js 15 or 16",
 		"React 18 or 19",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
 	],
 	"manualInstallation": [
 		"",
 		"```bash\npnpm add @inth/nextjs\n```",
 		"",
-		"Then add the prebuilt stylesheet to your app-level CSS entry point:",
-		"",
-		"```css\n/* app/globals.css */\n@import \"@inth/nextjs/styles.css\";\n```"
+		"Components inject their own styles automatically. Only Tailwind CSS 3 apps need a manual CSS import; see [stylesheets and CSS layers](https://inth.com/docs/sdk/customization/stylesheets)."
 	],
 	"usage": [
 		"Set `NEXT_PUBLIC_INTH_PROJECT_URL` to your Inth project URL in `.env`",
@@ -32,7 +30,7 @@
 		"Export the config from `inth.config.ts` at the project root",
 		"```ts\n// inth.config.ts\nimport { defineConsentConfig } from '@inth/nextjs'\n\nexport default defineConsentConfig({})\n```",
 		"Render `InthProvider` with `ConsentBanner` and `PrivacyChoicesLink` in the root layout, and pass it `resolveConsent()`",
-		"```tsx\n// app/layout.tsx\nimport {\n  ConsentBanner,\n  InthProvider,\n  PrivacyChoicesLink,\n} from '@inth/nextjs'\nimport { resolveConsent } from '@inth/nextjs/server'\nimport type { ReactNode } from 'react'\n\nimport './globals.css'\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body>\n        {/* Not awaited: the page renders while consent resolves. */}\n        <InthProvider state={resolveConsent()}>\n          {children}\n          <ConsentBanner />\n          <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>\n        </InthProvider>\n      </body>\n    </html>\n  )\n}\n```",
+		"```tsx\n// app/layout.tsx\nimport { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';\nimport { resolveConsent } from '@inth/nextjs/server';\nimport type { ReactNode } from 'react';\n\nimport './globals.css';\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body>\n        {/* Not awaited: the page renders while consent resolves. */}\n        <InthProvider state={resolveConsent()}>\n          {children}\n          <ConsentBanner />\n          <footer>\n            <PrivacyChoicesLink />\n          </footer>\n        </InthProvider>\n      </body>\n    </html>\n  );\n}\n```",
 		"For the full setup, see the [Next.js quickstart](https://inth.com/docs/sdk/next/quickstart)"
 	],
 	"docsLink": "https://inth.com/docs/sdk/next/quickstart",

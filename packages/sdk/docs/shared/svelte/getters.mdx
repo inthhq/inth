@@ -143,7 +143,7 @@ call it and does not update.
 | Export | Purpose |
 | --- | --- |
 | `manifest()` | The `mode` that resolves the policy in the browser from the manifest `consentManifest()` downloaded. |
-| `hosted({ projectUrl })` | The `mode` that asks Inth's `/v1/consent/init` for every visitor. |
+| `hosted()` | The `mode` that asks Inth's `/v1/consent/init` for every visitor (reads `projectUrl` from the provider or `consentManifest()`). |
 | `testing(options?)` | The `mode` that resolves default policies in memory with no backend (`territory` / `country` / `region`, `iab`). Throws in production builds. |
 | `policyPacks(options?)` | Passes advanced policies session options (`transport`, `policy`, `onIdentityTokenExpired`) to `InthProvider`'s `contract` prop. |
 | `createConsentRuntime(options)` | Creates a policies session runtime to share between providers, through their `runtime` prop. |

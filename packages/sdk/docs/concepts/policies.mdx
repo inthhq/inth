@@ -1,59 +1,62 @@
 ---
 title: Policies
-description: Configure regional consent policies in Inth with opt-in, opt-out, IAB TCF, notice prompts, scope modes, and local testing overrides.
+description: Configure schema-3 regional policy packs in Inth with opt-in, opt-out, IAB TCF, category narrowing, server branding, and local testing.
 group: concepts
 ---
 
-Inth matches each visitor to a regional policy rule in your project, deciding the permission model, prompt type, category scope, and privacy controls without branching in your app code.
+Inth compiles your regional privacy rules into schema-3 policy packs and matches each visitor by territory and age input, deciding permissions, first-layer UI, branding, and privacy controls without branching in your app code.
 
-## What a policy rule controls
+## What a schema-3 policy pack controls
 
-Your app reads the resolved rule and `effectivePermissions`. Do not swap rules in client code just to hide a banner.
+Your app reads the resolved policy and `effectivePermissions`. Do not branch on region in client code to hide a banner.
 
 | Policy setting | Behavior |
 | --- | --- |
-| `model: 'opt-in'` | Optional categories in scope stay denied until the visitor grants consent. |
-| `model: 'opt-out'` | Categories in scope start allowed. Saved refusals and privacy signals such as GPC can restrict them. |
-| `model: 'iab'` | Categories and vendors follow IAB TCF 2.4 purpose consent, legitimate interest, and TC string rules. |
-| `model: 'none'` | Categories in scope run without an initial prompt. Stock consent UI stays hidden unless the rule grants privacy rights. |
-| `prompt: 'choice'` | Shows a banner asking for a decision whenever a choice is missing, expired, or invalidated by a policy update. |
-| `prompt: 'notice'` | Shows a dismissible notice. Dismissing records an acknowledgement, not consent. |
-| `prompt: 'none'` | Shows no automatic banner on load. The rule can still require a preferences entry point. |
-| `scopeMode: 'strict'` | Denies optional categories outside the rule's configured category list. |
-| `scopeMode: 'permissive'` | Allows out-of-scope categories unless another restriction applies. |
-| Regional matching | Matches visitors by country and region or state, with a fallback rule for unknown locations. |
-| Privacy rights | Controls persistent preferences access so visitors who rejected tracking or dismissed a notice can change their mind later. |
+| `opt-in` constraints | Optional categories stay denied until the visitor grants consent. |
+| `opt-out` constraints | Categories start allowed. Saved refusals, exercised rights, and live GPC signals restrict them. |
+| `iab` adapter | Categories and vendors follow IAB TCF 2.4 purpose consent, legitimate interest, and TC string rules. |
+| `none` first layer | No initial prompt on load. The policy can still require a persistent privacy link. |
+| `choice` first layer | Shows `ConsentBanner` asking for a decision whenever a grantable choice is missing, expired, or invalidated. |
+| `notice` first layer | Shows a dismissible notice. Dismissing records an acknowledgement, not consent. |
+| Regional and age matching | Matches visitors by territory hierarchy (country, state/region, and `*fallback`) and `ageBounds` cells. |
+| Presentation and branding | Sets `ConsentBanner` container (`card`, `banner`, `pill`, `drawer`), `edgeStyle`, page blocking (`block` subject to `pageBlocking`), button style, and server-controlled `"Consent by"` branding. |
+| Privacy rights | Controls persistent links (`PrivacyChoicesLink`) and settings entry points so visitors can opt out or change choices later. |
 
-Keep a persistent preferences link or trigger wherever the resolved rule grants that right. Stock Inth components check the rule's rights automatically; custom UI must do the same.
+Server-controlled presentation and branding travel in `/v1/consent/init` and `/v1/consent/manifest`. Host props, stylesheets, and client overrides do not replace your policy's legal duties, page-blocking limits, or server-locked `"Consent by"` tag.
 
-Gate scripts and embeds with `effectivePermissions`, not `explicitChoice`. Under an opt-out rule, `effectivePermissions` can be `true` before the visitor clicks anything. See [a permission is not a recorded choice](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice).
+Keep a persistent privacy link or trigger wherever your policy grants that right. Stock Inth components check the policy's rights automatically; custom UI must do the same. Gate scripts and embeds with `effectivePermissions`, not `explicitChoice`. See [a permission is not a recorded choice](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice).
+
+## Category narrowing
+
+For category-only, non-IAB policies, Inth narrows first-layer actions and `ConsentBanner` settings to your app's declared categories (`consentCategories`, `scripts`, `vendors`, and `networkBlocker.rules`), always keeping `necessary`. If an app declares only `necessary`, Inth drops the first layer from `'choice'` to `'notice'` or `'none'` instead of showing an empty Accept/Reject banner. See [consent categories](/docs/concepts/consent-categories).
 
 ## Where rules live
 
-Define and publish policy rules in your [Inth](https://inth.com) project. Your app receives those rules through your configured [data-fetching path](/docs/concepts/data-fetching), either bundled at build time or fetched at runtime.
+Define and publish policy packs in your [Inth](https://inth.com) project. Your app receives compiled policies through your [data-fetching path](/docs/concepts/data-fetching), either bundled at build time via `/v1/consent/manifest` or resolved at runtime.
 
-App styling, component props, and browser-side imports do not override your hosted Inth policy. Policy presets are starting templates, not legal advice. Review each rule's model, categories, and expiry against your actual data processing before allowing optional categories by default.
+Policy presets are starting templates, not legal advice. Review each rule's model, categories, and expiry against your actual data processing before allowing optional categories by default.
 
 ## Test policies locally
 
-To test regional behavior locally or in automated tests without network calls, pass `testing()` from your framework package's `/testing` entry along with location `overrides`:
+You have two ways to test regional policies locally:
 
-- `overrides: { country: 'DE' }` or `'GB'` matches an opt-in banner in the built-in rule pack.
-- `overrides: { country: 'DE' }` with IAB enabled matches the IAB TCF banner.
-- `overrides: { country: 'US', region: 'CA' }` matches California's dedicated opt-out rule with no automatic banner; other supported US privacy states match the US opt-out rule.
-- `overrides: { country: 'JP' }` matches a no-prompt `none` rule.
-- An omitted or unknown country uses the pack's strict opt-in fallback. A US country without a state uses the US opt-out fallback.
+- **Temporary 72-hour sandbox.** Run `npx @inth/cli init` at your app root without signing up to provision a live temporary project backed by real schema-3 policies and write its URL to `.env.local`. Claim it with `npx @inth/cli login` before production builds.
+- **Offline `testing()` mode.** For automated tests with zero network calls, import `testing()` from your framework package's `/testing` entry and pair it with location `overrides`:
+  - `overrides: { country: 'DE' }` or `'GB'` matches an opt-in banner (or IAB TCF banner when IAB is enabled).
+  - `overrides: { country: 'US', region: 'CA' }` matches California's opt-out rule with no automatic banner; other supported US privacy states match the US opt-out rule.
+  - `overrides: { country: 'JP' }` matches a no-prompt rule.
+  - An omitted or unknown country uses the strict opt-in fallback.
 
-Pass `testing({ policy })` with custom `PolicyRule` objects to test rules the default pack does not include, such as `prompt: 'notice'`. These defaults belong to the local test pack, not your live Inth project. See [testing()](/docs/concepts/modes#testing) for examples.
+Pass `testing({ policy })` with custom `PolicyRule` objects to test prompts not in the default pack, such as `prompt: 'notice'`. See [testing()](/docs/concepts/modes#testing).
 
 ## Why the banner may be absent
 
-A missing banner can be the expected result of a policy rule or an initialization error. Always inspect `resolution.status` before reading `policyRule` or `model`.
+A missing banner can be expected under your policy or the result of an initialization error. Always check `resolution.status` before reading `policy` or `policyRule`.
 
 | Snapshot state | Cause and what to inspect |
 | --- | --- |
-| `resolution.status === 'matched'` and `promptRequirement.kind === 'none'` | The matched rule needs no initial prompt, or stored records already satisfy it. Check persistent preferences separately. |
-| `resolution.status === 'matched'` and a category is denied | Inspect `effectivePermissions`, `explicitChoice`, `privacySignals`, and `restrictions`. A saved refusal, strict scope, or live GPC signal can keep a category denied even with no banner. |
-| `resolution.status` is `'no-match'`, `'failed'`, or `'unconfigured'` | Policy resolution did not match. Check your Inth `projectUrl`, network connectivity, location headers, and project policy configuration. Optional categories stay denied until a policy matches. |
+| `resolution.status === 'matched'` and `firstLayer === 'none'` | The matched policy needs no initial prompt, only `necessary` is declared, or stored choices already satisfy it. Check persistent privacy links separately. |
+| `resolution.status === 'matched'` and a category is denied | Inspect `effectivePermissions`, `explicitChoice`, `signals`, and `restrictions`. A saved refusal, strict scope, or active GPC signal can block a category with no banner. |
+| `resolution.status` is `'no-match'`, `'failed'`, or `'unconfigured'` | Policy resolution did not match. Check `projectUrl`, network connectivity, geo headers, and project policies. Optional categories stay denied until a policy matches. |
 
-Do not treat `policyRule` alone as proof that your policy loaded. While resolution is pending or after it fails, the snapshot populates `policyRule` with a strict opt-in fallback so optional code stays blocked. Read `resolution.policy` only when `resolution.status === 'matched'`.
+While resolution is pending or after it fails, optional categories stay blocked. Read `resolution.policy` only when `resolution.status === 'matched'`.

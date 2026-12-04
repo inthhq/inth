@@ -1,6 +1,6 @@
 # @inth/sdk
 
-The consent engine, the vanilla JavaScript client, the script-tag builds, UI styles, translations and IAB TCF support. Framework packages such as `@inth/react` and `@inth/vue` build on it. Install it directly for a site without a UI framework, or to load the script-tag build from a CDN.
+The consent engine, the vanilla JavaScript client with a folding ConsentBanner, the script-tag builds, UI styles, translations and IAB TCF support. Framework packages such as `@inth/react` and `@inth/vue` build on it. Install it directly for a site without a UI framework, or to load the script-tag build from a CDN.
 
 ```bash
 pnpm add @inth/sdk
@@ -9,7 +9,7 @@ pnpm add @inth/sdk
 ## Prerequisites
 
 - Node.js 20.19 or later for a bundled app
-- An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests
+- An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests
 
 ## Usage
 

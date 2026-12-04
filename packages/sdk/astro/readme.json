@@ -1,19 +1,18 @@
 {
 	"title": "@inth/astro: Astro cookie banner and cookie consent management",
-	"description": "Cookie banner and consent-gated scripts for Astro 5, 6, and 7. Middleware resolves each request's consent policy, such as GDPR opt-in in the EU. The banner and its customize settings render as plain `.astro` markup with no UI framework JavaScript required.",
+	"description": "Folding ConsentBanner and consent-gated scripts for Astro 5, 6, and 7. Middleware resolves each request's consent policy, such as GDPR opt-in in the EU. The banner and its reopened settings render as plain `.astro` markup with no UI framework JavaScript required.",
 	"features": [
-		"Visitors download no UI framework for the banner or its customize settings",
-		"Optional Svelte, React, or Vue island support when using IAB TCF",
+		"Visitors download no UI framework for the folding `ConsentBanner` or its reopened settings",
+		"Optional Svelte, React, or Vue island support when you want framework components",
 		"Static output works on any static host with `hosted()`. Server output resolves each visitor's policy, so the banner is in the first HTML",
 		"Geo-aware middleware reads location and language headers from your host",
 		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
-		"IAB TCF 2.4 banner and dialog components"
+		"Folding IAB TCF 2.4 `IABConsentBanner` component rendered in plain `.astro` markup"
 	],
 	"prerequisites": [
 		"Astro 5, 6, or 7",
 		"A server adapter for server output, or none for static output",
-		"One of `@astrojs/svelte`, `@astrojs/react`, or `@astrojs/vue` only if you enable IAB TCF",
-		"An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
 	],
 	"manualInstallation": [
 		"",
@@ -25,7 +24,8 @@
 		"Set `PUBLIC_INTH_PROJECT_URL` to your Inth project URL in `.env`",
 		"Register `inth()` in `astro.config.mjs`",
 		"```js\n// astro.config.mjs\nimport node from '@astrojs/node'\nimport { defineConfig } from 'astro/config'\nimport inth from '@inth/astro'\n\nexport default defineConfig({\n  adapter: node({ mode: 'standalone' }),\n  integrations: [inth()],\n  output: 'server',\n})\n```",
-		"Add `ConsentScript` to `<head>`, and `ConsentBanner` and `ConsentDialogLink` to your layout, from `@inth/astro/components`",
+		"Add `ConsentScript` to `<head>`, and `ConsentBanner` and `PrivacyChoicesLink` to your layout, from `@inth/astro/components`",
+		"```astro\n---\n// src/layouts/base.astro\nimport { ConsentBanner, ConsentScript, PrivacyChoicesLink } from '@inth/astro/components';\n---\n<html lang=\"en\">\n  <head>\n    <ConsentScript />\n  </head>\n  <body>\n    <slot />\n    <footer>\n      <PrivacyChoicesLink />\n    </footer>\n    <ConsentBanner />\n  </body>\n</html>\n```",
 		"For static output, the full layout, and island options, see the [Astro quickstart](https://inth.com/docs/sdk/astro/quickstart)"
 	],
 	"docsLink": "https://inth.com/docs/sdk/astro/quickstart",

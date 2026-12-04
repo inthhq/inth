@@ -212,5 +212,5 @@ runtime.start();
 2. Call `start()` in the browser; confirm `/v1/consent/init` resolves and
    `resolution.status` becomes `'matched'`.
 3. Call `runtime.kernel.commands.save('none')` from a button; verify
-   `POST /v1/consent/records` fires and persists across reload.
+   `POST /v1/consent/commands` fires and persists across reload.
 4. Call `runtime.dispose()` and verify inserted script tags are removed.

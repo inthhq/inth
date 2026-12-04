@@ -1,10 +1,10 @@
 {
 	"title": "@inth/angular: Angular cookie banner and cookie consent components",
-	"description": "Cookie banner, consent dialog, and preference center for Angular. Standalone components, signals, zoneless change detection, and server rendering. Use the headless state and primitives when you want your own design.",
+	"description": "Folding ConsentBanner and consent-gated scripts for Angular. Standalone components, signals, zoneless change detection, and server rendering. Use the headless state and primitives when you want your own design.",
 	"features": [
 		"Works with Angular 20, 21 and 22, zoneless or with zone.js",
 		"`provideInth()` sets up consent once; `inject(ConsentManager)` reads it as signals anywhere",
-		"A consent banner as a Card, Banner or Drawer, with the choices inside it, and a \"Your Privacy Choices\" dialog visitors reopen from your footer",
+		"A folding `ConsentBanner` (Card, Banner, or Drawer) that handles both the initial prompt and reopened settings, paired with `<inth-privacy-choices-link />` in your footer",
 		"Server rendering with `@angular/platform-server`: the banner is in the first HTML",
 		"Headless directives for switches (with Angular forms), accordions, tabs, dialogs and preference items",
 		"`*inthIfConsent` keeps content out of the DOM until the visitor agrees",
@@ -13,14 +13,14 @@
 	"prerequisites": [
 		"Angular 20, 21 or 22",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
 	],
 	"manualInstallation": ["", "```bash\npnpm add @inth/angular\n```"],
 	"usage": [
-		"Add `provideInth()` to your application providers with a `mode`",
+		"Add `provideInth()` to your application providers with your `projectUrl`",
 		"Read consent anywhere with `inject(ConsentManager)`",
 		"Render `<inth-consent-banner />` once in your root component, and add `<inth-privacy-choices-link />` to your footer",
-		"```ts\n// app.config.ts\nimport { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';\nimport { hosted, provideInth } from '@inth/angular';\n\nexport const appConfig: ApplicationConfig = {\n  providers: [\n    provideZonelessChangeDetection(),\n    provideInth({ mode: hosted({ projectUrl: 'https://your-project.inth.app' }) }),\n  ],\n};\n```",
+		"```ts\n// app.config.ts\nimport { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';\nimport { hosted, provideInth } from '@inth/angular';\n\nexport const appConfig: ApplicationConfig = {\n  providers: [\n    provideZonelessChangeDetection(),\n    provideInth({\n      mode: hosted(),\n      projectUrl: 'https://your-project.inth.app',\n    }),\n  ],\n};\n```",
 		"```html\n<!-- Rendered only once the visitor allows marketing -->\n<iframe *inthIfConsent=\"'marketing'; else blocked\" src=\"https://www.youtube.com/embed/…\"></iframe>\n<ng-template #blocked>Allow marketing cookies to watch this video.</ng-template>\n```"
 	],
 	"docsLink": "https://inth.com/docs/sdk/angular/quickstart",

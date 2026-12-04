@@ -37,7 +37,7 @@ object passed.
 | --- | --- | --- |
 | `onChoiceRecorded` | Visitor clicks Accept All, Reject All or Save Settings (stock UI or `useSaveConsents()`) | `snapshot`, `confirmed` categories, `actionAt` timestamp (ms) |
 | `onPermissionsChanged` | Any effective permission changes value | `snapshot`, `previous` permissions |
-| `onError` | A browser consent command fails (`/v1/consent/init` or `/v1/consent/records`) | `error` message string |
+| `onError` | A browser consent command fails (`/v1/consent/init` or `/v1/consent/commands`) | `error` message string |
 | `onBeforeConsentRevocationReload` | Right before Inth reloads the page after a save or one-click opt-out withdraws a granted category or vendor. Privacy signals and backend-synced opt-outs do not reload | `preferences` after the withdrawal |
 
 Import the object type as `InthProviderCallbacks` from `@inth/nextjs`.
@@ -86,7 +86,7 @@ every vendor cleans up via its own opt-out API.
 
 1. Clear site data and load under an opt-in policy with DevTools open.
 2. Click **Accept All**: `onChoiceRecorded` and `onPermissionsChanged` log and
-   `/v1/consent/records` succeeds.
+   `/v1/consent/commands` succeeds.
 3. Reload: `onChoiceRecorded` does not fire again.
 4. Open **Privacy settings**, turn off an allowed category and save:
    `onBeforeConsentRevocationReload` logs, the page reloads, and that vendor's

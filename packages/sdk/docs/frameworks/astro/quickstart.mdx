@@ -6,6 +6,14 @@ group: frameworks
 
 Add a consent banner to an Astro site on static or server output. The banner renders as plain `.astro` HTML, reopens in place when visitors return to their settings, and analytics wait until consent allows them.
 
+## Set up with the CLI
+
+Run `npx @inth/cli init` at your app root (or `npx @inth/cli init copy` / `npx @inth/cli init prompt` on the first run to paste the prompt yourself). When signed out, it provisions a 72-hour temporary sandbox, writes your project URL to `.env.local`, and hands off to your coding agent; when signed in, it selects or creates a project and passes its URL to your agent or prompt. Claim sandboxes with `npx @inth/cli login` before production builds.
+
+```sh
+npx @inth/cli init
+```
+
 <Prompt title="Add Inth consent to this Astro site" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this Astro site.
 
@@ -14,7 +22,7 @@ Add a consent banner to an Astro site on static or server output. The banner ren
   3. Set `PUBLIC_INTH_PROJECT_URL` in `.env`. Ask me for my project URL. `PUBLIC_INTH_PROJECT_URL` wins over any legacy `PUBLIC_C15T_BACKEND_URL`.
   4. In `astro.config.mjs`, register `inth()` from `@inth/astro` on server output and `inth({ mode: hosted() })` on static output.
   5. Create `src/inth.client.ts` exporting `{ scripts: [...] }` as default. Move analytics and marketing scripts into it with `@inth/integrations`, carrying over settings like PostHog's `region` or `apiHost`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me.
-  6. In the shared layout, render `ConsentScript` in `<head>`, plus `ConsentBanner` and a footer `ConsentDialogLink` from `@inth/astro/components`.
+  6. In the shared layout, render `ConsentScript` in `<head>`, plus `ConsentBanner` and a footer `PrivacyChoicesLink` from `@inth/astro/components` (with no child text, so the active policy supplies the title and opt-out icon; use `ConsentDialogLink` only if you need custom link text).
   7. Run `astro build` and `astro preview`. Verify no vendor request fires before consent, rejection survives reload, and granting analytics from the footer loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
@@ -23,42 +31,39 @@ Add a consent banner to an Astro site on static or server output. The banner ren
 ## Prerequisites
 
 - An Astro 5, 6, or 7 site on static or server output. Not on Astro? See the [framework list](/docs/frameworks).
-- An [Inth project](https://inth.com/dashboard/sign-up?framework=astro) with your site's origin in its trusted origins.
+- An [Inth project](https://inth.com/dashboard/sign-up?framework=astro) with your origin in trusted origins, or a temporary 72-hour sandbox from `npx @inth/cli init`.
 
 ## Install the SDK
 
 <CommandTabs command="@inth/astro @inth/integrations" mode="install" />
 
-`ConsentBanner` and `IABConsentBanner` both render plain `.astro` HTML and
-unfold settings natively with no UI framework island required.
+`ConsentBanner` and `IABConsentBanner` render plain `.astro` HTML with no UI framework island.
 
 ## Set the project URL
 
-Add your absolute Inth project URL to `.env` and your host's build settings:
+Add your project URL to `.env` and your host's build settings:
 
 ```sh title=".env"
 PUBLIC_INTH_PROJECT_URL=https://your-project.inth.app
 ```
 
-The URL is public, not a secret. Rebuild after changing it. `PUBLIC_INTH_PROJECT_URL` wins over any legacy `PUBLIC_C15T_BACKEND_URL`, which is read as a fallback if unset.
+Rebuild after changing it; `PUBLIC_INTH_PROJECT_URL` overrides legacy `PUBLIC_C15T_BACKEND_URL`.
 
 ## Configure the integration
 
-Register your UI framework before `inth()` in `astro.config.mjs`. Pick the config matching your output.
+Register your UI framework before `inth()` in `astro.config.mjs`.
 
 ### Server output
 
 <include src="../../shared/examples/astro/server-config.mdx" />
 
-`inth()` defaults to `manifest()`, bundling your policy at build time so responses include the banner in the first HTML. Replace `@astrojs/node` with your adapter. Rebuild after policy edits, or set `mode: manifest({ source: 'runtime' })`. See [what happens when the download fails](/docs/concepts/modes#what-happens-when-the-download-fails).
+`inth()` defaults to `manifest()`, bundling your policy at build time for server HTML. Replace `@astrojs/node` with your adapter; rebuild after edits or set `mode: manifest({ source: 'runtime' })` ([download failures](/docs/concepts/modes#what-happens-when-the-download-fails)).
 
 ### Static output
 
 <include src="../../shared/examples/astro-static/static-config.mdx" />
 
-`hosted()` resolves consent in the browser against Inth's `/v1/consent/init` with no adapter.
-
-`inth()` serializes options to JSON and throws on functions; put vendor helpers and callbacks in `src/inth.client.ts`.
+`hosted()` resolves consent in the browser against `/v1/consent/init` with no adapter. Put vendor helpers and callbacks in `src/inth.client.ts`, since `inth()` serializes options to JSON.
 
 ## Register vendor scripts
 
@@ -66,7 +71,7 @@ Create `src/inth.client.ts` at the project root:
 
 <include src="../../shared/examples/astro/client-entrypoint.mdx" />
 
-Replace `phc_your_project_key` with your key, or pick another [integration](/docs/integrations/overview). Keep `cookieless_mode: 'never'`, and remove existing PostHog `<script>` tags or SDK imports so PostHog loads once.
+Replace `phc_your_project_key` (or pick another [integration](/docs/integrations/overview)), keep `cookieless_mode: 'never'`, and remove old PostHog loaders.
 
 ## Add consent components to your layout
 
@@ -74,24 +79,23 @@ Render `ConsentScript` in `<head>` and the banner and footer link in your layout
 
 <include src="../../shared/examples/astro/layout.mdx" />
 
-`ConsentScript` inlines the server decision, color scheme, and banner styles. `ClientRouter` is optional. The integration adds `Astro.locals.inth` types automatically.
+`PrivacyChoicesLink` renders the active policy's right title and trailing opt-out icon with no child text; use [`ConsentDialogLink`](/docs/frameworks/astro/components/consent-dialog-link) only for custom text. `ConsentScript` inlines the server decision, color scheme, and styles. `Astro.locals.inth` types register automatically.
 
 ## Check it works
 
-Run `astro build` and `astro preview`, then open the site in a private window with DevTools open on the Network panel.
+Run `astro build` and `astro preview` and open a private window with DevTools Network open.
 
-1. Under an opt-in policy, the banner appears and no PostHog request fires. On server output, page source contains the banner markup.
-2. Click **Reject All**, then reload. The banner stays closed and PostHog does not load.
-3. Open **Privacy settings**, turn on **Analytics**, and click **Save Settings**. PostHog loads.
-4. Turn **Analytics** off and click **Save Settings**. The page reloads and PostHog does not load.
+1. Under an opt-in policy, the banner appears and no PostHog request fires (server output includes the banner in page source).
+2. Click **Reject All** and reload. The banner stays closed and PostHog stays blocked.
+3. Click the footer privacy link (with `PrivacyChoicesLink`, your active policy's right title and trailing opt-out icon, such as **Your Privacy Choices** or **Do Not Sell or Share My Personal Information**), enable **Analytics**, and save. PostHog loads and `POST /v1/consent/commands` succeeds.
+4. Reopen the footer link, turn **Analytics** off, and save. The page reloads without PostHog.
 
 See [Astro troubleshooting](/docs/frameworks/astro/troubleshooting) and [Verify consent](/docs/guides/verify-consent).
 
 ## Next steps
 
 - [Rendering and deployment](/docs/frameworks/astro/rendering): prerendered pages, server islands, and `testing()`.
-- [Integration options](/docs/frameworks/astro/integration) and [Components](/docs/frameworks/astro/components): every option and prop.
-- [Scripts](/docs/frameworks/astro/scripts), [Embeds](/docs/frameworks/astro/embeds), and [Network blocker](/docs/frameworks/astro/network-blocker): inline scripts, iframes, and request blocking.
-- [Client API](/docs/frameworks/astro/client-api) and [Server API](/docs/frameworks/astro/server): browser and `Astro.locals.inth` APIs.
-- [Customize](/docs/frameworks/astro/customize) and [Translations](/docs/frameworks/astro/translations): theme tokens, dark mode, and languages.
-- [Runnable Astro examples](/docs/examples): run the static or server quickstart.
+- [Integration options](/docs/frameworks/astro/integration) and [Components](/docs/frameworks/astro/components): full API reference.
+- [Scripts](/docs/frameworks/astro/scripts), [Embeds](/docs/frameworks/astro/embeds), and [Network blocker](/docs/frameworks/astro/network-blocker): gating options.
+- [Customize](/docs/frameworks/astro/customize) and [Translations](/docs/frameworks/astro/translations): themes, dark mode, and languages.
+- [Examples](/docs/examples): run the static or server quickstart.

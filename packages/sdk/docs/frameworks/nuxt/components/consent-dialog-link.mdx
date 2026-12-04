@@ -1,18 +1,30 @@
 ---
 title: ConsentDialogLink
-description: Add a button that reopens the Inth preference dialog in Nuxt and hides itself when no preferences apply.
+description: Add a button that reopens ConsentBanner in settings in Nuxt and hides itself when no preferences apply.
 group: frameworks
 ---
 
 Place globally registered `ConsentDialogLink` in your footer or embed
-placeholders so visitors can reopen privacy preferences at any time.
+placeholders so visitors can reopen `ConsentBanner` in settings at any time.
+For a policy-labeled footer link with the opt-out icon, use
+[`PrivacyChoicesLink`](/docs/frameworks/nuxt/components/privacy-choices-link).
 
 ## Add the link to your footer
 
 `@inth/nuxt` registers `ConsentDialogLink` globally, so add it to your footer
 without an import:
 
-<include src="../../../shared/examples/nuxt/root.mdx" />
+{/* example: fragment */}
+
+```vue title="app/app.vue"
+<template>
+	<InthProvider />
+	<NuxtPage />
+	<footer>
+		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+	</footer>
+</template>
+```
 
 Pass default slot content to override the label. The
 [embeds guide](/docs/frameworks/nuxt/embeds) uses it inside a placeholder as

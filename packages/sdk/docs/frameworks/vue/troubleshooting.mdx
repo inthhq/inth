@@ -28,6 +28,18 @@ factory if you do not use `consentManifest()`.
 
 <include src="../../shared/vite-build-manifest-troubleshooting.mdx" />
 
+## `UnclaimedSandboxBuildError` stops `vite build`
+
+**Check.** `vite build` fails with `UnclaimedSandboxBuildError` because your
+project URL points to an unclaimed or expired temporary sandbox created by
+`npx @inth/cli init`.
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization
+before deploying. If the sandbox already expired (HTTP 410), run
+`npx @inth/cli init` to create a new project and `npx @inth/cli login` to claim it. For
+preview builds, set `INTH_ALLOW_UNCLAIMED=1`. See
+[troubleshoot consent](/docs/guides/troubleshooting).
+
 ## A composable throws "Kernel not found"
 
 **Check.** The component renders outside the `createApp()` instance that
@@ -110,7 +122,7 @@ as shown in
 | `@inth/vue/consent-root`, `@inth/vue/consent-widget` | Named exports from `@inth/vue/vue-plugin` |
 | `ConsentPreferencesLink`, `runtime/components/consent-preferences-link.vue` | `ConsentDialogLink`, `consent-dialog-link.vue` |
 | `ConsentFrame` | `ConsentGate` |
-| `hosted({ url })` | `hosted({ projectUrl })`, or `VITE_INTH_PROJECT_URL` |
+| `hosted({ url })` | `mode: hosted()` with `projectUrl`, or `VITE_INTH_PROJECT_URL` |
 
 For shared package and API renames, see [migrate from c15t](/docs/migrate-from-c15t).
 

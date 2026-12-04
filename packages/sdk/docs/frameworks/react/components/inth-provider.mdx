@@ -12,7 +12,7 @@ The [quickstart](/docs/frameworks/react/quickstart) mounts `InthProvider` alongs
 
 <include src="../../../shared/examples/react/consent.mdx" />
 
-Passing `projectUrl` (or `mode: hosted()`) resolves each visitor's policy from `/v1/consent/init` on your Inth project and saves choices to `/v1/consent/records`. `consentManifest()` reads the URL from `VITE_INTH_PROJECT_URL` (falling back to `VITE_C15T_BACKEND_URL` if unset). To resolve a build-time snapshot in the browser instead, pass `manifest()` from `@inth/react`; see [Rendering](/docs/frameworks/react/rendering#bundle-the-policy-at-build-time). Next.js and TanStack Start export their own `InthProvider` that wraps `@inth/react`'s `InthProvider` with server-resolved state.
+Passing `projectUrl` (or `mode: hosted()`) resolves each visitor's policy from `/v1/consent/init` on your Inth project and saves choices to `/v1/consent/commands`. `consentManifest()` reads the URL from `VITE_INTH_PROJECT_URL` (falling back to `VITE_C15T_BACKEND_URL` if unset). To resolve a build-time snapshot in the browser instead, pass `manifest()` from `@inth/react`; see [Rendering](/docs/frameworks/react/rendering#bundle-the-policy-at-build-time). Next.js and TanStack Start export their own `InthProvider` that wraps `@inth/react`'s `InthProvider` with server-resolved state.
 
 ## Provider options
 

@@ -18,7 +18,7 @@ A TanStack Start app using Inth adds these elements and requests, each needing a
 | `<script>` elements created by the script loader for `scripts` entries | `script-src` with the request nonce or each vendor host |
 | Inline `<script>` emitted by `InthProvider` to start already-allowed `scripts` before hydration | `script-src` with the request nonce |
 | Browser requests to `/api/inth/*` when mounting the same-origin route | `connect-src 'self'` |
-| Browser requests to `/v1/consent/init` and `/v1/consent/records` on your Inth project | `connect-src` with your Inth project origin |
+| Browser requests to `/v1/consent/init`, `/v1/consent/manifest`, `/v1/consent/wording`, `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions` on your Inth project | `connect-src` with your Inth project origin |
 | Iframes inside `ConsentGate`, plus frames, images, and requests loaded by vendors | `frame-src`, `img-src`, and `connect-src` per vendor |
 
 Server-side requests made by `createConsentStateHandler` and `createConsentRoute` run outside the browser and are not subject to browser CSP.
@@ -99,8 +99,8 @@ Which origins the browser contacts depends on your [rendering setup](/docs/frame
 
 | Setup | Browser requests | Policy |
 | --- | --- | --- |
-| Quickstart | `/v1/consent/init` and `/v1/consent/records` on your Inth project URL | `connect-src` with your Inth project origin |
-| Same-origin route with `routePrefix: '/api/inth'` | `/api/inth/v1/consent/init` on your origin, `/v1/consent/records` on your Inth project URL | `connect-src 'self'` plus your Inth project origin |
+| Quickstart | `/v1/consent/init`, `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions` on your Inth project URL | `connect-src` with your Inth project origin |
+| Same-origin route with `routePrefix: '/api/inth'` | `/api/inth/v1/consent/init`, `/manifest`, and `/wording` on your origin; `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions` on your Inth project URL | `connect-src 'self'` plus your Inth project origin |
 | Same-origin route with `proxy: true` and `routePrefix: '/api/inth'` | All consent requests on your origin | `connect-src 'self'` |
 
 Under an IAB TCF policy, the browser also fetches the Global Vendor List. With `routePrefix`, `/api/inth/v1/consent/init` serves it under `'self'`; otherwise allow the vendor list host in `connect-src`. See [IAB TCF](/docs/frameworks/tanstack-start/iab).
@@ -122,5 +122,5 @@ Build the app, start the production server with CSP enforced rather than report-
 2. In DevTools Console, verify `<style id="inth-theme">` and `<meta property="csp-nonce">` expose the response nonce via their `.nonce` property.
 3. Before a choice, confirm DevTools Network shows zero vendor requests.
 4. Click **Accept All**. Confirm script loader `<script>` elements (with `inth-` IDs) carry the nonce and vendor requests appear.
-5. Confirm `POST /v1/consent/records` succeeds.
+5. Confirm `POST /v1/consent/commands` succeeds.
 6. Reload and confirm the response issues a new nonce applied to all elements.

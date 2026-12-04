@@ -1,10 +1,10 @@
 ---
 title: Consent categories
-description: Map scripts, embeds, and network rules to Inth consent categories and control which categories appear in the preference dialog.
+description: Map scripts, vendors, embeds, and network rules to Inth consent categories and narrow ConsentBanner settings to declared categories.
 group: concepts
 ---
 
-Inth groups tracking, embeds, and optional site features into five consent categories and discovers active categories from your integrations automatically.
+Inth groups tracking, embeds, and optional site features into five consent categories and narrows category-only policies to the categories your app actually uses.
 
 ## Category reference
 
@@ -20,31 +20,33 @@ Assign every integration by what it actually does. Labeling analytics as `necess
 
 ## Automatic category discovery
 
-Inth discovers categories from every gated integration you configure:
+Inth collects active categories (`choicePurposes`) from every gated integration you configure:
 
-- Registered scripts, including compound category conditions that contribute every referenced category.
-- Network blocker rules.
-- `ConsentGate` components.
-- Gated iframes with `data-category` handled by the iframe blocker.
-- Inert HTML script tags with `data-inth-category` in the browser client.
+- Explicit `consentCategories` on your provider or config.
+- Registered `scripts`, reading `script.purpose`, `script.category` (including compound `and` / `or` / `not` conditions), and `script.consentCategories`.
+- Declared `vendors` and their `category` conditions.
+- `networkBlocker.rules` (`rule.purpose` and `rule.category`).
+- Script registry entries served by `/v1/consent/init` or your manifest.
+- `ConsentGate` components, gated iframes with `data-category`, and inert `<script>` tags with `data-inth-category`.
 
 Always write gated iframes with `data-src`, not `src`. The browser starts requesting a `src` attribute as soon as the iframe enters the document, before the iframe blocker can pause it, whether the iframe comes from server HTML or a client render.
 
-In React frameworks, DOM iframe blocking and discovery are enabled by default and load lazily when the first `data-category` or `data-vendor` iframe appears on the page. Set `iframeBlocker: false` to disable automatic blocking, or pass `iframeBlocker: { disableAutomaticBlocking: true }` to trigger scans manually with `useIframeBlocker({ disableAutomaticBlocking: true }).processAllIframes()`.
+In React frameworks, DOM iframe blocking and discovery are enabled by default and load lazily when the first `data-category` or `data-vendor` iframe appears. Set `iframeBlocker: false` to disable automatic blocking, or pass `iframeBlocker: { disableAutomaticBlocking: true }` to trigger scans manually with `useIframeBlocker({ disableAutomaticBlocking: true }).processAllIframes()`.
 
-Categories discovered after initial render are added immediately and stay active until the provider or runtime is recreated. Adding a new category can require a fresh visitor choice and reopen the banner. Removing a script or unmounting an iframe does not drop its category or erase stored consent, and discovery never grants permission on its own.
+Categories discovered after initial render are added immediately and stay active until the provider or runtime is recreated. Removing a script or unmounting an iframe does not drop its category or erase stored consent, and discovery never grants permission on its own.
 
-## Policy scope and the preference dialog
+## Category narrowing and `ConsentBanner` settings
 
-Inth merges discovered categories with any explicit `consentCategories` list you pass. The preference dialog always lists Necessary, plus any optional categories in that combined set that also fall inside the resolved policy scope. Choice completion uses the same set.
+For category-only, non-IAB policies (policies whose operations are all synthetic purpose operations and that have no IAB TCF adapter), Inth narrows first-layer choice targets and `ConsentBanner` settings switches to your canonical `choicePurposes` set, always keeping `necessary`:
 
-When neither your configuration nor your integrations declare optional categories, behavior depends on the matched policy's `scopeMode`:
+- **Declared optional categories.** `ConsentBanner` settings list `necessary` plus the optional categories in your declared set that require consent under the resolved policy. Accept All and Reject All target only those narrowed categories.
+- **Necessary-only sets.** When your app declares no optional categories (only `necessary`), Inth never shows an empty Accept/Reject choice trap: `effectiveFloor` drops from `'choice'` to `'notice'` if an undelivered notice remains, or to `'none'` otherwise.
+- **Remembered refusals and new categories.** Under narrowed category-only mode, if a visitor already holds a remembered non-migrated ordinary refusal for an active optional category, adding a new optional category later does not automatically re-prompt them until the policy's resolicit window (`canResolicit`) passes.
+- **SSR narrowing.** Server first-paint rendering narrows controls only when `consentCategories` is explicitly known on the server (for example from `inth.config.ts` or an explicit `consentCategories` option). Server helpers that cannot read client-only provider config leave `choicePurposes` unset so SSR never falsely hides the banner.
+- **Service operations and IAB TCF.** Narrowing does not apply when your policy declares concrete service operations or enables IAB TCF. Under IAB TCF, visitors grant consent per TCF purpose and Inth stores the result in the TC string.
 
-- **`permissive` scope.** The dialog lists Necessary only. When the policy prompts for a choice, Accept All, Reject All, and Save each record a Necessary-only receipt in `hosted()` and `manifest()` modes and dismiss the banner until validity expires, the policy changes, or a new category is discovered.
-- **`strict` or `iab` scope.** The dialog lists the full policy scope. Under IAB TCF, visitors grant consent per purpose and Inth stores the result in the TC string.
-
-A `strict` policy denies categories outside its rule scope. A `permissive` policy can allow out-of-scope categories unless another restriction applies. An omitted policy scope, `['*']`, or `['necessary']` expands to the default optional categories rather than disabling tracking. Hidden optional categories do not block banner dismissal, but they still follow the policy: a hidden opt-in category stays denied without a grant.
+Hidden optional categories still follow your resolved policy: under an `opt-in` policy, a hidden category stays denied without a grant.
 
 ## Optional per-vendor switches
 
-When a visitor should be able to allow a category such as `marketing` while opting out of one specific vendor inside it, configure `vendors` alongside your categories. See [integrations](/docs/integrations/overview) for vendor setup, [policies](/docs/concepts/policies) for scope configuration, and [a permission is not a recorded choice](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice) for reading permissions safely.
+When a visitor should be able to allow a category such as `marketing` while opting out of one specific vendor inside it, configure `vendors` alongside your categories. See [integrations](/docs/integrations/overview) for vendor setup, [policies](/docs/concepts/policies) for policy configuration, and [a permission is not a recorded choice](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice) for reading permissions safely.

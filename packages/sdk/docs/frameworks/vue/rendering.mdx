@@ -38,11 +38,11 @@ import { inth, hosted } from '@inth/vue/vue-plugin';
 app.use(inth, { mode: hosted(), scripts });
 ```
 
-`hosted()` reads the project URL from `consentManifest()`, or accepts
-`hosted({ projectUrl: 'https://your-project.inth.app' })`. Keep
+`hosted()` reads the project URL from `consentManifest()`, or from a top-level
+`projectUrl: 'https://your-project.inth.app'` option passed to `app.use(inth, { mode: hosted(), projectUrl })`. Keep
 `consentManifest()` in `vite.config.ts` either way so Vite excludes Inth's
-`.vue` components from dependency pre-bundling. A `hosted()` build never
-downloads a manifest.
+`.vue` components from dependency pre-bundling. When the backend URL is an
+absolute `http(s)` URL, the build downloads a manifest even with `hosted()`.
 
 Until `/v1/consent/init` completes, optional categories stay denied so gated scripts and
 iframes wait. Deploy the static files to any static host and add your site's

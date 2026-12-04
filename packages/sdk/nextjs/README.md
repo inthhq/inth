@@ -1,6 +1,6 @@
 # @inth/nextjs
 
-Next.js cookie banner and preference center for the App Router and Pages Router. The server resolves each visitor's consent policy, such as GDPR opt-in in the EU, and renders the banner in the first HTML. Use headless hooks for your own UI.
+Next.js folding ConsentBanner and consent-gated scripts for the App Router and Pages Router. The server resolves each visitor's consent policy, such as GDPR opt-in in the EU, and streams it in the same response (or renders the banner in the first HTML when you await `resolveConsent()`). Use headless hooks for your own UI.
 
 ```bash
 pnpm add @inth/nextjs
@@ -11,10 +11,10 @@ pnpm add @inth/nextjs
 - Works with Next.js 15 and 16, on the App Router and the Pages Router
 - On dynamic pages, the server resolves each visitor's policy and sends it in the same response. Await `resolveConsent()` to put the banner in the first HTML
 - Your policy downloads at build time with `withConsentManifest`, so rendering never waits on the consent backend
-- Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system
+- Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system
 - Headless hooks for a fully custom design
 - Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more
-- IAB TCF 2.4 banner (with built-in preference center) and hooks through the @inth/react/iab subpath
+- Folding IAB TCF 2.4 IABConsentBanner and hooks through the @inth/react/iab subpath
 - Translations for 53 languages through @inth/sdk/translations
 
 ## Prerequisites
@@ -22,7 +22,7 @@ pnpm add @inth/nextjs
 - Next.js 15 or 16
 - React 18 or 19
 - Node.js 20.19 or later
-- An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests
+- An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests
 
 ## Installation
 
@@ -30,12 +30,7 @@ pnpm add @inth/nextjs
 pnpm add @inth/nextjs
 ```
 
-Then add the prebuilt stylesheet to your app-level CSS entry point:
-
-```css
-/* app/globals.css */
-@import "@inth/nextjs/styles.css";
-```
+Components inject their own styles automatically. Only Tailwind CSS 3 apps need a manual CSS import; see [stylesheets and CSS layers](https://inth.com/docs/sdk/customization/stylesheets).
 
 ## Usage
 
@@ -65,15 +60,11 @@ export default defineConsentConfig({})
 
 ```tsx
 // app/layout.tsx
-import {
-  ConsentBanner,
-  InthProvider,
-  PrivacyChoicesLink,
-} from '@inth/nextjs'
-import { resolveConsent } from '@inth/nextjs/server'
-import type { ReactNode } from 'react'
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';
+import { resolveConsent } from '@inth/nextjs/server';
+import type { ReactNode } from 'react';
 
-import './globals.css'
+import './globals.css';
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -83,11 +74,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <InthProvider state={resolveConsent()}>
           {children}
           <ConsentBanner />
-          <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
+          <footer>
+            <PrivacyChoicesLink />
+          </footer>
         </InthProvider>
       </body>
     </html>
-  )
+  );
 }
 ```
 
@@ -95,7 +88,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 
 ## Hosting
 
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fnextjs) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Sign-up is free. Set the project URL from your Inth dashboard as `projectUrl`.
+[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fnextjs) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds. Set the project URL from your Inth dashboard as `projectUrl`.
 
 For local development, previews, and tests, `testing()` keeps choices in the browser and sends no consent records. It throws in production builds.
 

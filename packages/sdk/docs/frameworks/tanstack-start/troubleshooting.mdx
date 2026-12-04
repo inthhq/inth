@@ -19,6 +19,17 @@ Diagnose and resolve common build, SSR, proxy, and script issues in TanStack Sta
 | `/v1/consent/manifest returned an invalid consent manifest` | Verify the URL points to your Inth project rather than an HTML page or redirect |
 | `fetch failed` (`ENOTFOUND` or network error) or `no response within 10 seconds` | Allow outbound HTTPS from the build machine, override `onBuildError: 'fail'` with `INTH_ON_BUILD_ERROR=runtime`, or switch to [runtime fetching](/docs/frameworks/tanstack-start/rendering#await-consent-in-the-loader) |
 
+## `UnclaimedSandboxBuildError` during `vite build`
+
+**Cause.** `vite build` refuses an unclaimed or expired temporary sandbox created by `npx @inth/cli init` so a 72-hour sandbox never ships to production. You see one of these errors from `@inth/tanstack-start/build`:
+
+- `this Inth project is an unclaimed temporary sandbox (expires <timestamp>). Run \`npx inth login\` to claim it into your organization before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+- `this temporary sandbox project has expired (HTTP 410). Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization (or run `npx @inth/cli init` then `npx @inth/cli login` if it expired), then rebuild. For throwaway preview builds, set `INTH_ALLOW_UNCLAIMED=1`.
+
+**Confirm.** Re-run `vite build` and confirm `UnclaimedSandboxBuildError` clears.
+
 ## snapshot is undefined
 
 **Check.** Log `snapshot` from `@inth/tanstack-start/generated` inside your server function. In the browser bundle, `snapshot` is always `undefined` by design. On the server, it is `undefined` when `consentManifest()` is missing from `vite.config.ts`, the fetch failed under the default `'runtime'` mode (or `INTH_ON_BUILD_ERROR=runtime`), or the project URL is relative.
@@ -57,7 +68,7 @@ Diagnose and resolve common build, SSR, proxy, and script issues in TanStack Sta
 
 ## Saves through /api/inth fail with 403 or a challenge page
 
-**Check.** A WAF or bot challenge (such as Vercel Attack Challenge Mode or Cloudflare Super Bot Fight Mode) blocks the server-side proxied `POST /v1/consent/records`.
+**Check.** A WAF or bot challenge (such as Vercel Attack Challenge Mode or Cloudflare Super Bot Fight Mode) blocks the server-side proxied `POST /v1/consent/commands`.
 
 **Fix.** Exempt consent paths from browser challenges using the `x-inth-proxy: @inth/tanstack-start` header. If rate limits group all visitors behind one IP and your host overwrites `x-forwarded-for`, set `trustForwardedHeaders: true` on `createConsentRoute`.
 

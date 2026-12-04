@@ -80,16 +80,21 @@ category the user answered to a boolean, such as
 `{ marketing: false, measurement: true }`. A category they never answered is
 absent. Under an opt-in policy, treat absent as refused.
 
-To sync a signed-in user's consent across your domains, omit `property` and
-pass the whole `data` document to the browser provider as `userConsent`.
+To sync a signed-in user's consent across your domains, mint an identity token
+with `inth.users.createIdentityToken()` and pass
+`user: { externalId, identityToken }` to the browser provider. On
+server-rendered pages, call `readVerifiedState()` and pass the result in
+`firstPaintInput.state`. See
+[Cross-domain consent](/docs/guides/cross-domain-consent).
 
 ## Check it works
 
 1. Open your site in a private window and click **Reject All** in the banner.
 2. Sign in. The `identify` call returns a `data.subjectId` UUID.
 3. Call `consents.check` for that user. It returns `data.categories.marketing === false`.
-4. Open **Privacy settings**, turn on **Marketing**, save, and sign in again.
-   The check returns `data.categories.marketing === true`.
+4. Click the footer privacy link (labeled by your active policy) to reopen
+   consent settings in `ConsentBanner`, turn on **Marketing**, save, and sign
+   in again. The check returns `data.categories.marketing === true`.
 
 If a call fails, look up its `error.code` in
 [Troubleshooting](/docs/node/troubleshooting).
@@ -97,7 +102,8 @@ If a call fails, look up its `error.code` in
 ## Next steps
 
 - [Cross-domain consent](/docs/guides/cross-domain-consent): sync signed-in
-  users' consent across domains with `userConsent`.
+  users' consent across domains with `inth.users.createIdentityToken()`,
+  `user`, and `readVerifiedState()`.
 - [Legal documents](/docs/node/legal-documents): publish your
   terms and record who accepted them at sign-up.
 - [Identity tokens](/docs/node/identity-tokens): link users from a

@@ -110,7 +110,7 @@ Record the old consent manager's categories, storage key, callbacks and every ca
 
 ### Install path
 
-Configure the project URL (Project URL above). Mount one consent provider at the app root, outside route components; two providers keep two separate choices. Render the banner and the preferences dialog. Add a persistent control that reopens preferences, such as a footer link. If the app already has one (from the old banner), rewire it instead of adding a second. Match the app's design, languages, keyboard access, narrow screens, color schemes and reduced motion.
+Configure the project URL (Project URL above). Mount one consent provider at the app root, outside route components; two providers keep two separate choices. Mount ConsentBanner (it handles both the initial prompt and reopened settings; there is no separate ConsentDialog component). Add a persistent control that reopens preferences, such as a footer link. If the app already has one (from the old banner), rewire it instead of adding a second. Match the app's design, languages, keyboard access, narrow screens, color schemes and reduced motion.
 
 ## 3. Move every tool behind consent
 

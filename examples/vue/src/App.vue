@@ -1,6 +1,6 @@
 <!-- #region docs:app -->
 <script setup lang="ts">
-import { ConsentDialogLink, InthProvider } from '@inth/vue/vue-plugin';
+import { InthProvider, PrivacyChoicesLink } from '@inth/vue/vue-plugin';
 </script>
 
 <template>
@@ -10,7 +10,7 @@ import { ConsentDialogLink, InthProvider } from '@inth/vue/vue-plugin';
 		<p>PostHog loads after you allow measurement.</p>
 	</main>
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 </template>
 <!-- #endregion docs:app -->

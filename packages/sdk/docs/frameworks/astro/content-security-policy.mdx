@@ -127,12 +127,12 @@ Astro's CSP does not support `ClientRouter`. Use a middleware nonce on sites wit
 
 ## Allow Inth in `connect-src`
 
-The browser saves consent to `${projectUrl}/v1/consent/records` and requests `/v1/consent/init` when the server did not resolve the policy. Allow these origins:
+The browser saves consent to `${projectUrl}/v1/consent/commands` (and calls `/v1/consent/state` and `/v1/consent/impressions`) and requests `/v1/consent/init` when the server did not resolve the policy. Allow these origins:
 
 | Mode | Browser requests go to |
 | --- | --- |
-| `manifest()` (default) | Your own origin for `/api/inth/v1/consent/init`, and your Inth project origin for `/v1/consent/records` |
-| `hosted()` | Your Inth project origin for `/v1/consent/init` and `/v1/consent/records` |
+| `manifest()` (default) | Your own origin for `/api/inth/v1/consent/init`, `/manifest`, and `/wording`, and your Inth project origin for `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions` |
+| `hosted()` | Your Inth project origin for `/v1/consent/init`, `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions` |
 | `testing()` | No remote requests |
 
 {/* example: fragment */}
@@ -152,4 +152,4 @@ Vendors add their own hosts to `script-src`, `connect-src`, `img-src`, and `fram
 3. Confirm the banner renders with your theme colors and records a choice.
 4. Open the preference dialog and confirm it is styled with no `style-src` violation.
 5. Allow a category gating a vendor. Confirm the vendor loads with no `connect-src` or `script-src` violations.
-6. Save a choice and confirm `POST /v1/consent/records` succeeds in DevTools Network.
+6. Save a choice and confirm `POST /v1/consent/commands` succeeds in DevTools Network.

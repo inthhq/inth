@@ -1,35 +1,48 @@
 ---
 title: ConsentDialogLink
-description: Add a zero-JavaScript footer button or link that reopens the Inth preference dialog or IAB TCF center on an Astro site.
+description: Add a zero-JavaScript footer button or link with custom text that reopens ConsentBanner settings or IABConsentBanner on an Astro site.
 group: frameworks
 ---
 
 ## Add the link to your footer
 
-Put one `ConsentDialogLink` in your footer, so visitors can change their
-choice at any time. Its children are the label:
+Put one `ConsentDialogLink` in your footer when you want custom link text so
+visitors can reopen `ConsentBanner` in settings at any time. For a footer link
+whose title and trailing opt-out icon come automatically from the active policy,
+use [`PrivacyChoicesLink`](/docs/frameworks/astro/components/privacy-choices-link).
 
-<include src="../../../shared/examples/astro/layout.mdx" />
+{/* example: fragment */}
+
+```astro title="src/layouts/base.astro (footer)"
+---
+import { ConsentDialogLink } from '@inth/astro/components';
+---
+
+<footer>
+	<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+</footer>
+```
 
 `ConsentDialogLink` renders a plain `<button>` or `<a>` with no styles of
 its own. By default it carries `data-inth-action="customize"`, and the same
-shared listener the banner uses opens the dialog on click. With
-`right="opt-out"` under an opt-out policy, the click follows the resolved
-`presentation.optOutLink` title: `'do-not-sell'` (the default) records an
-opt-out in one click and opens the confirmation view with a receipt (honored
-status line, covered scope and backend-confirmed rights, recorded time, and
-local reference when this browser created the opt-out), while
-`'privacy-choices'` and `'california-privacy-choices'` open the preference
-dialog without recording an opt-out. Programmatic calls to `client.optOut()`
-still opt out in one step whatever `presentation.optOutLink` is set to. Under
-other models the link opens the preference dialog.
+shared listener the banner uses reopens `ConsentBanner` in settings on click
+(not a separate preference dialog). With `right="opt-out"` under an opt-out
+policy, the click follows the resolved `presentation.optOutLink` title:
+`'do-not-sell'` (the default) records an opt-out in one click and opens the
+confirmation view with a receipt (honored status line, covered scope and
+backend-confirmed rights, recorded time, and local reference when this browser
+created the opt-out), while `'privacy-choices'` and
+`'california-privacy-choices'` reopen `ConsentBanner` in settings without
+recording an opt-out. Programmatic calls to `client.optOut()` still opt out in
+one step whatever `presentation.optOutLink` is set to. Under other models the
+link reopens `ConsentBanner` in settings.
 
 ## Props
 
 | Prop | Type | Default | Effect |
 | --- | --- | --- | --- |
-| `kind` | `'preferences' \| 'iab'` | `'preferences'` | Which dialog to open |
-| `right` | `'opt-out' \| 'preferences'` | None | `'opt-out'` renders the California Privacy Protection Agency opt-out icon in every region. Under an opt-out rule, it follows `presentation.optOutLink`: `'do-not-sell'` records an opt-out in one click and opens the confirmation view, while `'privacy-choices'` and `'california-privacy-choices'` open the preference dialog without recording an opt-out. When the slot is empty, uses the label resolved from `presentation.optOutLink` |
+| `kind` | `'preferences' \| 'iab'` | `'preferences'` | Which banner surface to reopen (`ConsentBanner` settings or `IABConsentBanner`) |
+| `right` | `'opt-out' \| 'preferences'` | None | `'opt-out'` renders the California Privacy Protection Agency opt-out icon in every region. Under an opt-out rule, it follows `presentation.optOutLink`: `'do-not-sell'` records an opt-out in one click and opens the confirmation view, while `'privacy-choices'` and `'california-privacy-choices'` reopen `ConsentBanner` in settings without recording an opt-out. When the slot is empty, uses the label resolved from `presentation.optOutLink` |
 | `as` | `'button' \| 'a'` | `'button'` | Renders a `<button type="button">`, or an `<a href="#inth-preferences">` |
 | `class` | `string` | None | Class names for your own styles |
 | `noStyle` | `boolean` | `false` | Omits the bundled icon class name and size when `right="opt-out"` renders the opt-out icon |
@@ -71,18 +84,20 @@ the default kind. See [IAB TCF](/docs/frameworks/astro/iab).
 
 The link is a real `<button>` or `<a>`, so it is reachable with Tab and
 activates with Enter. Give it a label that says what it opens, such as
-"Cookie preferences" or "Privacy settings". Keyboard focus or a hover on a
-link for the preference dialog starts downloading it, so by the time the
-visitor presses Enter the dialog is usually ready.
+"Cookie preferences" or "Privacy settings". Keyboard focus or a hover on the
+link preloads the settings chunk so the banner expands immediately when the
+visitor activates it.
 
-## Open a dialog from your own control
+## Open settings from your own control
 
-A control that is not a `ConsentDialogLink` can open the dialog with
+A control that is not a `ConsentDialogLink` can reopen settings with
 `openDialog()` from `@inth/astro/client`. See
 [open and close dialogs](/docs/frameworks/astro/client-api#open-and-close-dialogs).
 
 ## Next steps
 
+- [PrivacyChoicesLink](/docs/frameworks/astro/components/privacy-choices-link)
+  renders a policy-driven footer link with the opt-out icon automatically.
 - [ConsentBanner](/docs/frameworks/astro/components/consent-banner) is the
   surface this link reopens in settings.
 - [Verify consent](/docs/guides/verify-consent) checks that preferences reopen

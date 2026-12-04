@@ -15,6 +15,7 @@ Framework-neutral developer tools for inspecting Inth consent state, resolved po
 - Isolated state and event history for multiple providers
 - Framework-neutral DOM panel for consent, location, policy, IAB, events, and actions
 - Typed kernel event capture without callback instrumentation
+- Unclaimed sandbox claim strip showing remaining expiry time and one-click command copy to claim (`npx inth login`) or create a new sandbox (`npx inth init`)
 
 ## Prerequisites
 

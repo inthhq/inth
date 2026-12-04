@@ -1,77 +1,59 @@
 ---
 title: Performance
-description: How Inth removes /v1/consent/init latency with build-time manifests, streams SSR consent without blocking paint, and defers UI and engine JavaScript.
+description: How Inth removes /v1/consent/init latency with schema-3 manifests, streams SSR HTML, retains server banner markup, and defers engine chunks.
 group: concepts
 ---
 
-The Inth SDK keeps consent off your critical rendering path. Build-time policy manifests remove request-time `/v1/consent/init` calls on supported server-rendered frameworks, streamed SSR paints page HTML before consent resolves, and dynamic imports defer the preference dialog, engine, and translations until needed.
+The Inth SDK keeps consent off your critical rendering path. Build-time schema-3 manifests remove request-time `/v1/consent/init` calls on SSR frameworks, streamed SSR paints page HTML before consent resolves, and the browser keeps server-rendered `ConsentBanner` markup and defers the session engine, policy packs, script loader, and legacy codecs until needed.
 
 ## Zero `/v1/consent/init` at request time
 
-Server-rendered frameworks with a bundled manifest default to `manifest()`. Their build integration fetches your public policy snapshot from `/v1/consent/manifest` once during the build:
+Server-rendered frameworks default to `manifest()`. Their build integration downloads your public schema-3 manifest (`GET /v1/consent/manifest`) once at build time:
 
 - Next.js: `withConsentManifest()` from `@inth/nextjs/build`
 - TanStack Start: `consentManifest()` from `@inth/tanstack-start/build`
 - SvelteKit: `consentManifest()` from `@inth/svelte/vite`
 - Nuxt and Astro: built into `@inth/nuxt` and `@inth/astro`
-- Angular SSR: `provideInthServer()` from `@inth/angular/ssr` via `manifest()` or `createConsentRoute()`. Client-only `provideInth()` defaults to `hosted()`.
+- Angular SSR: `provideInthServer()` from `@inth/angular/ssr` via `manifest()` or `createConsentRoute()`
 
-Client-side apps using `@inth/react`, `@inth/vue`, `@inth/svelte`, or `@inth/sdk` default to `hosted()` and can opt in with `consentManifest()` from their package's build or Vite entry.
+At request time, your server matches the visitor's territory and age cell against the local manifest table, reads immutable wording cached by `(templateSet, language)` from `/v1/consent/wording`, evaluates the `inth-v4` cookie and live `Sec-GPC` header, and emits first-paint HTML with no `/v1/consent/init` round trip. Visitor choices post to `POST /v1/consent/commands` with `keepalive: true`.
 
-At request time, your server resolves consent locally from the snapshot, cookie, location headers, language, and Global Privacy Control signal. No upstream `/v1/consent/init` request blocks the page response. Consent saves post to `/v1/consent/records`, and server adapters send detached background session reports to `/v1/consent/sessions` after the response finishes.
+Rebuild after editing policies, wording, or vendors in Inth, or switch to `manifest({ source: 'runtime' })` when edits must ship without a rebuild.
 
-In our Next.js manifest benchmark with 150 ms simulated upstream latency, warm manifest resolution cut median server response time for a new visitor from about 158 ms to about 7 ms.
+## Non-blocking SSR streaming and retained server markup
 
-Rebuild after changing policies, translations, or vendors in Inth. If CI caches build output, force a fresh build.
+In Next.js App Router, pass `resolveConsent()` to `InthProvider` without `await`, or stream consent from the root loader in TanStack Start. The server sends page HTML immediately while consent resolves in the same response; optional categories stay denied until resolution completes.
 
-## Non-blocking SSR streaming
+On clean SSR first paint, `ConsentBanner` keeps its server-rendered HTML markup even after the deferred engine attaches instead of re-rendering the entire banner during page load. It hydrates in place only on first press, keyboard focus, opening settings, or a state mismatch. A tap on Accept, Reject, or Dismiss before hydration records through the engine immediately and hides the banner without waiting for a full client re-render.
 
-In Next.js App Router, pass `resolveConsent()` to `InthProvider` without `await`, or stream consent from the root loader in TanStack Start. The server sends page HTML immediately while consent resolves in the same HTTP response; until then, the banner stays hidden and optional categories stay denied.
+Stock components inline only the CSS rules for the container they render in SSR HTML, keeping settings and non-active container sheets out of the initial page. In Next.js, TanStack Start, Nuxt, SvelteKit, and Angular SSR, scripts already allowed by a returning visitor or opt-out policy can also start before hydration.
 
-In our consent-boundary benchmark under 4x CPU throttling, the streamed layout painted in about 90 ms, with a 92 ms median, while an awaited layout wrapped in `Suspense` painted in about 390 ms, with a 388 to 396 ms median, because React held the page reveal. When the upstream manifest hung for 10 seconds, the streamed layout still painted in 24 to 44 ms while the awaited layout stayed blank for 10 seconds.
+## Wave 0 and Wave 2 deferred JavaScript
 
-## Deferred UI and engine chunks
+Inth splits browser code into a small Wave 0 boot shell and deferred Wave 2 chunks loaded via dynamic `import()`:
 
-First-load JavaScript carries only what the initial visit needs. The preference dialog, floating trigger, IAB TCF runtime, browser policy resolver, script loader, and non-English translations load on demand via `import()`.
-
-In Next.js, `InthProvider` also keeps the consent engine out of first-load JavaScript until `fetchpriority="high"` images load, the visitor interacts, or 10 seconds pass, keeping it off Largest Contentful Paint. Taps on Accept, Reject, or Customize still work before the engine loads: Accept and Reject update state and start plain permitted scripts immediately, and a pointer down on Customize starts loading the engine.
-
-In the React bundle benchmark comparing `ConsentBanner` and `ConsentDialog` against c15t 2.0.0, current React components are 50.6 KB smaller raw and 13.0 KB smaller gzip. JavaScript dropped 68.5 KB raw, or 15.6 KB gzip, as styling moved into 17.9 KB raw, or 2.6 KB gzip, of CSS.
-
-## Inlined SSR styles and pre-hydration script start
-
-Stock components emit only the CSS rules they render. A server-rendered `ConsentBanner` inlines token, button, and banner rules in HTML, while dialog CSS loads with the dialog chunk. Removing the render-blocking stylesheet cut Next.js first paint from about 650 ms to about 370 ms under 4x CPU throttling and 150 ms RTT.
-
-In Next.js, TanStack Start, Nuxt, SvelteKit, and Angular SSR, scripts already allowed by a returning visitor or opt-out policy can start before hydration instead of waiting for the framework to boot.
+- **Deferred session runtime and policy packs.** On a clean SSR first paint, the full schema-3 session runtime and `@inth/policy-packs` evaluator stay out of Wave 0 until `fetchpriority="high"` images load, the visitor interacts, or the boot timer fires. Wave 0 trims unused default translations and compacts SSR boot payloads, while Wave 2 splits legacy compatibility UI, `OptOutConfirmation`, and server boot helpers into separate chunks.
+- **Zero Valibot in browser bundles.** Schema-3 browser runtimes validate wire payloads with lightweight structural checks from `@inth/sdk/schema/v3-wire`, keeping Valibot and its schemas out of client JavaScript.
+- **Lazy testing transport.** The in-memory `testing()` transport, policy compiler, and stock translations load through `lazyTransport()` via dynamic `import()`, keeping roughly 230 KB of decoded test code out of production engine bundles.
+- **Lazy script loader.** `useScriptLoader` holds the script loader chunk until the snapshot actually permits at least one registered script to run. Meanwhile, `declareScripts` registers script categories and vendors up front so `ConsentBanner` still asks for the right categories. Always-load scripts, `necessary` scripts, and pre-permitted scripts load immediately without waiting.
+- **Lazy legacy record readers.** Roughly 31 KB of legacy v3 and `c15t` record codecs load via `import()` only when a legacy cookie or `localStorage` entry is present and needs import. Returning visitors who already hold a confirmed `inth-v4` record skip loading those readers completely.
 
 ## Optional runtime tuning
 
 | Strategy | When to use it | Tradeoff |
 | --- | --- | --- |
-| Build-time manifest, `manifest()` | Default for server-rendered apps | Fastest cold and warm responses; policy edits need a rebuild |
-| Runtime manifest cache, `manifest({ source: 'runtime' })` | Policy edits apply without a rebuild | Warm servers resolve locally and refresh in the background; cold instances wait once for `/v1/consent/manifest` |
-| Inline `/v1/consent/init` prefetch | SPAs and static routes using `hosted()` | Starts `/v1/consent/init` in `<head>` while JS downloads; one upstream request per visit |
-| Same-origin proxy, `proxy: true` | Strict `connect-src 'self'` CSP or single origin | Avoids a second browser DNS and TLS hop; adds a server hop for saves |
+| Build-time manifest, `manifest()` | Default for SSR apps | Fastest cold and warm responses; policy edits need a rebuild |
+| Runtime manifest cache, `manifest({ source: 'runtime' })` | Policy edits must apply without a rebuild | Warm servers resolve locally and revalidate in the background; cold instances fetch once |
+| Inline `/v1/consent/init` prefetch | SPAs and static sites using `hosted()` | Starts `GET /v1/consent/init` in `<head>` while JS downloads (`consentManifest()` in Vite, Nuxt on `ssr: false` pages, or `buildPrefetchScript()` from `@inth/sdk/engine`) |
+| Same-origin proxy, `proxy: true` | Strict `connect-src 'self'` CSP or single origin | Avoids an extra browser DNS and TLS hop; adds a server hop on commands |
 
-**Runtime manifest caching.** `mode: manifest({ source: 'runtime' })` fetches `/v1/consent/manifest` at runtime, caches it in memory and the Next.js Data Cache for 300 seconds by default, and refreshes expired copies in the background with `stale-while-revalidate`.
+## Measuring performance with CookieBench
 
-**Inline `/v1/consent/init` prefetch for SPAs.** SPAs can start `/v1/consent/init` from an inline `<head>` script while JS downloads. Vite apps get this from `consentManifest()`, Nuxt adds it on `ssr: false` pages, TanStack Start exports `consentPrefetchHead`, and other apps can render `buildPrefetchScript({ projectUrl })` from their package's `/engine` entry, such as `@inth/react/engine`.
-
-**Same-origin proxy.** `proxy: true` with `routePrefix` in Next.js or TanStack Start routes saves through your app's origin. Measure host latency first, because each save hops through your server to Inth.
-
-## Benchmark conditions
-
-The figures above come from local synthetic benchmarks run between July and September 2026 on an Apple M5 Pro running Chromium via Playwright against localhost Next.js 16 production builds and a local fixture backend:
-
-- **Manifest SSR latency, 2026-09-10.** 10 steady-state samples per arm for new visitors on awaited SSR with 150 ms injected upstream latency.
-- **Consent-boundary paint, 2026-09-25.** 9 interleaved samples per arm on a Next.js 16 App Router build with `cacheComponents: true`, HTTP/2, and 4x CPU throttling.
-- **Bundle and CSS comparisons, July to September 2026.** Deterministic gzipped route asset measurements on local production builds.
-
-These runs isolate relative SDK overhead rather than production field latency. Measure your own host and traffic before tuning caching or streaming boundaries.
+CookieBench benchmarks the Inth Next.js SDK against `c15t` v3 using local mock backends (serving schema-3 routes with Inth's own policy engine so runs never hit production). It measures first-visit and returning-visitor load overhead, main-thread blocking, bundle transfer sizes, and emulated mobile profiles in parallel sandboxes to verify real page impact across releases.
 
 ## Next steps
 
 - [Consent modes](/docs/concepts/modes): compare `manifest()`, `hosted()`, and `testing()` across every framework.
-- [Data fetching](/docs/concepts/data-fetching): configure runtime caching, session reporting, journey IDs, and same-origin proxies.
+- [Data fetching](/docs/concepts/data-fetching): configure schema-3 manifests, wording caching, and same-origin proxies.
 - [Choose your setup](/docs/concepts/choose-your-setup): pick the right rendering path for your framework.
-- [Next.js performance](/docs/frameworks/next/optimization): tune cache revalidation, background refresh, and engine loading in Next.js.
+- [Next.js performance](/docs/frameworks/next/optimization): tune cache revalidation, background refresh, and deferred engine loading in Next.js.

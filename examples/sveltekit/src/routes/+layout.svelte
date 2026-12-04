@@ -1,7 +1,7 @@
 <!-- #region docs:layout -->
 <script lang="ts">
 	import { posthog } from '@inth/integrations/posthog';
-	import { ConsentBanner, ConsentDialogLink } from '@inth/svelte';
+	import { ConsentBanner, PrivacyChoicesLink } from '@inth/svelte';
 	import { InthProvider } from '@inth/svelte/kit';
 
 	let { children, data } = $props();
@@ -21,7 +21,7 @@
 >
 	{@render children()}
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 	<ConsentBanner />
 </InthProvider>

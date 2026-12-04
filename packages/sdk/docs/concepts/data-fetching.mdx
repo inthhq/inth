@@ -1,60 +1,65 @@
 ---
 title: Data fetching
-description: Choose how your app fetches Inth policies, reports sessions, links journey IDs, and proxies consent requests on your own origin.
+description: Choose how your app fetches schema-3 manifests, wording, init views, state, commands, and impressions, or proxies requests on your origin.
 group: concepts
 ---
 
-Inth separates where a policy resolves from where choices are saved. Every path below reads policy configuration from your Inth project and saves choices to Inth, except `testing()`.
+Inth separates where a policy resolves from where choices are recorded. Every path below reads policy configuration from your Inth project and posts choices to `POST /v1/consent/commands`, except `testing()`.
 
 ## Compare the fetching paths
 
 | Fetching path | Where policy resolves | Where choices go | Choose it when |
 | --- | --- | --- | --- |
-| Build-time manifest | Your server, from a build snapshot | Inth | You run SSR and policy edits can ship with a rebuild. |
-| Runtime cached manifest | Your server, caching `/v1/consent/manifest` | Inth | Policy edits must apply without rebuilding. |
-| Hosted `/v1/consent/init` | Inth `/v1/consent/init` | Inth | You build a React, Vue, or Svelte SPA or static site with no app server. |
-| Browser manifest | Browser, with supplied location or `/v1/consent/init` fallback | Inth | Your policy has no location rules or your edge host injects `{ country, region }`. |
+| Build-time manifest | Your server, from a build snapshot | `POST /v1/consent/commands` | You run SSR and policy edits ship with a rebuild. |
+| Runtime cached manifest | Your server, caching `/v1/consent/manifest` and `/v1/consent/wording` | `POST /v1/consent/commands` | Policy edits must apply without rebuilding. |
+| Hosted `/v1/consent/init` | Inth `GET /v1/consent/init` | `POST /v1/consent/commands` | You build a React, Vue, or Svelte SPA or static site with no app server. |
+| Browser manifest | Browser, with supplied location or `/v1/consent/init` fallback | `POST /v1/consent/commands` | Your policy has no location rules or your edge host supplies `{ country, region }`. |
 | `testing()` | Browser, from local test rules | Nowhere | Local and automated tests only. Throws in production builds. |
 
-Find your framework's recommended path in [choose your setup](/docs/concepts/choose-your-setup). Compare latency and bundle impact in [performance](/docs/performance).
+Find your framework's recommended path in [choose your setup](/docs/concepts/choose-your-setup) and compare latency in [performance](/docs/performance).
 
 ## What is a consent manifest?
 
-A consent manifest is a versioned public JSON document served by `GET ${projectUrl}/v1/consent/manifest`. It holds your project's policy rules, translations, and consent configuration. It contains no secrets, no visitor identifiers, and no saved consent records.
+A schema-3 consent manifest is a versioned public JSON document served by `GET ${projectUrl}/v1/consent/manifest`. It holds:
 
-A resolver combines that public manifest with each visitor's country, region, language, and privacy signals to produce an init result per request. Because the manifest is public, your build or server reuses one copy across all visitors instead of calling `/v1/consent/init` on every page load.
+- A pre-resolved `[territory, ageCell, policyHash]` lookup table valid from `issuedAt` to `validUntil` (or unbounded when `validUntil` is `null`).
+- The compiled `policies` map keyed by `policyHash`, plus territory hierarchy and `ageBounds`.
+- A wording reference `{ default, offer, templateSet }` containing no wording text.
 
-Keep personalized init responses out of shared caches. After editing policies, translations, or vendors in Inth, rebuild build-time apps or wait for runtime caches to revalidate. See [download the manifest at build time](/docs/concepts/modes#download-the-manifest-at-build-time) and [what happens when the download fails](/docs/concepts/modes#what-happens-when-the-download-fails).
+Wording text is fetched separately from `GET ${projectUrl}/v1/consent/wording?set=<templateSet>&lang=<tag>` and cached by `(templateSet, language)`. Because wording is immutable per `templateSet` hash and the manifest carries no visitor data, one server or edge instance reuses both across all visitors.
 
-## Session counting
+When a visitor's age input spans multiple cells, no table row matches, or wording cannot be fetched, manifest mode falls back to `GET ${projectUrl}/v1/consent/init`. Keep personalized init responses out of shared caches. After editing policies or wording in Inth, rebuild build-time apps or wait for runtime caches to revalidate. See [download the manifest at build time](/docs/concepts/modes#download-the-manifest-at-build-time) and [what happens when the download fails](/docs/concepts/modes#what-happens-when-the-download-fails).
 
-Inth counts visitor sessions from `/v1/consent/init` requests. Because server-side manifest resolution skips `/v1/consent/init`, server adapters post a session report to `POST ${projectUrl}/v1/consent/sessions` after the page response finishes.
+## Temporary sandboxes in builds
 
-The browser sends no request for this report, and the payload stores no visitor identity. Visitor IP and user agent follow standard Inth privacy handling. Static sites resolving manifests in the browser send no session report.
+Running `npx @inth/cli init` without signing in provisions a 72-hour temporary sandbox. Production builds fail closed with `UnclaimedSandboxBuildError` when the project is unclaimed or expired (HTTP 410), even if `onBuildError` is `'runtime'`. Claim the project with `npx @inth/cli login` before deploying to production, or set `INTH_ALLOW_UNCLAIMED=1` for preview builds.
+
+## Schema-3 wire routes
+
+| Route | Purpose |
+| --- | --- |
+| `GET /v1/consent/manifest` | Public `[territory, ageCell, policyHash]` table, compiled policies, and wording reference. |
+| `GET /v1/consent/wording` | Immutable wording text for a `(templateSet, language)` pair. |
+| `GET /v1/consent/init` | Per-visitor policy resolution when manifest lookup does not apply or in `hosted()` mode. |
+| `POST /v1/consent/state` | Loads confirmed device and verified known-person consent state. |
+| `POST /v1/consent/commands` | Records batched consent acts (grants, refusals, withdrawals, notices, opt-outs, signals, lifts) with `keepalive: true`. |
+| `POST /v1/consent/impressions` | Best-effort first-layer banner experiment impression reports. |
 
 ## Link an init to the save that follows
 
-Inth attaches a random UUID journey ID to link each initialization with the consent save that follows:
-
-| Request | Journey fields |
-| --- | --- |
-| `/v1/consent/init` | Query parameters `journey`, `journeyScope`, and `stored` set to `1` when a stored choice or notice dismissal exists |
-| `POST /v1/consent/records` | Query parameters `journey` and `journeyScope` |
-| `POST /v1/consent/sessions` | JSON field `journey: { id, scope, storedChoice, prompt, domain }` |
-
-`prompt` is `'due'`, `'stored'`, or `'not-required'`. A stored answer counts as `'stored'` even when a policy update triggers a new prompt. The journey ID is random, never equals the subject ID, and is never stored in a cookie. Offline save replays omit it.
+Inth attaches a random UUID journey ID to link initialization, impressions, and saves when `journey` is enabled (`'page'` by default):
 
 | `journey` option | Behavior |
 | --- | --- |
-| `'page'` | Default. One journey ID per page load, kept in memory. |
-| `'tab'` | Stored in `sessionStorage` while a prompt is due and cleared once the visitor chooses or no prompt is due. Browser-resolved init only; SSR pages use `'page'`. |
+| `'page'` | Default. One random UUID per page load, kept in memory. |
+| `'tab'` | Stored in `sessionStorage` (`inth-journey-v1`) while a prompt is due and cleared once a choice is recorded. Browser-resolved init only; SSR pages use `'page'`. |
 | `false` | Disables journey IDs. |
 
-Set `journey` on your runtime or provider: `defineConsentConfig({ journey })` in Next.js, matching values on `resolveConsent` and `InthProvider` in TanStack Start, or `buildPrefetchScript` and `consentManifest({ initPrefetch: { journey } })` for head prefetching. Vue, Svelte, Astro, and the script tag use `'page'`. Browser-only manifest resolution without `/v1/consent/init` sends no journey ID. If you pass a custom `fetch` to `hosted()`, match on URL pathname because requests include query parameters.
+The journey ID never equals the subject ID and is never stored in a cookie. Configure it on your provider or config, and pass the same value to `consentManifest({ initPrefetch: { journey } })` or `buildPrefetchScript({ projectUrl, journey })` when prefetching `/v1/consent/init` in `<head>`.
 
 ## Hosted `/init` and head prefetching
 
-`hosted()` resolves policies through `GET ${projectUrl}/v1/consent/init`, posts choices to `POST ${projectUrl}/v1/consent/records`, and syncs durable opt-outs and lifts through `POST ${projectUrl}/v1/consent/opt-outs` and `POST ${projectUrl}/v1/consent/opt-outs/lift`. Failed opt-out acts queue in browser storage and replay on the next initialization or reconnect; a backend answering `404` keeps opt-outs local.
+`hosted()` from your framework package, `@inth/sdk`, `@inth/sdk/modes`, or `@inth/sdk/engine` takes zero arguments and reads `projectUrl` from your provider or config:
 
 {/* example: fragment */}
 
@@ -66,34 +71,37 @@ export default defineConsentConfig({ mode: hosted() });
 
 See [import the factories from your framework package](/docs/concepts/modes#import-the-factories-from-your-framework-package) for where each framework passes `mode`.
 
-In browser-resolved apps, an inline `<head>` script starts `/v1/consent/init` while your bundle downloads so `hosted()` reuses the response. Vite apps add this through `consentManifest()` by default, Nuxt injects it on `ssr: false` pages, and TanStack Start exports `consentPrefetchHead`. Elsewhere, render `buildPrefetchScript({ projectUrl })` from your package's `/engine` entry, such as `@inth/react/engine`. Pass the same `experiment` config to the prefetch script when running banner experiments so `hosted()` does not send a second `/v1/consent/init`.
+In browser-resolved apps, an inline `<head>` script starts `GET /v1/consent/init` while your bundle downloads so the session reuses the response. Vite apps add this through `consentManifest()` by default and Nuxt injects it on `ssr: false` pages. Elsewhere, render `buildPrefetchScript({ projectUrl })` from `@inth/sdk/engine`.
 
 ## Same-origin proxy
 
-A proxy routes browser consent HTTP requests through your own origin, such as `/api/inth`, instead of directly to `https://your-project.inth.app`. This removes an extra browser DNS lookup and TLS handshake. Your app server still connects to Inth for manifest refreshes and consent writes, and vendor scripts keep their own origins.
+A proxy routes browser consent requests through your own origin, such as `/api/inth`, instead of `https://your-project.inth.app`, avoiding an extra DNS lookup and TLS handshake.
 
-Server-rendered frameworks enable proxying with `proxy: true` and a consent route like `routePrefix: '/api/inth'`. Every framework rejects `routePrefix: '/'` so the route cannot shadow your site root. See the [Next.js proxy recipe](/docs/frameworks/next/optimization#keep-browser-consent-requests-on-your-origin).
+Server-rendered frameworks enable proxying with `proxy: true` and a consent route like `routePrefix: '/api/inth'`. Every framework rejects `routePrefix: '/'` so the route cannot catch site pages. See the [Next.js proxy recipe](/docs/frameworks/next/optimization#keep-browser-consent-requests-on-your-origin).
 
-In an SPA with a reverse proxy at `/api/inth` and a manifest-backed init endpoint, separate init and write paths with `initUrl`:
+For low-level transport configuration, such as splitting a same-origin `initUrl` from `backendURL` in the browser client, build a schema-3 transport with `createV2Transport()` and pass it through `policyPacks()` from `@inth/sdk/session`:
 
 {/* example: fragment */}
 
-```ts title="src/consent-mode.ts"
-import { hosted } from '@inth/sdk/engine';
+```ts title="src/consent-transport.ts"
+import { createV2Transport, policyPacks } from '@inth/sdk/session';
 
-export const mode = hosted({
-	projectUrl: '/api/inth',
-	initUrl: '/api/inth/v1/consent/init',
+export const contract = policyPacks({
+	transport: createV2Transport({
+		backendURL: 'https://your-project.inth.app',
+		initUrl: '/api/inth/v1/consent/init',
+	}),
 });
 ```
 
-Setting `initUrl` appends Inth query parameters to `initUrl` and defaults `assertDecisionInputs` to `true`, attaching decision inputs on saves when init returned no signed policy snapshot token. Static exports cannot serve runtime routes or rewrites; use your absolute Inth `projectUrl` or a proxy at your static host.
+Pass `contract` to `init({ contract })` in `@inth/sdk`, or to your provider's `contract` option.
+
+Static exports cannot serve runtime routes or rewrites; point `projectUrl` at your absolute Inth project URL or a proxy at your static host.
 
 ## Verify your fetching path
 
-Inspect server logs and the browser Network panel separately, because server manifest fetches never appear in browser DevTools:
+Inspect server logs and browser DevTools **Network** separately, because server manifest fetches never appear in the browser:
 
-- **Build-time manifest.** Confirm zero upstream `/v1/consent/manifest` calls on page load. Edit a policy in Inth, rebuild, and confirm the change appears.
-- **Runtime manifest.** Confirm page loads skip `/v1/consent/init`, choices reach `/v1/consent/records`, and policy edits appear after cache revalidation.
-- **Same-origin proxy.** Confirm browser consent requests hit only `/api/inth/*` and verify upstream forwarding in server logs.
-- **Edge cases.** Test region overrides, missing geo headers, GPC, saved choices, and network failures. See [verify consent](/docs/guides/verify-consent).
+- **Build-time manifest.** Confirm zero browser `/v1/consent/init` calls when the snapshot resolves locally. If a browser-resolved manifest falls back to `/v1/consent/init` (for example, a regional policy without browser location or an unreadable wording bundle), confirm why the fallback ran. Edit a policy in Inth, rebuild, and confirm the update appears.
+- **Runtime manifest.** Confirm page loads read `/v1/consent/manifest` and `/v1/consent/wording` on the server, choices post to `POST /v1/consent/commands`, and policy edits appear after cache revalidation.
+- **Same-origin proxy.** Confirm browser consent calls hit only `/api/inth/*`. See [verify consent](/docs/guides/verify-consent).

@@ -44,6 +44,18 @@ A relative or empty URL skips the fetch (or throws `build-time manifests require
 
 **Fix.** Set `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL`, or pass `projectUrl` on `inth()`) to your absolute Inth project URL and ensure the build machine can reach it. To deploy during an outage when `onBuildError: 'fail'` is set, build with `INTH_ON_BUILD_ERROR=runtime`. To always fetch at runtime, set `mode: manifest({ source: 'runtime' })`.
 
+## `UnclaimedSandboxBuildError` during `astro build`
+
+**Cause.** `astro build` refuses an unclaimed, expired, or unreachable temporary sandbox created by `npx @inth/cli init` so a 72-hour sandbox never ships to production. You see one of these errors from `@inth/astro`:
+
+- `this Inth project is an unclaimed temporary sandbox (expires <timestamp>). Run \`npx inth login\` to claim it into your organization before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+- `this temporary sandbox project has expired (HTTP 410). Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`
+- `could not verify whether this temporary sandbox project has been claimed (...). Claim it with \`npx inth login\` before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization (or run `npx @inth/cli init` then `npx @inth/cli login` if it expired), then rebuild. If the error says it could not verify claim status, restore outbound connectivity to Inth before rebuilding. For throwaway preview builds, set `INTH_ALLOW_UNCLAIMED=1`.
+
+**Confirm.** Re-run `astro build` and confirm `UnclaimedSandboxBuildError` clears.
+
 ## The build is slow during consent setup
 
 **Check.** On Astro 7.4 or later, run:
@@ -89,7 +101,7 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 
 ## The config fails with "manifest() needs a backend URL"
 
-**Check.** The server reads `${projectUrl}/v1/consent/manifest` and the browser saves consent to `${projectUrl}/v1/consent/records`, so `astro.config` refuses to load without a URL. `hosted()` fails similarly with `hosted() needs a backend URL`.
+**Check.** The server reads `${projectUrl}/v1/consent/manifest` and the browser saves consent to `${projectUrl}/v1/consent/commands`, so `astro.config` refuses to load without a URL. `hosted()` fails similarly with `hosted() needs a backend URL`.
 
 **Fix.** Set `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL` if unset) in `.env`, or pass `projectUrl` to `inth()`. Even `manifest({ snapshot })` needs a project URL because the consent route answers `GET` only and saves go to Inth.
 

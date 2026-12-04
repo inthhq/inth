@@ -1,5 +1,17 @@
 {/* Shared by docs/frameworks/svelte/troubleshooting.mdx and docs/frameworks/sveltekit/troubleshooting.mdx. */}
 
+## `UnclaimedSandboxBuildError` stops `vite build`
+
+**Check.** `vite build` fails with `UnclaimedSandboxBuildError` because your
+project URL points to an unclaimed or expired temporary sandbox created by
+`npx @inth/cli init`.
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization
+before deploying. If the sandbox already expired (HTTP 410), run
+`npx @inth/cli init` to create a new project and `npx @inth/cli login` to claim it. For
+preview builds, set `INTH_ALLOW_UNCLAIMED=1`. See
+[troubleshoot consent](/docs/guides/troubleshooting).
+
 ## Why is there no banner?
 
 **Check.** Read `getConsentManager().firstLayer` and `.hasPolicy`, or open

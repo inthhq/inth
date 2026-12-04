@@ -1,25 +1,25 @@
 {
 	"title": "@inth/nuxt: Nuxt cookie banner and cookie consent management",
-	"description": "Cookie banner, consent dialog, and preference center for Nuxt 3 and 4, with consent policies you set by location, such as GDPR opt-in or CCPA opt-out. The server resolves each visitor's policy, so the banner is in the first HTML.",
+	"description": "Folding ConsentBanner and consent-gated scripts for Nuxt 3 and 4, with consent policies you set by location, such as GDPR opt-in or CCPA opt-out. The server resolves each visitor's policy, so the banner is in the first HTML.",
 	"features": [
 		"A Nuxt module: add `@inth/nuxt` to `modules` and the server resolves each visitor's policy",
-		"Prebuilt cookie banner, consent dialog, and preference center with a theme system",
+		"Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system",
 		"Auto-imported composables for a fully custom design",
 		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
-		"IAB TCF 2.4 banner and dialog components",
+		"Folding IAB TCF 2.4 IABConsentBanner component",
 		"Static hosting with a policy bundled at build time"
 	],
 	"prerequisites": [
 		"Nuxt 3 or 4",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
 	],
 	"manualInstallation": ["", "```bash\npnpm add @inth/nuxt\n```"],
 	"usage": [
 		"Register the module and set `NUXT_PUBLIC_INTH_PROJECT_URL` to your Inth project URL",
 		"```ts\n// nuxt.config.ts\nexport default defineNuxtConfig({\n  modules: ['@inth/nuxt'],\n})\n```",
-		"Add `InthProvider` and a link that opens the preference dialog to `app.vue`",
-		"```vue\n<!-- app/app.vue -->\n<template>\n  <InthProvider />\n  <NuxtPage />\n  <footer>\n    <ConsentDialogLink>Privacy settings</ConsentDialogLink>\n  </footer>\n</template>\n```",
+		"Add `InthProvider` and `PrivacyChoicesLink` to `app/app.vue`",
+		"```vue\n<!-- app/app.vue -->\n<template>\n  <InthProvider />\n  <NuxtPage />\n  <footer>\n    <PrivacyChoicesLink />\n  </footer>\n</template>\n```",
 		"For the full setup, see the [Nuxt quickstart](https://inth.com/docs/sdk/nuxt/quickstart)"
 	],
 	"docsLink": "https://inth.com/docs/sdk/nuxt/quickstart",

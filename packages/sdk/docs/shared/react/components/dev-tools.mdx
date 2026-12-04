@@ -43,6 +43,10 @@ group: reference
 
   With the imperative engine, call `devTools.dock({ position, inline, block })` to hide the launcher and anchor the panel `inline` and `block` pixels from the viewport edges of `position`'s corner. Call `devTools.dock(null)` to restore the launcher.
 
+  ## Unclaimed sandbox banner
+
+  When your app points at a temporary 72-hour sandbox created by `npx @inth/cli init`, DevTools displays a notice strip under the panel header showing the remaining time (`Unclaimed sandbox · expires in <Xh>` or `<Xm>`) and a **Claim project** button that copies `npx inth login` to your clipboard (run `npx @inth/cli login` if `@inth/cli` is not installed globally). Once the sandbox expires, the strip shows `Sandbox expired` with a **Create new sandbox** button that copies `npx inth init` (or run `npx @inth/cli init`). If clipboard access is unavailable, DevTools shows the command in its feedback banner so you can run it in your terminal.
+
   ## Panels
 
   Accept and reject apply only to categories displayed by the provider, leaving hidden consent values unchanged. `necessary` stays enabled. The React adapter uses the current policy categories by default.

@@ -6,14 +6,14 @@
   <a href="https://inth.com?utm_source=github&utm_medium=repo_homepage"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?size=xs&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&color=ffc803&labelTextColor=000000&valueColor=000000&mode=dark"><img src="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?size=xs&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&color=ffc803&labelTextColor=000000&valueColor=000000&mode=light" alt="Made by Inth"></picture></a>
 </p>
 
-Inth is an open-source cookie consent manager and consent management platform (CMP) for JavaScript. You get a GDPR cookie banner, a preference dialog, and consent-gated scripts for React, Next.js, Vue, Nuxt, Svelte, Astro, TanStack Start, Angular, and plain HTML. Google Consent Mode v2 works through `@inth/integrations`, and IAB TCF through an optional add-on. [c15t](https://c15t.com) is the open-source community edition; Inth is the commercial platform and full SDK suite.
+Inth is an open-source cookie consent manager and consent management platform (CMP) for JavaScript. You get a folding `ConsentBanner` (handling both the initial prompt and reopened settings) and consent-gated scripts for React, Next.js, Vue, Nuxt, Svelte, Astro, TanStack Start, Angular, and plain HTML. Google Consent Mode v2 works through `@inth/integrations`, and IAB TCF 2.4 through a folding `IABConsentBanner` add-on. [c15t](https://c15t.com) is the open-source community edition; Inth is the commercial platform and full SDK suite.
 
 **[Docs](https://inth.com/docs)** · **[Hosted on Inth](https://inth.com?utm_source=github&utm_medium=repo_homepage)** · **[Pricing](https://inth.com/pricing)** · **[Migrate from c15t](https://inth.com/docs/sdk/migrate-from-c15t)** · **[Discord](https://inth.com/discord)**
 
 ## Why Inth
 
 - **Consent lives in your code.** The banner ships in your bundle and renders with your app, not from a third-party snippet that loads after your page.
-- **Analytics, ads, and pixels follow each visitor's choice.** Ready-made loaders cover 40+ vendors, such as Google Tag Manager, GA4, Meta Pixel, and PostHog.
+- **Analytics, ads, and pixels follow each visitor's choice.** Ready-made loaders cover 70+ vendors, such as Google Tag Manager, GA4, Meta Pixel, and PostHog.
 - **One setup for every region.** Policies decide who sees a banner: opt-in for visitors in the EU, opt-out for some US states, or rules that you write.
 - **Server-rendered pages can ship the banner in the first HTML.** Next.js, Nuxt, Astro, TanStack Start, and SvelteKit resolve each visitor's policy on the server, so the banner does not wait for a request from the browser.
 - **Standards built in:** Google Consent Mode v2, IAB TCF 2.4, IAB GPP, and Global Privacy Control.
@@ -37,13 +37,13 @@ Inth is an open-source cookie consent manager and consent management platform (C
 
 ## Hosting
 
-[Inth](https://inth.com?utm_source=github&utm_medium=repo_homepage) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Sign-up is free. Set the project URL from your Inth dashboard as `projectUrl`.
+[Inth](https://inth.com?utm_source=github&utm_medium=repo_homepage) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds. Set the project URL from your Inth dashboard as `projectUrl`.
 
 For local development, previews, and tests, `testing()` keeps choices in the browser and sends no consent records. It throws in production builds.
 
 ## Example
 
-A Next.js App Router app with the prebuilt banner, the preference dialog, and PostHog held until the visitor allows measurement. Install Inth and the vendor loaders:
+A Next.js App Router app with the folding `ConsentBanner`, `PrivacyChoicesLink`, and PostHog held until the visitor allows measurement. Install Inth and the vendor loaders:
 
 ```bash
 pnpm add @inth/nextjs @inth/integrations
@@ -90,22 +90,22 @@ import type { ReactNode } from 'react'
 
 import './globals.css'
 
-const RootLayout = ({ children }: { children: ReactNode }) => (
-  <html lang="en">
-    <body>
-      {/* Not awaited: the page renders while consent resolves. */}
-      <InthProvider state={resolveConsent()}>
-        {children}
-        <ConsentBanner />
-        <footer>
-          <PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
-        </footer>
-      </InthProvider>
-    </body>
-  </html>
-)
-
-export default RootLayout
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        {/* Not awaited: the page renders while consent resolves. */}
+        <InthProvider state={resolveConsent()}>
+          {children}
+          <ConsentBanner />
+          <footer>
+            <PrivacyChoicesLink />
+          </footer>
+        </InthProvider>
+      </body>
+    </html>
+  )
+}
 ```
 
 The layout stays a Server Component. You write no `'use client'` wrapper and need no Inth stylesheet import. The [Next.js quickstart](https://inth.com/docs/sdk/next/quickstart) walks through each file. The quickstart for each other framework has the same example.
@@ -137,19 +137,15 @@ The layout stays a Server Component. You write no `'use client'` wrapper and nee
 | [`@inth/tanstack-start`](./tanstack-start) | TanStack Start, with the banner in the first HTML | <a href="https://www.npmjs.com/package/@inth/tanstack-start"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/@inth/tanstack-start.svg?variant=outline&size=sm&mode=dark"><img src="https://shieldcn.dev/npm/@inth/tanstack-start.svg?variant=outline&size=sm&mode=light" alt="npm"></picture></a> |
 | [`@inth/svelte`](./svelte) | Svelte 5 and SvelteKit components and request loading | <a href="https://www.npmjs.com/package/@inth/svelte"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/@inth/svelte.svg?variant=outline&size=sm&mode=dark"><img src="https://shieldcn.dev/npm/@inth/svelte.svg?variant=outline&size=sm&mode=light" alt="npm"></picture></a> |
 | [`@inth/angular`](./angular) | Angular 20, 21, and 22 provider, standalone components, signals, and SSR | <a href="https://www.npmjs.com/package/@inth/angular"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/@inth/angular.svg?variant=outline&size=sm&mode=dark"><img src="https://shieldcn.dev/npm/@inth/angular.svg?variant=outline&size=sm&mode=light" alt="npm"></picture></a> |
-| [`@inth/integrations`](./integrations) | Consent-aware loaders for 40+ analytics, ad, chat, and monitoring vendors | <a href="https://www.npmjs.com/package/@inth/integrations"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/@inth/integrations.svg?variant=outline&size=sm&mode=dark"><img src="https://shieldcn.dev/npm/@inth/integrations.svg?variant=outline&size=sm&mode=light" alt="npm"></picture></a> |
+| [`@inth/integrations`](./integrations) | Consent-aware loaders for 70+ analytics, ad, chat, and monitoring vendors | <a href="https://www.npmjs.com/package/@inth/integrations"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/@inth/integrations.svg?variant=outline&size=sm&mode=dark"><img src="https://shieldcn.dev/npm/@inth/integrations.svg?variant=outline&size=sm&mode=light" alt="npm"></picture></a> |
 
-To set up Inth from the terminal, install `@inth/cli` and run `inth`.
+Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds.
 
 ## Docs for AI Agents
 
 Every package that has docs ships them as Markdown, matched to the installed version. After you install Inth, point your coding agent at the package's `AGENTS.md`, such as `node_modules/@inth/nextjs/AGENTS.md`.
 
 On the web, every page of the [Inth docs](https://inth.com/docs) has a Markdown version, and [llms.txt](https://inth.com/docs/llms.txt) lists them all.
-
-## Talk
-
-Watch the Next.js Conf 2025 talk: [Why Your Consent Banner Should Be in Your Bundle](https://c15t.link/talk).
 
 ## Develop Inth
 

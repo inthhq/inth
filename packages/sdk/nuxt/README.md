@@ -1,6 +1,6 @@
 # @inth/nuxt
 
-Cookie banner, consent dialog, and preference center for Nuxt 3 and 4, with consent policies you set by location, such as GDPR opt-in or CCPA opt-out. The server resolves each visitor's policy, so the banner is in the first HTML.
+Folding ConsentBanner and consent-gated scripts for Nuxt 3 and 4, with consent policies you set by location, such as GDPR opt-in or CCPA opt-out. The server resolves each visitor's policy, so the banner is in the first HTML.
 
 ```bash
 pnpm add @inth/nuxt
@@ -9,17 +9,17 @@ pnpm add @inth/nuxt
 ## Key Features
 
 - A Nuxt module: add `@inth/nuxt` to `modules` and the server resolves each visitor's policy
-- Prebuilt cookie banner, consent dialog, and preference center with a theme system
+- Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system
 - Auto-imported composables for a fully custom design
 - Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more
-- IAB TCF 2.4 banner and dialog components
+- Folding IAB TCF 2.4 IABConsentBanner component
 - Static hosting with a policy bundled at build time
 
 ## Prerequisites
 
 - Nuxt 3 or 4
 - Node.js 20.19 or later
-- An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests
+- An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests
 
 ## Installation
 
@@ -38,7 +38,7 @@ export default defineNuxtConfig({
 })
 ```
 
-2. Add `InthProvider` and a link that opens the preference dialog to `app.vue`
+2. Add `InthProvider` and `PrivacyChoicesLink` to `app/app.vue`
 
 ```vue
 <!-- app/app.vue -->
@@ -46,7 +46,7 @@ export default defineNuxtConfig({
   <InthProvider />
   <NuxtPage />
   <footer>
-    <ConsentDialogLink>Privacy settings</ConsentDialogLink>
+    <PrivacyChoicesLink />
   </footer>
 </template>
 ```
@@ -55,7 +55,7 @@ export default defineNuxtConfig({
 
 ## Hosting
 
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fnuxt) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Sign-up is free. Set the project URL from your Inth dashboard as `projectUrl`.
+[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fnuxt) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds. Set the project URL from your Inth dashboard as `projectUrl`.
 
 For local development, previews, and tests, `testing()` keeps choices in the browser and sends no consent records. It throws in production builds.
 

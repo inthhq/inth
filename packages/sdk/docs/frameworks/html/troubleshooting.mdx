@@ -29,6 +29,11 @@ gated scripts, events and test other countries; see
   [Content Security Policy](/docs/frameworks/html/content-security-policy).
 - **Stored choice exists.** Open a private window or clear the `inth` cookie
   and `localStorage` key.
+- **Expired temporary sandbox (`HTTP 410` or `sandbox_expired`).** Temporary
+  sandboxes from `npx @inth/cli init` expire after 72 hours unless claimed. Run
+  `npx @inth/cli init` to create a new project and `npx @inth/cli login` to claim it into
+  your organization, then update the `<script>` URL. See
+  [Troubleshoot consent](/docs/guides/troubleshooting).
 
 ## Why does a vendor script run before a choice?
 

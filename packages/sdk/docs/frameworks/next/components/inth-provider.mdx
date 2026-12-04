@@ -45,7 +45,7 @@ and `options.callbacks` merges callback by callback, so passing
 - `testing()`: resolves local test rules in the browser without saving to Inth
   ([testing configuration](/docs/frameworks/next/data-fetching-reference#testing-configuration)).
 
-Every mode except `testing()` posts saves to `${projectUrl}/v1/consent/records`. Without
+Every mode except `testing()` posts saves to `${projectUrl}/v1/consent/commands`. Without
 a project URL in `inth.config.ts`, `NEXT_PUBLIC_INTH_PROJECT_URL` or
 `NEXT_PUBLIC_C15T_BACKEND_URL`, `InthProvider` throws. Use mode factories from
 `@inth/nextjs` (not `@inth/react` transports, which bundle into first-load JS).

@@ -116,18 +116,20 @@ Both settle even when a chunk fails to load, so they never block the render; the
 
 ## Static and prerendered pages
 
-Prerendered HTML is shared across all visitors, so it cannot contain one visitor's consent state. Use the quickstart setup: `/v1/consent/init` and `/v1/consent/records` go directly to your Inth project URL, so static hosts need no server routes. Add your site's origin to your Inth project's trusted origins.
+Prerendered HTML is shared across all visitors, so it cannot contain one visitor's consent state. Use the quickstart setup: `/v1/consent/init`, `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions` go directly to your Inth project URL, so static hosts need no server routes. Add your site's origin to your Inth project's trusted origins.
 
 Never cache a response containing a visitor's consent in a CDN or shared page cache. See [Data fetching](/docs/concepts/data-fetching) for caching rules.
 
 ## Where the browser sends requests
 
-In `hosted()` mode, the browser calls two endpoints on your Inth project:
+In `hosted()` mode, the browser calls these endpoints on your Inth project:
 
 | Request | When |
 | --- | --- |
 | `GET {url}/v1/consent/init` | Once per page load to resolve the policy |
-| `POST {url}/v1/consent/records` | When the visitor accepts, rejects, or saves |
+| `POST {url}/v1/consent/state` | When restoring verified consent state for a returning or signed-in visitor |
+| `POST {url}/v1/consent/commands` | When the visitor accepts, rejects, saves, or opts out |
+| `POST {url}/v1/consent/impressions` | When reporting a first-layer experiment impression |
 
 Add your site's origin to your Inth project's trusted origins so cross-origin requests succeed. [Data fetching](/docs/concepts/data-fetching) compares direct requests and same-origin proxies.
 

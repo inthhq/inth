@@ -33,7 +33,7 @@ Do not open a public issue for a security vulnerability. Report it privately thr
  */
 const renderHostingSection = (npmBadgeName: string) => `## Hosting
 
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=${npmBadgeName}) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Sign-up is free. Set the project URL from your Inth dashboard as \`projectUrl\`.
+[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=${npmBadgeName}) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run \`npx @inth/cli init\` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with \`npx @inth/cli login\` before production builds. Set the project URL from your Inth dashboard as \`projectUrl\`.
 
 For local development, previews, and tests, \`testing()\` keeps choices in the browser and sends no consent records. It throws in production builds.`;
 
@@ -427,9 +427,10 @@ const generateReadmes = async function generateReadmes() {
 			readmeConfig.packageName = packageJson.name || packageName;
 			readmeConfig.privatePackage = packageJson.private === true;
 
-			readmeConfig.shipsAgentDocs = Array.isArray(packageJson.files)
-				? packageJson.files.includes('AGENTS.md')
-				: false;
+			readmeConfig.shipsAgentDocs =
+				Array.isArray(packageJson.files) &&
+				packageJson.files.includes('AGENTS.md') &&
+				typeof packageJson.scripts?.['build:docs'] === 'string';
 
 			if (!readmeConfig.description) {
 				readmeConfig.description = packageJson.description || '';

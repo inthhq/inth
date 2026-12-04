@@ -8,6 +8,14 @@ Add a consent banner, preference dialog and script gating to a plain HTML
 site, CMS theme or static site generator with one `<script>` tag and no build
 step.
 
+## Set up with the CLI
+
+Run `npx @inth/cli init` at your app root (or `npx @inth/cli init copy` / `npx @inth/cli init prompt` on the first run to paste the prompt yourself). When signed out, it provisions a 72-hour temporary sandbox, writes your project URL to `.env.local`, and hands off to your coding agent; when signed in, it selects or creates a project and passes its URL to your agent or prompt. Claim sandboxes with `npx @inth/cli login` before production builds.
+
+```sh
+npx @inth/cli init
+```
+
 <Prompt title="Add Inth consent to this HTML site" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your site.">
   Add Inth consent management to this HTML site using the script tag.
 
@@ -27,7 +35,8 @@ step.
 - Access to your shared `<head>` and footer templates. Using a bundler or UI
   framework? See the [framework list](/docs/frameworks).
 - An [Inth project](https://inth.com/dashboard/sign-up?framework=html) with
-  your site's origin in trusted origins.
+  your origin in trusted origins, or a temporary 72-hour sandbox from
+  `npx @inth/cli init`.
 
 ## Add the script tag
 
@@ -37,27 +46,22 @@ URL and keep `/inth.js` on the end:</ProjectUrlHint>
 
 <include src="../../shared/examples/html/script-tag.mdx" />
 
-Inth serves `inth.js` preconfigured for your project, so no
-`data-project-url` attribute is needed. `inth.js` fetches `/v1/consent/init`, displays
-the banner, handles Accept or Reject clicks, and loads `inth.hosted.js` in
-the background. See
-[how inth.js loads inth.hosted.js](/docs/frameworks/html/attributes-and-api#how-inthjs-loads-inthhostedjs)
-and [Install on your platform](/docs/frameworks/html/platforms) for
-WordPress, Webflow, Shopify, Squarespace, Wix, Framer, Ghost, Hugo, Eleventy
-and Jekyll.
+Inth serves `inth.js` preconfigured for your project with no
+`data-project-url` attribute needed. It fetches `/v1/consent/init`, shows the
+banner, and loads `inth.hosted.js` in the background. See
+[platforms](/docs/frameworks/html/platforms) for WordPress, Webflow, Shopify,
+and static site generators.
 
 ## Gate your vendor scripts
 
-Change each vendor `<script>` tag to `type="text/plain"` and add
+Change each vendor `<script>` tag to `type="text/plain"` with
 `data-inth-category`:
 
 <include src="../../shared/examples/html/vendor-scripts.mdx" />
 
-Remove any active duplicate copy added by a theme or plugin. Use
-`measurement` for analytics and `marketing` for ads; see
-[consent categories](/docs/concepts/consent-categories),
-[gated scripts](/docs/frameworks/html/components/gated-script) and
-[scripts](/docs/frameworks/html/scripts).
+Remove duplicate active loaders. Use `measurement` for analytics and
+`marketing` for ads ([consent categories](/docs/concepts/consent-categories),
+[scripts](/docs/frameworks/html/scripts)).
 
 ## Gate embeds
 
@@ -65,33 +69,35 @@ Move an iframe's `src` to `data-src` and add `data-category`:
 
 <include src="../../shared/examples/html/embed.mdx" />
 
-Inth copies `data-src` to `src` once allowed and removes `src` on revocation.
-Hide empty iframes in CSS; see [embeds](/docs/frameworks/html/embeds).
+Inth sets `src` once allowed and removes it on revocation; see
+[embeds](/docs/frameworks/html/embeds).
 
 ## Add a privacy settings link
 
-Add a `#inth-preferences` link to your shared footer so visitors can reopen
-preferences:
+Add a `#inth-preferences` link to your shared footer:
 
 <include src="../../shared/examples/html/preferences-link.mdx" />
 
-`data-inth-action="customize"` buttons and `data-trigger` work too; see
+`data-inth-action="customize"` and `data-trigger` work too; see
 [components](/docs/frameworks/html/components).
 
 ## Check it works
 
-Open the published page in a private window with DevTools Network open:
+Open the page in a private window with DevTools Network open:
 
-1. Under an opt-in policy, the banner appears, no `posthog` requests fire,
-   and the YouTube iframe has no `src`.
-2. Click **Reject All** and reload. The banner stays closed and PostHog does
-   not load.
-3. Click **Privacy settings**, turn on **Analytics** (`measurement`) and
-   save. PostHog and YouTube load.
-4. Turn **Analytics** off and save. The page reloads and neither loads again.
+1. Under an opt-in policy, the banner appears, no `posthog` requests fire, and
+   the YouTube iframe has no `src`.
+2. Click **Reject All** and reload. The banner stays closed and PostHog stays
+   blocked.
+3. Click the footer privacy link (**Privacy settings**, or with a policy-driven
+   privacy link, your active policy's right title and trailing opt-out icon
+   such as **Your Privacy Choices** or **Do Not Sell or Share My Personal
+   Information**), enable **Analytics** (`measurement`), and save. PostHog and
+   YouTube load, and `POST /v1/consent/commands` succeeds.
+4. Reopen the footer link, turn **Analytics** off, and save. The page reloads
+   and neither loads again.
 
-If no banner appears, check
-[HTML troubleshooting](/docs/frameworks/html/troubleshooting) and
+See [HTML troubleshooting](/docs/frameworks/html/troubleshooting) and
 [verify consent](/docs/guides/verify-consent).
 
 ## Other ways to run the tag

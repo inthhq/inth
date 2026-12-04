@@ -174,7 +174,7 @@ Prefix utility overrides on Inth parts with `!`, such as `!bg-red-500` and `hove
 
 ## Put utilities on component parts
 
-Place part utilities in files scanned by Tailwind's `content` globs or `@source`. On Tailwind 3, add `!` such as `!p-[7px] dark:!p-[11px]`. See [Component parts](/docs/customization/slots).
+Place part utilities in files scanned by Tailwind's `content` globs or `@source`. On Tailwind 3, add `!` such as `!p-[7px] dark:!p-[11px]`. The server-controlled "Consent by" attribution tag has no slot or part class and keeps its own styles even under `noStyle`. See [Component parts](/docs/customization/slots).
 
 <Tabs items={['Next.js', 'TanStack Start', 'React', 'Nuxt', 'Vue', 'Astro', 'Svelte', 'SvelteKit', 'HTML', 'JavaScript']}>
   <Tab value="Next.js">
@@ -262,4 +262,4 @@ On Tailwind 3, keep the shadow root unless you compile Inth into Tailwind. Set `
 1. Build and open the site in a private window. Verify the banner card keeps its background, border, and button padding.
 2. Inspect a customized part in DevTools Styles. Your utility applies and Inth's rule is crossed out.
 3. Add `dark` to `<html>` and confirm both `dark:` utilities and Inth dark tokens apply.
-4. Open the preference dialog and confirm its styles load.
+4. Expand Customize or reopen preferences in `ConsentBanner` and confirm settings styles load.

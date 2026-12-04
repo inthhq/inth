@@ -104,7 +104,7 @@ What the nonce does not cover:
 ## Allow your Inth project in connect-src
 
 Allow your Inth project origin (and any separate manifest CDN host) in
-`connect-src` for `/v1/consent/records`, `/v1/consent/init` and `/v1/consent/manifest` requests:
+`connect-src` for `/v1/consent/init`, `/v1/consent/manifest`, `/v1/consent/wording`, `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions` requests:
 
 ```txt title="Content-Security-Policy (partial)"
 connect-src 'self' https://<your-project-host> https://<your-manifest-host>;
@@ -125,5 +125,5 @@ Load a page with the policy enforced (not report-only) and check DevTools:
 2. Grant a category and inspect the injected `<script>` element's `.nonce`
    property (`getAttribute('nonce')` is hidden by browsers) and
    `<style id="inth-theme">` to confirm they match the request nonce.
-3. Confirm the `POST /v1/consent/records` request succeeds without a `connect-src` error.
+3. Confirm the `POST /v1/consent/commands` request succeeds without a `connect-src` error.
 4. Reload and confirm the nonce updates (a stale nonce indicates cached HTML).

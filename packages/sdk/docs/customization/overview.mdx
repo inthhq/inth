@@ -1,10 +1,10 @@
 ---
 title: Customize the interface
-description: Style Inth consent banners and dialogs with props, theme tokens, part classes, or headless hooks.
+description: Style Inth consent banners and reopened settings with props, theme tokens, part classes, or headless hooks.
 group: customization
 ---
 
-Customize Inth's consent banner and preference dialog from a single prop up to full custom markup while keeping policy enforcement intact.
+Customize Inth's folding `ConsentBanner` and `IABConsentBanner` from a single token up to full custom markup while keeping policy enforcement intact.
 
 ## Pick the smallest customization step
 
@@ -40,7 +40,9 @@ Part keys vary by adapter. React uses `components.banner.card`, Vue adds `class`
 
 Your Inth policy controls the container, edge style, blocking, copy, and which actions and rights a visitor receives. Changing theme tokens, `consentActions`, or slot classes never alters saved consent or policy scope.
 
-A centred Card always blocks. A notice never blocks, so a centred Card on a notice moves to the `start` corner. The dialog stays centred whatever the banner's container. If a composed layout omits a policy-required action, Inth inserts it.
+A centred Card always blocks. A notice never blocks, so a centred Card on a notice moves to the `start` corner. `ConsentBanner` and `IABConsentBanner` expand settings in place and reopen inside their own container rather than mounting a separate dialog component. If a composed layout omits a policy-required action, Inth inserts it.
+
+The server-controlled "Consent by" attribution tag has no slot or part class and keeps its own styles even when `noStyle` is set.
 
 ## Customization guides
 

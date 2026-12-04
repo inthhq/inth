@@ -65,10 +65,8 @@ categories stay denied and the banner stays hidden.
 Run `next build` and serve `out/` with a static file server (`next dev` can
 mask accidental API route dependencies), then test in a private window:
 
-1. Confirm DevTools Network shows `/v1/consent/init` and `/v1/consent/records` requests to your Inth
-   origin and no failed `/api/inth` requests.
-2. Under an opt-in policy, confirm the banner appears and no PostHog request
-   fires. Click **Reject All**, reload, and confirm PostHog stays blocked.
+1. Confirm DevTools Network shows `/v1/consent/init` to your Inth origin and no failed `/api/inth` requests.
+2. Under an opt-in policy, confirm the banner appears and no PostHog request fires. Click **Reject All**, confirm `POST /v1/consent/commands` succeeds, reload, and confirm PostHog stays blocked.
 3. Open **Privacy settings** and enable **Analytics** (`measurement`). PostHog
    loads.
 4. Block your Inth origin in DevTools and reload in a fresh session: no banner

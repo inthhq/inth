@@ -11,7 +11,7 @@ The framework-agnostic cookie consent UI primitives, CSS, and theme tokens behin
 
 ## Key Features
 
-- One theme system for every Inth framework: set `--inth-*` tokens once and the banner, dialog, and preference center follow
+- One theme system for every Inth framework: set `--inth-*` tokens once and every consent surface follows
 - Stylesheets for plain CSS and Tailwind CSS, with a separate file for Tailwind CSS 3
 - Framework-agnostic primitives for building an Inth adapter for another UI framework
 

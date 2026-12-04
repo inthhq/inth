@@ -31,20 +31,18 @@ IAB TCF 2.4 and Global Privacy Platform (GPP) addon for Inth with TC String and 
 pnpm add @inth/sdk-iab
 ```
 
-For React UI components, use the @inth/react IAB subpath and stylesheet:
+For React UI components, use the `@inth/react/iab` subpath:
 
 ```tsx
 import { IABProvider, IABConsentBanner } from '@inth/react/iab'
 ```
 
-```css
-@import "@inth/react/iab/styles.css";
-```
+`IABConsentBanner` injects its own styles automatically. Only Tailwind CSS 3 apps need a manual CSS import (`@import "@inth/react/iab/styles.css";`); see [stylesheets and CSS layers](https://inth.com/docs/sdk/customization/stylesheets).
 
 ## Usage
 
 1. Configure Inth with the IAB consent model for jurisdictions that require TCF workflows
-2. Use the React IAB components for a prebuilt TCF banner and preference center
+2. Use the React folding `IABConsentBanner` for a prebuilt TCF banner and settings view
 3. Use headless APIs when you need a custom IAB consent experience
 4. Use `createGPP` from `@inth/sdk-iab/gpp` to signal US state opt-outs and GPC to ad tech; see the [IAB GPP docs](https://inth.com/docs/sdk/javascript/gpp)
 5. For full implementation details, see the [IAB TCF 2.4 docs](https://inth.com/docs/sdk/react/iab)

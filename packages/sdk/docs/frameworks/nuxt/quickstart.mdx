@@ -8,6 +8,16 @@ Add a consent banner to a server-rendered Nuxt app. Your server resolves each
 visitor's policy in the first HTML response, and analytics wait until consent
 allows them.
 
+## Set up with the CLI
+
+Run `npx @inth/cli init` at the root of your Nuxt app:
+
+```sh
+npx @inth/cli init
+```
+
+When signed out, the CLI provisions a temporary 72-hour sandbox, writes your project URL to `.env.local`, and hands off to your coding agent. When signed in, it selects or creates a project and passes its URL to your agent or prompt. Pass `copy` or `prompt` on the first run (`npx @inth/cli init copy` / `npx @inth/cli init prompt`) if you prefer to paste the prompt manually. If you started with a temporary sandbox, run `npx @inth/cli login` to claim it before production builds.
+
 <Prompt title="Add Inth consent to this Nuxt app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this server-rendered Nuxt app.
 
@@ -15,9 +25,9 @@ allows them.
   2. Install `@inth/nuxt` and `@inth/integrations`. Read `node_modules/@inth/nuxt/AGENTS.md`, then follow the Nuxt quickstart it links to, in order. Do not guess the API from memory.
   3. Set `NUXT_PUBLIC_INTH_PROJECT_URL` in `.env`. Ask me for my project URL. `NUXT_PUBLIC_INTH_PROJECT_URL` wins over any legacy `NUXT_PUBLIC_C15T_BACKEND_URL`.
   4. Register `'@inth/nuxt'` in `modules` in `nuxt.config.ts`. Keep `scripts` and `callbacks` out of `nuxt.config.ts`.
-  5. Add `InthProvider` and `ConsentDialogLink` to `app/app.vue`, outside `<NuxtPage />`. Wrap third-party iframes in `ConsentGate`.
+  5. Add `InthProvider` and `PrivacyChoicesLink` (or `ConsentDialogLink`) to `app/app.vue`, outside `<NuxtPage />`. Wrap third-party iframes in `ConsentGate`.
   6. Register every analytics and marketing script under `inth.scripts` in `app/app.config.ts` with the matching helper from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders including `@nuxt/scripts` trackers and `nuxt-gtag`. If a vendor has no helper, tell me.
-  7. Run `nuxt build` and `node .output/server/index.mjs`. Check that `data-testid="consent-banner-root"` is in the server HTML, no vendor request fires before consent, rejecting survives a reload, and granting analytics loads PostHog.
+  7. Run `nuxt build` and `node .output/server/index.mjs`. Check that `data-testid="consent-banner-root"` is in the server HTML, no vendor request fires before consent, rejecting survives a reload, `POST /v1/consent/commands` succeeds on save, and granting analytics loads PostHog.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
 </Prompt>
@@ -29,7 +39,8 @@ allows them.
   [deploy to static hosting](/docs/frameworks/nuxt/rendering#deploy-to-static-hosting).
   Not on Nuxt? See the [framework list](/docs/frameworks).
 - An [Inth project](https://inth.com/dashboard/sign-up?framework=nuxt) with
-  your site's origin in its trusted origins.
+  your site's origin in its trusted origins, or a temporary 72-hour sandbox
+  created by `npx @inth/cli init`.
 
 ## Install the SDK
 
@@ -101,9 +112,10 @@ private window on the DevTools Network tab.
    `posthog.com` or `youtube-nocookie.com`.
 2. Click **Reject All** and reload. The banner stays closed and vendor
    requests stay absent.
-3. Click **Privacy settings**, enable **Analytics**, and click **Save
-   Settings**. PostHog loads and the video appears.
-4. Open **Privacy settings**, disable **Analytics**, and save. The page
+3. Click the footer `PrivacyChoicesLink`, enable **Analytics**, and click **Save
+   Settings**. `POST /v1/consent/commands` succeeds, PostHog loads, and the
+   video appears.
+4. Reopen the footer link, disable **Analytics**, and save. The page
    reloads without PostHog or the video.
 
 Inspect requests in the Network tab to confirm blocking; a visible banner

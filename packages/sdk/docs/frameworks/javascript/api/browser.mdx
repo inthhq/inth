@@ -10,7 +10,7 @@ Reference for the `@inth/sdk` browser client in bundled JavaScript apps.
 
 | Import | What it gives you |
 | --- | --- |
-| `@inth/sdk` | `init`, `createConsentClient`, `mountConsentUI`, stock banner, dialog and trigger (`projectUrl` required; optional `mode`: `manifest()` or `hosted()`). |
+| `@inth/sdk` | `init`, `createConsentClient`, `mountSessionUI`, stock banner, dialog and trigger (`projectUrl` required; optional `mode`: `manifest()` or `hosted()`). |
 | `@inth/sdk/hosted` | Stock UI and client for hosted mode only (excludes manifest transport code). |
 | `@inth/sdk/testing` | `testing()` mode for tests (throws in production builds). |
 | `@inth/sdk/headless` | Browser client with no stock UI or CSS (`mountUI()` throws). |
@@ -150,10 +150,10 @@ config callbacks.
 
 | Export | What it does |
 | --- | --- |
-| `hosted`, `manifest` | Mode factories; see [transports](/docs/frameworks/javascript/transports). |
-| `manifestNeedsLocation(manifest)` | Returns whether regional rules require location to resolve without `/v1/consent/init`. |
+| `hosted`, `manifest`, `policyPacks` | Mode factories and session contract options; see [transports](/docs/frameworks/javascript/transports). |
 | `activateGatedScripts(snapshot, root?, options?)` | Activates allowed `text/plain` tags under `root` (`options.nonce` enforces nonce matching). |
-| `mountConsentUI(client, options?)` | Mounts stock UI for a client. |
+| `mountSessionUI(client, options?)` | Mounts stock UI for a client. |
+| `createPrivacyChoicesLink(client, options?)` | Creates a policy-driven footer privacy link with the opt-out icon. |
 | `ACTION_ATTRIBUTE`, `PREFERENCES_HASH`, `CATEGORY_ATTRIBUTE`, `ACTIVATED_ATTRIBUTE` | `'data-inth-action'`, `'#inth-preferences'`, `'data-inth-category'` and `'data-inth-activated'`. |
 | `version` | Package version string. |
 

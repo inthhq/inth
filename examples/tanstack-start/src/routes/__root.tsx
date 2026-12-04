@@ -33,7 +33,7 @@ const scripts = [
 ];
 // #endregion docs:scripts
 
-const RootComponent = () => {
+function RootComponent() {
 	const { consent } = Route.useLoaderData();
 	return (
 		<html lang="en">
@@ -55,7 +55,7 @@ const RootComponent = () => {
 			</body>
 		</html>
 	);
-};
+}
 
 export const Route = createRootRoute({
 	...consentLoaderOptions,

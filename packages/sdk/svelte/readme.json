@@ -1,10 +1,10 @@
 {
 	"title": "@inth/svelte: Svelte and SvelteKit cookie banner and cookie consent components",
-	"description": "Cookie banner and preference center for Svelte 5 and SvelteKit. Configure location-based consent policies, such as GDPR opt-in for EU visitors. Use headless state when you want your own design.",
+	"description": "Folding ConsentBanner and consent-gated scripts for Svelte 5 and SvelteKit. Configure location-based consent policies, such as GDPR opt-in for EU visitors. Use headless state when you want your own design.",
 	"features": [
 		"Works with Svelte 5.20 and later, and SvelteKit 2 and 3",
 		"On SvelteKit, `loadConsent` resolves the policy on the server, so the banner is in the first HTML",
-		"Prebuilt cookie banner (with built-in customize settings) and preference center with a theme system",
+		"Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system",
 		"Headless state for a fully custom design",
 		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
 		"Translations for 53 languages through @inth/sdk/translations"
@@ -12,7 +12,7 @@
 	"prerequisites": [
 		"Svelte 5.20 or later, or SvelteKit 2 or 3",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (free sign-up), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
 	],
 	"manualInstallation": [
 		"",
@@ -28,7 +28,7 @@
 		"Add `ConsentBanner` near the root",
 		"In SvelteKit, render `InthProvider` from `@inth/svelte/kit` with the state its `loadConsent` returns; see the [SvelteKit quickstart](https://inth.com/docs/sdk/sveltekit/quickstart)",
 		"For the full setup, see the [Svelte quickstart docs](https://inth.com/docs/sdk/svelte/quickstart)",
-		"```svelte\n<!-- src/App.svelte -->\n<script lang=\"ts\">\n  import {\n    ConsentBanner,\n    ConsentDialogLink,\n    InthProvider,\n    manifest,\n  } from '@inth/svelte';\n</script>\n\n<InthProvider mode={manifest()}>\n  <main>Your app goes here.</main>\n  <ConsentBanner />\n  <ConsentDialogLink>Privacy settings</ConsentDialogLink>\n</InthProvider>\n```"
+		"```svelte\n<!-- src/App.svelte -->\n<script lang=\"ts\">\n  import {\n    ConsentBanner,\n    InthProvider,\n    PrivacyChoicesLink,\n    manifest,\n  } from '@inth/svelte';\n</script>\n\n<InthProvider mode={manifest()}>\n  <main>Your app goes here.</main>\n  <ConsentBanner />\n  <footer>\n    <PrivacyChoicesLink />\n  </footer>\n</InthProvider>\n```"
 	],
 	"docsLink": "https://inth.com/docs/sdk/svelte/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/svelte/quickstart",
