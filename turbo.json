@@ -1031,6 +1031,19 @@
       "outputs": [],
       "tags": ["ci"]
     },
+    "//#ci:check": {
+      "description": "Verifies root package.json/turbo.json match tools/ci/vercel-ci/ci.config.ts and enforces Turbo hash-hygiene and SDK/browser coverage invariants",
+      "inputs": [
+        "tools/ci/vercel-ci/**",
+        "tools/ci/browser-groups.ts",
+        "package.json",
+        "turbo.json",
+        "packages/sdk/*/package.json",
+        "!**/node_modules/**"
+      ],
+      "outputs": [],
+      "tags": ["ci"]
+    },
     "//#ci:sdk-scripts": {
       "inputs": [
         "scripts/**",
@@ -1048,6 +1061,7 @@
         "examples/**",
         "internals/**",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         ".github/workflows/android-emulator.yml",
         "package.json",
         "pnpm-lock.yaml",
@@ -1085,13 +1099,145 @@
         "package.json",
         "pnpm-lock.yaml",
         "pnpm-workspace.yaml",
-        "tools/ci/vercel-ci/**"
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:8"],
-      "passThroughEnv": ["CI"]
+      "passThroughEnv": ["CI"],
+      "tags": ["ci", "ci:cpus:16"]
     },
-    "//#ci:sdk-tests": {
+    "//#ci:sdk-tests:core-1": {
+      "dependsOn": [
+        "@inth/policy-packs#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build"
+      ],
+      "inputs": [
+        "packages/sdk/core/**",
+        "packages/policy-packs/**",
+        "packages/sdk/schema/**",
+        "packages/sdk/translations/**",
+        "internals/typescript-config/**",
+        "internals/vitest-config/**",
+        "scripts/install-browsers.ts",
+        "scripts/browser-process.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:8"]
+    },
+    "//#ci:sdk-tests:core-2": {
+      "dependsOn": [
+        "@inth/policy-packs#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build"
+      ],
+      "inputs": [
+        "packages/sdk/core/**",
+        "packages/policy-packs/**",
+        "packages/sdk/schema/**",
+        "packages/sdk/translations/**",
+        "internals/typescript-config/**",
+        "internals/vitest-config/**",
+        "scripts/install-browsers.ts",
+        "scripts/browser-process.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:8"]
+    },
+    "//#ci:sdk-tests:react": {
+      "dependsOn": [
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/policy-packs#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/tanstack-start#build"
+      ],
+      "inputs": [
+        "packages/sdk/react/**",
+        "packages/sdk/nextjs/**",
+        "packages/sdk/tanstack-start/**",
+        "packages/sdk/core/**",
+        "packages/sdk/ui/**",
+        "packages/sdk/iab/**",
+        "packages/sdk/schema/**",
+        "packages/sdk/translations/**",
+        "packages/sdk/integrations/**",
+        "packages/sdk/browser/**",
+        "packages/sdk/sdk/**",
+        "packages/policy-packs/**",
+        "internals/typescript-config/**",
+        "internals/vitest-config/**",
+        "scripts/install-browsers.ts",
+        "scripts/browser-process.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"]
+    },
+    "//#ci:sdk-tests:frameworks": {
       "dependsOn": [
         "@inth/angular#build",
         "@inth/astro#build",
@@ -1113,17 +1259,30 @@
         "@inth/vue#build"
       ],
       "inputs": [
-        "packages/sdk/**",
+        "packages/sdk/angular/**",
+        "packages/sdk/astro/**",
+        "packages/sdk/nuxt/**",
+        "packages/sdk/svelte/**",
+        "packages/sdk/vue/**",
+        "packages/sdk/core/**",
+        "packages/sdk/ui/**",
+        "packages/sdk/iab/**",
+        "packages/sdk/schema/**",
+        "packages/sdk/translations/**",
+        "packages/sdk/integrations/**",
+        "packages/sdk/browser/**",
+        "packages/sdk/sdk/**",
         "packages/policy-packs/**",
+        "internals/doc-snippets/sveltekit/**",
         "internals/typescript-config/**",
         "internals/vitest-config/**",
-        "internals/doc-snippets/sveltekit/**",
         "scripts/install-browsers.ts",
         "scripts/browser-process.ts",
         "scripts/workspaces.ts",
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "pnpm-workspace.yaml",
@@ -1134,12 +1293,64 @@
         "!**/coverage/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"]
+    },
+    "//#ci:sdk-tests:packages": {
+      "dependsOn": [
+        "@inth/integrations#build",
+        "@inth/node#build",
+        "@inth/policy-packs#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build"
+      ],
+      "inputs": [
+        "packages/sdk/browser/**",
+        "packages/sdk/dev-tools/**",
+        "packages/sdk/iab/**",
+        "packages/sdk/integrations/**",
+        "packages/sdk/node/**",
+        "packages/sdk/schema/**",
+        "packages/sdk/sdk/**",
+        "packages/sdk/translations/**",
+        "packages/sdk/ui/**",
+        "packages/sdk/core/**",
+        "packages/policy-packs/**",
+        "internals/typescript-config/**",
+        "internals/vitest-config/**",
+        "scripts/install-browsers.ts",
+        "scripts/browser-process.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"]
     },
     "//#ci:sdk-workspace-tests": {
       "dependsOn": [
@@ -1147,10 +1358,8 @@
         "@inth/astro#build",
         "@inth/integrations#build",
         "@inth/nextjs#build",
-        "@inth/nitro-ui#build",
         "@inth/node#build",
         "@inth/nuxt#build",
-        "@inth/policy-packs#build",
         "@inth/react#build",
         "@inth/sdk#build",
         "@inth/sdk-browser#build",
@@ -1162,7 +1371,9 @@
         "@inth/sdk-ui#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
-        "@inth/vue#build"
+        "@inth/vue#build",
+        "@inth/nitro-ui#build",
+        "@inth/policy-packs#build"
       ],
       "inputs": [
         "packages/sdk/**",
@@ -1188,6 +1399,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "pnpm-workspace.yaml",
@@ -1198,12 +1410,12 @@
         "!**/coverage/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"]
     },
     "//#ci:browser:examples-1": {
       "dependsOn": [
@@ -1236,6 +1448,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1249,12 +1462,12 @@
         "!**/artifacts/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:examples-2": {
       "dependsOn": [
@@ -1287,6 +1500,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1300,12 +1514,12 @@
         "!**/artifacts/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:examples-3": {
       "dependsOn": [
@@ -1338,6 +1552,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1351,14 +1566,170 @@
         "!**/artifacts/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
-    "//#ci:browser:starters": {
+    "//#ci:browser:examples-4": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/fixtures/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:examples-5": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/fixtures/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:examples-6": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/fixtures/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:starters-1": {
       "dependsOn": [
         "@inth/angular#build",
         "@inth/astro#build",
@@ -1393,6 +1764,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1404,14 +1776,68 @@
         "!**/artifacts/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
-    "//#ci:browser:compat": {
+    "//#ci:browser:starters-2": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "examples/**",
+        "!examples/native/**",
+        "internals/fixtures/acceptance/**",
+        "internals/svelte-compat/**",
+        "internals/angular-compat/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:compat-1": {
       "dependsOn": [
         "@inth/angular#build",
         "@inth/astro#build",
@@ -1434,6 +1860,7 @@
       ],
       "inputs": [
         "internals/next-compat/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
         "scripts/ci-browser.ts",
         "scripts/browser-process.ts",
         "scripts/install-browsers.ts",
@@ -1441,6 +1868,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1449,12 +1877,59 @@
         "!**/.next/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:compat-2": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/next-compat/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:parity:rest": {
       "dependsOn": [
@@ -1476,6 +1951,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1485,12 +1961,12 @@
         "!**/test-results/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:parity:stories-1": {
       "dependsOn": [
@@ -1512,6 +1988,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1521,12 +1998,12 @@
         "!**/test-results/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:parity:stories-2": {
       "dependsOn": [
@@ -1548,6 +2025,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1557,12 +2035,12 @@
         "!**/test-results/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:parity:stories-3": {
       "dependsOn": [
@@ -1584,6 +2062,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1593,12 +2072,12 @@
         "!**/test-results/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:parity:stories-4": {
       "dependsOn": [
@@ -1620,6 +2099,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1629,12 +2109,12 @@
         "!**/test-results/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:parity:stories-5": {
       "dependsOn": [
@@ -1656,6 +2136,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1665,12 +2146,12 @@
         "!**/test-results/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:parity:stories-6": {
       "dependsOn": [
@@ -1692,6 +2173,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1701,12 +2183,12 @@
         "!**/test-results/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:parity:stories-7": {
       "dependsOn": [
@@ -1728,6 +2210,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1737,12 +2220,12 @@
         "!**/test-results/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:parity:stories-8": {
       "dependsOn": [
@@ -1764,6 +2247,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1773,12 +2257,12 @@
         "!**/test-results/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:journeys": {
       "dependsOn": [
@@ -1814,6 +2298,7 @@
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1825,12 +2310,12 @@
         "!**/.svelte-kit/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:browser:styles": {
       "dependsOn": [
@@ -1847,15 +2332,17 @@
         "benchmarks/tw4-test/**",
         "benchmarks/no-tw-test/**",
         "benchmarks/tailwind-matrix/**",
+        "scripts/verify-css-layer.mjs",
+        "scripts/verify-tailwind-matrix.ts",
+        "internals/next-compat/shared/src/suite/static-server.ts",
         "scripts/ci-browser.ts",
         "scripts/browser-process.ts",
         "scripts/install-browsers.ts",
         "scripts/workspaces.ts",
-        "scripts/verify-css-layer.mjs",
-        "scripts/verify-tailwind-matrix.ts",
         "tools/ci/plan.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1870,12 +2357,12 @@
         "!**/build/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
     "//#ci:react-native": {
       "dependsOn": ["@inth/react-native#build"],
@@ -1888,6 +2375,7 @@
         "packages/native-protocol/**",
         "scripts/react-native-autolink.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "pnpm-workspace.yaml",
@@ -1898,12 +2386,12 @@
         "!**/coverage/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:4"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci", "ci:cpus:4"]
     },
     "//#ci:react-native-compat:expo-55": {
       "dependsOn": ["@inth/react-native#build"],
@@ -1912,6 +2400,7 @@
         "scripts/mobile-compatibility.ts",
         "scripts/mobile-compatibility.json",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1921,12 +2410,12 @@
         "!**/coverage/**"
       ],
       "outputs": [],
-      "tags": ["ci"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci"]
     },
     "//#ci:react-native-compat:rn-84": {
       "dependsOn": ["@inth/react-native#build"],
@@ -1935,6 +2424,7 @@
         "scripts/mobile-compatibility.ts",
         "scripts/mobile-compatibility.json",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1944,12 +2434,12 @@
         "!**/coverage/**"
       ],
       "outputs": [],
-      "tags": ["ci"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci"]
     },
     "//#ci:react-native-compat:expo-56": {
       "dependsOn": ["@inth/react-native#build"],
@@ -1958,6 +2448,7 @@
         "scripts/mobile-compatibility.ts",
         "scripts/mobile-compatibility.json",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1967,12 +2458,12 @@
         "!**/coverage/**"
       ],
       "outputs": [],
-      "tags": ["ci"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci"]
     },
     "//#ci:react-native-compat:expo-57": {
       "dependsOn": ["@inth/react-native#build"],
@@ -1981,6 +2472,7 @@
         "scripts/mobile-compatibility.ts",
         "scripts/mobile-compatibility.json",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -1990,12 +2482,12 @@
         "!**/coverage/**"
       ],
       "outputs": [],
-      "tags": ["ci"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci"]
     },
     "//#ci:react-native-compat:rn-87": {
       "dependsOn": ["@inth/react-native#build"],
@@ -2004,6 +2496,7 @@
         "scripts/mobile-compatibility.ts",
         "scripts/mobile-compatibility.json",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -2013,12 +2506,12 @@
         "!**/coverage/**"
       ],
       "outputs": [],
-      "tags": ["ci"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci"]
     },
     "//#ci:react-native-compat:expo-58": {
       "dependsOn": ["@inth/react-native#build"],
@@ -2027,6 +2520,7 @@
         "scripts/mobile-compatibility.ts",
         "scripts/mobile-compatibility.json",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
@@ -2036,12 +2530,12 @@
         "!**/coverage/**"
       ],
       "outputs": [],
-      "tags": ["ci"],
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
         "VERCEL_ARTIFACTS_TOKEN"
-      ]
+      ],
+      "tags": ["ci"]
     },
     "//#ci:android": {
       "inputs": [
@@ -2056,12 +2550,13 @@
         "packages/policy-packs/src/period.ts",
         "packages/policy-packs/src/internal/calendar.ts",
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "!**/node_modules/**",
         "!**/build/**"
       ],
       "outputs": [],
-      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"],
-      "passThroughEnv": ["CI"]
+      "passThroughEnv": ["CI"],
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"]
     }
   }
 }

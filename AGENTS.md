@@ -47,11 +47,18 @@ When editing `turbo.json`, `vercel.json`, `tools/ci/**`, `.github/workflows/**`,
 `.github/actions/**`, or `package.json` scripts/dependencies, read the
 `inth-ci-performance` skill (`.agents/skills/inth-ci-performance/SKILL.md`):
 
+- Edit managed Vercel CI tasks in `tools/ci/vercel-ci/ci.config.ts`, then run
+  `pnpm ci:sync` and `pnpm ci:check` (`//#ci:check` on Vercel CI). Never
+  hand-edit generated `ci:*` entries in root `package.json` or `turbo.json`.
 - Never add `"cache": false` to root (`//#...`) Vercel CI tasks; give them
   explicit `inputs`, `outputs: []`, and `dependsOn` for upstream builds so
   Vercel CI skips booting containers on cache hits and shards never race builds.
 - Add `!$TURBO_ROOT$/<dir>/node_modules/**` to cross-package `$TURBO_ROOT$`
   input globs, and keep test files out of `#build` inputs.
+- Register every new testable `packages/sdk/*` workspace in `SDK_TEST_GROUPS`
+  (`tools/ci/vercel-ci/ci.config.ts`, enforced by `pnpm ci:check`), keep
+  individual CI tasks under ~3 minutes, and pass `--disable-dev-shm-usage` to
+  Playwright Chromium in CI containers.
 - Verify hash counts and isolation locally with `turbo run ... --dry=json`
   before pushing.
 
