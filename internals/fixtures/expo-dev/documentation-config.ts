@@ -11,7 +11,6 @@ const consent: InthPluginProps = {
 		url: 'https://maven.pkg.github.com/inthhq/inth',
 	},
 	consentCategories: ['necessary', 'measurement', 'marketing'],
-	policyResource: './inth-policy.json',
 	projectUrl: 'https://example-inth.inth.app/',
 };
 

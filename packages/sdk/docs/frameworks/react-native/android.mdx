@@ -26,7 +26,7 @@ Disable vendor auto-initializers that can fire before `Application.onCreate`. Ke
 
 `Inth.decision` distinguishes `PENDING`, `DENIED`, and `GRANTED`. Retain a `gate` or `gateDecision` subscription and close it when its owner ends so withdrawal stops optional collection immediately.
 
-In `NativeConfig`, `backendUrl` must be your Inth project URL (any other host throws). Use `bundledPolicy` (or `com.inth.POLICY_RESOURCE`) for offline first launches; the installer replays queued saves on foreground and reconnect.
+In `NativeConfig`, `backendUrl` must be your Inth project URL (any other host throws). Policy comes from that project; the installer replays queued saves on foreground and reconnect.
 
 ## Present Compose screens
 

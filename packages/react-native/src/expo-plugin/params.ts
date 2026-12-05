@@ -4,7 +4,6 @@ import {
 	SK_AD_NETWORK_IDENTIFIER_PATTERN,
 } from './constants';
 import type { ConsentCategoryId } from './constants';
-import type { ResolvedBundleManifest } from './fetch-bundled-manifest';
 import { InthPluginError } from './inth-plugin-error';
 import { normalizeProjectUrl, ProjectUrlError } from './project-url';
 import { resolveAndroidMavenRepository } from './resolve-android-maven-repository';
@@ -98,59 +97,6 @@ export interface ResolvedInthIabParams {
 	readonly consentScreen: number | null;
 }
 
-/** Optional categories a policy rule can name. `necessary` is tolerated and dropped. */
-export type InCodePolicyCategory = ConsentCategoryId;
-
-/**
- * Where a policy rule applies, in the backend's `PolicyMatch` names.
- *
- * Precedence follows the backend: region, then country, then `regionFallbacks`
- * for a country without a region, then the `fallback` rule for an unknown
- * location, then the `isDefault` rule.
- */
-export interface InCodePolicyMatch {
-	regions?: readonly { country: string; region: string }[];
-	countries?: readonly string[];
-	regionFallbacks?: readonly string[];
-	isDefault?: boolean;
-	fallback?: boolean;
-}
-
-/**
- * One rule of the in-code policy, in the backend's `PolicyRule` names.
- *
- * It is the same shape `@c15t/backend` reads, minus `iab`, because the vendor
- * list comes from `/init`, and minus the `rights`, `proof`, `i18n` and
- * `legacyMaterial` fields, which the device does not read.
- */
-export interface InCodePolicyRule {
-	id: string;
-	match: InCodePolicyMatch;
-	model: 'opt-in' | 'opt-out' | 'none';
-	prompt: 'choice' | 'notice' | 'none';
-	/** Optional categories in scope. Omitted or `'*'` means every optional category. */
-	categories?: readonly InCodePolicyCategory[] | readonly ['*'];
-	/** How categories outside `categories` behave. Required for a partial scope. */
-	scopeMode?: 'strict' | 'permissive';
-	/** Categories the preference form preselects. Inside `categories`. */
-	preselectedCategories?: readonly InCodePolicyCategory[];
-	/** Actions a choice prompt offers. `accept` and `reject` are always offered. */
-	actions?: readonly ('accept' | 'reject' | 'customize')[];
-	/** Validity in days, fractions allowed. Defaults to 365. */
-	validity?: { choiceDays?: number; noticeDays?: number };
-	/** Categories an active Global Privacy Control signal denies. */
-	privacySignals?: {
-		gpc?: { denyCategories: readonly InCodePolicyCategory[] };
-	};
-	/** Bump it when the wording a person agreed to changes; they are asked again. */
-	copyRevision?: string;
-}
-
-/** The in-code policy: rules the device resolves itself, without `/init`. */
-export interface InCodePolicy {
-	rules: readonly InCodePolicyRule[];
-}
-
 /**
  * Parameters accepted by `@inth/react-native/expo-plugin` in `app.json`.
  *
@@ -162,44 +108,6 @@ export interface InCodePolicy {
 export interface InthPluginProps {
 	/** Explicit binary repository. Omit only when the host configures Maven itself. There is no default repository. */
 	androidMavenRepository?: InthAndroidMavenRepository;
-	/** Path to a build-exported native policy JSON, relative to the Expo project. */
-	policyResource?: string;
-	/**
-	 * Fetch the latest manifest from `projectUrl` at prebuild and bundle it, so a
-	 * first launch with no network still shows the prompt. With `dryRun`, the
-	 * command gets `--dry-run` and takes the same relaxed URL rule.
-	 *
-	 * Runs `c15t mobile-manifest` from the app's `@c15t/cli` dev dependency. If
-	 * the fetch fails, a release build fails and a debug build warns and
-	 * continues. Only `expo run:*` without a release variant counts as debug;
-	 * set `INTH_MANIFEST_BUILD` to `release` or `debug` to say so explicitly.
-	 * Replaces `policyResource`.
-	 */
-	bundleManifest?:
-		| true
-		| {
-				/** Reuse the last fetched copy when the fetch fails, as air-gapped CI needs. */
-				allowStaleManifest?: boolean;
-				/** Days until devices report `policyStale`. Defaults to 30. */
-				expiresInDays?: number;
-				/** Languages to compile prompt copy for. English is always included. */
-				languages?: readonly string[];
-				/**
-				 * Where the fetched copy is kept, relative to the Expo project.
-				 *
-				 * @defaultValue 'inth-policy.json'
-				 */
-				out?: string;
-		  };
-	/**
-	 * Policy rules kept in source control. The device resolves them itself and
-	 * never calls `/init`; consent records still go to `projectUrl`.
-	 *
-	 * The device has no location without `/init`, so the `fallback` rule applies
-	 * unless the app sets an override country and region. Cannot be combined
-	 * with `policyResource`, `bundleManifest` or `iab`.
-	 */
-	policy?: InCodePolicy;
 	/**
 	 * The project URL from your Inth dashboard, such as
 	 * `https://your-project.inth.app`. Required.
@@ -379,11 +287,6 @@ export interface InthPluginProps {
 export interface ResolvedInthParams {
 	/** Validated build-only repository. Never copied into extra.inth or native runtime configuration. */
 	readonly androidMavenRepository: InthAndroidMavenRepository | null;
-	readonly policyResource: string | null;
-	/** Build-time manifest fetch settings, or `null` when the plugin fetches nothing. */
-	readonly bundleManifest: ResolvedBundleManifest | null;
-	/** The in-code policy rules, or `null` when the policy comes from `/init`. */
-	readonly policyRules: readonly InCodePolicyRule[] | null;
 	/** The project URL in its normal form, without a trailing slash. */
 	readonly projectUrl: string;
 	/** Hostname of {@link projectUrl}, used for the iOS privacy manifest. */
@@ -461,13 +364,24 @@ const RETIRED_MODES: Readonly<Record<string, string>> = {
 		'keep projectUrl.',
 	offline:
 		"mode 'offline' was removed. Use dryRun: true for development and CI. " +
-		'In production keep projectUrl; bundleManifest or an in-code policy ' +
-		'covers a launch without network.',
+		'In production keep projectUrl: policy comes from your Inth project.',
 	selfHosted:
 		"mode 'selfHosted' was removed and has no replacement. The mobile SDKs " +
 		'work only with Inth: remove mode and set projectUrl to your Inth ' +
 		'project URL.',
 };
+
+/**
+ * Policy sources the plugin used to embed. The Android core refuses the keys
+ * they wrote and stays inactive, because policy now comes only from the Inth
+ * project, so prebuild stops here instead of shipping a build that never
+ * starts on Android.
+ */
+const RETIRED_POLICY_OPTIONS = [
+	'policy',
+	'policyResource',
+	'bundleManifest',
+] as const;
 
 const assertNoRetiredOptions = function assertNoRetiredOptions(
 	props: InthPluginProps
@@ -476,7 +390,19 @@ const assertNoRetiredOptions = function assertNoRetiredOptions(
 		domain?: unknown;
 		initURL?: unknown;
 		mode?: unknown;
-	};
+	} & Partial<Record<(typeof RETIRED_POLICY_OPTIONS)[number], unknown>>;
+	const retiredPolicy = RETIRED_POLICY_OPTIONS.filter(
+		(key) => given[key] !== undefined
+	);
+	if (retiredPolicy.length > 0) {
+		throw new InthPluginError(
+			`${retiredPolicy.join(', ')} ${retiredPolicy.length > 1 ? 'were' : 'was'} ` +
+				'removed. Inth on Android reads policy only from your Inth project ' +
+				'and does not start when a build embeds one. Remove ' +
+				`${retiredPolicy.join(' and ')}, then run expo prebuild --clean. ` +
+				'Policy is fetched from projectUrl.'
+		);
+	}
 	if (given.mode !== undefined) {
 		throw new InthPluginError(
 			(Object.hasOwn(RETIRED_MODES, String(given.mode))
@@ -972,520 +898,6 @@ const resolveAppTrackingTransparency = function resolveAppTrackingTransparency(
 	};
 };
 
-/** Validate `bundleManifest`, which replaces `policyResource`. */
-const normalizeBundleManifest = function normalizeBundleManifest(
-	props: InthPluginProps
-): ResolvedBundleManifest | null {
-	const setting = props.bundleManifest;
-	if (setting === undefined) {
-		return null;
-	}
-	if (props.policyResource !== undefined) {
-		throw new InthPluginError(
-			'bundleManifest fetches and bundles the manifest itself; remove policyResource.'
-		);
-	}
-	const options = setting === true ? {} : setting;
-	if (options === null || typeof options !== 'object') {
-		throw new InthPluginError(
-			'bundleManifest must be true or an object such as { "allowStaleManifest": true }.'
-		);
-	}
-	const days = options.expiresInDays;
-	if (days !== undefined && !(typeof days === 'number' && days > 0)) {
-		throw new InthPluginError(
-			`bundleManifest.expiresInDays must be a number of days greater than zero. Got ${JSON.stringify(days)}.`
-		);
-	}
-	return {
-		allowStaleManifest: options.allowStaleManifest === true,
-		dryRun: props.dryRun === true,
-		expiresInDays: days ?? null,
-		languages: (options.languages ?? []).map((language) => language.trim()),
-		out:
-			normalizeOptionalText(options.out, 'bundleManifest.out') ??
-			'inth-policy.json',
-		vendors: normalizeVendors(props.vendors),
-	};
-};
-
-const POLICY_RULE_KEYS = new Set([
-	'actions',
-	'categories',
-	'copyRevision',
-	'id',
-	'match',
-	'model',
-	'preselectedCategories',
-	'privacySignals',
-	'prompt',
-	'review',
-	'scopeMode',
-	'validity',
-]);
-const POLICY_MATCH_KEYS = new Set([
-	'countries',
-	'fallback',
-	'isDefault',
-	'regionFallbacks',
-	'regions',
-]);
-const OPTIONAL_CATEGORIES = new Set([
-	'experience',
-	'functionality',
-	'marketing',
-	'measurement',
-]);
-const DAY_MS = 86_400_000;
-
-/** Prompts each model allows, as `@inth/sdk/schema` defines them. */
-const POLICY_MODEL_PROMPTS: Readonly<Record<string, readonly string[]>> = {
-	none: ['none'],
-	'opt-in': ['choice'],
-	'opt-out': ['choice', 'notice', 'none'],
-};
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	value !== null && typeof value === 'object' && !Array.isArray(value);
-
-const isStringList = (value: unknown): value is string[] =>
-	Array.isArray(value) && value.every((item) => typeof item === 'string');
-
-/** A rule as read from `app.json`, before any of it is trusted. */
-type UncheckedRule = Record<string, unknown>;
-
-/**
- * Trimmed category names, or the problem with them. Only `categories` takes the
- * `'*'` wildcard, as on the backend.
- */
-const categoryNames = function categoryNames(
-	value: unknown,
-	field: string,
-	label: string,
-	options: { wildcard: boolean } = { wildcard: false }
-): string[] | string {
-	if (!isStringList(value)) {
-		return `${label} ${field} must be a list of category names.`;
-	}
-	const names = value.map((name) => name.trim());
-	const unknownName = names.find(
-		(name) =>
-			!(options.wildcard && name === '*') &&
-			name !== 'necessary' &&
-			!OPTIONAL_CATEGORIES.has(name)
-	);
-	return unknownName === undefined
-		? names
-		: `${label} ${field} has unknown category ${JSON.stringify(unknownName)}.`;
-};
-
-const optionalNames = (names: readonly string[]): string[] => [
-	...new Set(names.filter((name) => OPTIONAL_CATEGORIES.has(name))),
-];
-
-const modelProblem = function modelProblem(
-	rule: UncheckedRule,
-	label: string
-): string | null {
-	const unknown = Object.keys(rule).filter((key) => !POLICY_RULE_KEYS.has(key));
-	if (unknown.length > 0) {
-		return `${label} has unsupported fields: ${unknown.join(', ')}.`;
-	}
-	const prompts = POLICY_MODEL_PROMPTS[rule.model as string];
-	if (prompts === undefined) {
-		return (
-			`${label} has model ${JSON.stringify(rule.model)}. Use 'opt-in', ` +
-			"'opt-out' or 'none'; 'iab' needs the vendor list, which comes from /init."
-		);
-	}
-	return prompts.includes(rule.prompt as string)
-		? null
-		: `${label}: the ${String(rule.model)} model cannot use a ` +
-				`${JSON.stringify(rule.prompt)} prompt; use ${prompts.join(' or ')}.`;
-};
-
-const isRegionList = (value: unknown): boolean =>
-	Array.isArray(value) &&
-	value.every(
-		(region) =>
-			isRecord(region) &&
-			Object.keys(region).every(
-				(key) => key === 'country' || key === 'region'
-			) &&
-			typeof region.country === 'string' &&
-			region.country.trim() !== '' &&
-			typeof region.region === 'string' &&
-			region.region.trim() !== ''
-	);
-
-const matchProblem = function matchProblem(
-	match: unknown,
-	label: string
-): string | null {
-	if (!isRecord(match)) {
-		return `${label} needs a match object.`;
-	}
-	const unknown = Object.keys(match).filter(
-		(key) => !POLICY_MATCH_KEYS.has(key)
-	);
-	if (unknown.length > 0) {
-		return `${label} match has unsupported fields: ${unknown.join(', ')}.`;
-	}
-	const codes = [match.countries, match.regionFallbacks].filter(
-		(list) => list !== undefined
-	);
-	if (
-		codes.some(
-			(list) => !isStringList(list) || list.some((code) => code.trim() === '')
-		)
-	) {
-		return `${label} match countries must be lists of non-empty codes.`;
-	}
-	if (match.regions !== undefined && !isRegionList(match.regions)) {
-		return `${label} match.regions must be a list of { country, region } codes.`;
-	}
-	if (
-		[match.fallback, match.isDefault].some(
-			(flag) => flag !== undefined && typeof flag !== 'boolean'
-		)
-	) {
-		return `${label} match.fallback and match.isDefault must be true or false.`;
-	}
-	const hasMatcher =
-		match.fallback === true ||
-		match.isDefault === true ||
-		[match.countries, match.regions, match.regionFallbacks].some(
-			(list) => Array.isArray(list) && list.length > 0
-		);
-	return hasMatcher
-		? null
-		: `${label} has no matcher. Add countries or regions, or set fallback or isDefault.`;
-};
-
-/** The rule's category scope, or the problem with it. */
-const scopeOf = function scopeOf(
-	rule: UncheckedRule,
-	label: string
-): string[] | string {
-	const { categories, scopeMode } = rule;
-	if (
-		scopeMode !== undefined &&
-		scopeMode !== 'strict' &&
-		scopeMode !== 'permissive'
-	) {
-		return `${label} scopeMode must be 'strict' or 'permissive'.`;
-	}
-	if (categories === undefined) {
-		return [...OPTIONAL_CATEGORIES];
-	}
-	const names = categoryNames(categories, 'categories', label, {
-		wildcard: true,
-	});
-	if (typeof names === 'string') {
-		return names;
-	}
-	const declared = optionalNames(names);
-	if (names.includes('*') || declared.length === 0) {
-		return [...OPTIONAL_CATEGORIES];
-	}
-	if (declared.length < OPTIONAL_CATEGORIES.size && scopeMode === undefined) {
-		return `${label} selects only some categories, so it needs scopeMode 'strict' or 'permissive'.`;
-	}
-	return declared;
-};
-
-const preselectedProblem = function preselectedProblem(
-	rule: UncheckedRule,
-	scope: readonly string[],
-	label: string
-): string | null {
-	if (rule.preselectedCategories === undefined) {
-		return null;
-	}
-	// The backend refuses the field itself, even empty, under a model that
-	// preselects nothing.
-	if (rule.model === 'none') {
-		return `${label}: the none model takes no preselectedCategories.`;
-	}
-	const names = categoryNames(
-		rule.preselectedCategories,
-		'preselectedCategories',
-		label
-	);
-	if (typeof names === 'string') {
-		return names;
-	}
-	return optionalNames(names).every((name) => scope.includes(name))
-		? null
-		: `${label} preselectedCategories must be inside categories.`;
-};
-
-const actionsProblem = function actionsProblem(
-	rule: UncheckedRule,
-	label: string
-): string | null {
-	const { actions } = rule;
-	if (actions === undefined) {
-		return null;
-	}
-	if (rule.prompt !== 'choice') {
-		return `${label}: actions belong to a choice prompt.`;
-	}
-	if (
-		!isStringList(actions) ||
-		actions.some(
-			(action) => !['accept', 'customize', 'reject'].includes(action)
-		)
-	) {
-		return `${label} actions must list 'accept', 'reject' and optionally 'customize'.`;
-	}
-	return actions.includes('accept') && actions.includes('reject')
-		? null
-		: `${label} actions must include 'accept' and 'reject'.`;
-};
-
-/** Days the backend accepts, which round to at least one millisecond on a device. */
-const daysProblem = function daysProblem(
-	key: string,
-	days: unknown,
-	label: string
-): string | null {
-	if (key !== 'choiceDays' && key !== 'noticeDays') {
-		return `${label} validity has unsupported field ${JSON.stringify(key)}.`;
-	}
-	if (
-		typeof days !== 'number' ||
-		!Number.isFinite(days) ||
-		days <= 0 ||
-		days * DAY_MS > Number.MAX_SAFE_INTEGER
-	) {
-		return `${label} validity.${key} must be a finite number of days greater than zero.`;
-	}
-	return Math.round(days * DAY_MS) < 1
-		? `${label} validity.${key} must be at least one millisecond.`
-		: null;
-};
-
-const validityProblem = function validityProblem(
-	validity: unknown,
-	label: string
-): string | null {
-	if (validity === undefined) {
-		return null;
-	}
-	if (!isRecord(validity)) {
-		return `${label} validity must be an object.`;
-	}
-	for (const [key, days] of Object.entries(validity)) {
-		const problem = daysProblem(key, days, label);
-		if (problem !== null) {
-			return problem;
-		}
-	}
-	return null;
-};
-
-const signalsProblem = function signalsProblem(
-	signals: unknown,
-	scope: readonly string[],
-	label: string
-): string | null {
-	if (signals === undefined) {
-		return null;
-	}
-	if (!isRecord(signals) || Object.keys(signals).some((key) => key !== 'gpc')) {
-		return `${label} privacySignals takes only gpc.`;
-	}
-	const { gpc } = signals;
-	if (gpc === undefined) {
-		return null;
-	}
-	if (
-		!isRecord(gpc) ||
-		Object.keys(gpc).some((key) => key !== 'denyCategories')
-	) {
-		return `${label} privacySignals.gpc takes only denyCategories.`;
-	}
-	// Exact names: the backend neither trims nor takes a wildcard here.
-	const names = gpc.denyCategories;
-	if (!isStringList(names)) {
-		return `${label} privacySignals.gpc.denyCategories must be a list of category names.`;
-	}
-	if (names.includes('necessary')) {
-		return `${label} privacySignals.gpc cannot deny necessary.`;
-	}
-	const unknownName = names.find((name) => !OPTIONAL_CATEGORIES.has(name));
-	if (unknownName !== undefined) {
-		return `${label} privacySignals.gpc.denyCategories has unknown category ${JSON.stringify(unknownName)}.`;
-	}
-	if (new Set(names).size !== names.length) {
-		return `${label} privacySignals.gpc.denyCategories repeats a category.`;
-	}
-	return names.every((name) => scope.includes(name))
-		? null
-		: `${label} privacySignals.gpc.denyCategories must be inside categories.`;
-};
-
-const REVIEW_KEYS = new Set([
-	'assumptions',
-	'reviewBy',
-	'reviewedOn',
-	'sources',
-	'status',
-]);
-
-/** `review` is documentation only, but the backend checks its shape, so this does too. */
-const reviewProblem = function reviewProblem(
-	review: unknown,
-	label: string
-): string | null {
-	if (review === undefined) {
-		return null;
-	}
-	if (
-		!isRecord(review) ||
-		Object.keys(review).some((key) => !REVIEW_KEYS.has(key))
-	) {
-		return `${label} review must be an object with status, reviewedOn, reviewBy, sources or assumptions.`;
-	}
-	if (review.status !== 'pending' && review.status !== 'reviewed') {
-		return `${label} review.status must be 'pending' or 'reviewed'.`;
-	}
-	const { assumptions, reviewBy, reviewedOn, sources } = review;
-	if (
-		[reviewedOn, reviewBy].some(
-			(field) => field !== undefined && typeof field !== 'string'
-		)
-	) {
-		return `${label} review dates must be strings.`;
-	}
-	return [sources, assumptions].every(
-		(list) => list === undefined || isStringList(list)
-	)
-		? null
-		: `${label} review.sources and review.assumptions must be lists of strings.`;
-};
-
-/**
- * Check one rule with the rules both native cores apply at launch: the backend's
- * authoring rules (`inspectPolicyRules` in `@inth/sdk/schema`) plus the in-code
- * limits. `packages/native-protocol/local-policy/parity.json` lists the cases all three
- * refuse, and the tests of each read it.
- *
- * @returns The first problem, or `null` for a usable rule.
- */
-const policyRuleProblem = function policyRuleProblem(
-	rule: unknown,
-	index: number
-): string | null {
-	if (!isRecord(rule)) {
-		return `policy rule ${index} must be an object.`;
-	}
-	if (typeof rule.id !== 'string' || rule.id.trim() === '') {
-		return `policy rule ${index} needs a non-empty string id.`;
-	}
-	const label = `policy rule ${JSON.stringify(rule.id)}`;
-	const scope = scopeOf(rule, label);
-	if (typeof scope === 'string') {
-		return scope;
-	}
-	const checks = [
-		() => modelProblem(rule, label),
-		() => matchProblem(rule.match, label),
-		() => preselectedProblem(rule, scope, label),
-		() => actionsProblem(rule, label),
-		() => validityProblem(rule.validity, label),
-		() => signalsProblem(rule.privacySignals, scope, label),
-		() => reviewProblem(rule.review, label),
-		() =>
-			rule.copyRevision === undefined || typeof rule.copyRevision === 'string'
-				? null
-				: `${label} copyRevision must be a string.`,
-	];
-	for (const check of checks) {
-		const problem = check();
-		if (problem !== null) {
-			return problem;
-		}
-	}
-	return null;
-};
-
-/**
- * Check the in-code policy at prebuild with every rule the native cores check at
- * launch, so a policy the device would refuse never reaches a build.
- */
-const normalizePolicy = function normalizePolicy(
-	policy: InCodePolicy | undefined
-): readonly InCodePolicyRule[] | null {
-	if (policy === undefined) {
-		return null;
-	}
-	const rules = (policy as { rules?: unknown } | null)?.rules;
-	if (!Array.isArray(rules) || rules.length === 0) {
-		throw new InthPluginError(
-			'policy needs a non-empty rules array, such as { "rules": [{ "id": ' +
-				'"default", "match": { "fallback": true, "isDefault": true }, ' +
-				'"model": "opt-in", "prompt": "choice" }] }.'
-		);
-	}
-	const problem = rules
-		.map((rule: unknown, index) => policyRuleProblem(rule, index))
-		.find((found) => found !== null);
-	if (problem !== undefined && problem !== null) {
-		throw new InthPluginError(problem);
-	}
-	const valid = rules as InCodePolicyRule[];
-	const ids = valid.map((rule) => rule.id.trim());
-	const repeated = ids.find((id, index) => ids.indexOf(id) !== index);
-	if (repeated !== undefined) {
-		throw new InthPluginError(
-			`policy rule ids must be unique; ${JSON.stringify(repeated)} repeats.`
-		);
-	}
-	for (const flag of ['isDefault', 'fallback'] as const) {
-		if (valid.filter((rule) => rule.match[flag] === true).length > 1) {
-			throw new InthPluginError(`policy allows only one ${flag} rule.`);
-		}
-	}
-	if (
-		!valid.some(
-			(rule) => rule.match.fallback === true || rule.match.isDefault === true
-		)
-	) {
-		throw new InthPluginError(
-			'policy needs a rule with match.fallback or match.isDefault, because ' +
-				'the device has no location without /init.'
-		);
-	}
-	return valid;
-};
-
-/**
- * Keep the in-code policy apart from the other policy sources.
- *
- * A bundled manifest is a second policy source, and IAB TCF needs the vendor
- * list, which comes from `/init`. An in-code policy never calls `/init`.
- */
-const assertPolicySourcesDoNotMix = function assertPolicySourcesDoNotMix(
-	props: InthPluginProps
-): void {
-	if (props.policy === undefined) {
-		return;
-	}
-	const mixed = (['policyResource', 'bundleManifest', 'iab'] as const).filter(
-		(key) => props[key] !== undefined
-	);
-	if (mixed.length > 0) {
-		throw new InthPluginError(
-			`policy cannot be combined with ${mixed.join(', ')}. The device ` +
-				'resolves an in-code policy itself and never calls /init, which ' +
-				'is where a bundled manifest and the IAB vendor list come from. ' +
-				'Remove policy, or remove the others.'
-		);
-	}
-};
-
 /**
  * Resolve, validate, and default the plugin props.
  *
@@ -1509,7 +921,6 @@ export const resolveParams = function resolveParams(
 	const dryRun = props.dryRun === true;
 	const projectUrl = resolveProjectUrl(props.projectUrl, dryRun);
 	const backendHost = hostOf(projectUrl);
-	assertPolicySourcesDoNotMix(props);
 
 	const att = resolveAppTrackingTransparency(props);
 
@@ -1549,19 +960,11 @@ export const resolveParams = function resolveParams(
 		appTrackingTransparency: att,
 		autoBootstrap: props.autoBootstrap ?? true,
 		backendHost,
-		bundleManifest: normalizeBundleManifest(props),
 		consentCategories: normalizeConsentCategories(props.consentCategories),
 		dryRun,
 		forceGPC: props.forceGPC ?? false,
 		gpp: normalizeGpp(props.gpp),
 		iab: normalizeIab(props.iab),
-		policyResource: normalizeOptionalText(
-			props.bundleManifest === undefined
-				? props.policyResource
-				: normalizeBundleManifest(props)?.out,
-			'policyResource'
-		),
-		policyRules: normalizePolicy(props.policy),
 		privacyTrackingDomains,
 		projectUrl,
 		property: normalizeOptionalText(props.property, 'property'),

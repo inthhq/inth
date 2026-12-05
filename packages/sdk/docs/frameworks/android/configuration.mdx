@@ -30,7 +30,7 @@ The installer handles HTTP transport, foreground refresh, and reconnect retry. W
 
 Set `NativeConfig(dryRun = true)` in development and CI. Prompts, storage, gates, and consent signals work normally, while consent records are dropped instead of queued or sent. `identify` and `logout` update local state only, and saves return `ok = true` with `queued = false`.
 
-The app still fetches live policy from `/v1/consent/init` unless paired with `bundledPolicy` or `policy`:
+The app still fetches live policy from `/v1/consent/init`:
 
 {/* example: fragment */}
 
@@ -101,8 +101,6 @@ Add `xmlns:tools="http://schemas.android.com/tools"` to the manifest root. Disab
 | `vendors` | Optional IAB vendor scope (omitting keeps the served list). |
 | `iab` | Registered CMP identity and publisher settings for an IAB policy. |
 | `iabListMaxAgeMs` | Maximum age of IAB disclosures (default 7 days). |
-| `bundledPolicy` | Build-time manifest used when no live or cached `/v1/consent/init` response exists. |
-| `policy` | In-code `ConsentPolicy` resolved on-device without calling `/v1/consent/init`; records still go to `backendUrl`. Cannot mix with `bundledPolicy`. |
 | `overrides` | Country, region, language, or GPC inputs for QA. |
 | `detectedGpc` | Real platform GPC signal input. |
 | `extraHeaders` | App-owned HTTP transport headers. |
@@ -111,9 +109,9 @@ Add `xmlns:tools="http://schemas.android.com/tools"` to the manifest root. Disab
 
 Keep `platform` as `android` in Kotlin and Java apps. In a React Native app that disables `AUTO_BOOTSTRAP` and installs natively, set `platform = InthProtocol.PLATFORM_REACT_NATIVE` (`rn`); automatic React Native startup sets `rn` automatically. Pass `null` to omit the header.
 
-Matching manifest keys use the `com.inth.` prefix: `BACKEND_URL`, `DRY_RUN`, `BACKEND_DOMAIN`, `CATEGORIES`, `POLICY_RESOURCE` (bundled asset path), and `POLICY_RULES` (in-code JSON asset path; never declare both).
+Matching manifest keys use the `com.inth.` prefix: `BACKEND_URL`, `DRY_RUN`, `BACKEND_DOMAIN`, and `CATEGORIES`.
 
-Manifest startup rejects invalid project URLs, `DRY_RUN` in non-debuggable builds, and retired keys (`com.inth.MODE`, `com.inth.BACKEND_INIT_URL`). It logs an error under the `inth` tag and leaves the engine uninstalled (every read answers deny-all). Remove retired keys and use `com.inth.DRY_RUN` in debug builds.
+Manifest startup rejects invalid project URLs, `DRY_RUN` in non-debuggable builds, and retired keys (`com.inth.MODE`, `com.inth.BACKEND_INIT_URL`, `com.inth.POLICY_RESOURCE`, `com.inth.POLICY_RULES`). It logs an error under the `inth` tag and leaves the engine uninstalled (every read answers deny-all). Remove retired keys and use `com.inth.DRY_RUN` in debug builds.
 
 ## Handle identity and reset
 

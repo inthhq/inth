@@ -13,10 +13,6 @@ import {
 	GPP_NO_OPT_OUT_CATEGORIES,
 	RETIRED_ANDROID_META_KEYS,
 } from './constants';
-import {
-	POLICY_RESOURCE_NAME,
-	POLICY_RULES_NAME,
-} from './embed-policy-resource';
 import { InthPluginError } from './inth-plugin-error';
 import type { ResolvedInthParams } from './params';
 
@@ -66,16 +62,6 @@ export const buildMetaDataPairs = function buildMetaDataPairs(
 	params: ResolvedInthParams
 ): MetaDataPair[] {
 	const pairs: MetaDataPair[] = [];
-	if (params.policyRules !== null) {
-		pairs.push({ name: ANDROID_META.policyRules, value: POLICY_RULES_NAME });
-	}
-	if (params.policyResource !== null) {
-		pairs.push({
-			name: ANDROID_META.policyResource,
-			value: POLICY_RESOURCE_NAME,
-		});
-	}
-
 	pairs.push({ name: ANDROID_META.backendUrl, value: params.projectUrl });
 	if (params.dryRun) {
 		pairs.push({ name: ANDROID_META.dryRun, value: 'true' });
@@ -258,23 +244,14 @@ export const applyAndroidManifest = function applyAndroidManifest(
 				!ANDROID_GPP_META_KEYS.includes(item.$['android:name'])
 		);
 	}
-	// The plugin owns the dryRun and policy rules keys, so a removed option
-	// leaves neither behind. The retired keys go too: a prebuild without
-	// --clean keeps the old manifest, and the cores refuse them.
+	// The plugin owns the dryRun key, so a removed option leaves nothing. The
+	// retired keys go too: a prebuild without --clean keeps the old manifest,
+	// and the core refuses them and stays inactive.
 	if (application['meta-data']) {
 		application['meta-data'] = application['meta-data'].filter(
 			(item) =>
 				!RETIRED_ANDROID_META_KEYS.includes(item.$['android:name']) &&
-				item.$['android:name'] !== ANDROID_META.dryRun &&
-				(item.$['android:name'] !== ANDROID_META.policyRules ||
-					item.$['android:value'] !== POLICY_RULES_NAME)
-		);
-	}
-	if (params.policyResource === null && application['meta-data']) {
-		application['meta-data'] = application['meta-data'].filter(
-			(item) =>
-				item.$['android:name'] !== ANDROID_META.policyResource ||
-				item.$['android:value'] !== POLICY_RESOURCE_NAME
+				item.$['android:name'] !== ANDROID_META.dryRun
 		);
 	}
 

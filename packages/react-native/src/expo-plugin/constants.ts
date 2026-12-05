@@ -43,9 +43,6 @@ export const ANDROID_META = {
 	iabConsentScreen: 'com.inth.IAB_CONSENT_SCREEN',
 	/** Two-letter publisher country code, required with the CMP ID. */
 	iabPublisherCountryCode: 'com.inth.IAB_PUBLISHER_COUNTRY_CODE',
-	policyResource: 'com.inth.POLICY_RESOURCE',
-	/** Asset path of the in-code policy. */
-	policyRules: 'com.inth.POLICY_RULES',
 	/** The `property` each consent record names, in place of the application ID. */
 	property: 'com.inth.BACKEND_PROPERTY',
 	/**
@@ -84,9 +81,6 @@ export const IOS_PLIST_KEY = {
 	iabConsentScreen: 'com.inth.iab.consentScreen',
 	/** Two-letter publisher country code. */
 	iabPublisherCountryCode: 'com.inth.iab.publisherCountryCode',
-	policyResource: 'com.inth.policy.resource',
-	/** Bundle filename of the in-code policy. */
-	policyRules: 'com.inth.policy.rules',
 	/** Inth project URL. */
 	projectUrl: 'com.inth.backend.url',
 	/** The `property` each consent record names, in place of the bundle identifier. */
@@ -108,6 +102,8 @@ export const RETIRED_ANDROID_META_KEYS: readonly string[] = [
 	'com.inth.MODE',
 	'com.inth.BACKEND_INIT_URL',
 	'com.inth.BACKEND_DOMAIN',
+	'com.inth.POLICY_RULES',
+	'com.inth.POLICY_RESOURCE',
 ];
 
 /** `Info.plist` keys earlier versions wrote, removed for the same reason. */
@@ -116,6 +112,16 @@ export const RETIRED_IOS_PLIST_KEYS: readonly string[] = [
 	'com.inth.backend.initUrl',
 	'com.inth.backend.domain',
 ];
+
+/**
+ * Policy keys and file names earlier versions wrote into `Info.plist`. The iOS
+ * bridge still reads these keys, so prebuild removes an entry only when it
+ * holds the name the plugin wrote, and leaves a value the app set itself.
+ */
+export const PLUGIN_POLICY_PLIST_ENTRIES: Readonly<Record<string, string>> = {
+	'com.inth.policy.resource': 'inth-policy.json',
+	'com.inth.policy.rules': 'inth-policy-rules.json',
+};
 
 /** androidx.startup provider the app manifest declares. */
 export const ANDROID_STARTUP_PROVIDER =

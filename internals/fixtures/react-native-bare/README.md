@@ -63,7 +63,8 @@ value reaches a React Native bundle. A variable already in the real environment 
 so `INTH_FAKE_NATIVE=true bun run android` overrides the file.
 
 The app defaults to the public Inth demo, `https://example-inth.inth.app/`.
-It embeds a native policy resource for fresh offline startup. The checked-in demo
+On iOS it embeds a native policy resource for fresh offline startup; the Android
+SDK takes policy only from the backend. The checked-in demo
 resource expires on 5 February 2027. Re-export it before testing after that date.
 See [mobile policy resources](../../../packages/native-protocol/docs/mobile-policy-resources.md)
 for the export command, expiry semantics and native resource configuration.

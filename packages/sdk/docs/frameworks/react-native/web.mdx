@@ -72,7 +72,6 @@ The browser engine detects browser Global Privacy Control automatically and stor
 | WebView consent sync | `useWebViewConsent()` returns no payload. |
 | IAB TCF and GPP | `snapshot.iab` and `useGPPString()` return `null`; TCF commits fail with `iab-unavailable`. The web client falls back to opt-in category consent without writing a TC String. |
 | `logout()` | No-op until page reload; call `reset()` on shared devices. |
-| `policyResource`, `bundleManifest`, in-code `policy` | Native-only; web always loads policy from `/v1/consent/init`. |
 | `bootstrap.hasStoredSnapshot` | Always `false` before browser hydration; wait for `useConsentStatus().ready`. |
 
 ## Check `dryRun` before releasing

@@ -94,11 +94,6 @@ export const App = () => <InthProvider privacyPolicyUrl="https://example.com/pri
 export const plugin: typeof withInth = withInth;
 export const configuration: InthPluginProps = {
 	projectUrl: 'https://your-project.inth.app',
-	policy: {
-		rules: [
-			{ id: 'fallback', match: { fallback: true }, model: 'opt-in', prompt: 'choice' },
-		],
-	},
 };
 export const posthog: typeof connectPostHog = connectPostHog;
 export const firebase: typeof connectFirebaseAnalytics = connectFirebaseAnalytics;
@@ -310,17 +305,6 @@ const main = function main(): void {
 								'@inth/react-native',
 								{
 									consentCategories: ['necessary', 'measurement'],
-									// The policy is in code, so the build needs no network.
-									policy: {
-										rules: [
-											{
-												id: 'fallback',
-												match: { fallback: true },
-												model: 'opt-in',
-												prompt: 'choice',
-											},
-										],
-									},
 									projectUrl: 'https://your-project.inth.app',
 								},
 							],

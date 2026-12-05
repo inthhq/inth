@@ -1,13 +1,16 @@
 # Mobile policy resources
 
-A native policy resource lets the consent core show the first prompt before
-JavaScript or a network response. Configure an Inth project first, including its
+A native policy resource lets the Swift consent core show the first prompt
+before JavaScript or a network response. Android does not read one: it takes
+policy only from the backend and refuses `com.inth.POLICY_RESOURCE` and
+`com.inth.POLICY_RULES`. Expo prebuild refuses `policy`, `policyResource` and
+`bundleManifest` for that reason. Configure an Inth project first, including its
 policy rules, prompt copy and an explicit conservative rule for unknown geography.
 Use your project's `https://your-project.inth.app` URL in a production app.
 The reference apps use the public demo at `https://example-inth.inth.app/`.
 
-Apps fetch and bundle the manifest with `c15t mobile-manifest` from
-`@c15t/cli`, or the Expo plugin's `bundleManifest`, which runs it at prebuild.
+Swift apps fetch and bundle the manifest with `c15t mobile-manifest` from
+`@c15t/cli`.
 A failed fetch fails a release build and warns in a debug build;
 `--allow-stale-manifest` reuses the last fetched copy. The repository script
 below remains for fixtures that need an explicit expiry.
@@ -52,10 +55,7 @@ subject, receipt, effective permissions, TC string, delivery queue or
 | Host | Configuration |
 | --- | --- |
 | Bare iOS | Add the JSON to Copy Bundle Resources. Set `com.inth.policy.resource` to its filename in Info.plist. Keep `com.inth.backend.url` set to your Inth project URL. |
-| Bare Android | Put the JSON in `app/src/main/assets`. Set `com.inth.POLICY_RESOURCE` to its asset path in application metadata. Keep `com.inth.BACKEND_URL` configured. |
-| Expo development or release build | Set the config plugin's `policyResource` to the JSON path relative to the Expo project, alongside `projectUrl`. Prebuild copies the exact bytes into both native projects and registers the iOS resource. Rebuild the binary after changing it. |
 | Swift host | Load `BundledPolicyResource` from resource URL or Data with the configured endpoint, then pass it as `InthAppleConfiguration.bundledPolicy` to `InthApple.install`. |
-| Kotlin host | Read the resource into `NativeConfig.bundledPolicy` and pass it to `InthAndroid.install`. `InthAndroid.configFrom` can load the declared asset for you. |
 
 Precedence is the live `/init` response, then the last good cached response,
 then the bundled manifest. A cached live response always wins over the bundle.
@@ -65,10 +65,9 @@ Stored bundled authority stays usable without loading seed bytes again when the
 configured backend URL is unchanged. Swift's `HostedTransport` supplies that URL.
 Changing the configured endpoint denies retained bundled authority.
 
-Removing Expo's `policyResource` option disables the plugin-owned resource on the
-next prebuild by removing its activation metadata. Prebuild preserves custom
-resource names and unrelated resources. Previously stored policy still follows
-the cache and endpoint rules above.
+Expo prebuild removes the `com.inth.policy.resource` entry an earlier version
+of the plugin wrote, and keeps an entry the app set itself. Previously stored
+policy still follows the cache and endpoint rules above.
 
 Wrong-project, corrupt, future-dated or unsupported resources supply no
 authority. Optional gates stay denied and the core keeps trying hosted refresh.

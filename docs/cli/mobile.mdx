@@ -89,4 +89,4 @@ inth mobile setup --backend-url https://your-project.inth.app \
 
 ## Can setup bundle the policy for a first launch without network?
 
-Not yet. The Expo plugin's `bundleManifest` option fetches the hosted policy at prebuild with a manifest command that the Inth CLI does not have yet, so setup does not turn it on. To cover a first launch without network now, define the policy in code, as `docs/frameworks/react-native/offline.md` in the React Native package describes.
+No. The mobile SDKs fetch policy from your Inth project and cache it after the first answer. Until a fresh install reaches the project, every optional category stays denied. `docs/frameworks/react-native/offline.md` in the React Native package describes what works without network.

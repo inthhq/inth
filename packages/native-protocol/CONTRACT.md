@@ -1326,8 +1326,7 @@ replacement:
     mode: 'hosted', com.inth.backend.mode                Remove it. Hosted is the only mode.
     mode: 'selfHosted'                                   None. Set the Inth project URL.
     mode: 'offline', com.inth.MODE=offline,              dryRun for development and CI. In production
-      NativeConfig(backendUrl = null)                      keep the project URL; a bundled manifest or
-                                                           in-code policy covers a launch without network.
+      NativeConfig(backendUrl = null)                      keep the project URL.
     mode: 'custom'                                       autoBootstrap: false. Custom transports are gone.
     initURL, com.inth.backend.initUrl,                   None. Policy is fetched from the project URL.
       com.inth.BACKEND_INIT_URL, NativeConfig.initUrl
@@ -2012,8 +2011,9 @@ tests drive. A standard install adds one `plugins` entry and nothing else:
 plugin embeds its normal form. `dryRun` is an optional boolean; with it on the
 plugin applies the relaxed URL rule, writes the flag and warns once, because
 prebuild cannot see the build type. `mode` and `initURL` are gone, and each
-throws an error naming its replacement. `policy` works with `backendURL`; it is
-still refused beside `policyResource`, `bundleManifest` or `iab`. There is no
+throws an error naming its replacement. `policy`, `policyResource` and
+`bundleManifest` are refused too: the Android core reads policy only from the
+backend and does not start with the keys they wrote. There is no
 credential parameter: a project is identified
 by its backend URL, and no `/v1` request a core makes carries
 a key, so the plugin has nowhere honest to put one. `forceGPC` is for staged
@@ -2036,7 +2036,6 @@ Android through `InthAndroid` and `InthReactNativeBootstrap`:
     iOS Info.plist                      Android <meta-data>
     com.inth.backend.url                com.inth.BACKEND_URL
     com.inth.dryRun                     com.inth.DRY_RUN
-    com.inth.policy.rules               com.inth.POLICY_RULES
     com.inth.backend.property           com.inth.BACKEND_PROPERTY
     com.inth.forceGPC                   com.inth.FORCE_GPC
     com.inth.categories                 com.inth.CATEGORIES
@@ -2050,7 +2049,9 @@ bridge's own default. The `dryRun` keys are written only when `dryRun` is on.
 
 Prebuild also deletes the retired keys `com.inth.backend.mode`,
 `com.inth.backend.initUrl`, `com.inth.backend.domain`, `com.inth.MODE`,
-`com.inth.BACKEND_INIT_URL` and `com.inth.BACKEND_DOMAIN`. A
+`com.inth.BACKEND_INIT_URL`, `com.inth.BACKEND_DOMAIN`, `com.inth.POLICY_RULES`
+and `com.inth.POLICY_RESOURCE`, and the `com.inth.policy.rules` and
+`com.inth.policy.resource` entries it wrote itself. A
 prebuild without `--clean` keeps the old plist and manifest, and native start
 refuses a build that still declares one.
 
@@ -2434,6 +2435,12 @@ reference, device latency and power-loss behavior remain separate evidence gates
 
 ## Build policy fallback
 
+This section describes the Swift core. The Android core takes policy only from
+the backend: `NativeConfig` has no in-code or bundled policy, and the manifest
+path refuses `com.inth.POLICY_RULES` and `com.inth.POLICY_RESOURCE` and leaves
+the core uninstalled. Expo prebuild refuses `policy`, `policyResource` and
+`bundleManifest`.
+
 Every configuration has a project URL. It picks one of two policy sources, and
 they do not mix.
 
@@ -2442,24 +2449,21 @@ they do not mix.
   build time. A bundled manifest replaces a cached one only when the cached one
   also came from a bundle and is stale, older, or bound to another endpoint.
 - An in-code policy is a `ConsentPolicy`, rules in the backend's `PolicyRule`
-  names (`InthAppleConfiguration.policy`, `NativeConfig.policy`, Expo `policy`).
+  names (`InthAppleConfiguration.policy`).
   The device resolves the rules locally and never calls `/init`. Records go to
   the project through the hosted transport, or are dropped under `dryRun`. The
   backend recomputes each decision against the project's own policy and rejects
   a record whose policy it does not serve (`decision-mismatch`, HTTP 422), so
   the in-code rules must match the project's policy. A bundled manifest is
   exported from the project and cannot drift that way. An in-code policy beside
-  a bundled manifest is refused: Kotlin's `NativeConfig` throws, the Android
-  manifest path refuses `com.inth.POLICY_RULES` beside
-  `com.inth.POLICY_RESOURCE`, the Expo plugin refuses `policy` beside
-  `policyResource` or `bundleManifest`, and `InthAppleConfiguration` lets the
-  manifest win. Both cores normalize rules exactly as
-  `normalizePolicyRule` does and match them as `resolvePolicyRules` does;
+  a bundled manifest does not apply: `InthAppleConfiguration` lets the
+  manifest win. The Swift core normalizes rules exactly as
+  `normalizePolicyRule` does and matches them as `resolvePolicyRules` does;
   `packages/native-protocol/local-policy/parity.json`, generated from `@inth/sdk-schema`,
   holds the shared cases: a matrix of every `PolicyRule` field against every
   kind of value, sorted by the backend's own `inspectPolicyRules` into
-  policies all three validators (Expo prebuild and both cores) must refuse and
-  policies they must accept and normalize identically. Matching returns the
+  policies the Swift core must refuse and
+  policies it must accept and normalize identically. Matching returns the
   backend's three outcomes: a location no rule covers resolves to `no-match`
   (the safe opt-in fallback) or `failed` with `insufficient-inputs`, never to
   silence, for in-code policies and bundled manifests alike. An explicit
@@ -2475,7 +2479,7 @@ they do not mix.
   reason `invalid-configuration`, and fails closed: a policy cached by an earlier
   build stops applying and optional gates are denied, while stored choices stay
   for a later build with a usable policy. Bootstrap and `reset()` both report it. The `iab` model is refused in an in-code policy, because the vendor list comes from `/init`. iOS reads the
-  rules file from `com.inth.policy.rules`, Android from `com.inth.POLICY_RULES`.
+  rules file from `com.inth.policy.rules`.
 
 Native bootstrap can resolve an endpoint-bound resource exported from hosted
 `/manifest` before JavaScript starts. See
@@ -2492,9 +2496,8 @@ supplies no policy and reports `bundled-policy-unusable`. Readable disclosure
 copy remains separate from authority to accept a new IAB grant. Hosted refresh
 and durable replay stay installed.
 
-The iOS bridge reads `com.inth.policy.resource` from Info.plist. Android reads
-`com.inth.POLICY_RESOURCE` as an app asset path. The Expo plugin writes both from
-`policyResource` and copies the exact resource bytes during prebuild.
+The iOS bridge reads `com.inth.policy.resource` from Info.plist. Android refuses
+`com.inth.POLICY_RESOURCE`. The Expo plugin writes neither.
 
 ## IAB GPP
 

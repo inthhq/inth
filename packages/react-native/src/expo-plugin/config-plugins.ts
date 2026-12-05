@@ -60,7 +60,6 @@ export const {
 	createRunOncePlugin,
 	withAndroidManifest,
 	withAppBuildGradle,
-	withDangerousMod,
 	withFinalizedMod,
 	withGradleProperties,
 	withInfoPlist,

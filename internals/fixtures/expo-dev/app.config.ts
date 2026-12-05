@@ -37,7 +37,7 @@ const isOff = (value: string | undefined): boolean =>
  * App E2E build: the real vendor SDKs start and every request goes to the
  * loopback E2E backend over plain HTTP. `scripts/vendor-e2e.sh` sets this, the
  * backend URL and `INTH_E2E_POLICY`, the policy resource it exported from that
- * backend. Normal builds keep the hosted demo and the committed resource.
+ * backend. Normal builds keep the hosted demo.
  *
  * The Inth plugin accepts only an Inth project URL, and a Release build cannot
  * use `dryRun`. So in this mode the plugin gets the demo project as a placeholder
@@ -129,10 +129,6 @@ const inthPluginProps: InthPluginProps = {
 	// worth. See the tracking card on the Consent tab for the request itself.
 	enableAppTrackingTransparency: true,
 	projectUrl: appE2e ? 'https://example-inth.inth.app' : projectUrl,
-	// An App E2E build installs the core itself, with its own policy resource.
-	...(appE2e
-		? { autoBootstrap: false }
-		: { policyResource: process.env.INTH_E2E_POLICY ?? './inth-policy.json' }),
 	// `INTH_NATIVE_UI=0` builds without the stock native consent screens; the app
 	// then draws its own with the headless hooks (src/screens/headless.tsx).
 	...(process.env.INTH_NATIVE_UI === '0' ? { nativeUI: false } : { theme }),
@@ -140,6 +136,11 @@ const inthPluginProps: InthPluginProps = {
 	trackingMarkdownUsageDescriptionLocalizations,
 	trackingUsageDescription,
 };
+
+// An App E2E build installs the core itself.
+if (appE2e) {
+	inthPluginProps.autoBootstrap = false;
+}
 
 /**
  * A plugin list, in the spelling `app.config.ts` needs.

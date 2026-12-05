@@ -36,7 +36,7 @@ projectUrl must be the project URL from your Inth dashboard, such as https://you
 | Removed option | Replacement |
 | --- | --- |
 | `mode: 'hosted'` | Remove it. Hosted Inth is the only mode. |
-| `mode: 'offline'` | Use `dryRun: true` in development and CI, or `bundleManifest` / `policy` for offline production launches. |
+| `mode: 'offline'` | Use `dryRun: true` in development and CI. In production keep `projectUrl`. |
 | `mode: 'custom'` | Set `autoBootstrap: false` and install natively before React Native starts. |
 | `initURL` | Remove it. The app fetches policy from `projectUrl`. |
 
@@ -75,9 +75,6 @@ See [Configure the plugin](/docs/frameworks/react-native/expo#configure-the-plug
 | `vendors` | Optional IAB disclosure scope. |
 | `iab` | Optional IAB TCF CMP identity and publisher settings ([details](#turn-on-iab-tcf)). |
 | `gpp` | Optional IAB GPP string and `IABGPP_*` keys ([IAB GPP](/docs/frameworks/react-native/gpp)). |
-| `policyResource` | Build-exported policy JSON path relative to the Expo project. |
-| `bundleManifest` | Fetch and embed the manifest at prebuild with `c15t mobile-manifest` ([offline guide](/docs/frameworks/react-native/offline#bundle-the-manifest-at-build-time)). |
-| `policy` | In-code `PolicyRule` list resolved on-device without `/v1/consent/init` (cannot mix with `policyResource`, `bundleManifest`, or `iab`; see [define the policy in code](/docs/frameworks/react-native/offline#define-the-policy-in-code)). |
 | `androidMavenRepository` | Build-time Maven URL and credential env var names (pass names, never secret values). |
 | `autoBootstrap` | Install natively on launch (default `true`; set `false` for app-owned installation). |
 | `forceGPC` | GPC signal override for staging or test builds. |
@@ -99,7 +96,6 @@ Use these keys when configuring bare React Native (see [Bare React Native](/docs
 | `domain` | `com.inth.backend.domain` | `com.inth.BACKEND_DOMAIN` |
 | `consentCategories` | `com.inth.categories` (string array) | `com.inth.CATEGORIES` (comma-separated) |
 | `vendors` | `com.inth.vendors` | `com.inth.VENDORS` (comma-separated) |
-| `policyResource` | `com.inth.policy.resource` | `com.inth.POLICY_RESOURCE` |
 | `forceGPC` | `com.inth.forceGPC` | `com.inth.FORCE_GPC` |
 | `iab` | `com.inth.iab.*` (below) | `com.inth.IAB_*` (below) |
 | `autoBootstrap: false` | `com.inth.reactnative.AutoBootstrap` | `com.inth.reactnative.AUTO_BOOTSTRAP` |
@@ -138,9 +134,9 @@ Expo fails prebuild on missing or out-of-range values. In bare builds, incomplet
 
 Call the setter from `useSetOverrides()` with `country`, `region`, `language`, or `gpc` in debug menus to test regional rules without recording a choice. Omitted fields remain unchanged; `null` clears an override. `snapshot.privacySignals.gpc.active` reflects the effective GPC state. Remove overrides before shipping.
 
-## Add a policy for offline startup
+## Start without network
 
-Embed a build-time manifest via `bundleManifest` or `policyResource` (or matching native metadata) so fresh offline installs can prompt and queue choices until reconnect. See [Mobile offline consent](/docs/frameworks/react-native/offline).
+Policy comes from your Inth project and is cached after the first answer. Prebuild refuses `policy`, `policyResource` and `bundleManifest`, because the Android SDK does not start with an embedded policy. See [Mobile offline consent](/docs/frameworks/react-native/offline).
 
 ## Let your app install the engine
 

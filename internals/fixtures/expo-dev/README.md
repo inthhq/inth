@@ -42,10 +42,7 @@ need the built client to open it.
 ## Setup
 
 The default backend is the public Inth demo, `https://example-inth.inth.app/`.
-Use your Inth project URL for your app. The plugin embeds `inth-policy.json` before
-JavaScript starts; the demo resource expires on 5 February 2027. Regenerate it
-before prebuild when changing the endpoint or renewing its authority.
-See [mobile policy resources](../../../packages/native-protocol/docs/mobile-policy-resources.md).
+Use your Inth project URL for your app. The app fetches policy from it.
 No hosted save has been verified against the public demo.
 
 ```sh

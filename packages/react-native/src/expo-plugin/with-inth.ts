@@ -1,7 +1,3 @@
-import { existsSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
-
 import type { ConfigPlugin, ExportedConfig } from 'expo/config-plugins';
 
 import { applyAndroidManifest } from './apply-android-manifest';
@@ -24,7 +20,6 @@ import {
 	iosConfig,
 	withAndroidManifest,
 	withAppBuildGradle,
-	withDangerousMod,
 	withInfoPlist,
 	withMainApplication,
 	withPodfile,
@@ -32,16 +27,6 @@ import {
 	withXcodeProject,
 } from './config-plugins';
 import { EXTRA_KEY } from './constants';
-import {
-	embedPolicyResource,
-	androidPolicyDestination,
-	androidPolicyRulesDestination,
-	POLICY_RESOURCE_NAME,
-	POLICY_RULES_NAME,
-	removeXcodeResource,
-	writePolicyRules,
-} from './embed-policy-resource';
-import { fetchBundledManifest, manifestBuild } from './fetch-bundled-manifest';
 import {
 	applyGoogleConsentDefaultsToApplication,
 	applyGoogleConsentDefaultsToInfoPlist,
@@ -240,119 +225,6 @@ export const applyParamsOnConfig = function applyParamsOnConfig(
 				}),
 			};
 		});
-	}
-
-	if (params.policyResource !== null) {
-		const source = params.policyResource;
-		const bundle = params.bundleManifest;
-		const build = manifestBuild(
-			context.argv ?? process.argv,
-			context.env ?? process.env
-		);
-		// With bundleManifest, fetch first. A debug build that could not reach the
-		// backend continues with no manifest, so an earlier build's embedded copy is
-		// removed rather than shipped: reusing an old copy is what
-		// allowStaleManifest is for, and then the fetch leaves that copy in place.
-		const ready = async (projectRoot: string): Promise<boolean> => {
-			if (bundle === null) {
-				return true;
-			}
-			await fetchBundledManifest(projectRoot, params.projectUrl, bundle, build);
-			return existsSync(join(projectRoot, source));
-		};
-		next = withXcodeProject(next, async (cfg) => {
-			if (cfg.modRequest.introspect) {
-				return cfg;
-			}
-			const name =
-				cfg.modRequest.projectName ??
-				iosConfig.XcodeUtils.getHackyProjectName(
-					cfg.modRequest.projectRoot,
-					cfg
-				);
-			if (!(await ready(cfg.modRequest.projectRoot))) {
-				await rm(
-					join(cfg.modRequest.platformProjectRoot, name, POLICY_RESOURCE_NAME),
-					{ force: true }
-				);
-				cfg.modResults = removeXcodeResource(
-					cfg.modResults,
-					`${name}/${POLICY_RESOURCE_NAME}`
-				);
-				return cfg;
-			}
-			await embedPolicyResource(
-				cfg.modRequest.projectRoot,
-				source,
-				params.projectUrl,
-				join(cfg.modRequest.platformProjectRoot, name, POLICY_RESOURCE_NAME)
-			);
-			if (!cfg.modResults.hasFile(`${name}/${POLICY_RESOURCE_NAME}`)) {
-				cfg.modResults = iosConfig.XcodeUtils.addResourceFileToGroup({
-					filepath: `${name}/${POLICY_RESOURCE_NAME}`,
-					groupName: name,
-					isBuildFile: true,
-					project: cfg.modResults,
-				});
-			}
-			return cfg;
-		});
-		next = withDangerousMod(next, [
-			'android',
-			async (cfg) => {
-				if (!(await ready(cfg.modRequest.projectRoot))) {
-					await rm(androidPolicyDestination(cfg.modRequest.projectRoot), {
-						force: true,
-					});
-					return cfg;
-				}
-				await embedPolicyResource(
-					cfg.modRequest.projectRoot,
-					source,
-					params.projectUrl,
-					androidPolicyDestination(cfg.modRequest.projectRoot)
-				);
-				return cfg;
-			},
-		]);
-	}
-
-	if (params.policyRules !== null) {
-		const rules = params.policyRules;
-		next = withXcodeProject(next, async (cfg) => {
-			if (cfg.modRequest.introspect) {
-				return cfg;
-			}
-			const name =
-				cfg.modRequest.projectName ??
-				iosConfig.XcodeUtils.getHackyProjectName(
-					cfg.modRequest.projectRoot,
-					cfg
-				);
-			await writePolicyRules(
-				join(cfg.modRequest.platformProjectRoot, name, POLICY_RULES_NAME),
-				rules
-			);
-			if (!cfg.modResults.hasFile(`${name}/${POLICY_RULES_NAME}`)) {
-				cfg.modResults = iosConfig.XcodeUtils.addResourceFileToGroup({
-					filepath: `${name}/${POLICY_RULES_NAME}`,
-					groupName: name,
-					isBuildFile: true,
-					project: cfg.modResults,
-				});
-			}
-			return cfg;
-		});
-		next = withDangerousMod(next, [
-			'android',
-			async (cfg) => {
-				await writePolicyRules(
-					androidPolicyRulesDestination(cfg.modRequest.projectRoot),
-					rules
-				);
-				return cfg;
-			},
-		]);
 	}
 
 	next = withAndroidManifest(next, (configWithManifest) => {

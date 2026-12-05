@@ -17,12 +17,9 @@ import {
 	IOS_GPP_PLIST_KEYS,
 	IOS_IAB_PLIST_KEYS,
 	IOS_PLIST_KEY,
+	PLUGIN_POLICY_PLIST_ENTRIES,
 	RETIRED_IOS_PLIST_KEYS,
 } from './constants';
-import {
-	POLICY_RESOURCE_NAME,
-	POLICY_RULES_NAME,
-} from './embed-policy-resource';
 import { InthPluginError } from './inth-plugin-error';
 import type { ResolvedInthParams } from './params';
 
@@ -146,12 +143,6 @@ export const buildInfoPlistEntries = function buildInfoPlistEntries(
 		entries[IOS_PLIST_KEY.dryRun] = true;
 	}
 
-	if (params.policyResource !== null) {
-		entries[IOS_PLIST_KEY.policyResource] = POLICY_RESOURCE_NAME;
-	}
-	if (params.policyRules !== null) {
-		entries[IOS_PLIST_KEY.policyRules] = POLICY_RULES_NAME;
-	}
 	if (params.property !== null) {
 		entries[IOS_PLIST_KEY.property] = params.property;
 	}
@@ -312,17 +303,10 @@ export const applyInfoPlist = function applyInfoPlist(
 		Reflect.deleteProperty(next, key);
 	}
 	Object.assign(next, buildInfoPlistEntries(params));
-	if (
-		params.policyResource === null &&
-		next[IOS_PLIST_KEY.policyResource] === POLICY_RESOURCE_NAME
-	) {
-		Reflect.deleteProperty(next, IOS_PLIST_KEY.policyResource);
-	}
-	if (
-		params.policyRules === null &&
-		next[IOS_PLIST_KEY.policyRules] === POLICY_RULES_NAME
-	) {
-		Reflect.deleteProperty(next, IOS_PLIST_KEY.policyRules);
+	for (const [key, name] of Object.entries(PLUGIN_POLICY_PLIST_ENTRIES)) {
+		if (next[key] === name) {
+			Reflect.deleteProperty(next, key);
+		}
 	}
 
 	const att = params.appTrackingTransparency;
