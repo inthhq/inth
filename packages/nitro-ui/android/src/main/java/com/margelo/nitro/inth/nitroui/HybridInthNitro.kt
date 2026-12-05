@@ -116,6 +116,13 @@ class HybridInthNitro : HybridInthNitroSpec(), AutoCloseable {
 		}
 	}
 
+	override fun registerConsentCategories(categories: String) {
+		val parsed = InthPayload.parseCategoryList(categories) ?: return
+		if (ensureCore()) {
+			Inth.current?.registerConsentCategories(parsed)
+		}
+	}
+
 	// MARK: - Async consent commands
 
 	override fun commit(intent: String): Promise<String> {

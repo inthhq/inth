@@ -71,30 +71,35 @@ export const connectFirebaseAnalytics = (
 	analytics: FirebaseAnalyticsClient,
 	options: FirebaseAnalyticsOptions
 ): ConsentIntegration =>
-	connectConsentState(options, firebaseConsent, async (current) => {
-		// Both calls are made even if disabling collection fails, so denied types
-		// still reach Firebase.
-		const consent = current();
-		await settleAll([
-			() => analytics.setAnalyticsCollectionEnabled(false),
-			() => analytics.setConsent(consent),
-		]);
-		if (!consent.analytics_storage) {
-			return consent;
-		}
-		const latest = current();
-		if (!latest.analytics_storage) {
-			await analytics.setConsent(latest);
-			return latest;
-		}
-		await analytics.setAnalyticsCollectionEnabled(true);
-		const after = current();
-		if (!after.analytics_storage) {
+	connectConsentState(
+		options,
+		['measurement', 'marketing'],
+		firebaseConsent,
+		async (current) => {
+			// Both calls are made even if disabling collection fails, so denied types
+			// still reach Firebase.
+			const consent = current();
 			await settleAll([
 				() => analytics.setAnalyticsCollectionEnabled(false),
-				() => analytics.setConsent(after),
+				() => analytics.setConsent(consent),
 			]);
-			return after;
+			if (!consent.analytics_storage) {
+				return consent;
+			}
+			const latest = current();
+			if (!latest.analytics_storage) {
+				await analytics.setConsent(latest);
+				return latest;
+			}
+			await analytics.setAnalyticsCollectionEnabled(true);
+			const after = current();
+			if (!after.analytics_storage) {
+				await settleAll([
+					() => analytics.setAnalyticsCollectionEnabled(false),
+					() => analytics.setConsent(after),
+				]);
+				return after;
+			}
+			return consent;
 		}
-		return consent;
-	});
+	);

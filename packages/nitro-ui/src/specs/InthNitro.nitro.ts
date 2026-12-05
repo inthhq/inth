@@ -48,6 +48,11 @@ export declare class InthNitro extends HybridObject {
 	isAppActive(): boolean;
 	/** Record that the current notice was dismissed. Synchronous and local. */
 	dismissNotice(): void;
+	/**
+	 * Declare categories used at runtime (JSON array of category names), so a
+	 * category-only policy's choice controls offer them. Synchronous and local.
+	 */
+	registerConsentCategories(categories: string): void;
 
 	/** Apply a consent action (`CommitIntent` JSON -> `CommitResult` JSON). */
 	commit(intent: string): Promise<string>;

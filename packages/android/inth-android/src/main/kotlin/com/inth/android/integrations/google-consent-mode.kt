@@ -83,6 +83,10 @@ internal fun googleAds(isAllowed: (ConsentCategory) -> Boolean): GoogleAdsConsen
  *
  * @throws IllegalArgumentException If category is necessary.
  */
+/** The categories a [trackingAndAds] reader depends on: [category] and marketing. */
+internal fun trackingAndAdsCategories(category: ConsentCategory): List<ConsentCategory> =
+	listOf(category, ConsentCategory.MARKETING).distinct()
+
 internal fun trackingAndAds(category: ConsentCategory): ((ConsentCategory) -> Boolean) -> Pair<Boolean, GoogleAdsConsent> {
 	require(category.optional) { "Vendor integrations require an optional consent category." }
 	return { isAllowed -> isAllowed(category) to googleAds(isAllowed) }

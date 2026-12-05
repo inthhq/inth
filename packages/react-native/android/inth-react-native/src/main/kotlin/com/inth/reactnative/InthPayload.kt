@@ -540,6 +540,14 @@ object InthPayload {
 	 * answers [REASON_INVALID_INTENT]. A commit is evidence, so a malformed one is
 	 * refused rather than rounded to the nearest action.
 	 */
+	/** A JSON array of category names, such as `["marketing"]`. Unknown names are skipped; anything else is `null`. */
+	fun parseCategoryList(raw: String?): List<ConsentCategory>? {
+		val array = runCatching { Json.parseToJsonElement(raw ?: return null) }.getOrNull() as? JsonArray ?: return null
+		return array.mapNotNull { element ->
+			(element as? JsonPrimitive)?.takeIf { it.isString }?.let { ConsentCategory.fromWireName(it.content) }
+		}
+	}
+
 	fun parseCommitIntent(raw: String?): CommitIntent? {
 		val body = parseObject(raw) ?: return null
 		// `explicit` is `action`, `consents` and an optional `revision`; `iab` adds

@@ -485,6 +485,8 @@ public class ConsentSession(
 	private var mirrorPending: List<String> = emptyList()
 	private var gatesMap: Map<String, SessionGateResult> = emptyMap()
 	private val envelopes = LinkedHashMap<Scope, Envelope>()
+	/** The consent-choice purposes, from [ConsentSessionConfig.choicePurposes] until [setChoicePurposes] replaces them. */
+	private var choicePurposes: List<Purpose>? = config.choicePurposes?.let(::canonicalChoicePurposes)
 	private val envelopeObserved = IdentityHashMap<Envelope, Observed>()
 
 	private var recordValue: StoredStateV4 = StoredStateV4.empty()
@@ -1029,6 +1031,26 @@ public class ConsentSession(
 			}
 			recomputeLocked(persist = true)
 		}
+	}
+
+	/**
+	 * Replaces the consent-choice purposes and recomputes the envelope.
+	 *
+	 * `setChoicePurposes` in `packages/sdk/core/src/session/session.ts`. `null` stops
+	 * narrowing; a list narrows a category-only policy to it, `necessary` always
+	 * included. An unchanged list does nothing.
+	 */
+	public fun setChoicePurposes(purposes: List<Purpose>?) {
+		val next = purposes?.let(::canonicalChoicePurposes)
+		val view = synchronized(stateLock) {
+			if (choicePurposes == next) return
+			choicePurposes = next
+			envelopes.clear()
+			recomputeLocked(persist = false)
+		}
+		notifyListeners(view)
+		// A first layer the new purposes bring up queues its experiment impression.
+		dispatchPendingImpressions()
 	}
 
 	public fun setAge(nextAge: AgeInput) {
@@ -3280,7 +3302,7 @@ public class ConsentSession(
 			at = at,
 			scope = scope,
 			semantics = SUPPORTED_SEMANTICS,
-			choicePurposes = config.choicePurposes,
+			choicePurposes = choicePurposes,
 		)
 	}
 
@@ -3362,7 +3384,7 @@ public class ConsentSession(
 					signalsPresent = readGpcSafe(),
 				),
 				semantics = SUPPORTED_SEMANTICS,
-				choicePurposes = config.choicePurposes,
+				choicePurposes = choicePurposes,
 			),
 		)
 		envelopes[scope] = env
@@ -4344,3 +4366,7 @@ public class ConsentSession(
 		}
 	}
 }
+
+/** `necessary` plus [purposes], deduplicated and sorted, as `canonicalChoicePurposes` in `choice-purposes.model.ts`. */
+internal fun canonicalChoicePurposes(purposes: List<Purpose>): List<Purpose> =
+	(purposes + Purpose.NECESSARY).distinct().sortedBy { it.wire }

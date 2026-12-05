@@ -72,6 +72,7 @@ class FirebaseAnalyticsIntegration(
 		ConsentCategory.MEASUREMENT,
 		onError,
 		read = { isAllowed -> FirebaseAnalyticsConsent.from(GoogleConsentMode.consent(isAllowed)) },
+		categories = listOf(ConsentCategory.MEASUREMENT, ConsentCategory.MARKETING),
 	) { _, _, current ->
 		// Both run even if disabling collection throws, so denied types still reach
 		// Firebase. Consent is read when sent, so a call that returns late sends current.
@@ -248,6 +249,8 @@ internal fun AnalyticsConsentBinding(
 
 /**
  * The core retains this binding until close; every update re-reads current authority.
+ * [categories], the ones the vendor depends on, are registered with the core first, so
+ * a category-only policy's choice controls offer them.
  *
  * [read] derives the vendor state from category permission, through a reader that
  * denies every category once closed, so it may read categories other than [category].
@@ -281,6 +284,7 @@ internal class ConsentBinding<State>(
 	private val onError: (Exception) -> Unit,
 	private val read: ((ConsentCategory) -> Boolean) -> State,
 	keepAfterInitialFailure: Boolean = false,
+	categories: List<ConsentCategory> = listOf(category),
 	private val apply: (previous: State?, state: State, current: () -> State) -> Unit,
 ) : AutoCloseable {
 	private val lock = Any()
@@ -317,6 +321,8 @@ internal class ConsentBinding<State>(
 	}
 
 	init {
+		// Declared before the subscription, so the choice controls offer them.
+		core.registerConsentCategories(categories)
 		synchronized(lock) {
 			subscription = core.gate(category, observer)
 			attached = true
@@ -354,12 +360,14 @@ internal class ConsentBinding<State>(
 		throw error
 	}
 
-	private fun current(): State = read { category -> !closed && core.isAllowed(category) }
+	// Reads the snapshot, not `core.isAllowed`, which warns about undeclared categories:
+	// [read] may read categories the vendor does not depend on.
+	private fun current(): State = read { category -> !closed && core.snapshot().isAllowed(category) }
 
 	/** Read current state and the categories it grants. Call with [lock] held. */
 	private fun readGranted(): Pair<State, Set<ConsentCategory>> {
 		val granted = HashSet<ConsentCategory>()
-		val state = read { category -> (!closed && core.isAllowed(category)).also { if (it) granted += category } }
+		val state = read { category -> (!closed && core.snapshot().isAllowed(category)).also { if (it) granted += category } }
 		return state to granted
 	}
 

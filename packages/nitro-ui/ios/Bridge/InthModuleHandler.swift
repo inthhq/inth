@@ -322,6 +322,15 @@ public struct InthModuleHandler {
         core.dismissNotice()
     }
 
+    /// Declare categories used at runtime, a JSON array of names. Local only, so nothing
+    /// to reject; a body that is not a list of names is ignored.
+    public func registerConsentCategories(_ json: String) {
+        guard ensureCore(), let core = Inth.current,
+              let categories = InthPayload.parseCategoryList(json)
+        else { return }
+        core.registerConsentCategories(categories)
+    }
+
     /// Re-resolve policy and replay the offline queue.
     ///
     /// The contract says the JS-facing `refresh` covers the queue too, and the core's

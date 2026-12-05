@@ -198,6 +198,9 @@ public final class SentryReplayIntegration: @unchecked Sendable {
 
 /// Watches `categories` and applies vendor state whenever it changes.
 ///
+/// The categories count as declared: they are registered with the core first, so a
+/// category-only policy's choice controls offer them.
+///
 /// `read` derives the vendor's state from category decisions, through a reader that
 /// denies everything once cancelled. `apply` receives the state it last applied, the
 /// state to apply and a way to read current state again. The last state is `nil` on
@@ -234,6 +237,8 @@ final class ConsentStateBinding<State: Equatable>: @unchecked Sendable {
         self.core = core
         self.read = read
         self.apply = apply
+        // Declared before the first subscription, so the choice controls offer them.
+        core.registerConsentCategories(categories)
         for category in categories {
             let subscription = core.gate(category) { [weak self] (_: ConsentDecision) in
                 self?.refresh()

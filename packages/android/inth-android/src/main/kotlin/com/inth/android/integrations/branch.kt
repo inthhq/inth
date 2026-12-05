@@ -55,7 +55,7 @@ class BranchIntegration(
 			else -> BranchAttribution.NONE
 		}
 		level to googleAds(isAllowed)
-	}) { _, (level, ads), current ->
+	}, categories = listOf(ConsentCategory.MARKETING, ConsentCategory.MEASUREMENT)) { _, (level, ads), current ->
 		// Lower the level before sending denials; send grants before raising it.
 		if (level == BranchAttribution.FULL) {
 			setDMAParamsForEEA(ads)

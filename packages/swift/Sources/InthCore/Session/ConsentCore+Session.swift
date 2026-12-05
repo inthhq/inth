@@ -49,6 +49,9 @@ extension ConsentCore {
 
     /// Whether the policy gate for a purpose, service, or operation is currently open.
     public func has(_ target: SessionHasTarget) -> Bool {
+        if case let .purpose(purpose) = target, let category = ConsentCategory(policyPurpose: purpose) {
+            noteRuntimeCategory(category)
+        }
         guard let session = lock.withLock({ activeSession }) else { return false }
         return session.has(target)
     }
@@ -186,7 +189,8 @@ extension ConsentCore {
             onIdentityTokenExpired: config.onIdentityTokenExpired,
             experiment: config.experiment,
             identityToken: config.identityToken,
-            choicePurposes: (config.consentCategories ?? []).map(\.policyPurpose)
+            // The declared and registered categories; nothing declared offers `necessary` alone.
+            choicePurposes: lock.withLock { declaredChoicePurposesLocked() }
         ))
 
         let (initialSnapshot, busPub, fetchPlan): (
@@ -269,6 +273,7 @@ extension ConsentCore {
         if let err = result.error {
             events.emit(.error(err))
         }
+        flushPendingRuntimeCategoryWarnings()
     }
 
     // MARK: - Session-Backed IAB Reads (Caller Holds `lock`)

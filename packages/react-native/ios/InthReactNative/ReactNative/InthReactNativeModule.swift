@@ -148,6 +148,12 @@ public final class InthReactNativeModule: RCTEventEmitter {
         handler.dismissNotice()
     }
 
+    @objc(registerConsentCategories:)
+    public func registerConsentCategories(_ categories: String) {
+        followCore()
+        handler.registerConsentCategories(categories)
+    }
+
     @objc(refresh:reject:)
     public func refresh(
         _ resolve: @escaping RCTPromiseResolveBlock,

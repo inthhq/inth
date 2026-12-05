@@ -11,6 +11,7 @@
 
 import { createFSM, runFSM } from '@inth/sdk/runtime/fsm';
 import {
+	canonicalChoicePurposes,
 	createConsentSession,
 	createSessionClock,
 	SUPPORTED_SEMANTICS,
@@ -20,11 +21,16 @@ import type {
 	ConsentSessionOptions,
 } from '@inth/sdk/session';
 
+import {
+	onRegisteredConsentCategories,
+	registeredConsentCategories,
+} from '../lib/registered-consent-categories';
 import { isProduction } from '../native/create-consent-client';
 import {
 	getNativeAppLifecycle,
 	getNativeInth,
 } from '../native/get-native-inth';
+import type { AllConsentNames } from '../protocol/consent-vocabulary.model';
 import { registerDiagnostics } from './diagnostics';
 import type { NativeGateContext, NativeGateSink } from './native-gate-state';
 import {
@@ -33,6 +39,7 @@ import {
 	writeNativeGateOnce,
 } from './native-gate-state';
 import { createProcessLocks } from './process-locks';
+import { setRuntimeCategoryCheck } from './runtime-category-check';
 import { rootSessionDraft } from './session-draft';
 import { wordingFormatterChanged } from './session-text';
 
@@ -62,6 +69,13 @@ export interface NativeConsentSessionOptions extends Omit<
 	readonly nativeGate?: NativeGateSink | null;
 	/** Start the session at once (default). With `false`, the provider starts it. */
 	readonly autoStart?: boolean;
+	/**
+	 * Categories to offer, as `consentCategories` on the web. On a category-only
+	 * policy the choice controls offer these plus the ones the integrations
+	 * register; nothing declared or registered offers `necessary` alone.
+	 * `choicePurposes`, when set, replaces both.
+	 */
+	readonly consentCategories?: readonly AllConsentNames[];
 }
 
 /** The session, with the stop for its native gate updates. */
@@ -270,6 +284,80 @@ const startMachine = function startMachine(session: SdkConsentSession): {
 	};
 };
 
+/**
+ * The choice purposes of a session: `explicit` when the app set them, else the
+ * declared categories plus the registered ones, as `baseChoicePurposes` on the
+ * web. `watch` keeps a session's purposes current as integrations register.
+ */
+const choiceScope = function choiceScope(
+	explicit: NativeConsentSessionOptions['choicePurposes'],
+	declared: readonly AllConsentNames[] | undefined
+) {
+	const current = () =>
+		explicit ??
+		canonicalChoicePurposes([
+			...(declared ?? []),
+			...registeredConsentCategories(),
+		]);
+	const watch = (session: SdkConsentSession): (() => void) =>
+		explicit === undefined
+			? onRegisteredConsentCategories(() => {
+					session.setChoicePurposes?.(current());
+				})
+			: () => undefined;
+	return { current, watch };
+};
+
+/**
+ * Watch `session` for categories app code reads that its category-only policy
+ * does not offer: `offered` returns the choice purposes it was handed. A read
+ * before the policy resolves waits for it.
+ *
+ * @returns A function that stops watching.
+ */
+const checkUndeclaredCategories = function checkUndeclaredCategories(
+	session: SdkConsentSession,
+	offered: () => readonly string[]
+): () => void {
+	const reported = new Set<AllConsentNames>();
+	const pending = new Set<AllConsentNames>();
+	const check = (category: AllConsentNames): void => {
+		if (isProduction() || category === 'necessary' || reported.has(category)) {
+			return;
+		}
+		const { policy } = session;
+		if (policy === null) {
+			pending.add(category);
+			return;
+		}
+		const categoryOnly =
+			policy.operations.every((op) => op.key.startsWith('purpose:')) &&
+			!policy.adapters?.some((adapter) => adapter.kind === 'iab-tcf');
+		if (!categoryOnly || offered().includes(category)) {
+			return;
+		}
+		reported.add(category);
+		console.warn(
+			`[inth] "${category}" is used at runtime but not declared in consentCategories or by an integration; add it to consentCategories or call registerConsentCategories so visitors can grant consent.`
+		);
+	};
+	const removeCheck = setRuntimeCategoryCheck(session, check);
+	const unsubscribe = session.subscribe(() => {
+		if (pending.size === 0 || session.policy === null) {
+			return;
+		}
+		const queued = [...pending];
+		pending.clear();
+		for (const category of queued) {
+			check(category);
+		}
+	});
+	return () => {
+		unsubscribe();
+		removeCheck();
+	};
+};
+
 /** Keep `session` on contract 1: it never starts, so nothing reads it. */
 const holdOnContractOne = function holdOnContractOne(
 	session: SdkConsentSession
@@ -305,7 +393,8 @@ const holdOnContractOne = function holdOnContractOne(
 export const createNativeConsentSession = function createNativeConsentSession(
 	options: NativeConsentSessionOptions
 ): NativeConsentSession {
-	const { autoStart = true, nativeGate, ...rest } = options;
+	const { autoStart = true, consentCategories, nativeGate, ...rest } = options;
+	const scope = choiceScope(rest.choicePurposes, consentCategories);
 	if (rest.storage === undefined) {
 		warnOnce(
 			'Inth: the consent session has no storage, so its record and queued acts live in memory and are lost when the app closes. Pass `storage`, for example createHydratedSessionStore(AsyncStorage).'
@@ -315,6 +404,7 @@ export const createNativeConsentSession = function createNativeConsentSession(
 	const session = createConsentSession({
 		readGpc: () => false,
 		...rest,
+		choicePurposes: scope.current(),
 		clock,
 		contract: 2,
 		cookie: null,
@@ -328,10 +418,14 @@ export const createNativeConsentSession = function createNativeConsentSession(
 	if (rest.onDiagnostic !== undefined) {
 		registerDiagnostics(session, rest.onDiagnostic);
 	}
+	const stopRegistered = scope.watch(session);
+	const stopUndeclaredCheck = checkUndeclaredCategories(session, scope.current);
 	const startUp = startMachine(session);
 	session.start = startUp.start;
 	const dispose = session.dispose.bind(session);
 	session.dispose = () => {
+		stopRegistered();
+		stopUndeclaredCheck();
 		startUp.dispose();
 		dispose();
 	};

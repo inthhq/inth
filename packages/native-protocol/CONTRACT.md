@@ -224,15 +224,25 @@ mobile:
 `iab` is `null` until a vendor list has been served, and the key is always present.
 
 `consentCategories` is the subject-facing list a consent surface draws: `necessary`
-first, then the choice scope, all optional names in canonical sorted order. The choice
-scope is `projectChoiceScope` in `packages/sdk/core/src/policy.ts`: the resolved policy
-scope narrowed by the host's declared categories, or, when the host declares nothing,
-none of a `permissive` rule's scope and all of a `strict` one's. That is the same set
-the web dialog derives, so the same backend and the same declaration list the same rows
-on both platforms, and a name the policy does not govern is never rendered. With no
-policy resolved the list falls back to the safe fallback rule, which is strict and
-covers every optional category the vocabulary knows, narrowed by the declaration.
-`null` answers only for a core with no configuration installed at all.
+first, then the optional purposes the envelope's switches ask about, in canonical
+sorted order. On a category-only policy (every operation a `purpose:` key, no IAB TCF
+adapter) the session narrows those to the declared categories, as the web kernel's
+`baseChoicePurposes` in `packages/sdk/core/src/kernel/session-kernel.ts` does: the
+categories in `consentCategories` plus the ones the app's integrations register with
+`registerConsentCategories` (the web counts loaded scripts and vendors the same way).
+Nothing declared or registered offers `necessary` alone. Any other policy is not
+narrowed. So the same backend and the same declaration list the same rows on every
+platform, and a name the policy does not govern is never rendered. Before a policy
+resolves, Kotlin lists `necessary` plus the declared and registered categories and
+Swift answers `null`.
+
+A debug build warns once per category when app code reads one through `gate`,
+`isAllowed` or `has` (Kotlin: `gate`, `gateDecision`, `isAllowed`, `gatePurpose`) that
+is neither declared nor registered while a category-only policy is in force, as
+`warnUndeclaredRuntimeCategories` does on the web. A read before the policy resolves
+is checked once it does. Release builds stay silent. The vendor integrations
+(`InthApple`, `inth-android`, and the React Native and NitroUI `connect*` helpers)
+register the categories they read before they subscribe, so they never warn.
 
 The choice scope is also what the choice prompt asks about and what a bulk action
 covers: `save(all)` and `save(necessary)` confirm the categories in it and nothing
@@ -382,6 +392,7 @@ Native API (Swift and Kotlin, same shape)
     decision(_ category)              // granted | denied | pending
     isReady() -> Bool                 // hydrated, and the first init has resolved
     gate(_ category, onChange)        // fires now and on every change
+    registerConsentCategories(_ categories)  // declare categories used at runtime
     onChange(_ observer)              // snapshot callback, owned by its handle
     save(_ intent) -> CommitResult    // 'all' | 'necessary' | explicit map
     dismissNotice()
@@ -1537,6 +1548,7 @@ New Architecture only. TurboModule plus Codegen, no legacy bridge, no
     commit(intent: CommitIntent): Promise<CommitResult>
     setOverrides(overrides): Promise<void>
     dismissNotice(): void
+    registerConsentCategories(categories): void  // JSON array of names; local
     refresh(): Promise<void>
     identify(externalId, identityToken | null): Promise<void>
     logout(): Promise<void>
@@ -2047,8 +2059,8 @@ spellings, the same declaration a web host passes to its provider as
 `consentCategories`. The list is what the app offers, and it only ever narrows
 the optional half of the resolved policy scope: `snapshot.consentCategories` is
 `necessary` plus (scope ∩ declaration), and a name the policy does not govern is
-dropped. With no declaration a strict or IAB rule offers its full scope and any other
-permissive rule offers `necessary` alone, with an acknowledgement prompt; see "State model". iOS reads a string
+dropped. Categories the integrations register join the declaration. On a category-only
+policy, nothing declared or registered offers `necessary` alone; see "State model". iOS reads a string
 array and drops entries that are not category raw values; Android reads a
 comma-separated list, trims spaces around each name, and drops unknown names the
 same way, so a mistyped id narrows the rows rather than installing a category

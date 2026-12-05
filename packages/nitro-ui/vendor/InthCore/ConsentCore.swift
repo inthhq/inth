@@ -48,9 +48,10 @@ public struct CoreConfig: @unchecked Sendable {
     /// change local state and send nothing. A queue left by an earlier run is not
     /// flushed, and a dry-run save drops it. Refused in a release build, see ``InthBuild/isDebug``.
     public let dryRun: Bool
-    /// Categories to offer. `nil` or empty declares none: a strict policy offers
-    /// its full scope and a permissive one offers `necessary` alone, with an
-    /// acknowledgement prompt.
+    /// Categories to offer. On a category-only policy the choice controls offer these
+    /// plus the ones the app's integrations register through
+    /// ``ConsentCore/registerConsentCategories(_:)``. `nil` or empty with nothing
+    /// registered offers `necessary` alone, as on the web.
     public let consentCategories: [ConsentCategory]?
     /// The vendor ids this deployment may disclose, or `nil` for no declaration.
     ///
@@ -274,6 +275,19 @@ public final class ConsentCore: @unchecked Sendable {
     var activeSession: ConsentSession?
     var sessionUnsubscribe: (@Sendable () -> Void)?
     var sessionDiagnosticError: CoreErrorInfo?
+    /// Categories app code registered with ``registerConsentCategories(_:)``.
+    var registeredConsentCategories: Set<ConsentCategory> = []
+    /// Held from a registration's union until the session has its category list.
+    let categoryRegistrationLock = NSRecursiveLock()
+    /// Test seam: runs after a registration builds its category list, before the
+    /// session receives it.
+    var choicePurposesWillApply: (() -> Void)?
+    /// Undeclared categories already warned about, once each.
+    var undeclaredCategoryWarnings: Set<ConsentCategory> = []
+    /// Undeclared categories used before a policy resolved.
+    var pendingRuntimeCategories: Set<ConsentCategory> = []
+    /// Where debug-build warnings go. Tests replace it.
+    var developmentWarning: @Sendable (String) -> Void = { NSLog("%@", $0) }
     var sessionIabAdapter: SessionTCFAdapter?
     var sessionIabConfig: IABConfiguration?
     var sessionBaseGvl: GlobalVendorList?
@@ -938,7 +952,8 @@ public final class ConsentCore: @unchecked Sendable {
     /// policy is still outstanding this answers `false` for every optional
     /// category, whichever way the eventual default lands.
     public func isAllowed(_ category: ConsentCategory) -> Bool {
-        lock.withLock {
+        noteRuntimeCategory(category)
+        return lock.withLock {
             let state = readableSnapshotLocked()
             if state.policyPending, category != .necessary {
                 return false
@@ -994,6 +1009,7 @@ public final class ConsentCore: @unchecked Sendable {
         _ category: OptionalConsentCategory,
         _ onChange: @escaping @Sendable (Bool) -> Void
     ) -> ConsentSubscription {
+        noteRuntimeCategory(category.category)
         let subscription = GateSubscription(category: category, onChange: onChange)
         let registration = observers.add { subscription.consentDidChange($0) }
         let (allowed, revision) = lock.withLock { () -> (Bool, Int) in
@@ -1031,6 +1047,7 @@ public final class ConsentCore: @unchecked Sendable {
         _ category: ConsentCategory,
         _ onChange: @escaping @Sendable (ConsentDecision) -> Void
     ) -> ConsentSubscription {
+        noteRuntimeCategory(category)
         let subscription = DecisionGateSubscription(category: category, onChange: onChange)
         // Register before the first read, in that order: a change that lands between
         // the two is delivered by the observer, and the seed below then stands down

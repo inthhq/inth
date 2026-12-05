@@ -66,6 +66,7 @@ export const connectBranch = (
 ): ConsentIntegration =>
 	connectConsentState(
 		options,
+		['marketing', 'measurement'],
 		(isAllowed) => ({
 			ads: resolveGoogleAdsConsent(isAllowed),
 			level: attributionLevel(isAllowed),

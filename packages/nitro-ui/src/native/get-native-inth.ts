@@ -29,6 +29,7 @@ export interface NativeInthModule {
 	readonly getTrackingAuthorization: () => string;
 	readonly isAppActive?: () => boolean;
 	readonly dismissNotice: () => void;
+	readonly registerConsentCategories?: (categories: string) => void;
 	readonly commit: (intent: string) => Promise<string>;
 	readonly setOverrides: (overrides: string) => Promise<void>;
 	readonly refresh: () => Promise<void>;
@@ -200,6 +201,12 @@ const adaptHybridObject = function adaptHybridObject(
 		presentPreferences: (privacyPolicyURL) =>
 			wrapAsync(hybrid.presentPreferences(privacyPolicyURL)),
 		refresh: () => wrapAsync(hybrid.refresh()),
+		registerConsentCategories: (categories) => {
+			// A native build from before this method ignores the call.
+			if (typeof hybrid.registerConsentCategories === 'function') {
+				hybrid.registerConsentCategories(categories);
+			}
+		},
 		requestTrackingAuthorization: () =>
 			wrapAsync(hybrid.requestTrackingAuthorization()),
 		requestTrackingAuthorizationWithOptions: (options) =>

@@ -38,6 +38,10 @@ export interface AnalyticsIntegrationOptions {
 /**
  * Serialize async vendor calls for state derived from several categories.
  *
+ * `categories`, the ones the vendor depends on, are registered with the client
+ * first, so a category-only policy's choice controls offer them, as a loaded
+ * script's category is on the web.
+ *
  * `read` derives the vendor's state from category permission. It is called with
  * a reader that denies everything once the integration disconnects. `apply`
  * pushes the state to the vendor, re-reading through `current` between calls,
@@ -59,6 +63,7 @@ export interface AnalyticsIntegrationOptions {
  */
 export const connectConsentState = <StateType>(
 	options: Pick<AnalyticsIntegrationOptions, 'client' | 'onError'>,
+	categories: readonly AllConsentNames[],
 	read: (isAllowed: (category: AllConsentNames) => boolean) => StateType,
 	apply: (
 		current: () => StateType,
@@ -66,6 +71,8 @@ export const connectConsentState = <StateType>(
 	) => Promise<StateType>
 ): ConsentIntegration => {
 	const client = options.client ?? getConsentClient();
+	// Declared before the first read, so a category-only policy offers them.
+	client.registerConsentCategories(categories);
 	let connected = true;
 	let applied: string | undefined;
 	let last: { readonly state: StateType } | undefined;
@@ -237,6 +244,7 @@ export const connectConsentIntegration = (
 	const category = optionalCategory(options, fallback);
 	return connectConsentState(
 		options,
+		[category],
 		(isAllowed) => isAllowed(category),
 		apply
 	);
@@ -286,6 +294,7 @@ export const connectTrackingAndAds = (
 	const category = optionalCategory(options, 'marketing');
 	return connectConsentState(
 		options,
+		[category, 'marketing'],
 		(isAllowed) => ({
 			ads: resolveGoogleAdsConsent(isAllowed),
 			tracking: isAllowed(category),

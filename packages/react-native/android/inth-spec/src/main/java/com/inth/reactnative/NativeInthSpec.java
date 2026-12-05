@@ -65,6 +65,9 @@ public abstract class NativeInthSpec extends ReactContextBaseJavaModule implemen
 	public abstract void dismissNotice();
 
 	@ReactMethod
+	public abstract void registerConsentCategories(String categories);
+
+	@ReactMethod
 	public abstract void refresh(Promise promise);
 
 	@ReactMethod

@@ -24,6 +24,7 @@ import type {
 import { CONSENT_CATEGORIES } from '../protocol/consent-vocabulary.model';
 import type { AllConsentNames } from '../protocol/consent-vocabulary.model';
 import { ConsentSessionContext } from '../provider/consent-session-context';
+import { noteRuntimeCategory } from '../session/runtime-category-check';
 import {
 	DRAFT_KINDS,
 	rootSessionDraft,
@@ -175,6 +176,9 @@ export const useHas = function useHas(target: HasTarget): boolean {
 	const native = useConsentSelector(selectNative);
 	const fromSession = useSessionRead((session) => {
 		const active = activeOf(session);
+		if (active !== null && isCategory(stable)) {
+			noteRuntimeCategory(active, stable);
+		}
 		return active === null ? null : active.has(stable);
 	});
 	return fromSession ?? native;

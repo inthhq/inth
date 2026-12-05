@@ -46,8 +46,13 @@ export const connectAdMob = (
 	admob: AdMobClient,
 	options: AdMobOptions
 ): ConsentIntegration =>
-	connectConsentState(options, resolveGoogleAdsConsent, async (current) => {
-		const consent = current();
-		await admob.setConsent(consent);
-		return consent;
-	});
+	connectConsentState(
+		options,
+		['marketing'],
+		resolveGoogleAdsConsent,
+		async (current) => {
+			const consent = current();
+			await admob.setConsent(consent);
+			return consent;
+		}
+	);

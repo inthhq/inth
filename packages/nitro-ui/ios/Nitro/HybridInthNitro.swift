@@ -130,6 +130,11 @@ final class HybridInthNitro: HybridInthNitroSpec, @unchecked Sendable {
         handler.dismissNotice()
     }
 
+    func registerConsentCategories(categories: String) throws {
+        followCore()
+        handler.registerConsentCategories(categories)
+    }
+
     // MARK: - Async consent commands
 
     func commit(intent: String) throws -> any Promise<String> {

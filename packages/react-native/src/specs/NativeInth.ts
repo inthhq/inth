@@ -58,6 +58,11 @@ export interface Spec extends TurboModule {
 	 * never writes to the backend.
 	 */
 	dismissNotice: () => void;
+	/**
+	 * Declare categories used at runtime, a JSON array of category names, so a
+	 * category-only policy's choice controls offer them. Synchronous and local.
+	 */
+	registerConsentCategories: (categories: string) => void;
 	/** Re-resolve policy, re-evaluate, and retry the offline queue. */
 	refresh: () => Promise<void>;
 	/**

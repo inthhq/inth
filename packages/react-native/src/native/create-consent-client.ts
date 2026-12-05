@@ -25,6 +25,7 @@ import {
 	denyAllSnapshot,
 	INVALID_NATIVE_SNAPSHOT_CODE,
 } from '../lib/deny-all-snapshot';
+import { noteRegisteredConsentCategories } from '../lib/registered-consent-categories';
 import {
 	describeSnapshotWireDrift,
 	isProtocolVersionSupported,
@@ -292,6 +293,16 @@ export interface ConsentClient {
 	 * Record that the current notice was seen and dismissed. Local only.
 	 */
 	dismissNotice: () => void;
+	/**
+	 * Declare categories the app uses at runtime, such as a vendor SDK's, so a
+	 * category-only policy's choice controls offer them. The integrations call
+	 * it for the categories they bind; call it yourself for an SDK you gate by
+	 * hand, before the first prompt shows. A native build without it ignores
+	 * the call.
+	 *
+	 * @param categories - Categories to add to the declared ones.
+	 */
+	registerConsentCategories: (categories: readonly AllConsentNames[]) => void;
 	/**
 	 * Re-resolve policy, re-evaluate, and retry the offline queue.
 	 */
@@ -1137,6 +1148,12 @@ export const createConsentClient = function createConsentClient(
 		logout: () => afterMutation(nativeModule.logout()),
 		refresh: () => afterMutation(nativeModule.refresh()),
 		refreshTrackingAuthorization,
+		registerConsentCategories: (categories: readonly AllConsentNames[]) => {
+			noteRegisteredConsentCategories(categories);
+			if (typeof nativeModule.registerConsentCategories === 'function') {
+				nativeModule.registerConsentCategories(JSON.stringify(categories));
+			}
+		},
 		requestTracking,
 		requestTrackingAuthorization,
 		reset: async (): Promise<void> => {

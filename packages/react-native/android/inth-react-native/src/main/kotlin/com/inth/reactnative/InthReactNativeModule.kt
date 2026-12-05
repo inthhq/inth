@@ -171,6 +171,13 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		}
 	}
 
+	override fun registerConsentCategories(categories: String) {
+		val parsed = InthPayload.parseCategoryList(categories) ?: return
+		if (ensureCore()) {
+			Inth.current?.registerConsentCategories(parsed)
+		}
+	}
+
 	override fun refresh(promise: Promise) {
 		if (!ensureCore()) {
 			promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED)

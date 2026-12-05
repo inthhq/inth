@@ -139,6 +139,9 @@ public final class ConsentSession: @unchecked Sendable {
     var gates: [String: SessionGateResult] = [:]
     var gateInput: SessionGateInput?
     var envelopes: [Policy.Scope: Policy.Envelope] = [:]
+    /// The consent-choice purposes, from ``SessionOptions/choicePurposes`` until
+    /// ``setChoicePurposes(_:)`` replaces them.
+    var choicePurposes: [Policy.Purpose]?
     var envelopeObserved: [String: Policy.Observed] = [:]
     var deliveredNotices: [String: String] = [:]
     var routes: Set<String> = []
@@ -182,6 +185,7 @@ public final class ConsentSession: @unchecked Sendable {
     public init(_ options: SessionOptions = SessionOptions()) {
         self.options = options
         self.clock = options.clock
+        self.choicePurposes = options.choicePurposes.map(Self.canonicalChoicePurposes)
         self.age = options.initialAge
         self.language = options.initialLanguage
         self.identityTokenExpiredHandler = options.onIdentityTokenExpired
@@ -593,6 +597,29 @@ public final class ConsentSession: @unchecked Sendable {
 
         lock.withLock { phaseMachine.send(.refreshed) }
         recompute()
+    }
+
+    /// Replaces the consent-choice purposes and recomputes the envelope.
+    ///
+    /// `setChoicePurposes` in `packages/sdk/core/src/session/session.ts`. `nil` stops
+    /// narrowing; a list narrows a category-only policy to it, `necessary` always
+    /// included. An unchanged list does nothing.
+    public func setChoicePurposes(_ purposes: [Policy.Purpose]?) {
+        let next = purposes.map(Self.canonicalChoicePurposes)
+        let changed = lock.withLock { () -> Bool in
+            guard choicePurposes != next else { return false }
+            choicePurposes = next
+            envelopes.removeAll()
+            envelopeObserved.removeAll()
+            return true
+        }
+        if changed { recompute(persist: false) }
+    }
+
+    /// `necessary` plus `purposes`, deduplicated and sorted, as `canonicalChoicePurposes`
+    /// in `packages/sdk/core/src/session/choice-purposes.model.ts`.
+    static func canonicalChoicePurposes(_ purposes: [Policy.Purpose]) -> [Policy.Purpose] {
+        Set(purposes + [.necessary]).sorted { $0.rawValue < $1.rawValue }
     }
 
     public func setAge(_ newAge: Policy.AgeInput) async throws {
@@ -2323,7 +2350,7 @@ public final class ConsentSession: @unchecked Sendable {
             at: at,
             scope: scope,
             semantics: SessionWire.supportedSemantics,
-            choicePurposes: options.choicePurposes
+            choicePurposes: choicePurposes
         )
     }
 

@@ -59,7 +59,7 @@ class SingularIntegration(
 	@Volatile private var started = false
 
 	// A failed start at launch must not drop the helper: it retries on the next update.
-	private val binding = ConsentBinding(core, category, onError, trackingAndAds(category), keepAfterInitialFailure = true) { previous, (tracking, ads), current ->
+	private val binding = ConsentBinding(core, category, onError, trackingAndAds(category), keepAfterInitialFailure = true, categories = trackingAndAdsCategories(category)) { previous, (tracking, ads), current ->
 		if (tracking) {
 			// Restricting comes first, so a start in flight or failing cannot delay it.
 			var limited = false

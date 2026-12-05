@@ -442,6 +442,10 @@ class FakeCore {
 			refresh: async () => {
 				await this.refresh();
 			},
+			registerConsentCategories: (_categories) => {
+				// The fixture only needs the spec method. The real module hands the
+				// categories to the native core, which offers them as choices.
+			},
 			removeListeners: () => {
 				// See `addListener`.
 			},

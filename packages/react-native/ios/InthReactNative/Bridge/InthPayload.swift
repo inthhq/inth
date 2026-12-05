@@ -593,6 +593,15 @@ public enum InthPayload {
         ])
     }
 
+    /// A JSON array of category names, such as `["marketing"]`. Unknown names are
+    /// skipped; a body that is not a list of strings is `nil`.
+    public static func parseCategoryList(_ raw: String?) -> [ConsentCategory]? {
+        guard let data = raw?.data(using: .utf8),
+              let names = try? JSONDecoder().decode([String].self, from: data)
+        else { return nil }
+        return names.compactMap(ConsentCategory.init(rawValue:))
+    }
+
     public static func parseCommitIntent(_ raw: String?) -> CommitIntent? {
         guard let body = parseObject(raw) else { return nil }
         // `explicit` is `action`, `consents` and an optional `revision`; `iab` adds

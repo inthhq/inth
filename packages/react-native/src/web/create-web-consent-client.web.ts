@@ -49,6 +49,10 @@ import {
 	isSnapshotReady,
 } from '../lib/consent-selectors.model';
 import { denyAllSnapshot } from '../lib/deny-all-snapshot';
+import {
+	noteRegisteredConsentCategories,
+	registeredConsentCategories,
+} from '../lib/registered-consent-categories';
 import { runClientDisposeHooks } from '../native/client-disposal';
 import type {
 	ConsentClient,
@@ -946,6 +950,16 @@ export const createWebConsentClient = function createWebConsentClient(
 					property,
 				})
 			);
+	// As on native, a category an integration registers counts as declared.
+	const declareRegisteredCategories = (): void => {
+		const registered = registeredConsentCategories();
+		if (registered.length > 0) {
+			runtime?.kernel.set.consentCategories([
+				...(options.consentCategories ?? []),
+				...registered,
+			]);
+		}
+	};
 
 	const subscribers = new Set<Subscriber<unknown>>();
 	const trackingSubscribers = new Set<() => void>();
@@ -1333,6 +1347,12 @@ export const createWebConsentClient = function createWebConsentClient(
 			}
 		},
 		refreshTrackingAuthorization: (): TrackingAuthorization => 'unsupported',
+		registerConsentCategories: (
+			categories: readonly AllConsentNames[]
+		): void => {
+			noteRegisteredConsentCategories(categories);
+			declareRegisteredCategories();
+		},
 		requestTracking: (): Promise<TrackingRequestPayload> =>
 			Promise.reject(trackingUnsupported()),
 		requestTrackingAuthorization: (): Promise<TrackingAuthorization> =>
@@ -1371,6 +1391,9 @@ export const createWebConsentClient = function createWebConsentClient(
 			};
 		},
 	};
+
+	// Categories registered before this client existed.
+	declareRegisteredCategories();
 
 	// Web has no stock native screens, so nothing else collects consent: say
 	// when an owed prompt has no surface, as a `nativeUI: false` build does.

@@ -177,6 +177,8 @@ object InthAndroid {
 			executor = executor,
 			logger = logger,
 		)
+		// A category used at runtime but never declared is a debug-build warning, as on the web.
+		if (isDebuggable(appContext)) core.developmentWarning = { Log.w(TAG, it) }
 		registerObservers(appContext, executor, observeForeground, observeReachability)
 		return core
 	}

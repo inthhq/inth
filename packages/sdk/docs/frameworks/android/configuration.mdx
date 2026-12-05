@@ -58,7 +58,7 @@ Available `ConsentCategory` values:
 | `MEASUREMENT` | Analytics and usage measurement. |
 | `MARKETING` | Advertising and marketing features. |
 
-`consentCategories` declares your app's scope; the resolved policy controls what is offered and permitted. When omitted or empty, strict policies offer their full scope while permissive policies offer `NECESSARY` with an acknowledgement notice. Declare explicit categories whenever your app integrates optional SDKs.
+`consentCategories` declares your app's scope; the resolved policy controls what is offered and permitted. On a category-only policy the prompt offers the declared categories plus the ones your integrations register. The `inth-android` integrations, such as `FirebaseAnalyticsIntegration`, register theirs when you create them. For an SDK you gate yourself, call `core.registerConsentCategories(listOf(ConsentCategory.MEASUREMENT))` before the first prompt shows. With nothing declared or registered, the prompt offers `NECESSARY` only. In a debuggable build, Logcat warns once when `gate`, `isAllowed` or `gatePurpose` reads a category that was never declared.
 
 ## Use manifest startup instead
 

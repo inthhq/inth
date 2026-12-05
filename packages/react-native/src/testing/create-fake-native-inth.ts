@@ -347,6 +347,8 @@ export interface FakeNativeInth {
 	};
 	/** The settings `configureAutoPresent()` was handed, in order. */
 	readonly autoPresentSettings: NativeAutoPresentSettings[];
+	/** The categories `registerConsentCategories()` was handed, in order. */
+	readonly registeredCategories: string[];
 	/** The JSON `setSessionGateState()` was handed, in order. */
 	readonly sessionGateStates: string[];
 	/** How many times `clearSessionGateState()` was called. */
@@ -404,6 +406,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 	const commits: CommitIntent[] = [];
 	const autoPresentSettings: NativeAutoPresentSettings[] = [];
 	const sessionGateStates: string[] = [];
+	const registeredCategories: string[] = [];
 	let sessionGateClears = 0;
 	const sessionScreens: (string | null)[] = [];
 	const sessionIntentAnswers: { id: string; result: string }[] = [];
@@ -896,6 +899,9 @@ export const createFakeNativeInth = function createFakeNativeInth(
 		presentPreferences: (privacyPolicyUrl: string) =>
 			present('preferences', privacyPolicyUrl),
 		refresh: () => Promise.resolve(),
+		registerConsentCategories: (categories: string) => {
+			registeredCategories.push(...(JSON.parse(categories) as string[]));
+		},
 		removeListeners: () => undefined,
 		requestTrackingAuthorization: answerTracking,
 		requestTrackingAuthorizationWithOptions: answerTracking,
@@ -984,6 +990,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			pushSnapshot(next, revision);
 			autoPresentIfOwed();
 		},
+		registeredCategories,
 		session: () => session,
 		sessionGateClears: () => sessionGateClears,
 		sessionGateStates,

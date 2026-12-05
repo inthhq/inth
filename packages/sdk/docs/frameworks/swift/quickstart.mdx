@@ -39,6 +39,8 @@ configuration.dryRun = true
 #endif
 ```
 
+On a category-only policy the prompt offers the categories in `consentCategories` plus the ones your integrations register. The `InthApple` integrations, such as `FirebaseAnalyticsIntegration`, register theirs when you create them. For an SDK you gate yourself, call `core.registerConsentCategories([.measurement])` before the first prompt shows. With nothing declared or registered, the prompt offers `necessary` only. A debug build logs a warning once when `gate`, `isAllowed` or `has` reads a category that was never declared.
+
 Pass `autoPresent: false` to call `ConsentPrompt.current?.presentPrompt()` yourself. With `NSUserTrackingUsageDescription` in `Info.plist`, the modifier requests ATT after consent closes if marketing was granted.
 
 ## Keep privacy settings reachable

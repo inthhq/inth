@@ -17,6 +17,12 @@ data class NativeConfig(
 	val property: String? = null,
 	val sdkVersion: String = InthProtocol.DEFAULT_SDK_VERSION,
 	val platform: String? = InthProtocol.PLATFORM_ANDROID,
+	/**
+	 * Categories to offer. On a category-only policy the choice controls offer these
+	 * plus the ones the app's integrations register through
+	 * [ConsentCore.registerConsentCategories]. `null` or empty with nothing registered
+	 * offers `necessary` alone, as on the web.
+	 */
 	val consentCategories: List<ConsentCategory>? = null,
 	val vendors: List<Int>? = null,
 	val iab: com.inth.core.iab.IabConfiguration? = null,

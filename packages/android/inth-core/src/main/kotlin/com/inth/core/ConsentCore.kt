@@ -56,6 +56,7 @@ import com.inth.core.policies.FirstLayer
 import com.inth.core.policies.GateReason
 import com.inth.core.policies.Purpose
 import com.inth.core.policies.Requirement
+import com.inth.core.policies.ResolvedPolicy
 import com.inth.core.policies.Scope
 import com.inth.core.policies.SwitchValue
 import com.inth.core.policy.OptOutLock
@@ -315,6 +316,12 @@ class ConsentCore private constructor(
 		return fetched >= 0 && now >= fetched && now - fetched < config.iabListMaxAgeMs
 	}
 
+	// Declared before [session], whose initializer reads them.
+	private val categoryLock = Any()
+	private val registeredConsentCategories = LinkedHashSet<ConsentCategory>()
+	private val undeclaredCategoryWarnings = HashSet<ConsentCategory>()
+	private val pendingRuntimeCategories = LinkedHashSet<ConsentCategory>()
+
 	/** The underlying schema-3 policy consent session. */
 	public val session: ConsentSession = ConsentSession(
 		ConsentSessionConfig(
@@ -335,12 +342,117 @@ class ConsentCore private constructor(
 			onIdentityTokenExpired = config.onIdentityTokenExpired,
 			experiment = config.experiment,
 			testContext = config.testContext,
-			choicePurposes = (config.consentCategories ?: emptyList()).mapNotNull { Purpose.fromWireOrNull(it.wireName) },
+			// The declared categories; nothing declared offers `necessary` alone.
+			choicePurposes = declaredChoicePurposes(),
 		),
 	)
 
 	private val sessionSub: Subscription = session.subscribe {
 		publishProjectedSnapshot()
+		flushPendingRuntimeCategoryWarnings()
+	}
+
+	// -----------------------------------------------------------------------
+	// Declared consent categories
+	//
+	// On a category-only policy the choice controls offer the categories the app
+	// declares in [NativeConfig.consentCategories] plus the ones its integrations
+	// register, as `baseChoicePurposes` in `packages/sdk/core/src/kernel/session-kernel.ts`
+	// does on the web. Nothing declared or registered offers `necessary` alone. A
+	// category used at runtime that is neither gets a debug-build warning
+	// (`warnUndeclaredRuntimeCategories`).
+
+	/**
+	 * Where debug-build warnings go, or `null` for none. `InthAndroid` sets it to
+	 * `Log.w` in a debuggable app; tests capture it.
+	 */
+	@InthInternalApi
+	@Volatile
+	var developmentWarning: ((String) -> Unit)? = null
+
+	/**
+	 * Declare categories the app uses at runtime, so the choice controls offer them.
+	 *
+	 * The vendor integrations in `inth-android` call this for the categories they bind
+	 * before they subscribe, as the web counts a loaded script's category. Call it
+	 * yourself for an SDK you gate by hand, before the first prompt shows. A category
+	 * registered after the prompt is built updates the controls of the next prompt.
+	 * `necessary` is always offered and needs no declaration.
+	 */
+	fun registerConsentCategories(categories: List<ConsentCategory>) {
+		// One registration at a time from the union to the session, so an older list cannot
+		// land after a newer one. Not [categoryLock]: the session notifies observers that may
+		// read the declared categories on other threads.
+		synchronized(categoryRegistrationLock) {
+			val changed = synchronized(categoryLock) {
+				registeredConsentCategories.addAll(categories.filter { it.optional })
+			}
+			if (!changed) return
+			val purposes = declaredChoicePurposes()
+			choicePurposesWillApply?.invoke()
+			session.setChoicePurposes(purposes)
+		}
+	}
+
+	/** Held from a registration's union until the session has its category list. */
+	private val categoryRegistrationLock = Any()
+
+	/** Test seam: runs after a registration builds its category list, before the session receives it. */
+	@Volatile
+	internal var choicePurposesWillApply: (() -> Unit)? = null
+
+	private fun declaredCategories(): Set<ConsentCategory> = synchronized(categoryLock) {
+		buildSet {
+			add(ConsentCategory.NECESSARY)
+			addAll(config.consentCategories.orEmpty())
+			addAll(registeredConsentCategories)
+		}
+	}
+
+	private fun declaredChoicePurposes(): List<Purpose> = declaredCategories().map { it.toPurpose() }
+
+	/**
+	 * Warn once, through [developmentWarning], when app code uses a category that is
+	 * not declared and the policy offers only declared categories. Before a policy
+	 * resolves, the category waits until one does.
+	 */
+	private fun noteRuntimeCategory(category: ConsentCategory) {
+		if (!category.optional || developmentWarning == null) return
+		val message = synchronized(categoryLock) {
+			if (category in undeclaredCategoryWarnings || category in declaredCategories()) return
+			val policy = session.policy
+			if (policy == null) {
+				pendingRuntimeCategories.add(category)
+				return
+			}
+			undeclaredCategoryWarningLocked(category, policy)
+		}
+		message?.let { developmentWarning?.invoke(it) }
+	}
+
+	private fun flushPendingRuntimeCategoryWarnings() {
+		val messages = synchronized(categoryLock) {
+			if (pendingRuntimeCategories.isEmpty()) return
+			val policy = session.policy ?: return
+			val declared = declaredCategories()
+			val queued = pendingRuntimeCategories.toList()
+			pendingRuntimeCategories.clear()
+			queued.filter { it !in declared && it !in undeclaredCategoryWarnings }
+				.mapNotNull { undeclaredCategoryWarningLocked(it, policy) }
+		}
+		val sink = developmentWarning ?: return
+		messages.forEach(sink)
+	}
+
+	/** The warning for [category], or `null` when [policy] does not narrow to declared categories. */
+	private fun undeclaredCategoryWarningLocked(category: ConsentCategory, policy: ResolvedPolicy): String? {
+		val categoryOnly = policy.operations.all { it.key.startsWith("purpose:") } &&
+			policy.adapters?.any { it.kind == AdapterKind.IAB_TCF } != true
+		if (!categoryOnly) return null
+		undeclaredCategoryWarnings.add(category)
+		return "[inth] \"${category.wireName}\" is used at runtime but not declared in consentCategories " +
+			"or by an integration; add it to consentCategories or call registerConsentCategories " +
+			"so visitors can grant consent."
 	}
 
 	// -----------------------------------------------------------------------
@@ -464,7 +576,10 @@ class ConsentCore private constructor(
 	fun gateOperation(operationKey: String): SessionGateResult = session.gate(GateTarget.ByKey(operationKey))
 
 	/** Full engine [SessionGateResult] for a [Purpose]. */
-	fun gatePurpose(purpose: Purpose): SessionGateResult = session.gate(purpose)
+	fun gatePurpose(purpose: Purpose): SessionGateResult {
+		ConsentCategory.fromWireName(purpose.wire)?.let(::noteRuntimeCategory)
+		return session.gate(purpose)
+	}
 
 	/** Advisory activity check against exercised rights and active signals. */
 	fun allowsActivity(activity: Activity): Boolean = session.allows(activity)
@@ -482,7 +597,10 @@ class ConsentCore private constructor(
 	fun experimentTheme(): Map<String, Any?>? = session.experimentTheme
 
 	/** Whether [category] may run right now; `false` for optional categories until ready. */
-	fun isAllowed(category: ConsentCategory): Boolean = snapshot().isAllowed(category)
+	fun isAllowed(category: ConsentCategory): Boolean {
+		noteRuntimeCategory(category)
+		return snapshot().isAllowed(category)
+	}
 
 	/** Three-state permission (`GRANTED`, `DENIED`, `PENDING`) for [category]. */
 	fun decision(category: ConsentCategory): ConsentDecision = snapshot().decision(category)
@@ -503,6 +621,7 @@ class ConsentCore private constructor(
 		category: ConsentCategory,
 		onChange: (Boolean) -> Unit,
 	): Subscription {
+		noteRuntimeCategory(category)
 		val sub = onChange { snap -> onChange(snap.isAllowed(category)) }
 		onChange(snapshot().isAllowed(category))
 		return sub
@@ -513,6 +632,7 @@ class ConsentCore private constructor(
 		category: ConsentCategory,
 		onDecision: (ConsentDecision) -> Unit,
 	): Subscription {
+		noteRuntimeCategory(category)
 		val last = AtomicReference<ConsentDecision?>(null)
 		fun deliver(value: ConsentDecision) {
 			if (last.getAndSet(value) != value) onDecision(value)
@@ -1450,8 +1570,9 @@ class ConsentCore private constructor(
 				listOf(ConsentCategory.NECESSARY.wireName) +
 					ConsentCategory.OPTIONAL.map { it.wireName }.filter { it in fromEnv }
 			} else {
+				val declared = declaredCategories()
 				listOf(ConsentCategory.NECESSARY.wireName) +
-					(config.consentCategories?.filter { it.optional } ?: emptyList()).map { it.wireName }
+					ConsentCategory.OPTIONAL.filter { it in declared }.map { it.wireName }
 			}
 
 			val explicitChoice = buildExplicitChoiceFromMirror(st, env, policy.hash)
