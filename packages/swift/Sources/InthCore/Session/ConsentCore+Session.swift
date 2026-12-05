@@ -177,6 +177,8 @@ extension ConsentCore {
             testContext: config.testContext,
             initialAge: config.initialAge,
             initialLanguage: config.initialLanguage ?? config.overrides.language,
+            initialCountry: config.overrides.country,
+            initialRegion: config.overrides.region,
             hydrateCachedInit: config.hydrateCachedInit,
             onDiagnostic: { [weak self] code, detail in
                 guard let self else { return }
@@ -1063,19 +1065,35 @@ extension ConsentCore {
     }
 
     func setOverridesOnSession(_ session: ConsentSession, overrides: ConsentOverrides) {
-        let langChanged: (changed: Bool, lang: String?) = lock.withLock {
-            guard self.overrides != overrides else { return (false, nil) }
-            let prevLang = self.overrides.language
+        let epoch: Int? = lock.withLock {
+            guard self.overrides != overrides else { return nil }
+            let previous = self.overrides
             self.overrides = overrides
             self.configuredOverrides = overrides
-            return (prevLang != overrides.language, overrides.language)
+            let languageChanged = previous.language != overrides.language
+            guard languageChanged || previous.country != overrides.country || previous.region != overrides.region
+            else { return nil }
+            if languageChanged { initLanguagePending = true }
+            initInputsEpoch += 1
+            return initInputsEpoch
         }
         handleSessionDidChange()
-        if langChanged.changed {
-            scheduleSessionWork { [weak self] in
-                await session.setLanguage(langChanged.lang)
-                self?.handleSessionDidChange(emitRefreshEvent: true)
+        guard let epoch else { return }
+        scheduleOrderedSessionWork { [weak self] in
+            // `/init` resolves the policy for the territory, so a new one needs a new
+            // `/init`, as a new language does. These jobs run in order, and only the newest
+            // change's job does anything, with the overrides current when it runs: the
+            // session gets the latest language and territory and fetches once.
+            guard let self else { return }
+            let next: (overrides: ConsentOverrides, language: Bool)? = self.lock.withLock {
+                guard self.initInputsEpoch == epoch else { return nil }
+                defer { self.initLanguagePending = false }
+                return (self.overrides, self.initLanguagePending)
             }
+            guard let next else { return }
+            await session.setTerritory(country: next.overrides.country, region: next.overrides.region, refresh: !next.language)
+            if next.language { await session.setLanguage(next.overrides.language) }
+            self.handleSessionDidChange(emitRefreshEvent: true)
         }
     }
 

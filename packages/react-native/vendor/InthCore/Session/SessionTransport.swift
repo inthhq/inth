@@ -364,6 +364,12 @@ public struct HostedSessionTransport: SessionTransport, Sendable {
         if let b = query.b, !b.isEmpty { items.append(URLQueryItem(name: "b", value: b)) }
         if let age = query.age, !age.isEmpty { items.append(URLQueryItem(name: "age", value: age)) }
         if let lang = query.lang, !lang.isEmpty { items.append(URLQueryItem(name: "lang", value: lang)) }
+        if let country = query.country, !country.isEmpty {
+            items.append(URLQueryItem(name: "country", value: country))
+        }
+        if let region = query.region, !region.isEmpty {
+            items.append(URLQueryItem(name: "region", value: region))
+        }
         if !items.isEmpty { components.queryItems = items }
         return components.url ?? endpoint
     }

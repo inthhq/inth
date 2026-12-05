@@ -274,6 +274,13 @@ public final class ConsentCore: @unchecked Sendable {
     var config: CoreConfig?
     var activeSession: ConsentSession?
     var sessionUnsubscribe: (@Sendable () -> Void)?
+    /// Counts language and territory changes, so only the newest one's scheduled work
+    /// hands the session its inputs. Guarded by `lock`.
+    var initInputsEpoch = 0
+    /// A change since the session last took its inputs moved the language. Guarded by `lock`.
+    var initLanguagePending = false
+    /// The last job ``scheduleOrderedSessionWork(_:)`` started. Guarded by `lock`.
+    var orderedSessionWorkTail: Task<Void, Never>?
     var sessionDiagnosticError: CoreErrorInfo?
     /// Categories app code registered with ``registerConsentCategories(_:)``.
     var registeredConsentCategories: Set<ConsentCategory> = []
@@ -2685,6 +2692,20 @@ public final class ConsentCore: @unchecked Sendable {
 
     func scheduleSessionWork(_ work: @escaping @Sendable () async -> Void) {
         schedule(work)
+    }
+
+    /// Like ``scheduleSessionWork(_:)``, but each job starts only once the one scheduled before
+    /// it has ended, so jobs run in the order they were scheduled.
+    func scheduleOrderedSessionWork(_ job: @escaping @Sendable () async -> Void) {
+        work.begin()
+        lock.withLock {
+            let previous = orderedSessionWorkTail
+            orderedSessionWorkTail = Task.detached(priority: .userInitiated) {
+                await previous?.value
+                if !self.isDisposed { await job() }
+                self.work.end()
+            }
+        }
     }
 
     private func schedule(_ job: @escaping @Sendable () async -> Void) {

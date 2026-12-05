@@ -155,11 +155,24 @@ public struct SessionInitQuery: Codable, Equatable, Sendable {
     public var b: String?
     public var age: String?
     public var lang: String?
+    /// The host's country override. The backend resolves the policy for it instead
+    /// of the request's geo headers.
+    public var country: String?
+    /// The host's region override, bare (`CA`) or prefixed (`US-CA`).
+    public var region: String?
 
-    public init(b: String? = nil, age: String? = nil, lang: String? = nil) {
+    public init(
+        b: String? = nil,
+        age: String? = nil,
+        lang: String? = nil,
+        country: String? = nil,
+        region: String? = nil
+    ) {
         self.b = b
         self.age = age
         self.lang = lang
+        self.country = country
+        self.region = region
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -167,10 +180,12 @@ public struct SessionInitQuery: Codable, Equatable, Sendable {
         try c.encodeIfPresent(b, forKey: .b)
         try c.encodeIfPresent(age, forKey: .age)
         try c.encodeIfPresent(lang, forKey: .lang)
+        try c.encodeIfPresent(country, forKey: .country)
+        try c.encodeIfPresent(region, forKey: .region)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case b, age, lang
+        case b, age, lang, country, region
     }
 }
 

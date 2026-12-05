@@ -128,6 +128,8 @@ public final class ConsentSession: @unchecked Sendable {
     var account: String?
     var age: Policy.AgeInput
     var language: String?
+    var country: String?
+    var region: String?
     var view: SessionPolicyView?
     var deviceState: SessionWireState?
     var personState: SessionWireState?
@@ -188,6 +190,8 @@ public final class ConsentSession: @unchecked Sendable {
         self.choicePurposes = options.choicePurposes.map(Self.canonicalChoicePurposes)
         self.age = options.initialAge
         self.language = options.initialLanguage
+        self.country = options.initialCountry
+        self.region = options.initialRegion
         self.identityTokenExpiredHandler = options.onIdentityTokenExpired
         if let initialToken = options.identityToken, !initialToken.isEmpty {
             self.identityToken = initialToken
@@ -534,10 +538,28 @@ public final class ConsentSession: @unchecked Sendable {
             recompute()
         }
 
-        let started: Bool = lock.withLock {
-            guard scope.isActive else { return false }
-            phaseMachine.send(.started)
-            return true
+        // A listener of the recompute above can change the language or territory while
+        // start-up is pending, which stores it without a refresh. Start-up ends only on a view
+        // that answers the current inputs.
+        var started = false
+        for round in 0 ..< 4 {
+            let outcome: (active: Bool, current: Bool) = lock.withLock {
+                guard scope.isActive else { return (false, true) }
+                let current = round == 3 || lastInitQuery.map { initQueryLocked() == $0 } ?? true
+                if current { phaseMachine.send(.started) }
+                return (true, current)
+            }
+            if !outcome.active { break }
+            if outcome.current {
+                started = true
+                break
+            }
+            do {
+                try await initForCurrentInputs()
+            } catch {
+                if active() { reportInitFailure(error) }
+            }
+            recompute()
         }
         recompute()
         guard started else { return }
@@ -644,6 +666,20 @@ public final class ConsentSession: @unchecked Sendable {
         }
         if !isPending {
             await refresh()
+        }
+    }
+
+    /// Sets the country and region overrides `/init` sends, then fetches `/init`
+    /// again unless start-up has not asked yet. `refresh: false` only stores them,
+    /// for a caller that fetches next anyway.
+    public func setTerritory(country: String?, region: String?, refresh: Bool = true) async {
+        let isPending = lock.withLock { () -> Bool in
+            self.country = country
+            self.region = region
+            return status == .pending
+        }
+        if refresh, !isPending {
+            await self.refresh()
         }
     }
 
@@ -806,6 +842,7 @@ public final class ConsentSession: @unchecked Sendable {
         if let store = options.store {
             _ = store.set(nil, for: recordKey)
             _ = store.set(nil, for: cachedInitKey)
+            _ = store.set(nil, for: cachedInitTerritoryKey)
             for key in cleanup.receiptKeys {
                 _ = store.set(nil, for: "\(receiptPrefix)\(cleanup.subjectId).\(key)")
             }
@@ -1817,6 +1854,9 @@ public final class ConsentSession: @unchecked Sendable {
             view = SessionPolicyView.from(output)
             if let store = options.store, let data = try? JSONEncoder().encode(output) {
                 _ = store.set(data, for: cachedInitKey)
+                // Stored only for a territory override, so the default keeps one key.
+                let territory = Self.territoryKey(query.country, query.region)
+                _ = store.set(territory == Self.territoryKey(nil, nil) ? nil : Data(territory.utf8), for: cachedInitTerritoryKey)
             }
             return true
         }
@@ -2504,7 +2544,13 @@ public final class ConsentSession: @unchecked Sendable {
 
     func initQueryLocked() -> SessionInitQuery {
         let wired = SessionAge.wireAge(age, bounds: view?.ageBounds)
-        return SessionInitQuery(b: nil, age: SessionAge.encodeParam(wired), lang: language)
+        return SessionInitQuery(
+            b: nil,
+            age: SessionAge.encodeParam(wired),
+            lang: language,
+            country: country,
+            region: region
+        )
     }
 
     func shownAgeParamLocked(_ currentView: SessionPolicyView) -> String {
@@ -3150,14 +3196,24 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
+    /// The cached `/init` answers the territory it was fetched for. One fetched for another
+    /// territory is not restored, so gates never run on another place's policy. A cache from
+    /// before the territory was stored was fetched with none.
     private func restoreCachedInitOnInit() {
         guard let store = options.store,
               let data = store.data(for: cachedInitKey),
               let output = try? JSONDecoder().decode(SessionInitOutput.self, from: data)
         else { return }
+        let cachedTerritory = store.data(for: cachedInitTerritoryKey).map { String(decoding: $0, as: UTF8.self) }
+            ?? Self.territoryKey(nil, nil)
+        guard cachedTerritory == Self.territoryKey(country, region) else { return }
         view = SessionPolicyView.from(output)
         recompute(persist: false)
     }
+
+    var cachedInitTerritoryKey: String { "\(cachedInitKey).territory" }
+
+    static func territoryKey(_ country: String?, _ region: String?) -> String { "\(country ?? "")|\(region ?? "")" }
 
     private func adoptRecordLocked(_ stored: StoredStateV4) {
         record = stored

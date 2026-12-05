@@ -226,10 +226,12 @@ public class PolicyHttpTransport(
 	}
 
 	private fun buildInitQuery(query: V3InitQuery): String {
-		val parts = ArrayList<String>(3)
+		val parts = ArrayList<String>(5)
 		query.b?.let { parts.add("b=${encodeParam(it)}") }
 		query.age?.let { parts.add("age=${encodeParam(it)}") }
 		query.lang?.let { parts.add("lang=${encodeParam(it)}") }
+		query.country?.takeIf { it.isNotEmpty() }?.let { parts.add("country=${encodeParam(it)}") }
+		query.region?.takeIf { it.isNotEmpty() }?.let { parts.add("region=${encodeParam(it)}") }
 		return parts.joinToString("&")
 	}
 

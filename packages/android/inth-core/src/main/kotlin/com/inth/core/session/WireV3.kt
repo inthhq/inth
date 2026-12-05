@@ -208,6 +208,10 @@ public data class V3InitQuery(
 	val b: String? = null,
 	val age: String? = null,
 	val lang: String? = null,
+	/** The host's country override. The backend resolves the policy for it instead of the request's geo headers. */
+	val country: String? = null,
+	/** The host's region override, bare (`CA`) or prefixed (`US-CA`). */
+	val region: String? = null,
 )
 
 public data class V3Artifact(

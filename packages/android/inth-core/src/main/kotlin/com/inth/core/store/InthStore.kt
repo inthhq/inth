@@ -155,6 +155,7 @@ class InthStore(
 		backend.write(SessionStoreKeys.OUTBOX, null)
 		backend.write(SessionStoreKeys.BODIES, null)
 		backend.write(SessionStoreKeys.CACHED_INIT, null)
+		backend.write(SessionStoreKeys.CACHED_INIT_TERRITORY, null)
 		backend.write(InthStoreKeys.SNAPSHOT, null)
 		backend.write(InthStoreKeys.PENDING, null)
 		backend.flush()

@@ -45,6 +45,8 @@ public object SessionStoreKeys {
 	public const val OUTBOX: String = "com.inth.session.outbox"
 	public const val BODIES: String = "com.inth.session.bodies"
 	public const val CACHED_INIT: String = "com.inth.session.init"
+	/** The `country|region` [CACHED_INIT] was fetched for. */
+	public const val CACHED_INIT_TERRITORY: String = "com.inth.session.init.territory"
 	public const val EXPERIMENT: String = "com.inth.session.experiment"
 }
 

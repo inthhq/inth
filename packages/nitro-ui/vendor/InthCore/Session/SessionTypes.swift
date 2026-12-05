@@ -334,6 +334,9 @@ public struct SessionOptions: Sendable {
     public var testContext: String?
     public var initialAge: Policy.AgeInput
     public var initialLanguage: String?
+    /// The country and region overrides the first `/init` sends.
+    public var initialCountry: String?
+    public var initialRegion: String?
     public var hydrateCachedInit: Bool
     public var legacyInput: LegacyConsentImportInput?
     public var onDiagnostic: (@Sendable (String, String?) -> Void)?
@@ -367,6 +370,8 @@ public struct SessionOptions: Sendable {
         testContext: String? = nil,
         initialAge: Policy.AgeInput = .unknown,
         initialLanguage: String? = nil,
+        initialCountry: String? = nil,
+        initialRegion: String? = nil,
         hydrateCachedInit: Bool = false,
         legacyInput: LegacyConsentImportInput? = nil,
         onDiagnostic: (@Sendable (String, String?) -> Void)? = nil,
@@ -388,6 +393,8 @@ public struct SessionOptions: Sendable {
         self.testContext = testContext
         self.initialAge = initialAge
         self.initialLanguage = initialLanguage
+        self.initialCountry = initialCountry
+        self.initialRegion = initialRegion
         self.hydrateCachedInit = hydrateCachedInit
         self.legacyInput = legacyInput
         self.onDiagnostic = onDiagnostic

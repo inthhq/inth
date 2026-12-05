@@ -265,6 +265,9 @@ public data class ConsentSessionConfig(
 	val registration: String? = null,
 	val age: AgeInput = AgeInput.Unknown,
 	val language: String? = null,
+	/** The country and region overrides the first `/init` sends. */
+	val country: String? = null,
+	val region: String? = null,
 	val storage: KeyValueStore? = null,
 	val readGpc: () -> Boolean = { false },
 	val clock: SessionClock = SessionClock(),
@@ -464,8 +467,12 @@ public class ConsentSession(
 	private var viewValue: PolicyView? = null
 	private var initAgeKey: String? = null
 	private var initLanguage: String? = null
+	/** The country and region the current view's `/init` asked for; `null` until one answers. */
+	private var initTerritory: Pair<String?, String?>? = null
 	private var age: AgeInput = config.age
 	private var language: String? = config.language
+	private var country: String? = config.country
+	private var region: String? = config.region
 
 	private var subjectIdValue: String = ""
 	private var mintedSubject: Boolean = false
@@ -697,12 +704,16 @@ public class ConsentSession(
 			// Synchronously hydrate cached /init so gates answer before first frame!
 			if (config.hydrateCachedInit) {
 				val rawInit = readStore(SessionStoreKeys.CACHED_INIT)
-				if (!rawInit.isNullOrBlank()) {
+				// The cached /init answers the territory it was fetched for; one for another
+				// territory is not restored. A cache from before the territory was stored had none.
+				val cachedTerritory = readStore(SessionStoreKeys.CACHED_INIT_TERRITORY) ?: territoryKey(null, null)
+				if (!rawInit.isNullOrBlank() && cachedTerritory == territoryKey(country, region)) {
 					try {
 						val cachedInit = V3InitOutput.decode(rawInit)
 						viewValue = toPolicyView(cachedInit)
 						initAgeKey = ageKey(cachedInit.resolution.age.input)
 						initLanguage = cachedInit.wording.language
+						initTerritory = country to region
 						applyPendingLegacyImportLocked()
 						recomputeLocked(persist = false)
 					} catch (_: Exception) {
@@ -1074,6 +1085,21 @@ public class ConsentSession(
 			language = tag
 			// Pending: start() asks for this language's view.
 			shouldRefresh = !phase.pending
+		}
+		if (shouldRefresh) refresh()
+	}
+
+	/**
+	 * Sets the country and region overrides `/init` sends, then refreshes `/init` unless
+	 * start-up has not asked yet. `refresh = false` only stores them, for a caller that
+	 * refreshes next anyway.
+	 */
+	public fun setTerritory(country: String?, region: String?, refresh: Boolean = true) {
+		val shouldRefresh: Boolean
+		synchronized(stateLock) {
+			this.country = country
+			this.region = region
+			shouldRefresh = refresh && !phase.pending
 		}
 		if (shouldRefresh) refresh()
 	}
@@ -2833,6 +2859,7 @@ public class ConsentSession(
 		val query: V3InitQuery
 		val requestedAgeKey: String
 		val requestedLang: String?
+		val requestedTerritory: Pair<String?, String?>
 		val seq: Int
 		synchronized(stateLock) {
 			initSeq += 1
@@ -2842,9 +2869,12 @@ public class ConsentSession(
 				b = config.registration,
 				age = encodeAgeParam(wireAge(age, ageBounds)),
 				lang = language,
+				country = country,
+				region = region,
 			)
 			requestedAgeKey = ageKey(age)
 			requestedLang = language
+			requestedTerritory = country to region
 		}
 		val init: V3InitOutput = if (transport != null) {
 			try {
@@ -2868,6 +2898,7 @@ public class ConsentSession(
 			viewValue = nextView
 			initAgeKey = requestedAgeKey
 			initLanguage = requestedLang
+			initTerritory = requestedTerritory
 			val cov = nextView.policy.coverage
 			if (cov.status == com.inth.core.policies.CoverageKind.FALLBACK ||
 				cov.status == com.inth.core.policies.CoverageKind.UNKNOWN
@@ -2876,6 +2907,9 @@ public class ConsentSession(
 			}
 			// Persist cached init for synchronous cold-start gate evaluation before first frame
 			writeStore(SessionStoreKeys.CACHED_INIT, canonicalize(init.toJsonElement()))
+			// Stored only for a territory override, so the default keeps one key.
+			val territory = territoryKey(requestedTerritory.first, requestedTerritory.second)
+			writeStore(SessionStoreKeys.CACHED_INIT_TERRITORY, territory.takeIf { it != territoryKey(null, null) })
 		}
 		return true
 	}
@@ -2940,9 +2974,12 @@ public class ConsentSession(
 		}
 	}
 
-	/** Hosted: the view answers the site's current age and language. */
+	private fun territoryKey(country: String?, region: String?): String = "${country.orEmpty()}|${region.orEmpty()}"
+
+	/** Hosted: the view answers the site's current age, language and territory. */
 	private fun viewCurrentLocked(): Boolean =
-		transport == null || (viewValue != null && !ageHeldLocked() && initLanguage == language)
+		transport == null ||
+			(viewValue != null && !ageHeldLocked() && initLanguage == language && initTerritory == (country to region))
 
 	/** `/init` until the view answers the inputs the site set while each was in flight. */
 	private fun initForCurrentInputs(scope: StateScope) {

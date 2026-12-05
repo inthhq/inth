@@ -262,7 +262,7 @@ class ConsentCore private constructor(
 	 */
 	private val identityEpoch = AtomicLong(0L)
 
-	/** Bumped by each language change: a queued one finds it moved when a later one ran first. */
+	/** Bumped by each language or territory change: a queued one finds it moved when a later one ran first. */
 	private val languageEpoch = AtomicLong(0L)
 
 	/** The next time a gate, the vendor list or the IAB decision changes by itself, and its timer. */
@@ -329,6 +329,8 @@ class ConsentCore private constructor(
 			property = config.resolvedProperty,
 			age = config.age,
 			language = config.overrides.language,
+			country = config.overrides.country,
+			region = config.overrides.region,
 			registration = config.registration,
 			storage = store.keyValueStore,
 			readGpc = { currentGpcSignal().active },
@@ -694,11 +696,20 @@ class ConsentCore private constructor(
 			languageEpoch.incrementAndGet()
 		}
 		// The session re-fetches /init, which blocks: never on the caller's thread.
-		effectiveExecutor.execute {
-			if (disposed || languageEpoch.get() != epoch) return@execute
-			session.setLanguage(tag)
-			if (!disposed) publishProjectedSnapshot()
-		}
+		effectiveExecutor.execute { applyLatestInitInputs(epoch) }
+	}
+
+	/**
+	 * Hands the session the latest language and territory and fetches `/init` once. Only the
+	 * newest queued change runs it, and it reads the overrides when it runs, so neither an older
+	 * change finishing late nor a language queued behind a territory change is lost.
+	 */
+	private fun applyLatestInitInputs(epoch: Long) {
+		if (disposed || languageEpoch.get() != epoch) return
+		val latest = locked { overrides }
+		session.setTerritory(latest.country, latest.region, refresh = false)
+		session.setLanguage(latest.language)
+		if (!disposed) publishProjectedSnapshot()
 	}
 
 	// -----------------------------------------------------------------------
@@ -1159,16 +1170,20 @@ class ConsentCore private constructor(
 		session.setOnIdentityTokenExpired(handler)
 	}
 
-	/** Apply developer overrides (`language` updates `/init`; `gpc` triggers live GPC signal check). */
+	/**
+	 * Apply developer overrides (`country`, `region` and `language` update `/init`; `gpc`
+	 * triggers live GPC signal check).
+	 */
 	fun setOverrides(overrides: KernelOverrides, merge: Boolean = true) {
 		if (disposed) return
-		val nextLanguage: String?
+		val next: KernelOverrides
 		val languageChanged: Boolean
+		val territoryChanged: Boolean
 		val gpcChanged: Boolean
 		var epoch = 0L
 		locked {
 			val prev = this.overrides
-			val next = if (merge) {
+			next = if (merge) {
 				KernelOverrides(
 					country = overrides.country ?: prev.country,
 					region = overrides.region ?: prev.region,
@@ -1179,22 +1194,20 @@ class ConsentCore private constructor(
 				overrides
 			}
 			this.overrides = next
-			nextLanguage = next.language
 			languageChanged = next.language != prev.language
+			territoryChanged = next.country != prev.country || next.region != prev.region
 			gpcChanged = next.gpc != prev.gpc
-			if (languageChanged) epoch = languageEpoch.incrementAndGet()
+			if (languageChanged || territoryChanged) epoch = languageEpoch.incrementAndGet()
 			publishProjectedSnapshotLocked()
 		}
 		if (gpcChanged) {
 			session.observeSignals()
 		}
-		if (languageChanged && legacyTransport == null) {
-			effectiveExecutor.execute {
-				// A later setLanguage ran inline first; this older language must not replace it.
-				if (disposed || languageEpoch.get() != epoch) return@execute
-				session.setLanguage(nextLanguage)
-				if (!disposed) locked { publishProjectedSnapshotLocked() }
-			}
+		if (legacyTransport != null) return
+		// `/init` resolves the policy for the territory, so a new one needs a new `/init`,
+		// as a new language does.
+		if (languageChanged || territoryChanged) {
+			effectiveExecutor.execute { applyLatestInitInputs(epoch) }
 		}
 	}
 
