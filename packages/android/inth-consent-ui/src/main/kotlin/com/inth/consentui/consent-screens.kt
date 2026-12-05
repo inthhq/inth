@@ -558,12 +558,13 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
                 ConsentButton(p.iabCopy.appTryAgain, "$prefix.retry", !p.pending, ButtonVariant.QUIET, settings = !first) { p.refresh() }
             }
         } else {
+            // As on the web banner: Customize leads on its own, then Reject and Accept at equal weight.
+            if (first) ConsentButton(if (p.iab) p.iabCopy.commonCustomize else p.copy.customize, "inth.first-layer.customize", !p.pending, ButtonVariant.QUIET) { p.customize() }
             EqualDecisions {
                 decision(rejectAll, ConsentPresenter.Action.REJECT)
                 decision(acceptAll, ConsentPresenter.Action.ACCEPT)
             }
             if (first) {
-                ConsentButton(if (p.iab) p.iabCopy.commonCustomize else p.copy.customize, "inth.first-layer.customize", !p.pending, ButtonVariant.QUIET) { p.customize() }
                 if (theme.showsBranding) Branding(p.copy.securedBy)
             } else if (part == DecisionPart.ALL && !saveAtTop) decision(save, ConsentPresenter.Action.SAVE)
         }
@@ -903,10 +904,11 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
         Column(Modifier.padding(theme.spacing.md + theme.spacing.xs), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
             Heading(presenter.copy.noticeTitle, "inth.notice.title", MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
             Body(presenter.copy.noticeDescription)
+            // Customize leads, as on the web notice: Privacy settings, then the acknowledgement.
             EqualDecisions {
+                ConsentButton(presenter.copy.privacySettings, "inth.notice.settings", !presenter.pending, ButtonVariant.QUIET, settings = true) { presenter.presentPreferences() }
                 ConsentButton(presenter.copy.acknowledge, "inth.notice.acknowledge", !presenter.pending,
                     progress = presenter.showProgress && presenter.pendingAction == ConsentPresenter.Action.ACKNOWLEDGE, progressLabel = presenter.copy.saving, settings = true) { presenter.commit(ConsentPresenter.Action.ACKNOWLEDGE) }
-                ConsentButton(presenter.copy.privacySettings, "inth.notice.settings", !presenter.pending, ButtonVariant.QUIET, settings = true) { presenter.presentPreferences() }
             }
             // The policy link and the provider tag share the card's last line.
             // At large text they stack, so neither is squeezed.
@@ -1792,7 +1794,7 @@ private fun openPolicy(context: android.content.Context, url: String?) {
                 Body(screen.string("firstLayer.body"), deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER))
                 layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
                 EqualDecisions {
-                    layer.actions.forEach { action ->
+                    drawOrder(layer.actions).forEach { action ->
                         if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET, settings = true) { session.openSettings() }
                         else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, settings = true) { session.press(action, ConsentEnvelopeSource.BANNER) }
                     }
@@ -1882,19 +1884,28 @@ private val CloseRoom = 32.dp
     }
 }
 
-/** Reject beside accept and the settings link under them. The site's Close is the × in the first layer's top end corner. */
+/**
+ * The order the first layer's actions are drawn in, as the web banner draws them: the settings
+ * link (Customize) leads on its own, then the rest. [ConsentEnvelopeScreen.FirstLayer.actions]
+ * keeps the envelope's order, which the shared screens fixture pins.
+ */
+internal fun drawOrder(actions: List<ConsentEnvelopeScreen.Control>): List<ConsentEnvelopeScreen.Control> =
+    actions.filter { it.kind == "settings-link" } + actions.filter { it.kind != "settings-link" }
+
+/** The settings link (Customize) on its own row, then reject beside accept. The site's Close is the × in the first layer's top end corner. */
 @Composable private fun EnvelopeFirstLayerActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
     val theme = LocalConsentTheme.current
     val screen = session.screen
     val actions = screen.firstLayer?.actions.orEmpty()
     EnvelopeFailure(session)
+    // Customize is the quiet button, as on the web; Reject and Accept keep equal weight.
+    actions.filter { it.kind == "settings-link" }.forEach { action ->
+        ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET) { session.openSettings() }
+    }
     EqualDecisions {
         actions.filter { it.kind != "settings-link" }.forEach { action ->
             ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy) { session.press(action, ConsentEnvelopeSource.BANNER) }
         }
-    }
-    actions.filter { it.kind == "settings-link" }.forEach { action ->
-        ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.ACCENT) { session.openSettings() }
     }
     if (theme.showsBranding) Branding(p.copy.securedBy)
 }

@@ -111,7 +111,11 @@ class ConsentEnvelopeScreen private constructor(
 
     data class FirstLayer(
         val objections: List<Row>,
-        /** In row order: acknowledge, or reject beside accept; then the settings link. */
+        /**
+         * In the envelope's order, which `session/screens.json` pins: acknowledge, or reject beside
+         * accept; then the settings link. The stock screens draw the settings link first, as the web
+         * banner does.
+         */
         val actions: List<Control>,
         /** First-layer links: the links group and right links, with the signal status line. */
         val links: List<Control>,
