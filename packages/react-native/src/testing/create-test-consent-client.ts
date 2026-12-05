@@ -9,6 +9,7 @@ import type { ConsentClient } from '../native/create-consent-client';
 import { installNativeInth } from '../native/get-native-inth';
 import type { NativeEventsLike } from '../native/get-native-inth';
 import type {
+	CodeVendor,
 	CommitIntent,
 	ConsentSnapshot,
 	OptOutState,
@@ -178,6 +179,13 @@ export interface TestConsentClient {
 	 *
 	 * @param state - What `useOptOutState()` reads.
 	 */
+	/**
+	 * Open or close a native gate and tell the hooks: a service id,
+	 * `<service>/<op>`, `iab:<vendor>:<purpose>:<basis>` or `atp:<provider>`.
+	 */
+	readonly setGate: (key: string, allowed: boolean) => void;
+	/** Declare code vendors, as an app passes `codeVendors` to the native core. */
+	readonly setCodeVendors: (vendors: readonly CodeVendor[]) => void;
 	readonly setOptOutState: (state: OptOutState) => void;
 	readonly setConsent: (state: TestConsentState) => void;
 	/**
@@ -418,9 +426,17 @@ export const createTestConsentClient = function createTestConsentClient(
 			}
 		},
 		prompt,
+		setCodeVendors: (vendors) => {
+			fake.setCodeVendors(vendors);
+		},
 		setConsent: (state) => {
 			const before = current();
 			push({ ...snapshotFor(before, state), revision: before.revision + 1 });
+		},
+		setGate: (key, allowed) => {
+			fake.setGate(key, allowed);
+			const before = current();
+			push({ ...before, revision: before.revision + 1 });
 		},
 		setOptOutState: (state) => {
 			fake.setOptOutState(state);

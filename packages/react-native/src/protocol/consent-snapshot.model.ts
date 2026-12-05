@@ -526,6 +526,12 @@ export interface ConsentSnapshot {
 	 * stock screens do not report the dialog opening, so `dialog` stays `null`. A
 	 * binary that predates it omits it, and the client reads both as `null`.
 	 */
+	/**
+	 * Ids of the code-declared vendors the person switched off on this device,
+	 * sorted. Web's `refusedServices`. Empty when none are, and on a binary
+	 * that predates it.
+	 */
+	readonly refusedServices: readonly string[];
 	readonly surfaceShownAt: {
 		readonly banner: number | null;
 		readonly dialog: number | null;

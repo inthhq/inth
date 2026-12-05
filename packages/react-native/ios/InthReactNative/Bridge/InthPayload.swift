@@ -250,6 +250,8 @@ public enum InthPayload {
         // Not kernel state, so the core's encoding leaves it out; JavaScript reads it to tell a
         // new owed prompt from one it already presented, even when it skipped snapshots between.
         fields["promptOwedSince"] = snapshot.promptOwedSince.map { .integer(Int64($0)) } ?? .null
+        // Also off the kernel wire: the code-declared vendors switched off on this device.
+        fields["refusedServices"] = .array(snapshot.refusedServices.map { .string($0) })
         // Also off the kernel wire: when each prompt surface was first shown, web's `surfaceShownAt`.
         fields["surfaceShownAt"] = .object([
             "banner": snapshot.surfaceShownAt.banner.map { .integer($0) } ?? .null,
@@ -635,6 +637,72 @@ public enum InthPayload {
         var fields: [String: JSONValue] = ["ok": .bool(ok)]
         if !ok { fields["reason"] = .string(reason ?? OptInResult.Reason.notOptedOut.rawValue) }
         return encode(fields)
+    }
+
+    /// A gate read's answer, `{ allowed }`.
+    public static func gateAnswer(_ allowed: Bool) -> String {
+        encode(["allowed": .bool(allowed)])
+    }
+
+    /// A `has()` target: `{ purpose }`, `{ service }` or `{ service, operation }`. `nil` for anything else.
+    public static func parseHasTarget(_ raw: String?) -> SessionHasTarget? {
+        guard let body = parseObject(raw) else { return nil }
+        if let purpose = body["purpose"]?.stringValue {
+            return Policy.Purpose(rawValue: purpose).map { .purpose($0) }
+        }
+        guard let service = body["service"]?.stringValue, !service.isEmpty else { return nil }
+        if let operation = body["operation"]?.stringValue {
+            return .operation(service: service, operation: operation)
+        }
+        return .service(service)
+    }
+
+    /// An `ageInput`: `{}` is unknown, otherwise a range of whole years. `nil` for anything else.
+    public static func parseAgeInput(_ raw: String?) -> Policy.AgeInput? {
+        guard let body = parseObject(raw) else { return nil }
+        func bound(_ key: String) -> Int?? {
+            guard let value = body[key] else { return .some(nil) }
+            switch value {
+            case let .integer(number): return number >= 0 ? .some(Int(number)) : nil
+            case let .number(number) where number >= 0 && number.rounded() == number: return .some(Int(number))
+            default: return nil
+            }
+        }
+        guard let atLeast = bound("atLeast"), let below = bound("below") else { return nil }
+        if atLeast == nil, below == nil { return .unknown }
+        return .range(Policy.AgeRange(atLeast: atLeast, below: below))
+    }
+
+    /// The `getCodeVendors()` payload.
+    public static func codeVendors(_ vendors: [SessionCodeVendor]) -> String {
+        encode([
+            "vendors": .array(vendors.map { vendor in
+                .object([
+                    "id": .string(vendor.id),
+                    "name": .string(vendor.name),
+                    "category": .string(vendor.categories.first?.rawValue ?? ConsentCategory.necessary.rawValue),
+                    "description": vendor.description.map { .string($0) } ?? .null,
+                    "privacyPolicyUrl": vendor.privacyPolicyUrl.map { .string($0) } ?? .null,
+                    "disabled": .bool(vendor.disabled),
+                ])
+            }),
+        ])
+    }
+
+    /// A `codeVendorDecisions` body: on or off by vendor id. `nil` when it is not one.
+    public static func parseCodeVendorDecisions(_ raw: String?) -> [String: Bool]? {
+        guard case let .object(vendors)? = parseObject(raw)?["vendors"] else { return nil }
+        var decisions: [String: Bool] = [:]
+        for (id, value) in vendors {
+            guard case let .bool(allowed) = value else { return nil }
+            decisions[id] = allowed
+        }
+        return decisions
+    }
+
+    /// The `saveCodeVendors()` result, `{ ok }`.
+    public static func codeVendorsSaved(_ ok: Bool) -> String {
+        encode(["ok": .bool(ok)])
     }
 
     /// The surface an `optOut` or `optIn` request names, or `nil` for the default.

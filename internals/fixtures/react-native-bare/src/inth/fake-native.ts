@@ -422,6 +422,8 @@ class FakeCore {
 			},
 			getBootstrap: () => this.bootstrap(),
 			// The fake core's policy has no opt-out right: nothing to offer or hold.
+			// The fixtures declare no vendors in code.
+			getCodeVendors: () => JSON.stringify({ vendors: [] }),
 			getOptOutState: () => JSON.stringify(EMPTY_OPT_OUT_STATE),
 			getSnapshot: () => this.getSnapshot(),
 			// These are the answers the Android bridge gives, verbatim. The fake core
@@ -430,10 +432,24 @@ class FakeCore {
 			// decides. See `InthTracking.kt`.
 			getTrackingAuthorization: () => JSON.stringify({ status: 'unsupported' }),
 			getWebViewConsent: () => this.webViewConsent(),
+			// A purpose reads the fake's permissions; it declares no service,
+			// operation, IAB vendor or ad tech provider, so those stay closed.
+			has: (target) => {
+				const { purpose } = JSON.parse(target) as { purpose?: string };
+				const permissions = this.snapshot.effectivePermissions as Record<
+					string,
+					boolean
+				>;
+				return JSON.stringify({
+					allowed: purpose !== undefined && permissions[purpose] === true,
+				});
+			},
 			identify: async (externalId) => {
 				this.identify(externalId);
 				await settle();
 			},
+			isAdTechProviderAllowed: () => JSON.stringify({ allowed: false }),
+			isIABAllowed: () => JSON.stringify({ allowed: false }),
 			logout: async () => {
 				this.logout();
 				await settle();
@@ -472,6 +488,8 @@ class FakeCore {
 				this.resetConsent();
 				await settle();
 			},
+			saveCodeVendors: () => Promise.resolve(JSON.stringify({ ok: true })),
+			setAge: () => Promise.resolve(),
 			setOverrides: async (overrides) => {
 				this.setOverrides(overrides);
 				await settle();

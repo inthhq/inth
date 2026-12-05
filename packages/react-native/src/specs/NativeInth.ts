@@ -82,6 +82,40 @@ export interface Spec extends TurboModule {
 	 * that predates it has no such method.
 	 */
 	optIn: (request: string) => Promise<string>;
+	/**
+	 * Whether a purpose, service or operation's gate is open, where `target`
+	 * is a JSON-encoded `NativeHasTarget`. Answers a JSON `{ allowed }`.
+	 * Synchronous and non-blocking. A binary that predates it has no such
+	 * method.
+	 */
+	has: (target: string) => string;
+	/**
+	 * Whether the committed TC String allows IAB vendor `vendorId` purpose
+	 * `purposeId` on `basis` (`consent` or `legitimateInterest`). Answers a
+	 * JSON `{ allowed }`; `false` outside an IAB policy. Synchronous.
+	 */
+	isIABAllowed: (vendorId: number, purposeId: number, basis: string) => string;
+	/**
+	 * Whether the committed Additional Consent string allows Google ad tech
+	 * provider `providerId`. Answers a JSON `{ allowed }`. Synchronous.
+	 */
+	isAdTechProviderAllowed: (providerId: number) => string;
+	/**
+	 * Set what the app knows of the person's age, a JSON-encoded
+	 * `NativeAgeInput` (`{}` for unknown), and re-resolve the policy for it.
+	 */
+	setAge: (age: string) => Promise<void>;
+	/**
+	 * The vendors the app declared in code, as a JSON `NativeCodeVendors`.
+	 * Synchronous.
+	 */
+	getCodeVendors: () => string;
+	/**
+	 * Switch code-declared vendors on or off on this device, a JSON-encoded
+	 * `NativeCodeVendorDecisions`. Sends nothing to the backend. Resolves with
+	 * a JSON `{ ok }`.
+	 */
+	saveCodeVendors: (decisions: string) => Promise<string>;
 	/** Re-resolve policy, re-evaluate, and retry the offline queue. */
 	refresh: () => Promise<void>;
 	/**

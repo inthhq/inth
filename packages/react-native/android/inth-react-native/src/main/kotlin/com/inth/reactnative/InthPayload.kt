@@ -3,6 +3,7 @@ package com.inth.reactnative
 import com.inth.core.ChoiceRecordedEvent
 import com.inth.core.CommitIntent
 import com.inth.core.CommitResult
+import com.inth.core.CodeVendor
 import com.inth.core.ConsentCore
 import com.inth.core.OptInRefusalReason
 import com.inth.core.OptOutRefusalReason
@@ -18,6 +19,8 @@ import com.inth.core.model.ConsentSnapshot
 import com.inth.core.model.KernelError
 import com.inth.core.model.KernelOverrides
 import com.inth.core.policies.ActSource
+import com.inth.core.policies.AgeInput
+import com.inth.core.policies.Purpose
 import com.inth.core.policy.ResolvedOptOutState
 import com.inth.core.session.ExperimentAssignment
 import com.inth.core.store.InthJson
@@ -234,6 +237,8 @@ object InthPayload {
 		// Not kernel state, so SnapshotWire leaves it out; JavaScript reads it to tell a new
 		// owed prompt from one it already presented, even when it skipped the snapshots between.
 		conformed["promptOwedSince"] = snapshot.promptOwedSince?.let(::JsonPrimitive) ?: JsonNull
+		// Also off the kernel wire: the code-declared vendors switched off on this device.
+		conformed["refusedServices"] = JsonArray(snapshot.refusedServices.orEmpty().map(::JsonPrimitive))
 		// Also off the kernel wire: when each prompt surface was first shown, web's `surfaceShownAt`.
 		conformed["surfaceShownAt"] = buildJsonObject {
 			put("banner", snapshot.surfaceShownAt.banner?.let(::JsonPrimitive) ?: JsonNull)
@@ -592,6 +597,88 @@ object InthPayload {
 			if (!ok) put("reason", reason ?: OptInRefusalReason.NOT_OPTED_OUT.wireName)
 		},
 	)
+
+	/** A gate read's answer, `{ allowed }`. */
+	fun gateAnswer(allowed: Boolean): String = encode(buildJsonObject { put("allowed", allowed) })
+
+	/** Whether [core] opens the `has()` target in [raw]: `{ purpose }`, `{ service }` or `{ service, operation }`. */
+	fun hasTarget(core: ConsentCore, raw: String?): Boolean {
+		val body = parseObject(raw) ?: return false
+		fun text(key: String) = (body[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+		text("purpose")?.let { name ->
+			val purpose = Purpose.entries.firstOrNull { it.wire == name } ?: return false
+			return core.gatePurpose(purpose).open
+		}
+		val service = text("service")?.takeIf { it.isNotEmpty() } ?: return false
+		val operation = text("operation")
+		return core.gateOperation(if (operation == null) service else "$service/$operation").open
+	}
+
+	/** An `ageInput`: `{}` is unknown, otherwise a range of whole years. `null` for anything else. */
+	fun parseAgeInput(raw: String?): AgeInput? {
+		val body = parseObject(raw) ?: return null
+		fun bound(key: String): Pair<Boolean, Int?> {
+			val value = body[key] ?: return true to null
+			val number = (value as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull() ?: return false to null
+			if (number < 0 || number != Math.floor(number)) return false to null
+			return true to number.toInt()
+		}
+		val (atLeastOk, atLeast) = bound("atLeast")
+		val (belowOk, below) = bound("below")
+		if (!atLeastOk || !belowOk) return null
+		if (atLeast == null && below == null) return AgeInput.Unknown
+		return AgeInput.Range(atLeast = atLeast, below = below)
+	}
+
+	/** The `getCodeVendors()` payload. */
+	fun codeVendors(vendors: List<CodeVendor>): String = encode(
+		buildJsonObject {
+			put(
+				"vendors",
+				JsonArray(
+					vendors.map { vendor ->
+						buildJsonObject {
+							put("id", vendor.id)
+							put("name", vendor.name)
+							put("category", vendor.category.wireName)
+							put("description", vendor.description?.let(::JsonPrimitive) ?: JsonNull)
+							put("privacyPolicyUrl", vendor.privacyPolicyUrl?.let(::JsonPrimitive) ?: JsonNull)
+							put("disabled", !vendor.switchable)
+						}
+					},
+				),
+			)
+		},
+	)
+
+	/** A `codeVendorDecisions` body: on or off by vendor id. `null` when it is not one. */
+	fun parseCodeVendorDecisions(raw: String?): Map<String, Boolean>? {
+		val vendors = parseObject(raw)?.get("vendors") as? JsonObject ?: return null
+		return vendors.mapValues { (_, value) ->
+			(value as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null
+		}
+	}
+
+	/** Web `isPolicyOwned`: the policy holds a gate under [id] or one of its operations. */
+	fun isPolicyOwned(id: String, policyGates: Set<String>): Boolean =
+		policyGates.any { it == id || it.startsWith("$id/") }
+
+	/**
+	 * The decisions `saveCodeVendors()` may store on the device: switchable code vendors the
+	 * policy holds no gate for (web `isPolicyOwned`). A vendor the policy owns is left out, as
+	 * iOS leaves it out, so this device-local API never edits the policy's switches.
+	 */
+	fun deviceVendorDecisions(
+		decisions: Map<String, Boolean>,
+		vendors: List<CodeVendor>,
+		policyGates: Set<String>,
+	): Map<String, Boolean> {
+		val local = vendors.filter { it.switchable && !isPolicyOwned(it.id, policyGates) }.map { it.id }.toSet()
+		return decisions.filterKeys { it in local }
+	}
+
+	/** The `saveCodeVendors()` result, `{ ok }`. */
+	fun codeVendorsSaved(ok: Boolean): String = encode(buildJsonObject { put("ok", ok) })
 
 	/** The surface an `optOut` or `optIn` request names, or `null` for the default. `none` is your own UI. */
 	fun parseOptOutSource(raw: String?): ActSource? =

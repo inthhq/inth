@@ -77,6 +77,12 @@ public struct InthBridgeError: Error, Equatable, Sendable {
         message: "This platform has no App Tracking Transparency, so there was nothing to ask. Tracking readiness reads as unsupported here, which means the platform adds no gate and the Inth decision alone decides; on Android that is permanent, because the advertising identifier sits behind Google Play services rather than a system prompt."
     )
 
+    /// The age is not `{}` or a range of whole years.
+    public static let unreadableAge = InthBridgeError(
+        code: "INTH_AGE_REJECTED",
+        message: "The age could not be read: send {} for unknown, or atLeast and below in whole years. Nothing was changed."
+    )
+
     /// The core refused to re-resolve policy.
     public static let refreshFailed = InthBridgeError(
         code: "INTH_REFRESH_FAILED",
@@ -352,6 +358,54 @@ public struct InthModuleHandler {
         }
         let result = await core.optIn(uiSource: InthPayload.parseOptOutRequest(request))
         return InthPayload.optInResult(ok: result.ok, reason: result.reason?.rawValue)
+    }
+
+    /// Whether a purpose, service or operation's gate is open, as `{ allowed }`. Closed
+    /// without a core and for a target that is not one.
+    public func hasPayload(_ target: String) -> String {
+        guard let parsed = InthPayload.parseHasTarget(target), ensureCore(), let core = Inth.current else {
+            return InthPayload.gateAnswer(false)
+        }
+        return InthPayload.gateAnswer(core.has(parsed))
+    }
+
+    /// Whether the committed TC String allows an IAB vendor a purpose, as `{ allowed }`.
+    public func iabAllowedPayload(vendorId: Int, purposeId: Int, basis: String) -> String {
+        guard ensureCore(), let core = Inth.current else { return InthPayload.gateAnswer(false) }
+        let legal: IABLegalBasis = basis == "legitimateInterest" ? .legitimateInterest : .consent
+        return InthPayload.gateAnswer(core.isIABAllowed(vendorId: vendorId, purposeId: purposeId, basis: legal))
+    }
+
+    /// Whether the committed Additional Consent string allows a provider, as `{ allowed }`.
+    public func adTechProviderAllowedPayload(_ providerId: Int) -> String {
+        guard ensureCore(), let core = Inth.current else { return InthPayload.gateAnswer(false) }
+        return InthPayload.gateAnswer(core.isAdTechProviderAllowed(providerId))
+    }
+
+    /// Set the person's age and re-resolve the policy for it.
+    public func setAge(_ json: String) async -> Result<Void, InthBridgeError> {
+        guard let age = InthPayload.parseAgeInput(json) else { return .failure(.unreadableAge) }
+        guard ensureCore(), let core = Inth.current else { return .failure(.notBootstrapped) }
+        do {
+            try await core.setAge(age)
+            return .success(())
+        } catch {
+            return .failure(.refreshFailed)
+        }
+    }
+
+    /// The vendors the app declared in code, as `{ vendors }`.
+    public func codeVendorsPayload() -> String {
+        guard ensureCore(), let core = Inth.current else { return InthPayload.codeVendors([]) }
+        return InthPayload.codeVendors(core.codeVendors())
+    }
+
+    /// Switch code-declared vendors on or off on this device, answering `{ ok }`.
+    public func saveCodeVendors(_ json: String) -> String {
+        guard let decisions = InthPayload.parseCodeVendorDecisions(json), ensureCore(), let core = Inth.current else {
+            return InthPayload.codeVendorsSaved(false)
+        }
+        return InthPayload.codeVendorsSaved(core.saveCodeVendors(decisions))
     }
 
     /// Re-resolve policy and replay the offline queue.

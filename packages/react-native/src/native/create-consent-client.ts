@@ -39,11 +39,14 @@ import {
 } from '../protocol';
 import type {
 	BootstrapPayload,
+	CodeVendor,
 	CommitIntent,
 	CommitResult,
 	ConsentEventMap,
 	ConsentEventName,
 	ConsentSnapshot,
+	IABLegalBasis,
+	NativeAgeInput,
 	NativeEventName,
 	NativeOptInResult,
 	NativeOverridesInput,
@@ -54,6 +57,7 @@ import type {
 	OptOutResult,
 	OptOutState,
 	NativeTrackingRequestOptions,
+	SiteAge,
 	TrackingAuthorization,
 	TrackingRequestPayload,
 } from '../protocol';
@@ -65,6 +69,7 @@ import {
 	ADDITIVE_BOOTSTRAP_DEFAULTS,
 	withAdditiveIABDefaults,
 } from '../protocol/snapshot-wire-shape.model';
+import type { HasTarget } from '../session/types';
 import { isTrackingPermitted } from '../tracking/tracking-permission.model';
 import { parseWebViewConsent } from '../webview/webview-payload.model';
 import type { WebViewConsentPayload } from '../webview/webview-payload.model';
@@ -372,6 +377,57 @@ export interface ConsentClient {
 	 * @throws {NativeBridgeError} When the native build has no opt-in.
 	 */
 	optIn: (request?: OptOutRequest) => Promise<OptInResult>;
+	/**
+	 * Whether a purpose, a service or one of a service's operations may run,
+	 * web's `has()`: the policy's gate, else a code-declared vendor's category,
+	 * closed while the person switched the vendor off. A category reads the
+	 * snapshot; a service or operation asks native, and reads `false` on a
+	 * binary without it.
+	 *
+	 * @param target - A category, `{ service }` or `{ service, operation }`.
+	 */
+	has: (target: HasTarget) => boolean;
+	/**
+	 * Whether the committed TC String allows an IAB vendor a purpose on a
+	 * legal basis, with publisher restrictions and expiry applied. `false`
+	 * outside an IAB policy and on a binary without it.
+	 */
+	isIABAllowed: (
+		vendorId: number,
+		purposeId: number,
+		basis?: IABLegalBasis
+	) => boolean;
+	/**
+	 * Whether the committed Additional Consent string allows a Google ad tech
+	 * provider. `false` on a binary without it.
+	 */
+	isAdTechProviderAllowed: (providerId: number) => boolean;
+	/**
+	 * Tell the core what the app knows of the person's age, in whole years, and
+	 * re-resolve the policy for it. Web's `set.age`. Gates read closed until
+	 * the policy for the new age arrives. Never stored.
+	 *
+	 * @throws {RangeError} For a range without a whole-year bound.
+	 * @throws {NativeBridgeError} When the native build has no `setAge`.
+	 */
+	setAge: (age: SiteAge) => Promise<void>;
+	/**
+	 * The vendors the app declared in code (web's `vendors` option), each with
+	 * the category whose gate it follows. Read `refusedServices` on the
+	 * snapshot for the ones switched off. Empty on a binary without it.
+	 */
+	getCodeVendors: () => readonly CodeVendor[];
+	/**
+	 * Switch code-declared vendors on or off on this device. Sends nothing to
+	 * the backend; `has({ service })` reads the switch.
+	 *
+	 * @param decisions - On or off by vendor id. Ids without a switch are skipped.
+	 * @returns Whether the switches were stored.
+	 * @throws {NativeBridgeError} When the native build has no `saveCodeVendors`.
+	 */
+	saveCodeVendors: (
+		decisions: Readonly<Record<string, boolean>>
+	) => Promise<boolean>;
 	/**
 	 * Re-resolve policy, re-evaluate, and retry the offline queue.
 	 */
@@ -1319,6 +1375,72 @@ export const createConsentClient = function createConsentClient(
 			: { ok: false, reason: result.reason ?? 'not-opted-out' };
 	};
 
+	/** Read a native `{ allowed }` answer, closed for anything else. */
+	const readAllowed = function readAllowed(raw: string): boolean {
+		const parsed = parseObject(raw) as { allowed?: unknown } | null;
+		return parsed?.allowed === true;
+	};
+
+	const has = function has(target: HasTarget): boolean {
+		if (typeof target === 'string') {
+			return isCategoryAllowed(currentSnapshot(), target);
+		}
+		if (typeof nativeModule.has !== 'function') {
+			return false;
+		}
+		return readAllowed(nativeModule.has(JSON.stringify(target)));
+	};
+
+	const setAge = async function setAge(age: SiteAge): Promise<void> {
+		const input: NativeAgeInput = age === 'unknown' ? {} : age;
+		if (age !== 'unknown') {
+			const bounds = [age.atLeast, age.below];
+			const whole = (value: number | undefined) =>
+				value === undefined || (Number.isInteger(value) && value >= 0);
+			if (
+				bounds.every((value) => value === undefined) ||
+				!bounds.every(whole)
+			) {
+				throw new RangeError('Age must be whole years with a bound');
+			}
+		}
+		if (typeof nativeModule.setAge !== 'function') {
+			missingMethod('setAge');
+		}
+		await afterMutation(nativeModule.setAge(JSON.stringify(input)));
+	};
+
+	/** The last code vendor list read, so an unchanged read keeps its identity. */
+	let codeVendors: { raw: string; value: readonly CodeVendor[] } | null = null;
+
+	const getCodeVendors = function getCodeVendors(): readonly CodeVendor[] {
+		if (typeof nativeModule.getCodeVendors !== 'function') {
+			return [];
+		}
+		const raw = nativeModule.getCodeVendors();
+		if (codeVendors?.raw === raw) {
+			return codeVendors.value;
+		}
+		const parsed = parseObject(raw) as { vendors?: unknown } | null;
+		const value = Array.isArray(parsed?.vendors)
+			? (parsed.vendors as readonly CodeVendor[])
+			: [];
+		codeVendors = { raw, value };
+		return value;
+	};
+
+	const saveCodeVendors = async function saveCodeVendors(
+		decisions: Readonly<Record<string, boolean>>
+	): Promise<boolean> {
+		if (typeof nativeModule.saveCodeVendors !== 'function') {
+			return missingMethod('saveCodeVendors');
+		}
+		const raw = await afterMutation(
+			nativeModule.saveCodeVendors(JSON.stringify({ vendors: decisions }))
+		);
+		return (parseObject(raw) as { ok?: unknown } | null)?.ok === true;
+	};
+
 	/** Stops the checks a build without the stock native screens runs. */
 	let stopWatching = (): void => undefined;
 
@@ -1351,6 +1473,7 @@ export const createConsentClient = function createConsentClient(
 			}
 			runClientDisposeHooks(api);
 		},
+		getCodeVendors,
 		getOptOutState,
 		getSnapshot: currentSnapshot,
 		getTrackingAnsweredAt: (): number | null => {
@@ -1362,11 +1485,22 @@ export const createConsentClient = function createConsentClient(
 			typeof nativeModule.getWebViewConsent === 'function'
 				? parseWebViewConsent(nativeModule.getWebViewConsent())
 				: null,
+		has,
 		identify: (externalId: string, identityToken?: string) =>
 			// Both arguments, always: see `identify` in `specs/NativeInth.ts`.
 			afterMutation(nativeModule.identify(externalId, identityToken ?? null)),
+		isAdTechProviderAllowed: (providerId: number): boolean =>
+			typeof nativeModule.isAdTechProviderAllowed === 'function' &&
+			readAllowed(nativeModule.isAdTechProviderAllowed(providerId)),
 		isAllowed: (category: AllConsentNames) =>
 			isCategoryAllowed(currentSnapshot(), category),
+		isIABAllowed: (
+			vendorId: number,
+			purposeId: number,
+			basis: IABLegalBasis = 'consent'
+		): boolean =>
+			typeof nativeModule.isIABAllowed === 'function' &&
+			readAllowed(nativeModule.isIABAllowed(vendorId, purposeId, basis)),
 		isReady: () => isSnapshotReady(currentSnapshot()),
 		isTrackingAllowed: (category: AllConsentNames): boolean =>
 			// `necessary` is not a tracking behaviour, so the platform gate does not
@@ -1407,6 +1541,8 @@ export const createConsentClient = function createConsentClient(
 
 			await afterMutation(nativeModule.reset());
 		},
+		saveCodeVendors,
+		setAge,
 		setOverrides: (overrides: NativeOverridesInput) =>
 			afterMutation(nativeModule.setOverrides(JSON.stringify(overrides))),
 		subscribe: <ResultType>(

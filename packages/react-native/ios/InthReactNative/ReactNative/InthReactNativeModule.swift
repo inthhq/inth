@@ -121,7 +121,61 @@ public final class InthReactNativeModule: RCTEventEmitter {
         return handler.optOutStatePayload()
     }
 
+    /// A purpose, service or operation's gate, `{ allowed }`.
+    @objc(has:)
+    public func has(_ target: String) -> String {
+        followCore()
+        return handler.hasPayload(target)
+    }
+
+    /// The committed TC String's answer for an IAB vendor and purpose, `{ allowed }`.
+    @objc(isIABAllowed:purposeId:basis:)
+    public func isIABAllowed(_ vendorId: Double, purposeId: Double, basis: String) -> String {
+        followCore()
+        return handler.iabAllowedPayload(vendorId: Int(vendorId), purposeId: Int(purposeId), basis: basis)
+    }
+
+    /// The committed Additional Consent string's answer for a provider, `{ allowed }`.
+    @objc(isAdTechProviderAllowed:)
+    public func isAdTechProviderAllowed(_ providerId: Double) -> String {
+        followCore()
+        return handler.adTechProviderAllowedPayload(Int(providerId))
+    }
+
+    /// The vendors the app declared in code.
+    @objc(getCodeVendors)
+    public func getCodeVendors() -> String {
+        followCore()
+        return handler.codeVendorsPayload()
+    }
+
     // MARK: - Async commands
+
+    @objc(setAge:resolve:reject:)
+    public func setAge(
+        _ age: String,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        followCore()
+        let handler = handler
+        Task {
+            switch await handler.setAge(age) {
+            case .success: resolve(nil)
+            case let .failure(error): reject(error.code, error.message, nil)
+            }
+        }
+    }
+
+    @objc(saveCodeVendors:resolve:reject:)
+    public func saveCodeVendors(
+        _ decisions: String,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        followCore()
+        resolve(handler.saveCodeVendors(decisions))
+    }
 
     @objc(optOut:resolve:reject:)
     public func optOut(

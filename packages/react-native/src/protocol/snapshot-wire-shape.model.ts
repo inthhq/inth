@@ -77,6 +77,7 @@ export const BRIDGE_SNAPSHOT_KEYS = [
 	'promptOwedSince',
 	'iabMarketingPurposes',
 	'surfaceShownAt',
+	'refusedServices',
 ] as const;
 
 /**
@@ -97,13 +98,15 @@ export const BRIDGE_SNAPSHOT_KEYS = [
  * known, so the ATT sequence does not ask under an IAB policy. `optOut: null` means
  * the build holds no durable opt-out record. `promptOwedSince: null`
  * means the build names no owed prompt. `surfaceShownAt` with both `null`
- * means the build records no impression.
+ * means the build records no impression. `refusedServices: []` means no
+ * code-declared vendor is switched off.
  */
 export const ADDITIVE_SNAPSHOT_DEFAULTS = {
 	gppString: null,
 	iabMarketingPurposes: null,
 	optOut: null,
 	promptOwedSince: null,
+	refusedServices: [],
 	surfaceShownAt: { banner: null, dialog: null },
 } as const satisfies Partial<
 	Record<

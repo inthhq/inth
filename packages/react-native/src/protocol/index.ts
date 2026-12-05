@@ -63,6 +63,18 @@ export {
 	SAVE_UI_SOURCES,
 } from './native-events.model';
 export type {
+	CodeVendor,
+	IABLegalBasis,
+	NativeAgeInput,
+	NativeCodeVendorDecisions,
+	NativeCodeVendors,
+	NativeCodeVendorsSaved,
+	NativeGateAnswer,
+	NativeHasTarget,
+	SiteAge,
+} from './gates.model';
+export { IAB_LEGAL_BASES } from './gates.model';
+export type {
 	NativeOptInResult,
 	OptInRefusal,
 	OptInResult,

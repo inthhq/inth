@@ -76,6 +76,24 @@ public abstract class NativeInthSpec extends ReactContextBaseJavaModule implemen
 	@ReactMethod
 	public abstract void optIn(String request, Promise promise);
 
+	@ReactMethod(isBlockingSynchronousMethod = true)
+	public abstract String has(String target);
+
+	@ReactMethod(isBlockingSynchronousMethod = true)
+	public abstract String isIABAllowed(double vendorId, double purposeId, String basis);
+
+	@ReactMethod(isBlockingSynchronousMethod = true)
+	public abstract String isAdTechProviderAllowed(double providerId);
+
+	@ReactMethod
+	public abstract void setAge(String age, Promise promise);
+
+	@ReactMethod(isBlockingSynchronousMethod = true)
+	public abstract String getCodeVendors();
+
+	@ReactMethod
+	public abstract void saveCodeVendors(String decisions, Promise promise);
+
 	@ReactMethod
 	public abstract void refresh(Promise promise);
 

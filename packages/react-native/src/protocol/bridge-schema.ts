@@ -117,6 +117,10 @@ const EXPERIMENT_FIELDS = {
  * are what the native decoders read.
  */
 export const BRIDGE_PAYLOADS = {
+	ageInput: {
+		atLeast: 'number?',
+		below: 'number?',
+	},
 	autoPresentSettings: {
 		autoPresent: 'boolean',
 		privacyPolicyURL: 'string | null',
@@ -140,6 +144,15 @@ export const BRIDGE_PAYLOADS = {
 		timeToDecisionMs: 'number?',
 		uiSource: { enum: SAVE_UI_SOURCES },
 	},
+	codeVendorDecisions: {
+		vendors: 'object',
+	},
+	codeVendors: {
+		vendors: 'array',
+	},
+	codeVendorsSaved: {
+		ok: 'boolean',
+	},
 	commitIntent: {
 		action: { enum: ['all', 'necessary', 'explicit', 'iab'] },
 		choices: { fields: {}, optional: true },
@@ -159,6 +172,14 @@ export const BRIDGE_PAYLOADS = {
 	errorEvent: {
 		code: 'string',
 		message: 'string',
+	},
+	gateAnswer: {
+		allowed: 'boolean',
+	},
+	hasTarget: {
+		operation: 'string?',
+		purpose: 'string?',
+		service: 'string?',
 	},
 	initializedEvent: {
 		dirty: 'boolean',
@@ -409,6 +430,7 @@ export const BRIDGE_PAYLOADS = {
 			},
 		},
 		ready: 'boolean',
+		refusedServices: 'array',
 		resolution: {
 			fields: {
 				fingerprint: 'string | null',
@@ -491,8 +513,11 @@ export type BridgePayloadName = keyof typeof BRIDGE_PAYLOADS;
 
 /** Payloads JavaScript sends to native; every other payload goes the other way. */
 export const JS_TO_NATIVE_PAYLOADS = [
+	'ageInput',
 	'autoPresentSettings',
+	'codeVendorDecisions',
 	'commitIntent',
+	'hasTarget',
 	'optOutRequest',
 	'overridesInput',
 	'sessionGateState',

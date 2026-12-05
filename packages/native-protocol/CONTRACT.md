@@ -585,6 +585,17 @@ the stock screens, and `reset()` clear the device switches.
 `snapshot.refusedServices` lists them, off the wire and out of storage. The
 stock Compose screens do not render code-declared vendors yet.
 
+The React Native bridge reads both cores through `has(target)` (a JSON
+`hasTarget` `{ purpose | service, operation? }`, answering `gateAnswer`
+`{ allowed }`), `getCodeVendors()` (`codeVendors`) and
+`saveCodeVendors(decisions)` (`codeVendorDecisions`, answering
+`codeVendorsSaved`), and adds `refusedServices` to the snapshot it sends. Swift
+lists the policy-filtered switch list (`codeVendors()`), Kotlin the declared
+vendors it accepted, with `disabled` for one without a switch. The same bridge
+answers `isIABAllowed(vendorId, purposeId, basis)` and
+`isAdTechProviderAllowed(providerId)` as `gateAnswer`, and takes `setAge(age)`
+as `ageInput`, `{}` for unknown.
+
 Unclaimed sandbox projects
 --------------------------
 

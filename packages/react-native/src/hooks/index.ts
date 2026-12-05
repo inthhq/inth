@@ -45,6 +45,13 @@ export type { ConsentSafeArea } from './use-consent-safe-area';
 export { useConsent } from './use-consent';
 export { useConsentEvents } from './use-consent-events';
 export { useOptIn, useOptOut, useOptOutState } from './use-opt-out';
+export {
+	useAdTechProviderAllowed,
+	useCodeVendors,
+	useIABVendorAllowed,
+	useSetAge,
+} from './use-gates';
+export type { CodeVendorsHandle } from './use-gates';
 export type { ConsentEventHandlers } from './use-consent-events';
 export {
 	useAdTechProviderConsent,

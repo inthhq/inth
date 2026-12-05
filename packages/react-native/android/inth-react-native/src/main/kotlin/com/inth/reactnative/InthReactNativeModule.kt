@@ -1,7 +1,9 @@
 package com.inth.reactnative
 
+import com.inth.core.CommitIntent
 import com.inth.core.Inth
 import com.inth.core.Subscription
+import com.inth.core.iab.IabLegalBasis
 import com.inth.core.model.ConsentSnapshot
 import com.inth.core.model.KernelError
 import com.inth.core.model.KernelUser
@@ -208,6 +210,80 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 			promise.resolve(InthPayload.optInResult(result.ok, result.reason?.wireName))
 		} catch (error: Exception) {
 			promise.reject(REJECT_OPT_OUT, error.message ?: "The opt-in could not be recorded.", error)
+		}
+	}
+
+	/** A purpose, service or operation's gate, `{ allowed }`. Closed without a core. */
+	override fun has(target: String): String {
+		val core = if (ensureCore()) Inth.current else null
+		return InthPayload.gateAnswer(core != null && InthPayload.hasTarget(core, target))
+	}
+
+	/** The committed TC String's answer for an IAB vendor and purpose, `{ allowed }`. */
+	override fun isIABAllowed(
+		vendorId: Double,
+		purposeId: Double,
+		basis: String,
+	): String {
+		val core = if (ensureCore()) Inth.current else null
+		val legal = if (basis == "legitimateInterest") IabLegalBasis.LEGITIMATE_INTEREST else IabLegalBasis.CONSENT
+		return InthPayload.gateAnswer(core?.isIabAllowed(vendorId.toInt(), purposeId.toInt(), legal) == true)
+	}
+
+	/** The committed Additional Consent string's answer for a provider, `{ allowed }`. */
+	override fun isAdTechProviderAllowed(providerId: Double): String {
+		val core = if (ensureCore()) Inth.current else null
+		return InthPayload.gateAnswer(core?.isAdTechProviderAllowed(providerId.toLong()) == true)
+	}
+
+	override fun setAge(
+		age: String,
+		promise: Promise,
+	) {
+		val parsed = InthPayload.parseAgeInput(age)
+		if (parsed == null) {
+			promise.reject(REJECT_AGE, "The age could not be read: send {} for unknown, or atLeast and below in whole years. Nothing was changed.")
+			return
+		}
+		val core = if (ensureCore()) Inth.current else null
+		if (core == null) {
+			promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED)
+			return
+		}
+		// The core re-fetches /init for the new age on its own executor.
+		core.setAge(parsed)
+		promise.resolve(null)
+	}
+
+	/** The vendors the app declared in code whose switch is the device's: none the policy owns, as on iOS. */
+	override fun getCodeVendors(): String {
+		val core = if (ensureCore()) Inth.current else null
+		val vendors = core?.codeVendors().orEmpty()
+		val gates = core?.session?.gates?.keys.orEmpty()
+		return InthPayload.codeVendors(vendors.filterNot { InthPayload.isPolicyOwned(it.id, gates) })
+	}
+
+	override fun saveCodeVendors(
+		decisions: String,
+		promise: Promise,
+	) {
+		val parsed = InthPayload.parseCodeVendorDecisions(decisions)
+		val core = if (ensureCore()) Inth.current else null
+		if (parsed == null || core == null) {
+			promise.resolve(InthPayload.codeVendorsSaved(false))
+			return
+		}
+		// Only device-local switches: a vendor the policy owns is not this API's to change.
+		val local = InthPayload.deviceVendorDecisions(parsed, core.codeVendors(), core.session.gates.keys)
+		if (local.isEmpty()) {
+			promise.resolve(InthPayload.codeVendorsSaved(true))
+			return
+		}
+		try {
+			val result = core.save(CommitIntent.Custom(consents = emptyMap(), vendors = local))
+			promise.resolve(InthPayload.codeVendorsSaved(result.ok))
+		} catch (error: Exception) {
+			promise.resolve(InthPayload.codeVendorsSaved(false))
 		}
 	}
 
@@ -510,6 +586,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 	private companion object {
 		const val REJECT_COMMIT = "INTH_COMMIT_FAILED"
 		const val REJECT_OPT_OUT = "INTH_OPT_OUT_FAILED"
+		const val REJECT_AGE = "INTH_AGE_REJECTED"
 
 		const val REJECT_OVERRIDES = InthPayload.REJECT_OVERRIDES
 		const val REJECT_REFRESH = "INTH_REFRESH_FAILED"

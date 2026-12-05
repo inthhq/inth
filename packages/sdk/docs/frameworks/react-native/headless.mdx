@@ -118,6 +118,34 @@ To opt back in, show your own confirmation first and call `useOptIn()` from its 
 
 A native build from before these methods reads `available: false`, and `optOut()` and `optIn()` reject with a message to rebuild. Under `<InthProvider session>`, the session's right links are the opt-out controls.
 
+## Gate a service, an IAB vendor or an ad tech provider
+
+`useHas` reads a category, a service or one of a service's operations, as on the web. A service or operation reads the native core's gate: the policy's, else a vendor you declared in code:
+
+```tsx
+const replay = useHas({ service: 'posthog', operation: 'replay' });
+const pixel = useIABVendorAllowed(755, 1); // vendor 755, purpose 1, consent basis
+const partner = useAdTechProviderAllowed(89); // Google Additional Consent provider
+```
+
+`useIABVendorAllowed(vendorId, purposeId, basis?)` reads the committed TC String with the publisher's restrictions and expiry applied; `basis` is `consent` (the default) or `legitimateInterest`. `useAdTechProviderAllowed(id)` reads the committed Additional Consent string. Both are `false` outside an IAB policy. `useVendorConsent` and `useAdTechProviderConsent` read the unsaved draft of your own IAB screen; gate SDKs with the committed answer.
+
+## Vendors declared in code
+
+Vendors your native install passes as `codeVendors` (web's `vendors` option) get a device-local switch. `useCodeVendors()` lists them, gives the ones switched off as `refusedServices`, and saves switches. `useHas({ service: id })` reads each one, and `snapshot.refusedServices` lists the switched-off ids. Saving sends nothing to the backend.
+
+```tsx
+const { vendors, refusedServices, save } = useCodeVendors();
+<Switch
+	value={!refusedServices.includes('hotjar')}
+	onValueChange={(on) => save({ hotjar: on })}
+/>;
+```
+
+## Tell the core the person's age
+
+`useSetAge()` returns a function that takes `'unknown'` or `{ atLeast?, below? }` in whole years, as web's `set.age`. The core asks for the policy for that age, and gates read closed until it arrives. The age is never stored.
+
 ## Handle accept, reject, and save failures
 
 Check `CommitResult.ok` before dismissing your UI after calling `useSaveConsents()`:
@@ -161,6 +189,10 @@ Pass a stable module-level `start` callback. For native SDKs that launch before 
 | `useInthBootstrap()` | Native protocol, subject bootstrap, and `nativeUI` availability flag. |
 | `useConsentEvents(handlers)` | Hear `onChoiceRecorded`, `onSurfaceShown` and `onPermissionsChanged`, as on the web. |
 | `useOptOutState()`, `useOptOut()`, `useOptIn()` | Read the opt-out and its receipt, opt out in one step, and opt back in after your confirmation. |
+| `useHas(target)` | A category, `{ service }` or `{ service, operation }` gate. |
+| `useIABVendorAllowed(vendorId, purposeId, basis?)`, `useAdTechProviderAllowed(id)` | The committed IAB vendor and Additional Consent answers. |
+| `useCodeVendors()` | Code-declared vendors, the ones switched off, and `save`. |
+| `useSetAge()` | Tell the core the person's age. |
 | `ConsentGate` | Render children while a category is allowed (with optional fallback). |
 | `ConsentReady` | Render children once native consent and policy resolve. |
 | `ConsentPrompt` | Render your initial prompt while an interaction is owed. |

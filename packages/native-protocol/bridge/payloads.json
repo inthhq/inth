@@ -1,6 +1,21 @@
 {
 	"$comment": "Generated from packages/react-native/src/protocol/bridge-schema.ts by `bun run --cwd packages/react-native generate:bridge-schema`. Do not edit by hand.",
 	"payloads": {
+		"ageInput": {
+			"direction": "js-to-native",
+			"fields": {
+				"atLeast": {
+					"nullable": false,
+					"required": false,
+					"type": "number"
+				},
+				"below": {
+					"nullable": false,
+					"required": false,
+					"type": "number"
+				}
+			}
+		},
 		"autoPresentSettings": {
 			"direction": "js-to-native",
 			"fields": {
@@ -121,6 +136,36 @@
 				}
 			}
 		},
+		"codeVendorDecisions": {
+			"direction": "js-to-native",
+			"fields": {
+				"vendors": {
+					"nullable": false,
+					"required": true,
+					"type": "object"
+				}
+			}
+		},
+		"codeVendors": {
+			"direction": "native-to-js",
+			"fields": {
+				"vendors": {
+					"nullable": false,
+					"required": true,
+					"type": "array"
+				}
+			}
+		},
+		"codeVendorsSaved": {
+			"direction": "native-to-js",
+			"fields": {
+				"ok": {
+					"nullable": false,
+					"required": true,
+					"type": "boolean"
+				}
+			}
+		},
 		"commitIntent": {
 			"direction": "js-to-native",
 			"fields": {
@@ -224,6 +269,36 @@
 				"message": {
 					"nullable": false,
 					"required": true,
+					"type": "string"
+				}
+			}
+		},
+		"gateAnswer": {
+			"direction": "native-to-js",
+			"fields": {
+				"allowed": {
+					"nullable": false,
+					"required": true,
+					"type": "boolean"
+				}
+			}
+		},
+		"hasTarget": {
+			"direction": "js-to-native",
+			"fields": {
+				"operation": {
+					"nullable": false,
+					"required": false,
+					"type": "string"
+				},
+				"purpose": {
+					"nullable": false,
+					"required": false,
+					"type": "string"
+				},
+				"service": {
+					"nullable": false,
+					"required": false,
 					"type": "string"
 				}
 			}
@@ -1180,6 +1255,11 @@
 					"nullable": false,
 					"required": true,
 					"type": "boolean"
+				},
+				"refusedServices": {
+					"nullable": false,
+					"required": true,
+					"type": "array"
 				},
 				"resolution": {
 					"nullable": false,

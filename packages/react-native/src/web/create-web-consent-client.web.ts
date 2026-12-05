@@ -25,6 +25,7 @@ import type {
 	ConsentSnapshot as KernelSnapshot,
 	ProviderTransportFactory,
 } from '@inth/sdk/engine';
+import { hasIn } from '@inth/sdk/engine';
 import { createConsentRuntime } from '@inth/sdk/runtime';
 import type { ConsentRuntime, ConsentRuntimeOptions } from '@inth/sdk/runtime';
 import { createFSM, runFSM } from '@inth/sdk/runtime/fsm';
@@ -62,6 +63,7 @@ import type {
 import { watchWithoutNativeUI } from '../native/watch-without-native-ui';
 import type {
 	BootstrapPayload,
+	CodeVendor,
 	CommitIntent,
 	CommitResult,
 	ConsentSnapshot,
@@ -70,6 +72,7 @@ import type {
 	OptOutRequest,
 	OptOutResult,
 	OptOutState,
+	SiteAge,
 	TrackingAuthorization,
 	TrackingRequestPayload,
 } from '../protocol';
@@ -85,6 +88,7 @@ import {
 	MIN_SUPPORTED_PROTOCOL_VERSION,
 	PROTOCOL_VERSION,
 } from '../protocol/protocol-version.model';
+import type { HasTarget } from '../session/types';
 import { isTrackingPermitted } from '../tracking/tracking-permission.model';
 import type { WebConsentOptions } from './web-options-from-manifest.web';
 
@@ -553,6 +557,7 @@ export const toNativeSnapshot = function toNativeSnapshot(
 		promptOwedSince: state.promptOwedSince,
 		promptRequirement: kernel.promptRequirement,
 		ready: state.ready,
+		refusedServices: kernel.refusedServices ?? [],
 		resolution: mappedResolution,
 		restrictions: kernel.restrictions,
 		revision: state.revision,
@@ -1335,6 +1340,7 @@ export const createWebConsentClient = function createWebConsentClient(
 		dispose: (): void => {
 			lifecycle.send({ type: 'dispose' });
 		},
+		getCodeVendors: (): readonly CodeVendor[] => [],
 		getOptOutState: (): OptOutState => {
 			if (runtime === null || lifecycle.matches('disposed')) {
 				return EMPTY_OPT_OUT_STATE;
@@ -1350,6 +1356,12 @@ export const createWebConsentClient = function createWebConsentClient(
 		// The WebView bridge carries native consent into a page. On web the app
 		// and the page run in one browser, so there is nothing to carry.
 		getWebViewConsent: () => null,
+		has: (target: HasTarget): boolean => {
+			if (runtime === null || lifecycle.matches('disposed')) {
+				return false;
+			}
+			return hasIn(runtime.kernel.getSnapshot(), target, Date.now());
+		},
 		identify: async (
 			externalId: string,
 			identityToken?: string
@@ -1364,8 +1376,10 @@ export const createWebConsentClient = function createWebConsentClient(
 					: { externalId, identityToken }
 			);
 		},
+		isAdTechProviderAllowed: (): boolean => false,
 		isAllowed: (category: AllConsentNames) =>
 			isCategoryAllowed(read(), category),
+		isIABAllowed: (): boolean => false,
 		isReady: () => isSnapshotReady(read()),
 		isTrackingAllowed: (category: AllConsentNames): boolean =>
 			category === 'necessary' ||
@@ -1439,6 +1453,13 @@ export const createWebConsentClient = function createWebConsentClient(
 				return;
 			}
 			runtime?.clearRecords();
+		},
+		saveCodeVendors: (): Promise<boolean> => Promise.resolve(false),
+		setAge: (age: SiteAge): Promise<void> => {
+			start();
+			runtime?.kernel.set.age?.(age);
+			notify();
+			return Promise.resolve();
 		},
 		setOverrides,
 		subscribe: <ResultType>(

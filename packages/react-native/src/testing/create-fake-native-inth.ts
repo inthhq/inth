@@ -12,9 +12,13 @@
 import type { NativeInthTurboModule } from '../native/get-native-inth';
 import type { NativeAutoPresentSettings } from '../native/presenter';
 import type {
+	CodeVendor,
 	CommitIntent,
 	CommitResult,
 	ConsentSnapshot,
+	NativeAgeInput,
+	NativeCodeVendorDecisions,
+	NativeHasTarget,
 	OptOutState,
 	TrackingAuthorization,
 	TrackingPresentation,
@@ -81,6 +85,7 @@ export const buildFakeSnapshot = function buildFakeSnapshot(
 		promptOwedSince: null,
 		promptRequirement: { kind: 'choice', reason: 'missing' },
 		ready: true,
+		refusedServices: [],
 		resolution: { fingerprint: null, policyId: null, status: 'no-match' },
 		restrictions: {},
 		revision: 0,
@@ -347,6 +352,15 @@ export interface FakeNativeInth {
 	 * change it as the cores do for a device-held right.
 	 */
 	readonly setOptOutState: (state: OptOutState) => void;
+	/**
+	 * Open or close a gate the native reads answer: a service id, `<service>/<op>`,
+	 * `iab:<vendor>:<purpose>:<basis>` or `atp:<provider>`. Unset gates read closed.
+	 */
+	readonly setGate: (key: string, allowed: boolean) => void;
+	/** Serve these code-declared vendors from `getCodeVendors()`. */
+	readonly setCodeVendors: (vendors: readonly CodeVendor[]) => void;
+	/** Ages handed to `setAge()`, parsed, in order. */
+	readonly ages: NativeAgeInput[];
 	/** Answer the next tracking requests with these, in order, then with `fallback`. */
 	readonly tracking: {
 		fallback: FakeTrackingReply;
@@ -822,6 +836,10 @@ export const createFakeNativeInth = function createFakeNativeInth(
 	};
 
 	let optOutState: OptOutState = EMPTY_OPT_OUT_STATE;
+	const gates = new Map<string, boolean>();
+	let codeVendors: readonly CodeVendor[] = [];
+	const ages: NativeAgeInput[] = [];
+	const answer = (allowed: boolean): string => JSON.stringify({ allowed });
 
 	/** Publish the opt-out's effect on its deciding category, as a new revision. */
 	const publishOptOut = (allowed: boolean): number => {
@@ -943,6 +961,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			}
 		},
 		getBootstrap: () => JSON.stringify(bootstrap),
+		getCodeVendors: () => JSON.stringify({ vendors: codeVendors }),
 		getOptOutState: () => JSON.stringify(optOutState),
 		getSnapshot: () => serialize(snapshot),
 		getTrackingAuthorization: () =>
@@ -968,7 +987,33 @@ export const createFakeNativeInth = function createFakeNativeInth(
 				token: '0123456789abcdef0123456789abcdef',
 			});
 		},
+		has: (target: string) => {
+			const parsed = JSON.parse(target) as NativeHasTarget;
+			if (parsed.purpose !== undefined) {
+				const value = current().effectivePermissions;
+				return answer(value[parsed.purpose as keyof typeof value] === true);
+			}
+			const service = parsed.service ?? '';
+			if (codeVendors.some((vendor) => vendor.id === service)) {
+				const vendor = codeVendors.find((entry) => entry.id === service);
+				const refused = current().refusedServices.includes(service);
+				return answer(
+					!refused &&
+						vendor !== undefined &&
+						current().effectivePermissions[vendor.category]
+				);
+			}
+			const key =
+				parsed.operation === undefined
+					? service
+					: `${service}/${parsed.operation}`;
+			return answer(gates.get(key) ?? false);
+		},
 		identify: () => Promise.resolve(),
+		isAdTechProviderAllowed: (providerId: number) =>
+			answer(gates.get(`atp:${providerId}`) ?? false),
+		isIABAllowed: (vendorId: number, purposeId: number, basis: string) =>
+			answer(gates.get(`iab:${vendorId}:${purposeId}:${basis}`) ?? false),
 		logout: () => Promise.resolve(),
 		optIn: () => {
 			if (!optOutState.honored) {
@@ -1101,6 +1146,34 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			}
 			return Promise.resolve();
 		},
+		saveCodeVendors: (decisions: string) => {
+			const parsed = JSON.parse(decisions) as NativeCodeVendorDecisions;
+			const value = current();
+			const refused = new Set(value.refusedServices);
+			for (const [id, allowed] of Object.entries(parsed.vendors)) {
+				const vendor = codeVendors.find((entry) => entry.id === id);
+				if (vendor === undefined || vendor.disabled) {
+					continue;
+				}
+				if (allowed) {
+					refused.delete(id);
+				} else {
+					refused.add(id);
+				}
+			}
+			const next = {
+				...value,
+				refusedServices: [...refused].sort(),
+				revision: value.revision + 1,
+			};
+			install(next);
+			emit('snapshot', JSON.stringify({ revision: next.revision }));
+			return Promise.resolve(JSON.stringify({ ok: true }));
+		},
+		setAge: (age: string) => {
+			ages.push(JSON.parse(age) as NativeAgeInput);
+			return Promise.resolve();
+		},
 		setOverrides: () => Promise.resolve(),
 		setSessionGateState: (state: string) => {
 			sessionGateStates.push(state);
@@ -1113,6 +1186,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 	};
 
 	return {
+		ages,
 		autoPresentSettings,
 		closeSession,
 		commits,
@@ -1133,6 +1207,12 @@ export const createFakeNativeInth = function createFakeNativeInth(
 		sessionScreens,
 		setBootstrap: (payload: unknown) => {
 			bootstrap = payload;
+		},
+		setCodeVendors: (vendors: readonly CodeVendor[]) => {
+			codeVendors = vendors;
+		},
+		setGate: (key: string, allowed: boolean) => {
+			gates.set(key, allowed);
 		},
 		setOptOutState: (state: OptOutState) => {
 			optOutState = state;
