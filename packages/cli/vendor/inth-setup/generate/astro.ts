@@ -14,8 +14,8 @@ const layout = `---
 import { ClientRouter } from 'astro:transitions';
 import {
 	ConsentBanner,
-	ConsentDialogLink,
 	ConsentHead,
+	PrivacyChoicesLink,
 } from '@inth/astro/components';
 
 interface Props {
@@ -36,7 +36,7 @@ const { title } = Astro.props;
 	<body>
 		<slot />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 		<ConsentBanner />
 	</body>

@@ -57,7 +57,7 @@ const RootComponent = () => {
 					<Outlet />
 					<ConsentBanner />
 					<footer>
-						<PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
+						<PrivacyChoicesLink />
 					</footer>
 				</InthProvider>
 				<Scripts />

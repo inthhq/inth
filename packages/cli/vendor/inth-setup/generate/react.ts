@@ -36,7 +36,7 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 		{children}
 		<ConsentBanner />
 		<footer>
-			<PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

@@ -59,7 +59,7 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
 				{children}
 				<ConsentBanner />
 				<footer>
-					<PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
+					<PrivacyChoicesLink />
 				</footer>
 			</InthProvider>
 		</body>
@@ -81,7 +81,7 @@ const App = ({ Component, pageProps }: AppProps<ConsentPageProps>) => (
 		<Component {...pageProps} />
 		<ConsentBanner />
 		<footer>
-			<PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

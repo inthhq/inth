@@ -70,8 +70,8 @@ const svelteFiles = (options: BoilerplateOptions): Record<string, string> => {
 			[
 				`import {
 	ConsentBanner,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 	${mode},
 } from '@inth/svelte';`,
 			],
@@ -84,7 +84,7 @@ ${openingTag('InthProvider', withScripts(options, [`mode={${mode}()}`]), '')}
 		<p>Your app goes here.</p>
 	</main>
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 	<ConsentBanner />
 </InthProvider>
@@ -141,7 +141,7 @@ export const handle = inthHandle(${handleOptions.length ? `{ ${handleOptions.joi
 			[
 				`import {
 	ConsentBanner,
-	ConsentDialogLink,
+	PrivacyChoicesLink,
 } from '@inth/svelte';
 import { InthProvider } from '@inth/svelte/kit';`,
 				...scriptsImport('../lib/scripts'),
@@ -152,7 +152,7 @@ import { InthProvider } from '@inth/svelte/kit';`,
 ${openingTag('InthProvider', withScripts(options, ['state={data.consent}']), '')}
 	{@render children()}
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 	<ConsentBanner />
 </InthProvider>
