@@ -119,43 +119,90 @@ private struct Dashboard: View {
     }
 }
 
-/// Serves the consent demo's local `/init` fixtures. `HostedTransport` still parses the response
-/// and builds the real save body; nothing leaves the device.
+/// Serves the consent demo's local schema-3 `/v1/consent/init` answer. The IAB variant turns the
+/// TCF adapter on and serves the vendor list from `iab-init.json`. Records are refused, so nothing
+/// leaves the device.
 enum FixtureBackend {
     struct Missing: Error {}
 
     static func install(iab: Bool) throws -> ConsentCore {
-        guard let resource = Bundle.main.url(forResource: iab ? "iab-init" : "category-init", withExtension: "json") else {
+        guard let resource = Bundle.main.url(forResource: "v3-choice-init", withExtension: "json"),
+              let list = Bundle.main.url(forResource: "iab-init", withExtension: "json") else {
             throw Missing()
         }
-        var body = try Data(contentsOf: resource)
-        if iab { body = try addingCustomPartner(to: body) }
+        let session = try LocalSession(initBody: Data(contentsOf: resource), vendorList: iab ? Data(contentsOf: list) : nil)
         return try InthApple.install(CoreConfig(
             store: InMemoryStore(),
-            transport: HostedTransport(baseURL: URL(string: "https://fixture.invalid")!, client: Peer(body: body)),
             consentCategories: ConsentCategory.allCases,
             iab: iab ? IABConfiguration(cmpId: 53, cmpVersion: 7, publisherCountryCode: "GB") : nil,
-            initRetry: .disabled))
+            sessionTransport: session,
+            property: "custom-consent-demo",
+            adTechProviders: session.providers,
+            customVendors: iab ? [try houseAds()] : []))
     }
 
     /// The fixture lists no partner outside the vendor list, so the app declares one of its own
     /// to show that section.
-    private static func addingCustomPartner(to body: Data) throws -> Data {
-        guard var json = try JSONSerialization.jsonObject(with: body) as? [String: Any] else { return body }
+    private static func houseAds() throws -> IABCustomVendor {
         let partner: [String: Any] = [
             "id": "house-ads", "name": "House Ads", "privacyPolicyUrl": "https://example.com/house-ads/privacy",
-            "purposes": [1, 7], "legIntPurposes": [7], "features": [1], "dataRetentionDays": 30, "usesCookies": false,
+            "purposes": [1, 7], "legIntPurposes": [7], "specialFeatures": [], "features": [1], "dataCategories": [],
+            "dataRetentionDays": 30, "usesCookies": false, "usesNonCookieAccess": false,
         ]
-        json["customVendors"] = [partner]
-        return try JSONSerialization.data(withJSONObject: json)
+        return try JSONDecoder().decode(IABCustomVendor.self, from: JSONSerialization.data(withJSONObject: partner))
     }
 
-    private struct Peer: HTTPTransport {
-        let body: Data
-        func send(_ request: HTTPRequest) async throws -> HTTPResponse {
-            request.method == .get
-                ? HTTPResponse(status: 200, body: body)
-                : HTTPResponse(status: 503)
+    private final class LocalSession: SessionTransport, @unchecked Sendable {
+        struct Offline: Error {}
+        let output: SessionInitOutput
+        let gvl: GlobalVendorList?
+        let providers: [AdTechProvider]?
+
+        init(initBody: Data, vendorList: Data?) throws {
+            guard var body = try JSONSerialization.jsonObject(with: initBody) as? [String: Any] else { throw Missing() }
+            if let vendorList, let list = try JSONSerialization.jsonObject(with: vendorList) as? [String: Any] {
+                let gvl = try JSONDecoder().decode(GlobalVendorList.self, from: JSONSerialization.data(withJSONObject: list["gvl"] ?? [:]))
+                self.gvl = gvl
+                providers = try JSONDecoder().decode([AdTechProvider].self, from: JSONSerialization.data(withJSONObject: list["adTechProviders"] ?? []))
+                body = Self.servingTCF(body, vendors: gvl.vendors.keys.sorted())
+            } else {
+                gvl = nil
+                providers = nil
+            }
+            output = try JSONDecoder().decode(SessionInitOutput.self, from: JSONSerialization.data(withJSONObject: body))
         }
+
+        /// The answer an IAB project serves: the TCF adapter on, storage the app needs exempt,
+        /// and a switch for every category.
+        private static func servingTCF(_ body: [String: Any], vendors: [Int]) -> [String: Any] {
+            var body = body
+            let adapter: [String: Any] = [
+                "kind": "iab-tcf", "version": "1",
+                "options": ["cmpId": 53, "cmpVersion": 7, "publisherCountryCode": "GB", "vendors": vendors],
+            ]
+            var policy = body["policy"] as? [String: Any] ?? [:]
+            policy["adapters"] = [adapter]
+            policy["operations"] = (policy["operations"] as? [[String: Any]] ?? []).map { operation in
+                var operation = operation
+                if (operation["id"] as? String)?.hasPrefix("purpose:") == true { operation["synthetic"] = false }
+                return operation
+            }
+            policy["constraints"] = (policy["constraints"] as? [[String: Any]] ?? []).map { constraint in
+                var constraint = constraint
+                if constraint["operation"] as? String == "purpose:necessary" { constraint["requirement"] = "exempt" }
+                return constraint
+            }
+            body["policy"] = policy
+            var inputs = body["envelopeInputs"] as? [String: Any] ?? [:]
+            inputs["adapters"] = [adapter]
+            body["envelopeInputs"] = inputs
+            return body
+        }
+
+        func fetchInit(_ query: SessionInitQuery) async throws -> SessionInitOutput { output }
+        func fetchState(_ request: SessionStateRequest) async throws -> SessionWireState { .empty() }
+        func sendCommands(_ batch: SessionCommandBatch) async throws -> SessionCommandsResponse { throw Offline() }
+        func fetchGVL(vendorIds: [Int]?, url: URL?) async throws -> GlobalVendorList? { gvl }
+        func fetchAdTechProviders(providerIds: [Int], url: URL?) async throws -> [AdTechProvider]? { providers }
     }
 }

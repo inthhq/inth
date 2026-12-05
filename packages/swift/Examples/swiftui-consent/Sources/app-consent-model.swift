@@ -71,19 +71,17 @@ final class AppConsentModel: ObservableObject {
 
     private func receive(_ snapshot: ConsentSnapshot) {
         self.snapshot = snapshot
-        queuedSaves = core?.pendingSaveCount() ?? 0
+        let queued = core?.pendingSaveCount() ?? 0
+        if queued > 0 {
+            deliveryMessage = "Saved on this device. Delivery is queued."
+        } else if queuedSaves > 0 {
+            deliveryMessage = "The queued consent records reached the backend."
+        }
+        queuedSaves = queued
     }
 
     private func receive(_ event: CoreEvent) {
-        switch event {
-        case .saveQueued: deliveryMessage = "Saved on this device. Delivery is queued."
-        case .saveDelivered: deliveryMessage = "A consent record reached the backend."
-        case .saveReplayed(_, let ok):
-            deliveryMessage = ok ? "A queued consent record reached the backend." : "Delivery retry failed. Check the queue and transport error."
-        case .error(let error): deliveryMessage = "Transport or storage error: \(error.code)."
-        case .policyStale: deliveryMessage = "The bundled policy has expired. Connect to refresh it."
-        case .initialized, .snapshot: break
-        }
+        if case .error(let error) = event { deliveryMessage = "Policy or storage error: \(error.code)." }
         if let core { receive(core.snapshot()) }
     }
 

@@ -1903,11 +1903,9 @@ Swift core, as built
   InthCoreBench` reproduces them.
 - The iOS simulator slice builds with
   `xcodebuild -destination 'generic/platform=iOS Simulator' build`.
-- `Tests/InthCoreTests/ProtocolFixtureTests.swift` runs the shared fixtures: it
-  enumerates `index.json`, verifies every hash and `protocolVersion`, dispatches on
-  `kind`, and diffs the produced snapshot against `expected` recursively, so a
-  mismatch names the field and both values. It claims every entry in `index.json`;
-  an unclaimed entry fails the run.
+- The shared protocol fixtures describe the older engine's snapshot, and their Swift
+  runner went with that engine. The suites under `Tests/InthCoreTests/Session/` run the
+  policy session against the session fixtures.
 - Fixed while wiring the fixtures: `save()` reported `uiSource` from the snapshot
   published after the commit, so a save made from the dialog after the banner had
   already cleared said `banner`. The surface the subject acted on is now captured

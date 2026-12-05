@@ -63,23 +63,6 @@ enum TcStorageBus {
                 TcStorageBusKeys.cmpSdkVersion: .number(c.cmpVersion)]
     }
 
-    static func values(for envelope: StoredEnvelope, configuration: IABConfiguration? = nil) -> [String: TcBusValue] {
-        var values = detection(configuration)
-        if let gvl = envelope.snapshot.iab?.gvl {
-            values[TcStorageBusKeys.policyVersion] = .number(gvl.tcfPolicyVersion)
-        }
-        guard !envelope.snapshot.policyPending, envelope.snapshot.resolution.status == .matched else { return values }
-        let isIAB: Bool
-        if case let .resolved(resolved) = PolicyWireReader.read(envelope.policyResolution) {
-            isIAB = resolved.policy.model == .iab
-        } else { isIAB = false }
-        values[TcStorageBusKeys.gdprApplies] = .number(isIAB ? 1 : 0)
-        if isIAB, let saved = envelope.iabConsent {
-            values.merge(decisionValues(saved)) { _, new in new }
-        }
-        return values
-    }
-
     /// Derive the `IABTCF_*` storage bus table for a policies session.
     static func sessionValues(
         isIAB: Bool,

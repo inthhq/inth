@@ -282,7 +282,7 @@ extension ConsentSession {
             }
             return .failed(reason)
         case let .ok(withObs):
-            let acts = enqueue(drafts: drafts, ctx: withObs)
+            guard let acts = enqueue(drafts: drafts, ctx: withObs) else { return .failed(.queueWriteFailed) }
             return .ok(acts: acts)
         }
     }

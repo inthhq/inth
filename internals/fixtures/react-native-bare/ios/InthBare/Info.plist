@@ -73,8 +73,6 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
 	<!-- #region docs:bare-ios-configuration title="Info.plist entries" -->
-	<key>com.inth.policy.resource</key>
-	<string>inth-policy.json</string>
 	<key>com.inth.backend.url</key>
 	<string>https://example-inth.inth.app/</string>
 	<!-- The same four categories apps/playground declares to its web provider as

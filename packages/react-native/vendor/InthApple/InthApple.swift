@@ -77,13 +77,12 @@ public struct InthAppleConfiguration: Sendable {
     public var vendors: [Int]?
     public var overrides: ConsentOverrides
     public var gpc: Bool?
-    public var bundledPolicy: BundledPolicyResource?
-    /// The policy in source control. With one, the device resolves the rules locally
-    /// and never calls `/init`. Records still go to `backendURL`. It does not mix with
-    /// ``bundledPolicy``, which wins when both are set.
-    public var policy: ConsentPolicy?
-    /// Why a declared in-code policy was refused. The core reports it as `policy-invalid`.
-    public var policyError: String?
+    /// Retired. Policies come from the Inth backend. See ``BundledPolicyResource``.
+    @available(*, unavailable, message: "bundledPolicy is retired: policies are resolved by the Inth backend. Remove it and keep backendURL set. A launch without network starts from the last policy the device fetched.")
+    public var bundledPolicy: BundledPolicyResource? { get { nil } set {} }
+    /// Retired. Policies come from the Inth backend. See ``ConsentPolicy``.
+    @available(*, unavailable, message: "policy is retired: policies are resolved by the Inth backend and never compiled on the device. Remove it and keep backendURL set.")
+    public var policy: ConsentPolicy? { get { nil } set {} }
     /// Registered CMP identity and publisher settings. `nil` turns IAB TCF off.
     ///
     /// With a value, the installed core writes `IABTCF_CmpSdkID` and
@@ -120,9 +119,6 @@ public struct InthAppleConfiguration: Sendable {
         vendors: [Int]? = nil,
         overrides: ConsentOverrides = .default(),
         gpc: Bool? = nil,
-        bundledPolicy: BundledPolicyResource? = nil,
-        policy: ConsentPolicy? = nil,
-        policyError: String? = nil,
         iab: IABConfiguration? = nil,
         gpp: GPPOptions? = nil,
         onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
@@ -138,15 +134,32 @@ public struct InthAppleConfiguration: Sendable {
         self.vendors = vendors
         self.overrides = overrides
         self.gpc = gpc
-        self.bundledPolicy = bundledPolicy
-        self.policy = policy
-        self.policyError = policyError
         self.iab = iab
         self.gpp = gpp
         self.onIdentityTokenExpired = onIdentityTokenExpired
         self.experiment = experiment
         self.user = user
         self.identityToken = identityToken
+    }
+
+    /// Retired. A configuration with an in-code or bundled policy does not compile.
+    @available(*, unavailable, message: "bundledPolicy and policy are retired: policies are resolved by the Inth backend. Remove both arguments and keep backendURL set.")
+    public init(
+        backendURL: String,
+        dryRun: Bool = false,
+        storage: Storage = .keychain(),
+        property: String? = nil,
+        consentCategories: [ConsentCategory]? = nil,
+        vendors: [Int]? = nil,
+        overrides: ConsentOverrides = .default(),
+        gpc: Bool? = nil,
+        bundledPolicy: BundledPolicyResource? = nil,
+        policy: ConsentPolicy? = nil,
+        policyError: String? = nil,
+        iab: IABConfiguration? = nil,
+        gpp: GPPOptions? = nil
+    ) {
+        fatalError("unavailable")
     }
 
     /// The checked project URL in its normal form: `https://<host>`, no trailing slash.
@@ -168,10 +181,12 @@ public struct InthAppleConfiguration: Sendable {
     @_spi(InthInternal) public func makeSessionTransport(
         client: any HTTPTransport = URLSession.shared
     ) throws -> any SessionTransport {
-        HostedSessionTransport(
+        var headers = ["x-inth-platform": "\(platform)->\(InthApple.version)"]
+        if let scope = Inth.vendorScopeHeaderValue(vendors) { headers[Inth.vendorScopeHeader] = scope }
+        return HostedSessionTransport(
             baseURL: try normalizedBackendURL(),
             property: resolvedPropertyName(),
-            extraHeaders: ["x-inth-platform": "\(platform)->\(InthApple.version)"],
+            extraHeaders: headers,
             client: client
         )
     }
@@ -182,30 +197,16 @@ public struct InthAppleConfiguration: Sendable {
         return Bundle.main.bundleIdentifier?.lowercased()
     }
 
-    /// Build the hosted transport for the checked project URL. Internal API.
-    @_spi(InthInternal) public func makeTransport(
-        client: any HTTPTransport = URLSession.shared
-    ) throws -> any InthTransport {
-        HostedTransport(
-            baseURL: try normalizedBackendURL(), property: property?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-                ? property : Bundle.main.bundleIdentifier,
-            extraHeaders: ["x-inth-platform": "\(platform)->\(InthApple.version)"],
-            client: client
-        )
-    }
-
     /// Configure one core with protected storage and the schema-3 policies session transport.
     /// Internal API: `InthApple.install(InthAppleConfiguration)` calls it.
     /// - Throws: ``InthAppleInstallationError/invalidIABConfiguration`` when ``iab`` is out of range,
     ///   and the errors of ``normalizedBackendURL()``, before any store is built.
     @_spi(InthInternal) public func makeCoreConfiguration() throws -> CoreConfig {
-        if bundledPolicy != nil || policy != nil || policyError != nil {
-            return try makeCoreConfiguration(transport: try makeTransport())
-        }
-        return try makeCoreConfiguration(sessionTransport: try makeSessionTransport())
+        try makeCoreConfiguration(sessionTransport: try makeSessionTransport())
     }
 
-    /// Configure one core on the schema-3 policies session with a custom `sessionTransport`.
+    /// ``makeCoreConfiguration()`` with `sessionTransport` in place of the hosted one.
+    /// Every check still runs. Tests pass `nil` to start a core that opens no socket.
     @_spi(InthInternal) public func makeCoreConfiguration(
         sessionTransport: (any SessionTransport)?
     ) throws -> CoreConfig {
@@ -238,29 +239,6 @@ public struct InthAppleConfiguration: Sendable {
             onIdentityTokenExpired: onIdentityTokenExpired,
             experiment: experiment,
             identityToken: identityToken
-        )
-    }
-
-    /// ``makeCoreConfiguration()`` with `transport` in place of the hosted one. Every
-    /// check still runs. Tests pass `nil` to start a core that opens no socket.
-    @_spi(InthInternal) public func makeCoreConfiguration(
-        transport: (any InthTransport)?
-    ) throws -> CoreConfig {
-        if let iab, InthApple.iabIssue(iab) != nil {
-            throw InthAppleInstallationError.invalidIABConfiguration
-        }
-        let endpoint = try normalizedBackendURL()
-        // A manifest is bound to the normal form, whatever spelling the app passed.
-        let bundle = bundledPolicy.map {
-            BundledPolicyResource(data: $0.data, endpoint: endpoint.absoluteString)
-        }
-        // An in-code policy and a bundled manifest do not mix. The manifest wins.
-        return CoreConfig(
-            store: try storage.makeStore(), bundledPolicy: bundle,
-            policy: bundle == nil ? policy : nil, policyError: bundle == nil ? policyError : nil,
-            transport: transport, dryRun: dryRun,
-            consentCategories: consentCategories, vendors: vendors, iab: iab,
-            overrides: overrides, gpc: gpc, storageBus: UserDefaultsStorageBus(), gpp: gpp
         )
     }
 }

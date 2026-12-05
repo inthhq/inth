@@ -31,10 +31,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
       // The test-only artifact opts out of automatic bootstrap. One protected core owns UI and gates.
       do {
         _ = try InthApple.install(CoreConfig(store: KeychainStore(service: "com.inth.bare.e2e"),
-          bundledPolicy: Bundle.main.url(forResource: "inth-policy", withExtension: "json").flatMap { BundledPolicyResource(url: $0, endpoint: endpoint + "/api/self-host") },
-          transport: HostedTransport(baseURL: URL(string: endpoint + "/api/self-host")!),
           consentCategories: declared,
-          iab: IABConfiguration(cmpId: 53, cmpVersion: 7, publisherCountryCode: "GB"), now: e2eClock.read, storageBus: UserDefaultsStorageBus()))
+          iab: IABConfiguration(cmpId: 53, cmpVersion: 7, publisherCountryCode: "GB"), now: e2eClock.read, storageBus: UserDefaultsStorageBus(),
+          sessionTransport: HostedSessionTransport(baseURL: URL(string: endpoint + "/api/self-host")!)))
       } catch { fatalError("E2E protected native installation failed: \(error)") }
     }
     let delegate = ReactNativeDelegate()

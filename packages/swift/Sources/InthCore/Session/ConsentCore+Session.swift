@@ -136,6 +136,8 @@ extension ConsentCore {
     // MARK: - Internal Session Wiring
 
     func attachSession(_ session: ConsentSession, emitInitialized: Bool = true) {
+        // Contract 1: a save the device could not store is refused, not kept in memory.
+        session.refuseUnstoredActs()
         let (initialSnapshot, busPub, fetchPlan): (
             ConsentSnapshot,
             (bus: any TcStorageBusWriting, values: [String: TcBusValue])?,
@@ -148,6 +150,7 @@ extension ConsentCore {
             let plan = syncSessionIABLocked(session)
             let projected = projectSessionSnapshotLocked(session, bumpRevision: session.currentView != nil)
             currentSnapshot = projected
+            scheduleSessionDeadlineLocked(session)
             let bus = sessionStorageBusPublicationLocked(session)
             return (projected, bus, plan)
         }
@@ -174,7 +177,7 @@ extension ConsentCore {
         lock.withLock {
             gpcFlag.set(GpcSignal.derive(override: overrides.gpc, detected: config.gpc ?? false).active)
         }
-        let session = ConsentSession(SessionOptions(
+        var options = SessionOptions(
             property: config.property,
             transport: config.sessionTransport,
             store: config.store,
@@ -202,7 +205,17 @@ extension ConsentCore {
             // The declared and registered categories; nothing declared offers `necessary` alone.
             choicePurposes: lock.withLock { declaredChoicePurposesLocked() },
             readGpc: { gpcFlag.get() }
-        ))
+        )
+        // A send the session starts after a press is the core's scheduled work too.
+        options.runInBackground = { [weak self] job in
+            guard let self else {
+                Task { await job() }
+                return
+            }
+            self.trackSessionWork(job)
+        }
+        let session = ConsentSession(options)
+        session.refuseUnstoredActs()
 
         let (initialSnapshot, busPub, fetchPlan): (
             ConsentSnapshot,
@@ -215,6 +228,7 @@ extension ConsentCore {
             let plan = syncSessionIABLocked(session)
             let projected = projectSessionSnapshotLocked(session, bumpRevision: restoredFromStore)
             currentSnapshot = projected
+            scheduleSessionDeadlineLocked(session)
             let bus = sessionStorageBusPublicationLocked(session)
             return (projected, bus, plan)
         }
@@ -255,7 +269,9 @@ extension ConsentCore {
             busPub: (bus: any TcStorageBusWriting, values: [String: TcBusValue])?,
             fetchPlan: SessionIABAssetFetchPlan?
         )? = lock.withLock {
-            guard let session = activeSession else { return nil }
+            // Work a disposed core started still lands here. It publishes nothing: the bus,
+            // observers and events belong to whichever core runs now.
+            guard !disposedLocked, let session = activeSession else { return nil }
             let previous = currentSnapshot
             let fetchPlan = syncSessionIABLocked(session)
             let projected = projectSessionSnapshotLocked(session, bumpRevision: true)
@@ -266,6 +282,7 @@ extension ConsentCore {
                     persistedRevision = projected.revision
                 }
             }
+            scheduleSessionDeadlineLocked(session)
             let err = session.currentStatus == .failed ? sessionDiagnosticError : nil
             let busPub = sessionStorageBusPublicationLocked(session)
             return (currentSnapshot, changed, err, busPub, fetchPlan)
@@ -285,6 +302,36 @@ extension ConsentCore {
             events.emit(.error(err))
         }
         flushPendingRuntimeCategoryWarnings()
+    }
+
+    /// Keep one timer for the snapshot's next deadline. A grant reaching its maximum age changes
+    /// the gates with no other event, so the session recomputes then and its change notification
+    /// republishes the snapshot, the gates and the TC storage bus. Caller holds `lock`.
+    func scheduleSessionDeadlineLocked(_ session: ConsentSession) {
+        let now = session.clock.nowMs()
+        let at = currentSnapshot.nextDeadline.flatMap { $0 > now ? $0 : nil }
+        guard at != sessionDeadlineAt else { return }
+        sessionDeadlineTask?.cancel()
+        sessionDeadlineTask = nil
+        sessionDeadlineAt = at
+        guard let at, !disposedLocked else { return }
+        let sleep = sleepUntilDeadline
+        // Weak: a deadline a year out must not keep an abandoned core alive until then.
+        sessionDeadlineTask = Task.detached { [weak self] in
+            do { try await sleep(at - now + 1) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.sessionDeadlineReached(at)
+        }
+    }
+
+    private func sessionDeadlineReached(_ at: Int64) {
+        let session: ConsentSession? = lock.withLock {
+            guard sessionDeadlineAt == at, !disposedLocked else { return nil }
+            sessionDeadlineTask = nil
+            sessionDeadlineAt = nil
+            return activeSession
+        }
+        session?.recompute()
     }
 
     // MARK: - Session-Backed IAB Reads (Caller Holds `lock`)
@@ -453,15 +500,23 @@ extension ConsentCore {
     private func hydrateSessionIABAssetsLocked(session: ConsentSession) {
         if let configuredGvl = config?.gvl {
             sessionBaseGvl = configuredGvl
+            sessionGvlFetchedAt = session.clock.wallMs()
             sessionGvlFromCache = false
             sessionAssetMachineLocked().send(.hydrated(fromCache: false))
-            persistSessionGvl(configuredGvl, store: config?.store ?? session.options.store, key: sessionGvlCacheKeyLocked(session: session))
+            persistSessionGvl(
+                configuredGvl,
+                fetchedAt: session.clock.wallMs(),
+                store: config?.store ?? session.options.store,
+                key: sessionGvlCacheKeyLocked(session: session)
+            )
         } else if sessionBaseGvl == nil,
                   let store = config?.store ?? session.options.store,
                   let raw = store.data(for: sessionGvlCacheKeyLocked(session: session)),
                   let cached = try? InthJSON.decode(GlobalVendorList.self, from: raw)
         {
             sessionBaseGvl = cached
+            sessionGvlFetchedAt = store.data(for: Self.fetchedAtKey(sessionGvlCacheKeyLocked(session: session)))
+                .flatMap { Int64(String(decoding: $0, as: UTF8.self)) }
             sessionGvlFromCache = true
             sessionAssetMachineLocked().send(.hydrated(fromCache: true))
         }
@@ -483,10 +538,31 @@ extension ConsentCore {
         }
     }
 
-    private func persistSessionGvl(_ gvl: GlobalVendorList, store: (any ConsentStore)?, key: String) {
+    private func persistSessionGvl(_ gvl: GlobalVendorList, fetchedAt: Int64, store: (any ConsentStore)?, key: String) {
         guard let store, let data = try? InthJSON.encode(gvl) else { return }
         _ = store.set(data, for: key)
+        _ = store.set(Data(String(fetchedAt).utf8), for: Self.fetchedAtKey(key))
     }
+
+    /// Where the fetch time of the vendor list cached under `key` is stored.
+    static func fetchedAtKey(_ key: String) -> String { "\(key).fetchedAt" }
+
+    /// Whether the session's vendor list is younger than ``CoreConfig/iabListMaxAgeMs``. A stale
+    /// list is fetched again; until then IAB saves are refused and no saved TC string stands.
+    /// Caller holds `lock`.
+    func sessionIABListUsableLocked(_ session: ConsentSession) -> Bool {
+        guard sessionBaseGvl != nil, let fetched = sessionGvlFetchedAt else { return false }
+        let now = session.clock.wallMs()
+        return now >= fetched && now - fetched < sessionIABListMaxAgeMs
+    }
+
+    /// When the session's vendor list goes stale, on the session's timeline. Caller holds `lock`.
+    func sessionIABListDeadlineLocked(_ session: ConsentSession) -> Int64? {
+        guard sessionIabAdapter != nil, sessionIABListUsableLocked(session), let fetched = sessionGvlFetchedAt else { return nil }
+        return fetched + sessionIABListMaxAgeMs + session.clock.offsetMs
+    }
+
+    private var sessionIABListMaxAgeMs: Int64 { config?.iabListMaxAgeMs ?? 604_800_000 }
 
     private func persistSessionAtp(_ list: AdditionalConsentList, store: (any ConsentStore)?, key: String) {
         guard let store, let data = try? InthJSON.encode(list) else { return }
@@ -526,9 +602,11 @@ extension ConsentCore {
             sessionGvl = nil
         }
 
-        // Restore and narrow stored adapter record from session state.
+        // Restore and narrow stored adapter record from session state. A stale list carries no
+        // saved TC string until it is fetched again.
+        let listUsable = sessionIABListUsableLocked(session)
         let stored = session.currentAdapterRecords(scope: .device)[.iabTCF]
-        if let stored, let effectiveConfig = resolvedConfig, let gvl = sessionGvl {
+        if listUsable, let stored, let effectiveConfig = resolvedConfig, let gvl = sessionGvl {
             let gatesSig = session.currentGates
                 .sorted { $0.key < $1.key }
                 .map { "\($0.key):\($0.value.open ? 1 : 0)" }
@@ -557,13 +635,14 @@ extension ConsentCore {
         }
 
         // Plan async asset fetch if GVL or configured ATP list is still missing.
-        let needGvl = sessionBaseGvl == nil
+        let needGvl = sessionBaseGvl == nil || !listUsable
         let configuredAtpIds = adapter.additionalConsent?.providers ?? []
         let needAtp = !configuredAtpIds.isEmpty && sessionAdTechProvidersList == nil
         guard (needGvl || needAtp), let transport = config?.sessionTransport ?? session.options.transport else {
             return nil
         }
-        let loadKey = "\(needGvl ? 1 : 0)|\(activeVendors?.map(String.init).joined(separator: ",") ?? "")|\(adapter.gvlUrl ?? "")|\(needAtp ? 1 : 0)|\(configuredAtpIds.map(String.init).joined(separator: ","))|\(adapter.additionalConsent?.url ?? "")"
+        // A list that went stale is a new load: its fetch time is part of the key.
+        let loadKey = "\(needGvl ? 1 : 0)|\(sessionGvlFetchedAt.map(String.init) ?? "")|\(activeVendors?.map(String.init).joined(separator: ",") ?? "")|\(adapter.gvlUrl ?? "")|\(needAtp ? 1 : 0)|\(configuredAtpIds.map(String.init).joined(separator: ","))|\(adapter.additionalConsent?.url ?? "")"
         // One fetch per key, and none for a key still waiting out a failure's backoff.
         let assets = sessionAssetMachineLocked()
         let before = assets.state
@@ -624,10 +703,12 @@ extension ConsentCore {
                 }
                 var updated = false
                 if let gvl = fetchedGvl {
+                    let fetchedAt = self.activeSession?.clock.wallMs() ?? self.config?.now() ?? plan.nowMs
                     self.sessionBaseGvl = gvl
+                    self.sessionGvlFetchedAt = fetchedAt
                     self.sessionGvlFromCache = false
                     let gvlKey = plan.testContext != nil ? SessionStorageKey.testIabGvl : SessionStorageKey.iabGvl
-                    self.persistSessionGvl(gvl, store: plan.store, key: gvlKey)
+                    self.persistSessionGvl(gvl, fetchedAt: fetchedAt, store: plan.store, key: gvlKey)
                     updated = true
                 }
                 if let atp = fetchedAtp {
@@ -678,6 +759,17 @@ extension ConsentCore {
     }
 
     // MARK: - Session-Backed Implementations of Existing ConsentCore Methods
+
+    /// A session refusal as the contract-1 code a save reports, as Kotlin's `commitRefusalCode`:
+    /// the bridges and `CommitResult.error.code` read these codes, not the session's own.
+    static func commitRefusalCode(_ failure: SessionPressFailure) -> String {
+        switch failure {
+        case .policyPending: "policy-pending"
+        case .queueWriteFailed: "queue-write-failed"
+        case .staleView, .stepExpired: "concurrent-change"
+        case .locked, .notInEnvelope, .needsPerson, .needsGuardian, .needsSelf: "invalid-intent"
+        }
+    }
 
     func saveOnSession(_ intent: CommitIntent, expectedRevision: Int?) -> CommitResult {
         enum SavePrep {
@@ -738,6 +830,12 @@ extension ConsentCore {
             // Reject-all without a loaded GVL still allows refusing optional categories.
             if case .necessary = intent, (sessionIabConfig == nil || sessionGvl == nil) {
                 return .nonIAB(session)
+            }
+            // A stale list cannot back a TC string: refresh it first. Reject-all still refuses
+            // the optional categories, as it does with no list.
+            if sessionBaseGvl != nil, !sessionIABListUsableLocked(session) {
+                if case .necessary = intent { return .nonIAB(session) }
+                return .failure(CoreErrorInfo(code: "iab-list-stale", message: "Refresh the vendor list before saving."))
             }
 
             guard let iabConfig = sessionIabConfig, let gvl = sessionGvl else {
@@ -937,7 +1035,7 @@ extension ConsentCore {
                     permissions: updated.effectivePermissions,
                     consentAction: intentAction(intent),
                     confirmed: [:],
-                    error: CoreErrorInfo(code: reason.rawValue, message: "Session refused save: \(reason.rawValue)"),
+                    error: CoreErrorInfo(code: Self.commitRefusalCode(reason), message: "Session refused save: \(reason.rawValue)"),
                     queued: false
                 )
             }
@@ -1032,7 +1130,7 @@ extension ConsentCore {
                     permissions: updated.effectivePermissions,
                     consentAction: intentAction(intent),
                     confirmed: [:],
-                    error: CoreErrorInfo(code: reason.rawValue, message: "Session refused save: \(reason.rawValue)"),
+                    error: CoreErrorInfo(code: Self.commitRefusalCode(reason), message: "Session refused save: \(reason.rawValue)"),
                     queued: false
                 )
             }
@@ -1264,8 +1362,9 @@ extension ConsentCore {
 
         let privacySignals = sessionPrivacySignalsLocked(session)
 
-        let nextDeadline: Int64? = session.currentGates.values
+        let nextDeadline: Int64? = (session.currentGates.values
             .compactMap { $0.nextChangeAt.flatMap(SessionClock.parseISO) }
+            + [sessionIABListDeadlineLocked(session)].compactMap { $0 })
             .min()
 
         let iabState: KernelIABState? = isIABPolicy ? sessionGvl.map(KernelIABState.init) : nil

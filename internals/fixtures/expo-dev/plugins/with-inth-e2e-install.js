@@ -2,12 +2,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-	IOSConfig,
 	withAppBuildGradle,
 	withAppDelegate,
 	withDangerousMod,
 	withMainApplication,
-	withXcodeProject,
 } = require('expo/config-plugins');
 
 // `expo/config-plugins` does not re-export this helper, and an isolated install
@@ -17,10 +15,6 @@ const { mergeContents } = require(
 		paths: [require.resolve('expo/package.json')],
 	})
 );
-
-/** The policy file's name in the iOS app bundle. Android has no bundled policy. */
-const POLICY_NAME = 'inth-e2e-policy';
-const POLICY_FILE = `${POLICY_NAME}.json`;
 
 /** A string literal that Kotlin and Swift both read the same way. */
 const literal = (value) => {
@@ -81,11 +75,9 @@ private func installInthForE2E() {
   do {
     _ = try InthApple.install(CoreConfig(
       store: KeychainStore(service: InthBridgeConfiguration.defaultKeychainService),
-      bundledPolicy: Bundle.main.url(forResource: "${POLICY_NAME}", withExtension: "json")
-        .flatMap { BundledPolicyResource(url: $0, endpoint: endpoint) },
-      transport: HostedTransport(baseURL: URL(string: endpoint)!),
       consentCategories: [${consentCategories.map(literal).join(', ')}].compactMap(ConsentCategory.init(rawValue:)),
-      storageBus: UserDefaultsStorageBus()))
+      storageBus: UserDefaultsStorageBus(),
+      sessionTransport: HostedSessionTransport(baseURL: URL(string: endpoint)!)))
   } catch { fatalError("Inth E2E install failed: \\(error)") }
 }
 `;
@@ -100,23 +92,12 @@ private func installInthForE2E() {
  * fixture's AppDelegate and MainApplication do the same thing by hand.
  *
  * @param {import('expo/config').ExpoConfig} config Expo configuration.
- * @param {{ projectUrl: string, consentCategories: string[], policy: string }} props
- * The loopback backend URL, the categories to offer, and the policy resource
- * exported for that URL (absolute, or relative to the project). Only the iOS
- * install bundles it: the Android SDK takes its policy from the backend alone.
+ * @param {{ projectUrl: string, consentCategories: string[] }} props
+ * The loopback backend URL and the categories to offer. Both cores take their
+ * policy from that backend.
  * @returns {import('expo/config').ExpoConfig} The configuration with the native install.
  */
-const withInthE2EInstall = (
-	config,
-	{ projectUrl, consentCategories, policy }
-) => {
-	if (!policy) {
-		throw new Error(
-			'An App E2E build needs INTH_E2E_POLICY, the policy resource exported for its backend. scripts/vendor-e2e.sh sets it.'
-		);
-	}
-	const policySource = (projectRoot) => path.resolve(projectRoot, policy);
-
+const withInthE2EInstall = (config, { projectUrl, consentCategories }) => {
 	let next = withAppBuildGradle(config, (gradle) => {
 		// The React Native module keeps Inth as `implementation`, so the app module
 		// needs its own compile dependency. Same version rule as its library.gradle.
@@ -190,30 +171,6 @@ const withInthE2EInstall = (
 		});
 		delegate.modResults.contents = contents;
 		return delegate;
-	});
-
-	// A resource of the app target, so the build signs it with the rest of the bundle.
-	next = withXcodeProject(next, (project) => {
-		if (project.modRequest.introspect) {
-			return project;
-		}
-		const { platformProjectRoot, projectRoot } = project.modRequest;
-		const name =
-			project.modRequest.projectName ??
-			IOSConfig.XcodeUtils.getHackyProjectName(projectRoot, project);
-		fs.copyFileSync(
-			policySource(projectRoot),
-			path.join(platformProjectRoot, name, POLICY_FILE)
-		);
-		if (!project.modResults.hasFile(`${name}/${POLICY_FILE}`)) {
-			project.modResults = IOSConfig.XcodeUtils.addResourceFileToGroup({
-				filepath: `${name}/${POLICY_FILE}`,
-				groupName: name,
-				isBuildFile: true,
-				project: project.modResults,
-			});
-		}
-		return project;
 	});
 
 	return next;

@@ -6,22 +6,12 @@ import Foundation
 /// itself when a mounted subscriber actually needs it, which keeps a consent
 /// change from serializing a 23-field object once per listener.
 public enum CoreEvent: Sendable, Equatable {
-    /// Bootstrap finished: hydration is done and `snapshot()` is answerable.
+    /// Bootstrap finished: the stored state is read and `snapshot()` is answerable.
     case initialized
     /// State changed.
     case snapshot(revision: Int)
     /// A transport or configuration failure.
     case error(CoreErrorInfo)
-    /// A save was written to disk and is waiting to be delivered.
-    case saveQueued(subjectId: String)
-    /// A save reached the backend and left the queue.
-    case saveDelivered(subjectId: String)
-    /// A queued save was retried. `ok` is the outcome of this attempt.
-    case saveReplayed(subjectId: String, ok: Bool)
-    /// The bundled manifest in force has passed its `expiresAt`. The prompt still shows
-    /// and choices still save; a live `/init` replaces the manifest once online. Emitted
-    /// once per manifest. Read ``ConsentCore/isPolicyStale`` for the current answer.
-    case policyStale(BundledPolicyAuthority)
 }
 
 /// Fan-out for ``CoreEvent``.

@@ -140,6 +140,122 @@ public enum SessionLegacyImport {
         )
     }
 
+    /// One save the old Swift SDK queued and never delivered, as it stored it.
+    struct LegacyDelivery: Equatable {
+        let actionAt: Int64
+        let queuedAt: Int64
+        let body: Data
+        /// Kept by a reset under `StorageKey.owedLegacyWithdrawals`.
+        var keptByReset = false
+    }
+
+    /// The `POST /v1/consent/records` bodies the old Swift SDK queued and never delivered,
+    /// oldest action first: those in its stored envelope's `pendingSaves` and those under
+    /// `StorageKey.pendingSaves`, and the withdrawals a reset kept. `nil` when no place holds a queue.
+    static func readLegacyDeliveries(_ store: any ConsentStore) -> [LegacyDelivery]? {
+        var found = false
+        var entries: [LegacyDelivery] = []
+        func collect(_ raw: Any?, keptByReset: Bool = false) {
+            guard let list = raw as? [[String: Any]] else { return }
+            found = true
+            for entry in list {
+                guard let encoded = entry["body"] as? String, let body = Data(base64Encoded: encoded) else { continue }
+                entries.append(LegacyDelivery(
+                    actionAt: int64Value(entry["actionAt"]) ?? 0,
+                    queuedAt: int64Value(entry["queuedAt"]) ?? 0,
+                    body: body,
+                    keptByReset: keptByReset
+                ))
+            }
+        }
+        if let data = store.data(for: StorageKey.snapshot),
+           let envelope = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        {
+            collect(envelope["pendingSaves"])
+        }
+        if let data = store.data(for: StorageKey.pendingSaves) {
+            found = true
+            collect(try? JSONSerialization.jsonObject(with: data))
+        }
+        if let data = store.data(for: StorageKey.owedLegacyWithdrawals) {
+            found = true
+            collect(try? JSONSerialization.jsonObject(with: data), keptByReset: true)
+        }
+        guard found else { return nil }
+        return entries.sorted { $0.actionAt == $1.actionAt ? $0.queuedAt < $1.queuedAt : $0.actionAt < $1.actionAt }
+    }
+
+    /// Deletes the queue ``readLegacyDeliveries(_:)`` reads and keeps the rest of the
+    /// old envelope for the choice import. `kept` goes back where it was read from, for the
+    /// next launch to send.
+    static func removeLegacyDeliveries(_ store: any ConsentStore, keeping kept: [LegacyDelivery] = []) {
+        _ = store.set(encode(kept.filter { !$0.keptByReset }), for: StorageKey.pendingSaves)
+        _ = store.set(encode(kept.filter(\.keptByReset)), for: StorageKey.owedLegacyWithdrawals)
+        guard let data = store.data(for: StorageKey.snapshot),
+              var envelope = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              envelope.removeValue(forKey: "pendingSaves") != nil,
+              let rewritten = try? JSONSerialization.data(withJSONObject: envelope)
+        else { return }
+        _ = store.set(rewritten, for: StorageKey.snapshot)
+    }
+
+    /// On a reset, deletes the old Swift SDK's queue with the rest of its stored consent, but
+    /// keeps the withdrawals in it under `StorageKey.owedLegacyWithdrawals`: the backend still
+    /// needs them, and each names its own subject. Its queued grants go with the reset.
+    static func keepOwedWithdrawalsOnReset(_ store: any ConsentStore) {
+        let owed = (readLegacyDeliveries(store) ?? []).filter { isLegacyWithdrawal($0.body) }
+        _ = store.set(nil, for: StorageKey.pendingSaves)
+        _ = store.set(encode(owed), for: StorageKey.owedLegacyWithdrawals)
+    }
+
+    private static func encode(_ deliveries: [LegacyDelivery]) -> Data? {
+        deliveries.isEmpty ? nil : try? JSONSerialization.data(withJSONObject: deliveries.map {
+            ["actionAt": $0.actionAt, "queuedAt": $0.queuedAt, "body": $0.body.base64EncodedString()] as [String: Any]
+        })
+    }
+
+    /// Whether the backend refuses this body for good, so sending it again is refused again.
+    /// The rule `readSaveFailure` in `packages/sdk/core/src/transports/v1/inth-api-save-rejected-error.ts`
+    /// applies to the same route: `413`, a `400` whose body names `invalid_request`, and a `409`
+    /// whose body names a code a resent save gets again. Any other status (`401`, `403`, `408`,
+    /// `425`, `429`, `5xx`) may accept the same body later.
+    static func refusesLegacyDeliveryForGood(_ error: SessionRequestError) -> Bool {
+        switch error.status {
+        case 413: true
+        case 400: error.code == "invalid_request"
+        case 409: error.code.map(permanentConflictCodes.contains) ?? false
+        default: false
+        }
+    }
+
+    private static let permanentConflictCodes: Set<String> = [
+        "conflict", "policy_snapshot_expired", "policy_snapshot_invalid", "policy_snapshot_required", "subject_conflict",
+    ]
+
+    /// Whether the old Swift SDK counted this body as a withdrawal it never dropped: its
+    /// complete answer grants no optional category, and it is a reject-all or confirms at
+    /// least one denial; with a TC String, that string grants nothing either.
+    static func isLegacyWithdrawal(_ body: Data) -> Bool {
+        guard let wire = InthJSON.parse(body),
+              let answer = wire["answer"]?["categories"]?.objectValue,
+              ["functionality", "measurement", "experience", "marketing"].allSatisfy({ answer[$0]?["value"]?.boolValue != true })
+        else { return false }
+        if let ac = wire["addtlConsent"]?.stringValue, !ac.hasPrefix("2~~dv.") { return false }
+        guard let encoded = wire["tcString"]?.stringValue else {
+            let confirmed = wire["confirmed"]?.arrayValue?.compactMap(\.stringValue) ?? []
+            return wire["consentAction"]?.stringValue == "necessary"
+                || !confirmed.isEmpty && confirmed.allSatisfy { answer[$0]?["value"]?.boolValue == false }
+        }
+        guard case let .decoded(tc) = TcStringWireReader.read(encoded) else { return false }
+        var vectors = [tc.purposeConsents, tc.purposeLegitimateInterests, tc.vendorConsents,
+                       tc.vendorLegitimateInterests, tc.specialFeatureOptIns]
+        if let p = tc.publisherSection {
+            vectors += [p.publisherConsents, p.publisherLegitimateInterests,
+                        p.publisherCustomConsents, p.publisherCustomLegitimateInterests]
+        }
+        return vectors.allSatisfy { $0.ids.isEmpty }
+    }
+
     /// Ports `importV3(records, policy)` from `packages/sdk/core/src/session/legacy-import.model.ts`.
     public static func importRecords(
         _ input: LegacyConsentImportInput,

@@ -365,7 +365,7 @@ export const ROWS = {
 	nativeQueueReplay: {
 		budgetKey: null,
 		id: 'native_queue_replay_us',
-		label: 'read queued save bodies',
+		label: 'read queued acts',
 		surface: 'swift-core',
 		unit: 'us',
 	},

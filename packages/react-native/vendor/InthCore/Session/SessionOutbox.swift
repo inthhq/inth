@@ -188,6 +188,8 @@ public final class SessionOutbox: @unchecked Sendable {
     private let key: String
     private var doc: OutboxDoc
     private var unsaved: [QueuedAct] = []
+    /// The outbox before an open batch, and what the batch appended so far. See ``beginBatch()``.
+    private var batch: (doc: OutboxDoc, unsaved: [QueuedAct], acts: [QueuedAct], drops: [(QueuedAct, String)])?
     public var onDrop: (@Sendable (QueuedAct, String) -> Void)?
     public var onUnsaved: (@Sendable (QueuedAct) -> Void)?
 
@@ -267,6 +269,13 @@ public final class SessionOutbox: @unchecked Sendable {
             Self.enforceBounds(&nextDoc) { droppedAct in
                 drops.append((droppedAct, "outbox-overflow"))
             }
+            if batch != nil {
+                // Held in memory, where `all()` sees it, until the batch is written.
+                doc = nextDoc
+                batch?.acts.append(act)
+                batch?.drops.append(contentsOf: drops)
+                return (true, [], nil)
+            }
             if persistLocked(nextDoc) {
                 doc = nextDoc
                 return (true, drops, nil)
@@ -277,6 +286,36 @@ public final class SessionOutbox: @unchecked Sendable {
         }
         for (a, reason) in dropped { onDrop?(a, reason) }
         if let failedAct { onUnsaved?(failedAct) }
+        return stored
+    }
+
+    /// Holds the appends that follow in memory until ``commitBatch(keepUnsaved:)`` writes them
+    /// all at once, so a save of several acts is stored whole or not at all. Each act is in
+    /// ``all()`` as soon as it is appended, so a later act of the batch can chain on an earlier
+    /// one. The caller holds whatever lock serializes this outbox's writes until the commit.
+    public func beginBatch() {
+        lock.withLock { batch = (doc: doc, unsaved: unsaved, acts: [], drops: []) }
+    }
+
+    /// Writes every act appended since ``beginBatch()`` in one write. When the write fails the
+    /// outbox is as it was before the batch: none of its acts is stored. With `keepUnsaved` the
+    /// acts then stay in memory (`unsaved`) and `onUnsaved` reports each, as a failed
+    /// ``append(_:prepare:)`` does; without it they are dropped.
+    @discardableResult
+    public func commitBatch(keepUnsaved: Bool = true) -> Bool {
+        let (stored, dropped, failed): (Bool, [(QueuedAct, String)], [QueuedAct]) = lock.withLock {
+            guard let open = batch else { return (true, [], []) }
+            batch = nil
+            if open.acts.isEmpty { return (true, [], []) }
+            if persistLocked(doc) { return (true, open.drops, []) }
+            doc = open.doc
+            unsaved = open.unsaved
+            guard keepUnsaved else { return (false, [], []) }
+            unsaved.append(contentsOf: open.acts)
+            return (false, [], open.acts)
+        }
+        for (a, reason) in dropped { onDrop?(a, reason) }
+        for act in failed { onUnsaved?(act) }
         return stored
     }
 

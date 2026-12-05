@@ -59,8 +59,6 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         consentCategories: [ConsentCategory]? = nil,
         vendors: [Int]? = nil,
         gpc: Bool? = nil,
-        bundledPolicyResource: String? = nil,
-        policyRulesResource: String? = nil,
         iab: IABConfiguration? = nil,
         gpp: GPPOptions? = nil
     ) {
@@ -74,8 +72,6 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         self.consentCategories = consentCategories
         self.vendors = vendors
         self.gpc = gpc
-        self.bundledPolicyResource = bundledPolicyResource
-        self.policyRulesResource = policyRulesResource
         self.iab = iab
         self.gpp = gpp
     }
@@ -94,29 +90,19 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
     public var storageMode: StorageMode
     public var keychainService: String
     public var overrides: ConsentOverrides
-    /// Categories to offer. `nil` declares none: a strict policy offers its full
-    /// scope and a permissive one offers `necessary` alone.
+    /// Categories to offer. `nil` declares none, and the choice controls offer the
+    /// categories the policy and the app's integrations call for.
     public var consentCategories: [ConsentCategory]?
     /// The IAB vendor ids the app declares, or `nil` when it declares no scope.
     ///
     /// `com.inth.vendors`, the iOS spelling of the `iab.vendors` array a web host passes to its
     /// provider and of the comma-separated `com.inth.VENDORS` Android meta-data. It goes into
-    /// ``makeCoreConfiguration`` as ``CoreConfig/vendors``, where two things follow from it: the
-    /// vendor list served to this device is pruned to these ids on every path it arrives by, and the
-    /// declaration travels on `/init` as `x-inth-vendors` so the request stops carrying what the
-    /// app is going to prune anyway.
-    ///
-    /// The prune is the promise and the header is the saving, so an over-long declaration that
-    /// ``c15t/maxVendorScopeHeaderIds`` will not fit on a request line still produces a device
-    /// that discloses only these ids. `nil` and an empty declaration both mean "no scope", which
+    /// ``makeCoreConfiguration`` as ``CoreConfig/vendors``: the vendor list served to this device
+    /// is pruned to these ids, and the declaration travels as `x-inth-vendors` and as the vendor
+    /// list request's `vendorIds`. `nil` and an empty declaration both mean "no scope", which
     /// keeps every vendor the producer serves: a host that means no vendors has to say so with a
     /// scope that names none, not by leaving this key out.
     public var vendors: [Int]?
-    /// Filename of an endpoint-bound policy export in the main app bundle.
-    public var bundledPolicyResource: String?
-    /// Filename of the in-code policy, `{"rules": [...]}`, in the main app bundle. With
-    /// one, the device resolves the rules locally and never calls `/init`.
-    public var policyRulesResource: String?
     /// The host app's Global Privacy Control signal, or `nil` when it has none.
     public var gpc: Bool?
     /// Registered CMP identity and publisher settings, or `nil` to leave IAB TCF off.
@@ -150,9 +136,6 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         /// both platforms is the reason either key is readable at all.
         public static let vendors = "com.inth.vendors"
         public static let forceGPC = "com.inth.forceGPC"
-        public static let bundledPolicyResource = "com.inth.policy.resource"
-        /// Filename of the in-code policy rules.
-        public static let policyRulesResource = "com.inth.policy.rules"
         /// IAB Europe CMP ID, 2 to 4095. Required when any `com.inth.iab.*` key is present.
         public static let iabCmpId = "com.inth.iab.cmpId"
         /// Your CMP version, 0 to 4095. Required with ``iabCmpId``.
@@ -199,7 +182,8 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
     /// the core's detection, never ``ConsentOverrides/gpc``.
     ///
     /// `com.inth.backend.mode` and `com.inth.backend.initUrl` went when mobile became
-    /// Inth hosted only. `com.inth.backend.domain` became `com.inth.backend.property`. `replacement` is a full sentence, because for these the answer
+    /// Inth hosted only. `com.inth.policy.rules` and `com.inth.policy.resource` went when
+    /// embedded policies were retired: the policy comes from the Inth backend. `com.inth.backend.domain` became `com.inth.backend.property`. `replacement` is a full sentence, because for these the answer
     /// is not always another key. The Expo config plugin writes none of these keys.
     public static let retiredInfoPlistKeys: [RetiredInfoPlistKey] = [
         RetiredInfoPlistKey(
@@ -211,12 +195,21 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
             replacement: "Remove it. Hosted is the only mode, so keep com.inth.backend.url set to "
                 + "your Inth project URL. Mobile works only with Inth, so there is no self-hosted "
                 + "mode. For development and CI, set com.inth.dryRun to true instead of the "
-                + "offline or none mode. A bundled manifest or an in-code policy covers a launch "
-                + "without network. To install Inth yourself, set "
+                + "offline or none mode. A launch without network starts from the last policy "
+                + "the device fetched. To install Inth yourself, set "
                 + "com.inth.nitroui.AutoBootstrap to false."),
         RetiredInfoPlistKey(
             key: "com.inth.backend.initUrl",
             replacement: "Remove it. Policy is fetched from com.inth.backend.url."),
+        RetiredInfoPlistKey(
+            key: "com.inth.policy.rules",
+            replacement: "Remove it. The in-code policy is retired: policies are resolved by "
+                + "the Inth backend at com.inth.backend.url and never compiled on the device."),
+        RetiredInfoPlistKey(
+            key: "com.inth.policy.resource",
+            replacement: "Remove it, and the policy file from the app bundle. The bundled policy "
+                + "is retired: policies are resolved by the Inth backend at com.inth.backend.url. "
+                + "A launch without network starts from the last policy the device fetched."),
         RetiredInfoPlistKey(
             key: "com.inth.backend.domain",
             replacement: "Rename it to com.inth.backend.property, the property each consent "
@@ -313,8 +306,6 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
             consentCategories: categories?.isEmpty == true ? nil : categories,
             vendors: declaredVendors(infoPlist[InfoPlistKey.vendors]),
             gpc: infoPlist[InfoPlistKey.forceGPC] as? Bool,
-            bundledPolicyResource: infoPlist[InfoPlistKey.bundledPolicyResource] as? String,
-            policyRulesResource: infoPlist[InfoPlistKey.policyRulesResource] as? String,
             iab: (try? declaredIAB(in: infoPlist).get()).flatMap { $0 }.map { declared in
                 // The backend serves disclosures in `language`; the TC String and the screens
                 // declare the same one. Codes TCF can't carry keep the default EN.
@@ -507,7 +498,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
     ///   is unavailable is not a fallback this makes quietly.
     public func makeCoreConfiguration(fileStoreDirectory: URL? = nil) -> CoreConfig? {
         guard let apple = appleConfiguration(fileStoreDirectory: fileStoreDirectory) else { return nil }
-        return try? apple.makeCoreConfiguration(transport: try apple.makeTransport())
+        return try? apple.makeCoreConfiguration()
     }
 
     /// The store for this configuration, or `nil` when the requested one is
@@ -524,40 +515,14 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         }
     }
 
-    /// The in-code policy the app declared, or why it was refused. `nil` when none is declared.
-    var declaredPolicy: Result<ConsentPolicy, Error>? {
-        guard let name = policyRulesResource else { return nil }
-        let result = Result<ConsentPolicy, Error> {
-            guard let url = Bundle.main.url(forResource: name, withExtension: nil) else {
-                throw ConsentPolicyError("\(InfoPlistKey.policyRulesResource) names \(name), which is not in the app bundle")
-            }
-            return try ConsentPolicy(json: Data(contentsOf: url))
-        }
-        if case let .failure(error) = result {
-            NSLog("%@", "Inth: \(InfoPlistKey.policyRulesResource) refused: \(error). Inth reports policy-invalid and denies optional categories.")
-        }
-        return result
-    }
-
     /// The Apple configuration this maps to, or `nil` with no project URL declared.
     fileprivate func appleConfiguration(fileStoreDirectory: URL?) -> InthAppleConfiguration? {
         guard let backendURL else { return nil }
-        let declared = declaredPolicy
         var configuration = InthAppleConfiguration(
             backendURL: backendURL, dryRun: dryRun,
             storage: appleStorage(fileStoreDirectory: fileStoreDirectory),
             property: property, consentCategories: consentCategories,
             vendors: vendors, overrides: overrides, gpc: gpc,
-            // The Apple configuration rebinds the manifest to the checked project URL.
-            bundledPolicy: bundledPolicyResource.flatMap { name -> BundledPolicyResource? in
-                guard let url = Bundle.main.url(forResource: name, withExtension: nil) else { return nil }
-                return BundledPolicyResource(url: url, endpoint: backendURL)
-            },
-            policy: try? declared?.get(),
-            policyError: declared.flatMap { result in
-                if case let .failure(error) = result { return String(describing: error) }
-                return nil
-            },
             iab: iab,
             gpp: gpp
         )
@@ -596,7 +561,7 @@ public enum InthNitroBootstrap {
         infoPlist: [String: Any] = Bundle.main.infoDictionary ?? [:],
         fileStoreDirectory: URL? = nil
     ) -> Bool {
-        start(infoPlist: infoPlist, fileStoreDirectory: fileStoreDirectory, transport: { try $0.makeTransport() })
+        start(infoPlist: infoPlist, fileStoreDirectory: fileStoreDirectory, transport: { try $0.makeSessionTransport() })
     }
 
     /// ``start(infoPlist:fileStoreDirectory:)`` with the transport replaced. Internal API for tests.
@@ -604,7 +569,7 @@ public enum InthNitroBootstrap {
     public static func start(
         infoPlist: [String: Any],
         fileStoreDirectory: URL?,
-        transport: (InthAppleConfiguration) throws -> (any InthTransport)?
+        transport: (InthAppleConfiguration) throws -> (any SessionTransport)?
     ) -> Bool {
         let configuration = InthBridgeConfiguration.from(infoPlist: infoPlist)
         guard configuration.autoBootstrap else { return Inth.current != nil }
@@ -640,7 +605,7 @@ public enum InthNitroBootstrap {
         configuration: InthBridgeConfiguration,
         fileStoreDirectory: URL? = nil
     ) -> Bool {
-        start(configuration: configuration, fileStoreDirectory: fileStoreDirectory, transport: { try $0.makeTransport() })
+        start(configuration: configuration, fileStoreDirectory: fileStoreDirectory, transport: { try $0.makeSessionTransport() })
     }
 
     /// ``start(configuration:fileStoreDirectory:)`` with the transport replaced. Internal
@@ -650,7 +615,7 @@ public enum InthNitroBootstrap {
     public static func start(
         configuration: InthBridgeConfiguration,
         fileStoreDirectory: URL?,
-        transport: (InthAppleConfiguration) throws -> (any InthTransport)?
+        transport: (InthAppleConfiguration) throws -> (any SessionTransport)?
     ) -> Bool {
         // The opt-out is honoured here as well as in the `Info.plist` entry point, so
         // `autoBootstrap == false` means "the app starts it" whichever door is used.
@@ -664,7 +629,7 @@ public enum InthNitroBootstrap {
                 return false
             }
             do {
-                try InthApple.install(apple.makeCoreConfiguration(transport: try transport(apple)))
+                try InthApple.install(apple.makeCoreConfiguration(sessionTransport: try transport(apple)))
             } catch {
                 NSLog("%@", "Inth: Apple installation failed: \(error)")
                 return false

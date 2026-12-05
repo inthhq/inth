@@ -344,9 +344,6 @@ extension IABCommittedConsent {
             disclosureID: disclosureID, addtlConsent: addtlConsent, adTechProvidersID: adTechProvidersID)
     }
 
-    func isCurrent(now: Int64, maxAge: Int64) -> Bool {
-        now >= 0 && actionAt >= 0 && actionAt - now <= 600_000 && max(0, now - actionAt) < maxAge
-    }
 }
 
 /// Compact list availability for native presenters. A cached list is usable only within its age limit.

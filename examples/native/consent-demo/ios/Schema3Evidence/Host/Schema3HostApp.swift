@@ -79,30 +79,6 @@ final class EvidenceHostModel: ObservableObject {
                 let coreConfig = try appConfig.makeCoreConfiguration(sessionTransport: transport)
                 core = try await Task.detached { try InthApple.install(coreConfig) }.value
                 await core.waitUntilIdle()
-            } else if mode == "legacy-optin" || mode == "legacy-iab" {
-                let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-                    .appendingPathComponent("evidence-legacy-\(storageID)")
-                if reset, FileManager.default.fileExists(atPath: folder.path) {
-                    try? FileManager.default.removeItem(at: folder)
-                }
-                let fixtureName = mode == "legacy-iab" ? "iab-init" : "category-init"
-                guard let url = Bundle.main.url(forResource: fixtureName, withExtension: "json") else {
-                    throw NSError(domain: "EvidenceHost", code: 1, userInfo: [NSLocalizedDescriptionKey: "Missing \(fixtureName).json"])
-                }
-                let data = try Data(contentsOf: url)
-                let peer = LegacyFixturePeer(body: data)
-                let config = CoreConfig(
-                    store: FileStore(directory: folder),
-                    transport: HostedTransport(baseURL: URL(string: "https://fixture.invalid")!, client: peer),
-                    consentCategories: [.necessary, .functionality, .experience, .measurement, .marketing],
-                    iab: mode == "legacy-iab"
-                        ? IABConfiguration(cmpId: 53, cmpVersion: 1, publisherCountryCode: "GB")
-                        : nil,
-                    initRetry: .disabled,
-                    storageBus: UserDefaultsStorageBus()
-                )
-                core = try await Task.detached { try InthApple.install(config) }.value
-                await core.waitUntilIdle()
             } else {
                 return
             }
@@ -203,16 +179,5 @@ private struct EvidenceHostRoot: View {
         } else {
             Text("Schema 3 Test Host").accessibilityIdentifier("evidence.idle")
         }
-    }
-}
-
-private final class LegacyFixturePeer: HTTPTransport, @unchecked Sendable {
-    let body: Data
-    init(body: Data) { self.body = body }
-    func send(_ request: HTTPRequest) async throws -> HTTPResponse {
-        if request.method == .get {
-            return HTTPResponse(status: 200, body: body)
-        }
-        return HTTPResponse(status: 200, body: Data("{}".utf8))
     }
 }

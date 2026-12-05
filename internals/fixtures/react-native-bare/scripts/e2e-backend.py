@@ -37,7 +37,7 @@ if args.scenario == 'iab':
     transport = {'status': 200, 'body': json.loads((root / 'examples/native/consent-demo/fixtures/iab-init.json').read_text())}
 online = args.online
 # Schema 3 init answers: the native consent demo's, so both apps read one fixture.
-V3_INIT = root / 'examples/native/consent-demo/android/src/main/assets'
+V3_INIT = root / 'examples/native/consent-demo/fixtures'
 v3_init = json.loads((V3_INIT / 'v3-choice-init.json').read_text())
 if args.contract == 'v3' and args.scenario == 'iab':
     sys.exit('No schema 3 IAB init fixture exists yet, so --contract v3 cannot run --scenario iab.')

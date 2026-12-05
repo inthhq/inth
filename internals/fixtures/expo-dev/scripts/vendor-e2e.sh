@@ -191,13 +191,9 @@ cat "${OUT}/python.txt"
 
 # Binding fails on an occupied test port. Never reuse an unknown backend.
 STARTED="${SECONDS}"
-# The Kotlin core speaks schema 3; the Swift core still speaks the older contract.
-# This journey asserts nothing about the network. The Swift core starts from the
-# bundled policy, so its backend stays down. The Kotlin core has no bundled policy
-# and gets one only from the backend, so its backend starts reachable.
-BACKEND_ARGS=(--contract records)
-[[ "${PLATFORM}" != android ]] || BACKEND_ARGS=(--contract v3 --online)
-python3 "${BARE_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario category "${BACKEND_ARGS[@]}" > "${OUT}/backend.log" 2>&1 &
+# Both cores speak schema 3 and get their policy only from the backend, so it starts
+# reachable. This journey asserts nothing else about the network.
+python3 "${BARE_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario category --contract v3 --online > "${OUT}/backend.log" 2>&1 &
 BACKEND_PID=$!
 for attempt in {1..240}; do
   kill -0 "${BACKEND_PID}" || { cat "${OUT}/backend.log"; exit 1; }
@@ -237,15 +233,11 @@ else
     APP_URL="http://localhost:${BACKEND_PORT}"
     MIXPANEL_URL="${APP_URL}"
   fi
-  mkdir -p "${OUT}/policy-assets"
-  INTH_E2E_BINDING="${APP_URL}" INTH_E2E_FETCH="http://localhost:${BACKEND_PORT}" \
-    bunx tsx scripts/export-mobile-e2e-policy.ts "${OUT}/policy-assets/inth-policy.json"
 
   export CI=1 EXPO_NO_TELEMETRY=1 SENTRY_DISABLE_AUTO_UPLOAD=true INTH_LOCAL_PODS=false
   export EXPO_PUBLIC_INTH_APP_E2E=1 EXPO_PUBLIC_INTH_FAKE_NATIVE=false
   export EXPO_PUBLIC_INTH_PROJECT_URL="${APP_URL}/api/self-host"
   export EXPO_PUBLIC_INTH_E2E_URL="${APP_URL}" EXPO_PUBLIC_INTH_E2E_MIXPANEL_URL="${MIXPANEL_URL}"
-  export INTH_E2E_POLICY="${OUT}/policy-assets/inth-policy.json"
 
   if [[ -n "${CELL}" ]]; then
     # A packed consumer at the cell's versions, outside the checkout.

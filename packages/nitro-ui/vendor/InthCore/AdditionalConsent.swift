@@ -17,9 +17,6 @@ public struct AdditionalConsentList: Sendable, Codable, Equatable {
     public let providers: [AdTechProvider]
     public let fetchedAt: Int64
 
-    func isCurrent(now: Int64, maxAge: Int64) -> Bool {
-        fetchedAt >= 0 && now >= fetchedAt && now - fetchedAt < maxAge
-    }
     var disclosureID: String? {
         guard let bytes = try? InthJSON.encode(providers) else { return nil }
         return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()

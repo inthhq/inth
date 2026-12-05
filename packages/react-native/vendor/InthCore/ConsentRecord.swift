@@ -48,12 +48,6 @@ public enum ChoiceBasis: Sendable, Codable, Equatable {
         }
     }
 
-    /// The choice-v1 fingerprint, when this basis is one. Used to decide whether
-    /// a stored decision still matches the live policy.
-    var choiceFingerprint: String? {
-        if case let .choiceV1(fingerprint) = self { return fingerprint }
-        return nil
-    }
 }
 
 /// One category's latest decision. `false` is a denial and never ages, which is
@@ -167,22 +161,5 @@ struct AnyKey: CodingKey {
     init?(intValue: Int) {
         stringValue = String(intValue)
         self.intValue = intValue
-    }
-}
-
-/// Local record that the current notice was dismissed. A dismissal is not a
-/// choice and never grants anything.
-public struct NoticeDismissal: Sendable, Codable, Equatable {
-    public static let currentVersion = 1
-
-    public let version: Int
-    public let dismissedAt: Int64
-    /// Notice prompt fingerprint the dismissal was made against.
-    public let fingerprint: String
-
-    public init(dismissedAt: Int64, fingerprint: String, version: Int = 1) {
-        self.version = version
-        self.dismissedAt = dismissedAt
-        self.fingerprint = fingerprint
     }
 }

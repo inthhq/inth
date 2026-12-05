@@ -54,13 +54,22 @@ public protocol SessionTransport: Sendable {
     func sendImpression(_ impression: SessionImpressionRequest) async throws
     func fetchGVL(vendorIds: [Int]?, url: URL?) async throws -> GlobalVendorList?
     func fetchAdTechProviders(providerIds: [Int], url: URL?) async throws -> [AdTechProvider]?
+    /// Sends, unchanged, one `POST /v1/consent/records` body the old Swift SDK queued
+    /// and never delivered. Throws ``SessionRequestError`` when the backend answers
+    /// with an error status.
+    func sendLegacyRecord(_ body: Data) async throws
     func invalidate()
 }
+
+/// The transport has no `/v1/consent/records` route, so queued legacy records have
+/// nowhere to go.
+public struct SessionLegacyRecordUnsupportedError: Error, Equatable, Sendable {}
 
 public extension SessionTransport {
     func sendImpression(_ impression: SessionImpressionRequest) async throws {}
     func fetchGVL(vendorIds: [Int]?, url: URL?) async throws -> GlobalVendorList? { nil }
     func fetchAdTechProviders(providerIds: [Int], url: URL?) async throws -> [AdTechProvider]? { nil }
+    func sendLegacyRecord(_ body: Data) async throws { throw SessionLegacyRecordUnsupportedError() }
     func invalidate() {}
 }
 
@@ -253,6 +262,19 @@ public struct HostedSessionTransport: SessionTransport, Sendable {
             throw SessionRequestError.from(response: response)
         }
         return try JSONDecoder().decode(SessionCommandsResponse.self, from: response.body)
+    }
+
+    public func sendLegacyRecord(_ body: Data) async throws {
+        let url = baseURL.appendingPathComponent("v1/consent/records")
+        let headers = baseHeaders(withBody: true, includeTestContext: false)
+        let response = try await send(
+            HTTPRequest(method: .post, url: url, headers: headers, body: body),
+            route: "/v1/consent/records",
+            timeoutMs: timeouts.commandsMs
+        )
+        guard (200 ..< 300).contains(response.status) else {
+            throw SessionRequestError.from(response: response)
+        }
     }
 
     public func sendImpression(_ impression: SessionImpressionRequest) async throws {

@@ -35,9 +35,8 @@ const isOff = (value: string | undefined): boolean =>
 
 /**
  * App E2E build: the real vendor SDKs start and every request goes to the
- * loopback E2E backend over plain HTTP. `scripts/vendor-e2e.sh` sets this, the
- * backend URL and `INTH_E2E_POLICY`, the policy resource it exported from that
- * backend. Normal builds keep the hosted demo.
+ * loopback E2E backend over plain HTTP. `scripts/vendor-e2e.sh` sets this and
+ * the backend URL. Normal builds keep the hosted demo.
  *
  * The Inth plugin accepts only an Inth project URL, and a Release build cannot
  * use `dryRun`. So in this mode the plugin gets the demo project as a placeholder
@@ -197,7 +196,6 @@ const plugins: PluginEntry[] = [
 					'./plugins/with-inth-e2e-install',
 					{
 						consentCategories,
-						policy: process.env.INTH_E2E_POLICY,
 						projectUrl,
 					},
 				] satisfies PluginEntry,

@@ -81,11 +81,11 @@ const number = function number(text: string | undefined): number | null {
 const SWIFT_LABELS: Record<string, string> = {
 	'bootstrap + hydrate, stored envelope': 'native_hydrate_envelope_us',
 	'cold (first touch this process)': 'native_bootstrap_cold_us',
-	'evaluate, 4 categories + receipts': 'native_policy_evaluation_us',
+	'gate every purpose, stored policy': 'native_policy_evaluation_us',
 	'isAllowed(.marketing)': 'native_is_allowed_us',
-	'read 10 queued bodies': 'native_queue_replay_us',
-	'save(.all), in-memory store': 'native_commit_ack_us',
+	'read queued acts': 'native_queue_replay_us',
 	'save(.custom), FileStore + dead transport': 'native_commit_ack_disk_us',
+	'save(.custom), in-memory store': 'native_commit_ack_us',
 	'snapshot()': 'native_snapshot_read_us',
 	'warm (repeat hydrate)': 'native_bootstrap_warm_us',
 };

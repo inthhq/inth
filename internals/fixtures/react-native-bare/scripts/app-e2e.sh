@@ -98,9 +98,6 @@ PYVIDEO
     printf 'Mobile app E2E build exit %s. Evidence: %s\n' "${result}" "${OUT}"
     exit "${result}"
   fi
-  if [[ "${result}" == 0 && "${INTH_APP_E2E_SCENARIO}" == expiry ]]; then
-    python3 "${APP_DIR}/scripts/verify-expiry.py" "${OUT}" > "${OUT}/expiry-verification.log" 2>&1 || result=1
-  fi
   # The journey records each vendor step; Firebase is checked against its own log.
   if [[ -s "${OUT}/vendor-steps.jsonl" ]]; then
     python3 "${APP_DIR}/scripts/verify-vendor-firebase.py" "${OUT}" "${PLATFORM}" > "${OUT}/vendor-firebase-verification.log" 2>&1 || result=1
@@ -113,10 +110,8 @@ PYVIDEO
 trap cleanup EXIT
 
 # Binding fails on an occupied test port. Never reuse an unknown backend.
-# The Kotlin core speaks schema 3; the Swift core still speaks the older contract.
-CONTRACT=records
-[[ "${PLATFORM}" != android ]] || CONTRACT=v3
-python3 "${APP_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario "${INTH_APP_E2E_SCENARIO:-category}" --contract "${CONTRACT}" > "${OUT}/backend.log" 2>&1 &
+# Both cores speak schema 3 and take their policy from this backend.
+python3 "${APP_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario "${INTH_APP_E2E_SCENARIO:-category}" --contract v3 > "${OUT}/backend.log" 2>&1 &
 BACKEND_PID=$!
 for attempt in {1..40}; do
   kill -0 "${BACKEND_PID}" || { cat "${OUT}/backend.log"; exit 1; }
@@ -163,7 +158,6 @@ if [[ "${PLATFORM}" == ios ]]; then
   /usr/libexec/PlistBuddy -c "Set :com.inth.backend.url ${INTH_E2E_URL}/api/self-host" "${APP_PLIST}"
   /usr/libexec/PlistBuddy -c "Add :InthAppE2EURL string ${INTH_E2E_URL}" "${APP_PLIST}"
   /usr/libexec/PlistBuddy -c "Set :com.inth.reactnative.AutoBootstrap false" "${APP_PLIST}" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :com.inth.reactnative.AutoBootstrap bool false" "${APP_PLIST}"
-  cp "${OUT}/policy-assets/inth-policy.json" "${APP_PLIST%/Info.plist}/inth-policy.json"
   # Keep the simulator Keychain entitlement after changing the test-only endpoint.
   codesign --force --sign - --preserve-metadata=identifier,entitlements "${APP_PLIST%/Info.plist}" > "${OUT}/signing.log" 2>&1
   python3 - "${INTH_APP_E2E_DERIVED:-${OUT}/derived}/Build/Products" "${INTH_E2E_URL}" <<'PYRUN'

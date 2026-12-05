@@ -1,5 +1,5 @@
-// The Debug fixture scenarios inject an HTTP peer and a fault store, which is the
-// SDK's internal API. An app imports these modules plainly and passes a project URL.
+// The Debug fixture scenarios inject a policy session transport and a fault store, which is
+// the SDK's internal API. An app imports these modules plainly and passes a project URL.
 @_spi(InthInternal) import InthApple
 @_spi(InthInternal) import InthCore
 import InthConsentUI
@@ -30,7 +30,7 @@ final class DemoSession: ObservableObject {
     @Published var commitCount = 0
     @Published var iabSummary = "none"
     var store: FaultStore?
-    var transport: FixtureHTTP?
+    var transport: FixtureSession?
     var policyURL: URL?
     private var observer: ConsentSubscription?
     private var events: Task<Void, Never>?
@@ -74,26 +74,31 @@ final class DemoSession: ObservableObject {
                 let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("prototype-" + scenario)
                 if env["INTH_FIXTURE_RESET"] == "1" { try await Task.detached { if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) } }.value }
                 let fault = await Task.detached { FaultStore(base: FileStore(directory: folder)) }.value
-                let mode = scenario.contains("iab") ? "iab" : scenario.contains("notice") ? "notice" : "category"
-                guard let resource = Bundle.main.url(forResource: mode + "-init", withExtension: "json") else { throw DemoError.missingFixture }
-                let fixtureData = try await Task.detached { try Data(contentsOf: resource) }.value
-                let http = FixtureHTTP(body: fixtureData, offline: scenario == "fresh-offline-none" || env["INTH_FIXTURE_OFFLINE"] == "1")
+                let iab = scenario.contains("iab")
+                let mode = scenario.contains("notice") ? "notice" : "choice"
+                let vendorList = iab ? Bundle.main.url(forResource: "iab-init", withExtension: "json") : nil
+                guard let resource = Bundle.main.url(forResource: "v3-" + mode + "-init", withExtension: "json"),
+                      !iab || vendorList != nil else { throw DemoError.missingFixture }
+                let offline = scenario == "fresh-offline-none" || env["INTH_FIXTURE_OFFLINE"] == "1"
+                let local = try await Task.detached {
+                    try FixtureSession(initBody: Data(contentsOf: resource), vendorList: vendorList.map { try Data(contentsOf: $0) }, offline: offline)
+                }.value
                 let backend = env["INTH_FIXTURE_BACKEND"].flatMap(URL.init(string:))
                 if let backend {
                     guard ["localhost", "127.0.0.1"].contains(backend.host ?? "") else { throw DemoError.missingFixture }
                     reportURL = URL(string: "/e2e/state", relativeTo: backend)?.absoluteURL
                 }
-                let peer: any HTTPTransport = backend == nil ? http : URLSession.shared
+                let sessionTransport: any SessionTransport = backend.map { HostedSessionTransport(baseURL: $0, property: "app.example") } ?? local
                 let config = CoreConfig(store: fault,
-                    transport: HostedTransport(baseURL: backend ?? URL(string: "https://fixture.invalid")!, client: peer),
                     consentCategories: [.necessary, .functionality, .experience, .measurement, .marketing],
-                    iab: mode == "iab" ? IABConfiguration(cmpId: 53, cmpVersion: 7, publisherCountryCode: "GB",
+                    iab: iab ? IABConfiguration(cmpId: 53, cmpVersion: 7, publisherCountryCode: "GB",
                         publisherRestrictions: [IABPublisherRestriction(purposeId: 7, type: 0, vendorIds: [2])]) : nil,
-                    gpc: scenario == "gpc-on", initRetry: .disabled)
+                    gpc: scenario == "gpc-on", sessionTransport: sessionTransport, property: "app.example",
+                    adTechProviders: local.providers)
                 core = try await Task.detached { try InthApple.install(config) }.value
                 await core.waitUntilIdle()
                 self.store = fault
-                self.transport = http
+                self.transport = local
                 self.policyURL = URL(string: "https://example.test/privacy")
                 fault.failNext = env["INTH_FIXTURE_FAIL_NEXT_WRITE"] == "1"
                 // Real vendor SDKs start only when run-vendor-e2e.sh passes its capture server.
@@ -137,7 +142,6 @@ final class DemoSession: ObservableObject {
             events = Task { [weak self] in
                 for await event in stream {
                     guard let self else { return }
-                    if case .saveQueued = event { commitCount += 1 }
                     if case .error(let info) = event { lastError = info.code }
                     refresh(core)
                 }
@@ -155,7 +159,9 @@ final class DemoSession: ObservableObject {
         }
     }
     func refresh(_ core: ConsentCore) {
+        let previous = snapshot.explicitChoice
         snapshot = core.snapshot()
+        if let choice = snapshot.explicitChoice, choice != previous { commitCount += 1 }
         Task { pendingSaves = await Task.detached { core.pendingSaveCount() }.value }
         if let value = core.iabConsent() {
             iabSummary = "purposes=\(value.choices.purposeConsents); purposeLI=\(value.choices.purposeLegitimateInterests); purposeObjections=\(value.choices.purposeObjections); vendors=\(value.choices.vendorConsents); vendorObjections=\(value.choices.vendorObjections); ac=\(value.addtlConsent ?? "none")"
@@ -467,21 +473,79 @@ final class FaultStore: ConsentStore, @unchecked Sendable {
     }
 }
 
-/// Test-only HTTP peer. HostedTransport still parses init and produces the real save body.
-final class FixtureHTTP: HTTPTransport, @unchecked Sendable {
-    let body: Data
+/// Test-only policy session. Serves the shared schema-3 `/v1/consent/init` answer; the IAB
+/// scenarios add the TCF adapter and serve the vendor list from `iab-init.json`. Each record is
+/// written to Documents/last-commands.json and refused, so it stays queued on the device.
+final class FixtureSession: SessionTransport, @unchecked Sendable {
+    struct Offline: Error {}
+    private let output: SessionInitOutput
+    private let gvl: GlobalVendorList?
+    /// The ad tech providers `iab-init.json` lists, for the core to disclose.
+    let providers: [AdTechProvider]?
     private let lock = NSLock()
     private var disconnected: Bool
     var offline: Bool { get { lock.withLock { disconnected } } set { lock.withLock { disconnected = newValue } } }
-    init(body: Data, offline: Bool) { self.body = body; self.disconnected = offline }
-    func send(_ request: HTTPRequest) async throws -> HTTPResponse {
-        if request.method == .get {
-            return offline ? HTTPResponse(status: 503) : HTTPResponse(status: 200, body: body)
+
+    init(initBody: Data, vendorList: Data?, offline: Bool) throws {
+        guard var body = try JSONSerialization.jsonObject(with: initBody) as? [String: Any] else { throw Offline() }
+        if let vendorList, let list = try JSONSerialization.jsonObject(with: vendorList) as? [String: Any] {
+            let gvl = try JSONDecoder().decode(GlobalVendorList.self, from: JSONSerialization.data(withJSONObject: list["gvl"] ?? [:]))
+            self.gvl = gvl
+            providers = try JSONDecoder().decode([AdTechProvider].self, from: JSONSerialization.data(withJSONObject: list["adTechProviders"] ?? []))
+            body = Self.servingTCF(body, vendors: gvl.vendors.keys.sorted())
+        } else {
+            gvl = nil
+            providers = nil
         }
-        if let data = request.body {
-            let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            try? data.write(to: folder.appendingPathComponent("last-save.json"), options: .atomic)
-        }
-        return HTTPResponse(status: 503)
+        output = try JSONDecoder().decode(SessionInitOutput.self, from: JSONSerialization.data(withJSONObject: body))
+        disconnected = offline
     }
+
+    /// The answer an IAB project serves: the TCF adapter on, storage the app needs exempt, and a
+    /// switch for every category, so each TCF purpose maps to a gate a choice can open.
+    private static func servingTCF(_ body: [String: Any], vendors: [Int]) -> [String: Any] {
+        var body = body
+        let adapter: [String: Any] = [
+            "kind": "iab-tcf", "version": "1",
+            "options": ["cmpId": 53, "cmpVersion": 7, "publisherCountryCode": "GB", "vendors": vendors],
+        ]
+        var policy = body["policy"] as? [String: Any] ?? [:]
+        policy["adapters"] = [adapter]
+        policy["operations"] = (policy["operations"] as? [[String: Any]] ?? []).map { operation in
+            var operation = operation
+            if (operation["id"] as? String)?.hasPrefix("purpose:") == true { operation["synthetic"] = false }
+            return operation
+        }
+        policy["constraints"] = (policy["constraints"] as? [[String: Any]] ?? []).map { constraint in
+            var constraint = constraint
+            if constraint["operation"] as? String == "purpose:necessary" { constraint["requirement"] = "exempt" }
+            return constraint
+        }
+        body["policy"] = policy
+        var inputs = body["envelopeInputs"] as? [String: Any] ?? [:]
+        inputs["adapters"] = [adapter]
+        body["envelopeInputs"] = inputs
+        return body
+    }
+
+    func fetchInit(_ query: SessionInitQuery) async throws -> SessionInitOutput {
+        if offline { throw Offline() }
+        return output
+    }
+
+    func fetchState(_ request: SessionStateRequest) async throws -> SessionWireState {
+        if offline { throw Offline() }
+        return .empty()
+    }
+
+    func sendCommands(_ batch: SessionCommandBatch) async throws -> SessionCommandsResponse {
+        if let data = try? JSONEncoder().encode(batch) {
+            let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            try? data.write(to: folder.appendingPathComponent("last-commands.json"), options: .atomic)
+        }
+        throw Offline()
+    }
+
+    func fetchGVL(vendorIds: [Int]?, url: URL?) async throws -> GlobalVendorList? { gvl }
+    func fetchAdTechProviders(providerIds: [Int], url: URL?) async throws -> [AdTechProvider]? { providers }
 }

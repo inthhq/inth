@@ -177,6 +177,10 @@ public final class ConsentSession: @unchecked Sendable {
     var staleRejections: Int = 0
     var dismissed: SessionDismissal?
     var knownPersonUnavailable: Bool = false
+    /// Whether an act that could not be stored is refused (``refuseUnstoredActs()``).
+    var refusesUnstoredActs = false
+    /// Whether this session already sent the old Swift SDK's queued deliveries.
+    var legacyDeliveriesTried = false
     var stateSeq: Int = 0
     var initSeq: Int = 0
     var lastInitQuery: SessionInitQuery?
@@ -576,9 +580,40 @@ public final class ConsentSession: @unchecked Sendable {
         recompute()
         guard started else { return }
 
+        await sendLegacyDeliveriesOnce()
         if options.autoFlush, !lock.withLock({ disposed }), !openActsForOwnStream().isEmpty {
             await flush()
         }
+    }
+
+    /// Sends the saves the old Swift SDK queued and never delivered, once, then deletes
+    /// them. Each body goes out unchanged: its idempotency key lets the backend record it
+    /// once. A body the backend has not taken for good stays for the next launch: one the
+    /// backend could not take yet, and a withdrawal even when refused, as the old SDK kept it.
+    private func sendLegacyDeliveriesOnce() async {
+        guard let store = options.store, let transport = options.transport, !options.dryRun else { return }
+        let first: Bool = lock.withLock {
+            guard !legacyDeliveriesTried, !disposed else { return false }
+            legacyDeliveriesTried = true
+            return true
+        }
+        guard first, let deliveries = SessionLegacyImport.readLegacyDeliveries(store) else { return }
+        var kept: [SessionLegacyImport.LegacyDelivery] = []
+        for (index, delivery) in deliveries.enumerated() {
+            do {
+                try await transport.sendLegacyRecord(delivery.body)
+            } catch let error as SessionRequestError where SessionLegacyImport.refusesLegacyDeliveryForGood(error) {
+                diagnostic("legacy-record-refused", nil)
+                if SessionLegacyImport.isLegacyWithdrawal(delivery.body) { kept.append(delivery) }
+            } catch is SessionLegacyRecordUnsupportedError {
+                break
+            } catch {
+                // Not taken yet: this one and the rest wait for the next launch.
+                kept += deliveries[index...]
+                break
+            }
+        }
+        SessionLegacyImport.removeLegacyDeliveries(store, keeping: kept)
     }
 
     private enum RefreshPlan {
@@ -866,6 +901,13 @@ public final class ConsentSession: @unchecked Sendable {
             }
             for hash in cleanup.envelopeHashes {
                 _ = store.set(nil, for: "\(envelopePrefix)\(hash)")
+            }
+            // The old Swift SDK's records: without the v4 record's migration mark, a relaunch
+            // would import them again under the subject this reset retired. The withdrawals it
+            // still owes the backend stay for a later launch to send.
+            SessionLegacyImport.keepOwedWithdrawalsOnReset(store)
+            for key in [StorageKey.snapshot, StorageKey.subject] {
+                _ = store.set(nil, for: key)
             }
         }
         recompute(persist: false)
@@ -1706,7 +1748,7 @@ public final class ConsentSession: @unchecked Sendable {
                 scoped.scope = .device
             }
             if restrictive.count == drafts.count {
-                let acts = enqueue(drafts: restrictive, ctx: scoped)
+                guard let acts = enqueue(drafts: restrictive, ctx: scoped) else { return .failed(.queueWriteFailed) }
                 return .ok(acts: acts)
             }
             let explicit = (ctx.explicitNotExpanding ?? restrictive).filter {
@@ -1720,7 +1762,7 @@ public final class ConsentSession: @unchecked Sendable {
             deviceCtx.scope = .device
             let restrictive = drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) != .expanding }
             if restrictive.count == drafts.count {
-                let acts = enqueue(drafts: restrictive, ctx: deviceCtx)
+                guard let acts = enqueue(drafts: restrictive, ctx: deviceCtx) else { return .failed(.queueWriteFailed) }
                 return .ok(acts: acts)
             }
             let explicit = ctx.explicitNotExpanding ?? restrictive
@@ -1742,7 +1784,7 @@ public final class ConsentSession: @unchecked Sendable {
                 await flush()
                 return .failed(.staleView)
             }
-            let acts = enqueue(drafts: drafts, ctx: withObs)
+            guard let acts = enqueue(drafts: drafts, ctx: withObs) else { return .failed(.queueWriteFailed) }
             return .ok(acts: acts)
 
         case let .waitThenExpand(observed, earlyDrafts, remaining, deferredDrafts, viewed, pressedIn):
@@ -1752,7 +1794,7 @@ public final class ConsentSession: @unchecked Sendable {
                 await flush()
                 return .failed(.staleView)
             }
-            let early = enqueue(drafts: earlyDrafts, ctx: withObs)
+            guard let early = enqueue(drafts: earlyDrafts, ctx: withObs) else { return .failed(.queueWriteFailed) }
             let expected = ctx.expectedRevision ?? (early.last.map { "pending:\($0.requestId)" } ?? pressedIn?.expected)
             await flush()
 
@@ -1783,14 +1825,23 @@ public final class ConsentSession: @unchecked Sendable {
             var nextCtx = withObs
             nextCtx.expectedRevision = expected
             nextCtx.gpcSampled = deferredGpc
-            let expanded = enqueue(drafts: deferredDrafts, ctx: nextCtx)
+            guard let expanded = enqueue(drafts: deferredDrafts, ctx: nextCtx) else { return .failed(.queueWriteFailed) }
             return .ok(acts: early + expanded)
         }
     }
 
-    func enqueue(drafts: [SubmittedDraft], ctx: BuildContext) -> [SessionPressedAct] {
+    /// Makes this session refuse an act it cannot store (``SessionPressFailure/queueWriteFailed``)
+    /// instead of keeping it in memory. A ``ConsentCore`` asks for this: contract 1 refuses a save
+    /// the device could not store.
+    func refuseUnstoredActs() {
+        lock.withLock { refusesUnstoredActs = true }
+    }
+
+    /// Queues `drafts` as acts, stored in one write. `nil` when they could not be stored and
+    /// this session refuses unstored acts: none of them stays queued, in memory or on disk.
+    func enqueue(drafts: [SubmittedDraft], ctx: BuildContext) -> [SessionPressedAct]? {
         guard !drafts.isEmpty else { return [] }
-        let built: [QueuedAct] = lock.withLock {
+        let built: [QueuedAct]? = lock.withLock {
             // Held records are read under the lock that queues the act: a save committed since
             // the press can hold a newer record than the one read then.
             let drafts = rereadHeldAdaptersLocked(drafts, scope: ctx.scope)
@@ -1802,6 +1853,8 @@ public final class ConsentSession: @unchecked Sendable {
                 noteDeliveredLocked(env: env, pressed: ctx.pressed, surface: ctx.surface ?? ctx.pressed?.layer ?? .first)
             }
             var created: [QueuedAct] = []
+            // One write for the whole save: a refused save leaves none of its acts on the device.
+            outbox.beginBatch()
             for item in drafts {
                 let act = buildActLocked(draft: item, ctx: withGpc, preview: false)
                 outbox.append(act) { [self] in
@@ -1809,8 +1862,13 @@ public final class ConsentSession: @unchecked Sendable {
                 }
                 created.append(act)
             }
+            if !outbox.commitBatch(keepUnsaved: !refusesUnstoredActs), refusesUnstoredActs {
+                recomputeMirrorLocked(persist: false)
+                return nil
+            }
             return created
         }
+        guard let built else { return nil }
         recompute()
         let hosted = options.transport != nil && !options.dryRun
         let pressed: [SessionPressedAct] = lock.withLock {
@@ -1826,7 +1884,7 @@ public final class ConsentSession: @unchecked Sendable {
             }
         }
         if options.autoFlush, hosted {
-            Task { [weak self] in
+            options.runInBackground { [weak self] in
                 await self?.flush()
             }
         }
@@ -2576,7 +2634,7 @@ public final class ConsentSession: @unchecked Sendable {
             return true
         }
         guard wanted, options.autoFlush, options.transport != nil, !options.dryRun else { return }
-        Task { [weak self] in
+        options.runInBackground { [weak self] in
             await self?.flush()
         }
     }

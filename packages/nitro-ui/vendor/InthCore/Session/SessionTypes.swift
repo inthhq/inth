@@ -111,6 +111,10 @@ public enum SessionPressFailure: String, Error, Codable, Equatable, Hashable, Se
     case needsSelf = "needs-self"
     case policyPending = "policy-pending"
     case stepExpired = "step-expired"
+    /// The act could not be stored, so nothing was recorded. Only a session a
+    /// ``ConsentCore`` runs refuses this way (contract-1 `queue-write-failed`); a bare
+    /// session keeps an act it could not store in memory, as the web does.
+    case queueWriteFailed = "queue-write-failed"
 }
 
 public struct SessionPressedAct: Equatable, Hashable, Sendable {
@@ -359,6 +363,11 @@ public struct SessionOptions: Sendable {
     /// Where the session's timers run (the retries of a first `/state` read).
     /// Tests inject a fake clock.
     @_spi(InthInternal) public var scheduler: any StateMachineScheduler = TaskScheduler()
+    /// Runs a send the session starts on its own, after a press or a signal. A core passes
+    /// one it tracks, so its `waitUntilIdle()` covers that send too.
+    @_spi(InthInternal) public var runInBackground: @Sendable (@escaping @Sendable () async -> Void) -> Void = { job in
+        Task { await job() }
+    }
 
     public init(
         property: String? = nil,

@@ -303,7 +303,7 @@ public struct SubjectSnapshot: Sendable, Codable, Equatable {
         self.externalId = externalId
     }
 
-    /// `ConsentSubject.subjectId` on the wire. The Swift property stays `id`
+    /// `subjectId` on the wire. The Swift property stays `id`
     /// because `subject.subjectId` reads as a stutter at the call site.
     enum CodingKeys: String, CodingKey {
         case id = "subjectId"
@@ -365,9 +365,9 @@ public struct KernelIABState: Sendable, Codable, Equatable {
 
     /// Decode, refusing any IAB state this build cannot give back.
     ///
-    /// `StoredEnvelope`'s rule is that a key it does not model makes the whole envelope
-    /// unreadable rather than partly readable, and a writer from a later phase that
-    /// stored a TC string here is exactly that key. The device then comes up like a
+    /// A key this build does not model makes the whole value unreadable rather than
+    /// partly readable, and a writer from a later phase that stored a TC string here is
+    /// exactly that key. The device then comes up like a
     /// fresh install, which is the direction the contract picks for bytes it cannot
     /// honour.
     public init(from decoder: any Decoder) throws {
@@ -459,10 +459,9 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
     public let iab: KernelIABState?
     /// The IAB GPP string for this state, or `nil` when GPP is off or no section applies.
     ///
-    /// Derived, never decided: ``ConsentCore`` fills it with ``GPPResolver`` from this
-    /// snapshot, the matched rule and the committed TC String each time it hands a
-    /// snapshot out. The stored envelope never carries it. Encoded as `null` when absent,
-    /// so the key is always on the wire.
+    /// Derived, never decided: ``ConsentCore`` fills it from the policy session, its
+    /// `iab-gpp` adapter and the committed TC String each time it projects a snapshot.
+    /// Encoded as `null` when absent, so the key is always on the wire.
     public let gppString: String?
 
     /// The ``revision`` at which the prompt owed now became owed, or `nil` while nothing is owed.
@@ -541,101 +540,6 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
     /// The first-launch snapshot: not ready, policy pending, nothing permitted
     /// beyond `necessary`, and no policy claim at all.
     public static let coldStart = ConsentSnapshot()
-
-    /// The permissions a policy the core could not read produces: every optional
-    /// category denied, nothing invented. `necessary` is on for the same reason it
-    /// is on in the cold-start snapshot: it is not something a policy grants.
-    static let failClosedPermissions = ConsentState.necessaryOnly
-
-    /// Produce the next value with `change` applied and the revision bumped.
-    /// Named rather than marked `mutating` because callers never edit a snapshot
-    /// in place: the whole point is that the previous value stays intact for
-    /// whoever is still holding it.
-    func byApplying(_ change: (inout Draft) -> Void) -> ConsentSnapshot {
-        var draft = Draft(current: self)
-        change(&draft)
-        return draft.build(revision: revision + 1)
-    }
-
-    /// Buildable view of a snapshot, so a mutation reads as a set of assignments
-    /// instead of a 23-argument initializer.
-    struct Draft {
-        var policyPending: Bool
-        var ready: Bool
-        var model: ConsentModel
-        var activeUI: ActiveUI
-        var promptRequirement: PromptRequirement
-        var effectivePermissions: ConsentState
-        var explicitChoice: ExplicitChoice?
-        var consentCategories: [ConsentCategory]?
-        var restrictions: [OptionalConsentCategory: [RestrictionReason]]
-        var resolution: PolicyResolutionInfo
-        var policySnapshotToken: String?
-        var subject: SubjectSnapshot?
-        var location: LocationContext?
-        var overrides: ConsentOverrides
-        var privacySignals: PrivacySignals
-        var translations: TranslationsBundle?
-        var nextDeadline: Int64?
-        var evaluatedAt: Int64
-        var error: CoreErrorInfo?
-        /// Carried from the snapshot rather than recomputed, because a draft that
-        /// dropped it would answer an init that served no list by forgetting the list
-        /// the dialog is already showing.
-        var iab: KernelIABState?
-        var gppString: String?
-
-        init(current: ConsentSnapshot) {
-            policyPending = current.policyPending
-            ready = current.ready
-            model = current.model
-            activeUI = current.activeUI
-            promptRequirement = current.promptRequirement
-            effectivePermissions = current.effectivePermissions
-            explicitChoice = current.explicitChoice
-            consentCategories = current.consentCategories
-            restrictions = current.restrictions
-            resolution = current.resolution
-            policySnapshotToken = current.policySnapshotToken
-            subject = current.subject
-            location = current.location
-            overrides = current.overrides
-            privacySignals = current.privacySignals
-            translations = current.translations
-            nextDeadline = current.nextDeadline
-            evaluatedAt = current.evaluatedAt
-            error = current.error
-            iab = current.iab
-            gppString = current.gppString
-        }
-
-        func build(revision: Int) -> ConsentSnapshot {
-            ConsentSnapshot(
-                revision: revision,
-                policyPending: policyPending,
-                ready: ready,
-                model: model,
-                activeUI: activeUI,
-                promptRequirement: promptRequirement,
-                effectivePermissions: effectivePermissions,
-                explicitChoice: explicitChoice,
-                consentCategories: consentCategories,
-                restrictions: restrictions,
-                resolution: resolution,
-                policySnapshotToken: policySnapshotToken,
-                subject: subject,
-                location: location,
-                overrides: overrides,
-                privacySignals: privacySignals,
-                translations: translations,
-                nextDeadline: nextDeadline,
-                evaluatedAt: evaluatedAt,
-                error: error,
-                iab: iab,
-                gppString: gppString
-            )
-        }
-    }
 
     // MARK: - Coding
 
