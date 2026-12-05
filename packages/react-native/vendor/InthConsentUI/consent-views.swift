@@ -21,37 +21,32 @@ private enum StatusColors {
 private struct ConsentButtonStyle: ButtonStyle {
     var variant: DecisionStyle = .decision
     var busy = false
-    /// In the Privacy Settings footer and the notice card: the quiet buttons are tonal, everything
-    /// but Save takes less height, and every button is a capsule when the first layer is a card.
+    /// In the Privacy Settings footer and the notice card: the quiet buttons are tonal and
+    /// everything but Save takes less height.
     var settings = false
     /// The policy's look for this button, which replaces the variant's colours and shape.
     var look: ButtonLook? = nil
     @Environment(\.consentTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.firstLayerChrome) private var chrome
-    /// Outside the stock page, Customize is a text action in the accent, not an outlined button.
-    /// A policy look draws it as the policy asks instead.
-    private var link: Bool { variant == .quiet && chrome != .standard && look == nil }
     private var tonal: Bool { settings && variant == .quiet && look == nil }
     private var compact: Bool { settings && variant != .accent }
     private var cornerRadius: CGFloat {
         if let radius = theme.policyButtonRadius, slot?.borderRadius == nil { return radius }
-        // A radius past half the height is a capsule at every text size.
-        return chrome.card || (settings && theme.firstLayer != .page) ? 200 : slot?.borderRadius ?? theme.radius.md
+        return slot?.borderRadius ?? theme.radius.md
     }
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        configuration.label.font(theme.font(.body, weight: link ? .medium : .semibold, slot: variant.slot))
-            .multilineTextAlignment(.center).padding(EdgeInsets(top: link ? 8 : compact ? 11 : 14, leading: 16, bottom: link ? 8 : compact ? 11 : 14, trailing: 16))
-            .frame(maxWidth: .infinity, minHeight: link ? 44 : compact ? 46 : 52)
+        configuration.label.font(theme.font(.body, weight: .semibold, slot: variant.slot))
+            .multilineTextAlignment(.center).padding(EdgeInsets(top: compact ? 11 : 14, leading: 16, bottom: compact ? 11 : 14, trailing: 16))
+            .frame(maxWidth: .infinity, minHeight: compact ? 46 : 52)
             .foregroundStyle(foreground)
             .background(background, in: shape)
             // One overlay: the stroke fills the bounds whatever the alignment, and the spinner sits above it.
             .overlay(alignment: .leading) {
                 if let look, look.mode == .outlined {
                     shape.strokeBorder(look.tone == .primary ? theme.colors.primary.color : theme.colors.text.color.opacity(0.18))
-                } else if look == nil, variant == .quiet, !link, !tonal || slot?.backgroundColor != nil {
+                } else if look == nil, variant == .quiet, !tonal || slot?.backgroundColor != nil {
                     shape.strokeBorder(theme.colors.text.color.opacity(0.18))
                 }
                 if busy { ProgressView().tint(foreground).padding(.leading, 16).accessibilityIdentifier("inth.status.progress") }
@@ -79,63 +74,26 @@ private struct ConsentButtonStyle: ButtonStyle {
     private var labelOnFill: ConsentThemeColor { variant == .decision ? theme.colors.textOnDecision : theme.colors.textOnPrimary }
     private var variantForeground: Color {
         switch variant {
-        case .decision: chrome.card ? theme.cardDecisionLabel(prompt: chrome == .prompt).color : theme.decisionLabel.color
+        case .decision: theme.decisionLabel.color
         case .accent: theme.colors.textOnPrimary.color
-        case .quiet: link ? theme.colors.primary.color : (slot?.color ?? theme.colors.text).color
+        case .quiet: (slot?.color ?? theme.colors.text).color
         }
     }
     private var variantBackground: Color {
         switch variant {
-        // On a card the twins are tonal: an accent tint on the sheet, a neutral one on the prompt.
-        // The label is the text colour, or black or white where that would fall under 5:1.
-        case .decision:
-            switch chrome {
-            // Opaque, so the label's contrast never depends on what the app shows behind a prompt.
-            case .sheet, .prompt: theme.cardDecisionFill(prompt: chrome == .prompt).color
-            case .standard, .system: theme.decisionFill.color
-            }
+        case .decision: theme.decisionFill.color
         case .accent: theme.colors.primary.color
         // The settings twins are a tint of the text colour, so they hold on any canvas a host sets.
-        case .quiet: link ? Color.clear : slot?.backgroundColor?.color ?? (tonal ? theme.colors.text.color.opacity(0.08) : Color.clear)
+        // Customize on the first layer is outlined.
+        case .quiet: slot?.backgroundColor?.color ?? (tonal ? theme.colors.text.color.opacity(0.08) : Color.clear)
         }
     }
 }
 
-private struct FirstLayerChromeKey: EnvironmentKey { static let defaultValue = FirstLayerChrome.standard }
-private extension EnvironmentValues {
-    var firstLayerChrome: FirstLayerChrome {
-        get { self[FirstLayerChromeKey.self] }
-        set { self[FirstLayerChromeKey.self] = newValue }
-    }
-}
-
 extension ConsentTheme {
-    /// The first layer's container. Accessibility sizes always get the page, where the decisions
-    /// follow the text in one scroll. So does an IAB TCF choice in a wide window: a card there
-    /// would cover a fraction of the screen, and the framework wants the choice to cover most of it.
-    func firstLayerChrome(accessibilitySize: Bool, iabInWideWindow: Bool = false) -> FirstLayerChrome {
-        if accessibilitySize || iabInWideWindow || firstLayer == .page { return appearance == .system ? .system : .standard }
-        return firstLayer == .sheet ? .sheet : .prompt
-    }
-
-    /// Under contract 2 the site's container picks the card, not the theme. These screens are
-    /// modal, so a centred Card is the centred prompt and every other container the sheet.
-    /// Accessibility sizes keep the page.
-    func firstLayerChrome(for screen: ConsentEnvelopeScreen, accessibilitySize: Bool) -> FirstLayerChrome {
-        if accessibilitySize { return firstLayerChrome(accessibilitySize: true) }
-        return screen.presentation == .prompt ? .prompt : .sheet
-    }
-}
-
-/// Height the first layer needs: its text plus its pinned decisions. A card takes exactly that.
-private struct FirstLayerHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
-}
-private extension View {
-    func countsTowardFirstLayerHeight() -> some View {
-        background(GeometryReader { Color.clear.preference(key: FirstLayerHeightKey.self, value: $0.size.height) })
-    }
+    /// The first layer is a full page under every policy and container: banners and floating
+    /// cards work on the web, not on a phone. ``FirstLayer`` no longer changes it.
+    var firstLayerChrome: FirstLayerChrome { appearance == .system ? .system : .standard }
 }
 
 private extension DecisionStyle {
@@ -270,11 +228,18 @@ private struct ConsentPresentationModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .bottom) {
+            .overlay {
+                // A notice is the same full page as a choice, over the app. It never blocks, so it
+                // has the close button.
                 if presenter.noticeVisible {
-                    NoticeCard(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
-                        .padding(12).background(NoticeBoundsReporter(onChange: onNoticeFrameChange))
-                        .environment(\.consentTheme, theme).environment(\.iabCopy, presenter.iabCopy).environment(\.consentCopy, presenter.copy)
+                    ZStack {
+                        theme.colors.canvas.color.ignoresSafeArea()
+                        FirstLayer(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
+                    }
+                    .background(NoticeBoundsReporter(onChange: onNoticeFrameChange))
+                    .tint(theme.colors.primary.color)
+                    .accessibilityAddTraits(.isModal).accessibilityIdentifier("inth.notice")
+                    .environment(\.consentTheme, theme).environment(\.iabCopy, presenter.iabCopy).environment(\.consentCopy, presenter.copy)
                 }
             }
             .overlay {
@@ -305,60 +270,6 @@ private struct ConsentPresentationModifier: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in requestCover() }
             .onDisappear { presenter.coverHostGone() }
     }
-}
-
-private struct NoticeCard: View {
-    @ObservedObject var presenter: ConsentPresenter
-    let privacyPolicyURL: URL
-    @Environment(\.consentTheme) private var theme
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.openURL) private var openURL
-    var body: some View {
-        if let envelope = presenter.envelope { envelopeCard(EnvelopeParts(session: envelope, theme: theme, privacyPolicyURL: privacyPolicyURL, openURL: openURL)) }
-    }
-
-    /// A contract-2 notice, or the persistent links once the first layer is gone: the same card,
-    /// title and text over acknowledge and the settings link, then the first layer's switches and
-    /// links. Without a first layer the card holds only the links.
-    @ViewBuilder private func envelopeCard(_ parts: EnvelopeParts) -> some View {
-        let session = parts.session
-        let screen = session.screen
-        let shape = RoundedRectangle(cornerRadius: theme.radius.resolvedLg, style: .continuous)
-        VStack(alignment: .leading, spacing: theme.spacing.sm + theme.spacing.xs) {
-            if let layer = screen.firstLayer {
-                Text(screen.string("firstLayer.title")).font(theme.font(.headline)).foregroundStyle(theme.colors.text.color)
-                    .padding(.trailing, layer.close == nil ? 0 : EnvelopeCloseButton.room)
-                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.notice.title")
-                Text(screen.string("firstLayer.body")).font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
-                    .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
-                ForEach(layer.objections) { parts.row($0, surface: .firstLayer) }
-                EqualDecisionLayout { ForEach(layer.drawn) { parts.action($0, settings: true, on: screen.surface == .notice ? .notice : .firstLayer) } }
-                VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
-                    .accessibilityIdentifier("inth.first-layer.links")
-                let stacked = typeSize.isAccessibilitySize
-                let last = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: theme.spacing.sm))
-                last {
-                    PrivacyLink(url: parts.policyURL, style: .footnote, label: screen.string("link.privacy-policy"))
-                    if theme.showsBranding { Branding(id: "inth.notice.branding", alignment: stacked ? .leading : .trailing) }
-                }.padding(.vertical, -6)
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(screen.persistentLinks) { parts.link($0, source: .widget, surface: .persistentLinks, showsStatus: false) }
-                }
-                .accessibilityIdentifier("inth.persistent-links")
-            }
-            parts.failure
-        }
-        .padding(theme.spacing.md + theme.spacing.xs).frame(maxWidth: contentWidth)
-        .overlay(alignment: .topTrailing) {
-            if let close = screen.firstLayer?.close { EnvelopeCloseButton(session: session, control: close).padding(theme.spacing.xs) }
-        }
-        .background(theme.colors.surface.color, in: shape)
-        .overlay(shape.strokeBorder(theme.colors.text.color.opacity(0.1)))
-        .shadow(color: .black.opacity(0.1), radius: 18, y: 8)
-        .disabled(session.busy).accessibilityElement(children: .contain).accessibilityIdentifier("inth.notice")
-    }
-
 }
 
 private struct PrivacyLink: View {
@@ -529,29 +440,6 @@ private struct ReceiptRow: View {
 /// its window cut down to its nearest scroll view, which is when it counts as delivered
 /// (impl/sdk.md §4.6). Measured after presentation, layout, scrolling and window size changes;
 /// a measurement overtaken by a newer one, or by another view, counts for nothing.
-/// The site's Close on a contract-2 first layer: an icon-only × in the top trailing corner of the
-/// sheet or prompt (trailing mirrors in a right-to-left layout), named by the pack's
-/// `control.close`. It sends `dismiss` with `how: close`; what that records is the pack's
-/// `onClose`. It is never a link or an action among the first layer's buttons.
-private struct EnvelopeCloseButton: View {
-    /// The room the title leaves at its trailing end for the ×.
-    static let room: CGFloat = 32
-    @ObservedObject var session: ConsentEnvelopeSession
-    let control: ConsentEnvelopeScreen.Control
-    @Environment(\.consentTheme) private var theme
-    var body: some View {
-        Button { session.dismiss() } label: {
-            Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.colors.textMuted.color)
-                .frame(width: 28, height: 28).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .frame(minWidth: 44, minHeight: 44)
-        .contentShape(Rectangle())
-        .accessibilityLabel(session.screen.label(control))
-        .accessibilityIdentifier("inth.first-layer.close")
-    }
-}
-
 private struct EnvelopeVisibility: ViewModifier {
     let session: ConsentEnvelopeSession
     let surface: ConsentEnvelopeSurface
@@ -836,20 +724,14 @@ private struct ConsentScreen: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.verticalSizeClass) private var heightClass
     var body: some View {
-        let chrome = presenter.envelope.map { theme.firstLayerChrome(for: $0.screen, accessibilitySize: typeSize.isAccessibilitySize) }
-            ?? theme.firstLayerChrome(accessibilitySize: typeSize.isAccessibilitySize, iabInWideWindow: false)
-        // A page stays in the stack once it exists. A card is not in the stack: Back from settings
-        // returns to the card over the app, not to its text on a full page.
-        let navigates = (navigated && !chrome.card) || presenter.preferences
-        let arrival = SettingsArrival.from(firstLayer: true, iab: presenter.snapshot.model == .iab, reduceMotion: reduceMotion)
+        // The page stays in the stack once it exists.
+        let navigates = navigated || presenter.preferences
+        let arrival = SettingsArrival.from(firstLayer: true, reduceMotion: reduceMotion)
         ZStack {
-            if navigates || !chrome.card { theme.colors.canvas.color.ignoresSafeArea() }
+            theme.colors.canvas.color.ignoresSafeArea()
             if navigates {
                 NavigatingConsentScreen(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
                     .transition(arrival == .push ? .move(edge: .trailing) : .opacity)
-            } else if chrome.card {
-                FirstLayerCard(presenter: presenter, privacyPolicyURL: privacyPolicyURL, prompt: chrome == .prompt)
-                    .transition(.opacity)
             } else {
                 FirstLayer(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
                     .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
@@ -861,9 +743,9 @@ private struct ConsentScreen: View {
         .onChange(of: navigates) { if $0 { navigated = true } }
         .tint(theme.colors.primary.color)
         .interactiveDismissDisabled(!presenter.allowsInteractiveDismiss)
-        // The escape gesture leaves settings through the same discard check as Cancel. The first
-        // layer is a gate and has no escape.
-        .accessibilityAction(.escape) { if presenter.preferences, !presenter.pending { presenter.requestClose() } }
+        // The escape gesture leaves settings through the same discard check as Cancel, and closes
+        // a first layer whose policy lets it close. A blocking first layer has no escape.
+        .accessibilityAction(.escape) { if !presenter.pending { presenter.requestClose() } }
     }
 }
 
@@ -877,7 +759,7 @@ private struct NavigatingConsentScreen: View {
             ZStack {
                 theme.colors.canvas.color.ignoresSafeArea()
                 let arrival = SettingsArrival.from(firstLayer: presenter.returnsToFirstLayer || !presenter.preferences,
-                    iab: presenter.snapshot.model == .iab, reduceMotion: reduceMotion)
+                    reduceMotion: reduceMotion)
                 if presenter.preferences {
                     PreferencesList(presenter: presenter, privacyPolicyURL: privacyPolicyURL, keepsTitle: arrival.keepsTitle)
                         .transition(Self.settingsTransition(arrival))
@@ -940,32 +822,33 @@ private struct FirstLayer: View {
     }
 
     private func headlineFont(_ chrome: FirstLayerChrome) -> Font {
-        chrome == .sheet ? theme.font(.title2, weight: .bold) : chrome == .prompt ? theme.font(.title3, weight: .semibold)
-            : chrome == .system ? theme.typography.headlineFont.font(.largeTitle, weight: .bold, size: theme.slot(.consentBannerTitle).fontSize ?? theme.typography.fontSize.lg)
+        chrome == .system ? theme.typography.headlineFont.font(.largeTitle, weight: .bold, size: theme.slot(.consentBannerTitle).fontSize ?? theme.typography.fontSize.lg)
             : theme.firstLayerHeadlineFont
     }
 
-    /// A contract-2 choice: the same page or card, its title and text from the session's
-    /// wording, the first layer's switches and links under them, and the settings link over reject
-    /// beside accept in the pinned footer. The site's Close, when the envelope offers it, is the ×
-    /// in the top trailing corner.
+    /// A contract-2 choice on a full page: the brand, the title and text from the session's
+    /// wording, the first layer's switches and links under them, and the sticky footer with
+    /// Customize over Reject all beside Accept all. The close button sits at the top end when the
+    /// policy does not block the app (``ConsentEnvelopeScreen/firstLayerClose``).
     @ViewBuilder private func envelopeLayer(_ parts: EnvelopeParts) -> some View {
         let session = parts.session
         let screen = session.screen
-        let chrome = theme.firstLayerChrome(for: screen, accessibilitySize: typeSize.isAccessibilitySize)
-        let centered = chrome == .system
+        let chrome = theme.firstLayerChrome
+        // Centred under every appearance, as on Android.
+        let centered = true
+        let close = screen.firstLayerClose
         ScrollView {
-            VStack(alignment: centered ? .center : .leading, spacing: chrome.card ? theme.spacing.md - 2 : theme.spacing.md + theme.spacing.xs) {
-                if !theme.brand.isHidden, chrome != .prompt {
+            VStack(alignment: centered ? .center : .leading, spacing: theme.spacing.md + theme.spacing.xs) {
+                if !theme.brand.isHidden {
                     IdentityHeader(identity: ResolvedIdentity.resolve(theme.brand, provider: theme.branding, placeholder: presenter.copy.brandPlaceholder,
-                        appIdentity: chrome != .standard), centered: centered, compact: chrome == .sheet)
+                        appIdentity: chrome != .standard), centered: centered)
                 }
                 let headline = Text(screen.string("firstLayer.title")).font(headlineFont(chrome))
                     .foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color).multilineTextAlignment(centered ? .center : .leading)
-                    .padding(centered ? .horizontal : .trailing, screen.firstLayer?.close == nil ? 0 : EnvelopeCloseButton.room)
+                    .padding(centered ? .horizontal : .trailing, close == .none ? 0 : FirstLayerCloseButton.room)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.first-layer.title").accessibilityFocused($titleFocused)
                 if centered { headline } else { BalancedTextLayout { headline } }
-                Text(screen.string("firstLayer.body")).font(theme.font(chrome.card ? .subheadline : .body, slot: .consentBannerDescription))
+                Text(screen.string("firstLayer.body")).font(theme.font(.body, slot: .consentBannerDescription))
                     .foregroundStyle((theme.slot(.consentBannerDescription).color ?? (centered ? theme.colors.textMuted : theme.colors.text)).color)
                     .multilineTextAlignment(centered ? .center : .leading)
                     .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
@@ -978,48 +861,49 @@ private struct FirstLayer: View {
                     VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
                         .accessibilityIdentifier("inth.first-layer.links")
                 }
-                PrivacyLink(url: parts.policyURL, style: chrome == .standard ? .subheadline : .footnote, label: screen.string("link.privacy-policy"))
+                PrivacyLink(url: parts.policyURL, label: screen.string("link.privacy-policy"))
             }
-            .padding(.horizontal, chrome.card ? theme.spacing.lg - 2 : theme.spacing.lg)
-            .padding(.top, chrome.card ? theme.spacing.lg - 2 : centered ? theme.spacing.xl * 3 + theme.spacing.lg : theme.spacing.xl + theme.spacing.sm)
-            .padding(.bottom, chrome.card ? theme.spacing.xs : theme.spacing.md)
+            .padding(.horizontal, theme.spacing.lg)
+            .padding(.top, centered ? theme.spacing.xl * 3 + theme.spacing.lg : theme.spacing.xl + theme.spacing.sm)
+            // Room for the Consent-by pill, which floats over the end of the text.
+            .padding(.bottom, theme.spacing.md + (theme.showsBranding ? ConsentTag.clearance : 0))
             .frame(maxWidth: contentWidth, alignment: .leading)
-            .overlay(alignment: .topTrailing) {
-                if let close = screen.firstLayer?.close { EnvelopeCloseButton(session: session, control: close).padding(theme.spacing.xs) }
-            }
             .frame(maxWidth: .infinity)
-            .countsTowardFirstLayerHeight()
         }
         .inthScrollBounceBasedOnSize()
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityIdentifier("inth.first-layer")
-        .modifier(PinnedFooter(below: chrome.card) { envelopeFooter(parts, chrome: chrome).countsTowardFirstLayerHeight() })
-        .environment(\.firstLayerChrome, chrome)
+        // The text scrolls behind an opaque footer.
+        .safeAreaInset(edge: .bottom, spacing: 0) { envelopeFooter(parts, chrome: chrome) }
+        .overlay(alignment: .topTrailing) {
+            if close != .none { FirstLayerCloseButton(presenter: presenter, session: session).padding(.horizontal, theme.spacing.sm).padding(.top, theme.spacing.xs) }
+        }
         .onAppear { titleFocused = true }
     }
 
+    /// Customize, outlined, over Reject all beside Accept all at equal weight. The Consent-by
+    /// pill floats above its top edge at the end side.
     @ViewBuilder private func envelopeFooter(_ parts: EnvelopeParts, chrome: FirstLayerChrome) -> some View {
         let session = parts.session
         let layer = session.screen.firstLayer
         VStack(spacing: theme.spacing.sm + theme.spacing.xs) {
             parts.failure
-            ForEach(layer?.lead ?? []) { parts.action($0, settings: false, link: .accent) }
-            EqualDecisionLayout { ForEach(layer?.decisions ?? []) { parts.action($0, settings: false) } }
-            if theme.showsBranding { Branding() }
+            let surface: EnvelopeParts.ActionSurface = session.screen.surface == .notice ? .notice : .firstLayer
+            ForEach(layer?.lead ?? []) { parts.action($0, settings: false, on: surface) }
+            EqualDecisionLayout { ForEach(layer?.decisions ?? []) { parts.action($0, settings: false, on: surface) } }
         }
-        .padding(.horizontal, chrome.card ? theme.spacing.md : theme.spacing.lg)
+        .padding(.horizontal, theme.spacing.lg)
         .padding(.top, theme.spacing.sm + theme.spacing.xs).padding(.bottom, theme.spacing.sm)
         .frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
         .background {
             switch theme.firstLayerFooterFill(chrome, dark: scheme == .dark) {
-            case .clear: Color.clear
-            case .surface: theme.colors.surface.color
             case .bar: Rectangle().fill(.bar).ignoresSafeArea()
             case .canvas: theme.colors.canvas.color.ignoresSafeArea()
             }
         }
         .disabled(session.busy)
         .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
+        .modifier(ConsentTagAboveFooter(id: "inth.first-layer.branding"))
     }
 
 }
@@ -1066,57 +950,6 @@ private struct IABDisclosure: View {
     }
 }
 
-/// The decisions under the first layer's text. On a page they are a bottom inset, so the text
-/// scrolls behind an opaque footer. A card can be translucent, so there the footer is a row of its
-/// own under the scroll view and the text never passes behind the buttons.
-private struct PinnedFooter<Footer: View>: ViewModifier {
-    let below: Bool
-    @ViewBuilder let footer: Footer
-    func body(content: Content) -> some View {
-        if below {
-            VStack(spacing: 0) { content; footer }
-        } else {
-            content.safeAreaInset(edge: .bottom, spacing: 0) { footer }
-        }
-    }
-}
-
-/// The first layer as a card over the app: a floating sheet at the bottom, or a centred prompt.
-/// It holds the same ``FirstLayer`` the page shows and is as tall as that needs, up to most of
-/// the window; past that the text scrolls and the decisions stay pinned under a rule.
-private struct FirstLayerCard: View {
-    @ObservedObject var presenter: ConsentPresenter
-    let privacyPolicyURL: URL
-    let prompt: Bool
-    @Environment(\.consentTheme) private var theme
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var height: CGFloat = 0
-    @State private var arrived = false
-
-    var body: some View {
-        GeometryReader { geometry in
-            let limit = geometry.size.height * (prompt ? 0.72 : 0.84)
-            // The policy's or the app's card radius, else the stock corners.
-            let shape = RoundedRectangle(cornerRadius: theme.radius.lg ?? (prompt ? 34 : 36), style: .continuous)
-            ZStack(alignment: prompt ? .center : .bottom) {
-                Color.black.opacity(arrived ? (prompt ? 0.32 : 0.4) : 0).ignoresSafeArea().accessibilityHidden(true)
-                FirstLayer(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
-                    .frame(height: height > 0 ? min(height, limit) : limit)
-                    .frame(maxWidth: prompt ? 340 : 520)
-                    .clipShape(shape)
-                    .modifier(CardSurface(prompt: prompt, shape: shape))
-                    .padding(.horizontal, prompt ? 24 : 8).padding(.bottom, prompt ? 0 : 4)
-                    .onPreferenceChange(FirstLayerHeightKey.self) { height = $0 }
-                    .accessibilityAddTraits(.isModal)
-                    .accessibilityIdentifier(prompt ? "inth.first-layer.prompt" : "inth.first-layer.sheet")
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: prompt ? .center : .bottom)
-        }
-        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { arrived = true } }
-    }
-}
-
 /// A short status line with a tinted background, such as the opt-out confirmation's status.
 private struct InfoCallout<Content: View>: View {
     @ViewBuilder let content: Content
@@ -1128,32 +961,6 @@ private struct InfoCallout<Content: View>: View {
     }
 }
 
-/// The sheet is the app's own surface. The prompt is translucent like a system alert: glass
-/// where the system has it, a material before that, so the app shows through in both. A prompt
-/// whose policy palette sets the surface draws that surface, which its text colours are for.
-private struct CardSurface: ViewModifier {
-    let prompt: Bool
-    let shape: RoundedRectangle
-    @Environment(\.consentTheme) private var theme
-    @Environment(\.colorScheme) private var scheme
-    func body(content: Content) -> some View {
-        // Depth is a shadow in light and a ring in dark, where a shadow cannot be seen.
-        let ring = shape.strokeBorder(scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.05))
-        if !prompt {
-            content.background(theme.colors.surface.color, in: shape).overlay(ring)
-                .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.14), radius: 24, y: 12)
-        } else if theme.promptSurface.draws(dark: scheme == .dark) {
-            content.background(theme.colors.surface.color, in: shape).overlay(ring)
-                .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.18), radius: 30, y: 14)
-        } else if #available(iOS 26, *) {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content.background(.regularMaterial, in: shape).overlay(ring)
-                .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.18), radius: 30, y: 14)
-        }
-    }
-}
-
 private struct Hairline: View {
     @Environment(\.consentTheme) private var theme
     // The scale of the screen this view is on, not `UIScreen.main`, which iOS 26
@@ -1162,40 +969,93 @@ private struct Hairline: View {
     var body: some View { Rectangle().fill(theme.colors.text.color.opacity(0.1)).frame(height: 1 / displayScale) }
 }
 
-private struct ProviderSignature: View {
-    /// The stacked tag in a side column has room for a larger mark.
-    var large = false
+/// The Consent-by credit: a pill of its own, as the web's `.tag`, never a line inside the
+/// screen. It reads the securing provider's name to VoiceOver and opens its site. The 26pt pill
+/// keeps a 44pt hit area.
+struct ConsentTag: View {
+    var id = "inth.first-layer.branding"
+    /// Space the pill takes above the footer: its height and the 8pt gap under it.
+    static let clearance: CGFloat = height + gap
+    static let height: CGFloat = 26
+    static let gap: CGFloat = 8
+    /// The transparent band above and below the pill that makes its hit area 44pt tall.
+    static let hitInset: CGFloat = (44 - height) / 2
     @Environment(\.consentTheme) private var theme
+    @Environment(\.consentCopy) private var copy
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        HStack(spacing: 4) {
-            switch theme.branding {
-            case .inth:
-                // The wordmark is the name; no text follows it.
-                ConsentProviderMark(branding: .inth, wordmark: true).fill(style: FillStyle(eoFill: true))
-                    .frame(width: large ? 47 : 35, height: large ? 16 : 12).accessibilityHidden(true)
-            case .c15t:
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        Link(destination: theme.branding.site) {
+            HStack(spacing: 6) {
+                Text(copy.securedBy)
                 ConsentProviderMark(branding: theme.branding).fill(style: FillStyle(eoFill: true))
-                    .frame(width: 15, height: 15).accessibilityHidden(true)
-                Text(theme.branding.name).fontWeight(.semibold)
+                    .foregroundStyle(theme.colors.text.color)
+                    .frame(width: 15 * 88 / 90, height: 15)
+            }
+            .font(theme.font(.caption2)).foregroundStyle(theme.colors.textMuted.color).lineLimit(1)
+            .padding(.horizontal, 10).frame(minHeight: Self.height)
+            .background(theme.colors.surface.color, in: shape)
+            .overlay(shape.strokeBorder(theme.colors.text.color.opacity(scheme == .dark ? 0.24 : 0.16)))
+            .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.1), radius: 1, y: 1)
+            .padding(.vertical, Self.hitInset)
+            .contentShape(Rectangle())
+            // The link names itself below; its parts are not read on their own.
+            .accessibilityHidden(true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(copy.securedBy) \(theme.branding.name)")
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// The pill floats 8pt above the top edge of a sticky footer, at its end side (the trailing edge,
+/// which mirrors in a right-to-left layout). Branding `none` hides it.
+private struct ConsentTagAboveFooter: ViewModifier {
+    let id: String
+    @Environment(\.consentTheme) private var theme
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topTrailing) {
+            if theme.showsBranding {
+                ConsentTag(id: id)
+                    .padding(.horizontal, theme.spacing.lg)
+                    .frame(maxWidth: contentWidth, alignment: .trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                    // From the footer's top edge, up by the pill, its lower hit band and the gap,
+                    // so the pill's bottom edge sits `gap` above the footer. Offset moves the hit
+                    // area with it.
+                    .offset(y: -(ConsentTag.hitInset + ConsentTag.height + ConsentTag.gap))
             }
         }
     }
 }
 
-private struct Branding: View {
-    var id = "inth.first-layer.branding"
-    var alignment = Alignment.center
+/// The first layer's close button: an icon-only × at the top end of the page. It sends the site's
+/// Close where the envelope offers it, else closes the page and records nothing. A blocking
+/// first layer never draws it.
+private struct FirstLayerCloseButton: View {
+    /// The room the title leaves at its trailing end for the ×.
+    static let room: CGFloat = 40
+    @ObservedObject var presenter: ConsentPresenter
+    @ObservedObject var session: ConsentEnvelopeSession
     @Environment(\.consentTheme) private var theme
-    @Environment(\.consentCopy) private var copy
-    var body: some View {
-        HStack(spacing: 5) {
-            Text(copy.securedBy)
-            ProviderSignature()
+    private var label: String {
+        if case let .control(control) = session.screen.firstLayerClose, !session.screen.label(control).isEmpty {
+            return session.screen.label(control)
         }
-        .font(theme.font(.caption2)).foregroundStyle(theme.colors.textMuted.color)
-        .frame(maxWidth: .infinity, alignment: alignment)
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(copy.securedBy) \(theme.branding.name)")
-        .accessibilityIdentifier(id)
+        let words = session.screen.string("dialog.close")
+        return words.isEmpty ? presenter.iabCopy.appClose : words
+    }
+    var body: some View {
+        Button { presenter.requestClose() } label: {
+            Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.colors.textMuted.color)
+                .frame(width: 32, height: 32)
+                .background(theme.colors.text.color.opacity(0.06), in: Circle())
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(session.busy)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("inth.first-layer.close")
     }
 }
 
@@ -1292,14 +1152,14 @@ private struct PreferencesList: View {
                 parts.failure
                 EqualDecisionLayout {
                     ForEach(screen.decisions) { control in
+                        // The same look as on the first layer, so the pair reads as the same choice.
                         Button(screen.label(control)) { session.press(control, source: .dialog) }
-                            .buttonStyle(ConsentButtonStyle(variant: .quiet, settings: true))
+                            .buttonStyle(ConsentButtonStyle(variant: .decision, settings: true, look: theme.policyLook(for: control.kind)))
                             .accessibilityIdentifier(EnvelopeParts.actionID(control.kind, on: .settings))
                     }
                 }
                 Button(screen.string("control.save")) { session.save() }
                     .buttonStyle(ConsentButtonStyle(variant: .accent, settings: true)).accessibilityIdentifier("inth.prefs.save")
-                if theme.showsBranding { Branding(id: "inth.prefs.branding") }
             }
             .disabled(session.busy)
             .padding(.horizontal, theme.spacing.md).padding(.top, theme.spacing.sm + theme.spacing.xs).padding(.bottom, theme.spacing.sm)
@@ -1307,6 +1167,7 @@ private struct PreferencesList: View {
             .background { theme.colors.canvas.color.ignoresSafeArea() }
             .overlay(alignment: .top) { Hairline() }
             .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
+            .modifier(ConsentTagAboveFooter(id: "inth.prefs.branding"))
         }
     }
 

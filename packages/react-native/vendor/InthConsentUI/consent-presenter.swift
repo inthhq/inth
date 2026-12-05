@@ -203,6 +203,9 @@ public final class ConsentPresenter: ObservableObject {
     private var promptRequested = false
     /// The host asked for the owed notice; it shows even with ``autoPresent`` off.
     @Published private var noticeRequested = false
+    /// The person closed the owed notice, recording nothing. It stays closed until the host asks
+    /// for it again, or the notice is settled.
+    @Published private var noticeDismissed = false
     /// A decision or acknowledgement was recorded since the open session or notice began.
     private var recorded = false
     /// A decision or acknowledgement from these screens is on its way to the core's session.
@@ -213,6 +216,9 @@ public final class ConsentPresenter: ObservableObject {
     private var settingsOverNotice = false
     /// The next close reports no outcome: the session was withdrawn, not answered or dismissed.
     private var silentClose = false
+    /// The person closed a first layer that does not block the app, recording nothing. It stays
+    /// closed until the host asks for it again, or the choice it owed is settled.
+    private var firstLayerDismissed = false
     /// Open an owed prompt by itself. Turning it on presents a prompt that is already owed.
     @Published public var autoPresent: Bool {
         didSet { if autoPresent { followEnvelope() } }
@@ -293,8 +299,9 @@ public final class ConsentPresenter: ObservableObject {
         silentClose = false
     }
 
+    /// The notice is on screen. Persistent links are not drawn over the app.
     public var noticeVisible: Bool {
-        guard let envelope, envelope.shows == .notice || envelope.shows == .persistentLinks else { return false }
+        guard let envelope, envelope.shows == .notice, !noticeDismissed else { return false }
         return !envelopeIsNative || autoPresent || noticeRequested
     }
     /// Preferences were opened from the first layer, so closing them returns there.
@@ -330,7 +337,7 @@ public final class ConsentPresenter: ObservableObject {
         if let nativeEnvelopeController { nativeEnvelopeController.openSettings(); return }
         preferencesWhenReady = true
     }
-    /// Open an owed prompt. An owed notice shows as the notice card. Asked before the core has a
+    /// Open an owed prompt. An owed notice shows as its full page. Asked before the core has a
     /// policy, it opens once the policy arrives, if a prompt is owed then.
     public func presentPrompt() {
         guard presentationID == nil, !pending else { return }
@@ -341,9 +348,11 @@ public final class ConsentPresenter: ObservableObject {
         promptWhenReady = false
         switch envelope.shows {
         case .choice:
+            firstLayerDismissed = false
             promptRequested = true
             followEnvelope()
         case .notice:
+            noticeDismissed = false
             noticeRequested = true
         case .settings, .persistentLinks, .nothing:
             break
@@ -356,11 +365,35 @@ public final class ConsentPresenter: ObservableObject {
     }
     /// Settings over the first layer.
     public func customize() { envelope?.openSettings() }
-    /// Close settings, or the first layer when the policy offers it a Close control. A first
-    /// layer without one is a gate and does not close.
+    /// Close settings, or the first layer when its policy lets the person close it (see
+    /// ``ConsentEnvelopeScreen/firstLayerClose``). A blocking first layer does not close.
     public func requestClose() {
         guard let envelope else { return }
-        if envelope.settings { envelope.closeSettings() } else if envelope.screen.firstLayer?.close != nil { envelope.dismiss() }
+        if envelope.settings { envelope.closeSettings(); return }
+        switch envelope.screen.firstLayerClose {
+        case .control: envelope.dismiss()
+        case .dismiss: if noticeVisible { dismissNotice() } else { dismissFirstLayer() }
+        case .none: break
+        }
+    }
+
+    /// Close the owed notice, recording nothing. It reports ``ConsentPresenterOutcome/dismissed``
+    /// and does not show again by itself until the host calls ``presentPrompt()``.
+    func dismissNotice() {
+        guard !pending, noticeVisible, envelope?.screen.firstLayerClose == .dismiss else { return }
+        noticeDismissed = true
+        noticeRequested = false
+        if envelopeIsNative { report(.dismissed) }
+    }
+
+    /// Close a first layer that does not block the app, recording nothing. The choice stays owed:
+    /// the presenter reports ``ConsentPresenterOutcome/dismissed`` and does not open it again by
+    /// itself until the host calls ``presentPrompt()``.
+    func dismissFirstLayer() {
+        guard !pending, session.open?.page == .firstLayer, envelope?.screen.firstLayerClose == .dismiss else { return }
+        firstLayerDismissed = true
+        promptRequested = false
+        send(.close)
     }
 
     /// Show the screens for a session another runtime drives, such as React Native, in place of
@@ -427,8 +460,13 @@ public final class ConsentPresenter: ObservableObject {
         // see this transition a second time.
         lastShows = shows
         if noticeEnded { report(recorded || deciding ? .saved : .dismissed) }
+        // The choice or notice the person closed is settled or gone; a later one opens as usual.
+        if shows != .choice, shows != .settings { firstLayerDismissed = false }
+        if shows != .notice, shows != .settings, noticeDismissed { noticeDismissed = false }
         switch shows {
         case .choice:
+            // Closed by the person: it stays closed until the host asks for it again.
+            if session == .closed, firstLayerDismissed, !promptRequested { return }
             let asked = promptRequested || !native
             // One that opens by itself waits for the snapshot that owes it, so a host that holds the
             // prompt on that snapshot has held it first.

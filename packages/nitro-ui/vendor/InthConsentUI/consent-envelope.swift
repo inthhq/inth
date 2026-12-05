@@ -72,14 +72,9 @@ public struct ConsentEnvelopeScreen: Decodable, Equatable, Sendable {
         public let hash: String
         /// `nil` from a host that predates it.
         public let container: Container?
-    }
-
-    /// How the modal stock screens draw the envelope's container: a centred Card as a centred
-    /// prompt, which blocks as a centred Card always does, and every other container as a sheet.
-    public enum Presentation: String, Sendable { case prompt, sheet }
-
-    public var presentation: Presentation {
-        envelope.container?.type == "card" && envelope.container?.position == "center" ? .prompt : .sheet
+        /// The first layer must block the app: the site asks for it and the policy's
+        /// `pageBlocking` duty allows it. `nil` from a host that predates it.
+        public let blocking: Bool?
     }
 
     public struct Text: Decodable, Equatable, Sendable {
@@ -306,8 +301,8 @@ public extension ConsentEnvelopeScreen {
         public let actions: [Control]
         /// First-layer links: the links group and right links, with the signal status line.
         public let links: [Control]
-        /// The site's Close, when the envelope offers it (the site's presentation asks for it):
-        /// an icon-only × in the top trailing corner, named by the pack's `control.close`.
+        /// The site's Close, when the envelope offers it (the site's presentation asks for it).
+        /// ``firstLayerClose`` decides whether the page shows it.
         public let close: Control?
 
         /// The settings link (Customize) leads on its own, then acknowledge, or reject beside
@@ -315,6 +310,30 @@ public extension ConsentEnvelopeScreen {
         var lead: [Control] { actions.filter { $0.kind == "settings-link" } }
         var decisions: [Control] { actions.filter { $0.kind != "settings-link" } }
         var drawn: [Control] { lead + decisions }
+    }
+
+    /// How the person closes the first layer. The stock first layer is a full page under every
+    /// policy; one that need not block the app has a close button at its top end.
+    enum FirstLayerClose: Equatable, Sendable {
+        /// None: the policy blocks the app until the person chooses.
+        case none
+        /// The envelope's own Close control. The session records what the pack's `onClose` says.
+        case control(Control)
+        /// Close the page and record nothing. The choice stays owed.
+        case dismiss
+    }
+
+    /// The close button the first layer shows. A blocking first layer has none, even when the site
+    /// asks for a Close control. One that does not block always has one: the site's Close
+    /// control when the envelope offers it, else a close that records nothing. A host that
+    /// predates `blocking` keeps the site's Close control alone.
+    var firstLayerClose: FirstLayerClose {
+        guard let first = firstLayer else { return .none }
+        switch (layer ?? envelope).blocking {
+        case true?: return .none
+        case false?: return first.close.map(FirstLayerClose.control) ?? .dismiss
+        case nil: return first.close.map(FirstLayerClose.control) ?? .none
+        }
     }
 
     /// What is on screen when settings are closed.
@@ -584,8 +603,9 @@ public final class ConsentEnvelopeSession: ObservableObject {
         intent(.save) { [weak self] ok in if ok { self?.settings = false } }
     }
 
-    /// A Close the host app wires: the session records the first layer closed, refusing only what
-    /// is unanswered where the pack says Close refuses. The stock screens show none.
+    /// The site's Close: the session records the first layer closed, refusing only what is
+    /// unanswered where the pack says Close refuses. The stock page sends it from its close
+    /// button when the envelope offers the control (``ConsentEnvelopeScreen/firstLayerClose``).
     public func dismiss() { intent(.dismiss(.close)) }
 
     /// A Continue the host app wires: the session records it as a dismissal, refusing only what

@@ -33,6 +33,9 @@ final class LoopbackSchema3Server: @unchecked Sendable {
     /// Merged over the `/init` body, key by key, for screenshots of what a policy carries:
     /// `{"policy":{"presentation":{"appearance":…}},"branding":"none"}`.
     private let initPatch: [String: Any]
+    /// A whole `/init` body to serve in place of the built one, such as a bundled fixture, with
+    /// ``initPatch`` merged over it and its server time set to now.
+    private let initBody: [String: Any]?
     private let iabCmpId: Int
     private let iabVendorIds: [Int]
 
@@ -53,12 +56,14 @@ final class LoopbackSchema3Server: @unchecked Sendable {
         online: Bool = true,
         includeIABAdapter: Bool = false,
         initPatch: [String: Any] = [:],
+        initBody: [String: Any]? = nil,
         iabCmpId: Int = 53,
         iabVendorIds: [Int] = [1, 2]
     ) throws {
         self._online = online
         self.includeIABAdapter = includeIABAdapter
         self.initPatch = initPatch
+        self.initBody = initBody
         self.iabCmpId = iabCmpId
         self.iabVendorIds = iabVendorIds
 
@@ -356,6 +361,10 @@ final class LoopbackSchema3Server: @unchecked Sendable {
 
     private func encodeInitPayload() -> Data {
         let now = Self.isoNow()
+        if var body = initBody {
+            body["serverTime"] = now
+            return (try? JSONSerialization.data(withJSONObject: Self.merge(body, initPatch))) ?? Data("{}".utf8)
+        }
         let optional: [Policy.Purpose] = [.functionality, .experience, .measurement, .marketing]
         var operations: [SessionWireOperation] = [
             SessionWireOperation(id: "purpose:necessary", purpose: .necessary, synthetic: false),

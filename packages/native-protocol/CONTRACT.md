@@ -88,11 +88,11 @@ own:
                     packages/native-protocol/policy-surface/cases.json pins it;
                     packages/sdk/core/src/libs/__tests__/policy-surface-native-fixture.test.ts
                     regenerates it from the web reader and fails when it is
-                    stale, and both cores run every case. The stock native
-                    presenters do not draw the layout yet: their first layer
-                    is always a modal screen chosen by the host theme
-                    (`FirstLayer` page, sheet or prompt), so a rule that
-                    forbids blocking still gets a modal first layer.
+                    stale, and both cores run every case. The stock SwiftUI
+                    first layer does not draw the layout: it is a full page
+                    under every policy, with a close button when the
+                    envelope's `blocking` is false (see the screen payload
+                    below).
 
     IAB GPP         off until the host passes `gpp` (Kotlin NativeConfig.gpp,
                     Swift CoreConfig.gpp, the Expo plugin's `gpp` option). Then
@@ -806,10 +806,11 @@ also permanent: the provider reports it once. When the bootstrap already says
 `privacyPolicyURL`, because the app draws its own consent UI. Every other
 presenter refusal is `INTH_PRESENTER_UNAVAILABLE`, which is transient.
 
-**The notice card's touch area.** A UIKit root hit-tests against the card's
+**The notice's touch area.** A UIKit root hit-tests against the notice's
 bounds only while that scene draws the prompt and the notice is showing
-(`NoticeTouchRegion`), so an acknowledged or cleared card leaves no area that
-swallows the app's touches. The Android notice view wraps its content and takes
+(`NoticeTouchRegion`), so an acknowledged or cleared notice leaves no area that
+swallows the app's touches. The SwiftUI notice page takes every touch while it
+shows. The Android notice view wraps its content and takes
 no space once the card is gone.
 
 `ConsentPrompt.onFinished` (Swift and Kotlin) and `onConsentPresenterOutcome`
@@ -3141,12 +3142,19 @@ the button colour fall back to a colour that reads at 4.5:1 on the surface, and
 the app's text colour stays on a policy surface only where it reads at 4.5:1.
 
 Native renders the controls by kind, laid out as the JavaScript components lay
-them out. The stock native screens are modal, so they map the envelope's
-container minimally: a centred Card is the centred prompt (it blocks, as a
-centred Card always does) and every other container the sheet over the app;
-accessibility text sizes keep the page, and a notice stays the non-blocking
-notice card. A locked control with `missing` renders nothing pressable. With
-`show: first-layer` it shows `layer` (`notice` as the notice card, `choice`
+them out. The stock SwiftUI first layer is a full page whatever the container:
+brand, title, text and first-layer content scroll over a sticky footer with
+Customize (outlined) over Reject all beside Accept all. The envelope's
+`blocking` decides its close button: `true` draws none, `false` draws one at
+the top end, and a host that predates the field keeps the site's Close alone.
+A notice is the same full page, with the notice's actions in the footer
+(Customize outlined, then acknowledge) and always a close button, since a
+notice never blocks; its close records nothing and the notice stays owed until
+the host asks for it again. `layout.presentation` in
+`session/screens.json` is what the React Native JavaScript screens draw (a
+centred Card as the prompt, every other container the sheet); the SwiftUI
+screens ignore it. A locked control with `missing` renders nothing pressable. With
+`show: first-layer` it shows `layer` (`notice` as the notice page, `choice`
 as the first layer), or, with none, the persistent links: `links:settings`,
 the notice-at-collection link and rights placed as persistent links. Settings
 open from the settings link, from a right link that has more than one right or
@@ -3189,11 +3197,17 @@ The envelope carries a `close` control (first layer, group `primary`, not
 required) only when the site's presentation asks for one (`close: true` on the
 place's `presentation` entry); by default a first layer ends with its decision
 or acknowledgement alone. With the control, native draws an icon-only × in the
-top trailing corner of the sheet or prompt (the right in a left-to-right
+top trailing corner of the first layer (the right in a left-to-right
 layout, the left in a right-to-left one), with the pack's `control.close` (`wording.controls.close.label`) as its
 accessibility label and no visible text, and sends `dismiss` with `how: close`;
 it is never a link or a row among the first layer's actions. Without the
-control there is no ×, and `dismiss` still serves a Close the host app wires.
+control there is no × on a sheet or prompt, and `dismiss` still serves a Close
+the host app wires. The SwiftUI full page differs: a first layer whose envelope
+has `blocking: true` draws no ×, even with the control; one with `blocking:
+false` draws the × with or without it, and without the control it closes the
+page locally and sends nothing, so nothing is recorded and the choice stays
+owed. The presenter reports that as dismissed and does not open the prompt by
+itself again until the host asks.
 What closing records is the pack's (`onClose`), never the site's. The `close`
 case in `session/screens.json` carries the control, and every case's
 `layout.firstLayer.close` names it (`null` without it): the stock React

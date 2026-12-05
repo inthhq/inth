@@ -40,7 +40,8 @@ final class EvidenceHostModel: ObservableObject {
         // Each setting comes from the environment, or from a launch argument such as
         // `-INTH_EVIDENCE_MODE schema3-optin` for launchers that pass no environment.
         let processEnv = ProcessInfo.processInfo.environment
-        let keys = ["INTH_EVIDENCE_MODE", "INTH_EVIDENCE_STORAGE_ID", "INTH_EVIDENCE_RESET", "INTH_EVIDENCE_INIT_PATCH"]
+        let keys = ["INTH_EVIDENCE_MODE", "INTH_EVIDENCE_STORAGE_ID", "INTH_EVIDENCE_RESET", "INTH_EVIDENCE_INIT_PATCH",
+            "INTH_EVIDENCE_INIT_FIXTURE"]
         let env = Dictionary(uniqueKeysWithValues: keys.compactMap { key in
             (processEnv[key] ?? UserDefaults.standard.string(forKey: key)).map { (key, $0) }
         })
@@ -62,10 +63,15 @@ final class EvidenceHostModel: ObservableObject {
         do {
             let core: ConsentCore
             if mode == "schema3-optin" || mode == "schema3-iab" {
+                // A bundled `/init` fixture, such as `v3-notice-init.json`, served whole.
+                let fixture = env["INTH_EVIDENCE_INIT_FIXTURE"].flatMap { name in
+                    Bundle.main.url(forResource: name, withExtension: nil).flatMap { try? Data(contentsOf: $0) }
+                }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
                 let srv = try LoopbackSchema3Server(
                     online: true,
                     includeIABAdapter: mode == "schema3-iab",
-                    initPatch: patch
+                    initPatch: patch,
+                    initBody: fixture
                 )
                 self.server = srv
 

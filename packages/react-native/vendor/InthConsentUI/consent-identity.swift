@@ -45,8 +45,6 @@ struct IdentityHeader: View {
     let identity: ResolvedIdentity
     /// Centred over a centred headline: the mark alone, larger.
     var centered = false
-    /// One row for a card: a small mark beside the name.
-    var compact = false
     @Environment(\.consentTheme) private var theme
     /// A host's own image or initial sits in a tile.
     @ScaledMetric(relativeTo: .largeTitle) private var tileSize: CGFloat = 56
@@ -54,13 +52,7 @@ struct IdentityHeader: View {
     @ScaledMetric(relativeTo: .largeTitle) private var markSize: CGFloat = 40
 
     var body: some View {
-        if compact {
-            HStack(spacing: 10) {
-                tile.accessibilityHidden(true)
-                Text(identity.name).font(theme.font(.subheadline, weight: .semibold)).foregroundStyle(theme.colors.textMuted.color)
-                    .accessibilityIdentifier("inth.first-layer.brand")
-            }
-        } else if centered {
+        if centered {
             tile.accessibilityElement().accessibilityLabel(identity.name).accessibilityIdentifier("inth.first-layer.brand")
         } else {
             VStack(alignment: .leading, spacing: 14) {
@@ -72,8 +64,8 @@ struct IdentityHeader: View {
         }
     }
 
-    /// 36pt in a card's row and 76pt centred, against 56pt at the leading edge.
-    private var scale: CGFloat { compact ? 36 / 56 : centered ? 76 / 56 : 1 }
+    /// 76pt centred, against 56pt at the leading edge.
+    private var scale: CGFloat { centered ? 76 / 56 : 1 }
 
     /// The host tiles are their own views, so the stock mark never builds their types.
     @ViewBuilder private var tile: some View {

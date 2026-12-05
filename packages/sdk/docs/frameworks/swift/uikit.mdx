@@ -20,7 +20,7 @@ Replace both placeholder URLs and swap `ContentView` (from the [Swift quickstart
 
 Your app must declare Application Scene Manifest support. If your app uses a storyboard or named scene configuration, keep its lifecycle and wrap the root view controller it creates.
 
-`ConsentRootViewController` installs the engine when its view loads and presents an owed prompt once the policy resolves. It layers the prompt above your views, passes touches outside the notice card through to your app, and inherits status bar and home indicator styles from `root`. Every scene shares one engine and one prompt so multiple windows never open duplicate sessions.
+`ConsentRootViewController` installs the engine when its view loads and presents an owed prompt once the policy resolves. It layers the prompt above your views, passes touches through to your app once the prompt is gone, and inherits status bar and home indicator styles from `root`. Every scene shares one engine and one prompt so multiple windows never open duplicate sessions.
 
 Pass `autoPresent: false` to control timing yourself and call `ConsentPrompt.current?.presentPrompt()` when ready.
 

@@ -384,16 +384,16 @@ enum DecisionStyle: Equatable, Sendable { case decision, accent, quiet }
 /// the whole screen and can't be swiped away; standing preferences are a sheet.
 enum ConsentPresentationStyle: Equatable, Sendable { case fullScreen, sheet }
 
-/// How Privacy Settings arrive from the first layer. Under an IAB TCF policy the first layer and
-/// settings are one folding banner, as the web's `IABConsentBanner` (web #267): Customize unfolds
-/// settings in place under the same title, and Back folds them again. Every other first layer
-/// pushes settings in from the side. Reduce Motion fades either way.
+/// How Privacy Settings arrive. From the first layer, under every policy, the first layer and
+/// settings are one page that folds, as the web's `IABConsentBanner` (web #267): Customize
+/// unfolds settings in place under the same title, and Back folds them again. Standing settings
+/// the app opens push in. Reduce Motion fades either way.
 enum SettingsArrival: Equatable, Sendable {
     case fold, push, fade
 
-    static func from(firstLayer: Bool, iab: Bool, reduceMotion: Bool) -> SettingsArrival {
+    static func from(firstLayer: Bool, reduceMotion: Bool) -> SettingsArrival {
         if reduceMotion { return .fade }
-        return firstLayer && iab ? .fold : .push
+        return firstLayer ? .fold : .push
     }
 
     /// Whether settings keep the first layer's title over them, so the page reads as one surface.

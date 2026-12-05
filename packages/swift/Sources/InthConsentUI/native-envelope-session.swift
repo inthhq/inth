@@ -61,6 +61,11 @@ public final class NativeConsentEnvelopeController {
     private var keptViewOrder: [String] = []
     private var viewCounter = 0
     private var settingsRequested = false
+    /// The notice layer on screen, kept once seeing it delivered the notice and the session owes
+    /// no first layer any more, until the person acts on it. A notice that vanished as it was
+    /// read would leave nothing to acknowledge. It belongs to the policy it came with: a refresh
+    /// that brings another policy puts it away.
+    private var heldNotice: (envelope: Policy.Envelope, policy: String?)?
     /// The view the stock screens show now, and what it was built from without its id. A rebuild
     /// with the same content keeps the id, so the screen does not change and nothing re-renders.
     private var currentView: (id: String, content: NSDictionary)?
@@ -147,10 +152,17 @@ public final class NativeConsentEnvelopeController {
         guard let policyEnvelope = session.currentEnvelope else { return nil }
 
         let isDismissed = session.currentDismissed?.policy == session.currentPolicy?.hash
-        let owed = session.currentFirstLayer != .none || asksAgain && !askAgainAnswered
-        let layerEnvelope: Policy.Envelope? = (owed && !isDismissed)
-            ? policyEnvelope
-            : nil
+        let firstLayer = session.currentFirstLayer
+        let policy = session.currentPolicy?.hash
+        if isDismissed || firstLayer == .choice {
+            heldNotice = nil
+        } else if firstLayer == .notice {
+            heldNotice = (policyEnvelope, policy)
+        } else if heldNotice?.policy != policy {
+            heldNotice = nil
+        }
+        let owed = firstLayer != .none || asksAgain && !askAgainAnswered
+        let layerEnvelope: Policy.Envelope? = (owed && !isDismissed) ? policyEnvelope : heldNotice?.envelope
 
         let viewRevision = policyEnvelope.controls.first?.viewRevision ?? policyEnvelope.hash
         let strings = buildStrings()
@@ -268,6 +280,16 @@ public final class NativeConsentEnvelopeController {
                 answer(id: id, result: .failed(.notInEnvelope))
                 return
             }
+            // Acknowledging a kept notice the session no longer offers answers ok and puts it away.
+            if let held = heldNotice?.envelope, session.currentFirstLayer == .none,
+               held.controls.contains(where: { $0.id == control && $0.kind == .acknowledge }) {
+                heldNotice = nil
+                presenter?.envelopeDeciding()
+                presenter?.envelopeDecided(true)
+                answer(id: id, result: .ok(acts: []))
+                sync()
+                return
+            }
             let source = (obj["source"] as? String).flatMap(Policy.ActSource.init(rawValue:)) ?? .customUI
             let value = obj["value"] as? Bool
             let right = obj["right"] as? String
@@ -295,6 +317,9 @@ public final class NativeConsentEnvelopeController {
                     self.clearStaged()
                     self.answeredAskAgain()
                 }
+                // An acknowledgment pressed before the notice was reported seen is recorded here;
+                // the notice it answered is not kept on screen after it.
+                if result.isOK, kind == .acknowledge { self.heldNotice = nil }
                 if records { self.presenter?.envelopeDecided(result.isOK) }
                 self.answer(id: id, result: result)
                 self.sync()
@@ -332,6 +357,7 @@ public final class NativeConsentEnvelopeController {
                 if result.isOK { self.answeredAskAgain() }
                 // Continue acknowledges the notice; Close dismisses it.
                 if how == .continue { self.presenter?.envelopeDecided(result.isOK) }
+                self.heldNotice = nil
                 self.answer(id: id, result: result)
                 self.sync()
             }

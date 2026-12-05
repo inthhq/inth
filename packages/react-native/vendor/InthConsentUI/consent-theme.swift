@@ -325,11 +325,19 @@ public struct ConsentTheme: Equatable, Sendable {
             case .inth: return "Inth"
             }
         }
+
+        /// The site the Consent-by pill opens, as the web tag links it.
+        var site: URL {
+            switch self {
+            case .c15t: return URL(string: "https://c15t.com")!
+            case .inth: return URL(string: "https://inth.com")!
+            }
+        }
     }
 
-    /// How the first choice is presented. Every layout shows the same text, the same partner link
-    /// and the same equal Accept all and Reject all; only the container changes. Settings opened
-    /// from it always take the full screen. At accessibility text sizes every layout is `page`.
+    /// How the first choice was once presented. The stock first layer is now a full page under
+    /// every policy, so this setting no longer changes it; it stays so existing themes and
+    /// `Info.plist` files keep building.
     public enum FirstLayer: String, CaseIterable, Sendable {
         /// A full-screen page.
         case page
@@ -349,8 +357,6 @@ public struct ConsentTheme: Equatable, Sendable {
     }
 
     /// Where the stock colours come from. A theme whose ``colors`` a host has set keeps them.
-    /// The ``FirstLayer/sheet`` and ``FirstLayer/prompt`` layouts sit over the app, so they
-    /// always take the `system` colours.
     public enum Appearance: String, CaseIterable, Sendable {
         /// Warm paper and ink.
         case paper
@@ -392,7 +398,7 @@ public struct ConsentTheme: Equatable, Sendable {
     var branding: Branding { tag.isC15t ? .c15t : .inth }
     /// Whether the tag shows.
     var showsBranding: Bool { tag.showsTag }
-    /// Container of the first choice.
+    /// No longer read: the stock first layer is a full page under every policy. See ``FirstLayer``.
     public var firstLayer: FirstLayer
     /// Source of the stock colours.
     public var appearance: Appearance
@@ -602,7 +608,7 @@ public struct ConsentTheme: Equatable, Sendable {
     /// colours a host has set, is returned unchanged.
     /// - Parameter tint: The app's accent colour as light and dark sRGB values.
     func withSystemAppearance(tint: ConsentThemeColor) -> ConsentTheme {
-        guard appearance == .system || firstLayer != .page, colors == .default else { return self }
+        guard appearance == .system, colors == .default else { return self }
         var theme = self
         let decision = ConsentThemeColor(
             light: Self.adjusted(tint.light, against: 0xFFFFFF, ratio: minimumDecisionContrast, lighten: false),
@@ -632,39 +638,6 @@ public struct ConsentTheme: Equatable, Sendable {
     var decisionContrast: Double {
         min(Self.contrastRatio(decisionLabel.light, decisionFill.light),
             Self.contrastRatio(decisionLabel.dark, decisionFill.dark))
-    }
-
-    /// The label of Reject all and Accept all on a sheet or a prompt. There the two are tonal: the
-    /// text colour on a tint of the surface. A host palette whose text colour falls under 5:1 on
-    /// that tint in an appearance gets black or white there, whichever reads better.
-    /// - Parameter prompt: The prompt tints with the text colour; the sheet tints with the accent.
-    func cardDecisionLabel(prompt: Bool) -> ConsentThemeColor {
-        let tint = cardTint(prompt: prompt)
-        return ConsentThemeColor(light: Self.cardDecision(text: colors.text.light, tint: tint.light).label,
-            dark: Self.cardDecision(text: colors.text.dark, tint: tint.dark).label)
-    }
-
-    /// The fill the card actions draw, as an opaque colour: the tint over the card's surface, moved
-    /// toward white or black where a mid-grey tint would leave neither black nor white at 5:1.
-    func cardDecisionFill(prompt: Bool) -> ConsentThemeColor {
-        let tint = cardTint(prompt: prompt)
-        return ConsentThemeColor(light: Self.cardDecision(text: colors.text.light, tint: tint.light).fill,
-            dark: Self.cardDecision(text: colors.text.dark, tint: tint.dark).fill)
-    }
-
-    private func cardTint(prompt: Bool) -> ConsentThemeColor {
-        if prompt { return colors.surface.blended(toward: colors.text, fraction: 0.1) }
-        return ConsentThemeColor(
-            light: colors.surface.blended(toward: colors.primary, fraction: 0.16).light,
-            dark: colors.surface.blended(toward: colors.primary, fraction: 0.28).dark)
-    }
-
-    /// A label and fill at 5:1 or more in one appearance.
-    private static func cardDecision(text: UInt32, tint: UInt32) -> (label: UInt32, fill: UInt32) {
-        if contrastRatio(text, tint) >= minimumDecisionContrast { return (text, tint) }
-        let black = contrastRatio(0x000000, tint) >= contrastRatio(0xFFFFFF, tint)
-        let label: UInt32 = black ? 0x000000 : 0xFFFFFF
-        return (label, adjusted(tint, against: label, ratio: minimumDecisionContrast, lighten: black))
     }
 
     /// This theme, or this theme with the stock decision colours when the host's fall under 5:1
@@ -700,27 +673,21 @@ struct PromptCardSurface: Equatable, Sendable {
     func draws(dark isDark: Bool) -> Bool { isDark ? dark : light }
 }
 
-/// What the first layer is drawn on. Only the first layer sets it; every other screen is `standard`.
-enum FirstLayerChrome: Equatable {
-    case standard, system, sheet, prompt
-    /// A card over the app, not a page.
-    var card: Bool { self == .sheet || self == .prompt }
-}
+/// How the first-layer page is set: `system` centres it in the platform's own colours and type,
+/// `standard` sets it in the theme's.
+enum FirstLayerChrome: Equatable { case standard, system }
 
 /// What the first layer's pinned decisions are drawn on.
 enum FirstLayerFooterFill: Equatable {
-    case clear, surface, bar, canvas
+    case bar, canvas
 }
 
 extension ConsentTheme {
-    /// The prompt's footer is part of its card, the sheet's is its surface and the page's is its
-    /// canvas. The system page's footer is the bar material, except in an appearance whose policy
-    /// palette sets the surface: its label colours are for that surface, which the page's canvas
-    /// draws, so the footer draws it too.
+    /// The page's footer is its canvas. The system page's footer is the bar material, except in an
+    /// appearance whose policy palette sets the surface: its label colours are for that surface,
+    /// which the page's canvas draws, so the footer draws it too.
     func firstLayerFooterFill(_ chrome: FirstLayerChrome, dark: Bool) -> FirstLayerFooterFill {
         switch chrome {
-        case .prompt: .clear
-        case .sheet: .surface
         case .system: promptSurface.draws(dark: dark) ? .canvas : .bar
         case .standard: .canvas
         }
