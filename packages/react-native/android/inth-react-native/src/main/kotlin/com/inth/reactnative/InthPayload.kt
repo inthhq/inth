@@ -4,6 +4,9 @@ import com.inth.core.ChoiceRecordedEvent
 import com.inth.core.CommitIntent
 import com.inth.core.CommitResult
 import com.inth.core.ConsentCore
+import com.inth.core.OptInRefusalReason
+import com.inth.core.OptOutRefusalReason
+import com.inth.core.OptOutResult
 import com.inth.core.PermissionsChangedEvent
 import com.inth.core.SurfaceShownEvent
 import com.inth.core.iab.IabChoices
@@ -14,6 +17,8 @@ import com.inth.core.model.ConsentCategory
 import com.inth.core.model.ConsentSnapshot
 import com.inth.core.model.KernelError
 import com.inth.core.model.KernelOverrides
+import com.inth.core.policies.ActSource
+import com.inth.core.policy.ResolvedOptOutState
 import com.inth.core.session.ExperimentAssignment
 import com.inth.core.store.InthJson
 import com.inth.core.transport.InthProtocol
@@ -527,6 +532,76 @@ object InthPayload {
 		put("arm", experiment.arm)
 		put("assignedBy", experiment.assignedBy.wire)
 	}
+
+	/** The `getOptOutState()` payload: web's `OptOutState`. `null` is a core that offers nothing. */
+	fun optOutState(state: ResolvedOptOutState?): String = encode(
+		buildJsonObject {
+			put("available", state?.available ?: false)
+			put("honored", state?.honored ?: false)
+			put("via", state?.via?.wireName?.let(::JsonPrimitive) ?: JsonNull)
+			put("lock", state?.lock?.wireName?.let(::JsonPrimitive) ?: JsonNull)
+			put("categories", JsonArray(state?.categories.orEmpty().map { JsonPrimitive(it.wireName) }))
+			put("decidingCategory", state?.decidingCategory?.wireName?.let(::JsonPrimitive) ?: JsonNull)
+			put("optInPromptAllowedAt", state?.optInPromptAllowedAt?.let(::JsonPrimitive) ?: JsonNull)
+			put("optedOut", state?.optedOut ?: false)
+			put("scope", state?.scope?.wireName?.let(::JsonPrimitive) ?: JsonNull)
+			put("source", state?.source?.wireName?.let(::JsonPrimitive) ?: JsonNull)
+			put("at", state?.at?.let(::JsonPrimitive) ?: JsonNull)
+			put("reference", state?.reference?.let(::JsonPrimitive) ?: JsonNull)
+			put("rights", JsonArray(state?.rights.orEmpty().map { JsonPrimitive(it.wireName) }))
+		},
+	)
+
+	/** The `optOut()` result: web's `OptOutResult`. */
+	fun optOutResult(result: OptOutResult): String {
+		if (!result.ok) return optOutRefused(result.reason?.wireName ?: OptOutRefusalReason.NOT_AVAILABLE.wireName)
+		return encode(
+			buildJsonObject {
+				put("ok", true)
+				put("changed", result.changed)
+				val record = result.optOut
+				put(
+					"optOut",
+					if (record == null) {
+						JsonNull
+					} else {
+						buildJsonObject {
+							put("rights", JsonArray(record.rights.map { JsonPrimitive(it.wireName) }))
+							put("method", record.method.wireName)
+							put("recordedAt", record.recordedAt)
+							put("heldBy", record.heldBy.wireName)
+						}
+					},
+				)
+			},
+		)
+	}
+
+	/** An `optOut()` that recorded nothing, with [reason]. */
+	fun optOutRefused(reason: String): String = encode(
+		buildJsonObject {
+			put("ok", false)
+			put("reason", reason)
+		},
+	)
+
+	/** The `optIn()` result: web's `OptInResult`, without its `optOut: null`. */
+	fun optInResult(ok: Boolean, reason: String?): String = encode(
+		buildJsonObject {
+			put("ok", ok)
+			if (!ok) put("reason", reason ?: OptInRefusalReason.NOT_OPTED_OUT.wireName)
+		},
+	)
+
+	/** The surface an `optOut` or `optIn` request names, or `null` for the default. `none` is your own UI. */
+	fun parseOptOutSource(raw: String?): ActSource? =
+		when ((parseObject(raw)?.get("uiSource") as? JsonPrimitive)?.takeIf { it.isString }?.content) {
+			"banner" -> ActSource.BANNER
+			"dialog" -> ActSource.DIALOG
+			"widget" -> ActSource.WIDGET
+			"none" -> ActSource.CUSTOM_UI
+			else -> null
+		}
 
 	fun errorEvent(error: KernelError): String = encode(
 		buildJsonObject {

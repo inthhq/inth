@@ -15,6 +15,7 @@ import type {
 	CommitIntent,
 	CommitResult,
 	ConsentSnapshot,
+	OptOutState,
 	TrackingAuthorization,
 	TrackingPresentation,
 	TrackingRequestStage,
@@ -25,6 +26,7 @@ import type {
 	OptionalConsentCategory,
 } from '../protocol/consent-vocabulary.model';
 import { OPTIONAL_CONSENT_CATEGORIES } from '../protocol/consent-vocabulary.model';
+import { EMPTY_OPT_OUT_STATE } from '../protocol/opt-out.model';
 import { isPrivacyPolicyUrl } from '../provider/privacy-policy-url';
 
 /** The handshake a current native build reports. */
@@ -340,6 +342,11 @@ export interface FakeNativeInth {
 	readonly setTrackingAuthorization: (status: TrackingAuthorization) => void;
 	/** Serve `answeredAt` with the tracking answer, or leave it out with `null`. */
 	readonly setTrackingAnsweredAt: (answeredAt: number | null) => void;
+	/**
+	 * Serve this opt-out state from `getOptOutState()`. `optOut()` and `optIn()`
+	 * change it as the cores do for a device-held right.
+	 */
+	readonly setOptOutState: (state: OptOutState) => void;
 	/** Answer the next tracking requests with these, in order, then with `fallback`. */
 	readonly tracking: {
 		fallback: FakeTrackingReply;
@@ -814,6 +821,25 @@ export const createFakeNativeInth = function createFakeNativeInth(
 		return Promise.resolve(presentSession(presentation));
 	};
 
+	let optOutState: OptOutState = EMPTY_OPT_OUT_STATE;
+
+	/** Publish the opt-out's effect on its deciding category, as a new revision. */
+	const publishOptOut = (allowed: boolean): number => {
+		const value = current();
+		const deciding = optOutState.decidingCategory;
+		const next: ConsentSnapshot = {
+			...value,
+			effectivePermissions:
+				deciding === null
+					? value.effectivePermissions
+					: { ...value.effectivePermissions, [deciding]: allowed },
+			revision: value.revision + 1,
+		};
+		install(next);
+		emit('snapshot', JSON.stringify({ revision: next.revision }));
+		return next.revision;
+	};
+
 	const nativeModule: NativeInthTurboModule = {
 		addListener: () => undefined,
 		answerSessionIntent: (id: string, result: string) => {
@@ -917,6 +943,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			}
 		},
 		getBootstrap: () => JSON.stringify(bootstrap),
+		getOptOutState: () => JSON.stringify(optOutState),
 		getSnapshot: () => serialize(snapshot),
 		getTrackingAuthorization: () =>
 			JSON.stringify(
@@ -943,6 +970,65 @@ export const createFakeNativeInth = function createFakeNativeInth(
 		},
 		identify: () => Promise.resolve(),
 		logout: () => Promise.resolve(),
+		optIn: () => {
+			if (!optOutState.honored) {
+				return Promise.resolve(
+					JSON.stringify({ ok: false, reason: 'not-opted-out' })
+				);
+			}
+			if (optOutState.lock !== null) {
+				return Promise.resolve(
+					JSON.stringify({ ok: false, reason: optOutState.lock })
+				);
+			}
+			optOutState = {
+				...optOutState,
+				at: null,
+				honored: false,
+				optInPromptAllowedAt: null,
+				optedOut: false,
+				reference: null,
+				rights: [],
+				scope: null,
+				source: null,
+				via: null,
+			};
+			publishOptOut(true);
+			return Promise.resolve(JSON.stringify({ ok: true }));
+		},
+		optOut: () => {
+			if (!optOutState.available) {
+				return Promise.resolve(
+					JSON.stringify({ ok: false, reason: 'not-available' })
+				);
+			}
+			const changed = !optOutState.honored;
+			optOutState = {
+				...optOutState,
+				at: FAKE_EVALUATED_AT,
+				honored: true,
+				optInPromptAllowedAt: FAKE_EVALUATED_AT + 366 * 86_400_000,
+				optedOut: true,
+				reference: 'fake-opt-out',
+				rights: ['sale'],
+				scope: 'browser',
+				source: 'click',
+				via: 'request',
+			};
+			publishOptOut(false);
+			return Promise.resolve(
+				JSON.stringify({
+					changed,
+					ok: true,
+					optOut: {
+						heldBy: 'device',
+						method: 'button',
+						recordedAt: FAKE_EVALUATED_AT,
+						rights: [],
+					},
+				})
+			);
+		},
 		presentConsentPrompt: (privacyPolicyUrl: string) =>
 			present('prompt', privacyPolicyUrl),
 		presentPreferences: (privacyPolicyUrl: string) =>
@@ -1047,6 +1133,9 @@ export const createFakeNativeInth = function createFakeNativeInth(
 		sessionScreens,
 		setBootstrap: (payload: unknown) => {
 			bootstrap = payload;
+		},
+		setOptOutState: (state: OptOutState) => {
+			optOutState = state;
 		},
 		setTrackingAnsweredAt: (answeredAt: number | null) => {
 			trackingAnsweredAt = answeredAt;

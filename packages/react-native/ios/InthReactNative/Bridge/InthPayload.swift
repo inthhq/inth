@@ -589,6 +589,60 @@ public enum InthPayload {
         ])
     }
 
+    /// The `getOptOutState()` payload: web's `OptOutState`.
+    public static func optOutState(_ state: ResolvedOptOutState) -> String {
+        encode([
+            "available": .bool(state.available),
+            "honored": .bool(state.honored),
+            "via": state.via.map { .string($0.rawValue) } ?? .null,
+            "lock": state.lock.map { .string($0.rawValue) } ?? .null,
+            "categories": .array(state.categories.map { .string($0.rawValue) }),
+            "decidingCategory": state.decidingCategory.map { .string($0.rawValue) } ?? .null,
+            "optInPromptAllowedAt": state.optInPromptAllowedAt.map { .integer($0) } ?? .null,
+            "optedOut": .bool(state.optedOut),
+            "scope": state.scope.map { .string($0.rawValue) } ?? .null,
+            "source": state.source.map { .string($0.rawValue) } ?? .null,
+            "at": state.at.map { .integer($0) } ?? .null,
+            "reference": state.reference.map { .string($0) } ?? .null,
+            "rights": .array(state.rights.map { .string($0.rawValue) }),
+        ])
+    }
+
+    /// The `optOut()` result: web's `OptOutResult`.
+    public static func optOutResult(_ result: OptOutResult) -> String {
+        guard result.ok else {
+            return optOutRefused(result.reason?.rawValue ?? OptOutResult.Reason.notAvailable.rawValue)
+        }
+        var fields: [String: JSONValue] = ["ok": .bool(true), "changed": .bool(result.changed)]
+        fields["optOut"] = result.optOut.map { record in
+            .object([
+                "rights": .array(record.rights.map { .string($0.rawValue) }),
+                "method": .string(record.method.rawValue),
+                "recordedAt": .integer(record.recordedAt),
+                "heldBy": .string(record.heldBy.rawValue),
+            ])
+        } ?? .null
+        return encode(fields)
+    }
+
+    /// An `optOut()` that recorded nothing, with `reason`.
+    public static func optOutRefused(_ reason: String) -> String {
+        encode(["ok": .bool(false), "reason": .string(reason)])
+    }
+
+    /// The `optIn()` result: web's `OptInResult`, without its `optOut: null`.
+    public static func optInResult(ok: Bool, reason: String?) -> String {
+        var fields: [String: JSONValue] = ["ok": .bool(ok)]
+        if !ok { fields["reason"] = .string(reason ?? OptInResult.Reason.notOptedOut.rawValue) }
+        return encode(fields)
+    }
+
+    /// The surface an `optOut` or `optIn` request names, or `nil` for the default.
+    public static func parseOptOutRequest(_ raw: String?) -> SaveUISource? {
+        guard let body = parseObject(raw), let source = body["uiSource"]?.stringValue else { return nil }
+        return SaveUISource(rawValue: source)
+    }
+
     public static func errorEvent(code: String, message: String) -> String {
         encode([
             "code": .string(code),

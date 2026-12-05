@@ -63,6 +63,25 @@ export interface Spec extends TurboModule {
 	 * category-only policy's choice controls offer them. Synchronous and local.
 	 */
 	registerConsentCategories: (categories: string) => void;
+	/**
+	 * The opt-out state and receipt as a JSON-encoded `OptOutState`, web's
+	 * shape. Synchronous and non-blocking. A binary that predates it has no
+	 * such method.
+	 */
+	getOptOutState: () => string;
+	/**
+	 * Exercise every opt-out right the policy offers, where `request` is a
+	 * JSON-encoded `OptOutRequest`. Resolves with a JSON-encoded
+	 * `OptOutResult`. A binary that predates it has no such method.
+	 */
+	optOut: (request: string) => Promise<string>;
+	/**
+	 * Lift every exercised opt-out right, confirming a two-step lift: the
+	 * caller has shown its opt-in confirmation. `request` is a JSON-encoded
+	 * `OptOutRequest`. Resolves with a JSON-encoded `OptInResult`. A binary
+	 * that predates it has no such method.
+	 */
+	optIn: (request: string) => Promise<string>;
 	/** Re-resolve policy, re-evaluate, and retry the offline queue. */
 	refresh: () => Promise<void>;
 	/**

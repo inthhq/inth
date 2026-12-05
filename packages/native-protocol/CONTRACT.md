@@ -525,6 +525,13 @@ calls.
   held record with no session entries behind it, reads them from
   `snapshot.optOut` as web's `resolveOptOutReceipt` does.
 
+The React Native bridge exposes them as `getOptOutState()` (synchronous, a
+JSON `optOutState`), `optOut(request)` and `optIn(request)` (a JSON
+`optOutRequest` `{ uiSource? }`, resolving with `optOutResult` or
+`optInResult`), all in web's shapes; see `bridge/payloads.json`. Kotlin's
+`categories`, `decidingCategory` and `lock` are still derived its own way, not
+yet as web's `resolveSessionOptOut` does.
+
 The `uiSource` defaults to the snapshot's `activeUI`, and `none` presses with
 source `custom-ui`. The session records the acts; the snapshot carries no
 `optOut` record on this path, as on the web.

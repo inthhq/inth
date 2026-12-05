@@ -11,6 +11,7 @@ import type { NativeEventsLike } from '../native/get-native-inth';
 import type {
 	CommitIntent,
 	ConsentSnapshot,
+	OptOutState,
 	TrackingAuthorization,
 } from '../protocol';
 import type { OptionalConsentCategory } from '../protocol/consent-vocabulary.model';
@@ -171,6 +172,13 @@ export interface TestConsentClient {
 	 *
 	 * @param state - The consent the native core holds now.
 	 */
+	/**
+	 * Serve this opt-out state, as the native core derives it, and tell the
+	 * hooks. `useOptOut()` and `useOptIn()` change it afterwards.
+	 *
+	 * @param state - What `useOptOutState()` reads.
+	 */
+	readonly setOptOutState: (state: OptOutState) => void;
 	readonly setConsent: (state: TestConsentState) => void;
 	/**
 	 * Finish or restart the native core's start-up. Categories read `pending`
@@ -413,6 +421,11 @@ export const createTestConsentClient = function createTestConsentClient(
 		setConsent: (state) => {
 			const before = current();
 			push({ ...snapshotFor(before, state), revision: before.revision + 1 });
+		},
+		setOptOutState: (state) => {
+			fake.setOptOutState(state);
+			const before = current();
+			push({ ...before, revision: before.revision + 1 });
 		},
 		setReady: (next = true) => {
 			const before = current();

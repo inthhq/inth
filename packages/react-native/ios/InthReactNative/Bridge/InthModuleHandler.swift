@@ -331,6 +331,29 @@ public struct InthModuleHandler {
         core.registerConsentCategories(categories)
     }
 
+    /// The `getOptOutState()` payload. Without a core, nothing is offered or held.
+    public func optOutStatePayload() -> String {
+        guard ensureCore(), let core = Inth.current else { return InthPayload.optOutState(.unavailable) }
+        return InthPayload.optOutState(core.optOutState())
+    }
+
+    /// Exercise every opt-out right, answering the `OptOutResult` payload.
+    public func optOut(_ request: String) async -> String {
+        guard ensureCore(), let core = Inth.current else {
+            return InthPayload.optOutRefused(InthPayload.reasonNotBootstrapped)
+        }
+        return InthPayload.optOutResult(await core.optOut(uiSource: InthPayload.parseOptOutRequest(request)))
+    }
+
+    /// Lift every exercised opt-out right, answering the `OptInResult` payload.
+    public func optIn(_ request: String) async -> String {
+        guard ensureCore(), let core = Inth.current else {
+            return InthPayload.optInResult(ok: false, reason: InthPayload.reasonNotBootstrapped)
+        }
+        let result = await core.optIn(uiSource: InthPayload.parseOptOutRequest(request))
+        return InthPayload.optInResult(ok: result.ok, reason: result.reason?.rawValue)
+    }
+
     /// Re-resolve policy and replay the offline queue.
     ///
     /// The contract says the JS-facing `refresh` covers the queue too, and the core's

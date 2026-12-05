@@ -253,6 +253,163 @@
 				}
 			}
 		},
+		"optInResult": {
+			"direction": "native-to-js",
+			"fields": {
+				"ok": {
+					"nullable": false,
+					"required": true,
+					"type": "boolean"
+				},
+				"reason": {
+					"nullable": false,
+					"required": false,
+					"type": "string",
+					"values": [
+						"not-opted-out",
+						"gpc-active",
+						"held-by-account",
+						"not-bootstrapped",
+						"queue-write-failed"
+					]
+				}
+			}
+		},
+		"optOutRequest": {
+			"direction": "js-to-native",
+			"fields": {
+				"uiSource": {
+					"nullable": false,
+					"required": false,
+					"type": "string",
+					"values": ["none", "banner", "dialog", "widget"]
+				}
+			}
+		},
+		"optOutResult": {
+			"direction": "native-to-js",
+			"fields": {
+				"changed": {
+					"nullable": false,
+					"required": false,
+					"type": "boolean"
+				},
+				"ok": {
+					"nullable": false,
+					"required": true,
+					"type": "boolean"
+				},
+				"optOut": {
+					"nullable": true,
+					"required": false,
+					"fields": {
+						"heldBy": {
+							"nullable": false,
+							"required": true,
+							"type": "string",
+							"values": ["device", "person", "both"]
+						},
+						"method": {
+							"nullable": false,
+							"required": true,
+							"type": "string",
+							"values": ["button", "gpc", "api", "propagated"]
+						},
+						"recordedAt": {
+							"nullable": false,
+							"required": true,
+							"type": "number"
+						},
+						"rights": {
+							"nullable": false,
+							"required": true,
+							"type": "array"
+						}
+					},
+					"type": "object"
+				},
+				"reason": {
+					"nullable": false,
+					"required": false,
+					"type": "string",
+					"values": ["not-available", "not-bootstrapped", "queue-write-failed"]
+				}
+			}
+		},
+		"optOutState": {
+			"direction": "native-to-js",
+			"fields": {
+				"at": {
+					"nullable": true,
+					"required": true,
+					"type": "number"
+				},
+				"available": {
+					"nullable": false,
+					"required": true,
+					"type": "boolean"
+				},
+				"categories": {
+					"nullable": false,
+					"required": true,
+					"type": "array"
+				},
+				"decidingCategory": {
+					"nullable": true,
+					"required": true,
+					"type": "string"
+				},
+				"honored": {
+					"nullable": false,
+					"required": true,
+					"type": "boolean"
+				},
+				"lock": {
+					"nullable": true,
+					"required": true,
+					"type": "string",
+					"values": ["gpc-active", "held-by-account"]
+				},
+				"optInPromptAllowedAt": {
+					"nullable": true,
+					"required": true,
+					"type": "number"
+				},
+				"optedOut": {
+					"nullable": false,
+					"required": true,
+					"type": "boolean"
+				},
+				"reference": {
+					"nullable": true,
+					"required": true,
+					"type": "string"
+				},
+				"rights": {
+					"nullable": false,
+					"required": true,
+					"type": "array"
+				},
+				"scope": {
+					"nullable": true,
+					"required": true,
+					"type": "string",
+					"values": ["browser", "account"]
+				},
+				"source": {
+					"nullable": true,
+					"required": true,
+					"type": "string",
+					"values": ["click", "gpc", "account", "api"]
+				},
+				"via": {
+					"nullable": true,
+					"required": true,
+					"type": "string",
+					"values": ["signal", "request"]
+				}
+			}
+		},
 		"overridesInput": {
 			"direction": "js-to-native",
 			"fields": {

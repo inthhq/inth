@@ -173,6 +173,7 @@ export { useConsentSafeArea } from './hooks';
 export type { ConsentSafeArea } from './hooks';
 export { useConsent, useConsentDecision } from './hooks';
 export { useConsentEvents } from './hooks';
+export { useOptIn, useOptOut, useOptOutState } from './hooks';
 export type { ConsentEventHandlers } from './hooks';
 export { useIsTrackingAllowed, useTrackingAuthorization } from './hooks';
 export { useTrackingRequest } from './hooks';

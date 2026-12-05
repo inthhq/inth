@@ -114,7 +114,36 @@ public final class InthReactNativeModule: RCTEventEmitter {
         handler.trackingAuthorizationPayload()
     }
 
+    /// The opt-out state and receipt, web's `OptOutState`.
+    @objc(getOptOutState)
+    public func getOptOutState() -> String {
+        followCore()
+        return handler.optOutStatePayload()
+    }
+
     // MARK: - Async commands
+
+    @objc(optOut:resolve:reject:)
+    public func optOut(
+        _ request: String,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        followCore()
+        let handler = handler
+        Task { resolve(await handler.optOut(request)) }
+    }
+
+    @objc(optIn:resolve:reject:)
+    public func optIn(
+        _ request: String,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        followCore()
+        let handler = handler
+        Task { resolve(await handler.optIn(request)) }
+    }
 
     @objc(commit:resolve:reject:)
     public func commit(

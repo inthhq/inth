@@ -34,6 +34,7 @@
 import {
 	defaultNativeOverrides,
 	denyAllSnapshot,
+	EMPTY_OPT_OUT_STATE,
 	PROTOCOL_VERSION,
 } from '@inth/react-native';
 import type {
@@ -406,6 +407,8 @@ class FakeCore {
 				this.dismissNotice();
 			},
 			getBootstrap: () => this.bootstrap(),
+			// The fake core's policy has no opt-out right: nothing to offer or hold.
+			getOptOutState: () => JSON.stringify(EMPTY_OPT_OUT_STATE),
 			getSnapshot: () => this.getSnapshot(),
 			getTrackingAuthorization: () =>
 				// The fake has no platform to read, which is the same answer Android
@@ -421,6 +424,10 @@ class FakeCore {
 				this.logout();
 				await settle();
 			},
+			optIn: () =>
+				Promise.resolve(JSON.stringify({ ok: false, reason: 'not-opted-out' })),
+			optOut: () =>
+				Promise.resolve(JSON.stringify({ ok: false, reason: 'not-available' })),
 			presentConsentPrompt: () =>
 				Promise.reject(new Error('Native presenter requires native core')),
 			presentPreferences: () =>

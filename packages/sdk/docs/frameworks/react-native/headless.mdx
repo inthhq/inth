@@ -93,6 +93,31 @@ The native core satisfies IAB Europe signal checks from `packages/native-protoco
 | P30 | Render `iab.app.consentStorage` with `disclosure.consentStorageMaxDays`. |
 | P31 | Keep a standing Privacy settings entry in your app's settings. |
 
+## Offer an opt-out link
+
+Under a policy with opt-out rights, such as California's, show a "Do Not Sell or Share" link. `useOptOutState()` reads what to show and `useOptOut()` records the opt-out in one step, as in `@inth/react`:
+
+<include src="../../shared/examples/expo/rn-do-not-sell-link.mdx" />
+
+`optOut()` answers `{ ok: true, optOut, changed }`, or `{ ok: false, reason: 'not-available' }` when no policy is ready or it has no opt-out right.
+
+To opt back in, show your own confirmation first and call `useOptIn()` from its confirm button: California asks for two steps. It refuses with `gpc-active` while Global Privacy Control holds the right and `held-by-account` while the person's account holds it. Don't ask before `state.optInPromptAllowedAt`, 366 days after the opt-out.
+
+| `useOptOutState()` field | Meaning |
+| --- | --- |
+| `available` | The policy offers an opt-out right. |
+| `honored`, `optedOut` | A right is exercised, or a privacy signal holds one. |
+| `via` | `request` when the person opted out, `signal` when a signal holds it. |
+| `lock` | `gpc-active` or `held-by-account` when this device cannot lift it. |
+| `categories`, `decidingCategory` | The categories the opt-out switches off, the deciding one first. |
+| `optInPromptAllowedAt` | Earliest time to ask the person to opt back in. |
+| `scope` | `account` when the person's account holds it, `browser` when only this device does. |
+| `source` | `click`, `gpc`, `account` or `api`: how it reached this device. |
+| `at`, `reference` | When it was recorded, and the request id this device sent. |
+| `rights` | The refused rights: `sale`, `share`, `targeted_ads`. |
+
+A native build from before these methods reads `available: false`, and `optOut()` and `optIn()` reject with a message to rebuild. Under `<InthProvider session>`, the session's right links are the opt-out controls.
+
 ## Handle accept, reject, and save failures
 
 Check `CommitResult.ok` before dismissing your UI after calling `useSaveConsents()`:
@@ -135,6 +160,7 @@ Pass a stable module-level `start` callback. For native SDKs that launch before 
 | `useConsentActions()` | Stable `refresh`, `logout`, `reset`, and `requestTrackingAuthorization` actions. |
 | `useInthBootstrap()` | Native protocol, subject bootstrap, and `nativeUI` availability flag. |
 | `useConsentEvents(handlers)` | Hear `onChoiceRecorded`, `onSurfaceShown` and `onPermissionsChanged`, as on the web. |
+| `useOptOutState()`, `useOptOut()`, `useOptIn()` | Read the opt-out and its receipt, opt out in one step, and opt back in after your confirmation. |
 | `ConsentGate` | Render children while a category is allowed (with optional fallback). |
 | `ConsentReady` | Render children once native consent and policy resolve. |
 | `ConsentPrompt` | Render your initial prompt while an interaction is owed. |

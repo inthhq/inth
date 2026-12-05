@@ -66,6 +66,10 @@ import type {
 	CommitResult,
 	ConsentSnapshot,
 	NativeOverridesInput,
+	OptInResult,
+	OptOutRequest,
+	OptOutResult,
+	OptOutState,
 	TrackingAuthorization,
 	TrackingRequestPayload,
 } from '../protocol';
@@ -75,6 +79,7 @@ import type {
 } from '../protocol/consent-vocabulary.model';
 import { OPTIONAL_CONSENT_CATEGORIES } from '../protocol/consent-vocabulary.model';
 import { DEFAULT_NATIVE_LANGUAGE } from '../protocol/native-overrides.model';
+import { EMPTY_OPT_OUT_STATE } from '../protocol/opt-out.model';
 import {
 	MAX_SUPPORTED_PROTOCOL_VERSION,
 	MIN_SUPPORTED_PROTOCOL_VERSION,
@@ -1330,6 +1335,15 @@ export const createWebConsentClient = function createWebConsentClient(
 		dispose: (): void => {
 			lifecycle.send({ type: 'dispose' });
 		},
+		getOptOutState: (): OptOutState => {
+			if (runtime === null || lifecycle.matches('disposed')) {
+				return EMPTY_OPT_OUT_STATE;
+			}
+			return resolveSessionOptOut(
+				getKernelSession(runtime.kernel) as ConsentSession | null,
+				runtime.kernel.getSnapshot()
+			) as OptOutState;
+		},
 		getSnapshot: read,
 		getTrackingAnsweredAt: () => null,
 		getTrackingAuthorization: (): TrackingAuthorization => 'unsupported',
@@ -1371,6 +1385,30 @@ export const createWebConsentClient = function createWebConsentClient(
 		onPermissionsChanged: (listener) =>
 			onKernelEvent('permissions:changed', listener),
 		onSurfaceShown: (listener) => onKernelEvent('surface:shown', listener),
+		optIn: async (request: OptOutRequest = {}): Promise<OptInResult> => {
+			start();
+			if (runtime === null || !lifecycle.matches('started')) {
+				return { ok: false, reason: 'not-opted-out' };
+			}
+			const result = await runtime.kernel.commands.optIn({
+				uiSource: request.uiSource,
+			});
+			notify();
+			return result.ok ? { ok: true, optOut: null } : result;
+		},
+		optOut: async (request: OptOutRequest = {}): Promise<OptOutResult> => {
+			start();
+			if (runtime === null || !lifecycle.matches('started')) {
+				return { ok: false, reason: 'not-available' };
+			}
+			const result = await runtime.kernel.commands.optOut({
+				uiSource: request.uiSource,
+			});
+			notify();
+			return result.ok
+				? { changed: result.changed, ok: true, optOut: result.optOut }
+				: result;
+		},
 		refresh: async (): Promise<void> => {
 			start();
 			if (lifecycle.matches('started')) {

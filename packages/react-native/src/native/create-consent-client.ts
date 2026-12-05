@@ -28,6 +28,7 @@ import {
 import { noteRegisteredConsentCategories } from '../lib/registered-consent-categories';
 import {
 	CONSENT_EVENT_NAMES,
+	EMPTY_OPT_OUT_STATE,
 	describeSnapshotWireDrift,
 	isProtocolVersionSupported,
 	NATIVE_EVENT_NAMES,
@@ -44,7 +45,14 @@ import type {
 	ConsentEventName,
 	ConsentSnapshot,
 	NativeEventName,
+	NativeOptInResult,
 	NativeOverridesInput,
+	OptInResult,
+	OptOutRecord,
+	OptOutRefusal,
+	OptOutRequest,
+	OptOutResult,
+	OptOutState,
 	NativeTrackingRequestOptions,
 	TrackingAuthorization,
 	TrackingRequestPayload,
@@ -339,6 +347,31 @@ export interface ConsentClient {
 	onPermissionsChanged: (
 		listener: (event: ConsentEventMap['permissionsChanged']) => void
 	) => () => void;
+	/**
+	 * What an opt-out link and its receipt show, read from the native core.
+	 * Web's `OptOutState`. A native build without opt-out answers the empty
+	 * state, with `available: false`.
+	 */
+	getOptOutState: () => OptOutState;
+	/**
+	 * Exercise every opt-out right the policy offers and the person has not
+	 * exercised. Web's `optOut()`. Answers `not-available` when no policy is
+	 * ready or it offers no right.
+	 *
+	 * @param request - The surface the person used; default the open one.
+	 * @returns What native recorded.
+	 * @throws {NativeBridgeError} When the native build has no opt-out.
+	 */
+	optOut: (request?: OptOutRequest) => Promise<OptOutResult>;
+	/**
+	 * Lift every exercised opt-out right. Web's `optIn()`. Show your opt-in
+	 * confirmation first: this call is its second step. It lifts all or none.
+	 *
+	 * @param request - The surface the person used; default the open one.
+	 * @returns `ok`, or why the opt-out stays.
+	 * @throws {NativeBridgeError} When the native build has no opt-in.
+	 */
+	optIn: (request?: OptOutRequest) => Promise<OptInResult>;
 	/**
 	 * Re-resolve policy, re-evaluate, and retry the offline queue.
 	 */
@@ -1199,6 +1232,93 @@ export const createConsentClient = function createConsentClient(
 		return afterMutation(Promise.resolve(result));
 	};
 
+	/** Rejects a command the binary in the user's hand does not have. */
+	const missingMethod = function missingMethod(name: string): never {
+		throw new NativeBridgeError(
+			`@inth/react-native cannot ${name}: this native build has no ${name} method. Rebuild the app so the binary matches this package; a JavaScript update cannot add it.`
+		);
+	};
+
+	/** The last opt-out state read, kept so an unchanged read keeps its identity. */
+	let optOutState: { raw: string; value: OptOutState } | null = null;
+
+	const getOptOutState = function getOptOutState(): OptOutState {
+		if (typeof nativeModule.getOptOutState !== 'function') {
+			return EMPTY_OPT_OUT_STATE;
+		}
+		const raw = nativeModule.getOptOutState();
+		if (optOutState?.raw === raw) {
+			return optOutState.value;
+		}
+		const parsed = parseObject(raw);
+		if (
+			parsed === null ||
+			typeof (parsed as OptOutState).available !== 'boolean'
+		) {
+			return EMPTY_OPT_OUT_STATE;
+		}
+		warnBridgeDrift('optOutState', parsed);
+		optOutState = { raw, value: parsed as OptOutState };
+		return optOutState.value;
+	};
+
+	const optOut = async function optOut(
+		request: OptOutRequest = {}
+	): Promise<OptOutResult> {
+		if (typeof nativeModule.optOut !== 'function') {
+			return missingMethod('optOut');
+		}
+		const parsed = parseObject(
+			await afterMutation(nativeModule.optOut(JSON.stringify(request)))
+		);
+		if (
+			parsed === null ||
+			typeof (parsed as { ok?: unknown }).ok !== 'boolean'
+		) {
+			throw new NativeBridgeError(
+				'@inth/react-native could not read the opt-out result: the native module replied with text that is not an OptOutResult JSON object.'
+			);
+		}
+		warnBridgeDrift('optOutResult', parsed);
+		const result = parsed as {
+			readonly ok: boolean;
+			readonly optOut?: OptOutRecord | null;
+			readonly changed?: boolean;
+			readonly reason?: OptOutRefusal;
+		};
+		return result.ok
+			? {
+					changed: result.changed ?? false,
+					ok: true,
+					optOut: result.optOut ?? null,
+				}
+			: { ok: false, reason: result.reason ?? 'not-available' };
+	};
+
+	const optIn = async function optIn(
+		request: OptOutRequest = {}
+	): Promise<OptInResult> {
+		if (typeof nativeModule.optIn !== 'function') {
+			return missingMethod('optIn');
+		}
+		const parsed = parseObject(
+			await afterMutation(nativeModule.optIn(JSON.stringify(request)))
+		);
+		if (
+			parsed === null ||
+			typeof (parsed as { ok?: unknown }).ok !== 'boolean'
+		) {
+			throw new NativeBridgeError(
+				'@inth/react-native could not read the opt-in result: the native module replied with text that is not an OptInResult JSON object.'
+			);
+		}
+		warnBridgeDrift('optInResult', parsed);
+		const result = parsed as NativeOptInResult;
+		return result.ok
+			? { ok: true, optOut: null }
+			: { ok: false, reason: result.reason ?? 'not-opted-out' };
+	};
+
 	/** Stops the checks a build without the stock native screens runs. */
 	let stopWatching = (): void => undefined;
 
@@ -1231,6 +1351,7 @@ export const createConsentClient = function createConsentClient(
 			}
 			runClientDisposeHooks(api);
 		},
+		getOptOutState,
 		getSnapshot: currentSnapshot,
 		getTrackingAnsweredAt: (): number | null => {
 			currentTracking();
@@ -1261,6 +1382,8 @@ export const createConsentClient = function createConsentClient(
 		onPermissionsChanged: (listener) =>
 			addConsentListener('permissionsChanged', listener),
 		onSurfaceShown: (listener) => addConsentListener('surfaceShown', listener),
+		optIn,
+		optOut,
 		refresh: () => afterMutation(nativeModule.refresh()),
 		refreshTrackingAuthorization,
 		registerConsentCategories: (categories: readonly AllConsentNames[]) => {

@@ -174,6 +174,43 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		}
 	}
 
+	/** The opt-out state and receipt, web's `OptOutState`. A volatile read and an encode. */
+	override fun getOptOutState(): String =
+		InthPayload.optOutState(if (ensureCore()) Inth.current?.optOutState() else null)
+
+	override fun optOut(
+		request: String,
+		promise: Promise,
+	) {
+		val core = if (ensureCore()) Inth.current else null
+		if (core == null) {
+			promise.resolve(InthPayload.optOutRefused(InthPayload.REASON_NOT_BOOTSTRAPPED))
+			return
+		}
+		try {
+			promise.resolve(InthPayload.optOutResult(core.optOut(InthPayload.parseOptOutSource(request))))
+		} catch (error: Exception) {
+			promise.reject(REJECT_OPT_OUT, error.message ?: "The opt-out could not be recorded.", error)
+		}
+	}
+
+	override fun optIn(
+		request: String,
+		promise: Promise,
+	) {
+		val core = if (ensureCore()) Inth.current else null
+		if (core == null) {
+			promise.resolve(InthPayload.optInResult(false, InthPayload.REASON_NOT_BOOTSTRAPPED))
+			return
+		}
+		try {
+			val result = core.optIn(InthPayload.parseOptOutSource(request))
+			promise.resolve(InthPayload.optInResult(result.ok, result.reason?.wireName))
+		} catch (error: Exception) {
+			promise.reject(REJECT_OPT_OUT, error.message ?: "The opt-in could not be recorded.", error)
+		}
+	}
+
 	override fun registerConsentCategories(categories: String) {
 		val parsed = InthPayload.parseCategoryList(categories) ?: return
 		if (ensureCore()) {
@@ -472,6 +509,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 
 	private companion object {
 		const val REJECT_COMMIT = "INTH_COMMIT_FAILED"
+		const val REJECT_OPT_OUT = "INTH_OPT_OUT_FAILED"
 
 		const val REJECT_OVERRIDES = InthPayload.REJECT_OVERRIDES
 		const val REJECT_REFRESH = "INTH_REFRESH_FAILED"

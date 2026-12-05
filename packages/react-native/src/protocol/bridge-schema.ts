@@ -49,6 +49,14 @@ import {
 	SAVE_UI_SOURCES,
 } from './native-events.model';
 import {
+	OPT_IN_REFUSALS,
+	OPT_OUT_LOCKS,
+	OPT_OUT_RECEIPT_SCOPES,
+	OPT_OUT_RECEIPT_SOURCES,
+	OPT_OUT_REFUSALS,
+	OPT_OUT_VIAS,
+} from './opt-out.model';
+import {
 	TRACKING_AUTHORIZATION_STATUSES,
 	TRACKING_PRESENTATIONS,
 	TRACKING_REQUEST_STAGES,
@@ -157,6 +165,43 @@ export const BRIDGE_PAYLOADS = {
 		policyPending: 'boolean',
 		ready: 'boolean',
 		revision: 'number',
+	},
+	optInResult: {
+		ok: 'boolean',
+		reason: { enum: OPT_IN_REFUSALS, optional: true },
+	},
+	optOutRequest: {
+		uiSource: { enum: SAVE_UI_SOURCES, optional: true },
+	},
+	optOutResult: {
+		changed: 'boolean?',
+		ok: 'boolean',
+		optOut: {
+			fields: {
+				heldBy: { enum: OPT_OUT_HOLDERS },
+				method: { enum: OPT_OUT_METHODS },
+				recordedAt: 'number',
+				rights: 'array',
+			},
+			nullable: true,
+			optional: true,
+		},
+		reason: { enum: OPT_OUT_REFUSALS, optional: true },
+	},
+	optOutState: {
+		at: 'number | null',
+		available: 'boolean',
+		categories: 'array',
+		decidingCategory: 'string | null',
+		honored: 'boolean',
+		lock: { enum: OPT_OUT_LOCKS, nullable: true },
+		optInPromptAllowedAt: 'number | null',
+		optedOut: 'boolean',
+		reference: 'string | null',
+		rights: 'array',
+		scope: { enum: OPT_OUT_RECEIPT_SCOPES, nullable: true },
+		source: { enum: OPT_OUT_RECEIPT_SOURCES, nullable: true },
+		via: { enum: OPT_OUT_VIAS, nullable: true },
 	},
 	overridesInput: {
 		country: 'string? | null',
@@ -448,6 +493,7 @@ export type BridgePayloadName = keyof typeof BRIDGE_PAYLOADS;
 export const JS_TO_NATIVE_PAYLOADS = [
 	'autoPresentSettings',
 	'commitIntent',
+	'optOutRequest',
 	'overridesInput',
 	'sessionGateState',
 	'sessionIntentResult',

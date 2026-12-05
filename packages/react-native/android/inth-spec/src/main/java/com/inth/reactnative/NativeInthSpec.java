@@ -67,6 +67,15 @@ public abstract class NativeInthSpec extends ReactContextBaseJavaModule implemen
 	@ReactMethod
 	public abstract void registerConsentCategories(String categories);
 
+	@ReactMethod(isBlockingSynchronousMethod = true)
+	public abstract String getOptOutState();
+
+	@ReactMethod
+	public abstract void optOut(String request, Promise promise);
+
+	@ReactMethod
+	public abstract void optIn(String request, Promise promise);
+
 	@ReactMethod
 	public abstract void refresh(Promise promise);
 

@@ -63,6 +63,28 @@ export {
 	SAVE_UI_SOURCES,
 } from './native-events.model';
 export type {
+	NativeOptInResult,
+	OptInRefusal,
+	OptInResult,
+	OptOutLock,
+	OptOutReceiptScope,
+	OptOutReceiptSource,
+	OptOutRefusal,
+	OptOutRequest,
+	OptOutResult,
+	OptOutState,
+	OptOutVia,
+} from './opt-out.model';
+export {
+	EMPTY_OPT_OUT_STATE,
+	OPT_IN_REFUSALS,
+	OPT_OUT_LOCKS,
+	OPT_OUT_RECEIPT_SCOPES,
+	OPT_OUT_RECEIPT_SOURCES,
+	OPT_OUT_REFUSALS,
+	OPT_OUT_VIAS,
+} from './opt-out.model';
+export type {
 	NativeOverrides,
 	NativeOverridesInput,
 } from './native-overrides.model';
