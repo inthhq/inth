@@ -13,7 +13,7 @@ The default React Native setup presents native SwiftUI and Compose consent scree
 | Colors, radii, spacing, and typography | Share one theme object across the Expo plugin `theme` option and `createConsentTheme`, or write bare native metadata. |
 | Single screen part (such as decision buttons) | Set `slots` on the theme object. |
 | App name and logo | Configure native `brand` settings. |
-| Full page or card | Set `presentation` on the Expo theme or `ConsentBanner`. |
+| Full page or card | Set `presentation` on the Expo theme, `InthProvider` or `ConsentBanner`. |
 | First-layer headline and introduction | Set native copy metadata. |
 | Fully custom React UI | Follow [Build your own UI](/docs/frameworks/react-native/headless). |
 
@@ -128,7 +128,7 @@ Privacy Settings keeps Reject All and Accept All together at the bottom with Sav
 
 ## Choose the presentation
 
-The native presenter draws the first layer and the notice as a full page by default. Set `presentation: 'card'` in the Expo theme (or `com.inth.consent.presentation` / `com.inth.consent.PRESENTATION` to `card`) to draw them as a card at the bottom of the screen instead. `<ConsentBanner presentation="card">` draws the React component the same way:
+The native presenter draws the first layer and the notice as a full page by default. Set `presentation: 'card'` in the Expo theme (or `com.inth.consent.presentation` / `com.inth.consent.PRESENTATION` to `card`) to draw them as a card at the bottom of the screen instead. `<InthProvider presentation="card">` does the same for the native screens the provider opens, when the Expo theme sets none. `<ConsentBanner presentation="card">` draws the React component the same way:
 
 | Presentation | Behavior |
 | --- | --- |

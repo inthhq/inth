@@ -35,6 +35,7 @@ import type {
 import type {
 	Envelope,
 	EnvelopeControl,
+	NativePresentation,
 	NativeSessionControlText,
 	NativeSessionRight,
 	NativeSessionScreen,
@@ -73,6 +74,8 @@ export interface NativeScreensEvents {
 export interface NativeScreensOptions {
 	/** The privacy policy the screens link to when `/init` names none. */
 	readonly privacyPolicyUrl?: string | null;
+	/** How the screens draw the first layer and the notice, when the app chose. */
+	readonly presentation?: NativePresentation;
 	/** Told when native rejects a screen; the next change sends it again. */
 	readonly report?: (failure: unknown) => void;
 }
@@ -672,13 +675,17 @@ export const connectNativeScreens = function connectNativeScreens(
 		while (views.size > KEPT_VIEWS) {
 			views.delete(views.keys().next().value as string);
 		}
-		const screen = buildNativeSessionScreen(session, {
+		const built = buildNativeSessionScreen(session, {
 			draft,
 			layer,
 			privacyPolicyUrl: options.privacyPolicyUrl ?? null,
 			show,
 			view,
 		});
+		const screen =
+			built === null || options.presentation === undefined
+				? built
+				: { ...built, presentation: options.presentation };
 		if (screen === null) {
 			// No envelope to draw. While an age change waits for its policy the
 			// session still has a capture, for the old age: take that screen down,

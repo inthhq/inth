@@ -39,6 +39,8 @@ import {
 	sessionPrivacyPolicyUrl,
 	setSessionScreens,
 } from '../native/presenter';
+import type { NativeAutoPresentSettings } from '../native/presenter';
+import type { NativePresentation } from '../protocol/consent-snapshot.model';
 import { connectNativeScreens } from '../session/native-screens';
 import type { NativeScreensModule } from '../session/native-screens';
 import { sessionStore } from '../session/session-store';
@@ -63,6 +65,7 @@ import type {
 import {
 	assertPrivacyPolicyUrl,
 	configureAutoPresent,
+	primeNativePresentation,
 	linksNativeUI,
 	PRESENTER_INVALID_URL_CODE,
 	recordConsentPresenter,
@@ -106,6 +109,25 @@ export type InthProviderPromptProps =
 	  };
 
 /**
+ * The auto-present settings with the provider's `presentation`, when it set
+ * one. Without one the key stays out, and native keeps the Expo theme's or the
+ * full page.
+ *
+ * @param settings - Whether native presents by itself, and the URL.
+ * @param presentation - The provider's `presentation`, if any.
+ * @returns The settings native is told.
+ */
+const withPresentation = function withPresentation(
+	settings: NativeAutoPresentSettings,
+	presentation: NativePresentation | undefined
+): NativeAutoPresentSettings {
+	if (presentation === undefined) {
+		return settings;
+	}
+	return { ...settings, presentation };
+};
+
+/**
  * Props for {@link InthProvider}.
  */
 export type InthProviderProps = InthProviderBaseProps & InthProviderPromptProps;
@@ -116,6 +138,14 @@ export type InthProviderProps = InthProviderBaseProps & InthProviderPromptProps;
 export interface InthProviderBaseProps {
 	/** The app subtree that may read consent. */
 	readonly children?: ReactNode;
+	/**
+	 * How the stock native screens this provider opens draw the first layer
+	 * and the notice, as `ConsentTheme.presentation`: `fullPage`, the default,
+	 * or `card`, a card at the bottom of the screen over the app. The Expo
+	 * theme's `presentation`, when it sets one, wins. Pass the same value to
+	 * `ConsentBanner` when you draw the prompt in JavaScript instead.
+	 */
+	readonly presentation?: NativePresentation;
 	/**
 	 * The consent client to publish, instead of the one attached to the native
 	 * module in the running binary.
@@ -324,6 +354,7 @@ export const InthProvider = ({
 	autoPresent = true,
 	children,
 	client: clientProp,
+	presentation,
 	privacyPolicyUrl,
 	safeAreaInsets,
 	session: sessionProp,
@@ -377,6 +408,10 @@ export const InthProvider = ({
 		recordConsentPresenter(client);
 		// Before any child effect can call presentConsentPrompt, for the same reason.
 		syncBeforeConsentPrompt(client, trackingRequest === 'beforeConsent');
+		// The presentation too, so the first prompt a child opens draws with it.
+		if (linksNativeUI(client)) {
+			primeNativePresentation(client, presentation, privacyPolicyUrl);
+		}
 		setTrackingReprompt(client, trackingReprompt);
 		setTrackingInformationHandled(
 			client,
@@ -407,6 +442,7 @@ export const InthProvider = ({
 			nativeModule as NativeScreensModule,
 			getNativeInthEvents(),
 			{
+				presentation,
 				privacyPolicyUrl: privacyPolicyUrl ?? null,
 				report: reportScreenFailure(),
 			}
@@ -416,7 +452,7 @@ export const InthProvider = ({
 			unroute();
 			screens.stop();
 		};
-	}, [presentsSession, privacyPolicyUrl, session]);
+	}, [presentation, presentsSession, privacyPolicyUrl, session]);
 
 	// An inner provider that was given nothing keeps the ancestor's measurement
 	// rather than dropping the tree back to the reserved floor.
@@ -470,10 +506,13 @@ export const InthProvider = ({
 			return;
 		}
 		const off = (): void => {
-			configureAutoPresent(client, {
-				autoPresent: false,
-				privacyPolicyURL: privacyPolicyUrl ?? null,
-			});
+			configureAutoPresent(
+				client,
+				withPresentation(
+					{ autoPresent: false, privacyPolicyURL: privacyPolicyUrl ?? null },
+					presentation
+				)
+			);
 		};
 		if (!presents || privacyPolicyUrl === undefined) {
 			off();
@@ -484,10 +523,21 @@ export const InthProvider = ({
 			if (!token.active) {
 				return;
 			}
-			configureAutoPresent(client, {
-				autoPresent: !holdsAutoPresent(client, trackingRequest, token, sync),
-				privacyPolicyURL: privacyPolicyUrl,
-			});
+			configureAutoPresent(
+				client,
+				withPresentation(
+					{
+						autoPresent: !holdsAutoPresent(
+							client,
+							trackingRequest,
+							token,
+							sync
+						),
+						privacyPolicyURL: privacyPolicyUrl,
+					},
+					presentation
+				)
+			);
 		};
 		sync();
 		// Only the ATT hold reads these; native follows the core by itself.
@@ -509,7 +559,14 @@ export const InthProvider = ({
 			}
 			off();
 		};
-	}, [client, inherited, presents, privacyPolicyUrl, trackingRequest]);
+	}, [
+		client,
+		inherited,
+		presentation,
+		presents,
+		privacyPolicyUrl,
+		trackingRequest,
+	]);
 
 	// With beforeConsent, a prompt the app opens itself waits for Apple's alert
 	// too. The wait was installed while rendering; this keeps it through strict

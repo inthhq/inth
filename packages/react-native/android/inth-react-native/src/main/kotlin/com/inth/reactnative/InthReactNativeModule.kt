@@ -413,6 +413,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 			if (invalidated || core == null) { promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED); return@runOnUiQueueThread }
 			val application = context.applicationContext as android.app.Application
 			try {
+				InthNativeUi.usePresentation(parsed.presentation)
 				InthNativeUi.configure(application, context.currentActivity, core, parsed.autoPresent, parsed.privacyPolicyUrl, owner = this, emit = ::publish)
 				followed = core
 				promise.resolve(null)

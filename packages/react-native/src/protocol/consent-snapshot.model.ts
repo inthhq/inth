@@ -77,6 +77,16 @@ export const POLICY_BANNER_EDGES = ['bottom', 'top'] as const;
 export const POLICY_DRAWER_SIDES = ['bottom', 'top', 'start', 'end'] as const;
 /** Container types, as `ConsentContainerType` in `@inth/sdk-schema`. */
 export const POLICY_CONTAINER_TYPES = ['card', 'banner', 'drawer'] as const;
+/**
+ * How the stock native screens draw the first layer and the notice, as
+ * `ConsentTheme.presentation`: a full page, or a card at the bottom of the
+ * screen over the app.
+ */
+export const NATIVE_PRESENTATIONS = ['fullPage', 'card'] as const;
+
+/** One of {@link NATIVE_PRESENTATIONS}. */
+export type NativePresentation = (typeof NATIVE_PRESENTATIONS)[number];
+
 /** Edge styles, as `ConsentEdgeStyle` in `@inth/sdk-schema`. */
 export const POLICY_EDGE_STYLES = ['inset', 'flush'] as const;
 /** Blocking constraints, as `ConsentBlockingConstraint` in `@inth/sdk-schema`. */
@@ -1047,6 +1057,12 @@ export interface NativeSessionScreen {
 		readonly expiresAt: string;
 	}[];
 	readonly privacyPolicyUrl: string | null;
+	/**
+	 * How the screens draw the first layer and the notice: the provider's
+	 * `presentation`. Absent when the app set none, and the Expo theme's, or
+	 * the full page, stands.
+	 */
+	readonly presentation?: NativePresentation;
 	/** The policy's fallback look; absent when it sets none. */
 	readonly appearance?: PolicyAppearance;
 	/**

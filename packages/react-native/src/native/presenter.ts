@@ -1,3 +1,4 @@
+import type { NativePresentation } from '../protocol/consent-snapshot.model';
 import { getNativeInth, getNativeInthEvents } from './get-native-inth';
 
 /** What an open native session shows: the owed prompt or standing settings. */
@@ -56,6 +57,11 @@ export interface ConsentPresenterUnavailable {
 export interface NativeAutoPresentSettings {
 	/** Native presents an owed prompt by itself. */
 	readonly autoPresent: boolean;
+	/**
+	 * How the native screens draw the first layer and the notice: the
+	 * provider's `presentation`. Absent when the app set none.
+	 */
+	readonly presentation?: NativePresentation;
 	/** The HTTPS privacy policy an automatic prompt links to; `null` while off. */
 	readonly privacyPolicyURL: string | null;
 }

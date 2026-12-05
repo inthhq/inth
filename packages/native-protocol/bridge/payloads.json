@@ -24,6 +24,12 @@
 					"required": true,
 					"type": "boolean"
 				},
+				"presentation": {
+					"nullable": false,
+					"required": false,
+					"type": "string",
+					"values": ["fullPage", "card"]
+				},
 				"privacyPolicyURL": {
 					"nullable": true,
 					"required": true,
@@ -819,6 +825,12 @@
 					"nullable": false,
 					"required": true,
 					"type": "array"
+				},
+				"presentation": {
+					"nullable": false,
+					"required": false,
+					"type": "string",
+					"values": ["fullPage", "card"]
 				},
 				"privacyPolicyUrl": {
 					"nullable": true,

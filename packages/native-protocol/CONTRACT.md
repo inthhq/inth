@@ -779,7 +779,10 @@ them with one call and hears three events:
 
 `configureAutoPresent` attaches the host to the installed core's prompt with
 that `autoPresent`, exactly as a scene attaches, with ATT left to JavaScript
-(`trackingRequest` is `manual` on the native side). The outermost provider sends
+(`trackingRequest` is `manual` on the native side). An optional `presentation`
+(`fullPage` or `card`) is the provider's: the binding puts it on
+`ConsentTheme.current`, so an `Info.plist` or manifest `presentation` the Expo
+theme wrote still wins, and a value it does not know reads as none. The outermost provider sends
 it on mount and on every change, and sends `autoPresent: false` when it
 unmounts, so nothing opens by itself while no provider is mounted. Turning it
 off withdraws, with no outcome, a session that opened by itself and was never
@@ -3148,6 +3151,8 @@ The screen is `sessionScreen` in `bridge/payloads.json`, declared as
                       leaves the list when the session's window closes
                       (`expiresAt`, session clock)
     privacyPolicyUrl  `/init`'s privacy policy, else the provider's
+    presentation?     the provider's `presentation` (fullPage | card), applied
+                      as on `configureAutoPresent`; absent when it set none
     appearance?       the resolved policy's `presentation.appearance`, unchanged:
                       { light?, dark?: { border, button, surface, text,
                       textMuted }, radius?, buttonRadius?, buttonStyle?:

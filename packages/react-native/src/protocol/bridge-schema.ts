@@ -24,6 +24,7 @@
 
 import { COMMIT_FAILURE_REASONS } from './commit-payload.model';
 import {
+	NATIVE_PRESENTATIONS,
 	NATIVE_SESSION_SURFACES,
 	POLICY_BANNER_EDGES,
 	POLICY_BLOCKING_CONSTRAINTS,
@@ -123,6 +124,8 @@ export const BRIDGE_PAYLOADS = {
 	},
 	autoPresentSettings: {
 		autoPresent: 'boolean',
+		// The provider's `presentation`; a binary that predates it ignores it.
+		presentation: { enum: NATIVE_PRESENTATIONS, optional: true },
 		privacyPolicyURL: 'string | null',
 	},
 	bootstrap: {
@@ -307,6 +310,8 @@ export const BRIDGE_PAYLOADS = {
 		envelope: 'object',
 		layer: 'object | null',
 		lifts: 'array',
+		// The provider's `presentation`; a binary that predates it ignores it.
+		presentation: { enum: NATIVE_PRESENTATIONS, optional: true },
 		privacyPolicyUrl: 'string | null',
 		rights: 'object',
 		show: { enum: ['first-layer', 'settings'] },

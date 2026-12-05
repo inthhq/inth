@@ -544,11 +544,23 @@ public enum InthPayload {
 
     /// Read a `configureAutoPresent` body, the `NativeAutoPresentSettings` shape.
     /// - Returns: The settings, or `nil` when `autoPresent` is not a boolean.
-    public static func autoPresentSettings(_ raw: String) -> (autoPresent: Bool, privacyPolicyURL: String?)? {
+    public static func autoPresentSettings(_ raw: String) -> (autoPresent: Bool, privacyPolicyURL: String?, presentation: String?)? {
         guard let data = raw.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let autoPresent = object["autoPresent"] as? Bool else { return nil }
-        return (autoPresent, object["privacyPolicyURL"] as? String)
+        return (autoPresent, object["privacyPolicyURL"] as? String, presentation(object))
+    }
+
+    /// A session screen's `presentation`: the provider's, or `nil` when it set none.
+    public static func screenPresentation(_ raw: String) -> String? {
+        guard let data = raw.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return presentation(object)
+    }
+
+    /// `fullPage` or `card`; any other value reads as none.
+    private static func presentation(_ object: [String: Any]) -> String? {
+        (object["presentation"] as? String).flatMap { ["fullPage", "card"].contains($0) ? $0 : nil }
     }
 
     /// An `error` event, in the `NativeSnapshotError` shape.
@@ -931,5 +943,28 @@ public enum InthPayload {
 
     private static func stringOrNull(_ value: String?) -> JSONValue {
         value.map { JSONValue.string($0) } ?? .null
+    }
+}
+
+/// The provider's `presentation` laid over the app's own theme value. The first override keeps
+/// the value the theme held, such as a `.card` the app set at launch, and taking the override
+/// back restores it rather than a hard-coded full page.
+public struct InthPresentationOverride<Value: Equatable> {
+    /// The provider's value now on the theme, or `nil` when it set none.
+    public private(set) var applied: Value?
+    /// What the theme held before the provider's first override.
+    private var base: Value?
+
+    public init() {}
+
+    /// What to put on the theme for the provider's `next`, given the value it holds now.
+    /// - Returns: The value to set, or `nil` when nothing changes.
+    public mutating func apply(_ next: Value?, current: Value) -> Value? {
+        guard next != applied else { return nil }
+        if applied == nil { base = current }
+        let value = next ?? base ?? current
+        if next == nil { base = nil }
+        applied = next
+        return value
     }
 }

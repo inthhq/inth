@@ -396,6 +396,7 @@ public final class InthReactNativeModule: RCTEventEmitter {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             do {
+                InthConsentHost.usePresentation(parsed.presentation)
                 try self.host().configure(autoPresent: parsed.autoPresent, privacyPolicyURL: parsed.privacyPolicyURL)
                 self.followed = Inth.current.map(ObjectIdentifier.init)
                 resolve(nil)
