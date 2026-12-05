@@ -2680,10 +2680,11 @@ is 0 (not applicable).
 `optOutCategories` is not read under a policy session.
 
 `packages/native-protocol/gpp/session-cases.json` records sessions with the
-string web publishes for each, and `SessionGppFixtureTest.kt` replays them.
-Swift does not replay them yet, and its session differs in three places: it
-publishes without host `gpp` options, it falls through to a US section when
-`tcf` is `false`, and it reads the opt-outs from `allows()` alone.
+string web publishes for each. `SessionGppFixtureTest.kt` and
+`SessionGPPFixtureTests.swift` replay them, the GPC case included. Both cores
+read `tcf`, `mspaMode`,
+`usApproach` and `usFallback` from the host's options, as web does, never from
+the `iab-gpp` adapter.
 
 **Why version 2.** IAB Tech Lab published US National version 3 on 2026-11-04.
 It replaces every field with `MspaVersion`, `MspaNotice`, `MspaOptOut` and a

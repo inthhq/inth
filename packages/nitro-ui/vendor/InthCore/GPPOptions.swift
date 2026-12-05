@@ -19,19 +19,45 @@ public struct GPPOptions: Sendable, Equatable {
     /// MSPA mode. `nil` reports the transaction as not covered.
     public let mspaMode: GPPMspaMode?
     /// Categories whose refusal opts the visitor out of sale, sharing and targeted advertising.
+    /// Not read under a policy session, as on web: the policy's rights and gates decide.
     public let optOutCategories: [ConsentCategory]
-    /// Include the TCF EU section, the committed TC String, under an `iab` rule.
+    /// Include the TCF EU section, the committed TC String, under an `iab` rule. With
+    /// `false`, an `iab-tcf` policy gets no section.
     public let tcf: Bool
+    /// How a US visitor is signalled under a policy session: `usApproach` on web.
+    public let usApproach: GPPUSApproach
+    /// Under ``GPPUSApproach/state``, what a US visitor without a state section gets.
+    public let usFallback: GPPUSFallback
 
     public init(
         mspaMode: GPPMspaMode? = nil,
         optOutCategories: [ConsentCategory] = [.marketing],
-        tcf: Bool = true
+        tcf: Bool = true,
+        usApproach: GPPUSApproach = .state,
+        usFallback: GPPUSFallback = .usnat
     ) {
         self.mspaMode = mspaMode
         self.optOutCategories = optOutCategories
         self.tcf = tcf
+        self.usApproach = usApproach
+        self.usFallback = usFallback
     }
+}
+
+/// How US visitors are signalled: `GPPUSApproach` on web.
+public enum GPPUSApproach: String, Sendable, Codable, Equatable {
+    /// The visitor's state section (`usca`, `usva`, ...); ``GPPUSFallback`` decides when there is none.
+    case state
+    /// The MSPA US National section (`usnat`) for every US visitor.
+    case national
+}
+
+/// Under ``GPPUSApproach/state``, what a US visitor with no state section gets: `GPPUSFallback` on web.
+public enum GPPUSFallback: String, Sendable, Codable, Equatable {
+    /// The MSPA US National section.
+    case usnat
+    /// No section.
+    case none
 }
 
 /// The GPP sections that apply to a snapshot, and the string that carries them.

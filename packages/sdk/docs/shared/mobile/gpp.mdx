@@ -90,10 +90,14 @@ Enable GPP with the default options:
 | `mspaMode` | unset |
 | `optOutCategories` | `marketing` |
 | `tcf` | `true` |
+| `usApproach` | `.state` |
+| `usFallback` | `.usnat` |
 
 - **`mspaMode`.** Accepts `opt-out-option` or `service-provider`. Set it only if you signed the IAB Multi-State Privacy Agreement; the transaction is then reported as covered. In `service-provider` mode, opt-outs and notices are reported as not applicable.
-- **`optOutCategories`.** Lists categories whose refusal signals opt-out of sale, sharing, and targeted advertising (defaults to `marketing`). Pass an empty list so no category triggers opt-out. `necessary` is always granted and never drives opt-outs.
-- **`tcf: false`.** Omits the TCF EU section under an `iab` policy.
+- **`optOutCategories`.** Not read under a policy from `/v1/consent/init`: the policy's rights and gates decide the opt-outs, as on web.
+- **`tcf: false`.** An `iab` policy gets no section.
+- **`usApproach`.** `.state` sends the visitor's state section. `.national` sends US National to every US visitor; the MSPA reserves it for signatories that chose the national approach.
+- **`usFallback`.** Under `.state`, what a US visitor with no state section gets: `.usnat` for US National, `.none` for no section.
 
 </section>
 
@@ -141,7 +145,7 @@ Nothing is written until the engine is ready, matches a policy, and that policy 
 | --- | --- |
 | IAB TCF policy, after the visitor saved an IAB choice | TCF EU (2), using the committed TC String |
 | IAB TCF policy, before any IAB choice | None |
-| IAB TCF policy with `tcf: false` | None on Android. iOS can fall through to the US rows below |
+| IAB TCF policy with `tcf: false` | None |
 | Any other policy, visitor in a US state with a section | That state's section, or US National with `usApproach: national` |
 | Any other policy, visitor in the US with no state section or no known region | US National (7), or none with `usApproach: state` and `usFallback: none` |
 | Visitor outside the US | None |
