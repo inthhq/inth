@@ -31,6 +31,9 @@ export const fmtConfig: FormatConfig = {
 		'packages/native-protocol/session/gate-state.json',
 		'packages/native-protocol/session/parity.json',
 		'packages/native-protocol/session/screens.json',
+		// Carries a minified bundle that scripts/generate-webview-consent-scripts.ts
+		// writes; every platform embeds the file byte for byte.
+		'packages/native-protocol/webview/document-start.js',
 	],
 	jsxSingleQuote: false,
 	printWidth: 80,

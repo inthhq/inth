@@ -294,8 +294,10 @@ public final class ConsentCore: @unchecked Sendable {
 
     /// The published snapshot and the TC String it goes with, read under one lock, so
     /// a web view never pairs one revision's permissions with another's string.
-    func snapshotAndTCString() -> (ConsentSnapshot, String?) {
-        lock.withLock { (currentSnapshot, iabConsentLocked()?.tcString) }
+    /// The snapshot, its committed TC string and the app's CMP ID (the policy adapter's,
+    /// else `CoreConfig.iab`'s), read together for the WebView state.
+    func webViewStateInputs() -> (snapshot: ConsentSnapshot, tcString: String?, cmpId: Int?) {
+        lock.withLock { (currentSnapshot, iabConsentLocked()?.tcString, (sessionIabConfig ?? config?.iab)?.cmpId) }
     }
 
     private func iabConsentLocked() -> IABCommittedConsent? {

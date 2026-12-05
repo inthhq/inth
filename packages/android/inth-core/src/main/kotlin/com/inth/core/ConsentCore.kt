@@ -512,6 +512,10 @@ class ConsentCore private constructor(
 	 * The CMP settings saves and the storage bus use: the policy adapter's on a session core,
 	 * as Swift and the web read them, and `NativeConfig.iab` on the RN contract-1 path.
 	 */
+	/** The app's CMP ID: the policy adapter's, else `NativeConfig.iab`'s. Read by the WebView state. */
+	internal val appCmpId: Int?
+		get() = locked { (iabConfigLocked() ?: config.iab)?.cmpId }
+
 	private fun iabConfigLocked(): IabConfiguration? =
 		if (legacyTransport != null) config.iab else sessionIabConfig
 

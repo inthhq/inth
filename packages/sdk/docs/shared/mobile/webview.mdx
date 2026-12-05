@@ -30,6 +30,7 @@ Only consent state crosses into the WebView; subject ID, external ID, location, 
 | `permissions` | Effective permissions (optional categories stay `false` until `ready`) |
 | `model` | `opt-in`, `opt-out`, `none`, or `iab` |
 | `tcString` | Committed IAB TC String when running native IAB TCF, else `null` |
+| `cmpId` | The app's CMP ID, from the policy's IAB adapter or the native IAB configuration, else `null` (Android only for now) |
 | `gppString` | IAB GPP string when GPP is on and a section applies, else `null` |
 | `revision` | Snapshot revision number |
 
@@ -56,7 +57,16 @@ const options = {
 
 Pages that render a banner in server HTML will flash that banner until hydration because the server cannot detect a WebView. Resolve consent in the browser for pages opened in your app to avoid that flash.
 
-For IAB TCF, the page does not mount `__tcfapi` from the app's TC String; read `webViewConsentSource()?.getState()?.tcString` directly if needed.
+## Ad tags and the IAB CMP APIs
+
+Ad tags read consent through the IAB CMP APIs, so the injected script installs them on listed pages from the app's state. Web Inth under `webViewConsentSource()` mounts no CMP of its own.
+
+| API | Installed | What ad tags get |
+| --- | --- | --- |
+| `__tcfapi` | When the app runs IAB TCF (`model` is `iab`) | TCF v2 `ping`, `getTCData`, `addEventListener`, `removeEventListener` from the app's TC String. Calls wait until the app has a TC String. |
+| `__gpp` | When the app sends a GPP string | GPP 1.1 `ping`, `addEventListener`, `removeEventListener`, `hasSection`, `getSection`, `getField` |
+
+Both answer ad tags in iframes through the `__tcfapiLocator` and `__gppLocator` frames, and both notify listeners when consent changes in the app. The answers come from the same code as web Inth's CMP. Do not load another CMP on these pages; the first one to define `__tcfapi` or `__gpp` keeps it.
 
 ## Configure the native app
 
@@ -171,7 +181,8 @@ If your `WebView` sets `onMessage`, forward events to `consent.onMessage(event)`
 1. Save a choice in the app, then open a listed origin in the WebView.
 2. Confirm no banner shows. In the WebView's inspector, run `window.__inthNativeConsent.getState()` and compare `permissions`.
 3. Change consent in the app while the page stays open. Confirm `getState().revision` increments and allowed scripts start.
-4. Open an unlisted origin. Confirm `window.__inthNativeConsent` is `undefined` and the site's own banner shows.
+4. Under IAB TCF, run `__tcfapi('getTCData', 2, console.log)` and compare `tcString` with the app's. With GPP on, run `__gpp('ping', console.log)` and compare `gppString`.
+5. Open an unlisted origin. Confirm `window.__inthNativeConsent` is `undefined` and the site's own banner shows. `window.__tcfapi` may exist there: it is the site's own CMP, not the app's.
 
 </section>
 

@@ -2737,10 +2737,14 @@ gets a read-only copy, and nothing it does is recorded as a native choice.
 ### Scripts
 
 `packages/native-protocol/webview/` holds the two scripts every platform injects, byte
-for byte. `bun scripts/generate-webview-consent-scripts.ts` copies them into
-`WebViewConsentScripts` (Swift and Kotlin) and `scripts.generated.ts` (React
-Native); `scripts/generate-webview-consent-scripts.test.ts` fails on drift. Each
+for byte. `bun scripts/generate-webview-consent-scripts.ts` first bundles the IAB
+CMP APIs into `document-start.js` (see "IAB CMP APIs" below), then copies both
+files into `WebViewConsentScripts` (Swift and Kotlin) and `scripts.generated.ts`
+(React Native and nitro-ui); `scripts/generate-webview-consent-scripts.test.ts`
+fails on drift, and each platform's tests compare its copy with the files. Each
 file is one parenthesized function expression, called with JSON arguments.
+Kotlin escapes each `$` as `${'$'}`, and joins `document-start.js` from chunks
+because the JVM stores a string constant in at most 65535 bytes.
 
     document-start.js   <script>(<origins>, <token>, <key>, <state>);
                         runs before any page script. It returns at once unless
@@ -2748,7 +2752,8 @@ file is one parenthesized function expression, called with JSON arguments.
                         top frame. Otherwise it defines window.__inthNativeConsent
                         as a frozen object on a non-writable, non-configurable
                         property: { version: 1, getState(), subscribe(listener),
-                        update(token, state), openPreferences() }.
+                        update(token, state), openPreferences() }. Then it
+                        installs the IAB CMP APIs from that object.
     update.js           <script>(<origins>, <token>, <state>);
                         runs in the loaded main frame when consent changes. It
                         checks the origin the same way, then calls
@@ -2771,12 +2776,42 @@ an empty list.
                        "measurement", "marketing" },  // effectivePermissions,
                                                       // all false until ready
       "tcString": string | null,  // the committed native TC string under IAB
-      "gppString": string | null  // snapshot.gppString; null while GPP is off
+      "gppString": string | null, // snapshot.gppString; null while GPP is off
+      "cmpId": number | null      // the app's CMP ID: the iab-tcf adapter's, else
+                                  // the native IAB configuration's
     }
 
 Nothing else crosses: no subject id, external id, policy snapshot token,
 location, overrides, translations or receipts. The web side does not need any
 of them, because it records nothing.
+
+### IAB CMP APIs
+
+Ad tags read consent only through `__tcfapi` and `__gpp`, so the document-start
+script installs both on a listed top frame, fed from the state above. The code
+between the `<cmp-apis>` markers in `document-start.js` is
+`packages/sdk/iab/src/webview/webview-cmp-apis.ts` bundled with esbuild, with
+`@iabtechlabtcf/core` inlined. It uses web Inth's `createCMPApi`,
+`createGPPCmpApi` and their stubs, so a page answers as a web page with the same
+TC string would. Edit the TypeScript and rerun the generator; never edit the
+bundle.
+
+| API | Present | Answers |
+| --- | --- | --- |
+| `__tcfapi` | from the first state whose `model` is `iab` | Before a TC string: the web stub (`ping` with `cmpStatus: "stub"`, other calls queued). With one: TCF CMP API v2 `ping`, `getTCData`, `getInAppTCData`, `addEventListener`, `removeEventListener`, with the CMP ID, policy version and vendor list version read from the string. `getVendorList` answers `(null, false)`: the page has no list. A TC string counts only while `ready` is true; until then, or once a ready state becomes unready, the page has none. Once `model` leaves `iab`, `gdprApplies: false`; if that happens before any TC string, the stub becomes an outside-TCF API under `cmpId` (`0` without one), so queued callers get their answer. |
+| `__gpp` | from the first state with a `gppString` | GPP CMP API 1.1 `ping`, `addEventListener`, `removeEventListener`, `hasSection`, `getSection`, `getField`. The sections in the string are the applicable ones (`[-1]` once the string is `null`). `supportedAPIs` is `["2:tcfeuv2", "7:usnat"]`, the sections a core encodes. `cmpId` is the TC string's, else `1`. `signalStatus` is `ready` when `ready` is true and the string has decoded. `cmpDisplayStatus` is always `hidden`: the page cannot see the native UI. As on the web, `tcfeuv2` data is in `ping` and events only. |
+
+Both add their locator frame (`__tcfapiLocator`, `__gppLocator`) and answer
+`__tcfapiCall` and `__gppCall` messages, so ad tags in child frames of any
+origin reach them, as on the web. Each state the native side pushes through
+`update.js` republishes both, and listeners hear it: a new or withdrawn TC
+string as TCF `tcloaded` or no status (the change came from outside the page,
+like a change in another tab on the web), a GPP change as `signalStatus`,
+`sectionChange` and `signalStatus` events. A failure inside the CMP code leaves
+`__inthNativeConsent` working.
+
+A page in the WebView must not load another CMP: the first one to define
+`__tcfapi` or `__gpp` keeps it.
 
 ### Platform glue
 
@@ -2857,7 +2892,8 @@ when it finds the injected object with its locks (non-writable,
 non-configurable, frozen, version 1), and `undefined` everywhere else. A site
 passes it as `consentSource`, so it opts in explicitly. Under a consent source
 web Inth shows no banner or dialog, stores nothing, sends no receipt and mounts
-no IAB CMP; permissions follow the injected state and are all denied until
+no IAB CMP of its own (the document-start script has installed `__tcfapi` and
+`__gpp`); permissions follow the injected state and are all denied until
 `ready`.
 
 ### Direction
