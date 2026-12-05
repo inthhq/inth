@@ -135,6 +135,12 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      */
     private val promptKey get() = "${snapshot.resolution.fingerprint}:${snapshot.promptRequirement.acknowledge}:${snapshot.promptRequirement.reason}:${snapshot.promptOwedSince}"
     val iab get() = draft.isIab
+    /**
+     * The policy's `appearance`: from the contract-2 screen on show, or from the core's policy when
+     * no screen does. An external screen that carries none draws the stock look.
+     */
+    internal val policyAppearance: PolicyAppearance? get() = envelope?.screen?.appearance
+        ?: if (envelope == null) PolicyAppearance.parse(core.session.policy?.appearance) else null
     val noticeVisible: Boolean get() = externalEnvelope?.let { env ->
         env.shows == ConsentEnvelopeSession.Shows.NOTICE || env.shows == ConsentEnvelopeSession.Shows.PERSISTENT_LINKS
     } ?: (snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.notice && !snapshot.promptRequirement.acknowledge && presentationID == null

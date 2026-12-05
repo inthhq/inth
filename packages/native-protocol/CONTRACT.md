@@ -3081,8 +3081,11 @@ the card corner and `buttonRadius` the button corner. `buttonStyle` dresses
 Accept all, Reject all and acknowledge; the settings link stays quiet
 (outlined, or ghost beside ghost buttons); `emphasis: accept` makes Reject all
 quiet too; a policy that sets only `emphasis` is drawn filled. `border` has no
-native token yet. The native session fills `appearance` from its resolved
-policy; the SwiftUI screens read it.
+native token yet. Both native sessions fill `appearance` from the resolved
+policy; the SwiftUI and Compose screens read it. On Compose, the app's
+`radius.lg` rounds the card when the policy sets `radius` too, links drawn in
+the button colour fall back to a colour that reads at 4.5:1 on the surface, and
+the app's text colour stays on a policy surface only where it reads at 4.5:1.
 
 Native renders the controls by kind, laid out as the JavaScript components lay
 them out. The stock native screens are modal, so they map the envelope's

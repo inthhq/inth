@@ -37,6 +37,8 @@ class ConsentEnvelopeScreen private constructor(
     val staged: Map<String, Boolean>,
     val lifts: List<Lift>,
     val privacyPolicyUrl: String?,
+    /** The policy's `appearance` (`policy.presentation.appearance`), when the host sends it. */
+    internal val appearance: PolicyAppearance?,
     private val source: JsonObject,
 ) {
     enum class Show { FIRST_LAYER, SETTINGS }
@@ -269,6 +271,7 @@ class ConsentEnvelopeScreen private constructor(
                         lift["expiresAt"].text() ?: return null)
                 } ?: return null,
                 privacyPolicyUrl = o["privacyPolicyUrl"].text(),
+                appearance = PolicyAppearance.parse(o["appearance"]),
                 source = o,
             )
         }

@@ -137,14 +137,15 @@ private val LocalFirstLayerChrome = compositionLocalOf { FirstLayerChrome.Standa
 @Composable
 fun InthConsent(presenter: ConsentPresenter, privacyPolicyUrl: String, noticeModifier: Modifier = Modifier.fillMaxSize(), theme: ConsentTheme? = null) {
     val context = LocalContext.current
-    val resolved = remember(theme) {
-        val base = theme ?: ConsentTheme.resolve(context)
-        // The accent is read from the app's theme only when the system colours are used.
-        (if (base.usesSystemColours) base.withSystemAppearance(ConsentTheme.appAccent(context)) else base).withReadableDecisions()
-    }
+    val appearance = presenter.policyAppearance
+    val base = remember(theme) { theme ?: ConsentTheme.resolve(context) }
+    // The policy's look fills what the app's theme leaves stock; the accent is read from the app's
+    // theme only when the system colours are used.
+    val resolved = remember(base, appearance) { base.resolved(appearance) { ConsentTheme.appAccent(context) } }
+    val look = remember(base, appearance) { base.policyLook(appearance) }
     // The same announcer the headless blocks use: spoken once, when the commit settles.
     ConsentAnnouncements(presenter.draft)
-    CompositionLocalProvider(LocalConsentTheme provides resolved) {
+    CompositionLocalProvider(LocalConsentTheme provides resolved, LocalPolicyLook provides look) {
         MaterialTheme(colorScheme = resolved.colorScheme(), typography = resolved.materialTypography()) {
             if (presenter.noticeVisible) {
                 Box(noticeModifier, contentAlignment = Alignment.BottomCenter) { NoticeCard(presenter, privacyPolicyUrl) }
@@ -256,6 +257,8 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
         else -> "inth.iab.vendors.back"
     }
     val close = page == "root" && !p.returnsToFirstLayer
+    // The settings page is drawn on the canvas; its grouped rows draw their own surface.
+    OnInkGround(theme.colors.canvas) {
     Scaffold(modifier = Modifier.fillMaxSize().imePadding(), containerColor = theme.colors.canvas.color(),
         topBar = {
             TopAppBar(title = { Heading(title, "inth.prefs.title", MaterialTheme.typography.titleLarge) },
@@ -291,6 +294,7 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
             }
         }
     }
+    }
 }
 
 // MARK: Shared pieces
@@ -317,7 +321,7 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
     val context = LocalContext.current
     TextButton(onClick = { val uri = Uri.parse(url); if (uri.scheme in listOf("https", "http")) context.startActivity(Intent(Intent.ACTION_VIEW, uri)) },
         modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag(id), contentPadding = PaddingValues(horizontal = 4.dp)) {
-        Text(text, style = style, fontWeight = FontWeight.Medium, color = LocalConsentTheme.current.colors.primary.color())
+        Text(text, style = style, fontWeight = FontWeight.Medium, color = LocalConsentTheme.current.linkInk.color())
     }
 }
 
@@ -343,14 +347,22 @@ private enum class ButtonVariant(val slot: ConsentTheme.Slot?) {
  * button is a capsule when the first layer was a card.
  */
 @Composable private fun ConsentButton(text: String, id: String, enabled: Boolean, variant: ButtonVariant = ButtonVariant.DECISION,
-    progress: Boolean = false, progressLabel: String = "", settings: Boolean = false, onClick: () -> Unit) {
+    progress: Boolean = false, progressLabel: String = "", settings: Boolean = false, role: ActionRole? = null, onClick: () -> Unit) {
     val theme = LocalConsentTheme.current
     val chrome = LocalFirstLayerChrome.current
-    val link = variant == ButtonVariant.QUIET && chrome != FirstLayerChrome.Standard
-    val tonal = settings && variant == ButtonVariant.QUIET
+    val policy = LocalPolicyLook.current
+    // A first-layer action whose look the policy sets (`buttonStyle`, `emphasis`) draws that look.
+    val policyLook = role?.let { policy.actions?.of(it) }
+    val link = policyLook == null && variant == ButtonVariant.QUIET && chrome != FirstLayerChrome.Standard
+    val tonal = policyLook == null && settings && variant == ButtonVariant.QUIET
     val slot = variant.slot?.let(theme::slot)
-    val shape = if (chrome.card || (settings && theme.firstLayer != ConsentTheme.FirstLayer.Page)) CircleShape else RoundedCornerShape(slot?.borderRadius ?: theme.radius.md)
-    val modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = if (link) 44.dp else if (settings && variant != ButtonVariant.ACCENT) 46.dp else 52.dp).testTag(id).semantics {
+    // Under a policy look the role picks the slot: Primary for a primary look, Secondary for a quiet one.
+    val policySlot = policyLook?.let { theme.slot(if (it.primary) ConsentTheme.Slot.ButtonPrimary else ConsentTheme.Slot.ButtonSecondary) }
+    // The policy's button radius applies where the app set none: a button's own slot radius still wins.
+    val shape = policy.buttonRadius?.let { RoundedCornerShape((policySlot ?: slot)?.borderRadius ?: it) }
+        ?: if (chrome.card || (settings && theme.firstLayer != ConsentTheme.FirstLayer.Page)) CircleShape else RoundedCornerShape(slot?.borderRadius ?: theme.radius.md)
+    val minHeight = if (link) 44.dp else if (settings && variant != ButtonVariant.ACCENT && policyLook == null) 46.dp else 52.dp
+    val modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = minHeight).testTag(id).semantics {
         contentDescription = text
         if (progress) stateDescription = progressLabel
     }
@@ -362,6 +374,38 @@ private enum class ButtonVariant(val slot: ConsentTheme.Slot?) {
             Text(text, style = slot?.fontSize?.let { style.copy(fontSize = it, lineHeight = (style.lineHeight.value * it.value / style.fontSize.value).sp) } ?: style,
                 fontWeight = if (link) FontWeight.Medium else FontWeight.SemiBold)
         }
+    }
+    if (policyLook != null) {
+        // Primary looks take the decision fill, which carries the policy's button colour; neutral
+        // ones the text colour, or the Secondary slot's. An outline or bare label in the fill colour
+        // falls back to the text colour where it would read under 4.5:1 on the surface. A quiet
+        // Reject is still a decision and keeps the 5:1 floor on what it is drawn on. Reject and
+        // Accept keep the same height and width either way.
+        val neutral = policySlot?.color ?: theme.colors.text
+        val ink = when {
+            !policyLook.primary && role == ActionRole.REJECT ->
+                theme.readableOnSurface(neutral, ground = policySlot?.backgroundColor ?: theme.inkGround).color()
+            !policyLook.primary -> neutral.color()
+            policyLook.look == ButtonLook.FILLED -> theme.decisionFill.color()
+            else -> theme.readableOnSurface(theme.decisionFill, ground = theme.inkGround).color()
+        }
+        val faded = ink.copy(alpha = if (enabled || progress) 1f else 0.5f)
+        val padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+        when (policyLook.look) {
+            ButtonLook.FILLED -> {
+                val onFill = if (policyLook.primary) theme.decisionLabel.color() else theme.colors.surface.color()
+                Button(onClick, modifier, enabled = enabled, shape = shape, contentPadding = padding,
+                    colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = onFill,
+                        disabledContainerColor = if (progress) ink else ink.copy(alpha = 0.55f), disabledContentColor = onFill)) { label() }
+            }
+            ButtonLook.OUTLINED -> OutlinedButton(onClick, modifier, enabled = enabled, shape = shape, contentPadding = padding,
+                border = BorderStroke(1.dp, if (policyLook.primary) faded else theme.colors.text.color().copy(alpha = if (enabled || progress) 0.18f else 0.1f)),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = (if (policyLook.primary) null else policySlot?.backgroundColor)?.color() ?: Color.Transparent,
+                    contentColor = ink, disabledContentColor = faded)) { label() }
+            ButtonLook.GHOST -> TextButton(onClick, modifier, enabled = enabled, shape = shape, contentPadding = padding,
+                colors = ButtonDefaults.textButtonColors(contentColor = ink, disabledContentColor = faded)) { label() }
+        }
+        return
     }
     when (variant) {
         ButtonVariant.DECISION, ButtonVariant.ACCENT -> {
@@ -379,8 +423,8 @@ private enum class ButtonVariant(val slot: ConsentTheme.Slot?) {
                     disabledContainerColor = if (progress) container else container.copy(alpha = container.alpha * 0.55f), disabledContentColor = content)) { label() }
         }
         ButtonVariant.QUIET -> if (link) TextButton(onClick, modifier, enabled = enabled, shape = shape, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            colors = ButtonDefaults.textButtonColors(contentColor = theme.colors.primary.color(),
-                disabledContentColor = if (progress) theme.colors.primary.color() else theme.colors.textMuted.color())) { label() }
+            colors = ButtonDefaults.textButtonColors(contentColor = theme.linkInk.color(),
+                disabledContentColor = if (progress) theme.linkInk.color() else theme.colors.textMuted.color())) { label() }
         else {
             // The settings twins are a tint of the text colour, so they hold on any canvas a host sets.
             val fill = slot?.backgroundColor?.color() ?: if (tonal) theme.colors.text.color().copy(alpha = 0.08f) else Color.Transparent
@@ -546,7 +590,9 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
     /** Labels stay put while a commit runs: the pressed action shows progress beside its own label. */
     @Composable fun decision(label: String, action: ConsentPresenter.Action) {
         val variant = if (action == ConsentPresenter.Action.SAVE) ButtonVariant.ACCENT else if (first) ButtonVariant.DECISION else ButtonVariant.QUIET
-        ConsentButton(label, decisionTag(first, p.iab, action), !p.pending, variant, progress = busy(action), progressLabel = p.copy.saving, settings = !first) { p.commit(action) }
+        // Only the first layer's Reject and Accept take the policy's look; settings keep theirs.
+        val role = if (!first) null else when (action) { ConsentPresenter.Action.ACCEPT -> ActionRole.ACCEPT; ConsentPresenter.Action.REJECT -> ActionRole.REJECT; else -> null }
+        ConsentButton(label, decisionTag(first, p.iab, action), !p.pending, variant, progress = busy(action), progressLabel = p.copy.saving, settings = !first, role = role) { p.commit(action) }
     }
     @Composable fun decisions() {
         if (p.snapshot.policyPending) {
@@ -559,7 +605,8 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
             }
         } else {
             // As on the web banner: Customize leads on its own, then Reject and Accept at equal weight.
-            if (first) ConsentButton(if (p.iab) p.iabCopy.commonCustomize else p.copy.customize, "inth.first-layer.customize", !p.pending, ButtonVariant.QUIET) { p.customize() }
+            if (first) ConsentButton(if (p.iab) p.iabCopy.commonCustomize else p.copy.customize, "inth.first-layer.customize", !p.pending, ButtonVariant.QUIET,
+                role = ActionRole.CUSTOMIZE) { p.customize() }
             EqualDecisions {
                 decision(rejectAll, ConsentPresenter.Action.REJECT)
                 decision(acceptAll, ConsentPresenter.Action.ACCEPT)
@@ -620,6 +667,7 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
     val page = actionsInPage()
     p.envelope?.let { session ->
         Surface(color = when (chrome) { FirstLayerChrome.Prompt -> Color.Transparent; FirstLayerChrome.Sheet -> theme.colors.surface.color(); else -> theme.colors.canvas.color() }) {
+          OnInkGround(footerGround(theme, chrome)) {
             Column(Modifier.fillMaxWidth()) {
                 if (chrome == FirstLayerChrome.Standard) Hairline()
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -630,12 +678,14 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
                     }
                 }
             }
+          }
         }
         return
     }
     if (page && (first || !showsPinned(p))) return
     // The prompt's card is translucent all the way down; the sheet's footer is its surface.
     Surface(color = when (chrome) { FirstLayerChrome.Prompt -> Color.Transparent; FirstLayerChrome.Sheet -> theme.colors.surface.color(); else -> theme.colors.canvas.color() }) {
+      OnInkGround(footerGround(theme, chrome)) {
         Column(Modifier.fillMaxWidth()) {
             // A card rules off its decisions only when there is text that can scroll above them; the system page never does.
             if (chrome == FirstLayerChrome.Standard || (card && p.iab)) Hairline()
@@ -651,8 +701,13 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
                 }
             }
         }
+      }
     }
 }
+
+/** What the footer's actions sit on: a card's surface (the prompt's footer is see-through to it), else the page's canvas. */
+private fun footerGround(theme: ConsentTheme, chrome: FirstLayerChrome): ConsentThemeColor =
+    if (chrome == FirstLayerChrome.Prompt || chrome == FirstLayerChrome.Sheet) theme.colors.surface else theme.colors.canvas
 
 @Composable private fun Branding(securedBy: String) { ProviderBranding(securedBy) }
 
@@ -665,8 +720,10 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
 @Composable private fun FirstLayerScreen(p: ConsentPresenter, policyUrl: String, partners: () -> Unit) {
     val theme = LocalConsentTheme.current
     Scaffold(containerColor = theme.colors.canvas.color(), bottomBar = { DecisionFooter(p, first = true) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).testTag("inth.first-layer"), horizontalAlignment = Alignment.CenterHorizontally) {
-            FirstLayerContent(p, policyUrl, partners)
+        OnInkGround(theme.colors.canvas) {
+            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).testTag("inth.first-layer"), horizontalAlignment = Alignment.CenterHorizontally) {
+                FirstLayerContent(p, policyUrl, partners)
+            }
         }
     }
 }
@@ -680,7 +737,7 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
 @Composable private fun FirstLayerCard(p: ConsentPresenter, policyUrl: String, prompt: Boolean, partners: () -> Unit) {
     val theme = LocalConsentTheme.current
     val dark = isSystemInDarkTheme()
-    val shape = RoundedCornerShape(if (prompt) 34.dp else 36.dp)
+    val shape = RoundedCornerShape(LocalPolicyLook.current.cardRadius ?: if (prompt) 34.dp else 36.dp)
     // The sheet is the app's own surface. The prompt lets the app show through, like a system dialog.
     // Compose has no blur behind a surface on every supported API level, and an unblurred
     // translucent card lets the app's text read through the consent text. So the prompt is all
@@ -906,9 +963,11 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
             Body(presenter.copy.noticeDescription)
             // Customize leads, as on the web notice: Privacy settings, then the acknowledgement.
             EqualDecisions {
-                ConsentButton(presenter.copy.privacySettings, "inth.notice.settings", !presenter.pending, ButtonVariant.QUIET, settings = true) { presenter.presentPreferences() }
+                ConsentButton(presenter.copy.privacySettings, "inth.notice.settings", !presenter.pending, ButtonVariant.QUIET, settings = true,
+                    role = ActionRole.CUSTOMIZE) { presenter.presentPreferences() }
                 ConsentButton(presenter.copy.acknowledge, "inth.notice.acknowledge", !presenter.pending,
-                    progress = presenter.showProgress && presenter.pendingAction == ConsentPresenter.Action.ACKNOWLEDGE, progressLabel = presenter.copy.saving, settings = true) { presenter.commit(ConsentPresenter.Action.ACKNOWLEDGE) }
+                    progress = presenter.showProgress && presenter.pendingAction == ConsentPresenter.Action.ACKNOWLEDGE, progressLabel = presenter.copy.saving, settings = true,
+                    role = ActionRole.DISMISS) { presenter.commit(ConsentPresenter.Action.ACKNOWLEDGE) }
             }
             // The policy link and the provider tag share the card's last line.
             // At large text they stack, so neither is squeezed.
@@ -937,9 +996,11 @@ private fun groupShape(index: Int, count: Int, radius: androidx.compose.ui.unit.
 @Composable private fun GroupedRow(index: Int, count: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val theme = LocalConsentTheme.current
     Surface(color = theme.colors.surface.color(), shape = groupShape(index, count, theme.radius.md), modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        Column {
-            content()
-            if (index < count - 1) Hairline(Modifier.padding(start = 16.dp))
+        OnInkGround(theme.colors.surface) {
+            Column {
+                content()
+                if (index < count - 1) Hairline(Modifier.padding(start = 16.dp))
+            }
         }
     }
 }
@@ -1049,7 +1110,7 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
                     if (p.iab) {
                         Body(p.iabCopy.appPreferencesIntro)
                         TextButton(onClick = { partners(null) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.testTag("inth.iab.partner-count")) {
-                            Text(p.iabCopy.format(p.iabCopy.appIabPartnerCount, mapOf("count" to "${p.disclosure?.vendors?.size ?: 0}")), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = theme.colors.primary.color())
+                            Text(p.iabCopy.format(p.iabCopy.appIabPartnerCount, mapOf("count" to "${p.disclosure?.vendors?.size ?: 0}")), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = theme.linkInk.color())
                         }
                     } else Body(p.copy.preferencesDescription)
                 }
@@ -1155,7 +1216,7 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
                 RecordedAt(p, receipt.recordedAt, "inth.prefs.opt-out.recorded-at")
                 if (receipt.canOptBackIn) TextButton(onClick = p::requestOptIn, enabled = enabled,
                     contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("inth.prefs.opt-in-link")) {
-                    Text(copy.optInLink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = theme.colors.primary.color())
+                    Text(copy.optInLink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = theme.linkInk.color())
                 }
             } else {
                 Body(copy.notOptedOut, Modifier.testTag("inth.prefs.opt-out.description"))
@@ -1204,7 +1265,7 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
                     ConsentButton(copy.done, "inth.opt-out-confirmation.done", enabled = true, ButtonVariant.ACCENT) { p.closeOptOutConfirmation() }
                     TextButton(onClick = p::preferencesFromOptOutConfirmation, enabled = !p.pending,
                         modifier = Modifier.align(Alignment.CenterHorizontally).defaultMinSize(minHeight = 48.dp).testTag("inth.opt-out-confirmation.preferences")) {
-                        Text(copy.preferences, fontWeight = FontWeight.Medium, color = theme.colors.primary.color())
+                        Text(copy.preferences, fontWeight = FontWeight.Medium, color = theme.linkInkOn(theme.colors.surface).color())
                     }
                 }
             }
@@ -1347,8 +1408,8 @@ private val adTechProviderPurposeIds = setOf(1, 3, 4)
             modifier = Modifier.testTag("inth.iab.purpose.$id.consent").semantics { contentDescription = row.name })
     }) {
         TextButton(onClick = partners, contentPadding = PaddingValues(0.dp), modifier = Modifier.defaultMinSize(minHeight = 44.dp).testTag("inth.iab.purpose.$id.view-partners")) {
-            Text(copy.appViewPartners, style = footnoteStyle(), fontWeight = FontWeight.Medium, color = theme.colors.primary.color())
-            Icon(ConsentIcons.KeyboardArrowRight, contentDescription = null, tint = theme.colors.primary.color(), modifier = Modifier.size(16.dp))
+            Text(copy.appViewPartners, style = footnoteStyle(), fontWeight = FontWeight.Medium, color = theme.linkInk.color())
+            Icon(ConsentIcons.KeyboardArrowRight, contentDescription = null, tint = theme.linkInk.color(), modifier = Modifier.size(16.dp))
         }
         row.legitimateInterest?.let { interest ->
             // The objection is a control of its own, boxed apart from the consent switch above it.
@@ -1795,8 +1856,10 @@ private fun openPolicy(context: android.content.Context, url: String?) {
                 layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
                 EqualDecisions {
                     drawOrder(layer.actions).forEach { action ->
-                        if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET, settings = true) { session.openSettings() }
-                        else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, settings = true) { session.press(action, ConsentEnvelopeSource.BANNER) }
+                        if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET, settings = true,
+                            role = ActionRole.CUSTOMIZE) { session.openSettings() }
+                        else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, settings = true,
+                            role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
                     }
                 }
                 Column(Modifier.testTag("inth.first-layer.links")) {
@@ -1892,6 +1955,15 @@ private val CloseRoom = 32.dp
 internal fun drawOrder(actions: List<ConsentEnvelopeScreen.Control>): List<ConsentEnvelopeScreen.Control> =
     actions.filter { it.kind == "settings-link" } + actions.filter { it.kind != "settings-link" }
 
+/** The first-layer action an envelope control is, for the policy's button look. */
+private fun envelopeRole(control: ConsentEnvelopeScreen.Control): ActionRole? = when (control.kind) {
+    "accept-all" -> ActionRole.ACCEPT
+    "reject-all" -> ActionRole.REJECT
+    "acknowledge" -> ActionRole.DISMISS
+    "settings-link" -> ActionRole.CUSTOMIZE
+    else -> null
+}
+
 /** The settings link (Customize) on its own row, then reject beside accept. The site's Close is the × in the first layer's top end corner. */
 @Composable private fun EnvelopeFirstLayerActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
     val theme = LocalConsentTheme.current
@@ -1900,11 +1972,11 @@ internal fun drawOrder(actions: List<ConsentEnvelopeScreen.Control>): List<Conse
     EnvelopeFailure(session)
     // Customize is the quiet button, as on the web; Reject and Accept keep equal weight.
     actions.filter { it.kind == "settings-link" }.forEach { action ->
-        ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET) { session.openSettings() }
+        ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET, role = ActionRole.CUSTOMIZE) { session.openSettings() }
     }
     EqualDecisions {
         actions.filter { it.kind != "settings-link" }.forEach { action ->
-            ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy) { session.press(action, ConsentEnvelopeSource.BANNER) }
+            ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
         }
     }
     if (theme.showsBranding) Branding(p.copy.securedBy)

@@ -60,6 +60,12 @@ Token names match web tokens: `colors.primary` maps to `--inth-primary`, `radius
 
 `spacing` controls page gutters, section gaps, and footer/notice padding without shrinking touch targets. `radius.md` rounds buttons and cards (`radius.sm` and `radius.lg` inherit it until set). `slots` (`ConsentBannerTitle`, `ConsentBannerDescription`, `ButtonPrimary`, `ButtonSecondary`) override `color`, `backgroundColor`, `borderRadius`, and `fontSize` for one part.
 
+## Follow the policy's look
+
+A policy can carry an `appearance` from the policy editor: light and dark palettes, a button style (`filled`, `outlined` or `ghost`), an emphasis (`equal` or `accept`), and button and card radii. The screens draw it as the web does. The palette's `button` colors links, Accept and Reject; `surface`, `text` and `textMuted` color the screens. A link or outlined label whose color would not read on the surface falls back to the text color, or to black or white. On the first layer, Accept, Reject and a notice's acknowledgement wear the button style, and Customize stays quiet. `emphasis: accept` makes Reject quiet too.
+
+The policy fills only what your theme leaves at its stock value. Any color, radius or slot you set in code or in the manifest wins, field by field. Your text color stays only where it reads at 4.5:1 on both the card surface and the page canvas under it; otherwise the policy's text color is used if it reads on both, and your color stays if neither does. Your `radius.lg` rounds the card when the policy also sets a radius. A field set to exactly its stock value counts as unset and takes the policy's. A scheme the policy has no palette for keeps the stock colors.
+
 ## Place Save Settings
 
 ```kotlin

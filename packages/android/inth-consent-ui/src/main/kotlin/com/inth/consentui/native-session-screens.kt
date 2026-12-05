@@ -337,6 +337,8 @@ fun buildNativeEnvelopeScreen(
         put("staged", stagedJson)
         put("lifts", liftsJson)
         put("privacyPolicyUrl", effectivePrivacyUrl?.let(::JsonPrimitive) ?: JsonNull)
+        // The policy's fallback look, under the web's name; the screens apply it under the app's theme.
+        session.policy?.appearance?.let { put("appearance", it) }
     }
     return ConsentEnvelopeScreen.parse(payload.toString())
 }
