@@ -1,34 +1,3 @@
-<section id="source">
-
-## Choose an offline policy source
-
-Saved consent choices already survive restarts offline. The native engine restores its protected record before returning from installation and keeps optional SDKs off whenever authority is unresolved or invalid.
-
-The mobile SDKs connect to your Inth project to fetch policy and deliver consent records. Fresh installations have no cached policy yet. If a first launch must prompt while offline, ship a policy at build time:
-
-| Policy source | Source of rules | When to use |
-| --- | --- | --- |
-| [Bundled manifest](#bundle-the-manifest-at-build-time) | Exported from your Inth project at build time | Production. Matches your dashboard policy and supports IAB TCF. |
-| [In-code policy](#define-the-policy-in-code) | Rules checked into source control | When you keep code and dashboard rules in sync manually. No IAB TCF. |
-
-Do not combine both sources. With either source, the engine saves choices locally, queues records, and delivers them to Inth on reconnect.
-
-Without an in-code policy, the SDK resolves policy in this order:
-
-1. Live `/v1/consent/init` response.
-2. Last cached live response on the device.
-3. Bundled manifest shipped in the binary (a newer bundled manifest replaces an older bundled one, never a cached live response).
-
-With an in-code policy, the device evaluates rules locally and never calls `/v1/consent/init`. For local development and CI without sending records, use [`dryRun`](#run-without-sending-records).
-
-## Define the policy in code
-
-Define rules using Inth's `PolicyRule` fields (`id`, `match`, `model`, `prompt`, `categories`, `scopeMode`, `preselectedCategories`, `actions`, `validity`, `privacySignals`, `copyRevision`). The device matches rules in backend order (`region`, `country`, `regionFallbacks`, `fallback`, `isDefault`) and still sends consent records to `projectUrl`.
-
-Inth validates submitted records against your project's live policy and rejects mismatches with HTTP `422` (`decision-mismatch`). Keep in-code rules identical to your dashboard policy, or prefer a bundled manifest for production. Because an in-code policy never calls `/v1/consent/init` to learn location, always include a `match.fallback` or `match.isDefault` rule.
-
-</section>
-
 <section id="source-hosted">
 
 ## Where policy comes from
@@ -45,107 +14,15 @@ The Android SDK does not take an embedded policy. It refuses the `com.inth.POLIC
 
 </section>
 
+<section id="source-hosted-swift">
+
+The Swift SDK does not take an in-code or bundled policy. `InthAppleConfiguration` has no `policy` or `bundledPolicy` option, and `ConsentPolicy` and `BundledPolicyResource` no longer compile: the compiler error names what to remove. Delete the policy file from Copy Bundle Resources and any Run Script phase that exported it.
+
+</section>
+
 <section id="source-hosted-react-native">
 
-The Expo plugin does not embed a policy. Prebuild refuses `policy`, `policyResource` and `bundleManifest`: remove them and run `expo prebuild --clean`. In a bare app, do not set `com.inth.POLICY_RULES` or `com.inth.POLICY_RESOURCE` in the Android manifest. The Android SDK refuses them and does not start.
-
-</section>
-
-<section id="policy-code-swift">
-
-```swift title="Swift"
-let policy = try ConsentPolicy(rules: [
-    PolicyRule(id: "germany", match: PolicyMatch(countries: ["DE"]), model: .optIn, prompt: .choice),
-    PolicyRule(id: "everywhere_else", match: PolicyMatch(fallback: true, isDefault: true),
-               model: .optIn, prompt: .choice),
-])
-let core = try InthApple.install(InthAppleConfiguration(
-    backendURL: "https://your-project.inth.app",
-    policy: policy
-))
-```
-
-The native core also loads JSON (`{"rules": [...]}`) via `ConsentPolicy(json:)`.
-
-</section>
-
-<section id="policy-validation">
-
-Validation rules match the backend: partial `categories` require `scopeMode`, `actions` must include `accept` and `reject`, at most one rule sets `fallback` and one sets `isDefault`, `'*'` is valid only in `categories`, and unknown fields fail validation. Invalid rules at launch keep optional categories off and emit `policy-invalid` until a valid build ships. Bump `copyRevision` to re-prompt returning users when wording changes; `validity.choiceDays` and `validity.noticeDays` control choice and notice expiry separately.
-
-</section>
-
-<section id="policy-limits-native">
-
-In-code policies do not support `iab` (which requires the Global Vendor List) and cannot be combined with `bundledPolicy`.
-
-</section>
-
-<section id="bundle">
-
-## Bundle the manifest at build time
-
-Fetch the latest manifest during each build so releases ship with current rules. When Inth is unreachable, release builds fail and debug builds warn and continue without a bundled copy (unless `allowStaleManifest` reuses the last valid copy for air-gapped CI). Invalid manifests fail every build.
-
-</section>
-
-<section id="bundle-swift">
-
-Run [`c15t mobile-manifest`](/docs/frameworks/swift/mobile-manifest) in your native build pipeline:
-
-</section>
-
-<section id="bundle-xcode">
-
-```sh title="Xcode Run Script phase, after Copy Bundle Resources"
-case "$CONFIGURATION" in
-  *[Dd][Ee][Bb][Uu][Gg]*) BUILD=debug ;;
-  *) BUILD=release ;;
-esac
-npx @c15t/cli mobile-manifest --backend-url https://your-project.inth.app \
-  --out "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/inth-policy.json" \
-  --build "$BUILD"
-```
-
-On iOS, write straight into the built app bundle (and list the output path in Output Files if user script sandboxing is enabled) so debug builds that skip fetching do not copy an old file.
-
-</section>
-
-<section id="bundle-export">
-
-Manifest export requires a conservative opt-in or IAB fallback rule with no preselected optional categories. For scoped IAB apps, pass `--vendors` with comma-separated vendor IDs. Export also includes custom (non-IAB) vendors and fails if two custom vendors share an ID. Pass `--dry-run` on debug builds pointing at staging or loopback hosts. Repository maintainers re-export example app fixtures with `bunx tsx scripts/export-mobile-policy.ts`, which takes an explicit `--expires-at`.
-
-## Include the resource in the app
-
-</section>
-
-<section id="resource-swift">
-
-Add the resource to the app target's Copy Bundle Resources, load it with `BundledPolicyResource`, and pass it as `bundledPolicy`.
-
-</section>
-
-<section id="expiry">
-
-Use the same project URL at export and launch. The JSON is a public artifact; never store secrets in it.
-
-## When the bundled manifest expires
-
-An expired bundled manifest still prompts and records choices offline while emitting `policyStale`. Optional categories stay denied until the user chooses, and the next live `/v1/consent/init` replaces the stale manifest.
-
-</section>
-
-<section id="expiry-swift">
-
-Observe `CoreEvent.policyStale(authority)` on `eventStream`, or read the current state from `ConsentCore.isPolicyStale`.
-
-</section>
-
-<section id="rejection">
-
-Manifests bound to a different project URL or issued in the future are rejected, leaving optional SDKs off. IAB disclosures expire separately from their original GVL or provider-list source date (default 7 days); an expired list cannot authorize new IAB grants.
-
-Rejection and withdrawal always work offline. Verify local commit success before dismissing settings. On reconnect, queued records never overwrite a newer withdrawal with an earlier grant.
+The Expo plugin does not embed a policy. Prebuild refuses `policy`, `policyResource` and `bundleManifest`: remove them and run `expo prebuild --clean`. In a bare app, do not set `com.inth.policy.rules` or `com.inth.policy.resource` in `Info.plist`, or `com.inth.POLICY_RULES` or `com.inth.POLICY_RESOURCE` in the Android manifest. Both SDKs refuse them, log why with the code `INTH_CONFIGURATION_RETIRED`, and do not start.
 
 </section>
 
@@ -171,13 +48,13 @@ See [Identity and reset](/docs/frameworks/react-native/identity).
 
 ## Run without sending records
 
-Enable `dryRun` in development and CI to test prompts, storage, gates, and signals without queueing or sending records to Inth. Identity calls update local state only, and any prior queued records are dropped on the first dry-run save. The app still fetches `/v1/consent/init`, except in a Swift app with a bundled manifest or in-code policy.
+Enable `dryRun` in development and CI to test prompts, storage, gates, and signals without queueing or sending records to Inth. Identity calls update local state only, and any prior queued records are dropped on the first dry-run save. The app still fetches `/v1/consent/init`.
 
 </section>
 
 <section id="dry-run-swift">
 
-Pass `InthAppleConfiguration(backendURL:dryRun:)` inside `#if DEBUG`. Release builds reject `dryRun` with `dryRunInReleaseBuild`.
+Pass `InthAppleConfiguration(backendURL:dryRun:)` inside `#if DEBUG`. Release builds reject `dryRun` with `dryRunInReleaseBuild`. In debug builds, `dryRun` accepts any `https` URL or `http` on `localhost`, `127.0.0.1`, or `[::1]`.
 
 </section>
 
@@ -195,28 +72,6 @@ Pass `NativeConfig(backendUrl = ..., dryRun = true)` or set `com.inth.DRY_RUN` m
 | Bare RN | `com.inth.dryRun` (`true`) in `Info.plist`, `com.inth.DRY_RUN` in Android metadata |
 
 Release builds reject `dryRun` (deny-all from the metadata hooks).
-
-</section>
-
-<section id="check">
-
-In debug builds, `dryRun` accepts any `https` URL or `http` on `localhost`, `127.0.0.1`, or `[::1]`.
-
-## Check that it works
-
-1. Install a build with a valid bundled policy and launch offline with no stored choice. Confirm the prompt appears and optional SDKs stay off.
-2. Reject, stop the app, and relaunch offline. Confirm the refusal persists.
-3. Reconnect and confirm the queued record arrives in your Inth project.
-4. Repeat with an expired bundle and confirm the prompt appears, optional SDKs stay off, and `policyStale` fires.
-5. Repeat with a bundle exported for another project URL and confirm no prompt appears and optional SDKs stay off.
-
-Because bundled manifests live inside the native binary, rebuild and ship a new binary after updating them.
-
-</section>
-
-<section id="check-react-native">
-
-JavaScript OTA updates do not replace native resources.
 
 </section>
 

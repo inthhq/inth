@@ -157,7 +157,7 @@ Commit on a background worker and dismiss the form only when the native result i
 
 Passing `expectedRevision` prevents stale drafts from overwriting newer choices. On `concurrent-change`, keep edits visible and prompt the user to reload settings. On storage errors, retain the draft and offer Retry. Disable duplicate saves and dismissal while a save is active.
 
-`.committed` confirms durable local storage; observe `eventStream` for `.saveDelivered` or `.saveReplayed` to track backend delivery separately.
+`.committed` confirms durable local storage. Delivery to Inth happens later: `pendingSaveCount()` reports the records still waiting to go out.
 
 ## Run the lower-level form example
 

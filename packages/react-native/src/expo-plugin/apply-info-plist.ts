@@ -17,7 +17,6 @@ import {
 	IOS_GPP_PLIST_KEYS,
 	IOS_IAB_PLIST_KEYS,
 	IOS_PLIST_KEY,
-	PLUGIN_POLICY_PLIST_ENTRIES,
 	RETIRED_IOS_PLIST_KEYS,
 } from './constants';
 import { InthPluginError } from './inth-plugin-error';
@@ -303,11 +302,6 @@ export const applyInfoPlist = function applyInfoPlist(
 		Reflect.deleteProperty(next, key);
 	}
 	Object.assign(next, buildInfoPlistEntries(params));
-	for (const [key, name] of Object.entries(PLUGIN_POLICY_PLIST_ENTRIES)) {
-		if (next[key] === name) {
-			Reflect.deleteProperty(next, key);
-		}
-	}
 
 	const att = params.appTrackingTransparency;
 	if (!att.enabled) {

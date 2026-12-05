@@ -372,10 +372,10 @@ const RETIRED_MODES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Policy sources the plugin used to embed. The Android core refuses the keys
- * they wrote and stays inactive, because policy now comes only from the Inth
- * project, so prebuild stops here instead of shipping a build that never
- * starts on Android.
+ * Policy sources the plugin used to embed. The iOS and Android cores refuse the
+ * keys they wrote and stay inactive, because policy now comes only from the
+ * Inth project, so prebuild stops here instead of shipping a build that never
+ * starts.
  */
 const RETIRED_POLICY_OPTIONS = [
 	'policy',
@@ -397,8 +397,8 @@ const assertNoRetiredOptions = function assertNoRetiredOptions(
 	if (retiredPolicy.length > 0) {
 		throw new InthPluginError(
 			`${retiredPolicy.join(', ')} ${retiredPolicy.length > 1 ? 'were' : 'was'} ` +
-				'removed. Inth on Android reads policy only from your Inth project ' +
-				'and does not start when a build embeds one. Remove ' +
+				'removed. Inth on iOS and Android reads policy only from your Inth ' +
+				'project and does not start when a build embeds one. Remove ' +
 				`${retiredPolicy.join(' and ')}, then run expo prebuild --clean. ` +
 				'Policy is fetched from projectUrl.'
 		);

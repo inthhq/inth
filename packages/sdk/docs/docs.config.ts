@@ -944,14 +944,7 @@ export default defineDocsConfig({
 							title: 'Customization',
 						},
 						{
-							pages: [
-								'iab',
-								'gpp',
-								'offline',
-								'mobile-manifest',
-								'identity',
-								'webview',
-							],
+							pages: ['iab', 'gpp', 'offline', 'identity', 'webview'],
 							slug: 'advanced',
 							title: 'Advanced',
 						},

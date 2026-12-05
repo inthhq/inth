@@ -63,12 +63,8 @@ value reaches a React Native bundle. A variable already in the real environment 
 so `INTH_FAKE_NATIVE=true bun run android` overrides the file.
 
 The app defaults to the public Inth demo, `https://example-inth.inth.app/`.
-On iOS it embeds a native policy resource for fresh offline startup; the Android
-SDK takes policy only from the backend. The checked-in demo
-resource expires on 5 February 2027. Re-export it before testing after that date.
-See [mobile policy resources](../../../packages/native-protocol/docs/mobile-policy-resources.md)
-for the export command, expiry semantics and native resource configuration.
-No hosted save has been verified against the public demo.
+Both SDKs take policy only from the backend, so a fresh install shows no prompt
+until it first reaches the project. No hosted save has been verified against the public demo.
 
 Use your Inth project URL for your app. Update the JS environment value and
 regenerate the resource when changing endpoints. Point the native core at it by editing the two files the core actually reads:
@@ -130,9 +126,9 @@ SIMCTL_CHILD_INTH_DEMO_LINK='inth-demo://accept' \
   xcrun simctl launch --terminate-running-process <udid> org.reactjs.native.example.InthBare
 ```
 
-A valid stored or bundled policy lets these verbs operate offline. Without one,
-the app waits for hosted `/init` before it can show a consent prompt. The native
-E2E commands below start their own controlled backend and export their own resource.
+A stored policy lets these verbs operate offline. Without one, the app waits for
+hosted `/init` before it can show a consent prompt. The native E2E commands below
+start their own controlled backend.
 
 The grammar is `inth-demo://<verb>[/<argument>][?name=value[&name=value]]`. Quote the URL
 on Android: `?` and `&` belong to the shell otherwise.
@@ -192,7 +188,7 @@ Evidence lands in `IOS_JOURNEY_OUT`, which defaults to `/tmp/ios-journey`. `IOS_
 `IOS_JOURNEY_DEVICE`, `IOS_JOURNEY_RUNTIME` and `IOS_JOURNEY_BACKEND` move the device and the
 backend it talks to.
 
-Without a usable stored or bundled policy, the core
+Without a usable stored policy, the core
 resolves nothing and no prompt is ever owed, which looks exactly like a banner that never ships.
 
 Four things it does that are easy to get wrong:
@@ -530,24 +526,6 @@ bun run --cwd internals/fixtures/react-native-bare e2e:ios
 bun run --cwd internals/fixtures/react-native-bare e2e:android
 ```
 
-To run the retained bundled-policy expiry scenario on either platform:
-
-```sh
-INTH_APP_E2E_SCENARIO=expiry INTH_APP_E2E_PORT=39883 \
-  bun run --cwd internals/fixtures/react-native-bare e2e:ios
-INTH_APP_E2E_SCENARIO=expiry INTH_APP_E2E_PORT=39884 \
-  bun run --cwd internals/fixtures/react-native-bare e2e:android
-```
-
-This scenario uses a fixed fixture clock and a separate authored policy resource.
-It accepts all four optional categories offline, restarts with only Necessary and
-Measurement declared, advances to the exact bundle expiry, then opens the shared
-native preferences. Accept and Save must be unavailable while Reject remains
-usable. Reject must durably deny all four optional categories, including those
-removed from the declaration. The test kills and relaunches the process, replays
-the exact denial body, refreshes the same policy fingerprint, then widens the
-declaration to prove earlier grants cannot return.
-
 Android also has an adapter regression scenario:
 
 ```sh
@@ -566,9 +544,8 @@ The IAB blocked-JS journey also correlates command and final event IDs.
 The clock and declaration controls belong to the loopback E2E artifact. They use
 the native installers' existing dependency injection. The normal app keeps the
 system clock and hosted configuration. This does not test live hosted receipts.
-The runner also checks captured raw delivery bodies, exact confirmation times
-and the final fingerprint in `expiry-verification.json`. A failed receipt check
-fails the E2E command. The E2E outcome observer subscribes for the lifetime of
+The runner also checks captured raw delivery bodies and exact confirmation times.
+A failed receipt check fails the E2E command. The E2E outcome observer subscribes for the lifetime of
 the JS runtime so Activity recreation cannot interrupt its subscription.
 
 These commands build Release apps with embedded JavaScript. XCUITest and
@@ -641,9 +618,7 @@ host that resolves to loopback as ad-blocked and sends nothing. The iOS Podfile
 links pods as dynamic frameworks because React Native Firebase requires it.
 
 The main journey covers shared SwiftUI and Compose presenters, IAB and Additional
-Consent controls, and a native commit while Hermes is blocked. The separate
-expiry scenario covers the retained bundled policy boundary and narrowed
-declarations. Storage refusal, Expo installation, standalone native apps,
+Consent controls, and a native commit while Hermes is blocked. Storage refusal, Expo installation, standalone native apps,
 physical devices and minimum supported OS versions need separate acceptance.
 
 ## Monorepo notes

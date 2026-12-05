@@ -111,17 +111,9 @@ export const RETIRED_IOS_PLIST_KEYS: readonly string[] = [
 	'com.inth.backend.mode',
 	'com.inth.backend.initUrl',
 	'com.inth.backend.domain',
+	'com.inth.policy.rules',
+	'com.inth.policy.resource',
 ];
-
-/**
- * Policy keys and file names earlier versions wrote into `Info.plist`. The iOS
- * bridge still reads these keys, so prebuild removes an entry only when it
- * holds the name the plugin wrote, and leaves a value the app set itself.
- */
-export const PLUGIN_POLICY_PLIST_ENTRIES: Readonly<Record<string, string>> = {
-	'com.inth.policy.resource': 'inth-policy.json',
-	'com.inth.policy.rules': 'inth-policy-rules.json',
-};
 
 /** androidx.startup provider the app manifest declares. */
 export const ANDROID_STARTUP_PROVIDER =

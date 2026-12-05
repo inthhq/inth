@@ -125,8 +125,8 @@ The Inth plugin accepts only an Inth project URL, and a Release build cannot use
 `autoBootstrap: false`, and `plugins/with-inth-e2e-install.js` makes the native
 app install the core against the loopback backend before React Native starts,
 through Inth's internal install path. It writes `InthE2EInstall.kt` and a call in
-`MainApplication.kt` on Android, a helper and a call in `AppDelegate.swift` on
-iOS, and bundles the exported policy as `inth-e2e-policy.json` on both.
+`MainApplication.kt` on Android, and a helper and a call in `AppDelegate.swift` on
+iOS. Both take their policy from the loopback backend.
 
 ```sh
 bash scripts/vendor-e2e.sh ios

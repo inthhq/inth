@@ -92,8 +92,7 @@ own:
                     presenters do not draw the layout yet: their first layer
                     is always a modal screen chosen by the host theme
                     (`FirstLayer` page, sheet or prompt), so a rule that
-                    forbids blocking still gets a modal first layer. An
-                    in-code policy (`ConsentPolicy`) has no surface option.
+                    forbids blocking still gets a modal first layer.
 
     IAB GPP         off until the host passes `gpp` (Kotlin NativeConfig.gpp,
                     Swift CoreConfig.gpp, the Expo plugin's `gpp` option). Then
@@ -400,7 +399,7 @@ Native API (Swift and Kotlin, same shape)
     identify(user, identityToken?) / logout()
     setOverrides({ country, region, language, gpc })
     flushPending()                    // retry the offline queue
-    reset()                           // wipe consent, keep the subject id
+    reset()                           // wipe consent, start a new subject id
 
 `snapshot()` and `isAllowed()` must not touch the network, the disk, or a lock
 that can be held across either. They are called from ad SDKs on the main thread.
@@ -1484,7 +1483,7 @@ What the core publishes, and what it keeps:
     explicitChoice, noticeDismissal, resolution, policySnapshotToken, location,
     translations, restrictions, nextDeadline, error
                                               absent, as a cold start leaves them
-    subject                                   kept, external id included
+    subject                                   a new subject id
     overrides, privacySignals                 kept: configuration, not consent
     consentCategories                         recomputed from that configuration: the
                                               declared scope with no policy left to narrow it
@@ -1492,9 +1491,9 @@ What the core publishes, and what it keeps:
 The kept list is load bearing. A host that pinned a country for QA, switched GPC on, or
 narrowed the category scope has configured the device rather than consented with it, and
 a wipe that un-pinned those would resolve a different policy than the one the app is set
-up to evaluate. The subject id stays for the reason "Subject identity" gives: the backend
-holds an audit history keyed to it, and dropping it locally orphans that history without
-erasing a byte of it. Erasure is a backend call and a separate API. `reset()` wipes the
+up to evaluate. The subject id does not stay: both cores start a new one, so a record made
+after the wipe is never filed under the subject who withdrew. The backend keeps the old
+subject's audit history; erasure is a backend call and a separate API. `reset()` wipes the
 device and says so.
 
 Reset is a committed mutation, so the rule under "Revisions and error writes" covers it
@@ -1551,7 +1550,7 @@ New Architecture only. TurboModule plus Codegen, no legacy bridge, no
     refresh(): Promise<void>
     identify(externalId, identityToken | null): Promise<void>
     logout(): Promise<void>
-    reset(): Promise<void>                      // wipe consent, keep the subject id
+    reset(): Promise<void>                      // wipe consent, start a new subject id
     getTrackingAuthorization(): TrackingAuthorizationPayload   // sync, JSON string
     requestTrackingAuthorization(): Promise<TrackingRequestPayload>
     presentConsentPrompt(privacyPolicyURL): Promise<ConsentPresenterSession>
@@ -1893,14 +1892,16 @@ Swift core, as built
   contract said Command Line Tools was selected and that every Swift command had
   to set the variable; that was a property of one machine's shell, not of the
   package, and CI does not need it.
-- Layout: `ConsentCore`, `ConsentSnapshot`, `ConsentRecord`, `ConsentCategory`,
-  `ConsentStore` with in-memory, file, and Keychain conformances, `PolicyEvaluator`,
-  `PolicyWire`, `SavePayload`, `StoredEnvelope`, `PendingSaveQueue`,
-  `SubjectIdentity`, `Transports`, `Events`, `Lock`, `JSONValue`.
-- Measured: hydrate from store 212.67 us, policy evaluation 1.82 us mean, snapshot
-  and isAllowed 0.09 us each over 500000 iterations, save acknowledged without
-  network 205.74 us in memory and 1434.66 us on FileStore. `swift run -c release
-  InthCoreBench` reproduces them.
+- Layout: `ConsentCore` on `ConsentSession` (the schema-3 policy session under
+  `Session/`), `ConsentSnapshot`, `ConsentRecord`, `ConsentCategory`, `ConsentStore`
+  with in-memory, file, and Keychain conformances, `CommitIntent`, `SubjectIdentity`,
+  `Transports`, `Events`, `Lock`, `JSONValue`.
+- Measured on the policy session (Apple silicon, 2026-12-04): bootstrap and hydrate
+  from a stored policy 296 us p50, every purpose gate 0.92 us, snapshot 0.12 us and
+  isAllowed 0.04 us p50 over 500000 iterations, save acknowledged without network
+  14.07 ms p50 in memory and 12.15 ms on FileStore. The save is about seventy times
+  the old engine's; it stays inside the 50 ms budget, and making it cheaper is open
+  work. `swift run -c release InthCoreBench` reproduces them.
 - The iOS simulator slice builds with
   `xcodebuild -destination 'generic/platform=iOS Simulator' build`.
 - The shared protocol fixtures describe the older engine's snapshot, and their Swift
@@ -2010,8 +2011,8 @@ plugin embeds its normal form. `dryRun` is an optional boolean; with it on the
 plugin applies the relaxed URL rule, writes the flag and warns once, because
 prebuild cannot see the build type. `mode` and `initURL` are gone, and each
 throws an error naming its replacement. `policy`, `policyResource` and
-`bundleManifest` are refused too: the Android core reads policy only from the
-backend and does not start with the keys they wrote. There is no
+`bundleManifest` are refused too: the iOS and Android cores read policy only from
+the backend and do not start with the keys they wrote. There is no
 credential parameter: a project is identified
 by its backend URL, and no `/v1` request a core makes carries
 a key, so the plugin has nowhere honest to put one. `forceGPC` is for staged
@@ -2047,9 +2048,9 @@ bridge's own default. The `dryRun` keys are written only when `dryRun` is on.
 
 Prebuild also deletes the retired keys `com.inth.backend.mode`,
 `com.inth.backend.initUrl`, `com.inth.backend.domain`, `com.inth.MODE`,
-`com.inth.BACKEND_INIT_URL`, `com.inth.BACKEND_DOMAIN`, `com.inth.POLICY_RULES`
-and `com.inth.POLICY_RESOURCE`, and the `com.inth.policy.rules` and
-`com.inth.policy.resource` entries it wrote itself. A
+`com.inth.BACKEND_INIT_URL`, `com.inth.BACKEND_DOMAIN`, `com.inth.POLICY_RULES`,
+`com.inth.POLICY_RESOURCE`, `com.inth.policy.rules` and `com.inth.policy.resource`,
+whatever their value. A
 prebuild without `--clean` keeps the old plist and manifest, and native start
 refuses a build that still declares one.
 
@@ -2333,7 +2334,8 @@ TS evaluator has a rule the kernels have never been run against, that gap is now
 written down with its measurement: the web answer table and the three kernel
 divergences it found live in
 [`packages/sdk/docs/internal/evaluator-parity.md`](../sdk/docs/internal/evaluator-parity.md).
-Read it before changing either `PolicyEvaluator`, or the evaluation scenarios in
+Neither native core has a `PolicyEvaluator` any more: both take their gates from the
+policy session. Read it before changing the evaluation scenarios in
 `packages/react-native/scripts/generate-protocol-fixtures.ts`. Permissions and
 `restrictions` are bridge and storage surface: a kernel may not change them to
 match a hunch, and no fixture expectation may be edited to make a core pass.
@@ -2431,71 +2433,24 @@ rows while configured CMP detection remains. See the spec-linked key/type table
 and reader ordering limits in packages/sdk/docs/internal/native-iab-commits.mdx. The real ad SDK
 reference, device latency and power-loss behavior remain separate evidence gates.
 
-## Build policy fallback
+## Policy source
 
-This section describes the Swift core. The Android core takes policy only from
-the backend: `NativeConfig` has no in-code or bundled policy, and the manifest
-path refuses `com.inth.POLICY_RULES` and `com.inth.POLICY_RESOURCE` and leaves
-the core uninstalled. Expo prebuild refuses `policy`, `policyResource` and
-`bundleManifest`.
+Both cores take policy only from the backend, through the schema-3 policy session
+(`/v1/consent/init`), and keep the last answer on the device. A launch without network
+starts from that stored answer: the prompt, stored choices and gates work as they did
+online, and records queue until the network returns. A first launch that has never
+reached the backend has no policy: `policyPending` is true, no prompt shows, every
+optional category is denied, a save is refused with `policy-pending`, and the core
+fetches the policy again on foreground and on reachability change.
 
-Every configuration has a project URL. It picks one of two policy sources, and
-they do not mix.
-
-- Without an in-code policy, precedence is the live `/init`
-  response, then the last good cached response, then the manifest bundled at
-  build time. A bundled manifest replaces a cached one only when the cached one
-  also came from a bundle and is stale, older, or bound to another endpoint.
-- An in-code policy is a `ConsentPolicy`, rules in the backend's `PolicyRule`
-  names (`InthAppleConfiguration.policy`).
-  The device resolves the rules locally and never calls `/init`. Records go to
-  the project through the hosted transport, or are dropped under `dryRun`. The
-  backend recomputes each decision against the project's own policy and rejects
-  a record whose policy it does not serve (`decision-mismatch`, HTTP 422), so
-  the in-code rules must match the project's policy. A bundled manifest is
-  exported from the project and cannot drift that way. An in-code policy beside
-  a bundled manifest does not apply: `InthAppleConfiguration` lets the
-  manifest win. The Swift core normalizes rules exactly as
-  `normalizePolicyRule` does and matches them as `resolvePolicyRules` does;
-  `packages/native-protocol/local-policy/parity.json`, generated from `@inth/sdk-schema`,
-  holds the shared cases: a matrix of every `PolicyRule` field against every
-  kind of value, sorted by the backend's own `inspectPolicyRules` into
-  policies the Swift core must refuse and
-  policies it must accept and normalize identically. Matching returns the
-  backend's three outcomes: a location no rule covers resolves to `no-match`
-  (the safe opt-in fallback) or `failed` with `insufficient-inputs`, never to
-  silence, for in-code policies and bundled manifests alike. An explicit
-  `no-match` or `unconfigured` answer replaces the rule in force on both cores,
-  as `resolveEffectivePolicy` does on the web; only a failed init keeps it. An
-  in-code answer is local and final, so no init will revise it: a location the
-  in-code policy cannot answer without a region drops the rule in force, sets
-  `policyPending` and denies optional gates on both cores. Stored choices stay,
-  and apply again when the policy answers. The `transitions` cases pin this. Validity days may be fractional and round to whole
-  milliseconds. Fingerprints hash the backend's fingerprint inputs on the device
-  and never leave it; choice and notice validity feed only their own prompt. A
-  declared policy a core refuses is reported as `policy-invalid` with resolution
-  reason `invalid-configuration`, and fails closed: a policy cached by an earlier
-  build stops applying and optional gates are denied, while stored choices stay
-  for a later build with a usable policy. Bootstrap and `reset()` both report it. The `iab` model is refused in an in-code policy, because the vendor list comes from `/init`. iOS reads the
-  rules file from `com.inth.policy.rules`.
-
-Native bootstrap can resolve an endpoint-bound resource exported from hosted
-`/manifest` before JavaScript starts. See
-[mobile policy resources](docs/mobile-policy-resources.md) for resource
-version 1, expiry, unknown-geography and disclosure rules.
-
-The resource has no visitor identity, grant, receipt, queue or policy token.
-Its original GVL and ATP timestamps survive storage and relaunch. A manifest
-past `expiresAt` stays usable: the prompt shows, choices save, optional gates
-need an explicit grant, and both cores emit `policyStale` once per manifest
-(Swift `CoreEvent.policyStale`, Kotlin `ConsentCore.onPolicyStale`) and report
-`isPolicyStale`. A manifest bound to another endpoint or issued in the future
-supplies no policy and reports `bundled-policy-unusable`. Readable disclosure
-copy remains separate from authority to accept a new IAB grant. Hosted refresh
-and durable replay stay installed.
-
-The iOS bridge reads `com.inth.policy.resource` from Info.plist. Android refuses
-`com.inth.POLICY_RESOURCE`. The Expo plugin writes neither.
+Neither core takes an in-code or bundled policy. In Swift, `ConsentPolicy`,
+`BundledPolicyResource` and the `policy`, `bundledPolicy` and `policyError` options of
+`InthAppleConfiguration` are unavailable, so a host that still names one fails to
+compile with a message naming the replacement. The iOS bridges refuse
+`com.inth.policy.rules` and `com.inth.policy.resource` in `Info.plist`, and Android
+refuses `com.inth.POLICY_RULES` and `com.inth.POLICY_RESOURCE`; either leaves the core
+uninstalled and logs `INTH_CONFIGURATION_RETIRED`. Expo prebuild refuses `policy`,
+`policyResource` and `bundleManifest`.
 
 ## IAB GPP
 
