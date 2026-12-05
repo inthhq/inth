@@ -42,6 +42,7 @@
 		"posthog",
 		"privacy",
 		"rb2b",
+		"revnu",
 		"rudderstack",
 		"script-loader",
 		"sentry",
@@ -191,6 +192,11 @@
 			"types": "./dist-types/vendors/analytics/promptwatch.d.ts",
 			"import": "./dist/vendors/analytics/promptwatch.js",
 			"default": "./dist/vendors/analytics/promptwatch.js"
+		},
+		"./revnu": {
+			"types": "./dist-types/vendors/analytics/revnu.d.ts",
+			"import": "./dist/vendors/analytics/revnu.js",
+			"default": "./dist/vendors/analytics/revnu.js"
 		},
 		"./sentry": {
 			"types": "./dist-types/vendors/analytics/sentry.d.ts",

@@ -65,6 +65,7 @@ import { plausibleAnalytics } from '../src/vendors/analytics/plausible-analytics
 import { posthog } from '../src/vendors/analytics/posthog';
 import { promptwatch } from '../src/vendors/analytics/promptwatch';
 import { rb2b } from '../src/vendors/analytics/rb2b';
+import { revnu } from '../src/vendors/analytics/revnu';
 import {
 	RUDDERSTACK_QUEUE_METHODS,
 	rudderstack,
@@ -1708,6 +1709,19 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 			),
 		tier: 'full',
 		vendor: 'pirsch',
+	},
+	{
+		createScript: () => revnu({ siteKey: 'rk_inth_live_probe' }),
+		loaderUrlSubstring: 'revnu.com/v1.js',
+		notes:
+			'Inth grants Revnu on load, so the tag starts and sends page_seen; the runner answers the collect request with an empty 204.',
+		runtimeCheck: () =>
+			check(
+				window.revnu?.getContext().consentState === 'granted',
+				'window.revnu present and granted after loader executed'
+			),
+		tier: 'full',
+		vendor: 'revnu',
 	},
 	{
 		bootstrapCheck: () => {

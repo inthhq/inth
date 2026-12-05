@@ -505,6 +505,16 @@ export const builtInScriptIntegrations = [
 	},
 	{
 		consentCategory: 'measurement',
+		docsSlug: 'revnu',
+		hint: 'AI traffic and revenue attribution',
+		integrationCategory: 'analytics',
+		key: 'revnu',
+		label: 'Revnu',
+		packageSubpath: 'revnu',
+		vendor: 'revnu',
+	},
+	{
+		consentCategory: 'measurement',
 		docsSlug: 'pirsch',
 		hint: 'Privacy-friendly cookieless analytics',
 		integrationCategory: 'analytics',

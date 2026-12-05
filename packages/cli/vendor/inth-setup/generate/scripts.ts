@@ -166,6 +166,10 @@ export const SCRIPT_SNIPPETS: Record<string, ScriptSnippet> = {
 		example: "promptwatch({ projectId: 'YOUR_PROJECT_ID' })",
 		importName: 'promptwatch',
 	},
+	revnu: {
+		example: "revnu({ siteKey: 'rk_YOUR_SITE_KEY' })",
+		importName: 'revnu',
+	},
 	'reddit-pixel': {
 		example: "redditPixel({ pixelId: 't2_XXXXXXX' })",
 		importName: 'redditPixel',

@@ -45,6 +45,7 @@ import * as plausibleAnalyticsModule from './vendors/analytics/plausible-analyti
 import * as posthogModule from './vendors/analytics/posthog';
 import * as promptwatchModule from './vendors/analytics/promptwatch';
 import * as rb2bModule from './vendors/analytics/rb2b';
+import * as revnuModule from './vendors/analytics/revnu';
 import * as rudderstackModule from './vendors/analytics/rudderstack';
 import * as rybbitAnalyticsModule from './vendors/analytics/rybbit-analytics';
 import * as salesforcePardotModule from './vendors/analytics/salesforce-pardot';
@@ -135,6 +136,7 @@ export const vendorModules = {
 	promptwatch: promptwatchModule,
 	rb2b: rb2bModule,
 	redditPixel: redditPixelModule,
+	revnu: revnuModule,
 	rudderstack: rudderstackModule,
 	rybbitAnalytics: rybbitAnalyticsModule,
 	segment: segmentModule,

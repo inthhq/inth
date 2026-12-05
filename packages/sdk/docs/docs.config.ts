@@ -1069,6 +1069,7 @@ export default defineDocsConfig({
 						'posthog',
 						'promptwatch',
 						'pirsch',
+						'revnu',
 						'rb2b',
 						'rudderstack',
 						'segment',
