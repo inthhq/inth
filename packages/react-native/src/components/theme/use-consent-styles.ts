@@ -290,6 +290,12 @@ const TRACKING_EM = {
  */
 const IAB_TITLE = { fontSize: 18, lineHeight: 22.5, weight: '600' } as const;
 
+/**
+ * The full page's heading: a large title, as the stock SwiftUI and Compose
+ * first layers set theirs.
+ */
+const PAGE_TITLE = { fontSize: 28, lineHeight: 34, weight: '600' } as const;
+
 /** The supporting line under {@link IAB_TITLE}. */
 const IAB_DESCRIPTION = {
 	fontSize: 12,
@@ -526,8 +532,11 @@ const withFonts = function withFonts(
 	return parts;
 };
 
-/** The four surfaces a host can ask for, as the `presentation` option takes them. */
-type SurfacePresentation = 'banner' | 'dialog' | 'drawer' | 'sheet';
+/**
+ * The surfaces a component can ask for, as the `presentation` option takes
+ * them. `banner` is the first layer's bottom card and `page` its full page.
+ */
+type SurfacePresentation = 'banner' | 'dialog' | 'drawer' | 'page' | 'sheet';
 
 /**
  * How a presentation sits in its layer, in the facts that depend on neither a
@@ -608,6 +617,19 @@ const SURFACE_LAYOUTS: Record<SurfacePresentation, SurfaceLayout> = {
 		justifyContent: 'flex-start',
 		page: true,
 		switchGeometry: CONSENT_IAB_SWITCH_GEOMETRY,
+		tagged: false,
+	},
+	// The first layer's full page: the drawer's page geometry, without its
+	// slide from the trailing edge, and with the consent controls' own switch.
+	page: {
+		alignItems: 'stretch',
+		centered: false,
+		disclosureGeometry: CONSENT_DISCLOSURE_GEOMETRY,
+		gutterSteps: 0,
+		handled: false,
+		justifyContent: 'flex-start',
+		page: true,
+		switchGeometry: CONSENT_SWITCH_GEOMETRY,
 		tagged: false,
 	},
 	sheet: {
@@ -770,7 +792,7 @@ export const useConsentStyles = function useConsentStyles(
 		 * bands, and the same footer, and drops the border, the corner radius, the
 		 * width cap, and the 16pt gutter, because a page has no edge to keep off.
 		 */
-		readonly presentation?: 'banner' | 'dialog' | 'drawer' | 'sheet';
+		readonly presentation?: SurfacePresentation;
 		readonly styles?: ConsentPartStyles;
 		readonly theme?: ConsentTheme;
 	} = {}
@@ -891,6 +913,27 @@ export const useConsentStyles = function useConsentStyles(
 				listGap: IAB_ROWS.listGap,
 				titleTracking: undefined,
 				titleType: IAB_TITLE,
+			},
+			// The full page: no card edge, the page's 24 gutter, and the large title
+			// over the text, both centred by the banner.
+			page: {
+				bodyTracking: undefined,
+				bodyType: typography.body,
+				cardBorderWidth: 0,
+				cardFlex: 1,
+				cardMaxWidth: undefined,
+				cardPadding: spacing.lg,
+				cardRadius: 0,
+				cardShadow: undefined,
+				contentPaddingTop: 0,
+				headerGap: spacing.sm,
+				headerPaddingBottom: spacing.md,
+				headerPaddingHorizontal: spacing.lg,
+				headerPaddingTop: spacing.xl,
+				headerRuleWidth: 0,
+				listGap: CATEGORY_STACK_GAP,
+				titleTracking: undefined,
+				titleType: PAGE_TITLE,
 			},
 			sheet: {
 				bodyTracking: undefined,

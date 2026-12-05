@@ -10,12 +10,11 @@
  * renderer, so the glyph is the same path rasterised at build time by
  * `scripts/generate-branding-mark.ts` and picked at the screen's density.
  *
- * It is placed where the web's surface `.tag` is
- * (`consent-surface.module.css`): a bordered pill of its own, never joined to
- * the card, floating 8px off it. It sits above a bottom surface and above a
- * centred card, in the wrapper's flow so it can be tapped, and inside the page
- * near its bottom edge on a full-page drawer, as on the web's side drawers.
- * That is also why it cannot live inside the sheet: both cards clip.
+ * It is a bordered pill of its own, never joined to the card, floating 8 off
+ * it at the end side: above the first layer's full-page footer, above its
+ * bottom card's top edge, above a sheet and a centred card (in the wrapper's
+ * flow, so it can be tapped), and near the bottom of a full-page drawer. That
+ * is also why it cannot live inside the sheet: the cards clip.
  */
 
 import type { ReactNode } from 'react';
@@ -71,27 +70,30 @@ export const BRANDING_TAG_GAP = 8;
 /**
  * Where the tag sits, per presentation, as the web places `.tag`.
  *
- * - Banner and bottom sheet: `align-self: flex-end`, 8px above the card, at
- *   the card's own inset (12 on the banner, 16 on the sheet), as the web's
- *   bottom banner and drawer do.
+ * - First layer's bottom card (`banner`): `align-self: flex-end`, 8 above the
+ *   card's top edge at its end side, flush with the card's edge, as the native
+ *   cards place it.
+ * - Bottom sheet: the same, at the sheet's 16 inset.
  * - Centred dialog: on the card's trailing edge, 8px above it, as the web's
  *   `bottom: 100%` draws it, but in the wrapper's flow, so the tag and card
  *   are centred together. React Native delivers no touch outside a parent's
  *   bounds, so a tag pushed above the wrapper would draw but not open.
  * - Drawer: the surface puts it in a slot near the page's bottom edge, as the
  *   web's `.tagSlot` on side drawers, so it needs no offset of its own.
+ * - Full page: the footer floats it 8 above its top edge at the end side, so it
+ *   needs no offset of its own either.
  */
 const PLACEMENT: Record<ConsentSurfacePresentation, ViewStyle> = {
 	banner: {
 		alignSelf: 'flex-end',
 		marginBottom: BRANDING_TAG_GAP,
-		marginRight: 12,
 	},
 	dialog: {
 		alignSelf: 'flex-end',
 		marginBottom: BRANDING_TAG_GAP,
 	},
 	drawer: {},
+	page: {},
 	sheet: {
 		alignSelf: 'flex-end',
 		marginBottom: BRANDING_TAG_GAP,

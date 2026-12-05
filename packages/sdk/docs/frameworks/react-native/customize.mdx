@@ -13,7 +13,7 @@ The default React Native setup presents native SwiftUI and Compose consent scree
 | Colors, radii, spacing, and typography | Share one theme object across the Expo plugin `theme` option and `createConsentTheme`, or write bare native metadata. |
 | Single screen part (such as decision buttons) | Set `slots` on the theme object. |
 | App name and logo | Configure native `brand` settings. |
-| Provider attribution (`inth`, `c15t`, or custom) | Configure native `branding` settings. |
+| Full page or card | Set `presentation` on the Expo theme or `ConsentBanner`. |
 | First-layer headline and introduction | Set native copy metadata. |
 | Fully custom React UI | Follow [Build your own UI](/docs/frameworks/react-native/headless). |
 
@@ -128,14 +128,14 @@ Privacy Settings keeps Reject All and Accept All together at the bottom with Sav
 
 ## Choose the presentation
 
-The native presenter draws the first layer and the notice as a full page by default. Set `presentation: 'card'` in the Expo theme (or `com.inth.consent.presentation` / `com.inth.consent.PRESENTATION` to `card`) to draw them as a card at the bottom of the screen instead:
+The native presenter draws the first layer and the notice as a full page by default. Set `presentation: 'card'` in the Expo theme (or `com.inth.consent.presentation` / `com.inth.consent.PRESENTATION` to `card`) to draw them as a card at the bottom of the screen instead. `<ConsentBanner presentation="card">` draws the React component the same way:
 
 | Presentation | Behavior |
 | --- | --- |
 | `fullPage` | A full page (default). |
 | `card` | A card at the bottom of the screen, over the app. |
 
-A policy's layout settings don't apply on mobile, but its blocking rule does. A policy that blocks dims the app behind the card and has no close button. One that doesn't block leaves the app usable and gets a close button that records no choice. Customize opens Privacy Settings full screen. The retired `firstLayer` setting is read only when `presentation` is unset: `page` as the full page, `sheet` and `prompt` as the card.
+A policy's layout settings don't apply on mobile, but its blocking rule does. A policy that blocks dims the app behind the card and has no close button. One that doesn't block leaves the app usable and gets a close button that records no choice. A notice never blocks. Customize opens Privacy Settings full screen. The retired `firstLayer` setting is read only when `presentation` is unset: `page` as the full page, `sheet` and `prompt` as the card.
 
 A policy rule's `surface` (container, edge style and blocking) does not choose the native layout. The native cores read it and publish it on the snapshot as `resolution.surface`, with the phone layout it resolves to as `resolution.layout` (including whether the prompt should block the app). Every native first layer is a modal screen, so a rule that forbids blocking still gets one. Read `resolution.layout` if you present your own UI.
 
@@ -143,7 +143,7 @@ A policy rule's `surface` (container, edge style and blocking) does not choose t
 
 ## Choose provider attribution
 
-The Inth backend's branding setting decides the "Consent by" tag, as on the web: `none` hides it, `c15t` shows the c15t mark, and anything else shows the Inth mark. The native screens and the React components (`ConsentBanner`, `ConsentPreferences`) all follow it, and none has a prop or key to change it. The Expo plugin refuses the removed `theme.branding` option and clears the `branding`, `brandingProvider`, `brandingName` and `brandingMark` keys (Android `BRANDING`, `BRANDING_PROVIDER`, `BRANDING_NAME`, `BRANDING_MARK`) an older plugin wrote. To show your app's name and mark, use `theme.brand`. The React components place the tag where the web does: a separate pill 8px off the card, above the banner, a bottom sheet or a centred dialog, and near the bottom of a full-page drawer. On supported iOS 27.1+ layouts with side-column space, compact attribution aligns beside Customize and falls back inline when space is limited or accessibility text is active.
+The Inth backend's branding setting decides whether the "Consent by" tag shows: `none` hides it, and every other value, `c15t` included, shows the Inth mark. The mobile SDKs draw no c15t mark. The native screens and the React components (`ConsentBanner`, `ConsentPreferences`) all follow it, and none has a prop or key to change it. The Expo plugin refuses the removed `theme.branding` option and clears the `branding`, `brandingProvider`, `brandingName` and `brandingMark` keys (Android `BRANDING`, `BRANDING_PROVIDER`, `BRANDING_NAME`, `BRANDING_MARK`) an older plugin wrote. To show your app's name and mark, use `theme.brand`, or `brand` on `ConsentBanner`. The tag is a pill of its own, at the end side: 8 above the full page's footer, above the card's top edge, above a bottom sheet or a centred dialog, and near the bottom of a full-page drawer. On supported iOS 27.1+ layouts with side-column space, compact attribution aligns beside Customize and falls back inline when space is limited or accessibility text is active.
 
 ## Native setting reference
 
@@ -163,7 +163,7 @@ All iOS and Android keys share the `com.inth.consent.` prefix:
 | App name and mark | `brandName`, `brandMark` | `BRAND_NAME`, `BRAND_MARK` | `brand.name`, `brand.mark` |
 | Show app identity | `brand` | `BRAND` | `brand.hidden` (inverted) |
 | First-layer copy | `headline`, `introduction` | `HEADLINE`, `INTRODUCTION` | None |
-| First-layer layout | `firstLayer` | `FIRST_LAYER` | `firstLayer` |
+| Full page or card | `presentation` (retired: `firstLayer`) | `PRESENTATION` (retired: `FIRST_LAYER`) | `presentation` |
 | Stock palette | `appearance` | `APPEARANCE` | `appearance` |
 | Save placement | `savePlacement` | `SAVE_PLACEMENT` | `savePlacement` |
 
@@ -186,7 +186,7 @@ Native screens load labels from `@inth/sdk/translations` in the policy's served 
 
 ## React-rendered components
 
-`@inth/react-native` also exports `ConsentBanner`, `ConsentPreferences`, `PrivacyChoicesLink`, `OptOutConfirmation` and `createConsentTheme`. As on the web, `ConsentBanner` is the one prompt component: Customize unfolds the settings in the same card, and under an IAB TCF policy it unfolds the IAB preference centre, Google's ad tech providers included. `ConsentPreferences` opens standing preferences from your app's own settings. Pass the returned theme (`colors` and `dark` palettes following device appearance) to `theme` and per-part overrides to `styles`. Updated component tokens include `textOnPrimary`, `switchTrackActive`, `switchTrackOff`, `surfaceHover`, `xs` to `xl` spacing, `sm`/`md`/`lg`/`full` radii, `defaultConsentTheme`, and `resolveConsentTypeRoles`.
+`@inth/react-native` also exports `ConsentBanner`, `ConsentPreferences`, `PrivacyChoicesLink`, `OptOutConfirmation` and `createConsentTheme`. `ConsentBanner` is the one prompt component. It draws as the native screens do: a full page by default, with your logo (or the Inth mark) and a large title centred over a footer with Customize, then Reject all beside Accept all; or, with `presentation="card"`, a card at the bottom of the screen over your app. Customize unfolds the settings in the same page or card, and under an IAB TCF policy it unfolds the IAB preference centre, Google's ad tech providers included. Pass `brand={{ mark, name }}` to show your logo above the title. `ConsentPreferences` opens standing preferences from your app's own settings. Pass the returned theme (`colors` and `dark` palettes following device appearance) to `theme` and per-part overrides to `styles`. Updated component tokens include `textOnPrimary`, `switchTrackActive`, `switchTrackOff`, `surfaceHover`, `xs` to `xl` spacing, `sm`/`md`/`lg`/`full` radii, `defaultConsentTheme`, and `resolveConsentTypeRoles`.
 
 When the policy sets an appearance in the policy editor (palette, corners, button style, emphasis), the components draw it, as the web banner does. A theme value you set in code wins over the policy's, one field at a time: a theme that changes only `colors.primary` keeps your accent and still takes the policy's surface, text and corners. Accept, Reject and a notice's acknowledgement take the policy's button style; Customize stays the quiet outlined button.
 

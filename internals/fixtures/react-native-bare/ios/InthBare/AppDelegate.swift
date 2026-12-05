@@ -42,14 +42,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     reactNativeDelegate = delegate
     reactNativeFactory = factory
-
-    window = UIWindow(frame: UIScreen.main.bounds)
-
-    factory.startReactNative(
-      withModuleName: "InthBare",
-      in: window,
-      launchOptions: demoLaunchOptions(launchOptions)
-    )
+    // The window and React Native start in SceneDelegate: iOS 27 launches an app only
+    // through the scene lifecycle (UIApplicationSceneManifest in Info.plist).
 
     if let endpoint = Bundle.main.object(forInfoDictionaryKey: "InthAppE2EURL") as? String,
        URL(string: endpoint)?.host == "localhost" {
@@ -72,40 +66,64 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
     return true
   }
+}
 
-  // A headless run cannot answer the "Open in Inth Bare?" confirmation that iOS raises
-  // before it hands an incoming `inth-demo://` open to the app, and a CI machine has no
-  // finger for it. The same link therefore also arrives as the `INTH_DEMO_LINK` variable,
-  // which `simctl launch` passes through from its `SIMCTL_CHILD_` prefixed names.
-  //
-  // It enters as a launch URL rather than as a second channel, so JavaScript cannot tell
-  // the two apart: `Linking.getInitialURL()` returns it and the verb table runs unchanged.
-  // A link the OS already delivered wins, which keeps a tapped open authoritative.
-  private func demoLaunchOptions(
-    _ launchOptions: [UIApplication.LaunchOptionsKey: Any]?
-  ) -> [UIApplication.LaunchOptionsKey: Any] {
-    var options = launchOptions ?? [:]
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+  var window: UIWindow?
 
-    if options[.url] == nil,
-       let link = ProcessInfo.processInfo.environment["INTH_DEMO_LINK"],
-       let url = URL(string: link) {
-      options[.url] = url
-    }
+  func scene(
+    _ scene: UIScene,
+    willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions
+  ) {
+    guard let windowScene = scene as? UIWindowScene,
+          let app = UIApplication.shared.delegate as? AppDelegate,
+          let factory = app.reactNativeFactory else { return }
+    let window = UIWindow(windowScene: windowScene)
+    self.window = window
+    app.window = window
 
-    return options
+    // A link that opened the app arrives with the scene, not in the launch options.
+    var launchOptions: [UIApplication.LaunchOptionsKey: Any] = [:]
+    if let url = connectionOptions.urlContexts.first?.url { launchOptions[.url] = url }
+    factory.startReactNative(
+      withModuleName: "InthBare",
+      in: window,
+      launchOptions: demoLaunchOptions(launchOptions)
+    )
   }
 
   // Hand the demo link to React Native. `RCTLinkingManager` records the launch URL for
   // `Linking.getInitialURL()` and posts the event `Linking.addEventListener('url')`
-  // listens for, which is how one verb reaches JavaScript on both platforms. Without
-  // this method an incoming URL is dropped by the OS and the app never hears about it.
-  func application(
-    _ app: UIApplication,
-    open url: URL,
-    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
-  ) -> Bool {
-    RCTLinkingManager.application(app, open: url, options: options)
+  // listens for, which is how one verb reaches JavaScript on both platforms. Under the
+  // scene lifecycle an open reaches the scene, not the app delegate.
+  func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    for context in URLContexts {
+      RCTLinkingManager.application(UIApplication.shared, open: context.url, options: [:])
+    }
   }
+}
+
+// A headless run cannot answer the "Open in Inth Bare?" confirmation that iOS raises
+// before it hands an incoming `inth-demo://` open to the app, and a CI machine has no
+// finger for it. The same link therefore also arrives as the `INTH_DEMO_LINK` variable,
+// which `simctl launch` passes through from its `SIMCTL_CHILD_` prefixed names.
+//
+// It enters as a launch URL rather than as a second channel, so JavaScript cannot tell
+// the two apart: `Linking.getInitialURL()` returns it and the verb table runs unchanged.
+// A link the OS already delivered wins, which keeps a tapped open authoritative.
+private func demoLaunchOptions(
+  _ launchOptions: [UIApplication.LaunchOptionsKey: Any]
+) -> [UIApplication.LaunchOptionsKey: Any] {
+  var options = launchOptions
+
+  if options[.url] == nil,
+     let link = ProcessInfo.processInfo.environment["INTH_DEMO_LINK"],
+     let url = URL(string: link) {
+    options[.url] = url
+  }
+
+  return options
 }
 
 class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {

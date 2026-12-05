@@ -2,10 +2,14 @@
  * The first-layer prompt: a notice where the policy allows notice, an opt-in
  * choice where it does not.
  *
- * The banner is an absolutely positioned layer over the app, never a row in its
- * layout, so the moment a policy resolves a prompt nothing on screen moves. It
- * reads lifecycle, prompt identity and copy, so a grant
- * made elsewhere in the app does not rerender it.
+ * It is a full page by default, under every policy, as the stock SwiftUI and
+ * Compose first layers are: the app's logo and a large title, centred, the
+ * text scrolling under them, and a footer that stays put with Customize over
+ * Reject all and Accept all. An app can ask for a card at the bottom of the
+ * screen over the app instead. The policy's layout settings never choose
+ * between them; its blocking rule still decides whether the app stays usable.
+ * It reads lifecycle, prompt identity and copy, so a grant made elsewhere in
+ * the app does not rerender it.
  */
 
 import {
@@ -17,8 +21,8 @@ import {
 	useSyncExternalStore,
 } from 'react';
 import type { ReactNode } from 'react';
-import { Linking, Text, View } from 'react-native';
-import type { ViewStyle } from 'react-native';
+import { Image, Linking, PixelRatio, Text, View } from 'react-native';
+import type { ImageSourcePropType, ImageStyle, TextStyle } from 'react-native';
 
 import {
 	useDismissNotice,
@@ -27,6 +31,7 @@ import {
 import { useConsentSelector } from '../hooks/use-consent-selector';
 import {
 	useActiveConsentSession,
+	useConsentBranding,
 	useEnvelope,
 	usePolicyAppearance,
 	useSessionText,
@@ -40,7 +45,6 @@ import type {
 	Envelope,
 	EnvelopeControl,
 	PolicyAppearance,
-	PolicyContainer,
 	PressResult,
 } from '../protocol';
 import { useConsentClient } from '../provider/consent-client-context';
@@ -61,7 +65,11 @@ import type {
 } from '../session/types';
 import { ConsentDialogContent, ConsentSessionContent } from './consent-dialog';
 import type { ConsentIabTab } from './iab-display.model';
-import { useConsentBrandingTag } from './internal/consent-branding-tag';
+import { selectBrandingMark } from './internal/branding-mark';
+import {
+	brandingMarkFor,
+	useConsentBrandingTag,
+} from './internal/consent-branding-tag';
 import {
 	CONSENT_BUTTON_ROW_ITEM,
 	ConsentButton,
@@ -94,24 +102,43 @@ import { useAnnounceOnOpen } from './internal/use-announce-on-open';
 import { VisibleView } from './internal/visible-view';
 import { OptOutConfirmation } from './opt-out-confirmation';
 import type { ConsentPartStyles } from './theme/consent-theme-parts';
-import type { ConsentTheme } from './theme/create-consent-theme';
+import type {
+	ConsentPresentation,
+	ConsentTheme,
+} from './theme/create-consent-theme';
 import { policyActionLooks } from './theme/policy-appearance';
 import type { ConsentActionLooks } from './theme/policy-appearance';
 import { useConsentStyles } from './theme/use-consent-styles';
 import type { ConsentStyles } from './theme/use-consent-styles';
 
-/** The title and the Close × beside it, the × in the top trailing corner. */
-const HEADER_ROW: ViewStyle = {
-	alignItems: 'flex-start',
-	flexDirection: 'row',
-	gap: 12,
-};
+/** The room a title leaves for the × at the top end, as the native pages do. */
+const CLOSE_ROOM = 40;
 
-/** The title takes the width the × leaves. */
-const HEADER_TITLE: ViewStyle = { flex: 1, minWidth: 0 };
+/** A full page's text sits centred under its centred title. */
+const CENTRED_TEXT: TextStyle = { textAlign: 'center' };
+
+/** The app's logo above a full page's title. */
+const LOGO: ImageStyle = { height: 56, marginBottom: 12, width: 56 };
+
+/** The Inth mark above a full page's title, when the app gives no logo. */
+const PROVIDER_MARK: ImageStyle = { height: 40, marginBottom: 12, width: 40 };
+
+/** The app identity a full page shows above its title. */
+export interface ConsentBannerBrand {
+	/** The app's name, read to screen readers in place of the logo. */
+	readonly name?: string;
+	/** The app's logo. */
+	readonly mark?: ImageSourcePropType;
+}
 
 /** Props for {@link ConsentBanner}. */
 export interface ConsentBannerProps {
+	/**
+	 * The app identity above a full page's title. Without a `mark`, the page
+	 * shows the Inth mark, unless the Inth backend's branding is `none`, which
+	 * shows no logo.
+	 */
+	readonly brand?: ConsentBannerBrand;
 	/**
 	 * Open the app's own finer controls.
 	 *
@@ -121,6 +148,16 @@ export interface ConsentBannerProps {
 	 * centre.
 	 */
 	readonly onCustomize?: () => void;
+	/**
+	 * How the first layer and the notice are drawn, as `ConsentTheme.presentation`
+	 * on the native screens. `fullPage`, the default, is a full page; `card` is
+	 * a card at the bottom of the screen over the app. The policy's layout
+	 * settings don't apply on mobile, but its blocking rule does: a blocking
+	 * first layer has no × and dims the app behind the card, and one that does
+	 * not block gets a × that closes it without recording a choice, with the
+	 * app usable around the card.
+	 */
+	readonly presentation?: ConsentPresentation;
 	/** Per-part style overrides. */
 	readonly styles?: ConsentPartStyles;
 	/** Theme to render with, instead of the platform scheme. */
@@ -294,38 +331,14 @@ const bannerState = function bannerState(
 };
 
 /**
- * How the stock banner draws the site's container under contract 2. React
- * Native has no corner card or side drawer of its own, so it keeps this
- * minimal: a centred Card is the centred dialog (which blocks, as a centred
- * Card always does), and every other container is the banner layer over
- * the app.
- *
- * @param container - The envelope's container.
- * @returns The surface presentation.
+ * Whether the first layer blocks the app until a choice: the envelope's
+ * `blocking` under contract 2 (the site's `block` within the policy's
+ * `pageBlocking` duty), the native layout's otherwise. A notice never blocks.
+ * A snapshot without a layout reads as blocking, so nothing shown as a gate
+ * turns into something the person can pass.
  */
-const presentationOf = (container: PolicyContainer): 'banner' | 'dialog' =>
-	container.type === 'card' && container.position === 'center'
-		? 'dialog'
-		: 'banner';
-
-/**
- * The banner's surface and the accessible name of its dismiss control: the
- * envelope's container and the pack's `control.close` under contract 2,
- * the banner layer and the package's copy otherwise.
- */
-const bannerChrome = function bannerChrome(
-	session: ConsentSession | null,
-	envelope: Envelope | null,
-	text: SessionText | null,
-	copy: ConsentCopy
-) {
-	return session === null || envelope === null
-		? { dismissLabel: copy.dismiss, presentation: 'banner' as const }
-		: {
-				dismissLabel: uiText(text, 'control.close'),
-				presentation: presentationOf(envelope.container),
-			};
-};
+const selectLayoutBlocks = (snapshot: ConsentSnapshot): boolean =>
+	snapshot.resolution.layout?.blocking ?? true;
 
 /**
  * The first layer's looks from the policy's `buttonStyle` and `emphasis`, or
@@ -811,50 +824,51 @@ const ConsentBannerSessionActions = ({
 	);
 };
 
-interface ConsentBannerHeaderProps {
-	/** Told once Close was recorded, so the banner steps aside. */
+interface FirstLayerCloseProps {
+	/** Told once the layer closed, so the banner steps aside. */
 	readonly closed: () => void;
-	/** The first layer on screen, or `null` (contract 1, or none owed). */
+	readonly copy: ConsentCopy;
+	/** The first layer on screen, or `null` under contract 1. */
 	readonly envelope: Envelope | null;
 	readonly session: ConsentSession | null;
 	readonly text: SessionText | null;
-	readonly title: string;
 }
 
 /**
- * The banner's title, with the site's Close beside it when the envelope
- * offers it: an icon-only × in the top trailing corner (trailing mirrors in
- * a right-to-left layout), named by the pack's `control.close`. Pressing it
- * dismisses the prompt with `how: close`; what that records is the pack's
- * `onClose`. It is never a link or an action.
+ * The first layer's ×, at the top end of the page or the card (the right in a
+ * left-to-right layout, the left in a right-to-left one), only on a layer that
+ * does not block the app. It sends the site's Close where the envelope offers
+ * it, named by the pack's `control.close`; what that records is the pack's
+ * `onClose`. Otherwise it closes the layer and records nothing: the choice
+ * stays owed, and the banner shows it again when the policy or the layer
+ * changes, or the app mounts it again.
  *
- * @param props - Header props.
- * @returns The header.
+ * @param props - Close props.
+ * @returns The ×.
  */
-const ConsentBannerHeader = ({
+const FirstLayerClose = ({
 	closed,
+	copy,
 	envelope,
 	session,
 	text,
-	title,
-}: ConsentBannerHeaderProps): ReactNode => {
+}: FirstLayerCloseProps): ReactNode => {
 	const { parts } = useConsentSurfaceFrame();
 	const closing = useRef(false);
-	const close =
+	const control =
 		session === null || envelope === null ? undefined : panelClose(envelope);
-	if (
-		session === null ||
-		close === undefined ||
-		lockedTextMissing(text, close)
-	) {
-		return (
-			<ConsentSurfaceHeader>
-				<ConsentSurfaceTitle>{title}</ConsentSurfaceTitle>
-			</ConsentSurfaceHeader>
-		);
+	const site =
+		control === undefined || lockedTextMissing(text, control)
+			? undefined
+			: control;
+	let label = copy.close;
+	if (site !== undefined) {
+		label = controlLabel(text, site);
+	} else if (session !== null) {
+		label = uiText(text, 'dialog.close') || copy.close;
 	}
 	const dismiss = async (): Promise<void> => {
-		if (closing.current) {
+		if (session === null || closing.current) {
 			return;
 		}
 		closing.current = true;
@@ -873,21 +887,18 @@ const ConsentBannerHeader = ({
 		closing.current = false;
 	};
 	return (
-		<ConsentSurfaceHeader>
-			<View style={HEADER_ROW}>
-				<View style={HEADER_TITLE}>
-					<ConsentSurfaceTitle>{title}</ConsentSurfaceTitle>
-				</View>
-				<ConsentCloseButton
-					label={controlLabel(text, close)}
-					onPress={() => {
-						void dismiss();
-					}}
-					parts={parts}
-					testID="inth.first-layer.close"
-				/>
-			</View>
-		</ConsentSurfaceHeader>
+		<ConsentCloseButton
+			label={label}
+			onPress={() => {
+				if (site === undefined) {
+					closed();
+					return;
+				}
+				void dismiss();
+			}}
+			parts={parts}
+			testID="inth.first-layer.close"
+		/>
 	);
 };
 
@@ -992,59 +1003,201 @@ const ConsentBannerSettings = ({
 	);
 
 /**
- * Render the consent banner.
- *
- * Mount it once, inside the view that holds your screen. It shows itself while
- * the policy owes an interaction and unmounts itself once the subject has acted,
- * and it picks notice or opt-in copy from `promptRequirement.kind`.
- *
- * Pass `autoPresent={false}` to the provider when you render it, so the native
- * prompt does not open as well.
- *
- * @example
- * ```tsx
- * <InthProvider autoPresent={false}>
- *     <App />
- *     <ConsentBanner />
- * </InthProvider>
- * ```
- *
- * @param props - Banner props.
- * @returns The banner while a prompt is owed, and nothing otherwise.
+ * The logo above a full page's title: the app's own, else the Inth mark while
+ * the backend's branding shows the "Consent by" tag. Branding `none` with no
+ * logo from the app shows none.
  */
-export const ConsentBanner = ({
-	onCustomize,
-	styles,
-	theme,
-}: ConsentBannerProps): ReactNode => {
-	const saveConsents = useSaveConsents();
-	const status = useConsentStatus();
-	const client = useConsentClient();
-	useEffect(() => claimPrompt(client), [client]);
-	const promptKey = useConsentSelector(selectBannerPromptKey);
-	const copy = useConsentSelector(selectConsentCopy, isConsentCopyEqual);
-	const session = useActiveConsentSession();
-	const live = useEnvelope();
-	const text = useSessionText();
-	const [envelope, release] = useHeldLayer(session, live);
-	// Under contract 2 the envelope's container picks the surface; host props never do.
-	const { dismissLabel, presentation } = bannerChrome(
-		session,
-		envelope,
-		text,
-		copy
+const PageLogo = ({
+	brand,
+	tint,
+}: {
+	readonly brand: ConsentBannerBrand | undefined;
+	readonly tint: string;
+}): ReactNode => {
+	const credited = brandingMarkFor(useConsentBranding()) !== null;
+	if (brand?.mark !== undefined) {
+		return (
+			<Image
+				accessibilityLabel={brand.name}
+				accessible={brand.name !== undefined}
+				source={brand.mark}
+				style={LOGO}
+				testID="inth.first-layer.brand"
+			/>
+		);
+	}
+	if (!credited) {
+		return null;
+	}
+	return (
+		<Image
+			accessible={false}
+			importantForAccessibility="no"
+			resizeMode="contain"
+			source={{ uri: selectBrandingMark('inth', PixelRatio.get()) }}
+			style={[PROVIDER_MARK, { tintColor: tint }]}
+			testID="inth.first-layer.brand"
+		/>
 	);
-	// The banner's own type roles: its heading is larger than the copy under it.
-	const surface = useConsentStyles({ presentation, styles, theme });
-	// Customize unfolds the settings in this same card, as the web banner does:
-	// there is no second surface to open.
-	const [customizing, setCustomizing] = useState(false);
-	const [tab, setTab] = useState<ConsentIabTab>('purposes');
-	// An IAB TCF policy folds the IAB preference centre open instead.
-	const iabBanner = useConsentSelector(selectIabBanner) && session === null;
+};
+
+/**
+ * The accessible name of the tap outside a surface: the pack's
+ * `control.close` under contract 2, the package's copy otherwise.
+ */
+const dismissLabelOf = function dismissLabelOf(
+	session: ConsentSession | null,
+	envelope: Envelope | null,
+	text: SessionText | null,
+	copy: ConsentCopy
+): string {
+	return session === null || envelope === null
+		? copy.dismiss
+		: uiText(text, 'control.close');
+};
+
+interface ConsentBannerFirstLayerProps {
+	readonly busy: boolean;
+	/** Told once a decision or Close was recorded, so the banner steps aside. */
+	readonly closed: () => void;
+	readonly commit: (
+		choice: 'accept' | 'reject'
+	) => Promise<boolean | undefined>;
+	readonly copy: ConsentCopy;
+	readonly customize: () => void;
+	readonly deliver: (() => void) | null;
+	readonly description: string;
+	/** The first layer on screen, or `null` under contract 1. */
+	readonly envelope: Envelope | null;
+	readonly notice: boolean;
+	/** Whether this is the full page, whose text is centred. */
+	readonly page: boolean;
+	readonly promptKey: string;
+	readonly session: ConsentSession | null;
+	readonly text: SessionText | null;
+	readonly title: string;
+}
+
+/**
+ * The first layer itself: its title, the text that scrolls, and the footer of
+ * actions, from the session's envelope under contract 2 and the native
+ * requirement otherwise.
+ *
+ * @param props - First layer props.
+ * @returns The first layer.
+ */
+const ConsentBannerFirstLayer = ({
+	busy,
+	closed,
+	commit,
+	copy,
+	customize,
+	deliver,
+	description,
+	envelope,
+	notice,
+	page,
+	promptKey,
+	session,
+	text,
+	title,
+}: ConsentBannerFirstLayerProps): ReactNode => {
+	const { parts } = useConsentSurfaceFrame();
+	return (
+		<>
+			<ConsentSurfaceHeader>
+				<ConsentSurfaceTitle>{title}</ConsentSurfaceTitle>
+			</ConsentSurfaceHeader>
+			<ConsentSurfaceBody
+				onVisible={deliver}
+				testID="inth.first-layer.body"
+				visibleKey={envelope?.notices.join(' ') ?? ''}
+			>
+				<Text
+					style={page ? [parts.description, CENTRED_TEXT] : parts.description}
+				>
+					{description}
+				</Text>
+			</ConsentSurfaceBody>
+			<ConsentSurfaceFooter>
+				{session === null || envelope === null ? (
+					<ConsentBannerActions
+						busy={busy}
+						commit={commit}
+						copy={copy}
+						customize={customize}
+						key={promptKey}
+						notice={notice}
+					/>
+				) : (
+					<ConsentBannerSessionActions
+						closed={closed}
+						customize={customize}
+						envelope={envelope}
+						key={envelope.controls[0]?.viewRevision}
+						session={session}
+						text={text}
+					/>
+				)}
+			</ConsentSurfaceFooter>
+		</>
+	);
+};
+
+/**
+ * Whether the first layer is owed on screen, whether it blocks the app, and
+ * how its × closes it.
+ *
+ * A notice never blocks; a choice blocks as the envelope says under contract 2
+ * and as the native layout says otherwise. The × that records nothing puts the
+ * layer away until another is owed: the session's latch under contract 2, the
+ * prompt's identity otherwise.
+ */
+const useFirstLayerState = function useFirstLayerState(input: {
+	readonly envelope: Envelope | null;
+	readonly owed: boolean;
+	readonly notice: boolean;
+	readonly promptKey: string;
+	readonly release: () => void;
+	readonly session: ConsentSession | null;
+}) {
+	const { envelope, notice, promptKey, release, session } = input;
+	const layoutBlocks = useConsentSelector(selectLayoutBlocks);
+	const [layerClosed, closeLayer] = useClosedLayer(session, envelope);
+	const [closedPrompt, setClosedPrompt] = useState<string | null>(null);
+	const contract2 = session !== null && envelope !== null;
+	const blocks = !notice && (contract2 ? envelope.blocking : layoutBlocks);
+	const promptClosed = session === null && closedPrompt === promptKey;
+	return {
+		blocks,
+		closeFirstLayer: (): void => {
+			if (session === null) {
+				setClosedPrompt(promptKey);
+				return;
+			}
+			closeLayer();
+			release();
+		},
+		owed: input.owed && !layerClosed && !promptClosed,
+	};
+};
+
+/**
+ * Accept all or Reject all under contract 1, one at a time: a second press
+ * while one is in flight is dropped.
+ *
+ * @param saveConsents - The client's save.
+ * @returns Whether one is in flight, and the commit, which answers whether
+ *   it was written, or `undefined` for a dropped press.
+ */
+const useBannerCommit = function useBannerCommit(
+	saveConsents: ReturnType<typeof useSaveConsents>
+): readonly [
+	boolean,
+	(choice: 'accept' | 'reject') => Promise<boolean | undefined>,
+] {
 	const [busy, setBusy] = useState(false);
 	const pending = useRef(false);
-
 	const commit = async (
 		choice: 'accept' | 'reject'
 	): Promise<boolean | undefined> => {
@@ -1064,6 +1217,104 @@ export const ConsentBanner = ({
 		setBusy(false);
 		return written;
 	};
+	return [busy, commit];
+};
+
+/**
+ * What the surface draws around the first layer. The × shows on a first layer
+ * that does not block, never over the settings, and the title leaves room for
+ * it. A full page's first layer centres its header, with the logo over the
+ * title.
+ */
+const firstLayerChromeOf = function firstLayerChromeOf(input: {
+	readonly blocks: boolean;
+	readonly brand: ConsentBannerBrand | undefined;
+	readonly close: ReactNode;
+	readonly customizing: boolean;
+	readonly owed: boolean;
+	readonly page: boolean;
+	readonly tint: string;
+}): {
+	readonly close: ReactNode;
+	readonly pageHeader: { readonly logo: ReactNode } | undefined;
+	readonly titleRoom: number;
+} {
+	const firstLayer = !input.customizing;
+	const closes = firstLayer && input.owed && !input.blocks;
+	return {
+		close: closes ? input.close : null,
+		pageHeader:
+			input.page && firstLayer
+				? {
+						logo: (
+							<PageLogo
+								brand={input.brand}
+								tint={input.tint}
+							/>
+						),
+					}
+				: undefined,
+		titleRoom: closes ? CLOSE_ROOM : 0,
+	};
+};
+
+/**
+ * Render the consent banner.
+ *
+ * Mount it once, at the root of the app, over everything it should cover. It
+ * shows itself while the policy owes an interaction and unmounts itself once
+ * the subject has acted, and it picks notice or opt-in copy from
+ * `promptRequirement.kind`.
+ *
+ * It is a full page by default; pass `presentation="card"` for a card at the
+ * bottom of the screen over the app. Pass `autoPresent={false}` to the provider
+ * when you render it, so the native prompt does not open as well.
+ *
+ * @example
+ * ```tsx
+ * <InthProvider autoPresent={false}>
+ *     <App />
+ *     <ConsentBanner />
+ * </InthProvider>
+ * ```
+ *
+ * @param props - Banner props.
+ * @returns The banner while a prompt is owed, and nothing otherwise.
+ */
+export const ConsentBanner = ({
+	brand,
+	onCustomize,
+	presentation = 'fullPage',
+	styles,
+	theme,
+}: ConsentBannerProps): ReactNode => {
+	const saveConsents = useSaveConsents();
+	const status = useConsentStatus();
+	const client = useConsentClient();
+	useEffect(() => claimPrompt(client), [client]);
+	const promptKey = useConsentSelector(selectBannerPromptKey);
+	const copy = useConsentSelector(selectConsentCopy, isConsentCopyEqual);
+	const session = useActiveConsentSession();
+	const live = useEnvelope();
+	const text = useSessionText();
+	const [envelope, release] = useHeldLayer(session, live);
+	const dismissLabel = dismissLabelOf(session, envelope, text, copy);
+	// The app picks the full page or the card; the policy's container never does.
+	const page = presentation !== 'card';
+	const surfacePresentation = page ? 'page' : 'banner';
+	// The banner's own type roles: its heading is larger than the copy under it.
+	const surface = useConsentStyles({
+		presentation: surfacePresentation,
+		styles,
+		theme,
+	});
+	// Customize unfolds the settings in this same page or card, as the web
+	// banner does: there is no second surface to open.
+	const [customizing, setCustomizing] = useState(false);
+	const [tab, setTab] = useState<ConsentIabTab>('purposes');
+	// An IAB TCF policy folds the IAB preference centre open instead.
+	const iabBanner = useConsentSelector(selectIabBanner) && session === null;
+	const [busy, commit] = useBannerCommit(saveConsents);
 
 	const state = bannerState(
 		session === null ? null : (envelope?.firstLayer ?? 'none'),
@@ -1072,9 +1323,14 @@ export const ConsentBanner = ({
 		text
 	);
 	const { description, notice, title } = state;
-	const [layerClosed, closeLayer] = useClosedLayer(session, envelope);
-	const owed = state.owed && !layerClosed;
-	const deliverFirstLayer = firstLayerDelivery(session, envelope, text, owed);
+	const { blocks, closeFirstLayer, owed } = useFirstLayerState({
+		envelope,
+		notice,
+		owed: state.owed,
+		promptKey,
+		release,
+		session,
+	});
 
 	const customize = (): void => {
 		if (onCustomize === undefined) {
@@ -1094,7 +1350,11 @@ export const ConsentBanner = ({
 
 	const { parts } = surface;
 
-	const branding = useConsentBrandingTag(copy.securedBy, presentation, surface);
+	const branding = useConsentBrandingTag(
+		copy.securedBy,
+		surfacePresentation,
+		surface
+	);
 
 	// The settings or the first layer, when the banner is not IAB's.
 	const prompt = customizing ? (
@@ -1105,62 +1365,56 @@ export const ConsentBanner = ({
 			text={text}
 		/>
 	) : (
-		<>
-			<ConsentBannerHeader
-				closed={() => {
-					closeLayer();
-					release();
-				}}
-				envelope={owed ? envelope : null}
+		<ConsentBannerFirstLayer
+			busy={busy}
+			closed={closeFirstLayer}
+			commit={commit}
+			copy={copy}
+			customize={customize}
+			deliver={firstLayerDelivery(session, envelope, text, owed)}
+			description={description}
+			envelope={envelope}
+			notice={notice}
+			page={page}
+			promptKey={promptKey}
+			session={session}
+			text={text}
+			title={title}
+		/>
+	);
+	const chrome = firstLayerChromeOf({
+		blocks,
+		brand,
+		close: (
+			<FirstLayerClose
+				closed={closeFirstLayer}
+				copy={copy}
+				envelope={envelope}
 				session={session}
 				text={text}
-				title={title}
 			/>
-			<ConsentSurfaceBody
-				onVisible={deliverFirstLayer}
-				testID="inth.first-layer.body"
-				visibleKey={envelope?.notices.join(' ') ?? ''}
-			>
-				<Text style={parts.description}>{description}</Text>
-			</ConsentSurfaceBody>
-			<ConsentSurfaceFooter>
-				{session === null || envelope === null ? (
-					<ConsentBannerActions
-						busy={busy}
-						commit={commit}
-						copy={copy}
-						customize={customize}
-						key={promptKey}
-						notice={notice}
-					/>
-				) : (
-					<ConsentBannerSessionActions
-						closed={() => {
-							closeLayer();
-							release();
-						}}
-						customize={customize}
-						envelope={envelope}
-						key={envelope.controls[0]?.viewRevision}
-						session={session}
-						text={text}
-					/>
-				)}
-			</ConsentSurfaceFooter>
-		</>
-	);
+		),
+		customizing,
+		owed,
+		page,
+		tint: surface.theme.colors.text,
+	});
 
 	return (
 		<>
 			<ConsentSurface
+				blocking={blocks}
 				branding={branding}
+				close={chrome.close}
 				dismissLabel={dismissLabel}
 				instantExit
 				label={title}
 				onRequestClose={customizing ? fold : undefined}
 				open={owed || customizing}
-				presentation={presentation}
+				pageHeader={chrome.pageHeader}
+				presentation={surfacePresentation}
 				styles={surface}
+				titleRoom={chrome.titleRoom}
 			>
 				{iabBanner ? (
 					<ConsentIabFold
