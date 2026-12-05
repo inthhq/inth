@@ -175,6 +175,7 @@ public struct ConsentTheme: Equatable, Sendable {
             self.lg = lg
         }
 
+        var resolvedSm: CGFloat { sm ?? max(0, md - 2) }
         var resolvedLg: CGFloat { lg ?? md + 6 }
     }
 

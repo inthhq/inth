@@ -223,6 +223,8 @@ To opt back in, show your own confirmation first, then call `optIn()`. It comple
 | `at`, `reference` | When it was recorded, and the request id of the opt-out this device sent. |
 | `rights` | The refused rights: `.sale`, `.share`, `.targetedAds`. |
 
+`OptOutReceipt(state, copy: .forLanguage("en"))` words the same receipt the stock confirmation shows: title, status, sentence and the recorded time.
+
 Until the policies session has started, these calls answer `.notAvailable`, `.notOptedOut` and an unavailable state.
 
 ## Report choices and impressions

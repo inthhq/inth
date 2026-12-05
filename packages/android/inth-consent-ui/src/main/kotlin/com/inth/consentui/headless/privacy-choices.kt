@@ -1,5 +1,6 @@
 package com.inth.consentui.headless
 
+import com.inth.consentui.generated.ConsentCopy
 import com.inth.core.model.ConsentModel
 import com.inth.core.model.ConsentSnapshot
 import com.inth.core.model.OptOutHolder
@@ -15,7 +16,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * does on the web.
  */
 enum class OptOutLinkVariant(val wireName: String) {
-    /** "Do Not Sell or Share My Personal Information", with no icon. The default. */
+    /** The statutory Do Not Sell or Share title (`rights.optOut`), with no icon. The default. */
     DO_NOT_SELL("do-not-sell"),
     /** "Your Privacy Choices", with the CPPA opt-out icon. */
     PRIVACY_CHOICES("privacy-choices"),
@@ -84,7 +85,7 @@ fun resolvePrivacyChoicesLink(
  * opt-out. Port of the web receipt (`useOptOutState()` with `resolveOptOutReceiptSentence`).
  *
  * @property heading The block heading: the confirmed rights, or the opt-out link title.
- * @property status "Opt-out request honored", or the signal wording when GPC honored it.
+ * @property status The honored-request status line, or the signal wording when GPC honored it.
  * @property sentence Where the opt-out holds ("on this device", "and your account") and which rights.
  * @property recordedAt When the opt-out was recorded, epoch milliseconds.
  * @property heldByAccount The visitor's account holds the opt-out as well as this device.
@@ -205,13 +206,14 @@ class OptOutCopy internal constructor(
     }
 }
 
-private val DEFAULT_OPT_OUT_COPY = OptOutCopy(
-    statusRequest = "Opt-out request honored",
-    statusSignal = "Opt-out preference signal honored",
+/** English, as `@inth/sdk-translations` words it; the generated table holds the strings it shares. */
+private val DEFAULT_OPT_OUT_COPY = ConsentCopy.forLanguage("en").let { en -> OptOutCopy(
+    statusRequest = en.optOutStatusRequest,
+    statusSignal = en.optOutStatusSignal,
     lockedByGpc = "Your browser's Global Privacy Control signal is on, so this stays off.",
     lockedByAccount = "Your account has opted out, and you can change this after signing in.",
     action = "Opt out",
-    done = "Done",
+    done = en.optOutDone,
     notOptedOut = "You haven't opted out on this browser.",
     optInCancel = "Stay opted out",
     optInConfirm = "Opt back in",
@@ -219,22 +221,22 @@ private val DEFAULT_OPT_OUT_COPY = OptOutCopy(
     optInDescriptionWithRights = "Confirming ends your opt-out of {rights} on this browser.",
     optInLink = "Opt back in…",
     optInTitle = "Opt back in?",
-    receiptAccount = "You're opted out on this browser and your account.",
-    receiptAccountWithRights = "You're opted out of {rights} on this browser and your account.",
-    receiptBrowser = "You're opted out on this browser.",
-    receiptBrowserWithRights = "You're opted out of {rights} on this browser.",
-    recordedLabel = "Recorded",
+    receiptAccount = en.optOutReceiptAccount,
+    receiptAccountWithRights = en.optOutReceiptAccountWithRights,
+    receiptBrowser = en.optOutReceiptBrowser,
+    receiptBrowserWithRights = en.optOutReceiptBrowserWithRights,
+    recordedLabel = en.optOutRecorded,
     headingAll = "Sale and sharing of your personal information and targeted advertising",
     headingSaleAndShare = "Sale and sharing of your personal information",
     headingSaleAndTargetedAds = "Sale of your personal information and targeted advertising",
-    rightsAll = "sale, sharing and targeted advertising",
-    rightsSaleAndShare = "sale and sharing",
-    rightsSaleAndTargetedAds = "sale and targeted advertising",
-    doNotSell = "Do Not Sell or Share My Personal Information",
+    rightsAll = en.optOutRightsAll,
+    rightsSaleAndShare = en.optOutRightsSaleAndShare,
+    rightsSaleAndTargetedAds = en.optOutRightsSaleAndTargetedAds,
+    doNotSell = en.optOutTitle,
     privacyChoices = "Your Privacy Choices",
     californiaPrivacyChoices = "Your California Privacy Choices",
-    preferences = "Manage preferences",
-)
+    preferences = en.managePreferences,
+) }
 
 /**
  * Reads `optOut.*` and `rights.*` copy from the served translation bundle when present, falling

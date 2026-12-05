@@ -1164,7 +1164,7 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
     }
 }
 
-/** "Recorded" and when, in the copy's language. */
+/** The recorded label and when, in the copy's language. */
 @Composable private fun RecordedAt(p: ConsentPresenter, at: Long, id: String) {
     val theme = LocalConsentTheme.current
     val text = remember(at, p.copyLanguage) {

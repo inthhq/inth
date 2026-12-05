@@ -122,6 +122,10 @@ public final class ConsentPrompt: ObservableObject {
         return prompt
     }
 
+    /// Posted on the main queue when the installed core's prompt is first made, so views made
+    /// before `.inth(...)` installed the core, such as ``PrivacyChoicesLink``, can find it.
+    static let installedPromptChanged = Notification.Name("com.inth.consent-prompt.installed")
+
     /// The prompt for the installed core, or `nil` before the app installs one.
     public static var current: ConsentPrompt? {
         guard let core = Inth.current else { return nil }
@@ -159,6 +163,14 @@ public final class ConsentPrompt: ObservableObject {
             return
         }
         presenter.presentPreferences()
+    }
+
+    /// Opt out of every right the policy offers, such as California's sale and sharing, and show
+    /// the opt-out confirmation, as web's `useOptOut()`. Without a right to opt out of it opens
+    /// settings instead. See ``ConsentPresenter/optOut(uiSource:)``.
+    @discardableResult
+    public func optOut(uiSource: SaveUISource? = nil) async -> OptOutResult {
+        await presenter.optOut(uiSource: uiSource)
     }
 
     /// A prompt asked for before the policy resolved, asked again once, with the first resolved
@@ -390,7 +402,13 @@ private final class PromptRegistry: @unchecked Sendable {
             prompts = prompts.filter { $0.value.prompt != nil }
             prompts[id] = WeakPrompt(prompt)
         }
-        if isInstalled { installed = (id, prompt) }
+        if isInstalled {
+            let changed = installed?.prompt !== prompt
+            installed = (id, prompt)
+            if changed {
+                DispatchQueue.main.async { NotificationCenter.default.post(name: ConsentPrompt.installedPromptChanged, object: nil) }
+            }
+        }
     }
 
     func drop(_ id: ObjectIdentifier) {
@@ -447,7 +465,10 @@ final class NoticeTouchRegion {
 
     /// Whether a touch at `point`, in window coordinates, belongs to the notice card.
     func contains(_ point: CGPoint) -> Bool {
-        guard let prompt, prompt.host == hostID, prompt.presenter.noticeVisible else { return false }
+        guard let prompt, prompt.host == hostID else { return false }
+        // The opt-out confirmation covers the whole window over a dimmed backdrop, while drawn.
+        if prompt.presenter.shownOptOutReceipt != nil { return true }
+        guard prompt.presenter.noticeVisible else { return false }
         return frame.contains(point)
     }
 }

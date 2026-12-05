@@ -80,6 +80,34 @@ data class ConsentCopy(
     val dismissFailed: String,
     /** `native.actionTimeInvalid` */
     val actionTimeInvalid: String,
+    /** `rights.optOut` */
+    val optOutTitle: String,
+    /** `rights.preferences` */
+    val managePreferences: String,
+    /** `optOut.statusRequest` */
+    val optOutStatusRequest: String,
+    /** `optOut.statusSignal` */
+    val optOutStatusSignal: String,
+    /** `optOut.receiptBrowser` */
+    val optOutReceiptBrowser: String,
+    /** `optOut.receiptBrowserWithRights` */
+    val optOutReceiptBrowserWithRights: String,
+    /** `optOut.receiptAccount` */
+    val optOutReceiptAccount: String,
+    /** `optOut.receiptAccountWithRights` */
+    val optOutReceiptAccountWithRights: String,
+    /** `optOut.rightsAll` */
+    val optOutRightsAll: String,
+    /** `optOut.rightsSaleAndShare` */
+    val optOutRightsSaleAndShare: String,
+    /** `optOut.rightsSaleAndTargetedAds` */
+    val optOutRightsSaleAndTargetedAds: String,
+    /** `optOut.recordedLabel` */
+    val optOutRecorded: String,
+    /** `optOut.referenceLabel` */
+    val optOutReference: String,
+    /** `optOut.done` */
+    val optOutDone: String,
 ) {
     companion object {
         /** Every language code with generated copy, sorted. */
@@ -137,6 +165,20 @@ data class ConsentCopy(
             saveFailed = "Couldn't save your choices. Nothing changed on this device.",
             dismissFailed = "Couldn't dismiss this notice. Nothing changed on this device.",
             actionTimeInvalid = "Couldn't save because this device's date and time look wrong. Fix them in Settings first.",
+            optOutTitle = "Do Not Sell or Share My Personal Information",
+            managePreferences = "Manage preferences",
+            optOutStatusRequest = "Opt-out request honored",
+            optOutStatusSignal = "Opt-out preference signal honored",
+            optOutReceiptBrowser = "You're opted out on this browser.",
+            optOutReceiptBrowserWithRights = "You're opted out of {rights} on this browser.",
+            optOutReceiptAccount = "You're opted out on this browser and your account.",
+            optOutReceiptAccountWithRights = "You're opted out of {rights} on this browser and your account.",
+            optOutRightsAll = "sale, sharing and targeted advertising",
+            optOutRightsSaleAndShare = "sale and sharing",
+            optOutRightsSaleAndTargetedAds = "sale and targeted advertising",
+            optOutRecorded = "Recorded",
+            optOutReference = "Reference",
+            optOutDone = "Done",
         )
 
         /**
@@ -192,6 +234,20 @@ data class ConsentCopy(
                 saveFailed = text("saveFailed") ?: return null,
                 dismissFailed = text("dismissFailed") ?: return null,
                 actionTimeInvalid = text("actionTimeInvalid") ?: return null,
+                optOutTitle = text("optOutTitle") ?: return null,
+                managePreferences = text("managePreferences") ?: return null,
+                optOutStatusRequest = text("optOutStatusRequest") ?: return null,
+                optOutStatusSignal = text("optOutStatusSignal") ?: return null,
+                optOutReceiptBrowser = text("optOutReceiptBrowser") ?: return null,
+                optOutReceiptBrowserWithRights = text("optOutReceiptBrowserWithRights") ?: return null,
+                optOutReceiptAccount = text("optOutReceiptAccount") ?: return null,
+                optOutReceiptAccountWithRights = text("optOutReceiptAccountWithRights") ?: return null,
+                optOutRightsAll = text("optOutRightsAll") ?: return null,
+                optOutRightsSaleAndShare = text("optOutRightsSaleAndShare") ?: return null,
+                optOutRightsSaleAndTargetedAds = text("optOutRightsSaleAndTargetedAds") ?: return null,
+                optOutRecorded = text("optOutRecorded") ?: return null,
+                optOutReference = text("optOutReference") ?: return null,
+                optOutDone = text("optOutDone") ?: return null,
             )
         }
     }

@@ -199,6 +199,21 @@ export const CONSENT_COPY_KEYS = [
 	['saveFailed', 'native.saveFailed'],
 	['dismissFailed', 'native.dismissFailed'],
 	['actionTimeInvalid', 'native.actionTimeInvalid'],
+	// The opt-out confirmation, as web's `OptOutConfirmation` words it.
+	['optOutTitle', 'rights.optOut'],
+	['managePreferences', 'rights.preferences'],
+	['optOutStatusRequest', 'optOut.statusRequest'],
+	['optOutStatusSignal', 'optOut.statusSignal'],
+	['optOutReceiptBrowser', 'optOut.receiptBrowser'],
+	['optOutReceiptBrowserWithRights', 'optOut.receiptBrowserWithRights'],
+	['optOutReceiptAccount', 'optOut.receiptAccount'],
+	['optOutReceiptAccountWithRights', 'optOut.receiptAccountWithRights'],
+	['optOutRightsAll', 'optOut.rightsAll'],
+	['optOutRightsSaleAndShare', 'optOut.rightsSaleAndShare'],
+	['optOutRightsSaleAndTargetedAds', 'optOut.rightsSaleAndTargetedAds'],
+	['optOutRecorded', 'optOut.recordedLabel'],
+	['optOutReference', 'optOut.referenceLabel'],
+	['optOutDone', 'optOut.done'],
 ] as const;
 
 /** A language code and its copy, keyed by generated property name. */

@@ -190,6 +190,9 @@ public final class ConsentPresenter: ObservableObject {
     /// The policy envelope the screens render: the core's session's, or one another runtime
     /// handed over.
     @Published public private(set) var envelope: ConsentEnvelopeSession?
+    /// The opt-out confirmation is on screen: ``optOut(uiSource:)`` recorded an opt-out the
+    /// policies session honors. The stock host draws it over the app.
+    @Published public internal(set) var optOutConfirmation = false
     private var envelopeChanges: AnyCancellable?
     private var nativeEnvelopeController: NativeConsentEnvelopeController?
     private var fromFirstLayer: Bool { session.open?.page == .settings(fromFirstLayer: true) }

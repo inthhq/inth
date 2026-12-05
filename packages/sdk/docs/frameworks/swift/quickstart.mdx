@@ -51,6 +51,20 @@ Add a standing Privacy settings button in `ContentView.swift` or your app settin
 
 <include src="../../shared/examples/native/core-swift/AppleInstallation/swift-privacy-status.mdx" />
 
+## Add the Privacy Choices link
+
+Under a policy with opt-out rights, such as California's, place `PrivacyChoicesLink` beside **Privacy settings**:
+
+{/* example: fragment */}
+
+```swift
+Section { PrivacyChoicesLink() }
+```
+
+The policy decides its title. A right with the California privacy options icon names it; otherwise it reads "Your Privacy Choices". The link shows the CPPA opt-out icon in every region, as on the web. A tap opens **Privacy settings**, where the rights are. It shows nothing when settings would hold nothing.
+
+To offer a one-tap opt-out from your own button, call `ConsentPrompt.current?.optOut()`. It records the opt-out and shows a confirmation with when it was recorded and its reference. Without a right to opt out of, it opens **Privacy settings** instead. The `.inth(...)` modifier draws the confirmation, so keep it on screen.
+
 ## Gate optional SDKs
 
 Disable vendor auto-start, install Inth in `App.init` with `try? InthApple.install(configuration)`, and start optional SDKs only when `decision(for: .measurement)` is `.granted`. Retain a gate subscription from [Build your own UI](/docs/frameworks/swift/headless) so withdrawals stop collection.
