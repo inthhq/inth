@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { fullPlan, readWorkspaces } from "../plan.ts";
 import { ROOT_CI_MANIFEST, SDK_TEST_GROUPS } from "./ci.config.ts";
 import type { GeneratedTurboTask, ManagedRootTaskSpec } from "./ci.config.ts";
+import { parseBrowserSelection, parseSlice, sliceTargets } from "./run.ts";
 import { REPOSITORY_ROOT } from "./toolchain.ts";
 
 export interface TurboTaskConfig {
@@ -42,6 +43,9 @@ const UNSTABLE_ENV_VARS = new Set([
   "VERCEL_URL",
   "VERCEL_GIT_COMMIT_SHA",
 ]);
+
+const isUnstableEnvVar = (variable: string): boolean =>
+  UNSTABLE_ENV_VARS.has(variable) || variable.startsWith("VERCEL_");
 
 export const isManagedCiKey = (key: string): boolean => {
   const normalized = key.startsWith("//#") ? key.slice(3) : key;
@@ -101,20 +105,56 @@ const SKIP_NODE_MODULES_PREFIXES = [
   "scripts",
 ] as const;
 
+const WORKSPACE_PARENT_DIRS = new Set([
+  "apps",
+  "benchmarks",
+  "examples",
+  "internals",
+  "internals/doc-snippets",
+  "internals/fixtures",
+  "internals/next-compat",
+  "packages",
+  "packages/sdk",
+  "packages/sdk/shared",
+]);
+
+const hasNestedWorkspace = (fullDir: string): boolean => {
+  try {
+    for (const entry of readdirSync(fullDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name === "node_modules") {
+        continue;
+      }
+      const child = path.join(fullDir, entry.name);
+      if (
+        existsSync(path.join(child, "package.json")) ||
+        existsSync(path.join(child, "node_modules"))
+      ) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+};
+
 const dirCouldHaveNodeModules = (dir: string, repoRoot: string): boolean => {
   if (
     dir.includes("/src") ||
+    dir.includes("/scripts") ||
     SKIP_NODE_MODULES_PREFIXES.some((prefix) => dir.startsWith(prefix))
   ) {
     return false;
+  }
+  if (WORKSPACE_PARENT_DIRS.has(dir)) {
+    return true;
   }
   const fullDir = path.join(repoRoot, dir);
   return (
     !existsSync(fullDir) ||
     existsSync(path.join(fullDir, "package.json")) ||
     existsSync(path.join(fullDir, "node_modules")) ||
-    dir === "packages/sdk/shared" ||
-    dir === "packages/sdk"
+    hasNestedWorkspace(fullDir)
   );
 };
 
@@ -164,7 +204,7 @@ export const auditTurboTasks = (
     const { inputs } = taskDef;
 
     for (const variable of taskDef.env ?? []) {
-      if (UNSTABLE_ENV_VARS.has(variable)) {
+      if (isUnstableEnvVar(variable)) {
         violations.push(
           `turbo.json (${taskName}): unstable env var "${variable}" must live in passThroughEnv, never env`
         );
@@ -180,6 +220,13 @@ export const auditTurboTasks = (
       if (!inputs || inputs.length === 0) {
         violations.push(
           `turbo.json (${taskName}): root Vercel CI task must declare explicit narrow inputs`
+        );
+      } else if (
+        taskName.startsWith("//#ci:") &&
+        inputs.includes("$TURBO_DEFAULT$")
+      ) {
+        violations.push(
+          `turbo.json (${taskName}): root Vercel CI task must not include "$TURBO_DEFAULT$" (hashes the entire repo)`
         );
       }
     }
@@ -218,29 +265,17 @@ export const auditRootPackageScripts = (
 };
 
 /**
- * Ensures every testable `packages/sdk/*` workspace belongs to exactly one
- * `SDK_TEST_GROUPS` bucket so newly added SDK packages are never silently
- * skipped on Vercel CI.
+ * Ensures every canonical `fullPlan(...).sdkPackageTests` workspace belongs to
+ * exactly one `SDK_TEST_GROUPS` bucket and that every group has a runnable task
+ * in `ROOT_CI_MANIFEST`.
  */
 export const auditSdkPackageTestCoverage = (
+  manifest: readonly ManagedRootTaskSpec[] = ROOT_CI_MANIFEST,
   repoRoot: string = REPOSITORY_ROOT
 ): string[] => {
   const violations: string[] = [];
-  const sdkRoot = path.join(repoRoot, "packages/sdk");
-  const testableDirs = new Set<string>();
-  for (const entry of readdirSync(sdkRoot)) {
-    const manifestPath = path.join(sdkRoot, entry, "package.json");
-    if (!existsSync(manifestPath)) {
-      continue;
-    }
-    // SAFETY: package.json is a valid workspace manifest
-    const manifest = JSON.parse(
-      readFileSync(manifestPath, "utf-8")
-    ) as PackageManifestFile;
-    if (manifest.scripts?.test) {
-      testableDirs.add(`packages/sdk/${entry}`);
-    }
-  }
+  const plan = fullPlan(readWorkspaces(repoRoot), ["sdk"]);
+  const testableDirs = new Set(plan.sdkPackageTests);
 
   const assignedCounts = new Map<string, number>();
   for (const [group, dirs] of Object.entries(SDK_TEST_GROUPS)) {
@@ -248,9 +283,26 @@ export const auditSdkPackageTestCoverage = (
       assignedCounts.set(dir, (assignedCounts.get(dir) ?? 0) + 1);
       if (!testableDirs.has(dir)) {
         violations.push(
-          `tools/ci/vercel-ci/ci.config.ts (SDK_TEST_GROUPS.${group}): "${dir}" does not exist or has no test script`
+          `tools/ci/vercel-ci/ci.config.ts (SDK_TEST_GROUPS.${group}): "${dir}" is not in fullPlan.sdkPackageTests`
         );
       }
+    }
+
+    if (group === "core" && dirs.length !== 1) {
+      violations.push(
+        `tools/ci/vercel-ci/ci.config.ts (SDK_TEST_GROUPS.core): expected exactly 1 workspace, found ${dirs.length}`
+      );
+    }
+
+    const expectedTask = `//#ci:sdk-tests:${group}`;
+    const hasTask = manifest.some(
+      (task) =>
+        task.name === expectedTask || task.name.startsWith(`${expectedTask}-`)
+    );
+    if (!hasTask) {
+      violations.push(
+        `tools/ci/vercel-ci/ci.config.ts: SDK_TEST_GROUPS.${group} has no corresponding "${expectedTask}" task in ROOT_CI_MANIFEST`
+      );
     }
   }
 
@@ -270,28 +322,209 @@ export const auditSdkPackageTestCoverage = (
   return violations;
 };
 
+const isDirCoveredByInputs = (
+  dir: string,
+  inputs: readonly string[]
+): boolean => {
+  for (const glob of inputs) {
+    if (glob.startsWith("!")) {
+      continue;
+    }
+    if (glob === `${dir}/**`) {
+      return true;
+    }
+    if (glob.endsWith("/**")) {
+      const prefix = glob.slice(0, -3);
+      if (dir === prefix || dir.startsWith(`${prefix}/`)) {
+        return true;
+      }
+    }
+  }
+  return false;
+};
+
+/**
+ * Ensures every workspace in `fullPlan(...).sdkWorkspaceTests` is covered by
+ * `//#ci:sdk-workspace-tests` inputs so edits to a workspace can never hit a
+ * stale cache.
+ */
+export const auditSdkWorkspaceTestInputs = (
+  manifest: readonly ManagedRootTaskSpec[] = ROOT_CI_MANIFEST,
+  repoRoot: string = REPOSITORY_ROOT
+): string[] => {
+  const violations: string[] = [];
+  const task = manifest.find(
+    (entry) => entry.name === "//#ci:sdk-workspace-tests"
+  );
+  if (!task) {
+    return [
+      'tools/ci/vercel-ci/ci.config.ts: missing "//#ci:sdk-workspace-tests" task',
+    ];
+  }
+  const plan = fullPlan(readWorkspaces(repoRoot), ["sdk"]);
+  for (const dir of plan.sdkWorkspaceTests) {
+    if (!isDirCoveredByInputs(dir, task.turbo.inputs)) {
+      violations.push(
+        `tools/ci/vercel-ci/ci.config.ts (//#ci:sdk-workspace-tests): missing input glob covering sdkWorkspaceTests dir "${dir}"`
+      );
+    }
+  }
+  return violations;
+};
+
+const auditShardSet = (
+  label: string,
+  shards: readonly { index: number; total: number }[]
+): string[] => {
+  const violations: string[] = [];
+  if (shards.length === 0) {
+    violations.push(
+      `tools/ci/vercel-ci/ci.config.ts: missing shards for ${label}`
+    );
+    return violations;
+  }
+  const totals = new Set(shards.map((shard) => shard.total));
+  if (totals.size !== 1) {
+    violations.push(
+      `tools/ci/vercel-ci/ci.config.ts: inconsistent shard totals for ${label}: ${[...totals].join(", ")}`
+    );
+    return violations;
+  }
+  const expectedTotal = shards[0]?.total ?? 0;
+  const seen = new Map<number, number>();
+  for (const shard of shards) {
+    seen.set(shard.index, (seen.get(shard.index) ?? 0) + 1);
+  }
+  for (const [index, count] of seen) {
+    if (count > 1) {
+      violations.push(
+        `tools/ci/vercel-ci/ci.config.ts: duplicate shard ${index}/${expectedTotal} for ${label}`
+      );
+    }
+  }
+  for (let i = 1; i <= expectedTotal; i += 1) {
+    if (!seen.has(i)) {
+      violations.push(
+        `tools/ci/vercel-ci/ci.config.ts: missing shard ${i}/${expectedTotal} for ${label}`
+      );
+    }
+  }
+  return violations;
+};
+
+const parseBrowserTaskArgs = (script: string): string[] | undefined => {
+  const match =
+    /\bnode\s+tools\/ci\/vercel-ci\/run\.ts\s+browser\s+(?<rest>.+)$/u.exec(
+      script.trim()
+    );
+  if (!match?.groups?.rest) {
+    return undefined;
+  }
+  return match.groups.rest.trim().split(/\s+/u);
+};
+
 export const auditBrowserGroupCoverage = (
   manifest: readonly ManagedRootTaskSpec[] = ROOT_CI_MANIFEST,
   repoRoot: string = REPOSITORY_ROOT
 ): string[] => {
   const violations: string[] = [];
-  const canonicalKinds = fullPlan(readWorkspaces(repoRoot), [
-    "sdk",
-  ]).browser.map((group) => group.kind);
-  for (const kind of canonicalKinds) {
-    const prefix = `//#ci:browser:${kind}`;
-    const hasTask = manifest.some(
-      (task) =>
-        task.name === prefix ||
-        task.name.startsWith(`${prefix}-`) ||
-        task.name.startsWith(`${prefix}:`)
-    );
-    if (!hasTask) {
+  const canonicalGroups = fullPlan(readWorkspaces(repoRoot), ["sdk"]).browser;
+  const selectionsByKind = new Map<
+    string,
+    {
+      taskName: string;
+      selection: ReturnType<typeof parseBrowserSelection>;
+    }[]
+  >();
+
+  for (const task of manifest) {
+    const args = parseBrowserTaskArgs(task.script);
+    if (!args) {
+      continue;
+    }
+    try {
+      const selection = parseBrowserSelection(args);
+      const list = selectionsByKind.get(selection.kind) ?? [];
+      list.push({ selection, taskName: task.name });
+      selectionsByKind.set(selection.kind, list);
+    } catch (error) {
       violations.push(
-        `tools/ci/vercel-ci/ci.config.ts: missing Vercel CI task(s) for browser group "${kind}"`
+        `tools/ci/vercel-ci/ci.config.ts (${task.name}): invalid browser runner args (${String(error)})`
       );
     }
   }
+
+  for (const group of canonicalGroups) {
+    const entries = selectionsByKind.get(group.kind) ?? [];
+    if (entries.length === 0) {
+      violations.push(
+        `tools/ci/vercel-ci/ci.config.ts: missing Vercel CI task(s) for browser group "${group.kind}"`
+      );
+      continue;
+    }
+
+    if (group.kind === "parity") {
+      const restCount = entries.filter(
+        (entry) => entry.selection.parityPart === "rest"
+      ).length;
+      if (restCount !== 1) {
+        violations.push(
+          `tools/ci/vercel-ci/ci.config.ts: browser group "parity" must have exactly 1 "rest" task, found ${restCount}`
+        );
+      }
+      const storyShards = entries
+        .filter((entry) => entry.selection.parityPart === "stories")
+        .map((entry) => parseSlice(entry.selection.parityStoryShard))
+        .filter(
+          (shard): shard is { index: number; total: number } =>
+            shard !== undefined
+        );
+      violations.push(
+        ...auditShardSet('browser group "parity stories"', storyShards)
+      );
+      continue;
+    }
+
+    const sliced = entries.filter(
+      (entry) => entry.selection.slice !== undefined
+    );
+    const unsliced = entries.filter(
+      (entry) => entry.selection.slice === undefined
+    );
+    if (sliced.length > 0 && unsliced.length > 0) {
+      violations.push(
+        `tools/ci/vercel-ci/ci.config.ts: browser group "${group.kind}" mixes sliced and unsliced tasks`
+      );
+      continue;
+    }
+
+    if (sliced.length > 0) {
+      const shards = sliced
+        .map((entry) => entry.selection.slice)
+        .filter(
+          (shard): shard is { index: number; total: number } =>
+            shard !== undefined
+        );
+      violations.push(
+        ...auditShardSet(`browser group "${group.kind}"`, shards)
+      );
+      for (const entry of sliced) {
+        if (
+          entry.selection.slice &&
+          !sliceTargets(group.targets, entry.selection.slice)
+        ) {
+          violations.push(
+            `tools/ci/vercel-ci/ci.config.ts (${entry.taskName}): slice ${entry.selection.slice.index}/${entry.selection.slice.total} resolves zero targets for "${group.kind}"`
+          );
+        }
+      }
+    } else if (!group.targets) {
+      violations.push(
+        `tools/ci/vercel-ci/ci.config.ts: browser group "${group.kind}" has empty targets`
+      );
+    }
+  }
+
   return violations;
 };
 
@@ -340,6 +573,7 @@ export const syncOrCheck = (mode: "write" | "check"): string[] => {
       ...auditTurboTasks(turboJson.tasks ?? {}),
       ...auditRootPackageScripts(pkgJson.scripts ?? {}),
       ...auditSdkPackageTestCoverage(),
+      ...auditSdkWorkspaceTestInputs(),
       ...auditBrowserGroupCoverage()
     );
   }

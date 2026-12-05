@@ -1,17 +1,15 @@
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import {
   chmodSync,
   createReadStream,
   existsSync,
   mkdirSync,
-  mkdtempSync,
-  readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 
 export const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "../../..");
@@ -55,7 +53,6 @@ export interface ToolContext {
 }
 
 export const createToolContext = (): ToolContext => {
-  mkdirSync(TOOLS_DIR, { recursive: true });
   const pathEntries: string[] = [];
   return {
     env: () => {
@@ -137,7 +134,7 @@ export interface NamedPhase {
 /**
  * Runs independent setup phases concurrently and logs per-phase timings.
  * Waits for every sibling phase to settle before rethrowing so partial setup
- * work never races teardown.
+ * work never races teardown, and logs every failure if multiple phases fail.
  */
 export const runParallel = async (
   phases: readonly NamedPhase[]
@@ -145,15 +142,26 @@ export const runParallel = async (
   const results = await Promise.allSettled(
     phases.map(async (phase) => {
       const startedAt = Date.now();
-      await phase.run();
-      logPhase(phase.name, startedAt);
+      try {
+        await phase.run();
+        logPhase(phase.name, startedAt);
+      } catch (error) {
+        console.error(`[ci] phase=${phase.name} failed:`, error);
+        throw error;
+      }
     })
   );
-  const firstFailure = results.find(
+  const failures = results.filter(
     (result): result is PromiseRejectedResult => result.status === "rejected"
   );
-  if (firstFailure) {
-    throw firstFailure.reason;
+  if (failures.length === 1) {
+    throw failures[0]?.reason;
+  }
+  if (failures.length > 1) {
+    throw new AggregateError(
+      failures.map((failure) => failure.reason),
+      `${failures.length} parallel CI setup phases failed`
+    );
   }
 };
 
@@ -168,25 +176,35 @@ const sha256File = async (filePath: string): Promise<string> => {
 export const downloadVerified = async (
   url: string,
   expectedSha256: string,
-  destination: string
+  destination: string,
+  options?: { mode?: number }
 ): Promise<void> => {
   mkdirSync(path.dirname(destination), { recursive: true });
-  await runCommand("curl", [
-    "-fsSL",
-    "--retry",
-    "3",
-    "--retry-delay",
-    "5",
-    "-o",
-    destination,
-    url,
-  ]);
-  const actual = await sha256File(destination);
-  if (actual !== expectedSha256) {
-    rmSync(destination, { force: true });
-    throw new Error(
-      `SHA-256 mismatch for ${url}: expected ${expectedSha256}, got ${actual}`
-    );
+  const tempPath = `${destination}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    await runCommand("curl", [
+      "-fsSL",
+      "--retry",
+      "3",
+      "--retry-delay",
+      "5",
+      "-o",
+      tempPath,
+      url,
+    ]);
+    const actual = await sha256File(tempPath);
+    if (actual !== expectedSha256) {
+      throw new Error(
+        `SHA-256 mismatch for ${url}: expected ${expectedSha256}, got ${actual}`
+      );
+    }
+    if (options?.mode !== undefined) {
+      chmodSync(tempPath, options.mode);
+    }
+    renameSync(tempPath, destination);
+  } catch (error) {
+    rmSync(tempPath, { force: true });
+    throw error;
   }
 };
 
@@ -267,9 +285,9 @@ export const installTini = async (ctx: ToolContext): Promise<string> => {
     await downloadVerified(
       PINNED_TOOLS.tini.url,
       PINNED_TOOLS.tini.sha256,
-      target
+      target,
+      { mode: 0o755 }
     );
-    chmodSync(target, 0o755);
   }
   return target;
 };
@@ -302,16 +320,14 @@ interface TurboDryOutput {
 }
 
 /**
- * Counts non-HIT `test` tasks for the given turbo filters, reading `--dry=json`
- * through a temp file so large plans never hit ARG_MAX. Falls back to `1` on
- * parse/command error so tests still execute safely.
+ * Counts non-HIT `test` tasks for the given turbo filters by parsing
+ * `turbo run test --dry=json` directly in memory. Falls back to `1` on
+ * command or parse failure (logging a diagnostic) so tests still execute safely.
  */
 export const turboTestCacheMissCount = async (
   filters: readonly string[],
   env: NodeJS.ProcessEnv = process.env
 ): Promise<number> => {
-  const tmpDir = mkdtempSync(path.join(tmpdir(), "inth-turbo-dry-"));
-  const outPath = path.join(tmpDir, "dry.json");
   try {
     const result = await runCommandCapture(
       "pnpm",
@@ -319,24 +335,30 @@ export const turboTestCacheMissCount = async (
       { env }
     );
     if (result.status !== 0) {
+      console.warn(
+        `[ci] turbo --dry=json exited ${result.status}; assuming cache miss. stderr: ${result.stderr.trim()}`
+      );
       return 1;
     }
-    writeFileSync(outPath, result.stdout, "utf-8");
-    const raw = readFileSync(outPath, "utf-8");
-    const jsonStart = raw.indexOf("{");
+    const jsonStart = result.stdout.indexOf("{");
     if (jsonStart === -1) {
+      console.warn(
+        "[ci] turbo --dry=json produced no JSON payload; assuming cache miss."
+      );
       return 1;
     }
     // SAFETY: `turbo run --dry=json` emits a JSON object with `tasks`
-    const parsed = JSON.parse(raw.slice(jsonStart)) as TurboDryOutput;
+    const parsed = JSON.parse(result.stdout.slice(jsonStart)) as TurboDryOutput;
     const tasks = parsed.tasks ?? [];
     return tasks.filter(
       (entry) => entry.task === "test" && entry.cache?.status !== "HIT"
     ).length;
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[ci] turbo --dry=json parse failed; assuming cache miss:",
+      error
+    );
     return 1;
-  } finally {
-    rmSync(tmpDir, { force: true, recursive: true });
   }
 };
 

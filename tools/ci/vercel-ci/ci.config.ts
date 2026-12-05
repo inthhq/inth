@@ -19,7 +19,9 @@ export interface ManagedRootTaskSpec {
 
 const RUNNER_INPUTS = [
   "tools/ci/vercel-ci/**",
+  "!tools/ci/vercel-ci/AGENTS.md",
   "!tools/ci/vercel-ci/ci.test.ts",
+  "!tools/ci/vercel-ci/sync.ts",
 ] as const;
 
 const VERCEL_CACHE_ENV = [
@@ -72,6 +74,8 @@ const COMMON_BROWSER_SCRIPTS = [
 ] as const;
 
 const COMMON_SDK_TEST_SCRIPTS = [
+  "internals/conformance/**",
+  "internals/fixtures/platform-default-project/**",
   "internals/typescript-config/**",
   "internals/vitest-config/**",
   "scripts/install-browsers.ts",
@@ -146,6 +150,7 @@ const PARITY_INPUTS = [
   "apps/parity-runner/**",
   "apps/storybook-*/**",
   "apps/storybook-*.ts",
+  "internals/conformance/**",
   ...COMMON_BROWSER_SCRIPTS,
   "!**/node_modules/**",
   "!**/storybook-static/**",
@@ -178,6 +183,8 @@ const STARTERS_INPUTS = [
   "!**/.next/**",
   "!**/.nuxt/**",
   "!**/.output/**",
+  "!**/.svelte-kit/**",
+  "!**/.astro/**",
   "!**/artifacts/**",
 ];
 
@@ -203,11 +210,20 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
         "Verifies root package.json/turbo.json match tools/ci/vercel-ci/ci.config.ts and enforces Turbo hash-hygiene and SDK/browser coverage invariants",
       inputs: [
         "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
         "tools/ci/browser-groups.ts",
         "tools/ci/plan.ts",
+        "scripts/workspaces.ts",
         "package.json",
+        "pnpm-workspace.yaml",
         "turbo.json",
+        "packages/*/package.json",
         "packages/sdk/*/package.json",
+        "apps/*/package.json",
+        "benchmarks/*/package.json",
+        "examples/*/package.json",
+        "internals/*/package.json",
+        "internals/*/*/package.json",
         "!**/node_modules/**",
       ],
       outputs: [],
@@ -267,7 +283,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
         "!packages/cli/dist/**",
         "!packages/cli/dist-bin/**",
         "npm/**",
-        "!npm/*/node_modules/**",
+        "!npm/**/node_modules/**",
         "!npm/*/bin/**",
         "docs/**",
         "patches/**",
@@ -282,10 +298,12 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
       tags: ["ci", "ci:cpus:16"],
     },
   },
-  // Split @inth/sdk-core (269 pure jsdom/node test files, zero Chromium) into 2 fast shards
-  ...buildNumberedShards(2, (shard, total) => ({
-    name: `//#ci:sdk-tests:core-${shard}`,
-    script: runnerCmd(`sdk-core-test ${shard} ${total}`),
+  // Run @inth/sdk-core (269 pure jsdom/node test files, zero Chromium) on a
+  // dedicated 8-CPU container with --maxWorkers=8 so the full aggregate 65%
+  // coverage threshold is enforced once without per-shard threshold drift.
+  {
+    name: "//#ci:sdk-tests:core",
+    script: runnerCmd("sdk-core-test"),
     turbo: {
       dependsOn: [
         "@inth/policy-packs#build",
@@ -298,13 +316,15 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
         "packages/policy-packs/**",
         "packages/sdk/schema/**",
         "packages/sdk/translations/**",
+        "packages/native-protocol/**",
+        "packages/react-native/scripts/**",
         ...COMMON_SDK_TEST_SCRIPTS,
       ],
       outputs: [],
       passThroughEnv: [...VERCEL_CACHE_ENV],
       tags: ["ci", "ci:cpus:8"],
     },
-  })),
+  },
   {
     name: "//#ci:sdk-tests:react",
     script: runnerCmd("sdk-tests react"),
@@ -348,7 +368,24 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     name: "//#ci:sdk-tests:frameworks",
     script: runnerCmd("sdk-tests frameworks"),
     turbo: {
-      dependsOn: [...ALL_SDK_BUILD_DEPENDS],
+      dependsOn: [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nuxt#build",
+        "@inth/policy-packs#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/vue#build",
+      ],
       inputs: [
         "packages/sdk/angular/**",
         "packages/sdk/astro/**",
@@ -402,6 +439,8 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
         "packages/sdk/ui/**",
         "packages/sdk/core/**",
         "packages/policy-packs/**",
+        "packages/native-protocol/**",
+        "internals/doc-snippets/javascript/**",
         ...COMMON_SDK_TEST_SCRIPTS,
       ],
       outputs: [],
@@ -441,7 +480,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
       tags: ["ci", "ci:cpus:8", "ci:os:ubuntu"],
     },
   },
-  // Browser acceptance examples: 6 shards (3 targets each)
+  // Browser acceptance examples: 6 shards (3–4 targets each across 19 targets)
   ...buildNumberedShards(6, (shard, total) => ({
     name: `//#ci:browser:examples-${shard}`,
     script: runnerCmd(`browser examples ${shard}/${total}`),

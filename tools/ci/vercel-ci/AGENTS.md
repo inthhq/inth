@@ -23,8 +23,9 @@ before changing task definitions, sharding, or container setup.
 
 - **Never hand-edit managed `ci:*` entries** in root `package.json` or
   `turbo.json`. Edit `ci.config.ts` and run `pnpm ci:sync`.
-- **Keep `tools/ci/vercel-ci/` zero-dependency.** Import only Node built-ins
-  and local `.ts` siblings with explicit `.ts` extensions so Node 24 executes
+- **Keep `tools/ci/vercel-ci/` zero external npm dependencies.** Import only
+  Node built-ins and relative `.ts` modules under `tools/ci/` (such as sibling
+  files and `../plan.ts`) with explicit `.ts` extensions so Node 24 executes
   them directly without a build step.
 - **Keep `dnf` lean and explicit.** Because `installOsPackages()` passes
   `--setopt=install_weak_deps=False --setopt=tsflags=nodocs`, list every

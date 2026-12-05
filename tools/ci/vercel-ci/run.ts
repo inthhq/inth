@@ -29,6 +29,17 @@ import {
 } from "./toolchain.ts";
 import type { NamedPhase, ToolContext } from "./toolchain.ts";
 
+export const parsePositiveIntEnv = (
+  value: string | undefined,
+  fallback: number
+): number => {
+  if (!value || !/^[0-9]+$/u.test(value)) {
+    return fallback;
+  }
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : fallback;
+};
+
 export const parseSlice = (
   slice: string
 ): { index: number; total: number } | undefined => {
@@ -155,51 +166,47 @@ const runSdkScripts = async (): Promise<void> => {
   logPhase("sdk:test:scripts", testStart);
 };
 
-const runSdkCoreTest = async (
-  ctx: ToolContext,
-  args: readonly string[]
-): Promise<void> => {
-  const shard = Number(args[0]);
-  const total = Number(args[1]);
-  if (
-    args.length !== 2 ||
-    !Number.isInteger(shard) ||
-    !Number.isInteger(total) ||
-    total < 1 ||
-    shard < 1 ||
-    shard > total
-  ) {
+const runSdkCoreTest = async (ctx: ToolContext): Promise<void> => {
+  if (SDK_TEST_GROUPS.core.length !== 1) {
     throw new Error(
-      "Usage: node tools/ci/vercel-ci/run.ts sdk-core-test <shard> <total>"
+      `Expected SDK_TEST_GROUPS.core to contain exactly 1 workspace, found ${SDK_TEST_GROUPS.core.length}.`
     );
   }
+  const [coreDir] = SDK_TEST_GROUPS.core;
+  const maxWorkers = Math.max(2, Math.min(8, availableParallelism()));
   const env: NodeJS.ProcessEnv = {
     ...ctx.env(),
     NODE_OPTIONS: "--max-old-space-size=6144",
   };
   await installTini(ctx);
   const testStart = Date.now();
-  // Pass `--shard=i/n` directly (no extra `--`) so pnpm forwards cleanly to vp test
+  // Pass --maxWorkers explicitly so base-config.ts's TURBO_HASH/4 cap does not
+  // throttle this dedicated single-package container, keeping the full
+  // aggregate 65% coverage threshold intact without per-shard threshold drift.
   await runReaped(
     ctx,
     "pnpm",
-    ["--filter", "@inth/sdk-core", "run", "test", `--shard=${shard}/${total}`],
+    ["--filter", `./${coreDir}`, "run", "test", `--maxWorkers=${maxWorkers}`],
     { env }
   );
-  logPhase(`sdk-core:test:${shard}/${total}`, testStart);
+  logPhase("sdk-core:test", testStart);
 };
+
+const isNonCoreSdkTestGroup = (
+  value: string
+): value is Exclude<keyof typeof SDK_TEST_GROUPS, "core"> =>
+  value !== "core" && Object.hasOwn(SDK_TEST_GROUPS, value);
 
 const runSdkTestsGroup = async (
   ctx: ToolContext,
   groupName: string
 ): Promise<void> => {
-  if (
-    groupName !== "react" &&
-    groupName !== "frameworks" &&
-    groupName !== "packages"
-  ) {
+  if (!isNonCoreSdkTestGroup(groupName)) {
+    const valid = Object.keys(SDK_TEST_GROUPS)
+      .filter((key) => key !== "core")
+      .join(", ");
     throw new Error(
-      `Unknown sdk-tests group "${groupName}". Expected react, frameworks, or packages.`
+      `Unknown sdk-tests group "${groupName}". Expected one of: ${valid}.`
     );
   }
   const directories = SDK_TEST_GROUPS[groupName];
@@ -245,6 +252,9 @@ const runSdkTestsGroup = async (
     await installTini(ctx);
   }
 
+  // On ci:cpus:8, react runs 3 browser-heavy packages concurrently (so
+  // concurrency=3 matches its 3 workspaces), while frameworks/packages mix
+  // lighter jsdom suites with Chromium suites and sustain concurrency=4.
   const concurrency = groupName === "react" ? "3" : "4";
   const testStart = Date.now();
   await runReaped(
@@ -302,14 +312,16 @@ const runSdkWorkspaceTests = async (ctx: ToolContext): Promise<void> => {
   logPhase("sdk-workspace-tests", testStart);
 };
 
-interface BrowserSelection {
+export interface BrowserSelection {
   kind: string;
   parityPart: string;
   parityStoryShard: string;
   slice: { index: number; total: number } | undefined;
 }
 
-const parseBrowserSelection = (args: readonly string[]): BrowserSelection => {
+export const parseBrowserSelection = (
+  args: readonly string[]
+): BrowserSelection => {
   const [kind, second, third] = args;
   if (!kind) {
     throw new Error(
@@ -317,7 +329,7 @@ const parseBrowserSelection = (args: readonly string[]): BrowserSelection => {
     );
   }
 
-  if (kind === "parity" && second) {
+  if (kind === "parity") {
     if (second === "stories") {
       if (!third || !parseSlice(third)) {
         throw new Error(
@@ -331,12 +343,17 @@ const parseBrowserSelection = (args: readonly string[]): BrowserSelection => {
         slice: undefined,
       };
     }
-    return {
-      kind,
-      parityPart: second,
-      parityStoryShard: "",
-      slice: undefined,
-    };
+    if (second === "rest") {
+      return {
+        kind,
+        parityPart: second,
+        parityStoryShard: "",
+        slice: undefined,
+      };
+    }
+    throw new Error(
+      `Invalid browser parity part "${second ?? ""}". Expected "rest" or "stories <i/n>".`
+    );
   }
 
   if (second) {
@@ -366,8 +383,10 @@ const runBrowser = async (
   }
   const targets = slice ? sliceTargets(group.targets, slice) : group.targets;
   if (!targets) {
-    console.log(`[ci] browser:${kind} slice has no assigned targets; skipping`);
-    return;
+    const suffix = slice ? ` (slice ${slice.index}/${slice.total})` : "";
+    throw new Error(
+      `browser:${kind}${suffix} resolved zero assigned targets; fix shard count in tools/ci/vercel-ci/ci.config.ts.`
+    );
   }
 
   const env: NodeJS.ProcessEnv = {
@@ -378,7 +397,7 @@ const runBrowser = async (
     COMPAT_PRINT_SERVER_LOGS: kind === "compat" ? "1" : "",
     NODE_OPTIONS: "--max-old-space-size=6144",
     PARITY_STORY_SHARD: parityStoryShard,
-    PARITY_WORKERS: process.env.PARITY_WORKERS ?? "2",
+    PARITY_WORKERS: String(parsePositiveIntEnv(process.env.PARITY_WORKERS, 2)),
   };
 
   const phases: NamedPhase[] = [
@@ -606,7 +625,7 @@ const main = async (): Promise<void> => {
       return;
     }
     case "sdk-core-test": {
-      await runSdkCoreTest(ctx, args);
+      await runSdkCoreTest(ctx);
       return;
     }
     case "sdk-tests": {

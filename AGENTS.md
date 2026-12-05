@@ -56,9 +56,10 @@ When editing `turbo.json`, `vercel.json`, `tools/ci/**`, `.github/workflows/**`,
 - Add `!$TURBO_ROOT$/<dir>/node_modules/**` to cross-package `$TURBO_ROOT$`
   input globs, and keep test files out of `#build` inputs.
 - Register every new testable `packages/sdk/*` workspace in `SDK_TEST_GROUPS`
-  (`tools/ci/vercel-ci/ci.config.ts`, enforced by `pnpm ci:check`), keep
-  individual CI tasks under ~3 minutes, and pass `--disable-dev-shm-usage` to
-  Playwright Chromium in CI containers.
+  (`tools/ci/vercel-ci/ci.config.ts`, enforced by `pnpm ci:check`), aim to keep
+  individual CI tasks under ~3 minutes (Android Gradle/Robolectric is the main
+  exception), and pass `--disable-dev-shm-usage` to multi-worker Playwright
+  Chromium suites in CI containers (such as `apps/parity-runner/playwright.config.ts`).
 - Verify hash counts and isolation locally with `turbo run ... --dry=json`
   before pushing.
 
