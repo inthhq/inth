@@ -295,6 +295,9 @@ const selectItem = function selectItem(
 				:data-inth-trigger-action="kind"
 				:data-inth-trigger-item="kind"
 				:data-right="kind === 'preferences' ? preferencesRight : undefined"
+				:data-testid="
+					kind === 'preferences' ? 'consent-dialog-trigger' : undefined
+				"
 				:tabindex="kind === focusedItem ? 0 : -1"
 				@click="selectItem(kind, $event)"
 				@focus="activeItem = kind"

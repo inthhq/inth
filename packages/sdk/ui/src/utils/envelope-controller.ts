@@ -9,6 +9,7 @@
  * reactivity and render its state, calling the actions each state carries.
  */
 
+import type { KernelBranding } from '@inth/sdk-core';
 import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 
 import type { PolicyAppearance } from '../theme/policy-appearance';
@@ -181,6 +182,7 @@ export interface ControllerSession extends BindingSession {
 	 */
 	readonly awaitingFirstState?: boolean;
 	readonly view: {
+		readonly branding?: KernelBranding;
 		readonly wording:
 			| (SurfaceWording & { readonly templateSet?: string })
 			| null;

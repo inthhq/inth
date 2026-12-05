@@ -23,12 +23,16 @@ import type {
 	HeadlessIABProcessedVendor,
 	HeadlessIABVendorId,
 } from '@inth/sdk/iab/headless';
+import {
+	getRovingTabKeyResult,
+	resolveTabDirection,
+} from '@inth/sdk/ui/primitives/tabs';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import * as expandSheet from '@inth/sdk/ui/styles/sheets/expand';
 import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget';
-import { useCallback, useMemo, useState } from 'react';
-import type { RefObject } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 
 import {
 	SurfaceStyles,
@@ -693,12 +697,16 @@ const PurposesTabPanel = ({
 	displayModel,
 	iabState,
 	iabT,
+	id,
+	labelledBy,
 	noStyle,
 	onSelectVendor,
 }: {
 	displayModel: HeadlessIABDialogDisplayModel;
 	iabState: IABState;
 	iabT: IABTranslations;
+	id: string;
+	labelledBy: string;
 	noStyle?: boolean;
 	onSelectVendor: (vendorId: HeadlessIABVendorId) => void;
 }) => {
@@ -711,7 +719,9 @@ const PurposesTabPanel = ({
 
 	return (
 		<div
+			aria-labelledby={labelledBy}
 			className={cx(noStyle, iabStyles.sectionStack)}
+			id={id}
 			role="tabpanel"
 		>
 			<div className={cx(noStyle, expandStyles.group, iabStyles.groupReset)}>
@@ -1197,6 +1207,8 @@ const VendorsTabPanel = ({
 	featuresStandardText,
 	iabState,
 	iabT,
+	id,
+	labelledBy,
 	noStyle,
 	purposeNames,
 	selectedVendorId,
@@ -1208,6 +1220,8 @@ const VendorsTabPanel = ({
 	featuresStandardText: string | undefined;
 	iabState: IABState;
 	iabT: IABTranslations;
+	id: string;
+	labelledBy: string;
 	noStyle?: boolean;
 	purposeNames: Record<number, string>;
 	selectedVendorId: HeadlessIABVendorId | null;
@@ -1252,7 +1266,11 @@ const VendorsTabPanel = ({
 		iabState.adTechProviderConsents ?? EMPTY_CONSENTS;
 
 	return (
-		<div role="tabpanel">
+		<div
+			aria-labelledby={labelledBy}
+			id={id}
+			role="tabpanel"
+		>
 			{selectedVendorId === null ? (
 				<div className={cx(noStyle, iabStyles.searchRow)}>
 					<input
@@ -1480,6 +1498,39 @@ export const IABFoldingTabsBody = ({
 		[onSelectTab]
 	);
 
+	const idPrefix = useId().replace(/:/gu, '');
+	const purposesTabId = `inth-iab-${idPrefix}-tab-purposes`;
+	const vendorsTabId = `inth-iab-${idPrefix}-tab-vendors`;
+	const purposesPanelId = `inth-iab-${idPrefix}-panel-purposes`;
+	const vendorsPanelId = `inth-iab-${idPrefix}-panel-vendors`;
+	const purposesTabRef = useRef<HTMLButtonElement>(null);
+	const vendorsTabRef = useRef<HTMLButtonElement>(null);
+
+	const handleTabKeyDown = useCallback(
+		(
+			event: ReactKeyboardEvent<HTMLButtonElement>,
+			currentTab: HeadlessIABPreferenceTab
+		) => {
+			const nextTab = getRovingTabKeyResult({
+				currentValue: currentTab,
+				dir: resolveTabDirection(event.currentTarget),
+				key: event.key,
+				triggerValues: ['purposes', 'vendors'] as const,
+			});
+			if (!nextTab) {
+				return;
+			}
+			event.preventDefault();
+			handleSelectTab(nextTab);
+			if (nextTab === 'purposes') {
+				purposesTabRef.current?.focus();
+			} else {
+				vendorsTabRef.current?.focus();
+			}
+		},
+		[handleSelectTab]
+	);
+
 	let tabBody = (
 		<VendorsTabPanel
 			adTechProviders={adTechProviders}
@@ -1487,6 +1538,8 @@ export const IABFoldingTabsBody = ({
 			gvl={restrictedGvl}
 			iabState={iabState}
 			iabT={iabT}
+			id={vendorsPanelId}
+			labelledBy={vendorsTabId}
 			noStyle={noStyle}
 			onClearSelectedVendor={handleClearSelectedVendor}
 			purposeNames={purposeNames}
@@ -1496,9 +1549,17 @@ export const IABFoldingTabsBody = ({
 	);
 	if (isLoading) {
 		tabBody = (
-			<output className={cx(noStyle, iabStyles.loadingState)}>
-				<span>{iabT.common.loading}</span>
-			</output>
+			<div
+				aria-labelledby={
+					activeTab === 'purposes' ? purposesTabId : vendorsTabId
+				}
+				id={activeTab === 'purposes' ? purposesPanelId : vendorsPanelId}
+				role="tabpanel"
+			>
+				<output className={cx(noStyle, iabStyles.loadingState)}>
+					<span>{iabT.common.loading}</span>
+				</output>
+			</div>
 		);
 	} else if (activeTab === 'purposes') {
 		tabBody = (
@@ -1506,6 +1567,8 @@ export const IABFoldingTabsBody = ({
 				displayModel={displayModel}
 				iabState={iabState}
 				iabT={iabT}
+				id={purposesPanelId}
+				labelledBy={purposesTabId}
 				noStyle={noStyle}
 				onSelectVendor={handleSelectVendor}
 			/>
@@ -1527,12 +1590,17 @@ export const IABFoldingTabsBody = ({
 							role="tablist"
 						>
 							<button
+								aria-controls={purposesPanelId}
 								aria-selected={activeTab === 'purposes'}
 								className={cx(noStyle, iabStyles.tab)}
 								data-state={activeTab === 'purposes' ? 'active' : 'inactive'}
 								data-testid="iab-folding-tab-purposes"
+								id={purposesTabId}
 								onClick={() => handleSelectTab('purposes')}
+								onKeyDown={(event) => handleTabKeyDown(event, 'purposes')}
+								ref={purposesTabRef}
 								role="tab"
+								tabIndex={activeTab === 'purposes' ? 0 : -1}
 								type="button"
 							>
 								<span>{iabT.preferenceCenter.tabs.purposes}</span>
@@ -1543,12 +1611,17 @@ export const IABFoldingTabsBody = ({
 								)}
 							</button>
 							<button
+								aria-controls={vendorsPanelId}
 								aria-selected={activeTab === 'vendors'}
 								className={cx(noStyle, iabStyles.tab)}
 								data-state={activeTab === 'vendors' ? 'active' : 'inactive'}
 								data-testid="iab-folding-tab-vendors"
+								id={vendorsTabId}
 								onClick={() => handleSelectTab('vendors')}
+								onKeyDown={(event) => handleTabKeyDown(event, 'vendors')}
+								ref={vendorsTabRef}
 								role="tab"
+								tabIndex={activeTab === 'vendors' ? 0 : -1}
 								type="button"
 							>
 								<span>{iabT.preferenceCenter.tabs.vendors}</span>

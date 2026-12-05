@@ -1476,7 +1476,10 @@ export const mountSessionUI = function mountSessionUI(
 		if (state.confirm && (blocking || focusInside)) {
 			event.preventDefault();
 			controller.cancelLift();
-		} else if (expanded || pendingOpen !== null) {
+		} else if (
+			(expanded || pendingOpen !== null) &&
+			(blocking || focusInside)
+		) {
 			event.preventDefault();
 			controller.closeSettings(bannerHost);
 		}

@@ -54,6 +54,7 @@ export interface MountIABFoldingPanelOptions {
 	handle: ConsentRuntimeIABHandle;
 	getSnapshot: () => ConsentSnapshot;
 	initialTab: 'purposes' | 'vendors';
+	gutterClass?: string;
 	noStyle?: boolean;
 	inlineStyles?: boolean;
 	nonce?: string;
@@ -213,6 +214,31 @@ const renderVendorDisclosures = function renderVendorDisclosures(
 	return content;
 };
 
+const resolveGutterClass = function resolveGutterClass(
+	container: HTMLElement,
+	explicit: string | undefined
+): string | undefined {
+	return (
+		explicit ?? (container.getAttribute('data-inth-iab-gutter') || undefined)
+	);
+};
+
+const createMorePartnersButton = function createMorePartnersButton(
+	cls: ClassHelper,
+	noStyle: boolean
+): HTMLElement {
+	const attrs: Record<string, string | undefined> = {
+		class: cls(buttonStyles.button),
+		type: 'button',
+	};
+	if (!noStyle) {
+		attrs['data-mode'] = 'stroke';
+		attrs['data-size'] = 'small';
+		attrs['data-variant'] = 'neutral';
+	}
+	return createElement('button', attrs, ['Show more partners']);
+};
+
 /**
  * Mount the native vanilla TCF 2.4 preference centre inside the folding
  * banner's expand inner container.
@@ -226,10 +252,12 @@ export const mountIABFoldingPanel = function mountIABFoldingPanel(
 		handle,
 		getSnapshot,
 		initialTab,
+		gutterClass: explicitGutterClass,
 		noStyle = false,
 		inlineStyles = true,
 		nonce,
 	} = options;
+	const gutterClass = resolveGutterClass(container, explicitGutterClass);
 
 	if (inlineStyles && !noStyle) {
 		insertSheets([expandSheet, widgetSheet], nonce);
@@ -707,11 +735,7 @@ export const mountIABFoldingPanel = function mountIABFoldingPanel(
 	});
 	let limit = 50;
 	let vendorUpdatesStart = updates.length;
-	const more = createElement(
-		'button',
-		{ class: cls(buttonStyles.button), type: 'button' },
-		['Show more partners']
-	);
+	const more = createMorePartnersButton(cls, noStyle);
 
 	const renderVendors = (): void => {
 		updates.splice(vendorUpdatesStart);
@@ -940,7 +964,7 @@ export const mountIABFoldingPanel = function mountIABFoldingPanel(
 
 	const tabBarWrap = createElement(
 		'div',
-		{ class: cls(iabStyles.tabBarWrap) },
+		{ class: cls(gutterClass, iabStyles.tabBarWrap) },
 		[tabs]
 	);
 	const scroll = createElement(

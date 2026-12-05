@@ -428,6 +428,9 @@ export const TriggerToolbar = ({
 					data-inth-trigger-action={item.kind}
 					data-inth-trigger-item={item.id}
 					data-right={item.kind === 'preferences' ? item.right : undefined}
+					data-testid={
+						item.kind === 'preferences' ? 'consent-dialog-trigger' : undefined
+					}
 					disabled={item.disabled}
 					onClick={(event) => handleItemClick(event, item)}
 					onFocus={() => setActiveItemId(item.focusId)}

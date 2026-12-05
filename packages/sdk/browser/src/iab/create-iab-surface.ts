@@ -12,7 +12,13 @@ import {
 	resolveIABBannerCopy,
 	resolveIABBannerSummary,
 } from '@inth/sdk-iab/headless';
-import { attachScrollFades } from '@inth/sdk-ui/primitives/surface';
+import {
+	attachPageBlock,
+	attachScrollFades,
+	attachTopLayerTrap,
+	containsComposed,
+	deepActiveElement,
+} from '@inth/sdk-ui/primitives/surface';
 import type { ScrollFades } from '@inth/sdk-ui/primitives/surface';
 import * as bannerSheet from '@inth/sdk-ui/styles/sheets/banner';
 import * as cardSheet from '@inth/sdk-ui/styles/sheets/card';
@@ -24,7 +30,7 @@ import {
 	resolveActionAppearance,
 } from '@inth/sdk-ui/theme';
 import type { PolicyAppearance } from '@inth/sdk-ui/theme';
-import { setupFocusTrap, setupScrollLock } from '@inth/sdk-ui/utils';
+import { firstTabbable } from '@inth/sdk-ui/utils';
 
 import type { ConsentUIOptions } from '../consent-client.model';
 import { classes as iabGenerated } from '../generated/iab-styles';
@@ -190,6 +196,7 @@ export const createIABSurface = (
 	};
 
 	let root: HTMLElement | null = null;
+	let shellEl: HTMLElement | null = null;
 	let previewWrapEl: HTMLElement | null = null;
 	let expandPanelEl: HTMLElement | null = null;
 	let expandInnerEl: HTMLElement | null = null;
@@ -208,6 +215,7 @@ export const createIABSurface = (
 	let activeGutterClass: string | undefined;
 	let activeAllInOne = false;
 	let activeReopened = false;
+	let activeBlocking = false;
 	let status: HTMLElement | null = null;
 
 	let rendered: {
@@ -259,6 +267,8 @@ export const createIABSurface = (
 		release = [];
 		root?.remove();
 		root = null;
+		shellEl = null;
+		activeBlocking = false;
 		previewWrapEl = null;
 		expandPanelEl = null;
 		expandInnerEl = null;
@@ -430,6 +440,11 @@ export const createIABSurface = (
 		if (event.key !== 'Escape' || event.defaultPrevented || busy || !root) {
 			return;
 		}
+		const activeEl = deepActiveElement(document);
+		const focusInside = Boolean(shellEl && containsComposed(shellEl, activeEl));
+		if (!(activeBlocking || focusInside)) {
+			return;
+		}
 		if (activeReopened) {
 			event.preventDefault();
 			client.closeDialog();
@@ -459,6 +474,7 @@ export const createIABSurface = (
 		const expanded = allInOne || reopened || expandedInBanner;
 		activeAllInOne = allInOne;
 		activeReopened = reopened;
+		activeBlocking = layout.blocking;
 		activeGutterClass = container.classes.head;
 
 		const titleId = 'iab-consent-banner-title';
@@ -744,15 +760,15 @@ export const createIABSurface = (
 			'iabConsentBannerFooter'
 		);
 
+		const isDialog = reopened || layout.blocking;
 		const card = slot(
 			h(
 				'section',
 				{
-					'aria-labelledby': titleId,
-					'aria-modal': layout.blocking ? 'true' : undefined,
+					'aria-labelledby': isDialog ? undefined : titleId,
 					class: css(surfaceStyles.card, container.classes.card),
 					'data-testid': 'iab-consent-banner-card',
-					role: reopened || layout.blocking ? 'dialog' : 'region',
+					role: isDialog ? undefined : 'region',
 					tabindex: '-1',
 				},
 				header,
@@ -766,16 +782,20 @@ export const createIABSurface = (
 		const shell = h(
 			'div',
 			{
+				'aria-labelledby': isDialog ? titleId : undefined,
+				'aria-modal': layout.blocking ? 'true' : undefined,
 				class: css(
 					surfaceStyles.shell,
 					container.classes.shell,
 					iabStyles.shell
 				),
 				'data-testid': 'iab-consent-banner-shell',
+				role: isDialog ? 'dialog' : undefined,
 			},
 			allInOne ? null : branding,
 			card
 		);
+		shellEl = shell;
 
 		const scrim = layout.blocking
 			? slot(
@@ -839,9 +859,9 @@ export const createIABSurface = (
 				opener.focus({ preventScroll: true });
 			}
 			release.push(
-				setupScrollLock(),
-				setupFocusTrap(card, {
-					initialFocus: reopened ? 'first-tabbable' : 'container',
+				attachPageBlock(root),
+				attachTopLayerTrap(shell, {
+					initialFocus: reopened ? (firstTabbable(card) ?? card) : card,
 				})
 			);
 		}

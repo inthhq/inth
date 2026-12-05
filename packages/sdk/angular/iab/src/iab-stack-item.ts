@@ -24,6 +24,7 @@ import type {
 	IABPurposeRow,
 	IABVendorChoice,
 } from './iab-purpose-item';
+import type { IABAdTechProviderChoice } from './iab-vendor-list';
 
 /** A stack, or a display-model row whose purposes carry `hasConsentBasis`. */
 export type IABStackRow = Omit<ProcessedStack, 'purposes'> & {
@@ -125,6 +126,7 @@ export type IABStackRow = Omit<ProcessedStack, 'purposes'> & {
 								[purpose]="purpose"
 								[isEnabled]="consents()[purpose.id] ?? false"
 								[vendorConsents]="vendorConsents()"
+								[adTechProviderConsents]="adTechProviderConsents()"
 								[legitimateInterests]="legitimateInterests()"
 								[purposeObjection]="purposeObjection()"
 								[vendorObjection]="vendorObjection()"
@@ -141,6 +143,7 @@ export type IABStackRow = Omit<ProcessedStack, 'purposes'> & {
 								(purposeLegitimateInterestToggle)="
 									purposeLegitimateInterestToggle.emit($event)
 								"
+								(adTechProviderToggle)="adTechProviderToggle.emit($event)"
 							/>
 						}
 					</div>
@@ -155,6 +158,10 @@ export class IABStackItem {
 	readonly consents = input<Readonly<Record<number, boolean>>>({});
 	/** Consent per vendor, keyed by vendor id. */
 	readonly vendorConsents = input<Readonly<Record<string, boolean>>>({});
+	/** Consent per Google Ad Tech Provider, keyed by provider id. */
+	readonly adTechProviderConsents = input<Readonly<Record<number, boolean>>>(
+		{}
+	);
 	/** Draft and vendor list the legitimate interest controls read. */
 	readonly legitimateInterests = input<IABLegitimateInterestState | null>(null);
 	/**
@@ -181,6 +188,8 @@ export class IABStackItem {
 	readonly vendorLegitimateInterestToggle = output<IABVendorChoice>();
 	/** A purpose's objection changed. */
 	readonly purposeLegitimateInterestToggle = output<IABPurposeChoice>();
+	/** A Google Ad Tech Provider's consent switch changed. */
+	readonly adTechProviderToggle = output<IABAdTechProviderChoice>();
 
 	/** @internal */
 	protected readonly iabStyles = iabStyles;

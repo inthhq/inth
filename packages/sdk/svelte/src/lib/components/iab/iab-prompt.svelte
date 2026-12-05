@@ -98,6 +98,7 @@
 		attachPageBlock,
 		attachScrollFades,
 		attachTopLayerTrap,
+		containsComposed,
 	} from '@inth/sdk/ui/primitives/surface';
 	import buttonStyles from '@inth/sdk/ui/styles/components/button';
 	import barStyles from '@inth/sdk/ui/styles/components/consent-banner';
@@ -532,6 +533,16 @@
 		consent.state.setActiveUI('none');
 	};
 
+	let pendingFoldFocus = $state(false);
+
+	$effect(() => {
+		if (!pendingFoldFocus || expanded || !customizeBtnEl) {
+			return;
+		}
+		pendingFoldFocus = false;
+		customizeBtnEl.focus({ preventScroll: true });
+	});
+
 	// Escape closes when reopened, or folds back down when expanded in banner.
 	$effect(() => {
 		if (!shouldShow) {
@@ -541,14 +552,20 @@
 			if (event.key !== 'Escape' || event.defaultPrevented) {
 				return;
 			}
+			const shell = shellEl;
+			const activeEl = deepActiveElement(document);
+			const focusInside = Boolean(shell && containsComposed(shell, activeEl));
+			if (!(effectiveBlocking || focusInside)) {
+				return;
+			}
 			if (isReopened) {
 				event.preventDefault();
 				handleClose();
 			} else if (expandedInBanner && !allInOne) {
 				event.preventDefault();
+				pendingFoldFocus = true;
 				expandedInBanner = false;
 				selectedTab = null;
-				untrack(() => customizeBtnEl)?.focus({ preventScroll: true });
 			}
 		};
 		document.addEventListener('keydown', onKeyDown);
@@ -562,6 +579,7 @@
 		void preloadFoldingPanel();
 		retryPanel();
 		expandedInBanner = true;
+		untrack(() => cardEl)?.focus({ preventScroll: true });
 	};
 
 	const handleSelectTab = function handleSelectTab(
@@ -764,9 +782,12 @@
 
 		<div
 			bind:this={shellEl}
+			aria-labelledby={effectiveBlocking || isReopened ? titleId : undefined}
+			aria-modal={effectiveBlocking ? 'true' : undefined}
 			class={shellPart.class}
 			style={shellPart.style}
 			data-testid="iab-consent-banner-shell"
+			role={effectiveBlocking || isReopened ? 'dialog' : undefined}
 		>
 			{#if !allInOne}
 				{@render consentTag()}
@@ -774,13 +795,11 @@
 
 			<section
 				bind:this={cardEl}
-				aria-label={iabT.banner.title}
-				aria-labelledby={titleId}
-				aria-modal={effectiveBlocking ? 'true' : undefined}
+				aria-labelledby={effectiveBlocking || isReopened ? undefined : titleId}
 				class={cardPart.class}
 				style={cardPart.style}
 				data-testid="iab-consent-banner-card"
-				role={effectiveBlocking || isReopened ? 'dialog' : 'region'}
+				role={effectiveBlocking || isReopened ? undefined : 'region'}
 				tabindex="-1"
 			>
 				<div

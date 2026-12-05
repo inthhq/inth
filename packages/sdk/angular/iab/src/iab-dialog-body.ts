@@ -139,6 +139,9 @@ const FOLDING_SHEETS = [widgetSheet] as const;
 											[stack]="row"
 											[consents]="state.purposeConsents"
 											[vendorConsents]="state.vendorConsents"
+											[adTechProviderConsents]="
+												state.adTechProviderConsents ?? {}
+											"
 											[legitimateInterests]="state"
 											[purposeObjection]="true"
 											[vendorObjection]="true"
@@ -153,6 +156,7 @@ const FOLDING_SHEETS = [widgetSheet] as const;
 											(purposeLegitimateInterestToggle)="
 												setPurposeObjection($event)
 											"
+											(adTechProviderToggle)="setAdTechProviderConsent($event)"
 										/>
 									} @else if (row.toggle === 'special-feature') {
 										<inth-iab-purpose-item
@@ -160,6 +164,9 @@ const FOLDING_SHEETS = [widgetSheet] as const;
 											[testId]="row.testId"
 											[isEnabled]="state.specialFeatureOptIns[row.id] ?? false"
 											[vendorConsents]="state.vendorConsents"
+											[adTechProviderConsents]="
+												state.adTechProviderConsents ?? {}
+											"
 											[legitimateInterests]="state"
 											[vendorObjection]="true"
 											[noStyle]="resolvedNoStyle()"
@@ -170,6 +177,7 @@ const FOLDING_SHEETS = [widgetSheet] as const;
 											(vendorLegitimateInterestToggle)="
 												setVendorLegitimateInterest($event)
 											"
+											(adTechProviderToggle)="setAdTechProviderConsent($event)"
 										/>
 									} @else {
 										<inth-iab-purpose-item
@@ -177,6 +185,9 @@ const FOLDING_SHEETS = [widgetSheet] as const;
 											[testId]="row.testId"
 											[isEnabled]="state.purposeConsents[row.id] ?? false"
 											[vendorConsents]="state.vendorConsents"
+											[adTechProviderConsents]="
+												state.adTechProviderConsents ?? {}
+											"
 											[legitimateInterests]="state"
 											[purposeObjection]="true"
 											[vendorObjection]="true"
@@ -196,6 +207,7 @@ const FOLDING_SHEETS = [widgetSheet] as const;
 											(purposeLegitimateInterestToggle)="
 												setPurposeObjection($event)
 											"
+											(adTechProviderToggle)="setAdTechProviderConsent($event)"
 										/>
 									}
 								}

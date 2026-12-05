@@ -422,6 +422,12 @@ export const setupFocusTrap = function setupFocusTrap(
 		}
 	}, 0);
 
+	const ensureFocusableContainer = () => {
+		if (!container.hasAttribute('tabindex') && container.tabIndex < 0) {
+			container.tabIndex = -1;
+		}
+	};
+
 	const handleKeyDown = (e: KeyboardEvent) => {
 		if (
 			e.key !== 'Tab' ||
@@ -434,6 +440,9 @@ export const setupFocusTrap = function setupFocusTrap(
 		// are the real first and last sequential stops.
 		const elements = tabbableElements(container);
 		if (elements.length === 0) {
+			e.preventDefault();
+			ensureFocusableContainer();
+			container.focus({ preventScroll: true });
 			return;
 		}
 

@@ -553,6 +553,9 @@ export const createIABPreferences = (
 		'button',
 		{
 			class: css(shared.button.button),
+			'data-mode': noStyle ? undefined : 'stroke',
+			'data-size': noStyle ? undefined : 'small',
+			'data-variant': noStyle ? undefined : 'neutral',
 			type: 'button',
 		},
 		moreVendorsText

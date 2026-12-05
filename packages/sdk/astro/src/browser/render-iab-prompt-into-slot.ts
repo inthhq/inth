@@ -192,7 +192,10 @@ const renderExpandPanel = function renderExpandPanel(
 	branding: HTMLElement | null
 ): HTMLElement {
 	if (allInOne) {
-		const inner = createElement('div', { 'data-inth-iab-expand-inner': '' });
+		const inner = createElement('div', {
+			'data-inth-iab-expand-inner': '',
+			'data-inth-iab-gutter': model.classes.gutter || undefined,
+		});
 		const children: HTMLElement[] = [inner];
 		if (branding) {
 			children.push(
@@ -221,6 +224,7 @@ const renderExpandPanel = function renderExpandPanel(
 			createElement('div', {
 				class: model.classes.expandInner,
 				'data-inth-iab-expand-inner': '',
+				'data-inth-iab-gutter': model.classes.gutter || undefined,
 			}),
 		]
 	);

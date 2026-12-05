@@ -259,9 +259,14 @@ const resolveBannerLayout = function resolveBannerLayout(
 
 				<div
 					#shell
+					[attr.aria-labelledby]="
+						isReopened() || effectiveBlocking() ? ids.title : null
+					"
+					[attr.aria-modal]="effectiveBlocking() ? 'true' : null"
 					[attr.class]="
 						cx(surfaceStyles.shell, containerStyles().shell, iabStyles.shell)
 					"
+					[attr.role]="isReopened() || effectiveBlocking() ? 'dialog' : null"
 					data-testid="iab-consent-banner-shell"
 				>
 					@if (!allInOne()) {
@@ -270,15 +275,13 @@ const resolveBannerLayout = function resolveBannerLayout(
 
 					<section
 						#card
-						[attr.aria-label]="iabT.banner.title"
-						[attr.aria-labelledby]="ids.title"
-						[attr.aria-modal]="effectiveBlocking() ? 'true' : null"
+						[attr.aria-labelledby]="
+							isReopened() || effectiveBlocking() ? null : ids.title
+						"
 						[attr.class]="cardStyle().className || null"
 						[attr.style]="toStyle(cardStyle().style)"
 						data-testid="iab-consent-banner-card"
-						[attr.role]="
-							isReopened() || effectiveBlocking() ? 'dialog' : 'region'
-						"
+						[attr.role]="isReopened() || effectiveBlocking() ? null : 'region'"
 						tabindex="-1"
 					>
 						<div

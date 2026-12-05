@@ -16,6 +16,10 @@
 		HeadlessIABVendorId as VendorId,
 	} from '@inth/sdk/iab/headless';
 	import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
+	import {
+		getRovingTabKeyResult,
+		resolveTabDirection,
+	} from '@inth/sdk/ui/primitives/tabs';
 	import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 	import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 	import * as expand from '@inth/sdk/ui/styles/sheets/expand';
@@ -135,6 +139,36 @@
 		selectedVendorId = null;
 		onSelectTab(tab);
 	};
+
+	const uid = $props.id();
+	const purposesTabId = `inth-iab-${uid}-tab-purposes`;
+	const vendorsTabId = `inth-iab-${uid}-tab-vendors`;
+	const purposesPanelId = `inth-iab-${uid}-panel-purposes`;
+	const vendorsPanelId = `inth-iab-${uid}-panel-vendors`;
+	let purposesTabEl = $state<HTMLButtonElement | null>(null);
+	let vendorsTabEl = $state<HTMLButtonElement | null>(null);
+
+	const handleTabKeyDown = function handleTabKeyDown(
+		event: KeyboardEvent,
+		currentTab: HeadlessIABPreferenceTab
+	) {
+		const nextTab = getRovingTabKeyResult({
+			currentValue: currentTab,
+			dir: resolveTabDirection(event.currentTarget as Element | null),
+			key: event.key,
+			triggerValues: ['purposes', 'vendors'] as const,
+		});
+		if (!nextTab) {
+			return;
+		}
+		event.preventDefault();
+		handleTabSelect(nextTab);
+		if (nextTab === 'purposes') {
+			purposesTabEl?.focus();
+		} else {
+			vendorsTabEl?.focus();
+		}
+	};
 </script>
 
 <SurfaceStyles
@@ -149,12 +183,17 @@
 		role="tablist"
 	>
 		<button
+			bind:this={purposesTabEl}
+			aria-controls={purposesPanelId}
 			aria-selected={activeTab === 'purposes'}
 			class={cx(noStyle, iabStyles.tab)}
 			data-state={activeTab === 'purposes' ? 'active' : 'inactive'}
 			data-testid="iab-folding-tab-purposes"
+			id={purposesTabId}
 			onclick={() => handleTabSelect('purposes')}
+			onkeydown={(event) => handleTabKeyDown(event, 'purposes')}
 			role="tab"
+			tabindex={activeTab === 'purposes' ? 0 : -1}
 			type="button"
 		>
 			<span>{iabT.preferenceCenter.tabs.purposes}</span>
@@ -165,12 +204,17 @@
 			{/if}
 		</button>
 		<button
+			bind:this={vendorsTabEl}
+			aria-controls={vendorsPanelId}
 			aria-selected={activeTab === 'vendors'}
 			class={cx(noStyle, iabStyles.tab)}
 			data-state={activeTab === 'vendors' ? 'active' : 'inactive'}
 			data-testid="iab-folding-tab-vendors"
+			id={vendorsTabId}
 			onclick={() => handleTabSelect('vendors')}
+			onkeydown={(event) => handleTabKeyDown(event, 'vendors')}
 			role="tab"
+			tabindex={activeTab === 'vendors' ? 0 : -1}
 			type="button"
 		>
 			<span>{iabT.preferenceCenter.tabs.vendors}</span>
@@ -189,7 +233,9 @@
 >
 	{#if activeTab === 'purposes'}
 		<div
+			aria-labelledby={purposesTabId}
 			class={cx(noStyle, iabStyles.sectionStack)}
+			id={purposesPanelId}
 			role="tabpanel"
 		>
 			{#if isLoading}
@@ -326,7 +372,11 @@
 			{/if}
 		</div>
 	{:else}
-		<div role="tabpanel">
+		<div
+			aria-labelledby={vendorsTabId}
+			id={vendorsPanelId}
+			role="tabpanel"
+		>
 			<IABVendorList
 				{vendorData}
 				purposes={display.data.purposes}

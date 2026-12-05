@@ -269,7 +269,10 @@ const allInOne = model.layout.flow === 'all-in-one';
 								data-testid="iab-consent-banner-expand-panel"
 								id="iab-consent-banner-panel"
 							>
-								<div data-inth-iab-expand-inner="" />
+								<div
+									data-inth-iab-expand-inner=""
+									data-inth-iab-gutter={model.classes.gutter || undefined}
+								/>
 								<div class={model.classes.tagSlot}>
 									<Branding
 										branding={inth.branding}
@@ -292,6 +295,7 @@ const allInOne = model.layout.flow === 'all-in-one';
 								<div
 									class={model.classes.expandInner}
 									data-inth-iab-expand-inner=""
+									data-inth-iab-gutter={model.classes.gutter || undefined}
 								/>
 							</div>
 						)

@@ -12,7 +12,10 @@ import {
 } from '@inth/sdk/iab/headless';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
 import {
+	attachPageBlock,
 	attachScrollFades,
+	attachTopLayerTrap,
+	containsComposed,
 	deepActiveElement,
 	restoreFocus,
 } from '@inth/sdk/ui/primitives/surface';
@@ -67,12 +70,10 @@ import {
 	useConsentPolicyActions,
 	useFocusBlocking,
 } from '../composables/use-consent-policy-actions';
-import { useConsentScrollLock } from '../composables/use-consent-scroll-lock';
 import { useResolvedPresentation } from '../composables/use-experiment';
 import { useIabPreferenceTab } from '../composables/use-iab-preference-tab';
 import { useLateEntry } from '../composables/use-late-entry';
 import { useMounted } from '../composables/use-mounted';
-import { useFocusTrap } from '../primitives/use-focus-trap';
 import {
 	saveSessionIABSurface,
 	supersedePendingIABSave,
@@ -347,6 +348,7 @@ const titleId = `inth-iab-${id}-title`;
 const panelId = `inth-iab-${id}-panel`;
 
 const rootRef = ref<HTMLElement | null>(null);
+const shellRef = ref<HTMLElement | null>(null);
 const cardRef = ref<HTMLElement | null>(null);
 const scrollEl = ref<HTMLElement | null>(null);
 
@@ -365,11 +367,49 @@ watch(
 	{ flush: 'post' }
 );
 
-useConsentScrollLock(
-	computed(() => Boolean(shouldShow.value && effectiveBlocking.value))
-);
-useFocusTrap(cardRef, () =>
-	Boolean(shouldShow.value && effectiveBlocking.value)
+watch(
+	[shouldShow, effectiveBlocking, rootRef, shellRef],
+	([visible, blocking, root, shell], _previous, onCleanup) => {
+		if (!(visible && blocking && root && shell)) {
+			return;
+		}
+		let cancelled = false;
+		let release: (() => void) | undefined;
+		let untrap: (() => void) | undefined;
+		const previousFocus = deepActiveElement(document);
+		onCleanup(() => {
+			cancelled = true;
+			release?.();
+			untrap?.();
+		});
+		void (async () => {
+			await nextTick();
+			const currentRoot = rootRef.value;
+			const currentShell = shellRef.value;
+			if (
+				cancelled ||
+				!(
+					shouldShow.value &&
+					effectiveBlocking.value &&
+					currentRoot &&
+					currentShell
+				)
+			) {
+				return;
+			}
+			release = attachPageBlock(currentRoot);
+			untrap = attachTopLayerTrap(currentShell, {
+				initialFocus: cardRef.value ?? 'first-tabbable',
+				returnFocus: () =>
+					previousFocus instanceof HTMLElement &&
+					previousFocus.isConnected &&
+					!currentRoot.contains(previousFocus)
+						? previousFocus
+						: null,
+			});
+		})();
+	},
+	{ flush: 'post', immediate: true }
 );
 
 const sessionClose = computed(() =>
@@ -384,6 +424,7 @@ const openFold = function openFold(tab: IabPreferenceTab) {
 	}
 	panelWanted.value = true;
 	expandedInBanner.value = true;
+	cardRef.value?.focus({ preventScroll: true });
 };
 
 const onSelectTab = function onSelectTab(tab: IabPreferenceTab) {
@@ -421,6 +462,13 @@ const handleSave = async function handleSave() {
 // back down and returns focus to Customize.
 const onKeyDown = function onKeyDown(event: KeyboardEvent) {
 	if (event.key !== 'Escape' || event.defaultPrevented) {
+		return;
+	}
+	const shell = shellRef.value;
+	const activeEl =
+		typeof document === 'undefined' ? null : deepActiveElement(document);
+	const focusInside = Boolean(shell && containsComposed(shell, activeEl));
+	if (!(effectiveBlocking.value || focusInside)) {
 		return;
 	}
 	if (isReopened.value) {
@@ -574,6 +622,7 @@ const headingText = computed(() =>
 			/>
 
 			<div
+				ref="shellRef"
 				v-bind="
 					slotAttrs(config.components?.['iab-banner']?.cardShell, [
 						surfaceStyles.shell,
@@ -581,6 +630,9 @@ const headingText = computed(() =>
 						iabStyles.shell,
 					])
 				"
+				:aria-labelledby="isReopened || effectiveBlocking ? titleId : undefined"
+				:aria-modal="effectiveBlocking ? 'true' : undefined"
+				:role="isReopened || effectiveBlocking ? 'dialog' : undefined"
 				data-testid="iab-consent-banner-shell"
 			>
 				<BannerTag
@@ -597,10 +649,10 @@ const headingText = computed(() =>
 							presentation.card,
 						])
 					"
-					:aria-label="headingText"
-					:aria-labelledby="titleId"
-					:aria-modal="effectiveBlocking ? 'true' : undefined"
-					:role="isReopened || effectiveBlocking ? 'dialog' : 'region'"
+					:aria-labelledby="
+						isReopened || effectiveBlocking ? undefined : titleId
+					"
+					:role="isReopened || effectiveBlocking ? undefined : 'region'"
 					tabindex="-1"
 					data-testid="iab-consent-banner-card"
 				>

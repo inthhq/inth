@@ -149,6 +149,7 @@ export interface IABPromptModel {
 		notice: string;
 		expandPanel: string;
 		expandInner: string;
+		gutter: string;
 		body: string;
 		tagSlot: string;
 		/** The "Consent by" tag's classes, which `noStyle` does not drop. */
@@ -265,6 +266,7 @@ const resolveIABClasses = function resolveIABClasses(
 		expandInner: cls(expand.inner),
 		expandPanel: cls(expand.panel),
 		footer: cls(surface.footer, container.footer),
+		gutter: cls(container.head),
 		header: cls(surface.head, container.head),
 		moreChip: cls(iabSurface.moreChip),
 		notice: cls(iabSurface.legalNote),

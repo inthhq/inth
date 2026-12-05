@@ -142,7 +142,7 @@ const lookup = function lookup(
 			} @else {
 				<div [class]="cls(iabStyles.searchRow)">
 					<input
-						type="text"
+						type="search"
 						[attr.aria-label]="t.vendorList.search"
 						[placeholder]="t.vendorList.search"
 						[value]="searchTerm()"

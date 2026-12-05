@@ -47,7 +47,8 @@ const focus = (element: HTMLElement | null | undefined): void => {
  * Focus that sits on a node outside the tab order, such as a title with
  * `tabindex="-1"`, moves to the next or previous tabbable element in
  * document order. Before this, Shift+Tab from the focused title escaped to
- * the page (FOC-01).
+ * the page (FOC-01). When the layer has no tabbable elements at all, focus
+ * stays on `layer` so Tab cannot escape to the page or browser chrome.
  */
 export const nextTopLayerStop = function nextTopLayerStop(
 	layer: HTMLElement,
@@ -58,7 +59,7 @@ export const nextTopLayerStop = function nextTopLayerStop(
 	const [first] = stops;
 	const last = stops[stops.length - 1];
 	if (!first || !last) {
-		return null;
+		return layer;
 	}
 	const index = active instanceof HTMLElement ? stops.indexOf(active) : -1;
 	if (index === -1) {
@@ -105,6 +106,13 @@ const stackFor = function stackFor(doc: Document): TrapStack {
 				);
 				if (target) {
 					event.preventDefault();
+					if (
+						target === top &&
+						!top.hasAttribute('tabindex') &&
+						top.tabIndex < 0
+					) {
+						top.tabIndex = -1;
+					}
 					focus(target);
 				}
 			},

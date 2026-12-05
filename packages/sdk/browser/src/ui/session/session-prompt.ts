@@ -12,6 +12,8 @@
 import type { LegalLinks, ResolvedConsentLayout } from '@inth/sdk-core';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk-core/runtime/page-globals';
 import { EARLY_TAP_OPT_OUT } from '@inth/sdk-core/surface-actions';
+import { BRAND_MARKS, resolveBrandingTag } from '@inth/sdk-ui/utils/branding';
+import type { BrandMark } from '@inth/sdk-ui/utils/branding';
 import type {
 	SurfaceBanner,
 	SurfaceHost,
@@ -107,6 +109,62 @@ const BANNER_BUTTON: Record<SurfaceAction, string> = {
 
 /** The × glyph, as the prompt's Close draws it. */
 const closeIcon = () => icon(16, ['M18 6 6 18M6 6l12 12']);
+
+const drawBrandMark = function drawBrandMark(mark: BrandMark): SVGSVGElement {
+	const glyph = BRAND_MARKS[mark];
+	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	svg.setAttribute('aria-hidden', 'true');
+	if (surfaceStyles.tagMark) {
+		svg.setAttribute('class', surfaceStyles.tagMark);
+	}
+	svg.setAttribute('fill', 'none');
+	svg.setAttribute('viewBox', glyph.viewBox);
+	for (const path of glyph.paths) {
+		const node = document.createElementNS(svg.namespaceURI, 'path');
+		node.setAttribute('fill', 'currentColor');
+		node.setAttribute('d', path.d);
+		if (path.evenOdd) {
+			node.setAttribute('fill-rule', 'evenodd');
+			node.setAttribute('clip-rule', 'evenodd');
+		}
+		svg.append(node);
+	}
+	return svg;
+};
+
+/** The "Consent by [INTH]" tag (BNR-11, §5). Only the Inth backend hides it. */
+const buildBrandingTag = function buildBrandingTag(
+	env: SessionEnv,
+	styles: ClassMap
+): HTMLElement | null {
+	const tag = resolveBrandingTag({
+		branding: env.session.view?.branding,
+		hostname:
+			typeof window === 'undefined' ? undefined : window.location.hostname,
+		styles: {},
+		surface: 'banner',
+	});
+	if (!tag) {
+		return null;
+	}
+	return el(
+		'a',
+		{
+			class: [surfaceStyles.tag, styles.tag].filter(Boolean).join(' '),
+			dir: 'ltr',
+			href: tag.href,
+			rel: 'noreferrer',
+			target: '_blank',
+		},
+		el('span', {}, 'Consent by'),
+		drawBrandMark(tag.brand),
+		el(
+			'span',
+			{ class: surfaceStyles.visuallyHidden },
+			tag.brand === 'inth' ? 'Inth' : 'c15t'
+		)
+	);
+};
 
 /** `lang` and `dir` of panel text in another language than the surface's. */
 const textAttrs = (text: PanelText | null | undefined) => ({
@@ -378,6 +436,7 @@ export const buildSessionBanner = function buildSessionBanner(
 		params.status
 	);
 
+	const tag = buildBrandingTag(env, styles);
 	let body: PartChild[];
 	if (barCollapsed) {
 		body = [
@@ -424,7 +483,10 @@ export const buildSessionBanner = function buildSessionBanner(
 								class: cx(noStyle, styles.body),
 								'data-testid': 'consent-banner-expand-panel',
 							},
-							scroll
+							scroll,
+							tag
+								? el('div', { class: cx(noStyle, styles.tagSlot) }, tag)
+								: null
 						),
 						'consentBannerExpand'
 					)
@@ -509,6 +571,7 @@ export const buildSessionBanner = function buildSessionBanner(
 					ref: refs.shell,
 					role: blocking ? 'dialog' : undefined,
 				},
+				allInOne ? null : tag,
 				slot(
 					el(
 						'section',

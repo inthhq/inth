@@ -7,13 +7,17 @@ import type {
 	HeadlessIABDisplayRow,
 	HeadlessIABDisplayStackRow,
 } from '@inth/sdk/iab/headless';
+import {
+	getRovingTabKeyResult,
+	resolveTabDirection,
+} from '@inth/sdk/ui/primitives/tabs';
 
 import '@inth/sdk/ui/styles/components/consent-expand.css';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 
 import '@inth/sdk/ui/styles/components/iab-surface.css';
 import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
-import { computed, onBeforeUnmount, ref, toValue, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, toValue, useId, watch } from 'vue';
 
 import {
 	useConsentIabSelection,
@@ -149,6 +153,36 @@ const handleTabClick = function handleTabClick(tab: IabPreferenceTab) {
 	}
 	emit('selectTab', tab);
 };
+
+const idPrefix = useId().replace(/:/gu, '');
+const purposesTabId = `inth-iab-${idPrefix}-tab-purposes`;
+const vendorsTabId = `inth-iab-${idPrefix}-tab-vendors`;
+const purposesPanelId = `inth-iab-${idPrefix}-panel-purposes`;
+const vendorsPanelId = `inth-iab-${idPrefix}-panel-vendors`;
+const purposesTabRef = ref<HTMLButtonElement | null>(null);
+const vendorsTabRef = ref<HTMLButtonElement | null>(null);
+
+const handleTabKeyDown = function handleTabKeyDown(
+	event: KeyboardEvent,
+	currentTab: IabPreferenceTab
+) {
+	const nextTab = getRovingTabKeyResult({
+		currentValue: currentTab,
+		dir: resolveTabDirection(event.currentTarget as Element | null),
+		key: event.key,
+		triggerValues: ['purposes', 'vendors'] as const,
+	});
+	if (!nextTab) {
+		return;
+	}
+	event.preventDefault();
+	handleTabClick(nextTab);
+	if (nextTab === 'purposes') {
+		purposesTabRef.value?.focus();
+	} else {
+		vendorsTabRef.value?.focus();
+	}
+};
 </script>
 
 <template>
@@ -159,13 +193,18 @@ const handleTabClick = function handleTabClick(tab: IabPreferenceTab) {
 			role="tablist"
 		>
 			<button
+				:id="purposesTabId"
+				ref="purposesTabRef"
 				type="button"
+				:aria-controls="purposesPanelId"
 				:aria-selected="activeTab === 'purposes'"
 				:class="iabStyles.tab"
 				:data-state="activeTab === 'purposes' ? 'active' : 'inactive'"
 				data-testid="iab-folding-tab-purposes"
 				role="tab"
+				:tabindex="activeTab === 'purposes' ? 0 : -1"
 				@click="handleTabClick('purposes')"
+				@keydown="handleTabKeyDown($event, 'purposes')"
 			>
 				<span>{{ iabT.preferenceCenter.tabs.purposes }}</span>
 				<span
@@ -176,13 +215,18 @@ const handleTabClick = function handleTabClick(tab: IabPreferenceTab) {
 				</span>
 			</button>
 			<button
+				:id="vendorsTabId"
+				ref="vendorsTabRef"
 				type="button"
+				:aria-controls="vendorsPanelId"
 				:aria-selected="activeTab === 'vendors'"
 				:class="iabStyles.tab"
 				:data-state="activeTab === 'vendors' ? 'active' : 'inactive'"
 				data-testid="iab-folding-tab-vendors"
 				role="tab"
+				:tabindex="activeTab === 'vendors' ? 0 : -1"
 				@click="handleTabClick('vendors')"
+				@keydown="handleTabKeyDown($event, 'vendors')"
 			>
 				<span>{{ iabT.preferenceCenter.tabs.vendors }}</span>
 				<span
@@ -201,13 +245,18 @@ const handleTabClick = function handleTabClick(tab: IabPreferenceTab) {
 	>
 		<div
 			v-if="isLoading"
+			:id="activeTab === 'purposes' ? purposesPanelId : vendorsPanelId"
+			:aria-labelledby="activeTab === 'purposes' ? purposesTabId : vendorsTabId"
 			:class="iabStyles.loadingState"
+			role="tabpanel"
 		>
 			{{ iabT.common.loading }}
 		</div>
 
 		<div
 			v-else-if="props.activeTab === 'purposes'"
+			:id="purposesPanelId"
+			:aria-labelledby="purposesTabId"
 			:class="iabStyles.sectionStack"
 			role="tabpanel"
 		>
@@ -375,6 +424,8 @@ const handleTabClick = function handleTabClick(tab: IabPreferenceTab) {
 
 		<div
 			v-else
+			:id="vendorsPanelId"
+			:aria-labelledby="vendorsTabId"
 			role="tabpanel"
 		>
 			<IabVendorList

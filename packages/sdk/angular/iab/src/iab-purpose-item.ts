@@ -38,6 +38,7 @@ import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
 
 import { ChevronRightIcon } from './chevron-right-icon';
+import type { IABAdTechProviderChoice } from './iab-vendor-list';
 
 /** A vendor's choice, as the IAB rows emit it. */
 export interface IABVendorChoice {
@@ -266,10 +267,10 @@ export const SWITCH = [SwitchControl, Switch, SwitchThumb];
 							>
 								<ng-template inthPreferenceItemBody>
 									@if (iabConsentVendors().length > 0) {
-										<h5 [class]="cls(iabStyles.sectionHeading)">
+										<h3 [class]="cls(iabStyles.sectionHeading)">
 											{{ t.purposeItem.withYourPermission }}
 											({{ iabConsentVendors().length }})
-										</h5>
+										</h3>
 										<div [class]="cls(iabStyles.purposeVendorsList)">
 											@for (vendor of iabConsentVendors(); track vendor.id) {
 												<div [class]="cls(iabStyles.purposeVendorRow)">
@@ -312,10 +313,10 @@ export const SWITCH = [SwitchControl, Switch, SwitchThumb];
 									}
 
 									@if (iabLegIntVendors().length > 0) {
-										<h5 [class]="cls(iabStyles.sectionHeading)">
+										<h3 [class]="cls(iabStyles.sectionHeading)">
 											{{ t.purposeItem.legitimateInterest }}
 											({{ iabLegIntVendors().length }})
-										</h5>
+										</h3>
 										<p [class]="cls(iabStyles.detailsCopy)">
 											{{ t.purposeItem.rightToObject }}
 										</p>
@@ -358,13 +359,13 @@ export const SWITCH = [SwitchControl, Switch, SwitchThumb];
 										customConsentVendors().length > 0 ||
 										customLegIntVendors().length > 0
 									) {
-										<h5 [class]="cls(iabStyles.sectionHeading)">
+										<h3 [class]="cls(iabStyles.sectionHeading)">
 											{{ t.vendorList.customVendorsHeading }}
 											({{
 												customConsentVendors().length +
 													customLegIntVendors().length
 											}})
-										</h5>
+										</h3>
 										<div [class]="cls(iabStyles.purposeVendorsList)">
 											@for (vendor of customConsentVendors(); track vendor.id) {
 												<div [class]="cls(iabStyles.purposeVendorRow)">
@@ -406,10 +407,10 @@ export const SWITCH = [SwitchControl, Switch, SwitchThumb];
 									}
 
 									@if (adTechProviders().length > 0) {
-										<h5 [class]="cls(iabStyles.sectionHeading)">
+										<h3 [class]="cls(iabStyles.sectionHeading)">
 											{{ t.vendorList.adTechProvidersHeading }}
 											({{ adTechProviders().length }})
-										</h5>
+										</h3>
 										<div [class]="cls(iabStyles.purposeVendorsList)">
 											@for (provider of adTechProviders(); track provider.id) {
 												<div [class]="cls(iabStyles.purposeVendorRow)">
@@ -421,6 +422,31 @@ export const SWITCH = [SwitchControl, Switch, SwitchThumb];
 													>
 														{{ provider.name }}
 													</a>
+													@if (!isLocked()) {
+														<button
+															inthSwitch
+															[attr.aria-label]="provider.name"
+															[checked]="adTechProviderConsent(provider.id)"
+															(checkedChange)="
+																adTechProviderToggle.emit({
+																	providerId: provider.id,
+																	value: $event,
+																})
+															"
+															[class]="cls(switchStyles.root)"
+															data-size="small"
+														>
+															<span
+																inthSwitchControl
+																[class]="cls(switchStyles.track)"
+															>
+																<span
+																	inthSwitchThumb
+																	[class]="cls(switchStyles.thumb)"
+																></span>
+															</span>
+														</button>
+													}
 												</div>
 											}
 										</div>
@@ -524,6 +550,10 @@ export class IABPurposeItem {
 	readonly isEnabled = input(false);
 	/** Consent per vendor, keyed by vendor id. */
 	readonly vendorConsents = input<Readonly<Record<string, boolean>>>({});
+	/** Consent per Google Ad Tech Provider, keyed by provider id. */
+	readonly adTechProviderConsents = input<Readonly<Record<number, boolean>>>(
+		{}
+	);
 	/** Shows a locked row: always on, no consent control. */
 	readonly isLocked = input(false);
 	/** Draft and vendor list the legitimate interest controls read. */
@@ -552,6 +582,8 @@ export class IABPurposeItem {
 	readonly vendorLegitimateInterestToggle = output<IABVendorChoice>();
 	/** The purpose's objection changed. `value` is whether LI is allowed. */
 	readonly purposeLegitimateInterestToggle = output<IABPurposeChoice>();
+	/** A Google Ad Tech Provider's consent switch changed. */
+	readonly adTechProviderToggle = output<IABAdTechProviderChoice>();
 
 	/** @internal */
 	protected readonly iabStyles = iabStyles;
@@ -637,6 +669,11 @@ export class IABPurposeItem {
 	/** @internal */
 	protected vendorConsent(vendorId: HeadlessIABVendorId): boolean {
 		return this.vendorConsents()[String(vendorId)] ?? false;
+	}
+
+	/** @internal */
+	protected adTechProviderConsent(providerId: number): boolean {
+		return this.adTechProviderConsents()[providerId] ?? false;
 	}
 
 	/** @internal */

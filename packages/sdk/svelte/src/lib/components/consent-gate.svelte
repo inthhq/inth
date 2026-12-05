@@ -55,12 +55,40 @@
 			? (translations.consentTypes?.[category]?.title ?? (category as string))
 			: 'required'
 	);
-	const gateTitle = $derived(
-		(
+	const policyBlocked = $derived.by(() => {
+		if (!category || category === 'necessary') {
+			return false;
+		}
+		void surface?.state;
+		const sessionGates = (
+			surface?.session as
+				| {
+						readonly gates?: ReadonlyMap<
+							string,
+							{ readonly reasons?: readonly { readonly kind: string }[] }
+						>;
+				  }
+				| undefined
+		)?.gates;
+		const gate =
+			sessionGates?.get(`purpose:${category}`) ??
+			consent.state.gates?.get(`purpose:${category}`);
+		return (
+			gate?.reasons?.some((reason) => reason.kind === 'prohibited') === true
+		);
+	});
+	const gateTitle = $derived.by(() => {
+		if (policyBlocked) {
+			return (
+				translations.consentGate?.policyBlocked ??
+				"This content is unavailable under your region's consent policy."
+			);
+		}
+		return (
 			translations.consentGate?.title ??
 			'Accept {category} consent to view this content.'
-		).replace('{category}', categoryLabel)
-	);
+		).replace('{category}', categoryLabel);
+	});
 	const gateActionButton = $derived(
 		(
 			translations.consentGate?.actionButton ?? 'Enable {category} consent'
@@ -131,18 +159,20 @@
 			>
 				{gateTitle}
 			</div>
-			<ConsentButton
-				action="open-consent-dialog"
-				variant="primary"
-				mode="stroke"
-				size="small"
-				{noStyle}
-				class={buttonStyle.className}
-				style={buttonStyleAttribute}
-				data-testid="consent-gate-button"
-			>
-				{gateActionButton}
-			</ConsentButton>
+			{#if !policyBlocked}
+				<ConsentButton
+					action="open-consent-dialog"
+					variant="primary"
+					mode="stroke"
+					size="small"
+					{noStyle}
+					class={buttonStyle.className}
+					style={buttonStyleAttribute}
+					data-testid="consent-gate-button"
+				>
+					{gateActionButton}
+				</ConsentButton>
+			{/if}
 		</div>
 	{/if}
 </div>

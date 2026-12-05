@@ -12,7 +12,10 @@ import type { HeadlessIABPreferenceTab } from '@inth/sdk/iab/headless';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
 import {
+	attachPageBlock,
 	attachScrollFades,
+	attachTopLayerTrap,
+	containsComposed,
 	deepActiveElement,
 	restoreFocus,
 } from '@inth/sdk/ui/primitives/surface';
@@ -41,7 +44,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import type { FC, ReactNode } from 'react';
+import type { FC, ReactNode, RefObject } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
 import { usePhoneLayout } from '~/components/parts/use-phone-layout';
@@ -64,12 +67,10 @@ import {
 } from '~/hooks';
 import { useComponentConfig } from '~/hooks/use-component-config';
 import { useFocusBlocking } from '~/hooks/use-focus-blocking';
-import { useFocusTrap } from '~/hooks/use-focus-trap';
 import { useHeadlessIABConsentUI } from '~/hooks/use-headless-iab-consent-ui';
 import { useIABConsentManager } from '~/hooks/use-iab-manager';
 import { useIsHydrated } from '~/hooks/use-is-hydrated';
 import { useLateEntry } from '~/hooks/use-late-entry';
-import { useScrollLock } from '~/hooks/use-scroll-lock';
 import { useTextDirection } from '~/hooks/use-text-direction';
 import { useTheme } from '~/hooks/use-theme';
 import { useIdleDialogWarming } from '~/use-idle-dialog-warming';
@@ -332,35 +333,56 @@ const IABConsentTag = ({ className }: { className?: string }): ReactNode => {
 const useEscapeFold = ({
 	active,
 	allInOne,
+	blocking,
 	expandedInBanner,
 	isReopened,
 	onClose,
 	onFold,
+	shellRef,
 }: {
 	active: boolean;
 	allInOne: boolean;
+	blocking: boolean;
 	expandedInBanner: boolean;
 	isReopened: boolean;
 	onClose: () => void;
 	onFold: () => void;
+	shellRef: RefObject<HTMLDivElement | null>;
 }) => {
 	useEffect(() => {
 		if (!active) {
 			return;
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== 'Escape') {
+			if (event.key !== 'Escape' || event.defaultPrevented) {
+				return;
+			}
+			const shell = shellRef.current;
+			const activeEl = deepActiveElement(document);
+			const focusInside = Boolean(shell && containsComposed(shell, activeEl));
+			if (!(blocking || focusInside)) {
 				return;
 			}
 			if (isReopened) {
+				event.preventDefault();
 				onClose();
 			} else if (expandedInBanner && !allInOne) {
+				event.preventDefault();
 				onFold();
 			}
 		};
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, [active, allInOne, expandedInBanner, isReopened, onClose, onFold]);
+	}, [
+		active,
+		allInOne,
+		blocking,
+		expandedInBanner,
+		isReopened,
+		onClose,
+		onFold,
+		shellRef,
+	]);
 };
 
 type IABContainerType = keyof typeof CONTAINER_RESOURCES;
@@ -599,15 +621,14 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 		'purposes';
 
 	const rootRef = useRef<HTMLDivElement>(null);
+	const shellRef = useRef<HTMLDivElement>(null);
 	const cardRef = useRef<HTMLElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const openerRef = useRef<Element | null>(null);
 	const wasReopenedRef = useRef(false);
+	const pendingFoldFocusRef = useRef(false);
 
-	useScrollLock(shouldShow && effectiveBlocking);
-	useFocusTrap(shouldShow && effectiveBlocking, cardRef);
-
-	// Capture opener when reopened settings open; restore focus when they close.
+	// Capture opener before attaching the trap, which moves focus synchronously.
 	useEffect(() => {
 		if (isReopened && shouldShow && !wasReopenedRef.current) {
 			openerRef.current = deepActiveElement(document);
@@ -626,6 +647,29 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 			}
 		}
 	}, [isReopened, shouldShow]);
+
+	useEffect(() => {
+		const root = rootRef.current;
+		const shell = shellRef.current;
+		if (!(shouldShow && effectiveBlocking && root && shell)) {
+			return;
+		}
+		const previousFocus = deepActiveElement(document);
+		const release = attachPageBlock(root);
+		const untrap = attachTopLayerTrap(shell, {
+			initialFocus: cardRef.current ?? 'first-tabbable',
+			returnFocus: () =>
+				previousFocus instanceof HTMLElement &&
+				previousFocus.isConnected &&
+				!root.contains(previousFocus)
+					? previousFocus
+					: null,
+		});
+		return () => {
+			release();
+			untrap();
+		};
+	}, [shouldShow, effectiveBlocking]);
 
 	// Warm the lazy folding-panel chunk on idle while the banner is shown,
 	// or whenever a shared warm signal fires under a matching IAB model.
@@ -661,9 +705,22 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	}, [closeUI]);
 
 	const handleFold = useCallback(() => {
+		pendingFoldFocusRef.current = true;
 		setExpandedInBanner(false);
 		setSelectedTab(null);
 	}, []);
+
+	useEffect(() => {
+		if (!pendingFoldFocusRef.current || expanded) {
+			return;
+		}
+		pendingFoldFocusRef.current = false;
+		rootRef.current
+			?.querySelector<HTMLElement>(
+				'[data-testid="iab-consent-banner-customize-button"]'
+			)
+			?.focus({ preventScroll: true });
+	}, [expanded]);
 
 	const handlePanelReady = useCallback(() => {
 		setPanelReady(true);
@@ -682,10 +739,12 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	useEscapeFold({
 		active: shouldShow,
 		allInOne,
+		blocking: effectiveBlocking,
 		expandedInBanner,
 		isReopened,
 		onClose: handleClose,
 		onFold: handleFold,
+		shellRef,
 	});
 
 	const id = useId().replace(/:/gu, '');
@@ -734,6 +793,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 		setPanelWanted(true);
 		setSelectedTab(tab);
 		setExpandedInBanner(true);
+		cardRef.current?.focus({ preventScroll: true });
 	};
 
 	const handleAction = (kind: 'accept' | 'reject') => {
@@ -861,6 +921,10 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 					) : null}
 
 					<div
+						aria-labelledby={
+							isReopened || effectiveBlocking ? titleId : undefined
+						}
+						aria-modal={effectiveBlocking ? 'true' : undefined}
 						className={cx(
 							config.noStyle,
 							surfaceStyles.shell,
@@ -868,13 +932,15 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 							iabStyles.shell
 						)}
 						data-testid="iab-consent-banner-shell"
+						ref={shellRef}
+						role={isReopened || effectiveBlocking ? 'dialog' : undefined}
 					>
 						{allInOne ? null : tag}
 
 						<section
-							aria-label={iabT.banner.title}
-							aria-labelledby={titleId}
-							aria-modal={effectiveBlocking ? 'true' : undefined}
+							aria-labelledby={
+								isReopened || effectiveBlocking ? undefined : titleId
+							}
 							className={cx(
 								config.noStyle,
 								surfaceStyles.card,
@@ -882,7 +948,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 							)}
 							data-testid="iab-consent-banner-card"
 							ref={cardRef}
-							role={isReopened || effectiveBlocking ? 'dialog' : 'region'}
+							role={isReopened || effectiveBlocking ? undefined : 'region'}
 							tabIndex={-1}
 						>
 							<div
