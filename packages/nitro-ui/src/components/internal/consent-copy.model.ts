@@ -58,7 +58,7 @@ export interface ConsentCopy {
 	 * Lead-in of the branding tab, which the tab finishes with the brand name.
 	 *
 	 * It is a fragment rather than a whole sentence: the subject on web is
-	 * `Consent by c15t`, and the brand is the mark and wordmark the tab renders,
+	 * `Consent by Inth`, and the brand is the wordmark the tag renders,
 	 * not a string a translation gets to change.
 	 */
 	readonly securedBy: string;

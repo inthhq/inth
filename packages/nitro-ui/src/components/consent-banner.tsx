@@ -26,7 +26,9 @@ import {
 } from '../hooks';
 import {
 	useActiveConsentSession,
+	useConsentBranding,
 	useEnvelope,
+	usePolicyAppearance,
 	useSessionText,
 } from '../hooks/use-consent-session';
 import { isPromptOwed } from '../lib/consent-selectors.model';
@@ -54,9 +56,9 @@ import type {
 	SessionCapture,
 } from '../session/types';
 import { ConsentDialog } from './consent-dialog';
+import { ConsentBrandingTag } from './internal/consent-branding-tag';
 import { selectConsentCopy } from './internal/consent-copy.model';
-import { DECISION_VARIANT, NitroButton } from './internal/nitro-button';
-import type { NitroButtonVariant } from './internal/nitro-button';
+import { NitroButton } from './internal/nitro-button';
 import { NitroPressable } from './internal/nitro-pressable';
 import { panelClose, panelNoticeAction } from './internal/session-panel';
 import {
@@ -74,6 +76,12 @@ import type {
 	ConsentTheme,
 	ConsentThemeColors,
 } from './theme/create-consent-theme';
+import {
+	DEFAULT_ACTION_LOOKS,
+	mergePolicyAppearance,
+	policyActionLooks,
+} from './theme/policy-appearance';
+import type { ConsentActionLook } from './theme/policy-appearance';
 
 export interface ConsentBannerProps {
 	/** Force visibility regardless of `promptRequirement` (useful for previews). */
@@ -496,24 +504,26 @@ const ConsentBannerSessionActions = ({
 
 	const button = (
 		control: EnvelopeControl | undefined,
-		variant: NitroButtonVariant
+		look: ConsentActionLook
 	): ReactNode =>
 		control === undefined || lockedTextMissing(text, control) ? null : (
 			<NitroButton
 				colors={colors}
 				disabled={busy}
 				label={controlLabel(text, control)}
+				look={look}
 				onPress={() => {
 					void (control.kind === 'acknowledge'
 						? acknowledge()
 						: decide(control));
 				}}
 				theme={theme}
-				variant={variant}
 			/>
 		);
 
 	const settings = ofKind('settings-link');
+	// The policy's button looks, or the stock ones.
+	const looks = policyActionLooks(usePolicyAppearance());
 
 	return (
 		<View layout={{ gap: theme.spacing.xs }}>
@@ -537,25 +547,26 @@ const ConsentBannerSessionActions = ({
 							variant="link"
 						/>
 					)}
-					{button(ofKind('acknowledge'), 'primary')}
+					{button(ofKind('acknowledge'), looks.dismiss)}
 				</View>
 			) : (
 				<View layout={{ gap: theme.spacing.xs }}>
-					<View layout={{ flexDirection: 'row', gap: theme.spacing.xs }}>
-						{button(ofKind('reject-all'), DECISION_VARIANT)}
-						{button(ofKind('accept-all'), DECISION_VARIANT)}
-					</View>
+					{/* Customize leads in the accent; reject and accept follow as one equal pair. */}
 					{settings === undefined ||
 					lockedTextMissing(text, settings) ? null : (
 						<NitroButton
 							colors={colors}
 							disabled={busy}
 							label={controlLabel(text, settings)}
+							look={looks.customize}
 							onPress={customize}
 							theme={theme}
-							variant="outline"
 						/>
 					)}
+					<View layout={{ flexDirection: 'row', gap: theme.spacing.xs }}>
+						{button(ofKind('reject-all'), looks.reject)}
+						{button(ofKind('accept-all'), looks.accept)}
+					</View>
 				</View>
 			)}
 			{links.length === 0 ? null : (
@@ -665,7 +676,6 @@ interface ConsentBannerLegacyActionsProps {
 	readonly dismissNotice: () => void;
 	readonly errorMessage: string | null;
 	readonly isNotice: boolean;
-	readonly onCustomize: (() => void) | undefined;
 	readonly runAction: (choice: 'all' | 'none') => Promise<void>;
 	readonly theme: ConsentTheme;
 }
@@ -678,7 +688,6 @@ const ConsentBannerLegacyActions = ({
 	dismissNotice,
 	errorMessage,
 	isNotice,
-	onCustomize,
 	runAction,
 	theme,
 }: ConsentBannerLegacyActionsProps): ReactNode => (
@@ -692,60 +701,58 @@ const ConsentBannerLegacyActions = ({
 			</Text>
 		)}
 		{isNotice ? (
+			// Customize before the acknowledgement, as the web notice puts it before dismiss.
 			<View layout={{ flexDirection: 'row', gap: theme.spacing.xs }}>
 				<NitroButton
 					colors={colors}
 					disabled={busy}
+					label={copy.customize}
+					onPress={customize}
+					theme={theme}
+					variant="secondary"
+				/>
+				<NitroButton
+					colors={colors}
+					disabled={busy}
 					label={copy.acknowledge}
+					look={DEFAULT_ACTION_LOOKS.dismiss}
 					onPress={dismissNotice}
 					theme={theme}
-					variant="primary"
 				/>
-				{onCustomize === undefined ? null : (
-					<NitroButton
-						colors={colors}
-						disabled={busy}
-						label={copy.customize}
-						onPress={customize}
-						theme={theme}
-						variant="outline"
-					/>
-				)}
 			</View>
 		) : (
 			<View layout={{ gap: theme.spacing.xs }}>
+				{/* Customize leads in the accent; reject and accept follow as one equal pair. */}
+				<NitroButton
+					colors={colors}
+					disabled={busy}
+					label={copy.customize}
+					look={DEFAULT_ACTION_LOOKS.customize}
+					onPress={customize}
+					theme={theme}
+				/>
 				<View layout={{ flexDirection: 'row', gap: theme.spacing.xs }}>
 					<NitroButton
 						colors={colors}
 						disabled={busy}
 						label={copy.rejectAll}
+						look={DEFAULT_ACTION_LOOKS.reject}
 						onPress={() => {
 							void runAction('none');
 						}}
 						theme={theme}
-						variant={DECISION_VARIANT}
 					/>
 					<NitroButton
 						colors={colors}
 						disabled={busy}
 						label={copy.acceptAll}
+						look={DEFAULT_ACTION_LOOKS.accept}
 						onPress={() => {
 							void runAction('all');
 						}}
 						theme={theme}
-						variant={DECISION_VARIANT}
 					/>
 				</View>
-				{onCustomize === undefined ? null : (
-					<NitroButton
-						colors={colors}
-						disabled={busy}
-						label={copy.customize}
-						onPress={customize}
-						theme={theme}
-						variant="outline"
-					/>
-				)}
 			</View>
 		)}
 	</>
@@ -803,9 +810,16 @@ export const ConsentBanner = ({
 	onCustomize,
 	onOpenUrl,
 	open,
-	theme = defaultConsentTheme,
+	theme: appTheme = defaultConsentTheme,
 }: ConsentBannerProps): ReactNode => {
 	const client = useConsentClient();
+	// The policy's appearance under the app's theme; the app's own fields win.
+	const appearance = usePolicyAppearance();
+	const branding = useConsentBranding();
+	const theme = useMemo(
+		() => mergePolicyAppearance(appTheme, appearance),
+		[appTheme, appearance]
+	);
 	const snapshot = useSnapshot();
 	const activeSession = useActiveConsentSession();
 	const live = useEnvelope();
@@ -917,6 +931,13 @@ export const ConsentBanner = ({
 						right: 0,
 					}}
 				>
+					<ConsentBrandingTag
+						branding={branding}
+						colors={colors}
+						label={copy.securedBy}
+						onOpenUrl={onOpenUrl}
+						theme={theme}
+					/>
 					<View
 						layout={{
 							borderWidth: 1,
@@ -965,7 +986,6 @@ export const ConsentBanner = ({
 								dismissNotice={dismissNotice}
 								errorMessage={errorMessage}
 								isNotice={isNotice}
-								onCustomize={onCustomize}
 								runAction={runAction}
 								theme={theme}
 							/>

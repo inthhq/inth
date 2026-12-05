@@ -154,7 +154,7 @@ export interface SessionPolicyView {
 	readonly services: readonly SessionService[];
 	readonly legalLinks: Readonly<Record<string, string>>;
 	readonly registration: 'known' | 'unknown' | 'none';
-	/** `/init`'s `branding` for the provider tag, absent when the backend sent none. */
+	/** Who the "Consent by" tag credits, as `/init` sent it; `none` hides it. */
 	readonly branding?: 'c15t' | 'consent' | 'inth' | 'none';
 }
 

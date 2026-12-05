@@ -16,7 +16,12 @@ import {
 } from 'react';
 
 import { isCategoryAllowed } from '../lib/consent-selectors.model';
-import type { ConsentSnapshot, Envelope, EnvelopeControl } from '../protocol';
+import type {
+	ConsentSnapshot,
+	Envelope,
+	EnvelopeControl,
+	PolicyAppearance,
+} from '../protocol';
 import type {
 	PressResult,
 	SessionCommandSource,
@@ -70,6 +75,43 @@ const useSessionRead = function useSessionRead<Value>(
 
 const activeOf = (session: ConsentSession | null): ConsentSession | null =>
 	session !== null && session.contract === 2 ? session : null;
+
+const appearanceOf = (
+	session: ConsentSession | null
+): PolicyAppearance | null => activeOf(session)?.policy?.appearance ?? null;
+
+/**
+ * The policy's `appearance` under contract 2, `null` otherwise. The stock
+ * surfaces draw it under the app's theme.
+ *
+ * @returns The appearance the policy editor set, if any.
+ * @internal
+ */
+export const usePolicyAppearance =
+	function usePolicyAppearance(): PolicyAppearance | null {
+		return useSessionRead(appearanceOf);
+	};
+
+const sessionBrandingOf = (
+	session: ConsentSession | null
+): ConsentSnapshot['branding'] => activeOf(session)?.view?.branding ?? null;
+
+/**
+ * Who the "Consent by" tag credits: the `branding` the Inth backend sent,
+ * from the contract-2 session's `/init`, else from the native snapshot.
+ * `null` until a backend names one. Only the backend decides it.
+ *
+ * @returns `inth`, `c15t`, `consent`, `none`, or `null`.
+ * @internal
+ */
+export const useConsentBranding =
+	function useConsentBranding(): ConsentSnapshot['branding'] {
+		const fromSession = useSessionRead(sessionBrandingOf);
+		const fromSnapshot = useConsentSelector(
+			(snapshot: ConsentSnapshot) => snapshot.branding ?? null
+		);
+		return fromSession ?? fromSnapshot;
+	};
 
 /**
  * The contract-2 session, `null` under contract 1.
