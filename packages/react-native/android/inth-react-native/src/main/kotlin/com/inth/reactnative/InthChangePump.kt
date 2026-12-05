@@ -1,5 +1,8 @@
 package com.inth.reactnative
 
+import com.inth.core.ChoiceRecordedEvent
+import com.inth.core.PermissionsChangedEvent
+import com.inth.core.SurfaceShownEvent
 import com.inth.core.model.ConsentSnapshot
 import com.inth.core.model.KernelError
 
@@ -66,12 +69,32 @@ class InthChangePump(private val sink: InthEventSink) {
 		sink.emit(EVENT_ERROR, InthPayload.errorEvent(error))
 	}
 
+	/** Forward web's `choice:recorded`. The core sends it after the snapshot it follows. */
+	fun onChoiceRecorded(event: ChoiceRecordedEvent) {
+		sink.emit(EVENT_CHOICE_RECORDED, InthPayload.choiceRecordedEvent(event))
+	}
+
+	/** Forward web's `surface:shown`. */
+	fun onSurfaceShown(event: SurfaceShownEvent) {
+		sink.emit(EVENT_SURFACE_SHOWN, InthPayload.surfaceShownEvent(event))
+	}
+
+	/** Forward web's `permissions:changed`. */
+	fun onPermissionsChanged(event: PermissionsChangedEvent) {
+		sink.emit(EVENT_PERMISSIONS_CHANGED, InthPayload.permissionsChangedEvent(event))
+	}
+
 	companion object {
 		/** Event names, matching `NATIVE_EVENT_NAMES` in `src/protocol`. */
 		const val EVENT_SNAPSHOT = "snapshot"
 
 		const val EVENT_ERROR = "error"
 		const val EVENT_INITIALIZED = "initialized"
+
+		/** The consent events, by web's names camel-cased (`CONSENT_EVENT_NAMES` in `src/protocol`). */
+		const val EVENT_CHOICE_RECORDED = "choiceRecorded"
+		const val EVENT_SURFACE_SHOWN = "surfaceShown"
+		const val EVENT_PERMISSIONS_CHANGED = "permissionsChanged"
 
 		/** A revision no snapshot can have, so the first one always emits. */
 		private const val UNSET_REVISION = Long.MIN_VALUE

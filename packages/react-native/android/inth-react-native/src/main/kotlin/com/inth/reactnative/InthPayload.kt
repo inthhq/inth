@@ -1,8 +1,11 @@
 package com.inth.reactnative
 
+import com.inth.core.ChoiceRecordedEvent
 import com.inth.core.CommitIntent
 import com.inth.core.CommitResult
 import com.inth.core.ConsentCore
+import com.inth.core.PermissionsChangedEvent
+import com.inth.core.SurfaceShownEvent
 import com.inth.core.iab.IabChoices
 import com.inth.core.iab.IabCommittedConsent
 import com.inth.core.iab.IabCustomVendor
@@ -11,6 +14,7 @@ import com.inth.core.model.ConsentCategory
 import com.inth.core.model.ConsentSnapshot
 import com.inth.core.model.KernelError
 import com.inth.core.model.KernelOverrides
+import com.inth.core.session.ExperimentAssignment
 import com.inth.core.store.InthJson
 import com.inth.core.transport.InthProtocol
 import com.inth.core.wire.SnapshotWire
@@ -225,6 +229,11 @@ object InthPayload {
 		// Not kernel state, so SnapshotWire leaves it out; JavaScript reads it to tell a new
 		// owed prompt from one it already presented, even when it skipped the snapshots between.
 		conformed["promptOwedSince"] = snapshot.promptOwedSince?.let(::JsonPrimitive) ?: JsonNull
+		// Also off the kernel wire: when each prompt surface was first shown, web's `surfaceShownAt`.
+		conformed["surfaceShownAt"] = buildJsonObject {
+			put("banner", snapshot.surfaceShownAt.banner?.let(::JsonPrimitive) ?: JsonNull)
+			put("dialog", snapshot.surfaceShownAt.dialog?.let(::JsonPrimitive) ?: JsonNull)
+		}
 		// The iOS bridge reads whether the TC String consents to the marketing purposes, for
 		// App Tracking Transparency. Android has no ATT, so the key is always present and null.
 		conformed["iabMarketingPurposes"] = JsonNull
@@ -474,6 +483,51 @@ object InthPayload {
 	}
 
 	/** An `error` event, in the `NativeSnapshotError` shape. */
+	/**
+	 * A `choiceRecorded` event: web's `choice:recorded` without its snapshot, which
+	 * JavaScript pulls, and with the revision it follows.
+	 */
+	fun choiceRecordedEvent(event: ChoiceRecordedEvent): String = encode(
+		buildJsonObject {
+			put("revision", event.snapshot.revision)
+			put("confirmed", JsonArray(event.confirmed.map { JsonPrimitive(it.wireName) }))
+			put("actionAt", event.actionAt)
+			put("uiSource", event.uiSource)
+			put("consentAction", event.consentAction.wireName)
+			event.timeToDecisionMs?.let { put("timeToDecisionMs", it) }
+			event.experiment?.let { put("experiment", experimentJson(it)) }
+		},
+	)
+
+	/** A `surfaceShown` event: web's `surface:shown` without its snapshot. */
+	fun surfaceShownEvent(event: SurfaceShownEvent): String = encode(
+		buildJsonObject {
+			put("revision", event.snapshot.revision)
+			put("surface", event.surface.wireName)
+			put("shownAt", event.shownAt)
+			event.experiment?.let { put("experiment", experimentJson(it)) }
+		},
+	)
+
+	/** A `permissionsChanged` event: web's `permissions:changed` without its snapshot. */
+	fun permissionsChangedEvent(event: PermissionsChangedEvent): String = encode(
+		buildJsonObject {
+			put("revision", event.snapshot.revision)
+			put(
+				"previous",
+				buildJsonObject {
+					for (category in ConsentCategory.entries) put(category.wireName, event.previous[category])
+				},
+			)
+		},
+	)
+
+	private fun experimentJson(experiment: ExperimentAssignment): JsonObject = buildJsonObject {
+		put("id", experiment.id)
+		put("arm", experiment.arm)
+		put("assignedBy", experiment.assignedBy.wire)
+	}
+
 	fun errorEvent(error: KernelError): String = encode(
 		buildJsonObject {
 			put("code", error.code)

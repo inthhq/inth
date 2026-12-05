@@ -69,6 +69,20 @@ Each final outcome reports `sessionId`, snapshot revision, and `kind` (a session
 
 Draft toggle changes do not emit bridge events; React hooks update from committed native snapshots. `closeConsentPresenter(sessionId)` asks native to dismiss a session (ignoring obsolete IDs, asking confirmation on dirty drafts, and refusing to interrupt an active save).
 
+## Report choices and impressions
+
+`useConsentEvents` hears the three events the web SDK sends as `onChoiceRecorded`, `onSurfaceShown` and `onPermissionsChanged`, with the same payloads:
+
+<include src="../../shared/examples/expo/rn-consent-events.mdx" />
+
+| Event | When | Payload |
+| --- | --- | --- |
+| `onChoiceRecorded` | An accept, reject, save or close decided at least one optional category. Opt-out and opt-in send none. | `snapshot`, `confirmed`, `actionAt`, `uiSource`, `consentAction`, `timeToDecisionMs?`, `experiment?` |
+| `onSurfaceShown` | The banner became visible. The native screens do not report the dialog. | `surface`, `shownAt`, `snapshot`, `experiment?` |
+| `onPermissionsChanged` | `effectivePermissions` changed by value, for any reason. | `snapshot`, `previous` |
+
+The latest handlers are called, so inline functions are fine. Events are not replayed: read `snapshot.surfaceShownAt.banner` for an impression from before the component mounted. Outside React, `client.onChoiceRecorded`, `client.onSurfaceShown` and `client.onPermissionsChanged` take a listener and return a function that removes it. A native build from before these events never sends them.
+
 ## Other actions
 
 | Action | Purpose |

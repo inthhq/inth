@@ -99,6 +99,10 @@ public enum InthPayload {
     public static let sessionScreenRejectedCode = "INTH_SESSION_SCREEN_REJECTED"
     public static let eventError = "error"
     public static let eventInitialized = "initialized"
+    /// The consent events, by web's names camel-cased (`CONSENT_EVENT_NAMES` in `src/protocol`).
+    public static let eventChoiceRecorded = "choiceRecorded"
+    public static let eventSurfaceShown = "surfaceShown"
+    public static let eventPermissionsChanged = "permissionsChanged"
 
     /// Keys the protocol declares as `T | null` rather than optional, so an absent
     /// key would read back as `undefined` where the TypeScript says `null`.
@@ -246,6 +250,11 @@ public enum InthPayload {
         // Not kernel state, so the core's encoding leaves it out; JavaScript reads it to tell a
         // new owed prompt from one it already presented, even when it skipped snapshots between.
         fields["promptOwedSince"] = snapshot.promptOwedSince.map { .integer(Int64($0)) } ?? .null
+        // Also off the kernel wire: when each prompt surface was first shown, web's `surfaceShownAt`.
+        fields["surfaceShownAt"] = .object([
+            "banner": snapshot.surfaceShownAt.banner.map { .integer($0) } ?? .null,
+            "dialog": snapshot.surfaceShownAt.dialog.map { .integer($0) } ?? .null,
+        ])
         // Also not kernel state: whether the committed TC String grants `marketing`, which the
         // ATT sequence reads under an IAB policy. Purpose vectors stay in native authority.
         fields["iabMarketingPurposes"] = iabMarketingPurposes.map { .bool($0) } ?? .null
@@ -538,6 +547,48 @@ public enum InthPayload {
     }
 
     /// An `error` event, in the `NativeSnapshotError` shape.
+    /// A `choiceRecorded` event: web's `choice:recorded` without its snapshot, which
+    /// JavaScript pulls, and with the revision it follows.
+    public static func choiceRecordedEvent(_ event: ChoiceRecordedEvent) -> String {
+        var fields: [String: JSONValue] = [
+            "revision": .integer(Int64(event.snapshot.revision)),
+            "confirmed": .array(event.confirmed.map { .string($0.rawValue) }),
+            "actionAt": .integer(event.actionAt),
+            "uiSource": .string(event.uiSource.rawValue),
+            "consentAction": .string(event.consentAction.rawValue),
+        ]
+        if let ms = event.timeToDecisionMs { fields["timeToDecisionMs"] = .integer(ms) }
+        if let experiment = event.experiment { fields["experiment"] = experimentValue(experiment) }
+        return encode(fields)
+    }
+
+    /// A `surfaceShown` event: web's `surface:shown` without its snapshot.
+    public static func surfaceShownEvent(_ event: SurfaceShownEvent) -> String {
+        var fields: [String: JSONValue] = [
+            "revision": .integer(Int64(event.snapshot.revision)),
+            "surface": .string(event.surface.rawValue),
+            "shownAt": .integer(event.shownAt),
+        ]
+        if let experiment = event.experiment { fields["experiment"] = experimentValue(experiment) }
+        return encode(fields)
+    }
+
+    /// A `permissionsChanged` event: web's `permissions:changed` without its snapshot.
+    public static func permissionsChangedEvent(_ event: PermissionsChangedEvent) -> String {
+        encode([
+            "revision": .integer(Int64(event.snapshot.revision)),
+            "previous": value(of: event.previous) ?? .object([:]),
+        ])
+    }
+
+    private static func experimentValue(_ experiment: SessionExperimentAssignment) -> JSONValue {
+        .object([
+            "id": .string(experiment.id),
+            "arm": .string(experiment.arm),
+            "assignedBy": .string(experiment.assignedBy.rawValue),
+        ])
+    }
+
     public static func errorEvent(code: String, message: String) -> String {
         encode([
             "code": .string(code),

@@ -83,6 +83,7 @@ export const buildFakeSnapshot = function buildFakeSnapshot(
 		restrictions: {},
 		revision: 0,
 		subject: { subjectId: 'sub-1' },
+		surfaceShownAt: { banner: null, dialog: null },
 		translations: null,
 		...overrides,
 	};
@@ -470,6 +471,51 @@ export const createFakeNativeInth = function createFakeNativeInth(
 	};
 
 	/**
+	 * Send `permissionsChanged` and `choiceRecorded` after a commit, as both
+	 * cores do: permissions only when they changed by value, the choice only
+	 * when it decided an optional category.
+	 */
+	const emitConsentEvents = (
+		before: ConsentSnapshot,
+		next: ConsentSnapshot,
+		intent: CommitIntent,
+		confirmed: readonly string[]
+	): void => {
+		const previous = before.effectivePermissions;
+		const changed = Object.keys(previous).some(
+			(key) =>
+				previous[key as keyof typeof previous] !==
+				next.effectivePermissions[key as keyof typeof previous]
+		);
+		if (changed) {
+			emit(
+				'permissionsChanged',
+				JSON.stringify({ previous, revision: next.revision })
+			);
+		}
+		const optional = confirmed.filter((category) => category !== 'necessary');
+		if (optional.length === 0) {
+			return;
+		}
+		let consentAction: 'all' | 'custom' | 'necessary' = 'custom';
+		if (intent.action === 'all') {
+			consentAction = 'all';
+		} else if (intent.action === 'necessary') {
+			consentAction = 'necessary';
+		}
+		emit(
+			'choiceRecorded',
+			JSON.stringify({
+				actionAt: FAKE_EVALUATED_AT,
+				confirmed: [...optional].sort(),
+				consentAction,
+				revision: next.revision,
+				uiSource: before.activeUI ?? 'none',
+			})
+		);
+	};
+
+	/**
 	 * Install the next state the way both cores do, so every change of the
 	 * snapshot names its owed prompt and an open screen's draft reacts to it.
 	 */
@@ -825,6 +871,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 				return Promise.resolve(JSON.stringify(refused));
 			}
 			const confirmed = confirmedForIntent(current(), parsed);
+			const before = current();
 			const next = applyCommits ? store(parsed) : current();
 			const result: CommitResult = {
 				// Every category this action recorded, granted or denied.
@@ -836,6 +883,8 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			};
 			if (applyCommits) {
 				emit('snapshot', JSON.stringify({ revision: next.revision }));
+				// Both cores follow the snapshot with the consent events, as web does.
+				emitConsentEvents(before, next, parsed, [...confirmed]);
 			}
 			return Promise.resolve(JSON.stringify(result));
 		},

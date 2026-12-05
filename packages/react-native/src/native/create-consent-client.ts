@@ -27,6 +27,7 @@ import {
 } from '../lib/deny-all-snapshot';
 import { noteRegisteredConsentCategories } from '../lib/registered-consent-categories';
 import {
+	CONSENT_EVENT_NAMES,
 	describeSnapshotWireDrift,
 	isProtocolVersionSupported,
 	NATIVE_EVENT_NAMES,
@@ -39,6 +40,8 @@ import type {
 	BootstrapPayload,
 	CommitIntent,
 	CommitResult,
+	ConsentEventMap,
+	ConsentEventName,
 	ConsentSnapshot,
 	NativeEventName,
 	NativeOverridesInput,
@@ -303,6 +306,39 @@ export interface ConsentClient {
 	 * @param categories - Categories to add to the declared ones.
 	 */
 	registerConsentCategories: (categories: readonly AllConsentNames[]) => void;
+	/**
+	 * Hear web's `choice:recorded`: an accept, reject, save or close that
+	 * decided at least one optional category. Opt-out and opt-in send none.
+	 * The event's `snapshot` is the one this client holds when it hears the
+	 * event, at or after the choice. A native build without consent events
+	 * never calls it.
+	 *
+	 * @param listener - Called once per recorded choice.
+	 * @returns A function that removes the listener.
+	 */
+	onChoiceRecorded: (
+		listener: (event: ConsentEventMap['choiceRecorded']) => void
+	) => () => void;
+	/**
+	 * Hear web's `surface:shown`: the banner became visible. The native
+	 * screens do not report the dialog, so only `banner` arrives.
+	 *
+	 * @param listener - Called once per impression.
+	 * @returns A function that removes the listener.
+	 */
+	onSurfaceShown: (
+		listener: (event: ConsentEventMap['surfaceShown']) => void
+	) => () => void;
+	/**
+	 * Hear web's `permissions:changed`: `effectivePermissions` changed by
+	 * value, for any reason.
+	 *
+	 * @param listener - Called once per change, with the permissions before it.
+	 * @returns A function that removes the listener.
+	 */
+	onPermissionsChanged: (
+		listener: (event: ConsentEventMap['permissionsChanged']) => void
+	) => () => void;
 	/**
 	 * Re-resolve policy, re-evaluate, and retry the offline queue.
 	 */
@@ -754,6 +790,16 @@ export const createConsentClient = function createConsentClient(
 	const missingTrackingSurface = { value: false };
 
 	const subscribers = new Set<Subscriber<unknown>>();
+	/** Consent event listeners, by event name. */
+	const consentListeners: {
+		readonly [Name in ConsentEventName]: Set<
+			(event: ConsentEventMap[Name]) => void
+		>;
+	} = {
+		choiceRecorded: new Set(),
+		permissionsChanged: new Set(),
+		surfaceShown: new Set(),
+	};
 
 	/** Pull from native and decode only when the bytes actually changed. */
 	const pullSnapshot = function pullSnapshot(): ConsentSnapshot {
@@ -860,6 +906,60 @@ export const createConsentClient = function createConsentClient(
 		notify();
 	};
 
+	/**
+	 * Hand a consent event to its listeners, with the snapshot this client
+	 * holds now. The core sends it after the snapshot it follows, so the pull
+	 * reads that revision or a later one.
+	 */
+	const handleConsentEvent = function handleConsentEvent<
+		Name extends ConsentEventName,
+	>(eventName: Name, payload: unknown): void {
+		const listeners = consentListeners[eventName] as Set<
+			(event: ConsentEventMap[Name]) => void
+		>;
+		if (!live() || listeners.size === 0) {
+			return;
+		}
+		const parsed =
+			typeof payload === 'string'
+				? parseObject(payload)
+				: (payload as Record<string, unknown> | null);
+		if (parsed === null || typeof parsed !== 'object') {
+			return;
+		}
+		warnBridgeDrift(`${eventName}Event`, parsed);
+		const { revision: _revision, ...fields } = parsed as Record<
+			string,
+			unknown
+		>;
+		stale = true;
+		const event = {
+			...fields,
+			snapshot: currentSnapshot(),
+		} as unknown as ConsentEventMap[Name];
+		for (const listener of [...listeners]) {
+			listener(event);
+		}
+	};
+
+	const addConsentListener = function addConsentListener<
+		Name extends ConsentEventName,
+	>(
+		eventName: Name,
+		listener: (event: ConsentEventMap[Name]) => void
+	): () => void {
+		if (!live()) {
+			return () => undefined;
+		}
+		const listeners = consentListeners[eventName] as Set<
+			(event: ConsentEventMap[Name]) => void
+		>;
+		listeners.add(listener);
+		return () => {
+			listeners.delete(listener);
+		};
+	};
+
 	const stopListening = function stopListening(): void {
 		for (const subscription of eventSubscriptions) {
 			subscription.remove();
@@ -873,11 +973,18 @@ export const createConsentClient = function createConsentClient(
 			return;
 		}
 
-		eventSubscriptions = NATIVE_EVENT_NAMES.map((eventName) =>
-			events.addListener(eventName, (payload: unknown) => {
-				handleEvent(eventName, payload);
-			})
-		);
+		eventSubscriptions = [
+			...NATIVE_EVENT_NAMES.map((eventName) =>
+				events.addListener(eventName, (payload: unknown) => {
+					handleEvent(eventName, payload);
+				})
+			),
+			...CONSENT_EVENT_NAMES.map((eventName) =>
+				events.addListener(eventName, (payload: unknown) => {
+					handleConsentEvent(eventName, payload);
+				})
+			),
+		];
 	};
 
 	/**
@@ -1119,6 +1226,9 @@ export const createConsentClient = function createConsentClient(
 			stopListening();
 			subscribers.clear();
 			trackingSubscribers.clear();
+			for (const listeners of Object.values(consentListeners)) {
+				listeners.clear();
+			}
 			runClientDisposeHooks(api);
 		},
 		getSnapshot: currentSnapshot,
@@ -1146,6 +1256,11 @@ export const createConsentClient = function createConsentClient(
 				currentTracking()
 			),
 		logout: () => afterMutation(nativeModule.logout()),
+		onChoiceRecorded: (listener) =>
+			addConsentListener('choiceRecorded', listener),
+		onPermissionsChanged: (listener) =>
+			addConsentListener('permissionsChanged', listener),
+		onSurfaceShown: (listener) => addConsentListener('surfaceShown', listener),
 		refresh: () => afterMutation(nativeModule.refresh()),
 		refreshTrackingAuthorization,
 		registerConsentCategories: (categories: readonly AllConsentNames[]) => {

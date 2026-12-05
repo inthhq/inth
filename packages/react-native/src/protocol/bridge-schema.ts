@@ -44,6 +44,11 @@ import {
 	PROMPT_REASONS,
 } from './consent-vocabulary.model';
 import {
+	CONSENT_ACTIONS,
+	PROMPT_SURFACES,
+	SAVE_UI_SOURCES,
+} from './native-events.model';
+import {
 	TRACKING_AUTHORIZATION_STATUSES,
 	TRACKING_PRESENTATIONS,
 	TRACKING_REQUEST_STAGES,
@@ -89,6 +94,13 @@ export interface BridgeFields {
 	readonly [key: string]: BridgeFieldSpec;
 }
 
+/** An experiment assignment, as the consent events carry it. */
+const EXPERIMENT_FIELDS = {
+	arm: 'string',
+	assignedBy: { enum: ['host', 'inth'] },
+	id: 'string',
+} as const satisfies BridgeFields;
+
 /**
  * Every bridge payload, by name.
  *
@@ -110,6 +122,15 @@ export const BRIDGE_PAYLOADS = {
 		nativeUI: 'boolean',
 		protocolVersion: 'number',
 		subjectId: 'string | null',
+	},
+	choiceRecordedEvent: {
+		actionAt: 'number',
+		confirmed: 'array',
+		consentAction: { enum: CONSENT_ACTIONS },
+		experiment: { fields: EXPERIMENT_FIELDS, optional: true },
+		revision: 'number',
+		timeToDecisionMs: 'number?',
+		uiSource: { enum: SAVE_UI_SOURCES },
 	},
 	commitIntent: {
 		action: { enum: ['all', 'necessary', 'explicit', 'iab'] },
@@ -142,6 +163,10 @@ export const BRIDGE_PAYLOADS = {
 		gpc: 'boolean? | null',
 		language: 'string?',
 		region: 'string? | null',
+	},
+	permissionsChangedEvent: {
+		previous: 'object',
+		revision: 'number',
 	},
 	presenterOutcome: {
 		kind: { enum: ['committed', 'acknowledged', 'dismissed', 'unavailable'] },
@@ -384,11 +409,23 @@ export const BRIDGE_PAYLOADS = {
 			},
 			nullable: true,
 		},
+		surfaceShownAt: {
+			fields: {
+				banner: 'number | null',
+				dialog: 'number | null',
+			},
+		},
 		translations: 'object | null',
 	},
 	snapshotEvent: {
 		dirty: 'boolean',
 		revision: 'number',
+	},
+	surfaceShownEvent: {
+		experiment: { fields: EXPERIMENT_FIELDS, optional: true },
+		revision: 'number',
+		shownAt: 'number',
+		surface: { enum: PROMPT_SURFACES },
 	},
 	trackingAuthorization: {
 		answeredAt: 'number?',

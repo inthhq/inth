@@ -134,6 +134,7 @@ Pass a stable module-level `start` callback. For native SDKs that launch before 
 | `useSetOverrides()` | Set QA country, region, language, or GPC overrides. |
 | `useConsentActions()` | Stable `refresh`, `logout`, `reset`, and `requestTrackingAuthorization` actions. |
 | `useInthBootstrap()` | Native protocol, subject bootstrap, and `nativeUI` availability flag. |
+| `useConsentEvents(handlers)` | Hear `onChoiceRecorded`, `onSurfaceShown` and `onPermissionsChanged`, as on the web. |
 | `ConsentGate` | Render children while a category is allowed (with optional fallback). |
 | `ConsentReady` | Render children once native consent and policy resolve. |
 | `ConsentPrompt` | Render your initial prompt while an interaction is owed. |

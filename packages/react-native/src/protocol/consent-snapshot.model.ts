@@ -521,6 +521,16 @@ export interface ConsentSnapshot {
 	 */
 	readonly promptOwedSince: number | null;
 	/**
+	 * When each prompt surface was first shown in the native core's life, in epoch
+	 * milliseconds, or `null` while it has not been. Web's `surfaceShownAt`. The
+	 * stock screens do not report the dialog opening, so `dialog` stays `null`. A
+	 * binary that predates it omits it, and the client reads both as `null`.
+	 */
+	readonly surfaceShownAt: {
+		readonly banner: number | null;
+		readonly dialog: number | null;
+	};
+	/**
 	 * Under an IAB TCF policy, whether the committed TC String grants the
 	 * `marketing` category: every TCF purpose it maps to that some vendor asks
 	 * consent for, as `iabPurposesToInthConsents` in `@inth/sdk/iab` derives it.

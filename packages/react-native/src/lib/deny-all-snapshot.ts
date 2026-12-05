@@ -65,6 +65,7 @@ export const denyAllSnapshot = function denyAllSnapshot(
 		restrictions: {},
 		revision,
 		subject: null,
+		surfaceShownAt: { banner: null, dialog: null },
 		translations: null,
 	};
 };

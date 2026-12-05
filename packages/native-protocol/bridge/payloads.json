@@ -61,6 +61,66 @@
 				}
 			}
 		},
+		"choiceRecordedEvent": {
+			"direction": "native-to-js",
+			"fields": {
+				"actionAt": {
+					"nullable": false,
+					"required": true,
+					"type": "number"
+				},
+				"confirmed": {
+					"nullable": false,
+					"required": true,
+					"type": "array"
+				},
+				"consentAction": {
+					"nullable": false,
+					"required": true,
+					"type": "string",
+					"values": ["all", "necessary", "custom"]
+				},
+				"experiment": {
+					"nullable": false,
+					"required": false,
+					"fields": {
+						"arm": {
+							"nullable": false,
+							"required": true,
+							"type": "string"
+						},
+						"assignedBy": {
+							"nullable": false,
+							"required": true,
+							"type": "string",
+							"values": ["host", "inth"]
+						},
+						"id": {
+							"nullable": false,
+							"required": true,
+							"type": "string"
+						}
+					},
+					"type": "object"
+				},
+				"revision": {
+					"nullable": false,
+					"required": true,
+					"type": "number"
+				},
+				"timeToDecisionMs": {
+					"nullable": false,
+					"required": false,
+					"type": "number"
+				},
+				"uiSource": {
+					"nullable": false,
+					"required": true,
+					"type": "string",
+					"values": ["none", "banner", "dialog", "widget"]
+				}
+			}
+		},
 		"commitIntent": {
 			"direction": "js-to-native",
 			"fields": {
@@ -215,6 +275,21 @@
 					"nullable": true,
 					"required": false,
 					"type": "string"
+				}
+			}
+		},
+		"permissionsChangedEvent": {
+			"direction": "native-to-js",
+			"fields": {
+				"previous": {
+					"nullable": false,
+					"required": true,
+					"type": "object"
+				},
+				"revision": {
+					"nullable": false,
+					"required": true,
+					"type": "number"
 				}
 			}
 		},
@@ -1107,6 +1182,23 @@
 					},
 					"type": "object"
 				},
+				"surfaceShownAt": {
+					"nullable": false,
+					"required": true,
+					"fields": {
+						"banner": {
+							"nullable": true,
+							"required": true,
+							"type": "number"
+						},
+						"dialog": {
+							"nullable": true,
+							"required": true,
+							"type": "number"
+						}
+					},
+					"type": "object"
+				},
 				"translations": {
 					"nullable": true,
 					"required": true,
@@ -1126,6 +1218,50 @@
 					"nullable": false,
 					"required": true,
 					"type": "number"
+				}
+			}
+		},
+		"surfaceShownEvent": {
+			"direction": "native-to-js",
+			"fields": {
+				"experiment": {
+					"nullable": false,
+					"required": false,
+					"fields": {
+						"arm": {
+							"nullable": false,
+							"required": true,
+							"type": "string"
+						},
+						"assignedBy": {
+							"nullable": false,
+							"required": true,
+							"type": "string",
+							"values": ["host", "inth"]
+						},
+						"id": {
+							"nullable": false,
+							"required": true,
+							"type": "string"
+						}
+					},
+					"type": "object"
+				},
+				"revision": {
+					"nullable": false,
+					"required": true,
+					"type": "number"
+				},
+				"shownAt": {
+					"nullable": false,
+					"required": true,
+					"type": "number"
+				},
+				"surface": {
+					"nullable": false,
+					"required": true,
+					"type": "string",
+					"values": ["banner", "dialog"]
 				}
 			}
 		},

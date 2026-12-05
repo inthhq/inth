@@ -45,8 +45,22 @@ export type {
 	GVLVendorUrl,
 } from './global-vendor-list.model';
 export type {
+	ChoiceRecordedEvent,
+	ConsentAction,
+	ConsentEventMap,
+	ConsentExperimentAssignment,
+	NativeConsentEvent,
 	NativeInitializedEvent,
 	NativeSnapshotEvent,
+	PermissionsChangedEvent,
+	PromptSurface,
+	SaveUISource,
+	SurfaceShownEvent,
+} from './native-events.model';
+export {
+	CONSENT_ACTIONS,
+	PROMPT_SURFACES,
+	SAVE_UI_SOURCES,
 } from './native-events.model';
 export type {
 	NativeOverrides,
@@ -190,6 +204,20 @@ export const NATIVE_EVENT_NAMES = ['initialized', 'snapshot', 'error'] as const;
  * One of {@link NATIVE_EVENT_NAMES}.
  */
 export type NativeEventName = (typeof NATIVE_EVENT_NAMES)[number];
+
+/**
+ * The consent events the native core sends, with web's names camel-cased
+ * (`choice:recorded` is `choiceRecorded`). Each payload is a JSON
+ * {@link NativeConsentEvent}.
+ */
+export const CONSENT_EVENT_NAMES = [
+	'choiceRecorded',
+	'surfaceShown',
+	'permissionsChanged',
+] as const;
+
+/** One of {@link CONSENT_EVENT_NAMES}. */
+export type ConsentEventName = (typeof CONSENT_EVENT_NAMES)[number];
 
 /**
  * Name the native cores register the TurboModule under, and the name the

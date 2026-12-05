@@ -414,6 +414,9 @@ public final class InthReactNativeModule: RCTEventEmitter {
             InthPayload.eventSnapshot,
             InthPayload.eventError,
             InthPayload.eventInitialized,
+            InthPayload.eventChoiceRecorded,
+            InthPayload.eventSurfaceShown,
+            InthPayload.eventPermissionsChanged,
         ]
     }
 

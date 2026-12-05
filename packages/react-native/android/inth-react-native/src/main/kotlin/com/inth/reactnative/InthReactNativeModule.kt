@@ -43,6 +43,9 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 
 	private var errorSubscription: Subscription? = null
 
+	/** The three consent event subscriptions, closed with the others. */
+	private var consentEventSubscriptions: List<Subscription> = emptyList()
+
 	@Volatile
 	private var listenerCount = 0
 
@@ -388,8 +391,10 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		context.runOnUiQueueThread { InthNativeUi.detach(this) }
 		snapshotSubscription?.close()
 		errorSubscription?.close()
+		consentEventSubscriptions.forEach { it.close() }
 		snapshotSubscription = null
 		errorSubscription = null
+		consentEventSubscriptions = emptyList()
 		super.invalidate()
 	}
 
@@ -434,6 +439,11 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 			}
 			snapshotSubscription = Inth.onChange(snapshotObserver)
 			errorSubscription = Inth.onError(errorObserver)
+			consentEventSubscriptions = listOf(
+				Inth.onChoiceRecorded(pump::onChoiceRecorded),
+				Inth.onSurfaceShown(pump::onSurfaceShown),
+				Inth.onPermissionsChanged(pump::onPermissionsChanged),
+			)
 		}
 		// Anything the core published between launch and this subscription is not lost:
 		// JavaScript pulls the snapshot on mount.

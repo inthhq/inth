@@ -473,8 +473,16 @@ when an `onChange` observer changes consent again.
 
 Web sends `notice:dismissed` and the `opt-out:*` events only from the legacy
 kernel. Its session kernel, which the mobile cores follow, sends none of them,
-so neither do the cores. The React Native and NitroUI bridges do not forward
-them yet, and `surfaceShownAt` is not in the snapshot's wire form.
+so neither do the cores.
+
+The React Native bridge forwards the three events as `choiceRecorded`,
+`surfaceShown` and `permissionsChanged`, after the `snapshot` event they
+follow. Each payload is the web payload without `snapshot`, plus the
+`revision` it follows (`choiceRecordedEvent`, `surfaceShownEvent` and
+`permissionsChangedEvent` in `bridge/payloads.json`); the client adds the
+snapshot it pulls. The bridge adds `surfaceShownAt` to the snapshot it sends,
+as it adds `promptOwedSince`; it stays off the kernel wire. The NitroUI bridge
+does not forward them yet.
 
 Opt-out commands
 ----------------

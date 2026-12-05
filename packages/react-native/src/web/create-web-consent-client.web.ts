@@ -561,6 +561,10 @@ export const toNativeSnapshot = function toNativeSnapshot(
 							([key]) => key !== 'identityProvider'
 						)
 					) as unknown as ConsentSnapshot['subject']),
+		surfaceShownAt: {
+			banner: kernel.surfaceShownAt?.banner ?? null,
+			dialog: kernel.surfaceShownAt?.dialog ?? null,
+		},
 		translations: kernel.translations,
 	};
 };
@@ -1290,6 +1294,29 @@ export const createWebConsentClient = function createWebConsentClient(
 		runClientDisposeHooks(api);
 	};
 
+	/**
+	 * Forward one kernel event to a listener, with this client's snapshot in place
+	 * of the kernel's, as the native client does.
+	 */
+	const onKernelEvent = function onKernelEvent<
+		Type extends 'choice:recorded' | 'permissions:changed' | 'surface:shown',
+	>(type: Type, listener: (event: never) => void): () => void {
+		if (runtime === null || lifecycle.matches('disposed')) {
+			return () => undefined;
+		}
+		return runtime.kernel.events.on(type, (event) => {
+			const {
+				type: _type,
+				snapshot: _snapshot,
+				...fields
+			} = event as {
+				readonly type: string;
+				readonly snapshot: unknown;
+			};
+			(listener as (value: unknown) => void)({ ...fields, snapshot: read() });
+		});
+	};
+
 	const api: ConsentClient = {
 		bootstrap,
 		commit,
@@ -1340,6 +1367,10 @@ export const createWebConsentClient = function createWebConsentClient(
 			}
 			return Promise.resolve();
 		},
+		onChoiceRecorded: (listener) => onKernelEvent('choice:recorded', listener),
+		onPermissionsChanged: (listener) =>
+			onKernelEvent('permissions:changed', listener),
+		onSurfaceShown: (listener) => onKernelEvent('surface:shown', listener),
 		refresh: async (): Promise<void> => {
 			start();
 			if (lifecycle.matches('started')) {
