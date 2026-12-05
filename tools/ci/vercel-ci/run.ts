@@ -164,6 +164,14 @@ const runSdkScripts = async (): Promise<void> => {
   const testStart = Date.now();
   await runCommand("pnpm", ["sdk:test:scripts"]);
   logPhase("sdk:test:scripts", testStart);
+
+  // NitroUI ships its own copy of the Swift sources; fail when it drifts from packages/swift.
+  const nitroStart = Date.now();
+  await runCommand("bun", [
+    "packages/nitro-ui/scripts/sync-vendored-swift.ts",
+    "--check",
+  ]);
+  logPhase("nitro-ui:vendored-swift", nitroStart);
 };
 
 const runSdkCoreTest = async (ctx: ToolContext): Promise<void> => {

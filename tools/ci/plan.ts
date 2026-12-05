@@ -141,6 +141,10 @@ export const nativeSelection = (file: string): NativeSelection => {
   ) {
     return { ...noNative, reactNative: true, swift: true };
   }
+  // The Swift job checks NitroUI's copy of the sources against packages/swift.
+  if (/^packages\/nitro-ui\/(?:ios\/|Package\.swift$|vendor\/)/u.test(file)) {
+    return { ...noNative, swift: true };
+  }
   if (file.startsWith("packages/react-native/android/")) {
     return { ...noNative, android: true, reactNative: true };
   }

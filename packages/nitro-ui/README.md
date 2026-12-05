@@ -18,8 +18,8 @@ Native consent management SDK for [NitroUI](https://nitro-ui.com/) iOS and Andro
 
 - NitroUI (`nitro-ui-renderer` >= 0.2.0, `nitro-core` v1 bare environment)
 - React 19.2–19.3
-- iOS 16.0 or newer (Xcode 26+ / Swift 6.2+)
-- Android API 26 or newer (`compileSdk` 36, JDK 17)
+- iOS 16.0 or newer (Xcode 26+ / Swift 6.2+), NitroUI's floor. The other Inth SDKs need iOS 16.4.
+- Android API 26 or newer (`compileSdk` 36, JDK 17), NitroUI's floor. The other Inth SDKs need API 24.
 - An Inth hosted project URL (e.g. `https://your-project.inth.app`)
 
 ## Installation
