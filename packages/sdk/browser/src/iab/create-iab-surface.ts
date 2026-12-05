@@ -18,6 +18,8 @@ import {
 	attachTopLayerTrap,
 	containsComposed,
 	deepActiveElement,
+	focusExpandedPanel,
+	readFocusModality,
 } from '@inth/sdk-ui/primitives/surface';
 import type { ScrollFades } from '@inth/sdk-ui/primitives/surface';
 import * as bannerSheet from '@inth/sdk-ui/styles/sheets/banner';
@@ -257,8 +259,12 @@ export const createIABSurface = (
 		);
 	};
 
+	let cancelPanelFocus: (() => void) | undefined;
+
 	const clear = (restoreOpener = false): void => {
 		const hadFocus = holdsFocus();
+		cancelPanelFocus?.();
+		cancelPanelFocus = undefined;
 		scrollFades?.();
 		scrollFades = undefined;
 		for (const cleanup of release) {
@@ -341,14 +347,25 @@ export const createIABSurface = (
 		scrollFades?.update();
 	};
 
-	const openFold = (tab: 'purposes' | 'vendors'): void => {
+	const openFold = (tab: 'purposes' | 'vendors', event?: Event): void => {
 		if (busy || phase() !== 'ready') {
 			return;
 		}
+		const modality = readFocusModality(event);
 		activeTab = tab;
 		expandedInBanner = true;
 		applyFoldState(true);
 		updateFeedback();
+		cancelPanelFocus?.();
+		cancelPanelFocus = focusExpandedPanel({
+			container: () => (activeAllInOne ? preferences?.scroll : expandPanelEl),
+			fallback: () =>
+				root?.querySelector<HTMLElement>(
+					'[data-testid="iab-consent-banner-card"]'
+				),
+			isCancelled: () => !root?.isConnected,
+			modality,
+		});
 	};
 
 	const closeFold = (): void => {
@@ -360,12 +377,15 @@ export const createIABSurface = (
 		customizeBtnEl?.focus({ preventScroll: true });
 	};
 
-	const perform = async (action: PresentationAction): Promise<void> => {
+	const perform = async (
+		action: PresentationAction,
+		event?: Event
+	): Promise<void> => {
 		if (busy) {
 			return;
 		}
 		if (action === 'customize') {
-			openFold('purposes');
+			openFold('purposes', event);
 			return;
 		}
 		busy = true;
@@ -540,7 +560,7 @@ export const createIABSurface = (
 						{
 							class: css(iabStyles.inlineLink),
 							'data-testid': 'iab-consent-banner-partners-link',
-							onclick: () => openFold('vendors'),
+							onclick: (event: Event) => openFold('vendors', event),
 							type: 'button',
 						},
 						bannerCopy.partnersLink
@@ -562,7 +582,7 @@ export const createIABSurface = (
 								'button',
 								{
 									class: css(iabStyles.moreChip),
-									onclick: () => openFold('purposes'),
+									onclick: (event: Event) => openFold('purposes', event),
 									type: 'button',
 								},
 								`+${summary.remainingCount} more`
@@ -648,6 +668,7 @@ export const createIABSurface = (
 					'data-open': String(expanded),
 					'data-testid': 'iab-consent-banner-expand-panel',
 					id: panelId,
+					tabindex: '-1',
 				},
 				expandInnerEl
 			);
@@ -685,8 +706,8 @@ export const createIABSurface = (
 						'data-size': noStyle ? undefined : 'small',
 						'data-testid': testId,
 						'data-variant': noStyle ? undefined : variant,
-						onclick: () => {
-							void perform(action);
+						onclick: (event: Event) => {
+							void perform(action, event);
 						},
 						type: 'button',
 					},
@@ -861,7 +882,10 @@ export const createIABSurface = (
 			release.push(
 				attachPageBlock(root),
 				attachTopLayerTrap(shell, {
-					initialFocus: reopened ? (firstTabbable(card) ?? card) : card,
+					initialFocus:
+						reopened && readFocusModality() === 'keyboard'
+							? (firstTabbable(card) ?? card)
+							: card,
 				})
 			);
 		}

@@ -99,7 +99,10 @@
 		attachScrollFades,
 		attachTopLayerTrap,
 		containsComposed,
+		focusExpandedPanel,
+		readFocusModality,
 	} from '@inth/sdk/ui/primitives/surface';
+	import type { FocusModality } from '@inth/sdk/ui/primitives/surface';
 	import buttonStyles from '@inth/sdk/ui/styles/components/button';
 	import barStyles from '@inth/sdk/ui/styles/components/consent-banner';
 	import cardStyles from '@inth/sdk/ui/styles/components/consent-card';
@@ -108,11 +111,7 @@
 	import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 	import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 	import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-	import {
-		getTextDirection,
-		resolveBrandingTag,
-		tabbableElements,
-	} from '@inth/sdk/ui/utils';
+	import { getTextDirection, resolveBrandingTag } from '@inth/sdk/ui/utils';
 	import { isLateEntry } from '@inth/sdk/ui/utils/late-entry';
 	import { onMount, untrack } from 'svelte';
 
@@ -366,6 +365,7 @@
 	let rootEl = $state<HTMLDivElement | null>(null);
 	let shellEl = $state<HTMLDivElement | null>(null);
 	let cardEl = $state<HTMLElement | null>(null);
+	let panelEl = $state<HTMLDivElement | null>(null);
 	let scrollEl = $state<HTMLDivElement | null>(null);
 	let customizeBtnEl = $state<HTMLButtonElement | null>(null);
 
@@ -431,7 +431,7 @@
 	});
 
 	// Track opener and panel focus when reopened.
-	let pendingPanelFocus = false;
+	let pendingPanelFocus: FocusModality | null = null;
 	let opener: Element | null = null;
 	let preReopened = false;
 	$effect.pre(() => {
@@ -439,7 +439,7 @@
 		untrack(() => {
 			if (nowReopened && !preReopened) {
 				opener = deepActiveElement(document);
-				pendingPanelFocus = true;
+				pendingPanelFocus = readFocusModality();
 				selectedTab = null;
 			}
 			preReopened = nowReopened;
@@ -476,25 +476,17 @@
 
 	// Move focus into the expanded panel when reopened or unfolded.
 	$effect(() => {
-		const area = scrollEl;
-		if (!(expanded && panelReady && pendingPanelFocus)) {
+		const area = allInOne ? scrollEl : panelEl;
+		const modality = pendingPanelFocus;
+		if (!(expanded && panelReady && modality)) {
 			return;
 		}
-		pendingPanelFocus = false;
-		let frames = 0;
-		let handle = 0;
-		const focusFirst = () => {
-			const first = area ? tabbableElements(area)[0] : undefined;
-			first?.focus({ preventScroll: true });
-			if (!first || document.activeElement !== first) {
-				frames += 1;
-				if (frames < 20) {
-					handle = requestAnimationFrame(focusFirst);
-				}
-			}
-		};
-		focusFirst();
-		return () => cancelAnimationFrame(handle);
+		pendingPanelFocus = null;
+		return focusExpandedPanel({
+			container: () => area,
+			fallback: () => untrack(() => cardEl),
+			modality,
+		});
 	});
 
 	// Page block + focus trap when blocking.
@@ -572,10 +564,13 @@
 		return () => document.removeEventListener('keydown', onKeyDown);
 	});
 
-	const openFold = function openFold(tab: HeadlessIABPreferenceTab) {
+	const openFold = function openFold(
+		tab: HeadlessIABPreferenceTab,
+		event?: Event
+	) {
 		selectedTab = tab;
 		panelWanted = true;
-		pendingPanelFocus = true;
+		pendingPanelFocus = readFocusModality(event);
 		void preloadFoldingPanel();
 		retryPanel();
 		expandedInBanner = true;
@@ -821,7 +816,7 @@
 							type="button"
 							class={cx(noStyle, iabStyles.inlineLink)}
 							data-testid="iab-consent-banner-partners-link"
-							onclick={() => openFold('vendors')}
+							onclick={(event) => openFold('vendors', event)}
 							onfocus={warm}
 							onpointerenter={warm}
 						>
@@ -845,7 +840,7 @@
 										<button
 											type="button"
 											class={cx(noStyle, iabStyles.moreChip)}
-											onclick={() => openFold('purposes')}
+											onclick={(event) => openFold('purposes', event)}
 											onfocus={warm}
 											onpointerenter={warm}
 										>
@@ -892,10 +887,12 @@
 					</div>
 				{:else}
 					<div
+						bind:this={panelEl}
 						class={cx(noStyle, expandStyles.panel)}
 						data-open={expanded}
 						data-testid="iab-consent-banner-expand-panel"
 						id={panelId}
+						tabindex="-1"
 						inert={!expanded}
 					>
 						<div class={cx(noStyle, expandStyles.inner)}>
@@ -920,7 +917,7 @@
 							aria-expanded={expanded}
 							class={cx(noStyle, buttonStyles.button)}
 							{...actionButtonAttrs('customize')}
-							onclick={() => openFold(initialTab ?? 'purposes')}
+							onclick={(event) => openFold(initialTab ?? 'purposes', event)}
 							onfocus={warm}
 							onpointerenter={warm}
 							data-action="customize"

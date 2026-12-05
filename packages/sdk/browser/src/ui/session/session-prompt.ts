@@ -339,6 +339,7 @@ export const buildSessionBanner = function buildSessionBanner(
 			class: cx(noStyle, expandStyles.scroll),
 			'data-testid': 'consent-banner-body',
 			ref: refs.scroll,
+			tabindex: '-1',
 		},
 		...panelContent
 	);

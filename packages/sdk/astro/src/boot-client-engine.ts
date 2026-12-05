@@ -58,6 +58,10 @@ import {
 } from '@inth/sdk/surface-actions';
 import { SCRIPT_TAG_GATE_ATTRIBUTES } from '@inth/sdk/surface-actions/plain-scripts';
 import {
+	focusExpandedPanel,
+	readFocusModality,
+} from '@inth/sdk/ui/primitives/surface';
+import {
 	POLICY_APPEARANCE_STYLE_ID,
 	THEME_STYLE_ELEMENT_ID,
 } from '@inth/sdk/ui/theme';
@@ -1426,10 +1430,11 @@ const createClient = function createClient(
 	iabSurfaceSync.set(client, syncIABSurface);
 
 	registerIABSurfaceHooks(client, {
-		async expand(tab) {
+		async expand(tab, modality) {
 			if (disposed) {
 				return;
 			}
+			const focusModality = modality ?? readFocusModality();
 			saveGeneration += 1;
 			if (!externalSession) {
 				await waitForPolicy();
@@ -1449,6 +1454,18 @@ const createClient = function createClient(
 			}
 			iabExpandedInBanner = true;
 			syncIABSurface();
+			focusExpandedPanel({
+				container: () =>
+					banner.querySelector<HTMLElement>(
+						'[data-testid="iab-consent-banner-expand-panel"]'
+					),
+				fallback: () =>
+					banner.querySelector<HTMLElement>(
+						'[data-testid="iab-consent-banner-card"]'
+					),
+				isCancelled: () => disposed,
+				modality: focusModality,
+			});
 		},
 		async save() {
 			await saveIAB();

@@ -1637,6 +1637,7 @@ export const IABFoldingTabsBody = ({
 					<div
 						className={cx(noStyle, expandStyles.scroll)}
 						ref={scrollRef}
+						tabIndex={-1}
 					>
 						{tabBody}
 					</div>

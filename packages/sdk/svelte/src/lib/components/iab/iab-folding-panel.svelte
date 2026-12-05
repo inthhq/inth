@@ -230,6 +230,7 @@
 <div
 	bind:this={scrollEl}
 	class={cx(noStyle, expandStyles.scroll)}
+	tabindex="-1"
 >
 	{#if activeTab === 'purposes'}
 		<div

@@ -52,8 +52,11 @@ import {
 	attachPageBlock,
 	attachTopLayerTrap,
 	deepActiveElement,
+	focusExpandedPanel,
+	readFocusModality,
 	restoreFocus,
 } from '@inth/sdk/ui/primitives/surface';
+import type { FocusModality } from '@inth/sdk/ui/primitives/surface';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import bannerPresentation from '@inth/sdk/ui/styles/components/consent-banner';
 import cardPresentation from '@inth/sdk/ui/styles/components/consent-card';
@@ -66,7 +69,6 @@ import {
 	getTextDirection,
 	resolveBrandingTag,
 	resolveStyles,
-	tabbableElements,
 	toStyleAttributeValue,
 } from '@inth/sdk/ui/utils';
 import type { SurfaceLayout } from '@inth/sdk/ui/utils/envelope-surface';
@@ -307,7 +309,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 									type="button"
 									[attr.class]="cx(iabStyles.inlineLink)"
 									data-testid="iab-consent-banner-partners-link"
-									(click)="openFold('vendors')"
+									(click)="openFold('vendors', $event)"
 									(focus)="warm()"
 									(pointerenter)="warm()"
 								>
@@ -331,7 +333,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 												<button
 													type="button"
 													[attr.class]="cx(iabStyles.moreChip)"
-													(click)="openFold('purposes')"
+													(click)="openFold('purposes', $event)"
 													(focus)="warm()"
 													(pointerenter)="warm()"
 												>
@@ -385,6 +387,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 								[attr.data-open]="expanded() ? 'true' : 'false'"
 								data-testid="iab-consent-banner-expand-panel"
 								[attr.id]="ids.panel"
+								tabindex="-1"
 								[attr.inert]="expanded() ? null : ''"
 							>
 								<div [attr.class]="cx(expandStyles.inner)">
@@ -412,7 +415,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 									[attr.data-variant]="buttonVariant('customize')"
 									data-action="customize"
 									data-testid="iab-consent-banner-customize-button"
-									(click)="openFold(initialTab() ?? 'purposes')"
+									(click)="openFold(initialTab() ?? 'purposes', $event)"
 									(focus)="warm()"
 									(pointerenter)="warm()"
 								>
@@ -808,7 +811,7 @@ export class IABConsentBanner {
 	#surfaceBeforeDialog: ActiveUI = 'none';
 	#settingsOpener: Element | null = null;
 	#wasReopened = false;
-	#pendingPanelFocus = false;
+	#pendingPanelFocus: FocusModality | null = null;
 	#pendingExpandFocus = false;
 
 	constructor() {
@@ -861,7 +864,10 @@ export class IABConsentBanner {
 						) {
 							this.#settingsOpener = active;
 						}
-						this.#pendingPanelFocus = true;
+						this.#pendingPanelFocus = readFocusModality(
+							undefined,
+							this.#document
+						);
 					}
 				})
 			);
@@ -1055,7 +1061,7 @@ export class IABConsentBanner {
 				if (!this.#settingsOpener) {
 					this.#settingsOpener = deepActiveElement(this.#document);
 				}
-				this.#pendingPanelFocus = true;
+				this.#pendingPanelFocus = readFocusModality(undefined, this.#document);
 			}
 		});
 
@@ -1069,7 +1075,7 @@ export class IABConsentBanner {
 			}
 			if (!reopened && this.#wasReopened) {
 				this.#wasReopened = false;
-				this.#pendingPanelFocus = false;
+				this.#pendingPanelFocus = null;
 				const opener = this.#settingsOpener;
 				this.#settingsOpener = null;
 				const active = deepActiveElement(this.#document);
@@ -1126,30 +1132,18 @@ export class IABConsentBanner {
 			const expanded = this.expanded();
 			const reopened = this.isReopened();
 			const bodyReady = this.#bodyReady();
-			if (!((expanded || reopened) && bodyReady && this.#pendingPanelFocus)) {
+			const modality = this.#pendingPanelFocus;
+			if (!((expanded || reopened) && bodyReady && modality)) {
 				return;
 			}
-			this.#pendingPanelFocus = false;
-			let frames = 0;
-			let handle = 0;
-			const focusFirst = () => {
-				const panel = this.panel()?.nativeElement;
-				const card = this.card()?.nativeElement;
-				const first = (panel ? tabbableElements(panel)[0] : undefined) ?? card;
-				first?.focus({ preventScroll: true });
-				if (!first || this.#document.activeElement !== first) {
-					frames += 1;
-					if (frames < 20 && typeof requestAnimationFrame === 'function') {
-						handle = requestAnimationFrame(focusFirst);
-					}
-				}
-			};
-			focusFirst();
-			onCleanup(() => {
-				if (handle && typeof cancelAnimationFrame === 'function') {
-					cancelAnimationFrame(handle);
-				}
-			});
+			this.#pendingPanelFocus = null;
+			onCleanup(
+				focusExpandedPanel({
+					container: () => this.panel()?.nativeElement,
+					fallback: () => this.card()?.nativeElement,
+					modality,
+				})
+			);
 		});
 
 		afterRenderEffect(() => {
@@ -1199,10 +1193,10 @@ export class IABConsentBanner {
 	}
 
 	/** @internal */
-	protected openFold(tab: IABPreferenceTab): void {
+	protected openFold(tab: IABPreferenceTab, event?: Event): void {
 		this.#selectedTab.set(tab);
 		this.#expandedInBanner.set(true);
-		this.#pendingPanelFocus = true;
+		this.#pendingPanelFocus = readFocusModality(event, this.#document);
 		void this.#load();
 	}
 

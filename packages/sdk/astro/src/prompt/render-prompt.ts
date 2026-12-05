@@ -444,6 +444,7 @@ export const renderPrompt = function renderPrompt(
 		{
 			class: cx(model, expandClasses.scroll),
 			'data-testid': 'consent-banner-body',
+			tabindex: '-1',
 		},
 		state.panel
 	);

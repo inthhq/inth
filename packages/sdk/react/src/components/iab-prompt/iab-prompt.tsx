@@ -17,8 +17,11 @@ import {
 	attachTopLayerTrap,
 	containsComposed,
 	deepActiveElement,
+	focusExpandedPanel,
+	readFocusModality,
 	restoreFocus,
 } from '@inth/sdk/ui/primitives/surface';
+import type { FocusModality } from '@inth/sdk/ui/primitives/surface';
 import bannerPresentation from '@inth/sdk/ui/styles/components/consent-banner';
 import cardPresentation from '@inth/sdk/ui/styles/components/consent-card';
 import drawerPresentation from '@inth/sdk/ui/styles/components/consent-drawer';
@@ -623,7 +626,9 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	const rootRef = useRef<HTMLDivElement>(null);
 	const shellRef = useRef<HTMLDivElement>(null);
 	const cardRef = useRef<HTMLElement>(null);
+	const panelRef = useRef<HTMLDivElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
+	const pendingPanelFocus = useRef<FocusModality | null>(null);
 	const openerRef = useRef<Element | null>(null);
 	const wasReopenedRef = useRef(false);
 	const pendingFoldFocusRef = useRef(false);
@@ -632,6 +637,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	useEffect(() => {
 		if (isReopened && shouldShow && !wasReopenedRef.current) {
 			openerRef.current = deepActiveElement(document);
+			pendingPanelFocus.current = readFocusModality();
 			wasReopenedRef.current = true;
 		} else if (!(isReopened && shouldShow) && wasReopenedRef.current) {
 			wasReopenedRef.current = false;
@@ -670,6 +676,19 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 			untrap();
 		};
 	}, [shouldShow, effectiveBlocking]);
+
+	useEffect(() => {
+		const modality = pendingPanelFocus.current;
+		if (!(shouldShow && expanded && panelReady && modality)) {
+			return;
+		}
+		pendingPanelFocus.current = null;
+		return focusExpandedPanel({
+			container: () => (allInOne ? scrollRef.current : panelRef.current),
+			fallback: () => cardRef.current,
+			modality,
+		});
+	}, [allInOne, expanded, panelReady, shouldShow]);
 
 	// Warm the lazy folding-panel chunk on idle while the banner is shown,
 	// or whenever a shared warm signal fires under a matching IAB model.
@@ -789,7 +808,16 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 		warmDialogChunk();
 	};
 
-	const openFold = (tab: HeadlessIABPreferenceTab) => {
+	const openFold = (
+		tab: HeadlessIABPreferenceTab,
+		event?: {
+			detail?: number;
+			nativeEvent?: Event;
+			pointerType?: string;
+			type?: string;
+		} | null
+	) => {
+		pendingPanelFocus.current = readFocusModality(event);
 		setPanelWanted(true);
 		setSelectedTab(tab);
 		setExpandedInBanner(true);
@@ -977,7 +1005,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 												data-testid="iab-consent-banner-partners-link"
 												onClick={(event) => {
 													partnersLinkProps.onClick?.(event);
-													openFold('vendors');
+													openFold('vendors', event);
 												}}
 												onFocus={(event) => {
 													partnersLinkProps.onFocus?.(event);
@@ -1016,7 +1044,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 												<li>
 													<button
 														className={cx(config.noStyle, iabStyles.moreChip)}
-														onClick={() => openFold('purposes')}
+														onClick={(event) => openFold('purposes', event)}
 														onFocus={warmFoldingPanel}
 														onPointerEnter={warmFoldingPanel}
 														type="button"
@@ -1069,6 +1097,8 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 									data-open={expanded}
 									data-testid="iab-consent-banner-expand-panel"
 									id={panelId}
+									ref={panelRef}
+									tabIndex={-1}
 									{...inertProps(!expanded)}
 								>
 									<div className={cx(config.noStyle, expandStyles.inner)}>
@@ -1095,7 +1125,9 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 										data-action="customize"
 										data-testid="iab-consent-banner-customize-button"
 										mode={trailingLook.mode}
-										onClick={() => openFold(initialTab ?? 'purposes')}
+										onClick={(event) =>
+											openFold(initialTab ?? 'purposes', event)
+										}
 										onFocus={warmFoldingPanel}
 										onPointerEnter={warmFoldingPanel}
 										size="small"

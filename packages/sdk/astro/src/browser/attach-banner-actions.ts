@@ -88,12 +88,18 @@ export const attachBannerActions = function attachBannerActions(): void {
 				resolved.element?.closest('[data-testid="iab-consent-banner-root"]') !==
 					null;
 			if (insideIABBanner) {
+				const modality =
+					event.detail > 0 ||
+					('pointerType' in event &&
+						Boolean((event as PointerEvent).pointerType))
+						? 'pointer'
+						: 'keyboard';
 				const deferred = readDeferredClientHooks(client);
 				void (async () => {
 					const target = deferred ? await deferred.engine() : client;
 					const iabHooks = readIABSurfaceHooks(target);
 					if (iabHooks) {
-						await iabHooks.expand(resolved.tab ?? 'purposes');
+						await iabHooks.expand(resolved.tab ?? 'purposes', modality);
 					} else {
 						await target.openDialog('iab', resolved.tab);
 					}

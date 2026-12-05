@@ -17,8 +17,11 @@ import {
 	attachTopLayerTrap,
 	containsComposed,
 	deepActiveElement,
+	focusExpandedPanel,
+	readFocusModality,
 	restoreFocus,
 } from '@inth/sdk/ui/primitives/surface';
+import type { FocusModality } from '@inth/sdk/ui/primitives/surface';
 
 import '@inth/sdk/ui/styles/components/consent-surface.css';
 import bannerPresentation from '@inth/sdk/ui/styles/components/consent-banner';
@@ -350,7 +353,9 @@ const panelId = `inth-iab-${id}-panel`;
 const rootRef = ref<HTMLElement | null>(null);
 const shellRef = ref<HTMLElement | null>(null);
 const cardRef = ref<HTMLElement | null>(null);
+const panelRef = ref<HTMLElement | null>(null);
 const scrollEl = ref<HTMLElement | null>(null);
+let pendingPanelFocus: FocusModality | null = null;
 
 const onScrollEl = function onScrollEl(el: HTMLElement | null) {
 	scrollEl.value = el;
@@ -417,11 +422,12 @@ const sessionClose = computed(() =>
 );
 const showClose = computed(() => isReopened.value || sessionClose.value);
 
-const openFold = function openFold(tab: IabPreferenceTab) {
+const openFold = function openFold(tab: IabPreferenceTab, event?: Event) {
 	selectedTab.value = tab;
 	if (!props.initialTab) {
 		preferenceTab.value = tab;
 	}
+	pendingPanelFocus = readFocusModality(event);
 	panelWanted.value = true;
 	expandedInBanner.value = true;
 	cardRef.value?.focus({ preventScroll: true });
@@ -520,9 +526,28 @@ watch(
 		if (reopened && !wasReopened) {
 			settingsOpener =
 				typeof document === 'undefined' ? null : deepActiveElement(document);
+			pendingPanelFocus = readFocusModality();
 		}
 	},
 	{ flush: 'sync', immediate: true }
+);
+watch(
+	[expanded, shouldShow, scrollEl],
+	([isExpanded, visible, scroll], _previous, onCleanup) => {
+		const modality = pendingPanelFocus;
+		if (!(isExpanded && visible && scroll && modality)) {
+			return;
+		}
+		pendingPanelFocus = null;
+		onCleanup(
+			focusExpandedPanel({
+				container: () => (allInOne.value ? scrollEl.value : panelRef.value),
+				fallback: () => cardRef.value,
+				modality,
+			})
+		);
+	},
+	{ flush: 'post', immediate: true }
 );
 watch(
 	[isReopened, shouldShow],
@@ -697,7 +722,7 @@ const headingText = computed(() =>
 								"
 								type="button"
 								data-testid="iab-consent-banner-partners-link"
-								@click="openFold('vendors')"
+								@click="openFold('vendors', $event)"
 								@focus="warmFoldingPanel"
 								@pointerenter="warmFoldingPanel"
 							>
@@ -735,7 +760,7 @@ const headingText = computed(() =>
 												)
 											"
 											type="button"
-											@click="openFold('purposes')"
+											@click="openFold('purposes', $event)"
 											@focus="warmFoldingPanel"
 											@pointerenter="warmFoldingPanel"
 										>
@@ -804,10 +829,12 @@ const headingText = computed(() =>
 
 					<div
 						v-else
+						ref="panelRef"
 						:id="panelId"
 						:class="expandStyles.panel"
 						:data-open="expanded"
 						:inert="!expanded || undefined"
+						tabindex="-1"
 						data-testid="iab-consent-banner-expand-panel"
 					>
 						<div :class="expandStyles.inner">
@@ -834,7 +861,7 @@ const headingText = computed(() =>
 							:aria-controls="panelId"
 							:aria-expanded="expanded"
 							data-testid="iab-consent-banner-customize-button"
-							@click="openFold(props.initialTab ?? 'purposes')"
+							@click="openFold(props.initialTab ?? 'purposes', $event)"
 							@focus="warmFoldingPanel"
 							@pointerenter="warmFoldingPanel"
 						>

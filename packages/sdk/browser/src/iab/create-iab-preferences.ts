@@ -792,6 +792,7 @@ export const createIABPreferences = (
 		{
 			class: css(expandStyles.scroll),
 			'data-testid': 'iab-consent-banner-body',
+			tabindex: '-1',
 		},
 		purposes,
 		vendors

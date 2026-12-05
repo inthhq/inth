@@ -24,16 +24,17 @@ import {
 	attachScrollFades,
 	attachTopLayerTrap,
 	deepActiveElement,
+	focusExpandedPanel,
+	readFocusModality,
 	restoreFocus,
 } from '@inth/sdk/ui/primitives/surface';
-import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
+import type {
+	FocusModality,
+	LiveRegion,
+} from '@inth/sdk/ui/primitives/surface';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
-import {
-	getTextDirection,
-	resolveBrandingTag,
-	tabbableElements,
-} from '@inth/sdk/ui/utils';
+import { getTextDirection, resolveBrandingTag } from '@inth/sdk/ui/utils';
 import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceAction } from '@inth/sdk/ui/utils/envelope-surface';
 import {
@@ -412,7 +413,7 @@ const SurfaceContent = ({
 	const committedBy = useRef<object | null>(null);
 	/** The hold of the last press core recorded: its announcement may run. */
 	const [recordedBy, setRecordedBy] = useState<object | null>(null);
-	const pendingPanelFocus = useRef(false);
+	const pendingPanelFocus = useRef<FocusModality | null>(null);
 	/** Folding the options returns focus to Customize once it renders again. */
 	const pendingExpandFocus = useRef(false);
 	const id = useId().replace(/:/gu, '');
@@ -714,10 +715,10 @@ const SurfaceContent = ({
 		});
 	}, [phase, allInOne]);
 
-	// Reopened settings take focus at their first control, as the dialog's did.
+	// Reopened settings take focus once rendered, matching input modality.
 	useEffect(() => {
 		if (reopened) {
-			pendingPanelFocus.current = true;
+			pendingPanelFocus.current = readFocusModality();
 		}
 	}, [reopened]);
 
@@ -749,31 +750,19 @@ const SurfaceContent = ({
 		wasReopened.current = reopened;
 	}, [reopened, wantsShow]);
 
-	// The first control of the options takes focus once they render.
+	// Keyboard activation focuses the first control; pointer activation keeps
+	// focus on the panel container without showing a focus ring on a category.
 	useEffect(() => {
-		if (!(expanded && panelReady && pendingPanelFocus.current)) {
+		const modality = pendingPanelFocus.current;
+		if (!(expanded && panelReady && modality)) {
 			return;
 		}
-		pendingPanelFocus.current = false;
-		// The panel's own rules arrive with it, and its content becomes
-		// visible as they apply; try again for a few frames until it can
-		// take focus.
-		let frames = 0;
-		let handle = 0;
-		const focusFirst = () => {
-			const first = scrollRef.current
-				? tabbableElements(scrollRef.current)[0]
-				: undefined;
-			first?.focus({ preventScroll: true });
-			if (!first || document.activeElement !== first) {
-				frames += 1;
-				if (frames < 20) {
-					handle = requestAnimationFrame(focusFirst);
-				}
-			}
-		};
-		focusFirst();
-		return () => cancelAnimationFrame(handle);
+		pendingPanelFocus.current = null;
+		return focusExpandedPanel({
+			container: () => scrollRef.current,
+			fallback: () => cardRef.current,
+			modality,
+		});
 	}, [expanded, panelReady]);
 
 	useEffect(() => {
@@ -814,10 +803,17 @@ const SurfaceContent = ({
 		session.expand();
 		session.announce(expandedText);
 	};
-	const expand = () => {
+	const expand = (
+		event?: {
+			detail?: number;
+			nativeEvent?: Event;
+			pointerType?: string;
+			type?: string;
+		} | null
+	) => {
 		void optionsModule.preload();
 		setPanelWanted(true);
-		pendingPanelFocus.current = true;
+		pendingPanelFocus.current = readFocusModality(event);
 		// A collapsed Banner has no folded panel: opening it swaps its row
 		// for the header and the options, as before.
 		if (panelReady || barCollapsed) {
@@ -1251,6 +1247,7 @@ const SurfaceContent = ({
 		<div
 			ref={scrollRef}
 			className={cx(noStyle, expandStyles.scroll)}
+			tabIndex={-1}
 			data-testid="consent-banner-body"
 		>
 			{panel}

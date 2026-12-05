@@ -28,12 +28,17 @@ import {
 	attachScrollFades,
 	attachTopLayerTrap,
 	deepActiveElement,
+	focusExpandedPanel,
+	readFocusModality,
 	restoreFocus,
 	revealDisclosure,
 	revealInScrollBody,
 	scheduleReveal,
 } from '@inth/sdk/ui/primitives/surface';
-import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
+import type {
+	FocusModality,
+	LiveRegion,
+} from '@inth/sdk/ui/primitives/surface';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import {
 	generatePolicyAppearanceCSS,
@@ -42,7 +47,6 @@ import {
 	syncPolicyAppearanceStyle,
 } from '@inth/sdk/ui/theme';
 import type { Theme } from '@inth/sdk/ui/theme';
-import { tabbableElements } from '@inth/sdk/ui/utils';
 import {
 	createSurfaceController,
 	warnIgnoredPresentation,
@@ -574,9 +578,9 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	/** Customize waits for the options to render folded, then opens them. */
 	let pendingOpen = false;
 	let openDeadline: ReturnType<typeof setTimeout> | undefined;
-	let pendingPanelFocus = false;
+	let pendingPanelFocus: FocusModality | null = null;
 	let pendingExpandFocus = false;
-	let focusFrame = 0;
+	let cancelPanelFocus: (() => void) | null = null;
 	let wasExpanded = false;
 	let wasReopened = false;
 	let settingsOpener: Element | null = null;
@@ -704,13 +708,13 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	 * collapsed Banner has no folded panel and opens at once; a load slower
 	 * than {@link OPEN_WAIT_MS} opens as before.
 	 */
-	const expand = (): void => {
+	const expand = (event?: Event): void => {
 		const model = lastModel;
 		if (!model || hold || layoutOf(model).flow === 'all-in-one') {
 			return;
 		}
 		panelWanted = true;
-		pendingPanelFocus = true;
+		pendingPanelFocus = readFocusModality(event);
 		const barCollapsed =
 			(layoutOf(model).type === 'banner' || layoutOf(model).type === 'pill') &&
 			!expandedNow(model);
@@ -736,7 +740,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	 */
 	const inPlaceHost: SurfaceHost = {
 		closeSettings: () => undefined,
-		openSettings: expand,
+		openSettings: () => expand(),
 	};
 
 	/** Lets go of `token`'s hold; a refused press gives focus back to its button. */
@@ -1013,7 +1017,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			if (model.session.noticeAction?.kind === 'settings') {
 				act(state, 'customize', 'first', false);
 			} else {
-				expand();
+				expand(event);
 			}
 			return;
 		}
@@ -1218,7 +1222,8 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		releaseFades = null;
 		cancelReveal?.();
 		cancelReveal = null;
-		cancelAnimationFrame(focusFrame);
+		cancelPanelFocus?.();
+		cancelPanelFocus = null;
 		cancelPendingOpen();
 		const focusWasInside = Boolean(root?.contains(document.activeElement));
 		root = drop(root, onBannerClick);
@@ -1237,24 +1242,24 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		settleCommit(focusWasInside);
 	};
 
-	/** The options' first control takes focus once they render open (a few frames for their rules). */
-	const focusPanel = function focusPanel(element: HTMLElement): void {
-		let frames = 0;
-		const focusFirst = () => {
-			const area = element.querySelector<HTMLElement>(
-				'[data-testid="consent-banner-body"]'
-			);
-			const first = area ? tabbableElements(area)[0] : undefined;
-			first?.focus({ preventScroll: true });
-			if (!first || document.activeElement !== first) {
-				frames += 1;
-				if (frames < 20 && !disposed) {
-					focusFrame = requestAnimationFrame(focusFirst);
-				}
-			}
-		};
-		cancelAnimationFrame(focusFrame);
-		focusFirst();
+	/** Moves focus into the expanded panel once rendered, matching input modality. */
+	const focusPanel = function focusPanel(
+		element: HTMLElement,
+		modality: FocusModality
+	): void {
+		cancelPanelFocus?.();
+		cancelPanelFocus = focusExpandedPanel({
+			container: () =>
+				element.querySelector<HTMLElement>(
+					'[data-testid="consent-banner-body"]'
+				),
+			fallback: () =>
+				element.querySelector<HTMLElement>(
+					'[data-testid="consent-banner-card"]'
+				),
+			isCancelled: () => disposed,
+			modality,
+		});
 	};
 
 	/** Brings a rights row's question into view in the scroll body (RIGHT-07, LAY-05), unless the surface moved on (PERM-16). */
@@ -1307,8 +1312,9 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			});
 		}
 		if ((expanded || asSettings) && panelReady && pendingPanelFocus) {
-			pendingPanelFocus = false;
-			focusPanel(element);
+			const modality = pendingPanelFocus;
+			pendingPanelFocus = null;
+			focusPanel(element, modality);
 		}
 		if (!expanded && wasExpanded && pendingExpandFocus) {
 			pendingExpandFocus = false;
@@ -1599,7 +1605,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		if (reopened && !wasReopened) {
 			settingsOpener = deepActiveElement(document);
 			panelWanted = true;
-			pendingPanelFocus = true;
+			pendingPanelFocus = readFocusModality();
 			if (surfaceSession.getState().expanded) {
 				surfaceSession.collapse();
 			}
@@ -2001,7 +2007,8 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			releaseFades?.();
 			cancelReveal?.();
 			cancelPendingOpen();
-			cancelAnimationFrame(focusFrame);
+			cancelPanelFocus?.();
+			cancelPanelFocus = null;
 			cancelIdle?.();
 			if (hold) {
 				clearTimeout(hold.timer);

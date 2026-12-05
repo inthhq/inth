@@ -9,7 +9,10 @@
 import type { AstroConsentClient } from '../astro-consent-client.model';
 
 export interface IABSurfaceHooks {
-	expand: (tab: 'purposes' | 'vendors') => Promise<void>;
+	expand: (
+		tab: 'purposes' | 'vendors',
+		modality?: 'keyboard' | 'pointer'
+	) => Promise<void>;
 	save: () => Promise<void>;
 }
 

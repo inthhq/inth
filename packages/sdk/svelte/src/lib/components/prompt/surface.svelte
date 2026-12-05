@@ -109,9 +109,14 @@
 		attachScrollFades,
 		attachTopLayerTrap,
 		deepActiveElement,
+		focusExpandedPanel,
+		readFocusModality,
 		restoreFocus,
 	} from '@inth/sdk/ui/primitives/surface';
-	import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
+	import type {
+		FocusModality,
+		LiveRegion,
+	} from '@inth/sdk/ui/primitives/surface';
 	import barStyles from '@inth/sdk/ui/styles/components/consent-banner';
 	import cardStyles from '@inth/sdk/ui/styles/components/consent-card';
 	import drawerStyles from '@inth/sdk/ui/styles/components/consent-drawer';
@@ -119,7 +124,7 @@
 	import pillStyles from '@inth/sdk/ui/styles/components/consent-pill';
 	import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 	import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-	import { resolveBrandingTag, tabbableElements } from '@inth/sdk/ui/utils';
+	import { resolveBrandingTag } from '@inth/sdk/ui/utils';
 	import type {
 		SurfaceHost,
 		SurfaceState,
@@ -293,7 +298,7 @@
 	let committedBy: Choice | null = null;
 	let recordedBy = $state.raw<Choice | null>(null);
 	let pressedWith: HTMLElement | null = null;
-	let pendingPanelFocus = false;
+	let pendingPanelFocus: FocusModality | null = null;
 	let pendingExpandFocus = false;
 	let pendingOpen = false;
 	let openDeadline: ReturnType<typeof setTimeout> | undefined;
@@ -601,7 +606,7 @@
 		untrack(() => {
 			if (isReopened && !preReopened) {
 				settingsOpener = deepActiveElement(document);
-				pendingPanelFocus = true;
+				pendingPanelFocus = readFocusModality();
 			}
 			preReopened = isReopened;
 		});
@@ -665,24 +670,16 @@
 	$effect(() => {
 		const area = scrollEl;
 		const isReopened = reopened;
-		if (!((expanded || isReopened) && panelReady && pendingPanelFocus)) {
+		const modality = pendingPanelFocus;
+		if (!((expanded || isReopened) && panelReady && modality)) {
 			return;
 		}
-		pendingPanelFocus = false;
-		let frames = 0;
-		let handle = 0;
-		const focusFirst = () => {
-			const first = area ? tabbableElements(area)[0] : undefined;
-			first?.focus({ preventScroll: true });
-			if (!first || document.activeElement !== first) {
-				frames += 1;
-				if (frames < 20) {
-					handle = requestAnimationFrame(focusFirst);
-				}
-			}
-		};
-		focusFirst();
-		return () => cancelAnimationFrame(handle);
+		pendingPanelFocus = null;
+		return focusExpandedPanel({
+			container: () => area,
+			fallback: () => untrack(() => cardEl),
+			modality,
+		});
 	});
 
 	$effect(() => {
@@ -784,11 +781,11 @@
 		expandedState = true;
 		surface.session.announce(expandedText);
 	};
-	const expand = function expand() {
+	const expand = function expand(event?: Event) {
 		void preloadPanel();
 		retryPanel();
 		panelWanted = true;
-		pendingPanelFocus = true;
+		pendingPanelFocus = readFocusModality(event);
 		if (panelReady || barCollapsed) {
 			open();
 			return;
@@ -1371,6 +1368,7 @@
 	<div
 		bind:this={scrollEl}
 		class={cx(noStyle, expandStyles.scroll)}
+		tabindex="-1"
 		data-testid="consent-banner-body"
 	>
 		{#if wantPanel && Panel}

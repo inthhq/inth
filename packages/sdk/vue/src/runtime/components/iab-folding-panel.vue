@@ -242,6 +242,7 @@ const handleTabKeyDown = function handleTabKeyDown(
 	<div
 		ref="scrollRef"
 		:class="expandStyles.scroll"
+		tabindex="-1"
 	>
 		<div
 			v-if="isLoading"

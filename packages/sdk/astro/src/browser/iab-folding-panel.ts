@@ -972,6 +972,7 @@ export const mountIABFoldingPanel = function mountIABFoldingPanel(
 		{
 			class: cls(expandStyles.scroll),
 			'data-testid': 'iab-consent-banner-body',
+			tabindex: '-1',
 		},
 		[purposes, vendors]
 	);

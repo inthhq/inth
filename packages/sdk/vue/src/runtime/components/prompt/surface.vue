@@ -14,13 +14,16 @@ import {
 	attachScrollFades,
 	attachTopLayerTrap,
 	deepActiveElement,
+	focusExpandedPanel,
+	readFocusModality,
 	restoreFocus,
 } from '@inth/sdk/ui/primitives/surface';
+import type { FocusModality } from '@inth/sdk/ui/primitives/surface';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 
 import '@inth/sdk/ui/styles/components/consent-surface.css';
-import { resolveBrandingTag, tabbableElements } from '@inth/sdk/ui/utils';
+import { resolveBrandingTag } from '@inth/sdk/ui/utils';
 import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
 import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import type {
@@ -258,7 +261,7 @@ const recordedBy = shallowRef<object | null>(null);
 let pressedWith: HTMLElement | null = null;
 let pendingOpen = false;
 let openDeadline: ReturnType<typeof setTimeout> | undefined;
-let pendingPanelFocus = false;
+let pendingPanelFocus: FocusModality | null = null;
 let pendingExpandFocus = false;
 const panelReady = ref(false);
 
@@ -527,7 +530,7 @@ watch(
 		if (isReopened && !wasReopened) {
 			settingsOpener =
 				typeof document === 'undefined' ? null : deepActiveElement(document);
-			pendingPanelFocus = true;
+			pendingPanelFocus = readFocusModality();
 		}
 	},
 	{ flush: 'sync', immediate: true }
@@ -560,33 +563,18 @@ watch(
 watch(
 	[optionsOpen, panelReady, showing, reopened],
 	(_value, _previous, onCleanup) => {
-		if (
-			!(
-				showing.value &&
-				optionsOpen.value &&
-				panelReady.value &&
-				pendingPanelFocus
-			)
-		) {
+		const modality = pendingPanelFocus;
+		if (!(showing.value && optionsOpen.value && panelReady.value && modality)) {
 			return;
 		}
-		pendingPanelFocus = false;
-		let frames = 0;
-		let handle = 0;
-		const focusFirst = () => {
-			const first = scrollRef.value
-				? tabbableElements(scrollRef.value)[0]
-				: undefined;
-			first?.focus({ preventScroll: true });
-			if (!first || document.activeElement !== first) {
-				frames += 1;
-				if (frames < 20) {
-					handle = requestAnimationFrame(focusFirst);
-				}
-			}
-		};
-		focusFirst();
-		onCleanup(() => cancelAnimationFrame(handle));
+		pendingPanelFocus = null;
+		onCleanup(
+			focusExpandedPanel({
+				container: () => scrollRef.value,
+				fallback: () => cardRef.value,
+				modality,
+			})
+		);
 	},
 	{ flush: 'post', immediate: true }
 );
@@ -688,11 +676,11 @@ const openOptions = () => {
 	session.expand();
 	session.announce(slotText('announce.expanded'));
 };
-const expand = () => {
+const expand = (event?: Event) => {
 	panel.retry();
 	void preload(loadPanel);
 	panelWanted.value = true;
-	pendingPanelFocus = true;
+	pendingPanelFocus = readFocusModality(event);
 	if (panelReady.value || barCollapsed.value) {
 		openOptions();
 		return;
@@ -1259,6 +1247,7 @@ watch(
 							<div
 								ref="scrollRef"
 								:class="expandStyles.scroll"
+								tabindex="-1"
 								data-testid="consent-banner-body"
 							>
 								<component
@@ -1294,6 +1283,7 @@ watch(
 								<div
 									ref="scrollRef"
 									:class="expandStyles.scroll"
+									tabindex="-1"
 									data-testid="consent-banner-body"
 								>
 									<component

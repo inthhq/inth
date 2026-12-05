@@ -121,6 +121,7 @@ const FOLDING_SHEETS = [widgetSheet] as const;
 			<div
 				#scroll
 				[attr.class]="cx(expandStyles.scroll)"
+				tabindex="-1"
 			>
 				<div
 					inthTabsContent

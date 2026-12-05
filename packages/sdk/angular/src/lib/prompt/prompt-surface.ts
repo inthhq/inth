@@ -35,16 +35,21 @@ import {
 	attachScrollFades,
 	attachTopLayerTrap,
 	deepActiveElement,
+	focusExpandedPanel,
+	readFocusModality,
 	restoreFocus,
 } from '@inth/sdk/ui/primitives/surface';
-import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
+import type {
+	FocusModality,
+	LiveRegion,
+} from '@inth/sdk/ui/primitives/surface';
 import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import * as dialogSheet from '@inth/sdk/ui/styles/sheets/dialog-deferred';
 import * as expandSheet from '@inth/sdk/ui/styles/sheets/expand-deferred';
 import type { AllThemeKeys } from '@inth/sdk/ui/theme';
-import { resolveBrandingTag, tabbableElements } from '@inth/sdk/ui/utils';
+import { resolveBrandingTag } from '@inth/sdk/ui/utils';
 import type {
 	SurfaceHost,
 	SurfaceState,
@@ -444,6 +449,7 @@ type Phase = 'hidden' | 'shown';
 			<div
 				#scroll
 				[attr.class]="cx(expandStyles.scroll)"
+				tabindex="-1"
 				data-testid="consent-banner-body"
 			>
 				@defer (when wantPanel(); prefetch when warmPanel()) {
@@ -1137,7 +1143,7 @@ export class PromptSurface {
 	#openDeadline: ReturnType<typeof setTimeout> | undefined;
 	readonly #pendingTasks = inject(PendingTasks);
 	#openTask: (() => void) | undefined;
-	#pendingPanelFocus = false;
+	#pendingPanelFocus: FocusModality | null = null;
 	#pendingExpandFocus = false;
 	#settingsOpener: Element | null = null;
 	#wasReopened = false;
@@ -1414,7 +1420,7 @@ export class PromptSurface {
 		effect(() => {
 			if (this.#reopened() && !this.#wasReopened) {
 				this.#settingsOpener = deepActiveElement(document);
-				this.#pendingPanelFocus = true;
+				this.#pendingPanelFocus = readFocusModality();
 			}
 		});
 		afterRenderEffect(() => {
@@ -1427,7 +1433,7 @@ export class PromptSurface {
 			}
 			if (!reopened && this.#wasReopened) {
 				this.#wasReopened = false;
-				this.#pendingPanelFocus = false;
+				this.#pendingPanelFocus = null;
 				const opener = this.#settingsOpener;
 				this.#settingsOpener = null;
 				const active = deepActiveElement(document);
@@ -1479,25 +1485,18 @@ export class PromptSurface {
 			const expanded = this.expanded();
 			const reopened = this.#reopened();
 			const panelReady = this.panelReady();
-			if (!((expanded || reopened) && panelReady && this.#pendingPanelFocus)) {
+			const modality = this.#pendingPanelFocus;
+			if (!((expanded || reopened) && panelReady && modality)) {
 				return;
 			}
-			this.#pendingPanelFocus = false;
-			let frames = 0;
-			let handle = 0;
-			const focusFirst = () => {
-				const scroll = this.scroll()?.nativeElement;
-				const first = scroll ? tabbableElements(scroll)[0] : undefined;
-				first?.focus({ preventScroll: true });
-				if (!first || document.activeElement !== first) {
-					frames += 1;
-					if (frames < 20) {
-						handle = requestAnimationFrame(focusFirst);
-					}
-				}
-			};
-			focusFirst();
-			onCleanup(() => cancelAnimationFrame(handle));
+			this.#pendingPanelFocus = null;
+			onCleanup(
+				focusExpandedPanel({
+					container: () => this.scroll()?.nativeElement,
+					fallback: () => this.card()?.nativeElement,
+					modality,
+				})
+			);
 		});
 		afterRenderEffect(() => {
 			if (!this.expanded() && this.#pendingExpandFocus) {
@@ -1771,10 +1770,10 @@ export class PromptSurface {
 	}
 
 	/** @internal */
-	protected expand(): void {
+	protected expand(event?: Event): void {
 		this.warmPanel.set(true);
 		this.#panelWanted.set(true);
-		this.#pendingPanelFocus = true;
+		this.#pendingPanelFocus = readFocusModality(event);
 		if (untracked(this.panelReady)) {
 			this.#open();
 			return;

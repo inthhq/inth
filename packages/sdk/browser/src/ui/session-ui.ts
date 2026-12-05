@@ -26,8 +26,13 @@ import {
 	attachScrollFades,
 	attachTopLayerTrap,
 	deepActiveElement,
+	focusExpandedPanel,
+	readFocusModality,
 } from '@inth/sdk-ui/primitives/surface';
-import type { ScrollFades } from '@inth/sdk-ui/primitives/surface';
+import type {
+	FocusModality,
+	ScrollFades,
+} from '@inth/sdk-ui/primitives/surface';
 import * as linksSheet from '@inth/sdk-ui/styles/sheets/links';
 import {
 	generatePolicyAppearanceCSS,
@@ -36,7 +41,6 @@ import {
 	withDefaultTokenFallbacks,
 } from '@inth/sdk-ui/theme';
 import type { PolicyAppearance, Theme } from '@inth/sdk-ui/theme';
-import { tabbableElements } from '@inth/sdk-ui/utils';
 import { CONTROL_ATTRIBUTE } from '@inth/sdk-ui/utils/envelope-binding';
 import {
 	createSurfaceController,
@@ -626,9 +630,10 @@ export const mountSessionUI = function mountSessionUI(
 	let opener: Element | null = null;
 	/** The opener by test id or control: a banner that held it re-renders meanwhile. */
 	let openerKey: string | null = null;
-	let pendingChoicesFocus = false;
+	let pendingChoicesFocus: FocusModality | null = null;
+	let pendingOpenModality: FocusModality = 'keyboard';
 	let pendingCustomizeFocus = false;
-	let focusFrame = 0;
+	let cancelChoicesFocus: (() => void) | null = null;
 	let wasReopened = false;
 	/** Bumped as a surface closes, so a reveal scheduled before is dropped. */
 	let surfaceToken = 0;
@@ -702,9 +707,10 @@ export const mountSessionUI = function mountSessionUI(
 				layout !== null &&
 				containers.has(layout.type) &&
 				panelModule !== null;
+			pendingOpenModality = readFocusModality();
 			settingsPhase.send({ loaded, type: 'open' });
 			if (loaded) {
-				pendingChoicesFocus = true;
+				pendingChoicesFocus = pendingOpenModality;
 			}
 			options.onSettingsOpen?.();
 			controller.settingsOpened();
@@ -718,7 +724,7 @@ export const mountSessionUI = function mountSessionUI(
 			return;
 		}
 		expanded = true;
-		pendingChoicesFocus = true;
+		pendingChoicesFocus = pendingOpenModality;
 		// Customize opened the choices in place: say so (`announce.expanded`).
 		bannerStatus = controller.getState().slots['announce.expanded'];
 		repaint.render();
@@ -760,6 +766,7 @@ export const mountSessionUI = function mountSessionUI(
 			if (expanded || pendingOpen !== null || hold) {
 				return;
 			}
+			pendingOpenModality = readFocusModality();
 			controller.settingsOpened();
 			retryPartsNow();
 			loadChoices();
@@ -1289,7 +1296,8 @@ export const mountSessionUI = function mountSessionUI(
 		const isReopened =
 			banner && bannerEl?.getAttribute('data-reopened') === 'true';
 		if (!isReopened && wasReopened) {
-			cancelAnimationFrame(focusFrame);
+			cancelChoicesFocus?.();
+			cancelChoicesFocus = null;
 			restoreSettingsOpenerFocus(banner);
 		}
 		wasReopened = isReopened;
@@ -1306,30 +1314,15 @@ export const mountSessionUI = function mountSessionUI(
 			optionsInteractive &&
 			bannerRefs.scroll.current
 		) {
-			const [first] = tabbableElements(bannerRefs.scroll.current);
-			const target =
-				first ??
-				(bannerRefs.scroll.current.childElementCount > 0 &&
-				bannerRefs.card.current
-					? (tabbableElements(bannerRefs.card.current)[0] ??
-						bannerRefs.card.current)
-					: undefined);
-			if (target) {
-				pendingChoicesFocus = false;
-				cancelAnimationFrame(focusFrame);
-				let frames = 0;
-				const focusNow = () => {
-					if (destroyed || !target.isConnected) {
-						return;
-					}
-					target.focus({ preventScroll: true });
-					if (activeElementOf(target) !== target && frames < 20) {
-						frames += 1;
-						focusFrame = requestAnimationFrame(focusNow);
-					}
-				};
-				focusNow();
-			}
+			const modality = pendingChoicesFocus;
+			pendingChoicesFocus = null;
+			cancelChoicesFocus?.();
+			cancelChoicesFocus = focusExpandedPanel({
+				container: () => bannerRefs.scroll.current,
+				fallback: () => bannerRefs.card.current,
+				isCancelled: () => destroyed,
+				modality,
+			});
 		}
 		if (banner && pendingCustomizeFocus) {
 			pendingCustomizeFocus = false;
@@ -1398,7 +1391,7 @@ export const mountSessionUI = function mountSessionUI(
 			if (settingsPhase.matches('loading') && state.envelope && liveLayout) {
 				if (containers.has(liveLayout.type) && panelModule) {
 					settingsPhase.send({ type: 'loaded' });
-					pendingChoicesFocus = true;
+					pendingChoicesFocus = pendingOpenModality;
 				} else {
 					if (!containers.has(liveLayout.type)) {
 						loadContainer(liveLayout.type);
@@ -1557,7 +1550,8 @@ export const mountSessionUI = function mountSessionUI(
 			phoneLayout.stop();
 			pageRegion();
 			cancelPendingOpen();
-			cancelAnimationFrame(focusFrame);
+			cancelChoicesFocus?.();
+			cancelChoicesFocus = null;
 			if (hold) {
 				clearTimeout(hold.timer);
 				hold = null;

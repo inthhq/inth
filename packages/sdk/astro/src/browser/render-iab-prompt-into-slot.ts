@@ -219,6 +219,7 @@ const renderExpandPanel = function renderExpandPanel(
 			'data-open': 'false',
 			'data-testid': 'iab-consent-banner-expand-panel',
 			id: 'iab-consent-banner-panel',
+			tabindex: '-1',
 		},
 		[
 			createElement('div', {
