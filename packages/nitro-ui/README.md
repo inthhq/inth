@@ -130,7 +130,7 @@ export function App() {
 }
 ```
 
-`ConsentBanner` is a full page by default, as the stock native screens are: your app's name over a large title, centred, and a footer with Customize, then Reject all beside Accept all. Customize unfolds the settings in place. Pass `presentation="card"` for a card at the bottom of the screen over your app. The policy's blocking rule decides the rest: a first layer that does not block gets a × that closes it without recording a choice, and a blocking card dims your app. Open standing settings from your app's own settings screen with `ConsentDialog`.
+`ConsentBanner` is a full page by default, as the stock native screens are: your app's name over a large title, centred, and a footer with Customize, then Reject all beside Accept all. Customize unfolds the settings in place. Pass `presentation="card"` for a card at the bottom of the screen over your app. The policy's blocking rule decides the rest: a first layer that does not block gets a × that closes it without recording a choice, and a blocking card dims your app. Open standing settings from your app's own settings screen with `ConsentDialog`. When the stock native screens draw the prompt instead, `<InthProvider presentation="card">` chooses the card for them.
 
 Under an IAB TCF policy these components draw nothing themselves. `ConsentBanner` opens the native IAB banner, which lists the vendors and Google's ad tech providers before a save, and `ConsentDialog` opens the native IAB settings. Both need the provider's `privacyPolicyUrl` and a build with the stock screens. To draw your own TCF screen, use the headless IAB hooks (`useIAB`).
 

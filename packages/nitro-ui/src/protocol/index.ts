@@ -85,6 +85,7 @@ export type {
 	NativeSessionControlText,
 	NativeSessionGateState,
 	NativeSessionRight,
+	NativePresentation,
 	NativeSessionScreen,
 	NativeSessionSurface,
 	RecordV4,
@@ -120,6 +121,7 @@ export type {
 	SnapshotResolution,
 } from './consent-snapshot.model';
 export {
+	NATIVE_PRESENTATIONS,
 	NATIVE_SESSION_SURFACES,
 	POLICY_RESOLUTION_FAILURES,
 	SESSION_STATUSES,

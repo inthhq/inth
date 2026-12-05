@@ -6,6 +6,7 @@ import com.inth.consentui.ConsentEnvelopeScreen
 import com.inth.consentui.ConsentHost
 import com.inth.consentui.ConsentHostOutcome
 import com.inth.consentui.ConsentHostPresentation
+import com.inth.consentui.ConsentTheme
 import com.inth.core.ConsentCore
 
 /**
@@ -66,6 +67,22 @@ internal object InthNativeUi {
 		ConsentHost.detach(owner)
 	}
 
+	/** The provider's presentation over the app's own [ConsentTheme.current]. */
+	private val presentationOverride = InthPresentationOverride<ConsentTheme.Presentation>()
+
+	/**
+	 * Draw the first layer and the notice as the provider's `presentation` (`fullPage` or
+	 * `card`). It goes on [ConsentTheme.current], so a manifest `PRESENTATION` still wins, as on
+	 * iOS. `null` takes back a value set earlier and restores the one the app's theme had, such
+	 * as a card it set at launch.
+	 */
+	fun usePresentation(value: String?) {
+		val next = ConsentTheme.Presentation.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+		val theme = ConsentTheme.current ?: ConsentTheme.default
+		val presentation = presentationOverride.apply(next, theme.presentation) ?: return
+		ConsentTheme.current = theme.copy(presentation = presentation)
+	}
+
 	/**
 	 * Show the contract-2 screens for [screen], a `NativeSessionScreen`, or update them; [emit]
 	 * carries each intent to JavaScript.
@@ -83,6 +100,7 @@ internal object InthNativeUi {
 		val url = requireNotNull(parsed.privacyPolicyUrl?.takeIf { android.net.Uri.parse(it).let { uri -> uri.scheme == "https" && !uri.host.isNullOrEmpty() } }) {
 			"The privacy-policy URL is not an absolute HTTPS URL with a host."
 		}
+		usePresentation(InthPayload.parseScreenPresentation(screen))
 		ConsentHost.showEnvelope(activity, core, parsed, url) { emit(InthPayload.EVENT_SESSION_SCREEN_INTENT, it) }
 		return true
 	}

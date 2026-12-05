@@ -305,6 +305,7 @@ class HybridInthNitro : HybridInthNitroSpec(), AutoCloseable {
 				return@onMain
 			}
 			try {
+				InthNativeUi.usePresentation(parsed.presentation)
 				InthNativeUi.configure(
 					application,
 					InthNitroActivityInitializer.currentActivity,

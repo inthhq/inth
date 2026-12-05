@@ -13,6 +13,9 @@ internal object InthNativeUi {
 	/** Whether this build links the stock consent screens. */
 	const val AVAILABLE = false
 
+	/** There are no stock screens to draw, so there is no presentation to set. */
+	fun usePresentation(value: String?) = Unit
+
 	fun present(
 		activity: Activity,
 		core: ConsentCore,

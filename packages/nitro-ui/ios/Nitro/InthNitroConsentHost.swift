@@ -72,6 +72,20 @@ final class InthNitroConsentHost {
         shows == .preferences ? .preferences : .prompt
     }
 
+    /// The provider's presentation over the app's own ``ConsentTheme/current``.
+    private static var presentationOverride = InthPresentationOverride<ConsentTheme.Presentation>()
+
+    /// Draw the first layer and the notice as the provider's `presentation` (`fullPage` or
+    /// `card`). It goes on ``ConsentTheme/current``, so an `Info.plist` presentation still wins,
+    /// as on Android. `nil` takes back a value set earlier and restores the one the app's theme
+    /// had, such as a `.card` it set at launch.
+    static func usePresentation(_ value: String?) {
+        let next = value.flatMap(ConsentTheme.Presentation.init(rawValue:))
+        if let presentation = presentationOverride.apply(next, current: ConsentTheme.current.presentation) {
+            ConsentTheme.current.presentation = presentation
+        }
+    }
+
     func configure(autoPresent: Bool, privacyPolicyURL: String?) throws {
         guard let core = Inth.current else { throw HostError.noCore }
         do {
@@ -105,6 +119,7 @@ final class InthNitroConsentHost {
         guard let url = screen.privacyPolicyUrl.flatMap(URL.init(string:)), url.scheme == "https", url.host != nil else {
             throw HostError.invalidPrivacyPolicy
         }
+        Self.usePresentation(InthPayload.screenPresentation(json))
         if let envelope {
             envelope.update(screen)
         } else {

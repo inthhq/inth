@@ -459,7 +459,7 @@ object InthPayload {
 	)
 
 	/** What `configureAutoPresent` reads: whether native presents by itself, and the URL. */
-	data class AutoPresentSettings(val autoPresent: Boolean, val privacyPolicyUrl: String?)
+	data class AutoPresentSettings(val autoPresent: Boolean, val privacyPolicyUrl: String?, val presentation: String? = null)
 
 	/**
 	 * Read a `configureAutoPresent` body, the `NativeAutoPresentSettings` shape.
@@ -470,8 +470,15 @@ object InthPayload {
 		val body = parseObject(raw) ?: return null
 		val autoPresent = (body["autoPresent"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null
 		val url = (body["privacyPolicyURL"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-		return AutoPresentSettings(autoPresent, url)
+		return AutoPresentSettings(autoPresent, url, presentationOf(body))
 	}
+
+	/** A session screen's `presentation`, or `null` when it carries none or does not parse. */
+	fun parseScreenPresentation(raw: String?): String? = parseObject(raw)?.let(::presentationOf)
+
+	private fun presentationOf(body: JsonObject): String? =
+		(body["presentation"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+			?.takeIf { it == "fullPage" || it == "card" }
 
 	/** An `error` event, in the `NativeSnapshotError` shape. */
 	fun errorEvent(error: KernelError): String = encode(
@@ -727,5 +734,29 @@ object InthPayload {
 		} else {
 			put(key, value)
 		}
+	}
+}
+
+/**
+ * The provider's `presentation` laid over the app's own theme value. The first override keeps the
+ * value the theme held, such as a card the app set at launch, and taking the override back
+ * restores it rather than a hard-coded full page.
+ */
+class InthPresentationOverride<T> {
+	/** The provider's value now on the theme, or `null` when it set none. */
+	var applied: T? = null
+		private set
+
+	/** What the theme held before the provider's first override. */
+	private var base: T? = null
+
+	/** What to put on the theme for the provider's [next], given the value it holds now, or `null` when nothing changes. */
+	fun apply(next: T?, current: T): T? {
+		if (next == applied) return null
+		if (applied == null) base = current
+		val value = next ?: base ?: current
+		if (next == null) base = null
+		applied = next
+		return value
 	}
 }
