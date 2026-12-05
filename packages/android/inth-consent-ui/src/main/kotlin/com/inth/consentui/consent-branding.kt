@@ -1,6 +1,5 @@
 package com.inth.consentui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,13 +40,31 @@ internal object ProviderMarks {
 }
 
 /**
- * The provider tag, centred under the actions: [securedBy], the lead-in in the screen's language,
- * then the provider. Inth's wordmark is its name, so no text follows it. The first layer and
- * Privacy Settings each tag their own with [id].
+ * The backend's `branding` in scope (`/init`, carried on the snapshot and the contract-2 screen):
+ * `inth`, `c15t`, `consent` or `none`; null when no backend has named one. Set by [InthConsent].
+ */
+internal val LocalBranding = staticCompositionLocalOf<String?> { null }
+
+/**
+ * The provider a backend `branding` names, as `resolveBrandMark` on the web: only `c15t` shows the
+ * c15t mark; every other value, and none, shows Inth. Null for `none`, which hides the tag.
+ */
+internal fun brandingProvider(branding: String?): ConsentTheme.Branding? = when (branding) {
+    "none" -> null
+    "c15t" -> ConsentTheme.Branding.C15t
+    else -> ConsentTheme.Branding.Inth
+}
+
+/**
+ * The provider tag, centred under the actions: [securedBy], the lead-in in the screen's
+ * language, then the provider. Only the backend decides it, as on the web: `branding: none` hides
+ * it, `c15t` shows the c15t mark and name, and anything else Inth's wordmark, which is its name, so
+ * no text follows it. Nothing in the app's theme changes it. The first layer and Privacy Settings
+ * each tag their own with [id].
  */
 @Composable internal fun ProviderBranding(securedBy: String, id: String = "inth.first-layer.branding", modifier: Modifier = Modifier.fillMaxWidth()) {
     val theme = LocalConsentTheme.current
-    val provider = theme.branding
+    val provider = brandingProvider(LocalBranding.current) ?: return
     val color = theme.colors.textMuted.color()
     Row(
         modifier = modifier.testTag(id)
@@ -58,16 +75,12 @@ internal object ProviderMarks {
         // The smallest caption size: the tag is a signature, not a line of the page.
         Text(securedBy, style = MaterialTheme.typography.labelSmall, color = color,
             modifier = Modifier.clearAndSetSemantics {})
-        val logo = Modifier.size(15.dp).testTag("$id.logo")
-        when (provider) {
-            ConsentTheme.Branding.C15t -> Icon(ProviderMarks.c15t, null, modifier = logo, tint = color)
-            ConsentTheme.Branding.Inth -> Icon(ProviderMarks.inthWordmark, null, tint = color,
-                modifier = Modifier.size(35.dp, 12.dp).testTag("$id.logo"))
-            is ConsentTheme.Branding.Custom -> provider.markResId?.let {
-                Image(painterResource(it), null, modifier = logo)
-            }
+        if (provider == ConsentTheme.Branding.Inth) {
+            Icon(ProviderMarks.inthWordmark, null, tint = color, modifier = Modifier.size(35.dp, 12.dp).testTag("$id.logo"))
+        } else {
+            Icon(ProviderMarks.c15t, null, modifier = Modifier.size(15.dp).testTag("$id.logo"), tint = color)
+            Text(provider.name, style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold, color = color, modifier = Modifier.clearAndSetSemantics {})
         }
-        if (provider != ConsentTheme.Branding.Inth) Text(provider.name, style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold, color = color, modifier = Modifier.clearAndSetSemantics {})
     }
 }

@@ -141,18 +141,24 @@ export interface NativeScreenState {
 }
 
 /**
- * The policy's look for a screen payload, leaving out each field the policy
- * does not set.
+ * The policy's look and the backend's branding for a screen payload, leaving
+ * out each field the session does not set.
  *
  * @param session - The session.
  * @returns The look fields the session sets.
  */
 const screenLook = function screenLook(
 	session: ConsentSession
-): Pick<NativeSessionScreen, 'appearance'> {
-	const look: { appearance?: NativeSessionScreen['appearance'] } = {};
+): Pick<NativeSessionScreen, 'appearance' | 'branding'> {
+	const look: {
+		appearance?: NativeSessionScreen['appearance'];
+		branding?: NativeSessionScreen['branding'];
+	} = {};
 	if (session.policy?.appearance !== undefined) {
 		look.appearance = session.policy.appearance;
+	}
+	if (session.view?.branding !== undefined) {
+		look.branding = session.view.branding;
 	}
 	return look;
 };

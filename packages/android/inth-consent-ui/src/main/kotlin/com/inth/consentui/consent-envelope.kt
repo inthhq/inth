@@ -39,6 +39,8 @@ class ConsentEnvelopeScreen private constructor(
     val privacyPolicyUrl: String?,
     /** The policy's `appearance` (`policy.presentation.appearance`), when the host sends it. */
     internal val appearance: PolicyAppearance?,
+    /** The backend's `branding` for the provider tag, when the host sends it. */
+    val branding: String?,
     private val source: JsonObject,
 ) {
     enum class Show { FIRST_LAYER, SETTINGS }
@@ -272,6 +274,7 @@ class ConsentEnvelopeScreen private constructor(
                 } ?: return null,
                 privacyPolicyUrl = o["privacyPolicyUrl"].text(),
                 appearance = PolicyAppearance.parse(o["appearance"]),
+                branding = o["branding"].text(),
                 source = o,
             )
         }

@@ -154,6 +154,8 @@ export interface SessionPolicyView {
 	readonly services: readonly SessionService[];
 	readonly legalLinks: Readonly<Record<string, string>>;
 	readonly registration: 'known' | 'unknown' | 'none';
+	/** `/init`'s `branding` for the provider tag, absent when the backend sent none. */
+	readonly branding?: 'c15t' | 'consent' | 'inth' | 'none';
 }
 
 /** The contract-2 consent session (impl/sdk.md §3.4). */

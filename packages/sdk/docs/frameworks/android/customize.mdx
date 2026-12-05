@@ -17,7 +17,6 @@ Pass a `ConsentTheme` to `InthConsent` (or `attachConsent`) to match Inth's nati
 | Page gutters, section gaps, and padding | `spacing` |
 | Type sizes and font families | `typography` |
 | Per-part overrides (such as decision buttons) | `slots` |
-| Provider attribution name and mark | `branding` |
 | First-layer container (`page`, `sheet`, or `prompt`) | `firstLayer` |
 | Stock color palette (`system` or `c15t`) | `appearance` |
 | Save Settings button placement | `savePlacement` |
@@ -96,7 +95,7 @@ A policy rule's `surface` (container, edge style and blocking) does not choose t
 
 ## Separate app identity from attribution
 
-`brand` identifies your app above the headline. `branding` identifies the consent provider beneath the actions: `ConsentTheme.Branding.Inth` (default), `ConsentTheme.Branding.C15t`, or `ConsentTheme.Branding.Custom(name, markResId)`. Set `showsBranding = false` to hide provider attribution.
+`brand` identifies your app above the headline. The "Consent by" tag beneath the actions is not yours to change: your Inth backend decides it, as on the web. A project set to `branding: none` hides it; otherwise it shows Inth, or c15t when the backend names c15t. `ConsentTheme.branding`, `showsBranding` and the `BRANDING*` metadata keys are deprecated and have no effect.
 
 ## Configure via application metadata
 
@@ -120,9 +119,6 @@ An explicit `theme` argument takes priority over `ConsentTheme.current` and mani
 | `com.inth.consent.FIRST_LAYER` | `page`, `sheet`, or `prompt` |
 | `com.inth.consent.APPEARANCE` | `system` or `c15t` |
 | `com.inth.consent.SAVE_PLACEMENT` | `top` or `bottom` |
-| `com.inth.consent.BRANDING_PROVIDER` | `inth` or `c15t` |
-| `com.inth.consent.BRANDING_NAME`, `BRANDING_MARK` | Custom provider name and drawable |
-| `com.inth.consent.BRANDING` | `false` hides provider attribution |
 
 ## Know where copy comes from
 

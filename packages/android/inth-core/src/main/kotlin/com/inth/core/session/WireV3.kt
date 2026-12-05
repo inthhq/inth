@@ -323,6 +323,12 @@ public data class V3InitOutput(
 	val scriptRegistry: JsonElement? = null,
 	/** Present while the project is an unclaimed temporary sandbox. */
 	val unclaimed: V3Unclaimed? = null,
+	/**
+	 * Who the stock screens credit in the provider tag: `inth`, `c15t`, `consent` (an older
+	 * name for `inth`) or `none`, which hides the tag. Only the backend decides it. Absent on an
+	 * older backend, which the screens read as `inth`.
+	 */
+	val branding: String? = null,
 ) {
 	public fun toJsonElement(): JsonObject = encodeV3InitOutput(this)
 
@@ -1301,6 +1307,10 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 		wording = wording,
 		scriptRegistry = json["scriptRegistry"],
 		unclaimed = json["unclaimed"]?.let { decodeUnclaimed(it, "$ctx.unclaimed") },
+		branding = json.optString("branding", ctx)?.also {
+			// As the web wire reader: an unknown branding is not a readable /init.
+			if (it !in BRANDING_VALUES) throw PolicyDecodeException("$ctx.branding: unknown branding \"$it\"")
+		},
 	)
 }
 
@@ -1314,6 +1324,8 @@ private fun decodeUnclaimed(el: JsonElement, ctx: String): V3Unclaimed {
 	}
 	return V3Unclaimed(expiresAt)
 }
+/** The `branding` values `/init` may carry, `brandingValues` in `@inth/sdk-schema`. */
+internal val BRANDING_VALUES: Set<String> = setOf("c15t", "inth", "consent", "none")
 
 private val RFC3339_WITH_OFFSET = Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?[+-]\d{2}:\d{2}$""")
 
@@ -1487,6 +1499,7 @@ internal fun encodeV3InitOutput(init: V3InitOutput): JsonObject =
 		)
 		put("schema", 3)
 		init.scriptRegistry?.let { put("scriptRegistry", it) }
+		init.branding?.let { put("branding", it) }
 		put("serverTime", init.serverTime)
 		init.unclaimed?.let { put("unclaimed", buildJsonObject { put("expiresAt", it.expiresAt) }) }
 		put(

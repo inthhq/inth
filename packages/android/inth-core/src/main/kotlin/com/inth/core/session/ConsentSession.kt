@@ -3146,7 +3146,11 @@ public class ConsentSession(
 			if (anchor) {
 				clock.anchor(init.serverTime)
 			}
-			val nextView = toPolicyView(init)
+			// An /init without branding keeps the last one, in the view as in the cache a relaunch
+			// reads, so a second /init without it still finds it.
+			val keptBranding = viewValue?.rawInit?.branding
+			val kept = if (init.branding == null && keptBranding != null) init.copy(branding = keptBranding) else init
+			val nextView = toPolicyView(kept)
 			viewValue = nextView
 			initAgeKey = requestedAgeKey
 			initLanguage = requestedLang
@@ -3158,7 +3162,7 @@ public class ConsentSession(
 				diagnostic("coverage-gap", cov)
 			}
 			// Persist cached init for synchronous cold-start gate evaluation before first frame
-			writeStore(SessionStoreKeys.CACHED_INIT, canonicalize(init.toJsonElement()))
+			writeStore(SessionStoreKeys.CACHED_INIT, canonicalize(kept.toJsonElement()))
 			// Stored only for a territory override, so the default keeps one key.
 			val territory = territoryKey(requestedTerritory.first, requestedTerritory.second)
 			writeStore(SessionStoreKeys.CACHED_INIT_TERRITORY, territory.takeIf { it != territoryKey(null, null) })

@@ -446,6 +446,16 @@ data class ConsentSnapshot(
 	 */
 	@Transient
 	val refusedServices: List<String>? = null,
+	/**
+	 * Who the stock screens credit in the provider tag, as the backend's `/init` sent it:
+	 * `inth`, `c15t`, `consent` (an older name for `inth`) or `none`, which hides the tag. `null`
+	 * until a backend has named one, which the screens read as `inth`.
+	 *
+	 * The web snapshot's `branding`. Only the backend decides it; nothing an app sets changes it.
+	 * Latched like the web's: an `/init` without it keeps the last one. The key is always present
+	 * on the wire.
+	 */
+	val branding: String? = null,
 ) {
 	/**
 	 * Whether [category] may run right now.

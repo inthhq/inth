@@ -339,6 +339,8 @@ fun buildNativeEnvelopeScreen(
         put("privacyPolicyUrl", effectivePrivacyUrl?.let(::JsonPrimitive) ?: JsonNull)
         // The policy's fallback look, under the web's name; the screens apply it under the app's theme.
         session.policy?.appearance?.let { put("appearance", it) }
+        // Who the provider tag credits; only the backend decides it.
+        view?.rawInit?.branding?.let { put("branding", it) }
     }
     return ConsentEnvelopeScreen.parse(payload.toString())
 }

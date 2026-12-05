@@ -220,13 +220,19 @@ mobile:
     evaluatedAt: number
     error: { code, message } | null
     iab: { gvl } | null               // the `/init`-served vendor list, see the top of this file
-    branding?: 'c15t' | 'inth' | 'consent' | 'none'  // Swift only, see below
+    branding?: 'c15t' | 'inth' | 'consent' | 'none' | null  // see below
 
 `iab` is `null` until a vendor list has been served, and the key is always present.
 
-`branding` is the `/init` value the stock screens draw the "Consent by" tag from, as
-the web kernel's `branding`. The Swift core carries it, absent until an `/init` sends
-one; an `/init` without it keeps the last value.
+`branding` is the backend's `branding` from schema-3 `/init`, the web snapshot's
+`branding`: who the stock "Consent by" tag credits, with `none` hiding it. An
+`/init` without it keeps the last value, as on the web. Only the backend sets
+it; the stock screens let nothing in the app's theme change the tag. Kotlin
+carries it as `null` until a backend names one, with the key always present;
+Swift leaves the key out until an `/init` sends one, so a reader treats an
+absent key as `null`. A contract-2 screen payload may carry the same `branding`
+key; when it does, the screens use it, and they fall back to the snapshot's
+only when the screen has none.
 
 `consentCategories` is the subject-facing list a consent surface draws: `necessary`
 first, then the optional purposes the envelope's switches ask about, in canonical
@@ -2304,6 +2310,9 @@ an `/init` without it keeps the last value; the key is absent from the
 snapshot until an `/init` sends it). An app cannot hide or rename the tag, as
 on the web.
 
+The four `branding.*` keys are still read on Android and have no effect: the
+backend's `branding` decides the "Consent by" tag there, as on the web.
+
 `dark.<color>` joins its `colors.<color>` as the `#light,#dark` pair both readers
 parse, and needs that light value. Colors must be `#RRGGBB`; a CSS function, an
 alpha channel, or a field neither renderer draws fails the prebuild. Fields only
@@ -3071,6 +3080,11 @@ The screen is `sessionScreen` in `bridge/payloads.json`, declared as
                       filled | outlined | ghost, emphasis?: equal | accept };
                       absent when the policy has none. A field native cannot
                       read is dropped on its own and never costs the screen
+    branding?         `/init`'s `branding` (inth | c15t | consent | none);
+                      optional, Kotlin only. The Compose "Consent by" tag
+                      follows it alone; absent falls back to the core
+                      snapshot's, then Inth. The SwiftUI screens read the
+                      snapshot's `branding`.
 
 Native draws `appearance` as the web's `policy-appearance.ts` does, under the
 host theme: a theme field the app set in code wins, field by field, and every

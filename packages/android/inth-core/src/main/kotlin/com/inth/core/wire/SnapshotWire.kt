@@ -122,7 +122,7 @@ object SnapshotWire {
 	 * core's shape.
 	 *
 	 * @param snapshot the live snapshot, from [com.inth.core.Inth.snapshot] or a kernel.
-	 * @returns a JSON object with all 22 snapshot keys, four of them re-spelled.
+	 * @returns a JSON object with every snapshot key, four of them re-spelled.
 	 */
 	fun toJsonElement(snapshot: ConsentSnapshot): JsonObject {
 		val encoded = InthJson.storage

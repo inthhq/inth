@@ -493,6 +493,11 @@
 					"required": false,
 					"type": "object"
 				},
+				"branding": {
+					"nullable": false,
+					"required": false,
+					"type": "string"
+				},
 				"envelope": {
 					"nullable": false,
 					"required": true,
@@ -576,6 +581,12 @@
 					"required": true,
 					"type": "string",
 					"values": ["none", "banner", "dialog"]
+				},
+				"branding": {
+					"nullable": true,
+					"required": false,
+					"type": "string",
+					"values": ["c15t", "consent", "inth", "none"]
 				},
 				"consentCategories": {
 					"nullable": true,

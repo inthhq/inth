@@ -502,6 +502,14 @@ export interface ConsentSnapshot {
 	 */
 	readonly gppString: string | null;
 	/**
+	 * Who the stock "Consent by" tag credits, as the backend's `/init` sent it:
+	 * `inth`, `c15t`, `consent` (an older name for `inth`) or `none`, which hides the
+	 * tag. `null` until a backend names one. The web snapshot's `branding`; only the
+	 * backend decides it. The Kotlin core sends it; a binary or core that does not
+	 * leaves it out.
+	 */
+	readonly branding?: 'c15t' | 'consent' | 'inth' | 'none' | null;
+	/**
 	 * The `revision` at which the prompt owed now became owed, or `null` while nothing
 	 * is owed.
 	 *
@@ -1018,4 +1026,9 @@ export interface NativeSessionScreen {
 	readonly privacyPolicyUrl: string | null;
 	/** The policy's fallback look; absent when it sets none. */
 	readonly appearance?: PolicyAppearance;
+	/**
+	 * The backend's `branding` for this session's provider tag; absent when it sent none. The
+	 * native screens prefer it to the native core's snapshot, which may be another session's.
+	 */
+	readonly branding?: 'c15t' | 'consent' | 'inth' | 'none';
 }

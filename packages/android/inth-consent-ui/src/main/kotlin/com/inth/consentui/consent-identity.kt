@@ -90,7 +90,9 @@ internal data class HeaderIdentity(
     val theme = LocalConsentTheme.current
     val context = LocalContext.current
     val appIdentity = chrome != FirstLayerChrome.Standard
-    val identity = remember(theme.brand, theme.branding, placeholder, appIdentity) { HeaderIdentity.resolve(context, theme.brand, theme.branding, placeholder, appIdentity) }
+    // With no app mark, the placeholder shows the provider the backend names; `none` shows Inth's.
+    val provider = brandingProvider(LocalBranding.current) ?: ConsentTheme.Branding.Inth
+    val identity = remember(theme.brand, provider, placeholder, appIdentity) { HeaderIdentity.resolve(context, theme.brand, provider, placeholder, appIdentity) }
     // 36dp in the sheet's row and 76dp centred, against 56dp at the start edge.
     val scale = when (chrome) { FirstLayerChrome.Sheet -> 36f / 56f; FirstLayerChrome.System -> 76f / 56f; else -> 1f }
     val tile: @Composable () -> Unit = { IdentityTile(identity, scale) }

@@ -145,7 +145,7 @@ fun InthConsent(presenter: ConsentPresenter, privacyPolicyUrl: String, noticeMod
     val look = remember(base, appearance) { base.policyLook(appearance) }
     // The same announcer the headless blocks use: spoken once, when the commit settles.
     ConsentAnnouncements(presenter.draft)
-    CompositionLocalProvider(LocalConsentTheme provides resolved, LocalPolicyLook provides look) {
+    CompositionLocalProvider(LocalConsentTheme provides resolved, LocalPolicyLook provides look, LocalBranding provides presenter.branding) {
         MaterialTheme(colorScheme = resolved.colorScheme(), typography = resolved.materialTypography()) {
             if (presenter.noticeVisible) {
                 Box(noticeModifier, contentAlignment = Alignment.BottomCenter) { NoticeCard(presenter, privacyPolicyUrl) }
@@ -611,9 +611,8 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
                 decision(rejectAll, ConsentPresenter.Action.REJECT)
                 decision(acceptAll, ConsentPresenter.Action.ACCEPT)
             }
-            if (first) {
-                if (theme.showsBranding) Branding(p.copy.securedBy)
-            } else if (part == DecisionPart.ALL && !saveAtTop) decision(save, ConsentPresenter.Action.SAVE)
+            if (first) Branding(p.copy.securedBy)
+            else if (part == DecisionPart.ALL && !saveAtTop) decision(save, ConsentPresenter.Action.SAVE)
         }
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -697,7 +696,7 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
                     verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
                     DecisionGroup(p, first, if (page) DecisionPart.PINNED else DecisionPart.ALL)
                     // The first layer places its own tag; Privacy Settings carries it under the actions.
-                    if (!first && !page && theme.showsBranding) ProviderBranding(p.copy.securedBy, "inth.prefs.branding")
+                    if (!first && !page) ProviderBranding(p.copy.securedBy, "inth.prefs.branding")
                 }
             }
         }
@@ -973,11 +972,11 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
             // At large text they stack, so neither is squeezed.
             if (actionsInPage()) Column {
                 PolicyLink(privacyPolicyUrl, presenter.iabCopy, footnoteStyle())
-                if (theme.showsBranding) ProviderBranding(presenter.copy.securedBy, "inth.notice.branding", Modifier)
+                ProviderBranding(presenter.copy.securedBy, "inth.notice.branding", Modifier)
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 PolicyLink(privacyPolicyUrl, presenter.iabCopy, footnoteStyle())
                 Spacer(Modifier.weight(1f))
-                if (theme.showsBranding) ProviderBranding(presenter.copy.securedBy, "inth.notice.branding", Modifier)
+                ProviderBranding(presenter.copy.securedBy, "inth.notice.branding", Modifier)
             }
             presenter.errorMessage?.let { FailureRow(it, "inth.notice.error", !presenter.pending, presenter.iabCopy.appTryAgain, presenter::retry) }
         }
@@ -1868,7 +1867,7 @@ private fun openPolicy(context: android.content.Context, url: String?) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: privacyPolicyUrl, footnoteStyle())
                     Spacer(Modifier.weight(1f))
-                    if (theme.showsBranding) ProviderBranding(p.copy.securedBy, "inth.notice.branding", Modifier)
+                    ProviderBranding(p.copy.securedBy, "inth.notice.branding", Modifier)
                 }
             } else {
                 Column(Modifier.testTag("inth.persistent-links")) {
@@ -1966,7 +1965,6 @@ private fun envelopeRole(control: ConsentEnvelopeScreen.Control): ActionRole? = 
 
 /** The settings link (Customize) on its own row, then reject beside accept. The site's Close is the × in the first layer's top end corner. */
 @Composable private fun EnvelopeFirstLayerActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
-    val theme = LocalConsentTheme.current
     val screen = session.screen
     val actions = screen.firstLayer?.actions.orEmpty()
     EnvelopeFailure(session)
@@ -1979,12 +1977,11 @@ private fun envelopeRole(control: ConsentEnvelopeScreen.Control): ActionRole? = 
             ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
         }
     }
-    if (theme.showsBranding) Branding(p.copy.securedBy)
+    Branding(p.copy.securedBy)
 }
 
 /** Reject and accept in the settings footer row, over Save. */
 @Composable private fun EnvelopeSettingsActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
-    val theme = LocalConsentTheme.current
     val screen = session.screen
     EnvelopeFailure(session)
     EqualDecisions {
@@ -1993,7 +1990,7 @@ private fun envelopeRole(control: ConsentEnvelopeScreen.Control): ActionRole? = 
         }
     }
     ConsentButton(screen.string("control.save"), "inth.prefs.save", !session.busy, ButtonVariant.ACCENT, settings = true) { session.save() }
-    if (theme.showsBranding) ProviderBranding(p.copy.securedBy, "inth.prefs.branding")
+    ProviderBranding(p.copy.securedBy, "inth.prefs.branding")
 }
 
 /**

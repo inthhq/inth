@@ -139,6 +139,12 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      * The policy's `appearance`: from the contract-2 screen on show, or from the core's policy when
      * no screen does. An external screen that carries none draws the stock look.
      */
+    /**
+     * The backend's `branding` for the provider tag: the contract-2 screen's, else the core's
+     * snapshot's. Null until a backend names one, which shows Inth.
+     */
+    internal val branding: String? get() = envelope?.screen?.branding ?: snapshot.branding
+
     internal val policyAppearance: PolicyAppearance? get() = envelope?.screen?.appearance
         ?: if (envelope == null) PolicyAppearance.parse(core.session.policy?.appearance) else null
     val noticeVisible: Boolean get() = externalEnvelope?.let { env ->

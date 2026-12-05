@@ -212,6 +212,7 @@ export const BRIDGE_PAYLOADS = {
 	},
 	sessionScreen: {
 		appearance: 'object?',
+		branding: 'string?',
 		envelope: 'object',
 		layer: 'object | null',
 		lifts: 'array',
@@ -228,6 +229,13 @@ export const BRIDGE_PAYLOADS = {
 	},
 	snapshot: {
 		activeUI: { enum: ACTIVE_SURFACES, nullable: true },
+		// The backend's `branding` for the "Consent by" tag. The Kotlin core sends it;
+		// older binaries and the Swift core leave it out.
+		branding: {
+			enum: ['c15t', 'consent', 'inth', 'none'],
+			nullable: true,
+			optional: true,
+		},
 		consentCategories: 'array | null',
 		effectivePermissions: {
 			fields: {

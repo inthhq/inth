@@ -2585,6 +2585,7 @@ class ConsentCore private constructor(
 				surfaceShownAt = surfaceShownAt,
 				unclaimed = view.rawInit.unclaimed?.let { Unclaimed(it.expiresAt) },
 				refusedServices = refusedServicesRef.get().takeIf { it.isNotEmpty() },
+				branding = view.rawInit.branding ?: previous.branding,
 			)
 			val gpp = GppResolver.resolve(candidate, session, activeIabLocked()?.tcString, config.gpp)
 			val withGpp = candidate.copy(gppString = gpp?.gppString)
@@ -2640,6 +2641,7 @@ class ConsentCore private constructor(
 				iab = compatGvl?.let { KernelIabState(it, compatAdditionalConsentList?.disclosureID) },
 				surfaceShownAt = surfaceShownAt,
 				refusedServices = refusedServicesRef.get().takeIf { it.isNotEmpty() },
+				branding = previous.branding,
 			)
 			val changed = candidate.copy(evaluatedAt = previous.evaluatedAt) != previous.copy(promptOwedSince = null)
 			val nextRev = if (changed) revisionCounter.incrementAndGet() else previous.revision

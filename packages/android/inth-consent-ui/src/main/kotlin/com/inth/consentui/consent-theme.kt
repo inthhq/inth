@@ -74,9 +74,17 @@ data class ConsentTheme(
     val slots: Map<Slot, SlotStyle> = emptyMap(),
     val brand: Brand = Brand(),
     val copy: Copy = Copy.default,
-    /** Whether the small provider attribution line appears under the first-layer actions. */
+    /**
+     * No effect. The backend decides whether the provider tag shows (`branding: none` hides
+     * it), as on the web, where `hideBranding` was removed.
+     */
+    @Deprecated("The backend decides the provider tag; this field has no effect.")
     val showsBranding: Boolean = true,
-    /** Provider identity in the attribution tag, independent of the app [brand]. */
+    /**
+     * No effect. The provider tag and the stock identity's placeholder mark show the provider
+     * the backend names (`inth` or `c15t`), as on the web.
+     */
+    @Deprecated("The backend decides the provider tag; this field has no effect.")
     val branding: Branding = Branding.Inth,
     /** Container of the first choice. */
     val firstLayer: FirstLayer = FirstLayer.Page,
@@ -369,12 +377,13 @@ data class ConsentTheme(
         const val META_APPEARANCE = "com.inth.consent.APPEARANCE"
         /** `bottom` or `top`. */
         const val META_SAVE_PLACEMENT = "com.inth.consent.SAVE_PLACEMENT"
-        /** A Boolean. `false` hides the provider attribution line. */
+        /** Read into [showsBranding], which has no effect: the backend decides the provider tag. */
         const val META_BRANDING = "com.inth.consent.BRANDING"
-        /** `c15t`, `inth`, or the legacy `consent` spelling for Inth. */
+        /** Read into [branding], which has no effect: the backend decides the provider tag. */
         const val META_BRANDING_PROVIDER = "com.inth.consent.BRANDING_PROVIDER"
+        /** Read into [branding], which has no effect. */
         const val META_BRANDING_NAME = "com.inth.consent.BRANDING_NAME"
-        /** Drawable resource for a custom provider logo. */
+        /** Read into [branding], which has no effect. */
         const val META_BRANDING_MARK = "com.inth.consent.BRANDING_MARK"
     }
 

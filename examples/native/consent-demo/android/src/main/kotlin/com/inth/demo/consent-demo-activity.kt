@@ -64,13 +64,8 @@ class ConsentDemoActivity : ComponentActivity() {
                         // The app's own consent UI on the headless blocks, in place of the stock screens.
                         if (model.customUi) { LedgerConsent(core, model.policyUrl, ledger); return@Box }
                         val theme = if (model.fixtureTheme == "brand") PantryBrand.theme else null
-                        val providerTheme = when (model.fixtureBranding) {
-                            "c15t" -> (theme ?: ConsentTheme.default).copy(branding = ConsentTheme.Branding.C15t)
-                            "inth" -> (theme ?: ConsentTheme.default).copy(branding = ConsentTheme.Branding.Inth)
-                            "custom" -> (theme ?: ConsentTheme.default).copy(branding = ConsentTheme.Branding.Custom("Pantry", R.drawable.consent_demo_mark))
-                            "hidden" -> (theme ?: ConsentTheme.default).copy(showsBranding = false)
-                            else -> theme
-                        }
+                        // The backend decides the "Consent by" tag; the theme has no say in it.
+                        val providerTheme = theme
                         val identityTheme = when (model.fixtureIdentity) {
                             // A mark resource that cannot draw exercises the initial tile.
                             "generic" -> (providerTheme ?: ConsentTheme.default).copy(brand = ConsentTheme.Brand(markResId = 0))
