@@ -75,8 +75,12 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     val categories get() = draft.categoryChoices
     val choices get() = draft.choices
     val disclosure get() = draft.disclosure
-    /** The disclosure as rows, for the IAB pages. */
-    internal val iabRows get() = disclosure?.let { IabDraftHandle(draft, it) }
+    /**
+     * The disclosure as rows, for the IAB pages. Under a policies session the first layer's partner
+     * count opens the partner pages, but Save sends only the session's own controls, so their
+     * switches there are read-only rather than dropped on Save.
+     */
+    internal val iabRows get() = disclosure?.let { IabDraftHandle(draft, it, readOnly = envelope != null) }
     /** The confirmation to discard unsaved changes is on screen. */
     var confirmDiscard: Boolean
         get() = state.overlay == PresenterOverlay.ConfirmDiscard

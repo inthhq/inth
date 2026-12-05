@@ -314,6 +314,14 @@ public final class ConsentPresenter: ObservableObject {
     var iabCopy: IABCopy { draft.iabCopy }
     /// Category-mode copy in the core's language.
     var copy: ConsentCopy { draft.copy }
+    /// The IAB TCF first layer's required disclosure: what the partners do, how many there are,
+    /// the purposes and stacks they use, legitimate interest, scope and withdrawal. The envelope
+    /// carries none of it, so the stock first layer draws it from the core's vendor list. `nil`
+    /// outside an IAB TCF policy, before a list loads, and on a notice.
+    var iabFirstLayer: IABFirstLayerContent? {
+        guard envelope?.screen.surface == .choice else { return nil }
+        return draft.iab?.firstLayer
+    }
 
     /// Open privacy settings: over the first layer while it is open, else standing settings.
     /// Asked before the core has started, they open once it has.

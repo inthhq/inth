@@ -812,7 +812,7 @@ private fun footerGround(theme: ConsentTheme, chrome: FirstLayerChrome): Consent
  * row; the prompt, like a system dialog, has no identity.
  */
 @Composable private fun FirstLayerContent(p: ConsentPresenter, policyUrl: String, partners: () -> Unit) {
-    p.envelope?.let { EnvelopeFirstLayer(p, it, policyUrl); return }
+    p.envelope?.let { EnvelopeFirstLayer(p, it, policyUrl, partners); return }
     val theme = LocalConsentTheme.current
     val chrome = LocalFirstLayerChrome.current
     val card = chrome.card
@@ -1936,7 +1936,7 @@ private val CloseRoom = 32.dp
 }
 
 /** A contract-2 choice: its title and text from the session's wording, the first layer's switches and links under them. */
-@Composable private fun EnvelopeFirstLayer(p: ConsentPresenter, session: ConsentEnvelopeSession, policyUrl: String) {
+@Composable private fun EnvelopeFirstLayer(p: ConsentPresenter, session: ConsentEnvelopeSession, policyUrl: String, partners: () -> Unit) {
     val theme = LocalConsentTheme.current
     val chrome = LocalFirstLayerChrome.current
     val card = chrome.card
@@ -1972,6 +1972,10 @@ private val CloseRoom = 32.dp
                 color = (theme.slot(ConsentTheme.Slot.ConsentBannerDescription).color ?: if (centered) theme.colors.textMuted else theme.colors.text).color(),
                 textAlign = if (centered) TextAlign.Center else null,
                 modifier = deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.body"))
+            // Under an IAB TCF policy the first layer carries the TCF disclosure before any save:
+            // what partners do, the purposes they ask for, legitimate interest, scope and
+            // withdrawal. The envelope's wording does not carry it; the IAB copy does.
+            if (p.iab && screen.surface == ConsentEnvelopeScreen.Surface.CHOICE) IabFirstLayer(p, partners)
             screen.firstLayer?.let { layer ->
                 layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
                 Column(Modifier.testTag("inth.first-layer.links")) {

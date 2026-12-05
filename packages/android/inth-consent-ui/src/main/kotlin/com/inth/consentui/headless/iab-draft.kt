@@ -212,10 +212,12 @@ class IabDraftHandle internal constructor(
     /** The draft this selection belongs to. Its `iabCopy` holds every IAB label. */
     val draft: ConsentDraft,
     val disclosure: IabPresentation,
+    /** Show the rows without letting them change: a policies session saves only its own controls, not these. */
+    internal val readOnly: Boolean = false,
 ) {
     private val copy: IabCopy get() = draft.iabCopy
     private val list get() = disclosure.list
-    private val enabled get() = draft.isEditable
+    private val enabled get() = draft.isEditable && !readOnly
 
     /** The staged selection. */
     val choices: IabChoices get() = draft.choices

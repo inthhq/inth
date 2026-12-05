@@ -971,6 +971,8 @@ private struct FirstLayer: View {
                     .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
                     .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
                     .accessibilityIdentifier("inth.first-layer.body")
+                // TCF asks for its disclosure on the first layer, before any choice is saved.
+                if let content = presenter.iabFirstLayer { IABDisclosure(content: content, centered: centered) }
                 if let layer = screen.firstLayer {
                     ForEach(layer.objections) { parts.row($0, surface: .firstLayer) }
                     VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
@@ -1020,6 +1022,48 @@ private struct FirstLayer: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
     }
 
+}
+
+/// The IAB TCF disclosure, in the web prompt's order: what partners do with the partner count,
+/// the purposes and stacks they use, then legitimate interest, scope and withdrawal. Its own view,
+/// so a first layer outside IAB mode never builds these types.
+private struct IABDisclosure: View {
+    let content: IABFirstLayerContent
+    var centered = false
+    @Environment(\.consentTheme) private var theme
+
+    var body: some View {
+        let alignment: HorizontalAlignment = centered ? .center : .leading
+        VStack(alignment: alignment, spacing: 12) {
+            Text(content.description).font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
+                .multilineTextAlignment(centered ? .center : .leading)
+                .accessibilityIdentifier("inth.first-layer.description")
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(content.summary.enumerated()), id: \.offset) { index, line in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Circle().fill(theme.colors.primary.color).frame(width: 6, height: 6).accessibilityHidden(true)
+                        Text(line).font(theme.font(.subheadline)).foregroundStyle(theme.colors.text.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier(content.moreItems != nil && index == content.summary.count - 1
+                        ? "inth.first-layer.summary.more" : "inth.first-layer.summary.item.\(index)")
+                }
+            }
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.colors.text.color.opacity(0.05), in: RoundedRectangle(cornerRadius: theme.radius.resolvedSm, style: .continuous))
+            .accessibilityIdentifier("inth.first-layer.summary")
+            VStack(alignment: alignment, spacing: 8) {
+                Text(content.legitimateInterestNotice).accessibilityIdentifier("inth.first-layer.legitimate-interest")
+                Text(content.scope).accessibilityIdentifier("inth.first-layer.scope")
+                Text(content.withdraw).accessibilityIdentifier("inth.first-layer.withdraw")
+            }
+            .font(theme.font(.footnote)).foregroundStyle(theme.colors.textMuted.color)
+            .multilineTextAlignment(centered ? .center : .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("inth.first-layer.iab")
+    }
 }
 
 /// The decisions under the first layer's text. On a page they are a bottom inset, so the text
