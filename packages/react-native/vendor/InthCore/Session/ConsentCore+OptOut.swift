@@ -54,8 +54,27 @@ public enum OptOutLock: String, Sendable, Codable, CaseIterable {
     case heldByAccount = "held-by-account"
 }
 
-/// What an opt-out surface shows. Web's `ResolvedOptOutState`, as the policies
-/// session derives it (`resolveSessionOptOut`).
+/// Whether a held opt-out covers this device only or the person's account too.
+/// Web's `OptOutReceiptScope`, whose `browser` means this device in an app.
+public enum OptOutReceiptScope: String, Sendable, Codable, CaseIterable {
+    case browser
+    case account
+}
+
+/// How a held opt-out reached this device. Web's `OptOutReceiptSource`.
+public enum OptOutReceiptSource: String, Sendable, Codable, CaseIterable {
+    /// The person asked on this device.
+    case click
+    /// A privacy signal holds it and no right was pressed.
+    case gpc
+    /// The person's account holds it.
+    case account
+    /// An API call recorded it.
+    case api
+}
+
+/// What an opt-out surface and its receipt show. Web's `OptOutState`, as the
+/// policies session derives it (`resolveSessionOptOut`).
 public struct ResolvedOptOutState: Sendable, Equatable {
     /// The policy offers at least one opt-out right.
     public let available: Bool
@@ -71,6 +90,39 @@ public struct ResolvedOptOutState: Sendable, Equatable {
     public let decidingCategory: OptionalConsentCategory?
     /// Earliest time an opt-in prompt is allowed: 366 days after the opt-out. `nil` when not honored.
     public let optInPromptAllowedAt: Int64?
+    /// A right is exercised or a signal holds one. Same as ``honored`` on the policies session.
+    public let optedOut: Bool
+    /// Who holds it: `.account` when the person's scope does. `nil` when not opted out.
+    public let scope: OptOutReceiptScope?
+    /// How it reached this device. `nil` when not opted out.
+    public let source: OptOutReceiptSource?
+    /// Epoch milliseconds of the latest exercise or signal, or `nil`.
+    public let at: Int64?
+    /// The request id of the latest opt-out this device sent, else of the latest one held, or `nil`.
+    public let reference: String?
+    /// Refused rights in canonical order, read from the exercised rights' activities.
+    public let rights: [OptOutRight]
+
+    init(
+        available: Bool, honored: Bool, via: OptOutVia?, lock: OptOutLock?,
+        categories: [OptionalConsentCategory], decidingCategory: OptionalConsentCategory?,
+        optInPromptAllowedAt: Int64?, scope: OptOutReceiptScope? = nil, source: OptOutReceiptSource? = nil,
+        at: Int64? = nil, reference: String? = nil, rights: [OptOutRight] = []
+    ) {
+        self.available = available
+        self.honored = honored
+        self.via = via
+        self.lock = lock
+        self.categories = categories
+        self.decidingCategory = decidingCategory
+        self.optInPromptAllowedAt = optInPromptAllowedAt
+        optedOut = honored
+        self.scope = scope
+        self.source = source
+        self.at = at
+        self.reference = reference
+        self.rights = rights
+    }
 
     /// No policy, so nothing to offer or hold.
     public static let unavailable = ResolvedOptOutState(
@@ -281,9 +333,55 @@ extension ConsentCore {
         let accountHeld = rights.contains { $0.scope == .knownPerson } || signals.contains { $0.scope == .knownPerson }
         let lock: OptOutLock? = gpcLive ? .gpcActive : accountHeld ? .heldByAccount : nil
         let via: OptOutVia = !signals.isEmpty || lock == .gpcActive ? .signal : .request
-        let times = rights.compactMap { SessionClock.parseISO($0.at) }
-            + signals.compactMap { SessionClock.parseISO($0.firstSeenAt) }
-        let latest = times.max()
+        let scope: OptOutReceiptScope = accountHeld ? .account : .browser
+
+        let localRequestIds = Set(state.log.filter(\.effective).map(\.requestId))
+        let source: OptOutReceiptSource
+        if rights.isEmpty {
+            source = .gpc
+        } else if rights.contains(where: { $0.scope == .device || localRequestIds.contains($0.requestId) }) {
+            source = .click
+        } else {
+            source = accountHeld ? .account : .click
+        }
+
+        // The latest time held, and the reference: this device's latest request, else the latest one.
+        var latestAt: Int64?
+        var latestRef: String?
+        var latestLocalAt: Int64?
+        var latestLocalRef: String?
+        func record(_ iso: String, _ requestId: String) {
+            let ms = SessionClock.parseISO(iso)
+            if let ms, latestAt.map({ ms >= $0 }) ?? true {
+                latestAt = ms
+                latestRef = requestId.isEmpty ? nil : requestId
+            } else if latestRef == nil, !requestId.isEmpty {
+                latestRef = requestId
+            }
+            let newer = ms.map { ms in latestLocalAt.map { ms >= $0 } ?? true } ?? false
+            if localRequestIds.contains(requestId), !requestId.isEmpty, latestLocalRef == nil || newer {
+                latestLocalAt = ms
+                latestLocalRef = requestId
+            }
+        }
+        for entry in rights { record(entry.at, entry.requestId) }
+        for entry in signals { record(entry.firstSeenAt, entry.requestId) }
+
+        var activities = Set<Policy.Activity>()
+        let rightById = Dictionary(policy.rights.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for entry in rights { activities.formUnion(rightById[entry.right]?.activities ?? []) }
+        for entry in signals {
+            activities.insert(entry.activity)
+            activities.formUnion(rightById[entry.right]?.activities ?? [])
+        }
+        let named = OptOutRight.allCases.filter { right in
+            switch right {
+            case .sale: activities.contains(.sale)
+            case .share: activities.contains(.share)
+            case .targetedAds: activities.contains(.targetedAds)
+            }
+        }
+
         return ResolvedOptOutState(
             available: available,
             honored: true,
@@ -291,7 +389,12 @@ extension ConsentCore {
             lock: lock,
             categories: categories,
             decidingCategory: deciding,
-            optInPromptAllowedAt: latest.map { $0 + optOutRepromptWaitMs }
+            optInPromptAllowedAt: latestAt.map { $0 + optOutRepromptWaitMs },
+            scope: scope,
+            source: source,
+            at: latestAt,
+            reference: latestLocalRef ?? latestRef,
+            rights: named
         )
     }
 }

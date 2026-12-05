@@ -487,6 +487,14 @@ calls.
   signals, else `held-by-account` when the person's scope holds it. `via` is
   `signal` for a held signal or a GPC lock, else `request`.
   `optInPromptAllowedAt` is the latest exercise plus 366 days.
+  Swift also answers the receipt fields web's `OptOutState` carries:
+  `optedOut` (same as `honored`); `scope`, `account` when the person's scope
+  holds it, else `browser`; `source`, `gpc` when only a signal holds it,
+  `click` when a device-scope right or a request this device logged holds
+  it, else `account`; `at`, the latest exercise or signal time; `reference`,
+  the request id of the latest opt-out this device logged, else of the latest
+  one held; and `rights`, the held rights' activities as `sale`, `share` and
+  `targeted_ads` in that order. Kotlin does not carry them yet.
 
 The `uiSource` defaults to the snapshot's `activeUI`, and `none` presses with
 source `custom-ui`. The session records the acts; the snapshot carries no
