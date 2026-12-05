@@ -214,6 +214,8 @@ public final class ConsentCore: @unchecked Sendable {
         try await Task.sleep(nanoseconds: UInt64(max(0, milliseconds)) * 1_000_000)
     }
     var sessionChoiceUnsubscribe: (@Sendable () -> Void)?
+    /// Whether this core logged that its project is an unclaimed sandbox. Callers hold `lock`.
+    var sessionUnclaimedWarned = false
     var sessionDiagnosticError: CoreErrorInfo?
     /// The snapshot first published after each session commit, by the session's commit count, so a
     /// choice reports its own state even when an observer saved again before it was announced.

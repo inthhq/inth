@@ -12,6 +12,9 @@ public enum InthAppleInstallationError: Error, Equatable, Sendable, LocalizedErr
     case invalidBackendURL(InthProjectURLError)
     /// `dryRun` is on in a release build. No core was started.
     case dryRunInReleaseBuild
+    /// `backendURL` is an unclaimed temporary sandbox and the build is a release build.
+    /// No core was started. The value is the host.
+    case unclaimedSandboxInReleaseBuild(String)
     /// The IAB settings are outside the TCF ranges. No CMP ID is written for them.
     case invalidIABConfiguration
     /// The experiment definition is invalid or attempts to vary fields beyond look (`theme`).
@@ -23,6 +26,7 @@ public enum InthAppleInstallationError: Error, Equatable, Sendable, LocalizedErr
         switch self {
         case let .invalidBackendURL(error): return error.message
         case .dryRunInReleaseBuild: return InthBuild.dryRunRefusal()
+        case let .unclaimedSandboxInReleaseBuild(host): return InthBuild.unclaimedSandboxRefusal(host: host)
         case .invalidIABConfiguration:
             return "The IAB settings are outside the TCF ranges. InthApple.iabIssue(_:) names the field."
         case let .invalidExperiment(error): return error.message
@@ -69,6 +73,11 @@ public struct InthAppleConfiguration: Sendable {
     /// dropped: not queued, not sent. A release build refuses to install with it. In a
     /// debug build it also lets `backendURL` be any `https` URL or `http` on a loopback host.
     public var dryRun: Bool
+    /// Lets a release build install against a temporary sandbox project URL
+    /// (`sandbox-…-inth-sandbox.inth.app`), for a TestFlight or other preview build.
+    /// Off by default: a release build refuses a sandbox, which stops answering when it
+    /// expires. The web SDK's equivalent is `INTH_ALLOW_UNCLAIMED=1`.
+    public var allowUnclaimedSandbox = false
     public let storage: Storage
     /// The `property` each consent record names: the app's bundle identifier unless
     /// set here to a non-blank value. Sent lowercase.
@@ -167,14 +176,21 @@ public struct InthAppleConfiguration: Sendable {
     /// The same string reaches the transport and the bundled policy binding. The save
     /// body's `property` is not derived from it.
     /// - Throws: ``InthAppleInstallationError/dryRunInReleaseBuild`` for `dryRun` in a
-    ///   release build, or ``InthAppleInstallationError/invalidBackendURL(_:)``.
+    ///   release build, ``InthAppleInstallationError/invalidBackendURL(_:)``, or
+    ///   ``InthAppleInstallationError/unclaimedSandboxInReleaseBuild(_:)`` for a
+    ///   sandbox project URL in a release build without ``allowUnclaimedSandbox``.
     public func normalizedBackendURL() throws -> URL {
         if dryRun, !InthBuild.isDebug { throw InthAppleInstallationError.dryRunInReleaseBuild }
+        let url: URL
         do {
-            return try InthProjectURL.normalize(backendURL, relaxed: dryRun)
+            url = try InthProjectURL.normalize(backendURL, relaxed: dryRun)
         } catch let error as InthProjectURLError {
             throw InthAppleInstallationError.invalidBackendURL(error)
         }
+        if InthProjectURL.isTemporarySandbox(url), !InthBuild.isDebug, !allowUnclaimedSandbox {
+            throw InthAppleInstallationError.unclaimedSandboxInReleaseBuild(url.host ?? backendURL)
+        }
+        return url
     }
 
     /// Build the hosted schema-3 policies session transport for the checked project URL.

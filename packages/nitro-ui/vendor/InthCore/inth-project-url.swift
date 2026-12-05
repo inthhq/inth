@@ -52,6 +52,14 @@ public enum InthProjectURL {
     /// A project host is at least one label in front of one of these.
     public static let allowedHostSuffixes = ["inth.app"]
 
+    /// Whether `url` is on a temporary sandbox host, `sandbox-…-inth-sandbox.…`, which the
+    /// CLI's accountless setup creates. Web's `isTemporarySandboxUrl`. A claimed project
+    /// moves to its canonical URL.
+    public static func isTemporarySandbox(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased() else { return false }
+        return host.hasPrefix("sandbox-") && host.contains("-inth-sandbox.")
+    }
+
     /// The hosts relaxed mode takes over plain `http`.
     static let loopbackHosts: Set<String> = ["localhost", "127.0.0.1", "[::1]"]
 
@@ -202,6 +210,21 @@ public enum InthBuild {
     /// - Parameter remove: Where the app set `dryRun`, to finish the sentence.
     public static func dryRunRefusal(remove: String = "pass it only inside #if DEBUG") -> String {
         "dryRun is for development and CI and cannot run in a release build. Remove dryRun (\(remove))."
+    }
+
+    /// The error text for a release build pointed at an unclaimed temporary sandbox.
+    ///
+    /// The web SDK's build refuses the same thing (`UnclaimedSandboxBuildError`).
+    public static func unclaimedSandboxRefusal(host: String) -> String {
+        "\(host) is a temporary sandbox project, which expires and cannot run in a release build. "
+            + "Run `npx inth login` to claim it and use the project URL it prints, "
+            + "or set allowUnclaimedSandbox for a preview build."
+    }
+
+    /// The warning for a project `/init` reports as an unclaimed sandbox.
+    static func unclaimedSandboxWarning(expiresAt: String) -> String {
+        "Inth: this project is an unclaimed temporary sandbox and stops answering at \(expiresAt). "
+            + "Run `npx inth login` to claim it, then use the project URL it prints before you ship."
     }
 
     /// Tests only: pretend the build is a debug or a release build. `nil` restores the real answer.

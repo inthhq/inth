@@ -612,6 +612,8 @@ public struct SessionInitOutput: Codable, Equatable, Sendable {
     public let wording: SessionWording
     /// Optional expiry when loaded from a manifest table (`validUntil` in V2View).
     public let validUntil: String?
+    /// Present when the project is an unclaimed temporary sandbox. Web's `unclaimed`.
+    public let unclaimed: SessionUnclaimed?
 
     public init(
         ageBounds: [Int],
@@ -622,8 +624,10 @@ public struct SessionInitOutput: Codable, Equatable, Sendable {
         schema: Int = 3,
         serverTime: String,
         wording: SessionWording,
-        validUntil: String? = nil
+        validUntil: String? = nil,
+        unclaimed: SessionUnclaimed? = nil
     ) {
+        self.unclaimed = unclaimed
         self.ageBounds = ageBounds
         self.artifact = artifact
         self.envelopeInputs = envelopeInputs
@@ -653,10 +657,21 @@ public struct SessionInitOutput: Codable, Equatable, Sendable {
         serverTime = try c.decode(String.self, forKey: .serverTime)
         wording = try c.decode(SessionWording.self, forKey: .wording)
         validUntil = try c.decodeIfPresent(String.self, forKey: .validUntil)
+        unclaimed = try c.decodeIfPresent(SessionUnclaimed.self, forKey: .unclaimed)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case ageBounds, artifact, envelopeInputs, policy, resolution, schema, serverTime, wording, validUntil
+        case ageBounds, artifact, envelopeInputs, policy, resolution, schema, serverTime, wording, validUntil, unclaimed
+    }
+}
+
+/// `/init`'s `unclaimed`: the project is a temporary sandbox nobody claimed yet.
+public struct SessionUnclaimed: Codable, Equatable, Sendable {
+    /// When the sandbox stops answering, as the backend wrote it.
+    public let expiresAt: String
+
+    public init(expiresAt: String) {
+        self.expiresAt = expiresAt
     }
 }
 
@@ -682,6 +697,8 @@ public struct SessionPolicyView: Equatable, Sendable {
     public let legalLinks: [String: String]
     public let hashes: Hashes
     public let resolution: SessionResolution
+    /// Present when the project is an unclaimed temporary sandbox.
+    public var unclaimed: SessionUnclaimed? = nil
 
     /// Decodes a schema-3 `/v1/consent/init` response into the engine's `Policy.ResolvedPolicy` and view metadata.
     public static func from(_ initOutput: SessionInitOutput) -> SessionPolicyView {
@@ -790,7 +807,8 @@ public struct SessionPolicyView: Equatable, Sendable {
                 policy: wire.hash,
                 templateSet: initOutput.wording.templateSet
             ),
-            resolution: initOutput.resolution
+            resolution: initOutput.resolution,
+            unclaimed: initOutput.unclaimed
         )
     }
 }

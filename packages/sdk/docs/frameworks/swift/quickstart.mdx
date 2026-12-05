@@ -41,6 +41,8 @@ configuration.dryRun = true
 
 On a category-only policy the prompt offers the categories in `consentCategories` plus the ones your integrations register. The `InthApple` integrations, such as `FirebaseAnalyticsIntegration`, register theirs when you create them. For an SDK you gate yourself, call `core.registerConsentCategories([.measurement])` before the first prompt shows. With nothing declared or registered, the prompt offers `necessary` only. A debug build logs a warning once when `gate`, `isAllowed` or `has` reads a category that was never declared.
 
+A project made by `npx inth init` without an account is a temporary sandbox, with a URL like `https://sandbox-a1b2c3-inth-sandbox.inth.app`. It stops answering when it expires. A debug build runs against it and logs when it expires. A release build throws `unclaimedSandboxInReleaseBuild` at install, as the web SDK fails a production build. Run `npx inth login` to claim the project, then use the project URL it prints. For a TestFlight build against the sandbox, set `configuration.allowUnclaimedSandbox = true`. `core.unclaimed` holds the expiry `/init` reports.
+
 Pass `autoPresent: false` to call `ConsentPrompt.current?.presentPrompt()` yourself. With `NSUserTrackingUsageDescription` in `Info.plist`, the modifier requests ATT after consent closes if marketing was granted.
 
 ## Keep privacy settings reachable

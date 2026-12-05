@@ -343,6 +343,10 @@ extension ConsentCore {
             scheduleSessionDeadlineLocked(session)
             let err = session.currentStatus == .failed ? sessionDiagnosticError : nil
             let busPub = sessionStorageBusPublicationLocked(session)
+            if let unclaimed = session.currentView?.unclaimed, !sessionUnclaimedWarned {
+                sessionUnclaimedWarned = true
+                NSLog("%@", InthBuild.unclaimedSandboxWarning(expiresAt: unclaimed.expiresAt))
+            }
             return (currentSnapshot, changed, err, busPub, fetchPlan, followUps)
         }
         guard let result else { return }
@@ -422,6 +426,13 @@ extension ConsentCore {
         snapshot: ConsentSnapshot
     ) -> SessionExperimentAssignment? {
         snapshot.surfaceShownAt.banner == nil ? nil : session.currentExperiment
+    }
+
+    /// Whether the project `/init` served is an unclaimed temporary sandbox: its expiry,
+    /// or `nil`. Web's `snapshot.unclaimed`. A release build can't install against a
+    /// sandbox host, so this is for a debug build's banner or log.
+    public var unclaimed: SessionUnclaimed? {
+        lock.withLock { activeSession }?.currentView?.unclaimed
     }
 
     /// Announces a choice the session committed. Web's `choiceRecordedEventOf`.

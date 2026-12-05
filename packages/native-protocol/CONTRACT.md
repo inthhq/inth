@@ -492,6 +492,23 @@ The `uiSource` defaults to the snapshot's `activeUI`, and `none` presses with
 source `custom-ui`. The session records the acts; the snapshot carries no
 `optOut` record on this path, as on the web.
 
+Unclaimed sandbox projects
+--------------------------
+
+`npx inth init` without an account makes a temporary sandbox project on a host
+`sandbox-<id>-inth-sandbox.<domain>` (web's `isTemporarySandboxUrl`), and its
+`/init` carries `unclaimed: { expiresAt }`. Claiming moves the project to its
+canonical URL. The web SDK fails a production build against an unclaimed
+project unless `INTH_ALLOW_UNCLAIMED=1`, and never blocks at runtime.
+
+A mobile app has no build step that reads `/init`, so the guard runs at
+install. In a release build, `InthApple.install` refuses a sandbox host with
+`unclaimedSandboxInReleaseBuild` and starts no core, as it refuses `dryRun`.
+`allowUnclaimedSandbox` lets a preview build through. A debug build installs.
+At runtime the core reads `unclaimed` from `/init`, exposes it (Swift
+`ConsentCore.unclaimed`), and logs its expiry once. Consent keeps working until
+the sandbox expires; nothing at runtime refuses it.
+
 Observable state for UI code
 ----------------------------
 
