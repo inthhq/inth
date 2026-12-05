@@ -71,7 +71,11 @@ import {
 } from '../libs/property.model';
 import { v3RecordNames } from '../libs/storage-keys';
 import { acceptedSessionExperiment } from './accepted-experiment';
-import { canonicalChoicePurposes } from './choice-purposes.model';
+import {
+	canonicalChoicePurposes,
+	declaredConsentCategories,
+} from './choice-purposes.model';
+import type { DeclaredCategoriesInput } from './choice-purposes.model';
 import type { ClientPolicy } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toClientPolicy } from './client-policy.model';
 import { acceptAllActs, rejectAllActs } from './commands.model';
@@ -242,6 +246,12 @@ export interface FirstPaintOptions {
 	registration?: string;
 	/** Configured or inferred consent categories the site uses on this render. */
 	consentCategories?: readonly Purpose[];
+	/** Gated scripts whose categories count on this render. */
+	scripts?: DeclaredCategoriesInput['scripts'];
+	/** Declared vendors whose categories count on this render. */
+	vendors?: DeclaredCategoriesInput['vendors'];
+	/** Network blocker rules whose categories count on this render. */
+	networkBlocker?: DeclaredCategoriesInput['networkBlocker'];
 	age?: AgeInput;
 	language?: string;
 	/** Request instant (default now). */
@@ -803,12 +813,30 @@ const attachExperiment = function attachExperiment(
  * what the cookie holds.
  */
 const firstPaintChoicePurposes = (
-	consentCategories: readonly string[] | undefined,
+	options: Pick<
+		FirstPaintOptions,
+		'consentCategories' | 'networkBlocker' | 'scripts' | 'vendors'
+	>,
 	scriptRegistry: FirstPaintPayload['scriptRegistry']
-): readonly Purpose[] | undefined =>
-	consentCategories === undefined
-		? undefined
-		: canonicalChoicePurposes(consentCategories, scriptRegistry);
+): readonly Purpose[] | undefined => {
+	const hasDeclarations =
+		options.consentCategories !== undefined ||
+		options.scripts !== undefined ||
+		options.vendors !== undefined ||
+		options.networkBlocker !== undefined;
+	if (!hasDeclarations) {
+		return undefined;
+	}
+	return canonicalChoicePurposes(
+		declaredConsentCategories({
+			consentCategories: options.consentCategories,
+			networkBlocker: options.networkBlocker,
+			scripts: options.scripts,
+			vendors: options.vendors,
+		}),
+		scriptRegistry
+	);
+};
 
 export const resolveFirstPaint = async function resolveFirstPaint(
 	options: FirstPaintOptions
@@ -863,10 +891,10 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	}
 	// Narrow on the server only when the caller passed a known category scope
 	// (including `[]` for a known necessary-only config). Adapters that cannot
-	// read client-only provider config omit `consentCategories` (`undefined`),
+	// read client-only provider config omit declarations (`undefined`),
 	// leaving `choicePurposes` unset so SSR does not falsely hide the banner.
 	const choicePurposes = firstPaintChoicePurposes(
-		options.consentCategories,
+		options,
 		init.scriptRegistry as FirstPaintPayload['scriptRegistry']
 	);
 	const input = serverGateInput(policy, state, at, choicePurposes);
@@ -942,6 +970,25 @@ const parseInlineSnapshot = (input: unknown): V3Manifest | undefined => {
 	}
 };
 
+const assignRequestDeclarations = (
+	options: FirstPaintOptions,
+	request: FirstPaintRequest
+): void => {
+	if (request.consentCategories !== undefined) {
+		options.consentCategories = request.consentCategories;
+	}
+	if (request.networkBlocker !== undefined) {
+		options.networkBlocker =
+			request.networkBlocker as DeclaredCategoriesInput['networkBlocker'];
+	}
+	if (request.scripts !== undefined) {
+		options.scripts = request.scripts as DeclaredCategoriesInput['scripts'];
+	}
+	if (request.vendors !== undefined) {
+		options.vendors = request.vendors as DeclaredCategoriesInput['vendors'];
+	}
+};
+
 /**
  * {@link resolveFirstPaint} for a server render's adapter: relays `/init`
  * (or reads the manifest table in manifest mode) through the render's own
@@ -981,9 +1028,7 @@ export const firstPaintForRequest: FirstPaintResolver =
 		if (request.age !== undefined) {
 			options.age = request.age as AgeInput;
 		}
-		if (request.consentCategories !== undefined) {
-			options.consentCategories = request.consentCategories;
-		}
+		assignRequestDeclarations(options, request);
 		if (request.hostname !== undefined) {
 			options.hostname = request.hostname;
 		}

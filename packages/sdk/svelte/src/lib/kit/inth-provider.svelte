@@ -21,6 +21,7 @@
 <script lang="ts">
 	import type { ConsentProviderRuntime } from '@inth/sdk/runtime';
 	import { importChunk } from '@inth/sdk/runtime/import-chunk';
+	import userConfig from '@inth/svelte/user-config';
 	import { BROWSER } from 'esm-env';
 	import type { Snippet } from 'svelte';
 	import { onDestroy, untrack } from 'svelte';
@@ -29,6 +30,7 @@
 	import { createServerRoot } from '#server-root';
 
 	import ProviderView from '../components/provider-view.svelte';
+	import type { ConsentConfig } from '../config';
 	import { createDeferredRuntime } from '../deferred/create-deferred-runtime';
 	import type { EngineFactory } from '../deferred/create-deferred-runtime';
 	import type * as EngineModule from '../deferred/engine';
@@ -49,6 +51,11 @@
 
 	type InthProviderProps = Omit<ConsentManagerOptions, 'mode'> & {
 		children?: Snippet;
+		/**
+		 * Shared consent config to use instead of `inth.config.ts` (found
+		 * automatically by `consentManifest()`).
+		 */
+		config?: ConsentConfig;
 		/** `data.consent`, from `loadConsent` in `+layout.server.ts`. */
 		state: InthProviderState;
 	};
@@ -63,16 +70,45 @@
 	);
 
 	const options = $derived.by((): ProviderOptionsInput => {
-		const { state, ...rest } = props;
-		const base = resolveProviderOptions(rest);
+		const { config: explicitConfig, state, ...rest } = props;
+		const shared = explicitConfig ?? userConfig;
+		const sharedProviderOptions: ProviderOptionsInput = shared
+			? (({
+					cookieName: _cookieName,
+					country: _country,
+					language: _language,
+					mode: _mode,
+					projectUrl: _projectUrl,
+					proxy: _proxy,
+					region: _region,
+					routePrefix: _routePrefix,
+					snapshot: _snapshot,
+					...providerFields
+				}) => providerFields)(shared)
+			: {};
+		const base = resolveProviderOptions({
+			...rest,
+			options: {
+				...sharedProviderOptions,
+				...(rest as { options?: ProviderOptionsInput }).options,
+			},
+		});
+		const sharedBrowserUrl =
+			shared?.proxy && shared.routePrefix
+				? shared.routePrefix
+				: shared?.projectUrl;
 		const merged: ProviderOptionsInput = {
 			...base,
 			firstPaint: base.firstPaint ?? state.firstPaint,
 			initialPrivacySignals:
 				base.initialPrivacySignals ?? state.initialPrivacySignals,
 			mode: state.mode,
-			projectUrl: base.projectUrl ?? state.projectUrl ?? state.routePrefix,
-			routePrefix: base.routePrefix ?? state.routePrefix,
+			projectUrl:
+				base.projectUrl ??
+				state.projectUrl ??
+				state.routePrefix ??
+				sharedBrowserUrl,
+			routePrefix: base.routePrefix ?? state.routePrefix ?? shared?.routePrefix,
 		};
 		if (state.overrides || base.overrides) {
 			merged.overrides = { ...state.overrides, ...base.overrides };

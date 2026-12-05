@@ -8,6 +8,10 @@
  */
 import { building } from '$app/env';
 import type { ConsentExperiment, KernelOverrides } from '@inth/sdk/engine';
+import {
+	projectUrl as builtProjectUrl,
+	snapshot as builtSnapshot,
+} from '@inth/sdk/generated';
 import type { ConsentRequestHeaderInputs } from '@inth/sdk/schema/types';
 import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import {
@@ -15,6 +19,7 @@ import {
 	readRequestConsent,
 	resolveRenderBudgetMs,
 	resolveRequestProjectUrl,
+	snapshotMatchesProjectUrl,
 	writeConsentInputHeaders,
 } from '@inth/sdk/server';
 import type { FirstPaintInput } from '@inth/sdk/server';
@@ -31,12 +36,7 @@ import type { FetchLike, V2Transport, VerifiedState } from '@inth/sdk/session';
 import type { RequestEvent } from '@sveltejs/kit';
 
 import { serializeFirstPaint } from '../first-paint.model';
-import {
-	projectUrl as builtProjectUrl,
-	snapshot as builtSnapshot,
-} from '../generated';
 import type { InthProviderState } from '../manager-options.model';
-import { manifest } from '../transports/manifest';
 import type { SvelteManifestMode } from '../transports/manifest';
 import type {
 	ConsentRequestOptions,
@@ -227,6 +227,7 @@ const buildRelayFetch = function buildRelayFetch(
 const buildServerTransport = function buildServerTransport(input: {
 	mode: KitMode;
 	locals: InthLocals | undefined;
+	rawProjectUrl: string;
 	resolvedBackendUrl: string;
 	relayFetch: FetchLike;
 	upstreamHeaders: Record<string, string>;
@@ -239,6 +240,7 @@ const buildServerTransport = function buildServerTransport(input: {
 		locals,
 		mode,
 		now,
+		rawProjectUrl,
 		relayFetch,
 		resolvedBackendUrl,
 		testContext,
@@ -253,12 +255,23 @@ const buildServerTransport = function buildServerTransport(input: {
 		});
 	}
 	const manifestMode = mode as SvelteManifestMode;
+	const matchesBuilt = snapshotMatchesProjectUrl(
+		rawProjectUrl,
+		builtProjectUrl,
+		locals?.routePrefix
+	);
+	const modeSnapshot =
+		manifestMode.snapshot === builtSnapshot && !matchesBuilt
+			? undefined
+			: manifestMode.snapshot;
 	const snapshot =
 		manifestMode.source === 'runtime'
 			? undefined
-			: (manifestMode.snapshot ??
+			: (modeSnapshot ??
 				locals?.snapshot ??
-				(isV3Manifest(builtSnapshot) ? builtSnapshot : undefined));
+				(matchesBuilt && isV3Manifest(builtSnapshot)
+					? builtSnapshot
+					: undefined));
 	const territory =
 		manifestMode.territory === undefined
 			? territoryOf(inputs.country, inputs.region)
@@ -316,8 +329,9 @@ const firstPaintOptionsFor = function firstPaintOptionsFor(input: {
 	const { event, inputs, locals, now, options, requestHeaders, transport } =
 		input;
 	const { firstPaintInput } = options;
+	type ResolveOptions = Parameters<typeof resolveFirstPaint>[0];
 	return {
-		age: firstPaintInput?.age as Parameters<typeof resolveFirstPaint>[0]['age'],
+		age: firstPaintInput?.age as ResolveOptions['age'],
 		consentCategories:
 			locals?.consentCategories === undefined &&
 			firstPaintInput?.consentCategories === undefined
@@ -331,12 +345,16 @@ const firstPaintOptionsFor = function firstPaintOptionsFor(input: {
 		headers: requestHeaders,
 		hostname: event.url.hostname,
 		language: options.language ?? inputs.language,
+		networkBlocker:
+			firstPaintInput?.networkBlocker as ResolveOptions['networkBlocker'],
 		now,
 		property: firstPaintInput?.property,
 		registration: firstPaintInput?.registration,
+		scripts: firstPaintInput?.scripts as ResolveOptions['scripts'],
 		state: firstPaintInput?.state as VerifiedState | undefined,
 		storageConfig: options.storageConfig ?? locals?.storageConfig,
 		transport,
+		vendors: firstPaintInput?.vendors as ResolveOptions['vendors'],
 	};
 };
 
@@ -348,7 +366,7 @@ export const loadConsent = async function loadConsent(
 	options: LoadConsentOptions = {}
 ): Promise<{ consent: InthProviderState }> {
 	const locals = readLocals(event);
-	const mode: KitMode = locals?.mode ?? manifest();
+	const mode: KitMode = locals?.mode ?? { type: 'manifest' };
 	const { browserProjectUrl, rawProjectUrl } = resolveProjectUrls(locals, mode);
 
 	const consent: InthProviderState = { mode: browserModeOf(mode) };
@@ -390,6 +408,7 @@ export const loadConsent = async function loadConsent(
 		locals,
 		mode,
 		now,
+		rawProjectUrl,
 		relayFetch: buildRelayFetch(
 			event,
 			rawProjectUrl,

@@ -8,10 +8,11 @@ group: frameworks
 
 Pass the array from `src/lib/scripts.ts` to `InthProvider`
 as the `scripts` prop in `src/routes/+layout.svelte`, and to
-`inthHandle({ scripts })` in `src/hooks.server.ts`. The banner offers only the
-categories your scripts use, and the handle lets the server's banner offer the
-same ones. The [quickstart](/docs/frameworks/sveltekit/quickstart) sets up all
-three files:
+`inthHandle({ scripts })` in `src/hooks.server.ts` (or declare `scripts` once
+in [`inth.config.ts`](/docs/frameworks/sveltekit/server-api#defineconsentconfig)
+so both read it automatically). The banner offers only the categories your
+scripts use, and the handle lets the server's banner offer the same ones. The
+[quickstart](/docs/frameworks/sveltekit/quickstart) sets up all three files:
 
 <include src="../../shared/examples/sveltekit/scripts.mdx" />
 

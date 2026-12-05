@@ -33,13 +33,13 @@ group: frameworks
 1. **`InthProvider` has no server state.** Verify the root `+layout.server.ts` exports `loadConsent` as `load` and `+layout.svelte` passes `state={data.consent}`. With `manifest({ resolve: 'browser' })` or `testing()`, the browser resolves the policy by design.
 2. **`loadConsent` fell back.** It returns the stored choice without a policy when resolution fails or exceeds `timeoutMs` (500 ms by default). Check server logs; with runtime fetching or `hosted()`, check response time and raise `timeoutMs` if needed.
 3. **The page is prerendered.** Prerendered pages never carry a visitor's consent. See [prerender some pages](/docs/frameworks/sveltekit/rendering#prerender-some-pages).
-4. **No banner is due.** The policy for the visitor's location may ask for no prompt, or the visitor already chose. Clear site data and check the policy.
+4. **No banner is due or server categories are empty.** The policy for the visitor's location may ask for no prompt, the visitor may already have chosen, or a category-only policy saw no `scripts`, `vendors`, `networkBlocker`, or `consentCategories` on the server. Declare them once in [`inth.config.ts`](/docs/frameworks/sveltekit/server-api#defineconsentconfig) or pass the same declarations to `inthHandle()`.
 
 ## The banner flashes, or the stored choice is ignored on the server
 
-**Check.** The server reads the choice from the `inth` cookie. Look for a custom `storageConfig.storageKey` on the provider; without a matching cookie name, the server reads nothing and renders the banner on every request.
+**Check.** The server reads the choice from the `inth` cookie and narrows category-only policies using server-known declarations. Look for either a custom `storageConfig.storageKey` that the handle does not share, or a browser console warning starting with `[inth] Server first paint resolved consent categories` when `scripts`, `vendors`, `networkBlocker`, or `consentCategories` were passed only to `<InthProvider>`.
 
-**Fix.** Pass the same name as `cookieName` to `loadConsent` or `inthHandle`.
+**Fix.** Move `persistence` / `storageConfig`, `scripts`, `vendors`, `networkBlocker`, and `consentCategories` into [`inth.config.ts`](/docs/frameworks/sveltekit/server-api#defineconsentconfig), or pass matching `cookieName` / `storageConfig` and declarations to `inthHandle()`.
 
 **Check.** Inspect what the layout passes to `InthProvider`. Rebuilding `data.consent` from booleans drops the policy and stored record.
 

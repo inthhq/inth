@@ -75,6 +75,7 @@ export const consentManifest = (
 		label: '@inth/tanstack-start/build',
 		packages: ['@inth/tanstack-start'],
 		serverRendered: true,
+		userConfigId: '@inth/tanstack-start/user-config',
 	});
 	return {
 		apply: plugin.apply,

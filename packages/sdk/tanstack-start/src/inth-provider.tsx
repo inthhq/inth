@@ -35,11 +35,44 @@ import {
 	whenIABProviderLoads,
 } from '@inth/react/deferred';
 import type { Recorded } from '@inth/react/deferred';
+import userConfig from '@inth/tanstack-start/user-config';
 
 import { engineNow } from '#engine-now';
 
-import type { InthProviderProps } from './inth-provider-options.model';
+import type { ConsentConfig } from './config';
+import type {
+	InthProviderOptions,
+	InthProviderProps,
+} from './inth-provider-options.model';
 import type * as RootEngine from './root-engine';
+
+// Kept inline (rather than importing `inth-provider-options.model.ts`) so the
+// first-load client chunk stays under the 29,000-byte brotli budget.
+const mergeOptions = (
+	config: InthProviderOptions | undefined,
+	props: InthProviderOptions | undefined
+): InthProviderOptions | undefined =>
+	config && props
+		? {
+				...config,
+				...props,
+				callbacks: { ...config.callbacks, ...props.callbacks },
+			}
+		: (props ?? config);
+
+const mergeProps = (
+	config: ConsentConfig,
+	props: InthProviderProps
+): InthProviderProps => {
+	const merged: Record<string, unknown> = { ...config };
+	for (const [key, value] of Object.entries(props)) {
+		if (value !== undefined) {
+			merged[key] = value;
+		}
+	}
+	merged.options = mergeOptions(config.options, props.options);
+	return merged as unknown as InthProviderProps;
+};
 
 export type {
 	InthProviderOptions,
@@ -94,9 +127,11 @@ if (typeof document === 'undefined') {
 }
 
 const ClientRoot = (props: InthProviderProps) => {
-	const resolvedFirstPaint = extractFirstPaint(props);
+	const config = props.config ?? userConfig;
+	const merged = config ? mergeProps(config, props) : props;
+	const resolvedFirstPaint = extractFirstPaint(merged);
 	const plan = useConsentBootPlan((boot) =>
-		planFirstPaintRoot(props, boot, resolvedFirstPaint)
+		planFirstPaintRoot(merged, boot, resolvedFirstPaint)
 	);
 	if (plan.kind === 'eager') {
 		const { EagerRoot } = read(loadEngine());
@@ -105,19 +140,19 @@ const ClientRoot = (props: InthProviderProps) => {
 	return (
 		<DeferredConsentShell
 			boot={plan.boot}
-			commit={commitConfigOf(props)}
+			commit={commitConfigOf(merged)}
 			defer={plan.defer}
-			live={liveRootKey(props)}
+			live={liveRootKey(merged)}
 			loadEngine={loadEngine}
 			startScripts={plan.startScripts}
 			options={{
-				...(props.options ?? {}),
+				...(merged.options ?? {}),
 				firstPaint: resolvedFirstPaint,
-				networkBlocker: props.networkBlocker,
-				scripts: props.scripts,
-				vendors: props.vendors,
+				networkBlocker: merged.networkBlocker,
+				scripts: merged.scripts,
+				vendors: merged.vendors,
 			}}
-			prefetch={props.state}
+			prefetch={merged.state}
 			renderEngine={(engine: EngineModule, attach, committed) => (
 				<engine.DeferredEngineRoot
 					{...props}

@@ -279,12 +279,32 @@ export interface FirstPaintInput {
 	readonly age?: FirstPaintAge;
 	/** Configured or inferred consent categories the site uses on this render. */
 	readonly consentCategories?: readonly AllConsentNames[];
+	/** Network blocker rules whose categories count on this render. */
+	readonly networkBlocker?:
+		| false
+		| {
+				readonly rules?: readonly {
+					readonly category?: unknown;
+					readonly purpose?: AllConsentNames;
+				}[];
+		  }
+		| null;
 	/** Explicit property override; wins over the host / shared cookie domain rule. */
 	readonly property?: string | null;
 	/** Hex part of the build's `code-registration:` digest, sent as `/init`'s `b`. */
 	readonly registration?: string;
+	/** Gated scripts whose categories count on this render. */
+	readonly scripts?: readonly {
+		readonly category?: unknown;
+		readonly consentCategories?: readonly AllConsentNames[];
+		readonly purpose?: AllConsentNames;
+	}[];
 	/** The only source of grants at first paint; without it no gate opens on a grant. */
 	readonly state?: VerifiedState;
+	/** Declared vendors whose categories count on this render. */
+	readonly vendors?: readonly {
+		readonly category?: unknown;
+	}[];
 }
 
 /** What a server render hands a contract-2 first-paint resolver. */

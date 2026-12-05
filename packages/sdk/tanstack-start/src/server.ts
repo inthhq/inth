@@ -25,6 +25,7 @@ import {
 	normalizeRoutePrefix,
 	resolveRequestConsent,
 	resolveServerMode,
+	snapshotMatchesProjectUrl,
 } from '@inth/sdk/server';
 import type {
 	FirstPaintInput,
@@ -41,7 +42,9 @@ import {
 	resolveFirstPaint,
 } from '@inth/sdk/session';
 import type { FirstPaintPayload } from '@inth/sdk/session';
+import userConfig from '@inth/tanstack-start/user-config';
 
+import type { ConsentConfig } from './config';
 import {
 	readConsentInputs,
 	rememberVisitorRender,
@@ -60,6 +63,7 @@ export {
 	readVerifiedState,
 	resolveFirstPaint,
 };
+export type { ConsentConfig } from './config';
 export type {
 	FirstPaint,
 	FirstPaintOptions,
@@ -161,6 +165,11 @@ export interface ConsentDeclarations {
 /** Options for {@link resolveConsent}. */
 export interface ResolveConsentOptions
 	extends ConsentRequestOptions, ConsentDeclarations {
+	/**
+	 * Shared consent config to use instead of `inth.config.ts` (found
+	 * automatically by `consentManifest()`).
+	 */
+	config?: ConsentConfig;
 	/** Custom first-paint resolver. Defaults to `firstPaintForRequest`. */
 	firstPaint?: FirstPaintResolver;
 	/** Visitor inputs for first paint (`age`, `registration`, verified `state`). */
@@ -204,11 +213,13 @@ export interface ResolveConsentOptions
 }
 
 const readRoutePrefix = function readRoutePrefix(
-	options: ResolveConsentOptions
+	options: ResolveConsentOptions,
+	config?: ConsentConfig
 ): string | undefined {
-	return options.routePrefix === undefined
+	const raw = options.routePrefix ?? config?.routePrefix;
+	return raw === undefined
 		? undefined
-		: normalizeRoutePrefix('@inth/tanstack-start', options.routePrefix);
+		: normalizeRoutePrefix('@inth/tanstack-start', raw);
 };
 
 const DECLARATION_KEYS = [
@@ -219,89 +230,76 @@ const DECLARATION_KEYS = [
 ] as const satisfies readonly (keyof ConsentDeclarations)[];
 
 /**
- * `firstPaintInput` with the categories the options declare. Options that
- * declare nothing leave the site's categories unknown.
+ * `firstPaintInput` with the categories the options and shared config declare.
+ * When neither declares anything and no shared config is present, leaves the
+ * site's categories unknown.
  */
 const firstPaintInputFor = function firstPaintInputFor(
-	options: ResolveConsentOptions
+	options: ResolveConsentOptions,
+	config: ConsentConfig | undefined
 ): FirstPaintInput | undefined {
 	const { firstPaintInput } = options;
-	const declares = DECLARATION_KEYS.some((key) => options[key] !== undefined);
-	if (!declares) {
+	const hasKnownScope =
+		config !== undefined ||
+		DECLARATION_KEYS.some((key) => options[key] !== undefined);
+	if (!hasKnownScope) {
 		return firstPaintInput;
 	}
+	const configuredCategories =
+		options.consentCategories ?? config?.options?.consentCategories;
 	return {
 		...firstPaintInput,
 		consentCategories: declaredConsentCategories({
 			consentCategories: [
-				...(options.consentCategories ?? []),
+				...(configuredCategories ?? []),
 				...(firstPaintInput?.consentCategories ?? []),
 			],
-			networkBlocker: options.networkBlocker,
-			scripts: options.scripts,
-			vendors: options.vendors,
+			networkBlocker:
+				options.networkBlocker === undefined
+					? config?.networkBlocker
+					: options.networkBlocker,
+			scripts: options.scripts ?? config?.scripts,
+			vendors: options.vendors ?? config?.vendors,
 		}),
 	};
 };
 
-const resolveConsentState = async function resolveConsentState(
-	options: ResolveConsentOptions
-): Promise<ConsentState> {
-	assertRemovedOptionsAbsent(options, '@inth/tanstack-start/server');
-	const routePrefix = readRoutePrefix(options);
-	const server = resolveServerMode({
-		adapter: '@inth/tanstack-start',
-		buildSnapshot: 'snapshot' in options ? options.snapshot : generatedSnapshot,
-		mode: options.mode as ConsentMode | undefined,
-		projectUrl: options.projectUrl ?? generatedProjectUrl,
-		proxy: options.proxy,
-		routePrefix,
-	});
+const resolveStorageConfig = (
+	options: ResolveConsentOptions,
+	config: ConsentConfig | undefined
+): StorageConfig | undefined => {
+	const configStorage =
+		(!config?.options?.consentSource && typeof config?.persistence === 'object'
+			? config.persistence.storageConfig
+			: undefined) ?? config?.options?.storageConfig;
+	const base = options.storageConfig ?? configStorage;
+	return options.cookieName
+		? { ...base, storageKey: options.cookieName }
+		: base;
+};
+
+const clientConfigOf = (
+	projectUrl: string | undefined,
+	mode: ResolveConsentOptions['mode'],
+	routePrefix: string | undefined
+): ConsentClientConfig => {
 	const client: ConsentClientConfig = {};
-	if (server.browser.projectUrl !== undefined) {
-		client.projectUrl = server.browser.projectUrl;
+	if (projectUrl !== undefined) {
+		client.projectUrl = projectUrl;
 	}
-	if (options.mode !== undefined) {
-		client.mode = options.mode as ServerConsentMode;
+	if (mode !== undefined) {
+		client.mode = mode as ServerConsentMode;
 	}
 	if (routePrefix !== undefined) {
 		client.routePrefix = routePrefix;
 	}
-	const request = await readCurrentRequest(options.request);
-	const handled = await handledRequestFor(request);
-	const shared = options.shared ?? isPrerendering();
-	if (!shared) {
-		rememberVisitorRender(handled);
-	}
-	let storage = options.storageConfig;
-	if (options.cookieName) {
-		storage = { ...storage, storageKey: options.cookieName };
-	}
-	const raw = await resolveRequestConsent({
-		...server.consent,
-		adapter: '@inth/tanstack-start',
-		cache: options.cache,
-		cookieNames: options.cookieNames,
-		experiment: options.experiment,
-		fetch: options.fetch,
-		firstPaint: options.firstPaint ?? firstPaintForRequest,
-		firstPaintInput: firstPaintInputFor(options),
-		forwardHeaders: options.forwardHeaders,
-		now: options.now,
-		onError: options.onError,
-		overrides: { country: options.country, language: options.language },
-		request: {
-			headers: request.headers,
-			inputs: readConsentInputs(handled),
-			url: request.url,
-		},
-		shared,
-		storage,
-		timeoutMs: options.timeoutMs,
-		trustForwardedHeaders: options.trustForwardedHeaders,
-		user: options.user,
-		waitUntil: options.onBackgroundRevalidate,
-	});
+	return client;
+};
+
+const toConsentState = (
+	client: ConsentClientConfig,
+	raw: Awaited<ReturnType<typeof resolveRequestConsent>>
+): ConsentState => {
 	const state: ConsentState = { ...client };
 	if (raw.initialFirstPaint !== undefined) {
 		state.initialFirstPaint = raw.initialFirstPaint;
@@ -321,6 +319,94 @@ const resolveConsentState = async function resolveConsentState(
 	return state;
 };
 
+const resolveConsentServerMode = (
+	options: ResolveConsentOptions,
+	config: ConsentConfig | undefined,
+	routePrefix: string | undefined
+) => {
+	const mode = options.mode ?? (config?.mode as ResolveConsentOptions['mode']);
+	const modeProjectUrl =
+		mode && typeof mode === 'object' && 'projectUrl' in mode
+			? (mode as { projectUrl?: string }).projectUrl
+			: undefined;
+	const configProjectUrlIsRoute =
+		routePrefix !== undefined &&
+		config?.projectUrl?.replace(/\/+$/u, '') === routePrefix;
+	const safeConfigProjectUrl = configProjectUrlIsRoute
+		? undefined
+		: config?.projectUrl;
+	const explicitProjectUrl =
+		options.projectUrl ?? modeProjectUrl ?? safeConfigProjectUrl;
+	const fallbackSnapshot = snapshotMatchesProjectUrl(
+		explicitProjectUrl,
+		generatedProjectUrl,
+		routePrefix
+	)
+		? generatedSnapshot
+		: undefined;
+	return {
+		mode,
+		server: resolveServerMode({
+			adapter: '@inth/tanstack-start',
+			buildSnapshot:
+				'snapshot' in options ? options.snapshot : fallbackSnapshot,
+			mode: mode as ConsentMode | undefined,
+			projectUrl: explicitProjectUrl ?? generatedProjectUrl,
+			proxy:
+				options.proxy ??
+				config?.proxy ??
+				(configProjectUrlIsRoute || undefined),
+			routePrefix,
+		}),
+	};
+};
+
+const resolveConsentState = async function resolveConsentState(
+	options: ResolveConsentOptions
+): Promise<ConsentState> {
+	assertRemovedOptionsAbsent(options, '@inth/tanstack-start/server');
+	const config = options.config ?? userConfig;
+	const routePrefix = readRoutePrefix(options, config);
+	const { mode, server } = resolveConsentServerMode(
+		options,
+		config,
+		routePrefix
+	);
+	const client = clientConfigOf(server.browser.projectUrl, mode, routePrefix);
+	const request = await readCurrentRequest(options.request);
+	const handled = await handledRequestFor(request);
+	const shared = options.shared ?? isPrerendering();
+	if (!shared) {
+		rememberVisitorRender(handled);
+	}
+	const raw = await resolveRequestConsent({
+		...server.consent,
+		adapter: '@inth/tanstack-start',
+		cache: options.cache,
+		cookieNames: options.cookieNames,
+		experiment: options.experiment,
+		fetch: options.fetch,
+		firstPaint: options.firstPaint ?? firstPaintForRequest,
+		firstPaintInput: firstPaintInputFor(options, config),
+		forwardHeaders: options.forwardHeaders,
+		now: options.now,
+		onError: options.onError,
+		overrides: { country: options.country, language: options.language },
+		request: {
+			headers: request.headers,
+			inputs: readConsentInputs(handled),
+			url: request.url,
+		},
+		shared,
+		storage: resolveStorageConfig(options, config),
+		timeoutMs: options.timeoutMs,
+		trustForwardedHeaders: options.trustForwardedHeaders,
+		user: options.user,
+		waitUntil: options.onBackgroundRevalidate,
+	});
+	return toConsentState(client, raw);
+};
+
 /**
  * Resolves the visitor's policies consent state from the current TanStack
  * Start request via `firstPaintForRequest()`.
@@ -337,6 +423,6 @@ export { consentLoaderOptions } from './consent-loader-options';
 export const createConsentStateHandler = function createConsentStateHandler(
 	options: ResolveConsentOptions = {}
 ): () => Promise<ConsentState> {
-	readRoutePrefix(options);
+	readRoutePrefix(options, options.config ?? userConfig);
 	return () => resolveConsent(options);
 };

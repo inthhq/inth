@@ -63,7 +63,7 @@ Update `src/routes/__root.tsx`:
 
 <include src="../../shared/examples/tanstack-start/root.mdx" />
 
-Keep `createServerFn()` at top level and keep `scripts` in the route module. Pass the same `scripts` to `createConsentStateHandler` and `InthProvider`: the server reads their categories, so its banner offers the same choices as the browser's. Pass `vendors`, `networkBlocker` and any `consentCategories` you give the provider to both too. Replace `phc_your_project_key` (or pick another [integration](/docs/integrations/overview)), add `region: 'us'` or `apiHost` if needed, keep `cookieless_mode: 'never'`, and remove old PostHog loaders.
+Keep `createServerFn()` at top level and keep `scripts` in the route module. Pass the same `scripts`, `vendors`, `networkBlocker`, and `consentCategories` to `createConsentStateHandler` and `InthProvider`, or declare them once in [`inth.config.ts`](/docs/frameworks/tanstack-start/rendering#share-config-with-inthconfigts). Replace `phc_your_project_key` (or pick another [integration](/docs/integrations/overview)), add `region: 'us'` or `apiHost` if needed, keep `cookieless_mode: 'never'`, and remove old PostHog loaders.
 
 ## Gate your own features
 

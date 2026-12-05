@@ -8,6 +8,10 @@
  * writes to `projectUrl` with hop-chain headers.
  */
 import {
+	projectUrl as builtProjectUrl,
+	snapshot as builtSnapshot,
+} from '@inth/sdk/generated';
+import {
 	parseV3Manifest,
 	parseV3Wording,
 	V3_ROUTES,
@@ -17,6 +21,7 @@ import {
 	consentTerritoryFromRequest,
 	createConsentRouteMethodHandlers,
 	manifestCacheKey,
+	snapshotMatchesProjectUrl,
 	trimPathSlashes,
 } from '@inth/sdk/server';
 import type {
@@ -29,13 +34,11 @@ import {
 	trimTrailingSlash,
 } from '@inth/sdk/session';
 import type { FetchLike } from '@inth/sdk/session';
+import userConfig from '@inth/svelte/user-config';
 import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
 
-import {
-	projectUrl as builtProjectUrl,
-	snapshot as builtSnapshot,
-} from '../generated';
-import type { InthLocals } from './kit-locals.model';
+import type { ConsentConfig } from '../config';
+import type { InthLocals, KitMode } from './kit-locals.model';
 import { readLocals } from './load-consent';
 
 export type { ConsentProxyOptions } from '@inth/sdk/server';
@@ -84,6 +87,36 @@ const readRestPath = function readRestPath(
 	return v1Index >= 0 ? pathname.slice(v1Index) : pathname;
 };
 
+const isSelfRouteProjectUrl = function isSelfRouteProjectUrl(
+	event: RequestEvent,
+	candidate: string | undefined,
+	routePrefix: string | undefined
+): boolean {
+	if (!candidate?.startsWith('/')) {
+		return false;
+	}
+	const trimmed = trimPathSlashes(candidate);
+	if (routePrefix !== undefined && trimmed === trimPathSlashes(routePrefix)) {
+		return true;
+	}
+	const rest = readRestPath(event);
+	const path = trimPathSlashes(event.url.pathname);
+	const mount = rest ? path.slice(0, -(rest.length + 1)) : path;
+	return trimmed === mount;
+};
+
+const configProjectUrlMatchesRoutePrefix =
+	function configProjectUrlMatchesRoutePrefix(
+		config: ConsentConfig | undefined
+	): boolean {
+		if (!(config?.routePrefix && config.projectUrl)) {
+			return false;
+		}
+		return (
+			trimPathSlashes(config.projectUrl) === trimPathSlashes(config.routePrefix)
+		);
+	};
+
 const projectUrlIsRoute = function projectUrlIsRoute(
 	event: RequestEvent,
 	{ projectUrl, routePrefix }: InthLocals
@@ -91,10 +124,7 @@ const projectUrlIsRoute = function projectUrlIsRoute(
 	if (routePrefix !== undefined || !projectUrl?.startsWith('/')) {
 		return false;
 	}
-	const rest = readRestPath(event);
-	const path = trimPathSlashes(event.url.pathname);
-	const mount = rest ? path.slice(0, -(rest.length + 1)) : path;
-	return trimPathSlashes(projectUrl) === mount;
+	return isSelfRouteProjectUrl(event, projectUrl, undefined);
 };
 
 const readForwarding = function readForwarding(event: RequestEvent) {
@@ -122,13 +152,11 @@ const unconfiguredResponse = (message: string): Response =>
 
 const territoryFromEvent = (
 	event: RequestEvent,
-	locals: InthLocals | undefined
+	locals: InthLocals | undefined,
+	mode: KitMode | undefined
 ): string | null => {
-	if (
-		locals?.mode?.type === 'manifest' &&
-		locals.mode.territory !== undefined
-	) {
-		return locals.mode.territory;
+	if (mode?.type === 'manifest' && mode.territory !== undefined) {
+		return mode.territory;
 	}
 	return consentTerritoryFromRequest(event.request.headers, locals?.inputs);
 };
@@ -151,33 +179,120 @@ const initQueryFromUrl = (url: URL): V3InitQuery => {
 };
 
 export interface ConsentRouteOptions {
+	/**
+	 * Shared consent config to use instead of `inth.config.ts` (found
+	 * automatically by `consentManifest()`).
+	 */
+	config?: ConsentConfig;
 	projectUrl?: string;
 	snapshot?: V3Manifest;
 	fetch?: typeof globalThis.fetch;
 	proxy?: boolean | ConsentProxyOptions;
 }
 
+type EffectiveProxyOptionsFor<Options extends ConsentRouteOptions> =
+	Options extends { proxy: false }
+		? { proxy: false }
+		: Options extends { proxy: true | ConsentProxyOptions }
+			? { proxy: Options['proxy'] }
+			: Options extends { config: { proxy: true } }
+				? { proxy: true }
+				: Options;
+
 export type ConsentRouteHandlersFor<Options extends ConsentRouteOptions> =
-	ConsentRouteMethodHandlersFor<Options, RequestHandler>;
+	ConsentRouteMethodHandlersFor<
+		EffectiveProxyOptionsFor<Options>,
+		RequestHandler
+	>;
 
 interface ResolvedUpstream {
 	fetchImpl: typeof globalThis.fetch;
 	locals: InthLocals | undefined;
+	mode: KitMode | undefined;
 	projectUrl: string | undefined;
 	snapshot: V3Manifest | undefined;
 }
 
-const modeProjectUrlOf = (locals: InthLocals | undefined): string | undefined =>
-	locals?.mode && 'projectUrl' in locals.mode
-		? (locals.mode as { projectUrl?: string }).projectUrl
+const modeProjectUrlOf = (mode: KitMode | undefined): string | undefined =>
+	mode && 'projectUrl' in mode
+		? (mode as { projectUrl?: string }).projectUrl
 		: undefined;
 
-const modeSnapshotOf = (
-	locals: InthLocals | undefined
-): V3Manifest | undefined =>
-	locals?.mode?.type === 'manifest' && locals.mode.source !== 'runtime'
-		? locals.mode.snapshot
+const modeSnapshotOf = (mode: KitMode | undefined): V3Manifest | undefined =>
+	mode?.type === 'manifest' && mode.source !== 'runtime'
+		? mode.snapshot
 		: undefined;
+
+const resolveUpstreamProjectUrl = (
+	event: RequestEvent,
+	options: ConsentRouteOptions,
+	safeLocals: InthLocals | undefined,
+	config: ConsentConfig | undefined,
+	effectiveMode: KitMode | undefined
+): string | undefined => {
+	const routePrefix = safeLocals?.routePrefix ?? config?.routePrefix;
+	const rawModeProjectUrl = modeProjectUrlOf(effectiveMode);
+	const safeModeProjectUrl = isSelfRouteProjectUrl(
+		event,
+		rawModeProjectUrl,
+		routePrefix
+	)
+		? undefined
+		: rawModeProjectUrl;
+	const safeConfigProjectUrl = isSelfRouteProjectUrl(
+		event,
+		config?.projectUrl,
+		routePrefix
+	)
+		? undefined
+		: config?.projectUrl;
+	const safeBuiltProjectUrl = isSelfRouteProjectUrl(
+		event,
+		builtProjectUrl,
+		routePrefix
+	)
+		? undefined
+		: builtProjectUrl;
+	return (
+		options.projectUrl ??
+		safeLocals?.projectUrl ??
+		safeConfigProjectUrl ??
+		safeModeProjectUrl ??
+		safeBuiltProjectUrl
+	);
+};
+
+const resolveUpstreamSnapshot = (
+	options: ConsentRouteOptions,
+	safeLocals: InthLocals | undefined,
+	config: ConsentConfig | undefined,
+	effectiveMode: KitMode | undefined,
+	projectUrl: string | undefined
+): V3Manifest | undefined => {
+	if (
+		effectiveMode?.type === 'manifest' &&
+		effectiveMode.source === 'runtime'
+	) {
+		return options.snapshot;
+	}
+	const matchesBuilt = snapshotMatchesProjectUrl(
+		projectUrl,
+		builtProjectUrl,
+		safeLocals?.routePrefix ?? config?.routePrefix
+	);
+	const rawModeSnapshot = modeSnapshotOf(effectiveMode);
+	const modeSnapshot =
+		rawModeSnapshot === builtSnapshot && !matchesBuilt
+			? undefined
+			: rawModeSnapshot;
+	return (
+		options.snapshot ??
+		modeSnapshot ??
+		safeLocals?.snapshot ??
+		config?.snapshot ??
+		(matchesBuilt && isV3Manifest(builtSnapshot) ? builtSnapshot : undefined)
+	);
+};
 
 /**
  * Creates the catch-all schema-3 consent route for SvelteKit.
@@ -186,29 +301,56 @@ export const createConsentRoute = function createConsentRoute<
 	Options extends ConsentRouteOptions = ConsentRouteOptions,
 >(routeOptions?: Options): ConsentRouteHandlersFor<Options> {
 	const options: ConsentRouteOptions = routeOptions ?? {};
+	const readConfig = (): ConsentConfig | undefined => {
+		if (options.config !== undefined) {
+			return options.config;
+		}
+		try {
+			return userConfig;
+		} catch {
+			return undefined;
+		}
+	};
+	const initialConfig = readConfig();
+	const proxy =
+		options.proxy ??
+		initialConfig?.proxy ??
+		(configProjectUrlMatchesRoutePrefix(initialConfig) || undefined);
 	const manifestCache = new Map<string, V3Manifest>();
 	const wordingCache = new Map<string, V3Wording>();
 
 	const resolveUpstream = (event: RequestEvent): ResolvedUpstream => {
+		const config = readConfig();
 		const locals = readLocals(event);
 		const safeLocals =
 			locals && projectUrlIsRoute(event, locals)
 				? { ...locals, projectUrl: undefined }
 				: locals;
-		const projectUrl =
-			options.projectUrl ??
-			safeLocals?.projectUrl ??
-			modeProjectUrlOf(safeLocals) ??
-			builtProjectUrl;
-		const snapshot =
-			options.snapshot ??
-			modeSnapshotOf(safeLocals) ??
-			safeLocals?.snapshot ??
-			(isV3Manifest(builtSnapshot) ? builtSnapshot : undefined);
+		const effectiveMode = safeLocals?.mode ?? config?.mode;
+		const projectUrl = resolveUpstreamProjectUrl(
+			event,
+			options,
+			safeLocals,
+			config,
+			effectiveMode
+		);
+		const snapshot = resolveUpstreamSnapshot(
+			options,
+			safeLocals,
+			config,
+			effectiveMode,
+			projectUrl
+		);
 		const fetchImpl: typeof globalThis.fetch = projectUrl?.startsWith('/')
 			? event.fetch
 			: (options.fetch ?? globalThis.fetch);
-		return { fetchImpl, locals: safeLocals, projectUrl, snapshot };
+		return {
+			fetchImpl,
+			locals: safeLocals,
+			mode: effectiveMode,
+			projectUrl,
+			snapshot,
+		};
 	};
 
 	const proxyRequest = async (
@@ -221,8 +363,7 @@ export const createConsentRoute = function createConsentRoute<
 				'Consent backend projectUrl is not configured.'
 			);
 		}
-		const proxyConfig =
-			typeof options.proxy === 'object' ? options.proxy : undefined;
+		const proxyConfig = typeof proxy === 'object' ? proxy : undefined;
 		const extraPaths = new Set(
 			(proxyConfig?.paths ?? []).map((p) => trimPathSlashes(p))
 		);
@@ -335,7 +476,7 @@ export const createConsentRoute = function createConsentRoute<
 			cache: testContext ? undefined : manifestCache,
 			fetch: upstream.fetchImpl as unknown as FetchLike,
 			snapshot: testContext ? undefined : upstream.snapshot,
-			territory: territoryFromEvent(event, upstream.locals),
+			territory: territoryFromEvent(event, upstream.locals, upstream.mode),
 			testContext,
 			wordingCache: testContext ? undefined : wordingCache,
 		});
@@ -361,22 +502,22 @@ export const createConsentRoute = function createConsentRoute<
 		) {
 			return handleInitGet(event, upstream);
 		}
-		if (options.proxy) {
+		if (proxy) {
 			return proxyRequest(event, restPath);
 		}
 		return Promise.resolve(new Response(null, { status: 404 }));
 	};
 
-	return createConsentRouteMethodHandlers<Options, RequestHandler>(
-		options.proxy,
-		() => (event) => {
-			if (event.request.method === 'GET') {
-				return handleGet(event);
-			}
-			if (!options.proxy) {
-				return new Response(null, { status: 405 });
-			}
-			return proxyRequest(event, readRestPath(event) ?? '');
+	return createConsentRouteMethodHandlers<
+		EffectiveProxyOptionsFor<Options>,
+		RequestHandler
+	>(proxy, () => (event) => {
+		if (event.request.method === 'GET') {
+			return handleGet(event);
 		}
-	);
+		if (!proxy) {
+			return new Response(null, { status: 405 });
+		}
+		return proxyRequest(event, readRestPath(event) ?? '');
+	});
 };

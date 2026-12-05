@@ -21,9 +21,14 @@ import type {
 } from '@inth/react/provider';
 import { projectUrl as generatedProjectUrl } from '@inth/sdk/generated';
 import { assertRemovedOptionsAbsent } from '@inth/sdk/session';
+import userConfig from '@inth/tanstack-start/user-config';
 import { Suspense, useEffect, useState } from 'react';
 
-import { isPending, startsFromHTML } from './inth-provider-options.model';
+import {
+	isPending,
+	mergeProviderProps,
+	startsFromHTML,
+} from './inth-provider-options.model';
 import type { InthProviderProps } from './inth-provider-options.model';
 import type { ConsentState } from './server';
 
@@ -36,16 +41,20 @@ export {
 const preloadedStreamStates = new WeakSet<Promise<ConsentState>>();
 
 // oxlint-disable-next-line complexity -- Merges loader state and props into ReactProviderOptions.
-const useRootOptions = function useRootOptions({
-	state,
-	scripts,
-	scriptLoader,
-	clearOnRevocation,
-	networkBlocker,
-	persistence,
-	options,
-	vendors,
-}: InthProviderProps) {
+const useRootOptions = function useRootOptions(rawProps: InthProviderProps) {
+	const {
+		clearOnRevocation,
+		configMode,
+		networkBlocker,
+		options,
+		persistence,
+		projectUrl: configProjectUrl,
+		routePrefix: configRoutePrefix,
+		scriptLoader,
+		scripts,
+		state,
+		vendors,
+	} = mergeProviderProps(rawProps, rawProps.config ?? userConfig);
 	assertRemovedOptionsAbsent(options, '@inth/tanstack-start');
 	const pending = isPending(state);
 	const initialFulfilled = readFulfilledState(state);
@@ -73,9 +82,12 @@ const useRootOptions = function useRootOptions({
 		: (state as ConsentState);
 
 	const mode: InthProviderMode | undefined =
-		options?.mode ?? resolvedState?.mode;
-	const projectUrl = resolvedState?.projectUrl ?? generatedProjectUrl;
-	const routePrefix = resolvedState?.routePrefix;
+		options?.mode ??
+		resolvedState?.mode ??
+		(configMode as InthProviderMode | undefined);
+	const projectUrl =
+		resolvedState?.projectUrl ?? configProjectUrl ?? generatedProjectUrl;
+	const routePrefix = resolvedState?.routePrefix ?? configRoutePrefix;
 	const mergedOverrides =
 		resolvedState?.initialOverrides || options?.overrides
 			? { ...resolvedState?.initialOverrides, ...options?.overrides }
@@ -97,13 +109,17 @@ const useRootOptions = function useRootOptions({
 		return createStreamedStateContract(
 			settledState(state),
 			(resolved) => ({
-				mode: options?.mode ?? resolved?.mode,
+				mode:
+					options?.mode ??
+					resolved?.mode ??
+					(configMode as InthProviderMode | undefined),
 				overrides:
 					resolved?.initialOverrides || options?.overrides
 						? { ...resolved?.initialOverrides, ...options?.overrides }
 						: undefined,
-				projectUrl: resolved?.projectUrl ?? generatedProjectUrl,
-				routePrefix: resolved?.routePrefix,
+				projectUrl:
+					resolved?.projectUrl ?? configProjectUrl ?? generatedProjectUrl,
+				routePrefix: resolved?.routePrefix ?? configRoutePrefix,
 				// A first paint given as an option reaches the kernel directly.
 				...serverFirstPaintOf(
 					options?.firstPaint ? undefined : resolved?.initialFirstPaint

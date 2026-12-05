@@ -148,6 +148,11 @@
 			"import": "./dist/generated.js",
 			"default": "./dist/generated.js"
 		},
+		"./user-config": {
+			"types": "./dist-types/user-config.d.ts",
+			"import": "./dist/user-config.js",
+			"default": "./dist/user-config.js"
+		},
 		"./engine": {
 			"types": "./dist-types/engine.d.ts",
 			"import": "./dist/engine.js",

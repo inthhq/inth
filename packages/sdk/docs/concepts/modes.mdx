@@ -19,10 +19,10 @@ Both explicit `hosted()` and `manifest()` run on the schema-3 policies session. 
 | Framework | `manifest()` and `hosted()` | `testing()` | Config location | Kind |
 | --- | --- | --- | --- | --- |
 | Next.js | `@inth/nextjs` | `@inth/nextjs/testing` | `mode` in `inth.config.ts` | Data |
-| TanStack Start | `@inth/tanstack-start` | `@inth/tanstack-start/testing` | `resolveConsent({ mode })` | Data |
+| TanStack Start | `@inth/tanstack-start` | `@inth/tanstack-start/testing` | `mode` in `inth.config.ts` or `resolveConsent({ mode })` | Data |
 | Nuxt | `@inth/nuxt` | `@inth/nuxt/testing` | `inth.mode` in `nuxt.config.ts` | Data |
 | Astro | `@inth/astro` | `@inth/astro/testing` | `inth({ mode })` in `astro.config.mjs` | Data |
-| SvelteKit | `@inth/svelte/kit` | `@inth/svelte/testing` | `inthHandle({ mode })` in `src/hooks.server.ts` | Data |
+| SvelteKit | `@inth/svelte/kit` | `@inth/svelte/testing` | `mode` in `inth.config.ts` or `inthHandle({ mode })` | Data |
 | React | `@inth/react` | `@inth/react/testing` | `InthProvider` `options.mode` | Transport |
 | Vue | `@inth/vue/vue-plugin` | `@inth/vue/testing` | `app.use(inth, { mode })` | Transport |
 | Svelte | `@inth/svelte` | `@inth/svelte/testing` | `<InthProvider mode={...}>` | Transport |

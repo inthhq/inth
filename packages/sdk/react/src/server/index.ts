@@ -11,6 +11,7 @@
  */
 
 export {
+	declaredConsentCategories,
 	firstPaintForRequest,
 	firstPaintPayload,
 	readCookie,

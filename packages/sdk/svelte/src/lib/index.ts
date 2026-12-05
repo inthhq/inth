@@ -140,3 +140,8 @@ export type {
 } from './transports/manifest';
 export { manifest } from './transports/manifest';
 export { hosted, type HostedMode } from '@inth/sdk/modes';
+export {
+	defineConsentConfig,
+	type ConsentConfig,
+	type DefinedConsentConfig,
+} from './config';

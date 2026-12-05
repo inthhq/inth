@@ -132,6 +132,14 @@ Never bypass a missing banner by disabling Inth or granting all categories. Unre
 
 **Confirm.** Reload and verify zero console hydration warnings.
 
+## `Server first paint resolved consent categories ...`
+
+**Cause.** In development, Inth logs `[inth] Server first paint resolved consent categories <server>, but the browser provider resolved <browser>.` when a category-only policy saw different `scripts`, `vendors`, `networkBlocker`, or `consentCategories` on the server than in the browser. Returning visitors after Reject All can see the banner flash, and new visitors can miss the server-rendered banner.
+
+**Fix.** Declare `scripts`, `vendors`, `networkBlocker`, and `consentCategories` once in `inth.config.ts` with `defineConsentConfig()` (Next.js, TanStack Start, SvelteKit), or pass the same declarations to `resolveFirstPaint()` / `firstPaintForRequest()` on hand-rolled SSR.
+
+**Confirm.** Reload in development and verify the warning disappears, new visits render `data-testid="consent-banner-root"` in server HTML, and returning visits after Reject All render without a banner flash.
+
 ## Manifest download fails during build
 
 By default (`onBuildError: 'runtime'`), a failed manifest download warns and falls back to runtime fetching. Builds stop when `onBuildError: 'fail'` or `INTH_ON_BUILD_ERROR=fail` is set, or when either setting has an invalid value.

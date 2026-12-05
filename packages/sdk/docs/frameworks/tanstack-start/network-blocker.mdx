@@ -36,7 +36,7 @@ const networkBlocker = {
 >
 ```
 
-The network blocker runs in the browser only and never intercepts requests made by server functions or server routes.
+The network blocker runs in the browser only and never intercepts requests made by server functions or server routes. Declare `networkBlocker` in [`inth.config.ts`](/docs/frameworks/tanstack-start/rendering#share-config-with-inthconfigts) or pass the same rules to `createConsentStateHandler({ networkBlocker })` so server first paint includes those rule categories.
 
 <import src="../../shared/react/network-blocker.mdx#rules" />
 

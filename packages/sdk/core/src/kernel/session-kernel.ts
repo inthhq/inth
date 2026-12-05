@@ -1444,7 +1444,7 @@ const hasCustomSessionInputs = (
 const isCategoryOnlyFirstPaint = (
 	paint: NonNullable<SessionKernelConfig['initialFirstPaint']>
 ): boolean => {
-	const policy = (
+	const initPolicy = (
 		paint.init?.view as
 			| {
 					policy?: {
@@ -1453,9 +1453,20 @@ const isCategoryOnlyFirstPaint = (
 			  }
 			| undefined
 	)?.policy;
+	const surfacePolicy = (
+		paint.surface?.view as
+			| {
+					policy?: {
+						adapters?: readonly { kind: string }[];
+					};
+			  }
+			| undefined
+	)?.policy;
 	return (
+		paint.operations.length > 0 &&
 		paint.operations.every((key) => key.startsWith('purpose:')) &&
-		!isSessionIABPolicy(policy)
+		!isSessionIABPolicy(initPolicy) &&
+		!isSessionIABPolicy(surfacePolicy)
 	);
 };
 
@@ -3052,6 +3063,30 @@ export const createSessionKernel = function createSessionKernel(
 		return deferredFirstPaint ? wakeSession() : Promise.resolve(null);
 	};
 
+	let warnedFirstPaintChoicePurposes = false;
+	const warnOnFirstPaintCategoryMismatch = (
+		paint: NonNullable<SessionKernelConfig['initialFirstPaint']>,
+		browserChoicePurposes: readonly Purpose[]
+	): void => {
+		if (
+			warnedFirstPaintChoicePurposes ||
+			typeof document === 'undefined' ||
+			externalPermissions !== undefined ||
+			!isCategoryOnlyFirstPaint(paint) ||
+			choicePurposesMatchFirstPaint(paint, browserChoicePurposes)
+		) {
+			return;
+		}
+		warnedFirstPaintChoicePurposes = true;
+		const serverScope =
+			paint.choicePurposes === undefined
+				? 'unset (full 5-category policy scope)'
+				: JSON.stringify(paint.choicePurposes);
+		warnInDevelopment(
+			`[inth] Server first paint resolved consent categories ${serverScope}, but the browser provider resolved ${JSON.stringify(browserChoicePurposes)}. Declare consentCategories, scripts, vendors, and networkBlocker in your shared config (or pass them to the server resolver) so SSR does not flash or hide the consent banner.`
+		);
+	};
+
 	const init = function init(): Promise<InitResult> {
 		if (lifecycle.matches('disposed')) {
 			return Promise.resolve(disposedResult());
@@ -3073,48 +3108,54 @@ export const createSessionKernel = function createSessionKernel(
 			eventBus.emit({ command: 'init', error, type: 'command:error' });
 			return Promise.resolve({ error, ok: false });
 		}
-		if (
-			!live() &&
-			!deferredFirstPaint &&
-			config.initialFirstPaint &&
-			canDeferSessionOnFirstPaint(config, seams, {
-				choicePurposes: canonicalChoicePurposes(
-					config.session.choicePurposes ?? baseChoicePurposes(),
-					config.initialFirstPaint.scriptRegistry
-				),
-				elapsedMs:
-					config.session.clock !== undefined && bootClockMs !== undefined
-						? Math.max(0, config.session.clock.nowMs() - bootClockMs)
-						: undefined,
-				externalPermissions,
-				gpcActive: privacySignals.gpc.active,
-				overrides: snapshot.overrides,
-				pendingAge,
-				pendingIdentityToken,
-			})
-		) {
-			deferredFirstPaint = true;
-			commit();
-			eventBus.emit({ snapshot, type: 'init:applied' });
+		if (config.initialFirstPaint) {
+			const resolvedChoicePurposes = canonicalChoicePurposes(
+				config.session.choicePurposes ?? baseChoicePurposes(),
+				config.initialFirstPaint.scriptRegistry
+			);
+			warnOnFirstPaintCategoryMismatch(
+				config.initialFirstPaint,
+				resolvedChoicePurposes
+			);
 			if (
-				typeof window !== 'undefined' &&
-				config.session.storageEvents !== null
+				!live() &&
+				!deferredFirstPaint &&
+				canDeferSessionOnFirstPaint(config, seams, {
+					choicePurposes: resolvedChoicePurposes,
+					elapsedMs:
+						config.session.clock !== undefined && bootClockMs !== undefined
+							? Math.max(0, config.session.clock.nowMs() - bootClockMs)
+							: undefined,
+					externalPermissions,
+					gpcActive: privacySignals.gpc.active,
+					overrides: snapshot.overrides,
+					pendingAge,
+					pendingIdentityToken,
+				})
 			) {
-				const onStorage = (event: StorageEvent): void => {
-					if (
-						deferredFirstPaint &&
-						!live() &&
-						isInthStorageKey(event.key, config.session.storageConfig)
-					) {
-						void wakeSession();
-					}
-				};
-				window.addEventListener('storage', onStorage);
-				stopDeferredWatch = () => {
-					window.removeEventListener('storage', onStorage);
-				};
+				deferredFirstPaint = true;
+				commit();
+				eventBus.emit({ snapshot, type: 'init:applied' });
+				if (
+					typeof window !== 'undefined' &&
+					config.session.storageEvents !== null
+				) {
+					const onStorage = (event: StorageEvent): void => {
+						if (
+							deferredFirstPaint &&
+							!live() &&
+							isInthStorageKey(event.key, config.session.storageConfig)
+						) {
+							void wakeSession();
+						}
+					};
+					window.addEventListener('storage', onStorage);
+					stopDeferredWatch = () => {
+						window.removeEventListener('storage', onStorage);
+					};
+				}
+				return Promise.resolve({ ok: true });
 			}
-			return Promise.resolve({ ok: true });
 		}
 		return startLiveSession();
 	};

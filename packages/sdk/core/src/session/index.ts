@@ -76,6 +76,7 @@ export {
 	canonicalChoicePurposes,
 	declaredConsentCategories,
 	sameChoicePurposes,
+	type DeclaredCategoriesInput,
 } from './choice-purposes.model';
 export {
 	type ClientPolicy,

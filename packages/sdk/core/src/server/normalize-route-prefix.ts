@@ -50,3 +50,31 @@ export const normalizeRoutePrefix = function normalizeRoutePrefix(
 	}
 	return trimmed;
 };
+
+/**
+ * Whether a build-time manifest snapshot fetched from `snapshotProjectUrl`
+ * belongs to the runtime `projectUrl` (either the same URL after trimming
+ * trailing slashes, or a relative `projectUrl` naming the app's own
+ * `routePrefix` proxy route).
+ *
+ * @internal
+ */
+export const snapshotMatchesProjectUrl = function snapshotMatchesProjectUrl(
+	projectUrl: string | undefined,
+	snapshotProjectUrl: string | undefined,
+	routePrefix?: string
+): boolean {
+	if (!(projectUrl && snapshotProjectUrl)) {
+		return true;
+	}
+	const trimmedProject = projectUrl.replace(/\/+$/u, '');
+	const trimmedSnapshot = snapshotProjectUrl.replace(/\/+$/u, '');
+	if (trimmedProject === trimmedSnapshot) {
+		return true;
+	}
+	return (
+		routePrefix !== undefined &&
+		projectUrl.startsWith('/') &&
+		trimmedProject === routePrefix.replace(/\/+$/u, '')
+	);
+};

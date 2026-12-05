@@ -147,6 +147,12 @@
 			"import": "./dist/generated.js",
 			"default": "./dist/generated.js"
 		},
+		"./user-config": {
+			"types": "./dist/user-config.d.ts",
+			"svelte": "./dist/user-config.js",
+			"import": "./dist/user-config.js",
+			"default": "./dist/user-config.js"
+		},
 		"./engine": {
 			"types": "./dist/engine.d.ts",
 			"import": "./dist/engine.js",

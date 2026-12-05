@@ -15,6 +15,7 @@ import type {
 	resolveFirstPaint as resolveFirstPaintOnServer,
 } from './server';
 
+export type { ConsentConfig } from './config';
 export { consentLoaderOptions } from './consent-loader-options';
 
 const serverOnly = function serverOnly(name: string): Error {

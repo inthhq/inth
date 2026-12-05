@@ -56,5 +56,8 @@ export const consentMiddleware = function consentMiddleware(
 	return createConsentMiddleware(options, middlewareOptions);
 };
 
-export { createConsentMiddleware } from './create-consent-middleware';
+export {
+	createConsentMiddleware,
+	withClientDeclarations,
+} from './create-consent-middleware';
 export type { ConsentMiddlewareOptions } from './create-consent-middleware';

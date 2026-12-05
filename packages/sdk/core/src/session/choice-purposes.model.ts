@@ -103,55 +103,59 @@ export const canonicalChoicePurposes = function canonicalChoicePurposes(
 	return Object.freeze([...set].sort());
 };
 
+/** Structural input accepted by {@link declaredConsentCategories}. */
+export interface DeclaredCategoriesInput {
+	readonly consentCategories?: readonly string[] | null;
+	readonly networkBlocker?:
+		| false
+		| {
+				readonly rules?: readonly {
+					readonly category?: HasCondition<AllConsentNames>;
+					readonly purpose?: AllConsentNames;
+				}[];
+		  }
+		| null;
+	readonly scripts?: readonly {
+		readonly category?: HasCondition<AllConsentNames>;
+		readonly consentCategories?: readonly AllConsentNames[];
+		readonly purpose?: AllConsentNames;
+	}[];
+	readonly vendors?: readonly {
+		readonly category?: HasCondition<AllConsentNames>;
+	}[];
+}
+
 /**
  * Extracts consent categories from static configuration (`consentCategories`,
  * `scripts`, `vendors`, and `networkBlocker.rules`).
  */
-export const declaredConsentCategories =
-	function declaredConsentCategories(input: {
-		readonly consentCategories?: readonly string[] | null;
-		readonly networkBlocker?:
-			| false
-			| {
-					readonly rules?: readonly {
-						readonly category?: HasCondition<AllConsentNames>;
-						readonly purpose?: AllConsentNames;
-					}[];
-			  }
-			| null;
-		readonly scripts?: readonly {
-			readonly category?: HasCondition<AllConsentNames>;
-			readonly consentCategories?: readonly AllConsentNames[];
-			readonly purpose?: AllConsentNames;
-		}[];
-		readonly vendors?: readonly {
-			readonly category?: HasCondition<AllConsentNames>;
-		}[];
-	}): AllConsentNames[] {
-		const set = new Set<AllConsentNames>();
-		for (const value of input.consentCategories ?? []) {
+export const declaredConsentCategories = function declaredConsentCategories(
+	input: DeclaredCategoriesInput
+): AllConsentNames[] {
+	const set = new Set<AllConsentNames>();
+	for (const value of input.consentCategories ?? []) {
+		if (isConsentPurpose(value)) {
+			set.add(value);
+		}
+	}
+	for (const script of input.scripts ?? []) {
+		collectPurposes(script.purpose ?? script.category, set);
+		for (const value of script.consentCategories ?? []) {
 			if (isConsentPurpose(value)) {
 				set.add(value);
 			}
 		}
-		for (const script of input.scripts ?? []) {
-			collectPurposes(script.purpose ?? script.category, set);
-			for (const value of script.consentCategories ?? []) {
-				if (isConsentPurpose(value)) {
-					set.add(value);
-				}
-			}
+	}
+	for (const vendor of input.vendors ?? []) {
+		collectPurposes(vendor.category, set);
+	}
+	if (input.networkBlocker && typeof input.networkBlocker === 'object') {
+		for (const rule of input.networkBlocker.rules ?? []) {
+			collectPurposes(rule.purpose ?? rule.category, set);
 		}
-		for (const vendor of input.vendors ?? []) {
-			collectPurposes(vendor.category, set);
-		}
-		if (input.networkBlocker && typeof input.networkBlocker === 'object') {
-			for (const rule of input.networkBlocker.rules ?? []) {
-				collectPurposes(rule.purpose ?? rule.category, set);
-			}
-		}
-		return [...set].sort();
-	};
+	}
+	return [...set].sort();
+};
 
 /** Whether two canonical `choicePurposes` lists hold the same values in order. */
 export const sameChoicePurposes = function sameChoicePurposes(

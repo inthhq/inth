@@ -14,7 +14,11 @@ import {
 	CORE_CHUNK_MODULES,
 	CORE_FIRST_LOAD_MODULES,
 	coreModulePattern,
+	findUserConfig,
+	inspectStaticUserConfigProjectUrl,
 	isTemporarySandboxUrl,
+	loadUserConfigProjectUrlResult,
+	pickSharedProjectUrl,
 	readBuildEnv,
 	readBuildEnvEntry,
 	UnclaimedSandboxBuildError,
@@ -24,6 +28,8 @@ import type {
 	BuildEnvSource,
 	ManifestBuildErrorMode,
 	ManifestBuildLogger,
+	UserConfigProjectUrlLoadResult,
+	UserConfigProjectUrlOptions,
 } from '@inth/sdk/build';
 import { parseV3Manifest, V3_ROUTES } from '@inth/sdk/schema/v3';
 import type { V3Manifest } from '@inth/sdk/schema/v3';
@@ -66,6 +72,7 @@ const SVELTEKIT_PLUGIN = 'vite-plugin-sveltekit-setup';
 const ENV_NAMES = ['PUBLIC_INTH_PROJECT_URL', 'VITE_INTH_PROJECT_URL'] as const;
 const VIRTUAL_GENERATED_ID = '\0@inth/sdk/generated';
 const GENERATED_IDS = ['@inth/sdk/generated', '@inth/svelte/generated'];
+const USER_CONFIG_ID = '@inth/svelte/user-config';
 const MANIFEST_TIMEOUT_MS = 10_000;
 const PLACEHOLDERS = {
 	projectUrl: '__inth_build_backend_url__',
@@ -86,9 +93,11 @@ export interface ManifestPluginConfig {
 	command?: 'build' | 'serve';
 	env?: Record<string, unknown>;
 	envDir?: string | false;
+	envPrefix?: string | string[];
 	logger?: ManifestBuildLogger;
 	mode?: string;
 	plugins?: readonly { name: string }[];
+	resolve?: { alias?: unknown };
 	root: string;
 }
 
@@ -149,22 +158,87 @@ const createV3ManifestPlugin = function createV3ManifestPlugin(
 ): ConsentManifestPlugin {
 	const runtimeOnly = options.source === 'runtime';
 	let resolved: ManifestPluginConfig | undefined;
+	let userConfigFile: string | undefined;
+	let userConfigProjectUrlResolved = false;
+	let userConfigProjectUrlPromise:
+		| Promise<UserConfigProjectUrlLoadResult>
+		| undefined;
+	let ownsExposedEnv = false;
+	let initialEnv: Record<string, unknown> | undefined;
 	let projectUrl: string | undefined;
 	let serverRendered = false;
 	let generation: Promise<V3Manifest | undefined> | undefined;
 	let missingUrlReported = false;
 
 	const envSource = (): BuildEnvSource => ({
-		env: resolved?.env,
+		env: initialEnv,
 		mode: resolved?.mode,
 		root:
-			typeof resolved?.envDir === 'string' ? resolved.envDir : resolved?.root,
+			resolved?.envDir === false
+				? undefined
+				: (resolved?.envDir ?? resolved?.root),
 	});
 	const logger = (): ManifestBuildLogger => resolved?.logger ?? console;
 	const command = (): 'build' | 'dev' =>
 		resolved?.command === 'serve' ? 'dev' : 'build';
+	const exposeProjectUrl = (
+		config: ManifestPluginConfig | undefined,
+		url: string | undefined
+	): void => {
+		if (url && config?.env && ownsExposedEnv) {
+			config.env.VITE_INTH_PROJECT_URL = url;
+		}
+	};
+	const userConfigOptions = (): UserConfigProjectUrlOptions => ({
+		alias: resolved?.resolve?.alias,
+		env: initialEnv,
+		envDir: resolved?.envDir ?? resolved?.root,
+		envPrefix: resolved?.envPrefix,
+		mode: resolved?.mode,
+		readEnv: (name) => readBuildEnv([name], envSource()),
+		root: resolved?.root,
+	});
+	const initProjectUrl = (config: ManifestPluginConfig): void => {
+		const inspected =
+			options.projectUrl === undefined && userConfigFile
+				? inspectStaticUserConfigProjectUrl(userConfigFile, userConfigOptions())
+				: undefined;
+		userConfigProjectUrlResolved =
+			inspected !== undefined && inspected.kind !== 'dynamic';
+		userConfigProjectUrlPromise = undefined;
+		const staticUrl = inspected?.kind === 'value' ? inspected.value : undefined;
+		const envUrl = readBuildEnv(ENV_NAMES, envSource());
+		projectUrl = options.projectUrl ?? pickSharedProjectUrl(staticUrl, envUrl);
+		exposeProjectUrl(config, projectUrl);
+	};
+	const ensureProjectUrl = async (): Promise<string | undefined> => {
+		if (
+			options.projectUrl !== undefined ||
+			!userConfigFile ||
+			userConfigProjectUrlResolved
+		) {
+			return projectUrl;
+		}
+		userConfigProjectUrlPromise ??= loadUserConfigProjectUrlResult(
+			userConfigFile,
+			userConfigOptions()
+		);
+		const result = await userConfigProjectUrlPromise;
+		userConfigProjectUrlResolved = true;
+		if (result.kind === 'value') {
+			const envUrl = readBuildEnv(ENV_NAMES, envSource());
+			projectUrl = pickSharedProjectUrl(result.value, envUrl);
+			exposeProjectUrl(resolved, projectUrl);
+		} else if (result.kind === 'error') {
+			logger().warn(
+				`@inth/svelte/vite: could not evaluate ${userConfigFile} for build-time projectUrl (${result.reason}). Falling back to plugin options or environment variables.`
+			);
+		}
+		return projectUrl;
+	};
 
 	const fetchManifest = async (): Promise<V3Manifest | undefined> => {
+		await ensureProjectUrl();
 		const errorMode = resolveErrorMode(options.onBuildError, envSource());
 		if (!projectUrl) {
 			const msg = `@inth/svelte/vite: no projectUrl is set, so ${command() === 'build' ? 'the build' : 'dev'} cannot fetch the schema-3 consent manifest. Pass projectUrl or set ${ENV_NAMES.join(' or ')}.`;
@@ -248,6 +322,10 @@ const createV3ManifestPlugin = function createV3ManifestPlugin(
 		buildStart: async () => {
 			generation = undefined;
 			manifestChecked = false;
+			if (resolved) {
+				initProjectUrl(resolved);
+			}
+			await ensureProjectUrl();
 			if (resolved?.command !== 'serve' && projectUrl && runtimeOnly) {
 				manifestChecked = true;
 				await verifyProjectClaimedForBuild(
@@ -262,11 +340,16 @@ const createV3ManifestPlugin = function createV3ManifestPlugin(
 			}
 		},
 		config: () => ({
-			optimizeDeps: { exclude: [...GENERATED_IDS] },
+			optimizeDeps: { exclude: [...GENERATED_IDS, USER_CONFIG_ID] },
 			ssr: { noExternal: ['@inth/sdk', '@inth/svelte'] },
 		}),
 		configResolved(config) {
 			resolved = config;
+			userConfigFile = config.root ? findUserConfig(config.root) : undefined;
+			initialEnv = config.env ? { ...config.env } : undefined;
+			ownsExposedEnv = Boolean(config.env && !config.env.VITE_INTH_PROJECT_URL);
+			userConfigProjectUrlResolved = false;
+			userConfigProjectUrlPromise = undefined;
 			resolveErrorMode(options.onBuildError, envSource());
 			if (
 				options.source !== undefined &&
@@ -280,13 +363,11 @@ const createV3ManifestPlugin = function createV3ManifestPlugin(
 			serverRendered =
 				config.plugins?.some((plugin) => plugin.name === SVELTEKIT_PLUGIN) ??
 				false;
-			projectUrl = options.projectUrl ?? readBuildEnv(ENV_NAMES, envSource());
-			if (projectUrl && config.env && !config.env.VITE_INTH_PROJECT_URL) {
-				config.env.VITE_INTH_PROJECT_URL = projectUrl;
-			}
+			initProjectUrl(config);
 		},
 		enforce: 'pre',
 		generateBundle: async () => {
+			await ensureProjectUrl();
 			if (resolved?.command !== 'serve' && projectUrl && !manifestChecked) {
 				manifestChecked = true;
 				await verifyProjectClaimedForBuild(
@@ -309,6 +390,7 @@ const createV3ManifestPlugin = function createV3ManifestPlugin(
 					'@inth/svelte/vite: Vite loaded @inth/sdk/generated before configResolved.'
 				);
 			}
+			await ensureProjectUrl();
 			const consumer =
 				this?.environment?.config?.consumer ??
 				(loadOptions?.ssr ? 'server' : 'client');
@@ -354,7 +436,8 @@ const createV3ManifestPlugin = function createV3ManifestPlugin(
 				);
 			}
 			if (readsProjectUrl) {
-				if (!(readsSnapshot || missingUrlReported)) {
+				await ensureProjectUrl();
+				if (!(projectUrl || readsSnapshot || missingUrlReported)) {
 					missingUrlReported = true;
 					logger().warn(
 						`@inth/svelte/vite: no projectUrl is set. Pass projectUrl or set ${ENV_NAMES.join(' or ')}.`
@@ -362,13 +445,19 @@ const createV3ManifestPlugin = function createV3ManifestPlugin(
 				}
 				rendered = rendered.replace(
 					placeholderPattern(PLACEHOLDERS.projectUrl),
-					'void 0'
+					projectUrl === undefined ? 'void 0' : JSON.stringify(projectUrl)
 				);
 			}
 			return { code: rendered, map: null };
 		},
 		resolveId(id) {
-			return GENERATED_IDS.includes(id) ? VIRTUAL_GENERATED_ID : undefined;
+			if (GENERATED_IDS.includes(id)) {
+				return VIRTUAL_GENERATED_ID;
+			}
+			if (id === USER_CONFIG_ID && userConfigFile) {
+				return userConfigFile;
+			}
+			return undefined;
 		},
 	};
 };

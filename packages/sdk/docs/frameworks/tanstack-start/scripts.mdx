@@ -20,7 +20,7 @@ Pass the array to `InthProvider`:
 <InthProvider state={consent} scripts={scripts}>
 ```
 
-Move `scripts` to a shared file such as `src/scripts.ts` if multiple modules need it.
+To avoid passing `scripts` twice, declare them once in [`inth.config.ts`](/docs/frameworks/tanstack-start/rendering#share-config-with-inthconfigts) (`defineConsentConfig()`). Otherwise pass the same `scripts` array to both `createConsentStateHandler` and `InthProvider` so server first paint narrows to the same categories as the browser.
 
 Always import vendor helpers in route modules, never inside a server function: server function return values must be serializable, and vendor loaders contain callbacks. Scripts run only in the browser.
 

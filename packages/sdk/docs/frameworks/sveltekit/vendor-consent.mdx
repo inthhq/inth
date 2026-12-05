@@ -34,7 +34,7 @@ already carries, and pass them to `InthProvider`:
 <InthProvider state={data.consent} {scripts} {vendors}>
 ```
 
-The provider reads `vendors` once, when it is created.
+The provider reads `vendors` once, when it is created. To keep server first paint aligned on category-only policies, declare `vendors` in [`inth.config.ts`](/docs/frameworks/sveltekit/server-api#defineconsentconfig) or pass the same `vendors` array to `inthHandle({ vendors })`.
 
 <import src="../../shared/scripts/vendor-consent.mdx#fields" />
 

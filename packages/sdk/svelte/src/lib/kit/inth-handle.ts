@@ -11,10 +11,11 @@ import {
 	writeConsentInputHeaders,
 } from '@inth/sdk/server';
 import { declaredConsentCategories } from '@inth/sdk/session';
+import userConfig from '@inth/svelte/user-config';
 import type { RequestEvent } from '@sveltejs/kit';
 
+import type { ConsentConfig } from '../config';
 import type { ConsentManagerOptions } from '../manager-options.model';
-import { manifest } from '../transports/manifest';
 import { injectModulePreloads } from './inject-module-preloads';
 import {
 	injectSurfaceStyles,
@@ -45,6 +46,11 @@ export type ConsentDeclarations = Pick<
 
 export interface InthHandleOptions
 	extends ConsentRequestOptions, ConsentDeclarations {
+	/**
+	 * Shared consent config to use instead of `inth.config.ts` (found
+	 * automatically by `consentManifest()`).
+	 */
+	config?: ConsentConfig;
 	/**
 	 * The Inth backend. Defaults to the URL `consentManifest()` read from
 	 * `PUBLIC_INTH_PROJECT_URL`. Required unless `mode` is `testing()`.
@@ -122,6 +128,91 @@ const isSerializableMode = (value: unknown): value is KitMode =>
 		(value as { type: unknown }).type === 'manifest' ||
 		(value as { type: unknown }).type === 'testing');
 
+const resolveHandleRouting = (
+	options: InthHandleOptions,
+	config: ConsentConfig | undefined
+) => {
+	const rawRoutePrefix = options.routePrefix ?? config?.routePrefix;
+	const routePrefix =
+		rawRoutePrefix === undefined
+			? undefined
+			: normalizeRoutePrefix('@inth/svelte', rawRoutePrefix);
+	const rawProjectUrl = options.projectUrl ?? config?.projectUrl;
+	const projectUrlIsRoute =
+		routePrefix !== undefined &&
+		rawProjectUrl?.replace(/\/+$/u, '') === routePrefix;
+	const proxy = Boolean(options.proxy ?? config?.proxy ?? projectUrlIsRoute);
+	if (proxy && routePrefix === undefined) {
+		throw new TypeError('@inth/svelte: `proxy: true` requires `routePrefix`.');
+	}
+	const rawMode = options.mode ?? config?.mode;
+	if (rawMode !== undefined && !isSerializableMode(rawMode)) {
+		throw new TypeError(
+			'@inth/svelte: `inthHandle({ mode })` expects hosted(), manifest() or testing().'
+		);
+	}
+	return {
+		// Default to a plain manifest descriptor so `loadConsent` and
+		// `createConsentRoute` select `builtSnapshot` only after verifying it
+		// matches the effective runtime backend URL.
+		mode: rawMode ?? { type: 'manifest' as const },
+		projectUrl: projectUrlIsRoute ? undefined : rawProjectUrl,
+		proxy,
+		routePrefix,
+	};
+};
+
+const resolveHandleCategories = (
+	options: InthHandleOptions,
+	config: ConsentConfig | undefined
+) => {
+	const hasKnownScope =
+		config !== undefined ||
+		options.consentCategories !== undefined ||
+		options.networkBlocker !== undefined ||
+		options.scripts !== undefined ||
+		options.vendors !== undefined;
+	if (!hasKnownScope) {
+		return undefined;
+	}
+	return declaredConsentCategories({
+		consentCategories: options.consentCategories ?? config?.consentCategories,
+		networkBlocker:
+			options.networkBlocker === undefined
+				? config?.networkBlocker
+				: options.networkBlocker,
+		scripts: options.scripts ?? config?.scripts,
+		vendors: options.vendors ?? config?.vendors,
+	});
+};
+
+const resolveHandleStorageConfig = (
+	options: InthHandleOptions,
+	config: ConsentConfig | undefined
+): InthHandleOptions['storageConfig'] => {
+	if (options.storageConfig !== undefined) {
+		return options.storageConfig;
+	}
+	const persistenceStorage =
+		!config?.consentSource && typeof config?.persistence === 'object'
+			? config.persistence.storageConfig
+			: undefined;
+	return persistenceStorage ?? config?.storageConfig;
+};
+
+const readSharedConfig = (
+	explicit: ConsentConfig | undefined
+): ConsentConfig | undefined => {
+	if (explicit !== undefined) {
+		return explicit;
+	}
+	try {
+		return userConfig;
+	} catch {
+		return undefined;
+	}
+};
+
 /**
  * Creates the Inth SvelteKit handle.
  *
@@ -132,79 +223,65 @@ const isSerializableMode = (value: unknown): value is KitMode =>
 export const inthHandle = function inthHandle(
 	options: InthHandleOptions = {}
 ): InthHandle {
-	const routePrefix =
-		options.routePrefix === undefined
-			? undefined
-			: normalizeRoutePrefix('@inth/svelte', options.routePrefix);
-	const projectUrlIsRoute =
-		routePrefix !== undefined &&
-		options.projectUrl?.replace(/\/+$/u, '') === routePrefix;
-	const proxy = options.proxy || projectUrlIsRoute;
-	if (proxy && routePrefix === undefined) {
-		throw new TypeError('@inth/svelte: `proxy: true` requires `routePrefix`.');
-	}
-	const projectUrl = projectUrlIsRoute ? undefined : options.projectUrl;
-	if (options.mode !== undefined && !isSerializableMode(options.mode)) {
-		throw new TypeError(
-			'@inth/svelte: `inthHandle({ mode })` expects hosted(), manifest() or testing().'
-		);
-	}
-	const mode: KitMode = options.mode ?? manifest();
-	const declares =
-		options.consentCategories !== undefined ||
-		options.networkBlocker !== undefined ||
-		options.scripts !== undefined ||
-		options.vendors !== undefined;
-	// Only the names are kept, so the locals hold no script callbacks.
-	const consentCategories = declares
-		? declaredConsentCategories({
-				consentCategories: options.consentCategories,
-				networkBlocker: options.networkBlocker,
-				scripts: options.scripts,
-				vendors: options.vendors,
-			})
-		: undefined;
+	// Validate against the effective config (including discovered inth.config.*).
+	resolveHandleRouting(options, readSharedConfig(options.config));
+
+	const resolveRuntimeOptions = () => {
+		const config = readSharedConfig(options.config);
+		const routing = resolveHandleRouting(options, config);
+		return {
+			...routing,
+			consentCategories: resolveHandleCategories(options, config),
+			cookieName: options.cookieName ?? config?.cookieName,
+			country: options.country ?? config?.country,
+			language: options.language ?? config?.language,
+			region: options.region ?? config?.region,
+			snapshot: options.snapshot ?? config?.snapshot,
+			storageConfig: resolveHandleStorageConfig(options, config),
+		};
+	};
 
 	return async ({ event, resolve }) => {
+		const resolved = resolveRuntimeOptions();
 		const { headers } = event.request;
 		const { inputs } = readRequestConsent({
 			adapter: '@inth/svelte',
 			overrides: {
-				country: options.country,
-				language: options.language,
-				region: options.region,
+				country: resolved.country,
+				language: resolved.language,
+				region: resolved.region,
 			},
 			request: { headers, url: event.url },
 			shared: building,
-			storage: options.cookieName
-				? { storageKey: options.cookieName }
+			storage: resolved.cookieName
+				? { storageKey: resolved.cookieName }
 				: undefined,
 		});
 		if (!building) {
 			normalizeRequestHeaders(headers, inputs);
 		}
 
-		const locals: InthLocals = { inputs, mode };
-		if (projectUrl !== undefined) {
-			locals.projectUrl = projectUrl;
+		const locals: InthLocals = { inputs, mode: resolved.mode };
+		if (resolved.projectUrl !== undefined) {
+			locals.projectUrl = resolved.projectUrl;
 		}
-		if (routePrefix !== undefined) {
-			locals.routePrefix = routePrefix;
+		if (resolved.routePrefix !== undefined) {
+			locals.routePrefix = resolved.routePrefix;
 		}
-		if (proxy) {
+		if (resolved.proxy) {
 			locals.proxy = true;
 		}
-		if (options.snapshot !== undefined) {
-			locals.snapshot = options.snapshot;
+		if (resolved.snapshot !== undefined) {
+			locals.snapshot = resolved.snapshot;
 		}
-		if (options.cookieName !== undefined) {
-			locals.cookieName = options.cookieName;
+		if (resolved.cookieName !== undefined) {
+			locals.cookieName = resolved.cookieName;
 		}
-		if (options.storageConfig !== undefined) {
-			locals.storageConfig = options.storageConfig;
+		if (resolved.storageConfig !== undefined) {
+			locals.storageConfig = resolved.storageConfig;
 		}
-		if (consentCategories !== undefined) {
-			locals.consentCategories = consentCategories;
+		if (resolved.consentCategories !== undefined) {
+			locals.consentCategories = resolved.consentCategories;
 		}
 		if (building) {
 			locals.shared = true;

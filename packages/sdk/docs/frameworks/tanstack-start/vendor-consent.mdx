@@ -41,7 +41,7 @@ Pass `vendors` as a top-level prop on `InthProvider`:
 >
 ```
 
-`InthProvider` accepts `vendors` at the top level, not inside `options`.
+`InthProvider` accepts `vendors` at the top level, not inside `options`. To keep server first paint aligned on category-only policies, declare `vendors` in [`inth.config.ts`](/docs/frameworks/tanstack-start/rendering#share-config-with-inthconfigts) or pass the same `vendors` array to `createConsentStateHandler({ vendors })`.
 
 <import src="../../shared/scripts/vendor-consent.mdx#fields" />
 

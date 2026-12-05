@@ -14,7 +14,9 @@ export {
 } from '@inth/sdk/engine';
 export { validateExperiment } from '@inth/sdk/experiment';
 export {
+	declaredConsentCategories,
 	firstPaintForRequest,
+	firstPaintPayload,
 	policyPacks,
 	readVerifiedState,
 	resolveFirstPaint,

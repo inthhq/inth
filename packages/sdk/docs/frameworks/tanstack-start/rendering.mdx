@@ -24,6 +24,34 @@ The [quickstart](/docs/frameworks/tanstack-start/quickstart) and `examples/tanst
 
 <include src="../../shared/build-manifests/tanstack-start.mdx" />
 
+## Share config with `inth.config.ts`
+
+Declare `scripts`, `vendors`, `networkBlocker`, `consentCategories`, `routePrefix`, `proxy`, and `mode` once in `inth.config.ts` at the project root:
+
+{/* example: fragment */}
+
+```ts title="inth.config.ts"
+import { posthog } from '@inth/integrations/posthog';
+import { defineConsentConfig } from '@inth/tanstack-start';
+
+export default defineConsentConfig({
+	routePrefix: '/api/inth',
+	proxy: true,
+	scripts: [
+		posthog({
+			id: 'phc_your_project_key',
+			initOptions: { cookieless_mode: 'never' },
+			loadMode: 'after-consent',
+		}),
+	],
+});
+```
+
+`consentManifest()` shares `inth.config.ts` with `createConsentStateHandler()`, `resolveConsent()`, `createConsentRoute()`, and `<InthProvider state={consent}>`. Keep secrets out of `inth.config.ts` because it ships to the browser as well as the server.
+
+- Setting `proxy: true` requires `routePrefix` and throws ``@inth/tanstack-start: `proxy: true` requires `routePrefix`.`` without it. Passing `{ config }` to `createConsentRoute({ config })` preserves literal `proxy: true` typing so `POST` and the other write handlers are typed automatically.
+- Explicit options passed to `createConsentStateHandler()`, `resolveConsent()`, `createConsentRoute()`, or `<InthProvider>` override matching keys from `inth.config.ts`.
+
 ## Await consent in the loader
 
 The [quickstart](/docs/frameworks/tanstack-start/quickstart) root loader awaits the consent server function. The server reads the visitor's cookie and location headers, resolves their policy from the build-time snapshot, and renders the banner into the HTML. To apply policy updates without rebuilding, pass `mode: manifest({ source: 'runtime' })` to `createConsentStateHandler` using `manifest` from `@inth/tanstack-start`. The server then fetches and caches the manifest in memory while `consentManifest()` continues supplying the project URL.

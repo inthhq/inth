@@ -43,4 +43,5 @@ export type {
 	ReadVerifiedStateOptions,
 	VerifiedState,
 } from '@inth/sdk/session';
+export type { ConsentConfig } from '../config';
 export { default as InthProvider } from './inth-provider.svelte';

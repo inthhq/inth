@@ -18,6 +18,15 @@ import {
 } from './build-static-banner.model';
 import type { StaticBannerChunk } from './build-static-banner.model';
 import {
+	inspectStaticUserConfigProjectUrl,
+	loadUserConfigProjectUrlResult,
+	pickSharedProjectUrl,
+} from './build-user-config.model';
+import type {
+	UserConfigProjectUrlLoadResult,
+	UserConfigProjectUrlOptions,
+} from './build-user-config.model';
+import {
 	BUILD_MANIFEST_TIMEOUT_MS,
 	loadBuildManifestWithTimeout,
 	loadBuildV3ManifestWithTimeout,
@@ -45,7 +54,40 @@ export {
 	coreModulePattern,
 } from './core-chunk-modules';
 export { DEFERRED_SHEET_SPECIFIERS } from './build-static-banner.model';
+export {
+	inspectStaticUserConfigProjectUrl,
+	loadUserConfigProjectUrl,
+	loadUserConfigProjectUrlResult,
+	pickSharedProjectUrl,
+	readStaticUserConfigProjectUrl,
+} from './build-user-config.model';
+export type {
+	StaticUserConfigProjectUrlResult,
+	UserConfigProjectUrlLoadResult,
+	UserConfigProjectUrlOptions,
+} from './build-user-config.model';
 export type { DialogChunkPlugin } from './build-dialog-chunk.model';
+
+/** Config files looked up at the project root, in this order. */
+export const USER_CONFIG_FILES = [
+	'inth.config.ts',
+	'inth.config.mts',
+	'inth.config.js',
+	'inth.config.mjs',
+] as const;
+
+/** The app's `inth.config.*` at the project root, or `undefined`. */
+export const findUserConfig = function findUserConfig(
+	root: string
+): string | undefined {
+	for (const name of USER_CONFIG_FILES) {
+		const file = join(root, name);
+		if (existsSync(file)) {
+			return file;
+		}
+	}
+	return undefined;
+};
 
 /**
  * Whether a build can fetch the manifest: the upstream URL is absolute
@@ -298,6 +340,8 @@ export interface ManifestBuildPolicy {
 	/** Receives skip notices and warnings, without the label. */
 	logger: ManifestBuildLogger;
 	onBuildError?: unknown;
+	/** Project root for `.inth/claim.json` checks, kept even when `envDir: false` disables dotenv loading. */
+	projectRoot?: string;
 	/**
 	 * Why the framework cannot use a snapshot, such as a static export. The
 	 * fetch is skipped and never fails.
@@ -747,7 +791,9 @@ const verifySkippedBuildClaim = async (
 	}
 	await verifyProjectClaimedForBuild(source, {
 		...policy,
-		skipIfNoLocalBreadcrumb: { rootDir: policy.envSource?.root },
+		skipIfNoLocalBreadcrumb: {
+			rootDir: policy.projectRoot ?? policy.envSource?.root,
+		},
 	});
 };
 
@@ -803,7 +849,10 @@ const loadUnderBuildPolicy = async <
 		rethrowIfUnclaimedOrExpired(
 			error,
 			policy,
-			isKnownSandboxSource([url, source.projectUrl], policy.envSource?.root)
+			isKnownSandboxSource(
+				[url, source.projectUrl],
+				policy.projectRoot ?? policy.envSource?.root
+			)
 		);
 		reportFetchFailure(policy, { explicit, mode }, url, error);
 		return undefined;
@@ -1151,10 +1200,12 @@ export interface ManifestPluginConfig {
 	command?: 'build' | 'serve';
 	env?: Record<string, unknown>;
 	envDir?: string | false;
+	envPrefix?: string | string[];
 	environments?: ConsentManifestUserConfig['environments'];
 	logger?: ManifestBuildLogger;
 	mode?: string;
 	plugins?: readonly { name: string }[];
+	resolve?: { alias?: unknown };
 	root: string;
 }
 
@@ -1540,11 +1591,24 @@ export const createConsentManifestPlugin = (
 		 * which a single-page app's `manifest()` can't resolve on its own.
 		 */
 		adviseHostedForLocation?: boolean;
+		/**
+		 * Virtual/stub specifier aliased to the app's `inth.config.*` at the
+		 * project root when present, such as `@inth/tanstack-start/user-config`.
+		 */
+		userConfigId?: string;
 	}
 ): ConsentManifestPlugin => {
 	const importers = ['@inth/sdk', ...(defaults.packages ?? [])];
 	const generatedIds = importers.map((name) => `${name}/generated`);
+	const { userConfigId } = defaults;
 	let resolved: ManifestPluginConfig | undefined;
+	let userConfigFile: string | undefined;
+	let userConfigProjectUrlResolved = false;
+	let userConfigProjectUrlPromise:
+		| Promise<UserConfigProjectUrlLoadResult>
+		| undefined;
+	let ownsExposedEnv = false;
+	let initialEnv: Record<string, unknown> | undefined;
 	let projectUrl: string | undefined;
 	let serverRendered = defaults.serverRendered === true;
 	let generation: Promise<BuildSnapshot | undefined> | undefined;
@@ -1560,11 +1624,69 @@ export const createConsentManifestPlugin = (
 	const logger = (): ManifestBuildLogger =>
 		labelledBuildLogger(defaults.label, resolved?.logger);
 	const envSource = (): BuildEnvSource => ({
-		env: resolved?.env,
+		env: initialEnv,
 		mode: resolved?.mode,
 		root:
-			typeof resolved?.envDir === 'string' ? resolved.envDir : resolved?.root,
+			resolved?.envDir === false
+				? undefined
+				: (resolved?.envDir ?? resolved?.root),
 	});
+	const exposeProjectUrl = (
+		config: ManifestPluginConfig | undefined,
+		url: string | undefined
+	): void => {
+		const exposed = defaults.envNames.find((name) => name.startsWith('VITE_'));
+		if (url && exposed && config?.env && ownsExposedEnv) {
+			config.env[exposed] = url;
+		}
+	};
+	const userConfigOptions = (): UserConfigProjectUrlOptions => ({
+		alias: resolved?.resolve?.alias,
+		env: initialEnv,
+		envDir: resolved?.envDir ?? resolved?.root,
+		envPrefix: resolved?.envPrefix,
+		mode: resolved?.mode,
+		readEnv: (name) => readBuildEnv([name], envSource()),
+		root: resolved?.root,
+	});
+	const initProjectUrl = (config: ManifestPluginConfig): void => {
+		const inspected =
+			options.projectUrl === undefined && userConfigFile
+				? inspectStaticUserConfigProjectUrl(userConfigFile, userConfigOptions())
+				: undefined;
+		userConfigProjectUrlResolved =
+			inspected !== undefined && inspected.kind !== 'dynamic';
+		userConfigProjectUrlPromise = undefined;
+		const staticUrl = inspected?.kind === 'value' ? inspected.value : undefined;
+		const envUrl = readBuildEnv(defaults.envNames, envSource());
+		projectUrl = options.projectUrl ?? pickSharedProjectUrl(staticUrl, envUrl);
+		exposeProjectUrl(config, projectUrl);
+	};
+	const ensureProjectUrl = async (): Promise<string | undefined> => {
+		if (
+			options.projectUrl !== undefined ||
+			!userConfigFile ||
+			userConfigProjectUrlResolved
+		) {
+			return projectUrl;
+		}
+		userConfigProjectUrlPromise ??= loadUserConfigProjectUrlResult(
+			userConfigFile,
+			userConfigOptions()
+		);
+		const result = await userConfigProjectUrlPromise;
+		userConfigProjectUrlResolved = true;
+		if (result.kind === 'value') {
+			const envUrl = readBuildEnv(defaults.envNames, envSource());
+			projectUrl = pickSharedProjectUrl(result.value, envUrl);
+			exposeProjectUrl(resolved, projectUrl);
+		} else if (result.kind === 'error') {
+			logger().warn(
+				`could not evaluate ${userConfigFile} for build-time projectUrl (${result.reason}). Falling back to plugin options or environment variables.`
+			);
+		}
+		return projectUrl;
+	};
 	const policy = (): ManifestBuildPolicy => ({
 		command: command(),
 		envNames: defaults.envNames,
@@ -1575,6 +1697,7 @@ export const createConsentManifestPlugin = (
 		label: defaults.label,
 		logger: logger(),
 		onBuildError: options.onBuildError,
+		projectRoot: resolved?.root,
 	});
 	/**
 	 * A server render reads the schema-3 manifest (`firstPaintForRequest`);
@@ -1582,6 +1705,7 @@ export const createConsentManifestPlugin = (
 	 */
 	const fetchSnapshot = async (): Promise<BuildSnapshot | undefined> => {
 		try {
+			await ensureProjectUrl();
 			const source = { fetch: options.fetch, projectUrl };
 			if (serverRendered) {
 				return await loadV3ManifestForBuild(source, policy());
@@ -1759,7 +1883,12 @@ export const createConsentManifestPlugin = (
 		buildStart: async () => {
 			// `vite build --watch` reuses the plugin: each rebuild decides anew.
 			bundlesSnapshot = false;
+			generation = undefined;
 			manifestChecked = false;
+			if (resolved) {
+				initProjectUrl(resolved);
+			}
+			await ensureProjectUrl();
 			if (command() === 'build' && projectUrl && runtimeOnly) {
 				manifestChecked = true;
 				await verifyProjectClaimedForBuild(
@@ -1776,7 +1905,11 @@ export const createConsentManifestPlugin = (
 		config(this, userConfig, env) {
 			const base = {
 				optimizeDeps: {
-					exclude: [...generatedIds, ...(defaults.sourcePackages ?? [])],
+					exclude: [
+						...generatedIds,
+						...(userConfigId ? [userConfigId] : []),
+						...(defaults.sourcePackages ?? []),
+					],
 				},
 				ssr: { noExternal: [...importers] },
 			};
@@ -1800,6 +1933,15 @@ export const createConsentManifestPlugin = (
 		},
 		configResolved: (config: ManifestPluginConfig) => {
 			resolved = config;
+			userConfigFile =
+				userConfigId && config.root ? findUserConfig(config.root) : undefined;
+			const exposed = defaults.envNames.find((name) =>
+				name.startsWith('VITE_')
+			);
+			initialEnv = config.env ? { ...config.env } : undefined;
+			ownsExposedEnv = Boolean(exposed && config.env && !config.env[exposed]);
+			userConfigProjectUrlResolved = false;
+			userConfigProjectUrlPromise = undefined;
 			// The resolved inputs, after every plugin's `config` hook: a
 			// framework plugin that builds its own entries sets them there.
 			htmlInput = !config.build?.ssr && buildsHtml(config);
@@ -1831,17 +1973,11 @@ export const createConsentManifestPlugin = (
 					'initPrefetch has no effect in a server-rendered app, which resolves consent on the server.'
 				);
 			}
-			projectUrl =
-				options.projectUrl ?? readBuildEnv(defaults.envNames, envSource());
-			const exposed = defaults.envNames.find((name) =>
-				name.startsWith('VITE_')
-			);
-			if (projectUrl && exposed && config.env && !config.env[exposed]) {
-				config.env[exposed] = projectUrl;
-			}
+			initProjectUrl(config);
 		},
 		enforce: 'pre' as const,
 		generateBundle: async () => {
+			await ensureProjectUrl();
 			if (command() === 'build' && projectUrl && !manifestChecked) {
 				manifestChecked = true;
 				await verifyProjectClaimedForBuild(
@@ -1868,6 +2004,7 @@ export const createConsentManifestPlugin = (
 					`${defaults.label}: Vite loaded ${GENERATED_MODULE_ID} before the plugin read its configuration.`
 				);
 			}
+			await ensureProjectUrl();
 			const consumer =
 				this?.environment?.config?.consumer ??
 				(loadOptions?.ssr ? 'server' : 'client');
@@ -1923,12 +2060,13 @@ export const createConsentManifestPlugin = (
 				);
 			}
 			if (readsProjectUrl) {
-				if (!readsSnapshot) {
+				await ensureProjectUrl();
+				if (!(projectUrl || readsSnapshot)) {
 					reportMissingProjectUrl();
 				}
 				rendered = rendered.replace(
 					placeholderPattern(PLACEHOLDERS.projectUrl),
-					'void 0'
+					projectUrl === undefined ? 'void 0' : JSON.stringify(projectUrl)
 				);
 			}
 			if (
@@ -1949,28 +2087,29 @@ export const createConsentManifestPlugin = (
 			if (generatedIds.includes(id)) {
 				return VIRTUAL_GENERATED_ID;
 			}
+			if (id === userConfigId && userConfigFile) {
+				return userConfigFile;
+			}
 			const context = this as ManifestPluginResolveContext | undefined;
-			const clientBanner = clientBannerPath(id, importer);
-			if (
-				clientBanner &&
-				staticBannerOn() &&
-				!resolveOptions?.ssr &&
-				context?.environment?.config?.consumer !== 'server'
-			) {
+			const isServer =
+				Boolean(resolveOptions?.ssr) ||
+				context?.environment?.config?.consumer === 'server';
+			if (isServer) {
+				return undefined;
+			}
+			const clientBanner = staticBannerOn()
+				? clientBannerPath(id, importer)
+				: undefined;
+			if (clientBanner) {
 				// Pages with the static banner load the stock banner's code
 				// after the page's own.
 				return clientBanner;
 			}
-			const deferred = deferredSheetSpecifier(id, importer);
-			if (
-				!(
-					deferred &&
-					context?.resolve &&
-					(serverRendered || staticBannerOn())
-				) ||
-				resolveOptions?.ssr ||
-				context.environment?.config?.consumer === 'server'
-			) {
+			const deferred =
+				serverRendered || staticBannerOn()
+					? deferredSheetSpecifier(id, importer)
+					: undefined;
+			if (!(deferred && context?.resolve)) {
 				return undefined;
 			}
 			// A `@inth/sdk/ui` without the deferred module keeps the sheet's text.

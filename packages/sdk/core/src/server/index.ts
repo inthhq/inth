@@ -113,7 +113,10 @@ export {
 	createConsentRouteHandlerCache,
 	createConsentRouteMethodHandlers,
 } from './create-consent-route-method-handlers';
-export { normalizeRoutePrefix } from './normalize-route-prefix';
+export {
+	normalizeRoutePrefix,
+	snapshotMatchesProjectUrl,
+} from './normalize-route-prefix';
 export type {
 	ServerMode,
 	ServerModeInput,

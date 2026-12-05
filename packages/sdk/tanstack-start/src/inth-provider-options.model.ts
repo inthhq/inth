@@ -11,6 +11,7 @@ import type { Vendor } from '@inth/sdk/engine';
 import type { Script } from '@inth/sdk/modules/script-loader';
 import type { ReactNode } from 'react';
 
+import type { ConsentConfig } from './config';
 import type { ConsentState } from './server';
 
 export interface InthProviderProps {
@@ -20,6 +21,11 @@ export interface InthProviderProps {
 	 * `@inth/tanstack-start/server`. Serializable JSON or a streamed Promise.
 	 */
 	state: ConsentState | Promise<ConsentState>;
+	/**
+	 * Shared consent config to use instead of `inth.config.ts` (found
+	 * automatically by `consentManifest()`).
+	 */
+	config?: ConsentConfig;
 	/** Script tags to manage with the script-loader module. */
 	scripts?: Script[];
 	/**
@@ -56,6 +62,68 @@ export type InthProviderOptions = Omit<
 	| '__debugPkg'
 > & {
 	mode?: InthProviderMode;
+};
+
+/**
+ * `options` from props over the config's, one key at a time, and `callbacks`
+ * one callback at a time, so `options={{ nonce }}` keeps the config's
+ * callbacks and other options.
+ *
+ * @internal
+ */
+export const mergeOptions = function mergeOptions(
+	config: InthProviderOptions | undefined,
+	props: InthProviderOptions | undefined
+): InthProviderOptions | undefined {
+	if (!(config && props)) {
+		return props ?? config;
+	}
+	return {
+		...config,
+		...props,
+		callbacks: { ...config.callbacks, ...props.callbacks },
+	};
+};
+
+/**
+ * Merges `InthProvider` props over the shared `ConsentConfig` (explicit
+ * `props.config` or auto-discovered `inth.config.ts`). Props win over config.
+ *
+ * @internal
+ */
+export const mergeProviderProps = function mergeProviderProps(
+	props: InthProviderProps,
+	config: ConsentConfig | undefined
+): InthProviderProps & {
+	projectUrl?: string;
+	routePrefix?: string;
+	configMode?: ConsentConfig['mode'];
+} {
+	if (!config) {
+		return props;
+	}
+	return {
+		children: props.children,
+		clearOnRevocation: props.clearOnRevocation ?? config.clearOnRevocation,
+		config,
+		configMode: config.mode,
+		networkBlocker:
+			props.networkBlocker === undefined
+				? config.networkBlocker
+				: props.networkBlocker,
+		options: mergeOptions(config.options, props.options),
+		persistence:
+			props.persistence === undefined ? config.persistence : props.persistence,
+		projectUrl:
+			config.proxy && config.routePrefix
+				? config.routePrefix
+				: config.projectUrl,
+		routePrefix: config.routePrefix,
+		scriptLoader: props.scriptLoader ?? config.scriptLoader,
+		scripts: props.scripts ?? config.scripts,
+		state: props.state,
+		vendors: props.vendors ?? config.vendors,
+	};
 };
 
 /** Whether `state` is a promise the server streams. @internal */

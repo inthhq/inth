@@ -89,7 +89,7 @@ Pass `data.consent` and the same scripts to `InthProvider` in `src/routes/+layou
 
 <include src="../../shared/examples/sveltekit/layout.mdx" />
 
-Import `scripts` from `src/lib/scripts.ts` here, not through `+layout.server.ts`, because scripts hold functions and `load` returns data only.
+Import `scripts` from `src/lib/scripts.ts` here, not through `+layout.server.ts`, because scripts hold functions and `load` returns data only. To declare `scripts`, `vendors`, `networkBlocker`, `routePrefix`, and `proxy` in one file instead of repeating them across `hooks.server.ts` and `+layout.svelte`, see [`defineConsentConfig`](/docs/frameworks/sveltekit/server-api#defineconsentconfig).
 
 ## Check it works
 
