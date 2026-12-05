@@ -44,7 +44,7 @@ import {
 import type { SessionText } from '../session/session-text';
 import type { ConsentSession, SessionCapture } from '../session/types';
 import { selectConsentCopy } from './internal/consent-copy.model';
-import { NitroButton } from './internal/nitro-button';
+import { DECISION_VARIANT, NitroButton } from './internal/nitro-button';
 import { NitroSwitch } from './internal/nitro-switch';
 import {
 	panelCopy,
@@ -739,9 +739,7 @@ const ConsentSessionPreferences = ({
 									);
 								}}
 								theme={theme}
-								variant={
-									control.kind === 'accept-all' ? 'outline' : 'secondary'
-								}
+								variant={DECISION_VARIANT}
 							/>
 						))}
 					</View>
@@ -980,7 +978,7 @@ export const ConsentPreferences = ({
 							void commitAction('none');
 						}}
 						theme={theme}
-						variant="secondary"
+						variant={DECISION_VARIANT}
 					/>
 					<NitroButton
 						colors={colors}
@@ -990,7 +988,7 @@ export const ConsentPreferences = ({
 							void commitAction('all');
 						}}
 						theme={theme}
-						variant="outline"
+						variant={DECISION_VARIANT}
 					/>
 				</View>
 			</View>

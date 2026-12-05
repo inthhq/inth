@@ -55,7 +55,8 @@ import type {
 } from '../session/types';
 import { ConsentDialog } from './consent-dialog';
 import { selectConsentCopy } from './internal/consent-copy.model';
-import { NitroButton } from './internal/nitro-button';
+import { DECISION_VARIANT, NitroButton } from './internal/nitro-button';
+import type { NitroButtonVariant } from './internal/nitro-button';
 import { NitroPressable } from './internal/nitro-pressable';
 import { panelClose, panelNoticeAction } from './internal/session-panel';
 import {
@@ -494,7 +495,7 @@ const ConsentBannerSessionActions = ({
 
 	const button = (
 		control: EnvelopeControl | undefined,
-		variant: 'primary' | 'secondary'
+		variant: NitroButtonVariant
 	): ReactNode =>
 		control === undefined || lockedTextMissing(text, control) ? null : (
 			<NitroButton
@@ -540,8 +541,8 @@ const ConsentBannerSessionActions = ({
 			) : (
 				<View layout={{ gap: theme.spacing.xs }}>
 					<View layout={{ flexDirection: 'row', gap: theme.spacing.xs }}>
-						{button(ofKind('reject-all'), 'secondary')}
-						{button(ofKind('accept-all'), 'primary')}
+						{button(ofKind('reject-all'), DECISION_VARIANT)}
+						{button(ofKind('accept-all'), DECISION_VARIANT)}
 					</View>
 					{settings === undefined ||
 					lockedTextMissing(text, settings) ? null : (
@@ -721,7 +722,7 @@ const ConsentBannerLegacyActions = ({
 							void runAction('none');
 						}}
 						theme={theme}
-						variant="secondary"
+						variant={DECISION_VARIANT}
 					/>
 					<NitroButton
 						colors={colors}
@@ -731,7 +732,7 @@ const ConsentBannerLegacyActions = ({
 							void runAction('all');
 						}}
 						theme={theme}
-						variant="primary"
+						variant={DECISION_VARIANT}
 					/>
 				</View>
 				{onCustomize === undefined ? null : (

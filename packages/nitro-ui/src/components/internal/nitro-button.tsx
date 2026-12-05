@@ -9,6 +9,12 @@ import { NitroPressable } from './nitro-pressable';
 
 export type NitroButtonVariant = 'primary' | 'secondary' | 'outline' | 'link';
 
+/**
+ * The one look Reject all and Accept all share on every surface. Neither may be
+ * louder than the other: the web renders both neutral, and so do the native UIs.
+ */
+export const DECISION_VARIANT: NitroButtonVariant = 'outline';
+
 export interface NitroButtonProps {
 	readonly colors: ConsentThemeColors;
 	readonly disabled?: boolean;
