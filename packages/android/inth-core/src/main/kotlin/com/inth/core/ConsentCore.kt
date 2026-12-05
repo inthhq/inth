@@ -71,6 +71,7 @@ import com.inth.core.policies.ResolvedPolicy
 import com.inth.core.policies.Scope
 import com.inth.core.policies.SignalKind
 import com.inth.core.policies.SwitchValue
+import com.inth.core.policies.earliestDeadline
 import com.inth.core.policy.OptOutLock
 import com.inth.core.policy.ResolvedOptOutState
 import com.inth.core.policy.RestrictionReasons
@@ -94,6 +95,7 @@ import com.inth.core.session.SessionGateReason
 import com.inth.core.session.SessionGateResult
 import com.inth.core.session.SessionSlotText
 import com.inth.core.session.SessionStatus
+import com.inth.core.session.formatIsoMillis
 import com.inth.core.session.parseIsoToEpochMs
 import com.inth.core.spi.Clock
 import com.inth.core.spi.TaskExecutor
@@ -386,7 +388,7 @@ class ConsentCore private constructor(
 
 	/** The committed IAB decision while it can stand: the list is usable and the decision has not expired. */
 	private fun activeIabLocked(): IabCommittedConsent? =
-		compatIabConsent?.takeIf { listIsUsableLocked() && it.isCurrent(clock.nowMillis(), iabConsentMaxAgeMs()) }
+		compatIabConsent?.takeIf { listIsUsableLocked() && it.isCurrent(clock.nowMillis(), iabConsentMaxAgeMs(it)) }
 
 	private fun listIsUsableLocked(): Boolean {
 		if (compatGvl == null) return false
@@ -2041,7 +2043,9 @@ class ConsentCore private constructor(
 				adTechProviders = compatAdditionalConsentList?.providers,
 				canEdit = listIsUsableLocked(),
 				language = iabCfg.consentLanguage,
-				consentStorageMaxDays = compatIabMaxDays,
+				consentStorageMaxDays = compatIabMaxDays ?: clock.nowMillis().let { now ->
+					consentMaxDeadlineLocked(now)?.let { IabPresentation.days(it - now) }
+				},
 				customVendors = compatCustomVendors,
 			)
 		}
@@ -2414,7 +2418,7 @@ class ConsentCore private constructor(
 		val candidates = ArrayList<Long>(3)
 		snapshot.nextDeadline?.let(candidates::add)
 		if (compatGvl != null) compatIabListFetchedAt?.let { candidates += it + config.iabListMaxAgeMs }
-		compatIabConsent?.let { candidates += it.actionAt + iabConsentMaxAgeMs() }
+		compatIabConsent?.let { candidates += it.actionAt + iabConsentMaxAgeMs(it) }
 		return candidates.minOrNull()
 	}
 
@@ -2446,9 +2450,24 @@ class ConsentCore private constructor(
 		}
 	}
 
-	/** How long a committed IAB decision stays valid: the policy's storage days, else 13 months. */
-	private fun iabConsentMaxAgeMs(): Long =
-		(compatIabMaxDays?.takeIf { it > 0 } ?: DEFAULT_IAB_CONSENT_DAYS).toLong() * 86_400_000L
+	/**
+	 * How long [consent] stays valid: until the session policy's `consentMax` deadline from its
+	 * action, else the contract-1 policy's storage days, else 13 months.
+	 */
+	private fun iabConsentMaxAgeMs(consent: IabCommittedConsent): Long =
+		consentMaxDeadlineLocked(consent.actionAt)?.let { it - consent.actionAt }
+			?: ((compatIabMaxDays?.takeIf { it > 0 } ?: DEFAULT_IAB_CONSENT_DAYS).toLong() * 86_400_000L)
+
+	/**
+	 * When a decision made at [at] reaches the session policy's `consentMax`, or null when the
+	 * policy sets none: the deadline its gates close at, which Swift's `SessionIAB.consentMaxDays`
+	 * also reads.
+	 */
+	private fun consentMaxDeadlineLocked(at: Long): Long? {
+		val periods = session.policy?.duties?.consentMax.orEmpty()
+		if (periods.isEmpty()) return null
+		return earliestDeadline(formatIsoMillis(at), periods)?.let(::parseIsoToEpochMs)
+	}
 
 	private fun computeAndStoreSnapshotLocked(): Pair<ConsentSnapshot, Boolean> {
 		val previous = snapshotRef.get()
@@ -2663,7 +2682,7 @@ class ConsentCore private constructor(
 		val readable = readableSnapshotLocked(snapshot)
 		// A staged decision reaches the bus only once the session has taken its save.
 		val activeIab = if (iabSavesInFlight > 0) {
-			iabPreSaveConsent?.takeIf { listIsUsableLocked() && it.isCurrent(clock.nowMillis(), iabConsentMaxAgeMs()) }
+			iabPreSaveConsent?.takeIf { listIsUsableLocked() && it.isCurrent(clock.nowMillis(), iabConsentMaxAgeMs(it)) }
 		} else {
 			activeIabLocked()
 		}
