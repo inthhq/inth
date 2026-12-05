@@ -941,6 +941,12 @@ extension ConsentSession {
         let expectedRevision = freshSubject ? SessionWire.rootRevision : (server?.revision ?? SessionWire.rootRevision)
         let observed = Policy.Observed(revisions: revisions, pending: [])
         var command = act.command
+        // Rebuilt at another scope, the act carries that scope's held records, not the ones it
+        // was built with: a known-person TCF record must not land on the device.
+        if scope != act.command.scope, command.adapters != nil {
+            let held = heldAdapterRecordsLocked(scope: scope, kinds: Self.narrowableAdapterKinds)
+            command.adapters = held.isEmpty ? nil : held
+        }
         command.scope = scope
         command.actor = actor
         command.requestId = requestId

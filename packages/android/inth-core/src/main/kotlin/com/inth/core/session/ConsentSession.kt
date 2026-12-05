@@ -13,6 +13,7 @@ import com.inth.core.policies.Activity
 import com.inth.core.policies.Actor
 import com.inth.core.policies.ActorInfo
 import com.inth.core.policies.ActorType
+import com.inth.core.policies.AdapterKind
 import com.inth.core.policies.AgeInput
 import com.inth.core.policies.Authorization
 import com.inth.core.policies.AuthorizationKind
@@ -360,6 +361,12 @@ private data class BuildContext(
 	val expiresAt: Long? = null,
 	val stepOnePending: (() -> Boolean)? = null,
 	val adapters: List<ActAdapterRecord>? = null,
+	/**
+	 * [adapters] are the session's held records, of these kinds or of every kind when `null`,
+	 * not ones the caller supplied. Acts built after a wait read them again.
+	 */
+	val heldAdapterKinds: Set<AdapterKind>? = null,
+	val adaptersHeld: Boolean = false,
 	val explicitNotExpanding: List<SubmittedDraft>? = null,
 	val gpc: Boolean = false,
 )
@@ -368,6 +375,9 @@ private val TERMINAL_BATCH_STATUSES = setOf(400, 401, 404, 409, 413, 422)
 private const val MAX_STALE_VIEW_RETRIES = 2
 private const val MAX_BODY_RETRIES = 1
 private const val PREVIEW_UUID = "00000000-0000-0000-0000-000000000000"
+
+/** Adapter kinds whose readers narrow stored records against session gates on read. */
+private val NARROWABLE_ADAPTER_KINDS: Set<AdapterKind> = setOf(AdapterKind.IAB_TCF)
 
 /** How long a `start()` made while start-up runs waits for it. Start-up's requests have their own timeouts. */
 private const val START_JOIN_TIMEOUT_MS = 30_000L
@@ -1465,10 +1475,18 @@ public class ConsentSession(
 		}
 
 		if (!options.lift) {
-			synchronized(stateLock) {
+			val held = synchronized(stateLock) {
 				lifts.remove(liftKey(right, targetScope))
+				heldAdapterRecordsLocked(targetScope, NARROWABLE_ADAPTER_KINDS)
 			}
-			return submit(exerciseRightActs(policy, control, right).map { SubmittedDraft(it) }, scopedBase)
+			return submit(
+				exerciseRightActs(policy, control, right).map { SubmittedDraft(it) },
+				scopedBase.copy(
+					adapters = scopedBase.adapters ?: held,
+					adaptersHeld = scopedBase.adapters == null,
+					heldAdapterKinds = NARROWABLE_ADAPTER_KINDS,
+				),
+			)
 		}
 
 		val waiting = synchronized(stateLock) { stepOneOfLocked(right, targetScope) }
@@ -1480,8 +1498,12 @@ public class ConsentSession(
 		}
 
 		val definition = policy.rights.firstOrNull { it.id == right }
+		val heldForLift = synchronized(stateLock) { heldAdapterRecordsLocked(targetScope) }
 		if (definition?.twoStepLift != true) {
-			return submit(liftRightActs(control, right).map { SubmittedDraft(it) }, scopedBase)
+			return submit(
+				liftRightActs(control, right).map { SubmittedDraft(it) },
+				scopedBase.copy(adapters = scopedBase.adapters ?: heldForLift, adaptersHeld = scopedBase.adapters == null),
+			)
 		}
 
 		val requestId = config.uuid()
@@ -1491,7 +1513,11 @@ public class ConsentSession(
 		}
 		val result = submit(
 			liftRightActs(control, right, step = 1).map { SubmittedDraft(it) },
-			scopedBase.copy(requestId = requestId),
+			scopedBase.copy(
+				requestId = requestId,
+				adapters = scopedBase.adapters ?: heldForLift,
+				adaptersHeld = scopedBase.adapters == null,
+			),
 		)
 		if (result !is PressResult.Ok) return result
 
@@ -1542,11 +1568,12 @@ public class ConsentSession(
 
 		val expectedRevision = resolveStepTwoRevision(memory)
 
-		synchronized(stateLock) {
+		val held = synchronized(stateLock) {
 			if (!stillViewedLocked(viewed)) return PressResult.Failed(PressFailure.STALE_VIEW)
 			if (stepOneOfLocked(pending.right, scope)?.requestId != requestId) {
 				return PressResult.Failed(PressFailure.STEP_EXPIRED)
 			}
+			heldAdapterRecordsLocked(scope)
 		}
 
 		val result = submit(
@@ -1563,7 +1590,8 @@ public class ConsentSession(
 				pressed = control,
 				expiresAt = memory.at + TWO_STEP_WINDOW_MS,
 				stepOnePending = { synchronized(stateLock) { stepOneOfLocked(pending.right, scope)?.requestId == requestId } },
-				adapters = options.adapters,
+				adapters = options.adapters ?: held,
+				adaptersHeld = options.adapters == null,
 			),
 		)
 		if (result is PressResult.Ok) {
@@ -1939,7 +1967,14 @@ public class ConsentSession(
 		if (checkStale()) return PressResult.Failed(PressFailure.STALE_VIEW)
 		if (checkExpired()) return PressResult.Failed(PressFailure.STEP_EXPIRED)
 
-		val nextCtx = ctx.copy(expectedRevision = expected, observed = observed)
+		// A save during the wait can have committed a newer record than the one held at the press.
+		val nextCtx = synchronized(stateLock) {
+			ctx.copy(
+				expectedRevision = expected,
+				observed = observed,
+				adapters = if (ctx.adaptersHeld) heldAdapterRecordsLocked(ctx.scope, ctx.heldAdapterKinds) else ctx.adapters,
+			)
+		}
 		val remFits = synchronized(stateLock) { draftsFitBatchLocked(deferredDrafts, nextCtx, observed) }
 		if (!remFits) return PressResult.Failed(PressFailure.STALE_VIEW)
 
@@ -1972,9 +2007,16 @@ public class ConsentSession(
 		if (ctx.env != null && !ageHeldLocked()) {
 			noteDeliveredLocked(ctx.env, ctx.pressed, ctx.surface ?: ctx.pressed?.layer ?: ControlLayer.FIRST)
 		}
+		// Held records are read under the lock that queues the act: a save committed since
+		// the press can hold a newer record than the one read then.
+		val heldCtx = if (ctx.adaptersHeld) {
+			ctx.copy(adapters = heldAdapterRecordsLocked(ctx.scope, ctx.heldAdapterKinds))
+		} else {
+			ctx
+		}
 		val built = ArrayList<QueuedAct>(drafts.size)
 		for ((index, item) in drafts.withIndex()) {
-			val itemCtx = if (index == drafts.lastIndex) ctx.copy(gpc = gpc) else ctx.copy(gpc = gpc, adapters = null)
+			val itemCtx = if (index == drafts.lastIndex) heldCtx.copy(gpc = gpc) else heldCtx.copy(gpc = gpc, adapters = null)
 			val act = buildActLocked(item, itemCtx, preview = false)
 			val envBody = item.view?.env ?: ctx.env
 			outbox.append(act, if (act.envelopeHash != null) envBody else null)
@@ -2794,12 +2836,20 @@ public class ConsentSession(
 		val idempotencyKey = config.uuid()
 		val expectedRevision = if (freshSubject) ROOT_REVISION else (serverState?.revision ?: ROOT_REVISION)
 		val observed = Observed(revisions = revisions, pending = emptyList())
+		// Rebuilt at another scope, the act carries that scope's held records, not the ones it
+		// was built with: a known-person TCF record must not land on the device.
+		val adapters = if (scope != act.command.scope && act.command.adapters != null) {
+			heldAdapterRecordsLocked(scope, NARROWABLE_ADAPTER_KINDS).takeIf { it.isNotEmpty() }
+		} else {
+			act.command.adapters
+		}
 		val command = act.command.copy(
 			scope = scope,
 			actor = actor,
 			idempotencyKey = idempotencyKey,
 			requestId = requestId,
 			expectedRevision = expectedRevision,
+			adapters = adapters,
 		)
 		return QueuedAct(
 			v = 2,
@@ -3452,6 +3502,7 @@ public class ConsentSession(
 					source = ActSource.SIGNAL,
 					observed = Observed(revisions = confirmedRevisionsLocked(), pending = emptyList()),
 					gpc = gpc,
+					adapters = heldAdapterRecordsLocked(Scope.DEVICE, NARROWABLE_ADAPTER_KINDS),
 				),
 				preview = false,
 			)
@@ -3461,6 +3512,21 @@ public class ConsentSession(
 		}
 		return queued
 	}
+
+	/**
+	 * The adapter records the session holds for [scope], to carry across right and
+	 * signal transitions (`heldAdapterRecords` in session.ts). The engine drops a
+	 * scope's records when its decisions change under a command that carries none.
+	 * Exercising or lifting a right, or recording a GPC signal, narrows or restores
+	 * what a right covers without withdrawing unrelated consent; restrictive
+	 * transitions pass [kinds] so only narrowable records (`iab-tcf`) are carried
+	 * and the others drop.
+	 */
+	private fun heldAdapterRecordsLocked(scope: Scope, kinds: Set<AdapterKind>? = null): List<ActAdapterRecord> =
+		mirrorState.adapters[scope].entries
+			.filter { kinds == null || it.key in kinds }
+			.sortedBy { it.key.wire }
+			.map { ActAdapterRecord(kind = it.key, version = it.value.version, nativeInput = it.value.nativeInput, output = it.value.output) }
 
 	private fun signalApplications(
 		state: SessionState,

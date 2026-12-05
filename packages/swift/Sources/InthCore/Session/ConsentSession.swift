@@ -1097,17 +1097,21 @@ public final class ConsentSession: @unchecked Sendable {
             return .failed(reason)
         case let .ready(effectiveScope, env, control, right, memory, viewed):
             let expectedRevision = await stepTwoRevision(memory: memory)
-            let checkFailure: SessionPressFailure? = lock.withLock {
-                if !stillViewedLocked(viewed) { return .staleView }
+            let check: Result<[Policy.ActAdapterRecord], SessionPressFailure> = lock.withLock {
+                if !stillViewedLocked(viewed) { return .failure(.staleView) }
                 if stepOneLocked(right: right, scope: effectiveScope)?.requestId != requestId {
-                    return .stepExpired
+                    return .failure(.stepExpired)
                 }
-                return nil
+                return .success(heldAdapterRecordsLocked(scope: effectiveScope))
             }
-            if let fail = checkFailure {
+            let held: [Policy.ActAdapterRecord]
+            switch check {
+            case let .failure(fail):
                 return .failed(fail)
+            case let .success(records):
+                held = records
             }
-            let drafts = SessionCommands.liftRightActs(control: control, right: right, step: .two)
+            let drafts = Self.attach(SessionCommands.liftRightActs(control: control, right: right, step: .two), held)
                 .map { SubmittedDraft(draft: $0, view: nil) }
             let ctx = BuildContext(
                 actor: actor,
@@ -1395,12 +1399,13 @@ public final class ConsentSession: @unchecked Sendable {
     /// Adapter kinds whose readers narrow stored records against session gates on read.
     static let narrowableAdapterKinds: Set<Policy.AdapterKind> = [.iabTCF]
 
-    /// The adapter records the session holds for `scope`, to carry across signal
-    /// transitions (`heldAdapterRecords` in session.ts). The engine drops a scope's
-    /// records when its decisions change under a command that carries none. Recording
-    /// a GPC signal narrows what a right covers without withdrawing unrelated consent,
-    /// so it passes `kinds` and only narrowable records (`iab-tcf`) are carried; the
-    /// others drop. Caller holds `lock`.
+    /// The adapter records the session holds for `scope`, to carry across right
+    /// and signal transitions (`heldAdapterRecords` in session.ts). The engine
+    /// drops a scope's records when its decisions change under a command that
+    /// carries none. Exercising or lifting a right, or recording a GPC signal,
+    /// narrows or restores what a right covers without withdrawing unrelated
+    /// consent; restrictive transitions pass `kinds` so only narrowable records
+    /// (`iab-tcf`) are carried and the others drop. Caller holds `lock`.
     func heldAdapterRecordsLocked(
         scope: Policy.Scope,
         kinds: Set<Policy.AdapterKind>? = nil
@@ -1409,6 +1414,32 @@ public final class ConsentSession: @unchecked Sendable {
             .filter { kinds?.contains($0.key) ?? true }
             .sorted { $0.key.rawValue < $1.key.rawValue }
             .map { Policy.ActAdapterRecord(kind: $0.key, version: $0.value.version, nativeInput: $0.value.nativeInput, output: $0.value.output) }
+    }
+
+    /// `drafts` with `adapters` on the last one (`attachAdapters` in commands.model.ts).
+    static func attach(
+        _ drafts: [SessionActDraft],
+        _ adapters: [Policy.ActAdapterRecord],
+        kinds: Set<Policy.AdapterKind>? = nil
+    ) -> [SessionActDraft] {
+        guard !drafts.isEmpty else { return drafts }
+        var out = drafts
+        out[out.count - 1].heldAdapters = true
+        out[out.count - 1].heldAdapterKinds = kinds
+        if !adapters.isEmpty { out[out.count - 1].adapters = adapters }
+        return out
+    }
+
+    /// `drafts` with their held adapter records read again, for drafts built after a wait in
+    /// which a save can have committed a newer record. Caller holds `lock`.
+    func rereadHeldAdaptersLocked(_ drafts: [SubmittedDraft], scope: Policy.Scope) -> [SubmittedDraft] {
+        drafts.map { item in
+            guard item.draft.heldAdapters else { return item }
+            var next = item
+            let held = heldAdapterRecordsLocked(scope: scope, kinds: item.draft.heldAdapterKinds)
+            next.draft.adapters = held.isEmpty ? nil : held
+            return next
+        }
     }
 
     /// Chooses the scope for a right opt-out, limit, or lift press:
@@ -1496,10 +1527,12 @@ public final class ConsentSession: @unchecked Sendable {
             }
         }
         if !pressOptions.lift {
-            lock.withLock {
+            let held: [Policy.ActAdapterRecord] = lock.withLock {
                 lifts.removeValue(forKey: Self.liftKey(right: right, scope: targetScope))
+                return heldAdapterRecordsLocked(scope: targetScope, kinds: Self.narrowableAdapterKinds)
             }
-            let drafts = SessionCommands.exerciseRightActs(policy, control: control, right: right)
+            let drafts = Self.attach(SessionCommands.exerciseRightActs(policy, control: control, right: right), held,
+                kinds: Self.narrowableAdapterKinds)
                 .map { SubmittedDraft(draft: $0, view: nil) }
             return await submit(drafts: drafts, ctx: scopedBase)
         }
@@ -1532,7 +1565,11 @@ public final class ConsentSession: @unchecked Sendable {
             return .ok(acts: [], confirmationRequired: confirmReq)
 
         case let .singleStep(drafts):
-            return await submit(drafts: drafts.map { SubmittedDraft(draft: $0, view: nil) }, ctx: scopedBase)
+            let held = lock.withLock { heldAdapterRecordsLocked(scope: targetScope) }
+            return await submit(
+                drafts: Self.attach(drafts, held).map { SubmittedDraft(draft: $0, view: nil) },
+                ctx: scopedBase
+            )
 
         case let .twoStep(requestId, nowMs, observed, viewed, epoch):
             let stillSame = lock.withLock { stillViewedLocked(viewed) }
@@ -1540,7 +1577,8 @@ public final class ConsentSession: @unchecked Sendable {
 
             var ctx = scopedBase
             ctx.requestId = requestId
-            let drafts = SessionCommands.liftRightActs(control: control, right: right, step: .one)
+            let held = lock.withLock { heldAdapterRecordsLocked(scope: targetScope) }
+            let drafts = Self.attach(SessionCommands.liftRightActs(control: control, right: right, step: .one), held)
                 .map { SubmittedDraft(draft: $0, view: nil) }
             let result = await submit(drafts: drafts, ctx: ctx)
             guard case let .ok(acts, _) = result else { return result }
@@ -1720,7 +1758,10 @@ public final class ConsentSession: @unchecked Sendable {
 
             // GPC may have changed during the wait: the deferred part reads it once again.
             let deferredGpc = options.readGpc()
+            // A save during the wait can have committed a newer record than the one held at the press.
+            var deferredDrafts = deferredDrafts
             let afterWait: SessionPressFailure? = lock.withLock {
+                deferredDrafts = rereadHeldAdaptersLocked(deferredDrafts, scope: ctx.scope)
                 if ageHeldLocked() { return .policyPending }
                 if !stillViewedLocked(viewed)
                     || isStaleLocked(expanding: remaining.map(\.draft), pressedIn: pressedIn, ctx: ctx)
@@ -1750,6 +1791,9 @@ public final class ConsentSession: @unchecked Sendable {
     func enqueue(drafts: [SubmittedDraft], ctx: BuildContext) -> [SessionPressedAct] {
         guard !drafts.isEmpty else { return [] }
         let built: [QueuedAct] = lock.withLock {
+            // Held records are read under the lock that queues the act: a save committed since
+            // the press can hold a newer record than the one read then.
+            let drafts = rereadHeldAdaptersLocked(drafts, scope: ctx.scope)
             let gpc = ctx.gpcSampled ?? options.readGpc()
             queueSignalsLocked(gpc: gpc)
             var withGpc = ctx

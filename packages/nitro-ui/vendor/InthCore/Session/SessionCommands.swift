@@ -30,6 +30,11 @@ struct SessionActDraft: Equatable, Sendable {
     var step: Policy.LiftStep?
     var bindings: [Policy.SignalTargetBinding]?
     var adapters: [Policy.ActAdapterRecord]?
+    /// `adapters` are the session's held records, of `heldAdapterKinds` or of every kind when
+    /// that is `nil`. A draft built after a wait reads them again. Not set for adapters the
+    /// caller supplied.
+    var heldAdapters = false
+    var heldAdapterKinds: Set<Policy.AdapterKind>?
 }
 
 struct SessionActCapture: Sendable {
