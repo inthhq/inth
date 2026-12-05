@@ -1,6 +1,6 @@
 'use client';
 
-import styles from '@inth/sdk/ui/styles/components/iab-consent-banner';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import { useCallback, useRef, forwardRef as createForwardRef } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
 
@@ -45,7 +45,7 @@ const IABConsentBannerCard = createForwardRef<
 	useFocusTrap(Boolean(trapFocus), cardRef);
 
 	const themedStyle = mergeSlotProps(components?.['iab-banner']?.card, {
-		baseClassName: styles.card,
+		baseClassName: surfaceStyles.card,
 		className,
 		'data-testid': dataTestId ?? 'iab-consent-banner-card',
 		noStyle,

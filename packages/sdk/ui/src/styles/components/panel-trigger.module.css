@@ -168,23 +168,23 @@
 }
 
 .bottomRight {
-	inset-inline-end: var(--cdt-offset);
-	bottom: var(--cdt-offset);
+	inset-inline-end: max(var(--cdt-offset), env(safe-area-inset-right, 0px));
+	bottom: max(var(--cdt-offset), env(safe-area-inset-bottom, 0px));
 }
 
 .bottomLeft {
-	bottom: var(--cdt-offset);
-	inset-inline-start: var(--cdt-offset);
+	bottom: max(var(--cdt-offset), env(safe-area-inset-bottom, 0px));
+	inset-inline-start: max(var(--cdt-offset), env(safe-area-inset-left, 0px));
 }
 
 .topRight {
-	top: var(--cdt-offset);
-	inset-inline-end: var(--cdt-offset);
+	top: max(var(--cdt-offset), env(safe-area-inset-top, 0px));
+	inset-inline-end: max(var(--cdt-offset), env(safe-area-inset-right, 0px));
 }
 
 .topLeft {
-	top: var(--cdt-offset);
-	inset-inline-start: var(--cdt-offset);
+	top: max(var(--cdt-offset), env(safe-area-inset-top, 0px));
+	inset-inline-start: max(var(--cdt-offset), env(safe-area-inset-left, 0px));
 }
 
 .snapping {

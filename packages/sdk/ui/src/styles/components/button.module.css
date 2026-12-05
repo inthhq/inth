@@ -1,89 +1,88 @@
 :root {
-	--button-primary: var(--inth-primary);
-	--button-primary-dark: var(--inth-primary);
-	--button-primary-hover: var(--inth-primary-hover);
-	--button-primary-hover-dark: var(--inth-primary-hover);
-	/* Primary as text on the surface, and text on a primary fill. The
-	   dark primary fill is too dark to read as text on a dark surface. */
-	--button-primary-text: var(--inth-primary-text, var(--inth-primary));
-	--button-on-primary: var(--inth-text-on-primary, var(--inth-surface));
-
-	--button-neutral: var(--inth-text-muted);
-	--button-neutral-dark: var(--inth-text-muted);
-	--button-neutral-hover: var(--inth-text);
-	--button-neutral-hover-dark: var(--inth-text);
-	--button-neutral-soft: var(--inth-surface-hover);
-	--button-neutral-soft-dark: var(--inth-surface-hover);
-
-	--button-focus-ring: var(--inth-primary);
-	--button-focus-ring-dark: var(--inth-primary);
-
-	--button-text: var(--inth-text);
-	--button-text-dark: var(--inth-text);
-	--button-text-hover: var(--inth-text);
-	--button-text-hover-dark: var(--inth-text);
-	--button-background-color: var(--inth-surface);
-	--button-background-color-dark: var(--inth-surface);
-	--button-border: var(--inth-border);
-	--button-border-dark: var(--inth-border);
-	--button-hover-overlay: var(--inth-surface-hover);
-	--button-hover-overlay-dark: var(--inth-surface-hover);
-
-	--button-primary-hover-tint: color-mix(
-		in srgb,
-		var(--inth-primary) 10%,
-		transparent
-	);
-	--button-neutral-hover-tint: color-mix(
-		in srgb,
-		var(--inth-text) 10%,
-		transparent
-	);
-
-	--button-font: var(--inth-font-family);
 	--button-border-width: 1px;
 	--button-border-style: solid;
-	--button-border-color: var(--inth-border);
-	--button-border-radius: var(--inth-radius-md);
-	--button-font-weight: var(--inth-font-weight-medium);
-	--button-font-size: var(--inth-font-size-sm);
-	--button-line-height: var(--inth-line-height-tight);
-	--button-transition:
-		opacity var(--inth-duration-fast) var(--inth-easing),
-		transform var(--inth-duration-fast) var(--inth-easing);
-	--button-hover-transition-color: background-color var(--inth-duration-fast)
-		var(--inth-easing);
-	--button-hover-transition-full:
-		background-color var(--inth-duration-fast) var(--inth-easing),
-		box-shadow var(--inth-duration-fast) var(--inth-easing),
-		color var(--inth-duration-fast) var(--inth-easing);
 	--button-cursor: pointer;
-
-	--button-shadow: var(--inth-shadow-sm);
-	--button-shadow-dark: var(--inth-shadow-sm);
-
-	--button-shadow-primary-focus: 0 0 0 2px var(--button-focus-ring);
-	--button-shadow-neutral-focus: 0 0 0 2px var(--button-focus-ring);
-	--button-shadow-primary-focus-dark: 0 0 0 2px var(--button-focus-ring-dark);
-	--button-shadow-neutral-focus-dark: 0 0 0 2px var(--button-focus-ring-dark);
-
-	--button-shadow-primary:
-		var(--button-shadow), inset 0 0 0 1px var(--button-primary);
-	--button-shadow-primary-dark:
-		var(--button-shadow-dark), inset 0 0 0 1px var(--button-primary-dark);
 	--button-shadow-primary-hover: none;
 	--button-shadow-primary-hover-dark: none;
-
-	--button-shadow-neutral:
-		var(--button-shadow), inset 0 0 0 1px var(--button-neutral-soft);
-	--button-shadow-neutral-dark:
-		var(--button-shadow-dark), inset 0 0 0 1px var(--button-neutral-soft-dark);
 	--button-shadow-neutral-hover: none;
 	--button-shadow-neutral-hover-dark: none;
 }
 
 @layer components {
 	.button:not(:global(.headless)) {
+		--_btn-primary: var(--button-primary, var(--inth-primary));
+		--_btn-primary-hover: var(
+			--button-primary-hover,
+			var(--inth-primary-hover)
+		);
+		/* Primary as text on the surface, and text on a primary fill. The
+		   dark primary fill is too dark to read as text on a dark surface. */
+		--_btn-primary-text: var(
+			--button-primary-text,
+			var(--inth-primary-text, var(--inth-primary))
+		);
+		--_btn-on-primary: var(
+			--button-on-primary,
+			var(--inth-text-on-primary, var(--inth-surface))
+		);
+
+		--_btn-neutral: var(--button-neutral, var(--inth-text-muted));
+		--_btn-neutral-hover: var(--button-neutral-hover, var(--inth-text));
+		--_btn-neutral-soft: var(--button-neutral-soft, var(--inth-surface-hover));
+
+		--_btn-focus-ring: var(--button-focus-ring, var(--inth-primary));
+
+		--_btn-text: var(--button-text, var(--inth-text));
+		--_btn-text-hover: var(--button-text-hover, var(--inth-text));
+		--_btn-bg: var(--button-background-color, var(--inth-surface));
+
+		--_btn-primary-hover-tint: var(
+			--button-primary-hover-tint,
+			color-mix(in srgb, var(--inth-primary) 10%, transparent)
+		);
+		--_btn-neutral-hover-tint: var(
+			--button-neutral-hover-tint,
+			color-mix(in srgb, var(--inth-text) 10%, transparent)
+		);
+
+		--_btn-font-size: var(--button-font-size, var(--inth-font-size-sm));
+		--_btn-line-height: var(
+			--button-line-height,
+			var(--inth-line-height-tight)
+		);
+		--_btn-hover-transition-color: var(
+			--button-hover-transition-color,
+			background-color var(--inth-duration-fast) var(--inth-easing)
+		);
+		--_btn-hover-transition-full: var(
+			--button-hover-transition-full,
+			background-color var(--inth-duration-fast) var(--inth-easing),
+			box-shadow var(--inth-duration-fast) var(--inth-easing),
+			color var(--inth-duration-fast) var(--inth-easing)
+		);
+
+		--_btn-shadow: var(--button-shadow, var(--inth-shadow-sm));
+		--_btn-shadow-primary-focus: var(
+			--button-shadow-primary-focus,
+			0 0 0 2px var(--_btn-focus-ring)
+		);
+		--_btn-shadow-neutral-focus: var(
+			--button-shadow-neutral-focus,
+			0 0 0 2px var(--_btn-focus-ring)
+		);
+		--_btn-shadow-primary: var(
+			--button-shadow-primary,
+			var(--_btn-shadow),
+			inset 0 0 0 1px var(--_btn-primary)
+		);
+		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover);
+		--_btn-shadow-neutral: var(
+			--button-shadow-neutral,
+			var(--_btn-shadow),
+			inset 0 0 0 1px var(--_btn-neutral-soft)
+		);
+		--_btn-lighter-color: color-mix(in srgb, var(--_btn-primary) 85%, black);
+
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -91,32 +90,187 @@
 		white-space: nowrap;
 		gap: 0.5rem;
 		padding: 0.625rem 1rem;
-		border-radius: var(--button-border-radius);
-		font-weight: var(--button-font-weight);
-		transition: var(--button-transition);
+		border-radius: var(--button-border-radius, var(--inth-radius-md));
+		font-weight: var(--button-font-weight, var(--inth-font-weight-medium));
+		transition: var(
+			--button-transition,
+			opacity var(--inth-duration-fast) var(--inth-easing),
+			transform var(--inth-duration-fast) var(--inth-easing)
+		);
 		cursor: var(--button-cursor);
 		border: var(--button-border-width) var(--button-border-style)
-			var(--button-border-color);
-		font-size: var(--button-font-size);
-		line-height: var(--button-line-height);
-		color: var(--button-text);
-		font-family: var(--button-font);
+			var(--button-border-color, var(--inth-border));
+		font-size: var(--_btn-font-size);
+		line-height: var(--_btn-line-height);
+		color: var(--_btn-text);
+		font-family: var(--button-font, var(--inth-font-family));
 		touch-action: manipulation;
+	}
+
+	/* Dark-mode token overrides under every selector the dark tokens answer to.
+	   One rule per selector: written as one list, the minifier folds it into an
+	   `:is()`, which some engines don't match against a shadow host. */
+	:global(.dark) .button:not(:global(.headless)) {
+		--_btn-primary: var(--button-primary-dark, var(--inth-primary));
+		--_btn-primary-hover: var(
+			--button-primary-hover-dark,
+			var(--inth-primary-hover)
+		);
+		--_btn-neutral: var(--button-neutral-dark, var(--inth-text-muted));
+		--_btn-neutral-hover: var(--button-neutral-hover-dark, var(--inth-text));
+		--_btn-neutral-soft: var(
+			--button-neutral-soft-dark,
+			var(--inth-surface-hover)
+		);
+		--_btn-focus-ring: var(--button-focus-ring-dark, var(--inth-primary));
+		--_btn-text: var(--button-text-dark, var(--inth-text));
+		--_btn-text-hover: var(--button-text-hover-dark, var(--inth-text));
+		--_btn-bg: var(--button-background-color-dark, var(--inth-surface));
+		--_btn-shadow: var(--button-shadow-dark, var(--inth-shadow-sm));
+		--_btn-shadow-primary-focus: var(
+			--button-shadow-primary-focus-dark,
+			0 0 0 2px var(--_btn-focus-ring)
+		);
+		--_btn-shadow-neutral-focus: var(
+			--button-shadow-neutral-focus-dark,
+			0 0 0 2px var(--_btn-focus-ring)
+		);
+		--_btn-shadow-primary: var(
+			--button-shadow-primary-dark,
+			var(--_btn-shadow),
+			inset 0 0 0 1px var(--_btn-primary)
+		);
+		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
+		--_btn-shadow-neutral: var(
+			--button-shadow-neutral-dark,
+			var(--_btn-shadow),
+			inset 0 0 0 1px var(--_btn-neutral-soft)
+		);
+		--_btn-lighter-color: var(--_btn-primary-text);
+	}
+
+	:global(.inth-dark) .button:not(:global(.headless)) {
+		--_btn-primary: var(--button-primary-dark, var(--inth-primary));
+		--_btn-primary-hover: var(
+			--button-primary-hover-dark,
+			var(--inth-primary-hover)
+		);
+		--_btn-neutral: var(--button-neutral-dark, var(--inth-text-muted));
+		--_btn-neutral-hover: var(--button-neutral-hover-dark, var(--inth-text));
+		--_btn-neutral-soft: var(
+			--button-neutral-soft-dark,
+			var(--inth-surface-hover)
+		);
+		--_btn-focus-ring: var(--button-focus-ring-dark, var(--inth-primary));
+		--_btn-text: var(--button-text-dark, var(--inth-text));
+		--_btn-text-hover: var(--button-text-hover-dark, var(--inth-text));
+		--_btn-bg: var(--button-background-color-dark, var(--inth-surface));
+		--_btn-shadow: var(--button-shadow-dark, var(--inth-shadow-sm));
+		--_btn-shadow-primary-focus: var(
+			--button-shadow-primary-focus-dark,
+			0 0 0 2px var(--_btn-focus-ring)
+		);
+		--_btn-shadow-neutral-focus: var(
+			--button-shadow-neutral-focus-dark,
+			0 0 0 2px var(--_btn-focus-ring)
+		);
+		--_btn-shadow-primary: var(
+			--button-shadow-primary-dark,
+			var(--_btn-shadow),
+			inset 0 0 0 1px var(--_btn-primary)
+		);
+		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
+		--_btn-shadow-neutral: var(
+			--button-shadow-neutral-dark,
+			var(--_btn-shadow),
+			inset 0 0 0 1px var(--_btn-neutral-soft)
+		);
+		--_btn-lighter-color: var(--_btn-primary-text);
+	}
+
+	:global(:host(.dark)) .button:not(:global(.headless)) {
+		--_btn-primary: var(--button-primary-dark, var(--inth-primary));
+		--_btn-primary-hover: var(
+			--button-primary-hover-dark,
+			var(--inth-primary-hover)
+		);
+		--_btn-neutral: var(--button-neutral-dark, var(--inth-text-muted));
+		--_btn-neutral-hover: var(--button-neutral-hover-dark, var(--inth-text));
+		--_btn-neutral-soft: var(
+			--button-neutral-soft-dark,
+			var(--inth-surface-hover)
+		);
+		--_btn-focus-ring: var(--button-focus-ring-dark, var(--inth-primary));
+		--_btn-text: var(--button-text-dark, var(--inth-text));
+		--_btn-text-hover: var(--button-text-hover-dark, var(--inth-text));
+		--_btn-bg: var(--button-background-color-dark, var(--inth-surface));
+		--_btn-shadow: var(--button-shadow-dark, var(--inth-shadow-sm));
+		--_btn-shadow-primary-focus: var(
+			--button-shadow-primary-focus-dark,
+			0 0 0 2px var(--_btn-focus-ring)
+		);
+		--_btn-shadow-neutral-focus: var(
+			--button-shadow-neutral-focus-dark,
+			0 0 0 2px var(--_btn-focus-ring)
+		);
+		--_btn-shadow-primary: var(
+			--button-shadow-primary-dark,
+			var(--_btn-shadow),
+			inset 0 0 0 1px var(--_btn-primary)
+		);
+		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
+		--_btn-shadow-neutral: var(
+			--button-shadow-neutral-dark,
+			var(--_btn-shadow),
+			inset 0 0 0 1px var(--_btn-neutral-soft)
+		);
+		--_btn-lighter-color: var(--_btn-primary-text);
+	}
+
+	:global(:host(.inth-dark)) .button:not(:global(.headless)) {
+		--_btn-primary: var(--button-primary-dark, var(--inth-primary));
+		--_btn-primary-hover: var(
+			--button-primary-hover-dark,
+			var(--inth-primary-hover)
+		);
+		--_btn-neutral: var(--button-neutral-dark, var(--inth-text-muted));
+		--_btn-neutral-hover: var(--button-neutral-hover-dark, var(--inth-text));
+		--_btn-neutral-soft: var(
+			--button-neutral-soft-dark,
+			var(--inth-surface-hover)
+		);
+		--_btn-focus-ring: var(--button-focus-ring-dark, var(--inth-primary));
+		--_btn-text: var(--button-text-dark, var(--inth-text));
+		--_btn-text-hover: var(--button-text-hover-dark, var(--inth-text));
+		--_btn-bg: var(--button-background-color-dark, var(--inth-surface));
+		--_btn-shadow: var(--button-shadow-dark, var(--inth-shadow-sm));
+		--_btn-shadow-primary-focus: var(
+			--button-shadow-primary-focus-dark,
+			0 0 0 2px var(--_btn-focus-ring)
+		);
+		--_btn-shadow-neutral-focus: var(
+			--button-shadow-neutral-focus-dark,
+			0 0 0 2px var(--_btn-focus-ring)
+		);
+		--_btn-shadow-primary: var(
+			--button-shadow-primary-dark,
+			var(--_btn-shadow),
+			inset 0 0 0 1px var(--_btn-primary)
+		);
+		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
+		--_btn-shadow-neutral: var(
+			--button-shadow-neutral-dark,
+			var(--_btn-shadow),
+			inset 0 0 0 1px var(--_btn-neutral-soft)
+		);
+		--_btn-lighter-color: var(--_btn-primary-text);
 	}
 
 	.button:not(:global(.headless)):focus-visible {
 		/* Forced colours drop the shadow ring and paint this instead. */
 		outline: 2px solid transparent;
 		outline-offset: 2px;
-		box-shadow: var(--button-shadow-primary-focus);
-	}
-
-	:global(.inth-dark) .button:not(:global(.headless)):focus-visible {
-		box-shadow: var(--button-shadow-primary-focus-dark);
-	}
-
-	:global(.inth-dark) .button:not(:global(.headless)) {
-		color: var(--button-text-dark);
+		box-shadow: var(--_btn-shadow-primary-focus);
 	}
 
 	.button:not(:global(.headless)):disabled {
@@ -131,443 +285,158 @@
 
 	.button:not(:global(.headless))[data-size='small'] {
 		padding: 0.5rem 0.75rem;
-		font-size: var(--button-font-size);
-		line-height: var(--button-line-height);
+		font-size: var(--_btn-font-size);
+		line-height: var(--_btn-line-height);
 	}
 
 	.button:not(:global(.headless))[data-size='xsmall'] {
 		padding: 0.375rem 0.625rem;
-		font-size: var(--button-font-size);
-		line-height: var(--button-line-height);
+		font-size: var(--_btn-font-size);
+		line-height: var(--_btn-line-height);
 	}
 
 	.button:not(:global(.headless))[data-size='xxsmall'] {
 		padding: 0.25rem 0.5rem;
-		font-size: var(--button-font-size);
-		line-height: var(--button-line-height);
+		font-size: var(--_btn-font-size);
+		line-height: var(--_btn-line-height);
 	}
 
 	.button:not(:global(.headless))[data-variant='primary'][data-mode='filled'] {
-		background-color: var(--button-primary);
-		color: var(--button-on-primary);
+		background-color: var(--_btn-primary);
+		color: var(--_btn-on-primary);
 	}
 
 	.button:not(
 			:global(.headless)
 		)[data-variant='primary'][data-mode='filled']:focus-visible {
-		box-shadow: var(--button-shadow-primary-focus);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='primary'][data-mode='filled'] {
-		background-color: var(--button-primary-dark);
-		color: var(--button-on-primary);
+		box-shadow: var(--_btn-shadow-primary-focus);
 	}
 
 	.button:not(
 			:global(.headless)
 		)[data-variant='primary'][data-mode='filled']:hover:not(:disabled) {
-		background-color: var(--button-primary-hover);
-		transition: var(--button-hover-transition-color);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='primary'][data-mode='filled']:hover:not(:disabled) {
-		background-color: var(--button-primary-hover-dark);
-		transition: var(--button-hover-transition-color);
+		background-color: var(--_btn-primary-hover);
+		transition: var(--_btn-hover-transition-color);
 	}
 
 	.button:not(:global(.headless))[data-variant='primary'][data-mode='stroke'] {
-		background-color: var(--button-background-color);
-		color: var(--button-primary-text);
-		box-shadow: var(--button-shadow-primary);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='primary'][data-mode='stroke'] {
-		background-color: var(--button-background-color-dark);
-		color: var(--button-primary-text);
-		box-shadow: var(--button-shadow-primary-dark);
+		background-color: var(--_btn-bg);
+		color: var(--_btn-primary-text);
+		box-shadow: var(--_btn-shadow-primary);
 	}
 
 	.button:not(
 			:global(.headless)
 		)[data-variant='primary'][data-mode='stroke']:hover:not(:disabled) {
-		background-color: var(--button-primary-hover-tint);
-		box-shadow: var(--button-shadow-primary-hover);
-		transition: var(--button-hover-transition-full);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='primary'][data-mode='stroke']:hover:not(:disabled) {
-		background-color: var(--button-primary-hover-tint);
-		box-shadow: var(--button-shadow-primary-hover-dark);
-		transition: var(--button-hover-transition-full);
+		background-color: var(--_btn-primary-hover-tint);
+		box-shadow: var(--_btn-shadow-primary-hover);
+		transition: var(--_btn-hover-transition-full);
 	}
 
 	.button:not(:global(.headless))[data-variant='primary'][data-mode='lighter'] {
-		background-color: color-mix(
-			in srgb,
-			var(--button-primary) 10%,
-			transparent
-		);
-		color: color-mix(in srgb, var(--button-primary) 85%, black);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='primary'][data-mode='lighter'],
-	:global(.dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='primary'][data-mode='lighter'] {
-		background-color: color-mix(
-			in srgb,
-			var(--button-primary-dark) 10%,
-			transparent
-		);
-		color: var(--button-primary-text);
+		background-color: color-mix(in srgb, var(--_btn-primary) 10%, transparent);
+		color: var(--_btn-lighter-color);
 	}
 
 	.button:not(
 			:global(.headless)
 		)[data-variant='primary'][data-mode='lighter']:hover:not(:disabled) {
-		background-color: color-mix(
-			in srgb,
-			var(--button-primary) 20%,
-			transparent
-		);
-		transition: var(--button-hover-transition-color);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='primary'][data-mode='lighter']:hover:not(:disabled) {
-		background-color: color-mix(
-			in srgb,
-			var(--button-primary-dark) 20%,
-			transparent
-		);
-		transition: var(--button-hover-transition-color);
+		background-color: color-mix(in srgb, var(--_btn-primary) 20%, transparent);
+		transition: var(--_btn-hover-transition-color);
 	}
 
 	.button:not(:global(.headless))[data-variant='primary'][data-mode='ghost'] {
-		color: var(--button-primary-text);
-	}
-
-	:global(.inth-dark)
-		.button:not(:global(.headless))[data-variant='primary'][data-mode='ghost'] {
-		color: var(--button-primary-text);
+		color: var(--_btn-primary-text);
 	}
 
 	.button:not(
 			:global(.headless)
 		)[data-variant='primary'][data-mode='ghost']:hover:not(:disabled) {
-		background-color: var(--button-primary-hover-tint);
-		transition: var(--button-hover-transition-color);
+		background-color: var(--_btn-primary-hover-tint);
+		transition: var(--_btn-hover-transition-color);
 	}
 
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='primary'][data-mode='ghost']:hover:not(:disabled) {
-		background-color: var(--button-primary-hover-tint);
-		transition: var(--button-hover-transition-color);
-	}
-
-	.button:not(:global(.headless))[data-variant='neutral'][data-mode='filled'] {
-		background-color: var(--button-neutral);
-		color: var(--button-background-color);
-	}
-
-	.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='filled']:focus-visible {
-		box-shadow: var(--button-shadow-neutral-focus);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='filled'] {
-		background-color: var(--button-neutral-dark);
-		color: var(--button-background-color-dark);
-	}
-
-	.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='filled']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover);
-		box-shadow: none;
-		transition: var(--button-hover-transition-color);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='filled']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover-dark);
-		box-shadow: none;
-		transition: var(--button-hover-transition-color);
-	}
-
-	.button:not(:global(.headless))[data-variant='neutral'][data-mode='stroke'] {
-		background-color: var(--button-background-color);
-		box-shadow: var(--button-shadow-neutral);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='stroke'] {
-		background-color: var(--button-background-color-dark);
-		box-shadow: var(--button-shadow-neutral-dark);
-	}
-
-	.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='stroke']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover-tint);
-		box-shadow: none;
-		color: var(--button-text-hover);
-		transition: var(--button-hover-transition-full);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='stroke']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover-tint);
-		box-shadow: none;
-		color: var(--button-text-hover-dark);
-		transition: var(--button-hover-transition-full);
-	}
-
-	.button:not(:global(.headless))[data-variant='neutral'][data-mode='lighter'] {
-		background-color: color-mix(
-			in srgb,
-			var(--button-neutral) 10%,
-			transparent
-		);
-		color: var(--button-neutral);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='lighter'] {
-		background-color: color-mix(
-			in srgb,
-			var(--button-neutral-dark) 10%,
-			transparent
-		);
-		color: var(--button-neutral-dark);
-	}
-
-	.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='lighter']:hover:not(:disabled) {
-		background-color: color-mix(
-			in srgb,
-			var(--button-neutral) 20%,
-			transparent
-		);
-		transition: var(--button-hover-transition-color);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='lighter']:hover:not(:disabled) {
-		background-color: color-mix(
-			in srgb,
-			var(--button-neutral-dark) 20%,
-			transparent
-		);
-		transition: var(--button-hover-transition-color);
-	}
-
-	.button:not(:global(.headless))[data-variant='neutral'][data-mode='ghost'] {
-		color: var(--button-neutral);
-	}
-
-	:global(.inth-dark)
-		.button:not(:global(.headless))[data-variant='neutral'][data-mode='ghost'] {
-		color: var(--button-neutral-dark);
-	}
-
-	.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='ghost']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover-tint);
-		box-shadow: none;
-		transition: var(--button-hover-transition-color);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode='ghost']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover-tint);
-		box-shadow: none;
-		transition: var(--button-hover-transition-color);
-	}
-
-	/* Secondary aliases for consumers that use semantic variant names. */
+	/* Neutral and secondary (semantic alias) variants. */
+	.button:not(:global(.headless))[data-variant='neutral'][data-mode='filled'],
 	.button:not(
 			:global(.headless)
 		)[data-variant='secondary'][data-mode='filled'] {
-		background-color: var(--button-neutral);
-		color: var(--button-background-color);
+		background-color: var(--_btn-neutral);
+		color: var(--_btn-bg);
 	}
 
+	.button:not(
+			:global(.headless)
+		)[data-variant='neutral'][data-mode='filled']:focus-visible,
 	.button:not(
 			:global(.headless)
 		)[data-variant='secondary'][data-mode='filled']:focus-visible {
-		box-shadow: var(--button-shadow-neutral-focus);
+		box-shadow: var(--_btn-shadow-neutral-focus);
 	}
 
-	:global(.inth-dark)
-		.button:not(
+	.button:not(
 			:global(.headless)
-		)[data-variant='secondary'][data-mode='filled'] {
-		background-color: var(--button-neutral-dark);
-		color: var(--button-background-color-dark);
-	}
-
+		)[data-variant='neutral'][data-mode='filled']:hover:not(:disabled),
 	.button:not(
 			:global(.headless)
 		)[data-variant='secondary'][data-mode='filled']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover);
+		background-color: var(--_btn-neutral-hover);
 		box-shadow: none;
-		transition: var(--button-hover-transition-color);
+		transition: var(--_btn-hover-transition-color);
 	}
 
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='secondary'][data-mode='filled']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover-dark);
-		box-shadow: none;
-		transition: var(--button-hover-transition-color);
-	}
-
+	.button:not(:global(.headless))[data-variant='neutral'][data-mode='stroke'],
 	.button:not(
 			:global(.headless)
 		)[data-variant='secondary'][data-mode='stroke'] {
-		background-color: var(--button-background-color);
-		box-shadow: var(--button-shadow-neutral);
+		background-color: var(--_btn-bg);
+		box-shadow: var(--_btn-shadow-neutral);
 	}
 
-	:global(.inth-dark)
-		.button:not(
+	.button:not(
 			:global(.headless)
-		)[data-variant='secondary'][data-mode='stroke'] {
-		background-color: var(--button-background-color-dark);
-		box-shadow: var(--button-shadow-neutral-dark);
-	}
-
+		)[data-variant='neutral'][data-mode='stroke']:hover:not(:disabled),
 	.button:not(
 			:global(.headless)
 		)[data-variant='secondary'][data-mode='stroke']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover-tint);
+		background-color: var(--_btn-neutral-hover-tint);
 		box-shadow: none;
-		color: var(--button-text-hover);
-		transition: var(--button-hover-transition-full);
+		color: var(--_btn-text-hover);
+		transition: var(--_btn-hover-transition-full);
 	}
 
-	:global(.inth-dark)
-		.button:not(
+	.button:not(:global(.headless))[data-variant='neutral'][data-mode='lighter'],
+	.button:not(
 			:global(.headless)
-		)[data-variant='secondary'][data-mode='stroke']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover-tint);
-		box-shadow: none;
-		color: var(--button-text-hover-dark);
-		transition: var(--button-hover-transition-full);
+		)[data-variant='secondary'][data-mode='lighter'] {
+		background-color: color-mix(in srgb, var(--_btn-neutral) 10%, transparent);
+		color: var(--_btn-neutral);
 	}
 
 	.button:not(
 			:global(.headless)
-		)[data-variant='secondary'][data-mode='lighter'] {
-		background-color: color-mix(
-			in srgb,
-			var(--button-neutral) 10%,
-			transparent
-		);
-		color: var(--button-neutral);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='secondary'][data-mode='lighter'] {
-		background-color: color-mix(
-			in srgb,
-			var(--button-neutral-dark) 10%,
-			transparent
-		);
-		color: var(--button-neutral-dark);
-	}
-
+		)[data-variant='neutral'][data-mode='lighter']:hover:not(:disabled),
 	.button:not(
 			:global(.headless)
 		)[data-variant='secondary'][data-mode='lighter']:hover:not(:disabled) {
-		background-color: color-mix(
-			in srgb,
-			var(--button-neutral) 20%,
-			transparent
-		);
-		transition: var(--button-hover-transition-color);
+		background-color: color-mix(in srgb, var(--_btn-neutral) 20%, transparent);
+		transition: var(--_btn-hover-transition-color);
 	}
 
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='secondary'][data-mode='lighter']:hover:not(:disabled) {
-		background-color: color-mix(
-			in srgb,
-			var(--button-neutral-dark) 20%,
-			transparent
-		);
-		transition: var(--button-hover-transition-color);
-	}
-
+	.button:not(:global(.headless))[data-variant='neutral'][data-mode='ghost'],
 	.button:not(:global(.headless))[data-variant='secondary'][data-mode='ghost'] {
-		color: var(--button-neutral);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='secondary'][data-mode='ghost'] {
-		color: var(--button-neutral-dark);
+		color: var(--_btn-neutral);
 	}
 
 	.button:not(
 			:global(.headless)
-		)[data-variant='secondary'][data-mode='ghost']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover-tint);
-		box-shadow: none;
-		transition: var(--button-hover-transition-color);
-	}
-
-	:global(.inth-dark)
-		.button:not(
+		)[data-variant='neutral'][data-mode='ghost']:hover:not(:disabled),
+	.button:not(
 			:global(.headless)
 		)[data-variant='secondary'][data-mode='ghost']:hover:not(:disabled) {
-		background-color: var(--button-neutral-hover-tint);
+		background-color: var(--_btn-neutral-hover-tint);
 		box-shadow: none;
-		transition: var(--button-hover-transition-color);
+		transition: var(--_btn-hover-transition-color);
 	}
 
 	.buttonIcon:not(:global(.headless)) {
@@ -613,72 +482,24 @@
 			)[data-variant='secondary'][data-mode='lighter']:hover:not(:disabled),
 		.button:not(
 				:global(.headless)
-			)[data-variant='secondary'][data-mode='ghost']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
-			)[data-variant='primary'][data-mode='filled']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
-			)[data-variant='primary'][data-mode='stroke']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
-			)[data-variant='primary'][data-mode='lighter']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
-			)[data-variant='primary'][data-mode='ghost']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
-			)[data-variant='neutral'][data-mode='filled']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
-			)[data-variant='neutral'][data-mode='stroke']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
-			)[data-variant='neutral'][data-mode='lighter']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
-			)[data-variant='neutral'][data-mode='ghost']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
-			)[data-variant='secondary'][data-mode='filled']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
-			)[data-variant='secondary'][data-mode='stroke']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
-			)[data-variant='secondary'][data-mode='lighter']:hover:not(:disabled),
-		:global(.inth-dark)
-			.button:not(
-				:global(.headless)
 			)[data-variant='secondary'][data-mode='ghost']:hover:not(:disabled) {
 			transition: none;
 		}
 	}
 
-	/* Touch device hover reset - prevents "sticky" hover on tap */
+	/* Touch device hover reset - prevents "sticky" hover on tap in both light and dark modes. */
 	@media (hover: none) {
 		.button:not(
 				:global(.headless)
 			)[data-variant='primary'][data-mode='filled']:hover:not(:disabled) {
-			background-color: var(--button-primary);
+			background-color: var(--_btn-primary);
 		}
 
 		.button:not(
 				:global(.headless)
 			)[data-variant='primary'][data-mode='stroke']:hover:not(:disabled) {
-			background-color: var(--button-background-color);
-			box-shadow: var(--button-shadow-primary);
+			background-color: var(--_btn-bg);
+			box-shadow: var(--_btn-shadow-primary);
 		}
 
 		.button:not(
@@ -686,7 +507,7 @@
 			)[data-variant='primary'][data-mode='lighter']:hover:not(:disabled) {
 			background-color: color-mix(
 				in srgb,
-				var(--button-primary) 10%,
+				var(--_btn-primary) 10%,
 				transparent
 			);
 		}
@@ -699,30 +520,43 @@
 
 		.button:not(
 				:global(.headless)
-			)[data-variant='neutral'][data-mode='filled']:hover:not(:disabled) {
-			background-color: var(--button-neutral);
+			)[data-variant='neutral'][data-mode='filled']:hover:not(:disabled),
+		.button:not(
+				:global(.headless)
+			)[data-variant='secondary'][data-mode='filled']:hover:not(:disabled) {
+			background-color: var(--_btn-neutral);
 		}
 
 		.button:not(
 				:global(.headless)
-			)[data-variant='neutral'][data-mode='stroke']:hover:not(:disabled) {
-			background-color: var(--button-background-color);
-			box-shadow: var(--button-shadow-neutral);
+			)[data-variant='neutral'][data-mode='stroke']:hover:not(:disabled),
+		.button:not(
+				:global(.headless)
+			)[data-variant='secondary'][data-mode='stroke']:hover:not(:disabled) {
+			background-color: var(--_btn-bg);
+			box-shadow: var(--_btn-shadow-neutral);
+			color: var(--_btn-text);
 		}
 
 		.button:not(
 				:global(.headless)
-			)[data-variant='neutral'][data-mode='lighter']:hover:not(:disabled) {
+			)[data-variant='neutral'][data-mode='lighter']:hover:not(:disabled),
+		.button:not(
+				:global(.headless)
+			)[data-variant='secondary'][data-mode='lighter']:hover:not(:disabled) {
 			background-color: color-mix(
 				in srgb,
-				var(--button-neutral) 10%,
+				var(--_btn-neutral) 10%,
 				transparent
 			);
 		}
 
 		.button:not(
 				:global(.headless)
-			)[data-variant='neutral'][data-mode='ghost']:hover:not(:disabled) {
+			)[data-variant='neutral'][data-mode='ghost']:hover:not(:disabled),
+		.button:not(
+				:global(.headless)
+			)[data-variant='secondary'][data-mode='ghost']:hover:not(:disabled) {
 			background-color: transparent;
 		}
 	}
@@ -745,7 +579,7 @@
 		/* Forced colours drop the shadow ring and paint this instead. */
 		outline: 2px solid transparent;
 		outline-offset: 2px;
-		box-shadow: var(--button-shadow-primary-focus);
+		box-shadow: var(--_btn-shadow-primary-focus);
 	}
 
 	.button:not(
@@ -760,35 +594,6 @@
 	.button:not(
 			:global(.headless)
 		)[data-variant='secondary'][data-mode]:focus-visible:hover:not(:disabled) {
-		box-shadow: var(--button-shadow-neutral-focus);
-	}
-
-	:global(.inth-dark) .button:not(:global(.headless)):focus-visible,
-	:global(.inth-dark)
-		.button:not(:global(.headless))[data-variant][data-mode]:focus-visible,
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant][data-mode]:focus-visible:hover:not(:disabled) {
-		box-shadow: var(--button-shadow-primary-focus-dark);
-	}
-
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode]:focus-visible,
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='neutral'][data-mode]:focus-visible:hover:not(:disabled),
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='secondary'][data-mode]:focus-visible,
-	:global(.inth-dark)
-		.button:not(
-			:global(.headless)
-		)[data-variant='secondary'][data-mode]:focus-visible:hover:not(:disabled) {
-		box-shadow: var(--button-shadow-neutral-focus-dark);
+		box-shadow: var(--_btn-shadow-neutral-focus);
 	}
 }

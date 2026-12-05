@@ -1,3 +1,5 @@
+/* Generated from ../components/switch.module.css — do not edit directly. Run `bun scripts/generate-primitive-styles.ts`. */
+
 @layer components {
 	.root {
 		--switch-height: 1.25rem;
@@ -197,8 +199,10 @@
 		transform: translateX(var(--switch-thumb-translate));
 	}
 
-	/* Right-to-left copy lays the thumb out from the right edge. `:dir()`
-	   matches the direction the switch inherits from the dialog. */
+	/* The track lays the thumb out from its inline start, the right edge in
+	   right-to-left copy, so checked moves it the other way there. `:dir()`
+	   matches the direction the switch inherits: adapters put `dir` on the
+	   dialog or widget, not on the switch. */
 	.root:dir(rtl)[data-state='checked'] .thumb {
 		transform: translateX(calc(-1 * var(--switch-thumb-translate)));
 	}
@@ -207,7 +211,7 @@
 		transform: scale(0.833);
 	}
 
-	.thumb-disabled {
+	.thumb-disabled::after {
 		box-shadow: none;
 	}
 
@@ -217,6 +221,19 @@
 
 	.root:dir(rtl)[data-state='checked'] .thumb-disabled {
 		transform: translateX(calc(-1 * var(--switch-thumb-translate)));
+	}
+
+	.root:focus-visible {
+		outline: none;
+	}
+
+	.root:focus-visible .track {
+		outline: 2px solid var(--switch-focus-ring);
+		outline-offset: 2px;
+	}
+
+	:global(.inth-dark) .root:focus-visible .track {
+		outline-color: var(--switch-focus-ring-dark);
 	}
 
 	.root-small {
@@ -240,19 +257,6 @@
 		height: var(--switch-thumb-size);
 	}
 
-	.root:focus-visible {
-		outline: none;
-	}
-
-	.root:focus-visible .track {
-		outline: 2px solid var(--switch-focus-ring);
-		outline-offset: 2px;
-	}
-
-	:global(.inth-dark) .root:focus-visible .track {
-		outline-color: var(--switch-focus-ring-dark);
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.track,
 		.thumb {
@@ -266,8 +270,16 @@
 			background-color: var(--switch-background-color);
 		}
 
+		:global(.inth-dark) .track:hover {
+			background-color: var(--switch-background-color-dark);
+		}
+
 		.root[data-state='checked'] .track:hover {
 			background-color: var(--switch-background-color-checked);
+		}
+
+		:global(.inth-dark) .root[data-state='checked'] .track:hover {
+			background-color: var(--switch-background-color-checked-dark);
 		}
 	}
 

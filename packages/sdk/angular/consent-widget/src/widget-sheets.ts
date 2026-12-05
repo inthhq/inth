@@ -14,7 +14,6 @@
 import type { SurfaceStyleSheet } from '@inth/angular';
 import * as button from '@inth/sdk/ui/styles/sheets/button-deferred';
 import * as parts from '@inth/sdk/ui/styles/sheets/parts-deferred';
-import * as primitives from '@inth/sdk/ui/styles/sheets/primitives';
 import * as tokens from '@inth/sdk/ui/styles/sheets/tokens-deferred';
 import * as widget from '@inth/sdk/ui/styles/sheets/widget';
 
@@ -29,5 +28,4 @@ export const WIDGET_SHEETS: readonly SurfaceStyleSheet[] = [
 	button,
 	parts,
 	widget,
-	primitives,
 ];

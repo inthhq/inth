@@ -46,7 +46,8 @@
 		--_consent-pill-travel: -8px;
 		top: 0;
 		bottom: auto;
-		padding: var(--inth-space-md) var(--inth-space-md) 0;
+		padding: calc(var(--inth-space-md) + env(safe-area-inset-top, 0px))
+			var(--inth-space-md) 0;
 	}
 
 	/* Shorter than a full-width bar: a floating capsule up to 820px when
@@ -79,7 +80,6 @@
 		font-size: calc(var(--inth-font-size-sm) * 0.9286);
 		line-height: calc(var(--inth-line-height-normal) * 0.94);
 		color: var(--_consent-muted, var(--inth-text-muted));
-		--legal-links-color: var(--inth-primary-text, var(--inth-primary));
 		--legal-links-text-decoration: underline;
 	}
 
@@ -229,7 +229,8 @@
 		}
 
 		.root[data-placement='pill-top'] {
-			padding: var(--inth-space-md) var(--inth-space-md) 0;
+			padding: calc(var(--inth-space-md) + env(safe-area-inset-top, 0px))
+				var(--inth-space-md) 0;
 		}
 
 		.root .shell {

@@ -1,6 +1,6 @@
 'use client';
 
-import styles from '@inth/sdk/ui/styles/components/iab-consent-banner';
+import styles from '@inth/sdk/ui/styles/components/consent-surface';
 import { forwardRef as createForwardRef } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
 

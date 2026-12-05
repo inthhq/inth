@@ -24,7 +24,6 @@ declare const styles: {
   readonly "consentDialogShake": string;
   readonly "consentDialogSheetIn": string;
   readonly "consentDialogSheetOut": string;
-  readonly "copyButton": string;
   readonly "cueSlot": string;
   readonly "disclosure": string;
   readonly "disclosureInner": string;
@@ -35,20 +34,9 @@ declare const styles: {
   readonly "footerNote": string;
   readonly "header": string;
   readonly "intro": string;
-  readonly "navRow": string;
-  readonly "navRowLabel": string;
-  readonly "navRowMeta": string;
   readonly "note": string;
-  readonly "preferencesBody": string;
   readonly "preferencesPanel": string;
   readonly "quietLink": string;
-  readonly "receipt": string;
-  readonly "receiptDetails": string;
-  readonly "receiptLead": string;
-  readonly "receiptLine": string;
-  readonly "receiptMuted": string;
-  readonly "reference": string;
-  readonly "referenceField": string;
   readonly "right": string;
   readonly "rightDescription": string;
   readonly "rightTitle": string;

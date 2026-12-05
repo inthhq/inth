@@ -163,7 +163,8 @@
 	}
 
 	.root[data-edge-style='inset'][data-placement='drawer-top'] {
-		padding: calc(var(--inth-space-sm) * 1.5) calc(var(--inth-space-sm) * 1.5) 0;
+		padding: calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-top, 0px))
+			calc(var(--inth-space-sm) * 1.5) 0;
 	}
 
 	/* Flush: square on every corner, edge to edge, a hairline only on the
@@ -214,6 +215,7 @@
 
 	.root[data-edge-style='flush'][data-placement='drawer-top'] .card {
 		border-bottom-width: var(--consent-banner-border-width, 1px);
+		padding-top: env(safe-area-inset-top, 0px);
 	}
 
 	.root[data-edge-style='flush'][data-placement='drawer-start'] .card {

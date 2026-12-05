@@ -1,6 +1,6 @@
 'use client';
 
-import styles from '@inth/sdk/ui/styles/components/iab-consent-banner';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import { forwardRef as createForwardRef } from 'react';
 import type { HTMLAttributes } from 'react';
 
@@ -9,7 +9,6 @@ import { useLateEntry } from '~/hooks/use-late-entry';
 import { useScrollLock } from '~/hooks/use-scroll-lock';
 import { useTheme } from '~/hooks/use-theme';
 import { useUIConfig } from '~/use-ui-config';
-import { cnExt as cn } from '~/utils/cn-ext';
 import { mergeSlotProps } from '~/utils/merge-slot-props';
 
 interface OverlayProps extends HTMLAttributes<HTMLDivElement> {
@@ -30,23 +29,12 @@ const IABConsentBannerOverlay = createForwardRef<HTMLDivElement, OverlayProps>(
 		const shouldShow = activeUI === 'banner';
 
 		const theme = mergeSlotProps(components?.['iab-banner']?.overlay, {
-			baseClassName: styles.overlay,
+			baseClassName: surfaceStyles.scrim,
 			className,
 			noStyle: contextNoStyle || noStyle,
 			style,
 			...props,
 		});
-
-		const shouldApplyAnimation =
-			!(contextNoStyle || noStyle) && !disableAnimation;
-
-		// The overlay shows on its first frame; `overlayEntering` marks the
-		// mount, and with `data-entry="late"` the stylesheet fades it in.
-		const animationClass = shouldApplyAnimation
-			? `${styles.overlayVisible} ${styles.overlayEntering}`
-			: undefined;
-
-		const finalClassName = cn(theme.className, animationClass);
 
 		useScrollLock(!!(shouldShow && scrollLock));
 		const lateEntry =
@@ -61,8 +49,8 @@ const IABConsentBannerOverlay = createForwardRef<HTMLDivElement, OverlayProps>(
 				ref={ref}
 				{...theme}
 				aria-hidden="true"
-				className={finalClassName}
-				data-entry={lateEntry ? 'late' : undefined}
+				data-animation={disableAnimation ? 'off' : undefined}
+				data-entry={lateEntry ? 'late' : 'immediate'}
 				data-testid="iab-consent-banner-overlay"
 			/>
 		);

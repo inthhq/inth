@@ -1,13 +1,6 @@
 :root {
-	--consent-dialog-branding-font-size: var(--inth-font-size-base);
-	--consent-dialog-branding-font-weight: var(--inth-font-weight-medium);
-	--consent-dialog-branding-line-height: var(--inth-line-height-relaxed);
 	--consent-dialog-branding-letter-spacing: -0.01em;
 
-	--consent-dialog-branding-focus-color: var(--inth-primary);
-	--consent-dialog-branding-focus-color-dark: var(--inth-primary);
-
-	--consent-dialog-branding-gap: var(--inth-space-sm);
 	--consent-dialog-branding-icon-height: 1.25rem;
 	--consent-dialog-branding-icon-width: auto;
 	--consent-dialog-branding-label-size: 0.6875rem;
@@ -15,19 +8,77 @@
 
 @layer components {
 	.branding:not(:global(.headless)) {
+		--_branding-fg: var(--consent-dialog-foreground-color, var(--inth-text));
+		--_branding-focus: var(
+			--consent-dialog-branding-focus-color,
+			var(--inth-primary)
+		);
 		display: flex;
 		margin: auto 0;
 		justify-content: center;
 		align-items: center;
-		gap: var(--consent-dialog-branding-gap);
-		font-size: var(--consent-dialog-branding-font-size);
-		font-weight: var(--consent-dialog-branding-font-weight);
-		line-height: var(--consent-dialog-branding-line-height);
+		gap: var(--consent-dialog-branding-gap, var(--inth-space-sm));
+		font-size: var(
+			--consent-dialog-branding-font-size,
+			var(--inth-font-size-base)
+		);
+		font-weight: var(
+			--consent-dialog-branding-font-weight,
+			var(--inth-font-weight-medium)
+		);
+		line-height: var(
+			--consent-dialog-branding-line-height,
+			var(--inth-line-height-relaxed)
+		);
 		letter-spacing: var(--consent-dialog-branding-letter-spacing);
-		color: var(--consent-dialog-foreground-color, var(--inth-text));
+		color: var(--_branding-fg);
 		text-decoration: none;
 		border-radius: 0.25rem;
 		padding: 0 0.5rem;
+	}
+
+	:global(.dark) .branding:not(:global(.headless)) {
+		--_branding-fg: var(
+			--consent-dialog-foreground-color-dark,
+			var(--inth-text)
+		);
+		--_branding-focus: var(
+			--consent-dialog-branding-focus-color-dark,
+			var(--inth-primary)
+		);
+	}
+
+	:global(.inth-dark) .branding:not(:global(.headless)) {
+		--_branding-fg: var(
+			--consent-dialog-foreground-color-dark,
+			var(--inth-text)
+		);
+		--_branding-focus: var(
+			--consent-dialog-branding-focus-color-dark,
+			var(--inth-primary)
+		);
+	}
+
+	:global(:host(.dark)) .branding:not(:global(.headless)) {
+		--_branding-fg: var(
+			--consent-dialog-foreground-color-dark,
+			var(--inth-text)
+		);
+		--_branding-focus: var(
+			--consent-dialog-branding-focus-color-dark,
+			var(--inth-primary)
+		);
+	}
+
+	:global(:host(.inth-dark)) .branding:not(:global(.headless)) {
+		--_branding-fg: var(
+			--consent-dialog-foreground-color-dark,
+			var(--inth-text)
+		);
+		--_branding-focus: var(
+			--consent-dialog-branding-focus-color-dark,
+			var(--inth-primary)
+		);
 	}
 
 	.brandingCopy:not(:global(.headless)) {
@@ -52,16 +103,10 @@
 	}
 
 	.branding:not(:global(.headless)):focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--consent-dialog-branding-focus-color);
-	}
-
-	:global(.inth-dark) .branding:not(:global(.headless)):focus-visible {
-		box-shadow: 0 0 0 2px var(--consent-dialog-branding-focus-color-dark);
-	}
-
-	:global(.inth-dark) .branding:not(:global(.headless)) {
-		color: var(--consent-dialog-foreground-color-dark, var(--inth-text));
+		/* Forced colours drop the shadow ring and paint this instead. */
+		outline: 2px solid transparent;
+		outline-offset: 2px;
+		box-shadow: 0 0 0 2px var(--_branding-focus);
 	}
 
 	.brandingC15T:not(:global(.headless)) {

@@ -59,8 +59,7 @@
 		font-size: calc(var(--inth-font-size-sm) * 0.9643);
 		line-height: var(--inth-line-height-normal);
 		color: var(--_consent-muted, var(--inth-text-muted));
-		/* The stock policy links read these. */
-		--legal-links-color: var(--inth-primary-text, var(--inth-primary));
+		/* The stock policy links read this. */
 		--legal-links-text-decoration: underline;
 	}
 
@@ -154,7 +153,8 @@
 	}
 
 	.root[data-edge-style='inset'][data-placement='banner-top'] {
-		padding: calc(var(--inth-space-sm) * 1.5) calc(var(--inth-space-sm) * 1.5) 0;
+		padding: calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-top, 0px))
+			calc(var(--inth-space-sm) * 1.5) 0;
 	}
 
 	/* Flush: square and edge to edge, with no border on the screen side. */
@@ -190,6 +190,7 @@
 	.root[data-edge-style='flush'][data-placement='banner-top'] .card {
 		border-top-width: 0;
 		border-bottom-width: var(--consent-banner-border-width, 1px);
+		padding-top: env(safe-area-inset-top, 0px);
 		padding-bottom: 0;
 	}
 

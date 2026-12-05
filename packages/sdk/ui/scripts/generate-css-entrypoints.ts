@@ -72,6 +72,7 @@ import {
 	IAB_PREFIX,
 	LATER_SHEETS,
 	LAYER_ORDER,
+	SHARED_PRIMITIVE_MODULES,
 	SOURCE_NAMES,
 	SURFACE_SHEETS,
 } from './stylesheet-parts';
@@ -117,7 +118,29 @@ for (const file of readdirSync(PRIMITIVES_DIR)) {
 			''
 		);
 		writeFileSync(filePath, content);
+	} else if (file.endsWith('.js')) {
+		// Primitive helpers that share a canonical `components/*.module.css`
+		// file compile to `../components/<name>.module.js`, which
+		// `generate-style-artifacts.ts` normalizes to `../components/<name>.js`.
+		const filePath = join(PRIMITIVES_DIR, file);
+		const content = readFileSync(filePath, 'utf-8');
+		const rewritten = content.replace(
+			/(?<target>\.\.\/components\/[a-z-]+)\.module\.js/gu,
+			'$<target>.js'
+		);
+		if (rewritten !== content) {
+			writeFileSync(filePath, rewritten);
+		}
 	}
+}
+
+// Keep `@inth/sdk-ui/styles/primitives/<name>.module.js` (and `.module.css`)
+// resolving for primitives that share their canonical `components/` sheet.
+for (const name of SHARED_PRIMITIVE_MODULES) {
+	writeFileSync(
+		join(PRIMITIVES_DIR, `${name}.module.js`),
+		`export { default } from '../components/${name}.js';\n`
+	);
 }
 
 const discoverPrimitiveNames = function discoverPrimitiveNames(): string[] {
@@ -950,11 +973,18 @@ if (IAB_COMPONENTS.length > 0) {
 		'iab-first-paint',
 		[
 			LAYER_ORDER,
-			yieldToAppRoot(iabRoot),
+			iabRoot ? yieldToAppRoot(iabRoot) : '',
 			`@layer components{${IAB_FIRST_PAINT_COMPONENTS.flatMap((name) => rulesFor(iab.ruleParts, name, 'styles/sheets/iab-first-paint.js')).join('\n')}}`,
-		].join('\n')
+		]
+			.filter(Boolean)
+			.join('\n')
 	);
-	const iabDialogSheet = `${LAYER_ORDER}\n@layer components{${IAB_DIALOG_COMPONENTS.flatMap((name) => rulesFor(iab.ruleParts, name, 'styles/sheets/iab-dialog.js')).join('\n')}}`;
+	const iabDialogRules = IAB_DIALOG_COMPONENTS.flatMap((name) =>
+		rulesFor(iab.ruleParts, name, 'styles/sheets/iab-dialog.js')
+	).join('\n');
+	const iabDialogSheet = iabDialogRules
+		? `${LAYER_ORDER}\n@layer components{${iabDialogRules}}`
+		: LAYER_ORDER;
 	writeDist(
 		'styles/sheets/iab-dialog.css',
 		`${writeSheet('iab-dialog', iabDialogSheet)}\n`

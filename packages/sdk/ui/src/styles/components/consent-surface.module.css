@@ -219,6 +219,17 @@
 		outline: none;
 	}
 
+	.card :focus-visible {
+		outline: 2px solid var(--inth-text);
+		outline-offset: 2px;
+	}
+
+	.card button,
+	.card a {
+		touch-action: manipulation;
+		-webkit-tap-highlight-color: transparent;
+	}
+
 	.head {
 		position: relative;
 		display: flex;
@@ -243,8 +254,7 @@
 		line-height: var(--inth-line-height-normal);
 		letter-spacing: -0.006em;
 		color: var(--_consent-muted, var(--inth-text-muted));
-		/* The stock policy links read these. */
-		--legal-links-color: var(--inth-primary-text, var(--inth-primary));
+		/* The stock policy links read this. */
 		--legal-links-text-decoration: underline;
 	}
 

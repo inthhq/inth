@@ -2,7 +2,11 @@
 
 import type * as CoreTypes from '@inth/sdk/engine';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-import styles from '@inth/sdk/ui/styles/components/iab-consent-banner';
+import cardStyles from '@inth/sdk/ui/styles/components/consent-card';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
+import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
+import * as cardSheet from '@inth/sdk/ui/styles/sheets/card';
+import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
 import { forwardRef as createForwardRef, useMemo } from 'react';
 import type { CSSProperties, FC, HTMLAttributes, ReactNode } from 'react';
 
@@ -26,6 +30,7 @@ import {
 import { IABConsentBannerOverlay } from './iab-prompt-overlay';
 
 const DEFAULT_MODELS: CoreTypes.Model[] = ['iab'];
+const ROOT_SHEETS = [...IAB_FIRST_PAINT_SHEETS, surfaceSheet, cardSheet];
 
 /**
  * Whether the IAB banner owns the first layer: under an IAB TCF policy, when
@@ -95,22 +100,20 @@ const IABConsentBannerRootChildren = createForwardRef<
 				'en'
 		);
 		const textDirection = useTextDirection(language);
-		const sheetsReady = useSurfaceSheetsReady(IAB_FIRST_PAINT_SHEETS, noStyle);
+		const sheetsReady = useSurfaceSheetsReady(ROOT_SHEETS, noStyle);
 		const shouldShowBanner =
 			sheetsReady && activeUI === 'banner' && matchesModel;
 		// A banner that arrives after the page painted fades in.
 		const lateEntry = useLateEntry(shouldShowBanner) && !disableAnimation;
 		const contentStyle = mergeSlotProps(components?.['iab-banner']?.root, {
-			baseClassName: [styles.root],
+			baseClassName: [surfaceStyles.root, cardStyles.root, iabStyles.root],
 			className: className || forwardedClassName,
 			noStyle,
 			style: style as CSSPropertiesWithVars<Record<string, never>>,
 			...props,
 		});
 
-		const finalClassName = noStyle
-			? contentStyle.className || ''
-			: `${contentStyle.className || ''} ${styles.bannerVisible}${disableAnimation ? '' : ` ${styles.bannerEntering}`}`;
+		const finalClassName = contentStyle.className || '';
 		if (!shouldShowBanner) {
 			return null;
 		}
@@ -120,23 +123,31 @@ const IABConsentBannerRootChildren = createForwardRef<
 		return (
 			<>
 				<SurfaceStyles
-					sheets={IAB_FIRST_PAINT_SHEETS}
+					sheets={ROOT_SHEETS}
 					noStyle={noStyle}
 				/>
-				<IABConsentBannerOverlay />
 				<div
 					ref={ref}
 					{...contentStyle}
 					className={finalClassName}
+					data-animation={disableAnimation ? 'off' : undefined}
+					data-placement="card-start"
 					data-position="bottom-left"
-					data-entry={lateEntry ? 'late' : undefined}
+					data-entry={lateEntry ? 'late' : 'immediate'}
 					data-testid="iab-consent-banner-root"
 					{...{ [SURFACE_ROOT_ATTRIBUTE]: 'banner' }}
 					data-inth-streamed=""
 					dir={textDirection}
 					tabIndex={-1}
 				>
-					{children}
+					<IABConsentBannerOverlay />
+					<div
+						className={
+							noStyle ? undefined : `${surfaceStyles.shell} ${cardStyles.shell}`
+						}
+					>
+						{children}
+					</div>
 					<span
 						data-inth-stream-end=""
 						hidden

@@ -1,12 +1,3 @@
-:root {
-	--tabs-list-background: var(--inth-surface);
-	--tabs-list-border: var(--inth-border);
-	--tabs-trigger-color: var(--inth-text-muted);
-	--tabs-trigger-active-color: var(--inth-text);
-	--tabs-trigger-active-background: var(--inth-surface-hover);
-	--tabs-focus-ring: var(--inth-primary);
-}
-
 @layer components {
 	.root {
 		display: grid;
@@ -16,8 +7,8 @@
 
 	.list {
 		align-items: center;
-		background: var(--tabs-list-background);
-		border: 1px solid var(--tabs-list-border);
+		background: var(--tabs-list-background, var(--inth-surface));
+		border: 1px solid var(--tabs-list-border, var(--inth-border));
 		border-radius: var(--inth-radius-md);
 		display: inline-grid;
 		gap: 0.25rem;
@@ -26,7 +17,8 @@
 		width: fit-content;
 	}
 
-	.list[data-orientation='vertical'] {
+	.list[data-orientation='vertical'],
+	.list-vertical {
 		grid-auto-flow: row;
 	}
 
@@ -34,7 +26,7 @@
 		background: none;
 		border: 0;
 		border-radius: calc(var(--inth-radius-md) - 0.25rem);
-		color: var(--tabs-trigger-color);
+		color: var(--tabs-trigger-color, var(--inth-text-muted));
 		cursor: pointer;
 		font: inherit;
 		font-weight: 500;
@@ -45,12 +37,15 @@
 	}
 
 	.trigger[data-state='active'] {
-		background: var(--tabs-trigger-active-background);
-		color: var(--tabs-trigger-active-color);
+		background: var(
+			--tabs-trigger-active-background,
+			var(--inth-surface-hover)
+		);
+		color: var(--tabs-trigger-active-color, var(--inth-text));
 	}
 
 	.trigger:focus-visible {
-		outline: 2px solid var(--tabs-focus-ring);
+		outline: 2px solid var(--tabs-focus-ring, var(--inth-primary));
 		outline-offset: 2px;
 	}
 

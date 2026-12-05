@@ -612,38 +612,6 @@
 		white-space: normal;
 	}
 
-	/* Receipt: "Saved for this browser · {date}" with a Details toggle. */
-	.receipt {
-		padding-top: calc(var(--inth-space-xs) * 0.5);
-		padding-bottom: calc(var(--inth-space-xs) * 3.5);
-	}
-
-	.receiptLine {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: calc(var(--inth-space-xs) * 2.5);
-		font-size: calc(var(--inth-font-size-sm) * 0.8929);
-		color: var(--inth-text-muted);
-	}
-
-	.receiptMuted {
-		color: var(--inth-text-muted);
-	}
-
-	.receiptLead {
-		display: inline-flex;
-		align-items: center;
-		gap: calc(var(--inth-space-xs) * 1.5);
-		min-width: 0;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.receiptLead svg {
-		flex-shrink: 0;
-		color: var(--inth-primary);
-	}
-
 	.textButton {
 		position: relative;
 		display: inline-flex;
@@ -684,115 +652,9 @@
 		transform: scaleX(-1);
 	}
 
-	.receiptDetails {
-		display: flex;
-		flex-direction: column;
-		gap: calc(var(--inth-space-xs) * 1.5);
-		margin-top: calc(var(--inth-space-xs) * 2.5);
-		padding: calc(var(--inth-space-xs) * 2.5) calc(var(--inth-space-sm) * 1.5);
-		border-radius: var(--inth-radius-container, 12px);
-		background: var(--inth-surface-hover);
-		font-size: calc(var(--inth-font-size-sm) * 0.8929);
-		line-height: var(--inth-line-height-normal);
-	}
-
-	.receiptDetails ul {
-		margin: 0;
-		padding-inline-start: var(--inth-space-md);
-	}
-
-	.reference {
-		display: inline-flex;
-		align-items: center;
-		gap: calc(var(--inth-space-xs) * 1.5);
-		font-family: var(--inth-font-family-mono, ui-monospace, monospace);
-		font-size: calc(var(--inth-font-size-sm) * 0.8571);
-	}
-
-	/* Shown when copying fails, so the reference can be selected by hand
-	   (CLIP-01). */
-	.referenceField {
-		display: block;
-		width: 100%;
-		margin-top: calc(var(--inth-space-xs) * 1.5);
-		padding: calc(var(--inth-space-xs) * 1.5) var(--inth-space-sm);
-		border: 0;
-		border-radius: var(--inth-radius-sm);
-		background: var(--inth-surface);
-		box-shadow: inset 0 0 0 1px
-			var(--inth-border-strong, rgba(15, 23, 42, 0.16));
-		font-family: var(--inth-font-family-mono, ui-monospace, monospace);
-		font-size: calc(var(--inth-font-size-sm) * 0.8571);
-		color: var(--inth-text);
-	}
-
-	.copyButton {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 24px;
-		height: 24px;
-		padding: 0;
-		border: 0;
-		border-radius: var(--inth-radius-sm);
-		background: transparent;
-		color: var(--inth-text-muted);
-		cursor: pointer;
-	}
-
-	.copyButton::before {
-		content: '';
-		position: absolute;
-		inset: -10px;
-	}
-
-	/* The Preferences row: an accordion on desktop, a sheet on phone. */
-	.navRow {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: calc(var(--inth-space-sm) * 1.5);
-		width: 100%;
-		padding: calc(var(--inth-space-sm) * 1.5) calc(var(--inth-space-xs) * 3.5);
-		border: 0;
-		border-radius: var(--inth-radius-container, 12px);
-		background: var(--inth-surface);
-		box-shadow:
-			0 0 0 1px color-mix(in srgb, var(--inth-text) 12%, transparent),
-			0 1px 2px color-mix(in srgb, var(--inth-overlay) 10%, transparent);
-		font: inherit;
-		color: var(--inth-text);
-		text-align: start;
-		cursor: pointer;
-		transition: background-color calc(var(--inth-duration-slow) * 0.6)
-			var(--inth-easing-out);
-	}
-
-	.navRowLabel {
-		display: flex;
-		flex-direction: column;
-		gap: calc(var(--inth-space-xs) * 0.5);
-		min-width: 0;
-		font-size: calc(var(--inth-font-size-sm) * 0.9643);
-		font-weight: var(--inth-font-weight-medium);
-	}
-
-	.navRowMeta {
-		font-size: calc(var(--inth-font-size-sm) * 0.8571);
-		font-weight: var(--inth-font-weight-normal);
-		font-variant-numeric: tabular-nums;
-		color: var(--inth-text-muted);
-	}
-
-	/* The categories under an open Preferences row, set off from the row. */
-	.preferencesBody {
-		padding-top: var(--inth-space-sm);
-	}
-
 	/* A disclosure that keeps its node and animates its height through
-	   `grid-template-rows: 0fr -> 1fr` (RCPT-03, MOT-02): the receipt, its
-	   Details, the Preferences panel and the vendor tables. */
+	   `grid-template-rows: 0fr -> 1fr` (RCPT-03, MOT-02): the Preferences
+	   panel and the vendor tables. */
 	.disclosure {
 		display: grid;
 		grid-template-rows: 0fr;
@@ -1128,19 +990,10 @@
 			color: var(--inth-text);
 		}
 
-		.copyButton:hover {
-			background: var(--inth-surface-hover);
-			color: var(--inth-text);
-		}
-
 		.segmentedOption:not([aria-pressed='true']):not(
 				[aria-disabled='true']
 			):hover {
 			color: var(--inth-text);
-		}
-
-		.navRow:hover {
-			background: var(--inth-surface-hover);
 		}
 
 		.vendorTrigger:hover {
@@ -1346,7 +1199,6 @@
 	[data-animation='off'] .segmentedCheck path,
 	[data-animation='off'] .confirm,
 	[data-animation='off'] .chevron,
-	[data-animation='off'] .navRow,
 	[data-animation='off'] .vendorTrigger,
 	[data-animation='off'] .switch,
 	[data-animation='off'] .switch::after,
@@ -1461,7 +1313,6 @@
 		.confirm,
 		.confirm[data-nudged='true'],
 		.chevron,
-		.navRow,
 		.vendorTrigger,
 		.switch,
 		.switch::after,

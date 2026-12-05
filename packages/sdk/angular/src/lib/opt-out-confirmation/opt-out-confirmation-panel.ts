@@ -24,7 +24,6 @@ import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import styles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
 import * as buttonSheet from '@inth/sdk/ui/styles/sheets/button-deferred';
 import * as partsSheet from '@inth/sdk/ui/styles/sheets/parts-deferred';
-import * as primitivesSheet from '@inth/sdk/ui/styles/sheets/primitives';
 import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens-deferred';
 import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget';
 import type { ClassNameStyle } from '@inth/sdk/ui/theme';
@@ -53,7 +52,6 @@ const CONFIRMATION_SHEETS: readonly SurfaceStyleSheet[] = [
 	buttonSheet,
 	partsSheet,
 	widgetSheet,
-	primitivesSheet,
 ];
 
 /**

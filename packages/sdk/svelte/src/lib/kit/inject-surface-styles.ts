@@ -7,7 +7,6 @@ import * as consentGate from '@inth/sdk/ui/styles/sheets/consent-gate';
 import * as dialog from '@inth/sdk/ui/styles/sheets/dialog';
 import * as drawer from '@inth/sdk/ui/styles/sheets/drawer';
 import * as expand from '@inth/sdk/ui/styles/sheets/expand';
-import * as iabDialog from '@inth/sdk/ui/styles/sheets/iab-dialog';
 import * as iabFirstPaint from '@inth/sdk/ui/styles/sheets/iab-first-paint';
 import * as links from '@inth/sdk/ui/styles/sheets/links';
 /**
@@ -52,7 +51,6 @@ const SHEETS: readonly SurfaceStyleSheet[] = [
 	expand,
 	dialog,
 	iabFirstPaint,
-	iabDialog,
 ];
 
 const MARKER = new RegExp(

@@ -815,48 +815,12 @@
 			"default": "./lib/ui/dist/styles/components/manager.js"
 		},
 		"./ui/styles/components/consent-manager.css": "./lib/ui/dist/styles/components/manager.css",
-		"./ui/styles/components/iab-consent-banner": {
-			"types": "./lib/ui/dist/styles/components/iab-prompt.d.ts",
-			"style": "./lib/ui/dist/styles/components/iab-prompt.css",
-			"node": "./lib/ui/dist/styles/components/iab-prompt.node.js",
-			"import": "./lib/ui/dist/styles/components/iab-prompt.js",
-			"default": "./lib/ui/dist/styles/components/iab-prompt.js"
-		},
-		"./ui/styles/components/iab-consent-banner.module.css": {
-			"types": "./lib/ui/dist/styles/components/iab-prompt.d.ts",
-			"style": "./lib/ui/dist/styles/components/iab-prompt.css",
-			"node": "./lib/ui/dist/styles/components/iab-prompt.node.js",
-			"import": "./lib/ui/dist/styles/components/iab-prompt.js",
-			"default": "./lib/ui/dist/styles/components/iab-prompt.js"
-		},
-		"./ui/styles/components/iab-consent-banner.css": "./lib/ui/dist/styles/components/iab-prompt.css",
-		"./ui/styles/components/iab-consent-dialog": {
-			"types": "./lib/ui/dist/styles/components/iab-panel.d.ts",
-			"style": "./lib/ui/dist/styles/components/iab-panel.css",
-			"node": "./lib/ui/dist/styles/components/iab-panel.node.js",
-			"import": "./lib/ui/dist/styles/components/iab-panel.js",
-			"default": "./lib/ui/dist/styles/components/iab-panel.js"
-		},
-		"./ui/styles/components/iab-consent-dialog.module.css": {
-			"types": "./lib/ui/dist/styles/components/iab-panel.d.ts",
-			"style": "./lib/ui/dist/styles/components/iab-panel.css",
-			"node": "./lib/ui/dist/styles/components/iab-panel.node.js",
-			"import": "./lib/ui/dist/styles/components/iab-panel.js",
-			"default": "./lib/ui/dist/styles/components/iab-panel.js"
-		},
-		"./ui/styles/components/iab-consent-dialog.css": "./lib/ui/dist/styles/components/iab-panel.css",
 		"./ui/styles/components/consent-dialog-trigger.js": "./lib/ui/dist/styles/components/panel-trigger.js",
 		"./ui/styles/components/consent-dialog-trigger.node.js": "./lib/ui/dist/styles/components/panel-trigger.node.js",
 		"./ui/styles/components/consent-dialog-trigger.d.ts": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
 		"./ui/styles/components/consent-manager.js": "./lib/ui/dist/styles/components/manager.js",
 		"./ui/styles/components/consent-manager.node.js": "./lib/ui/dist/styles/components/manager.node.js",
 		"./ui/styles/components/consent-manager.d.ts": "./lib/ui/dist/styles/components/manager.d.ts",
-		"./ui/styles/components/iab-consent-banner.js": "./lib/ui/dist/styles/components/iab-prompt.js",
-		"./ui/styles/components/iab-consent-banner.node.js": "./lib/ui/dist/styles/components/iab-prompt.node.js",
-		"./ui/styles/components/iab-consent-banner.d.ts": "./lib/ui/dist/styles/components/iab-prompt.d.ts",
-		"./ui/styles/components/iab-consent-dialog.js": "./lib/ui/dist/styles/components/iab-panel.js",
-		"./ui/styles/components/iab-consent-dialog.node.js": "./lib/ui/dist/styles/components/iab-panel.node.js",
-		"./ui/styles/components/iab-consent-dialog.d.ts": "./lib/ui/dist/styles/components/iab-panel.d.ts",
 		"./ui/styles/components/frame": {
 			"types": "./lib/ui/dist/styles/components/consent-gate.d.ts",
 			"style": "./lib/ui/dist/styles/components/consent-gate.css",
@@ -875,7 +839,6 @@
 		"./ui/styles/components/frame.js": "./lib/ui/dist/styles/components/consent-gate.js",
 		"./ui/styles/components/frame.node.js": "./lib/ui/dist/styles/components/consent-gate.node.js",
 		"./ui/styles/components/frame.d.ts": "./lib/ui/dist/styles/components/consent-gate.d.ts",
-		"./ui/styles/components/animations/iab-consent-banner.css": "./lib/ui/dist/styles/components/animations/iab-prompt.css",
 		"./devtools": {
 			"types": "./lib/entries/devtools.d.ts",
 			"import": "./lib/entries/devtools.js",

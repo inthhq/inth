@@ -204,48 +204,12 @@
 			"default": "./dist/styles/components/manager.js"
 		},
 		"./styles/components/consent-manager.css": "./dist/styles/components/manager.css",
-		"./styles/components/iab-consent-banner": {
-			"types": "./dist/styles/components/iab-prompt.d.ts",
-			"style": "./dist/styles/components/iab-prompt.css",
-			"node": "./dist/styles/components/iab-prompt.node.js",
-			"import": "./dist/styles/components/iab-prompt.js",
-			"default": "./dist/styles/components/iab-prompt.js"
-		},
-		"./styles/components/iab-consent-banner.module.css": {
-			"types": "./dist/styles/components/iab-prompt.d.ts",
-			"style": "./dist/styles/components/iab-prompt.css",
-			"node": "./dist/styles/components/iab-prompt.node.js",
-			"import": "./dist/styles/components/iab-prompt.js",
-			"default": "./dist/styles/components/iab-prompt.js"
-		},
-		"./styles/components/iab-consent-banner.css": "./dist/styles/components/iab-prompt.css",
-		"./styles/components/iab-consent-dialog": {
-			"types": "./dist/styles/components/iab-panel.d.ts",
-			"style": "./dist/styles/components/iab-panel.css",
-			"node": "./dist/styles/components/iab-panel.node.js",
-			"import": "./dist/styles/components/iab-panel.js",
-			"default": "./dist/styles/components/iab-panel.js"
-		},
-		"./styles/components/iab-consent-dialog.module.css": {
-			"types": "./dist/styles/components/iab-panel.d.ts",
-			"style": "./dist/styles/components/iab-panel.css",
-			"node": "./dist/styles/components/iab-panel.node.js",
-			"import": "./dist/styles/components/iab-panel.js",
-			"default": "./dist/styles/components/iab-panel.js"
-		},
-		"./styles/components/iab-consent-dialog.css": "./dist/styles/components/iab-panel.css",
 		"./styles/components/consent-dialog-trigger.js": "./dist/styles/components/panel-trigger.js",
 		"./styles/components/consent-dialog-trigger.node.js": "./dist/styles/components/panel-trigger.node.js",
 		"./styles/components/consent-dialog-trigger.d.ts": "./dist/styles/components/panel-trigger.d.ts",
 		"./styles/components/consent-manager.js": "./dist/styles/components/manager.js",
 		"./styles/components/consent-manager.node.js": "./dist/styles/components/manager.node.js",
 		"./styles/components/consent-manager.d.ts": "./dist/styles/components/manager.d.ts",
-		"./styles/components/iab-consent-banner.js": "./dist/styles/components/iab-prompt.js",
-		"./styles/components/iab-consent-banner.node.js": "./dist/styles/components/iab-prompt.node.js",
-		"./styles/components/iab-consent-banner.d.ts": "./dist/styles/components/iab-prompt.d.ts",
-		"./styles/components/iab-consent-dialog.js": "./dist/styles/components/iab-panel.js",
-		"./styles/components/iab-consent-dialog.node.js": "./dist/styles/components/iab-panel.node.js",
-		"./styles/components/iab-consent-dialog.d.ts": "./dist/styles/components/iab-panel.d.ts",
 		"./styles/components/frame": {
 			"types": "./dist/styles/components/consent-gate.d.ts",
 			"style": "./dist/styles/components/consent-gate.css",
@@ -263,13 +227,12 @@
 		"./styles/components/frame.css": "./dist/styles/components/consent-gate.css",
 		"./styles/components/frame.js": "./dist/styles/components/consent-gate.js",
 		"./styles/components/frame.node.js": "./dist/styles/components/consent-gate.node.js",
-		"./styles/components/frame.d.ts": "./dist/styles/components/consent-gate.d.ts",
-		"./styles/components/animations/iab-consent-banner.css": "./dist/styles/components/animations/iab-prompt.css"
+		"./styles/components/frame.d.ts": "./dist/styles/components/consent-gate.d.ts"
 	},
 	"scripts": {
-		"build": "rslib build && node ../../../scripts/normalize-dist-types.mjs && tcm src/styles/components -p \"*.module.css\" -o types/styles/components --camelCase && bun scripts/generate-style-artifacts.ts && bun scripts/generate-css-entrypoints.ts",
+		"build": "bun scripts/generate-primitive-styles.ts && rslib build && node ../../../scripts/normalize-dist-types.mjs && tcm src/styles/components -p \"*.module.css\" -o types/styles/components --camelCase && bun scripts/generate-style-artifacts.ts && bun scripts/generate-css-entrypoints.ts",
 		"check-types": "tsrs --noEmit && tsrs -p tsconfig.type-tests.json",
-		"dev": "sh -c 'rslib build --no-dts --no-clean && tcm src/styles/components -p \"*.module.css\" -o types/styles/components --camelCase && bun scripts/generate-style-artifacts.ts && bun scripts/generate-css-entrypoints.ts && rslib build --watch --no-dts --no-clean'",
+		"dev": "sh -c 'bun scripts/generate-primitive-styles.ts && rslib build --no-dts --no-clean && tcm src/styles/components -p \"*.module.css\" -o types/styles/components --camelCase && bun scripts/generate-style-artifacts.ts && bun scripts/generate-css-entrypoints.ts && rslib build --watch --no-dts --no-clean'",
 		"fmt": "vp fmt -c ../../../oxfmt.sdk.config.ts .",
 		"lint": "vp lint -c ../../../oxlint.sdk.config.ts ./src",
 		"test": "vp test run"

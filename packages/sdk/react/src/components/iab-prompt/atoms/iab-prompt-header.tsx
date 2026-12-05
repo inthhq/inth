@@ -1,6 +1,7 @@
 'use client';
 
-import styles from '@inth/sdk/ui/styles/components/iab-consent-banner';
+import cardStyles from '@inth/sdk/ui/styles/components/consent-card';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import { forwardRef as createForwardRef } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
 
@@ -28,7 +29,7 @@ const IABConsentBannerHeader = createForwardRef<
 	const { components } = useUIConfig();
 	const { noStyle } = useTheme();
 	const themedStyle = mergeSlotProps(components?.['iab-banner']?.header, {
-		baseClassName: styles.header,
+		baseClassName: [surfaceStyles.head, cardStyles.head],
 		className,
 		'data-testid': dataTestId ?? 'iab-consent-banner-header',
 		noStyle,

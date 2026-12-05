@@ -66,6 +66,16 @@
 		transition: background-color var(--switch-duration) var(--switch-ease);
 	}
 
+	/*
+	 * The IAB adapters center a switch in a 44px touch target, which stretches
+	 * the full-size track; keep the track at the switch size.
+	 */
+	.root:not(:global(.headless))[data-inth-iab-toggle] > .track {
+		flex: none;
+		width: var(--switch-width);
+		height: var(--switch-height);
+	}
+
 	:global(.inth-dark) .root:not(:global(.headless)) .track {
 		background-color: var(--switch-background-color-dark);
 	}
@@ -268,8 +278,18 @@
 			background-color: var(--switch-background-color);
 		}
 
+		:global(.inth-dark) .root:not(:global(.headless)) .track:hover {
+			background-color: var(--switch-background-color-dark);
+		}
+
 		.root:not(:global(.headless))[data-state='checked'] .track:hover {
 			background-color: var(--switch-background-color-checked);
+		}
+
+		:global(.inth-dark)
+			.root:not(:global(.headless))[data-state='checked']
+			.track:hover {
+			background-color: var(--switch-background-color-checked-dark);
 		}
 	}
 

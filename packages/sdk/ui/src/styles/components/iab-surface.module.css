@@ -67,7 +67,7 @@
 	}
 
 	/* 16px at the default theme size, so iOS does not zoom into the field. */
-	.root input[type='search'] {
+	.root input {
 		font-size: var(--inth-font-size-base);
 	}
 
@@ -487,6 +487,12 @@
 		text-underline-offset: 2px;
 	}
 
+	.vendorLink:focus-visible {
+		outline: 2px solid var(--inth-text);
+		outline-offset: 2px;
+		border-radius: var(--inth-radius-sm);
+	}
+
 	.purposeSubList {
 		display: flex;
 		flex-direction: column;
@@ -509,7 +515,7 @@
 		min-width: 0;
 		padding: var(--inth-space-sm) calc(var(--inth-space-xs) * 3);
 		font: inherit;
-		font-size: calc(var(--inth-font-size-sm) * 0.9286);
+		font-size: var(--inth-font-size-base);
 		color: var(--inth-text);
 		background: var(--inth-surface);
 		border: 1px solid var(--inth-border-strong);
@@ -633,6 +639,12 @@
 		cursor: pointer;
 	}
 
+	.selectedBannerClear:focus-visible {
+		outline: 2px solid var(--inth-text);
+		outline-offset: 2px;
+		border-radius: var(--inth-radius-sm);
+	}
+
 	.sectionHeading {
 		margin: var(--inth-space-sm) 0 var(--inth-space-xs);
 		font-size: calc(var(--inth-font-size-sm) * 0.7857);
@@ -697,6 +709,12 @@
 		color: var(--inth-primary-text, var(--inth-primary));
 		text-decoration: underline;
 		text-underline-offset: 2px;
+	}
+
+	.purposeVendorLink:focus-visible {
+		outline: 2px solid var(--inth-text);
+		outline-offset: 2px;
+		border-radius: var(--inth-radius-sm);
 	}
 
 	.featureDesc {

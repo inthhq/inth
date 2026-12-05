@@ -1,4 +1,4 @@
-import styles from './tabs.module.css';
+import styles from '../components/tabs.module.css';
 
 export type TabsOrientation = 'horizontal' | 'vertical';
 

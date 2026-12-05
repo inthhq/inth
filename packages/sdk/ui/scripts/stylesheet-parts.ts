@@ -106,23 +106,35 @@ export const LATER_SHEETS = {
 		'preference-item',
 		'switch',
 		'tabs',
-		'vendor-list',
 	],
 	expand: ['consent-expand'],
 	dialog: ['panel'],
 } as const satisfies Record<string, readonly string[]>;
 
+/**
+ * Primitive CSS modules that share their canonical `components/*.module.css`
+ * sheet directly instead of duplicating rules into `styles/primitives.css`.
+ */
+export const SHARED_PRIMITIVE_MODULES = [
+	'collapsible',
+	'legal-links',
+	'preference-item',
+	'tabs',
+] as const;
+
 /** Prefix of the IAB TCF components, which go into `iab/styles.css`. */
 export const IAB_PREFIX = 'iab-';
 
 /** IAB banner rules, delivered with the first paint. */
-export const IAB_FIRST_PAINT_COMPONENTS = [
-	'iab-prompt',
-	'iab-surface',
-] as const;
+export const IAB_FIRST_PAINT_COMPONENTS = ['iab-surface'] as const;
 
-/** IAB dialog rules, delivered when the dialog loads. */
-export const IAB_DIALOG_COMPONENTS = ['iab-panel'] as const;
+/**
+ * Legacy IAB dialog rules. The unified folding IAB banner renders inside
+ * `iab-surface` + `expand` + `widget`, so no separate IAB panel stylesheet
+ * remains; `styles/sheets/iab-dialog` stays published as an empty sheet so
+ * existing imports keep resolving.
+ */
+export const IAB_DIALOG_COMPONENTS = [] as const;
 
 /**
  * Tailwind 4's layer order: it emits `@layer properties;` and then
