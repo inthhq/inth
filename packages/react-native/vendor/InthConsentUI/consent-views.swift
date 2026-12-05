@@ -841,11 +841,12 @@ private struct ConsentScreen: View {
         // A page stays in the stack once it exists. A card is not in the stack: Back from settings
         // returns to the card over the app, not to its text on a full page.
         let navigates = (navigated && !chrome.card) || presenter.preferences
+        let arrival = SettingsArrival.from(firstLayer: true, iab: presenter.snapshot.model == .iab, reduceMotion: reduceMotion)
         ZStack {
             if navigates || !chrome.card { theme.colors.canvas.color.ignoresSafeArea() }
             if navigates {
                 NavigatingConsentScreen(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
-                    .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+                    .transition(arrival == .push ? .move(edge: .trailing) : .opacity)
             } else if chrome.card {
                 FirstLayerCard(presenter: presenter, privacyPolicyURL: privacyPolicyURL, prompt: chrome == .prompt)
                     .transition(.opacity)
@@ -875,14 +876,14 @@ private struct NavigatingConsentScreen: View {
         NavigationStack {
             ZStack {
                 theme.colors.canvas.color.ignoresSafeArea()
+                let arrival = SettingsArrival.from(firstLayer: presenter.returnsToFirstLayer || !presenter.preferences,
+                    iab: presenter.snapshot.model == .iab, reduceMotion: reduceMotion)
                 if presenter.preferences {
-                    PreferencesList(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
-                        .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+                    PreferencesList(presenter: presenter, privacyPolicyURL: privacyPolicyURL, keepsTitle: arrival.keepsTitle)
+                        .transition(Self.settingsTransition(arrival))
                 } else {
                     FirstLayer(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
-                        .transition(reduceMotion ? .opacity : .asymmetric(
-                            insertion: .move(edge: .leading).combined(with: .opacity),
-                            removal: .move(edge: .leading).combined(with: .opacity)))
+                        .transition(Self.firstLayerTransition(arrival))
                 }
             }
             .animation(.easeOut(duration: 0.28), value: presenter.preferences)
@@ -900,6 +901,22 @@ private struct NavigatingConsentScreen: View {
             }
             .toolbarBackground(theme.colors.canvas.color, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
+        }
+    }
+
+    /// Folding keeps the title still: settings open downward under it, and the first layer's
+    /// text fades out in place.
+    static func settingsTransition(_ arrival: SettingsArrival) -> AnyTransition {
+        switch arrival {
+        case .fold: .asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.98, anchor: .top)), removal: .opacity)
+        case .push: .move(edge: .trailing)
+        case .fade: .opacity
+        }
+    }
+    static func firstLayerTransition(_ arrival: SettingsArrival) -> AnyTransition {
+        switch arrival {
+        case .fold, .fade: .opacity
+        case .push: .move(edge: .leading).combined(with: .opacity)
         }
     }
 }
@@ -1174,6 +1191,8 @@ private struct PreferencesUnboxedSection: ViewModifier {
 private struct PreferencesList: View {
     @ObservedObject var presenter: ConsentPresenter
     let privacyPolicyURL: URL
+    /// The IAB banner folded open: the first layer's title stays at the top instead of a bar title.
+    var keepsTitle = false
     @Environment(\.consentTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1195,8 +1214,16 @@ private struct PreferencesList: View {
         let screen = session.screen
         List {
             Section {
-                Text(screen.string("dialog.intro")).accessibilityFocused($introFocused)
-                    .font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
+                VStack(alignment: .leading, spacing: 8) {
+                    if keepsTitle {
+                        Text(screen.string("firstLayer.title"))
+                            .font(theme.firstLayerHeadlineFont).foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color)
+                            .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.prefs.title")
+                            .padding(.bottom, 4)
+                    }
+                    Text(screen.string("dialog.intro")).accessibilityFocused($introFocused)
+                        .font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
+                }
             }.modifier(PreferencesUnboxedSection(top: 0, bottom: 4))
             if !screen.settingsRows.isEmpty {
                 Section { ForEach(screen.settingsRows) { parts.row($0, surface: .settings) } }.listRowBackground(surface)
@@ -1214,7 +1241,7 @@ private struct PreferencesList: View {
         }
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).modifier(SectionSpacing()).modifier(ListTopMargin())
         .foregroundStyle(theme.colors.text.color)
-        .navigationTitle(screen.string("dialog.title")).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(keepsTitle ? "" : screen.string("dialog.title")).navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("inth.prefs")
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: theme.spacing.sm) {

@@ -89,6 +89,17 @@ public enum AdditionalConsent {
         return (consented: sortedConsented, disclosed: sortedDisclosed)
     }
 
+    /// `acString` with every provider outside `listed` dropped, consented and disclosed alike, as
+    /// the web's `pruneAdditionalConsent`. `nil` with no provider listed, or for a string that
+    /// does not read as ACv2.
+    static func prune(_ acString: String?, listed: Set<Int>) -> String? {
+        guard let acString, !listed.isEmpty, let decoded = decode(acString) else { return nil }
+        let consented = decoded.consented.filter(listed.contains)
+        let disclosed = decoded.disclosed.filter { listed.contains($0) && !consented.contains($0) }
+        return "2~" + consented.map(String.init).joined(separator: ".")
+            + "~dv." + disclosed.map(String.init).joined(separator: ".")
+    }
+
     /// Narrow an ACv2 string against narrowed TCF purpose consents (Google requires purposes 1, 3, 4).
     static func narrow(_ acString: String?, purposeConsents: Set<Int>) -> String? {
         guard let acString, let decoded = decode(acString) else { return nil }

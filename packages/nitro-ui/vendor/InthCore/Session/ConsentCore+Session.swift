@@ -743,6 +743,7 @@ extension ConsentCore {
             sessionGvl = nil
             sessionCommittedIAB = nil
             sessionIabLastRestoreKey = nil
+            sessionIabAskAgain = nil
             return nil
         }
 
@@ -769,7 +770,19 @@ extension ConsentCore {
                 .sorted { $0.key < $1.key }
                 .map { "\($0.key):\($0.value.open ? 1 : 0)" }
                 .joined(separator: "|")
-            let restoreKey = "\(stored.output)|\(stored.nativeInput ?? "")|\(gatesSig)|\(effectiveConfig.cmpId)|\(effectiveConfig.cmpVersion)|\(effectiveConfig.publisherCountryCode)|\(gvl.vendorListVersion)"
+            // The Google ATP providers a saved grant may stand for: those the policy names and,
+            // once it is here, Google's list for them carries. A policy without an
+            // `additionalConsent` section names none, as one with an empty list: a list an earlier
+            // policy loaded keeps no grant alive.
+            let policyProviders = Set(adapter.additionalConsent?.providers ?? [])
+            let listProviders = sessionAdTechProvidersList.map { Set($0.providers.map(\.id)) }
+            let listed = listProviders.map { policyProviders.intersection($0) } ?? policyProviders
+            let restrictionsSig = effectiveConfig.publisherRestrictions
+                .map { "\($0.purposeId):\($0.type):\($0.vendorIds.sorted().map(String.init).joined(separator: ","))" }
+                .sorted()
+                .joined(separator: ";")
+            let settingsSig = "\(effectiveConfig.cmpId)|\(effectiveConfig.cmpVersion)|\(effectiveConfig.publisherCountryCode)|\(effectiveConfig.consentScreen)|\(effectiveConfig.consentLanguage)|\(restrictionsSig)"
+            let restoreKey = "\(stored.output)|\(stored.nativeInput ?? "")|\(gatesSig)|\(settingsSig)|\(listed.sorted().map(String.init).joined(separator: ","))|\(gvl.vendorListVersion)"
             if forceRestore || restoreKey != sessionIabLastRestoreKey {
                 let previous = sessionPendingCommittedIAB ?? sessionCommittedIAB
                 sessionCommittedIAB = SessionIAB.restoreAndNarrow(
@@ -782,14 +795,21 @@ extension ConsentCore {
                     externalId: user?.externalId,
                     fingerprint: view.hashes.policy,
                     additionalConsentList: sessionAdTechProvidersList,
+                    listedAdTechProviders: listed,
                     customVendors: sessionCustomVendors,
                     previous: previous
                 )
                 sessionIabLastRestoreKey = restoreKey
+                let asksAgain = sessionCommittedIAB == nil
+                    && SessionIAB.restrictionsChanged(stored, configuration: effectiveConfig, gvl: gvl)
+                sessionIabAskAgain = asksAgain ? stored.output : nil
             }
         } else {
             sessionCommittedIAB = nil
             sessionIabLastRestoreKey = nil
+            // Without a saved decision there is nothing to ask again for. A list that is loading
+            // again keeps the question open until it can be read.
+            if stored == nil { sessionIabAskAgain = nil }
         }
 
         // Plan async asset fetch if GVL or configured ATP list is still missing.
@@ -1423,6 +1443,7 @@ extension ConsentCore {
             sessionCommittedIAB = nil
             sessionPendingCommittedIAB = nil
             sessionIabLastRestoreKey = nil
+            sessionIabAskAgain = nil
             return config?.storageBus
         }
         bus?.clear()
@@ -1473,6 +1494,11 @@ extension ConsentCore {
             activeUI = .banner
         case .notice:
             promptRequirement = PromptRequirement(kind: .notice, reason: .missing)
+            activeUI = .banner
+        case .none where !policyPending && sessionIabAdapter != nil && sessionIabAskAgain != nil:
+            // The saved IAB decision no longer stands under the policy's publisher restrictions:
+            // a new one is owed though the category grants stand (the web's `askAgain`).
+            promptRequirement = PromptRequirement(kind: .choice, reason: .policyChanged)
             activeUI = .banner
         case .none:
             promptRequirement = .none

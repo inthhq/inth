@@ -69,6 +69,17 @@ public final class NativeConsentEnvelopeController {
     private var deliveredInView: Set<String> = []
     /// The presenter took ``envelopeSession``, now or once the save it was running settles.
     private var shown = false
+    /// The core asks again for an IAB decision the policy session does not owe: one saved under
+    /// other publisher restrictions. The first layer shows for it until the person answers or
+    /// closes it here, as the web opens its banner once each time it asks again.
+    var asksAgain = false {
+        didSet {
+            guard asksAgain != oldValue else { return }
+            askAgainAnswered = false
+            sync()
+        }
+    }
+    private var askAgainAnswered = false
 
     public init(
         session: ConsentSession,
@@ -136,7 +147,8 @@ public final class NativeConsentEnvelopeController {
         guard let policyEnvelope = session.currentEnvelope else { return nil }
 
         let isDismissed = session.currentDismissed?.policy == session.currentPolicy?.hash
-        let layerEnvelope: Policy.Envelope? = (session.currentFirstLayer != .none && !isDismissed)
+        let owed = session.currentFirstLayer != .none || asksAgain && !askAgainAnswered
+        let layerEnvelope: Policy.Envelope? = (owed && !isDismissed)
             ? policyEnvelope
             : nil
 
@@ -279,7 +291,10 @@ public final class NativeConsentEnvelopeController {
                         view: capture
                     )
                 )
-                if result.isOK, decides { self.clearStaged() }
+                if result.isOK, decides {
+                    self.clearStaged()
+                    self.answeredAskAgain()
+                }
                 if records { self.presenter?.envelopeDecided(result.isOK) }
                 self.answer(id: id, result: result)
                 self.sync()
@@ -298,7 +313,10 @@ public final class NativeConsentEnvelopeController {
                     draft: draftPairs,
                     views: views.isEmpty ? nil : views
                 ))
-                if result.isOK { self.clearStaged() }
+                if result.isOK {
+                    self.clearStaged()
+                    self.answeredAskAgain()
+                }
                 self.presenter?.envelopeDecided(result.isOK)
                 self.answer(id: id, result: result)
                 self.sync()
@@ -311,6 +329,7 @@ public final class NativeConsentEnvelopeController {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let result = await self.session.dismiss(how, source: .banner, view: capture)
+                if result.isOK { self.answeredAskAgain() }
                 // Continue acknowledges the notice; Close dismisses it.
                 if how == .continue { self.presenter?.envelopeDecided(result.isOK) }
                 self.answer(id: id, result: result)
@@ -332,6 +351,11 @@ public final class NativeConsentEnvelopeController {
         default:
             break
         }
+    }
+
+    /// The person acted on the first layer shown for ``asksAgain``: it is not shown again for it.
+    private func answeredAskAgain() {
+        if asksAgain { askAgainAnswered = true }
     }
 
     private func handleDelivered(surface: String, controlId: String?) {

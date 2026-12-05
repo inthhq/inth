@@ -251,8 +251,18 @@ enum SessionIAB {
         return false
     }
 
-    /// Reasons a normal subject consent grant cannot overcome.
-    private static func isHardBlocked(_ gate: SessionGateResult?) -> Bool {
+    /// Reasons a normal subject consent grant cannot overcome. A save grants no separate
+    /// consent (a missing grant tied to an activity) and delivers no notice at collection,
+    /// which is a persistent link. An expired or invalidated grant names no activity, so the
+    /// consents on `key` a save cannot give, a separate one or a guardian's, are checked in
+    /// `state` at `at`: one that no longer stands keeps the gate closed.
+    private static func isHardBlocked(
+        _ key: String,
+        _ gate: SessionGateResult?,
+        policy: Policy.ResolvedPolicy?,
+        state: Policy.SessionState,
+        at: String
+    ) -> Bool {
         guard let gate else { return false }
         return gate.reasons.contains { reason in
             switch reason {
@@ -262,12 +272,36 @@ enum SessionIAB {
                 switch engineReason {
                 case .prohibited, .rightExercised, .signalActive, .objected, .unsupportedSemantics:
                     return true
-                case let .noGrant(_, grantBy, _):
-                    return grantBy == .guardian
+                case let .noGrant(_, grantBy, activity):
+                    return grantBy == .guardian || activity != nil
+                case let .noticeUndelivered(notice):
+                    return notice == Policy.noticeAtCollectionID
+                        || policy?.notices.contains { $0.id == notice && $0.placement == .persistentLink } == true
+                case let .grantExpired(purpose, _), let .grantInvalidated(purpose, _):
+                    return lapsedBeyondSave(key, purpose: purpose, policy: policy, state: state, at: at)
                 default:
                     return false
                 }
             }
+        }
+    }
+
+    /// Whether a consent on `key` for `purpose` that a save cannot give, a separate consent or a
+    /// guardian's, no longer stands.
+    private static func lapsedBeyondSave(
+        _ key: String,
+        purpose: Policy.Purpose,
+        policy: Policy.ResolvedPolicy?,
+        state: Policy.SessionState,
+        at: String
+    ) -> Bool {
+        guard let policy, let op = policy.operations.first(where: { $0.key == key }) else { return false }
+        let input = Policy.GateInput(policy: policy, state: state, delivered: Policy.Deliveries(), at: at)
+        return (policy.index.constraintsByOperation[key] ?? []).contains { constraint in
+            constraint.purpose == purpose
+                && constraint.requirement == .consent
+                && (constraint.grantBy == .guardian || constraint.separate)
+                && PolicyGateEngine.consentLapsed(input, op: op, constraint: constraint)
         }
     }
 
@@ -281,9 +315,11 @@ enum SessionIAB {
         var predicted = session.currentGates
         let policy = session.currentPolicy
         let env = session.currentEnvelope
+        let state = session.currentState
+        let at = session.clock.now()
 
         func mark(_ key: String, open: Bool) {
-            if open, isHardBlocked(predicted[key]) {
+            if open, isHardBlocked(key, predicted[key], policy: policy, state: state, at: at) {
                 return
             }
             predicted[key] = SessionGateResult(open: open, reasons: [], nextChangeAt: nil)
@@ -371,14 +407,22 @@ enum SessionIAB {
         externalId: String?,
         fingerprint: String,
         additionalConsentList: AdditionalConsentList?,
+        listedAdTechProviders: Set<Int>,
         customVendors: [IABCustomVendor],
         previous: IABCommittedConsent?
     ) -> IABCommittedConsent? {
         guard case let .decoded(tc) = TcStringWireReader.read(record.output) else {
             return nil
         }
+        // Other publisher restrictions change what the person agreed to: ask again, as the web
+        // resets on `restrictionsChanged`.
+        guard sameListedRestrictions(tc.publisherRestrictions, configuration.publisherRestrictions, gvl: gvl) else {
+            return nil
+        }
 
-        let decodedAc = record.nativeInput.flatMap(AdditionalConsent.decode)
+        // A provider the policy or Google's list no longer names keeps no grant.
+        let storedAc = AdditionalConsent.prune(record.nativeInput, listed: listedAdTechProviders)
+        let decodedAc = storedAc.flatMap(AdditionalConsent.decode)
         let sameAsPrevious = previous?.tcString == record.output
 
         var rawChoices = IABChoices()
@@ -407,22 +451,11 @@ enum SessionIAB {
         let narrowedResult = narrowChoices(rawChoices, gates: gates, policy: policy)
         let finalChoices = narrowedResult.choices
         let finalAddtl = AdditionalConsent.narrow(
-            record.nativeInput,
+            storedAc,
             purposeConsents: Set(finalChoices.purposeConsents)
         )
 
-        let effectiveRestrictions: [IABPublisherRestriction]
-        if !configuration.publisherRestrictions.isEmpty {
-            effectiveRestrictions = configuration.publisherRestrictions
-        } else {
-            effectiveRestrictions = tc.publisherRestrictions.map { r in
-                IABPublisherRestriction(
-                    purposeId: r.purposeId,
-                    type: r.restrictionType.rawValue,
-                    vendorIds: r.vendorIds.sorted()
-                )
-            }
-        }
+        let effectiveRestrictions = configuration.publisherRestrictions
         let effectiveConfig = IABConfiguration(
             cmpId: configuration.cmpId,
             cmpVersion: configuration.cmpVersion,
@@ -433,8 +466,18 @@ enum SessionIAB {
             publisherRestrictions: effectiveRestrictions
         )
 
+        // CMP settings that moved since the save: the same choices, encoded under the new ones.
+        let settingsChanged = tc.cmpId != effectiveConfig.cmpId
+            || tc.cmpVersion != effectiveConfig.cmpVersion
+            || tc.consentScreen != effectiveConfig.consentScreen
+            || tc.consentLanguage.uppercased() != effectiveConfig.consentLanguage.uppercased()
+            || tc.publisherCountryCode.uppercased() != effectiveConfig.publisherCountryCode.uppercased()
         let finalTcString: String
-        if !narrowedResult.narrowed {
+        // The versions of the list the TC string is encoded with: the saved ones, or the current
+        // list's once it is encoded again.
+        var vendorListVersion = tc.vendorListVersion
+        var policyVersion = tc.tcfPolicyVersion
+        if !narrowedResult.narrowed && !settingsChanged {
             finalTcString = record.output
         } else {
             guard let reencoded = encodeTCString(
@@ -447,6 +490,9 @@ enum SessionIAB {
                 return nil
             }
             finalTcString = reencoded
+            let list = TcVendorList(gvl: gvl)
+            vendorListVersion = list.vendorListVersion
+            policyVersion = list.tcfPolicyVersion
         }
 
         let createdAt = Int64((tc.created.timeIntervalSince1970 * 1_000).rounded())
@@ -459,8 +505,8 @@ enum SessionIAB {
             subjectId: subjectId,
             externalId: externalId,
             fingerprint: fingerprint,
-            vendorListVersion: tc.vendorListVersion,
-            policyVersion: tc.tcfPolicyVersion,
+            vendorListVersion: vendorListVersion,
+            policyVersion: policyVersion,
             consentVersion: max(1, previous?.consentVersion ?? 1),
             createdAt: createdAt,
             actionAt: actionAt,
@@ -469,6 +515,36 @@ enum SessionIAB {
             addtlConsent: finalAddtl,
             adTechProvidersID: additionalConsentList?.providers.isEmpty == false ? additionalConsentList?.disclosureID : nil
         )
+    }
+
+    /// Whether `record` was saved under publisher restrictions other than `configuration`'s, so
+    /// ``restoreAndNarrow(record:configuration:gvl:gates:policy:subjectId:externalId:fingerprint:additionalConsentList:listedAdTechProviders:customVendors:previous:)``
+    /// drops it and the person is asked again: the web's `restrictionsChanged`.
+    static func restrictionsChanged(
+        _ record: Policy.StoredAdapterRecord,
+        configuration: IABConfiguration,
+        gvl: GlobalVendorList
+    ) -> Bool {
+        guard case let .decoded(tc) = TcStringWireReader.read(record.output) else { return false }
+        return !sameListedRestrictions(tc.publisherRestrictions, configuration.publisherRestrictions, gvl: gvl)
+    }
+
+    /// Whether `saved` and `current` restrict the vendors `gvl` lists alike, in any order: the
+    /// web's `sameListedRestrictions`.
+    static func sameListedRestrictions(
+        _ saved: [TcPublisherRestriction],
+        _ current: [IABPublisherRestriction],
+        gvl: GlobalVendorList
+    ) -> Bool {
+        struct Entry: Hashable { let purpose: Int; let type: Int; let vendor: Int }
+        let before = Set(saved.flatMap { r in
+            r.vendorIds.filter { gvl.vendors[$0] != nil }
+                .map { Entry(purpose: r.purposeId, type: r.restrictionType.rawValue, vendor: $0) }
+        })
+        let after = Set(current.flatMap { r in
+            r.vendorIds.filter { gvl.vendors[$0] != nil }.map { Entry(purpose: r.purposeId, type: r.type, vendor: $0) }
+        })
+        return before == after
     }
 
     /// Re-encodes `choices` with `TcStringEncoder` preserving explicit timestamps (used for narrowing).

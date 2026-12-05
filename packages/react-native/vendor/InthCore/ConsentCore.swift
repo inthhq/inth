@@ -281,6 +281,11 @@ public final class ConsentCore: @unchecked Sendable {
     var sessionCommittedIAB: IABCommittedConsent?
     var sessionPendingCommittedIAB: IABCommittedConsent?
     var sessionIabLastRestoreKey: String?
+    /// The saved TC string the core asks again for, while it does: one saved under publisher
+    /// restrictions the policy no longer has. The policy session owes no choice then, so the
+    /// snapshot owes one for it, as the web's `askAgain` opens the banner. A decision restored
+    /// under the restrictions in force ends it.
+    var sessionIabAskAgain: String?
 
     /// The last native decision. The bridge does not receive the full draft.
     public func iabConsent() -> IABCommittedConsent? {

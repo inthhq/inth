@@ -232,10 +232,18 @@ public final class ConsentPresenter: ObservableObject {
         // for App Tracking Transparency) before the presenter acts on it here.
         draft.onReceived = { [weak self] in
             self?.attachNativeSession()
+            self?.followAskAgain()
             self?.followEnvelope()
         }
         draft.receive(core.snapshot())
         attachNativeSession()
+        followAskAgain()
+    }
+
+    /// The core owes a choice its policy session does not: the saved IAB decision no longer
+    /// stands under the policy's publisher restrictions. The first layer shows for it.
+    private func followAskAgain() {
+        nativeEnvelopeController?.asksAgain = snapshot.promptRequirement == PromptRequirement(kind: .choice, reason: .policyChanged)
     }
 
     /// Follow the core's policy session, once it has one.

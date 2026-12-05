@@ -342,6 +342,20 @@ public enum PolicyGateEngine {
         }
     }
 
+    /// Whether no consent for `constraint` on `op` stands at `input.at`: none was given, or the
+    /// one given expired or was invalidated. An instant that does not parse counts as none.
+    static func consentLapsed(
+        _ input: Policy.GateInput,
+        op: Policy.ResolvedOperation,
+        constraint: Policy.Constraint
+    ) -> Bool {
+        var atExact: PolicyCalendar.ExactInstant?
+        guard let result = try? directConsentReason(input, op: op, constraint: constraint, atExact: &atExact) else {
+            return true
+        }
+        return result.reason != nil
+    }
+
     private static func directConsentReason(
         _ input: Policy.GateInput,
         op: Policy.ResolvedOperation,
