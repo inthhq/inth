@@ -8,9 +8,8 @@
  * @internal
  */
 import { firstPaintGateView, isFirstPaintScriptOpen } from '@inth/sdk/session';
-
-import type { NuxtFirstPaint } from '../session-first-paint.model';
-import type { RuntimeConsentConfig } from '../vue-consent-kernel-context.model';
+import type { NuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
+import type { RuntimeConsentConfig } from '@inth/vue/runtime/vue-consent-kernel-context.model.js';
 
 /**
  * Key of the engine chunk in the client manifest the module adds at build

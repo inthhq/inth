@@ -1,10 +1,10 @@
+import { consentConfigKey } from '@inth/vue/runtime/composables/config.js';
+import { readDisplayedCategories } from '@inth/vue/runtime/devtools/read-displayed-categories.js';
+import { symbolKernelContext } from '@inth/vue/runtime/utils/consent-symbols.model.js';
 import { inject, toValue } from 'vue';
 
 import { defineNuxtPlugin } from '#imports';
 
-import { consentConfigKey } from '../composables/config';
-import { symbolKernelContext } from '../utils/consent-symbols.model';
-import { readDisplayedCategories } from './read-displayed-categories';
 import { registerDevToolsBridge } from './register-devtools-bridge';
 
 /**

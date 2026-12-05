@@ -1,34 +1,22 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 
 import {
 	assertManifestClaimedForBuild,
 	createDialogChunkPlugin,
-	isTemporarySandboxUrl,
 	legacyEnvName,
+	loadV3ManifestForBuild,
 	readBuildEnvEntry,
-	UnclaimedSandboxBuildError,
 	verifyProjectClaimedForBuild,
 } from '@inth/sdk/build';
 import type { BuildEnvSource } from '@inth/sdk/build';
 import { isIABConfigured } from '@inth/sdk/runtime';
 import { defaultConsentConfig } from '@inth/sdk/schema/config';
-import { parseV3Manifest, V3_ROUTES } from '@inth/sdk/schema/v3';
 import type { V3Manifest } from '@inth/sdk/schema/v3';
 import {
 	DEFAULT_CONSENT_ROUTE_PREFIX,
 	normalizeRoutePrefix,
 } from '@inth/sdk/server';
-import {
-	DEVTOOLS_ICON_ROUTE,
-	DEVTOOLS_PAGE_ROUTE,
-	NUXT_PROJECT_URL_ENV,
-	NUXT_SERVER_PROJECT_URL_ENV,
-	readNuxtMode,
-	readNuxtRoutePrefix,
-} from '@inth/vue/nuxt';
-import type { NuxtManifestMode, NuxtMode } from '@inth/vue/nuxt';
 import {
 	addComponent,
 	addImports,
@@ -59,6 +47,16 @@ import { preloadDeferredEngine } from './prefetch/preload-deferred-engine';
 import { stopPrefetchingConsentChunks } from './prefetch/stop-prefetching-consent-chunks';
 import { preloadInlinedConsentStyles } from './preload-inlined-consent-styles';
 import { readComposableExports } from './read-composable-exports';
+import {
+	DEVTOOLS_ICON_ROUTE,
+	DEVTOOLS_PAGE_ROUTE,
+} from './runtime/devtools/constants';
+import {
+	NUXT_PROJECT_URL_ENV,
+	NUXT_SERVER_PROJECT_URL_ENV,
+} from './runtime/env-names';
+import { readNuxtMode, readNuxtRoutePrefix } from './runtime/nuxt-mode';
+import type { NuxtManifestMode, NuxtMode } from './runtime/nuxt-mode';
 import type { LegacyProjectUrlEnv } from './runtime/server/apply-legacy-project-url';
 import type { BuiltOptions } from './runtime/server/build-options.model';
 import type { StyleSourceIndex } from './style-sources.model';
@@ -69,7 +67,7 @@ export { defineTheme, type Theme } from '@inth/sdk/ui/theme';
 export type {
 	NuxtManifestMode as ManifestMode,
 	NuxtMode as ConsentMode,
-} from '@inth/vue/nuxt';
+} from './runtime/nuxt-mode';
 // The types of the components and composables the module registers, so a
 // Nuxt app needs only this package.
 // oxlint-disable-next-line oxc/no-barrel-file -- Type-only: nothing loads at runtime.
@@ -186,53 +184,6 @@ const checkRoutePrefix = function checkRoutePrefix(
 	);
 };
 
-const BUILD_MANIFEST_TIMEOUT_MS = 10_000;
-
-const resolveBuildErrorMode = (
-	onBuildError: ModuleOptions['onBuildError'],
-	envSource: BuildEnvSource
-): 'fail' | 'runtime' => {
-	const fromEnv = readBuildEnvEntry(['INTH_ON_BUILD_ERROR'], envSource);
-	const raw = fromEnv ? fromEnv.value : onBuildError;
-	if (raw === undefined) {
-		return 'runtime';
-	}
-	if (raw === 'fail' || raw === 'runtime') {
-		return raw;
-	}
-	throw new Error(
-		`@inth/nuxt: onBuildError must be 'runtime' or 'fail', received ${JSON.stringify(raw)}.`
-	);
-};
-
-const fetchV3BuildManifest = async function fetchV3BuildManifest(
-	projectUrl: string,
-	isProdBuild: boolean
-): Promise<V3Manifest> {
-	const url = new URL(projectUrl);
-	url.pathname = `${url.pathname.replace(/\/+$/u, '')}${V3_ROUTES.manifest}`;
-	const response = await globalThis.fetch(url.href, {
-		headers: { accept: 'application/json' },
-		method: 'GET',
-		signal: AbortSignal.timeout(BUILD_MANIFEST_TIMEOUT_MS),
-	});
-	if (response.status === 410 && isProdBuild) {
-		const text = await response.text().catch(() => '');
-		if (isTemporarySandboxUrl(projectUrl) || text.includes('sandbox_expired')) {
-			assertManifestClaimedForBuild(
-				{ unclaimed: { expiresAt: 'expired' } },
-				{ command: 'build', label: '@inth/nuxt' }
-			);
-		}
-	}
-	if (!response.ok) {
-		throw new Error(
-			`manifest request failed with HTTP ${response.status} ${response.statusText}`.trim()
-		);
-	}
-	return parseV3Manifest(await response.json());
-};
-
 /**
  * The manifest URL a runtime-sourced manifest mode names, when it is an
  * absolute http(s) URL the build can probe.
@@ -338,57 +289,27 @@ const resolveSnapshots = async function resolveSnapshots(
 	serverSnapshot: V3Manifest | undefined;
 }> {
 	const logger = useLogger('@inth/nuxt');
-	const isProdBuild = !nuxt.options._prepare && !nuxt.options.dev;
 	await verifySkippedNuxtClaim(mode, projectUrl, nuxt, logger);
 	if (mode.type !== 'manifest') {
 		return { clientSnapshot: undefined, serverSnapshot: undefined };
 	}
-	const errorMode = resolveBuildErrorMode(onBuildError, nuxtEnvSource(nuxt));
 	let serverSnapshot = mode.snapshot;
 	if (!serverSnapshot && !nuxt.options._prepare && mode.source !== 'runtime') {
-		if (!projectUrl) {
-			const message = `no backend URL is set, so ${nuxt.options.dev ? 'dev' : 'the build'} cannot fetch the schema-3 consent manifest. Pass projectUrl or set ${NUXT_PROJECT_URL_ENV}.`;
-			if (errorMode === 'fail') {
-				throw new Error(`@inth/nuxt: ${message}`);
+		serverSnapshot = await loadV3ManifestForBuild(
+			{ projectUrl },
+			{
+				command: nuxt.options.dev ? 'dev' : 'build',
+				envNames: [NUXT_PROJECT_URL_ENV],
+				envSource: nuxtEnvSource(nuxt),
+				label: '@inth/nuxt',
+				logger: {
+					info: (message) => logger.info(message),
+					warn: (message) => logger.warn(message),
+				},
+				onBuildError,
+				projectRoot: nuxt.options.rootDir,
 			}
-			logger.warn(message);
-		} else if (/^https?:\/\//iu.test(projectUrl)) {
-			try {
-				serverSnapshot = await fetchV3BuildManifest(projectUrl, isProdBuild);
-				if (isProdBuild && serverSnapshot) {
-					assertManifestClaimedForBuild(serverSnapshot, {
-						command: 'build',
-						label: '@inth/nuxt',
-					});
-				}
-			} catch (error) {
-				if (error instanceof UnclaimedSandboxBuildError) {
-					throw error;
-				}
-				if (isProdBuild && errorMode !== 'fail') {
-					await verifyProjectClaimedForBuild(
-						{ projectUrl },
-						{
-							command: 'build',
-							label: '@inth/nuxt',
-							logger,
-							mode,
-							skipIfNoLocalBreadcrumb: { rootDir: nuxt.options.rootDir },
-						}
-					);
-				}
-				const reason = error instanceof Error ? error.message : String(error);
-				const message = `could not fetch the schema-3 consent manifest from ${projectUrl} (${reason}).`;
-				if (errorMode === 'fail') {
-					throw new Error(`@inth/nuxt: ${message}`, { cause: error });
-				}
-				logger.warn(`${message} The server will fetch it at runtime instead.`);
-			}
-		} else {
-			logger.info(
-				`skipped the consent manifest fetch because ${JSON.stringify(projectUrl)} is not an absolute http(s) URL, so the server fetches the policy at runtime.`
-			);
-		}
+		);
 	}
 	return {
 		clientSnapshot: mode.resolve === 'browser' ? serverSnapshot : undefined,
@@ -525,9 +446,6 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 			options.colorScheme = null;
 		}
 		const resolver = createResolver(import.meta.url);
-		const runtime = createResolver(
-			dirname(createRequire(import.meta.url).resolve('@inth/vue/vite'))
-		);
 
 		const mode = assertValidMode(
 			options.mode,
@@ -544,9 +462,7 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 			nuxt
 		);
 
-		nuxt.options.alias['#inth/composables'] = ['index.ts', 'index.js']
-			.map((file) => runtime.resolve(`./runtime/composables/${file}`))
-			.find((path) => existsSync(path)) as string;
+		nuxt.options.alias['#inth/composables'] = '@inth/vue/composables';
 
 		nuxt.options.runtimeConfig.inth = defu(
 			nuxt.options.runtimeConfig.inth ?? {},
@@ -575,19 +491,15 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 		publishOptions(options, built, nuxt);
 
 		nuxt.options.build.transpile.push('@inth/vue');
-		for (const runtimeDir of [
-			runtime.resolve(),
-			resolver.resolve('./runtime'),
-		]) {
-			nuxt.options.build.transpile.push(runtimeDir);
-			try {
-				const realRuntimeDir = realpathSync(runtimeDir);
-				if (realRuntimeDir !== runtimeDir) {
-					nuxt.options.build.transpile.push(realRuntimeDir);
-				}
-			} catch {
-				// Already registered above.
+		const runtimeDir = resolver.resolve('./runtime');
+		nuxt.options.build.transpile.push(runtimeDir);
+		try {
+			const realRuntimeDir = realpathSync(runtimeDir);
+			if (realRuntimeDir !== runtimeDir) {
+				nuxt.options.build.transpile.push(realRuntimeDir);
 			}
+		} catch {
+			// Already registered above.
 		}
 
 		if (routePrefix !== undefined) {
@@ -647,7 +559,7 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 			);
 		}
 
-		addPlugin(runtime.resolve('./runtime/plugin.nuxt'));
+		addPlugin(resolver.resolve('./runtime/plugin.nuxt'));
 		nuxt.options.nitro.virtual['#@inth/sdk/build-options'] = () =>
 			`export default ${JSON.stringify(built)};\n`;
 		addServerPlugin(resolver.resolve('./runtime/server/build-options.nuxt'));
@@ -656,7 +568,7 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 		nuxt.options.nitro.virtual['#inth/banner-preload-files'] = () =>
 			`export default ${JSON.stringify(bannerFiles)};\n`;
 		addServerPlugin(
-			runtime.resolve('./runtime/server/banner-preload-priority.nuxt')
+			resolver.resolve('./runtime/server/banner-preload-priority.nuxt')
 		);
 
 		const legacyEnv = legacyProjectUrlEnv(projectUrlSource);
@@ -723,23 +635,25 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 		});
 
 		if (nuxt.options.dev && devtools && isNuxtDevToolsEnabled(nuxt)) {
-			addDevToolsTab(nuxt, (path) => runtime.resolve(path));
+			addDevToolsTab(nuxt, (path) => resolver.resolve(path));
 		}
 
-		for (const [name, file] of GLOBAL_COMPONENTS) {
+		for (const component of GLOBAL_COMPONENTS) {
 			addComponent({
-				filePath: runtime.resolve(`./runtime/components/${file}.vue`),
+				filePath:
+					component.specifier ??
+					resolver.resolve(`./runtime/components/${component.file}.vue`),
 				global: true,
-				name,
+				name: component.name,
 			});
 		}
 
-		const composablesEntry = ['index.ts', 'index.js']
-			.map((file) => runtime.resolve(`./runtime/composables/${file}`))
-			.find((path) => existsSync(path)) as string;
+		const composablesEntry = createRequire(import.meta.url).resolve(
+			'@inth/vue/composables'
+		);
 		addImports(
 			readComposableExports(composablesEntry).map((name) => ({
-				from: composablesEntry,
+				from: '@inth/vue/composables',
 				name,
 			}))
 		);

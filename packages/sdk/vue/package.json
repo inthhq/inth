@@ -110,10 +110,10 @@
 			"import": "./dist/devtools.mjs",
 			"default": "./dist/devtools.mjs"
 		},
-		"./nuxt": {
-			"types": "./dist/nuxt.d.mts",
-			"import": "./dist/nuxt.mjs",
-			"default": "./dist/nuxt.mjs"
+		"./composables": {
+			"types": "./dist/runtime/composables/index.d.ts",
+			"import": "./dist/runtime/composables/index.js",
+			"default": "./dist/runtime/composables/index.js"
 		},
 		"./runtime/*": "./dist/runtime/*",
 		"./composables/*": "./dist/runtime/composables/*",
@@ -187,11 +187,6 @@
 			"import": "./dist/runtime/components/inth-provider.vue",
 			"default": "./dist/runtime/components/inth-provider.vue"
 		},
-		"./runtime/components/nuxt-inth-provider.vue": {
-			"types": "./dist/runtime/components/nuxt-inth-provider.d.vue.ts",
-			"import": "./dist/runtime/components/nuxt-inth-provider.vue",
-			"default": "./dist/runtime/components/nuxt-inth-provider.vue"
-		},
 		"./postcss-tailwind3": {
 			"types": "./dist/postcss-tailwind3.d.mts",
 			"import": "./dist/postcss-tailwind3.mjs",
@@ -233,17 +228,13 @@
 		"@inth/integrations": "workspace:*",
 		"@inth/typescript-config": "workspace:*",
 		"@inth/vitest-config": "workspace:*",
-		"@nuxt/module-builder": "^1.0.2",
 		"@rsbuild/core": "1.7.5",
 		"@types/node": "25.5.0",
 		"@vitejs/plugin-vue": "6.0.7",
 		"@vitest/coverage-istanbul": "catalog:",
 		"@vue/runtime-core": "3.5.43",
 		"@vue/test-utils": "^2.4.6",
-		"h3": "1.15.11",
 		"jsdom": "^25.0.0",
-		"nitropack": "2.13.4",
-		"nuxt": "^4.5.1",
 		"pathe": "^2.0.3",
 		"typescript": "6.0.3",
 		"unbuild": "^3.6.1",
@@ -254,13 +245,9 @@
 		"vue-tsc": "^3.3.3"
 	},
 	"peerDependencies": {
-		"nuxt": "^3.0.0 || ^4.0.0",
 		"vue": "^3.5.39 || ^3.6.0-0"
 	},
 	"peerDependenciesMeta": {
-		"nuxt": {
-			"optional": true
-		},
 		"vue": {
 			"optional": true
 		}

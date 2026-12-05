@@ -9,15 +9,15 @@
 import type { IABUnavailableError } from '@inth/sdk/engine';
 import { isIABConfigured } from '@inth/sdk/runtime';
 import { territoryOf } from '@inth/sdk/session';
-
-import { createVueConsentKernelContext } from '../create-vue-consent-kernel-context';
-import type { VueConsentMode } from '../modes.model';
-import type { NuxtMode } from '../nuxt-mode';
-import type { NuxtFirstPaint } from '../session-first-paint.model';
+import { createVueConsentKernelContext } from '@inth/vue/runtime/create-vue-consent-kernel-context.js';
+import type { VueConsentMode } from '@inth/vue/runtime/modes.model.js';
+import type { NuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
 import type {
 	RuntimeConsentConfig,
 	VueConsentKernelContext,
-} from '../vue-consent-kernel-context.model';
+} from '@inth/vue/runtime/vue-consent-kernel-context.model.js';
+
+import type { NuxtMode } from '../nuxt-mode';
 import { withClientData } from '../with-client-data';
 
 /** What the plugin read before it loaded the engine. @internal */
@@ -47,7 +47,7 @@ const resolveNuxtClientMode = async function resolveNuxtClientMode(
 }> {
 	const rawMode = withClientData(input.mode, input.headers);
 	if (rawMode.type === 'testing') {
-		const { createTestingSessionContract } = await import('../../testing');
+		const { createTestingSessionContract } = await import('@inth/vue/testing');
 		const contract = createTestingSessionContract(
 			{
 				iab: rawMode.iab,

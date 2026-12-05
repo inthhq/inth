@@ -24,6 +24,7 @@ import {
 const CONSENT_PACKAGES = [
 	['@inth/sdk', '@inth/sdk/engine'],
 	['@inth/vue', '@inth/vue'],
+	['@inth/nuxt', '@inth/nuxt'],
 ] as const;
 
 const packageRoot = function packageRoot(

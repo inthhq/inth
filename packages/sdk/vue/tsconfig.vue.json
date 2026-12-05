@@ -22,6 +22,5 @@
 		"src/**/*.d.ts",
 		"src/env.d.ts",
 		"src/inth-aliases.d.ts"
-	],
-	"exclude": ["src/**/*.nuxt.ts", "src/runtime/plugin.nuxt.ts"]
+	]
 }

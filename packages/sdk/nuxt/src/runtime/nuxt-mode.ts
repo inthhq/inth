@@ -6,8 +6,7 @@
 import type { HostedMode } from '@inth/sdk/modes';
 import type { V3Manifest } from '@inth/sdk/schema/v3';
 import { DEFAULT_CONSENT_ROUTE_PREFIX } from '@inth/sdk/server';
-
-import type { ConsentTesting } from '../testing';
+import type { ConsentTesting } from '@inth/vue/testing';
 
 /** Nuxt manifest mode descriptor (plain JSON). */
 export interface NuxtManifestMode {

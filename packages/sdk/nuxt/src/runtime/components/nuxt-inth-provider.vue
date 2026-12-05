@@ -1,13 +1,13 @@
 <script lang="ts" setup>
+import { applyRootOverrides } from '@inth/vue/runtime/apply-root-overrides.js';
+import { LazyIabConsentBanner } from '@inth/vue/runtime/components/lazy-iab-prompt.js';
+import { LazyConsentDialogTrigger } from '@inth/vue/runtime/components/lazy-panel-trigger.js';
+import { ConsentBannerHost as ConsentBanner } from '@inth/vue/runtime/components/prompt-host.js';
+import { useConsentInit } from '@inth/vue/runtime/composables/use-consent-init.js';
+import { useConsentKernelContext } from '@inth/vue/runtime/composables/use-consent-kernel.js';
+import { useMounted } from '@inth/vue/runtime/composables/use-mounted.js';
+import { consentConfigKey } from '@inth/vue/runtime/utils/consent-symbols.model.js';
 import { computed, inject, toValue, watch } from 'vue';
-
-import { applyRootOverrides } from '../apply-root-overrides';
-import { useConsentInit, useConsentKernelContext } from '../composables';
-import { useMounted } from '../composables/use-mounted';
-import { consentConfigKey } from '../utils/consent-symbols.model';
-import { LazyIabConsentBanner } from './lazy-iab-prompt';
-import { LazyConsentDialogTrigger } from './lazy-panel-trigger';
-import { ConsentBannerHost as ConsentBanner } from './prompt-host';
 
 // The default slot renders after the surfaces, so a root that wraps the
 // app keeps the app.

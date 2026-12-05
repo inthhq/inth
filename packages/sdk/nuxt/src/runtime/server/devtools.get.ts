@@ -1,6 +1,6 @@
 import { defineEventHandler, setResponseHeader } from 'h3';
 
-import { DEVTOOLS_ICON_ROUTE } from '../devtools/devtools.model';
+import { DEVTOOLS_ICON_ROUTE } from '../devtools/constants';
 import {
 	DEVTOOLS_ICON_SVG,
 	renderDevToolsPage,

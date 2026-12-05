@@ -3,6 +3,20 @@ import {
 	buildColorSchemeScript,
 	setupColorScheme,
 } from '@inth/sdk/ui/utils/color-scheme';
+import { loadConsentBanner } from '@inth/vue/runtime/components/lazy-prompt.js';
+import {
+	INIT_HEADER_NAMES,
+	pickAllowedInitHeaders,
+} from '@inth/vue/runtime/init-headers.model.js';
+import { provideVueConsentContext } from '@inth/vue/runtime/provide-vue-consent-context.js';
+import type { NuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
+import { SessionRequiredLinks } from '@inth/vue/runtime/session-parts.js';
+import { TOKENS_STYLE_ID } from '@inth/vue/runtime/tokens-style-id.js';
+import { consentConfigKey } from '@inth/vue/runtime/utils/consent-symbols.model.js';
+import type {
+	RuntimeConsentConfig,
+	VueConsentKernelContext,
+} from '@inth/vue/runtime/vue-consent-kernel-context.model.js';
 import { defu } from 'defu';
 import { computed, h, markRaw, render, shallowRef, toRaw, watch } from 'vue';
 
@@ -19,15 +33,10 @@ import {
 } from '#imports';
 
 import { COLOR_SCHEME_SCRIPT_KEY } from './color-scheme-script-key';
-import { loadConsentBanner } from './components/lazy-prompt';
 import { createDeferredContext } from './deferred/create-deferred-context';
 import type { NuxtConsentBoot } from './deferred/deferred-boot.model';
 import type { NuxtEngineInput } from './deferred/engine';
 import { isDeferredBannerModule } from './deferred/is-deferred-banner-module';
-import {
-	INIT_HEADER_NAMES,
-	pickAllowedInitHeaders,
-} from './init-headers.model';
 import { isSharedNuxtRender } from './is-shared-nuxt-render';
 import {
 	readNuxtMode,
@@ -35,16 +44,7 @@ import {
 	resolvesOnServer,
 } from './nuxt-mode';
 import type { NuxtConsentModeConfig } from './nuxt-mode';
-import { provideVueConsentContext } from './provide-vue-consent-context';
 import type { NuxtConsentRequest } from './resolve-nuxt-consent';
-import type { NuxtFirstPaint } from './session-first-paint.model';
-import { SessionRequiredLinks } from './session-parts';
-import { TOKENS_STYLE_ID } from './tokens-style-id';
-import { consentConfigKey } from './utils/consent-symbols.model';
-import type {
-	RuntimeConsentConfig,
-	VueConsentKernelContext,
-} from './vue-consent-kernel-context.model';
 
 export { withClientData } from './with-client-data';
 
@@ -79,7 +79,9 @@ export const serverScriptStartHead = async function serverScriptStartHead(
 			prefetch: {
 				initialFirstPaint: firstPaint.payload,
 				initialPolicyPending: false,
-				initialScriptRegistry: firstPaint.init.scriptRegistry,
+				initialScriptRegistry: firstPaint.init.scriptRegistry as NonNullable<
+					Parameters<typeof serverScriptStart>[0]['prefetch']
+				>['initialScriptRegistry'],
 				now: firstPaint.now,
 			},
 		});
@@ -177,7 +179,8 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 	const tokensCSS = shallowRef<string>();
 	const policyAppearanceCSS = shallowRef<string>('');
 	const renderTokens = async (): Promise<void> => {
-		const { generateTokensCSS } = await import('./theme-tokens.model');
+		const { generateTokensCSS } =
+			await import('@inth/vue/runtime/theme-tokens.model.js');
 		const { colorScheme, theme, tokens } = config.value;
 		tokensCSS.value = generateTokensCSS(tokens, { colorScheme, theme });
 	};

@@ -20,7 +20,7 @@ import type {
  * loaded from source. A chunk the banner shares with one keeps its
  * priority.
  */
-const PAGE_COMPONENT_SOURCES = GLOBAL_COMPONENTS.flatMap(([, file]) => [
+const PAGE_COMPONENT_SOURCES = GLOBAL_COMPONENTS.flatMap(({ file }) => [
 	`/dist/runtime/components/${file}.vue`,
 	`/src/runtime/components/${file}.vue`,
 ]);

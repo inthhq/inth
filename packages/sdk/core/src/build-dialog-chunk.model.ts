@@ -30,7 +30,7 @@ const TAP_ROOT =
  * (`runtime/deferred/engine`).
  */
 const ENGINE_ROOT =
-	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/]vue[\\/]dist[\\/]runtime[\\/]deferred[\\/]engine\.js$/u;
+	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/](?:vue|nuxt)[\\/]dist[\\/]runtime[\\/]deferred[\\/]engine\.js$/u;
 
 /**
  * The stock banner Vue's deferred root renders, which loads with the engine

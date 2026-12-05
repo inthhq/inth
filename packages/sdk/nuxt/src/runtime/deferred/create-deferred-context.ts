@@ -27,30 +27,33 @@ import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { isRunnableNow } from '@inth/sdk/surface-actions/plain-scripts';
 import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
-import { computed, ref, shallowRef } from 'vue';
-import type { Ref } from 'vue';
-
 import {
 	reuseDisplayData,
 	snapshotToDisplayData,
 	toKernelActiveUI,
 	toVueActiveUI,
-} from '../display-data.model';
-import type { VueConsentDisplayData } from '../display-data.model';
-import { supersedePendingIABSave } from '../save-session-iab';
+} from '@inth/vue/runtime/display-data.model.js';
+import type { VueConsentDisplayData } from '@inth/vue/runtime/display-data.model.js';
+import { supersedePendingIABSave } from '@inth/vue/runtime/save-session-iab.js';
 import {
 	applyFirstPaintToSnapshot,
 	createFirstPaintSurface,
-} from '../session-first-paint.model';
-import type { NuxtFirstPaint } from '../session-first-paint.model';
-import { sessionParts } from '../session-parts';
-import type { SessionSurface, VueConsentSession } from '../session-surface';
+} from '@inth/vue/runtime/session-first-paint.model.js';
+import type { NuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
+import { sessionParts } from '@inth/vue/runtime/session-parts.js';
+import type {
+	SessionSurface,
+	VueConsentSession,
+} from '@inth/vue/runtime/session-surface.js';
 import type {
 	ConsentBannerView,
 	RuntimeConsentConfig,
 	VueConsentKernelContext,
-} from '../vue-consent-kernel-context.model';
-import type { RegisteredScripts } from '../with-registered-scripts';
+} from '@inth/vue/runtime/vue-consent-kernel-context.model.js';
+import type { RegisteredScripts } from '@inth/vue/runtime/with-registered-scripts.js';
+import { computed, ref, shallowRef } from 'vue';
+import type { Ref } from 'vue';
+
 import { scheduleDeferredEngine } from './schedule-deferred-engine';
 
 /** Builds the engine's context once its chunk has loaded. @internal */

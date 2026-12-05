@@ -20,10 +20,11 @@ import { readWaitUntil } from '@inth/sdk/server';
 import type { ManifestFetch } from '@inth/sdk/server';
 import { TEST_CONTEXT_HEADER, trimTrailingSlash } from '@inth/sdk/session';
 import type { ConsentConfig } from '@inth/vue';
-import { readNuxtMode, readNuxtRoutePrefix } from '@inth/vue/nuxt';
-import type { NuxtConsentModeConfig } from '@inth/vue/nuxt';
 import { defineEventHandler, sendWebResponse, toWebRequest } from 'h3';
 import type { EventHandlerRequest, H3Event } from 'h3';
+
+import { readNuxtMode, readNuxtRoutePrefix } from '../nuxt-mode';
+import type { NuxtConsentModeConfig } from '../nuxt-mode';
 
 interface NitroRuntimeConfig {
 	inth?: Record<string, unknown>;

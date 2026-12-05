@@ -32,14 +32,14 @@ import {
 	createSessionTestingTransport,
 	territoryOf,
 } from '@inth/sdk/testing';
+import { toNuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
+import type { NuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
+import type { RuntimeConsentConfig } from '@inth/vue/runtime/vue-consent-kernel-context.model.js';
 
 import snapshot from '#@inth/sdk/server-manifest-snapshot';
 
 import { readNuxtMode } from './nuxt-mode';
 import type { NuxtResolvedModeConfig } from './nuxt-mode';
-import { toNuxtFirstPaint } from './session-first-paint.model';
-import type { NuxtFirstPaint } from './session-first-paint.model';
-import type { RuntimeConsentConfig } from './vue-consent-kernel-context.model';
 
 /** Process-level caches for schema-3 manifests and wording on the server. */
 const serverManifestCache = new Map<string, V3Manifest>();
