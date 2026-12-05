@@ -14,6 +14,8 @@ import android.widget.EditText
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -160,7 +162,7 @@ fun InthConsent(presenter: ConsentPresenter, privacyPolicyUrl: String, noticeMod
 /**
  * The first layer and what it opens take the whole screen; standing settings do too, with Close.
  * A sheet or prompt first layer is a card over the app instead, and what it opens still takes
- * the whole screen.
+ * the whole screen, except under IAB TCF, where the card unfolds into the preference center.
  */
 @Composable
 private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String) {
@@ -209,21 +211,35 @@ private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String)
             paneTitle = presenter.envelope?.screen?.let { if (presenter.preferences) it.string("dialog.title") else it.string("firstLayer.title") }
                 ?: if (presenter.preferences) presenter.iabCopy.preferenceCenterTitle else theme.copy.headline ?: presenter.copy.headline
         }) {
-            AnimatedContent(targetState = presenter.preferences, label = "consent-layer", transitionSpec = {
-                if (chrome.card) fadeIn() togetherWith fadeOut()
-                else if (targetState) slideInHorizontally { it / 3 } + fadeIn() togetherWith slideOutHorizontally { -it / 3 } + fadeOut()
-                else slideInHorizontally { -it / 3 } + fadeIn() togetherWith slideOutHorizontally { it / 3 } + fadeOut()
-            }) { settings ->
-                if (settings) SettingsScaffold(presenter, privacyPolicyUrl, page, purposeFilter, ::back,
-                    openPartners = { purpose -> purposeFilter = purpose; page = "vendors" },
-                    openVendor = { page = "vendor:$it" }, openProviders = { page = "providers" }, clearFilter = { purposeFilter = null },
-                    openCustomVendors = { purpose -> purposeFilter = purpose; page = "custom-vendors" }, openCustomVendor = { page = "custom-vendor:$it" })
-                else CompositionLocalProvider(LocalFirstLayerChrome provides chrome) {
-                    val partners = { presenter.customize(); page = "vendors" }
-                    if (chrome.card) FirstLayerCard(presenter, privacyPolicyUrl, prompt = chrome == FirstLayerChrome.Prompt, partners)
-                    else FirstLayerScreen(presenter, privacyPolicyUrl, partners)
+            // Under IAB TCF the banner folds, as the web `IABConsentBanner` does: Customize, the
+            // partners link and reopened preferences unfold the preference center in place. A sheet
+            // or prompt grows into it inside the same card; the page unfolds downward rather than
+            // pushing a new screen. Every other first layer opens settings as their own screen.
+            val folds = presenter.iab && chrome.card
+            val layer: @Composable (Dp) -> Unit = { limit ->
+                AnimatedContent(targetState = presenter.preferences, label = "consent-layer", transitionSpec = {
+                    if (chrome.card) fadeIn() togetherWith fadeOut()
+                    else if (presenter.iab) {
+                        if (targetState) fadeIn() + expandVertically(expandFrom = Alignment.Top) togetherWith fadeOut()
+                        else fadeIn() togetherWith fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
+                    }
+                    else if (targetState) slideInHorizontally { it / 3 } + fadeIn() togetherWith slideOutHorizontally { -it / 3 } + fadeOut()
+                    else slideInHorizontally { -it / 3 } + fadeIn() togetherWith slideOutHorizontally { it / 3 } + fadeOut()
+                }) { settings ->
+                    if (settings) SettingsScaffold(presenter, privacyPolicyUrl, page, purposeFilter, ::back,
+                        openPartners = { purpose -> purposeFilter = purpose; page = "vendors" },
+                        openVendor = { page = "vendor:$it" }, openProviders = { page = "providers" }, clearFilter = { purposeFilter = null },
+                        openCustomVendors = { purpose -> purposeFilter = purpose; page = "custom-vendors" }, openCustomVendor = { page = "custom-vendor:$it" })
+                    else CompositionLocalProvider(LocalFirstLayerChrome provides chrome) {
+                        val partners = { presenter.customize(); page = "vendors" }
+                        if (folds) FirstLayerCardBody(presenter, privacyPolicyUrl, limit, partners)
+                        else if (chrome.card) FirstLayerCard(presenter, privacyPolicyUrl, prompt = chrome == FirstLayerChrome.Prompt, partners)
+                        else FirstLayerScreen(presenter, privacyPolicyUrl, partners)
+                    }
                 }
             }
+            if (folds) CardShell(prompt = chrome == FirstLayerChrome.Prompt, unfolded = presenter.preferences) { limit -> layer(limit) }
+            else layer(Dp.Unspecified)
             if (presenter.confirmDiscard) AlertDialog(onDismissRequest = { presenter.confirmDiscard = false },
                 modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("inth.prefs.discard"),
                 containerColor = theme.colors.surface.color(), shape = RoundedCornerShape(theme.radius.resolvedLg),
@@ -734,6 +750,26 @@ private fun footerGround(theme: ConsentTheme, chrome: FirstLayerChrome): Consent
  * the scroll area, never over it, so text cannot pass behind the prompt's translucent buttons.
  */
 @Composable private fun FirstLayerCard(p: ConsentPresenter, policyUrl: String, prompt: Boolean, partners: () -> Unit) {
+    CardShell(prompt, unfolded = false) { limit -> FirstLayerCardBody(p, policyUrl, limit, partners) }
+}
+
+/** The first layer's text over its decisions, inside a card no taller than [limit]. */
+@Composable private fun FirstLayerCardBody(p: ConsentPresenter, policyUrl: String, limit: Dp, partners: () -> Unit) {
+    Column(Modifier.heightIn(max = limit)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag("inth.first-layer"), horizontalAlignment = Alignment.CenterHorizontally) {
+            FirstLayerContent(p, policyUrl, partners)
+        }
+        DecisionFooter(p, first = true)
+    }
+}
+
+/**
+ * A card over the dimmed app: a floating sheet at the bottom, or a centred prompt. [content] gets
+ * the tallest the card may be. [unfolded] grows the card, in place and animated, to hold the IAB
+ * preference center, as the web's folding `IABConsentBanner` does; a prompt widens to the sheet's
+ * width for it.
+ */
+@Composable private fun CardShell(prompt: Boolean, unfolded: Boolean, content: @Composable (limit: Dp) -> Unit) {
     val theme = LocalConsentTheme.current
     val dark = isSystemInDarkTheme()
     val shape = RoundedCornerShape(LocalPolicyLook.current.cardRadius ?: if (prompt) 34.dp else 36.dp)
@@ -741,28 +777,30 @@ private fun footerGround(theme: ConsentTheme, chrome: FirstLayerChrome): Consent
     // Compose has no blur behind a surface on every supported API level, and an unblurred
     // translucent card lets the app's text read through the consent text. So the prompt is all
     // but opaque here, where iOS uses glass.
-    val surface = theme.colors.surface.color().let { if (prompt) it.copy(alpha = 0.97f) else it }
+    val surface = theme.colors.surface.color().let { if (prompt && !unfolded) it.copy(alpha = 0.97f) else it }
     // Compose scales the duration by the system animator setting, so "animations off" shows the card at once.
     var arrived by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { arrived = true }
     val arrival by animateFloatAsState(if (arrived) 1f else 0f, tween(250, easing = LinearOutSlowInEasing), label = "first-layer-card")
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val limit = maxHeight * if (prompt) 0.72f else 0.84f
+        // Unfolded, the card takes most of the window and leaves the dimmed app in sight above it.
+        val open = maxHeight * 0.88f
         val side = if (prompt) 24.dp else 8.dp
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = arrival }.background(Color.Black.copy(alpha = if (prompt) 0.32f else 0.4f)))
-        // The insets are taken here, so the footer inside the card adds none of its own.
+        // The insets are taken here, so the footer and settings inside the card add none of their own.
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(start = side, end = side, bottom = if (prompt) 0.dp else 4.dp),
             contentAlignment = if (prompt) Alignment.Center else Alignment.BottomCenter) {
-            Column(Modifier.widthIn(max = if (prompt) 340.dp else 520.dp).fillMaxWidth().heightIn(max = limit)
+            // The size animation comes before the size the card is given, so unfolding grows it in
+            // place instead of jumping to the new size.
+            Box(Modifier.animateContentSize().widthIn(max = if (prompt && !unfolded) 340.dp else 520.dp).fillMaxWidth()
+                .then(if (unfolded) Modifier.height(open) else Modifier.heightIn(max = limit))
                 .graphicsLayer { alpha = arrival; translationY = if (prompt) 0f else (1f - arrival) * 32.dp.toPx() }
                 // Depth is a shadow in light and a ring in dark, where a shadow cannot be seen.
                 .shadow(if (dark) 0.dp else 16.dp, shape).clip(shape).background(surface)
                 .border(1.dp, if (dark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.05f), shape)
                 .testTag(if (prompt) "inth.first-layer.prompt" else "inth.first-layer.sheet")) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag("inth.first-layer"), horizontalAlignment = Alignment.CenterHorizontally) {
-                    FirstLayerContent(p, policyUrl, partners)
-                }
-                DecisionFooter(p, first = true)
+                content(if (unfolded) open else limit)
             }
         }
     }

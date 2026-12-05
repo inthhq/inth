@@ -87,7 +87,7 @@ Every layout shows the same copy, partner link, and equal Accept all and Reject 
 | `sheet` | Floating bottom sheet over a dimmed app background. |
 | `prompt` | Centered alert-style card over a dimmed app background. |
 
-Privacy Settings opened from Customize always fills the screen. At accessibility font sizes, every layout becomes `page` so decisions follow text in one scroll. Under an IAB TCF policy on wide windows such as tablets, `sheet` and `prompt` expand to `page`.
+Privacy Settings opened from Customize fills the screen, except under an IAB TCF policy, where the first layer folds as the web IAB banner does: a `sheet` or `prompt` unfolds into the preference center inside the same card, and the `page` unfolds it in place. At accessibility font sizes, every layout becomes `page` so decisions follow text in one scroll. Under an IAB TCF policy on wide windows such as tablets, `sheet` and `prompt` expand to `page`.
 
 A policy rule's `surface` (container, edge style and blocking) does not choose this layout. `inth-core` reads it and publishes it as `snapshot.resolution.surface`, with the phone layout it resolves to as `snapshot.resolution.layout` (a `PolicyLayout`, including whether the prompt should block the app). Every native first layer is modal, so a rule that forbids blocking still gets one. Read `resolution.layout` if you present your own UI.
 
