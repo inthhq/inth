@@ -8,7 +8,9 @@ import com.inth.core.iab.AdTechProvider
 import com.inth.core.iab.AdditionalConsent
 import com.inth.core.iab.AdditionalConsentList
 import com.inth.core.iab.IabAssetPhase
+import com.inth.core.iab.SessionIabGates
 import com.inth.core.iab.SessionTcfLists
+import com.inth.core.iab.adTechProviderPurposeIds
 import com.inth.core.iab.IabAuthority
 import com.inth.core.iab.IabChoices
 import com.inth.core.iab.IabCommittedConsent
@@ -1747,18 +1749,46 @@ class ConsentCore private constructor(
 
 	fun adTechProviders(): List<AdTechProvider>? = adTechProviderDisclosures()
 
-	fun isAdTechProviderAllowed(id: Long): Boolean =
-		iabConsent?.choices?.adTechProviderConsents?.contains(id) == true
+	/**
+	 * Whether ad tech provider [id] has consent. Under a policy session it also needs the
+	 * category gates of TCF purposes 1, 3 and 4 open, as Swift's narrowed decision does.
+	 */
+	fun isAdTechProviderAllowed(id: Long): Boolean = locked {
+		val consent = activeIabLocked() ?: return@locked false
+		if (consent.choices.adTechProviderConsents?.contains(id) != true) return@locked false
+		sessionGatesLocked()?.let { (gates, policy) ->
+			adTechProviderPurposeIds.all { SessionIabGates.isCategoryOpen(gates, it, policy) }
+		} ?: (legacyTransport != null)
+	}
 
 	/**
 	 * Whether [vendorId] may use [purposeId] on [basis]. A vendor the current list no longer
 	 * carries, or carries as deleted, has no permission, and neither does a purpose the
-	 * publisher's restrictions take away from the vendor.
+	 * publisher's restrictions take away from the vendor. Under a policy session, consent
+	 * also needs the purpose's Inth category gate open: `evaluateVendorAllowed` in Swift.
 	 */
 	fun isIabAllowed(vendorId: Int, purposeId: Int, basis: IabLegalBasis): Boolean = locked {
 		val consent = activeIabLocked() ?: return@locked false
 		val gvl = compatGvl ?: return@locked false
+		if (legacyTransport == null) {
+			val (gates, policy) = sessionGatesLocked() ?: return@locked false
+			if (basis == IabLegalBasis.CONSENT && !SessionIabGates.isCategoryOpen(gates, purposeId, policy)) {
+				return@locked false
+			}
+		}
 		consent.allows(vendorId, purposeId, basis, gvl)
+	}
+
+	/**
+	 * The session's gates and policy while an `iab-tcf` policy is in force, else `null`:
+	 * no vendor gate opens before the policy resolves, after it fails, or without the adapter.
+	 */
+	private fun sessionGatesLocked(): Pair<Map<String, SessionGateResult>, ResolvedPolicy>? {
+		if (legacyTransport != null) return null
+		val view = session.view ?: return null
+		if (session.status == SessionStatus.FAILED) return null
+		if (SessionTcfLists.find(view.adapters) == null) return null
+		return session.gates to view.policy
 	}
 
 	fun iabStatus(): IabLifecycleStatus =
