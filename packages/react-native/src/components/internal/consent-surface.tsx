@@ -390,14 +390,27 @@ export const ConsentSurfaceFooter = ({
 	);
 };
 
+/**
+ * Where a drawer's tag sits: centred 14 from the page's bottom edge, over the
+ * body, as the web's `.tagSlot` on side drawers.
+ */
+const TAG_SLOT: ViewStyle = {
+	alignItems: 'center',
+	bottom: 14,
+	left: 0,
+	position: 'absolute',
+	right: 0,
+	zIndex: 1,
+};
+
 /** Props for {@link ConsentSurface}. */
 export interface ConsentSurfaceProps {
 	/**
-	 * The branding tab, rendered against the card rather than inside it.
+	 * The "Consent by" tag, rendered beside the card rather than inside it.
 	 *
-	 * Both cards clip, so a tab passed as ordinary content would be cut off at the
-	 * edge it is supposed to merge into. The surface puts it above the card for a
-	 * banner and below it for a sheet, which is what the two web variants do.
+	 * Both cards clip, so a tag passed as ordinary content would be cut off. The
+	 * surface puts it where the web's `.tag` goes: above the banner, the sheet
+	 * and the centred dialog, and near the bottom of a drawer's page.
 	 */
 	readonly branding?: ReactNode;
 	/**
@@ -579,9 +592,17 @@ export const ConsentSurface = (props: ConsentSurfaceProps) => {
 						 * the web surface that this one is measured against has no bar
 						 * above its card.
 						 */}
+						{drawer ? null : (branding ?? null)}
 						{presentation === 'sheet' ? <View style={parts.handle} /> : null}
 						{sheet}
-						{branding ?? null}
+						{drawer && branding !== undefined && branding !== null ? (
+							<View
+								pointerEvents="box-none"
+								style={TAG_SLOT}
+							>
+								{branding}
+							</View>
+						) : null}
 					</Animated.View>
 				</View>
 			</KeyboardAvoidingView>

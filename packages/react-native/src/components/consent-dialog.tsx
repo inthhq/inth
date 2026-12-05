@@ -30,7 +30,7 @@ import {
 	uiText,
 } from '../session/session-text';
 import type { ConsentSession } from '../session/types';
-import { ConsentBrandingTag } from './internal/consent-branding-tag';
+import { useConsentBrandingTag } from './internal/consent-branding-tag';
 import {
 	CONSENT_BUTTON_ROW_ITEM,
 	ConsentButton,
@@ -72,14 +72,6 @@ import { useConsentStyles } from './theme/use-consent-styles';
 
 /** Props for {@link ConsentDialog}. */
 export interface ConsentDialogProps {
-	/**
-	 * Hide the "Consent by c15t" tab.
-	 *
-	 * Off by default, which is what the web surfaces do: the tab is what tells a
-	 * subject who is holding their consent, and a plan that has already paid for
-	 * removing it is the only reason to.
-	 */
-	readonly hideBranding?: boolean;
 	/** Entry point to the app's own preference centre, rendered when supplied. */
 	readonly onOpenPreferences?: () => void;
 	/**
@@ -700,7 +692,6 @@ export const ConsentSessionContent = ({
  * @returns The dialog while it is open or animating out.
  */
 export const ConsentDialog = ({
-	hideBranding = false,
 	onOpenPreferences,
 	onRequestClose,
 	open,
@@ -715,14 +706,7 @@ export const ConsentDialog = ({
 	const session = useActiveConsentSession();
 	const text = useSessionText();
 
-	const branding = hideBranding ? undefined : (
-		<ConsentBrandingTag
-			label={copy.securedBy}
-			parts={surface.parts}
-			presentation={presentation}
-			radius={surface.theme.radius.lg}
-		/>
-	);
+	const branding = useConsentBrandingTag(copy.securedBy, presentation, surface);
 
 	return (
 		<ConsentSurface

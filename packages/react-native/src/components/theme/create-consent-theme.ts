@@ -80,8 +80,9 @@ export interface ConsentThemeColors {
 	 */
 	readonly textOnPrimary: string;
 	/**
-	 * The outline of a control drawn in the accent: the branding tab, whose fill is
-	 * already the accent and so needs an edge darker than itself to read.
+	 * The outline of a control filled with the accent, which needs an edge
+	 * darker than itself to read. The branding tab no longer reads it: it sits
+	 * on the surface with a hairline, as the web tag does.
 	 *
 	 * Web asks for `color-mix(in srgb, var(--inth-primary), black 14%)`, which is
 	 * the accent at 86% against black. React Native has no colour function to run at
@@ -364,7 +365,13 @@ export interface ConsentThemeOptions {
 		/** `true` hides the app name and mark. */
 		readonly hidden?: boolean;
 	};
-	/** Native presenter: the provider attribution under the first-layer actions. */
+	/**
+	 * Native presenter: the provider attribution under the first-layer actions.
+	 *
+	 * @deprecated iOS ignores it and Android reads it as a no-op: only the Inth
+	 * backend's `branding` decides the "Consent by" tag, as on the web. The
+	 * React components never read it.
+	 */
 	readonly branding?: {
 		/** Built-in provider mark and name. */
 		readonly provider?: 'c15t' | 'inth';

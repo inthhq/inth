@@ -1,11 +1,12 @@
 #!/usr/bin/env bun
 
 /**
- * Regenerate the rasterised c15t mark the branding tag renders.
+ * Regenerate the rasterised brand marks the branding tag renders.
  *
- * The mark is an SVG path owned by the web: `C15T_MARK` in
- * `packages/sdk/browser/src/ui/branding.ts`. React Native ships no SVG renderer, so
- * the path cannot be drawn at runtime the way the web draws it. This script
+ * The marks are SVG paths owned by the web: `BRAND_MARKS` in
+ * `packages/sdk/ui/src/utils/branding.ts`; the mobile SDKs draw only the INTH
+ * monogram. React Native ships no SVG renderer, so the paths cannot be drawn at
+ * runtime the way the web draws them. This script
  * rasterises it once, with the Chromium already in the Playwright cache, and
  * writes the bytes into a committed module as `data:` URIs. Running it is
  * deliberate: it is never wired into a build, so a missing browser can never
@@ -32,6 +33,12 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { BRAND_MARKS } from '../../sdk/ui/src/utils/branding';
+import type {
+	BrandMark,
+	BrandMarkGlyph,
+} from '../../sdk/ui/src/utils/branding';
 
 /** One raster to emit, and the device-pixel scale it is meant for. */
 interface RenderTarget {
@@ -60,46 +67,11 @@ const MARK_HEIGHT_CSS = 15;
  */
 const MIN_BYTES = 128;
 
-/** Where the path lives, relative to this script. */
-const SOURCE_URL = new URL(
-	'../../sdk/browser/src/ui/branding.ts',
-	import.meta.url
-);
-
 /** The module this script writes. */
 const OUTPUT_URL = new URL(
 	'../src/components/internal/branding-mark.ts',
 	import.meta.url
 );
-
-/**
- * Read the path and its viewBox out of the web source.
- *
- * Text rather than an import: `branding.ts` is browser code that pulls in
- * `@inth/sdk/engine` and the DOM helpers, none of which this script needs or could run
- * under Bun.
- *
- * @param source - Contents of `packages/sdk/browser/src/ui/branding.ts`.
- * @returns The path data and its viewBox.
- * @throws {Error} When either is missing, which means the web file moved.
- */
-const readPath = function readPath(source: string): {
-	path: string;
-	viewBox: string;
-} {
-	const path = /const C15T_MARK\s*=\s*'(?<path>[^']+)'/u.exec(source)?.groups
-		?.path;
-	const viewBox = /svg\('(?<viewBox>[\d.\s]+)',\s*\[C15T_MARK\]\)/u.exec(source)
-		?.groups?.viewBox;
-
-	if (path === undefined || viewBox === undefined) {
-		throw new Error(
-			'generate-branding-mark: could not find C15T_MARK and its svg() viewBox in packages/sdk/browser/src/ui/branding.ts. The web branding moved; update this script rather than hand-editing the generated module.'
-		);
-	}
-
-	return { path, viewBox };
-};
 
 /**
  * The browsers cache location Playwright writes to.
@@ -280,22 +252,28 @@ const findChromium = function findChromium(): string {
 };
 
 /**
- * One page, just the glyph, on a transparent canvas.
+ * One page, just the glyph, on a transparent canvas, filled white so the tag
+ * can tint it with `tintColor`.
  *
  * The `width`/`height` on the root element is what fixes the output size; the
- * viewBox keeps the drawing proportional.
+ * viewBox keeps the drawing proportional and centred.
  *
  * @param target - Edge length to render at.
- * @param path - Path data.
- * @param viewBox - The path's viewBox.
+ * @param glyph - The mark's viewBox and paths.
  * @returns An HTML document.
  */
 const pageFor = function pageFor(
 	target: RenderTarget,
-	path: string,
-	viewBox: string
+	glyph: BrandMarkGlyph
 ): string {
-	return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent}</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="${target.pixels}" height="${target.pixels}" viewBox="${viewBox}"><path fill="#FFFFFF" fill-rule="evenodd" d="${path}"/></svg></body></html>`;
+	const paths = glyph.paths
+		.map((path) =>
+			path.evenOdd
+				? `<path fill="#FFFFFF" fill-rule="evenodd" clip-rule="evenodd" d="${path.d}"/>`
+				: `<path fill="#FFFFFF" d="${path.d}"/>`
+		)
+		.join('');
+	return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent}</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="${target.pixels}" height="${target.pixels}" viewBox="${glyph.viewBox}">${paths}</svg></body></html>`;
 };
 
 /**
@@ -394,33 +372,42 @@ const renderScale = function renderScale(
  * comment it writes is full of backticks and a template would have to escape
  * every one of them.
  *
- * @param entries - One row per scale.
- * @param viewBox - Recorded so a reader can check the aspect.
+ * @param marks - One row per brand, one entry per scale.
  * @returns Contents of the module to write.
  */
 const moduleFor = function moduleFor(
-	entries: readonly { scale: RenderTarget['scale']; uri: string }[],
-	viewBox: string
+	marks: readonly {
+		brand: BrandMark;
+		entries: readonly { scale: RenderTarget['scale']; uri: string }[];
+	}[]
 ): string {
 	const tick = '`';
 	const code = (text: string): string => `${tick}${text}${tick}`;
-	const rows = entries
-		.map((entry) => `\t${entry.scale}: '${entry.uri}',`)
+	const rows = marks
+		.map(({ brand, entries }) =>
+			[
+				`\t${brand}: {`,
+				...entries.map((entry) => `\t\t${entry.scale}: '${entry.uri}',`),
+				'\t},',
+			].join('\n')
+		)
 		.join('\n');
 
 	return [
 		'/**',
-		' * The c15t mark as transparent PNGs, one per device-pixel scale.',
+		' * The brand marks as white, transparent PNGs, one per device-pixel scale.',
 		' *',
 		` * Generated by ${code('scripts/generate-branding-mark.ts')} from`,
-		` * ${code('C15T_MARK')} in ${code('packages/sdk/browser/src/ui/branding.ts')}, the same path the`,
-		' * web badge draws. Do not hand-edit: re-run the script, which rewrites this',
+		` * ${code('BRAND_MARKS')} in ${code('packages/sdk/ui/src/utils/branding.ts')}, the paths the`,
+		' * web tag draws. Do not hand-edit: re-run the script, which rewrites this',
 		' * whole file, so a regenerated mark and the web keep agreeing by construction.',
 		' *',
-		` * The viewBox is ${viewBox}, so the glyph is about 0.2% taller than wide. Each`,
-		` * raster is square because it is drawn into a square viewport, which is far`,
-		` * inside the distortion a ${MARK_HEIGHT_CSS}dp mark can show.`,
+		' * Each raster is square, the glyph centred in it. The tag tints them with',
+		` * ${code('tintColor')}, as the web fills them with ${code('currentColor')}.`,
 		' */',
+		'',
+		'/** The mark a tag shows: the INTH monogram. The mobile SDKs draw no other. */',
+		"export type BrandingMark = 'inth';",
 		'',
 		'/** Device-pixel scales {@link BRANDING_MARK_DATA_URI} carries. */',
 		'export const BRANDING_MARK_SCALES = [1, 2, 3] as const;',
@@ -428,9 +415,9 @@ const moduleFor = function moduleFor(
 		'/** One of {@link BRANDING_MARK_SCALES}. */',
 		'export type BrandingMarkScale = (typeof BRANDING_MARK_SCALES)[number];',
 		'',
-		`/** The mark at each scale, as a ${code('data:image/png;base64,')} URI. */`,
+		`/** Each mark at each scale, as a ${code('data:image/png;base64,')} URI. */`,
 		'export const BRANDING_MARK_DATA_URI: Readonly<',
-		'\tRecord<BrandingMarkScale, string>',
+		'\tRecord<BrandingMark, Readonly<Record<BrandingMarkScale, string>>>',
 		'> = {',
 		rows,
 		'};',
@@ -444,13 +431,15 @@ const moduleFor = function moduleFor(
 		' *',
 		' * @example',
 		' * ```ts',
-		` * Image.source={{ uri: ${code('selectBrandingMark(PixelRatio.get())')} }}`,
+		` * Image.source={{ uri: ${code("selectBrandingMark('inth', PixelRatio.get())")} }}`,
 		' * ```',
 		' *',
+		' * @param mark - Which brand.',
 		` * @param pixelRatio - Value from ${code('PixelRatio.get()')}.`,
 		' * @returns A data URI for the nearest raster.',
 		' */',
 		'export const selectBrandingMark = function selectBrandingMark(',
+		'\tmark: BrandingMark,',
 		'\tpixelRatio: number',
 		'): string {',
 		'\tconst rounded = Math.round(pixelRatio);',
@@ -459,25 +448,27 @@ const moduleFor = function moduleFor(
 		'\t\tMath.max(1, Number.isFinite(rounded) ? rounded : 1)',
 		'\t) as BrandingMarkScale;',
 		'',
-		'\treturn BRANDING_MARK_DATA_URI[scale];',
+		'\treturn BRANDING_MARK_DATA_URI[mark][scale];',
 		'};',
 		'',
 	].join('\n');
 };
 
 const main = function main(): void {
-	const { path, viewBox } = readPath(readFileSync(SOURCE_URL, 'utf8'));
 	const binary = findChromium();
-
-	const entries = TARGETS.map((target) => ({
-		scale: target.scale,
-		uri: renderScale(binary, target, pageFor(target, path, viewBox)),
+	// Only the INTH monogram: the mobile SDKs draw no c15t mark.
+	const marks = (['inth'] as const).map((brand) => ({
+		brand,
+		entries: TARGETS.map((target) => ({
+			scale: target.scale,
+			uri: renderScale(binary, target, pageFor(target, BRAND_MARKS[brand])),
+		})),
 	}));
 
-	writeFileSync(OUTPUT_URL, moduleFor(entries, viewBox), 'utf8');
+	writeFileSync(OUTPUT_URL, moduleFor(marks), 'utf8');
 
 	process.stdout.write(
-		`generate-branding-mark: wrote ${TARGETS.length} rasters (1x, 2x, 3x, ${MARK_HEIGHT_CSS}dp) to ${OUTPUT_URL.pathname}\n`
+		`generate-branding-mark: wrote ${marks.length} marks at ${TARGETS.length} scales (1x, 2x, 3x, ${MARK_HEIGHT_CSS}dp) to ${OUTPUT_URL.pathname}\n`
 	);
 };
 

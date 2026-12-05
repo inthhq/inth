@@ -60,7 +60,7 @@ import type {
 	SessionCapture,
 } from '../session/types';
 import { ConsentDialog } from './consent-dialog';
-import { ConsentBrandingTag } from './internal/consent-branding-tag';
+import { useConsentBrandingTag } from './internal/consent-branding-tag';
 import {
 	CONSENT_BUTTON_ROW_ITEM,
 	ConsentButton,
@@ -109,14 +109,6 @@ const HEADER_TITLE: ViewStyle = { flex: 1, minWidth: 0 };
 
 /** Props for {@link ConsentBanner}. */
 export interface ConsentBannerProps {
-	/**
-	 * Hide the "Consent by c15t" tab.
-	 *
-	 * Off by default, which is what the web surfaces do: the tab is what tells a
-	 * subject who is holding their consent, and a plan that has already paid for
-	 * removing it is the only reason to.
-	 */
-	readonly hideBranding?: boolean;
 	/**
 	 * Open the app's own finer controls.
 	 *
@@ -983,7 +975,6 @@ const ConsentPersistentLinks = ({
  * @returns The banner while a prompt is owed, and nothing otherwise.
  */
 export const ConsentBanner = ({
-	hideBranding = false,
 	onCustomize,
 	styles,
 	theme,
@@ -1054,14 +1045,7 @@ export const ConsentBanner = ({
 
 	const { parts } = surface;
 
-	const branding = hideBranding ? undefined : (
-		<ConsentBrandingTag
-			label={copy.securedBy}
-			parts={parts}
-			presentation={presentation}
-			radius={surface.theme.radius.lg}
-		/>
-	);
+	const branding = useConsentBrandingTag(copy.securedBy, presentation, surface);
 
 	return (
 		<>

@@ -55,11 +55,10 @@ export interface ConsentCopy {
 	/** Retry message after a consent action is rejected. */
 	readonly saveError: string;
 	/**
-	 * Lead-in of the branding tab, which the tab finishes with the brand name.
+	 * Lead-in of the "Consent by" tag, which the tag finishes with the Inth mark.
 	 *
-	 * It is a fragment rather than a whole sentence: the subject on web is
-	 * `Consent by c15t`, and the brand is the mark and wordmark the tab renders,
-	 * not a string a translation gets to change.
+	 * It is a fragment rather than a whole sentence: the brand is the mark the
+	 * tag renders, not a string a translation gets to change.
 	 */
 	readonly securedBy: string;
 	/**

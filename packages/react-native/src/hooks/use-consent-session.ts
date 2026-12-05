@@ -104,6 +104,26 @@ export const usePolicyAppearance =
 		return useSessionRead(appearanceOf);
 	};
 
+const sessionBrandingOf = (session: ConsentSession | null): string | null =>
+	activeOf(session)?.view?.branding ?? null;
+
+const snapshotBrandingOf = (snapshot: ConsentSnapshot): string | null =>
+	snapshot.branding ?? null;
+
+/**
+ * Who the "Consent by" tag credits: the `branding` the Inth backend sent,
+ * from the contract-2 session's `/init`, else from the native snapshot.
+ * `null` until a backend names one. Only the backend decides it.
+ *
+ * @returns `inth`, `c15t`, `consent`, `none`, or `null`.
+ * @internal
+ */
+export const useConsentBranding = function useConsentBranding(): string | null {
+	const fromSession = useSessionRead(sessionBrandingOf);
+	const fromSnapshot = useConsentSelector(snapshotBrandingOf);
+	return fromSession ?? fromSnapshot;
+};
+
 const bound = new WeakMap<SessionDraft, ConsentSession>();
 
 /**

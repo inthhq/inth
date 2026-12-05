@@ -19,7 +19,7 @@ import {
 } from '../hooks/use-consent-session';
 import { uiText } from '../session/session-text';
 import { ConsentSessionContent } from './consent-dialog';
-import { ConsentBrandingTag } from './internal/consent-branding-tag';
+import { useConsentBrandingTag } from './internal/consent-branding-tag';
 import {
 	CONSENT_BUTTON_ROW_ITEM,
 	ConsentButton,
@@ -50,14 +50,6 @@ import { useConsentStyles } from './theme/use-consent-styles';
 
 /** Props for {@link ConsentPreferences}. */
 export interface ConsentPreferencesProps {
-	/**
-	 * Hide the "Consent by c15t" tab.
-	 *
-	 * Off by default, which is what the web surfaces do: the tab is what tells a
-	 * subject who is holding their consent, and a plan that has already paid for
-	 * removing it is the only reason to.
-	 */
-	readonly hideBranding?: boolean;
 	/**
 	 * Request closing after dismissal or a successful local save.
 	 * Keep this callback idempotent: a pending save may finish after dismissal.
@@ -279,7 +271,6 @@ const ConsentPreferencesContent = ({
  * @returns The centre while it is open or animating out.
  */
 export const ConsentPreferences = ({
-	hideBranding = false,
 	onRequestClose,
 	open,
 	presentation = 'dialog',
@@ -291,14 +282,7 @@ export const ConsentPreferences = ({
 	const session = useActiveConsentSession();
 	const text = useSessionText();
 
-	const branding = hideBranding ? undefined : (
-		<ConsentBrandingTag
-			label={copy.securedBy}
-			parts={surface.parts}
-			presentation={presentation}
-			radius={surface.theme.radius.lg}
-		/>
-	);
+	const branding = useConsentBrandingTag(copy.securedBy, presentation, surface);
 
 	return (
 		<ConsentSurface

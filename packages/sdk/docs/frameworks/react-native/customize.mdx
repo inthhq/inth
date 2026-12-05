@@ -143,7 +143,7 @@ A policy rule's `surface` (container, edge style and blocking) does not choose t
 
 ## Choose provider attribution
 
-Attribution displays the Inth wordmark by default. Set `brandingProvider` / `BRANDING_PROVIDER` to `c15t`, or supply `brandingName` and optional `brandingMark` (`BRANDING_NAME`, `BRANDING_MARK`) for custom attribution. Set `branding` / `BRANDING` to `false` to hide it. On iOS these keys are ignored: the Inth backend's branding setting decides the tag, as on the web. On supported iOS 27.1+ layouts with side-column space, compact attribution aligns beside Customize and falls back inline when space is limited or accessibility text is active.
+Attribution displays the Inth wordmark by default. Set `brandingProvider` / `BRANDING_PROVIDER` to `c15t`, or supply `brandingName` and optional `brandingMark` (`BRANDING_NAME`, `BRANDING_MARK`) for custom attribution. Set `branding` / `BRANDING` to `false` to hide it. On iOS these keys are ignored: the Inth backend's branding setting decides the tag, as on the web. The React components (`ConsentBanner`, `ConsentDialog`, `ConsentPreferences`) follow the backend too: `none` hides the tag, `c15t` shows the c15t mark, and anything else shows the Inth mark. They have no prop to hide it. The React components place the tag where the web does: a separate pill 8px off the card, above the banner, a bottom sheet or a centred dialog, and near the bottom of a full-page drawer. On supported iOS 27.1+ layouts with side-column space, compact attribution aligns beside Customize and falls back inline when space is limited or accessibility text is active.
 
 ## Native setting reference
 
