@@ -1,5 +1,6 @@
 package com.inth.core.iab
 
+import com.inth.core.model.ConsentCategory
 import com.inth.core.policies.Actor
 import com.inth.core.policies.Constraint
 import com.inth.core.policies.Deliveries
@@ -36,6 +37,14 @@ internal object SessionIabGates {
 		10, 11 -> Purpose.FUNCTIONALITY
 		else -> null
 	}
+
+	/**
+	 * The optional categories a TCF selection grants: each one whose TCF purposes are all
+	 * consented. Legitimate interest grants none. `tcfPurposesToCategories` in Swift and in the
+	 * web session.
+	 */
+	fun categories(purposeConsents: Collection<Int>): Map<ConsentCategory, Boolean> =
+		IabPurposeCategories.purposes.mapValues { (_, ids) -> purposeConsents.containsAll(ids) }
 
 	/**
 	 * Whether the category gate for TCF [purposeId] is open. Necessary stays open unless the

@@ -1283,6 +1283,8 @@ class ConsentCore private constructor(
 		var compatResult: CommitResult? = null
 		var previousIabConsent: IabCommittedConsent? = null
 		var stagedIabConsent = false
+		// What the session records: an IAB save's categories filled in from its TCF purposes.
+		var resolved = intent
 
 		locked {
 			val current = snapshotRef.get()
@@ -1336,7 +1338,7 @@ class ConsentCore private constructor(
 							error = KernelError("iab-list-stale", "Global Vendor List is stale"),
 						)
 					}
-					intent
+					withPurposeCategoriesLocked(intent).also { resolved = it }
 				}
 				iabModel && intent is CommitIntent.All -> {
 					if (!listIsUsableLocked()) {
@@ -1516,7 +1518,7 @@ class ConsentCore private constructor(
 		}
 		// Execute session press/save OUTSIDE mutationLock so observer callbacks can preempt/re-enter safely!
 		val res = try {
-			applyIntentToSessionLocked(intent, env!!, adapterRecords, vendors.policyDraft)
+			applyIntentToSessionLocked(resolved, env!!, adapterRecords, vendors.policyDraft)
 		} finally {
 			if (stagedIabConsent) locked { endIabSaveLocked() }
 		}
@@ -1533,7 +1535,7 @@ class ConsentCore private constructor(
 		locked {
 			if (iabModelLocked() || compatIabConsent != null) publishBusLocked(next)
 		}
-		val confirmedMap = intent.consentsByCategory.entries.associate { (k, v) -> k.wireName to v }
+		val confirmedMap = resolved.consentsByCategory.entries.associate { (k, v) -> k.wireName to v }
 		return if (res is PressResult.Ok) {
 			CommitResult(
 				ok = true,
@@ -2267,6 +2269,16 @@ class ConsentCore private constructor(
 	}
 
 	/**
+	 * Under a policy session, [iab] with every optional category its TCF purposes grant, and its
+	 * own category choices over them: Swift's `saveOnSession` maps the purposes the same way, and
+	 * the web session builds its draft from them. Without this, a save that names no category
+	 * would leave every gate but necessary closed and narrow its TC String to purpose 1.
+	 */
+	private fun withPurposeCategoriesLocked(iab: CommitIntent.Iab): CommitIntent.Iab =
+		if (!sessionIabPolicyLocked()) iab
+		else iab.copy(consents = SessionIabGates.categories(iab.choices.purposeConsents) + iab.consents)
+
+	/**
 	 * Under a policy session, [iab] without the purposes whose category gate stays closed once
 	 * the session records [intent], so the saved TC String says no more than the gates allow:
 	 * the save path of Swift's `saveOnSession` and the web's `save`.
@@ -2284,7 +2296,7 @@ class ConsentCore private constructor(
 			blanket != null -> emptyMap()
 			intent is CommitIntent.All -> buildSwitchDraft(env) { true }
 			intent is CommitIntent.Necessary -> buildSwitchDraft(env) { false }
-			else -> buildCategoryDraft(env, intent.consentsByCategory)
+			else -> buildCategoryDraft(env, iab.consents)
 		}
 		val predicted = SessionIabGates.predictPostSaveGates(
 			session.gates, view.policy, env, blanket, draft,
