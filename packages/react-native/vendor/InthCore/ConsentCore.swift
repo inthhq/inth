@@ -176,6 +176,9 @@ public final class ConsentCore: @unchecked Sendable {
         didSet {
             let since = ConsentSnapshot.owedSince(previous: oldValue, next: currentSnapshot)
             if currentSnapshot.promptOwedSince != since { currentSnapshot.promptOwedSince = since }
+            // A rebuilt state carries no impressions; a stamp lasts for the core's life.
+            let shown = currentSnapshot.surfaceShownAt.keeping(oldValue.surfaceShownAt)
+            if currentSnapshot.surfaceShownAt != shown { currentSnapshot.surfaceShownAt = shown }
         }
     }
     /// Whether a config has been adopted. The session wiring sets it; that is a start.
@@ -210,7 +213,12 @@ public final class ConsentCore: @unchecked Sendable {
     var sleepUntilDeadline: @Sendable (_ milliseconds: Int64) async throws -> Void = { milliseconds in
         try await Task.sleep(nanoseconds: UInt64(max(0, milliseconds)) * 1_000_000)
     }
+    var sessionChoiceUnsubscribe: (@Sendable () -> Void)?
     var sessionDiagnosticError: CoreErrorInfo?
+    /// The snapshot first published after each session commit, by the session's commit count, so a
+    /// choice reports its own state even when an observer saved again before it was announced.
+    /// Guarded by `lock`.
+    var committedSnapshots: [Int: ConsentSnapshot] = [:]
     /// Categories app code registered with ``registerConsentCategories(_:)``.
     var registeredConsentCategories: Set<ConsentCategory> = []
     /// Held from a registration's union until the session has its category list.
@@ -445,11 +453,17 @@ public final class ConsentCore: @unchecked Sendable {
         let (assets, unsubscribe) = lock.withLock { () -> (StateMachine<IABAssetPhase, IABAssetPhase.Event>?, (@Sendable () -> Void)?) in
             guard !disposedLocked else { return (nil, nil) }
             lifecycle.send(.dispose)
-            let unsubscribe = sessionUnsubscribe
+            let views: (@Sendable () -> Void)? = sessionUnsubscribe
+            let choices: (@Sendable () -> Void)? = sessionChoiceUnsubscribe
             sessionUnsubscribe = nil
             sessionDeadlineTask?.cancel()
             sessionDeadlineTask = nil
             sessionDeadlineAt = nil
+            sessionChoiceUnsubscribe = nil
+            let unsubscribe: @Sendable () -> Void = {
+                views?()
+                choices?()
+            }
             return (sessionAssetMachineStorage, unsubscribe)
         }
         assets?.send(.dispose)

@@ -12,6 +12,15 @@ public enum CoreEvent: Sendable, Equatable {
     case snapshot(revision: Int)
     /// A transport or configuration failure.
     case error(CoreErrorInfo)
+    /// An accept, reject, save or close recorded a decision for optional
+    /// categories. Web's `choice:recorded`.
+    case choiceRecorded(ChoiceRecordedEvent)
+    /// The banner became owed and shown for the first time in this core's life.
+    /// Web's `surface:shown`.
+    case surfaceShown(SurfaceShownEvent)
+    /// `effectivePermissions` changed by value: a choice, a policy, an expiry or a
+    /// privacy signal. Web's `permissions:changed`.
+    case permissionsChanged(PermissionsChangedEvent)
 }
 
 /// Fan-out for ``CoreEvent``.

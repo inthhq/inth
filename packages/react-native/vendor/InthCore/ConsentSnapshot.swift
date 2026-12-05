@@ -473,6 +473,12 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
     /// the stored envelope, and the React Native bridge adds it to its payload.
     public internal(set) var promptOwedSince: Int? = nil
 
+    /// When the banner and the dialog were first shown in this core's life. Web's
+    /// `surfaceShownAt`. Like ``promptOwedSince`` it is not kernel state: the core
+    /// carries it from state to state, and ``encode(to:)`` leaves it out of the wire
+    /// form and the stored envelope, because a stamp lasts for one run of the app.
+    public internal(set) var surfaceShownAt: SurfaceShownAt = .none
+
     /// When the prompt `next` owes became owed, given the state installed before it.
     ///
     /// A value `next` already carries is kept, which is what a restored earlier state does. The

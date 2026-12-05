@@ -276,6 +276,9 @@ public struct SessionSaveOptions: Sendable {
     public var draft: [(id: String, value: Bool)]?
     public var views: [String: SessionCapture]?
     public var adapters: [Policy.ActAdapterRecord]?
+    /// The bulk control a save stands in for (`accept-all`, `reject-all`) when the envelope no
+    /// longer offers it, so its choice reports that action. `nil` reports a save.
+    var controlKind: String?
 
     public init(
         source: Policy.ActSource = .customUI,

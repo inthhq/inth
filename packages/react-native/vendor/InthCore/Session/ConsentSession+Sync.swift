@@ -27,7 +27,7 @@ extension ConsentSession {
             if SessionCommands.isDisabled(control) {
                 return .failure(.locked)
             }
-            let base = BuildContext(
+            var base = BuildContext(
                 actor: actor,
                 scope: scope,
                 source: pressOptions.source,
@@ -43,6 +43,7 @@ extension ConsentSession {
                 stepOnePending: nil,
                 views: []
             )
+            base.choiceMeta = pressChoiceMeta(control, actionAtMs: pressOptions.actionAtMs)
             return .success((policy, env, control, base))
         }
         switch prep {
@@ -138,7 +139,8 @@ extension ConsentSession {
                 expiresAt: nil,
                 stepOnePending: nil,
                 explicitNotExpanding: plan.explicitNotExpanding,
-                views: plan.views
+                views: plan.views,
+                choiceMeta: saveChoiceMetaLocked(submitted: submitted, current: current, options: saveOptions)
             )
             return .success((submitted, drafts, ctx))
         }
@@ -213,7 +215,8 @@ extension ConsentSession {
                 requestId: nil,
                 expiresAt: nil,
                 stepOnePending: nil,
-                views: []
+                views: [],
+                choiceMeta: dismissChoiceMeta(.close, actionAtMs: nil)
             )
             return .success((env, drafts, ctx, true, epochLocked()))
         }
@@ -230,6 +233,10 @@ extension ConsentSession {
     }
 
     private func submitImmediateSync(drafts: [SubmittedDraft], ctx: BuildContext) -> SessionPressResult {
+        reportingChoiceSync(ctx) { submitActsSync(drafts: drafts, ctx: $0) }
+    }
+
+    private func submitActsSync(drafts: [SubmittedDraft], ctx: BuildContext) -> SessionPressResult {
         enum SyncCheck {
             case fail(SessionPressFailure)
             case refused(SessionPressFailure, explicit: [SubmittedDraft], ctx: BuildContext)

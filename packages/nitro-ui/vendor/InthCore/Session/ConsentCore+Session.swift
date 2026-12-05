@@ -138,21 +138,33 @@ extension ConsentCore {
     func attachSession(_ session: ConsentSession, emitInitialized: Bool = true) {
         // Contract 1: a save the device could not store is refused, not kept in memory.
         session.refuseUnstoredActs()
-        let (initialSnapshot, busPub, fetchPlan): (
+        let (initialSnapshot, busPub, fetchPlan, shownEvent): (
             ConsentSnapshot,
             (bus: any TcStorageBusWriting, values: [String: TcBusValue])?,
-            SessionIABAssetFetchPlan?
+            SessionIABAssetFetchPlan?,
+            SurfaceShownEvent?
         ) = lock.withLock {
             bootstrapped = true
             activeSession = session
             restoredFromStore = session.currentRecord.server != nil || session.currentView != nil
             hydrateSessionIABAssetsLocked(session: session)
             let plan = syncSessionIABLocked(session)
-            let projected = projectSessionSnapshotLocked(session, bumpRevision: session.currentView != nil)
+            let previous = currentSnapshot
+            var projected = projectSessionSnapshotLocked(session, bumpRevision: session.currentView != nil)
+            // A session that already started can owe a banner from the first snapshot: it counts
+            // as shown now, as `handleSessionDidChange` stamps one that appears later.
+            let shown = Self.shownSurface(previous: previous, next: projected, sessionReady: session.currentStatus == .ready)
+            var shownEvent: SurfaceShownEvent?
+            if let shown, projected.surfaceShownAt[shown] == nil {
+                let shownAt = session.clock.wallMs()
+                projected.surfaceShownAt[shown] = shownAt
+                shownEvent = SurfaceShownEvent(surface: shown, shownAt: shownAt, snapshot: projected,
+                    experiment: exposedExperimentLocked(session, snapshot: projected))
+            }
             currentSnapshot = projected
             scheduleSessionDeadlineLocked(session)
             let bus = sessionStorageBusPublicationLocked(session)
-            return (projected, bus, plan)
+            return (projected, bus, plan, shownEvent)
         }
         if let busPub {
             busPub.bus.write(busPub.values)
@@ -160,8 +172,12 @@ extension ConsentCore {
         let unsubscribe = session.subscribe { [weak self] _ in
             self?.handleSessionDidChange()
         }
+        let unsubscribeChoices = session.observeChoices { [weak self] choice in
+            self?.handleSessionChoice(choice)
+        }
         lock.withLock {
             sessionUnsubscribe = unsubscribe
+            sessionChoiceUnsubscribe = unsubscribeChoices
         }
         if let fetchPlan {
             scheduleSessionIABAssetFetch(plan: fetchPlan)
@@ -170,6 +186,9 @@ extension ConsentCore {
             events.emit(.initialized)
         }
         observers.notify(initialSnapshot)
+        if let shownEvent {
+            events.emit(.surfaceShown(shownEvent))
+        }
     }
 
     func bootstrapSession(_ config: CoreConfig) {
@@ -240,8 +259,12 @@ extension ConsentCore {
         let unsubscribe = session.subscribe { [weak self] _ in
             self?.handleSessionDidChange()
         }
+        let unsubscribeChoices = session.observeChoices { [weak self] choice in
+            self?.handleSessionChoice(choice)
+        }
         lock.withLock {
             sessionUnsubscribe = unsubscribe
+            sessionChoiceUnsubscribe = unsubscribeChoices
         }
 
         if let fetchPlan {
@@ -267,25 +290,60 @@ extension ConsentCore {
             changed: Bool,
             error: CoreErrorInfo?,
             busPub: (bus: any TcStorageBusWriting, values: [String: TcBusValue])?,
-            fetchPlan: SessionIABAssetFetchPlan?
+            fetchPlan: SessionIABAssetFetchPlan?,
+            followUps: [CoreEvent]
         )? = lock.withLock {
             // Work a disposed core started still lands here. It publishes nothing: the bus,
             // observers and events belong to whichever core runs now.
             guard !disposedLocked, let session = activeSession else { return nil }
             let previous = currentSnapshot
             let fetchPlan = syncSessionIABLocked(session)
-            let projected = projectSessionSnapshotLocked(session, bumpRevision: true)
+            var projected = projectSessionSnapshotLocked(session, bumpRevision: true)
+            projected.surfaceShownAt = previous.surfaceShownAt
+            // Web's `resolveShownSurface` and `stampSurfaceShownAt`: the banner's first
+            // impression is when it is owed on a ready session, once per core.
+            let shown = Self.shownSurface(
+                previous: previous,
+                next: projected,
+                sessionReady: session.currentStatus == .ready
+            )
+            let shownAt = shown.map { _ in session.clock.wallMs() }
+            if let shown, let shownAt, projected.surfaceShownAt[shown] == nil {
+                projected.surfaceShownAt[shown] = shownAt
+            }
             let changed = snapshotDiffers(previous, projected)
+            var followUps: [CoreEvent] = []
             if changed {
                 currentSnapshot = projected
                 if session.currentRecord.server != nil || session.currentView != nil {
                     persistedRevision = projected.revision
                 }
+                let adopted = currentSnapshot
+                if previous.effectivePermissions != adopted.effectivePermissions {
+                    followUps.append(.permissionsChanged(PermissionsChangedEvent(
+                        snapshot: adopted,
+                        previous: previous.effectivePermissions
+                    )))
+                }
+                if let shown, let shownAt {
+                    followUps.append(.surfaceShown(SurfaceShownEvent(
+                        surface: shown,
+                        shownAt: shownAt,
+                        snapshot: adopted,
+                        experiment: exposedExperimentLocked(session, snapshot: adopted)
+                    )))
+                }
+            }
+            // Before observers run: one of them may commit again.
+            let commit = session.currentCommitSeq
+            if commit > 0, committedSnapshots[commit] == nil {
+                committedSnapshots[commit] = currentSnapshot
+                committedSnapshots = committedSnapshots.filter { $0.key > commit - 16 }
             }
             scheduleSessionDeadlineLocked(session)
             let err = session.currentStatus == .failed ? sessionDiagnosticError : nil
             let busPub = sessionStorageBusPublicationLocked(session)
-            return (currentSnapshot, changed, err, busPub, fetchPlan)
+            return (currentSnapshot, changed, err, busPub, fetchPlan, followUps)
         }
         guard let result else { return }
         if let busPub = result.busPub {
@@ -297,6 +355,9 @@ extension ConsentCore {
         if result.changed {
             observers.notify(result.snapshot)
             events.emit(.snapshot(revision: result.snapshot.revision))
+            for event in result.followUps {
+                events.emit(event)
+            }
         }
         if let err = result.error {
             events.emit(.error(err))
@@ -332,6 +393,73 @@ extension ConsentCore {
             return activeSession
         }
         session?.recompute()
+    }
+
+    /// The surface `next` shows for the first time. Web's `resolveShownSurface`: the
+    /// banner counts once, when it is owed and the session is ready or it just
+    /// became owed; the dialog counts each time it opens.
+    static func shownSurface(
+        previous: ConsentSnapshot,
+        next: ConsentSnapshot,
+        sessionReady: Bool
+    ) -> PromptSurface? {
+        if previous.surfaceShownAt.banner == nil,
+           next.activeUI == .banner,
+           previous.activeUI != .banner || sessionReady
+        {
+            return .banner
+        }
+        if previous.activeUI != .dialog, next.activeUI == .dialog {
+            return .dialog
+        }
+        return nil
+    }
+
+    /// The arm an event reports: the visitor's arm once the banner showed it.
+    /// Web's `exposedExperiment`. Caller holds `lock`.
+    func exposedExperimentLocked(
+        _ session: ConsentSession,
+        snapshot: ConsentSnapshot
+    ) -> SessionExperimentAssignment? {
+        snapshot.surfaceShownAt.banner == nil ? nil : session.currentExperiment
+    }
+
+    /// Announces a choice the session committed. Web's `choiceRecordedEventOf`.
+    func handleSessionChoice(_ choice: SessionCommittedChoice) {
+        let event: ChoiceRecordedEvent? = lock.withLock {
+            guard !isDisposedLocked, let session = activeSession else { return nil }
+            let snapshot = committedSnapshots[choice.commitSeq] ?? currentSnapshot
+            let uiSource: SaveUISource
+            switch choice.source {
+            case .banner: uiSource = .banner
+            case .dialog: uiSource = .dialog
+            case .widget: uiSource = .widget
+            default: uiSource = .none
+            }
+            let consentAction: ConsentAction
+            switch choice.controlKind {
+            case Policy.ControlKind.acceptAll.rawValue: consentAction = .all
+            case Policy.ControlKind.rejectAll.rawValue, "close", "continue": consentAction = .necessary
+            default: consentAction = .custom
+            }
+            var timeToDecisionMs: Int64?
+            let surface: PromptSurface? = uiSource == .banner ? .banner : uiSource == .dialog ? .dialog : nil
+            if let surface, let shownAt = snapshot.surfaceShownAt[surface], choice.actionAt >= shownAt {
+                timeToDecisionMs = choice.actionAt - shownAt
+            }
+            return ChoiceRecordedEvent(
+                snapshot: snapshot,
+                confirmed: choice.confirmed,
+                actionAt: choice.actionAt,
+                uiSource: uiSource,
+                consentAction: consentAction,
+                timeToDecisionMs: timeToDecisionMs,
+                experiment: exposedExperimentLocked(session, snapshot: snapshot)
+            )
+        }
+        if let event {
+            events.emit(.choiceRecorded(event))
+        }
     }
 
     // MARK: - Session-Backed IAB Reads (Caller Holds `lock`)
@@ -994,9 +1122,15 @@ extension ConsentCore {
                     options: SessionPressOptions(source: .banner, adapters: [record])
                 )
             } else {
-                pressResult = session.saveSync(
-                    SessionSaveOptions(source: .dialog, draft: draft, adapters: [record])
-                )
+                var options = SessionSaveOptions(source: .dialog, draft: draft, adapters: [record])
+                // Without the bulk buttons, as once the first layer is answered, a bulk choice
+                // still reports itself as accept or reject, not as a custom save.
+                switch blanket {
+                case .accept: options.controlKind = Policy.ControlKind.acceptAll.rawValue
+                case .reject: options.controlKind = Policy.ControlKind.rejectAll.rawValue
+                case nil: break
+                }
+                pressResult = session.saveSync(options)
             }
 
             lock.withLock {
@@ -1160,7 +1294,10 @@ extension ConsentCore {
             default: return nil
             }
         }
-        return session.saveSync(SessionSaveOptions(source: .dialog, draft: draft))
+        var options = SessionSaveOptions(source: .dialog, draft: draft)
+        // Still an accept-all or reject-all, so its choice reports that action.
+        options.controlKind = value ? "accept-all" : "reject-all"
+        return session.saveSync(options)
     }
 
     func dismissNoticeOnSession(_ session: ConsentSession) -> Bool {
@@ -1492,6 +1629,7 @@ extension ConsentCore {
             || a.error != b.error
             || a.iab != b.iab
             || a.gppString != b.gppString
+            || a.surfaceShownAt != b.surfaceShownAt
     }
 
     private func intentAction(_ intent: CommitIntent) -> ConsentAction {

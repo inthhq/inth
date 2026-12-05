@@ -417,6 +417,47 @@ callback that captures its owner captures it weakly, or the owner keeps its own
 registration alive. Swift reports errors through `eventStream`, whose consumer
 task owns its lifetime.
 
+Consent events
+--------------
+
+A core on the policies session sends the three events the web session kernel
+sends to `onChoiceRecorded`, `onSurfaceShown` and `onPermissionsChanged`, at
+the same moments and with the web payload keys. The name drops the colon and
+camel-cases the rest: `choice:recorded` is `choiceRecorded`. Swift sends them
+on `eventStream` as `CoreEvent.choiceRecorded`, `.surfaceShown` and
+`.permissionsChanged`.
+
+    surfaceShown        { surface, shownAt, snapshot, experiment? }
+    choiceRecorded      { snapshot, confirmed, actionAt, uiSource, consentAction,
+                          timeToDecisionMs?, experiment? }
+    permissionsChanged  { snapshot, previous }
+
+- `permissionsChanged` follows the snapshot whose `effectivePermissions`
+  differ by value from the one before it.
+- `surfaceShown` follows the snapshot that first owes the banner on a ready
+  session, or that owes it again once the session is ready, and only if no
+  banner impression is stamped yet. The snapshot carries the stamp in
+  `surfaceShownAt.banner`, epoch milliseconds on the device clock. The stamp
+  lasts for the core's life and is not stored, as the web stamp lasts for the
+  page. The dialog is drawn by the native screens, which do not tell the core
+  when it opens, so no `dialog` impression is sent yet.
+- `choiceRecorded` follows a press, save or dismissal whose acts were all
+  locally effective and decided at least one optional purpose: an accept or
+  reject counts every purpose it decided, a switch counts its own purpose, a
+  save counts a vendor's purpose unless the person set that vendor's switch
+  (web's `confirmedCategoriesFromActs`). An opt-out, a lift, an objection, an
+  acknowledgement and a close that refuses nothing send none. `consentAction`
+  is `all` for accept all, `necessary` for reject all, close or continue, and
+  `custom` otherwise. `uiSource` maps the act's source, with `custom-ui` read
+  as `none`. `timeToDecisionMs` is set only when the source surface has a
+  stamp no later than the action. `experiment` is the assigned arm once the
+  banner was shown.
+
+Web sends `notice:dismissed` and the `opt-out:*` events only from the legacy
+kernel. Its session kernel, which the mobile cores follow, sends none of them,
+so neither do the cores. The React Native and NitroUI bridges do not forward
+them yet, and `surfaceShownAt` is not in the snapshot's wire form.
+
 Observable state for UI code
 ----------------------------
 

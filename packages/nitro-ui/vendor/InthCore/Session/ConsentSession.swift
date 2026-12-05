@@ -71,6 +71,11 @@ public final class ConsentSession: @unchecked Sendable {
         /// GPC read once for a press, so its size check, its signal act and the acts it builds
         /// all use one reading. `nil` reads it when building.
         var gpcSampled: Bool? = nil
+        /// Set for a press, save or dismiss, whose committed decisions are reported
+        /// to ``observeChoices(_:)``. Web's `choiceMeta`.
+        var choiceMeta: ChoiceCommitMeta? = nil
+        /// Collects what ``enqueue(drafts:ctx:)`` queued while `choiceMeta` is set.
+        var committed: CommittedActCollector? = nil
     }
 
     /// The clear, the reset and the subject a request was made under. Its
@@ -187,6 +192,11 @@ public final class ConsentSession: @unchecked Sendable {
     /// The send loop: one pass at a time (`flush()`).
     var sender: SenderState = .idle
     var listeners: [UUID: @Sendable (SessionView) -> Void] = [:]
+    var choiceListeners: [UUID: @Sendable (SessionCommittedChoice) -> Void] = [:]
+    /// How many submissions queued acts. Each one's listeners run before the next can start.
+    var commitSeq = 0
+    /// ``commitSeq`` now.
+    var currentCommitSeq: Int { lock.withLock { commitSeq } }
     var identityTokenExpiredHandler: (@Sendable () async throws -> String?)?
     var experimentReported: Set<String> = []
     var experimentStored: Bool = false
@@ -336,6 +346,7 @@ public final class ConsentSession: @unchecked Sendable {
         lock.withLock {
             phaseMachine.send(.dispose)
             listeners.removeAll()
+            choiceListeners.removeAll()
         }
     }
 
@@ -969,6 +980,7 @@ public final class ConsentSession: @unchecked Sendable {
                 stepOnePending: nil,
                 views: []
             )
+            base.choiceMeta = pressChoiceMeta(control, actionAtMs: pressOptions.actionAtMs)
             if let captured = pressOptions.view {
                 if control.kind == .acceptAll {
                     base.views = [ViewCheck(
@@ -1051,7 +1063,8 @@ public final class ConsentSession: @unchecked Sendable {
                 expiresAt: nil,
                 stepOnePending: nil,
                 explicitNotExpanding: plan.explicitNotExpanding,
-                views: plan.views
+                views: plan.views,
+                choiceMeta: saveChoiceMetaLocked(submitted: submitted, current: current, options: saveOptions)
             )
             var drafts = plan.drafts
             if let adapters = saveOptions.adapters, !adapters.isEmpty, !drafts.isEmpty {
@@ -1237,7 +1250,8 @@ public final class ConsentSession: @unchecked Sendable {
                 requestId: nil,
                 expiresAt: nil,
                 stepOnePending: nil,
-                views: []
+                views: [],
+                choiceMeta: dismissChoiceMeta(how, actionAtMs: actionAtMs)
             )
             return .ready(env: env, drafts: drafts, ctx: ctx, epoch: epochLocked())
         }
@@ -1676,6 +1690,10 @@ public final class ConsentSession: @unchecked Sendable {
         if ctx.gpcSampled == nil { ctx.gpcSampled = options.readGpc() }
         // A refused press can still have queued a signal act in its stale check.
         defer { flushQueuedSignals() }
+        return await reportingChoice(ctx) { await submitActs(drafts: drafts, ctx: $0) }
+    }
+
+    private func submitActs(drafts: [SubmittedDraft], ctx: BuildContext) async -> SessionPressResult {
         enum ImmediateCheck {
             case fail(SessionPressFailure)
             case refuseForAge
@@ -1841,7 +1859,8 @@ public final class ConsentSession: @unchecked Sendable {
     /// this session refuses unstored acts: none of them stays queued, in memory or on disk.
     func enqueue(drafts: [SubmittedDraft], ctx: BuildContext) -> [SessionPressedAct]? {
         guard !drafts.isEmpty else { return [] }
-        let built: [QueuedAct]? = lock.withLock {
+        let hosted = options.transport != nil && !options.dryRun
+        let committed: (pressed: [SessionPressedAct], impression: SessionImpressionRequest?)? = lock.withLock {
             // Held records are read under the lock that queues the act: a save committed since
             // the press can hold a newer record than the one read then.
             let drafts = rereadHeldAdaptersLocked(drafts, scope: ctx.scope)
@@ -1866,23 +1885,24 @@ public final class ConsentSession: @unchecked Sendable {
                 recomputeMirrorLocked(persist: false)
                 return nil
             }
-            return created
-        }
-        guard let built else { return nil }
-        recompute()
-        let hosted = options.transport != nil && !options.dryRun
-        let pressed: [SessionPressedAct] = lock.withLock {
-            built.map { act in
-                let eff: SessionPressedAct.Effective = hosted
-                    ? .pending
-                    : .bool(localEffective[act.command.idempotencyKey] ?? false)
+            // What this commit did is read before listeners hear of it: one of them may commit
+            // again before this call returns.
+            let impression = recomputeLocked(persist: true)
+            commitSeq += 1
+            ctx.committed?.noteCommit(commitSeq)
+            let pressed = created.map { act in
+                let locallyEffective = localEffective[act.command.idempotencyKey] ?? false
+                ctx.committed?.append(act.command, locallyEffective: locallyEffective)
                 return SessionPressedAct(
                     requestId: act.command.requestId,
                     action: act.command.action,
-                    effective: eff
+                    effective: hosted ? .pending : .bool(locallyEffective)
                 )
             }
+            return (pressed, impression)
         }
+        guard let (pressed, impression) = committed else { return nil }
+        publishRecompute(impression)
         if options.autoFlush, hosted {
             options.runInBackground { [weak self] in
                 await self?.flush()
@@ -2199,10 +2219,18 @@ public final class ConsentSession: @unchecked Sendable {
     // MARK: - Mirror Recomputation, Gates & Persistence
 
     func recompute(persist: Bool = true) {
-        let pendingImpression: SessionImpressionRequest? = lock.withLock {
-            recomputeMirrorLocked(persist: persist)
-            return view?.policy == nil ? nil : reportExperimentFirstLayerLocked()
-        }
+        let pendingImpression = lock.withLock { recomputeLocked(persist: persist) }
+        publishRecompute(pendingImpression)
+    }
+
+    /// The locked half of ``recompute(persist:)``. Returns the impression to send.
+    func recomputeLocked(persist: Bool) -> SessionImpressionRequest? {
+        recomputeMirrorLocked(persist: persist)
+        return view?.policy == nil ? nil : reportExperimentFirstLayerLocked()
+    }
+
+    /// The unlocked half of ``recompute(persist:)``: tells listeners, which may act again.
+    func publishRecompute(_ pendingImpression: SessionImpressionRequest?) {
         if let pendingImpression {
             dispatchExperimentImpression(pendingImpression)
         }

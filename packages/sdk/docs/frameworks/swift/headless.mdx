@@ -159,6 +159,39 @@ Passing `expectedRevision` prevents stale drafts from overwriting newer choices.
 
 `.committed` confirms durable local storage. Delivery to Inth happens later: `pendingSaveCount()` reports the records still waiting to go out.
 
+## Report choices and impressions
+
+`eventStream` carries the same three events the web SDK sends as `onChoiceRecorded`, `onSurfaceShown` and `onPermissionsChanged`:
+
+```swift
+for await event in core.eventStream {
+    switch event {
+    case let .surfaceShown(shown):
+        analytics.track("consent_prompt_shown", ["surface": shown.surface.rawValue])
+    case let .choiceRecorded(choice):
+        analytics.track("consent_choice", [
+            "action": choice.consentAction.rawValue,
+            "surface": choice.uiSource.rawValue,
+            "timeToDecisionMs": choice.timeToDecisionMs as Any,
+        ])
+    case let .permissionsChanged(change):
+        if change.previous.marketing, !change.snapshot.effectivePermissions.marketing {
+            adSDK.stop()
+        }
+    default:
+        break
+    }
+}
+```
+
+| Event | Sent when | Payload |
+| --- | --- | --- |
+| `.surfaceShown` | The banner is owed on a ready session for the first time since the core started. | `surface`, `shownAt`, `snapshot`, `experiment` |
+| `.choiceRecorded` | An accept, reject, save or close records a decision for at least one optional category. An opt-out, an acknowledgement or a close that refuses nothing sends none. | `snapshot`, `confirmed`, `actionAt`, `uiSource`, `consentAction`, `timeToDecisionMs`, `experiment` |
+| `.permissionsChanged` | `effectivePermissions` changes by value: a choice, a new policy, an expiry or a privacy signal. | `snapshot`, `previous` |
+
+`snapshot.surfaceShownAt` holds the banner's first impression; it lasts until the app quits and is not stored. `timeToDecisionMs` is the time from that impression to the action, and is `nil` when the action came from a custom UI or a surface that was never shown. The dialog is shown by `InthConsentUI`, which does not report it to the core yet, so `.surfaceShown` names only the banner for now.
+
 ## Run the lower-level form example
 
 Open `packages/swift/Examples/swiftui-consent` and launch with `--headless` in the scheme's Run arguments to test `Sources/headless-preferences.swift` without mounting `ConsentPresenter` or `.inth`. Apps that ship only custom core-based UI can omit `InthConsentUI`.
