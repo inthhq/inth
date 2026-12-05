@@ -151,10 +151,18 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
 
     internal val policyAppearance: PolicyAppearance? get() = envelope?.screen?.appearance
         ?: if (envelope == null) PolicyAppearance.parse(core.session.policy?.appearance) else null
+    /**
+     * The notice is on screen, as a full page like the first layer. One the person closed with its
+     * × stays closed until the host asks again ([presentPrompt]).
+     */
     val noticeVisible: Boolean get() = externalEnvelope?.let { env ->
-        env.shows == ConsentEnvelopeSession.Shows.NOTICE || env.shows == ConsentEnvelopeSession.Shows.PERSISTENT_LINKS
+        env.shows == ConsentEnvelopeSession.Shows.NOTICE && externalPromptKey(env).let { it == null || it != suppressed }
+            || env.shows == ConsentEnvelopeSession.Shows.PERSISTENT_LINKS
     } ?: (snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.notice && !snapshot.promptRequirement.acknowledge && presentationID == null
-        && (autoPresent || requestedNotice == promptKey))
+        && (autoPresent || requestedNotice == promptKey) && suppressed != promptKey)
+
+    /** The notice page shows the notice itself, not the links that stay once the first layer is gone. */
+    internal val noticeIsPage: Boolean get() = noticeVisible && envelope?.screen?.surface != ConsentEnvelopeScreen.Surface.PERSISTENT_LINKS
     val listUnavailable get() = draft.listUnavailable
     val dirty get() = draft.isDirty
     /** The language every label is shown in; see [ConsentDraft.language]. */
@@ -306,7 +314,12 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     }
     /** Open an owed prompt without replacing an existing draft. An owed notice shows as the notice card. */
     fun presentPrompt() {
-        if (externalEnvelope != null) return
+        // Another runtime's session decides what shows; asking again only reopens a first layer closed with the page's ×.
+        externalEnvelope?.let { session ->
+            if (presentationID == null && session.shows == ConsentEnvelopeSession.Shows.CHOICE) send(PresenterEvent.ExternalShows(session.shows, UUID.randomUUID().toString()))
+            if (session.shows == ConsentEnvelopeSession.Shows.NOTICE) externalPromptKey(session)?.let { send(PresenterEvent.NoticeRequested(it)) }
+            return
+        }
         if (pending || presentationID != null) return
         draft.sync()
         if (snapshot.policyPending) return
@@ -345,20 +358,58 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
         }
     }
     /**
-     * System Back from the first layer. An IAB first layer waits for a decision, so Back does
-     * nothing there; otherwise it dismisses this SDK window, never the activity.
+     * System Back from the first layer. An IAB first layer, and one whose policy blocks the app,
+     * wait for a decision, so Back does nothing there; otherwise it dismisses this SDK window, never
+     * the activity, and records nothing.
      */
     fun backFromFirstLayer() {
         if (externalEnvelope != null || pending || iab) return
+        if (envelope != null && envelope?.screen?.close == null) return
         closeSession(ConsentPresenterOutcome.DISMISSED)
     }
+
+    /**
+     * The × at the top end of the first layer, which a policy that does not block the app gives it
+     * ([ConsentEnvelopeScreen.close]). The site's Close goes to the session, whose pack decides what
+     * closing records. Otherwise the page closes and records nothing: the outcome is
+     * [ConsentPresenterOutcome.DISMISSED], and the prompt stays owed but does not open by itself
+     * again until the policy or the requirement changes or the host asks with [presentPrompt].
+     */
+    fun closeFirstLayer() {
+        val session = envelope ?: return
+        if (pending || presentationID == null || preferences) return
+        when (val close = session.screen.close) {
+            is ConsentEnvelopeScreen.Close.Site -> session.dismiss()
+            ConsentEnvelopeScreen.Close.Page -> closeSession(ConsentPresenterOutcome.DISMISSED)
+            null -> Unit
+        }
+    }
+
+    /**
+     * The notice page's ×. A notice never blocks the app, so it always has one: the site's Close
+     * where the envelope offers it, which the session records as the pack's `onClose` says; else
+     * the page closes and records nothing. The outcome is [ConsentPresenterOutcome.DISMISSED], and
+     * the notice stays owed but does not show again by itself until the host asks ([presentPrompt]).
+     */
+    fun closeNotice() {
+        if (pending || !noticeIsPage) return
+        val session = envelope
+        val site = session?.screen?.firstLayer?.close
+        if (session != null && site != null) { session.dismiss(); return }
+        send(PresenterEvent.NoticeClosed(externalEnvelope?.let(::externalPromptKey) ?: promptKey))
+        onOutcome?.invoke(ConsentPresenterOutcome.DISMISSED)
+    }
+
+    /** The prompt the open session shows: the core's owed prompt, or the first layer another runtime's session shows. */
+    private val shownPromptKey: String? get() = externalEnvelope?.let(::externalPromptKey) ?: promptKey
+    private fun externalPromptKey(session: ConsentEnvelopeSession): String? = session.screen.layer?.hash?.let { "external:$it" }
     /**
      * Close the open session without a commit. Closing the prompt settles it; closing standing
      * settings does not, so an owed prompt they covered is presented now.
      */
     private fun closeSession(outcome: ConsentPresenterOutcome) {
         // Closing a notice the host asked for ends that request; it stays owed for the next one.
-        send(PresenterEvent.Closed(suppress = promptKey.takeIf { sessionIsPrompt }, endsNoticeRequest = presentationID == null))
+        send(PresenterEvent.Closed(suppress = shownPromptKey.takeIf { sessionIsPrompt }, endsNoticeRequest = presentationID == null))
         onOutcome?.invoke(outcome)
         presentIfOwed()
     }
@@ -413,7 +464,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      */
     private fun followExternalEnvelope() {
         val session = externalEnvelope ?: return
-        send(PresenterEvent.ExternalShows(session.shows, UUID.randomUUID().toString()))
+        send(PresenterEvent.ExternalShows(session.shows, UUID.randomUUID().toString(), externalPromptKey(session)))
     }
 
     fun retry() { lastAction?.let(::commitNow) }

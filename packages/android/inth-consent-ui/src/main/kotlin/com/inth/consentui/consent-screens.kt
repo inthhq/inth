@@ -129,7 +129,6 @@ private val InfoText = ConsentThemeColor(0x1F3A99, 0xC4D0FF)
 private val InfoBackground = ConsentThemeColor(0xE8ECFA, 0x1E2440)
 
 /** What the first layer in scope is drawn on. Only the first layer provides it. */
-private val LocalFirstLayerChrome = compositionLocalOf { FirstLayerChrome.Standard }
 
 /**
  * Native optional presenter. Put it beside the app's content and retain [presenter] in a ViewModelStore.
@@ -149,9 +148,8 @@ fun InthConsent(presenter: ConsentPresenter, privacyPolicyUrl: String, noticeMod
     ConsentAnnouncements(presenter.draft)
     CompositionLocalProvider(LocalConsentTheme provides resolved, LocalPolicyLook provides look, LocalBranding provides presenter.branding) {
         MaterialTheme(colorScheme = resolved.colorScheme(), typography = resolved.materialTypography()) {
-            if (presenter.noticeVisible) {
-                Box(noticeModifier, contentAlignment = Alignment.BottomCenter) { NoticeCard(presenter, privacyPolicyUrl) }
-            }
+            if (presenter.noticeIsPage) NoticePage(presenter, privacyPolicyUrl, noticeModifier)
+            else if (presenter.noticeVisible) Box(noticeModifier, contentAlignment = Alignment.BottomCenter) { PersistentLinksCard(presenter) }
             if (presenter.presentationID != null) ConsentDialog(presenter, privacyPolicyUrl)
             if (presenter.optOutConfirmation) OptOutConfirmation(presenter)
             if (presenter.optInConfirmation) OptInConfirmation(presenter)
@@ -160,24 +158,13 @@ fun InthConsent(presenter: ConsentPresenter, privacyPolicyUrl: String, noticeMod
 }
 
 /**
- * The first layer and what it opens take the whole screen; standing settings do too, with Close.
- * A sheet or prompt first layer is a card over the app instead, and what it opens still takes
- * the whole screen, except under IAB TCF, where the card unfolds into the preference center.
+ * The first layer is a full page under every policy, and what it opens takes the whole screen too;
+ * standing settings do, with Close. Customize unfolds settings in place under every policy, as the
+ * web's folding banner does: the first layer's title stays at the top and settings open under it.
  */
 @Composable
 private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String) {
     val theme = LocalConsentTheme.current
-    val largeText = actionsInPage()
-    // Under contract 2 the site's container picks the card, not the theme: these screens are modal, so a
-    // centred Card is the centred prompt and every other container the sheet. Large text keeps the page.
-    val chrome = presenter.envelope?.screen?.presentation?.let { presentation ->
-        when {
-            largeText -> theme.firstLayerChrome(largeText = true)
-            presentation == ConsentEnvelopeScreen.Presentation.PROMPT -> FirstLayerChrome.Prompt
-            else -> FirstLayerChrome.Sheet
-        }
-    } ?: theme.firstLayerChrome(largeText = largeText,
-        iabInWideWindow = presenter.iab && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600)
     var page by rememberSaveable(presenter.presentationID) { mutableStateOf("root") }
     var purposeFilter by rememberSaveable(presenter.presentationID) { mutableStateOf<Int?>(null) }
     fun back() {
@@ -196,8 +183,6 @@ private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String)
         val dark = isSystemInDarkTheme()
         SideEffect {
             window?.let {
-                // A card draws its own scrim over the app; the page and settings cover the window.
-                if (chrome.card) it.setDimAmount(0f)
                 WindowCompat.getInsetsController(it, it.decorView).apply {
                     isAppearanceLightStatusBars = !dark
                     isAppearanceLightNavigationBars = !dark
@@ -205,41 +190,23 @@ private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String)
             }
         }
         BackHandler { back() }
-        // Settings draw their own canvas, so a card's window stays clear around the card.
-        Box(Modifier.fillMaxSize().then(if (chrome.card) Modifier else Modifier.background(theme.colors.canvas.color())).semantics {
+        Box(Modifier.fillMaxSize().background(theme.colors.canvas.color()).semantics {
             testTagsAsResourceId = true
             paneTitle = presenter.envelope?.screen?.let { if (presenter.preferences) it.string("dialog.title") else it.string("firstLayer.title") }
                 ?: if (presenter.preferences) presenter.iabCopy.preferenceCenterTitle else theme.copy.headline ?: presenter.copy.headline
         }) {
-            // Under IAB TCF the banner folds, as the web `IABConsentBanner` does: Customize, the
-            // partners link and reopened preferences unfold the preference center in place. A sheet
-            // or prompt grows into it inside the same card; the page unfolds downward rather than
-            // pushing a new screen. Every other first layer opens settings as their own screen.
-            val folds = presenter.iab && chrome.card
-            val layer: @Composable (Dp) -> Unit = { limit ->
-                AnimatedContent(targetState = presenter.preferences, label = "consent-layer", transitionSpec = {
-                    if (chrome.card) fadeIn() togetherWith fadeOut()
-                    else if (presenter.iab) {
-                        if (targetState) fadeIn() + expandVertically(expandFrom = Alignment.Top) togetherWith fadeOut()
-                        else fadeIn() togetherWith fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
-                    }
-                    else if (targetState) slideInHorizontally { it / 3 } + fadeIn() togetherWith slideOutHorizontally { -it / 3 } + fadeOut()
-                    else slideInHorizontally { -it / 3 } + fadeIn() togetherWith slideOutHorizontally { it / 3 } + fadeOut()
-                }) { settings ->
-                    if (settings) SettingsScaffold(presenter, privacyPolicyUrl, page, purposeFilter, ::back,
-                        openPartners = { purpose -> purposeFilter = purpose; page = "vendors" },
-                        openVendor = { page = "vendor:$it" }, openProviders = { page = "providers" }, clearFilter = { purposeFilter = null },
-                        openCustomVendors = { purpose -> purposeFilter = purpose; page = "custom-vendors" }, openCustomVendor = { page = "custom-vendor:$it" })
-                    else CompositionLocalProvider(LocalFirstLayerChrome provides chrome) {
-                        val partners = { presenter.customize(); page = "vendors" }
-                        if (folds) FirstLayerCardBody(presenter, privacyPolicyUrl, limit, partners)
-                        else if (chrome.card) FirstLayerCard(presenter, privacyPolicyUrl, prompt = chrome == FirstLayerChrome.Prompt, partners)
-                        else FirstLayerScreen(presenter, privacyPolicyUrl, partners)
-                    }
-                }
+            // Customize unfolds settings in place under every policy, as the web's folding banner does:
+            // the first layer's title stays and settings open downward under it.
+            AnimatedContent(targetState = presenter.preferences, label = "consent-layer", transitionSpec = {
+                if (targetState) fadeIn() + expandVertically(expandFrom = Alignment.Top) togetherWith fadeOut()
+                else fadeIn() togetherWith fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
+            }) { settings ->
+                if (settings) SettingsScaffold(presenter, privacyPolicyUrl, page, purposeFilter, ::back,
+                    openPartners = { purpose -> purposeFilter = purpose; page = "vendors" },
+                    openVendor = { page = "vendor:$it" }, openProviders = { page = "providers" }, clearFilter = { purposeFilter = null },
+                    openCustomVendors = { purpose -> purposeFilter = purpose; page = "custom-vendors" }, openCustomVendor = { page = "custom-vendor:$it" })
+                else FirstLayerScreen(presenter, privacyPolicyUrl) { presenter.customize(); page = "vendors" }
             }
-            if (folds) CardShell(prompt = chrome == FirstLayerChrome.Prompt, unfolded = presenter.preferences) { limit -> layer(limit) }
-            else layer(Dp.Unspecified)
             if (presenter.confirmDiscard) AlertDialog(onDismissRequest = { presenter.confirmDiscard = false },
                 modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("inth.prefs.discard"),
                 containerColor = theme.colors.surface.color(), shape = RoundedCornerShape(theme.radius.resolvedLg),
@@ -273,11 +240,13 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
         else -> "inth.iab.vendors.back"
     }
     val close = page == "root" && !p.returnsToFirstLayer
+    // Settings unfolded from the first layer keep its title at the top of the page, not in the bar.
+    val keptTitle = if (page == "root" && p.returnsToFirstLayer) p.envelope?.screen?.string("firstLayer.title") ?: (theme.copy.headline ?: p.copy.headline) else null
     // The settings page is drawn on the canvas; its grouped rows draw their own surface.
     OnInkGround(theme.colors.canvas) {
     Scaffold(modifier = Modifier.fillMaxSize().imePadding(), containerColor = theme.colors.canvas.color(),
         topBar = {
-            TopAppBar(title = { Heading(title, "inth.prefs.title", MaterialTheme.typography.titleLarge) },
+            TopAppBar(title = { if (keptTitle == null) Heading(title, "inth.prefs.title", MaterialTheme.typography.titleLarge) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = theme.colors.canvas.color(), titleContentColor = theme.colors.text.color(), navigationIconContentColor = theme.colors.text.color()),
                 navigationIcon = {
                     IconButton(onClick = back, enabled = !p.pending, modifier = Modifier.testTag(backTag)) {
@@ -304,8 +273,11 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
                         current == "providers" -> Providers(p)
                         current == "custom-vendors" -> CustomVendors(p, purposeFilter, openCustomVendor)
                         current.startsWith("custom-vendor:") -> CustomVendor(p, current.substringAfter(':'))
-                        else -> Preferences(p, policyUrl, openPartners, openProviders) { openCustomVendors(null) }
+                        else -> Preferences(p, policyUrl, keptTitle, openPartners, openProviders) { openCustomVendors(null) }
                     }
+                    // The Consent-by tag floats over the list, just above the footer, at the end.
+                    if (current == "root") ConsentTag(p.copy.securedBy, "inth.prefs.branding",
+                        Modifier.align(Alignment.BottomEnd).padding(end = theme.spacing.md))
                 }
             }
         }
@@ -353,31 +325,28 @@ private enum class ButtonVariant(val slot: ConsentTheme.Slot?) {
  * a spinner at its leading edge, while the other, disabled actions fade. The spinner is laid over
  * the label's row so the label never moves and the equal-width layout never reflows mid-save.
  *
- * The first layer's chrome restyles it. On a card every button is a capsule and the decisions are
- * tonal, in the text colour: an accent tint on the sheet, a neutral one on the prompt. Outside the
- * stock page a quiet button is a text action in the accent, not an outlined button.
+ * A quiet button, such as Customize, is outlined in every page style: never filled, never a bare
+ * text action.
  *
- * [settings] marks the Privacy Settings footer. There the quiet Reject All and Accept All are
- * tonal twins, a tint of the text colour with no outline, and take less height than Save; a host's
- * [ConsentTheme.Slot.ButtonSecondary] background replaces the tint and keeps the outline. Every
- * button is a capsule when the first layer was a card.
+ * [settings] marks a button in the Privacy Settings footer other than Reject all and Accept all,
+ * which keep their first-layer look there. A quiet one, such as Try again, is a tonal tint of the
+ * text colour with no outline, and takes less height than Save; a host's
+ * [ConsentTheme.Slot.ButtonSecondary] background replaces the tint and keeps the outline.
  */
 @Composable private fun ConsentButton(text: String, id: String, enabled: Boolean, variant: ButtonVariant = ButtonVariant.DECISION,
     progress: Boolean = false, progressLabel: String = "", settings: Boolean = false, role: ActionRole? = null, onClick: () -> Unit) {
     val theme = LocalConsentTheme.current
-    val chrome = LocalFirstLayerChrome.current
     val policy = LocalPolicyLook.current
     // A first-layer action whose look the policy sets (`buttonStyle`, `emphasis`) draws that look.
     val policyLook = role?.let { policy.actions?.of(it) }
-    val link = policyLook == null && variant == ButtonVariant.QUIET && chrome != FirstLayerChrome.Standard
     val tonal = policyLook == null && settings && variant == ButtonVariant.QUIET
     val slot = variant.slot?.let(theme::slot)
     // Under a policy look the role picks the slot: Primary for a primary look, Secondary for a quiet one.
     val policySlot = policyLook?.let { theme.slot(if (it.primary) ConsentTheme.Slot.ButtonPrimary else ConsentTheme.Slot.ButtonSecondary) }
     // The policy's button radius applies where the app set none: a button's own slot radius still wins.
     val shape = policy.buttonRadius?.let { RoundedCornerShape((policySlot ?: slot)?.borderRadius ?: it) }
-        ?: if (chrome.card || (settings && theme.firstLayer != ConsentTheme.FirstLayer.Page)) CircleShape else RoundedCornerShape(slot?.borderRadius ?: theme.radius.md)
-    val minHeight = if (link) 44.dp else if (settings && variant != ButtonVariant.ACCENT && policyLook == null) 46.dp else 52.dp
+        ?: RoundedCornerShape(slot?.borderRadius ?: theme.radius.md)
+    val minHeight = if (settings && variant != ButtonVariant.ACCENT && policyLook == null) 46.dp else 52.dp
     val modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = minHeight).testTag(id).semantics {
         contentDescription = text
         if (progress) stateDescription = progressLabel
@@ -388,7 +357,7 @@ private enum class ButtonVariant(val slot: ConsentTheme.Slot?) {
                 color = LocalContentColor.current, strokeWidth = 2.dp)
             val style = MaterialTheme.typography.bodyLarge
             Text(text, style = slot?.fontSize?.let { style.copy(fontSize = it, lineHeight = (style.lineHeight.value * it.value / style.fontSize.value).sp) } ?: style,
-                fontWeight = if (link) FontWeight.Medium else FontWeight.SemiBold)
+                fontWeight = FontWeight.SemiBold)
         }
     }
     if (policyLook != null) {
@@ -427,21 +396,13 @@ private enum class ButtonVariant(val slot: ConsentTheme.Slot?) {
         ButtonVariant.DECISION, ButtonVariant.ACCENT -> {
             val decision = variant == ButtonVariant.DECISION
             // The tonal fills carry the text colour, or black or white where that would fall under 5:1.
-            val container = when {
-                !decision -> theme.colors.primary.color()
-                // Opaque, so the label's contrast never depends on what the app shows behind a prompt.
-                chrome.card -> theme.cardDecisionFill(chrome == FirstLayerChrome.Prompt).color()
-                else -> theme.decisionFill.color()
-            }
-            val content = if (!decision) theme.colors.textOnPrimary.color() else if (chrome.card) theme.cardDecisionLabel(chrome == FirstLayerChrome.Prompt).color() else theme.decisionLabel.color()
+            val container = if (decision) theme.decisionFill.color() else theme.colors.primary.color()
+            val content = if (decision) theme.decisionLabel.color() else theme.colors.textOnPrimary.color()
             Button(onClick, modifier, enabled = enabled, shape = shape, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content,
                     disabledContainerColor = if (progress) container else container.copy(alpha = container.alpha * 0.55f), disabledContentColor = content)) { label() }
         }
-        ButtonVariant.QUIET -> if (link) TextButton(onClick, modifier, enabled = enabled, shape = shape, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            colors = ButtonDefaults.textButtonColors(contentColor = theme.linkInk.color(),
-                disabledContentColor = if (progress) theme.linkInk.color() else theme.colors.textMuted.color())) { label() }
-        else {
+        ButtonVariant.QUIET -> {
             // The settings twins are a tint of the text colour, so they hold on any canvas a host sets.
             val fill = slot?.backgroundColor?.color() ?: if (tonal) theme.colors.text.color().copy(alpha = 0.08f) else Color.Transparent
             OutlinedButton(onClick, modifier, enabled = enabled, shape = shape, contentPadding = PaddingValues(horizontal = 16.dp, vertical = if (tonal) 11.dp else 14.dp),
@@ -605,10 +566,11 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
     @Composable fun failure() { p.errorMessage?.let { FailureRow(it, errorId, !p.pending, p.iabCopy.appTryAgain, p::retry) } }
     /** Labels stay put while a commit runs: the pressed action shows progress beside its own label. */
     @Composable fun decision(label: String, action: ConsentPresenter.Action) {
-        val variant = if (action == ConsentPresenter.Action.SAVE) ButtonVariant.ACCENT else if (first) ButtonVariant.DECISION else ButtonVariant.QUIET
-        // Only the first layer's Reject and Accept take the policy's look; settings keep theirs.
-        val role = if (!first) null else when (action) { ConsentPresenter.Action.ACCEPT -> ActionRole.ACCEPT; ConsentPresenter.Action.REJECT -> ActionRole.REJECT; else -> null }
-        ConsentButton(label, decisionTag(first, p.iab, action), !p.pending, variant, progress = busy(action), progressLabel = p.copy.saving, settings = !first, role = role) { p.commit(action) }
+        val save = action == ConsentPresenter.Action.SAVE
+        val variant = if (save) ButtonVariant.ACCENT else ButtonVariant.DECISION
+        // Reject and Accept look the same on the first layer and in settings, the policy's look included.
+        val role = when (action) { ConsentPresenter.Action.ACCEPT -> ActionRole.ACCEPT; ConsentPresenter.Action.REJECT -> ActionRole.REJECT; else -> null }
+        ConsentButton(label, decisionTag(first, p.iab, action), !p.pending, variant, progress = busy(action), progressLabel = p.copy.saving, settings = !first && save, role = role) { p.commit(action) }
     }
     @Composable fun decisions() {
         if (p.snapshot.policyPending) {
@@ -627,8 +589,7 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
                 decision(rejectAll, ConsentPresenter.Action.REJECT)
                 decision(acceptAll, ConsentPresenter.Action.ACCEPT)
             }
-            if (first) Branding(p.copy.securedBy)
-            else if (part == DecisionPart.ALL && !saveAtTop) decision(save, ConsentPresenter.Action.SAVE)
+            if (!first && part == DecisionPart.ALL && !saveAtTop) decision(save, ConsentPresenter.Action.SAVE)
         }
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -677,42 +638,20 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
  */
 @Composable private fun DecisionFooter(p: ConsentPresenter, first: Boolean) {
     val theme = LocalConsentTheme.current
-    val chrome = LocalFirstLayerChrome.current
-    val card = chrome.card
     val page = actionsInPage()
-    p.envelope?.let { session ->
-        Surface(color = when (chrome) { FirstLayerChrome.Prompt -> Color.Transparent; FirstLayerChrome.Sheet -> theme.colors.surface.color(); else -> theme.colors.canvas.color() }) {
-          OnInkGround(footerGround(theme, chrome)) {
-            Column(Modifier.fillMaxWidth()) {
-                if (chrome == FirstLayerChrome.Standard) Hairline()
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                    Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().navigationBarsPadding().testTag("inth.footer")
-                        .padding(horizontal = if (first && !card) theme.spacing.lg else theme.spacing.md, vertical = theme.spacing.sm + theme.spacing.xs),
-                        verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
-                        if (first) EnvelopeFirstLayerActions(p, session) else EnvelopeSettingsActions(p, session)
-                    }
-                }
-            }
-          }
-        }
-        return
-    }
-    if (page && (first || !showsPinned(p))) return
-    // The prompt's card is translucent all the way down; the sheet's footer is its surface.
-    Surface(color = when (chrome) { FirstLayerChrome.Prompt -> Color.Transparent; FirstLayerChrome.Sheet -> theme.colors.surface.color(); else -> theme.colors.canvas.color() }) {
-      OnInkGround(footerGround(theme, chrome)) {
+    if (p.envelope == null && page && (first || !showsPinned(p))) return
+    Surface(color = theme.colors.canvas.color()) {
+      OnInkGround(theme.colors.canvas) {
         Column(Modifier.fillMaxWidth()) {
-            // A card rules off its decisions only when there is text that can scroll above them; the system page never does.
-            if (chrome == FirstLayerChrome.Standard || (card && p.iab)) Hairline()
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 // The row's arrival eases the actions down to make room instead of jumping them under the thumb.
-                // Edges follow the page: 24dp on the first layer, 16dp on preferences to meet the cards and on a card.
+                // Edges follow the page: 24dp on the first layer, 16dp on preferences to meet the cards.
                 Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().navigationBarsPadding().testTag("inth.footer").animateContentSize()
-                    .padding(horizontal = if (first && !card) theme.spacing.lg else theme.spacing.md, vertical = theme.spacing.sm + theme.spacing.xs),
+                    .padding(horizontal = if (first) theme.spacing.lg else theme.spacing.md, vertical = theme.spacing.sm + theme.spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
-                    DecisionGroup(p, first, if (page) DecisionPart.PINNED else DecisionPart.ALL)
-                    // The first layer places its own tag; Privacy Settings carries it under the actions.
-                    if (!first && !page) ProviderBranding(p.copy.securedBy, "inth.prefs.branding")
+                    val session = p.envelope
+                    if (session != null) { if (first) EnvelopeFirstLayerActions(session) else EnvelopeSettingsActions(session) }
+                    else DecisionGroup(p, first, if (page) DecisionPart.PINNED else DecisionPart.ALL)
                 }
             }
         }
@@ -720,134 +659,63 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
     }
 }
 
-/** What the footer's actions sit on: a card's surface (the prompt's footer is see-through to it), else the page's canvas. */
-private fun footerGround(theme: ConsentTheme, chrome: FirstLayerChrome): ConsentThemeColor =
-    if (chrome == FirstLayerChrome.Prompt || chrome == FirstLayerChrome.Sheet) theme.colors.surface else theme.colors.canvas
-
-@Composable private fun Branding(securedBy: String) { ProviderBranding(securedBy) }
-
 // MARK: First layer
 
 /**
- * The first choice. A page of the app, not a panel over it: brand, headline, one sentence (in
- * IAB mode, the full IAB disclosure), then the two decisions at equal weight and the path to the details.
+ * The first choice, a full page under every policy: brand, headline, one sentence (in IAB mode, the
+ * full IAB disclosure), the first layer's switches and links, then the pinned decisions: Customize on
+ * its own row, then Reject and Accept at equal weight. The Consent-by tag floats just above them at
+ * the end, and a policy that does not block the app gives the page a × at its top end.
  */
 @Composable private fun FirstLayerScreen(p: ConsentPresenter, policyUrl: String, partners: () -> Unit) {
     val theme = LocalConsentTheme.current
     Scaffold(containerColor = theme.colors.canvas.color(), bottomBar = { DecisionFooter(p, first = true) }) { padding ->
-        OnInkGround(theme.colors.canvas) {
-            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).testTag("inth.first-layer"), horizontalAlignment = Alignment.CenterHorizontally) {
+      OnInkGround(theme.colors.canvas) {
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("inth.first-layer"), horizontalAlignment = Alignment.CenterHorizontally) {
                 FirstLayerContent(p, policyUrl, partners)
+                // Room for the tag, so the last line can scroll clear of it.
+                if (brandingProvider(LocalBranding.current) != null) Spacer(Modifier.height(ConsentTagRoom))
             }
-        }
-    }
-}
-
-/**
- * The first layer as a card over the app: a floating sheet at the bottom, or a centred prompt.
- * It holds the same [FirstLayerContent] and decisions the page shows and is as tall as they need,
- * up to most of the window; past that the text scrolls. The decisions are a row of their own under
- * the scroll area, never over it, so text cannot pass behind the prompt's translucent buttons.
- */
-@Composable private fun FirstLayerCard(p: ConsentPresenter, policyUrl: String, prompt: Boolean, partners: () -> Unit) {
-    CardShell(prompt, unfolded = false) { limit -> FirstLayerCardBody(p, policyUrl, limit, partners) }
-}
-
-/** The first layer's text over its decisions, inside a card no taller than [limit]. */
-@Composable private fun FirstLayerCardBody(p: ConsentPresenter, policyUrl: String, limit: Dp, partners: () -> Unit) {
-    Column(Modifier.heightIn(max = limit)) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag("inth.first-layer"), horizontalAlignment = Alignment.CenterHorizontally) {
-            FirstLayerContent(p, policyUrl, partners)
-        }
-        DecisionFooter(p, first = true)
-    }
-}
-
-/**
- * A card over the dimmed app: a floating sheet at the bottom, or a centred prompt. [content] gets
- * the tallest the card may be. [unfolded] grows the card, in place and animated, to hold the IAB
- * preference center, as the web's folding `IABConsentBanner` does; a prompt widens to the sheet's
- * width for it.
- */
-@Composable private fun CardShell(prompt: Boolean, unfolded: Boolean, content: @Composable (limit: Dp) -> Unit) {
-    val theme = LocalConsentTheme.current
-    val dark = isSystemInDarkTheme()
-    val shape = RoundedCornerShape(LocalPolicyLook.current.cardRadius ?: if (prompt) 34.dp else 36.dp)
-    // The sheet is the app's own surface. The prompt lets the app show through, like a system dialog.
-    // Compose has no blur behind a surface on every supported API level, and an unblurred
-    // translucent card lets the app's text read through the consent text. So the prompt is all
-    // but opaque here, where iOS uses glass.
-    val surface = theme.colors.surface.color().let { if (prompt && !unfolded) it.copy(alpha = 0.97f) else it }
-    // Compose scales the duration by the system animator setting, so "animations off" shows the card at once.
-    var arrived by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { arrived = true }
-    val arrival by animateFloatAsState(if (arrived) 1f else 0f, tween(250, easing = LinearOutSlowInEasing), label = "first-layer-card")
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val limit = maxHeight * if (prompt) 0.72f else 0.84f
-        // Unfolded, the card takes most of the window and leaves the dimmed app in sight above it.
-        val open = maxHeight * 0.88f
-        val side = if (prompt) 24.dp else 8.dp
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = arrival }.background(Color.Black.copy(alpha = if (prompt) 0.32f else 0.4f)))
-        // The insets are taken here, so the footer and settings inside the card add none of their own.
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(start = side, end = side, bottom = if (prompt) 0.dp else 4.dp),
-            contentAlignment = if (prompt) Alignment.Center else Alignment.BottomCenter) {
-            // The size animation comes before the size the card is given, so unfolding grows it in
-            // place instead of jumping to the new size.
-            Box(Modifier.animateContentSize().widthIn(max = if (prompt && !unfolded) 340.dp else 520.dp).fillMaxWidth()
-                .then(if (unfolded) Modifier.height(open) else Modifier.heightIn(max = limit))
-                .graphicsLayer { alpha = arrival; translationY = if (prompt) 0f else (1f - arrival) * 32.dp.toPx() }
-                // Depth is a shadow in light and a ring in dark, where a shadow cannot be seen.
-                .shadow(if (dark) 0.dp else 16.dp, shape).clip(shape).background(surface)
-                .border(1.dp, if (dark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.05f), shape)
-                .testTag(if (prompt) "inth.first-layer.prompt" else "inth.first-layer.sheet")) {
-                content(if (unfolded) open else limit)
+            Box(Modifier.align(Alignment.BottomCenter).widthIn(max = ContentWidth).fillMaxWidth()) {
+                ConsentTag(p.copy.securedBy, "inth.first-layer.branding", Modifier.align(Alignment.BottomEnd).padding(end = theme.spacing.lg))
             }
+            p.envelope?.screen?.close?.let { FirstLayerCloseButton(p, it, Modifier.align(Alignment.TopEnd).padding(theme.spacing.xs)) }
         }
+      }
     }
 }
 
 /**
- * What the first layer says, on a page or a card. The system page centres its identity, headline
- * and introduction; the IAB disclosure stays at the start edge. The sheet names the app in one
- * row; the prompt, like a system dialog, has no identity.
+ * What the first layer says. The system page centres its identity, headline and introduction; the
+ * IAB disclosure stays at the start edge.
  */
 @Composable private fun FirstLayerContent(p: ConsentPresenter, policyUrl: String, partners: () -> Unit) {
-    p.envelope?.let { EnvelopeFirstLayer(p, it, policyUrl, partners); return }
+    p.envelope?.let { EnvelopeFirstLayer(p, it, policyUrl, partners = partners); return }
     val theme = LocalConsentTheme.current
-    val chrome = LocalFirstLayerChrome.current
-    val card = chrome.card
-    val standard = chrome == FirstLayerChrome.Standard
-    val centered = chrome == FirstLayerChrome.System
-    val alignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
-    val textAlign = if (centered) TextAlign.Center else null
-    val gutter = if (card) theme.spacing.lg - 2.dp else theme.spacing.lg
-    // The centred page starts lower, and lower still when there is no disclosure to fill it.
-    val top = if (card) theme.spacing.lg - 2.dp else if (!centered) theme.spacing.xl else if (p.iab) theme.spacing.xl * 2 else theme.spacing.xl * 3 + theme.spacing.lg
-    Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = gutter, end = gutter, top = top, bottom = if (card) theme.spacing.xs else theme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(if (card) theme.spacing.md - 2.dp else theme.spacing.md + theme.spacing.xs), horizontalAlignment = alignment) {
-        if (!theme.brand.hidden && chrome != FirstLayerChrome.Prompt) IdentityHeader(p.copy.brandPlaceholder, chrome)
+    val alignment = Alignment.CenterHorizontally
+    val textAlign = TextAlign.Center
+    val gutter = theme.spacing.lg
+    // The page starts lower when there is no disclosure to fill it.
+    val top = if (p.iab) theme.spacing.xl * 2 else theme.spacing.xl * 3 + theme.spacing.lg
+    Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = gutter, end = gutter, top = top, bottom = theme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(theme.spacing.md + theme.spacing.xs), horizontalAlignment = alignment) {
+        if (!theme.brand.hidden) IdentityHeader(p.copy.brandPlaceholder)
         when (p.snapshot.promptRequirement.reason?.wireName) {
             "expired" -> InfoCallout(Modifier.testTag("inth.first-layer.reason")) { Text(p.copy.choiceExpired) }
             "policy-changed" -> InfoCallout(Modifier.testTag("inth.first-layer.reason")) { Text(p.copy.policyChanged) }
         }
-        val title = MaterialTheme.typography.titleLarge
-        Heading(theme.copy.headline ?: p.copy.headline, "inth.first-layer.title", when (chrome) {
-            FirstLayerChrome.Sheet -> title.copy(fontWeight = FontWeight.Bold)
-            // Material has no 20sp role; this is titleLarge's 22sp taken down in proportion.
-            FirstLayerChrome.Prompt -> title.copy(fontSize = title.fontSize * (20f / 22f), lineHeight = title.lineHeight * (20f / 22f), fontWeight = FontWeight.SemiBold)
-            FirstLayerChrome.System -> headlineStyle(theme).copy(fontWeight = FontWeight.Bold)
-            FirstLayerChrome.Standard -> headlineStyle(theme)
-        }, color = theme.slot(ConsentTheme.Slot.ConsentBannerTitle).color ?: theme.colors.text, textAlign = textAlign)
+        Heading(theme.copy.headline ?: p.copy.headline, "inth.first-layer.title", headlineStyle(theme).copy(fontWeight = FontWeight.Bold),
+            color = theme.slot(ConsentTheme.Slot.ConsentBannerTitle).color ?: theme.colors.text, textAlign = textAlign)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs), horizontalAlignment = alignment) {
             val description = theme.slot(ConsentTheme.Slot.ConsentBannerDescription)
-            // A card sets the introduction at the supporting size, as the IAB description is.
-            val body = if (card) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge
+            val body = MaterialTheme.typography.bodyLarge
             Text(theme.copy.introduction ?: p.copy.introduction, style = description.fontSize?.let { body.copy(fontSize = it, lineHeight = (body.lineHeight.value * it.value / body.fontSize.value).sp) } ?: body,
-                color = (description.color ?: if (centered) theme.colors.textMuted else theme.colors.text).color(), textAlign = textAlign, modifier = Modifier.testTag("inth.first-layer.body"))
-            if (!p.iab) Body(p.copy.firstLayerDescription, textAlign = textAlign, style = if (standard) MaterialTheme.typography.bodyMedium else footnoteStyle())
+                color = (description.color ?: theme.colors.textMuted).color(), textAlign = textAlign, modifier = Modifier.testTag("inth.first-layer.body"))
+            if (!p.iab) Body(p.copy.firstLayerDescription, textAlign = textAlign, style = footnoteStyle())
         }
         if (p.iab) IabFirstLayer(p, partners)
-        PolicyLink(policyUrl, p.iabCopy, if (standard) MaterialTheme.typography.bodyMedium else footnoteStyle())
+        PolicyLink(policyUrl, p.iabCopy, footnoteStyle())
         // At accessibility sizes the decisions follow the text they decide on.
         if (actionsInPage()) DecisionGroup(p, first = true, DecisionPart.ALL, Modifier.padding(top = 4.dp))
     }
@@ -860,30 +728,26 @@ private fun footerGround(theme: ConsentTheme, chrome: FirstLayerChrome): Consent
 /**
  * The IAB disclosure, as the web prompt gives it: what partners store, access and process with
  * the partner count as the way into the list, the purposes and stacks they use, then legitimate
- * interest, scope and withdrawal. Always shown in IAB mode, under any host copy. Each chrome sets
- * the same sentences and names its own way: a quieter card on the stock page, a grouped list
- * ending in the partners row on the system page, bullets on a card.
+ * interest, scope and withdrawal. Always shown in IAB mode, under any host copy. The purposes sit
+ * in a grouped list ending in the partners row.
  */
 @Composable private fun IabFirstLayer(p: ConsentPresenter, partners: () -> Unit) {
     val theme = LocalConsentTheme.current
-    val chrome = LocalFirstLayerChrome.current
-    val standard = chrome == FirstLayerChrome.Standard
     val copy = p.iabCopy
     val text = p.iabRows?.firstLayer
-    Column(Modifier.fillMaxWidth().testTag("inth.first-layer.iab"), verticalArrangement = Arrangement.spacedBy(if (chrome.card) 14.dp else 12.dp)) {
+    Column(Modifier.fillMaxWidth().testTag("inth.first-layer.iab"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (text != null) {
             val accent = theme.colors.primary.color()
-            val description = remember(text, accent, standard) {
+            val description = remember(text, accent) {
                 buildAnnotatedString {
                     append(text.description)
-                    addStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold, textDecoration = if (standard) null else TextDecoration.Underline),
+                    addStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
                         text.partnersLink.first, text.partnersLink.last + 1)
                 }
             }
-            // Outside the stock page a row or a link under the summary carries the partner-count tag, so the inline link takes another.
-            InlineActionText(description, text.partnersLink, text.partnersLabel,
-                if (standard) "inth.first-layer.partner-count" else "inth.first-layer.description.partners", !p.pending,
-                theme.colors.textMuted.color(), if (chrome.card) footnoteStyle() else MaterialTheme.typography.bodyMedium, Modifier.fillMaxWidth(),
+            // The partners row under the summary carries the partner-count tag, so the inline link takes another.
+            InlineActionText(description, text.partnersLink, text.partnersLabel, "inth.first-layer.description.partners", !p.pending,
+                theme.colors.textMuted.color(), MaterialTheme.typography.bodyMedium, Modifier.fillMaxWidth(),
                 textModifier = Modifier.testTag("inth.first-layer.description"), onClick = partners)
             val more = (p.disclosure?.bannerSummary?.remainingCount ?: 0) > 0
             // Every summary line: the names, then "and N more" when the list was cut.
@@ -891,47 +755,19 @@ private fun footerGround(theme: ConsentTheme, chrome: FirstLayerChrome): Consent
                 val cut = more && index == text.summary.lastIndex
                 SummaryLine(if (cut) "inth.first-layer.summary.more" else "inth.first-layer.summary.item.$index", name, cut)
             }
-            when (chrome) {
-                FirstLayerChrome.Standard -> SummaryCard(lines)
-                FirstLayerChrome.System -> SummaryRows(lines, remember(p.disclosure?.list) { SummaryIcons(p.disclosure?.list) }, text.partnersLabel, !p.pending, partners)
-                FirstLayerChrome.Sheet -> SummaryBullets(lines, boxed = true)
-                FirstLayerChrome.Prompt -> SummaryBullets(lines, boxed = false)
-            }
-            // The inline link has no target of its own: this is the partner list at full size, with the tag suites tap.
-            if (chrome.card) TextButton(onClick = partners, enabled = !p.pending, contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.defaultMinSize(minHeight = 44.dp).semantics { contentDescription = text.partnersLabel }.testTag("inth.first-layer.partner-count")) {
-                Text(text.partnersLabel, style = footnoteStyle(), fontWeight = FontWeight.Medium, color = accent)
-                Icon(ConsentIcons.KeyboardArrowRight, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
-            }
+            SummaryRows(lines, remember(p.disclosure?.list) { SummaryIcons(p.disclosure?.list) }, text.partnersLabel, !p.pending, partners)
         }
         val notices = listOf(copy.bannerLegitimateInterestNotice to "inth.first-layer.legitimate-interest", copy.appScopeServiceSpecific to "inth.first-layer.scope",
             copy.appWithdraw to "inth.first-layer.withdraw")
-        if (standard) notices.forEach { (notice, tag) -> Body(notice, Modifier.testTag(tag)) }
-        else Column(verticalArrangement = Arrangement.spacedBy(if (chrome.card) 6.dp else 8.dp)) {
-            val style = if (chrome.card) MaterialTheme.typography.bodySmall else footnoteStyle()
-            notices.forEach { (notice, tag) -> Body(notice, Modifier.testTag(tag), style = style) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            notices.forEach { (notice, tag) -> Body(notice, Modifier.testTag(tag), style = footnoteStyle()) }
         }
     }
 }
 
 private class SummaryLine(val tag: String, val text: String, val more: Boolean)
 
-/** The stock page's summary: the purposes partners ask for, on a quieter surface so they inform without competing. */
-@Composable private fun SummaryCard(lines: List<SummaryLine>) {
-    val theme = LocalConsentTheme.current
-    Surface(color = theme.colors.surfaceMuted.color(), shape = RoundedCornerShape(theme.radius.md + 2.dp), modifier = Modifier.fillMaxWidth().testTag("inth.first-layer.summary")) {
-        Column(Modifier.padding(vertical = 6.dp)) {
-            lines.forEachIndexed { index, line ->
-                Text(line.text, style = MaterialTheme.typography.bodyMedium,
-                    color = if (line.more) theme.colors.textMuted.color() else theme.colors.text.color(),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag(line.tag))
-                if (index < lines.lastIndex) Hairline(Modifier.padding(start = 16.dp))
-            }
-        }
-    }
-}
-
-/** The system page's summary: a grouped list, each line under its icon, ending in the partners row. */
+/** The summary: a grouped list, each line under its icon, ending in the partners row. */
 @Composable private fun SummaryRows(lines: List<SummaryLine>, icons: SummaryIcons, partnersLabel: String, enabled: Boolean, partners: () -> Unit) {
     val theme = LocalConsentTheme.current
     val accent = theme.colors.primary.color()
@@ -959,64 +795,126 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
     }
 }
 
+// MARK: Notice
+
 /**
- * The sheet's and the prompt's summary: one line each at supporting size, under a dot. The sheet
- * sets them on a quieter box; the prompt, like a dialog, sets them as plain text.
+ * The notice, a full page like the first layer: the mark, the notice's title and text, its
+ * switches and links, then the pinned footer with Customize, outlined, over the acknowledgement,
+ * filled and full width. The Consent-by pill floats above the footer, and the × at the top end
+ * closes it: a notice never blocks the app.
  */
-@Composable private fun SummaryBullets(lines: List<SummaryLine>, boxed: Boolean) {
+@Composable private fun NoticePage(p: ConsentPresenter, privacyPolicyUrl: String, modifier: Modifier) {
     val theme = LocalConsentTheme.current
-    val style = footnoteStyle()
-    // The dot sits at the middle of its text's first line, at any font scale.
-    val line = with(LocalDensity.current) { style.lineHeight.toDp() }
-    val box = if (boxed) Modifier.clip(RoundedCornerShape(16.dp)).background(theme.colors.textMuted.color().copy(alpha = 0.12f)).padding(14.dp) else Modifier
-    Column(Modifier.fillMaxWidth().testTag("inth.first-layer.summary").then(box), verticalArrangement = Arrangement.spacedBy(if (boxed) 7.dp else 5.dp)) {
-        lines.forEach { item ->
-            Row(horizontalArrangement = Arrangement.spacedBy(if (boxed) 8.dp else 6.dp)) {
-                Box(Modifier.height(line), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(if (boxed) 5.dp else 4.dp).background(theme.colors.primary.color(), CircleShape))
+    val session = p.envelope
+    Dialog(onDismissRequest = { p.closeNotice() }, properties = DialogProperties(usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false, dismissOnClickOutside = false, dismissOnBackPress = true)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val dark = isSystemInDarkTheme()
+        SideEffect {
+            window?.let {
+                WindowCompat.getInsetsController(it, it.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
                 }
-                Text(item.text, style = style, color = theme.colors.text.color(), modifier = Modifier.weight(1f).testTag(item.tag))
+            }
+        }
+        Box(modifier.fillMaxSize().background(theme.colors.canvas.color()).semantics {
+            testTagsAsResourceId = true
+            paneTitle = session?.screen?.string("firstLayer.title") ?: p.copy.noticeTitle
+        }.testTag("inth.notice")) {
+            Scaffold(containerColor = theme.colors.canvas.color(), bottomBar = { NoticeFooter(p) }) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding)) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("inth.notice.page"), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (session != null) EnvelopeFirstLayer(p, session, privacyPolicyUrl, titleTag = "inth.notice.title")
+                        else NoticeContent(p, privacyPolicyUrl)
+                        // Room for the tag, so the last line can scroll clear of it.
+                        if (brandingProvider(LocalBranding.current) != null) Spacer(Modifier.height(ConsentTagRoom))
+                    }
+                    Box(Modifier.align(Alignment.BottomCenter).widthIn(max = ContentWidth).fillMaxWidth()) {
+                        ConsentTag(p.copy.securedBy, "inth.notice.branding", Modifier.align(Alignment.BottomEnd).padding(end = theme.spacing.lg))
+                    }
+                    NoticeCloseButton(p, Modifier.align(Alignment.TopEnd).padding(theme.spacing.xs))
+                }
             }
         }
     }
 }
 
-// MARK: Notice
-
-@Composable private fun NoticeCard(presenter: ConsentPresenter, privacyPolicyUrl: String) {
+/** A notice from a core without a policies session: the stock notice copy, centred. */
+@Composable private fun NoticeContent(p: ConsentPresenter, privacyPolicyUrl: String) {
     val theme = LocalConsentTheme.current
-    val shape = RoundedCornerShape(theme.radius.resolvedLg)
-    presenter.envelope?.let { session ->
-        Surface(Modifier.padding(theme.spacing.sm + theme.spacing.xs).widthIn(max = ContentWidth).semantics { testTagsAsResourceId = true }.testTag("inth.notice"),
-            shape = shape, color = theme.colors.surface.color(), shadowElevation = 6.dp, border = BorderStroke(1.dp, theme.colors.text.color().copy(alpha = 0.1f))) {
-            EnvelopeNotice(presenter, session, privacyPolicyUrl)
+    Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = theme.spacing.lg, end = theme.spacing.lg,
+        top = theme.spacing.xl * 3 + theme.spacing.lg, bottom = theme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(theme.spacing.md + theme.spacing.xs), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!theme.brand.hidden) IdentityHeader(p.copy.brandPlaceholder)
+        Box(Modifier.padding(horizontal = CloseRoom)) {
+            Heading(p.copy.noticeTitle, "inth.notice.title", headlineStyle(theme).copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.Center)
         }
-        return
+        Text(p.copy.noticeDescription, style = MaterialTheme.typography.bodyLarge, color = theme.colors.textMuted.color(), textAlign = TextAlign.Center,
+            modifier = Modifier.testTag("inth.first-layer.body"))
+        PolicyLink(privacyPolicyUrl, p.iabCopy, footnoteStyle())
     }
+}
+
+/** The notice's pinned actions: Customize, outlined, then the acknowledgement, filled and full width. */
+@Composable private fun NoticeFooter(p: ConsentPresenter) {
+    val theme = LocalConsentTheme.current
+    Surface(color = theme.colors.canvas.color()) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().navigationBarsPadding().testTag("inth.footer").animateContentSize()
+                .padding(horizontal = theme.spacing.lg, vertical = theme.spacing.sm + theme.spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
+                val session = p.envelope
+                if (session != null) {
+                    val screen = session.screen
+                    EnvelopeFailure(session)
+                    drawOrder(screen.firstLayer?.actions.orEmpty()).forEach { action ->
+                        if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET,
+                            role = ActionRole.CUSTOMIZE) { session.openSettings() }
+                        else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy,
+                            role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
+                    }
+                } else {
+                    p.errorMessage?.let { FailureRow(it, "inth.notice.error", !p.pending, p.iabCopy.appTryAgain, p::retry) }
+                    ConsentButton(p.copy.privacySettings, "inth.notice.settings", !p.pending, ButtonVariant.QUIET,
+                        role = ActionRole.CUSTOMIZE) { p.presentPreferences() }
+                    ConsentButton(p.copy.acknowledge, "inth.notice.acknowledge", !p.pending,
+                        progress = p.showProgress && p.pendingAction == ConsentPresenter.Action.ACKNOWLEDGE, progressLabel = p.copy.saving,
+                        role = ActionRole.DISMISS) { p.commit(ConsentPresenter.Action.ACKNOWLEDGE) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The notice page's ×, in its top end corner (mirrored in a right-to-left layout). It is the
+ * site's Close, named by the pack's `control.close`, where the envelope offers one; otherwise it
+ * closes the page and records nothing. See [ConsentPresenter.closeNotice].
+ */
+@Composable private fun NoticeCloseButton(p: ConsentPresenter, modifier: Modifier = Modifier) {
+    val screen = p.envelope?.screen
+    val site = screen?.firstLayer?.close
+    val label = when {
+        screen != null && site != null -> screen.label(site)
+        screen != null -> screen.string("dialog.close").ifEmpty { p.iabCopy.appClose }
+        else -> p.iabCopy.appClose
+    }
+    CloseIcon(label, !p.pending, modifier, "inth.notice.close") { p.closeNotice() }
+}
+
+/** The links that stay once another runtime's first layer is gone, in a card over the app. */
+@Composable private fun PersistentLinksCard(p: ConsentPresenter) {
+    val theme = LocalConsentTheme.current
+    val session = p.envelope ?: return
     Surface(Modifier.padding(theme.spacing.sm + theme.spacing.xs).widthIn(max = ContentWidth).semantics { testTagsAsResourceId = true }.testTag("inth.notice"),
-        shape = shape, color = theme.colors.surface.color(), shadowElevation = 6.dp, border = BorderStroke(1.dp, theme.colors.text.color().copy(alpha = 0.1f))) {
+        shape = RoundedCornerShape(theme.radius.resolvedLg), color = theme.colors.surface.color(), shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, theme.colors.text.color().copy(alpha = 0.1f))) {
         Column(Modifier.padding(theme.spacing.md + theme.spacing.xs), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
-            Heading(presenter.copy.noticeTitle, "inth.notice.title", MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-            Body(presenter.copy.noticeDescription)
-            // Customize leads, as on the web notice: Privacy settings, then the acknowledgement.
-            EqualDecisions {
-                ConsentButton(presenter.copy.privacySettings, "inth.notice.settings", !presenter.pending, ButtonVariant.QUIET, settings = true,
-                    role = ActionRole.CUSTOMIZE) { presenter.presentPreferences() }
-                ConsentButton(presenter.copy.acknowledge, "inth.notice.acknowledge", !presenter.pending,
-                    progress = presenter.showProgress && presenter.pendingAction == ConsentPresenter.Action.ACKNOWLEDGE, progressLabel = presenter.copy.saving, settings = true,
-                    role = ActionRole.DISMISS) { presenter.commit(ConsentPresenter.Action.ACKNOWLEDGE) }
+            Column(Modifier.testTag("inth.persistent-links")) {
+                session.screen.persistentLinks.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.WIDGET, ConsentEnvelopeSurface.PERSISTENT_LINKS, showsStatus = false) }
             }
-            // The policy link and the provider tag share the card's last line.
-            // At large text they stack, so neither is squeezed.
-            if (actionsInPage()) Column {
-                PolicyLink(privacyPolicyUrl, presenter.iabCopy, footnoteStyle())
-                ProviderBranding(presenter.copy.securedBy, "inth.notice.branding", Modifier)
-            } else Row(verticalAlignment = Alignment.CenterVertically) {
-                PolicyLink(privacyPolicyUrl, presenter.iabCopy, footnoteStyle())
-                Spacer(Modifier.weight(1f))
-                ProviderBranding(presenter.copy.securedBy, "inth.notice.branding", Modifier)
-            }
-            presenter.errorMessage?.let { FailureRow(it, "inth.notice.error", !presenter.pending, presenter.iabCopy.appTryAgain, presenter::retry) }
+            EnvelopeFailure(session)
         }
     }
 }
@@ -1112,8 +1010,8 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
 // MARK: Preferences
 
 /** Standing settings in the platform's own voice: grouped cards on the canvas. */
-@Composable private fun Preferences(p: ConsentPresenter, policyUrl: String, partners: (Int?) -> Unit, providers: () -> Unit, customVendors: () -> Unit) {
-    p.envelope?.let { EnvelopePreferences(p, it, policyUrl); return }
+@Composable private fun Preferences(p: ConsentPresenter, policyUrl: String, keptTitle: String?, partners: (Int?) -> Unit, providers: () -> Unit, customVendors: () -> Unit) {
+    p.envelope?.let { EnvelopePreferences(p, it, policyUrl, keptTitle); return }
     val theme = LocalConsentTheme.current
     val page = actionsInPage()
     val list = rememberLazyListState()
@@ -1126,6 +1024,7 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
         }
     }
     LazyColumn(Modifier.fillMaxSize().testTag(if (p.iab) "inth.iab" else "inth.prefs"), state = list, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+        keptTitle?.let { item { KeptTitle(it) } }
         if (p.snapshot.policyPending) {
             item {
                 GroupedRow(0, 1) {
@@ -1873,118 +1772,71 @@ private fun openPolicy(context: android.content.Context, url: String?) {
         modifier = Modifier.testTag("inth.envelope.error").semantics { liveRegion = LiveRegionMode.Polite })
 }
 
-/**
- * A contract-2 notice, or the persistent links once the first layer is gone: the same card, title
- * and text over acknowledge and the settings link, then the first layer's switches and links.
- * Without a first layer the card holds only the links.
- */
-@Composable private fun EnvelopeNotice(p: ConsentPresenter, session: ConsentEnvelopeSession, privacyPolicyUrl: String) {
-    val theme = LocalConsentTheme.current
-    val screen = session.screen
-    val layer = screen.firstLayer
-    val close = layer?.close
-    Box {
-        Column(Modifier.padding(theme.spacing.md + theme.spacing.xs), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
-            if (layer != null) {
-                Box(Modifier.padding(end = if (close == null) 0.dp else CloseRoom)) {
-                    Heading(screen.string("firstLayer.title"), "inth.notice.title", MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-                }
-                Body(screen.string("firstLayer.body"), deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER))
-                layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
-                EqualDecisions {
-                    drawOrder(layer.actions).forEach { action ->
-                        if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET, settings = true,
-                            role = ActionRole.CUSTOMIZE) { session.openSettings() }
-                        else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, settings = true,
-                            role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
-                    }
-                }
-                Column(Modifier.testTag("inth.first-layer.links")) {
-                    layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: privacyPolicyUrl, footnoteStyle())
-                    Spacer(Modifier.weight(1f))
-                    ProviderBranding(p.copy.securedBy, "inth.notice.branding", Modifier)
-                }
-            } else {
-                Column(Modifier.testTag("inth.persistent-links")) {
-                    screen.persistentLinks.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.WIDGET, ConsentEnvelopeSurface.PERSISTENT_LINKS, showsStatus = false) }
-                }
-            }
-            EnvelopeFailure(session)
-        }
-        if (close != null) EnvelopeCloseButton(session, close, Modifier.align(Alignment.TopEnd).padding(theme.spacing.xs))
-    }
-}
-
 /** The room a first layer's title leaves at its end for the × beside it. */
 private val CloseRoom = 32.dp
 
 /**
- * The site's Close on a contract-2 first layer: an icon-only × in the top end corner of the sheet
- * or prompt (the end mirrors in a right-to-left layout), named by the pack's `control.close`. It
- * sends `dismiss` with `how: close`; what that records is the pack's `onClose`. It is never a link
- * or an action among the first layer's buttons.
+ * The full-page first layer's × in its top end corner (mirrored in a right-to-left layout), which
+ * only a policy that does not block the app gives it. It is the site's Close, named by the pack's
+ * `control.close`, where the envelope offers one; otherwise it closes the page and records nothing,
+ * named by the pack's `dialog.close`. See [ConsentPresenter.closeFirstLayer].
  */
-@Composable private fun EnvelopeCloseButton(session: ConsentEnvelopeSession, control: ConsentEnvelopeScreen.Control, modifier: Modifier = Modifier) {
-    val label = session.screen.label(control)
-    IconButton(onClick = { session.dismiss() }, enabled = !session.busy,
-        modifier = modifier.testTag("inth.first-layer.close").semantics { contentDescription = label }) {
+@Composable private fun FirstLayerCloseButton(p: ConsentPresenter, close: ConsentEnvelopeScreen.Close, modifier: Modifier = Modifier) {
+    val screen = p.envelope?.screen ?: return
+    val label = when (close) {
+        is ConsentEnvelopeScreen.Close.Site -> screen.label(close.control)
+        ConsentEnvelopeScreen.Close.Page -> screen.string("dialog.close").ifEmpty { p.iabCopy.appClose }
+    }
+    CloseIcon(label, !p.pending, modifier) { p.closeFirstLayer() }
+}
+
+/** An icon-only × with a 48dp target, announced as [label]. */
+@Composable private fun CloseIcon(label: String, enabled: Boolean, modifier: Modifier, tag: String = "inth.first-layer.close", onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.testTag(tag).semantics { contentDescription = label }) {
         Icon(ConsentIcons.Close, contentDescription = null, tint = LocalConsentTheme.current.colors.textMuted.color(), modifier = Modifier.size(16.dp))
     }
 }
 
-/** A contract-2 choice: its title and text from the session's wording, the first layer's switches and links under them. */
-@Composable private fun EnvelopeFirstLayer(p: ConsentPresenter, session: ConsentEnvelopeSession, policyUrl: String, partners: () -> Unit) {
+/**
+ * A contract-2 first layer, choice or notice, centred as on iOS: the mark, the title and text from
+ * the session's wording, under an IAB TCF policy the TCF disclosure, then the layer's switches and
+ * links and the privacy policy link.
+ */
+@Composable private fun EnvelopeFirstLayer(p: ConsentPresenter, session: ConsentEnvelopeSession, policyUrl: String, titleTag: String = "inth.first-layer.title",
+    partners: () -> Unit = {}) {
     val theme = LocalConsentTheme.current
-    val chrome = LocalFirstLayerChrome.current
-    val card = chrome.card
-    val centered = chrome == FirstLayerChrome.System
     val screen = session.screen
-    val gutter = if (card) theme.spacing.lg - 2.dp else theme.spacing.lg
-    val top = if (card) theme.spacing.lg - 2.dp else if (!centered) theme.spacing.xl else theme.spacing.xl * 3 + theme.spacing.lg
-    val close = screen.firstLayer?.close
-    val room = if (close == null) 0.dp else CloseRoom
-    Box(Modifier.widthIn(max = ContentWidth).fillMaxWidth()) {
-        Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = gutter, end = gutter, top = top, bottom = if (card) theme.spacing.xs else theme.spacing.md),
-            verticalArrangement = Arrangement.spacedBy(if (card) theme.spacing.md - 2.dp else theme.spacing.md + theme.spacing.xs),
-            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
-            if (!theme.brand.hidden && chrome != FirstLayerChrome.Prompt) IdentityHeader(p.copy.brandPlaceholder, chrome)
-            val title = MaterialTheme.typography.titleLarge
-            val titleSlot = theme.slot(ConsentTheme.Slot.ConsentBannerTitle)
-            val baseTitleStyle = when (chrome) {
-                FirstLayerChrome.Sheet -> title.copy(fontWeight = FontWeight.Bold)
-                FirstLayerChrome.Prompt -> title.copy(fontSize = title.fontSize * (20f / 22f), lineHeight = title.lineHeight * (20f / 22f), fontWeight = FontWeight.SemiBold)
-                FirstLayerChrome.System -> headlineStyle(theme).copy(fontWeight = FontWeight.Bold)
-                FirstLayerChrome.Standard -> headlineStyle(theme)
-            }
-            Box(Modifier.padding(start = if (centered) room else 0.dp, end = room)) {
-                Heading(
-                    screen.string("firstLayer.title"),
-                    "inth.first-layer.title",
-                    titleSlot.fontSize?.let { baseTitleStyle.copy(fontSize = it) } ?: baseTitleStyle,
-                    color = titleSlot.color ?: theme.colors.text,
-                    textAlign = if (centered) TextAlign.Center else null,
-                )
-            }
-            Text(screen.string("firstLayer.body"), style = if (card) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
-                color = (theme.slot(ConsentTheme.Slot.ConsentBannerDescription).color ?: if (centered) theme.colors.textMuted else theme.colors.text).color(),
-                textAlign = if (centered) TextAlign.Center else null,
-                modifier = deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.body"))
-            // Under an IAB TCF policy the first layer carries the TCF disclosure before any save:
-            // what partners do, the purposes they ask for, legitimate interest, scope and
-            // withdrawal. The envelope's wording does not carry it; the IAB copy does.
-            if (p.iab && screen.surface == ConsentEnvelopeScreen.Surface.CHOICE) IabFirstLayer(p, partners)
-            screen.firstLayer?.let { layer ->
-                layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
-                Column(Modifier.testTag("inth.first-layer.links")) {
-                    layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
-                }
-            }
-            EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: policyUrl, if (chrome == FirstLayerChrome.Standard) MaterialTheme.typography.bodyMedium else footnoteStyle())
+    val gutter = theme.spacing.lg
+    // A notice always has its ×; a choice has one when its policy does not block the app.
+    val room = if (screen.surface == ConsentEnvelopeScreen.Surface.NOTICE || screen.close != null) CloseRoom else 0.dp
+    Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = gutter, end = gutter, top = theme.spacing.xl * 3 + theme.spacing.lg, bottom = theme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(theme.spacing.md + theme.spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!theme.brand.hidden) IdentityHeader(p.copy.brandPlaceholder)
+        val titleSlot = theme.slot(ConsentTheme.Slot.ConsentBannerTitle)
+        val baseTitleStyle = headlineStyle(theme).copy(fontWeight = FontWeight.Bold)
+        Box(Modifier.padding(horizontal = room)) {
+            Heading(
+                screen.string("firstLayer.title"),
+                titleTag,
+                titleSlot.fontSize?.let { baseTitleStyle.copy(fontSize = it) } ?: baseTitleStyle,
+                color = titleSlot.color ?: theme.colors.text,
+                textAlign = TextAlign.Center,
+            )
         }
-        if (close != null) EnvelopeCloseButton(session, close, Modifier.align(Alignment.TopEnd).padding(theme.spacing.xs))
+        Text(screen.string("firstLayer.body"), style = MaterialTheme.typography.bodyLarge,
+            color = (theme.slot(ConsentTheme.Slot.ConsentBannerDescription).color ?: theme.colors.textMuted).color(),
+            textAlign = TextAlign.Center,
+            modifier = deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.body"))
+        // TCF asks for its disclosure on the first layer, before any choice is saved.
+        if (p.iab && screen.surface == ConsentEnvelopeScreen.Surface.CHOICE) IabFirstLayer(p, partners)
+        screen.firstLayer?.let { layer ->
+            layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
+            Column(Modifier.testTag("inth.first-layer.links")) {
+                layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
+            }
+        }
+        EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: policyUrl, footnoteStyle())
     }
 }
 
@@ -2005,8 +1857,8 @@ private fun envelopeRole(control: ConsentEnvelopeScreen.Control): ActionRole? = 
     else -> null
 }
 
-/** The settings link (Customize) on its own row, then reject beside accept. The site's Close is the × in the first layer's top end corner. */
-@Composable private fun EnvelopeFirstLayerActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
+/** The settings link (Customize) on its own row, as the outlined quiet button, then reject beside accept at equal weight. */
+@Composable private fun EnvelopeFirstLayerActions(session: ConsentEnvelopeSession) {
     val screen = session.screen
     val actions = screen.firstLayer?.actions.orEmpty()
     EnvelopeFailure(session)
@@ -2019,20 +1871,27 @@ private fun envelopeRole(control: ConsentEnvelopeScreen.Control): ActionRole? = 
             ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
         }
     }
-    Branding(p.copy.securedBy)
 }
 
-/** Reject and accept in the settings footer row, over Save. */
-@Composable private fun EnvelopeSettingsActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
+/** Reject and accept in the settings footer row, over Save, drawn as on the first layer. */
+@Composable private fun EnvelopeSettingsActions(session: ConsentEnvelopeSession) {
     val screen = session.screen
     EnvelopeFailure(session)
     EqualDecisions {
         screen.decisions.forEach { control ->
-            ConsentButton(screen.label(control), "inth.prefs.${control.kind}", !session.busy, ButtonVariant.QUIET, settings = true) { session.press(control, ConsentEnvelopeSource.DIALOG) }
+            ConsentButton(screen.label(control), "inth.prefs.${control.kind}", !session.busy, role = envelopeRole(control)) { session.press(control, ConsentEnvelopeSource.DIALOG) }
         }
     }
     ConsentButton(screen.string("control.save"), "inth.prefs.save", !session.busy, ButtonVariant.ACCENT, settings = true) { session.save() }
-    ProviderBranding(p.copy.securedBy, "inth.prefs.branding")
+}
+
+/** The first layer's title at the top of settings unfolded from it, so the page reads as one surface. */
+@Composable private fun KeptTitle(title: String) {
+    val theme = LocalConsentTheme.current
+    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)) {
+        Heading(title, "inth.prefs.title", headlineStyle(theme).copy(fontWeight = FontWeight.Bold),
+            color = theme.slot(ConsentTheme.Slot.ConsentBannerTitle).color ?: theme.colors.text)
+    }
 }
 
 /**
@@ -2040,12 +1899,13 @@ private fun envelopeRole(control: ConsentEnvelopeScreen.Control): ActionRole? = 
  * nested operation, separate and joint-consent rows, the objection switches, then the right links,
  * the notice at collection and the signal status, and the policy link.
  */
-@Composable private fun EnvelopePreferences(p: ConsentPresenter, session: ConsentEnvelopeSession, policyUrl: String) {
+@Composable private fun EnvelopePreferences(p: ConsentPresenter, session: ConsentEnvelopeSession, policyUrl: String, keptTitle: String?) {
     val screen = session.screen
     val rows = screen.settingsRows
     val links = screen.settingsLinks
     LazyColumn(Modifier.fillMaxSize().then(deliveredWhenVisible(session, ConsentEnvelopeSurface.SETTINGS)).testTag("inth.prefs"),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+        keptTitle?.let { item { KeptTitle(it) } }
         item { Body(screen.string("dialog.intro"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         group(rows.size, key = { rows[it].control.id }) { index -> EnvelopeRow(session, rows[index], ConsentEnvelopeSurface.SETTINGS) }
         if (links.isNotEmpty()) item { Spacer(Modifier.height(16.dp)) }

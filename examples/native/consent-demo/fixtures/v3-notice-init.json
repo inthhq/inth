@@ -251,7 +251,7 @@
 			["firstLayer.title", "Your privacy choices", false, "en"],
 			[
 				"firstLayer.body",
-				"This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
+				"This app uses your data to improve your experience, measure use, and show personalized content.",
 				false,
 				"en"
 			],
@@ -283,7 +283,7 @@
 			],
 			[
 				"note.signal-active",
-				"Your browser's Global Privacy Control signal is on, so this stays off.",
+				"Your device's Global Privacy Control signal is on, so this stays off.",
 				false,
 				"en"
 			],
@@ -297,7 +297,7 @@
 			["dialog.title", "Privacy settings", false, "en"],
 			[
 				"dialog.intro",
-				"Customize your privacy settings here. You can choose which types of cookies and tracking technologies you allow.",
+				"Choose which types of data this app may use.",
 				false,
 				"en"
 			],
@@ -312,7 +312,7 @@
 			["necessary.title", "Strictly Necessary", false, "en"],
 			[
 				"necessary.description",
-				"These cookies are essential for the website to function properly and cannot be disabled.",
+				"Needed for the app to work. You can't turn these off.",
 				false,
 				"en"
 			],
@@ -321,7 +321,7 @@
 			["right.option.allow", "Allow", false, "en"],
 			[
 				"confirm.lift.description",
-				"Confirming ends your opt-out on this browser.",
+				"Confirming ends your opt-out on this device.",
 				false,
 				"en"
 			],
@@ -355,14 +355,14 @@
 			["control.purpose:marketing", "Marketing", false, "en"],
 			[
 				"control.purpose:marketing.description",
-				"These cookies are used to deliver relevant advertisements and track their effectiveness.",
+				"Used to show relevant ads and measure how well they work.",
 				false,
 				"en"
 			],
 			["control.purpose:measurement", "Analytics", false, "en"],
 			[
 				"control.purpose:measurement.description",
-				"These cookies help us understand how visitors interact with the website and improve its performance.",
+				"Helps us understand how people use the app and improve it.",
 				false,
 				"en"
 			]

@@ -89,10 +89,9 @@ own:
                     packages/sdk/core/src/libs/__tests__/policy-surface-native-fixture.test.ts
                     regenerates it from the web reader and fails when it is
                     stale, and both cores run every case. The stock SwiftUI
-                    first layer does not draw the layout: it is a full page
-                    under every policy, with a close button when the
-                    envelope's `blocking` is false (see the screen payload
-                    below).
+                    and Compose first layers do not draw the layout: each is
+                    a full page under every container, and only its × follows
+                    the envelope's `blocking` (see the screen payload below).
 
     IAB GPP         off until the host passes `gpp` (Kotlin NativeConfig.gpp,
                     Swift CoreConfig.gpp, the Expo plugin's `gpp` option). Then
@@ -810,8 +809,8 @@ presenter refusal is `INTH_PRESENTER_UNAVAILABLE`, which is transient.
 bounds only while that scene draws the prompt and the notice is showing
 (`NoticeTouchRegion`), so an acknowledged or cleared notice leaves no area that
 swallows the app's touches. The SwiftUI notice page takes every touch while it
-shows. The Android notice view wraps its content and takes
-no space once the card is gone.
+shows. On Android the notice is a full page in a window of its own, so the
+app's content view takes no space for it.
 
 `ConsentPrompt.onFinished` (Swift and Kotlin) and `onConsentPresenterOutcome`
 (React Native) report each closed session with its outcome. A step that must
@@ -3089,7 +3088,10 @@ The screen is `sessionScreen` in `bridge/payloads.json`, declared as
     envelope          the session's Envelope, unchanged; its `container` is the
                       site's choice from the project config ({ type: card,
                       position } | { type: banner, edge } | { type: drawer,
-                      side }) and `edgeStyle` its edge style
+                      side }), `edgeStyle` its edge style, and `blocking`
+                      whether the first layer blocks the app (the site's
+                      `block` within the policy's `pageBlocking` duty); the
+                      Kotlin session sends `blocking` too
     layer             the Envelope the first layer is drawn from: the session's
                       while it owes one, a notice layer whose notice was
                       delivered until the person acts on it or anything is
@@ -3143,18 +3145,21 @@ the button colour fall back to a colour that reads at 4.5:1 on the surface, and
 the app's text colour stays on a policy surface only where it reads at 4.5:1.
 
 Native renders the controls by kind, laid out as the JavaScript components lay
-them out. The stock SwiftUI first layer is a full page whatever the container:
-brand, title, text and first-layer content scroll over a sticky footer with
-Customize (outlined) over Reject all beside Accept all. The envelope's
-`blocking` decides its close button: `true` draws none, `false` draws one at
-the top end, and a host that predates the field keeps the site's Close alone.
-A notice is the same full page, with the notice's actions in the footer
-(Customize outlined, then acknowledge) and always a close button, since a
-notice never blocks; its close records nothing and the notice stays owed until
-the host asks for it again. `layout.presentation` in
-`session/screens.json` is what the React Native JavaScript screens draw (a
-centred Card as the prompt, every other container the sheet); the SwiftUI
-screens ignore it. A locked control with `missing` renders nothing pressable. With
+them out. The stock SwiftUI and Compose first layers are a full page,
+whatever the container: brand, title, text and first-layer content scroll over
+a sticky footer with Customize (outlined) on its own row over Reject all beside
+Accept all. The "Consent by" tag is a pill of its own, floating 8pt (8dp) above
+that footer at the end side. The envelope's `blocking` decides the close
+button: `true` draws none, `false` draws one at the top end, and a host that
+predates the field keeps the site's Close alone. A close without the site's
+control records nothing and leaves the prompt owed; the presenter does not
+open it by itself again until the host asks for it. A notice is the same full
+page, with the notice's actions in the footer (Customize outlined, then
+acknowledge) and always a close button, since a notice never blocks.
+`layout.presentation` in `session/screens.json` is what the React Native
+JavaScript screens draw (a centred Card as the prompt, every other container
+the sheet); the native screens ignore it. A locked control with `missing`
+renders nothing pressable. With
 `show: first-layer` it shows `layer` (`notice` as the notice page, `choice`
 as the first layer), or, with none, the persistent links: `links:settings`,
 the notice-at-collection link and rights placed as persistent links. The

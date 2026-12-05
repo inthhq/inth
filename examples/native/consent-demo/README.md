@@ -11,12 +11,18 @@ is the existing `:consent-demo` Gradle app. Debug builds offer Category, Notice,
 and IAB TCF and Additional Consent modes on the setup screen. Release builds
 require hosted setup and exclude the fixture picker.
 
-Android Debug builds also read three string extras from the launch intent, in any
-mode: `INTH_DEMO_FIRST_LAYER` (`page`, `sheet` or `prompt`),
-`INTH_DEMO_APPEARANCE` (`paper` or `system`) and
+Android Debug builds also read two string extras from the launch intent, in any
+mode: `INTH_DEMO_APPEARANCE` (`paper` or `system`) and
 `INTH_DEMO_SAVE_PLACEMENT` (`bottom` or `top`). For example, add
-`--es INTH_DEMO_FIRST_LAYER sheet --es INTH_DEMO_APPEARANCE system` to
-`adb shell am start`.
+`--es INTH_DEMO_APPEARANCE system` to `adb shell am start`.
+
+A fixture run (`--es INTH_FIXTURE_SCENARIO demo-category`, `demo-notice` or
+`demo-iab`) also reads `INTH_FIXTURE_BRANDING` (`inth`, `c15t`, or `hidden` for
+the backend's `none`) and `INTH_FIXTURE_INIT_PATCH`, a JSON object merged over
+the fixture's `/init` answer. For example,
+`--es INTH_FIXTURE_INIT_PATCH '{"policy":{"presentation":{"block":true},"duties":{"pageBlocking":"allowed"}}}'`
+serves a policy that blocks the app. The IAB scenario serves the TCF adapter and
+the vendor list from `fixtures/iab-init.json`, as the iOS demo does.
 
 Keep simulator code signing enabled. The project uses ad-hoc simulator signing
 without a developer account. Hosted setup checks Keychain access during

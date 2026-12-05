@@ -75,11 +75,20 @@ internal sealed interface PresenterEvent {
     /** A session nothing was decided in, taken down with no outcome. */
     data class Withdrawn(val onlyAutomatic: Boolean) : PresenterEvent
 
-    /** An external contract-2 session (React Native) now shows [shows]. */
-    data class ExternalShows(val shows: ConsentEnvelopeSession.Shows, val newId: String) : PresenterEvent
+    /**
+     * An external contract-2 session (React Native) now shows [shows]. [prompt] names the first layer
+     * it shows, so one the person closed with the page's × stays closed.
+     */
+    data class ExternalShows(val shows: ConsentEnvelopeSession.Shows, val newId: String, val prompt: String? = null) : PresenterEvent
 
-    /** The host asked for the owed notice [key] while auto-present is off. */
+    /** The host asked for the owed notice [key]; one the person closed shows again. */
     data class NoticeRequested(val key: String) : PresenterEvent
+
+    /**
+     * The person closed the notice [key] with its ×, recording nothing: it stays owed but does not
+     * show again by itself.
+     */
+    data class NoticeClosed(val key: String?) : PresenterEvent
 
     /** A native-envelope decision started on prompt [key]. */
     data class DecisionStarted(val key: String) : PresenterEvent
@@ -126,15 +135,17 @@ internal fun PresenterState.next(event: PresenterEvent): PresenterState = when (
         PresenterSession.Closed -> if (event.onlyAutomatic) this else copy(requestedNotice = null)
     }
     is PresenterEvent.ExternalShows -> when (event.shows) {
-        ConsentEnvelopeSession.Shows.CHOICE -> copy(session = PresenterSession.Open(
-            (session as? PresenterSession.Open)?.id ?: event.newId, PresenterSession.Layer.FIRST_LAYER))
+        ConsentEnvelopeSession.Shows.CHOICE ->
+            if (session == PresenterSession.Closed && event.prompt != null && event.prompt == suppressed) this
+            else copy(session = PresenterSession.Open((session as? PresenterSession.Open)?.id ?: event.newId, PresenterSession.Layer.FIRST_LAYER))
         ConsentEnvelopeSession.Shows.SETTINGS -> when (val s = session) {
             PresenterSession.Closed -> copy(session = PresenterSession.Open(event.newId, PresenterSession.Layer.STANDING_SETTINGS))
             is PresenterSession.Open -> if (s.layer == PresenterSession.Layer.FIRST_LAYER) copy(session = s.copy(layer = PresenterSession.Layer.SETTINGS_FROM_FIRST)) else this
         }
         else -> copy(session = PresenterSession.Closed)
     }
-    is PresenterEvent.NoticeRequested -> copy(requestedNotice = event.key)
+    is PresenterEvent.NoticeRequested -> copy(requestedNotice = event.key, suppressed = if (suppressed == event.key) null else suppressed)
+    is PresenterEvent.NoticeClosed -> copy(suppressed = event.key ?: suppressed, requestedNotice = null)
     is PresenterEvent.DecisionStarted -> copy(deciding = event.key)
     is PresenterEvent.DecisionSettled -> copy(
         session = PresenterSession.Closed,

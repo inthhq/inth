@@ -82,34 +82,17 @@ internal data class HeaderIdentity(
 }
 
 /**
- * The mark is decorative; the replaceable brand label is read once. The stock page stacks the
- * mark over the name. The system page shows the mark alone, larger and centred, and the sheet
- * one row: a small mark beside the name.
+ * The mark alone, centred over the title, as on iOS; it is read as the brand's name. The page
+ * stands for the app, so the app's label and launcher icon stand in for a missing brand name and
+ * mark.
  */
-@Composable internal fun IdentityHeader(placeholder: String, chrome: FirstLayerChrome = FirstLayerChrome.Standard) {
+@Composable internal fun IdentityHeader(placeholder: String) {
     val theme = LocalConsentTheme.current
     val context = LocalContext.current
-    val appIdentity = chrome != FirstLayerChrome.Standard
     // With no app mark, the placeholder shows the provider the backend names; `none` shows Inth's.
     val provider = brandingProvider(LocalBranding.current) ?: ConsentTheme.Branding.Inth
-    val identity = remember(theme.brand, provider, placeholder, appIdentity) { HeaderIdentity.resolve(context, theme.brand, provider, placeholder, appIdentity) }
-    // 36dp in the sheet's row and 76dp centred, against 56dp at the start edge.
-    val scale = when (chrome) { FirstLayerChrome.Sheet -> 36f / 56f; FirstLayerChrome.System -> 76f / 56f; else -> 1f }
-    val tile: @Composable () -> Unit = { IdentityTile(identity, scale) }
-    when (chrome) {
-        FirstLayerChrome.Sheet -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            tile()
-            Text(identity.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                color = theme.colors.textMuted.color(), modifier = Modifier.testTag("inth.first-layer.brand"))
-        }
-        FirstLayerChrome.System -> Box(Modifier.semantics { contentDescription = identity.name }.testTag("inth.first-layer.brand")) { tile() }
-        else -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            tile()
-            Text(identity.name.uppercase(), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.4.sp,
-                color = theme.colors.primary.color(),
-                modifier = Modifier.semantics { contentDescription = identity.name }.testTag("inth.first-layer.brand"))
-        }
-    }
+    val identity = remember(theme.brand, provider, placeholder) { HeaderIdentity.resolve(context, theme.brand, provider, placeholder, appIdentity = true) }
+    Box(Modifier.semantics { contentDescription = identity.name }.testTag("inth.first-layer.brand")) { IdentityTile(identity, 76f / 56f) }
 }
 
 @Composable private fun IdentityTile(identity: HeaderIdentity, scale: Float) {

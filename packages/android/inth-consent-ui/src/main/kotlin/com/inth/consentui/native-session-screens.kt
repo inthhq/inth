@@ -132,6 +132,7 @@ private fun encodeEnvelopeForScreen(env: Envelope): JsonObject =
         put("firstLayer", env.firstLayer.wire)
         put("hash", env.hash)
         put("notices", JsonArray(env.notices.map(::JsonPrimitive)))
+        put("blocking", env.blocking)
         put(
             "container",
             buildJsonObject {

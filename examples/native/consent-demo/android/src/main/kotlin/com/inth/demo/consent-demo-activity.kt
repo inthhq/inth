@@ -80,8 +80,8 @@ class ConsentDemoActivity : ComponentActivity() {
     }
 
     /**
-     * Debug builds can try each first-layer layout, appearance and Save position in any mode without a rebuild:
-     * `adb shell am start -n <package>/com.inth.demo.ConsentDemoActivity --es INTH_DEMO_FIRST_LAYER sheet --es INTH_DEMO_APPEARANCE system --es INTH_DEMO_SAVE_PLACEMENT top`.
+     * Debug builds can try each appearance and Save position in any mode without a rebuild:
+     * `adb shell am start -n <package>/com.inth.demo.ConsentDemoActivity --es INTH_DEMO_APPEARANCE system --es INTH_DEMO_SAVE_PLACEMENT top`.
      */
     private fun demoLayout(theme: ConsentTheme?): ConsentTheme? = demoName(demoOptions(fixtureLayout(theme)))
 
@@ -101,12 +101,11 @@ class ConsentDemoActivity : ComponentActivity() {
 
     private fun demoOptions(theme: ConsentTheme?): ConsentTheme? {
         if (!BuildConfig.DEBUG) return theme
-        val layout = intent?.getStringExtra("INTH_DEMO_FIRST_LAYER")?.trim()?.let { value -> ConsentTheme.FirstLayer.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } }
         val appearance = intent?.getStringExtra("INTH_DEMO_APPEARANCE")?.trim()?.let { value -> ConsentTheme.Appearance.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } }
         val placement = intent?.getStringExtra("INTH_DEMO_SAVE_PLACEMENT")?.trim()?.let { value -> ConsentTheme.SavePlacement.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } }
-        if (layout == null && appearance == null && placement == null) return theme
+        if (appearance == null && placement == null) return theme
         val base = theme ?: ConsentTheme.resolve(this)
-        return base.copy(firstLayer = layout ?: base.firstLayer, appearance = appearance ?: base.appearance, savePlacement = placement ?: base.savePlacement)
+        return base.copy(appearance = appearance ?: base.appearance, savePlacement = placement ?: base.savePlacement)
     }
 }
 
@@ -120,7 +119,6 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
     var fixture by mutableStateOf(false); private set
     /** Debug fixtures can opt into the sample brand theme; normal launches use the stock c15t appearance. */
     var fixtureTheme by mutableStateOf<String?>(null); private set
-    var fixtureBranding by mutableStateOf<String?>(null); private set
     var fixtureIdentity by mutableStateOf<String?>(null); private set
     /** Draw consent with the app's own screens (`custom-consent-ui.kt`) instead of the stock ones. */
     var customUi by mutableStateOf(false)
@@ -161,7 +159,6 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
         val hostedPrivacy = profile?.privacy ?: privacy
         if (scenario != null) {
             fixtureTheme = intent?.getStringExtra("INTH_FIXTURE_THEME")
-            fixtureBranding = intent?.getStringExtra("INTH_FIXTURE_BRANDING")
             fixtureIdentity = intent?.getStringExtra("INTH_FIXTURE_IDENTITY")
             if (intent?.getStringExtra("INTH_FIXTURE_UI") == "custom") customUi = true
         }
@@ -182,8 +179,11 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
                         if (intent?.getBooleanExtra("INTH_FIXTURE_RESET", false) == true) prefs.edit().clear().commit()
                         val store = FaultPreferences(prefs)
                         val mode = if (scenario.contains("notice")) "notice" else "choice"
-                        val peer = FixtureHttp(context.assets.open("v3-$mode-init.json").bufferedReader().use { it.readText() }, context.filesDir,
-                            scenario == "fresh-offline-none" || intent?.getBooleanExtra("INTH_FIXTURE_OFFLINE", false) == true)
+                        val iab = scenario.contains("iab")
+                        val vendorList = if (iab) org.json.JSONObject(context.assets.open("iab-init.json").bufferedReader().use { it.readText() }) else null
+                        val peer = FixtureHttp(fixtureInit(context.assets.open("v3-$mode-init.json").bufferedReader().use { it.readText() }, vendorList,
+                            intent?.getStringExtra("INTH_FIXTURE_BRANDING"), intent?.getStringExtra("INTH_FIXTURE_INIT_PATCH")), context.filesDir,
+                            scenario == "fresh-offline-none" || intent?.getBooleanExtra("INTH_FIXTURE_OFFLINE", false) == true, vendorList)
                         val backend = intent?.getStringExtra("INTH_FIXTURE_BACKEND")
                         if (backend != null) {
                             val uri = URI(backend)
@@ -195,7 +195,7 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
                             property = "app.example",
                             consentCategories = ConsentCategory.entries,
                             detectedGpc = scenario == "gpc-on",
-                            iab = if (scenario.contains("iab")) IabConfiguration(cmpId = 53, cmpVersion = 7, publisherCountryCode = "GB", publisherRestrictions = listOf(IabPublisherRestriction(7, 0, listOf(2)))) else null,
+                            iab = if (iab) IabConfiguration(cmpId = 53, cmpVersion = 7, publisherCountryCode = "GB", publisherRestrictions = listOf(IabPublisherRestriction(7, 0, listOf(2)))) else null,
                         )
                         val durableStore = InthStore(store)
                         fixtureStore = durableStore
@@ -454,11 +454,62 @@ class FaultPreferences(private val prefs: android.content.SharedPreferences) : K
     }
     override fun keys(): Set<String> = prefs.all.keys
 }
-/** Test-only schema-3 HTTP peer for offline/local fixture runs. */
-class FixtureHttp(private val initBody: String, private val directory: java.io.File, @Volatile var offline: Boolean) : HttpClient {
+/**
+ * The fixture's `/v1/consent/init` answer. An IAB scenario serves the TCF adapter as an IAB project
+ * does (see [servingTcf]); [branding] is the backend's "Consent by" tag (`inth`, `c15t`, or `hidden`
+ * for `none`); [patch] is a JSON object merged over the answer, so one build can show any policy.
+ */
+internal fun fixtureInit(body: String, vendorList: org.json.JSONObject?, branding: String?, patch: String?): String {
+    var json = org.json.JSONObject(body)
+    if (vendorList != null) json = servingTcf(json, vendorList.getJSONObject("gvl").getJSONObject("vendors").keys().asSequence().map(String::toInt).sorted().toList())
+    when (branding) {
+        "c15t", "inth" -> json.put("branding", branding)
+        "hidden" -> json.put("branding", "none")
+    }
+    if (!patch.isNullOrBlank()) merge(json, org.json.JSONObject(patch))
+    return json.toString()
+}
+
+/** [patch] merged into [target], object by object; any other value replaces the target's. */
+private fun merge(target: org.json.JSONObject, patch: org.json.JSONObject) {
+    for (key in patch.keys()) {
+        val next = patch.get(key)
+        val current = target.opt(key)
+        if (next is org.json.JSONObject && current is org.json.JSONObject) merge(current, next) else target.put(key, next)
+    }
+}
+
+/**
+ * The answer an IAB project serves: the TCF adapter on, storage the app needs exempt, and a switch
+ * for every category, so each TCF purpose maps to a gate a choice can open. As the iOS demo's.
+ */
+private fun servingTcf(body: org.json.JSONObject, vendors: List<Int>): org.json.JSONObject {
+    val adapter = org.json.JSONObject().put("kind", "iab-tcf").put("version", "1").put("options", org.json.JSONObject()
+        .put("cmpId", 53).put("cmpVersion", 7).put("publisherCountryCode", "GB").put("vendors", org.json.JSONArray(vendors)))
+    val policy = body.optJSONObject("policy") ?: org.json.JSONObject()
+    policy.put("adapters", org.json.JSONArray().put(adapter))
+    policy.optJSONArray("operations")?.let { operations ->
+        for (i in 0 until operations.length()) operations.optJSONObject(i)?.let { if (it.optString("id").startsWith("purpose:")) it.put("synthetic", false) }
+    }
+    policy.optJSONArray("constraints")?.let { constraints ->
+        for (i in 0 until constraints.length()) constraints.optJSONObject(i)?.let { if (it.optString("operation") == "purpose:necessary") it.put("requirement", "exempt") }
+    }
+    body.put("policy", policy)
+    val inputs = body.optJSONObject("envelopeInputs") ?: org.json.JSONObject()
+    inputs.put("adapters", org.json.JSONArray().put(adapter))
+    body.put("envelopeInputs", inputs)
+    return body
+}
+
+/** Test-only schema-3 HTTP peer for offline/local fixture runs. An IAB scenario also serves [vendorList]'s vendor list and ad tech providers. */
+class FixtureHttp(private val initBody: String, private val directory: java.io.File, @Volatile var offline: Boolean,
+    private val vendorList: org.json.JSONObject? = null) : HttpClient {
     override fun send(request: HttpRequest): HttpResponse {
         if (offline) return HttpResponse(503)
         return when {
+            vendorList != null && request.url.startsWith(PolicyHttpTransport.DEFAULT_AD_TECH_PROVIDERS_ENDPOINT) ->
+                HttpResponse(200, emptyMap(), vendorList.getJSONArray("adTechProviders").toString())
+            vendorList != null && request.url.startsWith(PolicyHttpTransport.DEFAULT_GVL_ENDPOINT) -> HttpResponse(200, emptyMap(), vendorList.getJSONObject("gvl").toString())
             request.url.contains("/v1/consent/init") -> HttpResponse(200, emptyMap(), initBody)
             request.url.contains("/v1/consent/state") -> {
                 val emptyState = V3State(revision = "root", revisions = ScopeRevisions(device = "root", knownPerson = "root"))

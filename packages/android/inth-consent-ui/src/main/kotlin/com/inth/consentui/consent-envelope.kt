@@ -76,16 +76,35 @@ class ConsentEnvelopeScreen private constructor(
      */
     data class Container(val type: String, val place: String?)
 
-    data class Envelope(val firstLayer: String, val controls: List<Control>, val notices: List<String>, val hash: String, val container: Container? = null)
+    /**
+     * [blocking]: the first layer blocks the app until a choice, as the site asks within the
+     * policy's `pageBlocking` duty. Null from a host that predates it.
+     */
+    data class Envelope(val firstLayer: String, val controls: List<Control>, val notices: List<String>, val hash: String, val container: Container? = null,
+        val blocking: Boolean? = null)
+
+    /** The × at the top end of the full-page first layer. */
+    sealed interface Close {
+        /** The site's Close: it sends `dismiss` with `how: close`, and the pack's `onClose` decides what that records. */
+        data class Site(val control: Control) : Close
+        /** The page closes on this device and records nothing; the prompt stays owed. */
+        data object Page : Close
+    }
 
     /**
-     * How the modal stock screens draw the envelope's container: a centred Card as a centred prompt,
-     * which blocks as a centred Card always does, and every other container as a sheet over the app.
+     * The first layer's ×, or null when it has none. A layer that blocks the app has none. One that
+     * does not closes with the site's Close where the envelope offers it, and otherwise closes the
+     * page without a choice. A host that predates [Envelope.blocking] keeps the site's Close alone.
      */
-    enum class Presentation { PROMPT, SHEET }
-
-    val presentation: Presentation get() =
-        if (envelope.container?.type == "card" && envelope.container.place == "center") Presentation.PROMPT else Presentation.SHEET
+    val close: Close? get() {
+        val shown = layer ?: return null
+        val site = firstLayer?.close
+        return when (shown.blocking) {
+            true -> null
+            false -> site?.let(Close::Site) ?: Close.Page
+            null -> site?.let(Close::Site)
+        }
+    }
 
     /**
      * [missing]: a locked control without the pack's wording, for which nothing pressable renders.
@@ -310,6 +329,7 @@ class ConsentEnvelopeScreen private constructor(
                 container = (o["container"] as? JsonObject)?.let {
                     Container(it["type"].text() ?: return null, it["position"].text() ?: it["edge"].text() ?: it["side"].text())
                 },
+                blocking = o["blocking"].flag(),
             )
         }
 

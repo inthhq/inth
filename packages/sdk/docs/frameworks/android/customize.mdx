@@ -17,7 +17,6 @@ Pass a `ConsentTheme` to `InthConsent` (or `attachConsent`) to match Inth's nati
 | Page gutters, section gaps, and padding | `spacing` |
 | Type sizes and font families | `typography` |
 | Per-part overrides (such as decision buttons) | `slots` |
-| First-layer container (`page`, `sheet`, or `prompt`) | `firstLayer` |
 | Stock color palette (`system` or `c15t`) | `appearance` |
 | Save Settings button placement | `savePlacement` |
 | Fully app-owned controls | [Build your own UI](/docs/frameworks/android/headless) |
@@ -73,29 +72,21 @@ ConsentTheme.current = ConsentTheme(savePlacement = ConsentTheme.SavePlacement.B
 
 Privacy Settings pins Reject All and Accept All together at the bottom. Save sits in the top app bar by default to leave more room for the list. Set `Bottom` to render a full-width Save Settings button below them; large font scales always move Save to the bottom.
 
-## Choose a first-layer layout
+## The first layer is a full page
 
-```kotlin
-ConsentTheme.current = ConsentTheme(firstLayer = ConsentTheme.FirstLayer.Sheet)
-```
+Under every policy, the stock first layer is a full-screen page, centred as on iOS: your brand's mark, the title, the policy's text, its switches and links, then a pinned footer with **Customize** on its own row and **Reject all** beside **Accept all** at equal weight. Customize unfolds Privacy Settings in place under every policy, as the web banner does: the first layer's title stays at the top, the settings open under it, and Reject all and Accept all keep their first-layer look over **Save**.
 
-Every layout shows the same copy, partner link, and equal Accept all and Reject all actions:
+A notice is a full page too: its title and text, its switches and links, then **Customize** over the acknowledgement. A notice never blocks the app, so it always has a close button. Closing it records nothing; the notice stays owed but does not show again by itself until you call `presentPrompt()`.
 
-| Layout | Behavior |
-| --- | --- |
-| `page` | Full-screen page (default). |
-| `sheet` | Floating bottom sheet over a dimmed app background. |
-| `prompt` | Centered alert-style card over a dimmed app background. |
+A policy that does not require blocking the app gives the page a close button at its top end. It closes the page without recording a choice. The prompt stays owed but does not open by itself again until the policy changes or you call `presentPrompt()`. Where the site's presentation offers Close, the button is that Close instead, and the policy decides what closing records. A policy that blocks the app has no close button, and system Back does not close it either.
 
-Privacy Settings opened from Customize fills the screen, except under an IAB TCF policy, where the first layer folds as the web IAB banner does: a `sheet` or `prompt` unfolds into the preference center inside the same card, and the `page` unfolds it in place. At accessibility font sizes, every layout becomes `page` so decisions follow text in one scroll. Under an IAB TCF policy on wide windows such as tablets, `sheet` and `prompt` expand to `page`.
+A policy rule's `surface` (container and edge style) does not change the page. `inth-core` publishes it as `snapshot.resolution.surface`, with the phone layout it resolves to as `snapshot.resolution.layout`. Read `resolution.layout` if you present your own UI. `ConsentTheme.firstLayer` and the `FIRST_LAYER` metadata key are deprecated and have no effect.
 
-A policy rule's `surface` (container, edge style and blocking) does not choose this layout. `inth-core` reads it and publishes it as `snapshot.resolution.surface`, with the phone layout it resolves to as `snapshot.resolution.layout` (a `PolicyLayout`, including whether the prompt should block the app). Every native first layer is modal, so a rule that forbids blocking still gets one. Read `resolution.layout` if you present your own UI.
-
-`appearance` picks the stock palette. `system` (default) uses platform backgrounds and text colors with your app theme's `colorPrimary` accent, centers the page, and falls back to your app name and icon whenever `brand` fields are unset. Accept all and Reject all darken your accent until white text reaches 5:1 contrast. `c15t` applies the warm paper and ink palette. `sheet` and `prompt` always use system colors and draw Accept all and Reject all as tinted surfaces rather than `ButtonPrimary` fills. Explicit colors always win.
+`appearance` picks the stock palette. `system` (default) uses platform backgrounds and text colors with your app theme's `colorPrimary` accent. Every appearance centers the page and falls back to your app name and icon whenever `brand` fields are unset. Accept all and Reject all darken your accent until white text reaches 5:1 contrast. `c15t` applies the warm paper and ink palette. Explicit colors always win.
 
 ## Separate app identity from attribution
 
-`brand` identifies your app above the headline. The "Consent by" tag beneath the actions is not yours to change: your Inth backend decides it, as on the web. A project set to `branding: none` hides it; otherwise it shows Inth, or c15t when the backend names c15t. `ConsentTheme.branding`, `showsBranding` and the `BRANDING*` metadata keys are deprecated and have no effect.
+`brand` identifies your app above the headline. The "Consent by" tag, a small pill floating just above the actions at the end side, is not yours to change: your Inth backend decides it, as on the web. A project set to `branding: none` hides it; otherwise it shows Inth, or c15t when the backend names c15t. `ConsentTheme.branding`, `showsBranding` and the `BRANDING*` metadata keys are deprecated and have no effect.
 
 ## Configure via application metadata
 
@@ -116,7 +107,6 @@ An explicit `theme` argument takes priority over `ConsentTheme.current` and mani
 | `com.inth.consent.BRAND_NAME`, `BRAND_MARK` | App name and drawable resource |
 | `com.inth.consent.BRAND` | `false` hides app identity |
 | `com.inth.consent.HEADLINE`, `INTRODUCTION` | First-layer copy |
-| `com.inth.consent.FIRST_LAYER` | `page`, `sheet`, or `prompt` |
 | `com.inth.consent.APPEARANCE` | `system` or `c15t` |
 | `com.inth.consent.SAVE_PLACEMENT` | `top` or `bottom` |
 
