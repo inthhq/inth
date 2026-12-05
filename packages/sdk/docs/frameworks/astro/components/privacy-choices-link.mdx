@@ -43,11 +43,11 @@ Use `as="a"` when your footer styles links instead of buttons:
 | `class` | `string` | None | Extra class names for your own footer styles. |
 | `noStyle` | `boolean` | `false` | Omits the bundled stylesheet class and default sizing on the trailing opt-out icon. |
 
-The active policy decides the link's label and icon. Passing slot children, `children`, or `variant` is deprecated and ignored on the policies session, and development builds log a warning. Use [`ConsentDialogLink`](/docs/frameworks/astro/components/consent-dialog-link) when you need custom link text.
+The active policy decides the link's label and icon. Passing slot children, `children`, or `variant` is deprecated and ignored on the policies session, and development builds log a warning.
 
 ## Behavior
 
-`PrivacyChoicesLink` renders with `data-inth-action="customize"` and `data-inth-privacy-choices-link`, so clicking it reopens `ConsentBanner` in settings without recording an opt-out on its own. Keep `ConsentBanner` mounted in the same layout.
+`PrivacyChoicesLink` renders with `data-inth-action="customize"` and `data-inth-privacy-choices-link`, so clicking it reopens `ConsentBanner` in settings without recording an opt-out on its own. Under an IAB TCF policy it reopens `IABConsentBanner` instead; the link picks the IAB dialog by itself. Keep the banner mounted in the same layout.
 
 Under a US state opt-out policy, the link shows the active policy's opt-out right title, such as **Do Not Sell or Share My Personal Information** or **Your Privacy Choices**. Elsewhere it shows **Your Privacy Choices** or the policy's configured wording. The California Privacy Protection Agency opt-out icon renders beside the label in every region.
 

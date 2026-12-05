@@ -24,7 +24,7 @@ When signed out, the CLI provisions a temporary 72-hour sandbox, writes your pro
   3. Set `PUBLIC_INTH_PROJECT_URL` in `.env.local` (or the active mode file such as `.env.production` for `vite build`). Ask me for my project URL. `PUBLIC_INTH_PROJECT_URL` wins over any legacy `PUBLIC_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/svelte/vite` to `plugins` in `vite.config.ts`. Add nothing to `.gitignore`: the plugin writes no files to the project.
   5. Move analytics and marketing scripts into an exported `scripts` array in `src/lib/scripts.ts` using `@inth/integrations`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me. Export `inthHandle({ scripts })` from `@inth/svelte/kit` in `src/hooks.server.ts`, type `locals.inth` in `src/app.d.ts`, and export `loadConsent as load` from `@inth/svelte/kit` in `src/routes/+layout.server.ts`.
-  6. In `src/routes/+layout.svelte`, render `InthProvider` with `state={data.consent}`, the same `scripts`, `ConsentBanner`, and a footer `PrivacyChoicesLink` (or `ConsentDialogLink`).
+  6. In `src/routes/+layout.svelte`, render `InthProvider` with `state={data.consent}`, the same `scripts`, `ConsentBanner`, and a footer `PrivacyChoicesLink`.
   7. Run `vite build` and `vite preview`. Confirm `data-testid="consent-banner-root"` is in the page source, no vendor request fires before consent, rejection survives reload, `POST /v1/consent/commands` succeeds on save, and granting analytics loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.

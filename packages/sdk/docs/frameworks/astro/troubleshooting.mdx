@@ -82,7 +82,7 @@ Find `@inth/astro` in the `Integrations` section and check `astro:config:setup`.
 
 1. **The visitor already chose.** Open a fresh private window.
 2. **The policy asks for no banner.** Rules with `prompt: 'none'` show no banner; see [why the banner may be absent](/docs/concepts/policies#why-the-banner-may-be-absent).
-3. **The policy did not resolve.** If `/v1/consent/init` failed or was blocked, no banner or `ConsentDialogLink` appears and optional categories stay denied.
+3. **The policy did not resolve.** If `/v1/consent/init` failed or was blocked, no banner or `PrivacyChoicesLink` appears and optional categories stay denied.
 4. **The page shares its HTML.** On static or prerendered pages, the banner appears after `/v1/consent/init` returns, not in the first HTML.
 
 On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip-country`, and similar). Send `x-inth-country` locally to test a region, and strip incoming `x-inth-*` headers at your production edge.
@@ -120,7 +120,7 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 | `endpoints: false` | `routePrefix: false` |
 | `buildManifest: false` | `manifest({ source: 'runtime' })` |
 | `buildManifest: true` | `onBuildError: 'fail'` |
-| `ConsentDialogTrigger` from `consent-dialog-trigger.astro` | `ConsentDialogLink` from `@inth/astro/components` |
+| `ConsentDialogTrigger` from `consent-dialog-trigger.astro` | `PrivacyChoicesLink` from `@inth/astro/components` |
 | `hosted({ domain })` | Top-level `projectUrl` |
 | `@inth/astro/api/init`, `@inth/astro/api/manifest`, `@inth/astro/api` | `routePrefix`, `createConsentRouteHandlers`, and manifest helpers from `@inth/astro/server` |
 | `resolveTransportFactory`, `custom`, `C15tModeDescriptor`, `C15tHostedDescriptor`, `C15tManifestDescriptor`, `C15tOfflineDescriptor`, `C15tEndpointOptions` | `ConsentMode` from `@inth/astro` |

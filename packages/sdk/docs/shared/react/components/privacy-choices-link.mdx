@@ -25,11 +25,12 @@ group: reference
 
   `PrivacyChoicesLink` takes its label from the visitor's policy. Under a US state opt-out policy, the label is the opt-out right's title, such as "Do Not Sell or Share My Personal Information". Elsewhere it reads "Your Privacy Choices", or the policy's own wording. The link shows the California Privacy Protection Agency opt-out icon in every region.
 
-  Activating `PrivacyChoicesLink` reopens `ConsentBanner` in settings. It never records an opt-out by itself. Keep `ConsentBanner` mounted inside the same `InthProvider`.
+  Activating `PrivacyChoicesLink` reopens `ConsentBanner` in settings. It never records an opt-out by itself. Under an IAB TCF policy it reopens `IABConsentBanner` instead. Keep the banner mounted inside the same `InthProvider`.
 
   `PrivacyChoicesLink` renders nothing when the visitor has no choice to make:
 
   - No policy has resolved yet.
+  - An external consent source owns consent.
   - The active policy offers no settings and no rights, such as a `none` rule.
 
   <include src="../../privacy-choices-link.mdx" />

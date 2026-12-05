@@ -28,8 +28,7 @@ own path.
 | [`ConsentHead`](/docs/frameworks/astro/components/consent-head) | `@inth/astro/components` | What consent needs in `<head>`: the boot payload, the color-scheme script, the banner and theme styles, and preloads |
 | [`ConsentBanner`](/docs/frameworks/astro/components/consent-banner) | `@inth/astro/components` | The consent banner as server HTML, and reopened settings when visitors return to their choices |
 | [`ConsentBannerDeferred`](/docs/frameworks/astro/components/consent-banner-deferred) | `@inth/astro/components/consent-banner-deferred.astro` | The banner, in a server island |
-| [`ConsentDialogLink`](/docs/frameworks/astro/components/consent-dialog-link) | `@inth/astro/components` | A button or link with custom text that reopens preferences in the banner (`ConsentBanner` or `IABConsentBanner`), or records an opt-out with `right="opt-out"` |
-| [`PrivacyChoicesLink`](/docs/frameworks/astro/components/privacy-choices-link) | `@inth/astro/components` | A footer link whose label and trailing opt-out icon come from the active policy and that reopens `ConsentBanner` in settings |
+| [`PrivacyChoicesLink`](/docs/frameworks/astro/components/privacy-choices-link) | `@inth/astro/components` | A footer link whose label and trailing opt-out icon come from the active policy and that reopens the banner (`ConsentBanner` or `IABConsentBanner`) in settings |
 | [`IABConsentBanner`](/docs/frameworks/astro/components/iab-consent-banner) | `@inth/astro/components` | The folding IAB TCF banner and preference center, as server HTML |
 
 ## How much JavaScript each component ships
@@ -40,7 +39,7 @@ reopens `ConsentBanner` or `IABConsentBanner` in settings when a link asks for
 preferences, and records a banner choice before the consent engine loads. See
 [when the consent engine loads](/docs/frameworks/astro/rendering#know-when-the-consent-engine-loads).
 When a visitor expands `IABConsentBanner` (via Customize, the partners link,
-or `ConsentDialogLink`), Inth lazy-loads the native TCF preference panel with
+or `PrivacyChoicesLink`), Inth lazy-loads the native TCF preference panel with
 no UI framework island required.
 
 Astro has no floating preferences widget, consent gate component or dev tools

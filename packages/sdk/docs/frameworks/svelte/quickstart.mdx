@@ -24,7 +24,7 @@ When signed out, the CLI provisions a temporary 72-hour sandbox, writes your pro
   3. Set `VITE_INTH_PROJECT_URL` in `.env.local` (or the active mode file such as `.env.production` for `vite build`). Ask me for my project URL. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/svelte/vite` to `plugins` in `vite.config.ts`. Add nothing to `.gitignore`: the plugin writes no files to the project.
   5. In `src/App.svelte`, wrap the app in `InthProvider` with `mode={hosted()}` and move analytics and marketing scripts into `scripts` using helpers from `@inth/integrations`. Carry over vendor settings such as PostHog's `region` or `apiHost`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me.
-  6. Render `ConsentBanner` and a footer `PrivacyChoicesLink` (or `ConsentDialogLink`) inside `InthProvider`.
+  6. Render `ConsentBanner` and a footer `PrivacyChoicesLink` inside `InthProvider`.
   7. Run `vite build` and `vite preview`. Check in a browser that no vendor request fires before consent, rejection survives a reload, `POST /v1/consent/commands` succeeds on save, and granting analytics from the footer loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
@@ -67,7 +67,7 @@ Wrap your app in `InthProvider` in `src/App.svelte` and register your vendor scr
 
 Replace `phc_your_project_key` with your key, or pick another [integration](/docs/integrations/overview). Keep `cookieless_mode: 'never'`, or PostHog falls back to cookieless capture after a rejection. Remove any existing PostHog `<script>` tags or SDK imports so PostHog loads only through Inth.
 
-Keep `InthProvider` at the root of your app. `ConsentBanner` shows the first-layer prompt and reopens in settings when visitors click `ConsentDialogLink` in the footer.
+Keep `InthProvider` at the root of your app. `ConsentBanner` shows the first-layer prompt and reopens in settings when visitors click `PrivacyChoicesLink` in the footer.
 
 ## Check it works
 

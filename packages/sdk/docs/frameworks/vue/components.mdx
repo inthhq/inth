@@ -19,7 +19,6 @@ Import every component except `ConsentDevTools` by name from
 | [`ConsentBanner`](/docs/frameworks/vue/components/consent-banner) | Consent banner and reopened settings on its own. |
 | [`ConsentWidget`](/docs/frameworks/vue/components/consent-widget) | Inline category switches and save buttons for a privacy page. |
 | [`PrivacyChoicesLink`](/docs/frameworks/vue/components/privacy-choices-link) | Policy-labeled footer link with the opt-out icon that reopens `ConsentBanner` in settings. |
-| [`ConsentDialogLink`](/docs/frameworks/vue/components/consent-dialog-link) | Button that reopens `ConsentBanner` in settings. |
 | [`ConsentDialogTrigger`](/docs/frameworks/vue/components/consent-dialog-trigger) | Floating, draggable button that reopens `ConsentBanner` in settings. |
 | [`ConsentGate`](/docs/frameworks/vue/components/consent-gate) | Default slot while a category is allowed, otherwise its `placeholder` slot. |
 | [`IABConsentBanner`](/docs/frameworks/vue/components/iab-consent-banner) | Folding IAB TCF banner and preference center. |
@@ -28,7 +27,7 @@ Import every component except `ConsentDevTools` by name from
 {/* example: fragment */}
 
 ```ts
-import { ConsentDialogLink, ConsentGate } from '@inth/vue/vue-plugin';
+import { ConsentGate, PrivacyChoicesLink } from '@inth/vue/vue-plugin';
 ```
 
 Because the components ship as `.vue` files, keep

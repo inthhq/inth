@@ -20,14 +20,12 @@ warning.
   active policy's wording). It shows the California Privacy Protection Agency
   opt-out icon in every region.
 - Clicking it reopens `ConsentBanner` in settings and never records an opt-out
-  on its own. Keep `ConsentBanner` mounted in the same `InthProvider`.
-- It renders nothing before a policy resolves or when the policy offers no
-  settings and no rights.
+  on its own. Under an IAB TCF policy it reopens `IABConsentBanner` instead.
+  Keep the banner mounted in the same `InthProvider`.
+- It renders nothing before a policy resolves, when an external consent source
+  owns consent, or when the policy offers no settings and no rights.
 
 <include src="../../privacy-choices-link.mdx" />
-
-Use [`ConsentDialogLink`](./consent-dialog-link) when you want a settings link
-without the opt-out icon or explicit `right="opt-out"` behavior.
 
 ## Accessibility
 

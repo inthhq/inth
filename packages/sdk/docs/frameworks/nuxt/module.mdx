@@ -22,7 +22,7 @@ the `inth` key:
 
 | What | Details |
 | --- | --- |
-| Components | `InthProvider`, `ConsentWidget`, `ConsentDialogLink`, `ConsentDialogTrigger`, and `ConsentGate`, registered globally. See [components](/docs/frameworks/nuxt/components). |
+| Components | `InthProvider`, `ConsentWidget`, `PrivacyChoicesLink`, `ConsentDialogTrigger`, and `ConsentGate`, registered globally. See [components](/docs/frameworks/nuxt/components). |
 | Composables | Every composable exported by `@inth/vue/vue-plugin`, auto-imported. See [composables](/docs/frameworks/nuxt/composables). |
 | Nuxt plugin | Creates the consent runtime per request on the server and once in the browser, resolves the visitor's policy during SSR, and writes `tokens` into `<head>`. |
 | Server route | In default `manifest()` mode, adds `${routePrefix}/**` serving `GET /api/inth/v1/consent/init` and `GET /api/inth/v1/consent/manifest`. `routePrefix: false`, `hosted()`, and `testing()` add no route. |

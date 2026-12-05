@@ -25,7 +25,7 @@ When signed out, the CLI provisions a temporary 72-hour sandbox, writes your pro
   2. Install `@inth/nuxt` and `@inth/integrations`. Read `node_modules/@inth/nuxt/AGENTS.md`, then follow the Nuxt quickstart it links to, in order. Do not guess the API from memory.
   3. Set `NUXT_PUBLIC_INTH_PROJECT_URL` in `.env`. Ask me for my project URL. `NUXT_PUBLIC_INTH_PROJECT_URL` wins over any legacy `NUXT_PUBLIC_C15T_BACKEND_URL`.
   4. Register `'@inth/nuxt'` in `modules` in `nuxt.config.ts`. Keep `scripts` and `callbacks` out of `nuxt.config.ts`.
-  5. Add `InthProvider` and `PrivacyChoicesLink` (or `ConsentDialogLink`) to `app/app.vue`, outside `<NuxtPage />`. Wrap third-party iframes in `ConsentGate`.
+  5. Add `InthProvider` and `PrivacyChoicesLink` to `app/app.vue`, outside `<NuxtPage />`. Wrap third-party iframes in `ConsentGate`.
   6. Register every analytics and marketing script under `inth.scripts` in `app/app.config.ts` with the matching helper from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders including `@nuxt/scripts` trackers and `nuxt-gtag`. If a vendor has no helper, tell me.
   7. Run `nuxt build` and `node .output/server/index.mjs`. Check that `data-testid="consent-banner-root"` is in the server HTML, no vendor request fires before consent, rejecting survives a reload, `POST /v1/consent/commands` succeeds on save, and granting analytics loads PostHog.
 
@@ -75,7 +75,7 @@ never waits on Inth during SSR. Rebuild after policy edits, or set
 
 ## Mount the consent UI
 
-Add `InthProvider` and `ConsentDialogLink` to `app/app.vue`, outside
+Add `InthProvider` and `PrivacyChoicesLink` to `app/app.vue`, outside
 `<NuxtPage />`:
 
 <include src="../../shared/examples/nuxt/root.mdx" />

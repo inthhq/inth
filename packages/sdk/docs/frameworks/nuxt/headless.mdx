@@ -35,7 +35,7 @@ Add focus trapping, a close button, and styles before shipping.
 ## Mount it instead of InthProvider
 
 Replace `<InthProvider />` in `app/app.vue` with your component and keep a
-control such as `ConsentDialogLink` to reopen preferences:
+control such as `PrivacyChoicesLink` to reopen preferences:
 
 {/* example: fragment */}
 
@@ -44,7 +44,7 @@ control such as `ConsentDialogLink` to reopen preferences:
 	<ConsentPrompt />
 	<NuxtPage />
 	<footer>
-		<ConsentDialogLink />
+		<PrivacyChoicesLink />
 	</footer>
 </template>
 ```

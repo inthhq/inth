@@ -32,7 +32,7 @@ i18n: {
 Inth merges `i18n.messages` key by key onto project copy for the active language, checking exact tags like `de-AT` before primary tags like `de`. A code key overrides project copy only when its text differs from Inth's built-in wording for that language, so passing stock bundles never hides edits from your Inth project.
 
 - Banner copy comes from your policy in the Inth Dashboard; host text props on `ConsentBanner` (such as `title` or `dismissButtonText`) are ignored by the policies session.
-- Privacy links (`PrivacyChoicesLink` and `ConsentDialogLink`) render the active policy right's title with the trailing opt-out icon by default. Host text (`children` or `label`) and `variant` overrides on `PrivacyChoicesLink` are ignored on the policies session; change the wording in your project's policy instead.
+- `PrivacyChoicesLink` renders only when the active policy has settings or rights to show and Inth owns consent (not an external CMP). It then shows the title of the policy's opt-out right, followed by the opt-out icon, or "Your Privacy Choices" with the same icon when the policy has no opt-out right. Host text (`children` or `label`) and `variant` are ignored on the policies session; change the wording in your project's policy instead.
 - Astro serializes integration options, so match Astro's `i18n` shape rather than a React object.
 - Vue and Nuxt have no `i18n` option and read copy from your Inth project.
 

@@ -165,7 +165,7 @@ Set your framework's `*_INTH_PROJECT_URL` variable (`NEXT_PUBLIC_INTH_PROJECT_UR
 | `c15t.js`, `window.c15tStore`, `window.c15t` | `inth.js`, `window.inth` |
 | `data-c15t-*`, `#c15t-preferences` | `data-inth-*`, `#inth-preferences` |
 
-In React, Next.js, and TanStack Start, `PrivacyChoicesLink` replaces `ConsentDialogLink`, and `ConsentBannerTrigger` replaces `ConsentDialogTrigger`. Size `ConsentGate` containers explicitly to avoid layout shift because embeds mount after hydration.
+In every Inth web SDK, `PrivacyChoicesLink` replaces `ConsentDialogLink` (`<inth-privacy-choices-link>` in Angular). Custom link text no longer applies: the active policy sets the label, and `PrivacyChoicesLink` ignores `children`, `label` and slot content. In React, Next.js, and TanStack Start, `ConsentBannerTrigger` replaces `ConsentDialogTrigger`. Size `ConsentGate` containers explicitly to avoid layout shift because embeds mount after hydration.
 
 ### Hooks replacing `useConsentManager()`
 

@@ -28,9 +28,9 @@ withdraws consent.
 The iframe sits in an `ng-template inthConsentGateContent`, so Angular creates
 it only while measurement is allowed and destroys it when measurement is
 withdrawn. The `inthConsentGatePlaceholder` template replaces the built-in
-placeholder and includes a `inthConsentDialogLink` button so visitors can
+placeholder and includes an `<inth-privacy-choices-link>` so visitors can
 enable the category inline. Keep `<inth-consent-banner>` rendered for that
-button. [inth-consent-gate](./components/consent-gate) lists its inputs.
+link. [inth-consent-gate](./components/consent-gate) lists its inputs.
 
 Use the content template for anything with side effects. Without it, the gate
 projects children with `<ng-content>`: Angular instantiates projected
@@ -80,7 +80,7 @@ Angular's sanitizer drops `<iframe>` elements in `[innerHTML]`, so trusted
 CMS HTML with iframes needs `DomSanitizer.bypassSecurityTrustHtml()`.
 
 The blocker renders no placeholder. Style the empty iframe, or place a note
-and a `inthConsentDialogLink` button next to it. Pass `iframeBlocker: false`
+and an `<inth-privacy-choices-link>` next to it. Pass `iframeBlocker: false`
 to `provideInth()` to disable the blocker.
 
 ## Vendor guides
