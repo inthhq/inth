@@ -135,6 +135,14 @@ final class HybridInthNitro: HybridInthNitroSpec, @unchecked Sendable {
         handler.registerConsentCategories(categories)
     }
 
+    func announceForAccessibility(message: String) throws {
+        InthAccessibility.announce(message, kind: .announcement)
+    }
+
+    func announceScreenChange(message: String) throws {
+        InthAccessibility.announce(message, kind: .screenChange)
+    }
+
     // MARK: - Async consent commands
 
     func commit(intent: String) throws -> any Promise<String> {

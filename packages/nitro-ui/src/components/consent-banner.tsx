@@ -65,6 +65,7 @@ import {
 	deliverSurface,
 	persistentLinks,
 } from './internal/session-rows';
+import { useAnnounceOnOpen } from './internal/use-announce-on-open';
 import {
 	defaultConsentTheme,
 	useConsentThemeColors,
@@ -875,6 +876,8 @@ export const ConsentBanner = ({
 		sessionText,
 		copy
 	);
+
+	useAnnounceOnOpen(visible, title);
 
 	const runAction = async (choice: 'all' | 'none'): Promise<void> => {
 		if (busy) {

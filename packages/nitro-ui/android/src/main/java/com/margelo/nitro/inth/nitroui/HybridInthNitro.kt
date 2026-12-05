@@ -123,6 +123,18 @@ class HybridInthNitro : HybridInthNitroSpec(), AutoCloseable {
 		}
 	}
 
+	// TalkBack has no screen-change notice to post from here, so both speak the message.
+	override fun announceForAccessibility(message: String) = announce(message)
+
+	override fun announceScreenChange(message: String) = announce(message)
+
+	private fun announce(message: String) {
+		if (message.isEmpty()) return
+		onMain {
+			InthNitroActivityInitializer.currentActivity?.window?.decorView?.announceForAccessibility(message)
+		}
+	}
+
 	// MARK: - Async consent commands
 
 	override fun commit(intent: String): Promise<String> {

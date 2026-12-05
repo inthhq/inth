@@ -265,6 +265,15 @@ export const consentsForIntent = function consentsForIntent(
 };
 
 /** A session the fake presenter has on screen. */
+/**
+ * One request to speak through VoiceOver or TalkBack: `announcement` over the
+ * app, or `screen` when a full-screen surface replaced it.
+ */
+export interface FakeAnnouncement {
+	readonly kind: 'announcement' | 'screen';
+	readonly message: string;
+}
+
 export interface FakePresenterSession {
 	/** The id the presenter returned when it opened. */
 	readonly sessionId: string;
@@ -349,6 +358,8 @@ export interface FakeNativeInth {
 	readonly autoPresentSettings: NativeAutoPresentSettings[];
 	/** The categories `registerConsentCategories()` was handed, in order. */
 	readonly registeredCategories: string[];
+	/** What the screen reader was asked to speak, in order. */
+	readonly announcements: FakeAnnouncement[];
 	/** The JSON `setSessionGateState()` was handed, in order. */
 	readonly sessionGateStates: string[];
 	/** How many times `clearSessionGateState()` was called. */
@@ -407,6 +418,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 	const autoPresentSettings: NativeAutoPresentSettings[] = [];
 	const sessionGateStates: string[] = [];
 	const registeredCategories: string[] = [];
+	const announcements: FakeAnnouncement[] = [];
 	let sessionGateClears = 0;
 	const sessionScreens: (string | null)[] = [];
 	const sessionIntentAnswers: { id: string; result: string }[] = [];
@@ -769,6 +781,12 @@ export const createFakeNativeInth = function createFakeNativeInth(
 	};
 
 	const nativeModule: NativeInthTurboModule = {
+		announceForAccessibility: (message: string) => {
+			announcements.push({ kind: 'announcement', message });
+		},
+		announceScreenChange: (message: string) => {
+			announcements.push({ kind: 'screen', message });
+		},
 		answerSessionIntent: (id: string, result: string) => {
 			sessionIntentAnswers.push({ id, result });
 			return Promise.resolve();
@@ -976,6 +994,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 	};
 
 	return {
+		announcements,
 		autoPresentSettings,
 		closeSession,
 		commits,

@@ -26,6 +26,7 @@ import {
 	FAKE_EVALUATED_AT,
 	withExplicitChoice,
 } from './create-fake-native-inth';
+import type { FakeAnnouncement } from './create-fake-native-inth';
 
 /**
  * The consent a test starts from, or moves to.
@@ -168,6 +169,12 @@ export interface TestConsentClient {
 	 * without crossing the bridge.
 	 */
 	readonly commits: readonly CommitIntent[];
+	/**
+	 * What the stock components asked VoiceOver or TalkBack to speak, in
+	 * order: `announcement` when a banner opens over the app, `screen` when a
+	 * full-screen surface opens.
+	 */
+	readonly announcements: readonly FakeAnnouncement[];
 	/**
 	 * Change consent as if it changed outside JavaScript, such as on a native
 	 * screen or after a sync. Hooks that read a category that moved rerender.
@@ -426,6 +433,7 @@ export const createTestConsentClient = function createTestConsentClient(
 
 	let disposed = false;
 	const handle: TestConsentClient = {
+		announcements: fake.announcements,
 		client,
 		commits: fake.commits,
 		dispose: () => {

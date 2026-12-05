@@ -5,7 +5,7 @@
 import { Text, View } from 'nitro-ui-renderer';
 import type { ReactNode } from 'react';
 
-import { useConsentSafeArea } from '../hooks';
+import { useConsentSafeArea, useSnapshot } from '../hooks';
 import {
 	useActiveConsentSession,
 	useSessionText,
@@ -13,7 +13,9 @@ import {
 import type { CommitResult } from '../protocol';
 import { uiText } from '../session/session-text';
 import { ConsentPreferences } from './consent-preferences';
+import { selectConsentCopy } from './internal/consent-copy.model';
 import { NitroPressable } from './internal/nitro-pressable';
+import { useAnnounceOnOpen } from './internal/use-announce-on-open';
 import {
 	defaultConsentTheme,
 	useConsentThemeColors,
@@ -44,6 +46,13 @@ export const ConsentDialog = ({
 	const activeSession = useActiveConsentSession();
 	const sessionText = useSessionText();
 	const colors = useConsentThemeColors(theme);
+	const snapshot = useSnapshot();
+	// The heading ConsentPreferences draws, from the session's words or the copy.
+	const title =
+		activeSession === null
+			? selectConsentCopy(snapshot).dialogTitle
+			: uiText(sessionText, 'dialog.title');
+	useAnnounceOnOpen(open, title, 'screen');
 
 	if (!open) {
 		return null;

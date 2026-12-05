@@ -32,3 +32,4 @@ export type {
 	TestConsentSession,
 	TestConsentState,
 } from './create-test-consent-client';
+export type { FakeAnnouncement } from './create-fake-native-inth';

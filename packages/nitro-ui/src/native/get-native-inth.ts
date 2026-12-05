@@ -30,6 +30,8 @@ export interface NativeInthModule {
 	readonly isAppActive?: () => boolean;
 	readonly dismissNotice: () => void;
 	readonly registerConsentCategories?: (categories: string) => void;
+	readonly announceForAccessibility?: (message: string) => void;
+	readonly announceScreenChange?: (message: string) => void;
 	readonly commit: (intent: string) => Promise<string>;
 	readonly setOverrides: (overrides: string) => Promise<void>;
 	readonly refresh: () => Promise<void>;
@@ -176,6 +178,17 @@ const adaptHybridObject = function adaptHybridObject(
 	hybrid: InthNitro
 ): NativeInthModule {
 	return {
+		announceForAccessibility: (message) => {
+			// A native build from before this method has nothing to speak with.
+			if (typeof hybrid.announceForAccessibility === 'function') {
+				hybrid.announceForAccessibility(message);
+			}
+		},
+		announceScreenChange: (message) => {
+			if (typeof hybrid.announceScreenChange === 'function') {
+				hybrid.announceScreenChange(message);
+			}
+		},
 		answerSessionIntent: (id, payload) =>
 			wrapAsync(hybrid.answerSessionIntent(id, payload)),
 		clearSessionGateState: () => wrapAsync(hybrid.clearSessionGateState()),

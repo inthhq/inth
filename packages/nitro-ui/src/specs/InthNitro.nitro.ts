@@ -53,6 +53,17 @@ export declare class InthNitro extends HybridObject {
 	 * category-only policy's choice controls offer them. Synchronous and local.
 	 */
 	registerConsentCategories(categories: string): void;
+	/**
+	 * Have VoiceOver or TalkBack speak `message`, as a consent banner opens over
+	 * the app. Does nothing when no screen reader runs. Synchronous.
+	 */
+	announceForAccessibility(message: string): void;
+	/**
+	 * Tell VoiceOver a full-screen consent surface replaced what was on screen,
+	 * speaking `message`, so the reader starts on the new screen. TalkBack
+	 * speaks `message`. Does nothing when no screen reader runs. Synchronous.
+	 */
+	announceScreenChange(message: string): void;
 
 	/** Apply a consent action (`CommitIntent` JSON -> `CommitResult` JSON). */
 	commit(intent: string): Promise<string>;
