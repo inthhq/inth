@@ -91,8 +91,8 @@ public struct CoreConfig: @unchecked Sendable {
     public let experiment: SessionExperiment?
     /// Optional identity token known at launch so the policies session starts signed in.
     public let identityToken: String?
-    /// Where the core's timers run: the IAB list fetch backoff. Internal API, so a
-    /// test drives time with a fake.
+    /// Where the core's timers run: the IAB list fetch backoff and the session's
+    /// retries, such as a failed send's. Internal API, so a test drives time with a fake.
     @_spi(InthInternal) public let scheduler: any StateMachineScheduler
 
     /// Internal API for tests and first-party fixtures. Apps install through

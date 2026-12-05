@@ -567,6 +567,8 @@ public class ConsentSession(
 	private var statePending: Int = 0
 	/** The waits between `/state` attempts in progress; [dispose] ends them. */
 	private val pauses: MutableSet<CountDownLatch> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+	/** The timer that sends again once the soonest act waiting on backoff falls due, and that instant. */
+	private var retryTimer: Pair<Long, () -> Unit>? = null
 
 	/** Numbers each `/init`: only the latest request's answer is applied. */
 	private var initSeq: Int = 0
@@ -1408,6 +1410,8 @@ public class ConsentSession(
 	public fun dispose() {
 		synchronized(stateLock) {
 			phaseMachine.send(PhaseEvent.DISPOSE)
+			retryTimer?.second?.invoke()
+			retryTimer = null
 		}
 		listeners.clear()
 	}
@@ -2389,15 +2393,43 @@ public class ConsentSession(
 		while (true) {
 			if (!sender.acquire(SENDER_WAIT_MS)) {
 				diagnostic("send-wait-timeout", null)
-				return
+				break
 			}
 			val followUp = try {
 				sendBatch(t, loop)
 			} finally {
 				releaseSender()
 			}
-			if (!followUp()) return
+			if (!followUp()) break
 		}
+		synchronized(stateLock) { armRetryLocked() }
+	}
+
+	/**
+	 * Sends again once the soonest act this session sends falls due off its backoff
+	 * (`retryLater` in session.ts arms the same timer). Armed when a send pass ends, so a
+	 * failed send, a replay that found the act still waiting (foreground, a network
+	 * gained) and a relaunch all leave one behind. One timer at a time; [dispose] stops it.
+	 */
+	private fun armRetryLocked() {
+		val scheduler = config.scheduler ?: return
+		if (transport == null || !config.autoFlush || disposed) return
+		val now = clock.nowMs()
+		val at = outbox.all()
+			.filter { it.status == QueuedActStatus.QUEUED && it.nextAt > now && belongsLocked(it) }
+			.minOfOrNull { it.nextAt } ?: return
+		retryTimer?.let { (armed, _) -> if (armed in (now + 1)..at) return }
+		retryTimer?.second?.invoke()
+		val cancel = scheduler.schedule(at - now) {
+			synchronized(stateLock) {
+				if (retryTimer?.first != at) return@schedule
+				retryTimer = null
+				if (disposed) return@schedule
+			}
+			// The scheduler's thread is shared: the send runs on the session's executor when it has one.
+			autoFlush()
+		}
+		retryTimer = at to cancel
 	}
 
 	/**

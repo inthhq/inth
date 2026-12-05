@@ -129,6 +129,11 @@ public final class ConsentSession: @unchecked Sendable {
     var startUpTask: Task<Void, Never>?
     /// The pending retry of a first `/state` read that failed (tests await it).
     var firstStateRetryTask: Task<Void, Never>?
+    /// The timer that sends again once the soonest act waiting on backoff falls
+    /// due, and that instant on the session clock. Read and set under `lock`.
+    var retryTimer: (at: Int64, cancel: @Sendable () -> Void)?
+    /// The send the retry timer started (tests await it).
+    var retryFlushTask: Task<Void, Never>?
     /// `/state` requests in flight.
     var statePending: Int = 0
     /// A signal act was queued that no flush has picked up yet. See `flushQueuedSignals()`.
@@ -350,6 +355,7 @@ public final class ConsentSession: @unchecked Sendable {
     public func dispose() {
         lock.withLock {
             phaseMachine.send(.dispose)
+            cancelRetryLocked()
             listeners.removeAll()
             choiceListeners.removeAll()
         }

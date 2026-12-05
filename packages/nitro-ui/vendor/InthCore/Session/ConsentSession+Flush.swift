@@ -47,6 +47,7 @@ extension ConsentSession {
                     return nil
                 }
                 sender = .idle
+                armRetryLocked()
                 return waiters
             }
             if let done {
@@ -1050,6 +1051,38 @@ extension ConsentSession {
             outbox.move(key, to: .queued)
         }
         releaseBodiesLocked(sent.batch.map(\.envelopeHash))
+    }
+
+    /// Sends again once the soonest act this session sends falls due off its
+    /// backoff (`retryLater` in session.ts arms the same timer). Armed when a
+    /// send pass ends, so a failed send, a replay that found the act still
+    /// waiting (foreground, a network gained) and a relaunch all leave one
+    /// behind. One timer at a time; a dispose stops it. Caller holds `lock`.
+    func armRetryLocked() {
+        guard options.autoFlush, options.transport != nil, !options.dryRun, !disposed else { return }
+        let now = clock.nowMs()
+        let at = outbox.all()
+            .filter { $0.status == .queued && $0.nextAt > now && belongsLocked($0) }
+            .map(\.nextAt)
+            .min()
+        guard let at else { return }
+        if let armed = retryTimer, armed.at <= at, armed.at > now { return }
+        retryTimer?.cancel()
+        let cancel = options.scheduler.schedule(after: at - now) { [weak self] in
+            guard let self else { return }
+            self.lock.withLock {
+                guard self.retryTimer?.at == at else { return }
+                self.retryTimer = nil
+                guard !self.disposed else { return }
+                self.retryFlushTask = Task { [weak self] in await self?.flush() }
+            }
+        }
+        retryTimer = (at, cancel)
+    }
+
+    func cancelRetryLocked() {
+        retryTimer?.cancel()
+        retryTimer = nil
     }
 
     private func retryLaterLocked(batch: [QueuedAct], error: Error) {

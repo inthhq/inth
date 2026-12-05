@@ -225,6 +225,9 @@ extension ConsentCore {
             choicePurposes: lock.withLock { declaredChoicePurposesLocked() },
             readGpc: { gpcFlag.get() }
         )
+        // The session's timers (a failed send's retry, a first `/state` read's retry) run
+        // where the core's do.
+        options.scheduler = config.scheduler
         // A send the session starts after a press is the core's scheduled work too.
         options.runInBackground = { [weak self] job in
             guard let self else {
