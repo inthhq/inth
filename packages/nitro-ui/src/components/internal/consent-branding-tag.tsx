@@ -59,10 +59,9 @@ export const ConsentBrandingTag = ({
 				borderWidth: 1,
 				flexDirection: 'row',
 				gap: theme.spacing.xs,
-				// Floats 8px above the card and lines up with its content, as the
-				// web surface tag (`.tag` in consent-surface.module.css) does.
+				// Floats 8 above the card or the page's footer at its end side,
+				// flush with the card's edge, as the native screens place it.
 				marginBottom: theme.spacing.xs,
-				marginRight: theme.spacing.lg,
 				paddingHorizontal: theme.spacing.sm,
 				paddingVertical: theme.spacing.xs,
 			}}

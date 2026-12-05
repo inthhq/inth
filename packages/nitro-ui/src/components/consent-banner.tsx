@@ -1,13 +1,15 @@
 /**
- * Bottom-docked consent banner rendered with `nitro-ui-renderer` views.
+ * The consent prompt rendered with `nitro-ui-renderer` views: a full page by
+ * default, as the stock SwiftUI and Compose first layers are, or a card at the
+ * bottom of the screen over the app when the app asks for one.
  *
  * Use with `<InthProvider autoPresent={false}>` when you want a NitroUI-rendered
- * banner instead of the stock SwiftUI / Compose native screens. Supports both
+ * prompt instead of the stock SwiftUI / Compose native screens. Supports both
  * contract 1 (native `ConsentSnapshot`) and contract 2 (`<InthProvider session>`),
  * rendering every envelope control and reporting notice delivery when visible.
  */
 
-import { Text, View } from 'nitro-ui-renderer';
+import { ScrollView, ScrollViewContent, Text, View } from 'nitro-ui-renderer';
 import type { ReactNode } from 'react';
 import {
 	useCallback,
@@ -55,7 +57,7 @@ import type {
 	PressOptions,
 	SessionCapture,
 } from '../session/types';
-import { ConsentDialog } from './consent-dialog';
+import { ConsentPreferences } from './consent-preferences';
 import { ConsentBrandingTag } from './internal/consent-branding-tag';
 import { selectConsentCopy } from './internal/consent-copy.model';
 import { NitroButton } from './internal/nitro-button';
@@ -84,9 +86,35 @@ import {
 } from './theme/policy-appearance';
 import type { ConsentActionLook } from './theme/policy-appearance';
 
+/** The app identity a full page shows above its title. */
+export interface ConsentBannerBrand {
+	/** The app's name. NitroUI draws no images, so the name stands for the logo. */
+	readonly name?: string;
+}
+
+/**
+ * How the first layer and the notice are drawn, as `ConsentTheme.presentation`
+ * on the native screens.
+ */
+export type ConsentPresentation = 'fullPage' | 'card';
+
 export interface ConsentBannerProps {
+	/**
+	 * The app identity above a full page's title. Without a `name`, the page
+	 * shows the Inth wordmark, unless the Inth backend's branding is `none`,
+	 * which shows none.
+	 */
+	readonly brand?: ConsentBannerBrand;
 	/** Force visibility regardless of `promptRequirement` (useful for previews). */
 	readonly open?: boolean;
+	/**
+	 * `fullPage`, the default, is a full page; `card` is a card at the bottom of
+	 * the screen over the app. The policy's layout settings don't apply on
+	 * mobile, but its blocking rule does: a blocking first layer has no × and
+	 * the card dims the app; one that does not block gets a × that closes it
+	 * without recording a choice, and the card leaves the app usable.
+	 */
+	readonly presentation?: ConsentPresentation;
 	/** Called when the person taps "Customize" / "Manage preferences". */
 	readonly onCustomize?: () => void;
 	/** Called after a contract-1 commit settles. */
@@ -310,47 +338,43 @@ const SessionLink = ({
 	);
 };
 
-interface ConsentBannerHeaderProps {
+interface ConsentBannerCloseProps {
+	/** Told once the layer closed, so the banner steps aside. */
 	readonly closed: () => void;
 	readonly colors: ConsentThemeColors;
 	readonly envelope: Envelope | null;
 	readonly session: ConsentSession | null;
 	readonly text: SessionText | null;
 	readonly theme: ConsentTheme;
-	readonly title: string;
 }
 
-const ConsentBannerHeader = ({
+/**
+ * The first layer's ×, at the top end of the page or the card, only on a layer
+ * that does not block the app. It sends the site's Close where the envelope
+ * offers it (what that records is the pack's `onClose`); otherwise it closes
+ * the layer and records nothing, so the choice stays owed.
+ *
+ * @param props - Close props.
+ * @returns The ×.
+ */
+const ConsentBannerClose = ({
 	closed,
 	colors,
 	envelope,
 	session,
 	text,
 	theme,
-	title,
-}: ConsentBannerHeaderProps): ReactNode => {
+}: ConsentBannerCloseProps): ReactNode => {
 	const closing = useRef(false);
-	const close =
+	const control =
 		session === null || envelope === null ? undefined : panelClose(envelope);
-
-	if (
-		session === null ||
-		close === undefined ||
-		lockedTextMissing(text, close)
-	) {
-		return (
-			<Text
-				color={colors.text}
-				fontSize={theme.typography.titleSize}
-				fontWeight="bold"
-			>
-				{title}
-			</Text>
-		);
-	}
+	const site =
+		control === undefined || lockedTextMissing(text, control)
+			? undefined
+			: control;
 
 	const dismiss = async (): Promise<void> => {
-		if (closing.current) {
+		if (session === null || closing.current) {
 			return;
 		}
 		closing.current = true;
@@ -368,48 +392,41 @@ const ConsentBannerHeader = ({
 		closing.current = false;
 	};
 
-	const closeLabel = controlLabel(text, close);
-
 	return (
-		<View
+		<NitroPressable
 			layout={{
 				alignItems: 'center',
-				flexDirection: 'row',
-				gap: theme.spacing.sm,
-				justifyContent: 'space-between',
+				justifyContent: 'center',
+				minHeight: 44,
+				minWidth: 44,
+				position: 'absolute',
+				right: theme.spacing.xs,
+				top: theme.spacing.xs,
+			}}
+			onPress={() => {
+				if (site === undefined) {
+					closed();
+					return;
+				}
+				void dismiss();
 			}}
 		>
-			<View layout={{ flex: 1 }}>
-				<Text
-					color={colors.text}
-					fontSize={theme.typography.titleSize}
-					fontWeight="bold"
-				>
-					{title}
-				</Text>
-			</View>
-			<NitroPressable
-				layout={{
-					alignItems: 'center',
-					justifyContent: 'center',
-					minHeight: 36,
-					paddingHorizontal: theme.spacing.xs,
-				}}
-				onPress={() => {
-					void dismiss();
-				}}
+			<Text
+				color={colors.textMuted}
+				fontSize={theme.typography.titleSize}
+				fontWeight="semibold"
 			>
-				<Text
-					color={colors.textMuted}
-					fontSize={theme.typography.captionSize}
-					fontWeight="semibold"
-				>
-					{closeLabel === '' ? '×' : closeLabel}
-				</Text>
-			</NitroPressable>
-		</View>
+				×
+			</Text>
+		</NitroPressable>
 	);
 };
+
+/** The room a title leaves for the × at the top end. */
+const CLOSE_ROOM = 44;
+
+/** A full page's title: larger than the card's, as the native pages set it. */
+const PAGE_TITLE_SCALE = 1.5;
 
 interface ConsentBannerSessionActionsProps {
 	readonly closed: () => void;
@@ -764,15 +781,22 @@ const resolveBannerText = (
 	isNotice: boolean,
 	sessionText: SessionText | null,
 	copy: ReturnType<typeof selectConsentCopy>
-): { readonly description: string; readonly title: string } => {
+): {
+	readonly description: string;
+	readonly settingsTitle: string;
+	readonly title: string;
+} => {
 	if (isContract2) {
 		return {
 			description: uiText(sessionText, 'firstLayer.body'),
+			settingsTitle: uiText(sessionText, 'dialog.title'),
 			title: uiText(sessionText, 'firstLayer.title'),
 		};
 	}
 	return {
 		description: isNotice ? copy.noticeDescription : copy.bannerDescription,
+		// The heading ConsentPreferences draws, as ConsentDialog announces it.
+		settingsTitle: copy.dialogTitle,
 		title: isNotice ? copy.noticeTitle : copy.bannerTitle,
 	};
 };
@@ -793,9 +817,12 @@ const resolveBannerVisibility = (
 	const isNotice = isContract2
 		? activeEnvelope?.firstLayer === 'notice'
 		: snapshot.promptRequirement.kind === 'notice';
-	const promptOwed = isContract2
-		? envelope !== null && envelope.firstLayer !== 'none' && !layerClosed
-		: isPromptOwed(snapshot);
+	// A layer the × closed stays away, under either contract.
+	const promptOwed =
+		!layerClosed &&
+		(isContract2
+			? envelope !== null && envelope.firstLayer !== 'none'
+			: isPromptOwed(snapshot));
 	const visible = (open ?? promptOwed) && !customizing && !iab;
 	const showPersistentLinks =
 		open !== false && isContract2 && live !== null && !visible && !customizing;
@@ -810,11 +837,375 @@ const resolveBannerVisibility = (
 	};
 };
 
+/** The prompt's identity: a × that recorded nothing keeps it away until it changes. */
+const promptKeyOf = (snapshot: ReturnType<typeof useSnapshot>): string =>
+	JSON.stringify([
+		snapshot.promptRequirement.kind,
+		snapshot.resolution.policyId,
+		snapshot.resolution.fingerprint,
+	]);
+
+/**
+ * A contract-1 prompt the × closed, recording nothing: it stays away until
+ * another is owed. Under contract 2 the session's latch does this instead.
+ */
+const useClosedPrompt = function useClosedPrompt(
+	session: ConsentSession | null,
+	snapshot: ReturnType<typeof useSnapshot>
+): readonly [boolean, () => void] {
+	const [closedFor, setClosedFor] = useState<string | null>(null);
+	const key = promptKeyOf(snapshot);
+	return [
+		session === null && closedFor === key,
+		() => {
+			setClosedFor(key);
+		},
+	];
+};
+
+/**
+ * Whether a choice blocks the app: the envelope's `blocking` under contract 2,
+ * the native layout's otherwise. Without either it blocks, so nothing shown as
+ * a gate turns into something the person can pass.
+ */
+const blocksApp = (
+	envelope: Envelope | null,
+	snapshot: ReturnType<typeof useSnapshot>
+): boolean =>
+	envelope?.blocking ?? snapshot.resolution.layout?.blocking ?? true;
+
+/**
+ * The app's name above a full page's title, else the Inth wordmark while the
+ * backend's branding credits Inth. Branding `none` with no name shows none.
+ */
+const PageBrand = ({
+	brand,
+	branding,
+	colors,
+	theme,
+}: {
+	readonly brand: ConsentBannerBrand | undefined;
+	readonly branding: ReturnType<typeof useConsentBranding>;
+	readonly colors: ConsentThemeColors;
+	readonly theme: ConsentTheme;
+}): ReactNode => {
+	const name = brand?.name ?? (branding === 'none' ? undefined : 'INTH');
+	return name === undefined ? null : (
+		<Text
+			color={colors.text}
+			fontSize={theme.typography.bodySize}
+			fontWeight="bold"
+			textAlign="center"
+		>
+			{name}
+		</Text>
+	);
+};
+
+/** The fold control's words: the pack's `dialog.close`, else Close. */
+const foldLabelOf = (
+	session: ConsentSession | null,
+	text: SessionText | null
+): string => {
+	const words = session === null ? '' : uiText(text, 'dialog.close');
+	return words === '' ? 'Close' : words;
+};
+
+/**
+ * The settings Customize unfolds in the page or the card, under a control that
+ * folds them back. A save folds them too; the banner then steps aside, as
+ * nothing is owed any more.
+ */
+const UnfoldedSettings = ({
+	colors,
+	fold,
+	label,
+	onCommit,
+	onOpenUrl,
+	theme,
+}: {
+	readonly colors: ConsentThemeColors;
+	readonly fold: () => void;
+	readonly label: string;
+	readonly onCommit: ((result: CommitResult) => void) | undefined;
+	readonly onOpenUrl: ((url: string) => void) | undefined;
+	readonly theme: ConsentTheme;
+}): ReactNode => (
+	<View layout={{ flex: 1, gap: theme.spacing.xs }}>
+		<NitroPressable
+			layout={{
+				alignItems: 'flex-start',
+				justifyContent: 'center',
+				minHeight: 44,
+				paddingHorizontal: theme.spacing.sm,
+			}}
+			onPress={fold}
+		>
+			<Text
+				color={colors.text}
+				fontSize={theme.typography.bodySize}
+				fontWeight="semibold"
+			>
+				{label}
+			</Text>
+		</NitroPressable>
+		<ConsentPreferences
+			onClose={fold}
+			onCommit={onCommit}
+			onOpenUrl={onOpenUrl}
+			theme={theme}
+		/>
+	</View>
+);
+
+interface SurfaceParts {
+	readonly actions: ReactNode;
+	readonly close: ReactNode;
+	readonly colors: ConsentThemeColors;
+	readonly heading: ReactNode;
+	/** The "Consent by" pill, which floats 8 above the footer or the card. */
+	readonly pill: ReactNode;
+	readonly safeArea: ReturnType<typeof useConsentSafeArea>;
+	/** The settings Customize unfolded in place, or `null` on the first layer. */
+	readonly settings: ReactNode;
+	readonly text: ReactNode;
+	readonly theme: ConsentTheme;
+}
+
+/**
+ * The full page: the heading and text scroll above a footer that stays put,
+ * with the "Consent by" pill 8 above the footer at its end side, in a band of
+ * its own. It covers the app, so it draws no scrim.
+ */
+const FullPage = ({
+	actions,
+	close,
+	colors,
+	heading,
+	pill,
+	safeArea,
+	settings,
+	text,
+	theme,
+}: SurfaceParts): ReactNode => (
+	<View
+		layout={{
+			bottom: 0,
+			left: 0,
+			paddingBottom: safeArea.bottom,
+			paddingTop: safeArea.top,
+			position: 'absolute',
+			right: 0,
+			top: 0,
+		}}
+		style={{ background: colors.background }}
+	>
+		{settings ?? (
+			<>
+				<ScrollView layout={{ flex: 1 }}>
+					<ScrollViewContent
+						layout={{
+							gap: theme.spacing.md,
+							paddingHorizontal: theme.spacing.xl,
+							paddingTop: theme.spacing.xl * 3,
+						}}
+					>
+						{heading}
+						{text}
+					</ScrollViewContent>
+				</ScrollView>
+				{/*
+				 * A band of its own between the body and the footer. Hung off the
+				 * padded footer with `bottom: 100%`, the pill was drawn behind
+				 * Customize, and the body's last line could scroll under it.
+				 */}
+				<View layout={{ paddingHorizontal: theme.spacing.xl }}>{pill}</View>
+				<View
+					layout={{
+						gap: theme.spacing.xs,
+						paddingHorizontal: theme.spacing.xl,
+						paddingVertical: theme.spacing.md,
+					}}
+				>
+					{actions}
+				</View>
+				{close}
+			</>
+		)}
+	</View>
+);
+
+/**
+ * The card at the bottom of the screen, over the app. A blocking card dims the
+ * app behind it; one that does not block leaves the app usable around it. The
+ * "Consent by" pill floats 8 above the card's top edge at its end side.
+ */
+const BottomCard = ({
+	actions,
+	blocks,
+	close,
+	colors,
+	heading,
+	pill,
+	safeArea,
+	settings,
+	text,
+	theme,
+}: SurfaceParts & { readonly blocks: boolean }): ReactNode => {
+	const card = (
+		<View
+			layout={{
+				bottom: 0,
+				left: 0,
+				paddingBottom: safeArea.bottom + theme.spacing.md,
+				paddingHorizontal: theme.spacing.md,
+				paddingTop: theme.spacing.md,
+				position: 'absolute',
+				right: 0,
+			}}
+		>
+			{pill}
+			<View
+				layout={{
+					borderWidth: 1,
+					gap: theme.spacing.sm,
+					padding: theme.spacing.lg,
+				}}
+				style={{
+					background: colors.background,
+					borderColor: colors.border,
+					cornerRadius: theme.radius.lg,
+				}}
+			>
+				{settings ?? (
+					<>
+						{heading}
+						{text}
+						{actions}
+						{close}
+					</>
+				)}
+			</View>
+		</View>
+	);
+	return blocks ? (
+		<View
+			layout={{ bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }}
+			style={{ background: colors.backdrop }}
+		>
+			{card}
+		</View>
+	) : (
+		card
+	);
+};
+
+interface ConsentBannerSurfaceProps extends Omit<
+	SurfaceParts,
+	'heading' | 'text'
+> {
+	readonly blocks: boolean;
+	readonly brand: ConsentBannerBrand | undefined;
+	readonly branding: ReturnType<typeof useConsentBranding>;
+	readonly description: string;
+	/** Whether the first layer, or the settings it unfolded, is on screen. */
+	readonly open: boolean;
+	/** The full page; the card otherwise. */
+	readonly page: boolean;
+	readonly title: string;
+}
+
+/**
+ * The page or the card, with the heading and text set for it: on the page,
+ * the brand over a large title, both centred, and the text centred under
+ * them; on the card, the title and text at the start edge. Either leaves room
+ * for the × beside the title.
+ */
+const ConsentBannerSurface = ({
+	blocks,
+	brand,
+	branding,
+	close,
+	description,
+	open,
+	page,
+	title,
+	...parts
+}: ConsentBannerSurfaceProps): ReactNode => {
+	if (!open) {
+		return null;
+	}
+	const { colors, theme } = parts;
+	const room = close === null ? 0 : CLOSE_ROOM;
+	const align = page ? 'center' : 'start';
+	const heading = (
+		<View
+			layout={
+				page
+					? {
+							alignItems: 'center',
+							gap: theme.spacing.xs,
+							paddingHorizontal: room,
+						}
+					: { gap: theme.spacing.xs, paddingRight: room }
+			}
+		>
+			{page ? (
+				<PageBrand
+					brand={brand}
+					branding={branding}
+					colors={colors}
+					theme={theme}
+				/>
+			) : null}
+			<Text
+				color={colors.text}
+				fontSize={
+					page
+						? Math.round(theme.typography.titleSize * PAGE_TITLE_SCALE)
+						: theme.typography.titleSize
+				}
+				fontWeight="bold"
+				textAlign={align}
+			>
+				{title}
+			</Text>
+		</View>
+	);
+	const text = (
+		<Text
+			color={colors.textMuted}
+			fontSize={theme.typography.bodySize}
+			textAlign={align}
+		>
+			{description}
+		</Text>
+	);
+	return page ? (
+		<FullPage
+			{...parts}
+			close={close}
+			heading={heading}
+			text={text}
+		/>
+	) : (
+		<BottomCard
+			{...parts}
+			blocks={blocks}
+			close={close}
+			heading={heading}
+			text={text}
+		/>
+	);
+};
+
 export const ConsentBanner = ({
+	brand,
 	onCommit,
 	onCustomize,
 	onOpenUrl,
 	open,
+	presentation = 'fullPage',
 	theme: appTheme = defaultConsentTheme,
 }: ConsentBannerProps): ReactNode => {
 	const client = useConsentClient();
@@ -842,6 +1233,7 @@ export const ConsentBanner = ({
 
 	const [envelope, release] = useHeldLayer(activeSession, live);
 	const [layerClosed, closeLayer] = useClosedLayer(activeSession, envelope);
+	const [promptClosed, closePrompt] = useClosedPrompt(activeSession, snapshot);
 
 	const copy = selectConsentCopy(snapshot);
 	const {
@@ -856,11 +1248,15 @@ export const ConsentBanner = ({
 		activeSession,
 		envelope,
 		live,
-		layerClosed,
+		layerClosed || promptClosed,
 		snapshot,
 		open,
 		customizing
 	);
+	// A notice never blocks; a choice blocks as the envelope or the native layout says.
+	const blocks = !isNotice && blocksApp(activeEnvelope, snapshot);
+	// Customize unfolds the settings in this same page or card.
+	const unfolded = customizing && onCustomize === undefined && !iab;
 
 	const firstControls =
 		activeEnvelope === null
@@ -891,7 +1287,7 @@ export const ConsentBanner = ({
 		setCustomizing(true);
 	};
 
-	const { description, title } = resolveBannerText(
+	const { description, settingsTitle, title } = resolveBannerText(
 		isContract2,
 		isNotice,
 		sessionText,
@@ -899,6 +1295,9 @@ export const ConsentBanner = ({
 	);
 
 	useAnnounceOnOpen(visible, title);
+	// Unfolded settings replace the first layer as a dialog would, so the reader
+	// moves to them under the heading ConsentPreferences draws.
+	useAnnounceOnOpen(unfolded, settingsTitle, 'screen');
 	useNativeIabPrompt(client, iabOwed);
 
 	const runAction = async (choice: 'all' | 'none'): Promise<void> => {
@@ -924,83 +1323,91 @@ export const ConsentBanner = ({
 		closeLayer();
 		release();
 	};
+	const handleClose = (): void => {
+		if (activeSession === null) {
+			closePrompt();
+			return;
+		}
+		handleSessionClose();
+	};
+	const pillAbove = (
+		<ConsentBrandingTag
+			branding={branding}
+			colors={colors}
+			label={copy.securedBy}
+			onOpenUrl={onOpenUrl}
+			theme={theme}
+		/>
+	);
+
+	const actions =
+		activeSession !== null && activeEnvelope !== null ? (
+			<ConsentBannerSessionActions
+				closed={handleSessionClose}
+				colors={colors}
+				customize={customize}
+				envelope={activeEnvelope}
+				key={activeEnvelope.controls[0]?.viewRevision}
+				onOpenUrl={onOpenUrl}
+				session={activeSession}
+				text={sessionText}
+				theme={theme}
+			/>
+		) : (
+			<ConsentBannerLegacyActions
+				busy={busy}
+				colors={colors}
+				copy={copy}
+				customize={customize}
+				dismissNotice={dismissNotice}
+				errorMessage={errorMessage}
+				isNotice={isNotice}
+				runAction={runAction}
+				theme={theme}
+			/>
+		);
+	const closes = visible && !blocks;
+	const close = closes ? (
+		<ConsentBannerClose
+			closed={handleClose}
+			colors={colors}
+			envelope={activeEnvelope}
+			session={activeSession}
+			text={sessionText}
+			theme={theme}
+		/>
+	) : null;
+	const settings = unfolded ? (
+		<UnfoldedSettings
+			colors={colors}
+			fold={() => {
+				setCustomizing(false);
+			}}
+			label={foldLabelOf(activeSession, sessionText)}
+			onCommit={onCommit}
+			onOpenUrl={onOpenUrl}
+			theme={theme}
+		/>
+	) : null;
 
 	return (
 		<>
-			{visible ? (
-				<View
-					layout={{
-						bottom: 0,
-						left: 0,
-						paddingBottom: safeArea.bottom + theme.spacing.md,
-						paddingHorizontal: theme.spacing.md,
-						paddingTop: theme.spacing.md,
-						position: 'absolute',
-						right: 0,
-					}}
-				>
-					<ConsentBrandingTag
-						branding={branding}
-						colors={colors}
-						label={copy.securedBy}
-						onOpenUrl={onOpenUrl}
-						theme={theme}
-					/>
-					<View
-						layout={{
-							borderWidth: 1,
-							gap: theme.spacing.sm,
-							padding: theme.spacing.lg,
-						}}
-						style={{
-							background: colors.background,
-							borderColor: colors.border,
-							cornerRadius: theme.radius.lg,
-						}}
-					>
-						<ConsentBannerHeader
-							closed={handleSessionClose}
-							colors={colors}
-							envelope={activeEnvelope}
-							session={activeSession}
-							text={sessionText}
-							theme={theme}
-							title={title}
-						/>
-						<Text
-							color={colors.textMuted}
-							fontSize={theme.typography.bodySize}
-						>
-							{description}
-						</Text>
-						{activeSession !== null && activeEnvelope !== null ? (
-							<ConsentBannerSessionActions
-								closed={handleSessionClose}
-								colors={colors}
-								customize={customize}
-								envelope={activeEnvelope}
-								key={activeEnvelope.controls[0]?.viewRevision}
-								onOpenUrl={onOpenUrl}
-								session={activeSession}
-								text={sessionText}
-								theme={theme}
-							/>
-						) : (
-							<ConsentBannerLegacyActions
-								busy={busy}
-								colors={colors}
-								copy={copy}
-								customize={customize}
-								dismissNotice={dismissNotice}
-								errorMessage={errorMessage}
-								isNotice={isNotice}
-								runAction={runAction}
-								theme={theme}
-							/>
-						)}
-					</View>
-				</View>
-			) : null}
+			<ConsentBannerSurface
+				actions={actions}
+				blocks={blocks}
+				brand={brand}
+				branding={branding}
+				close={close}
+				colors={colors}
+				description={description}
+				open={visible || unfolded}
+				page={presentation !== 'card'}
+				pill={pillAbove}
+				safeArea={safeArea}
+				settings={settings}
+				theme={theme}
+				title={title}
+			/>
 			{showPersistentLinks && activeSession !== null && live !== null ? (
 				<ConsentPersistentLinks
 					bottomInset={safeArea.bottom}
@@ -1010,17 +1417,6 @@ export const ConsentBanner = ({
 					onOpenUrl={onOpenUrl}
 					session={activeSession}
 					text={sessionText}
-					theme={theme}
-				/>
-			) : null}
-			{onCustomize === undefined && !iab ? (
-				<ConsentDialog
-					onClose={() => {
-						setCustomizing(false);
-					}}
-					onCommit={onCommit}
-					onOpenUrl={onOpenUrl}
-					open={customizing}
 					theme={theme}
 				/>
 			) : null}
