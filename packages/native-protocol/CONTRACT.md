@@ -548,17 +548,29 @@ Unclaimed sandbox projects
 --------------------------
 
 `npx inth init` without an account makes a temporary sandbox project on a host
-`sandbox-<id>-inth-sandbox.<domain>` (web's `isTemporarySandboxUrl`), and its
-`/init` carries `unclaimed: { expiresAt }`. Claiming moves the project to its
-canonical URL. The web SDK fails a production build against an unclaimed
-project unless `INTH_ALLOW_UNCLAIMED=1`, and never blocks at runtime.
+`sandbox-<id>-inth-sandbox.<domain>` (web's `isTemporarySandboxUrl`, Kotlin's
+`InthProjectUrl.isTemporarySandbox`), and its `/init` carries
+`unclaimed: { expiresAt }`. Claiming moves the project to its canonical URL.
+The web SDK fails a production build against an unclaimed project unless
+`INTH_ALLOW_UNCLAIMED=1`, and never blocks at runtime.
 
 A mobile app has no build step that reads `/init`, so the guard runs at
-install. In a release build, `InthApple.install` refuses a sandbox host with
-`unclaimedSandboxInReleaseBuild` and starts no core, as it refuses `dryRun`.
-`allowUnclaimedSandbox` lets a preview build through. A debug build installs.
-At runtime the core reads `unclaimed` from `/init`, exposes it (Swift
-`ConsentCore.unclaimed`), and logs its expiry once. Consent keeps working until
+install, and a refused install starts no core, as a refused `dryRun` does. In a
+release build, `InthApple.install` refuses a sandbox host with
+`unclaimedSandboxInReleaseBuild`.
+In a non-debuggable Android app (`ApplicationInfo.FLAG_DEBUGGABLE` clear),
+`InthAndroid.install` throws `UnclaimedSandboxInReleaseBuildException`, and
+manifest startup logs the message and stays inactive. `allowUnclaimedSandbox`
+(Kotlin `NativeConfig.allowUnclaimedSandbox`, manifest
+`com.inth.ALLOW_UNCLAIMED_SANDBOX`) lets a preview build through. A debug build
+installs.
+
+At runtime the core reads `unclaimed` from `/init` and exposes it: Swift as
+`ConsentCore.unclaimed`, Kotlin as `snapshot.unclaimed`, which like
+`surfaceShownAt` stays off the wire and out of storage. Kotlin decodes it as the
+web wire does: present means an object whose `expiresAt` is an instant, else
+the init is invalid. The core logs the expiry once (Kotlin's
+`warnWhileUnclaimed`, which `InthAndroid` installs). Consent keeps working until
 the sandbox expires; nothing at runtime refuses it.
 
 Observable state for UI code

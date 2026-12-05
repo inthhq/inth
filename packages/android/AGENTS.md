@@ -29,6 +29,9 @@ Once the mobile SDKs are public, the pages are at
   custom transport or offline mode.
 - Use `NativeConfig(dryRun = true)` only in debug builds and CI. It drops consent
   records, and a release build refuses to start with it.
+- A release build refuses a temporary sandbox project URL
+  (`sandbox-…-inth-sandbox.inth.app`). Claim the project with `npx inth login` and
+  use the URL it prints. Set `allowUnclaimedSandbox = true` only for a preview build.
 - `snapshot`, `isAllowed`, `decision` and `isReady` read cached state and never
   block, so SDK initializers may call them on the main thread.
 - Start an optional SDK only on `ConsentDecision.GRANTED`, and keep a `gate` or

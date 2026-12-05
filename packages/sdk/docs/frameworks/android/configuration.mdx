@@ -46,6 +46,12 @@ InthAndroid.install(
 
 Read your app's own `BuildConfig.DEBUG` because the SDK ships as release AARs. At runtime, the installer checks `FLAG_DEBUGGABLE`; non-debuggable builds throw `IllegalStateException` and install no engine. In debuggable builds, `dryRun` also allows any `https` URL or `http` on `localhost`, `127.0.0.1`, or `[::1]` with a port and path.
 
+## Claim a sandbox project before release
+
+A project made by `npx inth init` without an account is a temporary sandbox, with a URL like `https://sandbox-a1b2c3-inth-sandbox.inth.app`. It stops answering when it expires. A debuggable build runs against it and logs its expiry once under the `inth` tag. A non-debuggable build throws `UnclaimedSandboxInReleaseBuildException` (an `IllegalStateException`) from `install` and installs no engine, as the web SDK fails a production build. Run `npx inth login` to claim the project, then use the project URL it prints.
+
+For a preview build against the sandbox, such as an internal test track, set `NativeConfig(allowUnclaimedSandbox = true)` or the `com.inth.ALLOW_UNCLAIMED_SANDBOX` meta-data. `Inth.snapshot().unclaimed` holds the expiry `/init` reports.
+
 ## Set the categories your app uses
 
 Available `ConsentCategory` values:
@@ -96,6 +102,7 @@ Add `xmlns:tools="http://schemas.android.com/tools"` to the manifest root. Disab
 | --- | --- |
 | `backendUrl` | Required. Project URL from your Inth dashboard. |
 | `dryRun` | Development and CI switch that drops consent records (default `false`; refused in non-debuggable builds). |
+| `allowUnclaimedSandbox` | Lets a non-debuggable build install against a temporary sandbox project URL, for a preview build (default `false`). |
 | `domain` | Domain reported with consent records (defaults to the project URL host). |
 | `consentCategories` | App category scope. |
 | `vendors` | Optional IAB vendor scope (omitting keeps the served list). |
@@ -109,9 +116,9 @@ Add `xmlns:tools="http://schemas.android.com/tools"` to the manifest root. Disab
 
 Keep `platform` as `android` in Kotlin and Java apps. In a React Native app that disables `AUTO_BOOTSTRAP` and installs natively, set `platform = InthProtocol.PLATFORM_REACT_NATIVE` (`rn`); automatic React Native startup sets `rn` automatically. Pass `null` to omit the header.
 
-Matching manifest keys use the `com.inth.` prefix: `BACKEND_URL`, `DRY_RUN`, `BACKEND_DOMAIN`, and `CATEGORIES`.
+Matching manifest keys use the `com.inth.` prefix: `BACKEND_URL`, `DRY_RUN`, `ALLOW_UNCLAIMED_SANDBOX`, `BACKEND_DOMAIN`, and `CATEGORIES`.
 
-Manifest startup rejects invalid project URLs, `DRY_RUN` in non-debuggable builds, and retired keys (`com.inth.MODE`, `com.inth.BACKEND_INIT_URL`, `com.inth.POLICY_RESOURCE`, `com.inth.POLICY_RULES`). It logs an error under the `inth` tag and leaves the engine uninstalled (every read answers deny-all). Remove retired keys and use `com.inth.DRY_RUN` in debug builds.
+Manifest startup rejects invalid project URLs, `DRY_RUN` in non-debuggable builds, a sandbox project URL in non-debuggable builds without `ALLOW_UNCLAIMED_SANDBOX`, and retired keys (`com.inth.MODE`, `com.inth.BACKEND_INIT_URL`, `com.inth.POLICY_RESOURCE`, `com.inth.POLICY_RULES`). It logs an error under the `inth` tag and leaves the engine uninstalled (every read answers deny-all). Remove retired keys and use `com.inth.DRY_RUN` in debug builds.
 
 ## Handle identity and reset
 

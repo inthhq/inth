@@ -12,6 +12,21 @@ class InthProjectUrlException(
 ) : IllegalArgumentException(message)
 
 /**
+ * A release build was pointed at an unclaimed temporary sandbox project, which stops answering
+ * when it expires. Swift's `unclaimedSandboxInReleaseBuild`; the web SDK's build fails the same
+ * way (`UnclaimedSandboxBuildError`). An [IllegalStateException], like the `dryRun` refusal.
+ *
+ * @property host The sandbox host.
+ */
+class UnclaimedSandboxInReleaseBuildException(
+	val host: String,
+) : IllegalStateException(
+		"$host is a temporary sandbox project, which expires and cannot run in a release build. " +
+			"Run `npx inth login` to claim it and use the project URL it prints, or set allowUnclaimedSandbox " +
+			"(NativeConfig.allowUnclaimedSandbox or the com.inth.ALLOW_UNCLAIMED_SANDBOX meta-data) for a preview build.",
+	)
+
+/**
  * The project URL rule for the mobile SDKs, which work only with the Inth hosted service.
  *
  * `packages/native-protocol/project-url/cases.json` is the shared fixture. Swift and TypeScript
@@ -20,6 +35,16 @@ class InthProjectUrlException(
 object InthProjectUrl {
 	/** A project host is one or more labels in front of one of these. */
 	val ALLOWED_HOST_SUFFIXES: List<String> = listOf("inth.app")
+
+	/**
+	 * Whether [url] is on a temporary sandbox host, `sandbox-…-inth-sandbox.…`, which the CLI's
+	 * accountless setup creates. Web's `isTemporarySandboxUrl`; a claimed project moves to its
+	 * canonical URL.
+	 */
+	fun isTemporarySandbox(url: String): Boolean {
+		val host = runCatching { java.net.URI(url.trim()).host }.getOrNull()?.lowercase() ?: return false
+		return host.startsWith("sandbox-") && host.contains("-inth-sandbox.")
+	}
 
 	private val projectHost = Regex(
 		"^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+(" +

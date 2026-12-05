@@ -33,6 +33,12 @@ data class NativeConfig(
 	val maxPendingSaves: Int = 20,
 	val gpp: com.inth.core.gpp.GppOptions? = null,
 	val dryRun: Boolean = false,
+	/**
+	 * Lets a release build install against a temporary sandbox project URL
+	 * (`sandbox-…-inth-sandbox.inth.app`), for a preview build. Off by default: a release build
+	 * refuses a sandbox, which stops answering when it expires. Web's `INTH_ALLOW_UNCLAIMED=1`.
+	 */
+	val allowUnclaimedSandbox: Boolean = false,
 	/** Visitor age input forwarded on `/v1/consent/init` (widened to policy age bounds). */
 	val age: AgeInput = AgeInput.Unknown,
 	/** Optional build code-registration digest forwarded as `b` on `/v1/consent/init`. */

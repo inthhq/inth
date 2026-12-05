@@ -17,3 +17,9 @@ group: frameworks
 <include src="../../shared/mobile/native-troubleshooting.mdx#ad-sdk" />
 
 <include src="../../shared/mobile/native-troubleshooting.mdx#iab-android" />
+
+## A release build does not install against a sandbox project
+
+A project made by `npx inth init` without an account is a temporary sandbox for 72 hours, on a `sandbox-…-inth-sandbox.inth.app` URL. A non-debuggable build refuses that URL: `InthAndroid.install` throws `UnclaimedSandboxInReleaseBuildException`, and manifest startup logs the same message under the `inth` tag and leaves Inth inactive. Run `npx inth login` to claim the project into your organization, then use the project URL it prints. For a preview build, set `allowUnclaimedSandbox` (see [Configuration](/docs/frameworks/android/configuration#claim-a-sandbox-project-before-release)).
+
+A debuggable build installs. While the project is unclaimed, `/init` says so, `snapshot.unclaimed` holds its `expiresAt`, and the build logs one warning under the `inth` tag. Consent works as usual until the sandbox expires; after that the app cannot load its policy.

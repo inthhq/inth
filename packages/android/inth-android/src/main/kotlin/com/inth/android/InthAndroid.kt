@@ -11,6 +11,7 @@ import com.inth.core.Inth
 import com.inth.core.InthInternalApi
 import com.inth.core.InthProjectUrl
 import com.inth.core.NativeConfig
+import com.inth.core.UnclaimedSandboxInReleaseBuildException
 import com.inth.core.gpp.GppMspaMode
 import com.inth.core.gpp.GppOptions
 import com.inth.core.iab.IabConfiguration
@@ -35,6 +36,7 @@ object InthAndroid {
 	const val META_BACKEND_URL = "com.inth.BACKEND_URL"
 	const val META_BUNDLED_POLICY = "com.inth.POLICY_RESOURCE"
 	const val META_DRY_RUN = "com.inth.DRY_RUN"
+	const val META_ALLOW_UNCLAIMED_SANDBOX = "com.inth.ALLOW_UNCLAIMED_SANDBOX"
 	const val META_POLICY_RULES = "com.inth.POLICY_RULES"
 	const val META_BACKEND_PROPERTY = "com.inth.BACKEND_PROPERTY"
 	const val META_CATEGORIES = "com.inth.CATEGORIES"
@@ -145,8 +147,15 @@ object InthAndroid {
 	): NativeConfig {
 		check(!config.dryRun || debuggable) { DRY_RUN_IN_RELEASE }
 		val withProperty = config.copy(property = config.property?.takeIf { it.isNotBlank() } ?: applicationId)
-		if (!enforceProjectUrl) return withProperty
-		return withProperty.copy(backendUrl = InthProjectUrl.normalize(config.backendUrl, relaxed = config.dryRun))
+		val checked = if (!enforceProjectUrl) {
+			withProperty
+		} else {
+			withProperty.copy(backendUrl = InthProjectUrl.normalize(config.backendUrl, relaxed = config.dryRun))
+		}
+		if (!debuggable && !config.allowUnclaimedSandbox && InthProjectUrl.isTemporarySandbox(checked.backendUrl)) {
+			throw UnclaimedSandboxInReleaseBuildException(java.net.URI(checked.backendUrl.trim()).host.lowercase())
+		}
+		return checked
 	}
 
 	internal const val DRY_RUN_IN_RELEASE =
@@ -179,6 +188,9 @@ object InthAndroid {
 		)
 		// A category used at runtime but never declared is a debug-build warning, as on the web.
 		if (isDebuggable(appContext)) core.developmentWarning = { Log.w(TAG, it) }
+		// A release build refused a sandbox URL in checkedConfig. Here `/init` says whether the
+		// project is still unclaimed: log it once (a debug or preview build), never block consent.
+		core.warnWhileUnclaimed { Log.w(TAG, it) }
 		registerObservers(appContext, executor, observeForeground, observeReachability)
 		return core
 	}
@@ -346,6 +358,7 @@ object InthAndroid {
 			NativeConfig(
 				backendUrl = backendUrl,
 				dryRun = InthManifestValue.boolean(read(META_DRY_RUN)) == true,
+				allowUnclaimedSandbox = InthManifestValue.boolean(read(META_ALLOW_UNCLAIMED_SANDBOX)) == true,
 				property = InthManifestValue.string(read(META_BACKEND_PROPERTY)),
 				consentCategories = declaredCategories(read(META_CATEGORIES)),
 				vendors = declaredVendors(read(META_VENDORS)),

@@ -321,6 +321,8 @@ public data class V3InitOutput(
 	val serverTime: String,
 	val wording: V3Wording,
 	val scriptRegistry: JsonElement? = null,
+	/** Present while the project is an unclaimed temporary sandbox. */
+	val unclaimed: V3Unclaimed? = null,
 ) {
 	public fun toJsonElement(): JsonObject = encodeV3InitOutput(this)
 
@@ -334,6 +336,12 @@ public data class V3InitOutput(
 		public fun decode(json: JsonObject): V3InitOutput = decodeV3InitOutput(json)
 	}
 }
+
+/** `/init`'s `unclaimed`: the project is a temporary sandbox nobody has claimed, until [expiresAt]. */
+public data class V3Unclaimed(
+	/** RFC 3339 instant the sandbox expires. */
+	val expiresAt: String,
+)
 
 public data class PolicyHashes(
 	val artifact: String,
@@ -1292,8 +1300,22 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 		serverTime = json.reqString("serverTime", ctx),
 		wording = wording,
 		scriptRegistry = json["scriptRegistry"],
+		unclaimed = json["unclaimed"]?.let { decodeUnclaimed(it, "$ctx.unclaimed") },
 	)
 }
+
+/** As the web wire's `isValidUnclaimed`: an object whose `expiresAt` is an instant, else the init is invalid. */
+private fun decodeUnclaimed(el: JsonElement, ctx: String): V3Unclaimed {
+	val obj = el as? JsonObject ?: throw PolicyDecodeException("$ctx must be an object")
+	val expiresAt = obj.reqString("expiresAt", ctx)
+	// RFC 3339 with `Z` or a numeric offset, as the web's ISO timestamp check accepts.
+	if (runCatching { parseIsoToEpochMs(expiresAt) }.isFailure && !RFC3339_WITH_OFFSET.matches(expiresAt)) {
+		throw PolicyDecodeException("$ctx.expiresAt must be an RFC 3339 instant")
+	}
+	return V3Unclaimed(expiresAt)
+}
+
+private val RFC3339_WITH_OFFSET = Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?[+-]\d{2}:\d{2}$""")
 
 internal fun encodeV3InitOutput(init: V3InitOutput): JsonObject =
 	buildJsonObject {
@@ -1466,6 +1488,7 @@ internal fun encodeV3InitOutput(init: V3InitOutput): JsonObject =
 		put("schema", 3)
 		init.scriptRegistry?.let { put("scriptRegistry", it) }
 		put("serverTime", init.serverTime)
+		init.unclaimed?.let { put("unclaimed", buildJsonObject { put("expiresAt", it.expiresAt) }) }
 		put(
 			"wording",
 			buildJsonObject {

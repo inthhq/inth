@@ -47,6 +47,7 @@ import com.inth.core.model.PromptReason
 import com.inth.core.model.PromptRequirement
 import com.inth.core.model.PromptSurface
 import com.inth.core.model.SurfaceShownAt
+import com.inth.core.model.Unclaimed
 import com.inth.core.policies.ActAdapterRecord
 import com.inth.core.policies.ActSource
 import com.inth.core.policies.Activity
@@ -722,6 +723,24 @@ class ConsentCore private constructor(
 	fun onSurfaceShown(observer: (SurfaceShownEvent) -> Unit): Subscription {
 		surfaceShownObservers.add(observer)
 		return Subscription { surfaceShownObservers.remove(observer) }
+	}
+
+	/**
+	 * Call [warn] once for each unclaimed sandbox `/init` reports, now and later, with what
+	 * to do about it. `inth-android` installs it on every core it starts. It changes nothing
+	 * about consent.
+	 */
+	@InthInternalApi
+	fun warnWhileUnclaimed(warn: (String) -> Unit): Subscription {
+		val warned = AtomicReference<String?>(null)
+		fun check(snapshot: ConsentSnapshot) {
+			val unclaimed = snapshot.unclaimed ?: return
+			if (warned.getAndSet(unclaimed.expiresAt) == unclaimed.expiresAt) return
+			warn(unclaimedSandboxWarning(unclaimed, clock.nowMillis()))
+		}
+		val sub = onChange(::check)
+		check(snapshot())
+		return sub
 	}
 
 	/** Observe each change of [ConsentSnapshot.effectivePermissions]. Web `permissions:changed`. */
@@ -1781,6 +1800,7 @@ class ConsentCore private constructor(
 				iab = compatGvl?.let(::KernelIabState),
 				optOut = optOut,
 				surfaceShownAt = surfaceShownAt,
+				unclaimed = view.rawInit.unclaimed?.let { Unclaimed(it.expiresAt) },
 			)
 			val gpp = GppResolver.resolve(candidate, policy, activeIabLocked()?.tcString, config.gpp, st)
 			val withGpp = candidate.copy(gppString = gpp?.gppString)
@@ -2076,3 +2096,16 @@ internal fun Purpose.toConsentCategory(): ConsentCategory =
 		Purpose.MEASUREMENT -> ConsentCategory.MEASUREMENT
 		Purpose.MARKETING -> ConsentCategory.MARKETING
 	}
+
+/** The web build guard's wording (`assertManifestClaimedForBuild`), for a native app at run time. */
+internal fun unclaimedSandboxWarning(unclaimed: Unclaimed, nowMs: Long): String {
+	val expiry = runCatching { parseIsoToEpochMs(unclaimed.expiresAt) }.getOrNull()
+	return if (expiry != null && expiry <= nowMs) {
+		"Inth: this temporary sandbox project has expired (${unclaimed.expiresAt}), so consent can no longer load " +
+			"its policy. Run `npx inth init` to create a new project and `npx inth login` to claim it, then use its URL."
+	} else {
+		"Inth: this project is an unclaimed temporary sandbox (expires ${unclaimed.expiresAt}). Consent works until " +
+			"then, and stops loading its policy after. Run `npx inth login` to claim it into your organization before " +
+			"you release this app."
+	}
+}

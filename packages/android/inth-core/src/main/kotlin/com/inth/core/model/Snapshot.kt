@@ -310,6 +310,11 @@ data class KernelIabState(
 	val gvl: GlobalVendorList,
 )
 
+/** An unclaimed temporary sandbox project, which stops answering at [expiresAt] (RFC 3339). */
+data class Unclaimed(
+	val expiresAt: String,
+)
+
 /**
  * Epoch milliseconds of the first time each prompt surface became visible in this core's
  * lifetime, or `null` while it never has. Web `ConsentSnapshot.surfaceShownAt`.
@@ -421,6 +426,13 @@ data class ConsentSnapshot(
 	 */
 	@Transient
 	val surfaceShownAt: SurfaceShownAt = SurfaceShownAt(),
+	/**
+	 * Set while `/init` says the project is an unclaimed temporary sandbox. Web `unclaimed`.
+	 * Consent works as usual until the sandbox expires; claim the project before release.
+	 * Not stored and not on the wire, like [surfaceShownAt].
+	 */
+	@Transient
+	val unclaimed: Unclaimed? = null,
 ) {
 	/**
 	 * Whether [category] may run right now.
