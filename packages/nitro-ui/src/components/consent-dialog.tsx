@@ -11,11 +11,13 @@ import {
 	useSessionText,
 } from '../hooks/use-consent-session';
 import type { CommitResult } from '../protocol';
+import { useConsentClient } from '../provider/consent-client-context';
 import { uiText } from '../session/session-text';
 import { ConsentPreferences } from './consent-preferences';
 import { selectConsentCopy } from './internal/consent-copy.model';
 import { NitroPressable } from './internal/nitro-pressable';
 import { useAnnounceOnOpen } from './internal/use-announce-on-open';
+import { useNativeIabPreferences } from './internal/use-native-iab-screens';
 import {
 	defaultConsentTheme,
 	useConsentThemeColors,
@@ -47,14 +49,18 @@ export const ConsentDialog = ({
 	const sessionText = useSessionText();
 	const colors = useConsentThemeColors(theme);
 	const snapshot = useSnapshot();
+	const client = useConsentClient();
 	// The heading ConsentPreferences draws, from the session's words or the copy.
 	const title =
 		activeSession === null
 			? selectConsentCopy(snapshot).dialogTitle
 			: uiText(sessionText, 'dialog.title');
-	useAnnounceOnOpen(open, title, 'screen');
+	// An IAB TCF policy's settings are the native IAB screens.
+	const iab = activeSession === null && snapshot.model === 'iab';
+	useNativeIabPreferences(client, iab && open, onClose);
+	useAnnounceOnOpen(open && !iab, title, 'screen');
 
-	if (!open) {
+	if (!open || iab) {
 		return null;
 	}
 

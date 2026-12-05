@@ -68,6 +68,7 @@ import {
 	persistentLinks,
 } from './internal/session-rows';
 import { useAnnounceOnOpen } from './internal/use-announce-on-open';
+import { useNativeIabPrompt } from './internal/use-native-iab-screens';
 import {
 	defaultConsentTheme,
 	useConsentThemeColors,
@@ -786,6 +787,8 @@ const resolveBannerVisibility = (
 	customizing: boolean
 ) => {
 	const isContract2 = activeSession !== null;
+	// An IAB TCF policy's first layer is the native folding IAB banner.
+	const iab = !isContract2 && snapshot.model === 'iab';
 	const activeEnvelope = open === true ? (envelope ?? live) : envelope;
 	const isNotice = isContract2
 		? activeEnvelope?.firstLayer === 'notice'
@@ -793,11 +796,13 @@ const resolveBannerVisibility = (
 	const promptOwed = isContract2
 		? envelope !== null && envelope.firstLayer !== 'none' && !layerClosed
 		: isPromptOwed(snapshot);
-	const visible = (open ?? promptOwed) && !customizing;
+	const visible = (open ?? promptOwed) && !customizing && !iab;
 	const showPersistentLinks =
 		open !== false && isContract2 && live !== null && !visible && !customizing;
 	return {
 		activeEnvelope,
+		iab,
+		iabOwed: iab && (open ?? promptOwed),
 		isContract2,
 		isNotice,
 		showPersistentLinks,
@@ -841,6 +846,8 @@ export const ConsentBanner = ({
 	const copy = selectConsentCopy(snapshot);
 	const {
 		activeEnvelope,
+		iab,
+		iabOwed,
 		isContract2,
 		isNotice,
 		showPersistentLinks,
@@ -892,6 +899,7 @@ export const ConsentBanner = ({
 	);
 
 	useAnnounceOnOpen(visible, title);
+	useNativeIabPrompt(client, iabOwed);
 
 	const runAction = async (choice: 'all' | 'none'): Promise<void> => {
 		if (busy) {
@@ -1005,7 +1013,7 @@ export const ConsentBanner = ({
 					theme={theme}
 				/>
 			) : null}
-			{onCustomize === undefined ? (
+			{onCustomize === undefined && !iab ? (
 				<ConsentDialog
 					onClose={() => {
 						setCustomizing(false);

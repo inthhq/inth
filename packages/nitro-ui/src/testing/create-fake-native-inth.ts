@@ -317,6 +317,13 @@ export interface FakeNativeInthOptions {
 	 * @default true
 	 */
 	readonly autoPresents?: boolean;
+	/**
+	 * Whether the app is in front. Both cores refuse to present without a
+	 * foreground window, as `INTH_PRESENTER_UNAVAILABLE`.
+	 *
+	 * @default () => true
+	 */
+	readonly isAppActive?: () => boolean;
 }
 
 /** A fake native core: the module plus the controls a test drives it with. */
@@ -774,6 +781,14 @@ export const createFakeNativeInth = function createFakeNativeInth(
 						'The privacy-policy URL is not an absolute HTTPS URL with a host.'
 					),
 					{ code: 'INTH_PRESENTER_INVALID_URL' }
+				)
+			);
+		}
+		if (options.isAppActive?.() === false) {
+			return Promise.reject(
+				Object.assign(
+					new Error('There is no foreground window to present on.'),
+					{ code: 'INTH_PRESENTER_UNAVAILABLE' }
 				)
 			);
 		}

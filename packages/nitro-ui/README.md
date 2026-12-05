@@ -124,7 +124,10 @@ export function App() {
 	const [prefsOpen, setPrefsOpen] = useState(false);
 
 	return (
-		<InthProvider autoPresent={false}>
+		<InthProvider
+			autoPresent={false}
+			privacyPolicyUrl="https://example.com/privacy"
+		>
 			<View layout={{ flex: 1 }}>
 				<ConsentBanner onCustomize={() => setPrefsOpen(true)} />
 				<ConsentDialog
@@ -136,6 +139,8 @@ export function App() {
 	);
 }
 ```
+
+Under an IAB TCF policy these components draw nothing themselves. `ConsentBanner` opens the native IAB banner, which lists the vendors and Google's ad tech providers before a save, and `ConsentDialog` opens the native IAB settings. Both need the provider's `privacyPolicyUrl` and a build with the stock screens. To draw your own TCF screen, use the headless IAB hooks (`useIAB`).
 
 ### Contract-2 session with `nitro-mmkv`
 

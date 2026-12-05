@@ -784,6 +784,12 @@ export const ConsentPreferences = ({
 		);
 	}, [snapshot.consentCategories]);
 
+	// An IAB TCF policy's settings are the native IAB screens; see
+	// `use-native-iab-screens.ts`. Open them with presentPreferences().
+	if (activeSession === null && snapshot.model === 'iab') {
+		return null;
+	}
+
 	if (activeSession !== null) {
 		if (envelope === null) {
 			return null;

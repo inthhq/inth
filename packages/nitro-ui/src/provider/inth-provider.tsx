@@ -71,6 +71,7 @@ import {
 	recordConsentPresenter,
 } from './configure-auto-present';
 import { ConsentClientContext } from './consent-client-context';
+import { ConsentPresentingContext } from './consent-presenting-context';
 import type { ConsentSafeAreaInsets } from './consent-safe-area-context';
 import { ConsentSessionContext, startSession } from './consent-session-context';
 import { SafeAreaBridge } from './nitro-safe-area';
@@ -332,6 +333,7 @@ export const InthProvider = ({
 	onTrackingAdditionalInformation,
 }: InthProviderProps): ReactNode => {
 	const inherited = useContext(ConsentClientContext);
+	const inheritedPresenting = useContext(ConsentPresentingContext);
 	const inheritedSession = useContext(ConsentSessionContext);
 	const session = sessionProp ?? inheritedSession;
 	// The handshake runs here, during render, on purpose. A binary that cannot
@@ -363,6 +365,19 @@ export const InthProvider = ({
 		contract === 2 &&
 		session !== null &&
 		linksNativeUI(client);
+	// What the stock components need to hand an IAB choice to the native
+	// screens. A nested provider keeps the outer one's.
+	const presentingUrl =
+		inherited === null
+			? privacyPolicyUrl
+			: inheritedPresenting.privacyPolicyUrl;
+	const autoPresents =
+		inherited === null ? presents : inheritedPresenting.autoPresents;
+	const presenting = useMemo(
+		() => ({ autoPresents, privacyPolicyUrl: presentingUrl }),
+		[autoPresents, presentingUrl]
+	);
+
 	// Checked before anything is registered below, so a render that throws here
 	// leaves nothing installed. The native screens refuse a screen without an
 	// HTTPS privacy policy, as the prompt does, so contract 2 needs it too.
@@ -600,9 +615,11 @@ export const InthProvider = ({
 	return (
 		<ConsentClientContext.Provider value={client}>
 			<ConsentSessionContext.Provider value={session}>
-				<SafeAreaBridge explicitInsets={safeAreaInsets}>
-					{children}
-				</SafeAreaBridge>
+				<ConsentPresentingContext.Provider value={presenting}>
+					<SafeAreaBridge explicitInsets={safeAreaInsets}>
+						{children}
+					</SafeAreaBridge>
+				</ConsentPresentingContext.Provider>
 			</ConsentSessionContext.Provider>
 		</ConsentClientContext.Provider>
 	);

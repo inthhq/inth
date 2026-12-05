@@ -328,13 +328,14 @@ export const createTestConsentClient = function createTestConsentClient(
 		ready,
 		...options.snapshot,
 	};
+	let appActive = true;
 	const fake = createFakeNativeInth({
 		bootstrap: { ...FAKE_BOOTSTRAP, nativeUI: options.nativeUI ?? true },
 		emit: hub.emit,
+		isAppActive: () => appActive,
 		snapshot: initial,
 		trackingAuthorization: options.trackingAuthorization,
 	});
-	let appActive = true;
 	const activeListeners = new Set<() => void>();
 	const lifecycle: AppLifecycleLike = {
 		addActiveListener: (listener) => {
