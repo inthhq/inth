@@ -3157,7 +3157,9 @@ centred Card as the prompt, every other container the sheet); the SwiftUI
 screens ignore it. A locked control with `missing` renders nothing pressable. With
 `show: first-layer` it shows `layer` (`notice` as the notice page, `choice`
 as the first layer), or, with none, the persistent links: `links:settings`,
-the notice-at-collection link and rights placed as persistent links. Settings
+the notice-at-collection link and rights placed as persistent links. The
+SwiftUI screens draw no persistent links over the app; the app's
+`PrivacyChoicesLink` settings row opens settings, where they are. Settings
 open from the settings link, from a right link that has more than one right or
 is exercised, or from `show: settings`.
 

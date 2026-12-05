@@ -8,10 +8,17 @@ import Foundation
 // `swift test` on macOS checks it; the views are in `consent-views.swift`.
 
 public extension ConsentEnvelopeScreen {
-    /// The Privacy Choices link's title, and whether the CPPA opt-out icon goes before it.
+    /// The Privacy Choices link's title, and whether the CPPA opt-out icon follows it.
     struct PrivacyChoices: Equatable, Sendable {
         public let label: String
         public let icon: Bool
+
+        /// One piece of the row, in reading order.
+        public enum Part: Equatable, Sendable { case label, icon }
+
+        /// The row in reading order: the title, then the CPPA icon at its trailing side, which
+        /// mirrors in a right-to-left layout.
+        public var parts: [Part] { icon ? [.label, .icon] : [.label] }
     }
 
     /// The Privacy Choices link this screen offers, as web's `sessionPrivacyChoicesLink` derives

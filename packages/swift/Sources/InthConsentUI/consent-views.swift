@@ -291,8 +291,9 @@ private enum OptOutIcon {
     static let image: UIImage? = Data(base64Encoded: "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").flatMap { UIImage(data: $0, scale: 3) }
 }
 
-/// The persistent "Your Privacy Choices" link for the app's settings or account screen. Port of
-/// the web `PrivacyChoicesLink`.
+/// The "Your Privacy Choices" row for the app's own settings list. Port of the web
+/// `PrivacyChoicesLink`. The stock screens draw no Privacy Choices link over the app: this row is
+/// where it lives.
 ///
 /// The policies session decides it: the right carrying the California privacy options icon names
 /// it and shows the CPPA icon; otherwise the pack's `link.privacy-choices` titles it. A tap opens
@@ -341,15 +342,21 @@ private struct PrivacyChoicesLinkBody: View {
     var body: some View {
         if let link = presenter.privacyChoicesLink {
             Button { presenter.presentPreferences() } label: {
-                HStack(spacing: 6) {
-                    // Decorative beside the visible title, so VoiceOver reads the title alone.
-                    if link.icon, let image = OptOutIcon.image {
-                        Image(uiImage: image).resizable().frame(width: OptOutIcon.size.width, height: OptOutIcon.size.height)
-                            .accessibilityHidden(true).accessibilityIdentifier("inth.privacy-choices-link.icon")
+                // A settings row: the title, the CPPA icon after it, and the whole row tappable.
+                HStack(spacing: 8) {
+                    ForEach(link.parts, id: \.self) { part in
+                        switch part {
+                        case .label: Text(link.label)
+                        // Decorative beside the visible title, so VoiceOver reads the title alone.
+                        case .icon:
+                            if let image = OptOutIcon.image {
+                                Image(uiImage: image).resizable().frame(width: OptOutIcon.size.width, height: OptOutIcon.size.height)
+                                    .accessibilityHidden(true).accessibilityIdentifier("inth.privacy-choices-link.icon")
+                            }
+                        }
                     }
-                    Text(link.label)
                 }
-                .frame(minHeight: 44).contentShape(Rectangle())
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }
             .disabled(presenter.pending)
             .accessibilityIdentifier("inth.privacy-choices-link")
@@ -606,7 +613,7 @@ private struct EnvelopeParts {
         if control.kind == "signal-status" {
             status(screen.label(control))
         } else {
-            let text = surface == .persistentLinks ? screen.persistentLinkLabel(control) : screen.label(control)
+            let text = screen.label(control)
             VStack(alignment: .leading, spacing: 0) {
                 Button { press(control, source: source) } label: { linkLabel(text, icon: icon(control)) }
                     .buttonStyle(TextLinkStyle(style: .footnote)).accessibilityIdentifier("inth.link.\(control.id)")

@@ -164,6 +164,10 @@ private struct EvidenceHostRoot: View {
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("evidence.open-preferences")
                     }
+                    // Where an app puts the Privacy Choices link: a row in its own settings.
+                    Section("Settings") {
+                        PrivacyChoicesLink(presenter: presenter)
+                    }
                     Section("State") {
                         Text("necessary: \(model.snapshot.effectivePermissions.necessary ? "true" : "false")")
                             .accessibilityIdentifier("evidence.permission.necessary")
