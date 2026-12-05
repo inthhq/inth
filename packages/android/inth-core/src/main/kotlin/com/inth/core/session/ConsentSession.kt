@@ -650,6 +650,8 @@ public class ConsentSession(
 	public val policy: ResolvedPolicy? get() = synchronized(stateLock) { viewValue?.policy }
 	public val view: PolicyView? get() = synchronized(stateLock) { viewValue }
 	public val state: SessionState get() = synchronized(stateLock) { mirrorState }
+	/** The instant the session evaluates its gates at, on the server's timeline. */
+	internal fun now(): String = clock.now()
 	public val subjectId: String get() = synchronized(stateLock) { subjectIdValue }
 	public val record: StoredStateV4 get() = synchronized(stateLock) { recordValue }
 	public val staleRejections: Int get() = synchronized(stateLock) { staleRejectionsValue }

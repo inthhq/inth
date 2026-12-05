@@ -496,6 +496,15 @@ class ConsentCore private constructor(
 	/** Saves that staged an IAB decision and have not finished; a sync waits for none. */
 	private var iabSavesInFlight = 0
 
+	/** The decision held before the first save in flight staged its own: what the bus carries meanwhile. */
+	private var iabPreSaveConsent: IabCommittedConsent? = null
+
+	/** A save that staged an IAB decision has finished, whether the session took it or not. */
+	private fun endIabSaveLocked() {
+		iabSavesInFlight -= 1
+		if (iabSavesInFlight == 0) iabPreSaveConsent = null
+	}
+
 	/** The held IAB decision changed outside a save: the next projection republishes the storage bus. */
 	private var iabBusDirty = false
 
@@ -1294,6 +1303,20 @@ class ConsentCore private constructor(
 				)
 			}
 
+			// A session policy without an `iab-tcf` adapter has no TC String to save, as in Swift.
+			if (intent is CommitIntent.Iab && legacyTransport == null && session.view != null &&
+				session.status != SessionStatus.FAILED && !sessionIabPolicyLocked()
+			) {
+				return CommitResult(
+					ok = false,
+					revision = current.revision,
+					confirmed = emptyMap(),
+					queued = false,
+					delivered = false,
+					error = KernelError("iab-unavailable", "The resolved policy does not use IAB"),
+				)
+			}
+			val iabModel = iabModelLocked()
 			val iabIntent: CommitIntent.Iab? = when {
 				intent is CommitIntent.Iab -> {
 					if (!listIsUsableLocked()) {
@@ -1308,7 +1331,7 @@ class ConsentCore private constructor(
 					}
 					intent
 				}
-				compatIabModel && intent is CommitIntent.All -> {
+				iabModel && intent is CommitIntent.All -> {
 					if (!listIsUsableLocked()) {
 						return CommitResult(
 							ok = false,
@@ -1332,13 +1355,21 @@ class ConsentCore private constructor(
 					}
 					CommitIntent.Iab(acceptAll, intent.consentsByCategory)
 				}
-				compatIabModel && intent is CommitIntent.Necessary && iabConfigLocked() != null && compatGvl != null && listIsUsableLocked() ->
+				// Without a usable list, Reject all records the category refusals alone.
+				iabModel && intent is CommitIntent.Necessary && iabConfigLocked() != null && compatGvl != null && listIsUsableLocked() ->
 					CommitIntent.Iab(IabChoices(), intent.consentsByCategory)
 				else -> null
 			}
 
 			if (iabIntent != null) {
-				val iabResult = validateAndBuildIabConsentLocked(iabIntent, current)
+				// The request is checked as given first: narrowing drops IDs with no category, so an
+				// unknown or repeated ID must be refused before it can disappear.
+				val requested = validateAndBuildIabConsentLocked(iabIntent, current, checkRestrictions = false)
+				val iabResult = if (requested.error != null) {
+					requested
+				} else {
+					validateAndBuildIabConsentLocked(narrowToPredictedGatesLocked(intent, iabIntent), current)
+				}
 				if (iabResult.error != null) {
 					return CommitResult(
 						ok = false,
@@ -1377,7 +1408,10 @@ class ConsentCore private constructor(
 			if (env != null && session.policy != null) {
 				useSession = true
 				// Until the session stores the record, a sync must not restore the one before it.
-				if (stagedIabConsent) iabSavesInFlight += 1
+				if (stagedIabConsent) {
+					if (iabSavesInFlight == 0) iabPreSaveConsent = previousIabConsent
+					iabSavesInFlight += 1
+				}
 			} else if (legacyTransport != null) {
 				val consents = intent.consentsByCategory.entries.associate { (k, v) -> k.wireName to v }
 				val now = clock.nowMillis()
@@ -1462,7 +1496,12 @@ class ConsentCore private constructor(
 		val vendorSave = Any()
 		val previousRefused = locked { commitDeviceVendorsLocked(vendors, vendorSave) }
 		if (previousRefused == null) {
-			if (stagedIabConsent) locked { compatIabConsent = previousIabConsent }
+			if (stagedIabConsent) {
+				locked {
+					compatIabConsent = previousIabConsent
+					endIabSaveLocked()
+				}
+			}
 			val next = publishProjectedSnapshot()
 			val err = KernelError("queue-write-failed", "The vendor choice could not be stored")
 			emitError(err)
@@ -1472,7 +1511,7 @@ class ConsentCore private constructor(
 		val res = try {
 			applyIntentToSessionLocked(intent, env!!, adapterRecords, vendors.policyDraft)
 		} finally {
-			if (stagedIabConsent) locked { iabSavesInFlight -= 1 }
+			if (stagedIabConsent) locked { endIabSaveLocked() }
 		}
 		if (res !is PressResult.Ok) {
 			locked {
@@ -1484,8 +1523,8 @@ class ConsentCore private constructor(
 			locked { iabAskAgain = false }
 		}
 		val next = publishProjectedSnapshot()
-		if (compatIabModel || compatIabConsent != null) {
-			locked { publishBusLocked(next) }
+		locked {
+			if (iabModelLocked() || compatIabConsent != null) publishBusLocked(next)
 		}
 		val confirmedMap = intent.consentsByCategory.entries.associate { (k, v) -> k.wireName to v }
 		return if (res is PressResult.Ok) {
@@ -1918,6 +1957,17 @@ class ConsentCore private constructor(
 		consent.allows(vendorId, purposeId, basis, gvl)
 	}
 
+	/** Whether a resolved policy session carries an `iab-tcf` adapter. Swift's `isIABPolicy`. */
+	private fun sessionIabPolicyLocked(): Boolean {
+		if (legacyTransport != null) return false
+		val view = session.view ?: return false
+		if (session.status == SessionStatus.FAILED) return false
+		return SessionTcfAdapter.find(view.adapters) != null
+	}
+
+	/** The IAB model is in force: an `iab-tcf` policy session, or an RN contract-1 IAB policy. */
+	private fun iabModelLocked(): Boolean = compatIabModel || sessionIabPolicyLocked()
+
 	/**
 	 * The session's gates and policy while an `iab-tcf` policy is in force, else `null`:
 	 * no vendor gate opens before the policy resolves, after it fails, or without the adapter.
@@ -1942,7 +1992,7 @@ class ConsentCore private constructor(
 			}
 			IabLifecycleStatus(
 				availability = avail,
-				requiresConsent = compatIabModel && activeIabLocked() == null,
+				requiresConsent = iabModelLocked() && activeIabLocked() == null,
 				revision = snapshotRef.get().revision,
 				vendorListVersion = compatGvl?.vendorListVersion,
 				policyVersion = compatGvl?.tcfPolicyVersion,
@@ -1958,7 +2008,7 @@ class ConsentCore private constructor(
 
 	fun openIabDraft(): IabDraft? =
 		locked {
-			if (!compatIabModel || compatGvl == null || iabConfigLocked() == null || !listIsUsableLocked()) return@locked null
+			if (!iabModelLocked() || compatGvl == null || iabConfigLocked() == null || !listIsUsableLocked()) return@locked null
 			IabDraft(
 				revision = snapshotRef.get().revision,
 				choices = compatIabConsent?.choices ?: IabChoices(),
@@ -1969,7 +2019,7 @@ class ConsentCore private constructor(
 		locked {
 			val gvl = compatGvl ?: return@locked null
 			val iabCfg = iabConfigLocked() ?: return@locked null
-			if (!compatIabModel) return@locked null
+			if (!iabModelLocked()) return@locked null
 			val draft = IabDraft(
 				revision = snapshotRef.get().revision,
 				choices = compatIabConsent?.choices ?: IabChoices(),
@@ -1993,7 +2043,7 @@ class ConsentCore private constructor(
 	private fun iabAcceptAllChoicesLocked(): IabChoices? {
 		val gvl = compatGvl ?: return null
 		val iabCfg = iabConfigLocked() ?: return null
-		if (!compatIabModel || !listIsUsableLocked()) return null
+		if (!iabModelLocked() || !listIsUsableLocked()) return null
 		return IabAuthority.accepting(
 			gvl = gvl,
 			c = iabCfg,
@@ -2160,26 +2210,7 @@ class ConsentCore private constructor(
 				}
 			}
 			is CommitIntent.Custom, is CommitIntent.Iab -> {
-				val consents = intent.consentsByCategory
-				val draft = LinkedHashMap<String, Boolean>()
-				for (ctrl in env.controls) {
-					when (ctrl) {
-						is Control.PurposeSwitch -> {
-							val q = ctrl.purposes.firstOrNull()?.toConsentCategory()
-							if (q != null && q in consents) draft[ctrl.id] = consents.getValue(q)
-						}
-						is Control.OperationSwitch -> {
-							if (!ctrl.disabled) {
-								val matched = ctrl.purposes.map { it.toConsentCategory() }.filter { it in consents }
-								if (matched.isNotEmpty()) {
-									draft[ctrl.id] = matched.all { consents.getValue(it) }
-								}
-							}
-						}
-						else -> Unit
-					}
-				}
-				draft.putAll(vendorDraft)
+				val draft = LinkedHashMap(buildCategoryDraft(env, intent.consentsByCategory) + vendorDraft)
 				// A TCF save that names no category repeats the answered switches as they stand, so
 				// the session sends an act carrying the new adapter record (the web derives this
 				// draft from the TCF purposes, so it is never empty).
@@ -2200,6 +2231,58 @@ class ConsentCore private constructor(
 				session.save(SaveOptions(source = ActSource.CUSTOM_UI, draft = draft, adapters = adapters))
 			}
 		}
+	}
+
+	/** The switch values a category save sends to the session for [consents]. */
+	private fun buildCategoryDraft(env: Envelope, consents: Map<ConsentCategory, Boolean>): Map<String, Boolean> {
+		val draft = LinkedHashMap<String, Boolean>()
+		for (ctrl in env.controls) {
+			when (ctrl) {
+				is Control.PurposeSwitch -> {
+					val q = ctrl.purposes.firstOrNull()?.toConsentCategory()
+					if (q != null && q in consents) draft[ctrl.id] = consents.getValue(q)
+				}
+				is Control.OperationSwitch -> {
+					if (!ctrl.disabled) {
+						val matched = ctrl.purposes.map { it.toConsentCategory() }.filter { it in consents }
+						if (matched.isNotEmpty()) {
+							draft[ctrl.id] = matched.all { consents.getValue(it) }
+						}
+					}
+				}
+				else -> Unit
+			}
+		}
+		return draft
+	}
+
+	/**
+	 * Under a policy session, [iab] without the purposes whose category gate stays closed once
+	 * the session records [intent], so the saved TC String says no more than the gates allow:
+	 * the save path of Swift's `saveOnSession` and the web's `save`.
+	 */
+	private fun narrowToPredictedGatesLocked(intent: CommitIntent, iab: CommitIntent.Iab): CommitIntent.Iab {
+		if (!sessionIabPolicyLocked()) return iab
+		val env = session.envelope ?: return iab
+		val view = session.view ?: return iab
+		val blanket = when {
+			intent is CommitIntent.All && env.controls.any { it is Control.AcceptAll } -> SessionIabGates.Blanket.ACCEPT
+			intent is CommitIntent.Necessary && env.controls.any { it is Control.RejectAll } -> SessionIabGates.Blanket.REJECT
+			else -> null
+		}
+		val draft = when {
+			blanket != null -> emptyMap()
+			intent is CommitIntent.All -> buildSwitchDraft(env) { true }
+			intent is CommitIntent.Necessary -> buildSwitchDraft(env) { false }
+			else -> buildCategoryDraft(env, intent.consentsByCategory)
+		}
+		val predicted = SessionIabGates.predictPostSaveGates(
+			session.gates, view.policy, env, blanket, draft,
+			state = session.state,
+			at = session.now(),
+		)
+		val (choices, narrowed) = SessionIabGates.narrowChoices(iab.choices, predicted, view.policy)
+		return if (narrowed) iab.copy(choices = choices) else iab
 	}
 
 	private fun buildSwitchDraft(env: Envelope, valueFor: (Control) -> Boolean): Map<String, Boolean> {
@@ -2570,7 +2653,12 @@ class ConsentCore private constructor(
 
 	private fun publishBusLocked(snapshot: ConsentSnapshot) {
 		val readable = readableSnapshotLocked(snapshot)
-		val activeIab = activeIabLocked()
+		// A staged decision reaches the bus only once the session has taken its save.
+		val activeIab = if (iabSavesInFlight > 0) {
+			iabPreSaveConsent?.takeIf { listIsUsableLocked() && it.isCurrent(clock.nowMillis(), iabConsentMaxAgeMs()) }
+		} else {
+			activeIabLocked()
+		}
 		val gpp = GppResolver.resolve(readable, session, activeIab?.tcString, config.gpp)
 		val gppValues = GppStorageBusProjection.values(gpp, activeIab)
 		val env = SnapshotEnvelope(
@@ -2751,11 +2839,13 @@ class ConsentCore private constructor(
 	private fun validateAndBuildIabConsentLocked(
 		intent: CommitIntent.Iab,
 		snapshot: ConsentSnapshot,
+		/** `false` checks the IDs only, for choices that narrowing can still change. */
+		checkRestrictions: Boolean = true,
 	): IabBuildResult {
 		val iabCfg = iabConfigLocked() ?: return IabBuildResult(null, KernelError("iab-unavailable", "IAB configuration is required"))
 		val gvl = compatGvl ?: return IabBuildResult(null, KernelError("iab-unavailable", "Global Vendor List not loaded"))
 		val presentation = iabPresentation()
-		if (presentation != null && presentation.restrictionConflicts(intent.choices).isNotEmpty()) {
+		if (checkRestrictions && presentation != null && presentation.restrictionConflicts(intent.choices).isNotEmpty()) {
 			return IabBuildResult(null, KernelError("invalid-iab-choices", "Choices contradict publisher restrictions"))
 		}
 		return try {
@@ -2767,7 +2857,8 @@ class ConsentCore private constructor(
 				externalId = externalId,
 				fingerprint = snapshot.resolution.fingerprint ?: "iab",
 				actionAt = clock.nowMillis(),
-				previous = compatIabConsent,
+				// A decision dated after this one cannot start its chain, as in Swift.
+				previous = compatIabConsent?.takeIf { clock.nowMillis() >= it.createdAt },
 				additionalConsentList = compatAdditionalConsentList,
 				customVendors = compatCustomVendors,
 			)
