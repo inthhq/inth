@@ -190,6 +190,10 @@ public final class SessionOutbox: @unchecked Sendable {
     private var unsaved: [QueuedAct] = []
     /// The outbox before an open batch, and what the batch appended so far. See ``beginBatch()``.
     private var batch: (doc: OutboxDoc, unsaved: [QueuedAct], acts: [QueuedAct], drops: [(QueuedAct, String)])?
+    /// Each act's JSON as last encoded, by idempotency key, kept while the act is
+    /// unchanged: a save encodes the act it adds, not the whole queue again, to
+    /// check the bound and to write the queue. Guarded by `lock`.
+    private var encoded: [String: (act: QueuedAct, json: Data)] = [:]
     public var onDrop: (@Sendable (QueuedAct, String) -> Void)?
     public var onUnsaved: (@Sendable (QueuedAct) -> Void)?
 
@@ -266,7 +270,7 @@ public final class SessionOutbox: @unchecked Sendable {
             nextDoc.streams[stream] = ledger
             nextDoc.acts.append(numbered)
             var drops: [(QueuedAct, String)] = []
-            Self.enforceBounds(&nextDoc) { droppedAct in
+            enforceBoundsLocked(&nextDoc) { droppedAct in
                 drops.append((droppedAct, "outbox-overflow"))
             }
             if batch != nil {
@@ -340,7 +344,7 @@ public final class SessionOutbox: @unchecked Sendable {
             var nextUnsaved = unsaved
             change(&nextDoc, &nextUnsaved)
             var drops: [(QueuedAct, String)] = []
-            Self.enforceBounds(&nextDoc) { drops.append(($0, "outbox-overflow")) }
+            enforceBoundsLocked(&nextDoc) { drops.append(($0, "outbox-overflow")) }
             Self.updateWatermarks(&nextDoc)
             if persistLocked(nextDoc) {
                 doc = nextDoc
@@ -537,9 +541,9 @@ public final class SessionOutbox: @unchecked Sendable {
 
     // MARK: - Persistence Helpers
 
-    private static func enforceBounds(_ doc: inout OutboxDoc, drop: (QueuedAct) -> Void) {
+    private func enforceBoundsLocked(_ doc: inout OutboxDoc, drop: (QueuedAct) -> Void) {
         func tooBig() -> Bool {
-            doc.acts.count > maxActs || jsonBytes(doc.acts) > maxBytes
+            doc.acts.count > Self.maxActs || actsBytesLocked(doc.acts) > Self.maxBytes
         }
         while tooBig() {
             guard let index = doc.acts.firstIndex(where: { !$0.isRestrictive }) else { break }
@@ -565,9 +569,44 @@ public final class SessionOutbox: @unchecked Sendable {
         }
     }
 
+    /// The act's JSON, from `encoded` while the act is unchanged.
+    private func jsonLocked(_ act: QueuedAct) -> Data? {
+        let id = act.command.idempotencyKey
+        if let hit = encoded[id], hit.act == act { return hit.json }
+        guard let json = try? JSONEncoder().encode(act) else { return nil }
+        encoded[id] = (act, json)
+        return json
+    }
+
+    /// `jsonBytes(acts)` from each act's JSON: `[`, the acts joined by `,`, `]`.
+    private func actsBytesLocked(_ acts: [QueuedAct]) -> Int {
+        guard !acts.isEmpty else { return 2 }
+        return acts.reduce(1 + acts.count) { $0 + (jsonLocked($1)?.count ?? 0) }
+    }
+
+    /// The document `JSONEncoder().encode(doc)` writes, built from each act's JSON.
+    private func encodeLocked(_ doc: OutboxDoc) -> Data? {
+        guard let streams = try? JSONEncoder().encode(doc.streams) else { return nil }
+        var data = Data(#"{"v":\#(doc.v),"clearGen":\#(doc.clearGen),"acts":["#.utf8)
+        for (index, act) in doc.acts.enumerated() {
+            guard let json = jsonLocked(act) else { return nil }
+            if index > 0 { data.append(UInt8(ascii: ",")) }
+            data.append(json)
+        }
+        data.append(contentsOf: #"],"streams":"#.utf8)
+        data.append(streams)
+        data.append(UInt8(ascii: "}"))
+        return data
+    }
+
     private func persistLocked(_ nextDoc: OutboxDoc) -> Bool {
+        // Forget acts that left the queue.
+        if encoded.count > nextDoc.acts.count + unsaved.count + 16 {
+            let kept = Set(nextDoc.acts.map(\.command.idempotencyKey) + unsaved.map(\.command.idempotencyKey))
+            encoded = encoded.filter { kept.contains($0.key) }
+        }
         guard let store else { return true }
-        guard let data = try? JSONEncoder().encode(nextDoc) else { return false }
+        guard let data = encodeLocked(nextDoc) else { return false }
         return store.set(data, for: key)
     }
 

@@ -103,10 +103,28 @@ public final class SessionClock: @unchecked Sendable {
         let hour = daySecs / 3_600
         let minute = (daySecs % 3_600) / 60
         let second = daySecs % 60
-        return String(
-            format: "%04lld-%02lld-%02lldT%02d:%02d:%02d.%03dZ",
-            y, m, d, hour, minute, second, millis
-        )
+        // `%04lld-%02lld-%02lldT%02d:%02d:%02d.%03dZ`, written digit by digit:
+        // `String(format:)` cost a tenth of a save. `y` is 1...9999 after the clamp.
+        var out = [UInt8]()
+        out.reserveCapacity(24)
+        func put(_ value: Int64, _ width: Int, then separator: UInt8) {
+            var digits = [UInt8](repeating: UInt8(ascii: "0"), count: width)
+            var rest = value
+            for index in stride(from: width - 1, through: 0, by: -1) {
+                digits[index] = UInt8(ascii: "0") + UInt8(rest % 10)
+                rest /= 10
+            }
+            out.append(contentsOf: digits)
+            out.append(separator)
+        }
+        put(y, 4, then: UInt8(ascii: "-"))
+        put(m, 2, then: UInt8(ascii: "-"))
+        put(d, 2, then: UInt8(ascii: "T"))
+        put(Int64(hour), 2, then: UInt8(ascii: ":"))
+        put(Int64(minute), 2, then: UInt8(ascii: ":"))
+        put(Int64(second), 2, then: UInt8(ascii: "."))
+        put(Int64(millis), 3, then: UInt8(ascii: "Z"))
+        return String(decoding: out, as: UTF8.self)
     }
 
     /// Parses a UTC RFC 3339 instant into epoch milliseconds (truncating sub-millisecond digits).
