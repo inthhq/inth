@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { fullPlan, readWorkspaces } from "../plan.ts";
 import { ROOT_CI_MANIFEST, SDK_TEST_GROUPS } from "./ci.config.ts";
 import type { GeneratedTurboTask, ManagedRootTaskSpec } from "./ci.config.ts";
 import { REPOSITORY_ROOT } from "./toolchain.ts";
@@ -41,15 +42,6 @@ const UNSTABLE_ENV_VARS = new Set([
   "VERCEL_URL",
   "VERCEL_GIT_COMMIT_SHA",
 ]);
-
-const EXPECTED_BROWSER_KINDS = [
-  "compat",
-  "examples",
-  "journeys",
-  "parity",
-  "starters",
-  "styles",
-] as const;
 
 export const isManagedCiKey = (key: string): boolean => {
   const normalized = key.startsWith("//#") ? key.slice(3) : key;
@@ -136,12 +128,12 @@ const auditInputGlobs = (
   const hasWildcardNodeModulesNegation = inputSet.has("!**/node_modules/**");
 
   for (const glob of inputs) {
-    const crossPkgMatch = /^\$TURBO_ROOT\$\/(?<dir>[^!*]+)\/\*\*$/u.exec(glob);
+    const crossPkgMatch = /^\$TURBO_ROOT\$\/(?<dir>[^!]+?)\/\*\*$/u.exec(glob);
     const rootDirMatch = taskName.startsWith("//#")
-      ? /^(?<dir>[^!$*][^!*]*)\/\*\*$/u.exec(glob)
+      ? /^(?<dir>[^!$*][^!]*?)\/\*\*$/u.exec(glob)
       : null;
     const dir = crossPkgMatch?.groups?.dir ?? rootDirMatch?.groups?.dir;
-    if (!dir || !dirCouldHaveNodeModules(dir, repoRoot)) {
+    if (!dir || dir.includes("**") || !dirCouldHaveNodeModules(dir, repoRoot)) {
       continue;
     }
     const isCrossPkg = Boolean(crossPkgMatch);
@@ -279,10 +271,14 @@ export const auditSdkPackageTestCoverage = (
 };
 
 export const auditBrowserGroupCoverage = (
-  manifest: readonly ManagedRootTaskSpec[] = ROOT_CI_MANIFEST
+  manifest: readonly ManagedRootTaskSpec[] = ROOT_CI_MANIFEST,
+  repoRoot: string = REPOSITORY_ROOT
 ): string[] => {
   const violations: string[] = [];
-  for (const kind of EXPECTED_BROWSER_KINDS) {
+  const canonicalKinds = fullPlan(readWorkspaces(repoRoot), [
+    "sdk",
+  ]).browser.map((group) => group.kind);
+  for (const kind of canonicalKinds) {
     const prefix = `//#ci:browser:${kind}`;
     const hasTask = manifest.some(
       (task) =>

@@ -1036,6 +1036,7 @@
       "inputs": [
         "tools/ci/vercel-ci/**",
         "tools/ci/browser-groups.ts",
+        "tools/ci/plan.ts",
         "package.json",
         "turbo.json",
         "packages/sdk/*/package.json",
@@ -1274,6 +1275,7 @@
         "packages/sdk/sdk/**",
         "packages/policy-packs/**",
         "internals/doc-snippets/sveltekit/**",
+        "!internals/doc-snippets/sveltekit/.svelte-kit/**",
         "internals/typescript-config/**",
         "internals/vitest-config/**",
         "scripts/install-browsers.ts",
@@ -1964,7 +1966,8 @@
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
-        "VERCEL_ARTIFACTS_TOKEN"
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
       ],
       "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
@@ -2001,7 +2004,8 @@
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
-        "VERCEL_ARTIFACTS_TOKEN"
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
       ],
       "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
@@ -2038,7 +2042,8 @@
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
-        "VERCEL_ARTIFACTS_TOKEN"
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
       ],
       "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
@@ -2075,7 +2080,8 @@
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
-        "VERCEL_ARTIFACTS_TOKEN"
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
       ],
       "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
@@ -2112,7 +2118,8 @@
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
-        "VERCEL_ARTIFACTS_TOKEN"
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
       ],
       "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
@@ -2149,7 +2156,8 @@
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
-        "VERCEL_ARTIFACTS_TOKEN"
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
       ],
       "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
@@ -2186,7 +2194,8 @@
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
-        "VERCEL_ARTIFACTS_TOKEN"
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
       ],
       "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
@@ -2223,7 +2232,8 @@
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
-        "VERCEL_ARTIFACTS_TOKEN"
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
       ],
       "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },
@@ -2260,7 +2270,8 @@
       "passThroughEnv": [
         "CI",
         "VERCEL_ARTIFACTS_OWNER",
-        "VERCEL_ARTIFACTS_TOKEN"
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
       ],
       "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
     },

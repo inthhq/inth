@@ -378,7 +378,7 @@ const runBrowser = async (
     COMPAT_PRINT_SERVER_LOGS: kind === "compat" ? "1" : "",
     NODE_OPTIONS: "--max-old-space-size=6144",
     PARITY_STORY_SHARD: parityStoryShard,
-    PARITY_WORKERS: "2",
+    PARITY_WORKERS: process.env.PARITY_WORKERS ?? "2",
   };
 
   const phases: NamedPhase[] = [
