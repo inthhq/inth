@@ -75,6 +75,8 @@ Opting back in takes two steps (11 CCR §7028(a)). Ask with `draft.optOutCopy.op
 
 Without a draft, call `Inth.optOut()` and `Inth.optIn()`. They behave like the web SDK's: `optOut()` exercises every right the policy offers that is not exercised yet, and `optIn()` lifts them all or none. `optIn()` answers `GPC_ACTIVE` while Global Privacy Control holds a right, and `HELD_BY_ACCOUNT` when a right is still exercised after the lift, such as one the account holds that the backend did not lift. Pass `uiSource` (`ActSource.BANNER`, `DIALOG` or `WIDGET`) to name the surface the person used; by default the acts name the open banner, or `custom-ui`.
 
+`ConsentCore.optOutState()` answers what to show for the opt-out: `available`, `honored` (also `optedOut`), `via`, `lock`, `categories`, `decidingCategory` and `optInPromptAllowedAt`, plus the receipt web and Swift show. `scope` is `ACCOUNT` when the person's account holds the opt-out and `BROWSER` when only this device does. `source` is `CLICK`, `GPC`, `ACCOUNT` or `API`. `at` and `reference` are when it was recorded and the request id this device sent. `rights` names the refused rights: `SALE`, `SHARE`, `TARGETED_ADS`.
+
 ## Build your own IAB screen
 
 Under a TCF policy, `iab` on the scope (or `draft.iab`) exposes an `IabDraftHandle` with disclosure rows and draft commands:
