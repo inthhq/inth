@@ -313,15 +313,12 @@ public struct ConsentTheme: Equatable, Sendable {
     /// Who the provider tag names, separate from the app's ``Brand``. The Inth backend
     /// picks it; see ``ConsentBranding``.
     public enum Branding: Equatable, Sendable {
-        /// The bundled c15t mark and name.
-        case c15t
-        /// The bundled Inth mark and name.
+        /// The bundled Inth mark and name. The mobile SDKs draw no other provider's mark.
         case inth
 
         /// The provider name displayed and announced in the provider tag.
         public var name: String {
             switch self {
-            case .c15t: return "c15t"
             case .inth: return "Inth"
             }
         }
@@ -329,7 +326,6 @@ public struct ConsentTheme: Equatable, Sendable {
         /// The site the Consent-by pill opens, as the web tag links it.
         var site: URL {
             switch self {
-            case .c15t: return URL(string: "https://c15t.com")!
             case .inth: return URL(string: "https://inth.com")!
             }
         }
@@ -394,10 +390,14 @@ public struct ConsentTheme: Equatable, Sendable {
     /// The provider tag, as the Inth backend's `branding` names it. An app cannot hide or
     /// rename it: the presenter sets it from the snapshot, as the web takes it from `/init` alone.
     var tag: ConsentBranding = .default
-    /// The provider the tag and the stock identity mark draw.
-    var branding: Branding { tag.isC15t ? .c15t : .inth }
+    /// The provider the tag and the stock identity mark draw: Inth, whatever the backend's
+    /// `branding` says, unless it hides the tag.
+    var branding: Branding { .inth }
     /// Whether the tag shows.
     var showsBranding: Bool { tag.showsTag }
+    /// The provider mark the identity above the title falls back to when the app sets no mark
+    /// and has no icon: the Inth mark, or none when the backend's branding hides the tag.
+    var identityMark: Branding? { showsBranding ? branding : nil }
     /// No longer read: the stock first layer is a full page under every policy. See ``FirstLayer``.
     public var firstLayer: FirstLayer
     /// Source of the stock colours.

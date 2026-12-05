@@ -87,7 +87,7 @@ See `ConsentTheme.InfoPlistKey` for the complete list of keys.
 
 ## The "Consent by" tag
 
-The tag is a small pill that floats 8 points above the sticky footer, at its end side, as the web's tag does. It names the consent provider and opens its site. The Inth backend decides it, as on the web: your project's branding setting picks the Inth or c15t mark, or hides the tag. No theme field or `Info.plist` key changes it. The retired `branding`, `brandingProvider`, `brandingName` and `brandingMark` keys are ignored.
+The tag is a small pill that floats 8 points above the sticky footer, at its end side, as the web's tag does. It names the consent provider and opens its site. It always draws the Inth mark. The Inth backend decides whether it shows: your project's branding setting `none` hides it, and every other value shows it. Under `none`, the page also shows no logo above the title unless you set a brand mark or your app has an icon. No theme field or `Info.plist` key changes it. The retired `branding`, `brandingProvider`, `brandingName` and `brandingMark` keys are ignored.
 
 ## Account for language and screen size
 

@@ -2306,7 +2306,8 @@ maps it in `src/expo-plugin/with-inth-theme.ts`:
 The SwiftUI screens no longer read the three `branding` rows: the "Consent by"
 tag follows the snapshot's `branding`, which the core reads from the schema 3
 `/init` (`c15t`, `inth`, `consent` or `none`;
-`none` hides the tag, `c15t` shows the c15t mark, anything else the Inth mark;
+`none` hides the tag and every other value, `c15t` included, draws the Inth mark,
+since the mobile SDKs draw no c15t mark;
 an `/init` without it keeps the last value; the key is absent from the
 snapshot until an `/init` sends it). An app cannot hide or rename the tag, as
 on the web.

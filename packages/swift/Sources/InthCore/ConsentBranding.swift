@@ -17,10 +17,6 @@ public enum ConsentBranding: String, Sendable, Codable, CaseIterable {
         self.init(rawValue: value)
     }
 
-    /// Whether the stock screens draw the tag.
+    /// Whether the stock screens draw the tag. The native tag always draws the Inth mark.
     public var showsTag: Bool { self != .none }
-
-    /// Whether the tag shows the c15t mark; every other value shows the Inth mark, as
-    /// `resolveBrandMark` on the web.
-    public var isC15t: Bool { self == .c15t }
 }

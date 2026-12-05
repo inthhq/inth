@@ -12,7 +12,7 @@ struct ResolvedIdentity {
     /// - Parameter appIdentity: The system page and the sheet present as part of the app, so the
     ///   app's display name stands in for a missing brand name and its icon for a missing mark, each on
     ///   its own. A named brand with no mark gets the app icon, not the provider's mark beside its name.
-    static func resolve(_ brand: ConsentTheme.Brand, provider: ConsentTheme.Branding, placeholder: String,
+    static func resolve(_ brand: ConsentTheme.Brand, provider: ConsentTheme.Branding?, placeholder: String,
         appIdentity: Bool = false, bundle: Bundle = .main) -> ResolvedIdentity {
         let name = brand.name ?? (appIdentity ? appName(bundle) : nil) ?? placeholder
         if let mark = brand.markImageName {
@@ -38,6 +38,11 @@ extension ResolvedIdentity {
               let name = (primary["CFBundleIconFiles"] as? [String])?.last ?? primary["CFBundleIconName"] as? String else { return nil }
         return UIImage(named: name, in: bundle, with: nil)
     }
+}
+
+extension ResolvedIdentity {
+    /// A mark or an icon to draw. Without one, the centred header draws nothing.
+    var hasLogo: Bool { provider != nil || icon != nil }
 }
 
 /// The mark is decorative; the brand label is announced once.

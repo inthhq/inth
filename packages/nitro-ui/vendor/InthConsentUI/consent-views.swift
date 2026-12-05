@@ -839,10 +839,10 @@ private struct FirstLayer: View {
         let close = screen.firstLayerClose
         ScrollView {
             VStack(alignment: centered ? .center : .leading, spacing: theme.spacing.md + theme.spacing.xs) {
-                if !theme.brand.isHidden {
-                    IdentityHeader(identity: ResolvedIdentity.resolve(theme.brand, provider: theme.branding, placeholder: presenter.copy.brandPlaceholder,
-                        appIdentity: chrome != .standard), centered: centered)
-                }
+                let identity = ResolvedIdentity.resolve(theme.brand, provider: theme.identityMark, placeholder: presenter.copy.brandPlaceholder,
+                    appIdentity: chrome != .standard)
+                // Under branding `none` with no app mark or icon there is no logo to show.
+                if !theme.brand.isHidden, identity.hasLogo { IdentityHeader(identity: identity, centered: centered) }
                 let headline = Text(screen.string("firstLayer.title")).font(headlineFont(chrome))
                     .foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color).multilineTextAlignment(centered ? .center : .leading)
                     .padding(centered ? .horizontal : .trailing, close == .none ? 0 : FirstLayerCloseButton.room)
