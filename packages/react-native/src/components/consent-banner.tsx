@@ -28,6 +28,7 @@ import { useConsentSelector } from '../hooks/use-consent-selector';
 import {
 	useActiveConsentSession,
 	useEnvelope,
+	usePolicyAppearance,
 	useSessionText,
 } from '../hooks/use-consent-session';
 import { useConsentStatus } from '../hooks/use-consent-status';
@@ -38,6 +39,7 @@ import type {
 	ConsentSnapshot,
 	Envelope,
 	EnvelopeControl,
+	PolicyAppearance,
 	PolicyContainer,
 	PressResult,
 } from '../protocol';
@@ -62,7 +64,9 @@ import { ConsentBrandingTag } from './internal/consent-branding-tag';
 import {
 	CONSENT_BUTTON_ROW_ITEM,
 	ConsentButton,
+	consentButtonLook,
 } from './internal/consent-button';
+import type { ConsentButtonLook } from './internal/consent-button';
 import { ConsentCloseButton } from './internal/consent-close-button';
 import {
 	isConsentCopyEqual,
@@ -88,6 +92,8 @@ import { useAnnounceOnOpen } from './internal/use-announce-on-open';
 import { VisibleView } from './internal/visible-view';
 import type { ConsentPartStyles } from './theme/consent-theme-parts';
 import type { ConsentTheme } from './theme/create-consent-theme';
+import { policyActionLooks } from './theme/policy-appearance';
+import type { ConsentActionLooks } from './theme/policy-appearance';
 import { useConsentStyles } from './theme/use-consent-styles';
 import type { ConsentStyles } from './theme/use-consent-styles';
 
@@ -322,6 +328,19 @@ const bannerChrome = function bannerChrome(
 				dismissLabel: uiText(text, 'control.close'),
 				presentation: presentationOf(envelope.container),
 			};
+};
+
+/**
+ * The first layer's looks from the policy's `buttonStyle` and `emphasis`, or
+ * `null` when it sets neither and the stock looks stand.
+ */
+const sessionActionLooks = function sessionActionLooks(
+	appearance: PolicyAppearance | null
+): ConsentActionLooks | null {
+	return appearance?.buttonStyle === undefined &&
+		appearance?.emphasis === undefined
+		? null
+		: policyActionLooks(appearance);
 };
 
 interface ConsentBannerSessionActionsProps {
@@ -605,7 +624,16 @@ const ConsentBannerSessionActions = ({
 	session,
 	text,
 }: ConsentBannerSessionActionsProps): ReactNode => {
-	const { parts } = useConsentSurfaceFrame();
+	const { parts, theme } = useConsentSurfaceFrame();
+	// The policy's button looks; with none, the stock kinds below stand.
+	const looks = sessionActionLooks(usePolicyAppearance());
+	const dress = (
+		action: keyof ConsentActionLooks,
+		stock: 'primary' | 'secondary'
+	): ConsentButtonLook =>
+		looks === null
+			? { kind: stock }
+			: consentButtonLook(looks[action], theme.colors);
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 	const pending = useRef(false);
@@ -681,23 +709,21 @@ const ConsentBannerSessionActions = ({
 	const button = (
 		control: EnvelopeControl | undefined,
 		testID: string,
-		onPress?: () => void
+		look: ConsentButtonLook
 	): ReactNode =>
 		control === undefined || lockedTextMissing(text, control) ? null : (
 			<ConsentButton
 				disabled={busy}
-				kind="secondary"
+				kind={look.kind}
 				label={controlLabel(text, control)}
-				onPress={
-					onPress ??
-					(() => {
-						void (control.kind === 'acknowledge'
-							? acknowledge()
-							: decide(control));
-					})
-				}
+				labelStyle={look.labelStyle}
+				onPress={() => {
+					void (control.kind === 'acknowledge'
+						? acknowledge()
+						: decide(control));
+				}}
 				parts={parts}
-				style={CONSENT_BUTTON_ROW_ITEM}
+				style={[CONSENT_BUTTON_ROW_ITEM, look.style]}
 				testID={testID}
 			/>
 		);
@@ -706,6 +732,7 @@ const ConsentBannerSessionActions = ({
 			(control) => control.kind === kind && control.group === 'primary'
 		);
 	const settings = ofKind('settings-link');
+	const customizeLook = dress('customize', 'primary');
 
 	return (
 		<>
@@ -731,7 +758,11 @@ const ConsentBannerSessionActions = ({
 							testID="inth.first-layer.notice-action"
 						/>
 					)}
-					{button(ofKind('acknowledge'), 'inth.first-layer.acknowledge')}
+					{button(
+						ofKind('acknowledge'),
+						'inth.first-layer.acknowledge',
+						dress('dismiss', 'secondary')
+					)}
 				</View>
 			) : (
 				<>
@@ -739,15 +770,26 @@ const ConsentBannerSessionActions = ({
 					{settings === undefined ? null : (
 						<ConsentButton
 							disabled={busy}
+							kind={customizeLook.kind}
 							label={controlLabel(text, settings)}
+							labelStyle={customizeLook.labelStyle}
 							onPress={customize}
 							parts={parts}
+							style={customizeLook.style}
 							testID="inth.first-layer.customize"
 						/>
 					)}
 					<View style={parts.row}>
-						{button(ofKind('reject-all'), 'inth.first-layer.reject-all')}
-						{button(ofKind('accept-all'), 'inth.first-layer.accept-all')}
+						{button(
+							ofKind('reject-all'),
+							'inth.first-layer.reject-all',
+							dress('reject', 'secondary')
+						)}
+						{button(
+							ofKind('accept-all'),
+							'inth.first-layer.accept-all',
+							dress('accept', 'secondary')
+						)}
 					</View>
 				</>
 			)}

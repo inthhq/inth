@@ -16,7 +16,12 @@ import {
 } from 'react';
 
 import { isCategoryAllowed } from '../lib/consent-selectors.model';
-import type { ConsentSnapshot, Envelope, EnvelopeControl } from '../protocol';
+import type {
+	ConsentSnapshot,
+	Envelope,
+	EnvelopeControl,
+	PolicyAppearance,
+} from '../protocol';
 import type {
 	PressResult,
 	SessionCommandSource,
@@ -81,6 +86,22 @@ const activeOf = (session: ConsentSession | null): ConsentSession | null =>
 export const useActiveConsentSession =
 	function useActiveConsentSession(): ConsentSession | null {
 		return useSessionRead(activeOf);
+	};
+
+const appearanceOf = (
+	session: ConsentSession | null
+): PolicyAppearance | null => activeOf(session)?.policy?.appearance ?? null;
+
+/**
+ * The policy's `appearance` under contract 2, `null` otherwise. The stock
+ * surfaces draw it under the app's theme.
+ *
+ * @returns The appearance the policy editor set, if any.
+ * @internal
+ */
+export const usePolicyAppearance =
+	function usePolicyAppearance(): PolicyAppearance | null {
+		return useSessionRead(appearanceOf);
 	};
 
 const bound = new WeakMap<SessionDraft, ConsentSession>();

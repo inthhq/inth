@@ -13,6 +13,8 @@ import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 import { MIN_TAP_TARGET } from '../theme/consent-theme-parts';
 import type { ConsentResolvedParts } from '../theme/consent-theme-parts';
+import type { ConsentThemeColors } from '../theme/create-consent-theme';
+import type { ConsentActionLook } from '../theme/policy-appearance';
 import { OPT_OUT_ICON_SIZE, selectOptOutIcon } from './opt-out-icon';
 
 /**
@@ -122,6 +124,52 @@ const hitSlopFor = function hitSlopFor(
 	return { bottom: inset, left: inset, right: inset, top: inset };
 };
 
+/** Nothing behind the label and no edge: the web's `ghost` mode. */
+const GHOST: ViewStyle = {
+	backgroundColor: 'transparent',
+	borderColor: 'transparent',
+	boxShadow: 'none',
+};
+
+/** How a {@link ConsentActionLook} is drawn on this surface's parts. */
+export interface ConsentButtonLook {
+	readonly kind: ConsentButtonKind;
+	readonly labelStyle?: TextStyle;
+	readonly style?: ViewStyle;
+}
+
+/**
+ * Draw an action look on the stock parts. `stroke` is the part itself: the
+ * accent outline for `primary`, the hairline for `neutral`. `filled` fills
+ * the box with the variant's colour, `ghost` drops the box. A host's own
+ * part styles still dress the button underneath.
+ *
+ * @param look - The action's look.
+ * @param colors - The palette in force.
+ * @returns The kind to draw and what goes over it.
+ */
+export const consentButtonLook = function consentButtonLook(
+	look: ConsentActionLook,
+	colors: ConsentThemeColors
+): ConsentButtonLook {
+	const kind = look.variant === 'primary' ? 'primary' : 'secondary';
+	if (look.mode === 'ghost') {
+		return { kind, style: GHOST };
+	}
+	if (look.mode === 'filled') {
+		const fill = look.variant === 'primary' ? colors.primary : colors.text;
+		return {
+			kind,
+			labelStyle: {
+				color:
+					look.variant === 'primary' ? colors.textOnPrimary : colors.surface,
+			},
+			style: { backgroundColor: fill, borderColor: fill },
+		};
+	}
+	return { kind };
+};
+
 /** Props for {@link ConsentButton}. */
 export interface ConsentButtonProps {
 	/** Parts in force for this surface. */
@@ -144,6 +192,8 @@ export interface ConsentButtonProps {
 	readonly accessibilityLabel?: string;
 	/** Extra style merged over the part style. */
 	readonly style?: StyleProp<ViewStyle | TextStyle>;
+	/** Extra style merged over the label part, such as text on a filled look. */
+	readonly labelStyle?: StyleProp<TextStyle>;
 	/**
 	 * Platform test id for the control.
 	 *
@@ -183,6 +233,7 @@ export const ConsentButton = ({
 	icon,
 	kind = 'primary',
 	label,
+	labelStyle,
 	onPress,
 	parts,
 	style,
@@ -199,10 +250,10 @@ export const ConsentButton = ({
 		testID={testID}
 	>
 		{icon === undefined ? (
-			<Text style={parts[LABEL_PART[kind]]}>{label}</Text>
+			<Text style={[parts[LABEL_PART[kind]], labelStyle]}>{label}</Text>
 		) : (
 			<View style={ICON_ROW}>
-				<Text style={parts[LABEL_PART[kind]]}>{label}</Text>
+				<Text style={[parts[LABEL_PART[kind]], labelStyle]}>{label}</Text>
 				<Image
 					accessible={false}
 					importantForAccessibility="no"

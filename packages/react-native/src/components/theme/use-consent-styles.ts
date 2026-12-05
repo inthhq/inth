@@ -19,6 +19,7 @@ import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 import { useConsentSafeArea } from '../../hooks/use-consent-safe-area';
 import type { ConsentSafeArea } from '../../hooks/use-consent-safe-area';
+import { usePolicyAppearance } from '../../hooks/use-consent-session';
 import { isConsentThemePart, MIN_TAP_TARGET } from './consent-theme-parts';
 import type {
 	ConsentPartStyles,
@@ -36,6 +37,7 @@ import type {
 	ConsentTheme,
 	ConsentTypeStyle,
 } from './create-consent-theme';
+import { mergePolicyAppearance } from './policy-appearance';
 
 /** What {@link useConsentStyles} hands a surface. */
 export interface ConsentStyles {
@@ -781,7 +783,13 @@ export const useConsentStyles = function useConsentStyles(
 	// A theme carries both palettes, so a host theme follows the platform scheme
 	// the same way the stock one does. Built in a memo because a fresh object per
 	// render would invalidate every style memo downstream of it.
-	const baseTheme = theme ?? defaultConsentTheme;
+	// Under contract 2 the policy's appearance is laid under the app's theme:
+	// every field the app moved off its stock value stays the app's.
+	const appearance = usePolicyAppearance();
+	const baseTheme = useMemo(
+		() => mergePolicyAppearance(theme ?? defaultConsentTheme, appearance),
+		[appearance, theme]
+	);
 	const resolvedTheme = useMemo<ConsentTheme>(
 		() => ({ ...baseTheme, colors: consentColorsFor(baseTheme, scheme) }),
 		[baseTheme, scheme]

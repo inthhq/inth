@@ -191,4 +191,6 @@ Native screens load labels from `@inth/sdk/translations` in the policy's served 
 
 `@inth/react-native` also exports `ConsentBanner`, `ConsentDialog`, `ConsentPreferences`, `ConsentIabDrawer`, and `createConsentTheme`. Pass the returned theme (`colors` and `dark` palettes following device appearance) to `theme` and per-part overrides to `styles`. Updated component tokens include `textOnPrimary`, `switchTrackActive`, `switchTrackOff`, `surfaceHover`, `xs` to `xl` spacing, `sm`/`md`/`lg`/`full` radii, `defaultConsentTheme`, and `resolveConsentTypeRoles`.
 
+When the policy sets an appearance in the policy editor (palette, corners, button style, emphasis), the components draw it, as the web banner does. A theme value you set in code wins over the policy's, one field at a time: a theme that changes only `colors.primary` keeps your accent and still takes the policy's surface, text and corners. Accept, Reject and a notice's acknowledgement take the policy's button style; Customize stays the quiet outlined button.
+
 Prefer the stock native screens for standard mobile flows; when using React components, inspect every [commit result](/docs/frameworks/react-native/usage#inspect-every-local-commit) and keep native SDK gates active.

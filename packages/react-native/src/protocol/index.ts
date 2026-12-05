@@ -129,6 +129,8 @@ export type {
 	EnvelopeControlKind,
 	EnvelopeLockReason,
 	FirstLayer,
+	PolicyAppearance,
+	PolicyPalette,
 	NativeSessionGate,
 	NativeSessionControlText,
 	NativeSessionGateState,
