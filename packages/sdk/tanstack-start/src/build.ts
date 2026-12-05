@@ -10,16 +10,8 @@ export type {
 	ManifestBuildOptions,
 } from '@inth/sdk/build';
 
-/**
- * The Vite plugin returned by {@link consentManifest}. Omits the Vue-only
- * Rolldown dialog chunking hooks (`options` / `outputOptions`) whose
- * `includeDependenciesRecursively: false` group conflicts with
- * `preserveEntrySignatures: 'exports-only'` and walks the full module graph.
- */
-export type TanStackConsentManifestPlugin = Omit<
-	ConsentManifestPlugin,
-	'options' | 'outputOptions'
->;
+/** The Vite plugin returned by {@link consentManifest}. */
+export type TanStackConsentManifestPlugin = ConsentManifestPlugin;
 
 /**
  * Serves the deployment's consent manifest and backend URL as the virtual
@@ -69,25 +61,11 @@ export type TanStackConsentManifestPlugin = Omit<
  */
 export const consentManifest = (
 	options: ConsentManifestPluginOptions = {}
-): TanStackConsentManifestPlugin => {
-	const plugin = createConsentManifestPlugin(options, {
+): TanStackConsentManifestPlugin =>
+	createConsentManifestPlugin(options, {
 		envNames: ['VITE_INTH_PROJECT_URL'],
 		label: '@inth/tanstack-start/build',
 		packages: ['@inth/tanstack-start'],
 		serverRendered: true,
 		userConfigId: '@inth/tanstack-start/user-config',
 	});
-	return {
-		apply: plugin.apply,
-		buildStart: plugin.buildStart,
-		config: plugin.config,
-		configResolved: plugin.configResolved,
-		enforce: plugin.enforce,
-		generateBundle: plugin.generateBundle,
-		load: plugin.load,
-		name: plugin.name,
-		renderChunk: plugin.renderChunk,
-		resolveId: plugin.resolveId,
-		transformIndexHtml: plugin.transformIndexHtml,
-	};
-};

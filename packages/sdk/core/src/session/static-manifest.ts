@@ -85,8 +85,19 @@ export const loadStaticV3Manifest = async function loadStaticV3Manifest(
 		method: 'GET',
 	});
 	if (!response.ok) {
+		let suffix = '';
+		if (response.status === 410) {
+			try {
+				const text = await response.text();
+				if (/sandbox_expired/u.test(text)) {
+					suffix = ' (sandbox_expired)';
+				}
+			} catch {
+				// Status-only error still applies if the body cannot be read.
+			}
+		}
 		const error = new Error(
-			`${pkg}: ${V3_ROUTES.manifest} responded with status ${response.status}.`
+			`${pkg}: ${V3_ROUTES.manifest} responded with status ${response.status}${suffix}.`
 		);
 		(error as { status?: number }).status = response.status;
 		throw error;
