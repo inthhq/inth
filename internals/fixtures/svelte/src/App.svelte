@@ -1,8 +1,8 @@
 <script lang="ts">
 	import {
 		ConsentBanner,
-		ConsentDialogLink,
 		InthProvider,
+		PrivacyChoicesLink,
 		hosted,
 	} from '@inth/svelte';
 
@@ -22,7 +22,7 @@
 >
 	<ExamplePage />
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 	<ConsentBanner />
 </InthProvider>

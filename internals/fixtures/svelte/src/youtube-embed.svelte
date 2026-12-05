@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { ConsentDialogLink, ConsentGate } from '@inth/svelte';
+	import { ConsentGate, PrivacyChoicesLink } from '@inth/svelte';
 </script>
 
 <!-- The iframe mounts only while measurement is allowed. -->
 <ConsentGate category="measurement">
 	{#snippet placeholder()}<div class="placeholder">
 			<p>Allow measurement to load this YouTube video.</p>
-			<ConsentDialogLink>Choose video permissions</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</div>{/snippet}
 	<iframe
 		title="YouTube video"

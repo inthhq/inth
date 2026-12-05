@@ -6,8 +6,8 @@
  * snapshot is bridged once the boot script has created the client.
  */
 import ConsentBanner from '@inth/astro/components/consent-banner.astro';
-import ConsentDialogLink from '@inth/astro/components/consent-dialog-link.astro';
 import ConsentHead from '@inth/astro/components/consent-head.astro';
+import PrivacyChoicesLink from '@inth/astro/components/privacy-choices-link.astro';
 import {
 	gatePageCSS,
 	gatePageHTML,
@@ -34,7 +34,7 @@ export const prerender = false;
 		<Fragment set:html={gatePageHTML} />
 		<ConsentBanner />
 		<!-- The gate reopens the choice here to replay a change of mind. -->
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 		<script>
 			import { getConsentClient } from '@inth/astro/client';
 			import { updateGateBridge } from '@inth/benchmarking/consent-gate-page';

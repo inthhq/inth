@@ -3,7 +3,7 @@
  * The shared consent scenario the example suite drives: PostHog on
  * measurement, X Pixel on marketing, and a measurement-gated video.
  */
-import ConsentDialogLink from '@inth/astro/components/consent-dialog-link.astro';
+import PrivacyChoicesLink from '@inth/astro/components/privacy-choices-link.astro';
 
 import '../consent-example.css';
 import ConsentVideo from './consent-video.astro';
@@ -20,5 +20,5 @@ import ThemeSwitcher from './theme-switcher.astro';
 	<ExperimentReadout />
 	<h2>Watch the video</h2>
 	<ConsentVideo />
-	<footer><ConsentDialogLink>Privacy settings</ConsentDialogLink></footer>
+	<footer><PrivacyChoicesLink /></footer>
 </main>

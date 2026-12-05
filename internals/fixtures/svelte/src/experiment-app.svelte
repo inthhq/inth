@@ -5,8 +5,8 @@
 	 */
 	import {
 		ConsentBanner,
-		ConsentDialogLink,
 		InthProvider,
+		PrivacyChoicesLink,
 		hosted,
 	} from '@inth/svelte';
 
@@ -35,7 +35,7 @@
 >
 	<ExamplePage experiment />
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 	<ConsentBanner />
 </InthProvider>

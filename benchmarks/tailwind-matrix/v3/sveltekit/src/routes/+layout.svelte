@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { ConsentBanner, ConsentDialogLink, InthProvider } from '@inth/svelte';
+	import {
+		ConsentBanner,
+		InthProvider,
+		PrivacyChoicesLink,
+	} from '@inth/svelte';
 
 	import '../app.css';
 
@@ -17,7 +21,7 @@
 	styles={false}
 >
 	{@render children()}
-	<ConsentDialogLink />
+	<PrivacyChoicesLink />
 	<!-- #region docs:slot -->
 	<ConsentBanner class="!p-[7px] dark:!p-[11px]" />
 	<!-- #endregion docs:slot -->

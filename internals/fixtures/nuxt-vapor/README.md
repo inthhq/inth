@@ -5,7 +5,7 @@ on. Every page and component in `app/` is a Vapor component
 (`<script setup vapor>`). The Inth components stay on the virtual DOM and
 render inside them through Nuxt's Vapor interop:
 
-- `app/app.vue` mounts `InthProvider` and `ConsentDialogLink`.
+- `app/app.vue` mounts `InthProvider` and `PrivacyChoicesLink`.
 - `app/components/video-embed.vue` passes its default and `placeholder` slots
   to `ConsentGate`.
 - `app/components/consent-prompt.vue` is a headless banner built on the

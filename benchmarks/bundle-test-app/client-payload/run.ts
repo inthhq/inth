@@ -418,7 +418,7 @@ const collectRoute = async function collectRoute(
 		if (interaction === 'dialog') {
 			phase = 'dialog';
 			// Customize expands the banner in place; the dialog opens from the
-			// page's dialog link, which every arm renders as "Privacy settings".
+			// page's dialog link, found by test id or by its label.
 			await page
 				.locator(dialogLinkSelector)
 				.or(page.getByRole('link', { name: dialogLinkLabel }))

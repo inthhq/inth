@@ -33,7 +33,7 @@ export const Consent = ({
 		{children}
 		<ConsentBanner />
 		<footer className="mx-auto max-w-3xl px-6 py-8">
-			<PrivacyChoicesLink>Privacy settings</PrivacyChoicesLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

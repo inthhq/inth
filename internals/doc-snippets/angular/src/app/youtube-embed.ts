@@ -1,6 +1,6 @@
 // #region docs:youtube-embed
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { ConsentDialogLink } from '@inth/angular';
+import { PrivacyChoicesLink } from '@inth/angular';
 import {
 	ConsentGate,
 	ConsentGateContent,
@@ -10,10 +10,10 @@ import {
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
-		ConsentDialogLink,
 		ConsentGate,
 		ConsentGateContent,
 		ConsentGatePlaceholder,
+		PrivacyChoicesLink,
 	],
 	selector: 'app-youtube-embed',
 	template: `
@@ -30,12 +30,7 @@ import {
 			<ng-template inthConsentGatePlaceholder>
 				<div class="placeholder">
 					<p>Allow measurement to load this YouTube video.</p>
-					<button
-						type="button"
-						inthConsentDialogLink
-					>
-						Choose video permissions
-					</button>
+					<inth-privacy-choices-link />
 				</div>
 			</ng-template>
 		</inth-consent-gate>

@@ -1,7 +1,7 @@
 # Inth × Nuxt example
 
 Inth Nuxt integration through the `@inth/nuxt` module. The consent setup is a module entry in a Nuxt layer under
-`config/`, `InthProvider` and `ConsentDialogLink` in `app/app.vue`, and
+`config/`, `InthProvider` and `PrivacyChoicesLink` in `app/app.vue`, and
 `scripts` in `app/app.config.ts`. Without a backend URL the demo uses the
 `https://your-project.inth.app` placeholder; set `NUXT_PUBLIC_INTH_PROJECT_URL`
 to your Inth backend URL to run it by hand.

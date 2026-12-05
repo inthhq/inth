@@ -41,10 +41,10 @@ export const gateSelectors = {
 	banner: '[data-testid="consent-banner-root"]',
 	overlay:
 		'[data-testid="consent-dialog-overlay"], [data-testid="consent-banner-overlay"]',
-	// The page's Privacy settings link opens the dialog. Customize on the
+	// The page's PrivacyChoicesLink opens the dialog. Customize on the
 	// banner expands it in place and opens no dialog.
 	preferencesLink:
-		'[data-testid="privacy-choices-link"], [data-testid="consent-dialog-link"], [data-testid="consent-dialog-trigger"]',
+		'[data-testid="privacy-choices-link"], [data-testid="consent-dialog-trigger"]',
 	preferencesPanel:
 		'[data-testid="consent-banner-root"][data-reopened="true"], [data-testid="consent-dialog-root"]',
 	preferencesReject:

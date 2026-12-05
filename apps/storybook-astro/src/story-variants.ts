@@ -13,9 +13,9 @@ import { bottomBarOptions } from './docs-recipes/bottom-bar';
 /** The `.astro` components the Storybook renders. */
 export type AstroComponentName =
 	| 'consent-banner'
-	| 'consent-dialog-trigger'
 	| 'iab-consent-banner'
-	| 'opt-out-confirmation';
+	| 'opt-out-confirmation'
+	| 'privacy-choices-link';
 
 /** Which framework renders the on-demand dialog island. */
 export type AstroUIAdapter = 'svelte' | 'react' | 'vue';
@@ -114,7 +114,7 @@ export interface AstroStoryVariant {
 	withPrivacyChoicesLink?: boolean;
 	/**
 	 * Render the component as a docs design recipe: over the demo page, with
-	 * a "Privacy settings" `<ConsentDialogLink>` in its footer, the scene
+	 * the site's own "Privacy settings" button in its footer, the scene
 	 * every framework's recipe stories share.
 	 */
 	recipePage?: boolean;
@@ -464,10 +464,9 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		withConsentBanner: true,
 	},
 	{
-		component: 'consent-dialog-trigger',
+		component: 'privacy-choices-link',
 		id: 'consent-banner-trigger--default',
 		options: { colorScheme: 'light', consentCategories: CATEGORIES },
-		slots: { default: 'Cookie preferences' },
 	},
 	{
 		component: 'iab-consent-banner',

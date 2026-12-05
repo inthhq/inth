@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { ConsentBanner, ConsentDialogLink } from '@inth/angular';
+import { ConsentBanner, PrivacyChoicesLink } from '@inth/angular';
 
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ConsentBanner, ConsentDialogLink],
+	imports: [ConsentBanner, PrivacyChoicesLink],
 	selector: 'app-root',
 	template: `
 		<main>
@@ -11,12 +11,7 @@ import { ConsentBanner, ConsentDialogLink } from '@inth/angular';
 			<p>The oldest Angular version &#64;inth/angular supports.</p>
 		</main>
 		<footer>
-			<button
-				type="button"
-				inthConsentDialogLink
-			>
-				Privacy settings
-			</button>
+			<inth-privacy-choices-link />
 		</footer>
 		<inth-consent-banner />
 	`,

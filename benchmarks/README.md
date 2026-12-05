@@ -229,8 +229,8 @@ back once, so it is a third visit: what Inth records on a second visit,
 such as the engine's chunk list, is in place.
 
 Once per run, the gate also replays a visitor who changes their mind. They
-accept on the banner and come back once. On a third visit they open Privacy
-settings, a `ConsentDialogLink` every gate page renders, and tap Reject in
+accept on the banner and come back once. On a third visit they open the
+`PrivacyChoicesLink` every gate page renders, and tap Reject in
 the dialog. The gate then counts requests for a gated script on the next
 visit, for about 3 s after the page is ready. It replays this three times
 per run and reports the total, since a leak can depend on timing. These

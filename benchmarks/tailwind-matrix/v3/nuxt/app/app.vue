@@ -5,6 +5,6 @@
 	>
 		Tailwind utilities are active on this page.
 	</p>
-	<ConsentDialogLink />
+	<PrivacyChoicesLink />
 	<InthProvider />
 </template>

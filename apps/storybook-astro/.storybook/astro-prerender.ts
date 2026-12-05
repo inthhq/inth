@@ -47,10 +47,17 @@ const extractConfig = function extractConfig(html: string): unknown {
 
 const COMPONENT_FILES: Record<string, string> = {
 	'consent-banner': 'components/prompt.astro',
-	'consent-dialog-trigger': 'components/panel-link.astro',
 	'iab-consent-banner': 'components/iab-prompt.astro',
 	'opt-out-confirmation': 'components/opt-out-confirmation.astro',
+	'privacy-choices-link': 'components/privacy-choices-link.astro',
 };
+
+/**
+ * The recipe page's footer control: the site's own button, as React's
+ * recipe page has it. Astro's client boot opens the preferences on click.
+ */
+const RECIPE_SETTINGS_BUTTON =
+	'<button type="button" data-inth-action="customize" data-inth-dialog="preferences">Privacy settings</button>';
 
 const stripDevAttributes = function stripDevAttributes(html: string): string {
 	return html.replace(/\s+data-astro-source-(?:file|loc)="[^"]*"/gu, '');
@@ -209,7 +216,9 @@ const variantHeaders = function variantHeaders(
 	return new Headers(gpc ? { 'sec-gpc': '1' } : {});
 };
 
-const PRIVACY_CHOICES_LINK_FILE = 'components/privacy-choices-link.astro';
+const PRIVACY_CHOICES_LINK_FILE = COMPONENT_FILES[
+	'privacy-choices-link'
+] as string;
 
 const promptPage = async function promptPage(
 	story: NonNullable<AstroStoryVariant['prompt']>,
@@ -356,10 +365,7 @@ const renderVariants = async function renderVariants(
 			let html = clean(raw);
 			if (variant.openOptOutConfirmation === 'signal') {
 				// oxlint-disable-next-line no-await-in-loop -- One shared container.
-				const link = await renderPart(
-					COMPONENT_FILES['consent-dialog-trigger'] as string,
-					{ right: 'opt-out' }
-				);
+				const link = await renderPart(PRIVACY_CHOICES_LINK_FILE, {});
 				html = `${clean(link)}${html}`;
 			}
 			if (variant.withConsentBanner) {
@@ -376,14 +382,8 @@ const renderVariants = async function renderVariants(
 				html = `${clean(link)}${html}`;
 			}
 			if (variant.recipePage) {
-				// oxlint-disable-next-line no-await-in-loop -- See above.
-				const trigger = await renderPart(
-					COMPONENT_FILES['consent-dialog-trigger'] as string,
-					{},
-					{ default: 'Privacy settings' }
-				);
 				html = recipePageHtml({
-					preferencesControl: clean(trigger),
+					preferencesControl: RECIPE_SETTINGS_BUTTON,
 					recipe: html,
 				});
 			}

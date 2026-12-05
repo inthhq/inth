@@ -1,10 +1,7 @@
 <!-- #region docs:cached-layout -->
 ---
 import { ClientRouter } from 'astro:transitions';
-import {
-	ConsentDialogLink,
-	ConsentHead,
-} from '@inth/astro/components';
+import { ConsentHead, PrivacyChoicesLink } from '@inth/astro/components';
 import ConsentBannerDeferred from '@inth/astro/components/consent-banner-deferred.astro';
 
 interface Props {
@@ -25,7 +22,7 @@ const { title } = Astro.props;
 	<body>
 		<slot />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 		<ConsentBannerDeferred />
 	</body>

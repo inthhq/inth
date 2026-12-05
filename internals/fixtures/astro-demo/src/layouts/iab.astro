@@ -1,8 +1,8 @@
 ---
 import { ClientRouter } from 'astro:transitions';
-import ConsentDialogLink from '@inth/astro/components/consent-dialog-link.astro';
 import ConsentHead from '@inth/astro/components/consent-head.astro';
 import IABConsentBanner from '@inth/astro/components/iab-consent-banner.astro';
+import PrivacyChoicesLink from '@inth/astro/components/privacy-choices-link.astro';
 
 interface Props {
 	title: string;
@@ -22,7 +22,7 @@ const { title } = Astro.props;
 	<body>
 		<slot />
 		<footer>
-			<ConsentDialogLink kind="iab">Cookie preferences</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 		<IABConsentBanner />
 	</body>

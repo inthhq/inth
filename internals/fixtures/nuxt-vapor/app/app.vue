@@ -17,6 +17,6 @@ const activeUI = useConsentActiveUI();
 		>
 			Privacy settings
 		</button>
-		<ConsentDialogLink v-else>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink v-else />
 	</footer>
 </template>

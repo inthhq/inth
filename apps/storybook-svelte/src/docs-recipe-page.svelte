@@ -1,10 +1,15 @@
 <script lang="ts">
-	import { ConsentDialogLink } from '@inth/svelte';
+	import { getConsentManager } from '@inth/svelte';
 	import type { Snippet } from 'svelte';
 
 	import '../../docs-recipe-page.css';
 
 	let { children }: { children?: Snippet } = $props();
+
+	// The site's own footer button, as React's recipe page has it. It reopens
+	// the banner with its settings; the stock Privacy Choices link reads the
+	// pack's own label instead.
+	const consent = getConsentManager();
 </script>
 
 <!-- The plain page the design recipes render over. Demo scaffolding only. -->
@@ -40,7 +45,12 @@
 	</main>
 	<footer>
 		<span>© Northwind Coffee</span>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<button
+			type="button"
+			onclick={() => consent.setActiveUI('dialog')}
+		>
+			Privacy settings
+		</button>
 	</footer>
 	{@render children?.()}
 </div>

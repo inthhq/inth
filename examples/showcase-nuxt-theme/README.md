@@ -25,8 +25,8 @@ dialog in the shop's brand. Nothing is rebuilt: the components are the ones
   rules sit in a cascade layer, so these unlayered rules win without extra
   specificity. They read `--inth-primary`, so the rule follows the dark
   palette.
-- **`app/app.vue`** mounts `InthProvider`. The footer's Privacy settings link
-  is `ConsentDialogLink` with a class.
+- **`app/app.vue`** mounts `InthProvider`. The footer's privacy link
+  is `PrivacyChoicesLink` with a class.
 
 The rest is the shop: the product page, header, footer and
 `app/assets/site.css`.

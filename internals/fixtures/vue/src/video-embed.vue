@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ConsentDialogLink, ConsentGate } from '@inth/vue/vue-plugin';
+import { ConsentGate, PrivacyChoicesLink } from '@inth/vue/vue-plugin';
 </script>
 
 <template>
@@ -12,7 +12,7 @@ import { ConsentDialogLink, ConsentGate } from '@inth/vue/vue-plugin';
 		/>
 		<template #placeholder>
 			<p>Allow measurement to load this YouTube video.</p>
-			<ConsentDialogLink>Choose video permissions</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</template>
 	</ConsentGate>
 </template>

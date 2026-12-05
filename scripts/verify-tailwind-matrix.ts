@@ -18,7 +18,7 @@
  *   utility and, where the fixture says Inth follows it, Inth's dark tokens.
  *   The script tag's shadow root follows its own `colorScheme` option.
  *   This is checked on the early frame below and again once settled.
- * - Opening the dialog from the page's dialog link (`ConsentDialogLink`,
+ * - Opening the dialog from the page's dialog link (`PrivacyChoicesLink`,
  *   or the script tag's `#inth-preferences` link) loads its stylesheet,
  *   which is styled too. The banner's Customize button expands the
  *   choices in place and does not open the dialog.
@@ -341,12 +341,9 @@ const checkPage = async function checkPage(
 	await checkDark(page, options, expect);
 
 	// All adapters reopen the banner with its lazily loaded settings panel
-	// expanded (`display: grid`) from `PrivacyChoicesLink` or `ConsentDialogLink`.
-	const privacyLink = byTestId(page, 'privacy-choices-link');
-	const dialogLink = byTestId(page, 'consent-dialog-link');
+	// expanded (`display: grid`) from `PrivacyChoicesLink`.
 	try {
-		const link = (await privacyLink.count()) > 0 ? privacyLink : dialogLink;
-		await link.click({ timeout: 15_000 });
+		await byTestId(page, 'privacy-choices-link').click({ timeout: 15_000 });
 		const panel = page
 			.locator('[data-testid="consent-banner-expand-panel"][data-open="true"]')
 			.first();

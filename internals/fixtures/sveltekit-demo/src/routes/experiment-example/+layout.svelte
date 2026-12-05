@@ -6,7 +6,7 @@
 	 * gets no `experiment` option.
 	 */
 	import { page } from '$app/state';
-	import { ConsentBanner, ConsentDialogLink } from '@inth/svelte';
+	import { ConsentBanner, PrivacyChoicesLink } from '@inth/svelte';
 	import { InthProvider } from '@inth/svelte/kit';
 
 	import { scripts } from '#lib/example-scripts.js';
@@ -29,7 +29,7 @@
 >
 	{@render children()}
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 	<ConsentBanner />
 </InthProvider>

@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { ConsentBanner, ConsentDialogLink, InthProvider } from '@inth/svelte';
+	import {
+		ConsentBanner,
+		InthProvider,
+		PrivacyChoicesLink,
+	} from '@inth/svelte';
 
 	const projectUrl = 'https://your-project.inth.app';
 </script>
@@ -18,7 +22,7 @@
 	>
 		Tailwind utilities are active on this page.
 	</p>
-	<ConsentDialogLink />
+	<PrivacyChoicesLink />
 	<!-- #region docs:slot -->
 	<ConsentBanner class="!p-[7px] dark:!p-[11px]" />
 	<!-- #endregion docs:slot -->

@@ -10,7 +10,7 @@
 		gatePageCSS,
 		gateScripts,
 	} from '@inth/benchmarking/consent-gate-page';
-	import { ConsentBanner, ConsentDialogLink } from '@inth/svelte';
+	import { ConsentBanner, PrivacyChoicesLink } from '@inth/svelte';
 	import { InthProvider } from '@inth/svelte/kit';
 
 	import GateBridge from './gate-bridge.svelte';
@@ -32,5 +32,5 @@
 	<GateBridge />
 	<ConsentBanner />
 	<!-- The gate reopens the choice here to replay a change of mind. -->
-	<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+	<PrivacyChoicesLink />
 </InthProvider>

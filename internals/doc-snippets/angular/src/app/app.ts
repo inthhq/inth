@@ -1,21 +1,16 @@
 // #region docs:app-component
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { ConsentBanner, ConsentDialogLink } from '@inth/angular';
+import { ConsentBanner, PrivacyChoicesLink } from '@inth/angular';
 
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ConsentBanner, ConsentDialogLink, RouterOutlet],
+	imports: [ConsentBanner, PrivacyChoicesLink, RouterOutlet],
 	selector: 'app-root',
 	template: `
 		<router-outlet />
 		<footer>
-			<button
-				type="button"
-				inthConsentDialogLink
-			>
-				Privacy settings
-			</button>
+			<inth-privacy-choices-link />
 		</footer>
 		<inth-consent-banner />
 	`,

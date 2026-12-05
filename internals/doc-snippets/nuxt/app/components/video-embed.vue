@@ -9,7 +9,7 @@
 		/>
 		<template #placeholder>
 			<p>Allow measurement to load this YouTube video.</p>
-			<ConsentDialogLink>Choose video permissions</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</template>
 	</ConsentGate>
 </template>
