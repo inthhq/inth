@@ -2,12 +2,15 @@
 package com.inth.consentui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,7 +19,9 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
@@ -27,7 +32,9 @@ import com.inth.core.Inth
 
 /**
  * The persistent "Do Not Sell or Share" / "Your Privacy Choices" link, for the app's settings or
- * account screen. Port of the web `PrivacyChoicesLink`.
+ * account screen, drawn as a row of that screen's list: the title, then the CPPA icon after it
+ * (mirrored in a right-to-left layout), across the full width with a 56dp row height. Port of the
+ * web `PrivacyChoicesLink`. Put it in the app's settings list, not in a bar over the app.
  *
  * Under a policies session (contract 2), as on the web, the session decides the title: the right
  * that carries the California privacy options icon names it, otherwise the pack's
@@ -46,9 +53,9 @@ import com.inth.core.Inth
  * The confirmation is drawn by the stock UI on the same prompt, so keep [InthConsent] on screen.
  *
  * ```kotlin
- * Column {
- *     SettingsRows()
- *     PrivacyChoicesLink(variant = OptOutLinkVariant.PRIVACY_CHOICES)
+ * LazyColumn {
+ *     item { AccountRows() }
+ *     item { PrivacyChoicesLink(variant = OptOutLinkVariant.PRIVACY_CHOICES) }
  * }
  * ```
  *
@@ -78,19 +85,23 @@ fun PrivacyChoicesLink(
         else presenter.privacyChoicesLink(variant)?.let { PrivacyChoicesLinkLook(it.label, it.showsOptOutIcon, it.action == PrivacyChoicesLinkAction.OPT_OUT) })
         ?: return
     val busy = if (session != null) session.busy else link.optsOut && (presenter.changingOptOut || presenter.pending)
-    TextButton(
-        onClick = { presenter.openPrivacyChoices(variant) },
-        enabled = !busy,
-        modifier = modifier.defaultMinSize(minHeight = 48.dp)
-            .semantics { testTagsAsResourceId = true }
-            .testTag("inth.privacy-choices-link"),
+    // A settings row: the whole row is the target, the title leads and the icon follows it.
+    Row(
+        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp)
+            .clickable(enabled = !busy, role = Role.Button) { presenter.openPrivacyChoices(variant) }
+            .semantics(mergeDescendants = true) { testTagsAsResourceId = true }
+            .testTag("inth.privacy-choices-link")
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .alpha(if (busy) 0.5f else 1f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            // Decorative beside the visible title, so TalkBack reads the title alone.
-            if (link.icon) Image(CppaOptOutIcon, contentDescription = null,
-                modifier = Modifier.size(width = 30.dp, height = 14.dp).testTag("inth.privacy-choices-link.icon"))
-            Text(link.label)
-        }
+        // Weighted without filling, so a long title wraps in the room the icon leaves rather than taking it.
+        Text(link.label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f, fill = false).testTag("inth.privacy-choices-link.label"))
+        // Decorative beside the visible title, so TalkBack reads the title alone.
+        if (link.icon) Image(CppaOptOutIcon, contentDescription = null,
+            modifier = Modifier.size(width = 30.dp, height = 14.dp).testTag("inth.privacy-choices-link.icon"))
     }
 }
 

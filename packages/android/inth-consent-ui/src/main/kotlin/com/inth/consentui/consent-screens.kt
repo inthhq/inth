@@ -148,8 +148,7 @@ fun InthConsent(presenter: ConsentPresenter, privacyPolicyUrl: String, noticeMod
     ConsentAnnouncements(presenter.draft)
     CompositionLocalProvider(LocalConsentTheme provides resolved, LocalPolicyLook provides look, LocalBranding provides presenter.branding) {
         MaterialTheme(colorScheme = resolved.colorScheme(), typography = resolved.materialTypography()) {
-            if (presenter.noticeIsPage) NoticePage(presenter, privacyPolicyUrl, noticeModifier)
-            else if (presenter.noticeVisible) Box(noticeModifier, contentAlignment = Alignment.BottomCenter) { PersistentLinksCard(presenter) }
+            if (presenter.noticeVisible) NoticePage(presenter, privacyPolicyUrl, noticeModifier)
             if (presenter.presentationID != null) ConsentDialog(presenter, privacyPolicyUrl)
             if (presenter.optOutConfirmation) OptOutConfirmation(presenter)
             if (presenter.optInConfirmation) OptInConfirmation(presenter)
@@ -901,22 +900,6 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
         else -> p.iabCopy.appClose
     }
     CloseIcon(label, !p.pending, modifier, "inth.notice.close") { p.closeNotice() }
-}
-
-/** The links that stay once another runtime's first layer is gone, in a card over the app. */
-@Composable private fun PersistentLinksCard(p: ConsentPresenter) {
-    val theme = LocalConsentTheme.current
-    val session = p.envelope ?: return
-    Surface(Modifier.padding(theme.spacing.sm + theme.spacing.xs).widthIn(max = ContentWidth).semantics { testTagsAsResourceId = true }.testTag("inth.notice"),
-        shape = RoundedCornerShape(theme.radius.resolvedLg), color = theme.colors.surface.color(), shadowElevation = 6.dp,
-        border = BorderStroke(1.dp, theme.colors.text.color().copy(alpha = 0.1f))) {
-        Column(Modifier.padding(theme.spacing.md + theme.spacing.xs), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
-            Column(Modifier.testTag("inth.persistent-links")) {
-                session.screen.persistentLinks.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.WIDGET, ConsentEnvelopeSurface.PERSISTENT_LINKS, showsStatus = false) }
-            }
-            EnvelopeFailure(session)
-        }
-    }
 }
 
 // MARK: Grouped rows

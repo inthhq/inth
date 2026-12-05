@@ -153,16 +153,14 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
         ?: if (envelope == null) PolicyAppearance.parse(core.session.policy?.appearance) else null
     /**
      * The notice is on screen, as a full page like the first layer. One the person closed with its
-     * × stays closed until the host asks again ([presentPrompt]).
+     * × stays closed until the host asks again ([presentPrompt]). The links that stay once the first
+     * layer is gone are not drawn over the app: the app puts [PrivacyChoicesLink] in its own settings.
      */
     val noticeVisible: Boolean get() = externalEnvelope?.let { env ->
         env.shows == ConsentEnvelopeSession.Shows.NOTICE && externalPromptKey(env).let { it == null || it != suppressed }
-            || env.shows == ConsentEnvelopeSession.Shows.PERSISTENT_LINKS
     } ?: (snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.notice && !snapshot.promptRequirement.acknowledge && presentationID == null
         && (autoPresent || requestedNotice == promptKey) && suppressed != promptKey)
 
-    /** The notice page shows the notice itself, not the links that stay once the first layer is gone. */
-    internal val noticeIsPage: Boolean get() = noticeVisible && envelope?.screen?.surface != ConsentEnvelopeScreen.Surface.PERSISTENT_LINKS
     val listUnavailable get() = draft.listUnavailable
     val dirty get() = draft.isDirty
     /** The language every label is shown in; see [ConsentDraft.language]. */
@@ -392,7 +390,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      * the notice stays owed but does not show again by itself until the host asks ([presentPrompt]).
      */
     fun closeNotice() {
-        if (pending || !noticeIsPage) return
+        if (pending || !noticeVisible) return
         val session = envelope
         val site = session?.screen?.firstLayer?.close
         if (session != null && site != null) { session.dismiss(); return }

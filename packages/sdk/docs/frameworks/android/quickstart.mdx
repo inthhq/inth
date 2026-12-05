@@ -78,15 +78,18 @@ Wire each optional SDK to a retained [measurement gate](/docs/frameworks/android
 
 ## Add the opt-out link
 
-Under a US state opt-out policy, place `PrivacyChoicesLink` beside **Privacy settings**. Keep `InthConsent` on screen, since it draws Privacy settings:
+Under a US state opt-out policy, add `PrivacyChoicesLink` to your app's settings list, as the row after **Privacy settings**. It draws a full-width settings row, so place it in your list rather than in a bar over your content. Keep `InthConsent` on screen, since it draws Privacy settings:
 
 {/* example: fragment */}
 
 ```kotlin
-PrivacyChoicesLink()
+LazyColumn {
+    item { PrivacySettingsRow() }
+    item { PrivacyChoicesLink() }
+}
 ```
 
-The policy decides the link, as on the web: a right that carries the California privacy options icon names it; otherwise it reads the policy's "Your Privacy Choices". The CPPA opt-out icon shows before the title in every region. A tap opens **Privacy settings**, where the person exercises the right. `variant` is ignored. The link shows nothing before a policy resolves, when settings would hold no choice, or under IAB.
+The policy decides the link, as on the web: a right that carries the California privacy options icon names it; otherwise it reads the policy's "Your Privacy Choices". The CPPA opt-out icon shows after the title (before it in a right-to-left layout) in every region. A tap opens **Privacy settings**, where the person exercises the right. `variant` is ignored. The link shows nothing before a policy resolves, when settings would hold no choice, or under IAB.
 
 Privacy settings then show the right as exercised. Lifting it takes two steps where the policy asks for them: the lift action, then a confirmation (11 CCR §7028(a)). A save in settings that would end the opt-out asks the same question first.
 

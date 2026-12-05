@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -60,7 +61,8 @@ class ConsentDemoActivity : ComponentActivity() {
                     val prompt = remember(core) { ConsentPrompt.of(core) }
                     val ledger = remember(core) { LedgerConsentState() }
                     Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-                        Host(model, openPreferences = { if (model.customUi) ledger.preferencesOpen = true else prompt.presentPreferences() })
+                        Host(model, openPreferences = { if (model.customUi) ledger.preferencesOpen = true else prompt.presentPreferences() },
+                            privacyChoices = { if (!model.customUi) PrivacyChoicesLink(core = core) })
                         // The app's own consent UI on the headless blocks, in place of the stock screens.
                         if (model.customUi) { LedgerConsent(core, model.policyUrl, ledger); return@Box }
                         val theme = if (model.fixtureTheme == "brand") PantryBrand.theme else null
@@ -178,7 +180,7 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
                         val prefs = context.getSharedPreferences("prototype-$scenario", 0)
                         if (intent?.getBooleanExtra("INTH_FIXTURE_RESET", false) == true) prefs.edit().clear().commit()
                         val store = FaultPreferences(prefs)
-                        val mode = if (scenario.contains("notice")) "notice" else "choice"
+                        val mode = if (scenario.contains("notice")) "notice" else if (scenario.contains("california")) "california" else "choice"
                         val iab = scenario.contains("iab")
                         val vendorList = if (iab) org.json.JSONObject(context.assets.open("iab-init.json").bufferedReader().use { it.readText() }) else null
                         val peer = FixtureHttp(fixtureInit(context.assets.open("v3-$mode-init.json").bufferedReader().use { it.readText() }, vendorList,
@@ -362,13 +364,23 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
         model.setupError?.let { Text(it) }
     }
 }
-@Composable private fun Host(model: DemoModel, openPreferences: () -> Unit) {
+@Composable private fun Host(model: DemoModel, openPreferences: () -> Unit, privacyChoices: @Composable () -> Unit) {
     if (model.showReviewDiagnostics) {
         ReviewDiagnostics(model, onClose = model::showConsentScreen)
     } else {
         LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).testTag("fixture.state"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item { Text("Privacy demo", style = MaterialTheme.typography.headlineMedium); Text(if (model.fixture) "Local protocol fixture" else "Inth hosted project") }
-            item { Button(onClick = openPreferences, modifier = Modifier.testTag("fixture.open-preferences")) { Text("Privacy settings") } }
+            // The app's settings list: Privacy settings, then the policy's Privacy Choices row, as an app places them.
+            item {
+                Surface(shape = MaterialTheme.shapes.large, tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        ListItem(headlineContent = { Text("Privacy settings") }, colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            modifier = Modifier.clickable(onClick = openPreferences).testTag("fixture.open-preferences"))
+                        HorizontalDivider()
+                        privacyChoices()
+                    }
+                }
+            }
             if (model.reviewing) {
                 item { Text("Hosted IAB TCF review. This is a preparation app, not a certification result.") }
                 if (model.snapshot.ready && !model.snapshot.policyPending && model.snapshot.model != ConsentModel.IAB) {
