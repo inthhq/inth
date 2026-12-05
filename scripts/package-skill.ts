@@ -121,7 +121,6 @@ export const renderPackageSkill = function renderPackageSkill(
 	if (packageName === '@inth/node') {
 		const guides = [
 			['quickstart', 'Quickstart: link users at sign-in and read consent'],
-			['legal-documents', 'Publish documents and record acceptance'],
 			['identity-tokens', 'Link users from a server without the cookie'],
 			['errors', 'Error codes, retries and timeouts'],
 			['api', 'API reference'],
@@ -150,12 +149,12 @@ export const renderPackageSkill = function renderPackageSkill(
 			`- Install with ${skill.install}.`,
 			'- ALWAYS keep the secret key on the server, in `INTH_SECRET_KEY`. It can act for every user in the project. NEVER put it in a variable the browser bundle reads, such as one starting with `NEXT_PUBLIC_` or `VITE_`.',
 			"- `INTH_PROJECT_URL` is the user's Inth project URL. Never invent one; ask for it. On Cloudflare Workers without `nodejs_compat`, pass `secretKey` and `projectUrl` from `env`, because there is no `process.env`.",
-			'- ALWAYS check `error` before reading `data`. A failed call says nothing about the user: NEVER treat it as a refusal, re-prompt for documents or record anything because of it.',
-			'- Branch on `error.retryable` to decide whether to try again later. NEVER resend `documents.publish` blindly: a failed publish may have been stored, so call `documents.current` first.',
+			'- ALWAYS check `error` before reading `data`. A failed call says nothing about the user: NEVER treat it as a refusal or record anything because of it.',
+			'- NEVER use `experimental_documents` or `experimental_hashDocument`. They are experimental and may change in any release until they are stable.',
+			'- Branch on `error.retryable` to decide whether to try again later.',
 			'- Read the subject ID with `readRequestConsent` from `@inth/sdk/server`. NEVER parse the consent cookie: its format changes between releases.',
 			'- `consents.check` returns the full `UserConsent` document (`categories`, `optOut`, `sync`). Read category booleans from `data.categories`. A category absent from `data.categories` was never answered or has expired; apply the policy default (refused under opt-in).',
 			'- For cross-domain sync, mint a short-lived token with `inth.users.createIdentityToken()`, pass `user: { externalId, identityToken }` to the browser provider, and on server-rendered pages call `readVerifiedState()` and pass the result in `firstPaintInput.state`. Do not pass `userConsent`.',
-			"- Record acceptance with the `hash` that `documents.current` gave when the form was shown, and the visitor's IP address and user agent from the request. NEVER take the first entry of `x-forwarded-for`: the visitor writes it.",
 			'',
 			'## Finish with a check',
 			'',

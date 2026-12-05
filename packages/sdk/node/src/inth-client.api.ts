@@ -3,7 +3,8 @@
  *
  * It links browsers to a customer's own users in one project, reads what
  * they consent to,
- * publishes the project's legal documents and records their acceptance,
+ * publishes the project's legal documents and records their acceptance
+ * (experimental),
  * through the project's API, with the project's secret key. The key can act
  * for any user in the project, so it stays on the server and never reaches a
  * browser.
@@ -11,7 +12,7 @@
  * No method throws for a request that fails. Each resolves to `{ data, error }`
  * with exactly one of the two set, so a failure is in the types and cannot be
  * missed. Only two things throw: `new Inth()`, an `InthError` for options it
- * cannot use, and `hashDocument`, for anything but bytes.
+ * cannot use, and `experimental_hashDocument`, for anything but bytes.
  *
  * It imports no Node module, only `fetch`, `AbortSignal` and Web Crypto, so it
  * runs on Node, Vercel Functions and Cloudflare Workers alike.
@@ -49,7 +50,7 @@ export interface InthOptions {
 	/**
 	 * How many times a request that could not be answered is tried again:
 	 * a network failure, a timeout, a 429 or a 5xx. Defaults to 2.
-	 * `documents.publish` is never tried again
+	 * `experimental_documents.publish` is never tried again
 	 */
 	readonly maxRetries?: number;
 	/** For tests and runtimes without a global `fetch` */
@@ -147,8 +148,8 @@ export class InthError extends Error {
 	 * failure, a timeout, a 429 or a 5xx. The client tries these again itself
 	 * within `maxRetries`, unless the API asked for a longer wait than it
 	 * makes or the edge challenged the call. Always false for
-	 * `documents.publish`: a failed publish may have been stored, so check
-	 * `documents.current` before you publish again
+	 * `experimental_documents.publish`: a failed publish may have been stored, so check
+	 * `experimental_documents.current` before you publish again
 	 */
 	readonly retryable: boolean;
 	/**
@@ -441,7 +442,7 @@ type ChecksFor<Types extends readonly InthDocumentType[]> =
 			>;
 
 /**
- * The answer to `documents.check`, keyed by the types asked for. A type
+ * The answer to `experimental_documents.check`, keyed by the types asked for. A type
  * written in the call, such as `['privacy_policy']`, is sure to have an entry.
  * A list built at run time, or an element that may be one of several types,
  * may leave a type out, so its entry is optional. One of several lists, such
@@ -926,8 +927,10 @@ export type InthConsent = Readonly<
 
 /**
  * Full consent check document returned by `consents.check()`, including
- * effective `categories`, effective `optOut`, and the `sync` snapshot passed to
- * a browser provider as `userConsent`
+ * effective `categories`, effective `optOut`, and `sync`. For cross-domain
+ * sync, mint an identity token with `users.createIdentityToken()` and pass
+ * `user: { externalId, identityToken }` to the browser provider; on SSR pages,
+ * call `readVerifiedState()` and pass the result in `firstPaintInput.state`
  */
 export type UserConsent = Schemas['ConsentCheckResponse'];
 
@@ -936,8 +939,7 @@ export interface CheckConsentParams {
 	readonly externalId: string;
 	/**
 	 * A site's host name, or an app's application or bundle id, to count only
-	 * the answers given there. Leave it out to count every property, including
-	 * when passing the result as `userConsent` for cross-domain sync
+	 * the answers given there. Leave it out to count every property
 	 */
 	readonly property?: string;
 }
@@ -952,9 +954,11 @@ class Consents {
 	/**
 	 * What a user consents to now, across every device linked to them. Per
 	 * category the answer they confirmed last stands, so a refusal on their
-	 * phone takes back a grant made earlier on their laptop. Omit `property`
-	 * when passing the returned document to a browser provider as `userConsent`
-	 * for cross-domain sync
+	 * phone takes back a grant made earlier on their laptop. For cross-domain
+	 * sync, mint an identity token with `users.createIdentityToken()` and pass
+	 * `user: { externalId, identityToken }` to the browser provider; on SSR
+	 * pages, call `readVerifiedState()` and pass the result in
+	 * `firstPaintInput.state`
 	 *
 	 * @example
 	 * const { data, error } = await inth.consents.check({ externalId: user.id });
@@ -1083,16 +1087,19 @@ const isAnyArrayBuffer = (
  * encoding are hashed as they are, so hash the file you serve, not a copy of
  * its text. Throws a `TypeError` for anything but bytes, such as a string
  *
+ * @experimental May change in any release until Inth Documents ships, when
+ * the `experimental_` prefix goes.
+ *
  * @example
- * const hash = await hashDocument(await readFile('public/terms.html'));
+ * const hash = await experimental_hashDocument(await readFile('public/terms.html'));
  */
-export const hashDocument = (
+export const experimental_hashDocument = (
 	bytes: ArrayBufferView | ArrayBufferLike
 ): Promise<string> => {
 	// Thrown, not a rejected promise, as the module comment says
 	if (!(ArrayBuffer.isView(bytes) || isAnyArrayBuffer(bytes))) {
 		throw new TypeError(
-			'hashDocument takes the bytes of the file, such as readFile(path) without an encoding'
+			'experimental_hashDocument takes the bytes of the file, such as readFile(path) without an encoding'
 		);
 	}
 	// A copy: Web Crypto refuses a view of a SharedArrayBuffer
@@ -1172,7 +1179,7 @@ export interface PublishDocumentParams {
 	readonly type: InthDocumentType;
 	/** Your name for this version, such as `2026-11-18` */
 	readonly version: string;
-	/** `hashDocument()` of the published file */
+	/** `experimental_hashDocument()` of the published file */
 	readonly hash: string;
 	/** When it takes effect: a `Date`, or an ISO 8601 date such as `2026-11-18` */
 	readonly effectiveDate: Date | string;
@@ -1266,13 +1273,13 @@ class Documents {
 	/**
 	 * Publishes a version of a document, which is in force from then on.
 	 * Never tried again, whatever `maxRetries` says: after a failure it may
-	 * have been stored, so check `documents.current` before publishing again
+	 * have been stored, so check `experimental_documents.current` before publishing again
 	 *
 	 * @example
-	 * const { data, error } = await inth.documents.publish({
+	 * const { data, error } = await inth.experimental_documents.publish({
 	 *   type: 'terms_us',
 	 *   version: '2026-11-18',
-	 *   hash: await hashDocument(await readFile('public/terms.html')),
+	 *   hash: await experimental_hashDocument(await readFile('public/terms.html')),
 	 *   effectiveDate: '2026-11-18T00:00:00.000Z',
 	 * });
 	 */
@@ -1314,7 +1321,7 @@ class Documents {
 			const stored =
 				error.code === 'rate_limited'
 					? ''
-					: '. The version may have been stored: check documents.current before you publish again';
+					: '. The version may have been stored: check experimental_documents.current before you publish again';
 			return failed(
 				new InthError(error.code, `${error.message}${stored}`, {
 					apiCode: error.apiCode,
@@ -1336,7 +1343,7 @@ class Documents {
 	 * type has no version yet
 	 *
 	 * @example
-	 * const { data: terms, error } = await inth.documents.current({
+	 * const { data: terms, error } = await inth.experimental_documents.current({
 	 *   type: 'terms_us',
 	 * });
 	 * if (error) throw error;
@@ -1371,7 +1378,7 @@ class Documents {
 	 * @example
 	 * // The releases your server showed and kept, never hashes from the form
 	 * const shown = await readShownDocuments(request);
-	 * const { error } = await inth.documents.accept({
+	 * const { error } = await inth.experimental_documents.accept({
 	 *   externalId: user.id,
 	 *   acceptances: shown,
 	 *   context: {
@@ -1453,7 +1460,7 @@ class Documents {
 	 * devices count. The answer is keyed by the types asked for
 	 *
 	 * @example
-	 * const { data, error } = await inth.documents.check({
+	 * const { data, error } = await inth.experimental_documents.check({
 	 *   externalId: user.id,
 	 *   types: ['privacy_policy'],
 	 * });
@@ -1512,8 +1519,13 @@ const unusableSetup = (message: string): InthError =>
 export class Inth {
 	/** Linking browsers to your users */
 	readonly users: Users;
-	/** Your legal documents, and who accepted them */
-	readonly documents: Documents;
+	/**
+	 * Your legal documents, and who accepted them
+	 *
+	 * @experimental May change in any release until Inth Documents ships,
+	 * when the `experimental_` prefix goes.
+	 */
+	readonly experimental_documents: Documents;
 	/** What your users consent to */
 	readonly consents: Consents;
 
@@ -1704,6 +1716,6 @@ export class Inth {
 
 		this.consents = new Consents(send);
 		this.users = new Users(send);
-		this.documents = new Documents(send);
+		this.experimental_documents = new Documents(send);
 	}
 }
