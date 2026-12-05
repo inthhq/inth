@@ -164,9 +164,9 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 
 ## The dark mode is wrong or flashes
 
-**Check.** Verify `ConsentScript` renders inside `<head>` so the color scheme applies before first paint.
+**Check.** Verify `ConsentHead` renders inside `<head>` so the color scheme applies before first paint.
 
-**Fix.** Keep `ConsentScript` in `<head>`. If your site manages its own theme switch, set `colorScheme: 'none'` and toggle `inth-dark` on `<html>` yourself, including after `ClientRouter` navigation. See [set light or dark mode](/docs/frameworks/astro/customize#set-light-or-dark-mode).
+**Fix.** Keep `ConsentHead` in `<head>`. If your site manages its own theme switch, set `colorScheme: 'none'` and toggle `inth-dark` on `<html>` yourself, including after `ClientRouter` navigation. See [set light or dark mode](/docs/frameworks/astro/customize#set-light-or-dark-mode).
 
 ## `getConsentClient()` returns `null`
 

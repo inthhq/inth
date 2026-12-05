@@ -9,7 +9,7 @@
 import ConsentBanner from '@inth/astro/components/consent-banner.astro';
 import ConsentBannerDeferred from '@inth/astro/components/consent-banner-deferred.astro';
 import ConsentDialogLink from '@inth/astro/components/consent-dialog-link.astro';
-import ConsentScript from '@inth/astro/components/consent-script.astro';
+import ConsentHead from '@inth/astro/components/consent-head.astro';
 
 import BenchmarkProbe from '../components/benchmark-probe.astro';
 import ScriptProbe from '../components/script-probe.astro';
@@ -32,7 +32,7 @@ const { scenario, deferred = false, scripts } = Astro.props;
 			name="viewport"
 		/>
 		<title>Astro Benchmark: {scenario}</title>
-		<ConsentScript />
+		<ConsentHead />
 	</head>
 	<body>
 		<main style="padding: 2rem; font-family: system-ui, sans-serif">

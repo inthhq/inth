@@ -24,8 +24,8 @@
 		"Set `PUBLIC_INTH_PROJECT_URL` to your Inth project URL in `.env`",
 		"Register `inth()` in `astro.config.mjs`",
 		"```js\n// astro.config.mjs\nimport node from '@astrojs/node'\nimport { defineConfig } from 'astro/config'\nimport inth from '@inth/astro'\n\nexport default defineConfig({\n  adapter: node({ mode: 'standalone' }),\n  integrations: [inth()],\n  output: 'server',\n})\n```",
-		"Add `ConsentScript` to `<head>`, and `ConsentBanner` and `PrivacyChoicesLink` to your layout, from `@inth/astro/components`",
-		"```astro\n---\n// src/layouts/base.astro\nimport { ConsentBanner, ConsentScript, PrivacyChoicesLink } from '@inth/astro/components';\n---\n<html lang=\"en\">\n  <head>\n    <ConsentScript />\n  </head>\n  <body>\n    <slot />\n    <footer>\n      <PrivacyChoicesLink />\n    </footer>\n    <ConsentBanner />\n  </body>\n</html>\n```",
+		"Add `ConsentHead` to `<head>`, and `ConsentBanner` and `PrivacyChoicesLink` to your layout, from `@inth/astro/components`",
+		"```astro\n---\n// src/layouts/base.astro\nimport { ConsentBanner, ConsentHead, PrivacyChoicesLink } from '@inth/astro/components';\n---\n<html lang=\"en\">\n  <head>\n    <ConsentHead />\n  </head>\n  <body>\n    <slot />\n    <footer>\n      <PrivacyChoicesLink />\n    </footer>\n    <ConsentBanner />\n  </body>\n</html>\n```",
 		"For static output, the full layout, and island options, see the [Astro quickstart](https://inth.com/docs/sdk/astro/quickstart)"
 	],
 	"docsLink": "https://inth.com/docs/sdk/astro/quickstart",

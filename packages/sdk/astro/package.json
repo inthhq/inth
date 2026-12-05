@@ -129,7 +129,7 @@
 			"default": "./dist/translations/*.js"
 		},
 		"./package.json": "./package.json",
-		"./components/consent-script.astro": "./src/components/consent-script.astro",
+		"./components/consent-head.astro": "./src/components/consent-head.astro",
 		"./components/consent-banner-deferred.astro": "./src/components/prompt-deferred.astro",
 		"./components/consent-banner.astro": "./src/components/prompt.astro",
 		"./components/consent-dialog-link.astro": "./src/components/panel-link.astro",

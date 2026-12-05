@@ -13,7 +13,7 @@ A Content Security Policy for an Astro site using Inth must allow these resource
 | The color-scheme script | Inline, in `<head>`, with `colorScheme` `'system'` or `'dark'` | `script-src` |
 | The banner reveal script | Inline, after a banner on a prerendered page | `script-src` |
 | The early-tap script | Inline, before a server-rendered banner, to hold a tap until the banner's code loads | `script-src` |
-| `<style data-inth-styles="inth-first-paint">`, the banner's rules | Inline, in `<head>` from `ConsentScript`, or from the banner on a layout without it, unless `styles: false` or the site uses Tailwind CSS 3. On a page where the server shows no banner, the browser adds the same element with the page's nonce when the dialog opens | `style-src` |
+| `<style data-inth-styles="inth-first-paint">`, the banner's rules | Inline, in `<head>` from `ConsentHead`, or from the banner on a layout without it, unless `styles: false` or the site uses Tailwind CSS 3. On a page where the server shows no banner, the browser adds the same element with the page's nonce when the dialog opens | `style-src` |
 | `<style data-inth-styles="inth-iab-first-paint">`, the IAB banner's rules | Inline alongside the base rules when IAB is configured | `style-src` |
 | `<style id="inth-theme">` | Inline, when the integration sets `theme` | `style-src` |
 | The page script that starts the consent client, the banner's click handler, and the consent engine | Bundled module scripts from your own origin | `script-src 'self'` |
@@ -22,7 +22,7 @@ A Content Security Policy for an Astro site using Inth must allow these resource
 | Vendor `<script>` elements | Created by the script loader when a category is allowed | `script-src`, plus each vendor's hosts |
 | Gated inline scripts | Your own `type="text/plain"` scripts, copied into live scripts | `script-src` |
 
-The per-visitor boot payload is not on this list. `ConsentScript` and the banners render it as a `<script type="application/json" data-inth-config>` data block, and `ConsentBanner` adds the state it rendered from as a `data-inth-boot` data block. Browsers never execute data blocks, so your CSP does not need to allow them.
+The per-visitor boot payload is not on this list. `ConsentHead` and the banners render it as a `<script type="application/json" data-inth-config>` data block, and `ConsentBanner` adds the state it rendered from as a `data-inth-boot` data block. Browsers never execute data blocks, so your CSP does not need to allow them.
 
 The dialog islands can render `style` attributes, for example on animated sections. If your policy blocks style attributes, allow them with `style-src-attr 'unsafe-inline'`.
 
@@ -56,7 +56,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 });
 ```
 
-With the nonce set, every inline `<script>` and `<style>` rendered by `ConsentScript`, `ConsentBanner`, and `IABConsentBanner` carries it. The browser runtime reads the nonce from `data-inth-config` and stamps it on:
+With the nonce set, every inline `<script>` and `<style>` rendered by `ConsentHead`, `ConsentBanner`, and `IABConsentBanner` carries it. The browser runtime reads the nonce from `data-inth-config` and stamps it on:
 
 - Vendor scripts injected by the script loader, unless a script entry sets its own `nonce`.
 - Gated `type="text/plain"` scripts it activates.

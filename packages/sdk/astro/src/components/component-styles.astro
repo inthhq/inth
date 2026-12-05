@@ -32,7 +32,7 @@ interface Props {
 const { inth } = Astro.locals;
 const iabConfigured = isIABConfigured(inth?.options.iab);
 
-// When rendered from `<ConsentScript />` in `<head>` (no `container` prop),
+// When rendered from `<ConsentHead />` in `<head>` (no `container` prop),
 // derive the container from `inth.firstPaint` so the exact container sheets
 // land in `<head>` before first paint. An explicit `container={null}` from
 // `<ConsentBanner />` means no banner is painted on the server.

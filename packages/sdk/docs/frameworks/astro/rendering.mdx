@@ -124,6 +124,26 @@ request headers or cookies. The page then behaves like a page from a static
 build. The browser reads the visitor's cookie, requests the policy from
 `/api/inth/v1/consent/init` and renders the banner. Other pages still render per request.
 
+### Resolve shared pages in the browser without `/init`
+
+A shared page's browser reads the manifest, then still asks
+`/v1/consent/init` when the policy depends on where the visitor is, since the
+page can't carry a location. Give it a same-origin route that answers the
+visitor's `{ country, region }`, such as an edge function that reads your
+CDN's geo headers, and name it in `manifest({ geoUrl })`:
+
+```ts title="astro.config.mjs (partial)"
+inth({ mode: manifest({ geoUrl: '/api/inth/geo' }) });
+```
+
+A browser that doesn't know the visitor's territory then asks that route
+alongside the manifest, on every first load, and resolves the policy from
+both. `<ConsentHead />` preloads the manifest and the geo route
+in `<head>` when the page has no server first paint, so both load while the
+page's JavaScript does, and the client router keeps them across navigations.
+It also preloads the wording when the build's manifest snapshot fixes its
+URL: every policy uses one template set, in one language.
+
 If you call `resolveConsentContext` from `@inth/astro/server` yourself, pass
 `prerendered: true` only for output that every visitor shares. It drops the
 request's cookie and location, so do not use it to skip the backend for one
@@ -183,7 +203,7 @@ choices, runs the script loader and mounts the dialog. The first load carries a
 small page script instead: the banner's click handler and the code that
 records a banner choice.
 
-`<ConsentScript />` and the banners write the consent state the server
+`<ConsentHead />` and the banners write the consent state the server
 rendered the page from next to the config, in a
 `<script type="application/json" data-inth-boot>` data block. Until the engine
 loads, `getConsentClient()`, `getConsent()` and `subscribe()` answer from that

@@ -45,7 +45,7 @@ inth({
 });
 ```
 
-`ConsentScript` renders the tokens on the server as a
+`ConsentHead` renders the tokens on the server as a
 `<style id="inth-theme">` element, so the banner and the dialog share them from
 the first paint. Set hover and text colors together with a brand color, so each
 button state stays readable. [Theme tokens](/docs/customization/tokens)
@@ -131,7 +131,7 @@ integration's `colorScheme` option decides who sets it:
 | `'light'` | Always removes the class |
 | `'none'` or `null` | Never adds or removes the class. Your site sets it |
 
-With the first three values, `ConsentScript` sets the class before first paint,
+With the first three values, `ConsentHead` sets the class before first paint,
 and Inth sets it again after each `ClientRouter` navigation. Set dark colors in
 `theme.dark`. [Dark mode](/docs/customization/dark-mode) explains why Astro
 follows the system setting by default.
@@ -190,7 +190,7 @@ and easing tokens.
 
 ## Load the stylesheet yourself
 
-`ConsentScript`, or the first consent component on a layout without it,
+`ConsentHead`, or the first consent component on a layout without it,
 inlines base and configured IAB banner rules once per page as `<style>`
 elements. No Inth stylesheet holds back the first paint. A page the server
 shows no banner, such as a returning visitor's, leaves the base rules out, and

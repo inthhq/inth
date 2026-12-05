@@ -30,7 +30,7 @@ Declare any custom `@layer` order before Inth loads. To put Inth in a named laye
 | --- | --- |
 | Next.js, TanStack Start, React | Each stock component renders `<style>` elements for its own rules. |
 | Nuxt, Vue | Each Vue component imports its own stylesheet. |
-| Astro | `<ConsentScript />` inlines banner rules and links expanded settings CSS on open. On Tailwind CSS 3, the integration adds `@inth/astro/styles.css` to every page. |
+| Astro | `<ConsentHead />` inlines banner rules and links expanded settings CSS on open. On Tailwind CSS 3, the integration adds `@inth/astro/styles.css` to every page. |
 | Svelte | Each stock component inserts `<style data-inth-styles>` into `<head>` once per page. |
 | SvelteKit | `inthHandle` from `@inth/svelte/kit` writes server-rendered banner rules into `<head>`; other surfaces insert theirs in the browser. |
 | HTML, JavaScript | `inth.js` and `init()` bundle the stylesheet inside the UI shadow root. |

@@ -7,7 +7,7 @@
  */
 import ConsentBanner from '@inth/astro/components/consent-banner.astro';
 import ConsentDialogLink from '@inth/astro/components/consent-dialog-link.astro';
-import ConsentScript from '@inth/astro/components/consent-script.astro';
+import ConsentHead from '@inth/astro/components/consent-head.astro';
 import {
 	gatePageCSS,
 	gatePageHTML,
@@ -28,7 +28,7 @@ export const prerender = false;
 			is:inline
 			set:html={gatePageCSS}
 		/>
-		<ConsentScript />
+		<ConsentHead />
 	</head>
 	<body>
 		<Fragment set:html={gatePageHTML} />

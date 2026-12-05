@@ -833,6 +833,7 @@ export type {
 	RequestLifetime,
 } from './api/create-consent-route-handlers';
 export { createConsentRoute } from './api/create-consent-route';
+export { browserReadPreloads } from './browser-read-preloads.model';
 export type {
 	AstroConsentRouteContext,
 	AstroConsentRouteHandler,

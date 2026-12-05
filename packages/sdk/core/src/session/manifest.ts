@@ -375,8 +375,9 @@ export interface ManifestTransportOptions {
 	 */
 	initBaseURL?: string;
 	/**
-	 * Same-origin endpoint returning `{ country, region }` JSON, queried once
-	 * when `territory` is omitted and the manifest varies by territory.
+	 * Same-origin endpoint returning `{ country, region }` JSON. Asked once,
+	 * alongside the manifest, whenever `territory` is omitted, so a manifest
+	 * that varies by territory need not wait for it.
 	 */
 	geoUrl?: string;
 	fetch?: FetchLike;
@@ -591,7 +592,11 @@ export const createManifestTransport = function createManifestTransport(
 		return wording;
 	};
 
-	const resolveRow = async (manifest: V3Manifest, query: V3InitQuery) => {
+	const resolveRow = async (
+		manifest: V3Manifest,
+		query: V3InitQuery,
+		geo?: Promise<string | undefined>
+	) => {
 		const age = parseAgeParam(query.age ?? 'unknown');
 		const cell = age === null ? null : manifestAgeCell(age, manifest.ageBounds);
 		if (age === null || cell === null || !tableValidAt(manifest, now())) {
@@ -604,7 +609,7 @@ export const createManifestTransport = function createManifestTransport(
 		if (configuredTerritory === undefined) {
 			policyHash = locationFreeLookup(manifest, age);
 			if (policyHash === null && options.geoUrl) {
-				const geoTerritory = await loadGeoTerritory();
+				const geoTerritory = await (geo ?? loadGeoTerritory());
 				if (geoTerritory !== undefined) {
 					territory = geoTerritory;
 					policyHash = lookupManifest(manifest, territory, age);
@@ -619,10 +624,23 @@ export const createManifestTransport = function createManifestTransport(
 		return { cell, policyHash, territory };
 	};
 
+	/**
+	 * A site that names a geo route expects the table to need a place, so
+	 * the place is asked for alongside the manifest rather than after it.
+	 */
+	const startGeoTerritory = (): Promise<string | undefined> | undefined => {
+		const configured =
+			territoryOverride === undefined ? options.territory : territoryOverride;
+		return configured === undefined && options.geoUrl
+			? loadGeoTerritory()
+			: undefined;
+	};
+
 	/** The view the table gives; `null` when the table or wording can't answer. */
 	const fromTable = async function fromTable(
 		query: V3InitQuery
 	): Promise<V2View | null> {
+		const geo = startGeoTerritory();
 		let manifest: V3Manifest;
 		try {
 			manifest = await manifestFor();
@@ -639,7 +657,7 @@ export const createManifestTransport = function createManifestTransport(
 			}
 			return null;
 		}
-		let row = await resolveRow(manifest, query);
+		let row = await resolveRow(manifest, query, geo);
 		if (row === null) {
 			return null;
 		}
@@ -668,7 +686,7 @@ export const createManifestTransport = function createManifestTransport(
 				}
 				return null;
 			}
-			row = await resolveRow(manifest, query);
+			row = await resolveRow(manifest, query, geo);
 			if (row === null) {
 				return null;
 			}

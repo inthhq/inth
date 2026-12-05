@@ -22,7 +22,7 @@ npx @inth/cli init
   3. Set `PUBLIC_INTH_PROJECT_URL` in `.env`. Ask me for my project URL. `PUBLIC_INTH_PROJECT_URL` wins over any legacy `PUBLIC_C15T_BACKEND_URL`.
   4. In `astro.config.mjs`, register `inth()` from `@inth/astro` on server output and `inth({ mode: hosted() })` on static output.
   5. Create `src/inth.client.ts` exporting `{ scripts: [...] }` as default. Move analytics and marketing scripts into it with `@inth/integrations`, carrying over settings like PostHog's `region` or `apiHost`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me.
-  6. In the shared layout, render `ConsentScript` in `<head>`, plus `ConsentBanner` and a footer `PrivacyChoicesLink` from `@inth/astro/components` (with no child text, so the active policy supplies the title and opt-out icon; use `ConsentDialogLink` only if you need custom link text).
+  6. In the shared layout, render `ConsentHead` in `<head>`, plus `ConsentBanner` and a footer `PrivacyChoicesLink` from `@inth/astro/components` (with no child text, so the active policy supplies the title and opt-out icon; use `ConsentDialogLink` only if you need custom link text).
   7. Run `astro build` and `astro preview`. Verify no vendor request fires before consent, rejection survives reload, and granting analytics from the footer loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
@@ -75,11 +75,11 @@ Replace `phc_your_project_key` (or pick another [integration](/docs/integrations
 
 ## Add consent components to your layout
 
-Render `ConsentScript` in `<head>` and the banner and footer link in your layout:
+Render `ConsentHead` in `<head>` and the banner and footer link in your layout:
 
 <include src="../../shared/examples/astro/layout.mdx" />
 
-`PrivacyChoicesLink` renders the active policy's right title and trailing opt-out icon with no child text; use [`ConsentDialogLink`](/docs/frameworks/astro/components/consent-dialog-link) only for custom text. `ConsentScript` inlines the server decision, color scheme, and styles. `Astro.locals.inth` types register automatically.
+`PrivacyChoicesLink` renders the active policy's right title and trailing opt-out icon with no child text; use [`ConsentDialogLink`](/docs/frameworks/astro/components/consent-dialog-link) only for custom text. `ConsentHead` inlines the server decision, color scheme, and styles. `Astro.locals.inth` types register automatically.
 
 ## Check it works
 

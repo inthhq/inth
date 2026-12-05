@@ -20,7 +20,7 @@ It sets no cookie. The visitor's subject ID (`sub_…`) lives in the consent
 records their first save writes, and the middleware reads it from those
 cookies.
 
-The components render from `Astro.locals.inth`, and `ConsentScript` inlines
+The components render from `Astro.locals.inth`, and `ConsentHead` inlines
 it for the browser. A server-rendered page therefore needs no `/v1/consent/init` request
 from the browser.
 
@@ -63,7 +63,7 @@ line is needed.
 | `prerendered` | Whether this render is shared by every visitor, as on a prerendered page |
 | `inputs` | The request's `country`, `region`, `language` and `gpc` values |
 | `experiment` | The active experiment assignment, if configured |
-| `config` | The payload `ConsentScript` inlines for the browser |
+| `config` | The payload `ConsentHead` inlines for the browser |
 | `options` | The integration options |
 | `nonce` | The Content Security Policy nonce for this request. Inth leaves it unset. Set it from your own middleware, and the components put it on their inline scripts and styles |
 

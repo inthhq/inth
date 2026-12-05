@@ -5,7 +5,7 @@
  * blocker gates was held. The stand-in third-party script records when it
  * ran; the runner reads its request start from resource timing.
  *
- * It renders after `<ConsentScript />`, so its module runs after the
+ * It renders after `<ConsentHead />`, so its module runs after the
  * consent runtime was created: the gated request is sent while the runtime
  * holds matching requests, as a page's own analytics call would be.
  */

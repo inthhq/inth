@@ -1,11 +1,14 @@
 ---
 /**
- * Inlines the server-resolved consent config and first-paint boot data for
- * the browser. Put this in your layout's `<head>`.
+ * Renders what consent needs in `<head>`: the server-resolved config and
+ * first-paint boot data for the browser, the color-scheme script, the
+ * banner, policy-appearance and theme styles, and preloads for the
+ * browser's reads. Put this in your layout's `<head>`.
  */
 import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
 import { applyExperimentTheme } from '@inth/sdk/engine';
 import {
+	browserReadPreloads,
 	buildColorSchemeScript,
 	buildPolicyAppearanceCSS,
 	buildThemeCSS,
@@ -18,6 +21,16 @@ import ComponentStyles from './component-styles.astro';
 
 const { inth } = Astro.locals;
 const shouldEmit = inth !== undefined && markConfigEmitted(Astro.locals);
+/**
+ * A page with no server first paint reads the manifest in the browser:
+ * start those reads now instead of after the consent engine loads. The
+ * client router keeps the links across navigations, where the running
+ * session reads nothing again. Astro looks the persist key up in a CSS
+ * selector, so the key is encoded: a URL may hold quotes.
+ */
+const readPreloads = shouldEmit
+	? browserReadPreloads(inth.options, inth.config)
+	: [];
 const colorSchemeScript = shouldEmit
 	? buildColorSchemeScript(inth.options.colorScheme)
 	: '';
@@ -37,6 +50,18 @@ const themeCSS = shouldEmit
 		)
 	: '';
 ---
+
+{
+	readPreloads.map((href) => (
+		<link
+			rel="preload"
+			as="fetch"
+			crossorigin="anonymous"
+			href={href}
+			data-astro-transition-persist={`inth-read:${encodeURIComponent(href)}`}
+		/>
+	))
+}
 
 {
 	colorSchemeScript && (

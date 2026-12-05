@@ -154,7 +154,12 @@ const manifestTerritoryOf = (
 	);
 };
 
-const buildAstroManifestOptions = (
+/**
+ * The manifest transport options the browser builds from its options.
+ *
+ * @internal
+ */
+export const buildAstroManifestOptions = (
 	options: TransportOptions,
 	serverConfig: AstroServerConfig | undefined
 ): ManifestTransportOptions | undefined => {
@@ -174,6 +179,9 @@ const buildAstroManifestOptions = (
 	}
 	if (mode?.manifestUrl !== undefined) {
 		manifestOptions.manifestUrl = mode.manifestUrl;
+	}
+	if (mode?.geoUrl !== undefined) {
+		manifestOptions.geoUrl = mode.geoUrl;
 	}
 	if (territory !== undefined) {
 		manifestOptions.territory = territory;

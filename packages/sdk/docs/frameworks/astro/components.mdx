@@ -1,6 +1,6 @@
 ---
 title: Components
-description: Reference for every Inth Astro component, including ConsentScript, banners, dialogs, server islands, and import paths.
+description: Reference for every Inth Astro component, including ConsentHead, banners, dialogs, server islands, and import paths.
 group: frameworks
 ---
 
@@ -25,7 +25,7 @@ own path.
 
 | Component | Import from | Renders |
 | --- | --- | --- |
-| [`ConsentScript`](/docs/frameworks/astro/components/consent-script) | `@inth/astro/components` | Inline scripts for the boot payload and color scheme, and the theme `<style>` |
+| [`ConsentHead`](/docs/frameworks/astro/components/consent-head) | `@inth/astro/components` | What consent needs in `<head>`: the boot payload, the color-scheme script, the banner and theme styles, and preloads |
 | [`ConsentBanner`](/docs/frameworks/astro/components/consent-banner) | `@inth/astro/components` | The consent banner as server HTML, and reopened settings when visitors return to their choices |
 | [`ConsentBannerDeferred`](/docs/frameworks/astro/components/consent-banner-deferred) | `@inth/astro/components/consent-banner-deferred.astro` | The banner, in a server island |
 | [`ConsentDialogLink`](/docs/frameworks/astro/components/consent-dialog-link) | `@inth/astro/components` | A button or link with custom text that reopens preferences in the banner (`ConsentBanner` or `IABConsentBanner`), or records an opt-out with `right="opt-out"` |

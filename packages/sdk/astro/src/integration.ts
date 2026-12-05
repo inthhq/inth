@@ -35,6 +35,7 @@ import {
 import { assertRemovedOptionsAbsent as assertRemovedOptionsAbsentCore } from '@inth/sdk/session';
 import type { AstroIntegration } from 'astro';
 
+import { toClientOptions } from './client-options.model';
 import type {
 	InthAstroOptions,
 	InthMiddlewareOptions,
@@ -43,6 +44,8 @@ import type {
 } from './inth-options.model';
 import { createClassMapPlugin } from './libs/create-class-map-plugin';
 import type { AstroConsentMode } from './mode';
+
+export { toClientOptions };
 
 const VIRTUAL_ID = 'virtual:inth/options';
 const RESOLVED_VIRTUAL_ID = `\0${VIRTUAL_ID}`;
@@ -293,35 +296,6 @@ export const resolveOptions = function resolveOptions(
 		resolved.routePrefix = prefix;
 	}
 	return resolved;
-};
-
-/**
- * The options the browser receives: everything but what only the server
- * and the build read (such as any bundled manifest snapshot).
- *
- * @internal
- */
-export const toClientOptions = function toClientOptions(
-	resolved: InthResolvedOptions
-): Partial<InthResolvedOptions> {
-	const {
-		clientEntrypoint: _clientEntrypoint,
-		middleware: _middleware,
-		onBuildError: _onBuildError,
-		styles: _styles,
-		...client
-	} = resolved;
-	if (client.mode.type === 'manifest') {
-		const {
-			snapshot: _snapshot,
-			source: _source,
-			...browserMode
-		} = client.mode;
-		client.mode = browserMode;
-	} else {
-		delete client.routePrefix;
-	}
-	return client;
 };
 
 /** Matches Windows drive paths and URI/virtual module scheme prefixes (`C:`, `virtual:`). */

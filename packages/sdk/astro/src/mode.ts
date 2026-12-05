@@ -18,12 +18,27 @@ export type { HostedMode } from '@inth/sdk/modes';
 
 /** Options for {@link manifest} in `@inth/astro`. */
 export interface AstroManifestModeOptions {
-	/** Project URL serving `/v1/consent/manifest` and `/v1/consent/wording`. */
+	/**
+	 * Project URL overriding the integration's `projectUrl`. When the
+	 * integration's `projectUrl` is a same-origin consent route such as
+	 * `/api/inth` (`createConsentRoute()`), this is only the backend the
+	 * build and the server read, so `astro build` can still download the
+	 * manifest, and the browser keeps talking to that route.
+	 */
 	projectUrl?: string;
 	/** Explicit manifest URL. Defaults to `${projectUrl}/v1/consent/manifest`. */
 	manifestUrl?: string;
 	/** Explicit territory code such as `'DE'` or `'US-CA'`. */
 	territory?: string | null;
+	/**
+	 * A same-origin route that answers with the visitor's
+	 * `{ country, region }`, such as an edge function that reads the CDN's
+	 * geo headers. A browser that doesn't know the visitor's territory asks
+	 * it alongside the manifest, on every first load. Without it, a policy
+	 * that depends on where the visitor is sends that browser to
+	 * `/v1/consent/init` instead.
+	 */
+	geoUrl?: string;
 	/** Known visitor territory (`country` / `region`) for table lookups. */
 	inputs?: {
 		country?: string;

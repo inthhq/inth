@@ -83,7 +83,7 @@ Match your framework's server rendering path so dark tokens arrive on the first 
 | React | Render `<ConsentTheme colorScheme="system" />` next to `InthProvider`, or on the server in SSR apps, matching the provider's `colorScheme`. |
 | Nuxt | For `'dark'` and `'system'`, `@inth/nuxt` injects a `<head>` script with your `nonce` to set `inth-dark` before first paint. With `colorScheme` unset, include `.dark` in server HTML. |
 | Vue | `app.use(inth, ...)` applies `colorScheme` and writes tokens before first render. |
-| Astro | Keep `ConsentScript` in `<head>`. It sets `inth-dark` before first paint and after `ClientRouter` swaps. |
+| Astro | Keep `ConsentHead` in `<head>`. It sets `inth-dark` before first paint and after `ClientRouter` swaps. |
 | Svelte, SvelteKit | Call `generateThemeCSS(theme, 'system')` in your server load and render it in `<svelte:head>`. With `colorScheme` unset, include `.dark` in server HTML. |
 | Angular | Include `.dark` or `.inth-dark` on `<html>` in SSR HTML, or embed `generateThemeCSS(theme)` on the server. |
 | HTML, JavaScript | Inth applies `colorScheme` before mounting any surface. |

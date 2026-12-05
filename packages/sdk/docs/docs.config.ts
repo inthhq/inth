@@ -511,7 +511,7 @@ export default defineDocsConfig({
 						{
 							pages: [
 								'components',
-								'components/consent-script',
+								'components/consent-head',
 								'components/consent-banner',
 								'components/consent-banner-deferred',
 								'components/privacy-choices-link',

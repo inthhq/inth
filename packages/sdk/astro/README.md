@@ -47,16 +47,16 @@ export default defineConfig({
 })
 ```
 
-3. Add `ConsentScript` to `<head>`, and `ConsentBanner` and `PrivacyChoicesLink` to your layout, from `@inth/astro/components`
+3. Add `ConsentHead` to `<head>`, and `ConsentBanner` and `PrivacyChoicesLink` to your layout, from `@inth/astro/components`
 
 ```astro
 ---
 // src/layouts/base.astro
-import { ConsentBanner, ConsentScript, PrivacyChoicesLink } from '@inth/astro/components';
+import { ConsentBanner, ConsentHead, PrivacyChoicesLink } from '@inth/astro/components';
 ---
 <html lang="en">
   <head>
-    <ConsentScript />
+    <ConsentHead />
   </head>
   <body>
     <slot />

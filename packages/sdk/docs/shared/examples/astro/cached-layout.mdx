@@ -5,7 +5,7 @@
 import { ClientRouter } from 'astro:transitions';
 import {
 	ConsentDialogLink,
-	ConsentScript,
+	ConsentHead,
 } from '@inth/astro/components';
 import ConsentBannerDeferred from '@inth/astro/components/consent-banner-deferred.astro';
 
@@ -21,7 +21,7 @@ const { title } = Astro.props;
 		<meta charset="utf-8" />
 		<meta content="width=device-width, initial-scale=1" name="viewport" />
 		<title>{title}</title>
-		<ConsentScript />
+		<ConsentHead />
 		<ClientRouter />
 	</head>
 	<body>
