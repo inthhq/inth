@@ -669,7 +669,8 @@
         "$TURBO_ROOT$/internals/conformance/**",
         "!$TURBO_ROOT$/internals/conformance/node_modules/**",
         "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
-        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**"
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**"
       ],
       "outputs": [
         "coverage/coverage-summary.json",
@@ -784,6 +785,7 @@
         "!$TURBO_ROOT$/internals/conformance/node_modules/**",
         "$TURBO_ROOT$/packages/native-protocol/**",
         "!$TURBO_ROOT$/packages/native-protocol/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/docs/shared/reference/remote-integrations.mdx",
         "$TURBO_ROOT$/internals/doc-snippets/javascript/**",
         "!$TURBO_ROOT$/internals/doc-snippets/javascript/node_modules/**"
       ],
@@ -857,6 +859,7 @@
       "dependsOn": ["build", "^build", "transit", "@inth/integrations#build"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/examples/nextjs/package.json",
         "$TURBO_ROOT$/internals/conformance/**",
         "!$TURBO_ROOT$/internals/conformance/node_modules/**",
         "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
@@ -876,7 +879,8 @@
         "$TURBO_ROOT$/internals/conformance/**",
         "!$TURBO_ROOT$/internals/conformance/node_modules/**",
         "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
-        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**"
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**"
       ],
       "outputs": [
         "coverage/coverage-summary.json",
@@ -893,6 +897,7 @@
         "!$TURBO_ROOT$/internals/conformance/node_modules/**",
         "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
         "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**",
         "$TURBO_ROOT$/internals/doc-snippets/sveltekit/**",
         "!$TURBO_ROOT$/internals/doc-snippets/sveltekit/node_modules/**",
         "!$TURBO_ROOT$/internals/doc-snippets/sveltekit/.svelte-kit/**"
@@ -927,7 +932,8 @@
         "$TURBO_ROOT$/internals/conformance/**",
         "!$TURBO_ROOT$/internals/conformance/node_modules/**",
         "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
-        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**"
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**"
       ],
       "outputs": [
         "coverage/coverage-summary.json",
@@ -964,7 +970,9 @@
         "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
         "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
         "$TURBO_ROOT$/packages/native-protocol/**",
-        "!$TURBO_ROOT$/packages/native-protocol/node_modules/**"
+        "!$TURBO_ROOT$/packages/native-protocol/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**",
+        "$TURBO_ROOT$/packages/sdk/integrations/src/**"
       ],
       "outputs": [
         "coverage/coverage-summary.json",
@@ -1005,12 +1013,49 @@
       ],
       "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
     },
+    "@inth/node#test": {
+      "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/schema/vendor/backend-openapi/openapi.json"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
     "@inth/sdk-dev-tools#test": {
       "dependsOn": ["build", "^build", "transit", "@inth/sdk-iab#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/test-setup.ts"
+      ],
       "outputs": []
     },
     "@inth/benchmarking#test": {
       "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/benchmarks/**",
+        "!$TURBO_ROOT$/benchmarks/**/node_modules/**",
+        "!$TURBO_ROOT$/benchmarks/cookiebench/**",
+        "!$TURBO_ROOT$/benchmarks/**/dist/**",
+        "!$TURBO_ROOT$/benchmarks/**/.next/**",
+        "!$TURBO_ROOT$/benchmarks/**/.nuxt/**",
+        "!$TURBO_ROOT$/benchmarks/**/.output/**",
+        "!$TURBO_ROOT$/benchmarks/**/.svelte-kit/**",
+        "!$TURBO_ROOT$/benchmarks/**/.astro/**",
+        "!$TURBO_ROOT$/benchmarks/**/out/**",
+        "!$TURBO_ROOT$/benchmarks/**/build/**",
+        "$TURBO_ROOT$/scripts/benchmark-plan.ts"
+      ],
       "outputs": []
     },
     "@inth/playground#test": {
@@ -1151,19 +1196,24 @@
       "inputs": [
         "tools/ci/vercel-ci/**",
         "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
         "tools/ci/browser-groups.ts",
         "tools/ci/plan.ts",
         "scripts/workspaces.ts",
+        "scripts/package.json",
         "package.json",
         "pnpm-workspace.yaml",
         "turbo.json",
         "packages/*/package.json",
         "packages/sdk/*/package.json",
+        "packages/cli/vendor/c15t-mobile/package.json",
         "apps/*/package.json",
-        "benchmarks/*/package.json",
+        "benchmarks/package.json",
+        "benchmarks/**/package.json",
+        "!benchmarks/cookiebench/**",
         "examples/*/package.json",
-        "internals/*/package.json",
-        "internals/*/*/package.json",
+        "internals/**/package.json",
+        "npm/*/package.json",
         "!**/node_modules/**"
       ],
       "outputs": [],
@@ -1267,6 +1317,7 @@
         "pnpm-workspace.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/coverage/**"
@@ -1308,6 +1359,7 @@
         "packages/sdk/browser/**",
         "packages/sdk/sdk/**",
         "packages/policy-packs/**",
+        "examples/nextjs/package.json",
         "internals/conformance/**",
         "internals/fixtures/platform-default-project/**",
         "internals/typescript-config/**",
@@ -1326,6 +1378,7 @@
         "pnpm-workspace.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/coverage/**"
@@ -1392,6 +1445,7 @@
         "pnpm-workspace.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/coverage/**"
@@ -1431,6 +1485,7 @@
         "packages/sdk/core/**",
         "packages/policy-packs/**",
         "packages/native-protocol/**",
+        "packages/sdk/docs/shared/reference/remote-integrations.mdx",
         "internals/doc-snippets/javascript/**",
         "internals/conformance/**",
         "internals/fixtures/platform-default-project/**",
@@ -1450,6 +1505,7 @@
         "pnpm-workspace.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/coverage/**"
@@ -1491,16 +1547,15 @@
         "packages/nitro-ui/**",
         "apps/parity-runner/**",
         "apps/shadcn-registry/**",
-        "benchmarks/bundle-test-app/**",
-        "benchmarks/examples-payload/**",
-        "benchmarks/shared/**",
+        "benchmarks/**",
+        "!benchmarks/cookiebench/**",
         "examples/showcase-analytics/**",
         "examples/showcase-experiment/**",
         "examples/showcase-iab/**",
         "examples/showcase-multilingual/**",
-        "internals/conformance/**",
         "internals/consent-observers/**",
         "internals/next-compat/shared/**",
+        "scripts/benchmark-plan.ts",
         "internals/conformance/**",
         "internals/fixtures/platform-default-project/**",
         "internals/typescript-config/**",
@@ -1519,9 +1574,17 @@
         "pnpm-workspace.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
-        "!**/coverage/**"
+        "!**/coverage/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/out/**",
+        "!**/build/**"
       ],
       "outputs": [],
       "passThroughEnv": [
@@ -1568,6 +1631,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**",
@@ -1622,6 +1686,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**",
@@ -1676,6 +1741,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**",
@@ -1730,6 +1796,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**",
@@ -1784,6 +1851,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**",
@@ -1838,6 +1906,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**",
@@ -1896,6 +1965,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**",
@@ -1954,6 +2024,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**",
@@ -2008,6 +2079,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**"
@@ -2057,6 +2129,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**"
@@ -2096,6 +2169,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/storybook-static/**",
         "!**/playwright-report/**",
@@ -2137,6 +2211,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/storybook-static/**",
         "!**/playwright-report/**",
@@ -2178,6 +2253,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/storybook-static/**",
         "!**/playwright-report/**",
@@ -2219,6 +2295,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/storybook-static/**",
         "!**/playwright-report/**",
@@ -2260,6 +2337,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/storybook-static/**",
         "!**/playwright-report/**",
@@ -2301,6 +2379,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/storybook-static/**",
         "!**/playwright-report/**",
@@ -2342,6 +2421,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/storybook-static/**",
         "!**/playwright-report/**",
@@ -2383,6 +2463,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/storybook-static/**",
         "!**/playwright-report/**",
@@ -2424,6 +2505,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/storybook-static/**",
         "!**/playwright-report/**",
@@ -2478,6 +2560,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**",
@@ -2524,6 +2607,7 @@
         "package.json",
         "pnpm-lock.yaml",
         "turbo.json",
+        "!**/.turbo/**",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**",
