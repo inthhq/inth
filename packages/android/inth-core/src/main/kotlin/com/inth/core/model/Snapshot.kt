@@ -433,6 +433,13 @@ data class ConsentSnapshot(
 	 */
 	@Transient
 	val unclaimed: Unclaimed? = null,
+	/**
+	 * Code-declared vendors the person switched off on this device, sorted, or `null` when
+	 * none. Web `refusedServices`. Kept by the core in its own record, not in this snapshot's
+	 * stored form or on the wire.
+	 */
+	@Transient
+	val refusedServices: List<String>? = null,
 ) {
 	/**
 	 * Whether [category] may run right now.

@@ -54,6 +54,7 @@ import com.inth.core.policies.encodeEnvelope
 import com.inth.core.policies.envelope as buildEnvelope
 import com.inth.core.policies.firstLayer as engineFirstLayer
 import com.inth.core.policies.gate as engineGate
+import com.inth.core.policies.isSyntheticKey
 import com.inth.core.policies.syntheticKey
 import com.inth.core.spi.KeyValueStore
 import com.inth.core.spi.TaskExecutor
@@ -90,10 +91,14 @@ public sealed class SessionGateReason {
 	public data class Engine(val reason: GateReason) : SessionGateReason()
 	public data object PolicyPending : SessionGateReason()
 
+	/** A code-declared service the person switched off on this device. */
+	public data object RefusedOnDevice : SessionGateReason()
+
 	public val kind: String
 		get() = when (this) {
 			is Engine -> reason.kind
 			PolicyPending -> "policy-pending"
+			RefusedOnDevice -> "refused-on-device"
 		}
 }
 
@@ -327,6 +332,13 @@ public data class ConsentSessionConfig(
 	 * choice reports.
 	 */
 	val onActsCommitted: ((CommittedChoiceActs) -> Unit)? = null,
+	/**
+	 * Services declared in code with the purpose each falls under. A gate the policy does not
+	 * hold reads its purpose's gate instead: TypeScript's `codeServices`.
+	 */
+	val codeServices: Map<String, Purpose> = emptyMap(),
+	/** Services switched off on this device (TypeScript's `codeVendors.refused`). Read without the session's lock. */
+	val refusedServices: () -> Collection<String> = { emptyList() },
 )
 
 /**
@@ -1018,12 +1030,31 @@ public class ConsentSession(
 	public fun gate(target: GateTarget): SessionGateResult =
 		synchronized(stateLock) {
 			val key = target.toOperationKey()
-			gatesMap[key] ?: SessionGateResult(
+			gatesMap[key] ?: codeDeclaredGateLocked(key) ?: SessionGateResult(
 				open = false,
 				reasons = listOf(SessionGateReason.Engine(GateReason.UnknownOperation(key))),
 				nextChangeAt = null,
 			)
 		}
+
+	/**
+	 * TypeScript's `serviceGate` and `operationGate` for a name the policy holds no gate for:
+	 * closed while switched off on this device, else the declared purpose's gate. A policy
+	 * compiled from a code registration that omitted the name (`registration: known`) gives
+	 * it no gate.
+	 */
+	private fun codeDeclaredGateLocked(key: String): SessionGateResult? {
+		if (config.codeServices.isEmpty() || isSyntheticKey(key)) return null
+		val slash = key.indexOf('/')
+		val service = if (slash == -1) key else key.substring(0, slash)
+		if (slash != -1 && gatesMap.containsKey(service)) return null
+		if (service in config.refusedServices()) {
+			return SessionGateResult(open = false, reasons = listOf(SessionGateReason.RefusedOnDevice), nextChangeAt = null)
+		}
+		if (viewValue?.registration == "known") return null
+		val purpose = config.codeServices[key] ?: config.codeServices[service] ?: return null
+		return gatesMap["site-${purpose.wire}"] ?: gatesMap[syntheticKey(purpose)]
+	}
 
 	public fun gate(purpose: Purpose): SessionGateResult = gate(GateTarget.ByPurpose(purpose))
 

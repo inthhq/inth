@@ -188,6 +188,28 @@ val choices = Inth.onChoiceRecorded { event ->
 
 `ChoiceRecordedEvent.timeToDecisionMs` is set when the choice came from a surface the core saw shown. Events are not replayed to a listener added later: read `snapshot.surfaceShownAt.banner` for an impression that happened before you subscribed. The core does not see your preferences screen, so it never reports a dialog impression. Opt-out and opt-in do not emit `onChoiceRecorded`; watch `onPermissionsChanged` or `optOutState()` for them.
 
+## Declare vendors in code
+
+Declare a vendor the policy does not list, and it gets a gate and a per-vendor switch, as with the web SDK's `vendors` option. `NativeConfig.vendors` is the IAB vendor list, so Android takes these as `codeVendors`:
+
+```kotlin
+NativeConfig(
+    backendUrl = "https://your-project.inth.app",
+    codeVendors = listOf(
+        CodeVendor(
+            id = "meta-pixel",
+            category = ConsentCategory.MARKETING,
+            name = "Meta Pixel",
+            privacyPolicyUrl = "https://www.facebook.com/privacy/policy/",
+        ),
+    ),
+)
+```
+
+`Inth.gateOperation("meta-pixel").open` follows the vendor's category, with two exceptions. A vendor the policy lists keeps the policy's gate. When `/init` reports your build's code registration (`NativeConfig.registration`) as `known`, a declared vendor the policy does not list stays closed, even with its category on. Ids are lowercase slugs of up to 64 characters; the core drops any other id and logs `invalid-vendor-id`.
+
+To switch one vendor off while its category stays on, save `CommitIntent.Custom(emptyMap(), vendors = mapOf("meta-pixel" to false))`. The switch is stored on the device and is not sent to Inth, as on the web; `snapshot.refusedServices` lists the vendors switched off. Accept all, reject all and `reset()` clear these switches. List `core.codeVendors()` where `switchable` is `true` in your preferences screen. The stock consent screens do not show these switches yet.
+
 ## Show consent state in Compose
 
 Import Kotlin flows from `com.inth.android`:

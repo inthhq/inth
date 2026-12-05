@@ -32,7 +32,15 @@ sealed class CommitIntent {
 	 * A preference form result. Categories absent from [consents] stay undecided
 	 * and keep whatever the policy default gives them.
 	 */
-	data class Custom(val consents: Map<ConsentCategory, Boolean>) : CommitIntent()
+	data class Custom(
+		val consents: Map<ConsentCategory, Boolean>,
+		/**
+		 * Per-vendor switches by vendor id, as web `save({ vendors })`. A vendor the policy
+		 * holds is saved through its switch; a [CodeVendor] the policy does not hold is
+		 * switched off or on for this device only.
+		 */
+		val vendors: Map<String, Boolean> = emptyMap(),
+	) : CommitIntent()
 
 	/** The action label sent to the backend with this intent. */
 	val action: ConsentAction

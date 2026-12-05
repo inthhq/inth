@@ -99,9 +99,16 @@ import com.inth.core.transport.InitContext
 import com.inth.core.transport.InthProtocol
 import com.inth.core.transport.InthTransport
 import com.inth.core.transport.TransportOutcome
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
@@ -376,6 +383,29 @@ class ConsentCore private constructor(
 	private val registeredConsentCategories = LinkedHashSet<ConsentCategory>()
 	private val undeclaredCategoryWarnings = HashSet<ConsentCategory>()
 	private val pendingRuntimeCategories = LinkedHashSet<ConsentCategory>()
+	/** [NativeConfig.codeVendors] with a usable id, the first declaration of each id kept, as web `resolveVendors`. */
+	private val codeVendors: List<CodeVendor> = config.codeVendors
+		.filter { vendor ->
+			CodeVendor.isValidId(vendor.id).also { valid ->
+				if (!valid) logger(KernelError("invalid-vendor-id", "Vendor id \"${vendor.id}\" is not a lowercase slug of up to 64 characters; it is ignored."))
+			}
+		}
+		.distinctBy { it.id }
+
+	/** Vendors switched off on this device, sorted. Read by the session's gates without a lock; written under [mutationLock]. */
+	private val refusedServicesRef = AtomicReference<List<String>>(emptyList())
+
+	/**
+	 * `false` while the stored refusals could not be read. Until they are, every switchable
+	 * declared vendor counts as refused, in memory only. Under [mutationLock].
+	 */
+	private var refusalsRead = false
+
+	/**
+	 * The save that last set each vendor's device switch, so a save whose session press fails
+	 * rolls back only the switches no later save or reset has set since. Under [mutationLock].
+	 */
+	private val deviceVendorOwners = HashMap<String, Any>()
 
 	/** The underlying schema-3 policy consent session. */
 	public val session: ConsentSession = ConsentSession(
@@ -402,6 +432,8 @@ class ConsentCore private constructor(
 			// The declared categories; nothing declared offers `necessary` alone.
 			choicePurposes = declaredChoicePurposes(),
 			onActsCommitted = { committed -> choiceCommitted(committed) },
+			codeServices = codeVendors.associate { it.id to it.category.toPurpose() },
+			refusedServices = { refusedServicesRef.get() },
 		),
 	)
 
@@ -464,6 +496,8 @@ class ConsentCore private constructor(
 			add(ConsentCategory.NECESSARY)
 			addAll(config.consentCategories.orEmpty())
 			addAll(registeredConsentCategories)
+			// A declared vendor offers its category, as web `declaredVendorCategories`.
+			codeVendors.forEach { add(it.category) }
 		}
 	}
 
@@ -533,6 +567,7 @@ class ConsentCore private constructor(
 
 	private fun hydrateAndStart() {
 		locked {
+			loadRefusedServicesLocked()
 			store.initializeTcStorageBus(config.iab)
 			if (legacyTransport != null) {
 				// RN contract-1 compat path: check stored legacy envelope for retired-field refusal
@@ -987,10 +1022,38 @@ class ConsentCore private constructor(
 			return compatResult!!
 		}
 
+		val vendors = planVendorSave(intent, env!!)
+		if (vendors.deviceOnly) {
+			// Only code-declared vendors changed: web keeps those on the device and sends nothing.
+			val stored = locked { commitDeviceVendorsLocked(vendors) }
+			val next = publishProjectedSnapshot()
+			if (stored != null) {
+				return CommitResult(ok = true, revision = next.revision, confirmed = emptyMap(), queued = false, delivered = false)
+			}
+			val err = KernelError("queue-write-failed", "The vendor choice could not be stored")
+			emitError(err)
+			return CommitResult(ok = false, revision = next.revision, confirmed = emptyMap(), queued = false, delivered = false, error = err)
+		}
+
+		// The device's vendor refusals are stored before the session save, so no snapshot the save
+		// publishes opens a vendor this save refuses. A store that refuses the write fails the save.
+		val vendorSave = Any()
+		val previousRefused = locked { commitDeviceVendorsLocked(vendors, vendorSave) }
+		if (previousRefused == null) {
+			if (stagedIabConsent) locked { compatIabConsent = previousIabConsent }
+			val next = publishProjectedSnapshot()
+			val err = KernelError("queue-write-failed", "The vendor choice could not be stored")
+			emitError(err)
+			return CommitResult(ok = false, revision = next.revision, confirmed = emptyMap(), queued = false, delivered = false, error = err)
+		}
 		// Execute session press/save OUTSIDE mutationLock so observer callbacks can preempt/re-enter safely!
-		val res = applyIntentToSessionLocked(intent, env!!, adapterRecords)
-		if (res !is PressResult.Ok && stagedIabConsent) {
-			locked { compatIabConsent = previousIabConsent }
+		val res = applyIntentToSessionLocked(intent, env!!, adapterRecords, vendors.policyDraft)
+		if (res !is PressResult.Ok) {
+			locked {
+				if (stagedIabConsent) compatIabConsent = previousIabConsent
+				// The save was refused: its device switches go too, except those a later save or reset set.
+				rollBackDeviceVendorsLocked(vendorSave, previousRefused)
+			}
 		}
 		val next = publishProjectedSnapshot()
 		if (compatIabModel || compatIabConsent != null) {
@@ -1337,6 +1400,11 @@ class ConsentCore private constructor(
 			compatAdditionalConsentList = null
 			compatCustomVendors = emptyList()
 			promptOwedSince = null
+			if (writeRefusedServices(emptyList())) {
+				refusedServicesRef.set(emptyList())
+				refusalsRead = true
+			}
+			deviceVendorOwners.clear()
 		}
 		session.clear()
 		locked { store.publishTcStorageBus(null) }
@@ -1477,10 +1545,132 @@ class ConsentCore private constructor(
 	// -----------------------------------------------------------------------
 	// Internal projection & helpers
 
+	/**
+	 * How a save's vendor switches land, as web `planSave`: a vendor the policy holds through
+	 * an operation or objection switch goes in the session draft ([policyDraft]); a [CodeVendor] the
+	 * policy does not hold is switched on this device ([device]). Accept all and reject all
+	 * drop every device switch ([clearDevice]), as the web session kernel does.
+	 */
+	private class VendorSavePlan(
+		val policyDraft: Map<String, Boolean> = emptyMap(),
+		val device: Map<String, Boolean> = emptyMap(),
+		val clearDevice: Boolean = false,
+		val deviceOnly: Boolean = false,
+	)
+
+	private fun planVendorSave(intent: CommitIntent, env: Envelope): VendorSavePlan = when (intent) {
+		is CommitIntent.All, is CommitIntent.Necessary -> VendorSavePlan(clearDevice = true)
+		is CommitIntent.Custom -> {
+			val policyDraft = LinkedHashMap<String, Boolean>()
+			val device = LinkedHashMap<String, Boolean>()
+			val switchable = codeVendors.filter { it.switchable }.map { it.id }.toSet()
+			for ((id, allowed) in intent.vendors) {
+				// Web `resolveVendorControls`: enabled operation and objection switches, by vendor or operation key.
+				val switches = env.controls.filter { control ->
+					when (control) {
+						is Control.OperationSwitch -> !control.disabled && (control.vendor == id || control.operation == id)
+						is Control.ObjectionSwitch -> control.vendor == id || control.operation == id
+						else -> false
+					}
+				}
+				when {
+					switches.isNotEmpty() -> switches.forEach { policyDraft[it.id] = allowed }
+					id in switchable && !isPolicyOwned(id) -> device[id] = allowed
+				}
+			}
+			VendorSavePlan(
+				policyDraft = policyDraft,
+				device = device,
+				deviceOnly = intent.consents.isEmpty() && policyDraft.isEmpty() && device.isNotEmpty(),
+			)
+		}
+		is CommitIntent.Iab -> VendorSavePlan()
+	}
+
+	/** Web `isPolicyOwned`: the policy holds a gate under the name or one of its operations. */
+	private fun isPolicyOwned(id: String): Boolean =
+		session.gates.keys.any { it == id || it.startsWith("$id/") }
+
+	/**
+	 * Apply [plan]'s device switches and store them. Returns the refusals they replaced, or `null`
+	 * when the store refused the write or the stored refusals this change edits cannot be read.
+	 */
+	private fun commitDeviceVendorsLocked(plan: VendorSavePlan, owner: Any = Any()): List<String>? {
+		if (!refusalsRead && (plan.clearDevice || plan.device.isNotEmpty()) && !loadRefusedServicesLocked()) return null
+		val current = refusedServicesRef.get()
+		val next = if (plan.clearDevice) {
+			emptyList()
+		} else {
+			val set = current.toMutableSet()
+			for ((id, allowed) in plan.device) if (allowed) set -= id else set += id
+			set.sorted()
+		}
+		if (next != current) {
+			if (!writeRefusedServices(next)) return null
+			refusedServicesRef.set(next)
+		}
+		for (id in if (plan.clearDevice) current else plan.device.keys) deviceVendorOwners[id] = owner
+		return current
+	}
+
+	/** Undo the device switches [owner] set and still owns, back to their state in [previous]. */
+	private fun rollBackDeviceVendorsLocked(owner: Any, previous: List<String>) {
+		val owned = deviceVendorOwners.filterValues { it === owner }.keys
+		if (owned.isEmpty()) return
+		owned.forEach(deviceVendorOwners::remove)
+		val current = refusedServicesRef.get()
+		val set = current.toMutableSet()
+		for (id in owned) if (id in previous) set += id else set -= id
+		val next = set.sorted()
+		if (next != current && writeRefusedServices(next)) refusedServicesRef.set(next)
+	}
+
+	/**
+	 * Read the stored refusals. A store that throws is not "nothing refused", which would open a
+	 * refused vendor's gate: every switchable declared vendor stays refused until a later read.
+	 */
+	private fun loadRefusedServicesLocked(): Boolean {
+		val stored = try {
+			readRefusedServices()
+		} catch (_: Exception) {
+			null
+		}
+		refusedServicesRef.set(stored ?: codeVendors.filter { it.switchable }.map { it.id }.sorted())
+		refusalsRead = stored != null
+		return refusalsRead
+	}
+
+	/** The stored refusals; none when nothing is stored. Throws when the store does. */
+	private fun readRefusedServices(): List<String> {
+		val raw = store.keyValueStore.read(REFUSED_SERVICES_KEY) ?: return emptyList()
+		return runCatching {
+			val denied = Json.parseToJsonElement(raw).jsonObject["denied"]?.jsonArray.orEmpty()
+			denied.map { it.jsonPrimitive.content }.filter(CodeVendor::isValidId).distinct().sorted()
+		}.getOrDefault(emptyList())
+	}
+
+	/** Stored as web's `VendorChoice`: `{ version: 1, denied, confirmedAt }`. */
+	private fun writeRefusedServices(denied: List<String>): Boolean = runCatching {
+		val value = if (denied.isEmpty()) {
+			null
+		} else {
+			buildJsonObject {
+				put("version", 1)
+				put("denied", JsonArray(denied.map(::JsonPrimitive)))
+				put("confirmedAt", clock.nowMillis())
+			}.toString()
+		}
+		store.keyValueStore.writeDurably(REFUSED_SERVICES_KEY, value)
+	}.getOrDefault(false)
+
+	/** The vendors declared in [NativeConfig.codeVendors] that this core accepted. */
+	fun codeVendors(): List<CodeVendor> = codeVendors
+
 	private fun applyIntentToSessionLocked(
 		intent: CommitIntent,
 		env: Envelope,
 		adapters: List<ActAdapterRecord>?,
+		vendorDraft: Map<String, Boolean> = emptyMap(),
 	): PressResult {
 		return when (intent) {
 			is CommitIntent.All -> {
@@ -1523,6 +1713,7 @@ class ConsentCore private constructor(
 						else -> Unit
 					}
 				}
+				draft.putAll(vendorDraft)
 				session.save(SaveOptions(source = ActSource.CUSTOM_UI, draft = draft, adapters = adapters))
 			}
 		}
@@ -1592,6 +1783,11 @@ class ConsentCore private constructor(
 	private fun choiceCommitted(committed: CommittedChoiceActs) {
 		if (disposed) return
 		locked {
+			// Accept all and reject all drop the device's vendor switches, including a press
+			// from the stock screens, which goes to the session without passing through [save].
+			if (committed.controlKind == "accept-all" || committed.controlKind == "reject-all") {
+				commitDeviceVendorsLocked(VendorSavePlan(clearDevice = true))
+			}
 			val snapshot = publishProjectedSnapshotLocked()
 			val uiSource = when (committed.source) {
 				ActSource.CUSTOM_UI, ActSource.SIGNAL -> "none"
@@ -1740,7 +1936,7 @@ class ConsentCore private constructor(
 							is GateReason.Prohibited -> RestrictionReasons.EXPLICIT_DENIAL
 							else -> null
 						}
-						SessionGateReason.PolicyPending -> null
+						SessionGateReason.PolicyPending, SessionGateReason.RefusedOnDevice -> null
 					}
 				}.distinct()
 				if (tags.isNotEmpty()) restrictions[cat.wireName] = tags
@@ -1801,6 +1997,7 @@ class ConsentCore private constructor(
 				optOut = optOut,
 				surfaceShownAt = surfaceShownAt,
 				unclaimed = view.rawInit.unclaimed?.let { Unclaimed(it.expiresAt) },
+				refusedServices = refusedServicesRef.get().takeIf { it.isNotEmpty() },
 			)
 			val gpp = GppResolver.resolve(candidate, policy, activeIabLocked()?.tcString, config.gpp, st)
 			val withGpp = candidate.copy(gppString = gpp?.gppString)
@@ -1855,6 +2052,7 @@ class ConsentCore private constructor(
 				evaluatedAt = now,
 				iab = compatGvl?.let(::KernelIabState),
 				surfaceShownAt = surfaceShownAt,
+				refusedServices = refusedServicesRef.get().takeIf { it.isNotEmpty() },
 			)
 			val changed = candidate.copy(evaluatedAt = previous.evaluatedAt) != previous.copy(promptOwedSince = null)
 			val nextRev = if (changed) revisionCounter.incrementAndGet() else previous.revision
@@ -2075,6 +2273,9 @@ class ConsentCore private constructor(
 		}
 	}
 }
+
+/** Where the device's code-vendor switches are kept: web's `<key>-vendors` record. */
+private const val REFUSED_SERVICES_KEY = "com.inth.vendors"
 
 /** A TCF decision older than this asks again when the policy names no storage period. */
 private const val DEFAULT_IAB_CONSENT_DAYS = 390

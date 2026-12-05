@@ -53,6 +53,8 @@ data class NativeConfig(
 	val onIdentityTokenExpired: (() -> String?)? = null,
 	/** Optional A/B experiment on look (`theme`); invalid configurations throw at init. */
 	val experiment: com.inth.core.session.ConsentExperiment? = null,
+	/** Vendors declared in code, outside IAB. Web's `vendors` option; see [CodeVendor]. */
+	val codeVendors: List<CodeVendor> = emptyList(),
 ) {
 	init {
 		require(iabListMaxAgeMs > 0)

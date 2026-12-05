@@ -544,6 +544,23 @@ disabled }`, one category where web allows a condition tree) and follows web's
   nothing. A clear or reset removes it. The snapshot carries the sorted ids as
   `refusedServices`, outside its wire form, and a change publishes a revision.
 
+Kotlin takes them as `NativeConfig.codeVendors` (the name `vendors` already
+holds the IAB vendor list on both native platforms). Ids follow web
+`vendorIdSchema`; an invalid one is dropped with `invalid-vendor-id`. The
+session takes them as `codeServices` and answers a gate the policy does not
+hold as web `serviceGate` and `operationGate` do: closed while the vendor is
+switched off on the device, closed when `/init`'s registration is `known`, else
+the gate of the vendor's purpose (`site-<purpose>`, then `purpose:<purpose>`).
+`CommitIntent.Custom(vendors = ...)` saves a vendor the policy holds through its
+operation or objection switches, matched by vendor id or operation key as web
+`resolveVendorControls` does, and keeps a declared vendor's switch on the device
+as web `VendorChoice` (`com.inth.vendors`), never sent to `/v1/consent/commands`.
+A declared vendor's category is offered for choice, as web
+`declaredVendorCategories`. Accept all and reject all, from `save` or pressed in
+the stock screens, and `reset()` clear the device switches.
+`snapshot.refusedServices` lists them, off the wire and out of storage. The
+stock Compose screens do not render code-declared vendors yet.
+
 Unclaimed sandbox projects
 --------------------------
 
