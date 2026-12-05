@@ -81,8 +81,8 @@ data class ConsentTheme(
     @Deprecated("The backend decides the provider tag; this field has no effect.")
     val showsBranding: Boolean = true,
     /**
-     * No effect. The provider tag and the stock identity's placeholder mark show the provider
-     * the backend names (`inth` or `c15t`), as on the web.
+     * No effect. The provider tag and the stock identity's placeholder mark show the Inth mark
+     * unless the backend's `branding: none` hides the tag.
      */
     @Deprecated("The backend decides the provider tag; this field has no effect.")
     val branding: Branding = Branding.Inth,
@@ -268,6 +268,8 @@ data class ConsentTheme(
     /** Provider identity displayed in the provider tag. Built-in marks are bundled vectors. */
     sealed interface Branding {
         val name: String
+        /** No effect: the mobile screens draw only the Inth mark. */
+        @Deprecated("The mobile screens draw only the Inth mark.")
         data object C15t : Branding { override val name = "c15t" }
         data object Inth : Branding { override val name = "Inth" }
         /** An app-bundled logo. A missing logo renders the provider name alone. */

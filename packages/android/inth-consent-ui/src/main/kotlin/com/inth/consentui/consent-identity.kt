@@ -50,7 +50,7 @@ internal data class HeaderIdentity(
          *   app's label stands in for a missing brand name and its launcher icon for a missing mark, each on
          *   its own. A named brand with no mark gets the app icon, not the provider's mark beside its name.
          */
-        fun resolve(context: Context, brand: ConsentTheme.Brand, provider: ConsentTheme.Branding, placeholder: String, appIdentity: Boolean = false): HeaderIdentity {
+        fun resolve(context: Context, brand: ConsentTheme.Brand, provider: ConsentTheme.Branding?, placeholder: String, appIdentity: Boolean = false): HeaderIdentity {
             val name = brand.name ?: (if (appIdentity) appName(context) else null) ?: placeholder
             fun drawable(id: Int?): Int? = id?.takeIf {
                 runCatching { context.resources.getResourceTypeName(it) in listOf("drawable", "mipmap") }.getOrDefault(false)
@@ -58,7 +58,10 @@ internal data class HeaderIdentity(
             if (brand.markResId != null) return HeaderIdentity(name, markResId = drawable(brand.markResId))
             if (appIdentity) appIcon(context)?.let { return HeaderIdentity(name, icon = it) }
             return when (provider) {
-                ConsentTheme.Branding.C15t, ConsentTheme.Branding.Inth -> HeaderIdentity(name, provider = provider)
+                // The backend hides the tag (`none`): no provider mark stands in for the app's.
+                null -> HeaderIdentity(name)
+                // Mobile draws only the Inth mark, whatever the backend names.
+                ConsentTheme.Branding.C15t, ConsentTheme.Branding.Inth -> HeaderIdentity(name, provider = ConsentTheme.Branding.Inth)
                 is ConsentTheme.Branding.Custom -> HeaderIdentity(name, markResId = drawable(provider.markResId))
             }
         }
@@ -89,9 +92,10 @@ internal data class HeaderIdentity(
 @Composable internal fun IdentityHeader(placeholder: String) {
     val theme = LocalConsentTheme.current
     val context = LocalContext.current
-    // With no app mark, the placeholder shows the provider the backend names; `none` shows Inth's.
-    val provider = brandingProvider(LocalBranding.current) ?: ConsentTheme.Branding.Inth
+    // With no app mark, the header shows the Inth mark; under `branding: none` it shows no logo.
+    val provider = brandingProvider(LocalBranding.current)
     val identity = remember(theme.brand, provider, placeholder) { HeaderIdentity.resolve(context, theme.brand, provider, placeholder, appIdentity = true) }
+    if (provider == null && identity.markResId == null && identity.icon == null) return
     Box(Modifier.semantics { contentDescription = identity.name }.testTag("inth.first-layer.brand")) { IdentityTile(identity, 76f / 56f) }
 }
 
@@ -111,11 +115,8 @@ internal data class HeaderIdentity(
             Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = tile.testTag("inth.first-layer.brand-logo.app"))
         }
         // A bundled provider mark has no tile, so it starts at the text edge like the headline.
-        identity.provider != null -> {
-            val isInth = identity.provider == ConsentTheme.Branding.Inth
-            Icon(if (isInth) ProviderMarks.inth else ProviderMarks.c15t, contentDescription = null, tint = theme.colors.text.color(),
-                modifier = Modifier.size(40.dp * scale).testTag("inth.first-layer.brand-logo.${if (isInth) "inth" else "c15t"}"))
-        }
+        identity.provider != null -> Icon(ProviderMarks.inth, contentDescription = null, tint = theme.colors.text.color(),
+            modifier = Modifier.size(40.dp * scale).testTag("inth.first-layer.brand-logo.inth"))
         else -> Box(tile.background(theme.colors.primary.color().copy(alpha = 0.12f)).testTag("inth.first-layer.brand-logo.initial"), contentAlignment = Alignment.Center) {
             Text(HeaderIdentity.initial(identity.name), fontFamily = theme.typography.headlineFont.family, fontWeight = FontWeight.SemiBold,
                 fontSize = 28.sp * scale, color = theme.colors.primary.color(), modifier = Modifier.clearAndSetSemantics {})

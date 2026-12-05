@@ -2312,7 +2312,9 @@ snapshot until an `/init` sends it). An app cannot hide or rename the tag, as
 on the web.
 
 The four `branding.*` keys are still read on Android and have no effect: the
-backend's `branding` decides the "Consent by" tag there, as on the web.
+backend's `branding` decides the "Consent by" tag there, as on the web. The
+Compose screens draw only the Inth mark: `none` hides the tag, and any other
+value, `c15t` included, shows Inth.
 
 `dark.<color>` joins its `colors.<color>` as the `#light,#dark` pair both readers
 parse, and needs that light value. Colors must be `#RRGGBB`; a CSS function, an
