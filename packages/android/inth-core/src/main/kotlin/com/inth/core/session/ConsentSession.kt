@@ -1224,13 +1224,15 @@ public class ConsentSession(
 			sentEpoch = epochLocked()
 		}
 		notifyListeners(beforeView)
-		fetchState(Scope.KNOWN_PERSON, currentSubjectId, identityToken)
+		// The answer can clear a GPC binding and queue its opt-out: send it now, as start-up does.
+		val queuedSignals = fetchState(Scope.KNOWN_PERSON, currentSubjectId, identityToken)
 		val afterView = synchronized(stateLock) {
 			if (!currentLocked(sentEpoch)) return
 			recomputeLocked(persist = true)
 		}
 		notifyListeners(afterView)
 		dispatchPendingImpressions()
+		if (queuedSignals) autoFlush()
 	}
 
 	/** Detaches the signed-in identity locally and returns to device scope. */
@@ -3161,8 +3163,8 @@ public class ConsentSession(
 			if (Scope.DEVICE in awaiting) {
 				retryFirstStateLocked(scope, attempt + 1)
 			} else {
+				// The answer queued any deferred signal (requestState).
 				answered = true
-				queueSignalsLocked()
 				recomputeLocked(persist = true)
 			}
 		}
@@ -3207,21 +3209,21 @@ public class ConsentSession(
 	 * On failure unconfirmed grants keep not counting. An answer that a later read, a
 	 * clear or a subject change superseded is dropped.
 	 */
-	private fun fetchState(scope: Scope, subjectId: String, token: String?, attempts: Int = STATE_ATTEMPTS) {
+	private fun fetchState(scope: Scope, subjectId: String, token: String?, attempts: Int = STATE_ATTEMPTS): Boolean {
 		val t = transport
 		if (t == null) {
 			synchronized(stateLock) { awaiting.remove(scope) }
-			return
+			return false
 		}
 		synchronized(stateLock) { statePending += 1 }
 		try {
-			requestState(t, scope, subjectId, token, attempts)
+			return requestState(t, scope, subjectId, token, attempts)
 		} finally {
 			synchronized(stateLock) { statePending -= 1 }
 		}
 	}
 
-	private fun requestState(t: PolicyTransport, scope: Scope, subjectId: String, token: String?, attempts: Int) {
+	private fun requestState(t: PolicyTransport, scope: Scope, subjectId: String, token: String?, attempts: Int): Boolean {
 		val (seq, sentEpoch) = synchronized(stateLock) {
 			stateSeq += 1
 			stateSeq to epochLocked()
@@ -3234,14 +3236,14 @@ public class ConsentSession(
 		var attempt = 1
 		var tokenRefreshed = false
 		while (attempt <= attempts) {
-			if (disposed || policiesUnconfigured) return
+			if (disposed || policiesUnconfigured) return false
 			try {
 				val state = t.state(body)
-				synchronized(stateLock) {
-					if (disposed) return
+				return synchronized(stateLock) {
+					if (disposed) return false
 					if (seq != stateSeq || !currentLocked(sentEpoch) || body.subjectId != subjectIdValue) {
 						diagnostic("state-superseded", null)
-						return
+						return false
 					}
 					commitStateLocked(state, body.identityToken)
 					stateConfirmed = true
@@ -3249,8 +3251,15 @@ public class ConsentSession(
 					if (scope == Scope.KNOWN_PERSON) {
 						awaiting.remove(Scope.DEVICE)
 					}
+					// A signal observed while this scope was awaited was deferred: queue it now,
+					// from a mirror rebuilt on this answer, which may have cleared a binding.
+					if (awaiting.isEmpty() && phase.state == PhaseState.READY) {
+						recomputeLocked(persist = false)
+						queueSignalsLocked().isNotEmpty()
+					} else {
+						false
+					}
 				}
-				return
 			} catch (error: Exception) {
 				if (isIdentityTokenError(error)) {
 					val failedIdentity = body.identityToken
@@ -3268,7 +3277,7 @@ public class ConsentSession(
 					val notifyView = synchronized(stateLock) {
 						if (seq != stateSeq || !currentLocked(sentEpoch) || body.subjectId != subjectIdValue) {
 							diagnostic("state-superseded", null)
-							return
+							return false
 						}
 						if (failedIdentity != null && failedIdentity == identityToken) {
 							failIdentityTokenLocked(error as ConsentRequestError)
@@ -3278,12 +3287,12 @@ public class ConsentSession(
 						recomputeLocked(persist = true)
 					}
 					notifyListeners(notifyView)
-					return
+					return false
 				}
 				val retryable = synchronized(stateLock) {
 					if (seq != stateSeq || !currentLocked(sentEpoch) || body.subjectId != subjectIdValue) {
 						diagnostic("state-superseded", null)
-						return
+						return false
 					}
 					when {
 						isPoliciesUnconfiguredError(error) -> {
@@ -3311,11 +3320,12 @@ public class ConsentSession(
 						}
 					}
 				}
-				if (!retryable || attempt >= attempts || synchronized(stateLock) { seq != stateSeq || !currentLocked(sentEpoch) }) return
+				if (!retryable || attempt >= attempts || synchronized(stateLock) { seq != stateSeq || !currentLocked(sentEpoch) }) return false
 				pause(backoffMs(attempt))
 				attempt += 1
 			}
 		}
+		return false
 	}
 
 	// -----------------------------------------------------------------------

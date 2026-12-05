@@ -399,6 +399,7 @@ Native API (Swift and Kotlin, same shape)
     registerConsentCategories(_ categories)  // declare categories used at runtime
     onChange(_ observer)              // snapshot callback, owned by its handle
     onChoiceRecorded / onSurfaceShown / onPermissionsChanged  // Kotlin; web event names
+    optOut(uiSource?) / optIn(uiSource?)  // Kotlin; web commands.optOut / optIn
     save(_ intent) -> CommitResult    // 'all' | 'necessary' | explicit map
     dismissNotice()
     refresh()
@@ -510,6 +511,10 @@ calls.
 The `uiSource` defaults to the snapshot's `activeUI`, and `none` presses with
 source `custom-ui`. The session records the acts; the snapshot carries no
 `optOut` record on this path, as on the web.
+
+Kotlin's `optOut` skips a right the session refuses. Its `optIn` reads GPC live
+for each exercised right (`liftRefusalOf`) and lifts each right with up to two
+attempts, taking the second step of a two-step lift.
 
 Code-declared vendors
 ---------------------

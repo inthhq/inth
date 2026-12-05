@@ -15,6 +15,7 @@ import com.inth.core.iab.IabPresentation
 import com.inth.core.model.ConsentCategory
 import com.inth.core.model.ConsentModel
 import com.inth.core.model.ConsentSnapshot
+import com.inth.core.policies.ActSource
 import com.inth.core.policy.OptOutLock
 import com.inth.core.policy.OptOutVia
 import com.inth.core.policy.RestrictionReasons
@@ -380,7 +381,7 @@ class ConsentDraft internal constructor(
         if (!send(DraftEvent.OptOutStarted(optIn = false))) return
         scope.launch {
             val ok = try {
-                withContext(io) { core.optOut() }.ok
+                withContext(io) { core.optOut(uiSource = ActSource.WIDGET) }.ok
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -420,12 +421,12 @@ class ConsentDraft internal constructor(
                 val grant = { if (deciding != null) core.save(CommitIntent.Custom(mapOf(deciding to true))) }
                 when {
                     core.snapshot().optOut == null -> grant()
-                    state.lock != OptOutLock.HELD_BY_ACCOUNT -> if (liftIsEnough || deciding == null) core.optIn() else grant()
+                    state.lock != OptOutLock.HELD_BY_ACCOUNT -> if (liftIsEnough || deciding == null) core.optIn(uiSource = ActSource.DIALOG) else grant()
                     else -> {
                         // The grant belongs to the account that asked. If the app identified
                         // someone else while the lift was out, it is not theirs.
                         val asked = before.subject?.externalId
-                        val lifted = core.optIn()
+                        val lifted = core.optIn(uiSource = ActSource.DIALOG)
                         if (lifted.ok && !liftIsEnough && core.snapshot().subject?.externalId == asked) grant()
                     }
                 }

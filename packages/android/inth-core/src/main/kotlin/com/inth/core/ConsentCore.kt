@@ -60,6 +60,7 @@ import com.inth.core.policies.Purpose
 import com.inth.core.policies.Requirement
 import com.inth.core.policies.ResolvedPolicy
 import com.inth.core.policies.Scope
+import com.inth.core.policies.SignalKind
 import com.inth.core.policies.SwitchValue
 import com.inth.core.policy.OptOutLock
 import com.inth.core.policy.ResolvedOptOutState
@@ -1040,44 +1041,34 @@ class ConsentCore private constructor(
 		}
 	}
 
-	/** Exercise the policy's opt-out right(s) via `/v1/consent/commands`, with the core's lock free. */
-	fun optOut(): OptOutResult =
+	/**
+	 * Exercise every opt-out right the envelope's right links offer and the person has not
+	 * exercised yet, with the core's lock free. Web `optOut()` under contract 2: a right
+	 * whose press is refused is skipped, and [OptOutResult.changed] says whether any act
+	 * was queued. [uiSource] is the surface the acts are attributed to; by default the
+	 * snapshot's `activeUI`, else `custom-ui`.
+	 */
+	fun optOut(uiSource: ActSource? = null): OptOutResult =
 		run {
 			if (disposed) {
 				return@run OptOutResult(ok = false, revision = snapshotRef.get().revision, reason = OptOutRefusalReason.NOT_AVAILABLE,
 					error = KernelError("disposed", "This core was disposed"))
 			}
-			val env = session.envelope
-			val rightLinks = env?.controls?.filterIsInstance<Control.RightLink>().orEmpty()
-			if (env == null || rightLinks.isEmpty()) {
+			val rightLinks = session.envelope?.controls?.filterIsInstance<Control.RightLink>().orEmpty()
+			if (rightLinks.isEmpty()) {
 				return@run OptOutResult(
 					ok = false,
 					revision = snapshotRef.get().revision,
 					reason = OptOutRefusalReason.NOT_AVAILABLE,
 				)
 			}
-			val already = snapshotRef.get().optOut
-			val unexercised = rightLinks.flatMap { link ->
-				link.rights.filter { it !in link.exercised }.map { link to it }
-			}
-			if (unexercised.isEmpty() && already != null) {
-				return@run OptOutResult(
-					ok = true,
-					revision = snapshotRef.get().revision,
-					optOut = already,
-					changed = false,
-				)
-			}
-			for ((link, rightId) in unexercised) {
-				val res = session.press(link.id, PressOptions(source = ActSource.WIDGET, right = rightId))
-				if (res !is PressResult.Ok) {
-					val err = KernelError((res as PressResult.Failed).reason.wire, "Opt-out refused: ${res.reason.wire}")
-					return@run OptOutResult(
-						ok = false,
-						revision = snapshotRef.get().revision,
-						reason = OptOutRefusalReason.NOT_AVAILABLE,
-						error = err,
-					)
+			val options = PressOptions(source = sourceOf(uiSource))
+			var changed = false
+			for (link in rightLinks) {
+				for (rightId in link.rights) {
+					if (rightId in link.exercised) continue
+					val res = session.press(link.id, options.copy(right = rightId))
+					changed = changed || (res is PressResult.Ok && res.acts.isNotEmpty())
 				}
 			}
 			val next = publishProjectedSnapshot()
@@ -1085,59 +1076,78 @@ class ConsentCore private constructor(
 				ok = true,
 				revision = next.revision,
 				optOut = next.optOut,
-				changed = true,
+				changed = changed,
 			)
 		}
 
-	/** Lift exercised opt-out right(s) (completing step 1 + step 2 when `twoStepLift` is true). */
-	fun optIn(): OptInResult =
+	/**
+	 * Lift every exercised opt-out right, confirming a two-step lift's second step, with the
+	 * core's lock free. Web `optIn()` under contract 2: lifts all or none, so a right Global
+	 * Privacy Control holds right now refuses the whole call with `gpc-active`, and a right
+	 * still exercised afterwards answers `held-by-account`. [uiSource] as in [optOut].
+	 */
+	fun optIn(uiSource: ActSource? = null): OptInResult =
 		run {
 			if (disposed) {
 				return@run OptInResult(ok = false, revision = snapshotRef.get().revision, reason = OptInRefusalReason.STORAGE_FAILED,
 					error = KernelError("disposed", "This core was disposed"))
 			}
-			val state = optOutState()
-			if (state.lock == OptOutLock.GPC_ACTIVE) {
-				return@run OptInResult(
-					ok = false,
-					revision = snapshotRef.get().revision,
-					reason = OptInRefusalReason.GPC_ACTIVE,
-				)
-			}
-			val env = session.envelope
-			val exercised = env?.controls?.filterIsInstance<Control.RightLink>().orEmpty()
-				.flatMap { link -> link.exercised.map { link to it } }
-			if (exercised.isEmpty()) {
+			val held = heldRightLinks()
+			if (held.isEmpty()) {
 				return@run OptInResult(
 					ok = false,
 					revision = snapshotRef.get().revision,
 					reason = OptInRefusalReason.NOT_OPTED_OUT,
 				)
 			}
-			for ((link, rightId) in exercised) {
-				val step1 = session.press(link.id, PressOptions(source = ActSource.DIALOG, right = rightId, lift = true))
-				if (step1 !is PressResult.Ok) {
-					return@run OptInResult(
-						ok = false,
-						revision = snapshotRef.get().revision,
-						reason = OptInRefusalReason.STORAGE_FAILED,
-					)
-				}
-				val conf = step1.confirmationRequired
-				if (conf != null) {
-					val step2 = session.confirm(conf.requestId, ConfirmOptions(source = ActSource.DIALOG))
-					if (step2 !is PressResult.Ok) {
-						return@run OptInResult(
-							ok = false,
-							revision = snapshotRef.get().revision,
-							reason = OptInRefusalReason.STORAGE_FAILED,
-						)
+			if (held.any { link -> link.exercised.any(::liftRefusedBySignal) }) {
+				return@run OptInResult(
+					ok = false,
+					revision = snapshotRef.get().revision,
+					reason = OptInRefusalReason.GPC_ACTIVE,
+				)
+			}
+			val options = PressOptions(source = sourceOf(uiSource))
+			for (link in held) {
+				for (rightId in link.exercised) {
+					for (attempt in 0 until 2) {
+						val current = heldRightLinks().firstOrNull { it.id == link.id }
+						if (current == null || rightId !in current.exercised) break
+						val step1 = session.press(link.id, options.copy(right = rightId, lift = true))
+						if (step1 !is PressResult.Ok) break
+						val conf = step1.confirmationRequired ?: continue
+						if (!session.confirm(conf.requestId, ConfirmOptions(source = options.source)).ok) break
 					}
 				}
 			}
 			val next = publishProjectedSnapshot()
-			OptInResult(ok = true, revision = next.revision)
+			if (heldRightLinks().isNotEmpty()) {
+				OptInResult(ok = false, revision = next.revision, reason = OptInRefusalReason.HELD_BY_ACCOUNT)
+			} else {
+				OptInResult(ok = true, revision = next.revision)
+			}
 		}
+
+	private fun heldRightLinks(): List<Control.RightLink> =
+		session.envelope?.controls?.filterIsInstance<Control.RightLink>().orEmpty().filter { it.exercised.isNotEmpty() }
+
+	/** Web `liftRefusalOf`: GPC, read live, holds [right] when the policy binds the signal to it. */
+	private fun liftRefusedBySignal(right: String): Boolean =
+		currentGpcSignal().active &&
+			session.policy?.signals.orEmpty().any { it.signal == SignalKind.GPC && it.right == right }
+
+	/** Web `sourceOf(uiSource ?? snapshot.activeUI)`: a surface keeps its name, anything else is `custom-ui`. */
+	private fun sourceOf(uiSource: ActSource?): ActSource {
+		val source = uiSource ?: when (snapshotRef.get().activeUI) {
+			ActiveUI.BANNER -> ActSource.BANNER
+			ActiveUI.DIALOG -> ActSource.DIALOG
+			else -> null
+		}
+		return when (source) {
+			ActSource.BANNER, ActSource.DIALOG, ActSource.WIDGET -> source
+			else -> ActSource.CUSTOM_UI
+		}
+	}
 
 	fun refresh() = refresh {}
 

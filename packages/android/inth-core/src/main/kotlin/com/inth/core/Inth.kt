@@ -6,6 +6,7 @@ import com.inth.core.model.ConsentSnapshot
 import com.inth.core.model.KernelError
 import com.inth.core.model.KernelOverrides
 import com.inth.core.model.KernelUser
+import com.inth.core.policies.ActSource
 import com.inth.core.policies.Activity
 import com.inth.core.policies.AgeInput
 import com.inth.core.policies.Envelope
@@ -268,25 +269,25 @@ object Inth {
 	}
 
 	/** Exercise the policy's opt-out right(s). */
-	fun optOut(): OptOutResult {
+	fun optOut(uiSource: ActSource? = null): OptOutResult {
 		val active = kernel.get() ?: return OptOutResult(
 			ok = false,
 			revision = 0,
 			reason = OptOutRefusalReason.NOT_BOOTSTRAPPED,
 			error = KernelError("not-bootstrapped", "Inth: no core is installed. Call InthAndroid.install first"),
 		)
-		return active.optOut()
+		return active.optOut(uiSource)
 	}
 
 	/** Lift exercised opt-out right(s). */
-	fun optIn(): OptInResult {
+	fun optIn(uiSource: ActSource? = null): OptInResult {
 		val active = kernel.get() ?: return OptInResult(
 			ok = false,
 			revision = 0,
 			reason = OptInRefusalReason.NOT_BOOTSTRAPPED,
 			error = KernelError("not-bootstrapped", "Inth: no core is installed. Call InthAndroid.install first"),
 		)
-		return active.optIn()
+		return active.optIn(uiSource)
 	}
 
 	/** Re-run `/v1/consent/init`. */
