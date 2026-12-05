@@ -458,6 +458,40 @@ kernel. Its session kernel, which the mobile cores follow, sends none of them,
 so neither do the cores. The React Native and NitroUI bridges do not forward
 them yet, and `surfaceShownAt` is not in the snapshot's wire form.
 
+Opt-out commands
+----------------
+
+On the policies session, `optOut()`, `optIn()` and `optOutState()` follow the
+web session kernel's `optOutAll`, `optInAll` and `resolveSessionOptOut`. Swift
+has all three (`optOut` and `optIn` are `async`); Kotlin has them as blocking
+calls.
+
+- `optOut(uiSource?, actionAt?)` presses every right a right link offers that
+  is not exercised and not disabled. It answers `not-available` when no policy
+  is ready or the envelope has no right link, and `queue-write-failed` when the
+  device could not store a press. Otherwise it answers `ok` with a
+  record `{ rights: [], method: 'button', recordedAt, heldBy }`, where
+  `heldBy` reads the exercised rights' scopes (`device`, `person` or `both`),
+  and `changed` when a press queued an act.
+- `optIn(uiSource?, actionAt?)` lifts every exercised right and confirms a
+  two-step lift: the caller has shown the opt-in confirmation. It answers
+  `not-opted-out` when nothing is exercised, `gpc-active` (lifting nothing)
+  when GPC is active and the policy binds GPC to an exercised right, and
+  `held-by-account` when a right is still exercised afterwards.
+- `optOutState()` answers `{ available, honored, via, lock, categories,
+  decidingCategory, optInPromptAllowedAt }`. `available` is the policy having
+  a right. `categories` are the optional purposes the rights target or an
+  `opt-out` constraint names, in reverse canonical order, and the first is
+  `decidingCategory`. `honored` is an exercised right or a live signal the
+  policy binds. `lock` is `gpc-active` when GPC is active under a policy with
+  signals, else `held-by-account` when the person's scope holds it. `via` is
+  `signal` for a held signal or a GPC lock, else `request`.
+  `optInPromptAllowedAt` is the latest exercise plus 366 days.
+
+The `uiSource` defaults to the snapshot's `activeUI`, and `none` presses with
+source `custom-ui`. The session records the acts; the snapshot carries no
+`optOut` record on this path, as on the web.
+
 Observable state for UI code
 ----------------------------
 

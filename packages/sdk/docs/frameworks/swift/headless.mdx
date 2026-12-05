@@ -159,6 +159,38 @@ Passing `expectedRevision` prevents stale drafts from overwriting newer choices.
 
 `.committed` confirms durable local storage. Delivery to Inth happens later: `pendingSaveCount()` reports the records still waiting to go out.
 
+## Offer an opt-out link
+
+Under a policy with opt-out rights, such as California's, show a "Do Not Sell or Share" link that reads `optOutState()` and calls `optOut()`:
+
+```swift
+let state = core.optOutState()
+if state.available {
+    if state.honored {
+        // Show "You opted out". Offer to opt back in only when state.lock is nil.
+    } else {
+        Button("Do Not Sell or Share My Personal Information") {
+            Task { _ = await core.optOut(uiSource: .widget) }
+        }
+    }
+}
+```
+
+`optOut()` exercises every right the policy offers. It answers `.notAvailable` when no policy is ready or the policy has no opt-out right.
+
+To opt back in, show your own confirmation first, then call `optIn()`. It completes a two-step lift in one call. It refuses with `.gpcActive` while Global Privacy Control holds the right, and with `.heldByAccount` when the person's account still holds it. Don't ask the person to opt back in before `state.optInPromptAllowedAt`, 366 days after the opt-out.
+
+| `optOutState()` field | Meaning |
+| --- | --- |
+| `available` | The policy offers an opt-out right. |
+| `honored` | A right is exercised, or a privacy signal holds one. |
+| `via` | `.request` when the person opted out, `.signal` when a signal holds it. |
+| `lock` | `.gpcActive` or `.heldByAccount` when this device cannot lift it. |
+| `categories`, `decidingCategory` | The categories the opt-out switches off, the deciding one first. |
+| `optInPromptAllowedAt` | Earliest time to ask the person to opt back in. |
+
+Until the policies session has started, these calls answer `.notAvailable`, `.notOptedOut` and an unavailable state.
+
 ## Report choices and impressions
 
 `eventStream` carries the same three events the web SDK sends as `onChoiceRecorded`, `onSurfaceShown` and `onPermissionsChanged`:
