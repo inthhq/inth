@@ -614,6 +614,8 @@ public struct SessionInitOutput: Codable, Equatable, Sendable {
     public let validUntil: String?
     /// Present when the project is an unclaimed temporary sandbox. Web's `unclaimed`.
     public let unclaimed: SessionUnclaimed?
+    /// Who the "Consent by" tag names. `nil` when absent or a value this build does not know.
+    public let branding: ConsentBranding?
 
     public init(
         ageBounds: [Int],
@@ -625,7 +627,8 @@ public struct SessionInitOutput: Codable, Equatable, Sendable {
         serverTime: String,
         wording: SessionWording,
         validUntil: String? = nil,
-        unclaimed: SessionUnclaimed? = nil
+        unclaimed: SessionUnclaimed? = nil,
+        branding: ConsentBranding? = nil
     ) {
         self.unclaimed = unclaimed
         self.ageBounds = ageBounds
@@ -637,6 +640,7 @@ public struct SessionInitOutput: Codable, Equatable, Sendable {
         self.serverTime = serverTime
         self.wording = wording
         self.validUntil = validUntil
+        self.branding = branding
     }
 
     public init(from decoder: any Decoder) throws {
@@ -658,10 +662,11 @@ public struct SessionInitOutput: Codable, Equatable, Sendable {
         wording = try c.decode(SessionWording.self, forKey: .wording)
         validUntil = try c.decodeIfPresent(String.self, forKey: .validUntil)
         unclaimed = try c.decodeIfPresent(SessionUnclaimed.self, forKey: .unclaimed)
+        branding = (try? c.decodeIfPresent(String.self, forKey: .branding))?.flatMap(ConsentBranding.init(wire:))
     }
 
     private enum CodingKeys: String, CodingKey {
-        case ageBounds, artifact, envelopeInputs, policy, resolution, schema, serverTime, wording, validUntil, unclaimed
+        case ageBounds, artifact, envelopeInputs, policy, resolution, schema, serverTime, wording, validUntil, unclaimed, branding
     }
 }
 
@@ -699,6 +704,8 @@ public struct SessionPolicyView: Equatable, Sendable {
     public let resolution: SessionResolution
     /// Present when the project is an unclaimed temporary sandbox.
     public var unclaimed: SessionUnclaimed? = nil
+    /// The `/init`'s `branding`, when it sent one this build knows.
+    public var branding: ConsentBranding? = nil
 
     /// Decodes a schema-3 `/v1/consent/init` response into the engine's `Policy.ResolvedPolicy` and view metadata.
     public static func from(_ initOutput: SessionInitOutput) -> SessionPolicyView {
@@ -808,7 +815,8 @@ public struct SessionPolicyView: Equatable, Sendable {
                 templateSet: initOutput.wording.templateSet
             ),
             resolution: initOutput.resolution,
-            unclaimed: initOutput.unclaimed
+            unclaimed: initOutput.unclaimed,
+            branding: initOutput.branding
         )
     }
 }

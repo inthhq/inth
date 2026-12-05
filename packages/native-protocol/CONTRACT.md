@@ -219,8 +219,13 @@ mobile:
     evaluatedAt: number
     error: { code, message } | null
     iab: { gvl } | null               // the `/init`-served vendor list, see the top of this file
+    branding?: 'c15t' | 'inth' | 'consent' | 'none'  // Swift only, see below
 
 `iab` is `null` until a vendor list has been served, and the key is always present.
+
+`branding` is the `/init` value the stock screens draw the "Consent by" tag from, as
+the web kernel's `branding`. The Swift core carries it, absent until an `/init` sends
+one; an `/init` without it keeps the last value.
 
 `consentCategories` is the subject-facing list a consent surface draws: `necessary`
 first, then the optional purposes the envelope's switches ask about, in canonical
@@ -2249,6 +2254,14 @@ maps it in `src/expo-plugin/with-inth-theme.ts`:
     branding.provider        (none)                    brandingProvider / BRANDING_PROVIDER
     branding.name, .mark     (none)                    brandingName, brandingMark / BRANDING_NAME, BRANDING_MARK
     branding.hidden (inv.)   (none)                    branding / BRANDING
+
+The SwiftUI screens no longer read the three `branding` rows: the "Consent by"
+tag follows the snapshot's `branding`, which the core reads from the schema 3
+`/init` (`c15t`, `inth`, `consent` or `none`;
+`none` hides the tag, `c15t` shows the c15t mark, anything else the Inth mark;
+an `/init` without it keeps the last value; the key is absent from the
+snapshot until an `/init` sends it). An app cannot hide or rename the tag, as
+on the web.
 
 `dark.<color>` joins its `colors.<color>` as the `#light,#dark` pair both readers
 parse, and needs that light value. Colors must be `#RRGGBB`; a CSS function, an

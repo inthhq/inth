@@ -19,12 +19,7 @@ struct ResolvedIdentity {
             return ResolvedIdentity(name: name, icon: UIImage(named: mark, in: bundle, with: nil) ?? UIImage(named: mark))
         }
         if appIdentity, let icon = appIcon(bundle) { return ResolvedIdentity(name: name, icon: icon) }
-        switch provider {
-        case .c15t, .inth:
-            return ResolvedIdentity(name: name, provider: provider)
-        case .custom(_, let mark):
-            return ResolvedIdentity(name: name, icon: mark.flatMap { UIImage(named: $0, in: bundle, with: nil) ?? UIImage(named: $0) })
-        }
+        return ResolvedIdentity(name: name, provider: provider)
     }
 }
 

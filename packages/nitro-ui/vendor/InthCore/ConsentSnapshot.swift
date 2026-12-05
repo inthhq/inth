@@ -463,6 +463,9 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
     /// `iab-gpp` adapter and the committed TC String each time it projects a snapshot.
     /// Encoded as `null` when absent, so the key is always on the wire.
     public let gppString: String?
+    /// Who the "Consent by" tag names, from the last `/init` that sent `branding`. `nil` until
+    /// one did, which the stock screens read as ``ConsentBranding/default``.
+    public let branding: ConsentBranding?
 
     /// The ``revision`` at which the prompt owed now became owed, or `nil` while nothing is owed.
     ///
@@ -522,7 +525,8 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
         evaluatedAt: Int64 = 0,
         error: CoreErrorInfo? = nil,
         iab: KernelIABState? = nil,
-        gppString: String? = nil
+        gppString: String? = nil,
+        branding: ConsentBranding? = nil
     ) {
         self.revision = revision
         self.policyPending = policyPending
@@ -546,6 +550,7 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
         self.error = error
         self.iab = iab
         self.gppString = gppString
+        self.branding = branding
     }
 
     /// The first-launch snapshot: not ready, policy pending, nothing permitted
@@ -577,6 +582,7 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
         case error
         case iab
         case gppString
+        case branding
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -622,6 +628,7 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
         // See the property comment.
         try container.encode(iab, forKey: .iab)
         try container.encode(gppString, forKey: .gppString)
+        try container.encodeIfPresent(branding, forKey: .branding)
     }
 
     public init(from decoder: any Decoder) throws {
@@ -709,5 +716,7 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
         iab = try container.decodeIfPresent(KernelIABState.self, forKey: .iab)
         // Derived on the way out, so a stored copy is never trusted.
         gppString = nil
+        // A value this build does not know reads as none sent.
+        branding = (try? container.decodeIfPresent(ConsentBranding.self, forKey: .branding)) ?? nil
     }
 }

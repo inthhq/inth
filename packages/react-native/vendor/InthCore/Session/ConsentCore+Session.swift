@@ -1566,7 +1566,8 @@ extension ConsentCore {
             evaluatedAt: session.clock.nowMs(),
             error: status == .failed ? sessionDiagnosticError : nil,
             iab: iabState,
-            gppString: gppString
+            gppString: gppString,
+            branding: session.currentView?.branding ?? currentSnapshot.branding
         )
         projected.refusedServices = session.currentRefusedServices
         return projected
@@ -1663,6 +1664,7 @@ extension ConsentCore {
             || a.gppString != b.gppString
             || a.surfaceShownAt != b.surfaceShownAt
             || a.refusedServices != b.refusedServices
+            || a.branding != b.branding
     }
 
     private func intentAction(_ intent: CommitIntent) -> ConsentAction {

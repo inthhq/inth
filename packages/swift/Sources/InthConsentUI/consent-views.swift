@@ -232,8 +232,9 @@ private struct ConsentPresentationModifier: ViewModifier {
     let onNoticeFrameChange: ((CGRect) -> Void)?
     /// The policy's `appearance` under what the app set in code.
     private var theme: ConsentTheme {
-        guard let appearance = presenter.envelope?.screen.appearance else { return stock }
-        return stock.applyingPolicy(appearance, host: host).withReadableDecisions()
+        let tagged = stock.withTag(presenter.snapshot.branding)
+        guard let appearance = presenter.envelope?.screen.appearance else { return tagged }
+        return tagged.applyingPolicy(appearance, host: host).withReadableDecisions()
     }
     @State private var presented = PresentedCovers()
 
@@ -1115,19 +1116,8 @@ private struct ProviderSignature: View {
                 ConsentProviderMark(branding: theme.branding).fill(style: FillStyle(eoFill: true))
                     .frame(width: 15, height: 15).accessibilityHidden(true)
                 Text(theme.branding.name).fontWeight(.semibold)
-            case .custom(let name, let imageName):
-                if let imageName { ProviderImage(name: imageName) }
-                Text(name).fontWeight(.semibold)
             }
         }
-    }
-}
-
-private struct ProviderImage: View {
-    let name: String
-    var body: some View {
-        Image(name).resizable().scaledToFit().frame(width: 15, height: 15)
-            .accessibilityHidden(true)
     }
 }
 

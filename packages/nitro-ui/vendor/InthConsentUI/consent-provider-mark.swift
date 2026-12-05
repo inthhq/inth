@@ -19,7 +19,6 @@ struct ConsentProviderMark: Shape {
         case .c15t: size = CGSize(width: 446, height: 445); path = Self.c15t
         case .inth where wordmark: size = CGSize(width: 292, height: 100); path = Self.inthWordmark
         case .inth: size = CGSize(width: 88, height: 90); path = Self.inth
-        case .custom: return Path()
         }
         let scale = min(rect.width / size.width, rect.height / size.height)
         return path.applying(CGAffineTransform(a: scale, b: 0, c: 0, d: scale,

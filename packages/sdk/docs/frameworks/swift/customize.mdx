@@ -37,8 +37,6 @@ Pass the theme to `.inth` from the [Swift quickstart](/docs/frameworks/swift/qui
 | `typography.fontFamily` | Bundled font for every text role except the headline |
 | `typography.headlineFont` | System sans, serif, rounded, or a bundled headline font |
 | `slots` | Overrides for `.consentBannerTitle`, `.consentBannerDescription`, `.buttonPrimary`, or `.buttonSecondary` |
-| `branding` | `.inth` (default), `.c15t`, or `.custom(name:markImageName:)` provider attribution |
-| `showsBranding` | Toggle provider attribution visibility |
 | `firstLayer` | `.page`, `.sheet`, or `.prompt` container for the initial choice |
 | `appearance` | `.system` (default) or `.c15t` stock color palette |
 | `savePlacement` | `.top` (default) or `.bottom` position for Save in Privacy Settings |
@@ -96,10 +94,12 @@ Without an explicit modifier theme, the presenter reads `ConsentTheme.current` o
 | `com.inth.consent.firstLayer` | `page`, `sheet`, or `prompt` |
 | `com.inth.consent.appearance` | `system` or `c15t` |
 | `com.inth.consent.savePlacement` | `top` or `bottom` |
-| `com.inth.consent.brandingProvider` | `inth` or `c15t` |
-| `com.inth.consent.branding` | Native Boolean controlling provider attribution |
 
-Use a native Boolean for `com.inth.consent.branding`, not the string `"false"`. See `ConsentTheme.InfoPlistKey` for the complete list of keys.
+See `ConsentTheme.InfoPlistKey` for the complete list of keys.
+
+## The "Consent by" tag
+
+The tag under the first-layer actions names the consent provider. The Inth backend decides it, as on the web: your project's branding setting picks the Inth or c15t mark, or hides the tag. No theme field or `Info.plist` key changes it. The retired `branding`, `brandingProvider`, `brandingName` and `brandingMark` keys are ignored.
 
 ## Account for language and screen size
 

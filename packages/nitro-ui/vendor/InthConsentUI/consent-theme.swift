@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(InthCore)
+import InthCore
+#endif
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
 import UIKit
@@ -307,29 +310,19 @@ public struct ConsentTheme: Equatable, Sendable {
         public static let hidden = Brand(isHidden: true)
     }
 
-    /// Provider identity in the small provider tag, separate from the app's ``Brand``.
+    /// Who the provider tag names, separate from the app's ``Brand``. The Inth backend
+    /// picks it; see ``ConsentBranding``.
     public enum Branding: Equatable, Sendable {
         /// The bundled c15t mark and name.
         case c15t
         /// The bundled Inth mark and name.
         case inth
-        /// A provider's name and optional image from the app's asset catalogue.
-        case custom(name: String, markImageName: String? = nil)
 
         /// The provider name displayed and announced in the provider tag.
         public var name: String {
             switch self {
             case .c15t: return "c15t"
             case .inth: return "Inth"
-            case .custom(let name, _): return name
-            }
-        }
-
-        static func provider(_ value: String) -> Branding? {
-            switch value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-            case "c15t": return .c15t
-            case "inth", "consent": return .inth
-            default: return nil
             }
         }
     }
@@ -392,10 +385,13 @@ public struct ConsentTheme: Equatable, Sendable {
     public var slots: [Slot: SlotStyle]
     public var brand: Brand
     public var copy: Copy
-    /// Provider name and logo in the attribution tag. The app identity above the headline is ``brand``.
-    public var branding: Branding
-    /// Whether the small provider attribution appears under the first-layer actions.
-    public var showsBranding: Bool
+    /// The provider tag, as the Inth backend's `branding` names it. An app cannot hide or
+    /// rename it: the presenter sets it from the snapshot, as the web takes it from `/init` alone.
+    var tag: ConsentBranding = .default
+    /// The provider the tag and the stock identity mark draw.
+    var branding: Branding { tag.isC15t ? .c15t : .inth }
+    /// Whether the tag shows.
+    var showsBranding: Bool { tag.showsTag }
     /// Container of the first choice.
     public var firstLayer: FirstLayer
     /// Source of the stock colours.
@@ -414,7 +410,7 @@ public struct ConsentTheme: Equatable, Sendable {
 
     public init(colors: Colors = .default, radius: Radius = Radius(), spacing: Spacing = Spacing(),
         typography: Typography = Typography(), slots: [Slot: SlotStyle] = [:],
-        brand: Brand = Brand(), copy: Copy = .default, showsBranding: Bool = true, branding: Branding = .inth,
+        brand: Brand = Brand(), copy: Copy = .default,
         firstLayer: FirstLayer = .page, appearance: Appearance = .system,
         savePlacement: SavePlacement = .top) {
         self.colors = colors
@@ -424,8 +420,6 @@ public struct ConsentTheme: Equatable, Sendable {
         self.slots = slots
         self.brand = brand
         self.copy = copy
-        self.showsBranding = showsBranding
-        self.branding = branding
         self.firstLayer = firstLayer
         self.appearance = appearance
         self.savePlacement = savePlacement
@@ -483,14 +477,6 @@ public struct ConsentTheme: Equatable, Sendable {
         public static let appearance = "com.inth.consent.appearance"
         /// `bottom` or `top`.
         public static let savePlacement = "com.inth.consent.savePlacement"
-        /// A Boolean. `false` hides the provider tag.
-        public static let branding = "com.inth.consent.branding"
-        /// `c15t` or `inth`. `consent` is an alias for `inth`.
-        public static let brandingProvider = "com.inth.consent.brandingProvider"
-        /// Custom provider name, independent from the app's `brandName`.
-        public static let brandingName = "com.inth.consent.brandingName"
-        /// Custom provider asset-catalogue image name.
-        public static let brandingMark = "com.inth.consent.brandingMark"
     }
 
     /// Apply any ``InfoPlistKey`` values in `dictionary` over this theme.
@@ -537,15 +523,6 @@ public struct ConsentTheme: Equatable, Sendable {
         if let flag = flag(dictionary[InfoPlistKey.brand]) { theme.brand.isHidden = !flag }
         if let text = string(dictionary[InfoPlistKey.headline]) { theme.copy.headline = text }
         if let text = string(dictionary[InfoPlistKey.introduction]) { theme.copy.introduction = text }
-        if let text = string(dictionary[InfoPlistKey.brandingProvider]), let provider = Branding.provider(text) {
-            theme.branding = provider
-        }
-        if let name = string(dictionary[InfoPlistKey.brandingName]) {
-            theme.branding = .custom(name: name, markImageName: string(dictionary[InfoPlistKey.brandingMark]))
-        } else if let mark = string(dictionary[InfoPlistKey.brandingMark]), case .custom(let name, _) = theme.branding {
-            theme.branding = .custom(name: name, markImageName: mark)
-        }
-        if let flag = flag(dictionary[InfoPlistKey.branding]) { theme.showsBranding = flag }
         if let layout = string(dictionary[InfoPlistKey.firstLayer]).flatMap({ FirstLayer(rawValue: $0.lowercased()) }) { theme.firstLayer = layout }
         if let appearance = string(dictionary[InfoPlistKey.appearance]).flatMap({ Appearance(rawValue: $0.lowercased()) }) { theme.appearance = appearance }
         if let placement = string(dictionary[InfoPlistKey.savePlacement]).flatMap({ SavePlacement(rawValue: $0.lowercased()) }) { theme.savePlacement = placement }
@@ -773,6 +750,13 @@ struct PolicyButtons: Equatable, Sendable {
 }
 
 extension ConsentTheme {
+    /// This theme with the tag the backend's `branding` names. `nil` is no `/init` yet: Inth.
+    func withTag(_ branding: ConsentBranding?) -> ConsentTheme {
+        var theme = self
+        theme.tag = branding ?? .default
+        return theme
+    }
+
     /// `colour` as `#rrggbb`, or `nil`.
     private static func rgb(_ text: String) -> UInt32? {
         guard let color = ConsentThemeColor(hex: text), !text.contains(",") else { return nil }

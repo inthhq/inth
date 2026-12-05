@@ -80,8 +80,15 @@ final class DemoSession: ObservableObject {
                 guard let resource = Bundle.main.url(forResource: "v3-" + mode + "-init", withExtension: "json"),
                       !iab || vendorList != nil else { throw DemoError.missingFixture }
                 let offline = scenario == "fresh-offline-none" || env["INTH_FIXTURE_OFFLINE"] == "1"
+                // The backend decides the "Consent by" tag, so the fixture's /init carries it.
+                let branding = ["c15t": "c15t", "inth": "inth", "hidden": "none"][env["INTH_FIXTURE_BRANDING"] ?? ""]
                 let local = try await Task.detached {
-                    try FixtureSession(initBody: Data(contentsOf: resource), vendorList: vendorList.map { try Data(contentsOf: $0) }, offline: offline)
+                    var initBody = try Data(contentsOf: resource)
+                    if let branding, var body = try JSONSerialization.jsonObject(with: initBody) as? [String: Any] {
+                        body["branding"] = branding
+                        initBody = try JSONSerialization.data(withJSONObject: body)
+                    }
+                    return try FixtureSession(initBody: initBody, vendorList: vendorList.map { try Data(contentsOf: $0) }, offline: offline)
                 }.value
                 let backend = env["INTH_FIXTURE_BACKEND"].flatMap(URL.init(string:))
                 if let backend {
@@ -390,14 +397,6 @@ extension DemoRoot {
                 theme.savePlacement = .bottom
             }
             if let layout = env["INTH_FIXTURE_FIRST_LAYER"].flatMap(ConsentTheme.FirstLayer.init(rawValue:)) { theme.firstLayer = layout }
-            switch env["INTH_FIXTURE_BRANDING"] {
-            case "c15t": theme.branding = .c15t
-            case "inth": theme.branding = .inth
-            case "custom": theme.branding = .custom(name: "Pantry", markImageName: "ConsentDemoMark")
-            case "wide-custom": theme.branding = .custom(name: "Example Privacy Platform")
-            case "hidden": theme.showsBranding = false
-            default: break
-            }
             switch env["INTH_FIXTURE_IDENTITY"] {
             // A mark that does not exist in the catalogue exercises the drawn initial tile.
             case "generic": theme.brand = ConsentTheme.Brand(markImageName: "ConsentDemoMissingMark")
