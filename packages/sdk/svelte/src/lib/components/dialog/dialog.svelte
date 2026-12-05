@@ -16,9 +16,11 @@
 	];
 
 	/** Focus the banner card once it renders again. */
-	const focusReturningBanner = function focusReturningBanner(): void {
+	const focusReturningBanner = function focusReturningBanner(): () => void {
+		let frame = 0;
 		let frames = 0;
 		const attempt = () => {
+			frame = 0;
 			const card = document.querySelector<HTMLElement>(
 				'[data-testid="consent-banner-card"]'
 			);
@@ -28,10 +30,16 @@
 			}
 			frames += 1;
 			if (frames < BANNER_RETURN_FRAMES) {
-				requestAnimationFrame(attempt);
+				frame = requestAnimationFrame(attempt);
 			}
 		};
-		requestAnimationFrame(attempt);
+		frame = requestAnimationFrame(attempt);
+		return () => {
+			if (frame !== 0) {
+				cancelAnimationFrame(frame);
+				frame = 0;
+			}
+		};
 	};
 
 	/** The sheet showing, kept while it animates out. */
@@ -90,11 +98,13 @@
 		disableAnimation: localDisableAnimation,
 		open: openProp,
 		legalLinks: allowedLegalLinks,
+		focusCleanupRef,
 	}: {
 		noStyle?: boolean;
 		disableAnimation?: boolean;
 		open?: boolean;
 		legalLinks?: (keyof LegalLinks)[] | null;
+		focusCleanupRef?: { current: (() => void) | null };
 	} = $props();
 
 	const consent = getConsentContext();
@@ -125,6 +135,19 @@
 			env !== null
 	);
 
+	let cancelBannerFocus: (() => void) | null = null;
+	const cancelPendingBannerFocus = () => {
+		cancelBannerFocus?.();
+		cancelBannerFocus = null;
+	};
+	const scheduleFocusReturningBanner = () => {
+		cancelBannerFocus?.();
+		cancelBannerFocus = focusReturningBanner();
+		if (focusCleanupRef) {
+			focusCleanupRef.current = cancelPendingBannerFocus;
+		}
+	};
+
 	let shown = false;
 	$effect.pre(() => {
 		const wasShown = shown;
@@ -139,7 +162,7 @@
 			}
 			showConsentSurface(kernel, 'none');
 			if (kernel.getSnapshot().activeUI === 'banner') {
-				focusReturningBanner();
+				scheduleFocusReturningBanner();
 			}
 		});
 	});
@@ -215,6 +238,8 @@
 			return;
 		}
 		return untrack(() => {
+			cancelBannerFocus?.();
+			cancelBannerFocus = null;
 			opener = deepActiveElement(document);
 			const { kernel } = consent;
 			const release = attachPageBlock(backdrop);
@@ -224,7 +249,7 @@
 					const target = opener;
 					opener = null;
 					if (kernel.getSnapshot().activeUI === 'banner') {
-						focusReturningBanner();
+						scheduleFocusReturningBanner();
 					}
 					return restoreFocus({
 						fallbacks: RETURN_TARGETS,
@@ -238,6 +263,12 @@
 				untrap();
 			};
 		});
+	});
+
+	$effect(() => () => {
+		if (!focusCleanupRef) {
+			cancelPendingBannerFocus();
+		}
 	});
 
 	$effect(() => {

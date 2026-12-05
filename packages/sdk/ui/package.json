@@ -28,12 +28,6 @@
 		"styles.css",
 		"styles.tw3.css",
 		"iab",
-		"src/primitives",
-		"src/styles",
-		"!src/styles/**/__tests__/**",
-		"!src/styles/**/*.test.ts",
-		"!src/primitives/**/__tests__/**",
-		"!src/primitives/**/*.test.ts",
 		"!dist-types/**/__tests__/**",
 		"!types/**/__tests__/**",
 		"types"
@@ -103,12 +97,12 @@
 			"default": "./dist/styles/primitives/*.js"
 		},
 		"./styles/primitives/*.module.js": {
-			"types": "./src/styles/css-module.d.ts",
+			"types": "./dist-types/styles/css-module.d.ts",
 			"import": "./dist/styles/primitives/*.module.js",
 			"default": "./dist/styles/primitives/*.module.js"
 		},
 		"./styles/primitives/*.module.css": {
-			"types": "./src/styles/css-module.d.ts",
+			"types": "./dist-types/styles/css-module.d.ts",
 			"import": "./dist/styles/primitives/*.module.js",
 			"default": "./dist/styles/primitives/*.module.js"
 		},
@@ -118,7 +112,7 @@
 			"default": "./dist/utils/*.js"
 		},
 		"./styles/*.module.js": {
-			"types": "./src/styles/css-module.d.ts",
+			"types": "./dist-types/styles/css-module.d.ts",
 			"import": "./dist/styles/*.module.js",
 			"default": "./dist/styles/*.module.js"
 		},

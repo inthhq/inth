@@ -193,6 +193,13 @@
 		return props.showTrigger ? props.showTrigger : null;
 	});
 	let Trigger = $state<typeof ConsentDialogTriggerComponent | null>(null);
+	const pendingFocusCleanup: { current: (() => void) | null } = {
+		current: null,
+	};
+	$effect(() => () => {
+		pendingFocusCleanup.current?.();
+		pendingFocusCleanup.current = null;
+	});
 	$effect(() => {
 		if (!triggerProps || Trigger) {
 			return;
@@ -216,5 +223,6 @@
 		noStyle={props.noStyle}
 		disableAnimation={props.disableAnimation}
 		legalLinks={props.legalLinks}
+		focusCleanupRef={pendingFocusCleanup}
 	/>
 {/if}

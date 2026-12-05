@@ -62,7 +62,7 @@ export const consentManifest = (
 	options: ConsentManifestPluginOptions = {}
 ): AstroConsentManifestPlugin => {
 	const plugin = createConsentManifestPlugin(options, {
-		envNames: ['PUBLIC_INTH_PROJECT_URL', 'PUBLIC_C15T_BACKEND_URL'],
+		envNames: ['PUBLIC_INTH_PROJECT_URL'],
 		label: '@inth/astro/build',
 		packages: ['@inth/astro'],
 		serverRendered: true,

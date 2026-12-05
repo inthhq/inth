@@ -11,7 +11,7 @@
 
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ComponentType } from 'react';
 
 import { OptOutConfirmationView } from '../../aggregate-components';
@@ -115,6 +115,14 @@ const LazyConsentDialog = (props: ConsentDialogProps) => {
 	}, [adoptConfirmation, kernel]);
 	const triggerProps = resolveTriggerProps(props.showTrigger);
 	const dialogOpen = props.open === true || activeUI === 'dialog';
+	const pendingFocusCancelRef = useRef<(() => void) | null>(null);
+	useEffect(
+		() => () => {
+			pendingFocusCancelRef.current?.();
+			pendingFocusCancelRef.current = null;
+		},
+		[]
+	);
 	return (
 		<>
 			{triggerProps ? <LazyConsentDialogTrigger {...triggerProps} /> : null}
@@ -137,6 +145,7 @@ const LazyConsentDialog = (props: ConsentDialogProps) => {
 					models={props.models}
 					uiSource={props.uiSource}
 					legalLinks={props.legalLinks}
+					focusCleanupRef={pendingFocusCancelRef}
 				/>
 			) : null}
 		</>

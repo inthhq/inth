@@ -305,8 +305,7 @@
 		"test:watch": "pnpm run prebuild && vp test"
 	},
 	"dependencies": {
-		"@inth/sdk": "workspace:*",
-		"@types/google.maps": "3.65.3"
+		"@inth/sdk": "workspace:*"
 	},
 	"devDependencies": {
 		"@iabtechlabtcf/core": "^1.5.22",

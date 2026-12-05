@@ -76,10 +76,18 @@ import {
 	SURFACE_SHEETS,
 } from './stylesheet-parts';
 
+const SRC_DIR = join(import.meta.dirname, '..', 'src');
 const DIST_DIR = join(import.meta.dirname, '..', 'dist');
 const TYPES_DIR = join(import.meta.dirname, '..', 'dist-types');
 const PRIMITIVES_DIR = join(DIST_DIR, 'styles', 'primitives');
 const COMPONENTS_DIR = join(DIST_DIR, 'styles', 'components');
+
+const cssModuleDeclaration = join(TYPES_DIR, 'styles', 'css-module.d.ts');
+mkdirSync(dirname(cssModuleDeclaration), { recursive: true });
+writeFileSync(
+	cssModuleDeclaration,
+	readFileSync(join(SRC_DIR, 'styles', 'css-module.d.ts'), 'utf-8')
+);
 
 // Rename *_module.css → *.module.css and strip the bare
 // `import"./foo.module.css"` side-effect imports from the class maps:

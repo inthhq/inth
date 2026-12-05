@@ -708,12 +708,12 @@
 			"default": "./lib/ui/dist/styles/primitives/*.js"
 		},
 		"./ui/styles/primitives/*.module.js": {
-			"types": "./lib/ui/src/styles/css-module.d.ts",
+			"types": "./lib/ui/dist-types/styles/css-module.d.ts",
 			"import": "./lib/ui/dist/styles/primitives/*.module.js",
 			"default": "./lib/ui/dist/styles/primitives/*.module.js"
 		},
 		"./ui/styles/primitives/*.module.css": {
-			"types": "./lib/ui/src/styles/css-module.d.ts",
+			"types": "./lib/ui/dist-types/styles/css-module.d.ts",
 			"import": "./lib/ui/dist/styles/primitives/*.module.js",
 			"default": "./lib/ui/dist/styles/primitives/*.module.js"
 		},
@@ -723,7 +723,7 @@
 			"default": "./lib/ui/dist/utils/*.js"
 		},
 		"./ui/styles/*.module.js": {
-			"types": "./lib/ui/src/styles/css-module.d.ts",
+			"types": "./lib/ui/dist-types/styles/css-module.d.ts",
 			"import": "./lib/ui/dist/styles/*.module.js",
 			"default": "./lib/ui/dist/styles/*.module.js"
 		},

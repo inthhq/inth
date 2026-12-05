@@ -12,6 +12,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	effect,
 	inject,
 	input,
@@ -90,9 +91,11 @@ const RETURN_TARGETS = [
 
 const BANNER_RETURN_FRAMES = 60;
 
-const focusReturningBanner = function focusReturningBanner(): void {
+const focusReturningBanner = function focusReturningBanner(): () => void {
+	let frame = 0;
 	let frames = 0;
 	const attempt = () => {
+		frame = 0;
 		const card = document.querySelector<HTMLElement>(
 			'[data-testid="consent-banner-card"]'
 		);
@@ -102,10 +105,16 @@ const focusReturningBanner = function focusReturningBanner(): void {
 		}
 		frames += 1;
 		if (frames < BANNER_RETURN_FRAMES) {
-			requestAnimationFrame(attempt);
+			frame = requestAnimationFrame(attempt);
 		}
 	};
-	requestAnimationFrame(attempt);
+	frame = requestAnimationFrame(attempt);
+	return () => {
+		if (frame !== 0) {
+			cancelAnimationFrame(frame);
+			frame = 0;
+		}
+	};
 };
 
 interface ShownSheet {
@@ -648,9 +657,19 @@ export class ConsentDialogBody {
 		this.#followEscape();
 		this.#followBackdrop();
 		this.#followScroll();
+		inject(DestroyRef).onDestroy(() => {
+			this.#cancelBannerFocus?.();
+			this.#cancelBannerFocus = null;
+		});
 	}
 
 	#claimed = false;
+	#cancelBannerFocus: (() => void) | null = null;
+
+	#scheduleFocusReturningBanner(): void {
+		this.#cancelBannerFocus?.();
+		this.#cancelBannerFocus = focusReturningBanner();
+	}
 
 	#followOpenRequest(): void {
 		let requested = false;
@@ -697,7 +716,7 @@ export class ConsentDialogBody {
 				}
 				this.session.closeSettings();
 				if (kernel.getSnapshot().activeUI === 'banner') {
-					focusReturningBanner();
+					this.#scheduleFocusReturningBanner();
 				}
 			});
 		});
@@ -711,6 +730,8 @@ export class ConsentDialogBody {
 				return;
 			}
 			untracked(() => {
+				this.#cancelBannerFocus?.();
+				this.#cancelBannerFocus = null;
 				let opener: Element | null = deepActiveElement(document);
 				const kernel = this.#consent.kernel();
 				const release = attachPageBlock(backdrop);
@@ -720,7 +741,7 @@ export class ConsentDialogBody {
 						const target = opener;
 						opener = null;
 						if (kernel.getSnapshot().activeUI === 'banner') {
-							focusReturningBanner();
+							this.#scheduleFocusReturningBanner();
 						}
 						return restoreFocus({
 							fallbacks: RETURN_TARGETS,

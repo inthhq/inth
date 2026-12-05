@@ -6,9 +6,6 @@
 		"types": ["vite-plus/test/matchers"],
 		"target": "ES2022"
 	},
-	"include": [
-		"src/__tests__",
-		"../react/node_modules/@types/google.maps/index.d.ts"
-	],
+	"include": ["src/__tests__"],
 	"exclude": ["node_modules"]
 }

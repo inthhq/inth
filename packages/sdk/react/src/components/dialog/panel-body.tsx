@@ -100,6 +100,13 @@ export interface ConsentDialogBodyProps {
 	 * and a list shows it only when its key is in the list.
 	 */
 	legalLinks?: InlineLegalLinksProps['links'];
+	/**
+	 * Ref owned by a parent that survives normal dialog closure (`LazyConsentDialog`)
+	 * so deferred focus restoration completes after `ConsentDialogBody` unmounts,
+	 * while still cancelling if that owner unmounts.
+	 * @internal
+	 */
+	focusCleanupRef?: { current: (() => void) | null };
 }
 
 const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
@@ -460,9 +467,11 @@ const RETURN_TARGETS = [
 const BANNER_RETURN_FRAMES = 60;
 
 /** Focus the banner card once it renders again. */
-const focusReturningBanner = function focusReturningBanner(): void {
+const focusReturningBanner = function focusReturningBanner(): () => void {
+	let frame = 0;
 	let frames = 0;
 	const attempt = () => {
+		frame = 0;
 		const card = document.querySelector<HTMLElement>(
 			'[data-testid="consent-banner-card"]'
 		);
@@ -472,10 +481,16 @@ const focusReturningBanner = function focusReturningBanner(): void {
 		}
 		frames += 1;
 		if (frames < BANNER_RETURN_FRAMES) {
-			requestAnimationFrame(attempt);
+			frame = requestAnimationFrame(attempt);
 		}
 	};
-	requestAnimationFrame(attempt);
+	frame = requestAnimationFrame(attempt);
+	return () => {
+		if (frame !== 0) {
+			cancelAnimationFrame(frame);
+			frame = 0;
+		}
+	};
 };
 
 /**
@@ -485,9 +500,11 @@ const focusReturningBanner = function focusReturningBanner(): void {
  * anything else takes focus first.
  */
 const focusReturnTargetOnceRendered =
-	function focusReturnTargetOnceRendered(): void {
+	function focusReturnTargetOnceRendered(): () => void {
+		let frame = 0;
 		let frames = 0;
 		const attempt = () => {
+			frame = 0;
 			const active = document.activeElement;
 			if (active && active !== document.body) {
 				return;
@@ -497,10 +514,16 @@ const focusReturnTargetOnceRendered =
 			}
 			frames += 1;
 			if (frames < BANNER_RETURN_FRAMES) {
-				requestAnimationFrame(attempt);
+				frame = requestAnimationFrame(attempt);
 			}
 		};
-		requestAnimationFrame(attempt);
+		frame = requestAnimationFrame(attempt);
+		return () => {
+			if (frame !== 0) {
+				cancelAnimationFrame(frame);
+				frame = 0;
+			}
+		};
 	};
 
 /** The sheet showing, kept while it animates out. */
@@ -517,6 +540,7 @@ const DialogContent = ({
 	models,
 	uiSource,
 	legalLinks: allowedLegalLinks,
+	focusCleanupRef,
 }: ConsentDialogBodyProps) => {
 	const kernel = useKernel();
 	const snapshot = useSnapshot();
@@ -545,6 +569,29 @@ const DialogContent = ({
 	const sheetTitleRef = useRef<HTMLHeadingElement>(null);
 	const sheetBodyRef = useRef<HTMLDivElement>(null);
 	const opener = useRef<Element | null>(null);
+	const cancelBannerFocus = useRef<(() => void) | null>(null);
+	const cancelReturnFocus = useRef<(() => void) | null>(null);
+	const cancelPendingFocus = () => {
+		cancelBannerFocus.current?.();
+		cancelBannerFocus.current = null;
+		cancelReturnFocus.current?.();
+		cancelReturnFocus.current = null;
+	};
+	const syncOwnerFocusCleanup = () => {
+		if (focusCleanupRef) {
+			focusCleanupRef.current = cancelPendingFocus;
+		}
+	};
+	const scheduleFocusReturningBanner = () => {
+		cancelBannerFocus.current?.();
+		cancelBannerFocus.current = focusReturningBanner();
+		syncOwnerFocusCleanup();
+	};
+	const scheduleFocusReturnTarget = () => {
+		cancelReturnFocus.current?.();
+		cancelReturnFocus.current = focusReturnTargetOnceRendered();
+		syncOwnerFocusCleanup();
+	};
 
 	const eu = envelope?.settings?.orderedActions.includes('save') === true;
 	const activeUI = snapshot.activeUI ?? 'none';
@@ -584,7 +631,7 @@ const DialogContent = ({
 		claimed.current = false;
 		showConsentSurface(kernel, 'none');
 		if (kernel.getSnapshot().activeUI === 'banner') {
-			focusReturningBanner();
+			scheduleFocusReturningBanner();
 		}
 	}, [open, openProp, activeUI, kernel]);
 	const edgeStyle = envelope?.layout?.phone.edgeStyle ?? 'inset';
@@ -622,6 +669,10 @@ const DialogContent = ({
 		if (!(open && backdrop && main)) {
 			return;
 		}
+		cancelBannerFocus.current?.();
+		cancelBannerFocus.current = null;
+		cancelReturnFocus.current?.();
+		cancelReturnFocus.current = null;
 		opener.current = deepActiveElement(document);
 		const release = attachPageBlock(backdrop);
 		const untrap = attachTopLayerTrap(main, {
@@ -631,7 +682,7 @@ const DialogContent = ({
 				opener.current = null;
 				const bannerReturns = kernel.getSnapshot().activeUI === 'banner';
 				if (bannerReturns) {
-					focusReturningBanner();
+					scheduleFocusReturningBanner();
 				}
 				const returned = restoreFocus({
 					fallbacks: RETURN_TARGETS,
@@ -639,7 +690,7 @@ const DialogContent = ({
 					root: main,
 				});
 				if (!(returned || bannerReturns)) {
-					focusReturnTargetOnceRendered();
+					scheduleFocusReturnTarget();
 				}
 				return returned;
 			},
@@ -649,6 +700,15 @@ const DialogContent = ({
 			untrap();
 		};
 	}, [open, kernel]);
+
+	useBrowserLayoutEffect(
+		() => () => {
+			if (!focusCleanupRef) {
+				cancelPendingFocus();
+			}
+		},
+		[focusCleanupRef]
+	);
 
 	const sheetOpen = Boolean(shownSheet && !shownSheet.closing);
 	useBrowserLayoutEffect(() => {

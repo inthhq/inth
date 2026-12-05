@@ -1,7 +1,7 @@
 {
 	"name": "@inth/integrations",
 	"version": "0.0.0-alpha.0",
-	"description": "Consent-aware integrations for Inth: 40+ analytics, advertising and chat tools, including GTM, GA4 and Meta Pixel, with Google Consent Mode v2 and script gating.",
+	"description": "Consent-aware integrations for Inth: 70+ analytics, advertising and chat tools, including GTM, GA4 and Meta Pixel, with Google Consent Mode v2 and script gating.",
 	"keywords": [
 		"adobe-analytics",
 		"adroll",
