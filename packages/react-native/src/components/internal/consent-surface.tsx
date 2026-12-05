@@ -422,6 +422,12 @@ export interface ConsentSurfaceProps {
 	readonly children: ReactNode;
 	/** Label for the tap-outside control. */
 	readonly dismissLabel?: string;
+	/**
+	 * Leave on the render that closes it, with no exit animation. The prompt
+	 * does, whichever container it draws in, as the web banner does since
+	 * #212; the preference centre keeps its exit.
+	 */
+	readonly instantExit?: boolean;
 	/** Platform test identifier for the tap-outside control. */
 	readonly dismissTestID?: string;
 	/** Name of the surface, announced and used as its accessibility label. */
@@ -448,6 +454,7 @@ export const ConsentSurface = (props: ConsentSurfaceProps) => {
 		children,
 		dismissLabel,
 		dismissTestID,
+		instantExit = false,
 		label,
 		onRequestClose,
 		open,
@@ -471,6 +478,7 @@ export const ConsentSurface = (props: ConsentSurfaceProps) => {
 		distance: drawer ? drawerTravel : theme.motion.enterDistance,
 		enterDuration: theme.motion.enterDuration,
 		exitDuration: theme.motion.exitDuration,
+		instantExit,
 		onPresented: visibility.setReady,
 		reducedMotion,
 	});

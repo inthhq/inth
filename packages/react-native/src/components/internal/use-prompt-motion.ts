@@ -50,6 +50,12 @@ export interface PromptMotionOptions {
 	readonly exitDuration: number;
 	/** Told `true` once the surface has finished entering, `false` as it starts to leave. */
 	readonly onPresented?: (presented: boolean) => void;
+	/**
+	 * Leave on the render that closes the surface, with no exit animation:
+	 * what the web banner does since #212. Entry keeps its motion, and
+	 * reduced motion still collapses it.
+	 */
+	readonly instantExit?: boolean;
 }
 
 /** One reveal with no travel, for a surface that fades in place. */
@@ -94,6 +100,7 @@ export const usePromptMotion = function usePromptMotion(
 		distance,
 		enterDuration,
 		exitDuration,
+		instantExit = false,
 		onPresented,
 		reducedMotion,
 	}: PromptMotionOptions
@@ -126,6 +133,12 @@ export const usePromptMotion = function usePromptMotion(
 		setMounted(true);
 	}
 
+	if (!open && mounted && instantExit) {
+		// Same restart, the other way: the surface is gone in the commit that
+		// closed it, and nothing waits on an animation.
+		setMounted(false);
+	}
+
 	useEffect(() => {
 		closingRef.current = !open;
 		if (!open) {
@@ -135,6 +148,11 @@ export const usePromptMotion = function usePromptMotion(
 		if (open) {
 			revealedRef.current = true;
 		} else if (!revealedRef.current) {
+			return;
+		} else if (instantExit) {
+			// Gone already; the next entry starts from nothing.
+			revealedRef.current = false;
+			progress.setValue(0);
 			return;
 		}
 
@@ -162,7 +180,7 @@ export const usePromptMotion = function usePromptMotion(
 		return () => {
 			animation.stop();
 		};
-	}, [enterDuration, exitDuration, open, progress, reducedMotion]);
+	}, [enterDuration, exitDuration, instantExit, open, progress, reducedMotion]);
 
 	// One `Animated.Value` drives whichever axis was asked for, so a drawer that
 	// slides sideways and a sheet that lifts are the same reveal with the same

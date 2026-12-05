@@ -1154,6 +1154,7 @@ export const ConsentBanner = ({
 			<ConsentSurface
 				branding={branding}
 				dismissLabel={dismissLabel}
+				instantExit
 				label={title}
 				onRequestClose={customizing ? fold : undefined}
 				open={owed || customizing}
