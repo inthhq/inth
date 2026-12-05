@@ -670,6 +670,8 @@
         "!$TURBO_ROOT$/internals/conformance/node_modules/**",
         "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
         "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/core/src/__tests__/fixtures/**",
+        "$TURBO_ROOT$/packages/sdk/core/src/session/__tests__/**",
         "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**"
       ],
       "outputs": [
@@ -681,6 +683,17 @@
     },
     "@inth/react-native#test": {
       "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/native-protocol/**",
+        "!$TURBO_ROOT$/packages/native-protocol/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/core/src/session/__tests__/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/react-native-bare/**",
+        "!$TURBO_ROOT$/internals/fixtures/react-native-bare/node_modules/**"
+      ],
       "outputs": [
         "coverage/coverage-summary.json",
         "coverage/coverage-final.json",
@@ -933,6 +946,8 @@
         "!$TURBO_ROOT$/internals/conformance/node_modules/**",
         "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
         "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/core/src/__tests__/fixtures/**",
+        "$TURBO_ROOT$/packages/sdk/core/src/session/__tests__/**",
         "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**"
       ],
       "outputs": [
@@ -952,7 +967,8 @@
         "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
         "$TURBO_ROOT$/packages/native-protocol/**",
         "!$TURBO_ROOT$/packages/native-protocol/node_modules/**",
-        "$TURBO_ROOT$/packages/react-native/scripts/**"
+        "$TURBO_ROOT$/packages/react-native/scripts/**",
+        "$TURBO_ROOT$/packages/sdk/sdk/package.json"
       ],
       "outputs": [
         "coverage/coverage-summary.json",
@@ -1030,6 +1046,23 @@
       ],
       "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
     },
+    "@inth/sdk-ui#test": {
+      "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/docs/customization/tokens.mdx"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
     "@inth/sdk-dev-tools#test": {
       "dependsOn": ["build", "^build", "transit", "@inth/sdk-iab#build"],
       "inputs": [
@@ -1045,7 +1078,9 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/benchmarks/**",
         "!$TURBO_ROOT$/benchmarks/**/node_modules/**",
+        "!$TURBO_ROOT$/benchmarks/**/.turbo/**",
         "!$TURBO_ROOT$/benchmarks/cookiebench/**",
+        "!$TURBO_ROOT$/benchmarks/reports/**",
         "!$TURBO_ROOT$/benchmarks/**/dist/**",
         "!$TURBO_ROOT$/benchmarks/**/.next/**",
         "!$TURBO_ROOT$/benchmarks/**/.nuxt/**",
@@ -1245,6 +1280,7 @@
         "pnpm-workspace.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/.next/**",
@@ -1279,7 +1315,8 @@
         "tools/ci/vercel-ci/**",
         "!tools/ci/vercel-ci/AGENTS.md",
         "!tools/ci/vercel-ci/ci.test.ts",
-        "!tools/ci/vercel-ci/sync.ts"
+        "!tools/ci/vercel-ci/sync.ts",
+        "!**/.turbo/**"
       ],
       "outputs": [],
       "passThroughEnv": ["CI"],
@@ -1294,6 +1331,7 @@
       ],
       "inputs": [
         "packages/sdk/core/**",
+        "packages/sdk/sdk/package.json",
         "packages/policy-packs/**",
         "packages/sdk/schema/**",
         "packages/sdk/translations/**",
@@ -1485,6 +1523,7 @@
         "packages/sdk/core/**",
         "packages/policy-packs/**",
         "packages/native-protocol/**",
+        "packages/sdk/docs/customization/tokens.mdx",
         "packages/sdk/docs/shared/reference/remote-integrations.mdx",
         "internals/doc-snippets/javascript/**",
         "internals/conformance/**",
@@ -1549,6 +1588,7 @@
         "apps/shadcn-registry/**",
         "benchmarks/**",
         "!benchmarks/cookiebench/**",
+        "!benchmarks/reports/**",
         "examples/showcase-analytics/**",
         "examples/showcase-experiment/**",
         "examples/showcase-iab/**",
@@ -2633,8 +2673,11 @@
         "benchmarks/mobile/**",
         "internals/doc-snippets/expo/**",
         "internals/fixtures/expo-dev/**",
+        "internals/fixtures/platform-default-project/**",
         "internals/fixtures/react-native-bare/**",
         "packages/native-protocol/**",
+        "packages/sdk/core/src/session/__tests__/**",
+        "packages/sdk/iab/src/__tests__/fixtures/**",
         "scripts/react-native-autolink.ts",
         "tools/ci/vercel-ci/**",
         "!tools/ci/vercel-ci/AGENTS.md",
@@ -2645,6 +2688,7 @@
         "pnpm-workspace.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/coverage/**"
@@ -2671,6 +2715,7 @@
         "pnpm-lock.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/coverage/**"
@@ -2697,6 +2742,7 @@
         "pnpm-lock.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/coverage/**"
@@ -2723,6 +2769,7 @@
         "pnpm-lock.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/coverage/**"
@@ -2749,6 +2796,7 @@
         "pnpm-lock.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/coverage/**"
@@ -2775,6 +2823,7 @@
         "pnpm-lock.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/coverage/**"
@@ -2801,6 +2850,7 @@
         "pnpm-lock.yaml",
         "turbo.json",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/dist/**",
         "!**/dist-types/**",
         "!**/coverage/**"
@@ -2830,6 +2880,7 @@
         "!tools/ci/vercel-ci/ci.test.ts",
         "!tools/ci/vercel-ci/sync.ts",
         "!**/node_modules/**",
+        "!**/.turbo/**",
         "!**/build/**"
       ],
       "outputs": [],

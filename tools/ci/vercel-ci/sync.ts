@@ -157,6 +157,56 @@ const dirCouldHaveNodeModules = (dir: string, repoRoot: string): boolean => {
   );
 };
 
+const sdkPlanCache = new Map<string, ReturnType<typeof fullPlan>>();
+
+const readSdkPlan = (repoRoot: string): ReturnType<typeof fullPlan> => {
+  const cached = sdkPlanCache.get(repoRoot);
+  if (cached) {
+    return cached;
+  }
+  const computed = fullPlan(readWorkspaces(repoRoot), ["sdk"]);
+  sdkPlanCache.set(repoRoot, computed);
+  return computed;
+};
+
+const auditSingleInputGlob = (
+  taskName: string,
+  glob: string,
+  inputSet: ReadonlySet<string>,
+  hasWildcardNodeModulesNegation: boolean,
+  repoRoot: string
+): string | undefined => {
+  const crossPkgMatch = /^\$TURBO_ROOT\$\/(?<dir>[^!]+?)\/\*\*$/u.exec(glob);
+  const rootDirMatch = taskName.startsWith("//#")
+    ? /^(?<dir>[^!$*][^!]*?)\/\*\*$/u.exec(glob)
+    : null;
+  const dir = crossPkgMatch?.groups?.dir ?? rootDirMatch?.groups?.dir;
+  if (!dir || dir.includes("**") || !dirCouldHaveNodeModules(dir, repoRoot)) {
+    return undefined;
+  }
+  const isCrossPkg = Boolean(crossPkgMatch);
+  if (!isCrossPkg && hasWildcardNodeModulesNegation) {
+    return undefined;
+  }
+  const prefix = isCrossPkg ? "$TURBO_ROOT$/" : "";
+  const exactNegation = `!${prefix}${dir}/node_modules/**`;
+  const deepNegation = `!${prefix}${dir}/**/node_modules/**`;
+  const requiresDeep =
+    WORKSPACE_PARENT_DIRS.has(dir) ||
+    dir === "npm" ||
+    hasNestedWorkspace(path.join(repoRoot, dir));
+  const wildcardHint = isCrossPkg ? "" : ' (or "!**/node_modules/**")';
+  if (requiresDeep) {
+    return inputSet.has(deepNegation)
+      ? undefined
+      : `turbo.json (${taskName}): parent glob "${glob}" must pair with "${deepNegation}"${wildcardHint}`;
+  }
+  if (!inputSet.has(exactNegation) && !inputSet.has(deepNegation)) {
+    return `turbo.json (${taskName}): glob "${glob}" must pair with "${exactNegation}"${wildcardHint}`;
+  }
+  return undefined;
+};
+
 const auditInputGlobs = (
   taskName: string,
   inputs: readonly string[],
@@ -167,32 +217,15 @@ const auditInputGlobs = (
   const hasWildcardNodeModulesNegation = inputSet.has("!**/node_modules/**");
 
   for (const glob of inputs) {
-    const crossPkgMatch = /^\$TURBO_ROOT\$\/(?<dir>[^!]+?)\/\*\*$/u.exec(glob);
-    const rootDirMatch = taskName.startsWith("//#")
-      ? /^(?<dir>[^!$*][^!]*?)\/\*\*$/u.exec(glob)
-      : null;
-    const dir = crossPkgMatch?.groups?.dir ?? rootDirMatch?.groups?.dir;
-    if (!dir || dir.includes("**") || !dirCouldHaveNodeModules(dir, repoRoot)) {
-      continue;
-    }
-    const isCrossPkg = Boolean(crossPkgMatch);
-    if (!isCrossPkg && hasWildcardNodeModulesNegation) {
-      continue;
-    }
-    const prefix = isCrossPkg ? "$TURBO_ROOT$/" : "";
-    const exactNegation = `!${prefix}${dir}/node_modules/**`;
-    const deepNegation = `!${prefix}${dir}/**/node_modules/**`;
-    const requiresDeep = WORKSPACE_PARENT_DIRS.has(dir);
-    if (requiresDeep) {
-      if (!inputSet.has(deepNegation)) {
-        violations.push(
-          `turbo.json (${taskName}): parent glob "${glob}" must pair with "${deepNegation}" (or "!**/node_modules/**")`
-        );
-      }
-    } else if (!inputSet.has(exactNegation) && !inputSet.has(deepNegation)) {
-      violations.push(
-        `turbo.json (${taskName}): glob "${glob}" must pair with "${exactNegation}" (or "!**/node_modules/**")`
-      );
+    const violation = auditSingleInputGlob(
+      taskName,
+      glob,
+      inputSet,
+      hasWildcardNodeModulesNegation,
+      repoRoot
+    );
+    if (violation) {
+      violations.push(violation);
     }
   }
   return violations;
@@ -270,44 +303,73 @@ export const auditRootPackageScripts = (
   return violations;
 };
 
-const parseSdkTestRunnerGroup = (script: string): string | undefined => {
+const parseSdkTestRunnerGroup = (
+  script: string
+): { group: string; invalidCorePreset?: boolean } | undefined => {
   const trimmed = script.trim();
   if (/^node\s+tools\/ci\/vercel-ci\/run\.ts\s+sdk-core-test$/u.test(trimmed)) {
-    return "core";
+    return { group: "core" };
   }
   const match =
     /^node\s+tools\/ci\/vercel-ci\/run\.ts\s+sdk-tests\s+(?<group>[a-z0-9-]+)$/u.exec(
       trimmed
     );
-  return match?.groups?.group;
+  if (!match?.groups?.group) {
+    return undefined;
+  }
+  if (match.groups.group === "core") {
+    return { group: "core", invalidCorePreset: true };
+  }
+  return { group: match.groups.group };
+};
+
+const collectCiExecutedSdkGroups = (
+  manifest: readonly ManagedRootTaskSpec[],
+  knownGroups: ReadonlySet<string>
+) => {
+  const counts = new Map<string, number>();
+  const violations: string[] = [];
+  for (const task of manifest) {
+    if (!task.turbo.tags.includes("ci")) {
+      continue;
+    }
+    const parsed = parseSdkTestRunnerGroup(task.script);
+    if (!parsed) {
+      continue;
+    }
+    if (parsed.invalidCorePreset) {
+      violations.push(
+        `tools/ci/vercel-ci/ci.config.ts (${task.name}): "sdk-tests core" is rejected by run.ts; use "sdk-core-test"`
+      );
+      continue;
+    }
+    if (!knownGroups.has(parsed.group)) {
+      violations.push(
+        `tools/ci/vercel-ci/ci.config.ts (${task.name}): unknown SDK_TEST_GROUPS entry "${parsed.group}"`
+      );
+      continue;
+    }
+    counts.set(parsed.group, (counts.get(parsed.group) ?? 0) + 1);
+  }
+  return { counts, violations };
 };
 
 /**
  * Ensures every canonical `fullPlan(...).sdkPackageTests` workspace belongs to
- * exactly one `SDK_TEST_GROUPS` bucket and that every group is executed by a
- * CI-tagged task in `ROOT_CI_MANIFEST`.
+ * exactly one `SDK_TEST_GROUPS` bucket and that every group is executed by
+ * exactly one CI-tagged task with a valid runner preset in `ROOT_CI_MANIFEST`.
  */
 export const auditSdkPackageTestCoverage = (
   manifest: readonly ManagedRootTaskSpec[] = ROOT_CI_MANIFEST,
   repoRoot: string = REPOSITORY_ROOT
 ): string[] => {
-  const violations: string[] = [];
-  const plan = fullPlan(readWorkspaces(repoRoot), ["sdk"]);
+  const plan = readSdkPlan(repoRoot);
   const testableDirs = new Set(plan.sdkPackageTests);
-
-  const ciExecutedGroups = new Map<string, number>();
-  for (const task of manifest) {
-    if (!task.turbo.tags.includes("ci")) {
-      continue;
-    }
-    const executedGroup = parseSdkTestRunnerGroup(task.script);
-    if (executedGroup) {
-      ciExecutedGroups.set(
-        executedGroup,
-        (ciExecutedGroups.get(executedGroup) ?? 0) + 1
-      );
-    }
-  }
+  const knownGroups = new Set(Object.keys(SDK_TEST_GROUPS));
+  const { counts: ciExecutedGroups, violations } = collectCiExecutedSdkGroups(
+    manifest,
+    knownGroups
+  );
 
   const assignedCounts = new Map<string, number>();
   for (const [group, dirs] of Object.entries(SDK_TEST_GROUPS)) {
@@ -332,6 +394,10 @@ export const auditSdkPackageTestCoverage = (
       violations.push(
         `tools/ci/vercel-ci/ci.config.ts: SDK_TEST_GROUPS.${group} has no CI-tagged "${expectedTask}" task executing its runner preset in ROOT_CI_MANIFEST`
       );
+    } else if (executedCount > 1) {
+      violations.push(
+        `tools/ci/vercel-ci/ci.config.ts: SDK_TEST_GROUPS.${group} is executed ${executedCount} times across CI-tagged tasks`
+      );
     }
   }
 
@@ -354,9 +420,11 @@ export const auditSdkPackageTestCoverage = (
 const globPrefixToRegex = (prefix: string): RegExp => {
   const escaped = prefix.replaceAll(/[.+^${}()|[\]\\]/gu, String.raw`\$&`);
   const withWildcards = escaped
+    .replaceAll("**/", "__DOUBLE_STAR_SLASH__")
     .replaceAll("**", "__DOUBLE_STAR__")
     .replaceAll("*", "[^/]*")
     .replaceAll("?", "[^/]")
+    .replaceAll("__DOUBLE_STAR_SLASH__", "(?:.*/)?")
     .replaceAll("__DOUBLE_STAR__", ".*");
   return new RegExp(`^${withWildcards}(?:$|/)`, "u");
 };
@@ -408,14 +476,16 @@ export const auditSdkWorkspaceTestInputs = (
 ): string[] => {
   const violations: string[] = [];
   const task = manifest.find(
-    (entry) => entry.name === "//#ci:sdk-workspace-tests"
+    (entry) =>
+      entry.name === "//#ci:sdk-workspace-tests" &&
+      entry.turbo.tags.includes("ci")
   );
   if (!task) {
     return [
-      'tools/ci/vercel-ci/ci.config.ts: missing "//#ci:sdk-workspace-tests" task',
+      'tools/ci/vercel-ci/ci.config.ts: missing CI-tagged "//#ci:sdk-workspace-tests" task',
     ];
   }
-  const plan = fullPlan(readWorkspaces(repoRoot), ["sdk"]);
+  const plan = readSdkPlan(repoRoot);
   for (const dir of plan.sdkWorkspaceTests) {
     if (!isDirCoveredByInputs(dir, task.turbo.inputs)) {
       violations.push(
@@ -559,7 +629,7 @@ export const auditBrowserGroupCoverage = (
   repoRoot: string = REPOSITORY_ROOT
 ): string[] => {
   const violations: string[] = [];
-  const canonicalGroups = fullPlan(readWorkspaces(repoRoot), ["sdk"]).browser;
+  const canonicalGroups = readSdkPlan(repoRoot).browser;
   const selectionsByKind = new Map<string, ParsedBrowserEntry[]>();
 
   for (const task of manifest) {
