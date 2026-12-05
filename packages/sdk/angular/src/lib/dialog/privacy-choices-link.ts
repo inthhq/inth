@@ -73,12 +73,23 @@ export class PrivacyChoicesLink {
 
 	/** @internal */
 	protected readonly link = computed((): PrivacyChoicesLinkState | null => {
-		if (this.#consent.isIabActive()) {
-			return null;
-		}
 		const state = this.#session.state();
+		// Under IAB TCF the link reopens the IAB banner's preferences. An
+		// external CMP owns its own link, so hasConsentUi() keeps it hidden.
+		if (this.#consent.isIabActive() && this.#consent.hasConsentUi()) {
+			return {
+				icon: 'cppa-opt-out',
+				label: state.slots['link.privacy-choices'],
+				variant: 'choices',
+			};
+		}
 		const rights = this.#session.rightControls();
-		if (state.settings === null && rights.length === 0) {
+		// Settings with nothing to show would not reopen the banner, so the
+		// link would open nothing.
+		const settingsHaveContent =
+			(state.settings?.orderedActions.length ?? 0) > 0 ||
+			state.rowViews.length > 0;
+		if (!settingsHaveContent && state.rightEntries.length === 0) {
 			return null;
 		}
 		const marked = rights.find((control) => control.icon === OPT_OUT_ICON_KIND);

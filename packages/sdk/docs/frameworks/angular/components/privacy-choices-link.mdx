@@ -58,8 +58,11 @@ records an opt-out on its own, so the visitor sees the choice before making it.
 A click handler that runs first and calls `event.preventDefault()` keeps the
 settings closed.
 
-It renders nothing when no policy has resolved yet, under an IAB policy, or
-when an external consent source owns consent.
+Under an IAB policy it reads "Your Privacy Choices" and reopens
+`<inth-iab-consent-banner>` expanded to its preferences.
+
+It renders nothing when no policy has resolved yet, or when an external
+consent source owns consent.
 
 <include src="../../../shared/privacy-choices-link.mdx" />
 

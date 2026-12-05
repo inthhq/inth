@@ -67,12 +67,16 @@ import { isLateEntry } from '@inth/sdk/ui/utils/late-entry';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 
-import type { AstroConsentSaveInput } from '../astro-consent-client.model';
+import type {
+	AstroConsentSaveInput,
+	ConsentDialogKind,
+} from '../astro-consent-client.model';
 import {
 	SESSION_BANNER_ATTRIBUTE,
 	SESSION_CSS_ATTRIBUTE,
 	SESSION_PROMPT_SLOT_ATTRIBUTE,
 } from '../banner/prompt-slot.model';
+import { isIabPolicy } from '../libs/iab-unavailable.model';
 import {
 	brandingSheetsPresent,
 	containerSheetsPresent,
@@ -426,10 +430,12 @@ const matches = (query: string): boolean =>
  * Keeps every `<PrivacyChoicesLink />` in step with the session: shown
  * while the envelope requires a link or a right, with the CPPA opt-out
  * icon in every region. A click opens the Privacy Choices
- * dialog, whose rights section acts through the envelope's right links.
+ * dialog, whose rights section acts through the envelope's right links,
+ * or the IAB banner under an IAB policy.
  */
 const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
-	state: SurfaceState
+	state: SurfaceState,
+	dialog: ConsentDialogKind
 ): void {
 	const { persistent } = state;
 	const rights = [...persistent.rights, ...(state.banner?.rights ?? [])];
@@ -437,7 +443,9 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 	const shows =
 		state.envelope !== null &&
 		(persistent.settings !== undefined ||
-			state.settings !== null ||
+			// Settings with nothing to show would open nothing.
+			(state.settings?.orderedActions.length ?? 0) > 0 ||
+			state.rowViews.length > 0 ||
 			rights.length > 0 ||
 			state.rightEntries.length > 0);
 	for (const link of document.querySelectorAll<HTMLElement>(
@@ -449,6 +457,7 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 			continue;
 		}
 		link.setAttribute('data-testid', 'privacy-choices-link');
+		link.setAttribute('data-inth-dialog', dialog);
 		// Contract 2 records rights through the envelope, never a
 		// contract-1 opt-out variant.
 		link.removeAttribute('data-opt-out-variant');
@@ -1814,7 +1823,10 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			rendered = { key, state };
 			renderSurfaces(state);
 			syncTriggers(state);
-			syncPrivacyChoicesLinks(state);
+			syncPrivacyChoicesLinks(
+				state,
+				isIabPolicy(kernel.getSnapshot()) ? 'iab' : 'preferences'
+			);
 		} finally {
 			syncing = false;
 		}

@@ -55,7 +55,9 @@ const shows =
 	state !== null &&
 	state.envelope !== null &&
 	(state.persistent.settings !== undefined ||
-		state.settings !== null ||
+		// Settings with nothing to show would open nothing.
+		(state.settings?.orderedActions.length ?? 0) > 0 ||
+		state.rowViews.length > 0 ||
 		rights.length > 0 ||
 		state.rightEntries.length > 0);
 const iconRight = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
@@ -82,7 +84,7 @@ if (state?.envelope !== null && state !== null) {
 	class={className}
 	data-inth-action="customize"
 	data-inth-default-label={hasHostChildren ? undefined : ''}
-	data-inth-dialog="preferences"
+	data-inth-dialog={inth?.isIab ? 'iab' : 'preferences'}
 	data-inth-icon-class={iconClass}
 	data-inth-ignored-variant={hasHostVariant ? '' : undefined}
 	data-inth-privacy-choices-link=""

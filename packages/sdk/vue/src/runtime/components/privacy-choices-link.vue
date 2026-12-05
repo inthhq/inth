@@ -41,13 +41,21 @@ const iconClass = legalLinkStyles.optOutIcon;
 
 const link = computed(() => {
 	const current = session.value;
-	if (!current || current.settings === null) {
+	if (!current) {
 		return null;
 	}
 	const rights = [
 		...current.persistent.rights,
 		...current.rightEntries.map((entry) => entry.control),
 	];
+	// Settings with nothing to show would not reopen the banner, so the link
+	// would open nothing.
+	const settingsHaveContent =
+		(current.settings?.orderedActions.length ?? 0) > 0 ||
+		current.rowViews.length > 0;
+	if (!settingsHaveContent && current.rightEntries.length === 0) {
+		return null;
+	}
 	const marked = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
 	// The link carries the CPPA opt-out icon in every region.
 	return {

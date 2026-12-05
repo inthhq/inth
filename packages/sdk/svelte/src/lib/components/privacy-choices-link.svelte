@@ -44,7 +44,12 @@
 			...state.persistent.rights,
 			...state.rightEntries.map((entry) => entry.control),
 		].find((control) => control.icon === OPT_OUT_ICON_KIND);
-		if (!(iconRight || state.settings || state.rightEntries.length > 0)) {
+		// Settings with nothing to show would not reopen the banner, so the
+		// link would open nothing.
+		const settingsHaveContent =
+			(state.settings?.orderedActions.length ?? 0) > 0 ||
+			state.rowViews.length > 0;
+		if (!(iconRight || settingsHaveContent || state.rightEntries.length > 0)) {
 			return null;
 		}
 		return {
