@@ -1,14 +1,13 @@
 /**
  * The shell: two tabs, the built-in surfaces, and the fake-core notice.
  *
- * The banner, the dialog, and the preference centre are mounted here rather than
+ * The banner and the preference centre are mounted here rather than
  * inside a tab. The banner decides for itself whether a prompt is owed and unmounts
  * once the subject has acted, so it has to outlive whichever tab is on screen.
  */
 
 import {
 	ConsentBanner,
-	ConsentDialog,
 	ConsentPreferences,
 	createConsentTheme,
 	useInthBootstrap,
@@ -130,7 +129,6 @@ const MissingNativeCore = () => {
 const LegacyApp = () => {
 	const { kind } = useConsentSource();
 	const [tab, setTab] = useState<Tab>('home');
-	const [dialogOpen, setDialogOpen] = useState(false);
 	const [preferencesOpen, setPreferencesOpen] = useState(false);
 
 	// One hook, one call, and the Apple flow is driven from there: the sheet, the
@@ -175,9 +173,6 @@ const LegacyApp = () => {
 			<ErrorBoundary>
 				{tab === 'home' ? (
 					<HomeScreen
-						onOpenDialog={() => {
-							setDialogOpen(true);
-						}}
 						onOpenPreferences={() => {
 							setPreferencesOpen(true);
 						}}
@@ -196,17 +191,6 @@ const LegacyApp = () => {
 				onCustomize={() => {
 					setPreferencesOpen(true);
 				}}
-				theme={theme}
-			/>
-			<ConsentDialog
-				onOpenPreferences={() => {
-					setDialogOpen(false);
-					setPreferencesOpen(true);
-				}}
-				onRequestClose={() => {
-					setDialogOpen(false);
-				}}
-				open={dialogOpen}
 				theme={theme}
 			/>
 			{/*

@@ -24,7 +24,7 @@ verify a new SDK revision.
   binary, with the mismatch error surfaced on screen instead of a red box.
 - The headless surface: `useSnapshot`, `useSaveConsents`, `useConsentActions`, `useInthBootstrap`,
   `useConsent`, `ConsentGate`, `ConsentReady`, `ConsentPrompt`.
-- The built-in `ConsentBanner`, `ConsentDialog`, and `ConsentPreferences`.
+- The built-in `ConsentBanner` (Customize unfolds the settings in place) and `ConsentPreferences`.
 - `useTrackingRequest`, the Apple tracking journey on the Privacy screen: the sheet, the
   centre that opens when the subject taps Additional Information, and the second sheet
   that follows while Marketing is still granted. The committed iOS project carries no
@@ -139,7 +139,6 @@ on Android: `?` and `&` belong to the shell otherwise.
 | `reject` | `saveConsents('none')`, strictly necessary only |
 | `save?experience=1&marketing=0` | `saveConsents()` with one boolean per category named; unmentioned categories keep their receipts, and a `save` that names none writes experience on, marketing off |
 | `dismiss` | closes any open sheet, then `dismissNotice()` |
-| `customize` | opens `ConsentDialog`, the path the banner's Customize button takes |
 | `preferences` | opens `ConsentPreferences`, with no prompt owed |
 | `scheme/light`, `scheme/dark`, `scheme/system` | forces that palette on every surface, or gives the choice back to the platform |
 | `identify?id=runner-42` | `identify()` |

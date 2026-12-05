@@ -299,11 +299,9 @@ const RestrictionsCard = () => {
 /** The screen a runner lands on when they want to know what the core thinks. */
 export const DiagnosticsScreen = ({
 	links,
-	onOpenDialog,
 	onOpenPreferences,
 }: {
 	readonly links: DemoLinks;
-	readonly onOpenDialog: () => void;
 	readonly onOpenPreferences: () => void;
 }) => (
 	<Screen>
@@ -328,10 +326,7 @@ export const DiagnosticsScreen = ({
 		<ReceiptsCard />
 		<PolicyCard />
 		<RestrictionsCard />
-		<ActionsCard
-			onOpenDialog={onOpenDialog}
-			onOpenPreferences={onOpenPreferences}
-		/>
+		<ActionsCard onOpenPreferences={onOpenPreferences} />
 		<FakeCoreCard />
 	</Screen>
 );

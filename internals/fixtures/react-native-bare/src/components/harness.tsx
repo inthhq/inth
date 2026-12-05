@@ -41,10 +41,8 @@ const EXTERNAL_ID = 'runner-42';
 
 /** The calls a subject's consent can be moved by, one button each. */
 export const ActionsCard = ({
-	onOpenDialog,
 	onOpenPreferences,
 }: {
-	readonly onOpenDialog: () => void;
 	readonly onOpenPreferences: () => void;
 }) => {
 	const actions = useConsentActions();
@@ -154,11 +152,6 @@ export const ActionsCard = ({
 						dismissNotice();
 						setLastResult('dismissNotice -> local, nothing sent');
 					}}
-					variant="secondary"
-				/>
-				<Button
-					label="open ConsentDialog"
-					onPress={onOpenDialog}
 					variant="secondary"
 				/>
 				<Button

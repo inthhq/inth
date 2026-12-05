@@ -146,7 +146,7 @@ export const useConsentSurfaceFrame =
 
 		if (frame === null) {
 			throw new Error(
-				'@inth/react-native: this component has to be rendered inside ConsentBanner, ConsentDialog, or ConsentPreferences, so that it can read the theme in force.'
+				'@inth/react-native: this component has to be rendered inside ConsentBanner or ConsentPreferences, so that it can read the theme in force.'
 			);
 		}
 

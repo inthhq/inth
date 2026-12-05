@@ -1,11 +1,12 @@
 /**
  * The words an IAB disclosure is allowed to use, and nothing else.
  *
- * The strings are `iab.preferenceCenter`, `iab.common`, and `iab.banner.title`
- * in `packages/sdk/translations/src/translations/en.ts`, copied rather than
- * imported: that bundle is a runtime dependency of the web surfaces and this
- * package ships without one, so a phone carries the English the product ships
- * and a host passes {@link ConsentIabDrawerProps.copy} to say anything else.
+ * The strings are `iab.preferenceCenter`, `iab.common`, `iab.banner` and
+ * `iab.app` in `packages/sdk/translations/src/translations/en.ts`, copied
+ * rather than imported: that bundle is a runtime dependency of the web
+ * surfaces and this package ships without one. The banner reads the bundle
+ * the snapshot carries ({@link iabCopyFromBundle}) and falls back to this
+ * English.
  *
  * `{count}` stays a placeholder in the templates rather than becoming a
  * function, so an override keeps the same hole to fill and one interpolation
@@ -70,13 +71,42 @@ export interface ConsentIabCopy {
 	readonly title: string;
 	/** The vendors tab. */
 	readonly vendors: string;
+	/** First layer: what it opens with, with `{partnerCount}`. */
+	readonly bannerDescription: string;
+	/** First layer: the line after a capped list of purpose names, with `{count}`. */
+	readonly andMore: string;
+	/** First layer: the legitimate-interest notice. */
+	readonly legitimateInterestNotice: string;
+	/** First layer: that consent covers this app only. */
+	readonly scope: string;
+	/** First layer: the link that unfolds onto the partner list, with `{count}`. */
+	readonly partnersLink: string;
+	/** First layer: the action that unfolds the preference centre. */
+	readonly customize: string;
+	/** Heading over Google's Additional Consent providers. */
+	readonly adTechProvidersHeading: string;
+	/** What a provider switch means, beside the provider list. */
+	readonly adTechProvidersNotice: string;
+	/** A partner's privacy policy link. */
+	readonly privacyPolicy: string;
+	/** Where and how long choices are stored, with `{days}`. */
+	readonly consentStorage: string;
 }
 
 /** The English the web surfaces ship. */
 export const ENGLISH_IAB_COPY: ConsentIabCopy = {
 	acceptAll: 'Accept All',
+	adTechProvidersHeading: 'Google Ad Tech Providers',
+	adTechProvidersNotice:
+		'Google works with these ad tech providers outside the IAB framework. Your consent reaches a provider only if you switch it on and also allow device storage and personalised advertising.',
+	andMore: 'And {count} more...',
+	bannerDescription:
+		'We and our {partnerCount} partners store and/or access information on your device and process personal data, such as unique identifiers and browsing data, for this app, to:',
 	close: 'Close',
+	consentStorage:
+		"Your choices are stored on this device, in the app's standard settings storage under IABTCF keys, for up to {days} days. The storage duration is refreshed when you update your choices.",
 	customPartners: 'Custom Partners',
+	customize: 'Customize',
 	description:
 		'Customize your privacy settings here. You can choose which types of cookies and tracking technologies you allow.',
 	essentialTitle: 'Essential Functions (Required)',
@@ -86,16 +116,22 @@ export const ENGLISH_IAB_COPY: ConsentIabCopy = {
 	featuresTitle: 'Features',
 	iabVendors: 'IAB Registered Vendors',
 	legitimateInterest: 'Legitimate Interest',
+	legitimateInterestNotice:
+		'Some partners claim a legitimate interest to process your data. You have the right to object to this processing, customize your choices, and withdraw your consent at any time.',
 	legitimateInterestShort: 'Leg. Interest',
 	objectButton: 'Object',
 	objected: 'Objected',
 	partiallyEnabled: 'Partially enabled',
 	partners: '{count} partners',
+	partnersLink: '{count} partners',
+	privacyPolicy: 'Privacy Policy',
 	purposes: 'Purposes',
 	rejectAll: 'Reject All',
 	rightToObject:
 		'You have the right to object to processing based on legitimate interest.',
 	saveSettings: 'Save Settings',
+	scope:
+		'Your consent applies only to this app and will not affect other services.',
 	specialFeatures: 'Special Features',
 	specialPurposes: 'Special Purposes',
 	title: 'Privacy Settings',
@@ -183,4 +219,96 @@ export const resolveIabCopy = function resolveIabCopy(
 	}
 
 	return { ...ENGLISH_IAB_COPY, ...overrides };
+};
+
+/** The `iab` group of a translations bundle, every string optional. */
+interface IabBundle {
+	readonly app?: Record<string, string | undefined>;
+	readonly banner?: Record<string, string | undefined>;
+	readonly common?: Record<string, string | undefined>;
+	readonly preferenceCenter?: {
+		readonly description?: string;
+		readonly title?: string;
+		readonly features?: Record<string, string | undefined>;
+		readonly purposeItem?: Record<string, string | undefined>;
+		readonly specialPurposes?: Record<string, string | undefined>;
+		readonly tabs?: Record<string, string | undefined>;
+		readonly vendorList?: Record<string, string | undefined>;
+	};
+}
+
+/**
+ * The disclosure's words from the snapshot's translations bundle (its `iab`
+ * group, as `@inth/sdk/translations` ships it), English where the bundle has
+ * none. The native `app` strings win over the web `banner` ones: they talk
+ * about an app, not a website.
+ *
+ * @param translations - `snapshot.translations?.translations`.
+ * @returns Every string the IAB banner renders.
+ */
+export const iabCopyFromBundle = function iabCopyFromBundle(
+	translations: unknown
+): ConsentIabCopy {
+	const bundle = ((translations as { iab?: IabBundle } | null | undefined)
+		?.iab ?? {}) as IabBundle;
+	const center = bundle.preferenceCenter ?? {};
+	const list = center.vendorList ?? {};
+	const item = center.purposeItem ?? {};
+	const app = bundle.app ?? {};
+	const banner = bundle.banner ?? {};
+	const common = bundle.common ?? {};
+	const tabs = center.tabs ?? {};
+	const pick = (value: string | undefined, fallback: string): string =>
+		typeof value === 'string' && value.trim() !== '' ? value : fallback;
+	const en = ENGLISH_IAB_COPY;
+	return {
+		acceptAll: pick(common.acceptAll, en.acceptAll),
+		adTechProvidersHeading: pick(
+			list.adTechProvidersHeading,
+			en.adTechProvidersHeading
+		),
+		adTechProvidersNotice: pick(
+			list.adTechProvidersNotice,
+			en.adTechProvidersNotice
+		),
+		andMore: pick(banner.andMore, en.andMore),
+		bannerDescription: pick(app.description, en.bannerDescription),
+		close: en.close,
+		consentStorage: pick(app.consentStorage, en.consentStorage),
+		customPartners: pick(list.customVendorsHeading, en.customPartners),
+		customize: pick(common.customize, en.customize),
+		description: pick(center.description, en.description),
+		essentialTitle: pick(center.specialPurposes?.title, en.essentialTitle),
+		features: pick(list.features, en.features),
+		featuresDescription: pick(
+			center.features?.description,
+			en.featuresDescription
+		),
+		featuresTitle: pick(center.features?.title, en.featuresTitle),
+		iabVendors: pick(list.iabVendorsHeading, en.iabVendors),
+		legitimateInterest: pick(item.legitimateInterest, en.legitimateInterest),
+		legitimateInterestNotice: pick(
+			banner.legitimateInterestNotice,
+			en.legitimateInterestNotice
+		),
+		legitimateInterestShort: pick(
+			list.legitimateInterest,
+			en.legitimateInterestShort
+		),
+		objectButton: pick(item.objectButton, en.objectButton),
+		objected: pick(item.objected, en.objected),
+		partiallyEnabled: en.partiallyEnabled,
+		partners: pick(item.partners, en.partners),
+		partnersLink: pick(banner.partnersLink, en.partnersLink),
+		privacyPolicy: pick(list.privacyPolicy, en.privacyPolicy),
+		purposes: pick(tabs.purposes, en.purposes),
+		rejectAll: pick(common.rejectAll, en.rejectAll),
+		rightToObject: pick(item.rightToObject, en.rightToObject),
+		saveSettings: pick(common.saveSettings, en.saveSettings),
+		scope: pick(app.scopeServiceSpecific, en.scope),
+		specialFeatures: pick(list.specialFeatures, en.specialFeatures),
+		specialPurposes: pick(list.specialPurposes, en.specialPurposes),
+		title: pick(banner.title, en.title),
+		vendors: pick(tabs.vendors, en.vendors),
+	};
 };

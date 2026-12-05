@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Linking, Text, View } from 'react-native';
+import type { ViewStyle } from 'react-native';
 
 import { useSaveConsents } from '../hooks/use-consent-actions';
 import { useConsentSelector } from '../hooks/use-consent-selector';
@@ -40,6 +41,7 @@ import {
 	isConsentCategoryRowsEqual,
 	selectConsentCategoryRows,
 } from './internal/consent-category-rows.model';
+import { ConsentCloseButton } from './internal/consent-close-button';
 import {
 	isConsentCopyEqual,
 	selectConsentCopy,
@@ -69,6 +71,65 @@ import { VisibleView } from './internal/visible-view';
 import type { ConsentPartStyles } from './theme/consent-theme-parts';
 import type { ConsentTheme } from './theme/create-consent-theme';
 import { useConsentStyles } from './theme/use-consent-styles';
+
+/** The title and the × beside it, the × in the top trailing corner. */
+const FOLD_HEADER_ROW: ViewStyle = {
+	alignItems: 'flex-start',
+	flexDirection: 'row',
+	gap: 12,
+};
+
+/** The title column takes the width the × leaves. */
+const FOLD_HEADER_COPY: ViewStyle = { flex: 1, gap: 4, minWidth: 0 };
+
+/** Folding the settings back into the banner's first layer. */
+export interface ConsentFoldBack {
+	/** The × label. */
+	readonly label: string;
+	/** Fold the settings away. */
+	readonly onFold: () => void;
+}
+
+/**
+ * The settings heading: its title and line, and, inside the banner, the ×
+ * that folds the settings back into the first layer.
+ */
+const SettingsHeader = ({
+	description,
+	fold,
+	title,
+}: {
+	readonly description: string;
+	readonly fold?: ConsentFoldBack;
+	readonly title: string;
+}): ReactNode => {
+	const { parts } = useConsentSurfaceFrame();
+	const copy = (
+		<>
+			<ConsentSurfaceTitle>{title}</ConsentSurfaceTitle>
+			<Text style={parts.description}>{description}</Text>
+		</>
+	);
+	return (
+		<ConsentSurfaceHeader>
+			{fold === undefined ? (
+				copy
+			) : (
+				<View style={FOLD_HEADER_ROW}>
+					<View style={FOLD_HEADER_COPY}>{copy}</View>
+					<ConsentCloseButton
+						label={fold.label}
+						onPress={() => {
+							fold.onFold();
+						}}
+						parts={parts}
+						testID="inth.prefs.cancel"
+					/>
+				</View>
+			)}
+		</ConsentSurfaceHeader>
+	);
+};
 
 /** Props for {@link ConsentDialog}. */
 export interface ConsentDialogProps {
@@ -105,6 +166,8 @@ export interface ConsentDialogProps {
 interface ConsentDialogContentProps {
 	/** Copy resolved by the outer half. */
 	readonly copy: ConsentCopy;
+	/** Inside the banner: the × that folds the settings away. */
+	readonly fold?: ConsentFoldBack;
 	/** Entry point to the app's own preference centre. */
 	readonly onOpenPreferences?: () => void;
 	/** Request closing after dismissal or a successful local save. */
@@ -119,8 +182,9 @@ interface ConsentDialogContentProps {
  * @param props - Content props.
  * @returns The contents of the sheet.
  */
-const ConsentDialogContent = ({
+export const ConsentDialogContent = ({
 	copy,
+	fold,
 	onOpenPreferences,
 	onRequestClose,
 }: ConsentDialogContentProps): ReactNode => {
@@ -206,10 +270,11 @@ const ConsentDialogContent = ({
 
 	return (
 		<>
-			<ConsentSurfaceHeader>
-				<ConsentSurfaceTitle>{copy.dialogTitle}</ConsentSurfaceTitle>
-				<Text style={parts.description}>{copy.dialogDescription}</Text>
-			</ConsentSurfaceHeader>
+			<SettingsHeader
+				description={copy.dialogDescription}
+				fold={fold}
+				title={copy.dialogTitle}
+			/>
 			<ConsentSurfaceBody>
 				{selection.rows.map((row) => (
 					<ConsentCategoryRow
@@ -292,6 +357,8 @@ const DECISIONS = ['reject-all', 'accept-all'] as const;
 
 /** What the contract-2 sheet contents need. Every word is the pack's. */
 interface ConsentSessionContentProps {
+	/** Inside the banner: the × that folds the settings away. */
+	readonly fold?: ConsentFoldBack;
 	/** Entry point to the app's own preference centre. */
 	readonly onOpenPreferences?: () => void;
 	/** Request closing after dismissal or a successful local save. */
@@ -320,6 +387,7 @@ interface ConsentSessionContentProps {
  * @internal
  */
 export const ConsentSessionContent = ({
+	fold,
 	onOpenPreferences,
 	onRequestClose,
 	session,
@@ -584,12 +652,11 @@ export const ConsentSessionContent = ({
 
 	return (
 		<>
-			<ConsentSurfaceHeader>
-				<ConsentSurfaceTitle>
-					{uiText(text, 'dialog.title')}
-				</ConsentSurfaceTitle>
-				<Text style={parts.description}>{uiText(text, 'dialog.intro')}</Text>
-			</ConsentSurfaceHeader>
+			<SettingsHeader
+				description={uiText(text, 'dialog.intro')}
+				fold={fold}
+				title={uiText(text, 'dialog.title')}
+			/>
 			<ConsentSurfaceBody
 				onVisible={deliverBody}
 				testID="inth.prefs.body"
@@ -672,13 +739,16 @@ export const ConsentSessionContent = ({
 };
 
 /**
- * Render the consent manager as a modal.
+ * The banner's settings as a modal, for the package's own tests.
  *
- * Open it from your own state, or let {@link ConsentBanner} open it when the
- * subject taps customize. The save button writes the categories on screen and
- * nothing else, so a subject who changes one switch does not renew the receipts
- * behind the ones they never looked at.
+ * Not exported: as on the web, `ConsentBanner` unfolds these settings in its
+ * own card, and `ConsentPreferences` is the standing entry point. The tests
+ * that cover the settings content (`ConsentDialogContent`,
+ * `ConsentSessionContent`) still mount it here. The save button writes the
+ * categories on screen and nothing else, so a subject who changes one switch
+ * does not renew the receipts behind the ones they never looked at.
  *
+ * @internal
  * @example
  * ```tsx
  * const [open, setOpen] = useState(false);

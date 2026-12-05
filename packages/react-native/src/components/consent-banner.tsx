@@ -59,7 +59,8 @@ import type {
 	PressOptions,
 	SessionCapture,
 } from '../session/types';
-import { ConsentDialog } from './consent-dialog';
+import { ConsentDialogContent, ConsentSessionContent } from './consent-dialog';
+import type { ConsentIabTab } from './iab-display.model';
 import { useConsentBrandingTag } from './internal/consent-branding-tag';
 import {
 	CONSENT_BUTTON_ROW_ITEM,
@@ -73,6 +74,7 @@ import {
 	selectConsentCopy,
 } from './internal/consent-copy.model';
 import type { ConsentCopy } from './internal/consent-copy.model';
+import { ConsentIabFold, selectIabBanner } from './internal/consent-iab-fold';
 import {
 	ConsentSurface,
 	ConsentSurfaceBody,
@@ -112,8 +114,10 @@ export interface ConsentBannerProps {
 	/**
 	 * Open the app's own finer controls.
 	 *
-	 * When omitted, the banner opens the built-in {@link ConsentDialog} itself,
-	 * which is what makes `<ConsentBanner />` on its own a complete prompt.
+	 * When omitted, Customize unfolds the settings in the banner itself, as the
+	 * web banner does, which is what makes `<ConsentBanner />` on its own a
+	 * complete prompt. Under an IAB TCF policy it unfolds the IAB preference
+	 * centre.
 	 */
 	readonly onCustomize?: () => void;
 	/** Per-part style overrides. */
@@ -953,6 +957,39 @@ const ConsentPersistentLinks = ({
 	);
 };
 
+interface ConsentBannerSettingsProps {
+	readonly copy: ConsentCopy;
+	/** Fold the settings back into the first layer. */
+	readonly fold: () => void;
+	readonly session: ConsentSession | null;
+	readonly text: SessionText | null;
+}
+
+/**
+ * The settings the banner unfolds into: the session's under contract 2, the
+ * category list otherwise. A save that is written folds them back; the banner
+ * then steps aside, as nothing is owed any more.
+ */
+const ConsentBannerSettings = ({
+	copy,
+	fold,
+	session,
+	text,
+}: ConsentBannerSettingsProps): ReactNode =>
+	session === null ? (
+		<ConsentDialogContent
+			copy={copy}
+			fold={{ label: copy.dismiss, onFold: fold }}
+			onRequestClose={fold}
+		/>
+	) : (
+		<ConsentSessionContent
+			fold={{ label: uiText(text, 'dialog.close'), onFold: fold }}
+			onRequestClose={fold}
+			session={session}
+		/>
+	);
+
 /**
  * Render the consent banner.
  *
@@ -996,10 +1033,14 @@ export const ConsentBanner = ({
 		text,
 		copy
 	);
-	// The banner's own type roles: its heading is larger than the copy under it,
-	// which is the opposite of the sheet this component can open.
+	// The banner's own type roles: its heading is larger than the copy under it.
 	const surface = useConsentStyles({ presentation, styles, theme });
+	// Customize unfolds the settings in this same card, as the web banner does:
+	// there is no second surface to open.
 	const [customizing, setCustomizing] = useState(false);
+	const [tab, setTab] = useState<ConsentIabTab>('purposes');
+	// An IAB TCF policy folds the IAB preference centre open instead.
+	const iabBanner = useConsentSelector(selectIabBanner) && session === null;
 	const [busy, setBusy] = useState(false);
 	const pending = useRef(false);
 
@@ -1042,10 +1083,71 @@ export const ConsentBanner = ({
 
 		onCustomize();
 	};
+	const fold = (): void => {
+		setCustomizing(false);
+	};
+	const unfold = (next: ConsentIabTab): void => {
+		setTab(next);
+		customize();
+	};
 
 	const { parts } = surface;
 
 	const branding = useConsentBrandingTag(copy.securedBy, presentation, surface);
+
+	// The settings or the first layer, when the banner is not IAB's.
+	const prompt = customizing ? (
+		<ConsentBannerSettings
+			copy={copy}
+			fold={fold}
+			session={session}
+			text={text}
+		/>
+	) : (
+		<>
+			<ConsentBannerHeader
+				closed={() => {
+					closeLayer();
+					release();
+				}}
+				envelope={owed ? envelope : null}
+				session={session}
+				text={text}
+				title={title}
+			/>
+			<ConsentSurfaceBody
+				onVisible={deliverFirstLayer}
+				testID="inth.first-layer.body"
+				visibleKey={envelope?.notices.join(' ') ?? ''}
+			>
+				<Text style={parts.description}>{description}</Text>
+			</ConsentSurfaceBody>
+			<ConsentSurfaceFooter>
+				{session === null || envelope === null ? (
+					<ConsentBannerActions
+						busy={busy}
+						commit={commit}
+						copy={copy}
+						customize={customize}
+						key={promptKey}
+						notice={notice}
+					/>
+				) : (
+					<ConsentBannerSessionActions
+						closed={() => {
+							closeLayer();
+							release();
+						}}
+						customize={customize}
+						envelope={envelope}
+						key={envelope.controls[0]?.viewRevision}
+						session={session}
+						text={text}
+					/>
+				)}
+			</ConsentSurfaceFooter>
+		</>
+	);
 
 	return (
 		<>
@@ -1053,51 +1155,22 @@ export const ConsentBanner = ({
 				branding={branding}
 				dismissLabel={dismissLabel}
 				label={title}
-				open={owed && !customizing}
+				onRequestClose={customizing ? fold : undefined}
+				open={owed || customizing}
 				presentation={presentation}
 				styles={surface}
 			>
-				<ConsentBannerHeader
-					closed={() => {
-						closeLayer();
-						release();
-					}}
-					envelope={owed ? envelope : null}
-					session={session}
-					text={text}
-					title={title}
-				/>
-				<ConsentSurfaceBody
-					onVisible={deliverFirstLayer}
-					testID="inth.first-layer.body"
-					visibleKey={envelope?.notices.join(' ') ?? ''}
-				>
-					<Text style={parts.description}>{description}</Text>
-				</ConsentSurfaceBody>
-				<ConsentSurfaceFooter>
-					{session === null || envelope === null ? (
-						<ConsentBannerActions
-							busy={busy}
-							commit={commit}
-							copy={copy}
-							customize={customize}
-							key={promptKey}
-							notice={notice}
-						/>
-					) : (
-						<ConsentBannerSessionActions
-							closed={() => {
-								closeLayer();
-								release();
-							}}
-							customize={customize}
-							envelope={envelope}
-							key={envelope.controls[0]?.viewRevision}
-							session={session}
-							text={text}
-						/>
-					)}
-				</ConsentSurfaceFooter>
+				{iabBanner ? (
+					<ConsentIabFold
+						fold={fold}
+						saveError={copy.saveError}
+						tab={tab}
+						unfold={unfold}
+						unfolded={customizing}
+					/>
+				) : (
+					prompt
+				)}
 			</ConsentSurface>
 			{session === null || live === null || owed || customizing ? null : (
 				<ConsentPersistentLinks
@@ -1109,16 +1182,6 @@ export const ConsentBanner = ({
 					text={text}
 				/>
 			)}
-			{onCustomize === undefined ? (
-				<ConsentDialog
-					onRequestClose={() => {
-						setCustomizing(false);
-					}}
-					open={customizing}
-					styles={styles}
-					theme={theme}
-				/>
-			) : null}
 		</>
 	);
 };

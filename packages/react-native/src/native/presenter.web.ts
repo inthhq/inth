@@ -4,7 +4,7 @@
  * `presenter.ts` opens the stock Swift and Kotlin screens and listens to them.
  * A web build has neither, so it behaves like a binary built without the stock
  * screens (`nativeUI: false`): nothing opens by itself, the app draws the
- * consent UI with `ConsentBanner`, `ConsentDialog` or its own components, and
+ * consent UI with `ConsentBanner`, `ConsentPreferences` or its own components, and
  * the calls that would open a native screen reject with a message that says so.
  * The listeners are accepted and never called, because no native session can
  * exist on web. Keep the export list equal to `presenter.ts`.
@@ -34,7 +34,7 @@ const NATIVE_UI_EXCLUDED_CODE = 'INTH_NATIVE_UI_EXCLUDED';
 const noNativeScreens = function noNativeScreens(call: string): Error {
 	return Object.assign(
 		new Error(
-			`Inth: ${call}() opens the native consent screens, and a web build has none. Draw the consent UI in JavaScript: mount <ConsentBanner>, or your own components inside <ConsentPrompt>, and render <ConsentDialog open> where the app opens privacy settings.`
+			`Inth: ${call}() opens the native consent screens, and a web build has none. Draw the consent UI in JavaScript: mount <ConsentBanner>, or your own components inside <ConsentPrompt>, and render <ConsentPreferences open> where the app opens privacy settings.`
 		),
 		{ code: NATIVE_UI_EXCLUDED_CODE }
 	);

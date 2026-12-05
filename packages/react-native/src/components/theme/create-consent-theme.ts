@@ -623,11 +623,11 @@ export const resolveConsentTypeRoles = function resolveConsentTypeRoles(
  *
  * @example
  * ```tsx
- * import { ConsentDialog, createConsentTheme } from '@inth/react-native';
+ * import { ConsentBanner, createConsentTheme } from '@inth/react-native';
  *
  * const theme = createConsentTheme({ colors: { primary: '#7C3AED' } });
  *
- * <ConsentDialog onRequestClose={close} theme={theme} />;
+ * <ConsentBanner theme={theme} />;
  * ```
  *
  * @param options - Groups to override.

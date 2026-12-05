@@ -71,8 +71,6 @@ export const NativePresenterApp = () => {
 		closeSheets: () => {
 			// Native presenters own this operation.
 		},
-		openDialog: open,
-		openIabDrawer: open,
 		openPreferences: open,
 		promptOwed: status.promptRequirement.kind !== 'none',
 		requestTracking: () =>

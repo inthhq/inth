@@ -49,7 +49,7 @@ Pass the object to the Expo config plugin `theme` option so prebuild writes `Inf
 
 <include src="../../shared/examples/expo-dev/expo-theme.mdx" />
 
-Pass the same object to `createConsentTheme` for `ConsentBanner`, `ConsentDialog`, `ConsentPreferences`, and `ConsentIabDrawer`:
+Pass the same object to `createConsentTheme` for `ConsentBanner` and `ConsentPreferences`:
 
 <include src="../../shared/examples/expo-dev/expo-theme-components.mdx" />
 
@@ -189,7 +189,7 @@ Native screens load labels from `@inth/sdk/translations` in the policy's served 
 
 ## React-rendered components
 
-`@inth/react-native` also exports `ConsentBanner`, `ConsentDialog`, `ConsentPreferences`, `ConsentIabDrawer`, and `createConsentTheme`. Pass the returned theme (`colors` and `dark` palettes following device appearance) to `theme` and per-part overrides to `styles`. Updated component tokens include `textOnPrimary`, `switchTrackActive`, `switchTrackOff`, `surfaceHover`, `xs` to `xl` spacing, `sm`/`md`/`lg`/`full` radii, `defaultConsentTheme`, and `resolveConsentTypeRoles`.
+`@inth/react-native` also exports `ConsentBanner`, `ConsentPreferences`, and `createConsentTheme`. As on the web, `ConsentBanner` is the one prompt component: Customize unfolds the settings in the same card, and under an IAB TCF policy it unfolds the IAB preference centre, Google's ad tech providers included. `ConsentPreferences` opens standing preferences from your app's own settings. Pass the returned theme (`colors` and `dark` palettes following device appearance) to `theme` and per-part overrides to `styles`. Updated component tokens include `textOnPrimary`, `switchTrackActive`, `switchTrackOff`, `surfaceHover`, `xs` to `xl` spacing, `sm`/`md`/`lg`/`full` radii, `defaultConsentTheme`, and `resolveConsentTypeRoles`.
 
 When the policy sets an appearance in the policy editor (palette, corners, button style, emphasis), the components draw it, as the web banner does. A theme value you set in code wins over the policy's, one field at a time: a theme that changes only `colors.primary` keeps your accent and still takes the policy's surface, text and corners. Accept, Reject and a notice's acknowledgement take the policy's button style; Customize stays the quiet outlined button.
 

@@ -2,7 +2,7 @@
  * The shell: the header the scheme control lives in, the two tabs, and the consent
  * surfaces mounted over them.
  *
- * The banner, the consent manager, and the preference centre are mounted here rather
+ * The banner and the preference centre are mounted here rather
  * than inside a tab. The banner decides for itself whether a prompt is owed and
  * unmounts once the subject has acted, so it has to outlive whichever tab is on
  * screen, and the sheets have to survive a reviewer switching tabs to read what the
@@ -14,15 +14,12 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentIabDrawer,
 	ConsentPreferences,
 	isStatusPromptOwed,
 	useConsentStyles,
 	useConsentStatus,
 	useTrackingRequest,
 } from '@inth/react-native';
-import type { ConsentIabSelection, ConsentIabTab } from '@inth/react-native';
 import { Component, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, Text as NativeText, View } from 'react-native';
@@ -42,7 +39,6 @@ import {
 import { useDemoDeepLinks } from './deep-links/use-deep-links';
 import { useDemoActions } from './deep-links/use-demo-actions';
 import { useE2eObserver } from './e2e-observer';
-import { IAB_DEMO_DISPLAY_MODEL } from './fixtures/iab-display-model';
 import { useConsentSource } from './inth/consent-source';
 import { NativePresenterApp } from './native-presenter-app';
 import { DiagnosticsScreen } from './screens/diagnostics';
@@ -238,17 +234,7 @@ const LegacyApp = () => {
 	const actions = useDemoActions();
 	const promptOwed = isStatusPromptOwed(useConsentStatus());
 	const [tab, setTab] = useState<Tab>('privacy');
-	const [dialogOpen, setDialogOpen] = useState(false);
 	const [preferencesOpen, setPreferencesOpen] = useState(false);
-	const [iabOpen, setIabOpen] = useState(false);
-	const [iabTab, setIabTab] = useState<ConsentIabTab>('vendors');
-
-	// What the drawer last wrote, kept so that reopening it shows the saved
-	// switches instead of the fixture's blanks. The drawer holds its own draft and
-	// hands the whole selection over once, so this app has nothing to reconcile.
-	const [iabSelection, setIabSelection] = useState<
-		ConsentIabSelection | undefined
-	>();
 
 	// One hook drives Apple's whole flow: the sheet, the centre when the subject taps
 	// Additional Information, and the sheet again only while Marketing is still
@@ -266,36 +252,17 @@ const LegacyApp = () => {
 		},
 	});
 
-	const openDialog = (): void => {
-		setPreferencesOpen(false);
-		setDialogOpen(true);
-	};
-
 	const openPreferences = (): void => {
-		setDialogOpen(false);
 		setPreferencesOpen(true);
 	};
 
-	// One sheet at a time, and the drawer is a sheet: two modals stacked would
-	// leave the Android back gesture with a choice nobody made.
-	const openIabDrawer = (next: ConsentIabTab = 'vendors'): void => {
-		setDialogOpen(false);
-		setPreferencesOpen(false);
-		setIabTab(next);
-		setIabOpen(true);
-	};
-
 	const closeSheets = (): void => {
-		setDialogOpen(false);
 		setPreferencesOpen(false);
-		setIabOpen(false);
 	};
 
 	const links = useDemoDeepLinks({
 		actions,
 		closeSheets,
-		openDialog,
-		openIabDrawer,
 		openPreferences,
 		promptOwed,
 		requestTracking: tracking.request,
@@ -328,34 +295,23 @@ const LegacyApp = () => {
 					<ErrorBoundary>
 						{tab === 'privacy' ? (
 							<PrivacyScreen
-								onOpenIabDrawer={openIabDrawer}
 								onOpenPreferences={openPreferences}
 								tracking={tracking}
 							/>
 						) : (
 							<DiagnosticsScreen
 								links={links}
-								onOpenDialog={openDialog}
 								onOpenPreferences={openPreferences}
 							/>
 						)}
 					</ErrorBoundary>
 				</View>
 
-				{/* Customize opens the consent manager, the way it does on the web. The
-				    manager stops at the three actions the web dialog offers; the way into the
-				    standing preference centre is the app's own button on each screen. */}
-				<ConsentBanner
-					onCustomize={openDialog}
-					theme={theme}
-				/>
-				<ConsentDialog
-					onRequestClose={() => {
-						setDialogOpen(false);
-					}}
-					open={dialogOpen}
-					theme={theme}
-				/>
+				{/* Customize unfolds the settings inside the banner, as on the web. The
+				    way into the standing preference centre is the app's own button on
+				    each screen. Under an IAB policy the banner folds open the IAB
+				    preference centre from the core's own disclosure. */}
+				<ConsentBanner theme={theme} />
 				{/*
 				 * One centre doing both jobs: the subject opens it from either tab, and it
 				 * is the same card the tracking journey raises mid-request. `open` is the
@@ -365,34 +321,6 @@ const LegacyApp = () => {
 					{...tracking.preferences}
 					theme={theme}
 				/>
-
-				{/*
-				 * The IAB disclosure, drawn from fixture rows rather than from the core.
-				 * `initialTab` is what lets the app's own `{count} partners` link land on
-				 * the partner list the way the web's does, and the `key` is what makes a
-				 * second open start from the standing rather than from the draft that was
-				 * abandoned.
-				 */}
-				<ConsentIabDrawer.Root
-					initialSelection={iabSelection}
-					initialTab={iabTab}
-					key={`iab-${String(iabTab)}`}
-					model={IAB_DEMO_DISPLAY_MODEL}
-					onClose={() => {
-						setIabOpen(false);
-					}}
-					onSave={(selection) => {
-						setIabSelection(selection);
-						setIabOpen(false);
-					}}
-					open={iabOpen}
-					theme={theme}
-				>
-					<ConsentIabDrawer.Header />
-					<ConsentIabDrawer.Tabs />
-					<ConsentIabDrawer.Body />
-					<ConsentIabDrawer.Footer />
-				</ConsentIabDrawer.Root>
 			</View>
 		</HostStylesProvider>
 	);

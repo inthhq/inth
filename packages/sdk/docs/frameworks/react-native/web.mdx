@@ -44,7 +44,7 @@ export default function App() {
 }
 ```
 
-Keep the `Platform.OS === 'web'` guard so iOS and Android do not show a duplicate banner. For Privacy settings on web, render `ConsentDialog` with `open` and `onRequestClose` (`presentConsentPrompt()` and `presentPreferences()` reject with `INTH_NATIVE_UI_EXCLUDED`). In development, if an owed prompt stays unrendered for three seconds without `ConsentBanner` or `ConsentPrompt`, the console logs a warning.
+Keep the `Platform.OS === 'web'` guard so iOS and Android do not show a duplicate banner. For Privacy settings on web, render `ConsentPreferences` with `open` and `onRequestClose` (`presentConsentPrompt()` and `presentPreferences()` reject with `INTH_NATIVE_UI_EXCLUDED`). In development, if an owed prompt stays unrendered for three seconds without `ConsentBanner` or `ConsentPrompt`, the console logs a warning.
 
 ## Supported web features
 
@@ -52,7 +52,7 @@ Keep the `Platform.OS === 'web'` guard so iOS and Android do not show a duplicat
 | --- | --- |
 | `InthProvider`, `useConsent`, `useConsentDecision`, `useSnapshot`, read hooks | Identical API backed by the browser engine. |
 | `ConsentGate`, `ConsentReady`, `ConsentPrompt` | Identical API. |
-| `ConsentBanner`, `ConsentDialog`, `ConsentPreferences` | Render via React Native for Web. |
+| `ConsentBanner`, `ConsentPreferences` | Render via React Native for Web. |
 | `useSaveConsents`, `commit` | Save to browser cookies and `localStorage`, then deliver to Inth with offline retry. |
 | `reset()` | Withdraws choices while keeping the Inth subject ID. |
 | `useSetOverrides()` | Updates country, region, language, or GPC and re-fetches policy. |
