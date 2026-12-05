@@ -979,7 +979,7 @@ const ConsentBannerSettings = ({
 	session === null ? (
 		<ConsentDialogContent
 			copy={copy}
-			fold={{ label: copy.dismiss, onFold: fold }}
+			fold={{ label: copy.close, onFold: fold }}
 			onRequestClose={fold}
 		/>
 	) : (

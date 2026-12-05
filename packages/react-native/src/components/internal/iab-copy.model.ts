@@ -249,20 +249,24 @@ interface IabBundle {
 export const iabCopyFromBundle = function iabCopyFromBundle(
 	translations: unknown
 ): ConsentIabCopy {
-	const bundle = ((translations as { iab?: IabBundle } | null | undefined)
-		?.iab ?? {}) as IabBundle;
+	const source = translations as
+		| { iab?: IabBundle; common?: Record<string, string | undefined> }
+		| null
+		| undefined;
+	const bundle = source?.iab ?? {};
+	const common = source?.common ?? {};
 	const center = bundle.preferenceCenter ?? {};
 	const list = center.vendorList ?? {};
 	const item = center.purposeItem ?? {};
 	const app = bundle.app ?? {};
 	const banner = bundle.banner ?? {};
-	const common = bundle.common ?? {};
+	const iabCommon = bundle.common ?? {};
 	const tabs = center.tabs ?? {};
 	const pick = (value: string | undefined, fallback: string): string =>
 		typeof value === 'string' && value.trim() !== '' ? value : fallback;
 	const en = ENGLISH_IAB_COPY;
 	return {
-		acceptAll: pick(common.acceptAll, en.acceptAll),
+		acceptAll: pick(iabCommon.acceptAll, en.acceptAll),
 		adTechProvidersHeading: pick(
 			list.adTechProvidersHeading,
 			en.adTechProvidersHeading
@@ -273,10 +277,10 @@ export const iabCopyFromBundle = function iabCopyFromBundle(
 		),
 		andMore: pick(banner.andMore, en.andMore),
 		bannerDescription: pick(app.description, en.bannerDescription),
-		close: en.close,
+		close: pick(common.close, en.close),
 		consentStorage: pick(app.consentStorage, en.consentStorage),
 		customPartners: pick(list.customVendorsHeading, en.customPartners),
-		customize: pick(common.customize, en.customize),
+		customize: pick(iabCommon.customize, en.customize),
 		description: pick(center.description, en.description),
 		essentialTitle: pick(center.specialPurposes?.title, en.essentialTitle),
 		features: pick(list.features, en.features),
@@ -302,9 +306,9 @@ export const iabCopyFromBundle = function iabCopyFromBundle(
 		partnersLink: pick(banner.partnersLink, en.partnersLink),
 		privacyPolicy: pick(list.privacyPolicy, en.privacyPolicy),
 		purposes: pick(tabs.purposes, en.purposes),
-		rejectAll: pick(common.rejectAll, en.rejectAll),
+		rejectAll: pick(iabCommon.rejectAll, en.rejectAll),
 		rightToObject: pick(item.rightToObject, en.rightToObject),
-		saveSettings: pick(common.saveSettings, en.saveSettings),
+		saveSettings: pick(iabCommon.saveSettings, en.saveSettings),
 		scope: pick(app.scopeServiceSpecific, en.scope),
 		specialFeatures: pick(list.specialFeatures, en.specialFeatures),
 		specialPurposes: pick(list.specialPurposes, en.specialPurposes),
