@@ -69,6 +69,12 @@ enum class ActiveUI(val wireName: String) {
 	}
 }
 
+/** A prompt surface whose first appearance the core timestamps. Web `PromptSurface`. */
+enum class PromptSurface(val wireName: String) {
+	BANNER("banner"),
+	DIALOG("dialog"),
+}
+
 /** The action a consent commit represents. */
 @Serializable
 enum class ConsentAction(val wireName: String) {

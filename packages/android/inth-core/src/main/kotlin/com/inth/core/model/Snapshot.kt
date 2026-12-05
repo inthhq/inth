@@ -311,6 +311,20 @@ data class KernelIabState(
 )
 
 /**
+ * Epoch milliseconds of the first time each prompt surface became visible in this core's
+ * lifetime, or `null` while it never has. Web `ConsentSnapshot.surfaceShownAt`.
+ */
+data class SurfaceShownAt(
+	val banner: Long? = null,
+	val dialog: Long? = null,
+) {
+	operator fun get(surface: PromptSurface): Long? = when (surface) {
+		PromptSurface.BANNER -> banner
+		PromptSurface.DIALOG -> dialog
+	}
+}
+
+/**
  * The one immutable consent state the native core holds, versioned by
  * [revision].
  *
@@ -400,6 +414,13 @@ data class ConsentSnapshot(
 	 * The key is always present on the wire.
 	 */
 	val optOut: OptOutRecord? = null,
+	/**
+	 * When each prompt surface first became visible in this core's lifetime. Web
+	 * `surfaceShownAt`. Not kernel state: it stays out of [com.inth.core.wire.SnapshotWire]
+	 * and the stored envelope, as [promptOwedSince] does.
+	 */
+	@Transient
+	val surfaceShownAt: SurfaceShownAt = SurfaceShownAt(),
 ) {
 	/**
 	 * Whether [category] may run right now.

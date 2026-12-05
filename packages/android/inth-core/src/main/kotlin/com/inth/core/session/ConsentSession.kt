@@ -126,6 +126,20 @@ public data class PressedAct(
 	public val isPending: Boolean get() = effective == null
 }
 
+/**
+ * Optional purpose decisions committed by one press, save or dismiss: TypeScript's
+ * `CommittedChoiceActs`. [controlKind] is the pressed control's `kind`, `save` for
+ * [ConsentSession.save], or the `how` of [ConsentSession.dismiss]. [confirmed] is sorted
+ * and never holds `necessary`.
+ */
+public data class CommittedChoiceActs(
+	val acts: List<V3WireCommand>,
+	val controlKind: String,
+	val confirmed: List<Purpose>,
+	val source: ActSource,
+	val actionAt: Long,
+)
+
 /** Two-step lift step-2 confirmation metadata returned by step 1. */
 public data class ConfirmationRequired(
 	val control: String,
@@ -205,6 +219,10 @@ public data class SaveOptions(
 	val draft: Map<String, Boolean>? = null,
 	val views: Map<String, SessionCapture>? = null,
 	val adapters: List<ActAdapterRecord>? = null,
+	/** Control kind a committed choice reports, such as `accept-all` for an accept saved as switches. Defaults to `save`. */
+	val controlKind: String? = null,
+	/** The optional purposes this save decides. Overrides the purposes read from its acts; empty reports no choice. */
+	val choiceCategories: List<Purpose>? = null,
 )
 
 /** Options passed to [ConsentSession.acknowledge]. */
@@ -301,6 +319,14 @@ public data class ConsentSessionConfig(
 	 * TypeScript's `setTimer: null`: attempts follow at once and nothing retries later.
 	 */
 	val scheduler: Scheduler? = Scheduler.default,
+	/**
+	 * Called once a press, save or dismiss has queued only locally effective acts that
+	 * decided at least one optional purpose. TypeScript's `onActsCommitted`; the core turns
+	 * it into `choiceRecorded`. Runs on the caller's thread, before the session's listeners
+	 * hear the change, so a listener that changes consent again cannot alter what this
+	 * choice reports.
+	 */
+	val onActsCommitted: ((CommittedChoiceActs) -> Unit)? = null,
 )
 
 /**
@@ -369,7 +395,65 @@ private data class BuildContext(
 	val adaptersHeld: Boolean = false,
 	val explicitNotExpanding: List<SubmittedDraft>? = null,
 	val gpc: Boolean = false,
+	/** Set for a press, save or dismiss, whose committed choice the session reports. */
+	val choice: ChoiceCommitMeta? = null,
 )
+
+/** Operation switches and separate switches a save names explicitly, as TypeScript's `ExplicitVendorDecisions`. */
+private class ExplicitVendorDecisions(
+	val operations: Set<String>,
+	val separate: Set<String>,
+)
+
+/** What a choice reports once committed. [committed] collects each queued act and whether it took effect locally. */
+private class ChoiceCommitMeta(
+	val actionAt: Long,
+	val controlKind: String,
+	val choiceCategories: List<Purpose>? = null,
+	val explicitVendors: ExplicitVendorDecisions? = null,
+) {
+	val committed: MutableList<Pair<V3WireCommand, Boolean>> = mutableListOf()
+	/** Set once the choice went to [ConsentSessionConfig.onActsCommitted]. */
+	var reported: Boolean = false
+}
+
+private val CHOICE_ACTIONS: Set<Action> = setOf(Action.GRANT, Action.REFUSE, Action.WITHDRAW)
+
+private val BULK_CHOICE_KINDS: Set<String> = setOf("accept-all", "reject-all", "close", "continue")
+
+private fun isExcludedVendorDecision(decision: V3Decision, excluded: ExplicitVendorDecisions?): Boolean =
+	excluded != null && (
+		decision.operation in excluded.operations ||
+			"${decision.operation}|${decision.activity?.wire ?: ""}" in excluded.separate
+		)
+
+/** The optional purposes a choice's acts decided: TypeScript's `confirmedCategoriesFromActs`. */
+private fun confirmedPurposesFromActs(
+	commands: List<V3WireCommand>,
+	controlKind: String,
+	explicitVendors: ExplicitVendorDecisions?,
+): Set<Purpose> {
+	val out = LinkedHashSet<Purpose>()
+	val bulk = controlKind in BULK_CHOICE_KINDS
+	for (command in commands) {
+		if (command.action !in CHOICE_ACTIONS) continue
+		for (decision in command.decisions.orEmpty()) {
+			if (bulk) {
+				if (decision.purpose != Purpose.NECESSARY) out += decision.purpose
+			} else if (decision.operation.startsWith("purpose:")) {
+				val purpose = Purpose.fromWireOrNull(decision.operation.removePrefix("purpose:"))
+				if (purpose != null && purpose != Purpose.NECESSARY) out += purpose
+			} else if (
+				controlKind == "save" &&
+				decision.purpose != Purpose.NECESSARY &&
+				!isExcludedVendorDecision(decision, explicitVendors)
+			) {
+				out += decision.purpose
+			}
+		}
+	}
+	return out
+}
 
 private val TERMINAL_BATCH_STATUSES = setOf(400, 401, 404, 409, 413, 422)
 private const val MAX_STALE_VIEW_RETRIES = 2
@@ -1346,6 +1430,7 @@ public class ConsentSession(
 			pressed = control,
 			views = views,
 			adapters = options.adapters,
+			choice = ChoiceCommitMeta(actionAt = options.actionAt ?: clock.wallMs(), controlKind = control.kind),
 		)
 
 		return when (control) {
@@ -1738,6 +1823,16 @@ public class ConsentSession(
 				views = views,
 				adapters = options.adapters,
 				explicitNotExpanding = plannedExplicitNotExpanding,
+				choice = ChoiceCommitMeta(
+					actionAt = options.actionAt ?: clock.wallMs(),
+					controlKind = options.controlKind ?: "save",
+					choiceCategories = options.choiceCategories,
+					explicitVendors = if (options.choiceCategories == null) {
+						explicitVendorDecisions(submitted, current, options)
+					} else {
+						null
+					},
+				),
 			),
 		)
 
@@ -1781,6 +1876,7 @@ public class ConsentSession(
 				expectedRevision = options.view?.expected,
 				observed = capturedObserved,
 				surface = if (options.source == ActSource.DIALOG) ControlLayer.SETTINGS else ControlLayer.FIRST,
+				choice = ChoiceCommitMeta(actionAt = options.actionAt ?: clock.wallMs(), controlKind = how),
 			),
 		)
 		return dismissing(env, how, result, sentEpoch)
@@ -1857,6 +1953,67 @@ public class ConsentSession(
 	// Submit & enqueue
 
 	private fun submit(drafts: List<SubmittedDraft>, ctx: BuildContext): PressResult {
+		val result = submitActs(drafts, ctx)
+		// Paths that tell listeners nothing report the choice here.
+		if (result is PressResult.Ok) reportChoice(ctx)
+		return result
+	}
+
+	/** Report [ctx]'s committed choice once, before listeners hear the change. Never under [stateLock]. */
+	private fun reportChoice(ctx: BuildContext) {
+		val choice = ctx.choice ?: return
+		if (choice.reported || disposed) return
+		choice.reported = true
+		notifyChoiceCommitted(choice, ctx.source)
+	}
+
+	/** TypeScript's `notifyChoiceCommitted`: report a choice only when every act it queued took effect. */
+	private fun notifyChoiceCommitted(meta: ChoiceCommitMeta, source: ActSource) {
+		val hook = config.onActsCommitted ?: return
+		val committed = synchronized(stateLock) { meta.committed.toList() }
+		if (committed.isEmpty() || committed.any { !it.second }) return
+		val commands = committed.map { it.first }
+		val confirmed = meta.choiceCategories?.filter { it != Purpose.NECESSARY }?.toSet()
+			?: confirmedPurposesFromActs(commands, meta.controlKind, meta.explicitVendors)
+		if (confirmed.isEmpty()) return
+		val payload = CommittedChoiceActs(
+			acts = commands,
+			controlKind = meta.controlKind,
+			confirmed = confirmed.sortedBy { it.wire },
+			source = if (source == ActSource.SIGNAL) ActSource.CUSTOM_UI else source,
+			actionAt = meta.actionAt,
+		)
+		try {
+			hook(payload)
+		} catch (error: Exception) {
+			diagnostic("listener-failed", error)
+		}
+	}
+
+	/** TypeScript's `explicitVendorDecisions`: the vendor switches a save names, so their purposes are not reported. */
+	private fun explicitVendorDecisions(
+		submitted: Map<String, Boolean>,
+		current: Envelope,
+		options: SaveOptions,
+	): ExplicitVendorDecisions {
+		val operations = HashSet<String>()
+		val separate = HashSet<String>()
+		for (id in submitted.keys) {
+			val seenEnv = (options.views?.get(id) ?: options.view)?.envelope ?: current
+			when (val control = findControl(seenEnv, id)) {
+				is Control.OperationSwitch ->
+					if (!control.disabled && control.value != SwitchValue.Unanswered) operations += control.operation
+				is Control.SeparateSwitch ->
+					if (!control.disabled && control.value != SwitchValue.Unanswered) {
+						separate += "${control.operation}|${control.activity.wire}"
+					}
+				else -> Unit
+			}
+		}
+		return ExplicitVendorDecisions(operations, separate)
+	}
+
+	private fun submitActs(drafts: List<SubmittedDraft>, ctx: BuildContext): PressResult {
 		val observed: Observed
 		val expanding: Boolean
 		val notExpanding: List<SubmittedDraft>
@@ -1934,6 +2091,7 @@ public class ConsentSession(
 				val acts = enqueueLocked(drafts, ctx.copy(observed = observed))
 				acts to currentSessionViewLocked()
 			}
+			reportChoice(ctx)
 			notifyListeners(viewAfter.second)
 			autoFlush()
 			return PressResult.Ok(viewAfter.first)
@@ -1982,6 +2140,7 @@ public class ConsentSession(
 			val acts = enqueueLocked(deferredDrafts, nextCtx)
 			acts to currentSessionViewLocked()
 		}
+		reportChoice(ctx)
 		notifyListeners(latePair.second)
 		autoFlush()
 		return PressResult.Ok(early + latePair.first)
@@ -2024,6 +2183,9 @@ public class ConsentSession(
 		}
 		recomputeLocked(persist = true)
 		val hosted = transport != null
+		ctx.choice?.committed?.let { sink ->
+			for (act in built) sink += act.command to (localEffective[act.command.idempotencyKey] == true)
+		}
 		return built.map { act ->
 			PressedAct(
 				requestId = act.command.requestId,

@@ -237,6 +237,18 @@ object Inth {
 	fun onError(observer: (KernelError) -> Unit): Subscription =
 		kernel.get()?.onError(observer) ?: Subscription {}
 
+	/** [ConsentCore.onChoiceRecorded] on the installed core; a no-op before [bootstrap]. */
+	fun onChoiceRecorded(observer: (ChoiceRecordedEvent) -> Unit): Subscription =
+		kernel.get()?.onChoiceRecorded(observer) ?: Subscription {}
+
+	/** [ConsentCore.onSurfaceShown] on the installed core; a no-op before [bootstrap]. */
+	fun onSurfaceShown(observer: (SurfaceShownEvent) -> Unit): Subscription =
+		kernel.get()?.onSurfaceShown(observer) ?: Subscription {}
+
+	/** [ConsentCore.onPermissionsChanged] on the installed core; a no-op before [bootstrap]. */
+	fun onPermissionsChanged(observer: (PermissionsChangedEvent) -> Unit): Subscription =
+		kernel.get()?.onPermissionsChanged(observer) ?: Subscription {}
+
 	/** Record a decision via [CommitIntent], or fail cleanly before [bootstrap]. */
 	fun save(intent: CommitIntent): CommitResult {
 		val active = kernel.get() ?: return CommitResult(

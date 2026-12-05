@@ -398,6 +398,7 @@ Native API (Swift and Kotlin, same shape)
     gate(_ category, onChange)        // fires now and on every change
     registerConsentCategories(_ categories)  // declare categories used at runtime
     onChange(_ observer)              // snapshot callback, owned by its handle
+    onChoiceRecorded / onSurfaceShown / onPermissionsChanged  // Kotlin; web event names
     save(_ intent) -> CommitResult    // 'all' | 'necessary' | explicit map
     dismissNotice()
     refresh()
@@ -430,7 +431,10 @@ sends to `onChoiceRecorded`, `onSurfaceShown` and `onPermissionsChanged`, at
 the same moments and with the web payload keys. The name drops the colon and
 camel-cases the rest: `choice:recorded` is `choiceRecorded`. Swift sends them
 on `eventStream` as `CoreEvent.choiceRecorded`, `.surfaceShown` and
-`.permissionsChanged`.
+`.permissionsChanged`. Kotlin queues each behind the snapshot it belongs to and
+delivers it after the `onChange` observers, with the lock released, on the
+thread that made the change. A choice carries the snapshot it committed, even
+when an `onChange` observer changes consent again.
 
     surfaceShown        { surface, shownAt, snapshot, experiment? }
     choiceRecorded      { snapshot, confirmed, actionAt, uiSource, consentAction,
@@ -443,9 +447,11 @@ on `eventStream` as `CoreEvent.choiceRecorded`, `.surfaceShown` and
   session, or that owes it again once the session is ready, and only if no
   banner impression is stamped yet. The snapshot carries the stamp in
   `surfaceShownAt.banner`, epoch milliseconds on the device clock. The stamp
-  lasts for the core's life and is not stored, as the web stamp lasts for the
-  page. The dialog is drawn by the native screens, which do not tell the core
-  when it opens, so no `dialog` impression is sent yet.
+  lasts for the core's life, as the web stamp lasts for the page, and like
+  `promptOwedSince` it is off the wire and out of storage. The
+  dialog is drawn by the native screens, which do not tell the core when it
+  opens, so no `dialog` impression is sent yet and `surfaceShownAt.dialog`
+  stays `null`.
 - `choiceRecorded` follows a press, save or dismissal whose acts were all
   locally effective and decided at least one optional purpose: an accept or
   reject counts every purpose it decided, a switch counts its own purpose, a

@@ -158,7 +158,33 @@ Retain a gate for the lifetime of each analytics integration so it receives the 
 
 Construct `MeasurementConsentGate` after installation, passing the vendor's enable/disable function as `setCollectionEnabled`. Hold the handle in your app-wide owner and call `close()` only when that owner ends (not on Activity rotation). Ensure the vendor starts disabled; Inth does not intercept network traffic or cancel already-queued work.
 
-Use `gateDecision` when you need `PENDING` vs `DENIED`. Every observer (`gate`, `gateDecision`, `onChange`, `onError`) returns a `Subscription` that keeps firing until `close()` is called. Marshal UI updates from worker callbacks onto the main thread.
+Use `gateDecision` when you need `PENDING` vs `DENIED`. Every observer (`gate`, `gateDecision`, `onChange`, `onError` and the event listeners below) returns a `Subscription` that keeps firing until `close()` is called. Marshal UI updates from worker callbacks onto the main thread.
+
+## Listen for consent events
+
+The core emits the same consent events as the web SDK. Each arrives after the snapshot change it belongs to has reached `onChange`.
+
+| Listener | Web event | Fires when |
+| --- | --- | --- |
+| `onChoiceRecorded` | `choice:recorded` | An accept, reject, save or dismissal took effect and decided at least one optional category. |
+| `onSurfaceShown` | `surface:shown` | The banner is first owed after the policy resolves, once per core. |
+| `onPermissionsChanged` | `permissions:changed` | `effectivePermissions` changed: a choice, a policy, an expiry, a privacy signal or a restored record. |
+
+```kotlin
+val choices = Inth.onChoiceRecorded { event ->
+    analytics.track(
+        "consent_choice",
+        mapOf(
+            "action" to event.consentAction.wireName, // all, necessary or custom
+            "categories" to event.confirmed.map { it.wireName },
+            "source" to event.uiSource, // banner, dialog, widget or none
+            "timeToDecisionMs" to event.timeToDecisionMs,
+        ),
+    )
+}
+```
+
+`ChoiceRecordedEvent.timeToDecisionMs` is set when the choice came from a surface the core saw shown. Events are not replayed to a listener added later: read `snapshot.surfaceShownAt.banner` for an impression that happened before you subscribed. The core does not see your preferences screen, so it never reports a dialog impression. Opt-out and opt-in do not emit `onChoiceRecorded`; watch `onPermissionsChanged` or `optOutState()` for them.
 
 ## Show consent state in Compose
 

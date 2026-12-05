@@ -45,6 +45,8 @@ import com.inth.core.model.PrivacySignals
 import com.inth.core.model.PromptPurpose
 import com.inth.core.model.PromptReason
 import com.inth.core.model.PromptRequirement
+import com.inth.core.model.PromptSurface
+import com.inth.core.model.SurfaceShownAt
 import com.inth.core.policies.ActAdapterRecord
 import com.inth.core.policies.ActSource
 import com.inth.core.policies.Activity
@@ -65,6 +67,7 @@ import com.inth.core.policy.RestrictionReasons
 import com.inth.core.policy.resolveCategoryOptOutLock
 import com.inth.core.policy.resolveOptOutState
 import com.inth.core.session.AcknowledgeOptions
+import com.inth.core.session.CommittedChoiceActs
 import com.inth.core.session.ConfirmOptions
 import com.inth.core.session.ConsentSession
 import com.inth.core.session.ConsentSessionConfig
@@ -216,8 +219,36 @@ class ConsentCore private constructor(
 	private val revisionCounter = AtomicLong(0L)
 	private val hydratedStored = AtomicBoolean(false)
 
-	/** Snapshots changed under [mutationLock], delivered in order once it is released. */
-	private val pendingNotifications = ArrayDeque<ConsentSnapshot>()
+	/** A snapshot or event queued under [mutationLock], delivered in order once it is released. */
+	private sealed interface Notification {
+		data class Snapshot(val snapshot: ConsentSnapshot) : Notification
+		data class Choice(val event: ChoiceRecordedEvent) : Notification
+		data class Shown(val event: SurfaceShownEvent) : Notification
+		data class Permissions(val event: PermissionsChangedEvent) : Notification
+	}
+
+	/**
+	 * Snapshots and events changed under [mutationLock], by the thread that changed them. Each
+	 * thread delivers its own, in order, once it releases the lock. See [flushNotifications].
+	 */
+	private val pendingNotifications = HashMap<Thread, ArrayDeque<Notification>>()
+	/** This thread is delivering queued notifications. See [flushNotifications]. */
+	private val delivering = ThreadLocal.withInitial { false }
+
+	/** Queue [notification] for the thread holding [mutationLock]. */
+	private fun queueLocked(notification: Notification) {
+		if (disposed) return
+		pendingNotifications.getOrPut(Thread.currentThread()) { ArrayDeque() }.addLast(notification)
+	}
+
+	/** Take this thread's next queued notification, if any. */
+	private fun nextNotification(): Notification? = synchronized(mutationLock) {
+		val thread = Thread.currentThread()
+		val queue = pendingNotifications[thread] ?: return@synchronized null
+		val next = queue.removeFirstOrNull()
+		if (queue.isEmpty()) pendingNotifications.remove(thread)
+		next
+	}
 
 	/**
 	 * Run [block] under [mutationLock], then tell observers what it changed with the lock
@@ -237,9 +268,25 @@ class ConsentCore private constructor(
 	private fun flushNotifications() {
 		// A nested call delivers nothing: the outermost holder delivers once it lets go.
 		if (Thread.holdsLock(mutationLock)) return
-		while (true) {
-			val next = synchronized(mutationLock) { pendingNotifications.removeFirstOrNull() } ?: return
-			notifySnapshotObservers(next)
+		// An observer that reads the core re-enters here on the delivering thread. It must not
+		// deliver the next notification while this one's observers are still running; the outer
+		// loop delivers it once they return. A thread delivers only what it queued: another
+		// thread's events wait for that thread's observers to finish with their snapshot, and
+		// a withdrawal is not held up by an observer blocked in a vendor call on another thread.
+		if (delivering.get()) return
+		delivering.set(true)
+		try {
+			while (true) {
+				val next = nextNotification() ?: return
+				when (next) {
+					is Notification.Snapshot -> notifySnapshotObservers(next.snapshot)
+					is Notification.Choice -> deliver(choiceRecordedObservers, next.event)
+					is Notification.Shown -> deliver(surfaceShownObservers, next.event)
+					is Notification.Permissions -> deliver(permissionsChangedObservers, next.event)
+				}
+			}
+		} finally {
+			delivering.set(false)
 		}
 	}
 
@@ -274,6 +321,12 @@ class ConsentCore private constructor(
 
 	private val snapshotObservers = CopyOnWriteArrayList<(ConsentSnapshot) -> Unit>()
 	private val errorObservers = CopyOnWriteArrayList<(KernelError) -> Unit>()
+	private val choiceRecordedObservers = CopyOnWriteArrayList<(ChoiceRecordedEvent) -> Unit>()
+	private val surfaceShownObservers = CopyOnWriteArrayList<(SurfaceShownEvent) -> Unit>()
+	private val permissionsChangedObservers = CopyOnWriteArrayList<(PermissionsChangedEvent) -> Unit>()
+
+	/** First impressions this core's lifetime has seen, stamped onto every snapshot. Under [mutationLock]. */
+	private var surfaceShownAt = SurfaceShownAt()
 
 	private val effectiveExecutor: TaskExecutor = executor ?: run {
 		val pool = Executors.newSingleThreadExecutor { r ->
@@ -346,6 +399,7 @@ class ConsentCore private constructor(
 			testContext = config.testContext,
 			// The declared categories; nothing declared offers `necessary` alone.
 			choicePurposes = declaredChoicePurposes(),
+			onActsCommitted = { committed -> choiceCommitted(committed) },
 		),
 	)
 
@@ -543,6 +597,9 @@ class ConsentCore private constructor(
 		}
 		snapshotObservers.clear()
 		errorObservers.clear()
+		choiceRecordedObservers.clear()
+		surfaceShownObservers.clear()
+		permissionsChangedObservers.clear()
 		ownPool?.shutdown()
 	}
 
@@ -654,6 +711,24 @@ class ConsentCore private constructor(
 		return Subscription { errorObservers.remove(observer) }
 	}
 
+	/** Observe each recorded choice. Web `choice:recorded`; see [ChoiceRecordedEvent]. */
+	fun onChoiceRecorded(observer: (ChoiceRecordedEvent) -> Unit): Subscription {
+		choiceRecordedObservers.add(observer)
+		return Subscription { choiceRecordedObservers.remove(observer) }
+	}
+
+	/** Observe each prompt impression. Web `surface:shown`; see [SurfaceShownEvent]. */
+	fun onSurfaceShown(observer: (SurfaceShownEvent) -> Unit): Subscription {
+		surfaceShownObservers.add(observer)
+		return Subscription { surfaceShownObservers.remove(observer) }
+	}
+
+	/** Observe each change of [ConsentSnapshot.effectivePermissions]. Web `permissions:changed`. */
+	fun onPermissionsChanged(observer: (PermissionsChangedEvent) -> Unit): Subscription {
+		permissionsChangedObservers.add(observer)
+		return Subscription { permissionsChangedObservers.remove(observer) }
+	}
+
 	/** Always `false`: local bundled policy manifests are retired; the server resolves policies. */
 	val isPolicyStale: Boolean
 		get() = false
@@ -722,7 +797,6 @@ class ConsentCore private constructor(
 		var env: Envelope? = null
 		var useSession = false
 		var compatResult: CommitResult? = null
-		var compatNotify: ConsentSnapshot? = null
 		var previousIabConsent: IabCommittedConsent? = null
 		var stagedIabConsent = false
 
@@ -865,7 +939,7 @@ class ConsentCore private constructor(
 						error = err,
 					)
 				}
-				if (changed) compatNotify = next
+				if (changed) queuePublishedLocked(next)
 				scheduleDeadlineLocked(next)
 				publishBusLocked(next)
 				compatResult = CommitResult(
@@ -890,7 +964,6 @@ class ConsentCore private constructor(
 		}
 
 		if (compatResult != null) {
-			compatNotify?.let(::notifySnapshotObservers)
 			return compatResult!!
 		}
 
@@ -1144,7 +1217,7 @@ class ConsentCore private constructor(
 			snapshotRef.set(before)
 			return false
 		}
-		if (changed && !disposed) pendingNotifications.addLast(next)
+		if (changed) queuePublishedLocked(next)
 		scheduleDeadlineLocked(next)
 		publishBusLocked(next)
 		return true
@@ -1387,7 +1460,8 @@ class ConsentCore private constructor(
 					session.press(accept.id, PressOptions(source = ActSource.CUSTOM_UI, adapters = adapters))
 				} else {
 					val draft = buildSwitchDraft(env) { true }
-					session.save(SaveOptions(source = ActSource.CUSTOM_UI, draft = draft, adapters = adapters))
+					// Still an accept-all, so its choice event reports ALL.
+					session.save(SaveOptions(source = ActSource.CUSTOM_UI, draft = draft, adapters = adapters, controlKind = "accept-all"))
 				}
 			}
 			is CommitIntent.Necessary -> {
@@ -1396,7 +1470,8 @@ class ConsentCore private constructor(
 					session.press(reject.id, PressOptions(source = ActSource.CUSTOM_UI, adapters = adapters))
 				} else {
 					val draft = buildSwitchDraft(env) { false }
-					session.save(SaveOptions(source = ActSource.CUSTOM_UI, draft = draft, adapters = adapters))
+					// Still a reject-all, so its choice event reports NECESSARY.
+					session.save(SaveOptions(source = ActSource.CUSTOM_UI, draft = draft, adapters = adapters, controlKind = "reject-all"))
 				}
 			}
 			is CommitIntent.Custom, is CommitIntent.Iab -> {
@@ -1447,10 +1522,80 @@ class ConsentCore private constructor(
 
 	/** Store the projection and queue its notification for when [mutationLock] is released. */
 	private fun publishProjectedSnapshotLocked(): ConsentSnapshot {
-		val (next, changed) = computeAndStoreSnapshotLocked()
-		if (changed && !disposed) pendingNotifications.addLast(next)
+		val (computed, changed) = computeAndStoreSnapshotLocked()
+		val next = if (changed) queuePublishedLocked(computed) else computed
 		scheduleDeadlineLocked(next)
 		return next
+	}
+
+	/** The last snapshot queued for observers: what [PermissionsChangedEvent.previous] is measured against. */
+	private var lastQueued: ConsentSnapshot = snapshotRef.get()
+
+	/**
+	 * Queue a changed [next] for observers, followed by the events it carries, as the web
+	 * kernel's `commit()` does: `permissionsChanged` when the permissions moved, then
+	 * `surfaceShown` the first time the banner is owed once ready. The core does not track
+	 * the preferences screen, so it never reports a dialog impression. Returns the snapshot
+	 * as published, with the impression stamped on [ConsentSnapshot.surfaceShownAt].
+	 */
+	private fun queuePublishedLocked(next: ConsentSnapshot): ConsentSnapshot {
+		if (disposed) return next
+		val previous = lastQueued
+		var published = next
+		var shown: SurfaceShownEvent? = null
+		if (surfaceShownAt.banner == null && next.activeUI == ActiveUI.BANNER && next.isReady) {
+			val at = clock.nowMillis()
+			surfaceShownAt = surfaceShownAt.copy(banner = at)
+			published = next.copy(surfaceShownAt = surfaceShownAt)
+			snapshotRef.set(published)
+			shown = SurfaceShownEvent(PromptSurface.BANNER, at, published, session.experiment)
+		}
+		lastQueued = published
+		queueLocked(Notification.Snapshot(published))
+		if (previous.effectivePermissions != published.effectivePermissions) {
+			queueLocked(Notification.Permissions(PermissionsChangedEvent(published, previous.effectivePermissions)))
+		}
+		shown?.let { queueLocked(Notification.Shown(it)) }
+		return published
+	}
+
+	/** Turn a committed choice into [ChoiceRecordedEvent], as the web session kernel's `choiceRecordedEventOf`. */
+	private fun choiceCommitted(committed: CommittedChoiceActs) {
+		if (disposed) return
+		locked {
+			val snapshot = publishProjectedSnapshotLocked()
+			val uiSource = when (committed.source) {
+				ActSource.CUSTOM_UI, ActSource.SIGNAL -> "none"
+				else -> committed.source.wire
+			}
+			val consentAction = when (committed.controlKind) {
+				"accept-all" -> ConsentAction.ALL
+				"reject-all", "close", "continue" -> ConsentAction.NECESSARY
+				else -> ConsentAction.CUSTOM
+			}
+			val shownAt = when (uiSource) {
+				"banner" -> surfaceShownAt.banner
+				"dialog" -> surfaceShownAt.dialog
+				else -> null
+			}
+			val event = ChoiceRecordedEvent(
+				snapshot = snapshot,
+				confirmed = committed.confirmed.map { it.toConsentCategory() },
+				actionAt = committed.actionAt,
+				uiSource = uiSource,
+				consentAction = consentAction,
+				timeToDecisionMs = shownAt?.takeIf { committed.actionAt >= it }?.let { committed.actionAt - it },
+				experiment = session.experiment?.takeIf { surfaceShownAt.banner != null },
+			)
+			queueLocked(Notification.Choice(event))
+		}
+	}
+
+	private fun <T> deliver(observers: List<(T) -> Unit>, event: T) {
+		if (disposed) return
+		for (observer in observers) {
+			observer(event)
+		}
 	}
 
 	/**
@@ -1625,6 +1770,7 @@ class ConsentCore private constructor(
 				evaluatedAt = now,
 				iab = compatGvl?.let(::KernelIabState),
 				optOut = optOut,
+				surfaceShownAt = surfaceShownAt,
 			)
 			val gpp = GppResolver.resolve(candidate, policy, activeIabLocked()?.tcString, config.gpp, st)
 			val withGpp = candidate.copy(gppString = gpp?.gppString)
@@ -1678,6 +1824,7 @@ class ConsentCore private constructor(
 				privacySignals = PrivacySignals(gpc = gpc),
 				evaluatedAt = now,
 				iab = compatGvl?.let(::KernelIabState),
+				surfaceShownAt = surfaceShownAt,
 			)
 			val changed = candidate.copy(evaluatedAt = previous.evaluatedAt) != previous.copy(promptOwedSince = null)
 			val nextRev = if (changed) revisionCounter.incrementAndGet() else previous.revision
