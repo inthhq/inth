@@ -29,7 +29,13 @@ import com.inth.core.Inth
  * The persistent "Do Not Sell or Share" / "Your Privacy Choices" link, for the app's settings or
  * account screen. Port of the web `PrivacyChoicesLink`.
  *
- * Under an `opt-out` rule (a US state opt-out region) it shows the [variant] title. One tap
+ * Under a policies session (contract 2), as on the web, the session decides the title: the right
+ * that carries the California privacy options icon names it, otherwise the pack's
+ * `link.privacy-choices` titles it. The CPPA icon shows in every region. [variant] is ignored, and a tap opens
+ * privacy settings, where the rights are. It shows nothing when settings would hold no right,
+ * switch or decision.
+ *
+ * Without a session, under an `opt-out` rule (a US state opt-out region) it shows the [variant] title. One tap
  * records a durable opt-out of sale and sharing on this device, queues it for the backend, and
  * shows a confirmation with its receipt. A person already opted out sees the receipt again. The
  * Privacy Choices titles carry the CPPA opt-out icon; the statutory "Do Not Sell or Share My
@@ -66,8 +72,12 @@ fun PrivacyChoicesLink(
     modifier: Modifier = Modifier,
     variant: OptOutLinkVariant = OptOutLinkVariant.DO_NOT_SELL,
 ) {
-    val link = presenter.privacyChoicesLink(variant) ?: return
-    val busy = link.action == PrivacyChoicesLinkAction.OPT_OUT && (presenter.changingOptOut || presenter.pending)
+    // A contract-2 session decides the title and icon, as on the web, where `variant` is ignored.
+    val session = presenter.envelope
+    val link = (if (session != null) session.screen.privacyChoices?.let { PrivacyChoicesLinkLook(it.label, it.icon) }
+        else presenter.privacyChoicesLink(variant)?.let { PrivacyChoicesLinkLook(it.label, it.showsOptOutIcon, it.action == PrivacyChoicesLinkAction.OPT_OUT) })
+        ?: return
+    val busy = if (session != null) session.busy else link.optsOut && (presenter.changingOptOut || presenter.pending)
     TextButton(
         onClick = { presenter.openPrivacyChoices(variant) },
         enabled = !busy,
@@ -77,12 +87,15 @@ fun PrivacyChoicesLink(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             // Decorative beside the visible title, so TalkBack reads the title alone.
-            if (link.showsOptOutIcon) Image(CppaOptOutIcon, contentDescription = null,
+            if (link.icon) Image(CppaOptOutIcon, contentDescription = null,
                 modifier = Modifier.size(width = 30.dp, height = 14.dp).testTag("inth.privacy-choices-link.icon"))
             Text(link.label)
         }
     }
 }
+
+/** What the link shows and whether a tap records an opt-out. */
+private class PrivacyChoicesLinkLook(val label: String, val icon: Boolean, val optsOut: Boolean = false)
 
 /**
  * The California Privacy Protection Agency's opt-out icon, in its own colours, from the same

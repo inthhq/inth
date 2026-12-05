@@ -190,6 +190,28 @@ class ConsentEnvelopeScreen private constructor(
         return label(control)
     }
 
+    /** The Privacy Choices link's title, and whether the CPPA opt-out icon goes before it. */
+    data class PrivacyChoices(val label: String, val icon: Boolean)
+
+    /**
+     * The Privacy Choices link this screen offers, as `sessionPrivacyChoicesLink` on the web
+     * derives it: none when settings would hold no right, switch or decision; otherwise the own label
+     * of the first right link carrying the California privacy options icon, or the pack's
+     * `link.privacy-choices`. The CPPA icon shows in every region, as on the web. None when that
+     * title is empty. The link opens settings.
+     */
+    val privacyChoices: PrivacyChoices? get() {
+        val rightLinks = settingsLinks.filter { it.kind == "right-link" }
+        if (rightLinks.isEmpty() && settingsRows.isEmpty() && decisions.isEmpty()) return null
+        val marked = (persistentLinks.filter { it.kind == "right-link" } + rightLinks).firstOrNull { control ->
+            (control.rights.firstOrNull()?.let { rights[it]?.icon } ?: control.icon) == "ca-privacy-options"
+        }
+        // The marked right's own label (web `persistentLinkLabelOf` is `labelOf`); the pack's words only without one.
+        val link = PrivacyChoices(marked?.let(::label) ?: string("link.privacy-choices"), icon = true)
+        // A pack without the words would leave a button with no name to see or hear; draw none.
+        return link.takeIf { it.label.isNotEmpty() }
+    }
+
     /** The words shown under a control's label: the settings link's `settingsLink.*` lines. */
     fun lines(control: Control): List<String> = wording.controls[control.id]?.lines.orEmpty()
 
