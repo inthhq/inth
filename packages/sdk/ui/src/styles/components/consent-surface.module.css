@@ -515,9 +515,9 @@
 			color-mix(in srgb, var(--inth-overlay) 50%, transparent);
 	}
 
-	/* Phone: 16px insets, 44px targets, Customize full width on the first
-	   row and Reject and Accept sharing the row below, half each. Keep in
-	   step with PHONE_LAYOUT_QUERY. */
+	/* Phone: 16px insets, 44px targets, Reject and Accept sharing the first
+	   row, half each, and Customize full width below them. Keep in step
+	   with PHONE_LAYOUT_QUERY. */
 	@media (max-width: 640px) {
 		.head {
 			padding: var(--_consent-pad, var(--inth-space-md));
@@ -537,6 +537,14 @@
 		/* The pair fills its row, half each for Reject and Accept. */
 		.footer > * + .actionGroup {
 			margin-inline-start: 0;
+		}
+
+		/* Customize comes first in the markup and on a wide card, but on a
+		   phone it moves to the bottom row, so Reject and Accept come first.
+		   A notice's right link also opens Customize's panel; it keeps its
+		   place above OK. */
+		.footer > [data-action='customize']:not(.rightLink) {
+			order: 1;
 		}
 
 		.footer button,
