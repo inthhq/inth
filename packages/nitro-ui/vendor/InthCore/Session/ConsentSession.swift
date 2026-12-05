@@ -133,6 +133,8 @@ public final class ConsentSession: @unchecked Sendable {
     var statePending: Int = 0
     /// A signal act was queued that no flush has picked up yet. See `flushQueuedSignals()`.
     var signalFlushWanted = false
+    /// Serializes code-vendor refusal saves and clears. Taken before `lock`, never under it.
+    let codeVendorWriteLock = Lock()
     var subjectId: String = ""
     var minted: Bool = false
     var serverDiscarded: Bool = false
@@ -197,6 +199,8 @@ public final class ConsentSession: @unchecked Sendable {
     var commitSeq = 0
     /// ``commitSeq`` now.
     var currentCommitSeq: Int { lock.withLock { commitSeq } }
+    /// Code-declared vendors switched off on this device, sorted. Web's `refusedServices`.
+    var refusedServices: [String] = []
     var identityTokenExpiredHandler: (@Sendable () async throws -> String?)?
     var experimentReported: Set<String> = []
     var experimentStored: Bool = false
@@ -257,6 +261,7 @@ public final class ConsentSession: @unchecked Sendable {
         )
 
         restoreRecordOnInit()
+        restoreRefusedServicesOnInit()
         if options.hydrateCachedInit {
             restoreCachedInitOnInit()
         }
@@ -373,7 +378,8 @@ public final class ConsentSession: @unchecked Sendable {
         lock.withLock {
             guard view != nil, !ageHeldLocked() else { return false }
             let key = target.operationKey
-            return gates[key]?.open ?? false
+            if let gate = gates[key] { return gate.open }
+            return codeDeclaredGateLocked(target) ?? false
         }
     }
 
@@ -903,6 +909,7 @@ public final class ConsentSession: @unchecked Sendable {
             personGen = max(personGen, stateGen)
             return (prevSubject, Array(receiptKeySet), Array(bodyHashes))
         }
+        clearRefusedServices()
         if let store = options.store {
             _ = store.set(nil, for: recordKey)
             _ = store.set(nil, for: cachedInitKey)

@@ -4,8 +4,8 @@ import Foundation
 
 /// The categories the choice controls offer, as the web kernel derives them in
 /// `packages/sdk/core/src/kernel/session-kernel.ts` (`baseChoicePurposes`): those
-/// the app declares in ``CoreConfig/consentCategories`` plus those its integrations
-/// register. Nothing declared or registered offers `necessary` alone. A category
+/// the app declares in ``CoreConfig/consentCategories``, those of its
+/// ``CoreConfig/codeVendors``, and those its integrations register. Nothing declared or registered offers `necessary` alone. A category
 /// used at runtime that is neither gets a debug-build warning
 /// (`warnUndeclaredRuntimeCategories`).
 extension ConsentCore {
@@ -36,15 +36,22 @@ extension ConsentCore {
         }
     }
 
-    /// `necessary`, the configured categories and the registered ones, as policy
+    /// `necessary`, the configured, code-vendor and registered categories, as policy
     /// purposes. Callers hold `lock`.
     func declaredChoicePurposesLocked() -> [Policy.Purpose] {
         declaredCategoriesLocked().map(\.policyPurpose)
     }
 
+    /// `necessary`, the configured categories, the categories of the vendors declared in
+    /// ``CoreConfig/codeVendors`` (web's `declaredVendorCategories()`) and the registered
+    /// ones. A vendor whose id is not a service id gets no switch and declares nothing.
     /// Callers hold `lock`.
     private func declaredCategoriesLocked() -> Set<ConsentCategory> {
-        Set([.necessary] + (config?.consentCategories ?? [])).union(registeredConsentCategories)
+        let vendorCategories = (config?.codeVendors ?? [])
+            .filter { ConsentSession.isServiceId($0.id) }
+            .map(\.category)
+        return Set([.necessary] + (config?.consentCategories ?? []) + vendorCategories)
+            .union(registeredConsentCategories)
     }
 
     /// Warn once, in a debug build, when app code uses a category that is not declared

@@ -159,6 +159,36 @@ Passing `expectedRevision` prevents stale drafts from overwriting newer choices.
 
 `.committed` confirms durable local storage. Delivery to Inth happens later: `pendingSaveCount()` reports the records still waiting to go out.
 
+## Gate a vendor your policy does not list
+
+Declare a vendor in code to give it a gate and a switch, as the web SDK's `vendors` option does. Its gate follows its category until the person switches the vendor off:
+
+```swift
+var configuration = InthAppleConfiguration(backendURL: "https://your-project.inth.app")
+configuration.codeVendors = [
+    CodeVendor(
+        id: "acme-chat",
+        category: .marketing,
+        name: "Acme Chat",
+        privacyPolicyUrl: "https://acme.example/privacy"
+    ),
+]
+
+if core.has(.service("acme-chat")) {
+    AcmeChat.start()
+}
+```
+
+`codeVendors()` lists the vendors to show switches for in your preferences screen, with `refused` for each. Save the switch positions with `saveCodeVendors(["acme-chat": false])`. A refused vendor's gate stays closed even while its category is granted.
+
+- The refusal is kept on this device only. It is not sent to Inth, and `reset()` forgets it. `snapshot().refusedServices` lists the refused ids.
+- The vendor's category is offered in the choice controls, so you don't need to add it to `consentCategories` as well.
+- The `id` must be a lowercase slug: letters, digits and `-`, up to 64 characters. Any other id gets no switch and a closed gate.
+- A vendor whose id your policy already holds is the policy's: its own switch and gate decide it.
+- A `necessary` vendor, or one declared `disabled`, is listed without a switch.
+- Under an IAB policy, `codeVendors()` is empty.
+- The stock `InthConsentUI` screens do not show these switches yet. Draw them in your own preferences screen.
+
 ## Offer an opt-out link
 
 Under a policy with opt-out rights, such as California's, show a "Do Not Sell or Share" link that reads `optOutState()` and calls `optOut()`:

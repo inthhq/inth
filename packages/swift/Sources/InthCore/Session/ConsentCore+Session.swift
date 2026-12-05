@@ -233,7 +233,7 @@ extension ConsentCore {
             }
             self.trackSessionWork(job)
         }
-        let session = ConsentSession(options)
+        let session = ConsentSession(options.withCodeVendors(config.codeVendors))
         session.refuseUnstoredActs()
 
         let (initialSnapshot, busPub, fetchPlan): (
@@ -433,6 +433,25 @@ extension ConsentCore {
     /// sandbox host, so this is for a debug build's banner or log.
     public var unclaimed: SessionUnclaimed? {
         lock.withLock { activeSession }?.currentView?.unclaimed
+    }
+
+    /// Code-declared vendors a preferences screen shows a switch for, with whether
+    /// each is switched off. Empty while no policy is ready, under an IAB policy, or
+    /// on a core without the policies session. Web's `codeVendors.declared`.
+    public func codeVendors() -> [SessionCodeVendor] {
+        lock.withLock { activeSession }?.currentCodeVendors ?? []
+    }
+
+    /// Records switch positions for code-declared vendors on this device: `false`
+    /// switches one off, so ``has(_:)`` answers `false` for it whatever its category
+    /// says. Ids without a switch are ignored. Nothing is sent to the backend, as on
+    /// the web. A ``reset()`` forgets them.
+    ///
+    /// - Returns: `false` when the store refused the write; nothing changed then.
+    @discardableResult
+    public func saveCodeVendors(_ decisions: [String: Bool], actionAtMs: Int64? = nil) -> Bool {
+        guard !isDisposed, let session = lock.withLock({ activeSession }) else { return false }
+        return session.saveCodeVendors(decisions, actionAtMs: actionAtMs)
     }
 
     /// Announces a choice the session committed. Web's `choiceRecordedEventOf`.
@@ -1525,7 +1544,7 @@ extension ConsentCore {
         )?.gppString
 
         let nextRev = bumpRevision ? (currentSnapshot.revision + 1) : currentSnapshot.revision
-        return ConsentSnapshot(
+        var projected = ConsentSnapshot(
             revision: nextRev,
             policyPending: policyPending,
             ready: ready,
@@ -1549,6 +1568,8 @@ extension ConsentCore {
             iab: iabState,
             gppString: gppString
         )
+        projected.refusedServices = session.currentRefusedServices
+        return projected
     }
 
     private func deriveExplicitChoice(from session: ConsentSession) -> ExplicitChoice? {
@@ -1641,6 +1662,7 @@ extension ConsentCore {
             || a.iab != b.iab
             || a.gppString != b.gppString
             || a.surfaceShownAt != b.surfaceShownAt
+            || a.refusedServices != b.refusedServices
     }
 
     private func intentAction(_ intent: CommitIntent) -> ConsentAction {

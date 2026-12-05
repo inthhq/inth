@@ -492,6 +492,34 @@ The `uiSource` defaults to the snapshot's `activeUI`, and `none` presses with
 source `custom-ui`. The session records the acts; the snapshot carries no
 `optOut` record on this path, as on the web.
 
+Code-declared vendors
+---------------------
+
+The web SDK's `vendors` option declares vendors outside the policy, each with
+a category. On the policies session a Swift core takes them as `codeVendors`
+(`CodeVendor { id, category, name, description?, privacyPolicyUrl?,
+disabled }`, one category where web allows a condition tree) and follows web's
+`serviceGate`, `operationGate` and `codeVendors` overlay:
+
+- A policy gate under the id decides first. Otherwise a device-local refusal
+  closes the gate. Otherwise a declared vendor reads its category's gate,
+  `site-<purpose>` when the policy has one, else `purpose:<purpose>`. An
+  operation `<id>/<op>` the policy does not hold reads the same way while the
+  policy holds no gate under `<id>`.
+- A vendor's category counts as declared (web's `declaredVendorCategories()`),
+  so on a category-only policy the choice controls offer it without a
+  `consentCategories` entry. A vendor whose id is not a service id declares
+  nothing.
+- The switch list (web's `codeVendors.declared`, Swift `codeVendors()`) is
+  empty without a policy or envelope and under an IAB policy. It leaves out an
+  id that is not `^[a-z0-9][a-z0-9-]{0,63}$` and an id the policy holds as an
+  operation key, a service, or a `<id>/` prefix. A `necessary` or `disabled`
+  vendor is listed without a switch.
+- A save (Swift `saveCodeVendors`) changes only switchable ids and writes
+  `{ denied, confirmedAt }` under `com.inth.v4.refused-services`. It sends
+  nothing. A clear or reset removes it. The snapshot carries the sorted ids as
+  `refusedServices`, outside its wire form, and a change publishes a revision.
+
 Unclaimed sandbox projects
 --------------------------
 

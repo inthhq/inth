@@ -363,6 +363,9 @@ public struct SessionOptions: Sendable {
     /// Reads whether GPC is on now (`readGpc` in session.ts). It runs under the
     /// session's lock, so it must not call back into the session.
     public var readGpc: @Sendable () -> Bool
+    /// Vendors the app declares in code, each with a switch and a gate though the
+    /// policy does not list it. Web's `vendors` option.
+    public var codeVendors: [CodeVendor] = []
     /// Where the session's timers run (the retries of a first `/state` read).
     /// Tests inject a fake clock.
     @_spi(InthInternal) public var scheduler: any StateMachineScheduler = TaskScheduler()

@@ -84,6 +84,10 @@ public struct InthAppleConfiguration: Sendable {
     public var property: String?
     public var consentCategories: [ConsentCategory]?
     public var vendors: [Int]?
+    /// Vendors you declare in code so each gets a switch and a gate, though your
+    /// policy does not list it. The web SDK's `vendors` option. Unrelated to
+    /// ``vendors``, which lists IAB vendor ids.
+    public var codeVendors: [CodeVendor] = []
     public var overrides: ConsentOverrides
     public var gpc: Bool?
     /// Retired. Policies come from the Inth backend. See ``BundledPolicyResource``.
@@ -254,7 +258,8 @@ public struct InthAppleConfiguration: Sendable {
             hydrateCachedInit: true,
             onIdentityTokenExpired: onIdentityTokenExpired,
             experiment: experiment,
-            identityToken: identityToken
+            identityToken: identityToken,
+            codeVendors: codeVendors
         )
     }
 }

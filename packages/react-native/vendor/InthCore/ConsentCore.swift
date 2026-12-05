@@ -60,6 +60,9 @@ public struct CoreConfig: @unchecked Sendable {
     /// the stored `/init` answer, if any, and stays fail-closed otherwise. Internal API
     /// for tests and fixtures.
     @_spi(InthInternal) public let sessionTransport: (any SessionTransport)?
+    /// Vendors declared in code, each with a switch and a gate though the policy
+    /// does not list it. Web's `vendors` option.
+    public let codeVendors: [CodeVendor]
     /// Property identifier sent on schema-3 state and command payloads.
     public let property: String?
     /// Optional test-context header value (also isolates storage keys when non-nil).
@@ -120,8 +123,10 @@ public struct CoreConfig: @unchecked Sendable {
         onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
         experiment: SessionExperiment? = nil,
         identityToken: String? = nil,
-        scheduler: (any StateMachineScheduler)? = nil
+        scheduler: (any StateMachineScheduler)? = nil,
+        codeVendors: [CodeVendor] = []
     ) {
+        self.codeVendors = codeVendors
         self.store = store
         self.scheduler = scheduler ?? TaskScheduler()
         self.dryRun = dryRun

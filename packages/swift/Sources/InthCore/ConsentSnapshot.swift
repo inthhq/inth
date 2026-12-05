@@ -479,6 +479,11 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
     /// form and the stored envelope, because a stamp lasts for one run of the app.
     public internal(set) var surfaceShownAt: SurfaceShownAt = .none
 
+    /// Code-declared vendors the person switched off on this device, sorted. Web's
+    /// `refusedServices`. Not kernel state: the session stores it, and
+    /// ``encode(to:)`` leaves it out of the wire form and the stored envelope.
+    public internal(set) var refusedServices: [String] = []
+
     /// When the prompt `next` owes became owed, given the state installed before it.
     ///
     /// A value `next` already carries is kept, which is what a restored earlier state does. The
