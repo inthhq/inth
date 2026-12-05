@@ -322,25 +322,36 @@ export const auditSdkPackageTestCoverage = (
   return violations;
 };
 
+const matchesDirGlob = (dir: string, pattern: string): boolean => {
+  if (pattern === `${dir}/**`) {
+    return true;
+  }
+  if (pattern.endsWith("/**")) {
+    const prefix = pattern.slice(0, -3);
+    if (dir === prefix || dir.startsWith(`${prefix}/`)) {
+      return true;
+    }
+  }
+  return false;
+};
+
 const isDirCoveredByInputs = (
   dir: string,
   inputs: readonly string[]
 ): boolean => {
+  let covered = false;
   for (const glob of inputs) {
     if (glob.startsWith("!")) {
+      if (matchesDirGlob(dir, glob.slice(1))) {
+        covered = false;
+      }
       continue;
     }
-    if (glob === `${dir}/**`) {
-      return true;
-    }
-    if (glob.endsWith("/**")) {
-      const prefix = glob.slice(0, -3);
-      if (dir === prefix || dir.startsWith(`${prefix}/`)) {
-        return true;
-      }
+    if (matchesDirGlob(dir, glob)) {
+      covered = true;
     }
   }
-  return false;
+  return covered;
 };
 
 /**
