@@ -30,6 +30,9 @@ final class LoopbackSchema3Server: @unchecked Sendable {
     private var stateAdapters: [SessionWireStateAdapter] = []
 
     private let includeIABAdapter: Bool
+    /// Merged over the `/init` body, key by key, for screenshots of what a policy carries:
+    /// `{"policy":{"presentation":{"appearance":…}},"branding":"none"}`.
+    private let initPatch: [String: Any]
     private let iabCmpId: Int
     private let iabVendorIds: [Int]
 
@@ -49,11 +52,13 @@ final class LoopbackSchema3Server: @unchecked Sendable {
     init(
         online: Bool = true,
         includeIABAdapter: Bool = false,
+        initPatch: [String: Any] = [:],
         iabCmpId: Int = 53,
         iabVendorIds: [Int] = [1, 2]
     ) throws {
         self._online = online
         self.includeIABAdapter = includeIABAdapter
+        self.initPatch = initPatch
         self.iabCmpId = iabCmpId
         self.iabVendorIds = iabVendorIds
 
@@ -464,7 +469,23 @@ final class LoopbackSchema3Server: @unchecked Sendable {
                 templateSet: "template-set:ios-evidence"
             )
         )
-        return (try? JSONEncoder().encode(output)) ?? Data("{}".utf8)
+        let data = (try? JSONEncoder().encode(output)) ?? Data("{}".utf8)
+        guard !initPatch.isEmpty, let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let patched = try? JSONSerialization.data(withJSONObject: Self.merge(body, initPatch)) else { return data }
+        return patched
+    }
+
+    /// `patch` over `base`: objects merge key by key, anything else replaces.
+    private static func merge(_ base: [String: Any], _ patch: [String: Any]) -> [String: Any] {
+        var result = base
+        for (key, value) in patch {
+            if let inner = value as? [String: Any], let existing = result[key] as? [String: Any] {
+                result[key] = merge(existing, inner)
+            } else {
+                result[key] = value
+            }
+        }
+        return result
     }
 
     private static func isoNow() -> String {

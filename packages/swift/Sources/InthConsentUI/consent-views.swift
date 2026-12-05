@@ -303,7 +303,7 @@ private struct NoticeCard: View {
                 Text(screen.string("firstLayer.body")).font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
                     .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
                 ForEach(layer.objections) { parts.row($0, surface: .firstLayer) }
-                EqualDecisionLayout { ForEach(layer.actions) { parts.action($0, settings: true, on: screen.surface == .notice ? .notice : .firstLayer) } }
+                EqualDecisionLayout { ForEach(layer.drawn) { parts.action($0, settings: true, on: screen.surface == .notice ? .notice : .firstLayer) } }
                 VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
                     .accessibilityIdentifier("inth.first-layer.links")
                 let stacked = typeSize.isAccessibilitySize
@@ -897,8 +897,8 @@ private struct FirstLayer: View {
     }
 
     /// A contract-2 choice: the same page or card, its title and text from the session's
-    /// wording, the first layer's switches and links under them, and reject beside accept over
-    /// the settings link in the pinned footer. The site's Close, when the envelope offers it, is the ×
+    /// wording, the first layer's switches and links under them, and the settings link over reject
+    /// beside accept in the pinned footer. The site's Close, when the envelope offers it, is the ×
     /// in the top trailing corner.
     @ViewBuilder private func envelopeLayer(_ parts: EnvelopeParts) -> some View {
         let session = parts.session
@@ -950,11 +950,10 @@ private struct FirstLayer: View {
     @ViewBuilder private func envelopeFooter(_ parts: EnvelopeParts, chrome: FirstLayerChrome) -> some View {
         let session = parts.session
         let layer = session.screen.firstLayer
-        let actions = layer?.actions ?? []
         VStack(spacing: theme.spacing.sm + theme.spacing.xs) {
             parts.failure
-            EqualDecisionLayout { ForEach(actions.filter { $0.kind != "settings-link" }) { parts.action($0, settings: false) } }
-            ForEach(actions.filter { $0.kind == "settings-link" }) { parts.action($0, settings: false, link: .accent) }
+            ForEach(layer?.lead ?? []) { parts.action($0, settings: false, link: .accent) }
+            EqualDecisionLayout { ForEach(layer?.decisions ?? []) { parts.action($0, settings: false) } }
             if theme.showsBranding { Branding() }
         }
         .padding(.horizontal, chrome.card ? theme.spacing.md : theme.spacing.lg)

@@ -37,8 +37,20 @@ final class EvidenceHostModel: ObservableObject {
 
     func startIfRequested() async {
         guard !started else { return }
-        let env = ProcessInfo.processInfo.environment
+        // Each setting comes from the environment, or from a launch argument such as
+        // `-INTH_EVIDENCE_MODE schema3-optin` for launchers that pass no environment.
+        let processEnv = ProcessInfo.processInfo.environment
+        let keys = ["INTH_EVIDENCE_MODE", "INTH_EVIDENCE_STORAGE_ID", "INTH_EVIDENCE_RESET", "INTH_EVIDENCE_INIT_PATCH"]
+        let env = Dictionary(uniqueKeysWithValues: keys.compactMap { key in
+            (processEnv[key] ?? UserDefaults.standard.string(forKey: key)).map { (key, $0) }
+        })
         guard let mode = env["INTH_EVIDENCE_MODE"], !mode.isEmpty else { return }
+        // JSON, or base64 JSON: a launch argument that starts with `{` reads as a property list.
+        let patch = env["INTH_EVIDENCE_INIT_PATCH"].flatMap { text in
+            (Data(base64Encoded: text) ?? Data(text.utf8)).flatMap {
+                try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+            }
+        } ?? [:]
         started = true
 
         let storageID = env["INTH_EVIDENCE_STORAGE_ID"] ?? "default"
@@ -52,7 +64,8 @@ final class EvidenceHostModel: ObservableObject {
             if mode == "schema3-optin" || mode == "schema3-iab" {
                 let srv = try LoopbackSchema3Server(
                     online: true,
-                    includeIABAdapter: mode == "schema3-iab"
+                    includeIABAdapter: mode == "schema3-iab",
+                    initPatch: patch
                 )
                 self.server = srv
 

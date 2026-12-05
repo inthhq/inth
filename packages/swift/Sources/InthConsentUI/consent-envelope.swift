@@ -220,13 +220,20 @@ public extension ConsentEnvelopeScreen {
 
     struct FirstLayer: Equatable, Sendable {
         public let objections: [Row]
-        /// In row order: acknowledge, or reject beside accept; then the settings link.
+        /// Acknowledge, or reject beside accept; then the settings link. The screens draw them in
+        /// ``drawn`` order.
         public let actions: [Control]
         /// First-layer links: the links group and right links, with the signal status line.
         public let links: [Control]
         /// The site's Close, when the envelope offers it (the site's presentation asks for it):
         /// an icon-only × in the top trailing corner, named by the pack's `control.close`.
         public let close: Control?
+
+        /// The settings link (Customize) leads on its own, then acknowledge, or reject beside
+        /// accept, as the web banner draws them. No policy sets the order.
+        var lead: [Control] { actions.filter { $0.kind == "settings-link" } }
+        var decisions: [Control] { actions.filter { $0.kind != "settings-link" } }
+        var drawn: [Control] { lead + decisions }
     }
 
     /// What is on screen when settings are closed.
