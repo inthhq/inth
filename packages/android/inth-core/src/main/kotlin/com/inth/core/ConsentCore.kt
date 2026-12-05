@@ -9,7 +9,7 @@ import com.inth.core.iab.AdditionalConsent
 import com.inth.core.iab.AdditionalConsentList
 import com.inth.core.iab.IabAssetPhase
 import com.inth.core.iab.SessionIabGates
-import com.inth.core.iab.SessionTcfLists
+import com.inth.core.iab.SessionTcfAdapter
 import com.inth.core.iab.adTechProviderPurposeIds
 import com.inth.core.iab.IabAuthority
 import com.inth.core.iab.IabChoices
@@ -25,7 +25,9 @@ import com.inth.core.iab.IabPresentation
 import com.inth.core.iab.IabPublisherRestriction
 import com.inth.core.iab.disclosure
 import com.inth.core.iab.isCurrent
+import com.inth.core.iab.encodedUnder
 import com.inth.core.iab.keepingAdTechProviders
+import com.inth.core.iab.sameListedRestrictions
 import com.inth.core.model.ActiveUI
 import com.inth.core.model.ConsentAction
 import com.inth.core.model.ConsentCategory
@@ -483,6 +485,15 @@ class ConsentCore private constructor(
 		val attempt = if (previous?.source == source) previous.attempt + 1 else 1
 		return ListRetry(source, attempt, clock.nowMillis() + IabAssetPhase.delay(attempt))
 	}
+	/** The CMP settings of the current `iab-tcf` adapter, over `NativeConfig.iab`; `null` outside one. */
+	private var sessionIabConfig: IabConfiguration? = null
+
+	/**
+	 * The CMP settings saves and the storage bus use: the policy adapter's on a session core,
+	 * as Swift and the web read them, and `NativeConfig.iab` on the RN contract-1 path.
+	 */
+	private fun iabConfigLocked(): IabConfiguration? =
+		if (legacyTransport != null) config.iab else sessionIabConfig
 
 	private val iabAssets: StateMachine<IabAssetPhase, IabAssetPhase.Event> by lazy {
 		StateMachine(
@@ -555,11 +566,18 @@ class ConsentCore private constructor(
 		val view = session.view ?: return null
 		if (session.status == SessionStatus.FAILED) return null
 		hydrateSessionListsLocked()
-		val lists = SessionTcfLists.find(view.adapters)
+		val lists = SessionTcfAdapter.find(view.adapters)
 		if (lists == null) {
 			compatGvl = null
+			// The bus still names the adapter's CMP: the next projection takes it off.
+			if (sessionIabConfig != null) iabConfigUnpublished = true
+			sessionIabConfig = null
 			return null
 		}
+		val resolved = lists.resolveConfiguration(config.iab, view.wording.language)
+		// The bus carries the CMP settings: a change publishes it even when no list is fetched.
+		if (resolved != sessionIabConfig) iabConfigUnpublished = true
+		sessionIabConfig = resolved
 		// An empty scope names no scope, as `narrowToVendorIds` and the fetch read it: the whole list.
 		val vendors = (lists.vendors ?: config.vendors)?.takeIf { it.isNotEmpty() }
 		val gvlSource = ListSource(vendors?.map { it.toLong() }, lists.gvlUrl)
@@ -586,6 +604,21 @@ class ConsentCore private constructor(
 		compatIabConsent = compatIabConsent?.keepingAdTechProviders(
 			(compatAdditionalConsentList?.providers?.map { it.id } ?: lists.adTechProviders).toSet(),
 		)
+		// A decision saved under other CMP settings. Other publisher restrictions change what the
+		// person agreed to, so it is asked again, as the web resets on `restrictionsChanged`. Other
+		// settings carry the same choices into a TC String under the settings now in force.
+		val held = compatIabConsent
+		val gvl = compatGvl
+		if (held != null && resolved != null && gvl != null && held.listIdentity == compatGvlIdentity && held.configuration != resolved) {
+			// Choices the new settings cannot encode, such as a custom purpose no longer offered, are asked again too.
+			val carried = if (held.configuration.sameListedRestrictions(resolved, gvl)) held.encodedUnder(resolved, gvl) else null
+			if (carried != null) {
+				compatIabConsent = carried
+			} else {
+				compatIabConsent = null
+				iabAskAgain = true
+			}
+		}
 		// The storage bus still carries the decision as it was: the next projection republishes it,
 		// whether or not a list is fetched.
 		if (compatIabConsent != heldBefore) iabBusDirty = true
@@ -1212,7 +1245,7 @@ class ConsentCore private constructor(
 					}
 					CommitIntent.Iab(acceptAll, intent.consentsByCategory)
 				}
-				compatIabModel && intent is CommitIntent.Necessary && config.iab != null && compatGvl != null && listIsUsableLocked() ->
+				compatIabModel && intent is CommitIntent.Necessary && iabConfigLocked() != null && compatGvl != null && listIsUsableLocked() ->
 					CommitIntent.Iab(IabChoices(), intent.consentsByCategory)
 				else -> null
 			}
@@ -1706,7 +1739,11 @@ class ConsentCore private constructor(
 			deviceVendorOwners.clear()
 		}
 		session.clear()
-		locked { store.publishTcStorageBus(null) }
+		locked {
+			store.publishTcStorageBus(null)
+			// That cleared the adapter's CMP settings too: the next projection puts them back.
+			iabConfigUnpublished = true
+		}
 		publishProjectedSnapshot()
 		if (legacyTransport == null) {
 			effectiveExecutor.execute {
@@ -1737,7 +1774,7 @@ class ConsentCore private constructor(
 	fun vendorListJson(): JsonObject? = vendorList?.let { GlobalVendorListJson.toJsonElement(it) }
 
 	val iabPublisherRestrictions: List<IabPublisherRestriction>
-		get() = config.iab?.publisherRestrictions.orEmpty()
+		get() = locked { iabConfigLocked()?.publisherRestrictions.orEmpty() }
 
 	fun iabCustomVendors(): List<IabCustomVendor> = locked { compatCustomVendors.toList() }
 
@@ -1787,14 +1824,14 @@ class ConsentCore private constructor(
 		if (legacyTransport != null) return null
 		val view = session.view ?: return null
 		if (session.status == SessionStatus.FAILED) return null
-		if (SessionTcfLists.find(view.adapters) == null) return null
+		if (SessionTcfAdapter.find(view.adapters) == null) return null
 		return session.gates to view.policy
 	}
 
 	fun iabStatus(): IabLifecycleStatus =
 		locked {
 			val avail = when {
-				config.iab == null -> IabListAvailability.UNAVAILABLE
+				iabConfigLocked() == null -> IabListAvailability.UNAVAILABLE
 				compatGvl == null -> IabListAvailability.MISSING
 				!listIsUsableLocked() -> IabListAvailability.STALE
 				compatIabListOffline -> IabListAvailability.OFFLINE
@@ -1819,7 +1856,7 @@ class ConsentCore private constructor(
 
 	fun openIabDraft(): IabDraft? =
 		locked {
-			if (!compatIabModel || compatGvl == null || config.iab == null || !listIsUsableLocked()) return@locked null
+			if (!compatIabModel || compatGvl == null || iabConfigLocked() == null || !listIsUsableLocked()) return@locked null
 			IabDraft(
 				revision = snapshotRef.get().revision,
 				choices = compatIabConsent?.choices ?: IabChoices(),
@@ -1829,7 +1866,7 @@ class ConsentCore private constructor(
 	fun iabPresentation(): IabPresentation? =
 		locked {
 			val gvl = compatGvl ?: return@locked null
-			val iabCfg = config.iab ?: return@locked null
+			val iabCfg = iabConfigLocked() ?: return@locked null
 			if (!compatIabModel) return@locked null
 			val draft = IabDraft(
 				revision = snapshotRef.get().revision,
@@ -1853,7 +1890,7 @@ class ConsentCore private constructor(
 
 	private fun iabAcceptAllChoicesLocked(): IabChoices? {
 		val gvl = compatGvl ?: return null
-		val iabCfg = config.iab ?: return null
+		val iabCfg = iabConfigLocked() ?: return null
 		if (!compatIabModel || !listIsUsableLocked()) return null
 		return IabAuthority.accepting(
 			gvl = gvl,
@@ -2073,8 +2110,10 @@ class ConsentCore private constructor(
 		val (computed, changed) = computeAndStoreSnapshotLocked()
 		val next = if (changed) queuePublishedLocked(computed) else computed
 		scheduleDeadlineLocked(next)
-		if (iabBusDirty) {
+		// CMP detection needs only the resolved settings, so it is published with or without a list.
+		if (iabBusDirty || iabConfigUnpublished) {
 			iabBusDirty = false
+			iabConfigUnpublished = false
 			publishBusLocked(next)
 		}
 		return next
@@ -2082,6 +2121,9 @@ class ConsentCore private constructor(
 
 	/** The held IAB decision changed outside a save: the next projection republishes the storage bus. */
 	private var iabBusDirty = false
+
+	/** The resolved CMP settings changed since the bus last carried them. */
+	private var iabConfigUnpublished = false
 
 	/** The last snapshot queued for observers: what [PermissionsChangedEvent.previous] is measured against. */
 	private var lastQueued: ConsentSnapshot = snapshotRef.get()
@@ -2419,7 +2461,7 @@ class ConsentCore private constructor(
 			iabConsent = activeIab,
 			gvl = compatGvl,
 		)
-		store.publishTcStorageBus(env, gppValues)
+		store.publishTcStorageBus(env, gppValues, iabConfigLocked())
 	}
 
 	private fun buildExplicitChoiceFromMirror(
@@ -2593,7 +2635,7 @@ class ConsentCore private constructor(
 		intent: CommitIntent.Iab,
 		snapshot: ConsentSnapshot,
 	): IabBuildResult {
-		val iabCfg = config.iab ?: return IabBuildResult(null, KernelError("iab-unavailable", "IAB configuration is required"))
+		val iabCfg = iabConfigLocked() ?: return IabBuildResult(null, KernelError("iab-unavailable", "IAB configuration is required"))
 		val gvl = compatGvl ?: return IabBuildResult(null, KernelError("iab-unavailable", "Global Vendor List not loaded"))
 		val presentation = iabPresentation()
 		if (presentation != null && presentation.restrictionConflicts(intent.choices).isNotEmpty()) {

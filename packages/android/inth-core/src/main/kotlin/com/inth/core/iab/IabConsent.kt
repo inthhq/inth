@@ -353,6 +353,51 @@ internal fun IabChoices.detached(): IabChoices =
 	)
 
 /**
+ * Whether [other] restricts the vendors [gvl] lists as this configuration does, in any order:
+ * the web's `sameListedRestrictions`.
+ */
+internal fun IabConfiguration.sameListedRestrictions(other: IabConfiguration, gvl: GlobalVendorList): Boolean {
+	fun listed(c: IabConfiguration) = c.publisherRestrictions
+		.flatMap { r -> r.vendorIds.filter { it in gvl.vendors }.map { Triple(r.purposeId, r.type, it) } }
+		.toSet()
+	return listed(this) == listed(other)
+}
+
+/**
+ * The same choices in a TC String encoded under [c], for CMP settings that changed while the
+ * vendor list did not. The decision keeps its time, version, Google ATP grants and custom
+ * vendors. `null` when the choices cannot be encoded under [c].
+ */
+internal fun IabCommittedConsent.encodedUnder(c: IabConfiguration, gvl: GlobalVendorList): IabCommittedConsent? {
+	val rebuilt = try {
+		IabAuthority.build(
+			c = c,
+			// ATP grants and custom vendors never reach the TC String: they are carried over below.
+			requested = choices.copy(adTechProviderConsents = null, customVendorConsents = emptyList(), customVendorLegitimateInterests = emptyList()),
+			gvl = gvl,
+			subjectId = subjectId,
+			externalId = externalId,
+			fingerprint = fingerprint,
+			actionAt = actionAt,
+			previous = null,
+		)
+	} catch (_: Exception) {
+		return null
+	}
+	return rebuilt.copy(
+		choices = rebuilt.choices.copy(
+			adTechProviderConsents = choices.adTechProviderConsents,
+			customVendorConsents = choices.customVendorConsents,
+			customVendorLegitimateInterests = choices.customVendorLegitimateInterests,
+		),
+		consentVersion = consentVersion,
+		createdAt = createdAt,
+		addtlConsent = addtlConsent,
+		adTechProvidersID = adTechProvidersID,
+	)
+}
+
+/**
  * The same decision with its Google ATP grants and AC string kept only for [listed] providers,
  * as the web prunes a stored AC string against the provider list it holds. With no provider
  * listed, Additional Consent is off and the decision carries no AC string. The same instance

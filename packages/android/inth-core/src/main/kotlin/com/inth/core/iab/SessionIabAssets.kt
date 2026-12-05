@@ -8,23 +8,60 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /**
- * What the `iab-tcf` adapter of a resolved policy says about the lists a session core
- * fetches: `SessionTCFAdapter` in Swift, reduced to the fields the fetch reads.
+ * The `iab-tcf` adapter of a resolved policy: `SessionTCFAdapter` in Swift. It carries the
+ * CMP identity and publisher settings the TC String is built with, and the lists the
+ * session core fetches. An option that is missing or malformed is absent.
  */
-internal data class SessionTcfLists(
+internal data class SessionTcfAdapter(
+	val cmpId: Int? = null,
+	val cmpVersion: Int? = null,
+	val publisherCountryCode: String? = null,
+	val consentScreen: Int? = null,
+	val consentLanguage: String? = null,
+	val numCustomPurposes: Int? = null,
+	val publisherRestrictions: List<IabPublisherRestriction>? = null,
 	/** The adapter's vendor scope, or `null` when it names none. */
-	val vendors: List<Int>?,
-	val gvlUrl: String?,
+	val vendors: List<Int>? = null,
+	val gvlUrl: String? = null,
 	/** Google ATP IDs from `additionalConsent.providers`; empty when the adapter names none. */
-	val adTechProviders: List<Long>,
-	val adTechProvidersUrl: String?,
+	val adTechProviders: List<Long> = emptyList(),
+	val adTechProvidersUrl: String? = null,
 ) {
+	/**
+	 * The CMP settings this policy saves with: each adapter option wins over [fallback]
+	 * (`NativeConfig.iab`). `null` without a CMP ID from 2 to 4095 or a CMP version from 0
+	 * to 4095. `resolveConfiguration` in Swift.
+	 */
+	fun resolveConfiguration(fallback: IabConfiguration?, wordingLanguage: String?): IabConfiguration? {
+		val id = cmpId ?: fallback?.cmpId ?: return null
+		if (id !in 2..4095) return null
+		val version = cmpVersion ?: fallback?.cmpVersion ?: 1
+		if (version !in 0..4095) return null
+		return IabConfiguration(
+			cmpId = id,
+			cmpVersion = version,
+			publisherCountryCode = publisherCountryCode ?: fallback?.publisherCountryCode ?: "US",
+			// Out-of-range adapter values count as absent, as malformed options do.
+			consentScreen = consentScreen?.takeIf { it in 0..63 } ?: fallback?.consentScreen ?: 1,
+			consentLanguage = consentLanguage ?: fallback?.consentLanguage ?: consentLanguageOf(wordingLanguage),
+			numCustomPurposes = numCustomPurposes?.takeIf { it in 0..63 } ?: fallback?.numCustomPurposes ?: 0,
+			publisherRestrictions = publisherRestrictions ?: fallback?.publisherRestrictions.orEmpty(),
+		)
+	}
+
 	companion object {
-		fun find(adapters: List<ResolvedAdapter>): SessionTcfLists? {
+		fun find(adapters: List<ResolvedAdapter>): SessionTcfAdapter? {
 			val entry = adapters.firstOrNull { it.kind == AdapterKind.IAB_TCF } ?: return null
 			val options = entry.options ?: JsonObject(emptyMap())
 			val additional = options["additionalConsent"] as? JsonObject
-			return SessionTcfLists(
+			return SessionTcfAdapter(
+				cmpId = int(options["cmpId"]),
+				cmpVersion = int(options["cmpVersion"]),
+				publisherCountryCode = twoLetterCode(options["publisherCountryCode"]),
+				consentScreen = int(options["consentScreen"]),
+				consentLanguage = twoLetterCode(options["consentLanguage"]),
+				numCustomPurposes = int(options["numCustomPurposes"]),
+				publisherRestrictions = restrictions(options["publisherRestrictions"]),
 				vendors = longs(options["vendors"])?.map { it.toInt() },
 				gvlUrl = string(options["gvlUrl"]),
 				adTechProviders = longs(additional?.get("providers")).orEmpty(),
@@ -32,16 +69,42 @@ internal data class SessionTcfLists(
 			)
 		}
 
+		/** The TC String language from the wording's language tag, `EN` when it has none. */
+		fun consentLanguageOf(tag: String?): String {
+			val two = tag?.take(2)?.uppercase() ?: return "EN"
+			return if (two.length == 2 && two.all { it in 'A'..'Z' }) two else "EN"
+		}
+
 		private fun string(value: Any?): String? =
 			(value as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() }?.content
+
+		private fun twoLetterCode(value: Any?): String? =
+			string(value)?.uppercase()?.takeIf { code -> code.length == 2 && code.all { it in 'A'..'Z' } }
+
+		private fun long(value: Any?): Long? {
+			val primitive = value as? JsonPrimitive ?: return null
+			if (primitive.isString) return null
+			return primitive.longOrNull
+		}
+
+		private fun int(value: Any?): Int? =
+			long(value)?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
 
 		/** Whole numbers only; one entry that is not makes the list absent, as in Swift. */
 		private fun longs(value: Any?): List<Long>? {
 			val items = value as? JsonArray ?: return null
-			return items.map { item ->
-				val primitive = item as? JsonPrimitive ?: return null
-				if (primitive.isString) return null
-				primitive.longOrNull ?: return null
+			return items.map { long(it) ?: return null }
+		}
+
+		/** Entries without a purpose, type or vendor list are skipped, as in Swift. */
+		private fun restrictions(value: Any?): List<IabPublisherRestriction>? {
+			val items = value as? JsonArray ?: return null
+			return items.mapNotNull { item ->
+				val entry = item as? JsonObject ?: return@mapNotNull null
+				val purposeId = int(entry["purposeId"]) ?: return@mapNotNull null
+				val type = int(entry["restrictionType"]) ?: int(entry["type"]) ?: return@mapNotNull null
+				val vendorIds = longs(entry["vendorIds"])?.map { it.toInt() } ?: return@mapNotNull null
+				IabPublisherRestriction(purposeId = purposeId, type = type, vendorIds = vendorIds)
 			}
 		}
 	}

@@ -51,13 +51,17 @@ class InthStore(
 
 	/** Publish the IABTCF_* and IABGPP_* storage bus projection. */
 	@Synchronized
-	internal fun publishTcStorageBus(envelope: SnapshotEnvelope?, gpp: Map<String, TcBusValue> = emptyMap()) {
+	internal fun publishTcStorageBus(
+		envelope: SnapshotEnvelope?,
+		gpp: Map<String, TcBusValue> = emptyMap(),
+		configuration: com.inth.core.iab.IabConfiguration? = busConfiguration,
+	) {
 		val bus = tcStorageBus ?: return
 		try {
 			val values = if (envelope == null) {
-				TcStorageBusProjection.detection(busConfiguration) + gpp
+				TcStorageBusProjection.detection(configuration) + gpp
 			} else {
-				TcStorageBusProjection.values(envelope, busConfiguration) + gpp
+				TcStorageBusProjection.values(envelope, configuration) + gpp
 			}
 			if (values.isEmpty()) bus.clear() else bus.write(values)
 		} catch (_: Exception) {
