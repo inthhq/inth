@@ -368,9 +368,9 @@ export interface ConsentThemeOptions {
 	/**
 	 * Native presenter: the provider attribution under the first-layer actions.
 	 *
-	 * @deprecated iOS ignores it and Android reads it as a no-op: only the Inth
-	 * backend's `branding` decides the "Consent by" tag, as on the web. The
-	 * React components never read it.
+	 * @deprecated Only the Inth backend's `branding` decides the "Consent by"
+	 * tag, as on the web: native ignores it, the React components never read
+	 * it, and the Expo plugin refuses it.
 	 */
 	readonly branding?: {
 		/** Built-in provider mark and name. */

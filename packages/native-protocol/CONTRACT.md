@@ -2330,23 +2330,20 @@ maps it in `src/expo-plugin/with-inth-theme.ts`:
     slots.<slot>.<field>     web slots                 <slot>.<field> / <SLOT>_<FIELD>
     brand.name, brand.mark   (none)                    brandName, brandMark / BRAND_NAME, BRAND_MARK
     brand.hidden (inverted)  (none)                    brand / BRAND
-    branding.provider        (none)                    brandingProvider / BRANDING_PROVIDER
-    branding.name, .mark     (none)                    brandingName, brandingMark / BRANDING_NAME, BRANDING_MARK
-    branding.hidden (inv.)   (none)                    branding / BRANDING
 
-The SwiftUI screens no longer read the three `branding` rows: the "Consent by"
-tag follows the snapshot's `branding`, which the core reads from the schema 3
-`/init` (`c15t`, `inth`, `consent` or `none`;
-`none` hides the tag and every other value, `c15t` included, draws the Inth mark,
-since the mobile SDKs draw no c15t mark;
-an `/init` without it keeps the last value; the key is absent from the
-snapshot until an `/init` sends it). An app cannot hide or rename the tag, as
-on the web.
+The "Consent by" tag follows the snapshot's `branding`, which the core reads
+from the schema 3 `/init` (`c15t`, `inth`, `consent` or `none`; `none` hides
+the tag, and every other value, `c15t` included, draws the Inth mark, since the
+mobile SDKs draw no c15t mark; an `/init` without it keeps the last value; the
+key is absent from the snapshot until an `/init` sends it). An app cannot hide
+or rename the tag, as on the web.
 
-The four `branding.*` keys are still read on Android and have no effect: the
-backend's `branding` decides the "Consent by" tag there, as on the web. The
-Compose screens draw only the Inth mark: `none` hides the tag, and any other
-value, `c15t` included, shows Inth.
+The plugin refuses the removed `theme.branding` option at prebuild and never
+writes the provider keys earlier versions wrote (`branding`,
+`brandingProvider`, `brandingName`, `brandingMark`; Android `BRANDING`,
+`BRANDING_PROVIDER`, `BRANDING_NAME`, `BRANDING_MARK`). With `theme` set it
+clears them, so a prebuild over an older project leaves none behind. The
+SwiftUI screens no longer read them; Android still reads them, with no effect.
 
 `dark.<color>` joins its `colors.<color>` as the `#light,#dark` pair both readers
 parse, and needs that light value. Colors must be `#RRGGBB`; a CSS function, an

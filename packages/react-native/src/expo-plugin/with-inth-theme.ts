@@ -125,10 +125,6 @@ export const THEME_KEYS = {
 	brand: key('brand', 'BRAND'),
 	brandMark: key('brandMark', 'BRAND_MARK'),
 	brandName: key('brandName', 'BRAND_NAME'),
-	branding: key('branding', 'BRANDING'),
-	brandingMark: key('brandingMark', 'BRANDING_MARK'),
-	brandingName: key('brandingName', 'BRANDING_NAME'),
-	brandingProvider: key('brandingProvider', 'BRANDING_PROVIDER'),
 	firstLayer: key('firstLayer', 'FIRST_LAYER'),
 	fontFamily: key('fontFamily', 'FONT_FAMILY'),
 	fontSizeBase: key('fontSizeBase', 'FONT_SIZE_BASE'),
@@ -190,6 +186,26 @@ export const THEME_OWNED_KEYS: readonly ThemeKey[] = [
 	...THEME_SLOTS.flatMap((slot) =>
 		THEME_SLOT_FIELDS.map((field) => slotKey(slot, field))
 	),
+];
+
+/**
+ * The provider attribution keys earlier plugin versions wrote. Native no
+ * longer reads them: the Inth backend's `branding` decides the "Consent by"
+ * tag, as on the web. The plugin never writes them and refuses
+ * `theme.branding`, but still removes them, so a prebuild over a project an
+ * older plugin wrote leaves no stale value behind.
+ */
+export const REMOVED_THEME_KEYS: readonly ThemeKey[] = [
+	key('branding', 'BRANDING'),
+	key('brandingMark', 'BRANDING_MARK'),
+	key('brandingName', 'BRANDING_NAME'),
+	key('brandingProvider', 'BRANDING_PROVIDER'),
+];
+
+/** Every key the plugin clears before it writes the theme. */
+const CLEARED_KEYS: readonly ThemeKey[] = [
+	...THEME_OWNED_KEYS,
+	...REMOVED_THEME_KEYS,
 ];
 
 /** One native value: plist keeps the type, the manifest gets its string. */
@@ -663,44 +679,17 @@ const resolveBrand = function resolveBrand(value: unknown): ThemeEntries {
 	]);
 };
 
-const resolveBranding = function resolveBranding(value: unknown): ThemeEntries {
-	if (value === undefined) {
-		return [];
-	}
-	const branding = asObject(value, 'theme.branding');
-	assertKnownFields(
-		branding,
-		'theme.branding',
-		['provider', 'name', 'mark', 'hidden'],
-		''
-	);
-	const { provider } = branding;
-	if (provider !== undefined && provider !== 'c15t' && provider !== 'inth') {
+/** `theme.branding` is gone: the backend names the provider. */
+const refuseBranding = function refuseBranding(value: unknown): void {
+	if (value !== undefined) {
 		throw new InthPluginError(
-			`theme.branding.provider must be "c15t" or "inth". Got ${quote(provider)}.`
+			'theme.branding was removed. The Inth backend decides the ' +
+				'"Consent by" tag, as on the web, and the native screens no longer ' +
+				'read the branding, brandingProvider, brandingName or brandingMark ' +
+				"keys. Remove theme.branding; use theme.brand for your app's name " +
+				'and mark.'
 		);
 	}
-	const name = readText(branding.name, 'theme.branding.name');
-	const mark = readText(branding.mark, 'theme.branding.mark');
-	const hidden = readFlag(branding.hidden, 'theme.branding.hidden');
-	if (provider !== undefined && name !== null) {
-		throw new InthPluginError(
-			'theme.branding.name sets a custom provider and replaces ' +
-				'theme.branding.provider. Set one of them.'
-		);
-	}
-	if (mark !== null && name === null) {
-		throw new InthPluginError(
-			'theme.branding.mark needs theme.branding.name: the built-in ' +
-				'providers use their own marks.'
-		);
-	}
-	return entriesOf([
-		[THEME_KEYS.brandingProvider, provider ?? null],
-		[THEME_KEYS.brandingName, name],
-		[THEME_KEYS.brandingMark, mark],
-		[THEME_KEYS.branding, hidden === null ? null : !hidden],
-	]);
 };
 
 /** One of a fixed set of names, as the native value. */
@@ -755,6 +744,7 @@ export const resolveTheme = function resolveTheme(
 		],
 		UNSUPPORTED
 	);
+	refuseBranding(theme.branding);
 	// Motion shapes the React Native components only.
 	checkNumbers(theme.motion, 'theme.motion', [
 		'enterDistance',
@@ -771,7 +761,6 @@ export const resolveTheme = function resolveTheme(
 			...resolveTypography(theme.typography),
 			...resolveSlots(theme.slots),
 			...resolveBrand(theme.brand),
-			...resolveBranding(theme.branding),
 			...entriesOf([
 				[
 					THEME_KEYS.presentation,
@@ -821,7 +810,7 @@ export const applyThemeInfoPlist = function applyThemeInfoPlist(
 	infoPlist: InfoPlist
 ): InfoPlist {
 	const next: InfoPlist = { ...infoPlist };
-	for (const owned of THEME_OWNED_KEYS) {
+	for (const owned of CLEARED_KEYS) {
 		Reflect.deleteProperty(next, owned.ios);
 	}
 	for (const entry of theme.entries.filter((e) => e.platform !== 'android')) {
@@ -846,7 +835,7 @@ export const applyThemeAndroidManifest = function applyThemeAndroidManifest(
 ): AndroidConfig.Manifest.AndroidManifest {
 	const application =
 		androidConfig.Manifest.getMainApplicationOrThrow(manifest);
-	const owned = new Set(THEME_OWNED_KEYS.map((entry) => entry.android));
+	const owned = new Set(CLEARED_KEYS.map((entry) => entry.android));
 	if (application['meta-data']) {
 		application['meta-data'] = application['meta-data'].filter(
 			(item) => !owned.has(item.$['android:name'])

@@ -143,7 +143,7 @@ A policy rule's `surface` (container, edge style and blocking) does not choose t
 
 ## Choose provider attribution
 
-Attribution displays the Inth wordmark by default. Set `brandingProvider` / `BRANDING_PROVIDER` to `c15t`, or supply `brandingName` and optional `brandingMark` (`BRANDING_NAME`, `BRANDING_MARK`) for custom attribution. Set `branding` / `BRANDING` to `false` to hide it. On iOS these keys are ignored: the Inth backend's branding setting decides the tag, as on the web. The React components (`ConsentBanner`, `ConsentDialog`, `ConsentPreferences`) follow the backend too: `none` hides the tag, `c15t` shows the c15t mark, and anything else shows the Inth mark. They have no prop to hide it. The React components place the tag where the web does: a separate pill 8px off the card, above the banner, a bottom sheet or a centred dialog, and near the bottom of a full-page drawer. On supported iOS 27.1+ layouts with side-column space, compact attribution aligns beside Customize and falls back inline when space is limited or accessibility text is active.
+The Inth backend's branding setting decides the "Consent by" tag, as on the web: `none` hides it, `c15t` shows the c15t mark, and anything else shows the Inth mark. The native screens and the React components (`ConsentBanner`, `ConsentPreferences`) all follow it, and none has a prop or key to change it. The Expo plugin refuses the removed `theme.branding` option and clears the `branding`, `brandingProvider`, `brandingName` and `brandingMark` keys (Android `BRANDING`, `BRANDING_PROVIDER`, `BRANDING_NAME`, `BRANDING_MARK`) an older plugin wrote. To show your app's name and mark, use `theme.brand`. The React components place the tag where the web does: a separate pill 8px off the card, above the banner, a bottom sheet or a centred dialog, and near the bottom of a full-page drawer. On supported iOS 27.1+ layouts with side-column space, compact attribution aligns beside Customize and falls back inline when space is limited or accessibility text is active.
 
 ## Native setting reference
 
@@ -166,9 +166,6 @@ All iOS and Android keys share the `com.inth.consent.` prefix:
 | First-layer layout | `firstLayer` | `FIRST_LAYER` | `firstLayer` |
 | Stock palette | `appearance` | `APPEARANCE` | `appearance` |
 | Save placement | `savePlacement` | `SAVE_PLACEMENT` | `savePlacement` |
-| Show attribution | `branding` | `BRANDING` | `branding.hidden` (inverted) |
-| Built-in provider | `brandingProvider` | `BRANDING_PROVIDER` | `branding.provider` |
-| Custom provider | `brandingName`, `brandingMark` | `BRANDING_NAME`, `BRANDING_MARK` | `branding.name`, `branding.mark` |
 
 ### Renamed prerelease tokens
 
