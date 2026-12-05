@@ -103,7 +103,6 @@ export const CARD_LINKS = ['privacyPolicy', 'cookiePolicy'] as const;
 export const RETURN_TARGETS: readonly string[] = Object.freeze([
 	'[data-testid="privacy-choices-link"]:not([hidden])',
 	'[data-testid="consent-dialog-trigger"]',
-	'[data-testid="consent-dialog-link"]',
 	`[${CONTROL_ATTRIBUTE}="links:settings"]`,
 ]);
 

@@ -8,7 +8,6 @@ export { default as ConsentActions } from './actions.vue';
 export { default as ConsentBanner } from './prompt/prompt.vue';
 export { default as ConsentBrandingIcon } from './branding-icon.vue';
 export { default as ConsentButton } from './button.vue';
-export { default as ConsentDialogLink } from './consent-dialog-link.vue';
 export { default as ConsentDialogTrigger } from './panel-trigger.vue';
 export { default as ConsentGate } from './consent-gate.vue';
 export { default as ConsentLink } from './link.vue';

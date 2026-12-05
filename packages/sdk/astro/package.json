@@ -132,7 +132,6 @@
 		"./components/consent-head.astro": "./src/components/consent-head.astro",
 		"./components/consent-banner-deferred.astro": "./src/components/prompt-deferred.astro",
 		"./components/consent-banner.astro": "./src/components/prompt.astro",
-		"./components/consent-dialog-link.astro": "./src/components/panel-link.astro",
 		"./components/iab-consent-banner.astro": "./src/components/iab-prompt.astro",
 		"./components/opt-out-confirmation.astro": "./src/components/opt-out-confirmation.astro",
 		"./components/privacy-choices-link.astro": "./src/components/privacy-choices-link.astro"

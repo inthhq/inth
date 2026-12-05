@@ -78,7 +78,6 @@ export { scrollLock } from './actions/scroll-lock';
 export { default as ConsentBanner } from './components/prompt/prompt.svelte';
 export { default as ConsentBannerTrigger } from './components/panel-trigger.svelte';
 export { default as ConsentButton } from './components/action-button.svelte';
-export { default as ConsentDialogLink } from './components/panel-link.svelte';
 export { default as ConsentDialogTrigger } from './components/panel-trigger.svelte';
 export { default as InthProvider } from './components/inth-provider.svelte';
 export { default as ConsentWidget } from './components/preferences.svelte';

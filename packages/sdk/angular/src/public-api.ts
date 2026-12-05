@@ -166,7 +166,6 @@ export type {
 // directives
 export { IfConsent } from './lib/core/if-consent';
 export type { IfConsentContext } from './lib/core/if-consent';
-export { ConsentDialogLink } from './lib/dialog/consent-dialog-link';
 export { FocusTrap } from './lib/overlay/focus-trap';
 export type { FocusTrapParams } from './lib/overlay/focus-trap';
 export { ScrollLock } from './lib/overlay/scroll-lock';

@@ -60,7 +60,6 @@ const BANNER_RETURN_FRAMES = 60;
 const RETURN_TARGETS = [
 	'[data-testid="privacy-choices-link"]',
 	'[data-testid="consent-dialog-trigger"]',
-	'[data-testid="consent-dialog-link"]',
 ];
 
 const props = withDefaults(

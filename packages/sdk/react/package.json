@@ -152,11 +152,6 @@
 			"import": "./dist/preferences.js",
 			"default": "./dist/preferences.js"
 		},
-		"./consent-dialog-link": {
-			"types": "./dist-types/panel-link.d.ts",
-			"import": "./dist/panel-link.js",
-			"default": "./dist/panel-link.js"
-		},
 		"./privacy-choices-link": {
 			"types": "./dist-types/privacy-choices-link.d.ts",
 			"import": "./dist/privacy-choices-link.js",
@@ -225,11 +220,6 @@
 			"types": "./dist-types/components/panel-trigger/index.d.ts",
 			"import": "./dist/components/panel-trigger/index.js",
 			"default": "./dist/components/panel-trigger/index.js"
-		},
-		"./components/consent-dialog-link": {
-			"types": "./dist-types/components/panel-link/index.d.ts",
-			"import": "./dist/components/panel-link/index.js",
-			"default": "./dist/components/panel-link/index.js"
 		},
 		"./components/privacy-choices-link": {
 			"types": "./dist-types/components/privacy-choices-link/index.d.ts",

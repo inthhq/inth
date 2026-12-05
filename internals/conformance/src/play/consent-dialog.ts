@@ -11,14 +11,9 @@ import { assertEscapeDismisses } from '../assertions/keyboard';
 /**
  * The page links that open the consent dialog. Customize on the banner
  * opens the choices inside the banner, so the dialog opens only from the
- * page: the stock "Your Privacy Choices" link, a dialog link, or the
- * floating trigger.
+ * page: the stock "Your Privacy Choices" link or the floating trigger.
  */
-const DIALOG_OPENERS = [
-	'privacy-choices-link',
-	'consent-dialog-link',
-	'consent-dialog-trigger',
-];
+const DIALOG_OPENERS = ['privacy-choices-link', 'consent-dialog-trigger'];
 
 const findDialogOpener = function findDialogOpener(): Promise<HTMLElement> {
 	const selector = DIALOG_OPENERS.map(

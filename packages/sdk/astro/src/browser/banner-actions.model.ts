@@ -1,6 +1,6 @@
 /**
  * The attributes the server-rendered banner's buttons and every
- * `<ConsentDialogLink />` carry, and the action a click on one asks for.
+ * `<PrivacyChoicesLink />` carry, and the action a click on one asks for.
  *
  * @internal
  */

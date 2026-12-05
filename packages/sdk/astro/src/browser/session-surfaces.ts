@@ -3,8 +3,8 @@
  * (`@inth/sdk/ui/utils/envelope-controller`) turned into the consent
  * prompt's Card, Banner or Drawer (the same markup `prompt.astro` renders,
  * from `../prompt/render-prompt`), the required links, the
- * `<ConsentDialogLink>` triggers bound to `links:settings`, and the
- * `<PrivacyChoicesLink>`s. Every decision is the controller's; this file
+ * `[data-inth-surface="trigger"]` controls bound to `links:settings`, and
+ * the `<PrivacyChoicesLink>`s. Every decision is the controller's; this file
  * is its DOM host, as React's prompt surface is under
  * `ConsentSessionProvider`. It renders the controller's state, opens the
  * session's settings in place on Customize, binds controls, hands each
@@ -138,7 +138,6 @@ const REQUIRED_SELECTOR = `[data-testid="consent-persistent-links"][${SESSION_BA
 const RETURN_TARGETS = [
 	'[data-testid="privacy-choices-link"]',
 	'[data-testid="consent-dialog-trigger"]',
-	'[data-testid="consent-dialog-link"]',
 ];
 /** Folding the choices without Save drops the draft; nothing else to close. */
 const NO_HOST: SurfaceHost = {
@@ -1731,7 +1730,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 				// The settings link's words, from the pack (`settingsLink.label`).
 				setPackLabel(
 					trigger,
-					'ConsentDialogLink',
+					'ConsentDialogTrigger',
 					settings
 						? state.text.labelOf(settings)
 						: state.text.uiOf('settingsLink.label'),

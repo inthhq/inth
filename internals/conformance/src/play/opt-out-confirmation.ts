@@ -1,11 +1,5 @@
 import type { PlayFunction } from 'storybook/internal/types';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
-
-const clickOptOutLink = async function clickOptOutLink(): Promise<void> {
-	await userEvent.click(
-		await within(document.body).findByTestId('consent-dialog-link')
-	);
-};
+import { expect, waitFor, within } from 'storybook/test';
 
 /**
  * The standalone opt-out confirmation is open for an opt-out made by a
@@ -42,9 +36,3 @@ const expectAccountReceipt =
 		await waitFor(() => expect(description).toHaveTextContent(/account/iu));
 	};
 export const accountReceiptShown: PlayFunction = expectAccountReceipt;
-
-/** Follows the opt-out link, then checks {@link signalReceiptShown}. */
-export const signalHonored: PlayFunction = async () => {
-	await clickOptOutLink();
-	await expectSignalReceipt();
-};

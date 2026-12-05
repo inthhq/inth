@@ -232,7 +232,7 @@ export const COMPONENT_KEYS = Object.keys(
 export const NO_POLICY_HIDDEN_ROOTS = [
 	TEST_IDS.consentBanner.root,
 	TEST_IDS.consentDialog.root,
-	TEST_IDS.consentDialog.link,
+	TEST_IDS.privacyChoicesLink,
 	TEST_IDS.consentDialog.trigger,
 	TEST_IDS.consentWidget.root,
 ] as const;

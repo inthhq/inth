@@ -98,7 +98,6 @@ const CONTAINER_PRESENTATION: Record<
 const RETURN_TARGETS = [
 	'[data-testid="privacy-choices-link"]',
 	'[data-testid="consent-dialog-trigger"]',
-	'[data-testid="consent-dialog-link"]',
 ];
 
 const loadFoldingPanel = () => import('./iab-folding-panel.vue');

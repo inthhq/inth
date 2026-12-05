@@ -86,7 +86,6 @@ const SESSION_ACTIONS: ReadonlySet<SurfaceAction> = new Set([
 const RETURN_TARGETS = [
 	'[data-testid="privacy-choices-link"]',
 	'[data-testid="consent-dialog-trigger"]',
-	'[data-testid="consent-dialog-link"]',
 ];
 
 const BANNER_RETURN_FRAMES = 60;

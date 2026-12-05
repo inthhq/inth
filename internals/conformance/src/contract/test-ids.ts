@@ -76,7 +76,6 @@ export const TEST_IDS = {
 		intro: 'consent-dialog-intro',
 		// Vue reusable legal-links wrapper; React exposes per-link ids only.
 		legalLinks: 'consent-legal-links',
-		link: 'consent-dialog-link',
 		overlay: 'consent-dialog-overlay',
 		preferencesPanel: 'consent-dialog-preferences-panel',
 		preferencesRow: 'consent-dialog-preferences-row',

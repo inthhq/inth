@@ -9,7 +9,6 @@
 export const GLOBAL_COMPONENTS = [
 	['InthProvider', 'nuxt-inth-provider'],
 	['ConsentWidget', 'preferences'],
-	['ConsentDialogLink', 'consent-dialog-link'],
 	['ConsentDialogTrigger', 'panel-trigger'],
 	['ConsentGate', 'consent-gate'],
 	['PrivacyChoicesLink', 'privacy-choices-link'],

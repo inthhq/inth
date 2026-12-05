@@ -1,7 +1,6 @@
 /**
- * The delegated listener behind `<ConsentDialogLink />`, `<PrivacyChoicesLink />`,
- * `<IABConsentBanner />`, and any custom `data-inth-action` controls. Small,
- * for the first-load chunk.
+ * The delegated listener behind `<PrivacyChoicesLink />`, `<IABConsentBanner />`,
+ * and any custom `data-inth-action` controls. Small, for the first-load chunk.
  *
  * @internal
  */

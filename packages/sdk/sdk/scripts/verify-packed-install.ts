@@ -390,7 +390,7 @@ import ConsentBanner from '@inth/nuxt/components/consent-banner';
 <template>
 	<InthProvider />
 	<ConsentBanner v-if="false" />
-	<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+	<PrivacyChoicesLink />
 </template>
 `
 );

@@ -375,8 +375,8 @@ export interface InthLocals {
 	/** Server boot payload embedded in `<script type="application/json" data-inth-config>`. */
 	config: AstroServerConfig;
 	/**
-	 * Server first-paint envelope and policy view, ready for `<ConsentBanner />`,
-	 * `<ConsentDialogLink />`, and `<PrivacyChoicesLink />`. `null` when
+	 * Server first-paint envelope and policy view, ready for `<ConsentBanner />`
+	 * and `<PrivacyChoicesLink />`. `null` when
 	 * unresolved (for example on a prerendered hosted page or after timeout).
 	 */
 	firstPaint: AstroFirstPaint | null;
