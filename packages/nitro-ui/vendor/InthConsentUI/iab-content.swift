@@ -380,27 +380,6 @@ struct DecisionLabels: Equatable, Sendable {
 /// their text treatment matches.
 enum DecisionStyle: Equatable, Sendable { case decision, accent, quiet }
 
-struct DecisionControl: Equatable, Sendable {
-    enum Kind: Equatable, Sendable { case reject, accept, customize, save }
-    let kind: Kind
-    let label: String
-    let style: DecisionStyle
-}
-
-/// The buttons on a page with a current list: one equal row for Reject all and Accept all,
-/// then the path onward. Withdrawing is always beside granting, on the first layer and in
-/// standing preferences alike.
-enum DecisionPlan {
-    static func rows(first: Bool, labels: DecisionLabels) -> (pair: [DecisionControl], next: DecisionControl) {
-        let style: DecisionStyle = first ? .decision : .quiet
-        let pair = [DecisionControl(kind: .reject, label: labels.rejectAll, style: style),
-                    DecisionControl(kind: .accept, label: labels.acceptAll, style: style)]
-        let next = first ? DecisionControl(kind: .customize, label: labels.customize, style: .quiet)
-            : DecisionControl(kind: .save, label: labels.save, style: .accent)
-        return (pair, next)
-    }
-}
-
 /// How the presenter's screen is shown. The first layer, and preferences opened from it, cover
 /// the whole screen and can't be swiped away; standing preferences are a sheet.
 enum ConsentPresentationStyle: Equatable, Sendable { case fullScreen, sheet }

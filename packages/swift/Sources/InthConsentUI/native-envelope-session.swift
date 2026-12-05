@@ -94,6 +94,13 @@ public final class NativeConsentEnvelopeController {
     /// The live ``ConsentEnvelopeSession`` driven by this controller, once the session has an envelope.
     public var currentEnvelopeSession: ConsentEnvelopeSession? { envelopeSession }
 
+    /// Hand the envelope to `presenter`, now and from here on.
+    func attach(_ presenter: ConsentPresenter) {
+        self.presenter = presenter
+        shown = false
+        sync()
+    }
+
     /// Opens settings on the stock envelope views.
     public func openSettings() {
         settingsRequested = true
@@ -253,6 +260,9 @@ public final class NativeConsentEnvelopeController {
             // Accept all and Reject all replace whatever was staged in settings.
             let kind = session.currentEnvelope?.controls.first { $0.id == control }?.kind
             let decides = kind == .acceptAll || kind == .rejectAll
+            // Opening the notice at collection records no choice, so it is not a save.
+            let records = kind != .noticeAtCollectionLink
+            if records { presenter?.envelopeDeciding() }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let result = await self.session.press(
@@ -267,6 +277,7 @@ public final class NativeConsentEnvelopeController {
                     )
                 )
                 if result.isOK, decides { self.clearStaged() }
+                if records { self.presenter?.envelopeDecided(result.isOK) }
                 self.answer(id: id, result: result)
                 self.sync()
             }
@@ -274,6 +285,7 @@ public final class NativeConsentEnvelopeController {
         case "save":
             let draftPairs = staged.map { (id: $0.key, value: $0.value) }
             let views = stagedViews
+            presenter?.envelopeDeciding()
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let result = await self.session.save(SessionSaveOptions(
@@ -284,6 +296,7 @@ public final class NativeConsentEnvelopeController {
                     views: views.isEmpty ? nil : views
                 ))
                 if result.isOK { self.clearStaged() }
+                self.presenter?.envelopeDecided(result.isOK)
                 self.answer(id: id, result: result)
                 self.sync()
             }
@@ -291,18 +304,24 @@ public final class NativeConsentEnvelopeController {
         case "dismiss":
             let howRaw = obj["how"] as? String ?? "close"
             let how = SessionDismissal.How(rawValue: howRaw) ?? .close
+            if how == .continue { presenter?.envelopeDeciding() }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let result = await self.session.dismiss(how, source: .banner, view: capture)
+                // Continue acknowledges the notice; Close dismisses it.
+                if how == .continue { self.presenter?.envelopeDecided(result.isOK) }
                 self.answer(id: id, result: result)
                 self.sync()
             }
 
         case "confirm-lift":
             let requestId = obj["requestId"] as? String ?? ""
+            // The lift's second step records a change, as any other press does.
+            presenter?.envelopeDeciding()
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let result = await self.session.confirm(requestId, source: .dialog)
+                self.presenter?.envelopeDecided(result.isOK)
                 self.answer(id: id, result: result)
                 self.sync()
             }

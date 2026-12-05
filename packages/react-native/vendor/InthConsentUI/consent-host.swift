@@ -1,6 +1,7 @@
 #if canImport(InthCore)
 import InthCore
 #endif
+import Combine
 import Foundation
 
 /// Where a ``ConsentHostDriver`` puts the prompt on screen: a UIKit overlay in the React Native
@@ -92,6 +93,8 @@ public final class ConsentHostDriver {
     private let token = UUID()
     private var prompt: ConsentPrompt?
     private var subscription: ConsentSubscription?
+    /// Changes of the presenter's open session, which can follow a core change on a later turn.
+    private var sessionChanges: AnyCancellable?
     private var configured = false
     private var autoPresent = false
     private var privacyPolicyURL: URL?
@@ -184,6 +187,7 @@ public final class ConsentHostDriver {
         canvas.hide()
         subscription?.cancel()
         subscription = nil
+        sessionChanges = nil
         if let prompt {
             prompt.onHostFinished = nil
             prompt.onHostCoverDismissed = nil
@@ -227,6 +231,14 @@ public final class ConsentHostDriver {
                     self.reconcile()
                 }
             }
+            // The policy envelope can open or close a session after the core change that owes it,
+            // so what the presenter opens is shown when it opens.
+            sessionChanges = next.presenter.$session.dropFirst().sink { [weak self, weak next] _ in
+                Task { @MainActor [weak self, weak next] in
+                    guard let self, let next, self.prompt === next else { return }
+                    self.reconcile()
+                }
+            }
         }
         next.attach(token, active: true, autoPresent: autoPresent && configured, trackingRequest: .manual)
         return next
@@ -245,6 +257,7 @@ public final class ConsentHostDriver {
         dropped.onHostCoverDismissed = nil
         subscription?.cancel()
         subscription = nil
+        sessionChanges = nil
         prompt = nil
     }
 

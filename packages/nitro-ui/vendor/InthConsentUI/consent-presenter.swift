@@ -8,8 +8,8 @@ import Foundation
 public enum ConsentPresenterOutcome: Sendable { case saved, dismissed }
 
 /// What the presenter has open: nothing, or one session with its page. One value, so a page
-/// without a session, settings "from the first layer" without one under them, or a discard
-/// confirmation with nothing to discard cannot be represented.
+/// without a session, or settings "from the first layer" without one under them, cannot be
+/// represented.
 enum PresenterSession: Equatable, Sendable {
     case closed
     case open(Open)
@@ -27,72 +27,45 @@ enum PresenterSession: Equatable, Sendable {
         var page: Page
         /// Auto-present opened it; the host did not ask for it.
         let automatic: Bool
-        /// The person tried to leave settings with unsaved edits and is being asked first.
-        var confirmDiscard = false
 
         /// How it is drawn: the first layer and settings opened from it cover the screen; standing
         /// settings are a sheet. The style never changes within one session.
         var style: ConsentPresentationStyle { page == .settings(fromFirstLayer: false) ? .sheet : .fullScreen }
     }
 
-    /// What a contract-2 session's screen shows, as far as the presenter draws it.
+    /// What the envelope's screen shows, as far as the presenter draws it.
     enum EnvelopeSurface: Equatable, Sendable { case choice, settings, none }
 
     enum Event: Equatable, Sendable {
-        /// Open a session. An open session keeps its identity and page.
-        case open(id: UUID, page: Page, automatic: Bool)
-        /// Settings over the first layer.
-        case customize
-        /// Back from settings to the first layer they were opened from.
-        case returnToFirstLayer
-        case confirmDiscard(Bool)
         case close
-        /// Follow a contract-2 screen. `newID` names the session it needs when there is none, or
-        /// when the open one is drawn in another style.
-        case follow(EnvelopeSurface, newID: UUID)
+        /// Follow the envelope. `newID` names the session it needs when there is none, or when
+        /// the open one is drawn in another style; `automatic` says nobody asked for it.
+        case follow(EnvelopeSurface, newID: UUID, automatic: Bool)
     }
 
     /// The one transition function.
     static func next(_ state: PresenterSession, _ event: Event) -> PresenterSession {
         switch (state, event) {
-        case let (.closed, .open(id, page, automatic)):
-            return .open(Open(id: id, page: page, automatic: automatic))
-        case (.open, .open):
-            return state
-        case var (.open(session), .customize) where session.page == .firstLayer:
-            session.page = .settings(fromFirstLayer: true)
-            session.confirmDiscard = false
-            return .open(session)
-        case var (.open(session), .returnToFirstLayer) where session.page == .settings(fromFirstLayer: true):
-            session.page = .firstLayer
-            session.confirmDiscard = false
-            return .open(session)
-        case (.open(var session), .confirmDiscard(let ask)):
-            session.confirmDiscard = ask
-            return .open(session)
         case (_, .close):
             return .closed
-        case let (.closed, .follow(.choice, id)):
-            return .open(Open(id: id, page: .firstLayer, automatic: false))
-        case let (.closed, .follow(.settings, id)):
+        case let (.closed, .follow(.choice, id, automatic)):
+            return .open(Open(id: id, page: .firstLayer, automatic: automatic))
+        case let (.closed, .follow(.settings, id, _)):
             return .open(Open(id: id, page: .settings(fromFirstLayer: false), automatic: false))
-        case let (.open(session), .follow(.choice, id)):
+        case let (.open(session), .follow(.choice, id, automatic)):
             // Standing settings are a sheet. The first layer that follows them is a session of
             // its own, so one presentation never turns from a sheet into a cover.
             if session.page == .settings(fromFirstLayer: false) {
-                return .open(Open(id: id, page: .firstLayer, automatic: false))
+                return .open(Open(id: id, page: .firstLayer, automatic: automatic))
             }
             var next = session
             next.page = .firstLayer
-            next.confirmDiscard = false
             return .open(next)
-        case var (.open(session), .follow(.settings, _)):
+        case var (.open(session), .follow(.settings, _, _)):
             if session.page == .firstLayer { session.page = .settings(fromFirstLayer: true) }
             return .open(session)
-        case (_, .follow(.none, _)):
+        case (_, .follow(.none, _, _)):
             return .closed
-        default:
-            return state
         }
     }
 
@@ -167,18 +140,18 @@ struct CoverTracker: Equatable, Sendable {
     func blocks(_ key: Key) -> Bool { phases.contains { $0.key != key && $0.value != .requested } }
 }
 
-/// Owns one native presentation and its draft. Keep one instance for the host's lifetime.
-/// Storage work runs on a worker; observing and editing are confined to the main actor.
+/// Owns one native presentation. Keep one instance for the host's lifetime.
 ///
-/// With ``autoPresent`` on, the presenter opens an owed prompt by itself once the core is ready,
-/// once per owed prompt: a prompt the person answered or dismissed stays closed until the policy,
-/// the reason or the requirement changes. With it off, nothing shows until ``presentPrompt()``.
+/// The screens follow the policy envelope: the core's own policy session, through
+/// ``NativeConsentEnvelopeController``, or a session another runtime hands over with ``show(_:)``.
+/// With ``autoPresent`` on, the presenter opens an owed first layer or notice by itself once the
+/// core has a policy. With it off, nothing shows until ``presentPrompt()``. A presenter made
+/// before its core started follows the core's session once it starts.
 @MainActor
 public final class ConsentPresenter: ObservableObject {
     public let core: ConsentCore
-    /// The draft behind the session: staged choices, the save and its revision check. The stock
-    /// screens and an app-owned screen built on the headless blocks run the same one. Its changes
-    /// are forwarded through this presenter's `objectWillChange`.
+    /// The core's snapshot and the copy in its language. Its changes are forwarded through this
+    /// presenter's `objectWillChange`.
     let draft: ConsentDraft
     public var snapshot: ConsentSnapshot { draft.snapshot }
     /// The session the presenter has open. See ``PresenterSession``.
@@ -189,28 +162,11 @@ public final class ConsentPresenter: ObservableObject {
     public var presentationID: UUID? { session.open?.id }
     /// The open session shows privacy settings.
     public var preferences: Bool { if case .settings = session.open?.page { return true } else { return false } }
-    public var pending: Bool { envelope?.busy ?? draft.isSaving }
-    /// The action being committed while `pending`, so only its control shows progress.
-    public var pendingAction: Action? { draft.savingAction.map(Action.init) }
-    /// `true` once a commit has taken long enough to deserve a spinner.
-    public var showProgress: Bool { draft.showProgress }
-    public var errorCode: String? { draft.errorCode }
-    /// The action behind `errorCode`, so a page can show the failure beside the control that
-    /// failed; `nil` whenever there is no error.
-    public var failedAction: Action? { draft.failedAction.map(Action.init) }
-    public var stale: Bool { draft.isStale }
-    public var categories: [OptionalConsentCategory: Bool] { draft.categoryChoices }
-    public var choices: IABChoices { draft.choices }
-    public var disclosure: IABPresentation? { draft.disclosure }
-    /// The disclosure as rows, for the IAB pages.
-    var iabRows: IABDraftHandle? { draft.iab }
-    /// The person tried to leave settings with unsaved edits and is asked first.
-    public var confirmDiscard: Bool {
-        get { session.open?.confirmDiscard ?? false }
-        set { send(.confirmDiscard(newValue)) }
-    }
+    /// A decision is being sent to the policy session.
+    public var pending: Bool { envelope?.busy ?? false }
+    /// How each session, and each notice, the core's own session drove ended. Sessions handed
+    /// over with ``show(_:)`` report through the runtime that drives them.
     public var onOutcome: ((ConsentPresenterOutcome) -> Void)?
-    public var onAnnouncement: ((String) -> Void)?
     /// The covers and sheets on screen. See ``CoverTracker``.
     @Published private(set) var cover = CoverTracker()
     /// A cover or sheet is on screen, including while it animates away after ``onOutcome``.
@@ -231,55 +187,36 @@ public final class ConsentPresenter: ObservableObject {
     /// alert, such as App Tracking Transparency, over a presentation that is still leaving.
     public var onCoverDismissed: (() -> Void)?
     private var draftChanges: AnyCancellable?
-    /// A contract-2 screen another runtime's session drives (React Native), or driven by the
-    /// native policies session when `core.session != nil`. While set, the stock screens render
-    /// its envelope instead of the legacy prompt.
+    /// The policy envelope the screens render: the core's session's, or one another runtime
+    /// handed over.
     @Published public private(set) var envelope: ConsentEnvelopeSession?
     private var envelopeChanges: AnyCancellable?
     private var nativeEnvelopeController: NativeConsentEnvelopeController?
-    /// A contract-2 session handed over while a commit ran. It shows once the commit settles.
-    private var deferredEnvelope: ConsentEnvelopeSession?
-    /// The host asked for the prompt before the core had a resolved policy. It opens once one is.
-    private var promptWhenReady = false
     private var fromFirstLayer: Bool { session.open?.page == .settings(fromFirstLayer: true) }
-    /// The owed prompt the person saw and closed, by its key. The key carries the core's
-    /// `promptOwedSince`, so a prompt owed again never matches it: nothing has to clear it.
-    private var suppressedPrompt: String?
-    /// The open session shows the owed prompt (its first layer, or settings opened from it), not
-    /// standing settings.
-    private var sessionIsPrompt: Bool { presentationID != nil && (!preferences || fromFirstLayer) }
-    private var lastIntent: Action?
-    /// The owed notice the host asked for while ``autoPresent`` is off, by its key. A later notice
-    /// needs its own request.
-    @Published private var requestedNotice: String? = nil
+    /// The host asked for the prompt, or for settings, before the core's session had a policy.
+    private var promptWhenReady = false
+    private var preferencesWhenReady = false
+    /// The host asked for the owed first layer; it opens even with ``autoPresent`` off.
+    private var promptRequested = false
+    /// The host asked for the owed notice; it shows even with ``autoPresent`` off.
+    @Published private var noticeRequested = false
+    /// A decision or acknowledgement was recorded since the open session or notice began.
+    private var recorded = false
+    /// A decision or acknowledgement from these screens is on its way to the core's session.
+    private var deciding = false
+    /// The surface last followed, so a notice that goes away reports how it ended.
+    private var lastShows: ConsentEnvelopeSession.Shows?
+    /// Settings were opened from a notice that is still owed.
+    private var settingsOverNotice = false
+    /// The next close reports no outcome: the session was withdrawn, not answered or dismissed.
+    private var silentClose = false
     /// Open an owed prompt by itself. Turning it on presents a prompt that is already owed.
     @Published public var autoPresent: Bool {
-        didSet { if autoPresent { presentIfOwed() } }
+        didSet { if autoPresent { followEnvelope() } }
     }
 
-    public enum Action {
-        case accept, reject, save, acknowledge
-
-        init(_ action: ConsentWriteAction) {
-            switch action {
-            case .acceptAll: self = .accept
-            case .rejectAll: self = .reject
-            case .save: self = .save
-            case .acknowledge: self = .acknowledge
-            }
-        }
-
-        var write: ConsentWriteAction {
-            switch self {
-            case .accept: return .acceptAll
-            case .reject: return .rejectAll
-            case .save: return .save
-            case .acknowledge: return .acknowledge
-            }
-        }
-    }
-
-    /// Attach to a bootstrapped core. The presenter never installs a second engine.
+    /// Attach to a core. The presenter never installs a second engine. A core that has not
+    /// started yet is followed once it starts.
     /// - Parameters:
     ///   - core: Native authority shared by the app's SDK gates.
     ///   - autoPresent: Open an owed prompt by itself. `false` waits for ``presentPrompt()``.
@@ -287,51 +224,38 @@ public final class ConsentPresenter: ObservableObject {
         self.autoPresent = autoPresent
         self.core = core
         self.draft = ConsentDraft(core: core, load: false)
-        // Views observe the presenter, so every change of the draft is announced as its own.
         draftChanges = draft.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
-        // A clean draft follows the record only while a session shows it: the first layer always,
-        // standing settings once an unresolved policy resolves.
-        draft.follows = { [weak self] wasPending, next in
-            guard let self, self.presentationID != nil else { return false }
-            return !self.preferences || wasPending && !next.policyPending
-        }
+        // Each snapshot reaches the host's own observers (a `ConsentPrompt` holding the prompt
+        // for App Tracking Transparency) before the presenter acts on it here.
         draft.onReceived = { [weak self] in
-            guard let self else { return }
-            // A request made before the policy resolved is answered once, by the first resolved policy.
-            if self.promptWhenReady, self.snapshot.ready, !self.snapshot.policyPending {
-                self.promptWhenReady = false
-                self.presentPrompt()
-            }
-            self.presentIfOwed()
+            self?.attachNativeSession()
+            self?.followEnvelope()
         }
-        receive(core.snapshot())
-        if let nativeSession = core.session {
-            self.nativeEnvelopeController = NativeConsentEnvelopeController(
-                session: nativeSession,
-                presenter: self
-            )
+        draft.receive(core.snapshot())
+        attachNativeSession()
+    }
+
+    /// Follow the core's policy session, once it has one.
+    private func attachNativeSession() {
+        guard nativeEnvelopeController == nil, let nativeSession = core.session else { return }
+        // Attached once it is held here, so the first envelope it pushes is already its own.
+        let controller = NativeConsentEnvelopeController(session: nativeSession)
+        nativeEnvelopeController = controller
+        controller.attach(self)
+        if preferencesWhenReady {
+            preferencesWhenReady = false
+            presentPreferences()
         }
     }
 
-    /// Names the owed prompt. `promptOwedSince` moves whenever a prompt becomes owed again, so the
-    /// same requirement owed again is a new prompt even when the snapshots between were coalesced.
-    private var promptKey: String {
-        "\(snapshot.resolution.fingerprint ?? ""):\(snapshot.promptRequirement.kind.rawValue):\(snapshot.promptRequirement.reason?.rawValue ?? ""):\(snapshot.promptOwedSince.map { String($0) } ?? "")"
+    /// The envelope comes from the core's own session, not from another runtime.
+    private var envelopeIsNative: Bool {
+        guard let envelope else { return false }
+        return envelope === nativeEnvelopeController?.currentEnvelopeSession
     }
 
-    /// Apply a published snapshot. Internal so a test can hand it a snapshot directly. The draft
-    /// assigns state only when it differs: `@Published` announces every assignment, equal or not,
-    /// and each announcement re-renders every observing view.
-    func receive(_ next: ConsentSnapshot) { draft.receive(next) }
-
-    /// Open an owed prompt now if ``autoPresent`` says so. Idempotent. A host calls it before it
-    /// reports an outcome, so the prompt that follows is on screen first.
-    func presentIfOwed() {
-        guard envelope == nil, autoPresent, snapshot.ready, !snapshot.policyPending, snapshot.promptRequirement.kind == .choice,
-              presentationID == nil, !pending, suppressedPrompt != promptKey, presentationRetry == nil else { return }
-        send(.open(id: UUID(), page: .firstLayer, automatic: true))
-        loadDraft()
-    }
+    /// Open an owed prompt now if ``autoPresent`` says so. Idempotent.
+    func presentIfOwed() { followEnvelope() }
 
     /// End a session that opened by itself, because the host now drawing it opted out of
     /// auto-present and never asked for it. Nothing was decided or dismissed, so it reports no
@@ -339,201 +263,171 @@ public final class ConsentPresenter: ObservableObject {
     func withdrawAutomaticSession() {
         // One the person can see is theirs now, whoever opened it.
         guard !pending, let open = session.open, open.automatic, !cover.onScreen(open.id) else { return }
-        send(.close)
+        closeSilently()
     }
 
     /// End a session a host asked for but could not put on screen. Nothing was decided or
     /// dismissed, so it reports no outcome.
     func withdrawSession() {
         guard !pending else { return }
-        send(.close)
-        if requestedNotice != nil { requestedNotice = nil }
+        closeSilently()
+        if noticeRequested { noticeRequested = false }
     }
 
-    /// Close the open session without a commit. Closing the prompt settles it; closing standing
-    /// settings does not, so an owed prompt they covered is presented now.
-    private func closeSession() {
-        if sessionIsPrompt { suppressedPrompt = promptKey }
-        // Closing a notice the host asked for ends that request; it stays owed for the next one.
-        if presentationID == nil, requestedNotice != nil { requestedNotice = nil }
+    private func closeSilently() {
+        promptRequested = false
+        guard session != .closed else { return }
+        silentClose = true
         send(.close)
-        onOutcome?(.dismissed)
-        presentIfOwed()
+        silentClose = false
     }
 
     public var noticeVisible: Bool {
-        if let envelope { return envelope.shows == .notice || envelope.shows == .persistentLinks }
-        return snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.kind == .notice && presentationID == nil
-            && (autoPresent || requestedNotice == promptKey)
+        guard let envelope, envelope.shows == .notice || envelope.shows == .persistentLinks else { return false }
+        return !envelopeIsNative || autoPresent || noticeRequested
     }
-    public var isDirty: Bool { draft.isDirty }
     /// Preferences were opened from the first layer, so closing them returns there.
     public var returnsToFirstLayer: Bool { fromFirstLayer }
-    public var iab: Bool { draft.isIAB }
-    public var listUnavailable: Bool { draft.listUnavailable }
-    /// Whether a partner's permitted legal bases are off, partly on or on in the current draft.
-    public func partnerSelection(_ id: Int) -> IABVendorSelectionStatus {
-        disclosure?.vendors[id]?.selectionStatus(vendorId: id, choices: choices) ?? .off
-    }
-    /// Human-readable summary of both permitted legal bases in the current draft, from the shared copy.
-    public func partnerStatus(_ id: Int) -> String { statusText(partnerSelection(id)) }
-    /// Whether a custom (non-IAB) partner's legal bases are off, partly on or on in the current draft.
-    public func customPartnerSelection(_ id: String) -> IABVendorSelectionStatus {
-        disclosure?.customVendors.first { $0.id == id }?.selectionStatus(choices: choices) ?? .off
-    }
-    /// The same summary for a custom partner.
-    public func customPartnerStatus(_ id: String) -> String { statusText(customPartnerSelection(id)) }
-    private func statusText(_ selection: IABVendorSelectionStatus) -> String { iabCopy.statusLabel(selection) }
-    /// One custom partner's page, or `nil` when it is not in the current disclosure.
-    func customVendor(_ id: String) -> IABCustomVendorContent? {
-        disclosure.flatMap { IABCustomVendorContent($0, id: id) }
-    }
     /// How the open session is shown: the first layer, and preferences opened from it, cover
     /// the screen; standing preferences are a sheet. `nil` while nothing is open.
     var presentationStyle: ConsentPresentationStyle? {
         guard presentationID != nil else { return nil }
         return preferences && !fromFirstLayer ? .sheet : .fullScreen
     }
-    /// Only a clean standing preferences sheet may be swiped away. The first layer never can.
+    /// Only clean standing settings may be swiped away. The first layer never can.
     var allowsInteractiveDismiss: Bool {
-        if let envelope { return envelope.settings && !envelope.busy && envelope.screen.staged.isEmpty }
-        return preferences && !isDirty && !pending
+        guard let envelope else { return false }
+        return envelope.settings && !envelope.busy && envelope.screen.staged.isEmpty
     }
-    /// The IAB first layer's required sentences. `nil` outside IAB mode or before a list loads.
-    var iabFirstLayer: IABFirstLayerContent? { iabRows?.firstLayer }
-    /// The IAB preferences content. `nil` outside IAB mode or before a list loads.
-    var iabPreferences: IABPreferencesContent? { iabRows?.preferences }
-    /// One partner's page, or `nil` when the partner is not in the current disclosure.
-    func iabVendor(_ id: Int) -> IABVendorContent? { iabRows?.details(vendorId: id) }
-    /// The language every label is shown in. See ``ConsentDraft/language``.
-    var copyLanguage: String { draft.language }
-    /// The shared IAB copy in ``copyLanguage``.
+    /// The shared IAB copy in the core's language. See ``ConsentDraft/language``.
     var iabCopy: IABCopy { draft.iabCopy }
-    /// Category-mode copy in ``copyLanguage``. Hosts replace only the headline and introduction,
-    /// through the theme.
+    /// Category-mode copy in the core's language.
     var copy: ConsentCopy { draft.copy }
-    /// "Last changed" with the date in the copy's language, not the device's.
-    func lastChanged(at epochMs: Int64) -> String { draft.lastChanged(at: epochMs) }
-    /// Button labels: the IAB copy in IAB mode, the category-mode copy otherwise.
-    var decisionLabels: DecisionLabels { draft.decisionLabels }
-    public var offeredCategories: [ConsentCategory] { draft.displayedCategories }
-    /// What the last refused commit means for the person; the retry is offered beside it. It stays
-    /// set while a retry is in flight, so the footer does not reflow under the thumb, and clears
-    /// only on success or a reload.
-    public var errorMessage: String? { draft.errorMessage }
-    /// Google's Additional Consent only takes effect while TCF purposes 1, 3 and 4 are consented;
-    /// the core records every provider as off otherwise. The provider page says so in those
-    /// purposes' own names, which is how the person saw them one page back.
-    public var providerPrerequisitesMet: Bool { adTechProviderPurposeIds.isSubset(of: Set(choices.purposeConsents)) }
-    public var providerPrerequisiteNames: [String] { adTechProviderPurposeIds.sorted().compactMap { disclosure?.list.purposes[$0]?.name } }
 
-    /// Open standing privacy settings. A pending action keeps its original presentation.
+    /// Open privacy settings: over the first layer while it is open, else standing settings.
+    /// Asked before the core has started, they open once it has.
     public func presentPreferences() {
         if let envelope { envelope.openSettings(); return }
         if let nativeEnvelopeController { nativeEnvelopeController.openSettings(); return }
-        guard !pending, presentationID == nil else { return }
-        send(.open(id: UUID(), page: .settings(fromFirstLayer: false), automatic: false))
-        loadDraft()
+        preferencesWhenReady = true
     }
-    /// Open an owed prompt. An owed notice shows as the notice card. Existing sessions keep
-    /// their identity and draft. Asked before the core has a resolved policy, it opens once the
-    /// policy resolves, if a prompt is owed then.
+    /// Open an owed prompt. An owed notice shows as the notice card. Asked before the core has a
+    /// policy, it opens once the policy arrives, if a prompt is owed then.
     public func presentPrompt() {
-        guard envelope == nil, presentationID == nil, !pending else { return }
-        draft.sync()
-        guard snapshot.ready, !snapshot.policyPending else {
+        guard presentationID == nil, !pending else { return }
+        guard let envelope else {
             promptWhenReady = true
             return
         }
         promptWhenReady = false
-        if snapshot.promptRequirement.kind == .notice { requestedNotice = promptKey; return }
-        guard snapshot.promptRequirement.kind == .choice else { return }
-        send(.open(id: UUID(), page: .firstLayer, automatic: false))
-        loadDraft()
+        switch envelope.shows {
+        case .choice:
+            promptRequested = true
+            followEnvelope()
+        case .notice:
+            noticeRequested = true
+        case .settings, .persistentLinks, .nothing:
+            break
+        }
     }
-    /// Close only the session the host opened. Dirty drafts still require confirmation.
+    /// Close only the session the host opened.
     public func requestClose(sessionID: UUID) {
         guard presentationID == sessionID else { return }
         requestClose()
     }
-    public func customize() {
-        if let envelope { envelope.openSettings(); return }
-        guard !pending else { return }
-        // Settings over the first layer. The draft is read either way, as it always was.
-        send(.customize)
-        loadDraft()
-    }
-    public func loadDraft() { draft.reset() }
-    public func setCategory(_ category: OptionalConsentCategory, _ value: Bool) { draft.setCategory(category, value) }
-    public func isRestricted(_ category: OptionalConsentCategory) -> Bool { draft.isRestricted(category) }
-    public func edit(_ key: WritableKeyPath<IABChoices, [Int]>, id: Int, enabled: Bool) {
-        draft.select(key, id: id, enabled: enabled)
-    }
-    public func editLI(purpose: Bool, id: Int, enabled: Bool) {
-        draft.setLegitimateInterest(purpose: purpose, id: id, enabled: enabled)
-    }
-    /// Grant or withdraw a custom partner's consent or legitimate interest. Turning legitimate
-    /// interest off is the objection; custom partners have no separate objection list.
-    public func editCustom(_ key: WritableKeyPath<IABChoices, [String]>, id: String, enabled: Bool) {
-        draft.select(key, id: id, enabled: enabled)
-    }
-    public func editProvider(id: Int, enabled: Bool) { draft.selectProvider(id: id, enabled: enabled) }
+    /// Settings over the first layer.
+    public func customize() { envelope?.openSettings() }
+    /// Close settings, or the first layer when the policy offers it a Close control. A first
+    /// layer without one is a gate and does not close.
     public func requestClose() {
-        if let envelope { envelope.closeSettings(); return }
-        guard !pending else { return }
-        if isDirty { confirmDiscard = true } else { discard() }
+        guard let envelope else { return }
+        if envelope.settings { envelope.closeSettings() } else if envelope.screen.firstLayer?.close != nil { envelope.dismiss() }
     }
-    public func discard() {
-        guard !pending else { return }
-        if fromFirstLayer {
-            send(.returnToFirstLayer)
-            loadDraft()
-        } else {
-            closeSession()
-        }
-    }
-    /// Show the screens for a contract-2 session in place of the core's prompt. Handed over while
-    /// a commit runs, it shows once that commit settles.
-    /// - Returns: `true` once the presenter has the session, now or after the commit; `false` is
-    ///   never returned today, and a caller that gets it should hand the session over again.
+
+    /// Show the screens for a session another runtime drives, such as React Native, in place of
+    /// the core's own. Returns `true` once the presenter has the session.
     @discardableResult
     public func show(_ envelope: ConsentEnvelopeSession) -> Bool {
-        guard !draft.isSaving else {
-            deferredEnvelope = envelope
-            return true
+        // The core's own session does not take the screens back from another runtime's.
+        if let current = self.envelope, current !== envelope,
+           envelope === nativeEnvelopeController?.currentEnvelopeSession {
+            return false
         }
-        deferredEnvelope = nil
         self.envelope = envelope
         envelopeChanges = envelope.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         envelope.onChange = { [weak self, weak envelope] in
             guard let self, let envelope, self.envelope === envelope else { return }
             self.followEnvelope()
         }
-        send(.confirmDiscard(false))
         followEnvelope()
         return true
     }
 
-    /// Take the contract-2 screens down. The core's prompt shows again when it is owed.
+    /// Take another runtime's screens down. The core's own session takes them back.
     public func endEnvelope() {
-        deferredEnvelope = nil
-        guard envelope != nil else { return }
-        envelope?.onChange = nil
-        envelope = nil
+        guard let envelope, !envelopeIsNative else { return }
+        envelope.onChange = nil
+        self.envelope = nil
         envelopeChanges = nil
-        send(.close)
-        presentIfOwed()
+        closeSilently()
+        if let native = nativeEnvelopeController?.currentEnvelopeSession { show(native) }
     }
 
-    /// The first layer and settings opened from it cover the screen; settings the host asked
-    /// for on their own are a sheet, as standing preferences are.
+    /// These screens sent the core's session a decision or acknowledgement. A session that closes
+    /// while it is on its way closed because of it.
+    func envelopeDeciding() { deciding = true }
+
+    /// The decision these screens sent was recorded, or refused. One whose session already closed
+    /// was counted then.
+    func envelopeDecided(_ recorded: Bool) {
+        deciding = false
+        if recorded, presentationID != nil || noticeVisible { self.recorded = true }
+    }
+
+    /// Open, move or close the session to match what the envelope shows. The first layer the
+    /// core's own session owes opens by itself only with ``autoPresent`` on, or once asked for.
     private func followEnvelope() {
         guard let envelope else { return }
-        switch envelope.shows {
-        case .choice: send(.follow(.choice, newID: UUID()))
-        case .settings: send(.follow(.settings, newID: UUID()))
-        case .notice, .persistentLinks, .nothing: send(.follow(.none, newID: UUID()))
+        let shows = envelope.shows
+        let native = envelopeIsNative
+        if promptWhenReady {
+            promptWhenReady = false
+            if shows == .choice { promptRequested = true }
+            if shows == .notice { noticeRequested = true }
         }
+        // A notice that goes away was acknowledged or closed. Settings opened from it keep the
+        // notice's episode open: closing them unanswered brings the notice back, and the settings
+        // session reports how they ended otherwise.
+        let previous = lastShows
+        let noticeEnded = native && previous == .notice && shows != .notice && shows != .settings
+            && session == .closed && (autoPresent || noticeRequested)
+        if previous == .notice, shows == .settings { settingsOverNotice = true }
+        if shows != .settings, shows != .notice { settingsOverNotice = false }
+        if shows != .notice, shows != .settings, noticeRequested { noticeRequested = false }
+        // Settled before the outcome callback runs, so a host that presents again from it does not
+        // see this transition a second time.
+        lastShows = shows
+        if noticeEnded { report(recorded || deciding ? .saved : .dismissed) }
+        switch shows {
+        case .choice:
+            let asked = promptRequested || !native
+            // One that opens by itself waits for the snapshot that owes it, so a host that holds the
+            // prompt on that snapshot has held it first.
+            let owed = snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.kind == .choice
+            guard session != .closed || asked || autoPresent && presentationRetry == nil && owed else { return }
+            send(.follow(.choice, newID: UUID(), automatic: !asked))
+            promptRequested = false
+        case .settings:
+            send(.follow(.settings, newID: UUID(), automatic: false))
+        case .notice, .persistentLinks, .nothing:
+            send(.follow(.none, newID: UUID(), automatic: false))
+        }
+    }
+
+    private func report(_ outcome: ConsentPresenterOutcome) {
+        recorded = false
+        deciding = false
+        onOutcome?(outcome)
     }
 
     // MARK: Session and cover machines
@@ -544,8 +438,16 @@ public final class ConsentPresenter: ObservableObject {
     }
 
     /// A presentation whose session closed, or that its session no longer uses, starts leaving.
+    /// A session the core's own session drove reports how it ended.
     private func sessionChanged(from old: PresenterSession) {
         guard let was = old.open else { return }
+        // A session ends when it closes or another takes its place, as a first layer owed behind
+        // standing settings does when they close.
+        // Settings closed back onto their unanswered notice end nothing: the notice is still owed.
+        let backToNotice = settingsOverNotice && envelope?.shows == .notice
+        if session.open?.id != was.id, !silentClose, !backToNotice, envelope == nil || envelopeIsNative {
+            report(recorded || deciding ? .saved : .dismissed)
+        }
         let key = CoverTracker.Key(id: was.id, style: was.style)
         if let now = session.open, now.id == was.id, now.style == was.style { return }
         apply(.ended(key))
@@ -590,7 +492,7 @@ public final class ConsentPresenter: ObservableObject {
         apply(.failed(key))
         guard let open = session.open, open.id == key.id, open.style == key.style, !pending else { return }
         let automatic = open.automatic
-        send(.close)
+        closeSilently()
         guard automatic else { return }
         failedPresentations += 1
         let delay = min(retryBackoff * (1 << min(failedPresentations - 1, 6)), .seconds(60))
@@ -643,39 +545,5 @@ public final class ConsentPresenter: ObservableObject {
         apply(.dismissed(nil))
         // Told even when nothing was tracked, as before: the host's cover is gone.
         if !wasCovering { onCoverDismissed?() }
-    }
-    public func retry() {
-        guard let lastIntent else { return }
-        commit(lastIntent)
-    }
-    public func refresh() { draft.refresh() }
-    /// Commit through native intents. Accept and Reject never build selection loops in UI.
-    public func commit(_ action: Action) {
-        guard !pending, !stale else { return }
-        if case .save = action, !isDirty, snapshot.promptRequirement.kind == .none {
-            closeSession()
-            return
-        }
-        let session = presentationID
-        // The prompt the person acted on. A requirement that changes while the commit runs is a new one.
-        let handled = promptKey
-        // A notice is shown without a session; a session shows the prompt or standing settings.
-        let shownPrompt = session == nil || sessionIsPrompt
-        lastIntent = action
-        draft.commit(action.write) { [self] ok, message in
-            // A contract-2 session handed over meanwhile takes over now.
-            defer { if let deferred = deferredEnvelope { show(deferred) } }
-            guard presentationID == session else { presentIfOwed(); return }
-            if ok {
-                if shownPrompt { suppressedPrompt = handled }
-                send(.close)
-                onAnnouncement?(message)
-                onOutcome?(.saved)
-                // Snapshots that arrived while the commit ran were not acted on; the current one is.
-                presentIfOwed()
-            } else {
-                onAnnouncement?(message)
-            }
-        }
     }
 }

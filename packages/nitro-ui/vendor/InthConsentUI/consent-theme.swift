@@ -144,11 +144,6 @@ public struct ConsentTheme: Equatable, Sendable {
             self.textOnDecision = textOnDecision
         }
 
-        /// Text of an On or Partly on status tag. The tag sits on a 14% tint of `primary`, and the
-        /// primary alone does not reach 4.5:1 on its own tint at caption size, so the label is the
-        /// primary pulled toward `text`. Derived, so a host theme gets the same floor for free.
-        var statusTagText: ConsentThemeColor { primary.blended(toward: text, fraction: 0.3) }
-
         /// Warm paper, ink decisions, and the web's blue for links and switches. `primary` is the
         /// web's `--inth-primary` (`#2563EB`) in light. In dark it is the web's dark
         /// `--inth-primary-text` (`#8AB4FF`), not the dark `--inth-primary` fill (`#2F66DF`):
@@ -180,7 +175,6 @@ public struct ConsentTheme: Equatable, Sendable {
             self.lg = lg
         }
 
-        var resolvedSm: CGFloat { sm ?? max(0, md - 2) }
         var resolvedLg: CGFloat { lg ?? md + 6 }
     }
 
@@ -775,21 +769,6 @@ extension ConsentTheme {
         }
         guard let size else { return weight.map { Font.system(style).weight($0) } ?? .system(style) }
         return .system(size: style.scaled(size), weight: weight ?? .regular)
-    }
-
-    /// The UIKit font for one text role, for text UIKit lays out itself: the same family and size
-    /// ``font(_:weight:slot:)`` gives SwiftUI, scaled with Dynamic Type so a view with
-    /// `adjustsFontForContentSizeCategory` keeps following it.
-    func uiFont(_ style: Font.TextStyle, weight: UIFont.Weight = .regular) -> UIFont {
-        let size = style.size(in: typography.fontSize) ?? style.defaultSize
-        let base: UIFont
-        if let family = typography.fontFamily, let custom = UIFont(name: family, size: size) {
-            let traits: [UIFontDescriptor.TraitKey: Any] = [.weight: weight]
-            base = UIFont(descriptor: custom.fontDescriptor.addingAttributes([.traits: traits]), size: size)
-        } else {
-            base = .systemFont(ofSize: size, weight: weight)
-        }
-        return UIFontMetrics(forTextStyle: style.uiKit).scaledFont(for: base)
     }
 
     /// The first-layer headline in ``Typography/headlineFont``.

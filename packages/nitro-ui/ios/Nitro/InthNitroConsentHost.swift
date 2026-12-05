@@ -163,7 +163,6 @@ final class InthNitroConsentHost {
             while let presented = parent.presentedViewController { parent = presented }
             let overlay = ConsentPassthroughView(frame: parent.view.bounds)
             overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            presenter.onAnnouncement = { UIAccessibility.post(notification: .announcement, argument: $0) }
             let controller = UIHostingController(rootView: AnyView(Color.clear.inth(
                 presenter: presenter,
                 privacyPolicyURL: privacyPolicyURL,
