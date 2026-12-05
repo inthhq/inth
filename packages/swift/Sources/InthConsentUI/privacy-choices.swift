@@ -46,7 +46,7 @@ public struct OptOutReceipt: Equatable, Sendable {
     public let title: String
     /// `optOut.statusRequest`, or `optOut.statusSignal` when a privacy signal holds it.
     public let status: String
-    /// Where it holds ("on this browser", "and your account") and which rights, when they form
+    /// Where it holds ("on this device", "and your account") and which rights, when they form
     /// one of the three standard bundles.
     public let sentence: String
     /// When it was recorded, epoch milliseconds, or `nil`.
@@ -61,10 +61,10 @@ public struct OptOutReceipt: Equatable, Sendable {
         status = state.via == .signal ? copy.optOutStatusSignal : copy.optOutStatusRequest
         let account = state.scope == .account
         if let phrase = Self.rightsPhrase(state.rights, copy: copy) {
-            let template = account ? copy.optOutReceiptAccountWithRights : copy.optOutReceiptBrowserWithRights
+            let template = account ? copy.optOutReceiptAccountWithRights : copy.optOutReceiptDeviceWithRights
             sentence = template.replacingOccurrences(of: "{rights}", with: phrase)
         } else {
-            sentence = account ? copy.optOutReceiptAccount : copy.optOutReceiptBrowser
+            sentence = account ? copy.optOutReceiptAccount : copy.optOutReceiptDevice
         }
         recordedAt = state.at
         reference = state.reference

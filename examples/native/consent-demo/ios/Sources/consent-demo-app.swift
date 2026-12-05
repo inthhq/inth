@@ -396,7 +396,7 @@ extension DemoRoot {
                 theme.appearance = .paper
                 theme.savePlacement = .bottom
             }
-            if let layout = env["INTH_FIXTURE_FIRST_LAYER"].flatMap(ConsentTheme.FirstLayer.init(rawValue:)) { theme.firstLayer = layout }
+            if let presentation = env["INTH_FIXTURE_PRESENTATION"].flatMap(ConsentTheme.Presentation.init(rawValue:)) { theme.presentation = presentation }
             switch env["INTH_FIXTURE_IDENTITY"] {
             // A mark that does not exist in the catalogue exercises the drawn initial tile.
             case "generic": theme.brand = ConsentTheme.Brand(markImageName: "ConsentDemoMissingMark")
@@ -409,10 +409,10 @@ extension DemoRoot {
         var theme = ConsentTheme.resolved()
         theme.brand.name = "Inth Demo"
         #if DEBUG
-        // Debug builds can try each first-layer layout and appearance without a rebuild:
-        // `defaults write com.inth.prototype.consent inth.demo.firstLayer sheet`, then relaunch.
+        // Debug builds can try each presentation and appearance without a rebuild:
+        // `defaults write com.inth.prototype.consent inth.demo.presentation card`, then relaunch.
         let defaults = UserDefaults.standard
-        if let layout = defaults.string(forKey: "inth.demo.firstLayer").flatMap(ConsentTheme.FirstLayer.init(rawValue:)) { theme.firstLayer = layout }
+        if let presentation = defaults.string(forKey: "inth.demo.presentation").flatMap(ConsentTheme.Presentation.init(rawValue:)) { theme.presentation = presentation }
         if let appearance = defaults.string(forKey: "inth.demo.appearance").flatMap(ConsentTheme.Appearance.init(rawValue:)) { theme.appearance = appearance }
         if let placement = defaults.string(forKey: "inth.demo.savePlacement").flatMap(ConsentTheme.SavePlacement.init(rawValue:)) { theme.savePlacement = placement }
         #endif

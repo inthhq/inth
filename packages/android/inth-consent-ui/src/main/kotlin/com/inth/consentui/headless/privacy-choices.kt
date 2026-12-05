@@ -123,7 +123,9 @@ fun resolveOptOutReceipt(
 
 /**
  * Opt-out and Privacy Choices copy in the served language: the `optOut.*` and `rights.*` keys of
- * `@inth/sdk-translations`, each falling back to its English string. Read it from
+ * `@inth/sdk-translations`, each falling back to the app's own copy in the session's language,
+ * and to English where that has none. Sentences that say where an
+ * opt-out holds say "on this device", where web's say "on this browser". Read it from
  * [ConsentDraft.optOutCopy] for an app-owned opt-out screen; the sentences that name rights come
  * from [resolveOptOutReceipt] and [optInSentence].
  */
@@ -143,8 +145,8 @@ class OptOutCopy internal constructor(
     val optInTitle: String,
     val receiptAccount: String,
     val receiptAccountWithRights: String,
-    val receiptBrowser: String,
-    val receiptBrowserWithRights: String,
+    val receiptDevice: String,
+    val receiptDeviceWithRights: String,
     val recordedLabel: String,
     val headingAll: String,
     val headingSaleAndShare: String,
@@ -183,9 +185,9 @@ class OptOutCopy internal constructor(
         val phrase = rightsPhrase(rights)
         return when {
             phrase != null && account -> receiptAccountWithRights.replace("{rights}", phrase)
-            phrase != null -> receiptBrowserWithRights.replace("{rights}", phrase)
+            phrase != null -> receiptDeviceWithRights.replace("{rights}", phrase)
             account -> receiptAccount
-            else -> receiptBrowser
+            else -> receiptDevice
         }
     }
 
@@ -206,71 +208,77 @@ class OptOutCopy internal constructor(
     }
 }
 
-/** English, as `@inth/sdk-translations` words it; the generated table holds the strings it shares. */
-private val DEFAULT_OPT_OUT_COPY = ConsentCopy.forLanguage("en").let { en -> OptOutCopy(
-    statusRequest = en.optOutStatusRequest,
-    statusSignal = en.optOutStatusSignal,
-    lockedByGpc = "Your browser's Global Privacy Control signal is on, so this stays off.",
+/**
+ * The app's own opt-out copy in [language]: the generated table's strings in that language, and
+ * English, as `@inth/sdk-translations` words it, for the rest. Where an opt-out holds, an app
+ * says "this device", not "this browser".
+ */
+private fun defaultOptOutCopy(language: String): OptOutCopy = ConsentCopy.forLanguage(language).let { c -> OptOutCopy(
+    statusRequest = c.optOutStatusRequest,
+    statusSignal = c.optOutStatusSignal,
+    lockedByGpc = c.restrictedByGpc,
     lockedByAccount = "Your account has opted out, and you can change this after signing in.",
     action = "Opt out",
-    done = en.optOutDone,
-    notOptedOut = "You haven't opted out on this browser.",
+    done = c.optOutDone,
+    notOptedOut = "You haven't opted out on this device.",
     optInCancel = "Stay opted out",
     optInConfirm = "Opt back in",
-    optInDescription = "Confirming ends your opt-out on this browser.",
-    optInDescriptionWithRights = "Confirming ends your opt-out of {rights} on this browser.",
+    optInDescription = "Confirming ends your opt-out on this device.",
+    optInDescriptionWithRights = "Confirming ends your opt-out of {rights} on this device.",
     optInLink = "Opt back in…",
     optInTitle = "Opt back in?",
-    receiptAccount = en.optOutReceiptAccount,
-    receiptAccountWithRights = en.optOutReceiptAccountWithRights,
-    receiptBrowser = en.optOutReceiptBrowser,
-    receiptBrowserWithRights = en.optOutReceiptBrowserWithRights,
-    recordedLabel = en.optOutRecorded,
+    receiptAccount = c.optOutReceiptAccount,
+    receiptAccountWithRights = c.optOutReceiptAccountWithRights,
+    receiptDevice = c.optOutReceiptDevice,
+    receiptDeviceWithRights = c.optOutReceiptDeviceWithRights,
+    recordedLabel = c.optOutRecorded,
     headingAll = "Sale and sharing of your personal information and targeted advertising",
     headingSaleAndShare = "Sale and sharing of your personal information",
     headingSaleAndTargetedAds = "Sale of your personal information and targeted advertising",
-    rightsAll = en.optOutRightsAll,
-    rightsSaleAndShare = en.optOutRightsSaleAndShare,
-    rightsSaleAndTargetedAds = en.optOutRightsSaleAndTargetedAds,
-    doNotSell = en.optOutTitle,
+    rightsAll = c.optOutRightsAll,
+    rightsSaleAndShare = c.optOutRightsSaleAndShare,
+    rightsSaleAndTargetedAds = c.optOutRightsSaleAndTargetedAds,
+    doNotSell = c.optOutTitle,
     privacyChoices = "Your Privacy Choices",
     californiaPrivacyChoices = "Your California Privacy Choices",
-    preferences = en.managePreferences,
+    preferences = c.managePreferences,
 ) }
 
 /**
  * Reads `optOut.*` and `rights.*` copy from the served translation bundle when present, falling
- * back to the same English strings as `@inth/sdk-translations`.
+ * back to the app's own copy in the session's language, as Swift's receipt does. The served
+ * bundle is web's, so the sentences that say "on this browser" there (the receipts,
+ * `notOptedOut`, `optInDescription*` and `lockedByGpc`) always come from the app's own copy.
  */
 internal fun resolveOptOutCopy(snapshot: ConsentSnapshot): OptOutCopy {
+    val d = defaultOptOutCopy(snapshot.overrides.language ?: snapshot.location?.language ?: "en")
     val optOut = snapshot.translations?.get("optOut") as? JsonObject
     val rights = snapshot.translations?.get("rights") as? JsonObject
-    if (optOut == null && rights == null) return DEFAULT_OPT_OUT_COPY
+    if (optOut == null && rights == null) return d
     fun JsonObject?.string(key: String, fallback: String): String =
         (this?.get(key) as? JsonPrimitive)
             ?.takeIf { it.isString }
             ?.content
             ?.takeIf { it.isNotBlank() }
             ?: fallback
-    val d = DEFAULT_OPT_OUT_COPY
     return OptOutCopy(
         statusRequest = optOut.string("statusRequest", d.statusRequest),
         statusSignal = optOut.string("statusSignal", d.statusSignal),
-        lockedByGpc = optOut.string("lockedByGpc", d.lockedByGpc),
+        lockedByGpc = d.lockedByGpc,
         lockedByAccount = optOut.string("lockedByAccount", d.lockedByAccount),
         action = optOut.string("action", d.action),
         done = optOut.string("done", d.done),
-        notOptedOut = optOut.string("notOptedOut", d.notOptedOut),
+        notOptedOut = d.notOptedOut,
         optInCancel = optOut.string("optInCancel", d.optInCancel),
         optInConfirm = optOut.string("optInConfirm", d.optInConfirm),
-        optInDescription = optOut.string("optInDescription", d.optInDescription),
-        optInDescriptionWithRights = optOut.string("optInDescriptionWithRights", d.optInDescriptionWithRights),
+        optInDescription = d.optInDescription,
+        optInDescriptionWithRights = d.optInDescriptionWithRights,
         optInLink = optOut.string("optInLink", d.optInLink),
         optInTitle = optOut.string("optInTitle", d.optInTitle),
-        receiptAccount = optOut.string("receiptAccount", d.receiptAccount),
-        receiptAccountWithRights = optOut.string("receiptAccountWithRights", d.receiptAccountWithRights),
-        receiptBrowser = optOut.string("receiptBrowser", d.receiptBrowser),
-        receiptBrowserWithRights = optOut.string("receiptBrowserWithRights", d.receiptBrowserWithRights),
+        receiptAccount = d.receiptAccount,
+        receiptAccountWithRights = d.receiptAccountWithRights,
+        receiptDevice = d.receiptDevice,
+        receiptDeviceWithRights = d.receiptDeviceWithRights,
         recordedLabel = optOut.string("recordedLabel", d.recordedLabel),
         headingAll = optOut.string("headingAll", d.headingAll),
         headingSaleAndShare = optOut.string("headingSaleAndShare", d.headingSaleAndShare),

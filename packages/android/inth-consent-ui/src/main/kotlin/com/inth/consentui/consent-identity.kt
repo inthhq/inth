@@ -99,6 +99,24 @@ internal data class HeaderIdentity(
     Box(Modifier.semantics { contentDescription = identity.name }.testTag("inth.first-layer.brand")) { IdentityTile(identity, 76f / 56f) }
 }
 
+/**
+ * The card's header: the mark, small, beside the brand's name, which is read once. Under
+ * `branding: none` with no app mark or icon, the name stands alone.
+ */
+@Composable internal fun CardIdentityHeader(placeholder: String) {
+    val theme = LocalConsentTheme.current
+    val context = LocalContext.current
+    val provider = brandingProvider(LocalBranding.current)
+    val identity = remember(theme.brand, provider, placeholder) { HeaderIdentity.resolve(context, theme.brand, provider, placeholder, appIdentity = true) }
+    val logo = provider != null || identity.markResId != null || identity.icon != null
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = identity.name }.testTag("inth.first-layer.brand"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (logo) IdentityTile(identity, 36f / 56f)
+        Text(identity.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+            color = theme.colors.textMuted.color(), modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
 @Composable private fun IdentityTile(identity: HeaderIdentity, scale: Float) {
     val theme = LocalConsentTheme.current
     val shape = RoundedCornerShape(22)

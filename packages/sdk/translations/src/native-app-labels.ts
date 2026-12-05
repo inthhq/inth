@@ -3799,6 +3799,20 @@ export interface NativeConsentLabels {
 	noticeAcknowledged: string;
 	/** Body of the privacy notice. */
 	noticeDescription: string;
+	/**
+	 * Opt-out receipt when the device and the signed-in account hold it. The
+	 * app counterpart of web's `optOut.receiptAccount`.
+	 */
+	optOutReceiptAccount: string;
+	/** {@link optOutReceiptAccount} naming the rights. Keep {rights}. */
+	optOutReceiptAccountWithRights: string;
+	/**
+	 * Opt-out receipt when this device holds it. The app counterpart of web's
+	 * `optOut.receiptBrowser`, which says "on this browser".
+	 */
+	optOutReceiptDevice: string;
+	/** {@link optOutReceiptDevice} naming the rights. Keep {rights}. */
+	optOutReceiptDeviceWithRights: string;
 	/** Shown above the first layer when the policy changed. */
 	policyChanged: string;
 	/** Introduction at the top of category-mode Privacy Settings. */
@@ -3833,6 +3847,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'تم الاطلاع على إشعار الخصوصية',
 		noticeDescription:
 			'يمكنك مراجعة ذلك أو تغييره في أي وقت من إعدادات الخصوصية.',
+		optOutReceiptAccount: 'تم تسجيل إلغاء اشتراكك على هذا الجهاز وفي حسابك.',
+		optOutReceiptAccountWithRights:
+			'تم تسجيل إلغاء اشتراكك في {rights} على هذا الجهاز وفي حسابك.',
+		optOutReceiptDevice: 'تم تسجيل إلغاء اشتراكك على هذا الجهاز.',
+		optOutReceiptDeviceWithRights:
+			'تم تسجيل إلغاء اشتراكك في {rights} على هذا الجهاز.',
 		policyChanged:
 			'تغيّرت طريقة استخدام هذا التطبيق للبيانات منذ اختيارك الأخير، لذا نسألك مرة أخرى.',
 		preferencesDescription:
@@ -3864,6 +3884,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Известието за поверителност е прието',
 		noticeDescription:
 			'Можете да прегледате или промените това по всяко време от Настройки за поверителност.',
+		optOutReceiptAccount: 'Отказали сте се на това устройство и в акаунта си.',
+		optOutReceiptAccountWithRights:
+			'Отказали сте се от {rights} на това устройство и в акаунта си.',
+		optOutReceiptDevice: 'Отказали сте се на това устройство.',
+		optOutReceiptDeviceWithRights:
+			'Отказали сте се от {rights} на това устройство.',
 		policyChanged:
 			'Начинът, по който това приложение използва данни, се промени след последния ви избор, затова питаме отново.',
 		preferencesDescription:
@@ -3896,6 +3922,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'গোপনীয়তা বিজ্ঞপ্তি স্বীকার করা হয়েছে',
 		noticeDescription:
 			'গোপনীয়তা সেটিংসে যেকোনো সময় আপনি এটি দেখতে বা পরিবর্তন করতে পারেন।',
+		optOutReceiptAccount: 'এই ডিভাইস এবং আপনার অ্যাকাউন্টে আপনি অপ্ট-আউট করেছেন।',
+		optOutReceiptAccountWithRights:
+			'এই ডিভাইস এবং আপনার অ্যাকাউন্টে আপনি {rights} থেকে অপ্ট-আউট করেছেন।',
+		optOutReceiptDevice: 'এই ডিভাইসে আপনি অপ্ট-আউট করেছেন।',
+		optOutReceiptDeviceWithRights:
+			'এই ডিভাইসে আপনি {rights} থেকে অপ্ট-আউট করেছেন।',
 		policyChanged:
 			'আপনার শেষ পছন্দের পর এই অ্যাপ ডেটা যেভাবে ব্যবহার করে তা বদলেছে, তাই আমরা আবার জিজ্ঞেস করছি।',
 		preferencesDescription:
@@ -3927,6 +3959,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Oznámení o ochraně soukromí potvrzeno',
 		noticeDescription:
 			'Toto nastavení můžete kdykoli zkontrolovat nebo změnit v Nastavení soukromí.',
+		optOutReceiptAccount: 'Jste odhlášeni v tomto zařízení a ve svém účtu.',
+		optOutReceiptAccountWithRights:
+			'Jste odhlášeni z {rights} v tomto zařízení a ve svém účtu.',
+		optOutReceiptDevice: 'Jste odhlášeni v tomto zařízení.',
+		optOutReceiptDeviceWithRights:
+			'Jste odhlášeni z {rights} v tomto zařízení.',
 		policyChanged:
 			'Způsob, jakým tato aplikace používá údaje, se od vaší poslední volby změnil, proto se ptáme znovu.',
 		preferencesDescription:
@@ -3960,6 +3998,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Hysbysiad preifatrwydd wedi’i gydnabod',
 		noticeDescription:
 			'Gallwch adolygu neu newid hyn unrhyw bryd yn Gosodiadau preifatrwydd.',
+		optOutReceiptAccount:
+			'Rydych wedi optio allan ar y ddyfais hon ac ar eich cyfrif.',
+		optOutReceiptAccountWithRights:
+			'Rydych wedi optio allan o {rights} ar y ddyfais hon ac ar eich cyfrif.',
+		optOutReceiptDevice: 'Rydych wedi optio allan ar y ddyfais hon.',
+		optOutReceiptDeviceWithRights:
+			'Rydych wedi optio allan o {rights} ar y ddyfais hon.',
 		policyChanged:
 			'Mae’r ffordd mae’r ap hwn yn defnyddio data wedi newid ers eich dewis diwethaf, felly rydym yn gofyn eto.',
 		preferencesDescription:
@@ -3991,6 +4036,11 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Privatlivsmeddelelse bekræftet',
 		noticeDescription:
 			'Du kan se eller ændre dette når som helst under Privatlivsindstillinger.',
+		optOutReceiptAccount: 'Du er frameldt på denne enhed og på din konto.',
+		optOutReceiptAccountWithRights:
+			'Du er frameldt {rights} på denne enhed og på din konto.',
+		optOutReceiptDevice: 'Du er frameldt på denne enhed.',
+		optOutReceiptDeviceWithRights: 'Du er frameldt {rights} på denne enhed.',
 		policyChanged:
 			'Måden, denne app bruger data på, er ændret siden dit sidste valg, så vi spørger igen.',
 		preferencesDescription:
@@ -4023,6 +4073,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Datenschutzhinweis bestätigt',
 		noticeDescription:
 			'Du kannst das jederzeit in den Einstellungen prüfen oder ändern.',
+		optOutReceiptAccount:
+			'Du bist auf diesem Gerät und in deinem Konto abgemeldet.',
+		optOutReceiptAccountWithRights:
+			'Du bist auf diesem Gerät und in deinem Konto von {rights} abgemeldet.',
+		optOutReceiptDevice: 'Du bist auf diesem Gerät abgemeldet.',
+		optOutReceiptDeviceWithRights:
+			'Du bist auf diesem Gerät von {rights} abgemeldet.',
 		policyChanged:
 			'Seit deiner letzten Auswahl hat sich geändert, wie diese App Daten nutzt, deshalb fragen wir erneut.',
 		preferencesDescription:
@@ -4057,6 +4114,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Η ειδοποίηση απορρήτου επιβεβαιώθηκε',
 		noticeDescription:
 			'Μπορείτε να το ελέγξετε ή να το αλλάξετε ανά πάσα στιγμή από τις Ρυθμίσεις απορρήτου.',
+		optOutReceiptAccount:
+			'Έχετε εξαιρεθεί σε αυτή τη συσκευή και στον λογαριασμό σας.',
+		optOutReceiptAccountWithRights:
+			'Έχετε εξαιρεθεί από {rights} σε αυτή τη συσκευή και στον λογαριασμό σας.',
+		optOutReceiptDevice: 'Έχετε εξαιρεθεί σε αυτή τη συσκευή.',
+		optOutReceiptDeviceWithRights:
+			'Έχετε εξαιρεθεί από {rights} σε αυτή τη συσκευή.',
 		policyChanged:
 			'Ο τρόπος που αυτή η εφαρμογή χρησιμοποιεί δεδομένα άλλαξε από την τελευταία σας επιλογή, γι’ αυτό σας ρωτάμε ξανά.',
 		preferencesDescription:
@@ -4088,6 +4152,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Privacy notice acknowledged',
 		noticeDescription:
 			'You can review or change this at any time in Privacy Settings.',
+		optOutReceiptAccount: "You're opted out on this device and your account.",
+		optOutReceiptAccountWithRights:
+			"You're opted out of {rights} on this device and your account.",
+		optOutReceiptDevice: "You're opted out on this device.",
+		optOutReceiptDeviceWithRights:
+			"You're opted out of {rights} on this device.",
 		policyChanged:
 			"How this app uses data has changed since your last choice, so we're asking again.",
 		preferencesDescription:
@@ -4119,6 +4189,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Aviso de privacidad aceptado',
 		noticeDescription:
 			'Puedes revisarlo o cambiarlo en cualquier momento en Configuración de privacidad.',
+		optOutReceiptAccount:
+			'Has quedado excluido en este dispositivo y en tu cuenta.',
+		optOutReceiptAccountWithRights:
+			'Has quedado excluido de {rights} en este dispositivo y en tu cuenta.',
+		optOutReceiptDevice: 'Has quedado excluido en este dispositivo.',
+		optOutReceiptDeviceWithRights:
+			'Has quedado excluido de {rights} en este dispositivo.',
 		policyChanged:
 			'La forma en que esta aplicación usa los datos ha cambiado desde tu última elección, así que volvemos a preguntarte.',
 		preferencesDescription:
@@ -4151,6 +4228,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Privaatsusteade kinnitatud',
 		noticeDescription:
 			'Saate seda igal ajal privaatsusseadetes vaadata või muuta.',
+		optOutReceiptAccount: 'Olete selles seadmes ja oma kontol loobunud.',
+		optOutReceiptAccountWithRights:
+			'Olete selles seadmes ja oma kontol loobunud järgmisest: {rights}.',
+		optOutReceiptDevice: 'Olete selles seadmes loobunud.',
+		optOutReceiptDeviceWithRights:
+			'Olete selles seadmes loobunud järgmisest: {rights}.',
 		policyChanged:
 			'See, kuidas rakendus andmeid kasutab, on pärast teie viimast valikut muutunud, seega küsime uuesti.',
 		preferencesDescription:
@@ -4183,6 +4266,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Tietosuojailmoitus kuitattu',
 		noticeDescription:
 			'Voit tarkistaa tai muuttaa tämän milloin tahansa Tietosuoja-asetuksissa.',
+		optOutReceiptAccount: 'Olet kieltäytynyt tässä laitteessa ja tililläsi.',
+		optOutReceiptAccountWithRights:
+			'Olet kieltäytynyt kohteesta {rights} tässä laitteessa ja tililläsi.',
+		optOutReceiptDevice: 'Olet kieltäytynyt tässä laitteessa.',
+		optOutReceiptDeviceWithRights:
+			'Olet kieltäytynyt kohteesta {rights} tässä laitteessa.',
 		policyChanged:
 			'Tapa, jolla tämä sovellus käyttää tietoja, on muuttunut viimeisen valintasi jälkeen, joten kysymme uudelleen.',
 		preferencesDescription:
@@ -4216,6 +4305,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Avis de confidentialité pris en compte',
 		noticeDescription:
 			'Vous pouvez le consulter ou le modifier à tout moment dans Paramètres de confidentialité.',
+		optOutReceiptAccount:
+			'Vous êtes désinscrit sur cet appareil et sur votre compte.',
+		optOutReceiptAccountWithRights:
+			'Vous êtes désinscrit de {rights} sur cet appareil et sur votre compte.',
+		optOutReceiptDevice: 'Vous êtes désinscrit sur cet appareil.',
+		optOutReceiptDeviceWithRights:
+			'Vous êtes désinscrit de {rights} sur cet appareil.',
 		policyChanged:
 			'La façon dont cette application utilise les données a changé depuis votre dernier choix, nous vous demandons donc à nouveau.',
 		preferencesDescription:
@@ -4251,6 +4347,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Fógra príobháideachais admhaithe',
 		noticeDescription:
 			'Is féidir leat é seo a athbhreithniú nó a athrú am ar bith i Socruithe Príobháideachais.',
+		optOutReceiptAccount:
+			'Tá tú tar éis diúltú ar an ngléas seo agus ar do chuntas.',
+		optOutReceiptAccountWithRights:
+			'Tá tú tar éis diúltú do {rights} ar an ngléas seo agus ar do chuntas.',
+		optOutReceiptDevice: 'Tá tú tar éis diúltú ar an ngléas seo.',
+		optOutReceiptDeviceWithRights:
+			'Tá tú tar éis diúltú do {rights} ar an ngléas seo.',
 		policyChanged:
 			'Tá athrú tagtha ar an gcaoi a n-úsáideann an aip seo sonraí ó rinne tú do rogha dheireanach, mar sin táimid ag fiafraí arís.',
 		preferencesDescription:
@@ -4282,6 +4385,11 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'ગોપનીયતા સૂચના સ્વીકારી',
 		noticeDescription:
 			'તમે ગોપનીયતા સેટિંગ્સમાં ગમે ત્યારે આની સમીક્ષા કરી શકો છો અથવા તેને બદલી શકો છો.',
+		optOutReceiptAccount: 'તમે આ ઉપકરણ પર અને તમારા ખાતામાં ઑપ્ટ-આઉટ કર્યું છે.',
+		optOutReceiptAccountWithRights:
+			'તમે આ ઉપકરણ પર અને તમારા ખાતામાં {rights} માંથી ઑપ્ટ-આઉટ કર્યું છે.',
+		optOutReceiptDevice: 'તમે આ ઉપકરણ પર ઑપ્ટ-આઉટ કર્યું છે.',
+		optOutReceiptDeviceWithRights: 'તમે આ ઉપકરણ પર {rights} માંથી ઑપ્ટ-આઉટ કર્યું છે.',
 		policyChanged:
 			'તમારી છેલ્લી પસંદગી પછી આ ઍપ ડેટાનો ઉપયોગ કેવી રીતે કરે છે તે બદલાયું છે, તેથી અમે ફરી પૂછી રહ્યા છીએ.',
 		preferencesDescription:
@@ -4310,6 +4418,11 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		notOffered: 'לא זמין באזור שלך.',
 		noticeAcknowledged: 'הודעת הפרטיות אושרה',
 		noticeDescription: 'אפשר לעיין בזה או לשנות זאת בכל עת בהגדרות פרטיות.',
+		optOutReceiptAccount: 'ביטלת את ההשתתפות במכשיר הזה ובחשבון שלך.',
+		optOutReceiptAccountWithRights:
+			'ביטלת את ההשתתפות ב-{rights} במכשיר הזה ובחשבון שלך.',
+		optOutReceiptDevice: 'ביטלת את ההשתתפות במכשיר הזה.',
+		optOutReceiptDeviceWithRights: 'ביטלת את ההשתתפות ב-{rights} במכשיר הזה.',
 		policyChanged:
 			'האופן שבו האפליקציה משתמשת בנתונים השתנה מאז הבחירה האחרונה שלך, ולכן אנחנו שואלים שוב.',
 		preferencesDescription:
@@ -4340,6 +4453,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'गोपनीयता सूचना स्वीकार की गई',
 		noticeDescription:
 			'आप गोपनीयता सेटिंग्स में कभी भी इसकी समीक्षा कर सकते हैं या इसे बदल सकते हैं.',
+		optOutReceiptAccount: 'आप इस डिवाइस पर और अपने खाते में ऑप्ट-आउट हो गए हैं।',
+		optOutReceiptAccountWithRights:
+			'आप इस डिवाइस पर और अपने खाते में {rights} से ऑप्ट-आउट हो गए हैं।',
+		optOutReceiptDevice: 'आप इस डिवाइस पर ऑप्ट-आउट हो गए हैं।',
+		optOutReceiptDeviceWithRights:
+			'आप इस डिवाइस पर {rights} से ऑप्ट-आउट हो गए हैं।',
 		policyChanged:
 			'आपकी पिछली पसंद के बाद से यह ऐप डेटा का इस्तेमाल जिस तरह करता है, वह बदल गया है, इसलिए हम फिर से पूछ रहे हैं.',
 		preferencesDescription:
@@ -4371,6 +4490,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Obavijest o privatnosti potvrđena',
 		noticeDescription:
 			'To možete pregledati ili promijeniti u bilo kojem trenutku u Postavkama privatnosti.',
+		optOutReceiptAccount: 'Isključeni ste na ovom uređaju i na svom računu.',
+		optOutReceiptAccountWithRights:
+			'Isključeni ste iz {rights} na ovom uređaju i na svom računu.',
+		optOutReceiptDevice: 'Isključeni ste na ovom uređaju.',
+		optOutReceiptDeviceWithRights:
+			'Isključeni ste iz {rights} na ovom uređaju.',
 		policyChanged:
 			'Način na koji ova aplikacija koristi podatke promijenio se od vašeg posljednjeg izbora pa vas ponovno pitamo.',
 		preferencesDescription:
@@ -4403,6 +4528,11 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Avi konfidansyalite a resevwa',
 		noticeDescription:
 			'Ou ka revize oswa chanje sa nenpòt ki lè nan Paramèt konfidansyalite.',
+		optOutReceiptAccount: 'Ou dezabòne sou aparèy sa a ak sou kont ou.',
+		optOutReceiptAccountWithRights:
+			'Ou dezabòne pou {rights} sou aparèy sa a ak sou kont ou.',
+		optOutReceiptDevice: 'Ou dezabòne sou aparèy sa a.',
+		optOutReceiptDeviceWithRights: 'Ou dezabòne pou {rights} sou aparèy sa a.',
 		policyChanged:
 			'Fason aplikasyon sa a itilize done chanje depi dènye chwa ou, se pou sa n ap mande ou ankò.',
 		preferencesDescription:
@@ -4436,6 +4566,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Adatvédelmi tájékoztató tudomásul véve',
 		noticeDescription:
 			'Ezt bármikor áttekintheti vagy módosíthatja az Adatvédelmi beállításokban.',
+		optOutReceiptAccount: 'Leiratkoztál ezen az eszközön és a fiókodban.',
+		optOutReceiptAccountWithRights:
+			'Leiratkoztál a következőkről ezen az eszközön és a fiókodban: {rights}.',
+		optOutReceiptDevice: 'Leiratkoztál ezen az eszközön.',
+		optOutReceiptDeviceWithRights:
+			'Leiratkoztál a következőkről ezen az eszközön: {rights}.',
 		policyChanged:
 			'Legutóbbi választása óta megváltozott, hogyan használja ez az alkalmazás az adatokat, ezért újra megkérdezzük.',
 		preferencesDescription:
@@ -4469,6 +4605,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Pemberitahuan privasi diterima',
 		noticeDescription:
 			'Anda dapat meninjau atau mengubahnya kapan saja di Pengaturan Privasi.',
+		optOutReceiptAccount:
+			'Anda telah memilih keluar di perangkat ini dan di akun Anda.',
+		optOutReceiptAccountWithRights:
+			'Anda telah memilih keluar dari {rights} di perangkat ini dan di akun Anda.',
+		optOutReceiptDevice: 'Anda telah memilih keluar di perangkat ini.',
+		optOutReceiptDeviceWithRights:
+			'Anda telah memilih keluar dari {rights} di perangkat ini.',
 		policyChanged:
 			'Cara aplikasi ini menggunakan data telah berubah sejak pilihan terakhir Anda, jadi kami bertanya lagi.',
 		preferencesDescription:
@@ -4501,6 +4644,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Persónuverndartilkynning staðfest',
 		noticeDescription:
 			'Þú getur skoðað þetta eða breytt því hvenær sem er í Persónuverndastillingum.',
+		optOutReceiptAccount:
+			'Þú hefur afþakkað í þessu tæki og á reikningnum þínum.',
+		optOutReceiptAccountWithRights:
+			'Þú hefur afþakkað {rights} í þessu tæki og á reikningnum þínum.',
+		optOutReceiptDevice: 'Þú hefur afþakkað í þessu tæki.',
+		optOutReceiptDeviceWithRights: 'Þú hefur afþakkað {rights} í þessu tæki.',
 		policyChanged:
 			'Hvernig þetta forrit notar gögn hefur breyst frá síðasta vali þínu, svo við spyrjum aftur.',
 		preferencesDescription:
@@ -4533,6 +4682,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Informativa sulla privacy confermata',
 		noticeDescription:
 			'Puoi rivedere o modificare questa scelta in qualsiasi momento in Impostazioni di privacy.',
+		optOutReceiptAccount:
+			'Hai effettuato l’esclusione su questo dispositivo e sul tuo account.',
+		optOutReceiptAccountWithRights:
+			'Hai effettuato l’esclusione da {rights} su questo dispositivo e sul tuo account.',
+		optOutReceiptDevice: 'Hai effettuato l’esclusione su questo dispositivo.',
+		optOutReceiptDeviceWithRights:
+			'Hai effettuato l’esclusione da {rights} su questo dispositivo.',
 		policyChanged:
 			'Il modo in cui questa app usa i dati è cambiato dalla tua ultima scelta, quindi te lo chiediamo di nuovo.',
 		preferencesDescription:
@@ -4564,6 +4720,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		notOffered: 'お住まいの地域では提供されていません。',
 		noticeAcknowledged: 'プライバシーに関するお知らせを確認しました',
 		noticeDescription: 'プライバシー設定でいつでも確認や変更ができます。',
+		optOutReceiptAccount:
+			'このデバイスとアカウントでオプトアウトされています。',
+		optOutReceiptAccountWithRights:
+			'このデバイスとアカウントで{rights}からオプトアウトされています。',
+		optOutReceiptDevice: 'このデバイスでオプトアウトされています。',
+		optOutReceiptDeviceWithRights:
+			'このデバイスで{rights}からオプトアウトされています。',
 		policyChanged:
 			'前回の選択以降、このアプリのデータの使い方が変わったため、もう一度お尋ねしています。',
 		preferencesDescription:
@@ -4595,6 +4758,11 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'ಗೌಪ್ಯತಾ ಸೂಚನೆಯನ್ನು ಸ್ವೀಕರಿಸಲಾಗಿದೆ',
 		noticeDescription:
 			'ಗೌಪ್ಯತಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ನೀವು ಇದನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ಪರಿಶೀಲಿಸಬಹುದು ಅಥವಾ ಬದಲಿಸಬಹುದು.',
+		optOutReceiptAccount: 'ಈ ಸಾಧನ ಮತ್ತು ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ನೀವು ಆಪ್ಟ್-ಔಟ್ ಆಗಿದ್ದೀರಿ.',
+		optOutReceiptAccountWithRights:
+			'ಈ ಸಾಧನ ಮತ್ತು ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ನೀವು {rights} ನಿಂದ ಆಪ್ಟ್-ಔಟ್ ಆಗಿದ್ದೀರಿ.',
+		optOutReceiptDevice: 'ಈ ಸಾಧನದಲ್ಲಿ ನೀವು ಆಪ್ಟ್-ಔಟ್ ಆಗಿದ್ದೀರಿ.',
+		optOutReceiptDeviceWithRights: 'ಈ ಸಾಧನದಲ್ಲಿ ನೀವು {rights} ನಿಂದ ಆಪ್ಟ್-ಔಟ್ ಆಗಿದ್ದೀರಿ.',
 		policyChanged:
 			'ನಿಮ್ಮ ಕೊನೆಯ ಆಯ್ಕೆಯ ನಂತರ ಈ ಆ್ಯಪ್ ಡೇಟಾವನ್ನು ಬಳಸುವ ರೀತಿ ಬದಲಾಗಿದೆ, ಆದ್ದರಿಂದ ನಾವು ಮತ್ತೆ ಕೇಳುತ್ತಿದ್ದೇವೆ.',
 		preferencesDescription:
@@ -4625,6 +4793,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: '개인정보 보호 안내를 확인했습니다',
 		noticeDescription:
 			'개인정보 보호 설정에서 언제든지 확인하거나 변경할 수 있습니다.',
+		optOutReceiptAccount: '이 기기와 계정에서 거부 설정이 적용되었습니다.',
+		optOutReceiptAccountWithRights:
+			'이 기기와 계정에서 {rights}에 대한 거부 설정이 적용되었습니다.',
+		optOutReceiptDevice: '이 기기에서 거부 설정이 적용되었습니다.',
+		optOutReceiptDeviceWithRights:
+			'이 기기에서 {rights}에 대한 거부 설정이 적용되었습니다.',
 		policyChanged:
 			'마지막으로 선택한 이후 이 앱의 데이터 사용 방식이 바뀌어 다시 여쭙니다.',
 		preferencesDescription:
@@ -4656,6 +4830,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Dateschutzhiweis confirméiert',
 		noticeDescription:
 			'Dir kënnt dat ëmmer an de Privatsphär Astellungen nokucken oder änneren.',
+		optOutReceiptAccount:
+			'Dir sidd op dësem Apparat an an Ärem Kont ofgemellt.',
+		optOutReceiptAccountWithRights:
+			'Dir sidd op dësem Apparat an an Ärem Kont vu {rights} ofgemellt.',
+		optOutReceiptDevice: 'Dir sidd op dësem Apparat ofgemellt.',
+		optOutReceiptDeviceWithRights:
+			'Dir sidd op dësem Apparat vu {rights} ofgemellt.',
 		policyChanged:
 			'Zënter Ärer leschter Wiel huet sech geännert, wéi dës App Donnéeë benotzt, dofir froe mir nach eng Kéier.',
 		preferencesDescription:
@@ -4688,6 +4869,11 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Privatumo pranešimas patvirtintas',
 		noticeDescription:
 			'Tai bet kada galite peržiūrėti arba pakeisti Privatumo nustatymuose.',
+		optOutReceiptAccount: 'Atsisakėte šiame įrenginyje ir savo paskyroje.',
+		optOutReceiptAccountWithRights:
+			'Atsisakėte {rights} šiame įrenginyje ir savo paskyroje.',
+		optOutReceiptDevice: 'Atsisakėte šiame įrenginyje.',
+		optOutReceiptDeviceWithRights: 'Atsisakėte {rights} šiame įrenginyje.',
 		policyChanged:
 			'Nuo paskutinio jūsų pasirinkimo pasikeitė, kaip ši programėlė naudoja duomenis, todėl klausiame dar kartą.',
 		preferencesDescription:
@@ -4720,6 +4906,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Privātuma paziņojums apstiprināts',
 		noticeDescription:
 			'To jebkurā laikā varat pārskatīt vai mainīt sadaļā Privātuma iestatījumi.',
+		optOutReceiptAccount: 'Jūs esat atteicies šajā ierīcē un savā kontā.',
+		optOutReceiptAccountWithRights:
+			'Jūs esat atteicies no {rights} šajā ierīcē un savā kontā.',
+		optOutReceiptDevice: 'Jūs esat atteicies šajā ierīcē.',
+		optOutReceiptDeviceWithRights:
+			'Jūs esat atteicies no {rights} šajā ierīcē.',
 		policyChanged:
 			'Kopš jūsu pēdējās izvēles ir mainījies tas, kā šī lietotne izmanto datus, tāpēc jautājam vēlreiz.',
 		preferencesDescription:
@@ -4753,6 +4945,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'സ്വകാര്യതാ അറിയിപ്പ് സ്വീകരിച്ചു',
 		noticeDescription:
 			'സ്വകാര്യതാ ക്രമീകരണങ്ങളിൽ എപ്പോൾ വേണമെങ്കിലും നിങ്ങൾക്ക് ഇത് പരിശോധിക്കുകയോ മാറ്റുകയോ ചെയ്യാം.',
+		optOutReceiptAccount: 'ഈ ഉപകരണത്തിലും നിങ്ങളുടെ അക്കൗണ്ടിലും നിങ്ങൾ ഒപ്റ്റ്-ഔട്ട് ചെയ്തു.',
+		optOutReceiptAccountWithRights:
+			'ഈ ഉപകരണത്തിലും നിങ്ങളുടെ അക്കൗണ്ടിലും നിങ്ങൾ {rights} എന്നിവയിൽ നിന്ന് ഒപ്റ്റ്-ഔട്ട് ചെയ്തു.',
+		optOutReceiptDevice: 'ഈ ഉപകരണത്തിൽ നിങ്ങൾ ഒപ്റ്റ്-ഔട്ട് ചെയ്തു.',
+		optOutReceiptDeviceWithRights:
+			'ഈ ഉപകരണത്തിൽ നിങ്ങൾ {rights} എന്നിവയിൽ നിന്ന് ഒപ്റ്റ്-ഔട്ട് ചെയ്തു.',
 		policyChanged:
 			'നിങ്ങളുടെ അവസാന തിരഞ്ഞെടുപ്പിന് ശേഷം ഈ ആപ്പ് ഡാറ്റ ഉപയോഗിക്കുന്ന രീതി മാറി, അതിനാൽ ഞങ്ങൾ വീണ്ടും ചോദിക്കുന്നു.',
 		preferencesDescription:
@@ -4783,6 +4981,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		notOffered: 'तुमच्या प्रदेशात उपलब्ध नाही.',
 		noticeAcknowledged: 'गोपनीयता सूचना स्वीकारली',
 		noticeDescription: 'गोपनीयता सेटिंग्जमध्ये तुम्ही हे कधीही तपासू किंवा बदलू शकता.',
+		optOutReceiptAccount: 'तुम्ही या डिव्हाइसवर आणि तुमच्या खात्यावर ऑप्ट-आउट केले आहे.',
+		optOutReceiptAccountWithRights:
+			'तुम्ही या डिव्हाइसवर आणि तुमच्या खात्यावर {rights} मधून ऑप्ट-आउट केले आहे.',
+		optOutReceiptDevice: 'तुम्ही या डिव्हाइसवर ऑप्ट-आउट केले आहे.',
+		optOutReceiptDeviceWithRights:
+			'तुम्ही या डिव्हाइसवर {rights} मधून ऑप्ट-आउट केले आहे.',
 		policyChanged:
 			'तुमच्या शेवटच्या निवडीनंतर हे अ‍ॅप डेटा कसा वापरते ते बदलले आहे, म्हणून आम्ही पुन्हा विचारत आहोत.',
 		preferencesDescription:
@@ -4815,6 +5019,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Notis privasi diakui',
 		noticeDescription:
 			'Anda boleh menyemak atau mengubahnya pada bila-bila masa dalam Tetapan Privasi.',
+		optOutReceiptAccount:
+			'Anda telah memilih keluar pada peranti ini dan akaun anda.',
+		optOutReceiptAccountWithRights:
+			'Anda telah memilih keluar daripada {rights} pada peranti ini dan akaun anda.',
+		optOutReceiptDevice: 'Anda telah memilih keluar pada peranti ini.',
+		optOutReceiptDeviceWithRights:
+			'Anda telah memilih keluar daripada {rights} pada peranti ini.',
 		policyChanged:
 			'Cara aplikasi ini menggunakan data telah berubah sejak pilihan terakhir anda, jadi kami bertanya semula.',
 		preferencesDescription:
@@ -4847,6 +5058,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'L-avviż dwar il-privatezza ġie rikonoxxut',
 		noticeDescription:
 			'Tista’ tirrevedi jew tbiddel dan fi kwalunkwe ħin fis-Settings tal-privatezza.',
+		optOutReceiptAccount:
+			'Inti għażilt li toħroġ fuq dan it-tagħmir u fuq il-kont tiegħek.',
+		optOutReceiptAccountWithRights:
+			'Inti għażilt li toħroġ minn {rights} fuq dan it-tagħmir u fuq il-kont tiegħek.',
+		optOutReceiptDevice: 'Inti għażilt li toħroġ fuq dan it-tagħmir.',
+		optOutReceiptDeviceWithRights:
+			'Inti għażilt li toħroġ minn {rights} fuq dan it-tagħmir.',
 		policyChanged:
 			'Il-mod kif din l-app tuża d-data nbidel mill-aħħar għażla tiegħek, għalhekk qed nerġgħu nistaqsuk.',
 		preferencesDescription:
@@ -4878,6 +5096,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Personvernmelding bekreftet',
 		noticeDescription:
 			'Du kan se gjennom eller endre dette når som helst i Personverninnstillinger.',
+		optOutReceiptAccount:
+			'Du har reservert deg på denne enheten og på kontoen din.',
+		optOutReceiptAccountWithRights:
+			'Du har reservert deg mot {rights} på denne enheten og på kontoen din.',
+		optOutReceiptDevice: 'Du har reservert deg på denne enheten.',
+		optOutReceiptDeviceWithRights:
+			'Du har reservert deg mot {rights} på denne enheten.',
 		policyChanged:
 			'Måten denne appen bruker data på, har endret seg siden det forrige valget ditt, så vi spør igjen.',
 		preferencesDescription:
@@ -4909,6 +5134,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Privacymelding bevestigd',
 		noticeDescription:
 			'Je kunt dit op elk moment bekijken of wijzigen in Privacy-instellingen.',
+		optOutReceiptAccount: 'Je bent afgemeld op dit apparaat en op je account.',
+		optOutReceiptAccountWithRights:
+			'Je bent afgemeld voor {rights} op dit apparaat en op je account.',
+		optOutReceiptDevice: 'Je bent afgemeld op dit apparaat.',
+		optOutReceiptDeviceWithRights:
+			'Je bent afgemeld voor {rights} op dit apparaat.',
 		policyChanged:
 			'Hoe deze app gegevens gebruikt, is veranderd sinds je laatste keuze, dus we vragen het opnieuw.',
 		preferencesDescription:
@@ -4940,6 +5171,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Personvernmelding stadfesta',
 		noticeDescription:
 			'Du kan sjå gjennom eller endre dette når som helst i Personverninnstillingar.',
+		optOutReceiptAccount:
+			'Du har reservert deg på denne eininga og på kontoen din.',
+		optOutReceiptAccountWithRights:
+			'Du har reservert deg mot {rights} på denne eininga og på kontoen din.',
+		optOutReceiptDevice: 'Du har reservert deg på denne eininga.',
+		optOutReceiptDeviceWithRights:
+			'Du har reservert deg mot {rights} på denne eininga.',
 		policyChanged:
 			'Måten denne appen brukar data på, har endra seg sidan det førre valet ditt, så vi spør igjen.',
 		preferencesDescription:
@@ -4971,6 +5209,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'ਪਰਦੇਦਾਰੀ ਸੂਚਨਾ ਸਵੀਕਾਰ ਕੀਤੀ ਗਈ',
 		noticeDescription:
 			'ਤੁਸੀਂ ਪਰਦੇਦਾਰੀ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਕਦੇ ਵੀ ਇਸ ਦੀ ਸਮੀਖਿਆ ਕਰ ਸਕਦੇ ਹੋ ਜਾਂ ਇਸ ਨੂੰ ਬਦਲ ਸਕਦੇ ਹੋ।',
+		optOutReceiptAccount: 'ਤੁਸੀਂ ਇਸ ਡੀਵਾਈਸ ’ਤੇ ਅਤੇ ਆਪਣੇ ਖਾਤੇ ਵਿੱਚ ਔਪਟ-ਆਊਟ ਹੋ ਗਏ ਹੋ।',
+		optOutReceiptAccountWithRights:
+			'ਤੁਸੀਂ ਇਸ ਡੀਵਾਈਸ ’ਤੇ ਅਤੇ ਆਪਣੇ ਖਾਤੇ ਵਿੱਚ {rights} ਤੋਂ ਔਪਟ-ਆਊਟ ਹੋ ਗਏ ਹੋ।',
+		optOutReceiptDevice: 'ਤੁਸੀਂ ਇਸ ਡੀਵਾਈਸ ’ਤੇ ਔਪਟ-ਆਊਟ ਹੋ ਗਏ ਹੋ।',
+		optOutReceiptDeviceWithRights:
+			'ਤੁਸੀਂ ਇਸ ਡੀਵਾਈਸ ’ਤੇ {rights} ਤੋਂ ਔਪਟ-ਆਊਟ ਹੋ ਗਏ ਹੋ।',
 		policyChanged:
 			'ਤੁਹਾਡੀ ਪਿਛਲੀ ਚੋਣ ਤੋਂ ਬਾਅਦ ਇਹ ਐਪ ਡਾਟਾ ਜਿਵੇਂ ਵਰਤਦਾ ਹੈ ਉਹ ਬਦਲ ਗਿਆ ਹੈ, ਇਸ ਲਈ ਅਸੀਂ ਦੁਬਾਰਾ ਪੁੱਛ ਰਹੇ ਹਾਂ।',
 		preferencesDescription:
@@ -5002,6 +5246,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Potwierdzono informację o prywatności',
 		noticeDescription:
 			'W każdej chwili możesz to przejrzeć lub zmienić w Ustawieniach prywatności.',
+		optOutReceiptAccount: 'Zrezygnowałeś na tym urządzeniu i na swoim koncie.',
+		optOutReceiptAccountWithRights:
+			'Zrezygnowałeś z {rights} na tym urządzeniu i na swoim koncie.',
+		optOutReceiptDevice: 'Zrezygnowałeś na tym urządzeniu.',
+		optOutReceiptDeviceWithRights:
+			'Zrezygnowałeś z {rights} na tym urządzeniu.',
 		policyChanged:
 			'Od Twojego ostatniego wyboru zmienił się sposób, w jaki ta aplikacja używa danych, więc pytamy ponownie.',
 		preferencesDescription:
@@ -5034,6 +5284,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Aviso de privacidade confirmado',
 		noticeDescription:
 			'Você pode revisar ou alterar isso a qualquer momento em Configurações.',
+		optOutReceiptAccount:
+			'Você optou por sair neste dispositivo e na sua conta.',
+		optOutReceiptAccountWithRights:
+			'Você optou por sair de {rights} neste dispositivo e na sua conta.',
+		optOutReceiptDevice: 'Você optou por sair neste dispositivo.',
+		optOutReceiptDeviceWithRights:
+			'Você optou por sair de {rights} neste dispositivo.',
 		policyChanged:
 			'A forma como este app usa dados mudou desde sua última escolha, por isso estamos perguntando de novo.',
 		preferencesDescription:
@@ -5067,6 +5324,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Infurmaziun davart la protecziun da datas confermada',
 		noticeDescription:
 			'Vus pudais controllar u midar quai da tut temp en las Configuraziuns da la sfera privata.',
+		optOutReceiptAccount: 'Ti es annullà sin quest apparat e sin tes conto.',
+		optOutReceiptAccountWithRights:
+			'Ti es annullà da {rights} sin quest apparat e sin tes conto.',
+		optOutReceiptDevice: 'Ti es annullà sin quest apparat.',
+		optOutReceiptDeviceWithRights:
+			'Ti es annullà da {rights} sin quest apparat.',
 		policyChanged:
 			'La moda co questa app utilisescha datas è sa midada dapi Vossa ultima tscherna, perquai dumandain nus danovamain.',
 		preferencesDescription:
@@ -5101,6 +5364,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 			'Notificarea privind confidențialitatea a fost confirmată',
 		noticeDescription:
 			'Poți verifica sau schimba asta oricând din Setări de confidențialitate.',
+		optOutReceiptAccount: 'Ai renunțat pe acest dispozitiv și pe contul tău.',
+		optOutReceiptAccountWithRights:
+			'Ai renunțat la {rights} pe acest dispozitiv și pe contul tău.',
+		optOutReceiptDevice: 'Ai renunțat pe acest dispozitiv.',
+		optOutReceiptDeviceWithRights:
+			'Ai renunțat la {rights} pe acest dispozitiv.',
 		policyChanged:
 			'Modul în care această aplicație folosește datele s-a schimbat de la ultima ta alegere, așa că te întrebăm din nou.',
 		preferencesDescription:
@@ -5134,6 +5403,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Уведомление о конфиденциальности принято',
 		noticeDescription:
 			'Вы можете просмотреть или изменить это в любое время в настройках конфиденциальности.',
+		optOutReceiptAccount:
+			'Вы отказались на этом устройстве и в своей учётной записи.',
+		optOutReceiptAccountWithRights:
+			'Вы отказались от {rights} на этом устройстве и в своей учётной записи.',
+		optOutReceiptDevice: 'Вы отказались на этом устройстве.',
+		optOutReceiptDeviceWithRights:
+			'Вы отказались от {rights} на этом устройстве.',
 		policyChanged:
 			'С момента вашего последнего выбора изменилось то, как это приложение использует данные, поэтому мы спрашиваем снова.',
 		preferencesDescription:
@@ -5166,6 +5442,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Oznámenie o ochrane súkromia potvrdené',
 		noticeDescription:
 			'Toto môžete kedykoľvek skontrolovať alebo zmeniť v Nastaveniach súkromia.',
+		optOutReceiptAccount: 'Ste odhlásení v tomto zariadení a vo svojom účte.',
+		optOutReceiptAccountWithRights:
+			'Ste odhlásení z {rights} v tomto zariadení a vo svojom účte.',
+		optOutReceiptDevice: 'Ste odhlásení v tomto zariadení.',
+		optOutReceiptDeviceWithRights:
+			'Ste odhlásení z {rights} v tomto zariadení.',
 		policyChanged:
 			'Spôsob, akým táto aplikácia používa údaje, sa od vašej poslednej voľby zmenil, preto sa pýtame znova.',
 		preferencesDescription:
@@ -5199,6 +5481,11 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Obvestilo o zasebnosti potrjeno',
 		noticeDescription:
 			'To lahko kadar koli pregledate ali spremenite v Nastavitvah zasebnosti.',
+		optOutReceiptAccount: 'Odjavljeni ste v tej napravi in v svojem računu.',
+		optOutReceiptAccountWithRights:
+			'Odjavljeni ste od {rights} v tej napravi in v svojem računu.',
+		optOutReceiptDevice: 'Odjavljeni ste v tej napravi.',
+		optOutReceiptDeviceWithRights: 'Odjavljeni ste od {rights} v tej napravi.',
 		policyChanged:
 			'Način, kako ta aplikacija uporablja podatke, se je od vaše zadnje izbire spremenil, zato vas sprašujemo znova.',
 		preferencesDescription:
@@ -5230,6 +5517,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Integritetsmeddelandet har bekräftats',
 		noticeDescription:
 			'Du kan granska eller ändra detta när som helst i Integritetsinställningar.',
+		optOutReceiptAccount:
+			'Du har valt bort på den här enheten och på ditt konto.',
+		optOutReceiptAccountWithRights:
+			'Du har valt bort {rights} på den här enheten och på ditt konto.',
+		optOutReceiptDevice: 'Du har valt bort på den här enheten.',
+		optOutReceiptDeviceWithRights:
+			'Du har valt bort {rights} på den här enheten.',
 		policyChanged:
 			'Hur appen använder data har ändrats sedan ditt senaste val, så vi frågar igen.',
 		preferencesDescription:
@@ -5262,6 +5556,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'தனியுரிமை அறிவிப்பு ஏற்கப்பட்டது',
 		noticeDescription:
 			'தனியுரிமை அமைப்புகளில் எப்போது வேண்டுமானாலும் இதை மதிப்பாய்வு செய்யலாம் அல்லது மாற்றலாம்.',
+		optOutReceiptAccount: 'இந்தச் சாதனத்திலும் உங்கள் கணக்கிலும் விலகியுள்ளீர்கள்.',
+		optOutReceiptAccountWithRights:
+			'இந்தச் சாதனத்திலும் உங்கள் கணக்கிலும் {rights} ஆகியவற்றிலிருந்து விலகியுள்ளீர்கள்.',
+		optOutReceiptDevice: 'இந்தச் சாதனத்தில் விலகியுள்ளீர்கள்.',
+		optOutReceiptDeviceWithRights:
+			'இந்தச் சாதனத்தில் {rights} ஆகியவற்றிலிருந்து விலகியுள்ளீர்கள்.',
 		policyChanged:
 			'உங்கள் கடைசித் தேர்வுக்குப் பிறகு இந்த ஆப்ஸ் தரவைப் பயன்படுத்தும் விதம் மாறியுள்ளது, அதனால் மீண்டும் கேட்கிறோம்.',
 		preferencesDescription:
@@ -5291,6 +5591,11 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		notOffered: 'మీ ప్రాంతంలో అందుబాటులో లేదు.',
 		noticeAcknowledged: 'గోప్యతా నోటీసు ఆమోదించబడింది',
 		noticeDescription: 'గోప్యతా సెట్టింగ్‌లలో మీరు దీన్ని ఎప్పుడైనా సమీక్షించవచ్చు లేదా మార్చవచ్చు.',
+		optOutReceiptAccount: 'ఈ పరికరంలో మరియు మీ ఖాతాలో మీరు ఆప్ట్-అవుట్ చేశారు.',
+		optOutReceiptAccountWithRights:
+			'ఈ పరికరంలో మరియు మీ ఖాతాలో మీరు {rights} నుండి ఆప్ట్-అవుట్ చేశారు.',
+		optOutReceiptDevice: 'ఈ పరికరంలో మీరు ఆప్ట్-అవుట్ చేశారు.',
+		optOutReceiptDeviceWithRights: 'ఈ పరికరంలో మీరు {rights} నుండి ఆప్ట్-అవుట్ చేశారు.',
 		policyChanged:
 			'మీ చివరి ఎంపిక తర్వాత ఈ యాప్ డేటాను ఉపయోగించే విధానం మారింది, అందుకే మళ్లీ అడుగుతున్నాం.',
 		preferencesDescription:
@@ -5319,6 +5624,11 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		notOffered: 'ไม่มีให้บริการในพื้นที่ของคุณ',
 		noticeAcknowledged: 'รับทราบประกาศความเป็นส่วนตัวแล้ว',
 		noticeDescription: 'คุณตรวจสอบหรือเปลี่ยนแปลงได้ทุกเมื่อในการตั้งค่าความเป็นส่วนตัว',
+		optOutReceiptAccount: 'คุณได้เลือกไม่รับในอุปกรณ์นี้และบัญชีของคุณแล้ว',
+		optOutReceiptAccountWithRights:
+			'คุณได้เลือกไม่รับ{rights}ในอุปกรณ์นี้และบัญชีของคุณแล้ว',
+		optOutReceiptDevice: 'คุณได้เลือกไม่รับในอุปกรณ์นี้แล้ว',
+		optOutReceiptDeviceWithRights: 'คุณได้เลือกไม่รับ{rights}ในอุปกรณ์นี้แล้ว',
 		policyChanged: 'วิธีที่แอปนี้ใช้ข้อมูลเปลี่ยนไปตั้งแต่ตัวเลือกล่าสุดของคุณ เราจึงขอถามอีกครั้ง',
 		preferencesDescription:
 			'เลือกประเภทการใช้ข้อมูลที่คุณอนุญาต การเปลี่ยนแปลงจะมีผลในอุปกรณ์นี้ทันทีที่คุณบันทึก',
@@ -5348,6 +5658,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Gizlilik bildirimi onaylandı',
 		noticeDescription:
 			'Bunu istediğiniz zaman Gizlilik Ayarları’ndan inceleyebilir veya değiştirebilirsiniz.',
+		optOutReceiptAccount: 'Bu cihazda ve hesabınızda kapsam dışı bırakıldınız.',
+		optOutReceiptAccountWithRights:
+			'Bu cihazda ve hesabınızda {rights} kapsamı dışında bırakıldınız.',
+		optOutReceiptDevice: 'Bu cihazda kapsam dışı bırakıldınız.',
+		optOutReceiptDeviceWithRights:
+			'Bu cihazda {rights} kapsamı dışında bırakıldınız.',
 		policyChanged:
 			'Son seçiminizden bu yana bu uygulamanın verileri kullanma şekli değişti, bu yüzden yeniden soruyoruz.',
 		preferencesDescription:
@@ -5379,6 +5695,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'رازداری کا نوٹس تسلیم کر لیا گیا',
 		noticeDescription:
 			'آپ رازداری کی ترتیبات میں کسی بھی وقت اس کا جائزہ لے سکتے ہیں یا اسے بدل سکتے ہیں۔',
+		optOutReceiptAccount:
+			'آپ اس ڈیوائس پر اور اپنے اکاؤنٹ میں آپٹ آؤٹ ہو چکے ہیں۔',
+		optOutReceiptAccountWithRights:
+			'آپ اس ڈیوائس پر اور اپنے اکاؤنٹ میں {rights} سے آپٹ آؤٹ ہو چکے ہیں۔',
+		optOutReceiptDevice: 'آپ اس ڈیوائس پر آپٹ آؤٹ ہو چکے ہیں۔',
+		optOutReceiptDeviceWithRights:
+			'آپ اس ڈیوائس پر {rights} سے آپٹ آؤٹ ہو چکے ہیں۔',
 		policyChanged:
 			'آپ کے پچھلے انتخاب کے بعد سے یہ ایپ ڈیٹا جس طرح استعمال کرتی ہے وہ بدل گیا ہے، اس لیے ہم دوبارہ پوچھ رہے ہیں۔',
 		preferencesDescription:
@@ -5410,6 +5733,12 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'Đã xác nhận thông báo về quyền riêng tư',
 		noticeDescription:
 			'Bạn có thể xem lại hoặc thay đổi điều này bất cứ lúc nào trong Cài đặt quyền riêng tư.',
+		optOutReceiptAccount:
+			'Bạn đã từ chối trên thiết bị này và tài khoản của bạn.',
+		optOutReceiptAccountWithRights:
+			'Bạn đã từ chối {rights} trên thiết bị này và tài khoản của bạn.',
+		optOutReceiptDevice: 'Bạn đã từ chối trên thiết bị này.',
+		optOutReceiptDeviceWithRights: 'Bạn đã từ chối {rights} trên thiết bị này.',
 		policyChanged:
 			'Cách ứng dụng này sử dụng dữ liệu đã thay đổi kể từ lựa chọn gần nhất của bạn, vì vậy chúng tôi hỏi lại.',
 		preferencesDescription:
@@ -5442,6 +5771,13 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		noticeAcknowledged: 'פּריװאַטקײט־מעלדונג באַשטעטיקט',
 		noticeDescription:
 			'איר קענט דאָס איבערקוקן אָדער ענדערן װען עס איז אין די פּריװאַטקײט־אײַנשטעלונגען.',
+		optOutReceiptAccount:
+			'איר זענט אָפּגעזאָגט אױף דעם מכשיר און אין אייער קאָנטע.',
+		optOutReceiptAccountWithRights:
+			'איר זענט אָפּגעזאָגט פֿון {rights} אױף דעם מכשיר און אין אייער קאָנטע.',
+		optOutReceiptDevice: 'איר זענט אָפּגעזאָגט אױף דעם מכשיר.',
+		optOutReceiptDeviceWithRights:
+			'איר זענט אָפּגעזאָגט פֿון {rights} אױף דעם מכשיר.',
 		policyChanged:
 			'זינט אײַער לעצטער ברירה האָט זיך געביטן װי די אַפּ ניצט דאַטן, דערפֿאַר פֿרעגן מיר נאָכאַמאָל.',
 		preferencesDescription:
@@ -5471,6 +5807,10 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		notOffered: '您所在的地区不提供此项。',
 		noticeAcknowledged: '已确认隐私声明',
 		noticeDescription: '您可以随时在隐私设置中查看或更改此项。',
+		optOutReceiptAccount: '您已在此设备上和您的账户中退出。',
+		optOutReceiptAccountWithRights: '您已在此设备上和您的账户中退出{rights}。',
+		optOutReceiptDevice: '您已在此设备上退出。',
+		optOutReceiptDeviceWithRights: '您已在此设备上退出{rights}。',
 		policyChanged:
 			'自您上次选择以来，此应用使用数据的方式已发生变化，因此我们再次询问。',
 		preferencesDescription:

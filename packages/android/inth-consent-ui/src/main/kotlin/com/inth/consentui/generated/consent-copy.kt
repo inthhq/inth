@@ -88,13 +88,13 @@ data class ConsentCopy(
     val optOutStatusRequest: String,
     /** `optOut.statusSignal` */
     val optOutStatusSignal: String,
-    /** `optOut.receiptBrowser` */
-    val optOutReceiptBrowser: String,
-    /** `optOut.receiptBrowserWithRights` */
-    val optOutReceiptBrowserWithRights: String,
-    /** `optOut.receiptAccount` */
+    /** `native.optOutReceiptDevice` */
+    val optOutReceiptDevice: String,
+    /** `native.optOutReceiptDeviceWithRights` */
+    val optOutReceiptDeviceWithRights: String,
+    /** `native.optOutReceiptAccount` */
     val optOutReceiptAccount: String,
-    /** `optOut.receiptAccountWithRights` */
+    /** `native.optOutReceiptAccountWithRights` */
     val optOutReceiptAccountWithRights: String,
     /** `optOut.rightsAll` */
     val optOutRightsAll: String,
@@ -169,10 +169,10 @@ data class ConsentCopy(
             managePreferences = "Manage preferences",
             optOutStatusRequest = "Opt-out request honored",
             optOutStatusSignal = "Opt-out preference signal honored",
-            optOutReceiptBrowser = "You're opted out on this browser.",
-            optOutReceiptBrowserWithRights = "You're opted out of {rights} on this browser.",
-            optOutReceiptAccount = "You're opted out on this browser and your account.",
-            optOutReceiptAccountWithRights = "You're opted out of {rights} on this browser and your account.",
+            optOutReceiptDevice = "You're opted out on this device.",
+            optOutReceiptDeviceWithRights = "You're opted out of {rights} on this device.",
+            optOutReceiptAccount = "You're opted out on this device and your account.",
+            optOutReceiptAccountWithRights = "You're opted out of {rights} on this device and your account.",
             optOutRightsAll = "sale, sharing and targeted advertising",
             optOutRightsSaleAndShare = "sale and sharing",
             optOutRightsSaleAndTargetedAds = "sale and targeted advertising",
@@ -238,8 +238,8 @@ data class ConsentCopy(
                 managePreferences = text("managePreferences") ?: return null,
                 optOutStatusRequest = text("optOutStatusRequest") ?: return null,
                 optOutStatusSignal = text("optOutStatusSignal") ?: return null,
-                optOutReceiptBrowser = text("optOutReceiptBrowser") ?: return null,
-                optOutReceiptBrowserWithRights = text("optOutReceiptBrowserWithRights") ?: return null,
+                optOutReceiptDevice = text("optOutReceiptDevice") ?: return null,
+                optOutReceiptDeviceWithRights = text("optOutReceiptDeviceWithRights") ?: return null,
                 optOutReceiptAccount = text("optOutReceiptAccount") ?: return null,
                 optOutReceiptAccountWithRights = text("optOutReceiptAccountWithRights") ?: return null,
                 optOutRightsAll = text("optOutRightsAll") ?: return null,

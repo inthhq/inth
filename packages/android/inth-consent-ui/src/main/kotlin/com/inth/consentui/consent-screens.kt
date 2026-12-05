@@ -66,6 +66,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
@@ -109,6 +110,7 @@ import com.inth.consentui.headless.consentUsesLargeText
 import com.inth.consentui.headless.IabDefinition
 import com.inth.consentui.headless.IabFact
 import com.inth.consentui.headless.IabPurposeRow
+import com.inth.consentui.headless.IabStackRow
 import com.inth.consentui.headless.IabVendorDetail
 import com.inth.core.iab.*
 import com.inth.core.model.*
@@ -148,8 +150,21 @@ fun InthConsent(presenter: ConsentPresenter, privacyPolicyUrl: String, noticeMod
     ConsentAnnouncements(presenter.draft)
     CompositionLocalProvider(LocalConsentTheme provides resolved, LocalPolicyLook provides look, LocalBranding provides presenter.branding) {
         MaterialTheme(colorScheme = resolved.colorScheme(), typography = resolved.materialTypography()) {
-            if (presenter.noticeVisible) NoticePage(presenter, privacyPolicyUrl, noticeModifier)
-            if (presenter.presentationID != null) ConsentDialog(presenter, privacyPolicyUrl)
+            // The app picks the presentation; the card needs a policies session to draw from.
+            val card = resolved.presentation == ConsentTheme.Presentation.Card && presenter.envelope != null
+            // A card's partners link opens the partner list in the settings it unfolds into.
+            var partnersFromCard by remember(presenter.presentationID) { mutableStateOf(false) }
+            if (!presenter.preferences) partnersFromCard = false
+            if (presenter.noticeVisible) {
+                if (card) ConsentCard(presenter, privacyPolicyUrl, notice = true, noticeModifier) {}
+                else NoticePage(presenter, privacyPolicyUrl, noticeModifier)
+            }
+            if (presenter.presentationID != null) {
+                if (card && !presenter.preferences) ConsentCard(presenter, privacyPolicyUrl, notice = false, noticeModifier) {
+                    partnersFromCard = true; presenter.customize()
+                }
+                else ConsentDialog(presenter, privacyPolicyUrl, startPage = if (partnersFromCard) "vendors" else "root")
+            }
             if (presenter.optOutConfirmation) OptOutConfirmation(presenter)
             if (presenter.optInConfirmation) OptInConfirmation(presenter)
         }
@@ -162,9 +177,9 @@ fun InthConsent(presenter: ConsentPresenter, privacyPolicyUrl: String, noticeMod
  * web's folding banner does: the first layer's title stays at the top and settings open under it.
  */
 @Composable
-private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String) {
+private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String, startPage: String = "root") {
     val theme = LocalConsentTheme.current
-    var page by rememberSaveable(presenter.presentationID) { mutableStateOf("root") }
+    var page by rememberSaveable(presenter.presentationID) { mutableStateOf(startPage) }
     var purposeFilter by rememberSaveable(presenter.presentationID) { mutableStateOf<Int?>(null) }
     fun back() {
         if (presenter.pending) return
@@ -222,7 +237,7 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
     openCustomVendors: (Int?) -> Unit, openCustomVendor: (String) -> Unit) {
     val theme = LocalConsentTheme.current
     val title = when {
-        p.envelope != null -> p.envelope?.screen?.string("dialog.title").orEmpty()
+        page == "root" && p.envelope != null -> p.envelope?.screen?.string("dialog.title").orEmpty()
         page == "vendors" -> p.iabCopy.appIabPartners
         page == "providers" -> p.iabCopy.preferenceCenterVendorListAdTechProvidersHeading
         page == "custom-vendors" -> p.iabCopy.preferenceCenterVendorListCustomVendorsHeading
@@ -649,7 +664,7 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
                     .padding(horizontal = if (first) theme.spacing.lg else theme.spacing.md, vertical = theme.spacing.sm + theme.spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
                     val session = p.envelope
-                    if (session != null) { if (first) EnvelopeFirstLayerActions(session) else EnvelopeSettingsActions(session) }
+                    if (session != null) { if (first) EnvelopeFirstLayerActions(p, session) else EnvelopeSettingsActions(p, session) }
                     else DecisionGroup(p, first, if (page) DecisionPart.PINNED else DecisionPart.ALL)
                 }
             }
@@ -862,25 +877,112 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().navigationBarsPadding().testTag("inth.footer").animateContentSize()
                 .padding(horizontal = theme.spacing.lg, vertical = theme.spacing.sm + theme.spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
-                val session = p.envelope
-                if (session != null) {
-                    val screen = session.screen
-                    EnvelopeFailure(session)
-                    drawOrder(screen.firstLayer?.actions.orEmpty()).forEach { action ->
-                        if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET,
-                            role = ActionRole.CUSTOMIZE) { session.openSettings() }
-                        else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy,
-                            role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
+                verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) { NoticeActions(p) }
+        }
+    }
+}
+
+/** The notice's actions: Customize, outlined, then the acknowledgement, filled and full width. */
+@Composable private fun NoticeActions(p: ConsentPresenter) {
+    val session = p.envelope
+    if (session != null) {
+        val screen = session.screen
+        EnvelopeFailure(session)
+        drawOrder(screen.firstLayer?.actions.orEmpty()).forEach { action ->
+            if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET,
+                role = ActionRole.CUSTOMIZE) { session.openSettings() }
+            else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy,
+                role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
+        }
+    } else {
+        p.errorMessage?.let { FailureRow(it, "inth.notice.error", !p.pending, p.iabCopy.appTryAgain, p::retry) }
+        ConsentButton(p.copy.privacySettings, "inth.notice.settings", !p.pending, ButtonVariant.QUIET,
+            role = ActionRole.CUSTOMIZE) { p.presentPreferences() }
+        ConsentButton(p.copy.acknowledge, "inth.notice.acknowledge", !p.pending,
+            progress = p.showProgress && p.pendingAction == ConsentPresenter.Action.ACKNOWLEDGE, progressLabel = p.copy.saving,
+            role = ActionRole.DISMISS) { p.commit(ConsentPresenter.Action.ACKNOWLEDGE) }
+    }
+}
+
+// MARK: Card
+
+/**
+ * The first layer or the notice as a rounded card at the bottom of the screen, which the app
+ * chooses with [ConsentTheme.Presentation.Card]: the header with the mark and name, the title and
+ * text, under an IAB TCF policy the TCF disclosure, the layer's switches and links, the privacy
+ * policy link, then the same actions as the full page. The Consent-by pill floats 8dp above the
+ * card's top edge at the end side.
+ *
+ * The policy still decides blocking. A card that does not block leaves the app usable around it,
+ * with no scrim, and has a close button at its top end. One that blocks covers the app with a
+ * scrim and waits for a choice: no close button, and Back does nothing. A notice never blocks.
+ */
+@Composable private fun ConsentCard(p: ConsentPresenter, privacyPolicyUrl: String, notice: Boolean, modifier: Modifier, partners: () -> Unit) {
+    val session = p.envelope ?: return
+    val close = session.screen.close
+    val blocking = !notice && close == null
+    if (blocking) {
+        Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false, dismissOnClickOutside = false, dismissOnBackPress = false)) {
+            BackHandler {}
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).testTag("inth.card.scrim").semantics { testTagsAsResourceId = true },
+                contentAlignment = Alignment.BottomCenter) {
+                CardBody(p, session, privacyPolicyUrl, notice, partners)
+            }
+        }
+    } else {
+        // The app stays usable: Back closes the card as its × does, recording nothing.
+        BackHandler { if (notice) p.closeNotice() else p.closeFirstLayer() }
+        Box(modifier, contentAlignment = Alignment.BottomCenter) { CardBody(p, session, privacyPolicyUrl, notice, partners) }
+    }
+}
+
+@Composable private fun CardBody(p: ConsentPresenter, session: ConsentEnvelopeSession, privacyPolicyUrl: String, notice: Boolean, partners: () -> Unit) {
+    val theme = LocalConsentTheme.current
+    val screen = session.screen
+    val close = screen.close
+    val closes = notice || close != null
+    val shape = RoundedCornerShape(theme.radius.lg ?: 28.dp)
+    val height = LocalConfiguration.current.screenHeightDp.dp
+    Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().navigationBarsPadding()
+        .padding(horizontal = theme.spacing.sm + theme.spacing.xs, vertical = theme.spacing.sm)
+        .semantics { testTagsAsResourceId = true; paneTitle = screen.string("firstLayer.title") }) {
+        // The pill, its lower edge 8dp above the card's top edge, at the end side.
+        Box(Modifier.fillMaxWidth()) {
+            ConsentTag(p.copy.securedBy, if (notice) "inth.notice.branding" else "inth.first-layer.branding", Modifier.align(Alignment.BottomEnd).padding(end = theme.spacing.xs))
+        }
+        Surface(Modifier.fillMaxWidth().testTag(if (notice) "inth.notice.card" else "inth.first-layer.card"), shape = shape,
+            color = theme.colors.surface.color(), shadowElevation = 8.dp, border = BorderStroke(1.dp, theme.colors.text.color().copy(alpha = 0.08f))) {
+            Box {
+                Column(Modifier.heightIn(max = height * 0.85f)) {
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                        .padding(start = theme.spacing.lg, end = theme.spacing.lg, top = theme.spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
+                        if (!theme.brand.hidden) Box(Modifier.padding(end = if (closes) CloseRoom else 0.dp)) { CardIdentityHeader(p.copy.brandPlaceholder) }
+                        Box(Modifier.padding(end = if (closes && theme.brand.hidden) CloseRoom else 0.dp)) {
+                            Heading(screen.string("firstLayer.title"), if (notice) "inth.notice.title" else "inth.first-layer.title",
+                                MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = theme.slot(ConsentTheme.Slot.ConsentBannerTitle).color ?: theme.colors.text)
+                        }
+                        Text(screen.string("firstLayer.body"), style = MaterialTheme.typography.bodyMedium,
+                            color = (theme.slot(ConsentTheme.Slot.ConsentBannerDescription).color ?: theme.colors.textMuted).color(),
+                            modifier = deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.body"))
+                        if (!notice && p.iab) IabFirstLayer(p, partners)
+                        screen.firstLayer?.let { layer ->
+                            layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
+                            Column(Modifier.testTag("inth.first-layer.links")) {
+                                layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
+                            }
+                        }
+                        EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: privacyPolicyUrl, footnoteStyle())
                     }
-                } else {
-                    p.errorMessage?.let { FailureRow(it, "inth.notice.error", !p.pending, p.iabCopy.appTryAgain, p::retry) }
-                    ConsentButton(p.copy.privacySettings, "inth.notice.settings", !p.pending, ButtonVariant.QUIET,
-                        role = ActionRole.CUSTOMIZE) { p.presentPreferences() }
-                    ConsentButton(p.copy.acknowledge, "inth.notice.acknowledge", !p.pending,
-                        progress = p.showProgress && p.pendingAction == ConsentPresenter.Action.ACKNOWLEDGE, progressLabel = p.copy.saving,
-                        role = ActionRole.DISMISS) { p.commit(ConsentPresenter.Action.ACKNOWLEDGE) }
+                    Column(Modifier.fillMaxWidth().testTag("inth.footer").padding(theme.spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
+                        if (notice) NoticeActions(p) else EnvelopeFirstLayerActions(p, session)
+                    }
                 }
+                if (notice) NoticeCloseButton(p, Modifier.align(Alignment.TopEnd).padding(theme.spacing.xs))
+                else close?.let { FirstLayerCloseButton(p, it, Modifier.align(Alignment.TopEnd).padding(theme.spacing.xs)) }
             }
         }
     }
@@ -992,9 +1094,16 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
 
 // MARK: Preferences
 
-/** Standing settings in the platform's own voice: grouped cards on the canvas. */
+/**
+ * Standing settings in the platform's own voice: grouped cards on the canvas. Under an IAB TCF
+ * policy this is the TCF second layer, on a policies session too, where it also carries the
+ * session's right links and notices; a session under any other policy draws its own switches.
+ */
 @Composable private fun Preferences(p: ConsentPresenter, policyUrl: String, keptTitle: String?, partners: (Int?) -> Unit, providers: () -> Unit, customVendors: () -> Unit) {
-    p.envelope?.let { EnvelopePreferences(p, it, policyUrl, keptTitle); return }
+    val session = p.envelope
+    if (session != null && !p.tcfDraft) { EnvelopePreferences(p, session, policyUrl, keptTitle); return }
+    // What the session shows here counts as delivered, as on its own settings.
+    val delivered = session?.let { deliveredWhenVisible(it, ConsentEnvelopeSurface.SETTINGS) } ?: Modifier
     val theme = LocalConsentTheme.current
     val page = actionsInPage()
     val list = rememberLazyListState()
@@ -1006,7 +1115,7 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
             list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
         }
     }
-    LazyColumn(Modifier.fillMaxSize().testTag(if (p.iab) "inth.iab" else "inth.prefs"), state = list, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+    LazyColumn(Modifier.fillMaxSize().then(delivered).testTag(if (p.iab) "inth.iab" else "inth.prefs"), state = list, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
         keptTitle?.let { item { KeptTitle(it) } }
         if (p.snapshot.policyPending) {
             item {
@@ -1045,16 +1154,25 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
                 }
             }
             if (page && showsShortcuts(p)) item { DecisionGroup(p, first = false, DecisionPart.SHORTCUTS, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) }
-            item { if (p.iab) SectionLabel(p.iabCopy.appThisApp) else Spacer(Modifier.height(12.dp)) }
-            val categories = p.offeredCategories
-            group(categories.size, key = { "category-${categories[it].wireName}" }) { Category(p, categories[it]) }
+            // A policies session's categories follow the TCF purposes, so they take no switches of their own.
+            if (session == null) {
+                item { if (p.iab) SectionLabel(p.iabCopy.appThisApp) else Spacer(Modifier.height(12.dp)) }
+                val categories = p.offeredCategories
+                group(categories.size, key = { "category-${categories[it].wireName}" }) { Category(p, categories[it]) }
+            }
             p.iabRows?.let { iab ->
                 val d = iab.disclosure
                 val copy = p.iabCopy
-                // Only what this app's partners declare, as the web panel lists it.
+                // Only what this app's partners declare, as the web panel lists it: purpose 1 and the
+                // purposes no stack takes, then the stacks, each holding its own purposes.
                 val purposes = iab.purposes
+                val standalone = iab.standalonePurposes
+                val stacks = iab.purposeStacks
                 item { SectionLabel(copy.preferenceCenterVendorListPurposes) }
-                group(purposes.size, key = { "purpose-${purposes[it].id}" }) { Purpose(p, purposes[it]) { partners(purposes[it].id) } }
+                group(standalone.size + stacks.size, key = { if (it < standalone.size) "purpose-${standalone[it].id}" else "stack-${stacks[it - standalone.size].id}" }) { index ->
+                    if (index < standalone.size) Purpose(p, standalone[index]) { partners(standalone[index].id) }
+                    else Stack(p, stacks[index - standalone.size], partners)
+                }
                 // Beside the switches it explains, not at the top of the page.
                 if (purposes.any { it.legitimateInterest != null }) item {
                     Footnote(iab.legitimateInterestExplanation, Modifier.testTag("inth.iab.legitimate-interest-explanation"))
@@ -1099,11 +1217,20 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
                     item { Footnote(text, Modifier.padding(top = 12.dp).testTag("inth.iab.consent-storage")) }
                 }
             }
+            // The session's right links and notices, as its own settings list them.
+            val links = session?.screen?.settingsLinks.orEmpty()
+            if (session != null && links.isNotEmpty()) {
+                item { Spacer(Modifier.height(16.dp)) }
+                group(links.size, key = { "link:" + links[it].id }) { index ->
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EnvelopeSettingsLink(session, links[index]) }
+                }
+            }
             item {
                 Spacer(Modifier.height(20.dp))
                 GroupedRow(0, 1) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        PolicyLink(policyUrl, p.iabCopy)
+                        if (session != null) EnvelopePolicyLink(session.screen, session.screen.privacyPolicyUrl ?: policyUrl)
+                        else PolicyLink(policyUrl, p.iabCopy)
                         p.snapshot.explicitChoice?.let {
                             Text(p.lastChanged(it.actionAt), style = MaterialTheme.typography.bodySmall,
                                 color = theme.colors.textMuted.color(), modifier = Modifier.padding(start = 4.dp, bottom = 8.dp).testTag("inth.prefs.last-changed"))
@@ -1335,6 +1462,55 @@ private val adTechProviderPurposeIds = setOf(1, 3, 4)
             Box(Modifier.clip(RoundedCornerShape(theme.radius.resolvedSm)).background(theme.colors.text.color().copy(alpha = 0.06f))) {
                 ChoiceRow(copy.preferenceCenterPurposeItemLegitimateInterest, "", interest, "inth.iab.purpose.$id.li", row.enabled,
                     note = row.rightToObject, inset = 12.dp, onChange = row.onLegitimateInterestChange)
+            }
+        }
+    }
+}
+
+/**
+ * A stack, as the web's IAB dialog draws one: its name and how many partners use it, one switch
+ * for the consents of its purposes, and, opened, its description over its purposes, each with its
+ * own consent and legitimate-interest switches.
+ */
+@Composable private fun Stack(p: ConsentPresenter, row: IabStackRow, partners: (Int?) -> Unit) {
+    val theme = LocalConsentTheme.current
+    val copy = p.iabCopy
+    val id = "inth.iab.stack.${row.id}"
+    var expanded by rememberSaveable(id) { mutableStateOf(false) }
+    val muted = theme.colors.textMuted.color()
+    Column(Modifier.fillMaxWidth().animateContentSize().testTag(id)) {
+        Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).defaultMinSize(minHeight = 56.dp).clickable(role = Role.Button) { expanded = !expanded }
+                .semantics {
+                    contentDescription = listOf(row.name, row.partnersNote, if (expanded) copy.appHideDetails else copy.appDetails).joinToString(", ")
+                    stateDescription = if (expanded) copy.appExpanded else copy.appCollapsed
+                }.testTag("$id.details").padding(start = 16.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                RowIcon(SummaryIcons.STACK)
+                Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(row.name, style = subheadlineStyle(), color = theme.colors.text.color())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(row.partnersNote, style = MaterialTheme.typography.bodySmall, color = muted)
+                        Icon(if (expanded) ConsentIcons.KeyboardArrowUp else ConsentIcons.KeyboardArrowDown, contentDescription = null, tint = muted,
+                            modifier = Modifier.padding(start = 2.dp).size(16.dp))
+                    }
+                }
+            }
+            row.consent?.let { on ->
+                Switch(on, row.onConsentChange, enabled = row.enabled,
+                    modifier = Modifier.testTag("$id.switch").semantics { contentDescription = row.name })
+            }
+        }
+        if (expanded) Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            if (row.description.isNotEmpty()) Text(row.description, style = footnoteStyle(), color = theme.colors.text.color(),
+                modifier = Modifier.padding(start = if (consentUsesLargeText()) 16.dp else 58.dp, end = 16.dp, bottom = 8.dp).testTag("$id.description"))
+            // Its purposes sit inside the stack, set in from its edge.
+            Column(Modifier.padding(start = 12.dp, end = 4.dp).clip(RoundedCornerShape(theme.radius.resolvedSm))
+                .background(theme.colors.text.color().copy(alpha = 0.04f))) {
+                row.purposes.forEachIndexed { index, purpose ->
+                    Purpose(p, purpose) { partners(purpose.id) }
+                    if (index < row.purposes.lastIndex) Hairline(Modifier.padding(start = 16.dp))
+                }
             }
         }
     }
@@ -1840,32 +2016,97 @@ private fun envelopeRole(control: ConsentEnvelopeScreen.Control): ActionRole? = 
     else -> null
 }
 
+/**
+ * The decision an envelope control is when the draft takes it: Accept all and Reject all under an
+ * IAB TCF policy ([ConsentPresenter.tcfDraft]), so the core saves the TC String with them. Null
+ * for every other control, and for every control outside TCF, which the session takes.
+ */
+private fun draftDecision(p: ConsentPresenter, control: ConsentEnvelopeScreen.Control): ConsentPresenter.Action? =
+    if (!p.tcfDraft) null else when (control.kind) {
+        "accept-all" -> ConsentPresenter.Action.ACCEPT
+        "reject-all" -> ConsentPresenter.Action.REJECT
+        else -> null
+    }
+
+/**
+ * Under an IAB TCF policy, what stands in for the decisions or beside them: Load current settings
+ * when another surface changed the record; Reject all with Try again while the vendor list can't
+ * back a new decision, as on the stock IAB screens; else the last failure with Try again beside
+ * it. Returns whether the decisions may show.
+ */
+@Composable private fun TcfDraftStatus(p: ConsentPresenter, screen: ConsentEnvelopeScreen, first: Boolean): Boolean {
+    if (!p.tcfDraft) return true
+    if (p.stale) {
+        ConsentButton(p.iabCopy.appLoadCurrentSettings, "inth.prefs.stale.reload", !p.pending, ButtonVariant.ACCENT, settings = !first) { p.loadDraft() }
+        return false
+    }
+    val prefix = if (first) "inth.first-layer" else "inth.prefs"
+    p.errorMessage?.let { FailureRow(it, "$prefix.error", !p.pending, p.iabCopy.appTryAgain, p::retry) }
+    if (!p.listUnavailable) return true
+    Body(p.iabCopy.appListOutdated, Modifier.testTag(if (first) "inth.first-layer.list-stale" else "inth.iab.list-stale"))
+    EqualDecisions {
+        ConsentButton(screen.string("control.reject-all").ifEmpty { p.iabCopy.commonRejectAll }, "$prefix.reject-all", !p.pending,
+            role = ActionRole.REJECT, progress = p.showProgress && p.pendingAction == ConsentPresenter.Action.REJECT, progressLabel = p.copy.saving) {
+            p.commit(ConsentPresenter.Action.REJECT)
+        }
+        ConsentButton(p.iabCopy.appTryAgain, "$prefix.retry", !p.pending, ButtonVariant.QUIET, settings = !first) { p.refresh() }
+    }
+    return false
+}
+
 /** The settings link (Customize) on its own row, as the outlined quiet button, then reject beside accept at equal weight. */
-@Composable private fun EnvelopeFirstLayerActions(session: ConsentEnvelopeSession) {
+@Composable private fun EnvelopeFirstLayerActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
     val screen = session.screen
     val actions = screen.firstLayer?.actions.orEmpty()
+    val enabled = !session.busy && !p.pending
     EnvelopeFailure(session)
+    if (!TcfDraftStatus(p, screen, first = true)) return
     // Customize is the quiet button, as on the web; Reject and Accept keep equal weight.
     actions.filter { it.kind == "settings-link" }.forEach { action ->
-        ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET, role = ActionRole.CUSTOMIZE) { session.openSettings() }
+        ConsentButton(screen.label(action), "inth.first-layer.customize", enabled, ButtonVariant.QUIET, role = ActionRole.CUSTOMIZE) { session.openSettings() }
     }
     EqualDecisions {
         actions.filter { it.kind != "settings-link" }.forEach { action ->
-            ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
+            val decision = draftDecision(p, action)
+            ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", enabled, role = envelopeRole(action),
+                progress = decision != null && p.showProgress && p.pendingAction == decision, progressLabel = p.copy.saving) {
+                if (decision != null) p.commit(decision) else session.press(action, ConsentEnvelopeSource.BANNER)
+            }
         }
     }
 }
 
-/** Reject and accept in the settings footer row, over Save, drawn as on the first layer. */
-@Composable private fun EnvelopeSettingsActions(session: ConsentEnvelopeSession) {
+/**
+ * Reject and accept in the settings footer row, over Save, drawn as on the first layer. Under an
+ * IAB TCF policy all three are the draft's, worded by the envelope where it words them.
+ */
+@Composable private fun EnvelopeSettingsActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
     val screen = session.screen
+    val enabled = !session.busy && !p.pending
     EnvelopeFailure(session)
-    EqualDecisions {
-        screen.decisions.forEach { control ->
-            ConsentButton(screen.label(control), "inth.prefs.${control.kind}", !session.busy, role = envelopeRole(control)) { session.press(control, ConsentEnvelopeSource.DIALOG) }
+    if (!p.tcfDraft) {
+        EqualDecisions {
+            screen.decisions.forEach { control ->
+                ConsentButton(screen.label(control), "inth.prefs.${control.kind}", enabled, role = envelopeRole(control)) { session.press(control, ConsentEnvelopeSource.DIALOG) }
+            }
         }
+        ConsentButton(screen.string("control.save"), "inth.prefs.save", enabled, ButtonVariant.ACCENT, settings = true) { session.save() }
+        return
     }
-    ConsentButton(screen.string("control.save"), "inth.prefs.save", !session.busy, ButtonVariant.ACCENT, settings = true) { session.save() }
+    if (!TcfDraftStatus(p, screen, first = false)) return
+    fun busy(action: ConsentPresenter.Action) = p.showProgress && p.pendingAction == action
+    @Composable fun decision(kind: String, fallback: String, action: ConsentPresenter.Action, role: ActionRole) {
+        val label = screen.decisions.firstOrNull { it.kind == kind }?.let(screen::label)?.takeIf { it.isNotEmpty() }
+            ?: screen.string("control.$kind").ifEmpty { fallback }
+        ConsentButton(label, "inth.prefs.$kind", enabled, role = role, progress = busy(action), progressLabel = p.copy.saving) { p.commit(action) }
+    }
+    // TCF asks for both blanket choices beside the detailed one, so both show even where the envelope's settings omit one.
+    EqualDecisions {
+        decision("reject-all", p.iabCopy.commonRejectAll, ConsentPresenter.Action.REJECT, ActionRole.REJECT)
+        decision("accept-all", p.iabCopy.commonAcceptAll, ConsentPresenter.Action.ACCEPT, ActionRole.ACCEPT)
+    }
+    ConsentButton(screen.string("control.save").ifEmpty { p.iabCopy.commonSaveSettings }, "inth.prefs.save", enabled, ButtonVariant.ACCENT,
+        progress = busy(ConsentPresenter.Action.SAVE), progressLabel = p.copy.saving, settings = true) { p.commit(ConsentPresenter.Action.SAVE) }
 }
 
 /** The first layer's title at the top of settings unfolded from it, so the page reads as one surface. */

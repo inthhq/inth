@@ -132,12 +132,13 @@ private let contentWidth: CGFloat = 560
 ///   - presenter: A host-owned presenter attached to its native engine.
 ///   - privacyPolicyURL: The app's required privacy policy, opened in the system browser.
 ///   - theme: Appearance. `nil` uses ``ConsentTheme/current`` with the bundle's `Info.plist` values applied.
-///   - onNoticeFrameChange: Optional notice bounds for UIKit hosts that pass touches through outside the notice.
+///   - onNoticeFrameChange: Optional bounds of the notice or first-layer card, for UIKit hosts that pass touches through outside it.
 public extension View {
     @MainActor
     func inth(presenter: ConsentPresenter, privacyPolicyURL: URL, theme: ConsentTheme? = nil,
         onNoticeFrameChange: ((CGRect) -> Void)? = nil) -> some View {
         let host = theme ?? ConsentTheme.resolved()
+        presenter.presentation = host.presentation
         return modifier(ConsentPresentationModifier(presenter: presenter, privacyPolicyURL: privacyPolicyURL,
             host: host, stock: host.withSystemAppearance(tint: .appAccent()).withReadableDecisions(),
             onNoticeFrameChange: onNoticeFrameChange))
@@ -232,14 +233,33 @@ private struct ConsentPresentationModifier: ViewModifier {
                 // A notice is the same full page as a choice, over the app. It never blocks, so it
                 // has the close button.
                 if presenter.noticeVisible {
-                    ZStack {
-                        theme.colors.canvas.color.ignoresSafeArea()
-                        FirstLayer(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
+                    Group {
+                        if presenter.presentation == .card {
+                            // The app stays usable behind a notice's card: a notice never blocks.
+                            FirstLayerCard(presenter: presenter, privacyPolicyURL: privacyPolicyURL, onFrameChange: onNoticeFrameChange)
+                        } else {
+                            ZStack {
+                                theme.colors.canvas.color.ignoresSafeArea()
+                                FirstLayer(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
+                            }
+                            .background(NoticeBoundsReporter(onChange: onNoticeFrameChange))
+                            .accessibilityAddTraits(.isModal)
+                        }
                     }
-                    .background(NoticeBoundsReporter(onChange: onNoticeFrameChange))
                     .tint(theme.colors.primary.color)
-                    .accessibilityAddTraits(.isModal).accessibilityIdentifier("inth.notice")
+                    .accessibilityIdentifier("inth.notice")
                     .environment(\.consentTheme, theme).environment(\.iabCopy, presenter.iabCopy).environment(\.consentCopy, presenter.copy)
+                }
+            }
+            .overlay {
+                // The card the app chose, over the app: not a presentation of its own, so a
+                // first layer that does not block leaves the app usable around it.
+                if let session = session(.card).wrappedValue {
+                    FirstLayerCard(presenter: presenter, privacyPolicyURL: privacyPolicyURL, onFrameChange: onNoticeFrameChange).id(session.id)
+                        .onAppear { appeared(session.id, .card) }
+                        .onDisappear { dismissed(.card) }
+                        .tint(theme.colors.primary.color)
+                        .environment(\.consentTheme, theme).environment(\.iabCopy, presenter.iabCopy).environment(\.consentCopy, presenter.copy)
                 }
             }
             .overlay {
@@ -703,10 +723,18 @@ private struct EnvelopeParts {
                 .buttonStyle(ConsentButtonStyle(variant: link, settings: settings, look: theme.policyLook(for: control.kind)))
                 .accessibilityIdentifier(Self.actionID(control.kind, on: surface))
         } else {
-            Button(screen.label(control)) { session.press(control, source: .banner) }
+            Button(screen.label(control)) { decide(control, .banner) }
                 .buttonStyle(ConsentButtonStyle(variant: .decision, settings: settings, look: theme.policyLook(for: control.kind)))
                 .accessibilityIdentifier(Self.actionID(control.kind, on: surface))
         }
+    }
+
+    /// The presenter drawing these parts. Its ``ConsentPresenter/decide(_:source:)`` saves a TCF
+    /// decision through the core; without one a decision goes straight to the session.
+    var presenter: ConsentPresenter? = nil
+
+    private func decide(_ control: ConsentEnvelopeScreen.Control, _ source: ConsentEnvelopeSource) {
+        if let presenter { presenter.decide(control, source: source) } else { session.press(control, source: source) }
     }
 
     /// The session refused or failed the last press.
@@ -756,19 +784,23 @@ private struct ConsentScreen: View {
     }
 }
 
+/// The pages settings lead to under a TCF second layer.
+private enum Destination: Hashable { case vendors(Int?), vendor(Int), providers, customVendors(Int?), customVendor(String) }
+
 private struct NavigatingConsentScreen: View {
     @ObservedObject var presenter: ConsentPresenter
     let privacyPolicyURL: URL
+    @State private var path: [Destination] = []
     @Environment(\.consentTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack {
                 theme.colors.canvas.color.ignoresSafeArea()
                 let arrival = SettingsArrival.from(firstLayer: presenter.returnsToFirstLayer || !presenter.preferences,
                     reduceMotion: reduceMotion)
                 if presenter.preferences {
-                    PreferencesList(presenter: presenter, privacyPolicyURL: privacyPolicyURL, keepsTitle: arrival.keepsTitle)
+                    PreferencesList(presenter: presenter, privacyPolicyURL: privacyPolicyURL, keepsTitle: arrival.keepsTitle, path: $path)
                         .transition(Self.settingsTransition(arrival))
                 } else {
                     FirstLayer(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
@@ -790,7 +822,31 @@ private struct NavigatingConsentScreen: View {
             }
             .toolbarBackground(theme.colors.canvas.color, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
+            .navigationDestination(for: Destination.self) { destination in
+                Group {
+                    switch destination {
+                    case let .vendors(purpose): VendorList(presenter: presenter, purpose: purpose)
+                    case let .vendor(id): VendorDetails(presenter: presenter, id: id)
+                    case .providers: ProviderList(presenter: presenter)
+                    case let .customVendors(purpose): CustomVendorList(presenter: presenter, purpose: purpose)
+                    case let .customVendor(id): CustomVendorDetails(presenter: presenter, id: id)
+                    }
+                }
+                .background(theme.colors.canvas.color.ignoresSafeArea())
+                .toolbarBackground(theme.colors.canvas.color, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+            }
         }
+        // The first layer's partner count opens settings on the vendor list.
+        .onAppear(perform: openRequestedPartners)
+        .onChange(of: presenter.partnersRequested) { _ in openRequestedPartners() }
+        .onChange(of: presenter.preferences) { open in if !open { path = [] } }
+    }
+
+    private func openRequestedPartners() {
+        guard presenter.partnersRequested, presenter.preferences, presenter.iabSettings != nil else { return }
+        presenter.partnersRequested = false
+        path = [.vendors(nil)]
     }
 
     /// Folding keeps the title still: settings open downward under it, and the first layer's
@@ -823,9 +879,11 @@ private struct FirstLayer: View {
     @Environment(\.colorScheme) private var scheme
     @AccessibilityFocusState private var titleFocused: Bool
     @Environment(\.openURL) private var openURL
+    /// The partner count opens the vendor list where settings can show it.
+    private var partners: (() -> Void)? { presenter.iabSettings == nil ? nil : { presenter.openPartners() } }
 
     var body: some View {
-        if let envelope = presenter.envelope { envelopeLayer(EnvelopeParts(session: envelope, theme: theme, privacyPolicyURL: privacyPolicyURL, openURL: openURL)) }
+        if let envelope = presenter.envelope { envelopeLayer(EnvelopeParts(session: envelope, theme: theme, privacyPolicyURL: privacyPolicyURL, openURL: openURL, presenter: presenter)) }
     }
 
     private func headlineFont(_ chrome: FirstLayerChrome) -> Font {
@@ -862,7 +920,7 @@ private struct FirstLayer: View {
                     .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
                     .accessibilityIdentifier("inth.first-layer.body")
                 // TCF asks for its disclosure on the first layer, before any choice is saved.
-                if let content = presenter.iabFirstLayer { IABDisclosure(content: content, centered: centered) }
+                if let content = presenter.iabFirstLayer { IABDisclosure(content: content, centered: centered, openPartners: partners) }
                 if let layer = screen.firstLayer {
                     ForEach(layer.objections) { parts.row($0, surface: .firstLayer) }
                     VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
@@ -895,6 +953,7 @@ private struct FirstLayer: View {
         let layer = session.screen.firstLayer
         VStack(spacing: theme.spacing.sm + theme.spacing.xs) {
             parts.failure
+            IABFailureLine(presenter: presenter)
             let surface: EnvelopeParts.ActionSurface = session.screen.surface == .notice ? .notice : .firstLayer
             ForEach(layer?.lead ?? []) { parts.action($0, settings: false, on: surface) }
             EqualDecisionLayout { ForEach(layer?.decisions ?? []) { parts.action($0, settings: false, on: surface) } }
@@ -908,11 +967,127 @@ private struct FirstLayer: View {
             case .canvas: theme.colors.canvas.color.ignoresSafeArea()
             }
         }
-        .disabled(session.busy)
+        .disabled(presenter.pending)
         .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
         .modifier(ConsentTagAboveFooter(id: "inth.first-layer.branding"))
     }
 
+}
+
+/// The first layer, or the notice, as a card at the bottom of the screen: the app's choice in
+/// ``ConsentTheme/Presentation/card``. Header with the logo and name, title, text, the IAB TCF
+/// disclosure, the first layer's switches and links, and the privacy policy, over the same
+/// footer as the page. The Consent-by pill floats above the card's top edge at its end side. A
+/// policy that blocks dims the app behind the card, and the card closes only with a choice; one
+/// that does not leaves the app usable and gets the close button.
+private struct FirstLayerCard: View {
+    @ObservedObject var presenter: ConsentPresenter
+    let privacyPolicyURL: URL
+    /// The card's bounds, for a UIKit root that passes touches outside the card through.
+    let onFrameChange: ((CGRect) -> Void)?
+    @Environment(\.consentTheme) private var theme
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.openURL) private var openURL
+    @AccessibilityFocusState private var titleFocused: Bool
+    @State private var contentHeight: CGFloat = 0
+    /// The partner count opens the vendor list, in the full-page settings the card unfolds into.
+    private var partners: (() -> Void)? { presenter.iabSettings == nil ? nil : { presenter.openPartners() } }
+
+    var body: some View {
+        if let envelope = presenter.envelope {
+            card(EnvelopeParts(session: envelope, theme: theme, privacyPolicyURL: privacyPolicyURL, openURL: openURL, presenter: presenter))
+        }
+    }
+
+    @ViewBuilder private func card(_ parts: EnvelopeParts) -> some View {
+        let session = parts.session
+        let screen = session.screen
+        let blocks = screen.surface == .choice && screen.firstLayerBlocks
+        let close = screen.firstLayerClose
+        let shape = RoundedRectangle(cornerRadius: theme.radius.lg ?? 28, style: .continuous)
+        GeometryReader { geometry in
+            ZStack(alignment: .bottom) {
+                // A blocking policy dims the app and takes its touches; otherwise nothing is drawn
+                // around the card, so the app stays usable.
+                if blocks { Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true) }
+                VStack(spacing: 0) {
+                    ScrollView { content(parts, close: close).background(GeometryReader { Color.clear.preference(key: CardContentHeight.self, value: $0.size.height) }) }
+                        .frame(height: min(contentHeight, geometry.size.height * 0.6))
+                        .inthScrollBounceBasedOnSize()
+                    footer(parts)
+                }
+                .background(theme.colors.surface.color, in: shape)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.06)))
+                .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.16), radius: 24, y: 10)
+                .overlay(alignment: .topTrailing) {
+                    if close != .none { FirstLayerCloseButton(presenter: presenter, session: session).padding(theme.spacing.xs) }
+                }
+                .modifier(ConsentTagAboveFooter(id: screen.surface == .notice ? "inth.notice.branding" : "inth.first-layer.branding", inset: 0))
+                .background(NoticeBoundsReporter(onChange: onFrameChange))
+                .frame(maxWidth: contentWidth)
+                .padding(.horizontal, theme.spacing.sm).padding(.bottom, theme.spacing.sm)
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(blocks ? .isModal : [])
+                .accessibilityIdentifier("inth.first-layer.card")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        }
+        .onPreferenceChange(CardContentHeight.self) { contentHeight = $0 }
+        .onAppear { titleFocused = true }
+    }
+
+    @ViewBuilder private func content(_ parts: EnvelopeParts, close: ConsentEnvelopeScreen.FirstLayerClose) -> some View {
+        let session = parts.session
+        let screen = session.screen
+        VStack(alignment: .leading, spacing: theme.spacing.sm + theme.spacing.xs) {
+            let identity = ResolvedIdentity.resolve(theme.brand, provider: theme.identityMark, placeholder: presenter.copy.brandPlaceholder,
+                appIdentity: true)
+            if !theme.brand.isHidden { IdentityHeader(identity: identity, compact: true) }
+            Text(screen.string("firstLayer.title")).font(theme.font(.title3, weight: .bold))
+                .foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color)
+                .padding(.trailing, close == .none || !theme.brand.isHidden ? 0 : FirstLayerCloseButton.room)
+                .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.first-layer.title").accessibilityFocused($titleFocused)
+            Text(screen.string("firstLayer.body")).font(theme.font(.subheadline, slot: .consentBannerDescription))
+                .foregroundStyle((theme.slot(.consentBannerDescription).color ?? theme.colors.textMuted).color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
+                .accessibilityIdentifier("inth.first-layer.body")
+            if let content = presenter.iabFirstLayer { IABDisclosure(content: content, openPartners: partners) }
+            if let layer = screen.firstLayer {
+                ForEach(layer.objections) { parts.row($0, surface: .firstLayer) }
+                VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
+                    .accessibilityIdentifier("inth.first-layer.links")
+            }
+            PrivacyLink(url: parts.policyURL, style: .footnote, label: screen.string("link.privacy-policy"))
+        }
+        .padding(.horizontal, theme.spacing.md + theme.spacing.xs).padding(.top, theme.spacing.md + theme.spacing.xs)
+        .padding(.bottom, theme.spacing.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The page's footer: Customize outlined, then Reject all beside Accept all; a notice's own
+    /// actions on a notice.
+    @ViewBuilder private func footer(_ parts: EnvelopeParts) -> some View {
+        let session = parts.session
+        let layer = session.screen.firstLayer
+        let surface: EnvelopeParts.ActionSurface = session.screen.surface == .notice ? .notice : .firstLayer
+        VStack(spacing: theme.spacing.sm) {
+            parts.failure
+            IABFailureLine(presenter: presenter)
+            ForEach(layer?.lead ?? []) { parts.action($0, settings: false, on: surface) }
+            EqualDecisionLayout { ForEach(layer?.decisions ?? []) { parts.action($0, settings: false, on: surface) } }
+        }
+        .padding(.horizontal, theme.spacing.md + theme.spacing.xs).padding(.top, theme.spacing.sm).padding(.bottom, theme.spacing.md)
+        .disabled(presenter.pending)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
+    }
+}
+
+/// Height the card's scrolling content needs, so the card is as tall as it, up to its limit.
+private struct CardContentHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// The IAB TCF disclosure, in the web prompt's order: what partners do with the partner count,
@@ -921,13 +1096,32 @@ private struct FirstLayer: View {
 private struct IABDisclosure: View {
     let content: IABFirstLayerContent
     var centered = false
+    /// Opens the vendor list. `nil` draws the partner count as plain text.
+    var openPartners: (() -> Void)? = nil
     @Environment(\.consentTheme) private var theme
+
+    /// The description with the partner count as a link inside it, as on the web and Android.
+    private var description: AttributedString {
+        var link = AttributedString(content.partnersLink)
+        if openPartners != nil {
+            link.link = IABDisclosure.partnersURL
+            link.foregroundColor = theme.colors.primary.color
+            link.underlineStyle = .single
+        }
+        return AttributedString(content.descriptionLead) + link + AttributedString(content.descriptionTail)
+    }
+    private static let partnersURL = URL(string: "inth-consent:partners")!
 
     var body: some View {
         let alignment: HorizontalAlignment = centered ? .center : .leading
         VStack(alignment: alignment, spacing: 12) {
-            Text(content.description).font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
+            Text(description).font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
                 .multilineTextAlignment(centered ? .center : .leading)
+                .environment(\.openURL, OpenURLAction { url in
+                    guard url == IABDisclosure.partnersURL, let openPartners else { return .systemAction }
+                    openPartners()
+                    return .handled
+                })
                 .accessibilityIdentifier("inth.first-layer.description")
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(content.summary.enumerated()), id: \.offset) { index, line in
@@ -1020,12 +1214,14 @@ struct ConsentTag: View {
 /// which mirrors in a right-to-left layout). Branding `none` hides it.
 private struct ConsentTagAboveFooter: ViewModifier {
     let id: String
+    /// The pill's distance from the end edge: the page's gutter, or none over a card.
+    var inset: CGFloat? = nil
     @Environment(\.consentTheme) private var theme
     func body(content: Content) -> some View {
         content.overlay(alignment: .topTrailing) {
             if theme.showsBranding {
                 ConsentTag(id: id)
-                    .padding(.horizontal, theme.spacing.lg)
+                    .padding(.horizontal, inset ?? theme.spacing.lg)
                     .frame(maxWidth: contentWidth, alignment: .trailing).frame(maxWidth: .infinity, alignment: .trailing)
                     // From the footer's top edge, up by the pill, its lower hit band and the gap,
                     // so the pill's bottom edge sits `gap` above the footer. Offset moves the hit
@@ -1104,6 +1300,9 @@ private struct PreferencesList: View {
     let privacyPolicyURL: URL
     /// The IAB banner folded open: the first layer's title stays at the top instead of a bar title.
     var keepsTitle = false
+    @Binding var path: [Destination]
+    /// The stacks opened to show their purposes.
+    @State private var openStacks: Set<Int> = []
     @Environment(\.consentTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1113,7 +1312,185 @@ private struct PreferencesList: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        if let envelope = presenter.envelope { envelopeList(EnvelopeParts(session: envelope, theme: theme, privacyPolicyURL: privacyPolicyURL, openURL: openURL)) }
+        if let envelope = presenter.envelope {
+            let parts = EnvelopeParts(session: envelope, theme: theme, privacyPolicyURL: privacyPolicyURL, openURL: openURL, presenter: presenter)
+            // One handle per pass: its texts and its rows come from the same disclosure.
+            if let iab = presenter.iabSettings { iabList(parts, iab) } else { envelopeList(parts) }
+        }
+    }
+
+    /// The TCF second layer, in the web IAB dialog's order: the introduction with the partner
+    /// count, the purposes with their consent switches, grouped under the vendor list's stacks,
+    /// and their legitimate-interest objection switches; the special features to opt in to; the
+    /// special purposes and features, which take no choice; then the partners: IAB partners,
+    /// Google's ad tech providers and custom partners, each with a page of their own. The
+    /// envelope's right links follow, then the policy link, how long the choice is kept and when
+    /// it last changed. Reject all and Accept all sit in the footer over Save.
+    @ViewBuilder private func iabList(_ parts: EnvelopeParts, _ iab: IABDraftHandle) -> some View {
+        let session = parts.session
+        let screen = session.screen
+        let copy = presenter.iabCopy
+        let content = iab.preferences
+        let standalone = iab.standalonePurposes
+        let stacks = iab.purposeStacks
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    if keepsTitle {
+                        Text(screen.string("firstLayer.title"))
+                            .font(theme.firstLayerHeadlineFont).foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color)
+                            .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.prefs.title")
+                            .padding(.bottom, 4)
+                    }
+                    Text(copy.appPreferencesIntro).accessibilityFocused($introFocused)
+                        .font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
+                    Button(copy.format(copy.appIabPartnerCount, ["count": String(content.iabPartnerCount)])) { path.append(.vendors(nil)) }
+                        .buttonStyle(TextLinkStyle(style: .subheadline, weight: .semibold)).accessibilityIdentifier("inth.iab.partner-count")
+                        // The link keeps its 44pt target; the air under its text is not the section's gap too.
+                        .padding(.top, -6).padding(.bottom, -12)
+                }
+            }.modifier(PreferencesUnboxedSection(top: 0, bottom: 4))
+            if presenter.draft.isStale {
+                Section {
+                    InfoCallout {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(copy.appSettingsChanged).font(theme.font(.subheadline, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                            Text(copy.appSettingsChangedDetail)
+                        }
+                    }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                }.accessibilityIdentifier("inth.prefs.stale")
+            }
+            Section {
+                // Purpose 1 on its own, then the stacks, then the purposes no stack groups, as the
+                // first layer lists them.
+                ForEach(standalone.prefix { $0.id == 1 }) { purpose in PurposeRow(row: purpose) { path.append(.vendors(purpose.id)) } }
+                ForEach(stacks) { stack in
+                    StackRow(row: stack, expanded: Binding(get: { openStacks.contains(stack.id) }, set: { open in
+                        if open { openStacks.insert(stack.id) } else { openStacks.remove(stack.id) }
+                    }))
+                    if openStacks.contains(stack.id) {
+                        ForEach(stack.purposes) { purpose in
+                            PurposeRow(row: purpose) { path.append(.vendors(purpose.id)) }.padding(.leading, 16)
+                        }
+                    }
+                }
+                ForEach(standalone.filter { $0.id != 1 }) { purpose in PurposeRow(row: purpose) { path.append(.vendors(purpose.id)) } }
+            } header: { SectionLabel(copy.preferenceCenterVendorListPurposes) } footer: {
+                // Beside the switches it explains, not at the top of the page.
+                if let explanation = iab.legitimateInterestExplanation {
+                    SectionNote(explanation).accessibilityIdentifier("inth.iab.legitimate-interest-explanation")
+                }
+            }
+            .listRowBackground(surface)
+            if !iab.specialFeatures.isEmpty {
+                Section {
+                    ForEach(iab.specialFeatures) { item in SpecialFeatureRow(row: item) }
+                } header: { SectionLabel(copy.preferenceCenterVendorListSpecialFeatures) }
+                    .listRowBackground(surface)
+            }
+            if !iab.specialPurposes.isEmpty {
+                Section {
+                    ForEach(iab.specialPurposes) { item in
+                        ReadOnlyDefinition(item: item, id: "inth.iab.special-purpose.\(item.id)", symbol: SummarySymbols.specialPurpose(item.id))
+                    }
+                } header: { SectionLabel(copy.preferenceCenterVendorListSpecialPurposes) } footer: {
+                    if let explanation = iab.specialPurposesExplanation, !explanation.isEmpty { SectionNote(explanation) }
+                }
+                    .listRowBackground(surface)
+            }
+            if !iab.features.isEmpty {
+                Section {
+                    ForEach(iab.features) { item in
+                        ReadOnlyDefinition(item: item, id: "inth.iab.feature.\(item.id)", symbol: SummarySymbols.feature(item.id))
+                    }
+                } header: { SectionLabel(copy.preferenceCenterFeaturesTitle) } footer: {
+                    SectionNote(iab.featuresExplanation).accessibilityIdentifier("inth.iab.features-standard-text")
+                }
+                    .listRowBackground(surface)
+            }
+            Section {
+                NavigationLink(value: Destination.vendors(nil)) {
+                    PartnerLinkRow(symbol: SummarySymbols.iabPartners, title: copy.appIabPartners, count: content.iabPartnerCount)
+                }.accessibilityIdentifier("inth.iab.partners")
+                if content.otherPartnerCount > 0 {
+                    NavigationLink(value: Destination.providers) {
+                        PartnerLinkRow(symbol: SummarySymbols.adTechProviders, title: copy.preferenceCenterVendorListAdTechProvidersHeading, count: content.otherPartnerCount)
+                    }.accessibilityIdentifier("inth.iab.other-partners")
+                }
+                if content.customPartnerCount > 0 {
+                    NavigationLink(value: Destination.customVendors(nil)) {
+                        PartnerLinkRow(symbol: SummarySymbols.customPartners, title: copy.preferenceCenterVendorListCustomVendorsHeading, count: content.customPartnerCount)
+                    }.accessibilityIdentifier("inth.iab.custom-partners")
+                }
+            } header: { SectionLabel(copy.appPartners) }
+                .listRowBackground(surface)
+            if !screen.settingsLinks.isEmpty {
+                Section { ForEach(screen.settingsLinks) { parts.settingsLink($0) } }.listRowBackground(surface)
+            }
+            Section {
+                PrivacyLink(url: parts.policyURL, label: screen.string("link.privacy-policy"))
+                if let storage = content.consentStorage {
+                    Text(storage).font(theme.font(.footnote)).foregroundStyle(theme.colors.textMuted.color)
+                        .accessibilityIdentifier("inth.iab.consent-storage")
+                }
+                if let changed = presenter.draft.lastChanged {
+                    Text(changed).font(theme.font(.footnote)).foregroundStyle(theme.colors.textMuted.color)
+                        .accessibilityIdentifier("inth.prefs.last-changed")
+                }
+            }.listRowBackground(surface)
+        }
+        .modifier(EnvelopeVisibility(session: session, surface: .settings))
+        .onAppear {
+            guard !arrived else { return }
+            arrived = true
+            introFocused = true
+        }
+        .disabled(presenter.pending)
+        .listStyle(.insetGrouped).scrollContentBackground(.hidden).modifier(SectionSpacing()).modifier(ListTopMargin())
+        .foregroundStyle(theme.colors.text.color)
+        .navigationTitle(keepsTitle ? "" : screen.string("dialog.title")).navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("inth.iab")
+        .safeAreaInset(edge: .bottom, spacing: 0) { settingsFooter(parts) }
+    }
+
+    /// Reject all beside Accept all at equal weight, over Save, with the Consent-by pill above.
+    @ViewBuilder private func settingsFooter(_ parts: EnvelopeParts) -> some View {
+        let session = parts.session
+        let screen = session.screen
+        VStack(spacing: theme.spacing.sm) {
+            parts.failure
+            if let failure = presenter.iabFailure {
+                Text(failure).font(theme.font(.subheadline)).foregroundStyle(StatusColors.error)
+                    .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("inth.prefs.error")
+            }
+            EqualDecisionLayout {
+                ForEach(screen.decisions) { control in
+                    // The same look as on the first layer, so the pair reads as the same choice.
+                    Button(screen.label(control)) { presenter.decide(control, source: .dialog) }
+                        .buttonStyle(ConsentButtonStyle(variant: .decision, busy: busy(control.kind), settings: true, look: theme.policyLook(for: control.kind)))
+                        .accessibilityIdentifier(EnvelopeParts.actionID(control.kind, on: .settings))
+                }
+            }
+            Button(screen.string("control.save")) { presenter.saveSettings() }
+                .buttonStyle(ConsentButtonStyle(variant: .accent, busy: busy("save"), settings: true)).accessibilityIdentifier("inth.prefs.save")
+        }
+        .disabled(presenter.pending)
+        .padding(.horizontal, theme.spacing.md).padding(.top, theme.spacing.sm + theme.spacing.xs).padding(.bottom, theme.spacing.sm)
+        .frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
+        .background { theme.colors.canvas.color.ignoresSafeArea() }
+        .overlay(alignment: .top) { Hairline() }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
+        .modifier(ConsentTagAboveFooter(id: "inth.prefs.branding"))
+    }
+
+    /// The TCF decision being saved shows its spinner.
+    private func busy(_ kind: String) -> Bool {
+        guard presenter.iabSettings != nil, let action = presenter.draft.savingAction else { return false }
+        switch kind {
+        case "accept-all": return action == .acceptAll
+        case "reject-all": return action == .rejectAll
+        default: return action == .save
+        }
     }
 
     /// Contract-2 settings in the same list: the introduction, the purpose switches with their
@@ -1154,30 +1531,657 @@ private struct PreferencesList: View {
         .foregroundStyle(theme.colors.text.color)
         .navigationTitle(keepsTitle ? "" : screen.string("dialog.title")).navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("inth.prefs")
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: theme.spacing.sm) {
-                parts.failure
-                EqualDecisionLayout {
-                    ForEach(screen.decisions) { control in
-                        // The same look as on the first layer, so the pair reads as the same choice.
-                        Button(screen.label(control)) { session.press(control, source: .dialog) }
-                            .buttonStyle(ConsentButtonStyle(variant: .decision, settings: true, look: theme.policyLook(for: control.kind)))
-                            .accessibilityIdentifier(EnvelopeParts.actionID(control.kind, on: .settings))
-                    }
-                }
-                Button(screen.string("control.save")) { session.save() }
-                    .buttonStyle(ConsentButtonStyle(variant: .accent, settings: true)).accessibilityIdentifier("inth.prefs.save")
-            }
-            .disabled(session.busy)
-            .padding(.horizontal, theme.spacing.md).padding(.top, theme.spacing.sm + theme.spacing.xs).padding(.bottom, theme.spacing.sm)
-            .frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
-            .background { theme.colors.canvas.color.ignoresSafeArea() }
-            .overlay(alignment: .top) { Hairline() }
-            .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
-            .modifier(ConsentTagAboveFooter(id: "inth.prefs.branding"))
-        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { settingsFooter(parts) }
     }
 
+}
+
+// MARK: - TCF second layer
+
+/// The line above the footer when the core refused the last TCF decision.
+private struct IABFailureLine: View {
+    @ObservedObject var presenter: ConsentPresenter
+    @Environment(\.consentTheme) private var theme
+    var body: some View {
+        if let failure = presenter.iabFailure {
+            Text(failure).font(theme.font(.subheadline)).foregroundStyle(StatusColors.error)
+                .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("inth.first-layer.error")
+        }
+    }
+}
+
+/// The standard text under a section, in the muted colour whatever the list's own text colour is.
+private struct SectionNote: View {
+    let text: String
+    @Environment(\.consentTheme) private var theme
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(theme.font(.footnote)).foregroundStyle(theme.colors.textMuted.color) }
+}
+
+private struct SectionLabel: View {
+    let text: String
+    @Environment(\.consentTheme) private var theme
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(theme.font(.footnote, weight: .semibold)).foregroundStyle(theme.colors.textMuted.color).textCase(nil)
+    }
+}
+
+/// SF Symbols for the rows of the TCF second layer, by the vendor list's own ids.
+enum SummarySymbols {
+    private static let purposes: [Int: String] = [
+        1: "internaldrive", 2: "megaphone", 3: "person.2", 4: "person.crop.rectangle", 5: "person.text.rectangle",
+        6: "doc.richtext", 7: "chart.bar", 8: "chart.line.uptrend.xyaxis", 9: "chart.pie", 10: "wrench.and.screwdriver", 11: "doc.text",
+    ]
+    private static let specialFeatures: [Int: String] = [1: "location", 2: "iphone.radiowaves.left.and.right"]
+    private static let specialPurposes: [Int: String] = [1: "lock.shield", 2: "paperplane", 3: "checkmark.seal"]
+    private static let features: [Int: String] = [1: "arrow.triangle.merge", 2: "laptopcomputer.and.iphone", 3: "antenna.radiowaves.left.and.right"]
+    static let stack = "square.stack.3d.up"
+    static let iabPartners = "building.2"
+    static let adTechProviders = "g.circle"
+    static let customPartners = "person.3"
+
+    static func purpose(_ id: Int) -> String { purposes[id] ?? stack }
+    static func specialFeature(_ id: Int) -> String { specialFeatures[id] ?? stack }
+    static func specialPurpose(_ id: Int) -> String { specialPurposes[id] ?? stack }
+    static func feature(_ id: Int) -> String { features[id] ?? stack }
+}
+
+/// The symbol at the leading edge of a settings row, in the accent. It labels the row; the
+/// standard name beside it stays the text.
+private struct RowSymbol: View {
+    let name: String
+    @Environment(\.consentTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    init(_ name: String) { self.name = name }
+    var body: some View {
+        // At accessibility sizes the symbol goes, and the text takes the row's whole width.
+        if !typeSize.isAccessibilitySize {
+            Image(systemName: name).font(theme.font(.body)).foregroundStyle(theme.colors.primary.color)
+                .frame(minWidth: 28).accessibilityHidden(true)
+        }
+    }
+}
+
+/// A row that leads to a partner page: symbol, name, count and the list's own chevron.
+private struct PartnerLinkRow: View {
+    let symbol: String
+    let title: String
+    let count: Int
+    @Environment(\.consentTheme) private var theme
+    var body: some View {
+        HStack(spacing: 14) {
+            RowSymbol(symbol)
+            Text(title).font(theme.font(.subheadline, weight: .medium)).foregroundStyle(theme.colors.text.color)
+            Spacer(minLength: 8)
+            Text("\(count)").font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color).monospacedDigit()
+        }.frame(minHeight: 44)
+    }
+}
+
+private struct RowPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.contentShape(Rectangle()).opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// A label with its status at the trailing edge; the two stack at accessibility sizes.
+private struct ReadOnlyStatusRow<Label: View, Status: View>: View {
+    let label: Label
+    let status: Status
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        layout {
+            label
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            status
+        }.frame(minHeight: 44)
+    }
+}
+
+/// The name and the counts of a row that opens in place, with its chevron after the last line.
+private struct ExpandingLabel: View {
+    let title: String
+    let lines: [String]
+    let expanded: Bool
+    @Environment(\.consentTheme) private var theme
+    var body: some View {
+        let chevron = Image(systemName: expanded ? "chevron.up" : "chevron.down")
+            .font(theme.font(.caption2, weight: .semibold)).foregroundStyle(theme.colors.textMuted.color).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .lastTextBaseline, spacing: 6) {
+                Text(title).font(theme.font(.subheadline, weight: .medium)).foregroundStyle(theme.colors.text.color)
+                if lines.isEmpty { chevron }
+            }
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                HStack(alignment: .lastTextBaseline, spacing: 6) {
+                    Text(line).font(theme.font(.caption)).foregroundStyle(theme.colors.textMuted.color).monospacedDigit()
+                    if index == lines.count - 1 { chevron }
+                }
+            }
+        }.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// One line per definition: a symbol, the standard name and a note, with the control at the
+/// trailing edge. Tapping the name opens the rest in place: the user-friendly text, the legal
+/// text and the vendor list's standard illustrations, then whatever the row adds. This is every
+/// purpose, special purpose, feature and special feature.
+private struct DefinitionRow<Trailing: View, Extra: View>: View {
+    let item: IABDefinitionContent
+    let id: String
+    let symbol: String?
+    var note: String? = nil
+    let trailing: Trailing
+    let extra: Extra
+    @State private var expanded = false
+    @Environment(\.consentTheme) private var theme
+    @Environment(\.iabCopy) private var copy
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    init(item: IABDefinitionContent, id: String, symbol: String?, note: String? = nil,
+        @ViewBuilder trailing: () -> Trailing, @ViewBuilder extra: () -> Extra) {
+        self.item = item
+        self.id = id
+        self.symbol = symbol
+        self.note = note
+        self.trailing = trailing()
+        self.extra = extra()
+    }
+    /// At accessibility sizes the symbol goes, and the text takes the row's whole width.
+    private var showsSymbol: Bool { symbol != nil && !typeSize.isAccessibilitySize }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Button { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { expanded.toggle() } } label: {
+                    HStack(spacing: 14) {
+                        if showsSymbol, let symbol { RowSymbol(symbol) }
+                        // The partner counts sit on the collapsed row, one per line: consent, then legitimate interest.
+                        ExpandingLabel(title: item.name, lines: note?.components(separatedBy: " · ") ?? [], expanded: expanded)
+                        Spacer(minLength: 4)
+                    }.frame(minHeight: 44)
+                }
+                .buttonStyle(RowPressStyle())
+                // The name and the counts are the label as drawn; what a tap does is the hint.
+                .accessibilityHint(expanded ? copy.appHideDetails : copy.appDetails)
+                .accessibilityValue(expanded ? copy.appExpanded : copy.appCollapsed)
+                .accessibilityIdentifier(id + ".details")
+                trailing
+            }
+            if expanded {
+                VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !item.description.isEmpty { Text(item.description).foregroundStyle(theme.colors.text.color) }
+                        if let legal = item.descriptionLegal, !legal.isEmpty, legal != item.description { Text(legal) }
+                        ForEach(item.illustrations, id: \.self) { line in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) { Text("•"); Text(line) }
+                        }
+                    }
+                    .font(theme.font(.footnote)).foregroundStyle(theme.colors.textMuted.color)
+                    // Expanded text takes its full height; a list row otherwise truncates it to a line.
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine).accessibilityIdentifier(id + ".illustrations")
+                    extra
+                }
+                .padding(.leading, showsSymbol ? 42 : 0).padding(.top, 6).padding(.bottom, 8)
+                .transition(.opacity)
+            }
+        }
+    }
+}
+
+private struct ReadOnlyDefinition: View {
+    let item: IABDefinitionContent
+    let id: String
+    var symbol: String? = nil
+    @Environment(\.consentTheme) private var theme
+    @Environment(\.iabCopy) private var copy
+    var body: some View {
+        DefinitionRow(item: item, id: id, symbol: symbol) {
+            Text(copy.appNoChoice).font(theme.font(.caption)).foregroundStyle(theme.colors.textMuted.color).layoutPriority(1)
+                .accessibilityIdentifier(id + ".status")
+        } extra: { EmptyView() }
+        .accessibilityElement(children: .contain).accessibilityIdentifier(id)
+    }
+}
+
+/// A purpose: its consent switch, its partner counts, and behind the row its texts, the partners
+/// that use it and, where a partner claims legitimate interest, the objection switch.
+private struct PurposeRow: View {
+    let row: IABPurposeRow
+    let openPartners: () -> Void
+    @Environment(\.consentTheme) private var theme
+    @Environment(\.iabCopy) private var copy
+    var body: some View {
+        let id = row.id
+        DefinitionRow(item: row.definition, id: "inth.iab.purpose.\(id)", symbol: SummarySymbols.purpose(id), note: row.partnersNote) {
+            Toggle(isOn: Binding(get: { row.consent }, set: { row.setConsent($0) })) { EmptyView() }.labelsHidden()
+                .tint(theme.colors.primary.color)
+                .disabled(!row.isEnabled).accessibilityLabel(row.name).accessibilityIdentifier("inth.iab.purpose.\(id).consent")
+        } extra: {
+            Button(action: openPartners) {
+                Label(copy.appViewPartners, systemImage: "chevron.forward").labelStyle(TrailingIconLabelStyle())
+            }.buttonStyle(TextLinkStyle(style: .footnote)).accessibilityIdentifier("inth.iab.purpose.\(id).view-partners")
+            if let interest = row.legitimateInterest {
+                // The objection is a control of its own, boxed apart from the consent switch above it.
+                ConsentToggle(isOn: Binding(get: { interest }, set: { row.setLegitimateInterest($0) })) {
+                    RowLabel(title: copy.preferenceCenterPurposeItemLegitimateInterest, note: row.rightToObject)
+                }
+                // Its full height inside the box, so the title and the note never run past its edges.
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(theme.colors.text.color.opacity(0.06), in: RoundedRectangle(cornerRadius: theme.radius.resolvedSm, style: .continuous))
+                .disabled(!row.isEnabled).accessibilityIdentifier("inth.iab.purpose.\(id).li")
+            }
+        }
+    }
+}
+
+/// A stack: its name and partner count with one switch for the consent of all its purposes.
+/// Tapping the name shows the stack's description and its purposes, each with its own switches,
+/// under it in the list.
+private struct StackRow: View {
+    let row: IABStackRow
+    @Binding var expanded: Bool
+    @Environment(\.consentTheme) private var theme
+    @Environment(\.iabCopy) private var copy
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        let id = "inth.iab.stack.\(row.id)"
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Button { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { expanded.toggle() } } label: {
+                    HStack(spacing: 14) {
+                        RowSymbol(SummarySymbols.stack)
+                        ExpandingLabel(title: row.name, lines: [row.partnersNote], expanded: expanded)
+                        Spacer(minLength: 4)
+                    }.frame(minHeight: 44)
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityHint(expanded ? copy.appHideDetails : copy.appDetails)
+                .accessibilityValue(expanded ? copy.appExpanded : copy.appCollapsed)
+                .accessibilityIdentifier(id + ".details")
+                Toggle(isOn: Binding(get: { row.consent }, set: { row.setConsent($0) })) { EmptyView() }.labelsHidden()
+                    .tint(theme.colors.primary.color)
+                    .disabled(!row.isEnabled).accessibilityLabel(row.name).accessibilityIdentifier(id + ".consent")
+            }
+            if expanded, !row.description.isEmpty {
+                Text(row.description).font(theme.font(.footnote)).foregroundStyle(theme.colors.textMuted.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 42).padding(.top, 6).padding(.bottom, 8)
+                    .accessibilityIdentifier(id + ".description")
+            }
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier(id)
+    }
+}
+
+/// One opt-in per special feature, with its standard texts and illustrations behind the row.
+private struct SpecialFeatureRow: View {
+    let row: IABSpecialFeatureRow
+    @Environment(\.consentTheme) private var theme
+    @Environment(\.iabCopy) private var copy
+    var body: some View {
+        let id = row.id
+        DefinitionRow(item: row.definition, id: "inth.iab.special-feature.\(id)", symbol: SummarySymbols.specialFeature(id), note: copy.appSpecialFeatureOptIn) {
+            Toggle(isOn: Binding(get: { row.optIn }, set: { row.setOptIn($0) })) { EmptyView() }.labelsHidden()
+                .tint(theme.colors.primary.color)
+                .disabled(!row.isEnabled).accessibilityLabel(row.name).accessibilityIdentifier("inth.iab.special-feature.\(id).switch")
+        } extra: { EmptyView() }
+    }
+}
+
+private struct SearchField: View {
+    let placeholder: String
+    @Binding var text: String
+    let id: String
+    @Environment(\.consentTheme) private var theme
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(theme.colors.textMuted.color).accessibilityHidden(true)
+            TextField(placeholder, text: $text).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .foregroundStyle(theme.colors.text.color).accessibilityIdentifier(id)
+        }.frame(minHeight: 44)
+    }
+}
+
+/// On, Partly on, or Off at a glance, beside the chevron into the partner.
+private struct StatusTag: View {
+    let status: String
+    let off: Bool
+    @Environment(\.consentTheme) private var theme
+    var body: some View {
+        Text(status).font(theme.font(.caption, weight: .semibold))
+            .foregroundStyle(off ? theme.colors.textMuted.color : theme.colors.primary.color)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(off ? theme.colors.text.color.opacity(0.06) : theme.colors.primary.color.opacity(0.14), in: Capsule())
+    }
+}
+
+private struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) { configuration.title; configuration.icon }
+    }
+}
+
+/// One partner in a list: its name and purpose summary, and its status.
+private struct PartnerRow: View {
+    let name: String
+    let summary: String
+    let status: String
+    let off: Bool
+    let statusID: String
+    @Environment(\.consentTheme) private var theme
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name).font(theme.font(.subheadline, weight: .medium)).foregroundStyle(theme.colors.text.color)
+                Text(summary).font(theme.font(.caption)).foregroundStyle(theme.colors.textMuted.color)
+            }
+            Spacer(minLength: 0)
+            StatusTag(status: status, off: off).accessibilityIdentifier(statusID)
+        }.padding(.vertical, 4)
+    }
+}
+
+/// The pages a TCF second layer leads to share the list's look.
+private struct PartnerPageStyle: ViewModifier {
+    let title: String
+    let id: String
+    @Environment(\.consentTheme) private var theme
+    func body(content: Content) -> some View {
+        content
+            .listStyle(.insetGrouped).scrollContentBackground(.hidden).modifier(SectionSpacing())
+            .font(theme.font(.subheadline)).foregroundStyle(theme.colors.text.color)
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.immediately).accessibilityIdentifier(id)
+    }
+}
+
+/// Registered partners, by name, each leading to its page. Google's ad tech providers and custom
+/// partners follow on pages of their own, apart from IAB partners.
+private struct VendorList: View {
+    @ObservedObject var presenter: ConsentPresenter
+    @State var purpose: Int?
+    @State private var search = ""
+    @Environment(\.consentTheme) private var theme
+    var body: some View {
+        let copy = presenter.iabCopy
+        let iab = presenter.iabSettings
+        List {
+            Section {
+                SearchField(placeholder: copy.appSearchPartners, text: $search, id: "inth.iab.vendors.search")
+                if let purpose {
+                    Button {
+                        self.purpose = nil
+                    } label: {
+                        Label(copy.format(copy.appPurposeFilter, ["purpose": iab?.disclosure.list.purposes[purpose]?.name ?? ""]), systemImage: "xmark.circle.fill")
+                            .labelStyle(TrailingIconLabelStyle())
+                    }.buttonStyle(TextLinkStyle()).accessibilityIdentifier("inth.iab.vendors.filter.purpose.clear")
+                }
+            }.listRowBackground(theme.colors.surface.color)
+            let vendors = (iab?.vendors(purposeId: purpose) ?? []).filter { search.isEmpty || $0.name.localizedStandardContains(search) }
+            Section {
+                if vendors.isEmpty {
+                    Text(copy.format(copy.appNoPartnersMatch, ["search": search])).foregroundStyle(theme.colors.textMuted.color).accessibilityIdentifier("inth.iab.vendors.empty")
+                }
+                ForEach(vendors) { vendor in
+                    NavigationLink(value: Destination.vendor(vendor.id)) {
+                        PartnerRow(name: vendor.name, summary: vendor.summary, status: vendor.statusLabel, off: vendor.status == .off,
+                            statusID: "inth.iab.vendors.vendor.\(vendor.id).status")
+                    }.accessibilityIdentifier("inth.iab.vendors.vendor.\(vendor.id)")
+                }
+            } header: { SectionLabel("\(copy.appIabPartners) (\(vendors.count))") }
+                .listRowBackground(theme.colors.surface.color)
+            // The first layer's partner count includes these, so the list it opens leads to them.
+            if purpose.map(adTechProviderPurposeIds.contains) ?? true, search.isEmpty, let providers = iab?.disclosure.adTechProviders, !providers.isEmpty {
+                Section {
+                    NavigationLink(value: Destination.providers) {
+                        PartnerLinkRow(symbol: SummarySymbols.adTechProviders, title: copy.preferenceCenterVendorListAdTechProvidersHeading, count: providers.count)
+                    }.accessibilityIdentifier("inth.iab.vendors.other-partners")
+                } footer: { SectionNote(copy.preferenceCenterVendorListAdTechProvidersNotice) }
+                    .listRowBackground(theme.colors.surface.color)
+            }
+            let custom = (iab?.disclosure.customVendors ?? []).filter { vendor in
+                purpose.map { vendor.purposes.contains($0) || vendor.legIntPurposes.contains($0) } ?? true
+            }
+            if search.isEmpty, !custom.isEmpty {
+                Section {
+                    NavigationLink(value: Destination.customVendors(purpose)) {
+                        PartnerLinkRow(symbol: SummarySymbols.customPartners, title: copy.preferenceCenterVendorListCustomVendorsHeading, count: custom.count)
+                    }.accessibilityIdentifier("inth.iab.vendors.custom-partners")
+                } footer: { SectionNote(copy.preferenceCenterVendorListCustomVendorsNotice) }
+                    .listRowBackground(theme.colors.surface.color)
+            }
+        }
+        .modifier(PartnerPageStyle(title: copy.appIabPartners, id: "inth.iab.vendors"))
+    }
+}
+
+/// One registered partner: its links, its consent and legitimate-interest switches, everything
+/// it declares, how long it keeps data and what it stores on the device.
+private struct VendorDetails: View {
+    @ObservedObject var presenter: ConsentPresenter
+    let id: Int
+    @Environment(\.consentTheme) private var theme
+    private var copy: IABCopy { presenter.iabCopy }
+    var body: some View {
+        let row = presenter.iabSettings?.vendor(id)
+        List {
+            if let row {
+                let vendor = row.details
+                links(vendor)
+                selections(vendor, row)
+                otherDisclosures(vendor)
+                retention(vendor)
+                storage(vendor)
+            }
+        }
+        .modifier(PartnerPageStyle(title: row?.name ?? copy.appPartner, id: "inth.iab.vendor.\(id)"))
+    }
+    private func links(_ vendor: IABVendorContent) -> some View {
+        Section {
+            if let url = vendor.privacyPolicy { Link(copy.preferenceCenterVendorListPrivacyPolicy, destination: url).buttonStyle(TextLinkStyle(style: .subheadline)).accessibilityIdentifier("inth.iab.vendor.\(id).privacy-link") }
+            if let url = vendor.legitimateInterestClaim { Link(copy.appLegitimateInterestStatement, destination: url).buttonStyle(TextLinkStyle(style: .subheadline)).accessibilityIdentifier("inth.iab.vendor.\(id).li-claim-link") }
+        }.listRowBackground(theme.colors.surface.color)
+    }
+    private func selections(_ vendor: IABVendorContent, _ row: IABVendorRow) -> some View {
+        Section {
+            if let consent = row.consent {
+                ConsentToggle(isOn: Binding(get: { consent }, set: { row.setConsent($0) })) {
+                    RowLabel(title: copy.appConsent, description: vendor.consentPurposes.joined(separator: ", "))
+                }.accessibilityIdentifier("inth.iab.vendor.\(id).consent")
+            }
+            if let interest = row.legitimateInterest {
+                ConsentToggle(isOn: Binding(get: { interest }, set: { row.setLegitimateInterest($0) })) {
+                    RowLabel(title: copy.preferenceCenterPurposeItemLegitimateInterest, description: vendor.legitimateInterestPurposes.joined(separator: ", "), note: copy.appTurnOffToObject)
+                }.accessibilityIdentifier("inth.iab.vendor.\(id).li")
+            }
+            if !vendor.notAllowedPurposes.isEmpty {
+                Text(copy.format(copy.appNotAllowedPurposes, ["purposes": vendor.notAllowedPurposes.joined(separator: ", ")])).foregroundStyle(theme.colors.textMuted.color)
+                    .accessibilityIdentifier("inth.iab.vendor.\(id).not-allowed")
+            }
+        } header: { SectionLabel(copy.appYourChoices) }
+            .listRowBackground(theme.colors.surface.color)
+            .disabled(!row.isEnabled)
+    }
+    private func noChoice(_ name: String) -> some View {
+        ReadOnlyStatusRow(label: Text(name),
+            status: Text(copy.appNoChoice).font(theme.font(.footnote)).foregroundStyle(theme.colors.textMuted.color))
+    }
+    @ViewBuilder private func otherDisclosures(_ vendor: IABVendorContent) -> some View {
+        if !vendor.specialPurposes.isEmpty {
+            Section { ForEach(vendor.specialPurposes, id: \.self) { noChoice($0) } } header: { SectionLabel(copy.preferenceCenterVendorListSpecialPurposes) }
+                .listRowBackground(theme.colors.surface.color)
+        }
+        if !vendor.features.isEmpty {
+            Section {
+                ForEach(vendor.features) { item in ReadOnlyDefinition(item: item, id: "inth.iab.vendor.\(vendor.id).feature.\(item.id)") }
+            } header: { SectionLabel(copy.preferenceCenterFeaturesTitle) } footer: {
+                SectionNote(vendor.featuresStandardText).accessibilityIdentifier("inth.iab.vendor.\(vendor.id).features-standard-text")
+            }
+                .listRowBackground(theme.colors.surface.color)
+        }
+        if !vendor.specialFeatureIds.isEmpty {
+            let optIns = presenter.iabSettings?.choices.specialFeatureOptIns ?? []
+            Section {
+                ForEach(Array(zip(vendor.specialFeatureIds, vendor.specialFeatures)), id: \.0) { feature, name in
+                    ReadOnlyStatusRow(label: Text(name),
+                        status: Text(optIns.contains(feature) ? copy.appOn : copy.appOff).font(theme.font(.footnote)).foregroundStyle(theme.colors.textMuted.color))
+                }
+            } header: { SectionLabel(copy.preferenceCenterVendorListSpecialFeatures) } footer: { SectionNote(copy.appSpecialFeaturesElsewhere) }
+                .listRowBackground(theme.colors.surface.color)
+        }
+        if !vendor.dataCategories.isEmpty {
+            Section { ForEach(vendor.dataCategories, id: \.self) { Text($0) } } header: { SectionLabel(copy.appDataCollected) }
+                .listRowBackground(theme.colors.surface.color)
+        }
+    }
+    private func retention(_ vendor: IABVendorContent) -> some View {
+        Section {
+            if vendor.retention.isEmpty { Text(copy.appRetentionNotProvided).foregroundStyle(theme.colors.textMuted.color) }
+            ForEach(Array(vendor.retention.enumerated()), id: \.offset) { _, row in LabeledContent(row.label, value: row.value) }
+        } header: { SectionLabel(copy.appRetentionTitle) }
+            .listRowBackground(theme.colors.surface.color)
+            .accessibilityIdentifier("inth.iab.vendor.\(id).retention")
+    }
+    private func storage(_ vendor: IABVendorContent) -> some View {
+        Section {
+            if !vendor.storesOnDevice { Text(copy.appNoDeviceStorage) }
+            ForEach(Array(vendor.storage.enumerated()), id: \.offset) { _, row in LabeledContent(row.label, value: row.value) }
+            if let url = vendor.storageDisclosure { Link(copy.appDeviceStorageDetails, destination: url).buttonStyle(TextLinkStyle(style: .subheadline)) }
+        } header: { SectionLabel(copy.appDeviceStorage) }
+            .listRowBackground(theme.colors.surface.color)
+            .accessibilityIdentifier("inth.iab.vendor.\(id).storage")
+    }
+}
+
+/// Custom partners: not registered with IAB and not in the TC String, so on a page of their own.
+private struct CustomVendorList: View {
+    @ObservedObject var presenter: ConsentPresenter
+    let purpose: Int?
+    @State private var search = ""
+    @Environment(\.consentTheme) private var theme
+    var body: some View {
+        let copy = presenter.iabCopy
+        List {
+            Section {
+                SearchField(placeholder: copy.appSearchPartners, text: $search, id: "inth.iab.custom-vendors.search")
+            } footer: {
+                SectionNote(copy.preferenceCenterVendorListCustomVendorsNotice).accessibilityIdentifier("inth.iab.custom-vendors.intro")
+            }.listRowBackground(theme.colors.surface.color)
+            let vendors = (presenter.iabSettings?.customVendors ?? []).filter { row in
+                (search.isEmpty || row.name.localizedStandardContains(search))
+                    && (purpose.map { row.vendor.purposes.contains($0) || row.vendor.legIntPurposes.contains($0) } ?? true)
+            }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            Section {
+                if vendors.isEmpty {
+                    Text(copy.format(copy.appNoPartnersMatch, ["search": search])).foregroundStyle(theme.colors.textMuted.color).accessibilityIdentifier("inth.iab.custom-vendors.empty")
+                }
+                ForEach(vendors) { vendor in
+                    NavigationLink(value: Destination.customVendor(vendor.id)) {
+                        PartnerRow(name: vendor.name, summary: vendor.summary, status: vendor.statusLabel, off: vendor.status == .off,
+                            statusID: "inth.iab.custom-vendors.vendor.\(vendor.id).status")
+                    }.accessibilityIdentifier("inth.iab.custom-vendors.vendor.\(vendor.id)")
+                }
+            }.listRowBackground(theme.colors.surface.color)
+        }
+        .modifier(PartnerPageStyle(title: copy.preferenceCenterVendorListCustomVendorsHeading, id: "inth.iab.custom-vendors"))
+    }
+}
+
+private struct CustomVendorDetails: View {
+    @ObservedObject var presenter: ConsentPresenter
+    let id: String
+    @Environment(\.consentTheme) private var theme
+    private var copy: IABCopy { presenter.iabCopy }
+    var body: some View {
+        let row = presenter.iabSettings?.customVendors.first { $0.id == id }
+        List {
+            if let row {
+                let vendor = row.details
+                Section {
+                    Text(vendor.note).foregroundStyle(theme.colors.textMuted.color).accessibilityIdentifier("inth.iab.custom-vendor.\(id).note")
+                    if let description = vendor.description { Text(description) }
+                    if let url = vendor.privacyPolicy { Link(copy.preferenceCenterVendorListPrivacyPolicy, destination: url).buttonStyle(TextLinkStyle(style: .subheadline)).accessibilityIdentifier("inth.iab.custom-vendor.\(id).privacy-link") }
+                }.listRowBackground(theme.colors.surface.color)
+                Section {
+                    if let consent = row.consent {
+                        ConsentToggle(isOn: Binding(get: { consent }, set: { row.setConsent($0) })) {
+                            RowLabel(title: copy.appConsent, description: vendor.consentPurposes.joined(separator: ", "))
+                        }.accessibilityIdentifier("inth.iab.custom-vendor.\(id).consent")
+                    }
+                    if let interest = row.legitimateInterest {
+                        ConsentToggle(isOn: Binding(get: { interest }, set: { row.setLegitimateInterest($0) })) {
+                            RowLabel(title: copy.preferenceCenterPurposeItemLegitimateInterest, description: vendor.legitimateInterestPurposes.joined(separator: ", "), note: copy.appTurnOffToObject)
+                        }.accessibilityIdentifier("inth.iab.custom-vendor.\(id).li")
+                    }
+                } header: { SectionLabel(copy.appYourChoices) }
+                    .listRowBackground(theme.colors.surface.color)
+                    .disabled(!row.isEnabled)
+                if !vendor.features.isEmpty {
+                    Section {
+                        ForEach(vendor.features) { item in ReadOnlyDefinition(item: item, id: "inth.iab.custom-vendor.\(id).feature.\(item.id)") }
+                    } header: { SectionLabel(copy.preferenceCenterFeaturesTitle) } footer: { SectionNote(vendor.featuresStandardText) }
+                        .listRowBackground(theme.colors.surface.color)
+                }
+                if !vendor.dataCategories.isEmpty {
+                    Section { ForEach(vendor.dataCategories, id: \.self) { Text($0) } } header: { SectionLabel(copy.appDataCollected) }
+                        .listRowBackground(theme.colors.surface.color)
+                }
+                Section {
+                    if vendor.retention.isEmpty { Text(copy.appRetentionNotProvided).foregroundStyle(theme.colors.textMuted.color) }
+                    ForEach(Array(vendor.retention.enumerated()), id: \.offset) { _, row in LabeledContent(row.label, value: row.value) }
+                } header: { SectionLabel(copy.appRetentionTitle) }
+                    .listRowBackground(theme.colors.surface.color)
+                Section {
+                    if !vendor.storesOnDevice { Text(copy.appNoDeviceStorage) }
+                    ForEach(Array(vendor.storage.enumerated()), id: \.offset) { _, row in LabeledContent(row.label, value: row.value) }
+                } header: { SectionLabel(copy.appDeviceStorage) }
+                    .listRowBackground(theme.colors.surface.color)
+            }
+        }
+        .modifier(PartnerPageStyle(title: row?.name ?? copy.appPartner, id: "inth.iab.custom-vendor.\(id)"))
+    }
+}
+
+/// Google's ad tech providers: a consent switch each, recorded in the AC string, and why they stay
+/// off while purposes 1, 3 and 4 lack consent.
+private struct ProviderList: View {
+    @ObservedObject var presenter: ConsentPresenter
+    @State private var search = ""
+    @Environment(\.consentTheme) private var theme
+    var body: some View {
+        let copy = presenter.iabCopy
+        let iab = presenter.iabSettings
+        List {
+            Section {
+                SearchField(placeholder: copy.appSearchOtherPartners, text: $search, id: "inth.ac.search")
+            } footer: {
+                SectionNote(iab?.adTechProvidersNotice ?? copy.preferenceCenterVendorListAdTechProvidersNotice).accessibilityIdentifier("inth.ac.intro")
+            }.listRowBackground(theme.colors.surface.color)
+            let providers = (iab?.adTechProviders ?? []).filter { search.isEmpty || $0.name.localizedStandardContains(search) }
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            Section {
+                if providers.isEmpty { Text(copy.format(copy.appNoPartnersMatch, ["search": search])).foregroundStyle(theme.colors.textMuted.color).accessibilityIdentifier("inth.ac.empty") }
+                ForEach(providers) { provider in
+                    VStack(alignment: .leading, spacing: 0) {
+                        ConsentToggle(isOn: Binding(get: { provider.consent }, set: { provider.setConsent($0) })) {
+                            Text(provider.name).font(theme.font(.subheadline, weight: .medium)).foregroundStyle(theme.colors.text.color)
+                        }.accessibilityIdentifier("inth.ac.provider.\(provider.id).switch")
+                        if let url = provider.policyURL {
+                            Link(copy.preferenceCenterVendorListPrivacyPolicy, destination: url).buttonStyle(TextLinkStyle()).accessibilityIdentifier("inth.ac.provider.\(provider.id).privacy-link")
+                        }
+                    }.disabled(!provider.isEnabled)
+                }
+            } header: { SectionLabel("\(copy.preferenceCenterVendorListAdTechProvidersHeading) (\(providers.count))") }
+                .listRowBackground(theme.colors.surface.color)
+        }
+        .modifier(PartnerPageStyle(title: copy.preferenceCenterVendorListAdTechProvidersHeading, id: "inth.ac"))
+    }
 }
 
 /// A title, its one-line description, and an optional footnote; the label half of every row.

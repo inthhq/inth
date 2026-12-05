@@ -51,7 +51,7 @@ Create `ConsentApplication.kt`, update the package name, and replace both placeh
 
 <include src="../../shared/examples/native/examples/consent-demo/android-quickstart.mdx" />
 
-`InthAndroid.install` hydrates saved choices synchronously and starts policy resolution before optional SDKs boot (disable vendor auto-initializers). `InthConsent` presents an owed prompt across rotations; place **Privacy settings** in your app settings calling `ConsentPrompt.of(core).presentPreferences()`. Enable [`dryRun`](/docs/frameworks/android/configuration#run-without-sending-records) in debug builds to drop outgoing records.
+`InthAndroid.install` hydrates saved choices synchronously and starts policy resolution before optional SDKs boot (disable vendor auto-initializers). `InthConsent` presents an owed prompt across rotations, as a full page by default or as a card at the bottom of the screen when you choose it ([Customize](/docs/frameworks/android/customize)). The policy decides only whether it blocks the app; place **Privacy settings** in your app settings calling `ConsentPrompt.of(core).presentPreferences()`. Enable [`dryRun`](/docs/frameworks/android/configuration#run-without-sending-records) in debug builds to drop outgoing records.
 
 For View-based Activities without Compose, call `attachConsent` after `setContentView`:
 

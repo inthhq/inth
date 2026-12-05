@@ -38,6 +38,16 @@ internal object SessionIabGates {
 		else -> null
 	}
 
+	/** The TCF purposes each Inth category maps to: `tcfPurposeCategories` in Swift. */
+	private val purposesOf: Map<Purpose, List<Int>> = (1..11).groupBy { requireNotNull(categoryFor(it)) }
+
+	/**
+	 * The category grants [purposeConsents] alone make: a category is granted only when every
+	 * TCF purpose mapped to it is consented. `tcfPurposesToCategories` in Swift and on the web.
+	 */
+	fun categoriesFor(purposeConsents: Collection<Int>): Map<Purpose, Boolean> =
+		purposesOf.mapValues { (_, ids) -> purposeConsents.containsAll(ids) }
+
 	/**
 	 * The optional categories a TCF selection grants: each one whose TCF purposes are all
 	 * consented. Legitimate interest grants none. `tcfPurposesToCategories` in Swift and in the

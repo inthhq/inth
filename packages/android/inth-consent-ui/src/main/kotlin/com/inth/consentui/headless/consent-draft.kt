@@ -275,7 +275,7 @@ class ConsentDraft internal constructor(
         val optOutText = resolveOptOutCopy(snapshot)
         val note = when {
             !category.optional -> null
-            gpcLocked -> optOutText.lockedByGpc
+            gpcLocked -> text.restrictedByGpc
             strictScope -> text.notOffered
             optOutLock == OptOutLock.HELD_BY_ACCOUNT -> optOutText.lockedByAccount
             else -> null
@@ -498,11 +498,15 @@ class ConsentDraft internal constructor(
         commit(action) { ok -> if (ok) reset(); onResult(ok) }
     }
 
-    /** Run the commit without reseeding. [settled] runs before the announcement is published. */
-    internal fun commit(action: ConsentWriteAction, settled: (Boolean) -> Unit) {
+    /**
+     * Run the commit without reseeding. [settled] runs before the announcement is published.
+     * With [categoriesFromPurposes] an IAB save names no category values, so the core opens the
+     * categories its TCF purposes map to: for a screen that shows no category switches.
+     */
+    internal fun commit(action: ConsentWriteAction, categoriesFromPurposes: Boolean = false, settled: (Boolean) -> Unit) {
         if (!send(DraftEvent.SaveStarted(action))) return
         val revision = baseRevision
-        val categoryDraft = categoryChoices.toMap()
+        val categoryDraft = if (categoriesFromPurposes) emptyMap() else categoryChoices.toMap()
         val gpcLocked = displayedCategories.filter { it.optional && categoryOptOutLock(it) == OptOutLock.GPC_ACTIVE }.toSet()
         val choiceDraft = choices
         val iab = isIab

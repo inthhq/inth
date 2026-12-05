@@ -28,9 +28,20 @@ enum PresenterSession: Equatable, Sendable {
         /// Auto-present opened it; the host did not ask for it.
         let automatic: Bool
 
-        /// How it is drawn: the first layer and settings opened from it cover the screen; standing
-        /// settings are a sheet. The style never changes within one session.
-        var style: ConsentPresentationStyle { page == .settings(fromFirstLayer: false) ? .sheet : .fullScreen }
+        /// How it is drawn as a full page: the first layer and settings opened from it cover the
+        /// screen; standing settings are a sheet.
+        var style: ConsentPresentationStyle { style(card: false) }
+
+        /// How it is drawn when the app chose the card: the first layer is a card over the app,
+        /// and settings opened from it still cover the screen. Only the card's first layer and its
+        /// settings trade styles within one session.
+        func style(card: Bool) -> ConsentPresentationStyle {
+            switch page {
+            case .firstLayer: card ? .card : .fullScreen
+            case .settings(fromFirstLayer: true): .fullScreen
+            case .settings(fromFirstLayer: false): .sheet
+            }
+        }
     }
 
     /// What the envelope's screen shows, as far as the presenter draws it.
@@ -158,12 +169,16 @@ public final class ConsentPresenter: ObservableObject {
     @Published private(set) var session = PresenterSession.closed {
         didSet { if session != oldValue { sessionChanged(from: oldValue) } }
     }
+    /// How the app draws the first layer and the notice. The `.inth(...)` modifier sets it from its
+    /// theme's ``ConsentTheme/presentation``.
+    var presentation: ConsentTheme.Presentation = .fullPage
+    private func style(of open: PresenterSession.Open) -> ConsentPresentationStyle { open.style(card: presentation == .card) }
     /// The open session's identity, or `nil` while nothing is open.
     public var presentationID: UUID? { session.open?.id }
     /// The open session shows privacy settings.
     public var preferences: Bool { if case .settings = session.open?.page { return true } else { return false } }
-    /// A decision is being sent to the policy session.
-    public var pending: Bool { envelope?.busy ?? false }
+    /// A decision is being sent to the policy session, or the TCF second layer's save runs.
+    public var pending: Bool { (envelope?.busy ?? false) || draft.isSaving }
     /// How each session, and each notice, the core's own session drove ended. Sessions handed
     /// over with ``show(_:)`` report through the runtime that drives them.
     public var onOutcome: ((ConsentPresenterOutcome) -> Void)?
@@ -308,14 +323,11 @@ public final class ConsentPresenter: ObservableObject {
     public var returnsToFirstLayer: Bool { fromFirstLayer }
     /// How the open session is shown: the first layer, and preferences opened from it, cover
     /// the screen; standing preferences are a sheet. `nil` while nothing is open.
-    var presentationStyle: ConsentPresentationStyle? {
-        guard presentationID != nil else { return nil }
-        return preferences && !fromFirstLayer ? .sheet : .fullScreen
-    }
+    var presentationStyle: ConsentPresentationStyle? { session.open.map(style(of:)) }
     /// Only clean standing settings may be swiped away. The first layer never can.
     var allowsInteractiveDismiss: Bool {
         guard let envelope else { return false }
-        return envelope.settings && !envelope.busy && envelope.screen.staged.isEmpty
+        return envelope.settings && !pending && envelope.screen.staged.isEmpty && !(iabSettings != nil && draft.isDirty)
     }
     /// The shared IAB copy in the core's language. See ``ConsentDraft/language``.
     var iabCopy: IABCopy { draft.iabCopy }
@@ -328,6 +340,69 @@ public final class ConsentPresenter: ObservableObject {
     var iabFirstLayer: IABFirstLayerContent? {
         guard envelope?.screen.surface == .choice else { return nil }
         return draft.iab?.firstLayer
+    }
+
+    /// The TCF second layer: the IAB side of the draft while the core's own policy session shows
+    /// an IAB TCF policy and its vendor list has loaded. The envelope's purpose switches stand for
+    /// Inth categories; TCF asks for its purposes, legitimate interest, special features, stacks
+    /// and partners instead, so settings draw these and the decisions save through the core's
+    /// IAB commit, which writes the TC String and the AC string with the record. `nil` under any
+    /// other policy, and for a session another runtime drives.
+    var iabSettings: IABDraftHandle? {
+        guard envelopeIsNative else { return nil }
+        return draft.iab
+    }
+
+    /// The partner count on the first layer was pressed: settings open on the vendor list.
+    @Published var partnersRequested = false
+
+    /// Open settings on the vendor list, from the first layer's partner count.
+    public func openPartners() {
+        guard !pending else { return }
+        partnersRequested = true
+        if let envelope { envelope.openSettings() } else { presentPreferences() }
+    }
+
+    /// A decision on the first layer or in settings. Under a TCF second layer, Accept all and
+    /// Reject all save through the core's IAB commit; anything else goes to the session as pressed.
+    func decide(_ control: ConsentEnvelopeScreen.Control, source: ConsentEnvelopeSource) {
+        guard let envelope else { return }
+        guard iabSettings != nil, control.kind == "accept-all" || control.kind == "reject-all" else {
+            envelope.press(control, source: source)
+            return
+        }
+        commitIAB(control.kind == "accept-all" ? .acceptAll : .rejectAll)
+    }
+
+    /// Save settings: the staged TCF selection under a TCF second layer, else the envelope's
+    /// staged switches.
+    func saveSettings() {
+        if iabSettings != nil { commitIAB(.save) } else { envelope?.save() }
+    }
+
+    /// The last TCF save was refused, and why, for the line above the footer.
+    var iabFailure: String? { iabSettings == nil ? nil : draft.errorMessage }
+
+    /// Record a TCF decision through the core, which builds the TC String from the staged
+    /// selection (Save), every disclosed partner's bases (Accept all) or none (Reject all), and
+    /// sends it with the decision. Settings close once it is stored.
+    private func commitIAB(_ action: ConsentWriteAction) {
+        guard let envelope, !pending else { return }
+        // Another screen recorded a decision: a blanket choice replaces it anyway, a Save waits
+        // for the person to look again.
+        if draft.isStale, action != .save { draft.reset() }
+        guard !draft.isStale else { return }
+        draft.savesCategoriesWithIAB = false
+        envelopeDeciding()
+        draft.save(action) { [weak self, weak envelope] ok in
+            guard let self else { return }
+            self.envelopeDecided(ok)
+            guard ok, let envelope else { return }
+            // Read the session now, so settings close onto what it shows after the save, not
+            // onto the first layer it showed before.
+            self.nativeEnvelopeController?.sync()
+            if envelope.settings { envelope.closeSettings() }
+        }
     }
 
     /// Open privacy settings: over the first layer while it is open, else standing settings.
@@ -369,7 +444,14 @@ public final class ConsentPresenter: ObservableObject {
     /// ``ConsentEnvelopeScreen/firstLayerClose``). A blocking first layer does not close.
     public func requestClose() {
         guard let envelope else { return }
-        if envelope.settings { envelope.closeSettings(); return }
+        if envelope.settings {
+            guard !pending else { return }
+            // Closing settings drops what was staged in them, the TCF selection too.
+            if iabSettings != nil { draft.reset() }
+            partnersRequested = false
+            envelope.closeSettings()
+            return
+        }
         switch envelope.screen.firstLayerClose {
         case .control: envelope.dismiss()
         case .dismiss: if noticeVisible { dismissNotice() } else { dismissFirstLayer() }
@@ -505,8 +587,8 @@ public final class ConsentPresenter: ObservableObject {
         if session.open?.id != was.id, !silentClose, !backToNotice, envelope == nil || envelopeIsNative {
             report(recorded || deciding ? .saved : .dismissed)
         }
-        let key = CoverTracker.Key(id: was.id, style: was.style)
-        if let now = session.open, now.id == was.id, now.style == was.style { return }
+        let key = CoverTracker.Key(id: was.id, style: style(of: was))
+        if let now = session.open, now.id == was.id, style(of: now) == style(of: was) { return }
         apply(.ended(key))
     }
 
@@ -547,7 +629,7 @@ public final class ConsentPresenter: ObservableObject {
     /// backoff that doubles up to a minute.
     private func presentationFailed(_ key: CoverTracker.Key) {
         apply(.failed(key))
-        guard let open = session.open, open.id == key.id, open.style == key.style, !pending else { return }
+        guard let open = session.open, open.id == key.id, style(of: open) == key.style, !pending else { return }
         let automatic = open.automatic
         closeSilently()
         guard automatic else { return }
@@ -593,7 +675,7 @@ public final class ConsentPresenter: ObservableObject {
     /// The open session's presentation appeared. For a host that draws one presentation at a time.
     func coverAppeared() {
         guard let open = session.open else { return }
-        coverAppeared(open.id, style: open.style)
+        coverAppeared(open.id, style: style(of: open))
     }
 
     /// Everything of ours finished animating away. For a host that draws one presentation at a time.

@@ -331,16 +331,26 @@ public struct ConsentTheme: Equatable, Sendable {
         }
     }
 
-    /// How the first choice was once presented. The stock first layer is now a full page under
-    /// every policy, so this setting no longer changes it; it stays so existing themes and
-    /// `Info.plist` files keep building.
-    public enum FirstLayer: String, CaseIterable, Sendable {
-        /// A full-screen page.
-        case page
-        /// A floating sheet at the bottom, with the app dimmed behind it.
-        case sheet
-        /// A centred card in the manner of a system permission alert, with the app dimmed behind it.
-        case prompt
+    /// How the first layer and the notice are drawn. The app chooses it; a policy's container,
+    /// position and edge style do not apply on mobile. The policy still decides whether the first
+    /// layer blocks the app, whichever presentation is chosen.
+    public enum Presentation: String, CaseIterable, Sendable {
+        /// A full page. The default. A policy that does not block gets a close button.
+        case fullPage
+        /// A card at the bottom of the screen, over the app. A policy that does not block leaves
+        /// the app usable behind it, with no scrim, and gets a close button; one that blocks dims
+        /// the app and closes only with a choice.
+        case card
+
+        /// A value from `Info.plist`: `fullPage` or `card`, any case. The retired `firstLayer`
+        /// values still read: `page` as the full page, `sheet` and `prompt` as the card.
+        init?(plist value: String) {
+            switch value.lowercased() {
+            case "fullpage", "page": self = .fullPage
+            case "card", "sheet", "prompt": self = .card
+            default: return nil
+            }
+        }
     }
 
     /// Where Save Settings sits in Privacy Settings. Reject All and Accept All stay together at the
@@ -398,8 +408,9 @@ public struct ConsentTheme: Equatable, Sendable {
     /// The provider mark the identity above the title falls back to when the app sets no mark
     /// and has no icon: the Inth mark, or none when the backend's branding hides the tag.
     var identityMark: Branding? { showsBranding ? branding : nil }
-    /// No longer read: the stock first layer is a full page under every policy. See ``FirstLayer``.
-    public var firstLayer: FirstLayer
+    /// How the first layer and the notice are drawn: a full page, the default, or a card. See
+    /// ``Presentation``.
+    public var presentation: Presentation
     /// Source of the stock colours.
     public var appearance: Appearance
     /// Position of Save Settings in Privacy Settings.
@@ -417,7 +428,7 @@ public struct ConsentTheme: Equatable, Sendable {
     public init(colors: Colors = .default, radius: Radius = Radius(), spacing: Spacing = Spacing(),
         typography: Typography = Typography(), slots: [Slot: SlotStyle] = [:],
         brand: Brand = Brand(), copy: Copy = .default,
-        firstLayer: FirstLayer = .page, appearance: Appearance = .system,
+        presentation: Presentation = .fullPage, appearance: Appearance = .system,
         savePlacement: SavePlacement = .top) {
         self.colors = colors
         self.radius = radius
@@ -426,7 +437,7 @@ public struct ConsentTheme: Equatable, Sendable {
         self.slots = slots
         self.brand = brand
         self.copy = copy
-        self.firstLayer = firstLayer
+        self.presentation = presentation
         self.appearance = appearance
         self.savePlacement = savePlacement
     }
@@ -477,7 +488,10 @@ public struct ConsentTheme: Equatable, Sendable {
         public static let brandMark = "com.inth.consent.brandMark"
         public static let headline = "com.inth.consent.headline"
         public static let introduction = "com.inth.consent.introduction"
-        /// `page`, `sheet` or `prompt`.
+        /// `fullPage` or `card`.
+        public static let presentation = "com.inth.consent.presentation"
+        /// The retired key for ``presentation``, still read when that one is absent: `page`,
+        /// `sheet` or `prompt`.
         public static let firstLayer = "com.inth.consent.firstLayer"
         /// `c15t` or `system`.
         public static let appearance = "com.inth.consent.appearance"
@@ -529,7 +543,8 @@ public struct ConsentTheme: Equatable, Sendable {
         if let flag = flag(dictionary[InfoPlistKey.brand]) { theme.brand.isHidden = !flag }
         if let text = string(dictionary[InfoPlistKey.headline]) { theme.copy.headline = text }
         if let text = string(dictionary[InfoPlistKey.introduction]) { theme.copy.introduction = text }
-        if let layout = string(dictionary[InfoPlistKey.firstLayer]).flatMap({ FirstLayer(rawValue: $0.lowercased()) }) { theme.firstLayer = layout }
+        if let presentation = (string(dictionary[InfoPlistKey.presentation]) ?? string(dictionary[InfoPlistKey.firstLayer]))
+            .flatMap(Presentation.init(plist:)) { theme.presentation = presentation }
         if let appearance = string(dictionary[InfoPlistKey.appearance]).flatMap({ Appearance(rawValue: $0.lowercased()) }) { theme.appearance = appearance }
         if let placement = string(dictionary[InfoPlistKey.savePlacement]).flatMap({ SavePlacement(rawValue: $0.lowercased()) }) { theme.savePlacement = placement }
         return theme

@@ -381,8 +381,9 @@ struct DecisionLabels: Equatable, Sendable {
 enum DecisionStyle: Equatable, Sendable { case decision, accent, quiet }
 
 /// How the presenter's screen is shown. The first layer, and preferences opened from it, cover
-/// the whole screen and can't be swiped away; standing preferences are a sheet.
-enum ConsentPresentationStyle: Equatable, Sendable { case fullScreen, sheet }
+/// the whole screen and can't be swiped away; standing preferences are a sheet. When the app
+/// chose the card, the first layer is a card over the app instead.
+enum ConsentPresentationStyle: Equatable, Sendable { case fullScreen, sheet, card }
 
 /// How Privacy Settings arrive. From the first layer, under every policy, the first layer and
 /// settings are one page that folds, as the web's `IABConsentBanner` (web #267): Customize

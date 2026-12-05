@@ -37,6 +37,7 @@ Pass the theme to `.inth` from the [Swift quickstart](/docs/frameworks/swift/qui
 | `typography.fontFamily` | Bundled font for every text role except the headline |
 | `typography.headlineFont` | System sans, serif, rounded, or a bundled headline font |
 | `slots` | Overrides for `.consentBannerTitle`, `.consentBannerDescription`, `.buttonPrimary`, or `.buttonSecondary` |
+| `presentation` | `.fullPage` (default) or `.card` for the first layer and the notice |
 | `appearance` | `.system` (default) or `.c15t` stock color palette |
 | `savePlacement` | `.top` (default) or `.bottom` position for Save in Privacy Settings |
 
@@ -56,9 +57,24 @@ Privacy Settings pins Reject All and Accept All together at the bottom. By defau
 
 The first layer is a full page under every policy. Banners and floating cards suit a web page, not a phone. The page shows your brand, a large title, the policy's description and any first-layer content, which scrolls. A sticky footer holds Customize, outlined, and then Reject all and Accept all at equal weight. Customize unfolds Privacy Settings in place under the same title, under every policy; Back folds them closed. A notice gets the same page, with its actions in the footer and always a close button. In Privacy Settings, Reject all and Accept all keep the first layer's look, over Save.
 
-A policy that does not need to block the app gives the page a close button at its top end. It closes the page without recording a choice. The prompt stays owed but does not open again by itself; call `presentPrompt()` to show it again. When the policy's presentation adds a Close control, the button uses it, and the policy decides what closing records. A policy that blocks the app has no close button.
+### Show a card instead
 
-The theme's `firstLayer` setting and the `com.inth.consent.firstLayer` key are no longer read. A policy rule's `surface` still reaches the snapshot as `snapshot.resolution.surface` and `snapshot.resolution.layout`; read them if you present your own UI.
+Your app chooses the presentation in code. The full page is the default. To draw the first layer and the notice as a card at the bottom of the screen instead, set `presentation`:
+
+```swift
+ConsentTheme.current = ConsentTheme(presentation: .card)
+```
+
+The card has your logo and name, the title, the description, any first-layer content and the privacy policy link, over the same footer as the page. The "Consent by" pill floats above the card's top edge. Customize still opens Privacy Settings over the whole screen; closing them returns to the card. In `Info.plist`, set `com.inth.consent.presentation` to `card`. The retired `com.inth.consent.firstLayer` key still reads: `page` as the full page, `sheet` and `prompt` as the card.
+
+### What the policy decides
+
+On mobile, a policy's layout settings (its container, position and edge style) do not apply: the app chooses the presentation. The policy still decides whether the first layer blocks the app:
+
+- A policy that does not block gives the page, and the card, a close button at the top end, and the card leaves your app usable behind it. The close button closes the first layer without recording a choice. The prompt stays owed but does not open again by itself; call `presentPrompt()` to show it again. When the policy's presentation adds a Close control, the button uses it, and the policy decides what closing records.
+- A policy that blocks has no close button. The card dims your app behind it and closes only with a choice.
+
+A policy rule's `surface` still reaches the snapshot as `snapshot.resolution.surface` and `snapshot.resolution.layout`; read them if you present your own UI.
 
 `appearance` picks the base palette. `system` (default) uses platform backgrounds, text colors, and your app's `AccentColor` bundle asset (falling back to system blue), centers the page, and falls back to your app name and icon whenever `brand` fields are unset. Accept all and Reject all darken your accent color until white text reaches 5:1 contrast. `c15t` applies the warm paper and ink palette. Explicit colors you set always win.
 
@@ -80,6 +96,7 @@ Without an explicit modifier theme, the presenter reads `ConsentTheme.current` o
 | `com.inth.consent.buttonPrimary.borderRadius` | Slot override as `<slot>.<field>` |
 | `com.inth.consent.headline` | First-layer headline |
 | `com.inth.consent.introduction` | First-layer introduction |
+| `com.inth.consent.presentation` | `fullPage` or `card` |
 | `com.inth.consent.appearance` | `system` or `c15t` |
 | `com.inth.consent.savePlacement` | `top` or `bottom` |
 

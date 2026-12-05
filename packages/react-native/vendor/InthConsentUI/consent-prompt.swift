@@ -447,11 +447,11 @@ final class UninstallRelay {
     }
 }
 
-/// Where the notice card takes touches over a UIKit root.
+/// Where the notice card, or the app's chosen first-layer card, takes touches over a UIKit root.
 ///
 /// It is asked at hit-test time and accepts a point only while the scene behind `hostID` draws
-/// the prompt and the notice is actually showing, so a card that was acknowledged, cleared or
-/// handed to another scene leaves no area that swallows the app's touches.
+/// the prompt and a card is actually showing, so a card that was answered, acknowledged, cleared
+/// or handed to another scene leaves no area that swallows the app's touches.
 @MainActor
 final class NoticeTouchRegion {
     /// The scene this region belongs to.
@@ -463,12 +463,19 @@ final class NoticeTouchRegion {
 
     init(hostID: UUID) { self.hostID = hostID }
 
-    /// Whether a touch at `point`, in window coordinates, belongs to the notice card.
+    /// Whether a touch at `point`, in window coordinates, belongs to the card on screen.
     func contains(_ point: CGPoint) -> Bool {
         guard let prompt, prompt.host == hostID else { return false }
+        let presenter = prompt.presenter
         // The opt-out confirmation covers the whole window over a dimmed backdrop, while drawn.
-        if prompt.presenter.shownOptOutReceipt != nil { return true }
-        guard prompt.presenter.noticeVisible else { return false }
+        if presenter.shownOptOutReceipt != nil { return true }
+        // The first layer as a card is drawn over the app, not presented. A blocking one dims
+        // the whole window and takes its touches; any other leaves the app usable around it.
+        if presenter.presentationStyle == .card, let id = presenter.presentationID, presenter.mayPresent(id, style: .card) {
+            if let screen = presenter.envelope?.screen, screen.surface == .choice, screen.firstLayerBlocks { return true }
+            return frame.contains(point)
+        }
+        guard presenter.noticeVisible else { return false }
         return frame.contains(point)
     }
 }
@@ -624,7 +631,7 @@ private struct ConsentPromptHost: View {
 ///
 /// Make it the window's root and hand it your own root view controller. It installs the core
 /// the way the SwiftUI `inth` modifier does and keeps the prompt above your content.
-/// Touches outside the notice card reach your views.
+/// Touches outside a card reach your views, except behind a first layer that must block the app.
 ///
 /// ```swift
 /// window.rootViewController = ConsentRootViewController(

@@ -336,6 +336,10 @@ public extension ConsentEnvelopeScreen {
         }
     }
 
+    /// Whether the first layer must block the app. A host that predates `blocking` reads as
+    /// blocking, so nothing it showed as a gate turns into something the person can pass.
+    var firstLayerBlocks: Bool { (layer ?? envelope).blocking != false }
+
     /// What is on screen when settings are closed.
     enum Surface: Equatable, Sendable { case notice, choice, persistentLinks, nothing }
 

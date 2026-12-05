@@ -3147,7 +3147,12 @@ the button colour fall back to a colour that reads at 4.5:1 on the surface, and
 the app's text colour stays on a policy surface only where it reads at 4.5:1.
 
 Native renders the controls by kind, laid out as the JavaScript components lay
-them out. The stock SwiftUI and Compose first layers are a full page,
+them out. On mobile the app chooses the presentation in code, never the policy's
+container, position or edge style: the full page by default, or a card at the
+bottom of the screen (`ConsentTheme.presentation`, `.card` in Swift and `Card`
+in Kotlin). The policy still decides blocking: a blocking first layer has no ×
+and dims the app behind the card; one that does not block gets the × and
+leaves the app usable around the card. The stock SwiftUI and Compose full page,
 whatever the container: brand, title, text and first-layer content scroll over
 a sticky footer with Customize (outlined) on its own row over Reject all beside
 Accept all. The "Consent by" tag is a pill of its own, floating 8pt (8dp) above

@@ -7,6 +7,7 @@ import type {
 import {
 	CONSENT_APPEARANCES,
 	CONSENT_FIRST_LAYERS,
+	CONSENT_PRESENTATIONS,
 	CONSENT_SAVE_PLACEMENTS,
 } from '../components/theme/create-consent-theme';
 import type {
@@ -134,6 +135,7 @@ export const THEME_KEYS = {
 	fontSizeLg: key('fontSizeLg', 'FONT_SIZE_LG'),
 	fontSizeSm: key('fontSizeSm', 'FONT_SIZE_SM'),
 	headlineFont: key('headlineFont', 'HEADLINE_FONT'),
+	presentation: key('presentation', 'PRESENTATION'),
 	radiusLg: key('radiusLg', 'RADIUS_LG'),
 	radiusMd: key('radiusMd', 'RADIUS_MD'),
 	radiusSm: key('radiusSm', 'RADIUS_SM'),
@@ -746,6 +748,7 @@ export const resolveTheme = function resolveTheme(
 			'slots',
 			'brand',
 			'branding',
+			'presentation',
 			'firstLayer',
 			'appearance',
 			'savePlacement',
@@ -770,6 +773,14 @@ export const resolveTheme = function resolveTheme(
 			...resolveBrand(theme.brand),
 			...resolveBranding(theme.branding),
 			...entriesOf([
+				[
+					THEME_KEYS.presentation,
+					readChoice(
+						theme.presentation,
+						'theme.presentation',
+						CONSENT_PRESENTATIONS
+					),
+				],
 				[
 					THEME_KEYS.firstLayer,
 					readChoice(

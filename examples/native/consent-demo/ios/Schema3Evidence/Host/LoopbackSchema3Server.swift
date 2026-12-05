@@ -38,6 +38,10 @@ final class LoopbackSchema3Server: @unchecked Sendable {
     private let initBody: [String: Any]?
     private let iabCmpId: Int
     private let iabVendorIds: [Int]
+    /// The `/gvl` body, in place of the two-vendor sample.
+    private let vendorList: Data?
+    /// Google ad tech providers served at `/atp` and listed in the adapter's `additionalConsent`.
+    private let adTechProviders: [[String: Any]]
 
     let port: UInt16
     var baseURL: URL { URL(string: "http://127.0.0.1:\(port)")! }
@@ -58,7 +62,9 @@ final class LoopbackSchema3Server: @unchecked Sendable {
         initPatch: [String: Any] = [:],
         initBody: [String: Any]? = nil,
         iabCmpId: Int = 53,
-        iabVendorIds: [Int] = [1, 2]
+        iabVendorIds: [Int] = [1, 2],
+        vendorList: Data? = nil,
+        adTechProviders: [[String: Any]] = []
     ) throws {
         self._online = online
         self.includeIABAdapter = includeIABAdapter
@@ -66,6 +72,8 @@ final class LoopbackSchema3Server: @unchecked Sendable {
         self.initBody = initBody
         self.iabCmpId = iabCmpId
         self.iabVendorIds = iabVendorIds
+        self.vendorList = vendorList
+        self.adTechProviders = adTechProviders
 
         let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else {
@@ -244,7 +252,11 @@ final class LoopbackSchema3Server: @unchecked Sendable {
         }
         if method == "GET" && path == "/gvl" {
             guard isOnline else { return (503, Data(#"{"error":{"code":"unavailable"}}"#.utf8)) }
-            return (200, Self.sampleGVLJSON())
+            return (200, vendorList ?? Self.sampleGVLJSON())
+        }
+        if method == "GET" && path == "/atp" {
+            guard isOnline else { return (503, Data(#"{"error":{"code":"unavailable"}}"#.utf8)) }
+            return (200, (try? JSONSerialization.data(withJSONObject: adTechProviders)) ?? Data("[]".utf8))
         }
         if method == "POST" && path == "/v1/consent/state" {
             lock.withLock { _stateRequestCount += 1 }
@@ -401,17 +413,7 @@ final class LoopbackSchema3Server: @unchecked Sendable {
         let adapters: [Policy.ResolvedAdapter]
         if includeIABAdapter {
             adapters = [
-                Policy.ResolvedAdapter(
-                    kind: .iabTCF,
-                    version: "1",
-                    options: [
-                        "cmpId": .number(Double(iabCmpId)),
-                        "cmpVersion": .number(1),
-                        "publisherCountryCode": .string("GB"),
-                        "vendors": .array(iabVendorIds.map { .number(Double($0)) }),
-                        "gvlUrl": .string("\(baseURL.absoluteString)/gvl"),
-                    ]
-                ),
+                Policy.ResolvedAdapter(kind: .iabTCF, version: "1", options: iabOptions),
             ]
         } else {
             adapters = []
@@ -482,6 +484,25 @@ final class LoopbackSchema3Server: @unchecked Sendable {
         guard !initPatch.isEmpty, let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let patched = try? JSONSerialization.data(withJSONObject: Self.merge(body, initPatch)) else { return data }
         return patched
+    }
+
+    /// The `iab-tcf` adapter's options: the CMP, the vendors and where the lists are served.
+    private var iabOptions: [String: Policy.Value] {
+        var options: [String: Policy.Value] = [
+            "cmpId": .number(Double(iabCmpId)),
+            "cmpVersion": .number(1),
+            "publisherCountryCode": .string("GB"),
+            "vendors": .array(iabVendorIds.map { .number(Double($0)) }),
+            "gvlUrl": .string("\(baseURL.absoluteString)/gvl"),
+        ]
+        let providers = adTechProviders.compactMap { $0["id"] as? Int }
+        if !providers.isEmpty {
+            options["additionalConsent"] = .object([
+                "providers": .array(providers.map { .number(Double($0)) }),
+                "url": .string("\(baseURL.absoluteString)/atp"),
+            ])
+        }
+        return options
     }
 
     /// `patch` over `base`: objects merge key by key, anything else replaces.

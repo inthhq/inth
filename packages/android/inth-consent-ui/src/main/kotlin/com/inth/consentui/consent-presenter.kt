@@ -140,6 +140,12 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     private val promptKey get() = "${snapshot.resolution.fingerprint}:${snapshot.promptRequirement.acknowledge}:${snapshot.promptRequirement.reason}:${snapshot.promptOwedSince}"
     val iab get() = draft.isIab
     /**
+     * Under an IAB TCF policy on the native policies session, the stock screens draw the TCF
+     * second layer and take Accept all, Reject all and Save through the draft, so the core saves
+     * the TC String and the AC string with each. The session's other controls stay its own.
+     */
+    internal val tcfDraft: Boolean get() = iab && envelope != null && externalEnvelope == null
+    /**
      * The policy's `appearance`: from the contract-2 screen on show, or from the core's policy when
      * no screen does. An external screen that carries none draws the stock look.
      */
@@ -480,7 +486,9 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
 
     private fun commitNow(action: Action) {
         if (pending || stale) return
+        val tcf = tcfDraft
         if (action == Action.SAVE && !dirty && !snapshot.promptRequirement.acknowledge && !snapshot.promptRequirement.notice) {
+            if (tcf) nativeEnvelope.showFirstLayer()
             closeSession(ConsentPresenterOutcome.DISMISSED); return
         }
         val session = presentationID
@@ -493,7 +501,9 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
             Action.ACCEPT -> ConsentWriteAction.ACCEPT_ALL; Action.REJECT -> ConsentWriteAction.REJECT_ALL
             Action.SAVE -> ConsentWriteAction.SAVE; Action.ACKNOWLEDGE -> ConsentWriteAction.ACKNOWLEDGE
         }
-        draft.commit(intent) { ok ->
+        draft.commit(intent, categoriesFromPurposes = tcf) { ok ->
+            // The session's settings close with the decision, as they do on its own save.
+            if (ok && tcf) nativeEnvelope.showFirstLayer()
             if (presentationID != session) presentIfOwed()
             else if (ok) {
                 send(PresenterEvent.Closed(suppress = handled.takeIf { shownPrompt }, endsNoticeRequest = false,

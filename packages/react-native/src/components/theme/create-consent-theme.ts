@@ -376,10 +376,17 @@ export interface ConsentThemeOptions {
 		readonly hidden?: boolean;
 	};
 	/**
-	 * Native presenter: how the first choice is presented. `page` is a
-	 * full-screen page, `sheet` a floating sheet over the app and `prompt` a
-	 * centred card like a system permission alert. Every layout shows the same
-	 * text and the same equal Accept all and Reject all. Defaults to `page`.
+	 * Native presenter: how the first layer and the notice are drawn.
+	 * `fullPage`, the default, is a full page; `card` is a card at the bottom
+	 * of the screen over the app. A policy's layout settings don't apply on
+	 * mobile, but its blocking rule does: a blocking policy dims the app
+	 * behind the card and has no close button.
+	 */
+	readonly presentation?: ConsentPresentation;
+	/**
+	 * Native presenter: the retired name for {@link presentation}, read only
+	 * when `presentation` is unset. `page` is the full page; `sheet` and
+	 * `prompt` are the card.
 	 */
 	readonly firstLayer?: ConsentFirstLayer;
 	/**
@@ -398,7 +405,13 @@ export interface ConsentThemeOptions {
 	readonly savePlacement?: ConsentSavePlacement;
 }
 
-/** The first-layer layouts of the native presenter. */
+/** How the native presenter draws the first layer and the notice. */
+export const CONSENT_PRESENTATIONS = ['fullPage', 'card'] as const;
+
+/** One of {@link CONSENT_PRESENTATIONS}. */
+export type ConsentPresentation = (typeof CONSENT_PRESENTATIONS)[number];
+
+/** The retired first-layer values, read as {@link CONSENT_PRESENTATIONS}. */
 export const CONSENT_FIRST_LAYERS = ['page', 'sheet', 'prompt'] as const;
 
 /** One of {@link CONSENT_FIRST_LAYERS}. */

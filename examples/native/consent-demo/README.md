@@ -11,9 +11,10 @@ is the existing `:consent-demo` Gradle app. Debug builds offer Category, Notice,
 and IAB TCF and Additional Consent modes on the setup screen. Release builds
 require hosted setup and exclude the fixture picker.
 
-Android Debug builds also read two string extras from the launch intent, in any
-mode: `INTH_DEMO_APPEARANCE` (`paper` or `system`) and
-`INTH_DEMO_SAVE_PLACEMENT` (`bottom` or `top`). For example, add
+Android Debug builds also read three string extras from the launch intent, in any
+mode: `INTH_DEMO_APPEARANCE` (`paper` or `system`),
+`INTH_DEMO_SAVE_PLACEMENT` (`bottom` or `top`) and `INTH_DEMO_PRESENTATION`
+(`fullPage` or `card`). For example, add
 `--es INTH_DEMO_APPEARANCE system` to `adb shell am start`.
 
 A fixture run (`--es INTH_FIXTURE_SCENARIO demo-category`, `demo-notice`,
@@ -22,7 +23,9 @@ the backend's `none`) and `INTH_FIXTURE_INIT_PATCH`, a JSON object merged over
 the fixture's `/init` answer. For example,
 `--es INTH_FIXTURE_INIT_PATCH '{"policy":{"presentation":{"block":true},"duties":{"pageBlocking":"allowed"}}}'`
 serves a policy that blocks the app. The IAB scenario serves the TCF adapter and
-the vendor list from `fixtures/iab-init.json`, as the iOS demo does. The
+the vendor list from `fixtures/iab-init.json`, as the iOS demo does. On Android,
+`--es INTH_FIXTURE_VENDOR_LIST official` serves the official vendor list excerpt
+(17 vendors and 45 stacks) with four Google ad tech providers instead. The
 California scenario serves `fixtures/v3-california-init.json`, a copy of
 `internals/fixtures/platform-default-project/init.US-CA.json`, whose opt-out
 right carries the California privacy options icon. The demo's home screen is an

@@ -72,7 +72,17 @@ ConsentTheme.current = ConsentTheme(savePlacement = ConsentTheme.SavePlacement.B
 
 Privacy Settings pins Reject All and Accept All together at the bottom. Save sits in the top app bar by default to leave more room for the list. Set `Bottom` to render a full-width Save Settings button below them; large font scales always move Save to the bottom.
 
-## The first layer is a full page
+## Choose the full page or the card
+
+Your app chooses how the first layer and the notice show. The full page is the default; the card is the option:
+
+```kotlin
+ConsentTheme.current = ConsentTheme(presentation = ConsentTheme.Presentation.Card)
+```
+
+The policy's layout settings (its container, position and edge style) don't apply on mobile. Its blocking rule does, under both presentations: a policy that blocks the app waits for a choice, and one that doesn't gives a close button that records nothing.
+
+### The full page
 
 Under every policy, the stock first layer is a full-screen page, centred as on iOS: your brand's mark, the title, the policy's text, its switches and links, then a pinned footer with **Customize** on its own row and **Reject all** beside **Accept all** at equal weight. Customize unfolds Privacy Settings in place under every policy, as the web banner does: the first layer's title stays at the top, the settings open under it, and Reject all and Accept all keep their first-layer look over **Save**.
 
@@ -80,7 +90,11 @@ A notice is a full page too: its title and text, its switches and links, then **
 
 A policy that does not require blocking the app gives the page a close button at its top end. It closes the page without recording a choice. The prompt stays owed but does not open by itself again until the policy changes or you call `presentPrompt()`. Where the site's presentation offers Close, the button is that Close instead, and the policy decides what closing records. A policy that blocks the app has no close button, and system Back does not close it either.
 
-A policy rule's `surface` (container and edge style) does not change the page. `inth-core` publishes it as `snapshot.resolution.surface`, with the phone layout it resolves to as `snapshot.resolution.layout`. Read `resolution.layout` if you present your own UI. `ConsentTheme.firstLayer` and the `FIRST_LAYER` metadata key are deprecated and have no effect.
+### The card
+
+`Presentation.Card` shows the first layer and the notice as a rounded card at the bottom of the screen: a header with your mark and name, the title, the policy's text, under an IAB TCF policy the TCF disclosure, the switches and links, the privacy policy link, then the same actions as the page. The "Consent by" pill floats just above the card's top edge at the end side. Under a policy that doesn't block, the app stays usable around the card, which has a close button at its top end. Under a policy that blocks, a scrim covers the app and the card waits for a choice: no close button, and Back does nothing. Customize opens Privacy Settings as a full page. A core without a policies session always gets the full page.
+
+A policy rule's `surface` reaches `inth-core` as `snapshot.resolution.surface`, with the phone layout it resolves to as `snapshot.resolution.layout`. Read `resolution.layout` if you present your own UI.
 
 `appearance` picks the stock palette. `system` (default) uses platform backgrounds and text colors with your app theme's `colorPrimary` accent. Every appearance centers the page and falls back to your app name and icon whenever `brand` fields are unset. Accept all and Reject all darken your accent until white text reaches 5:1 contrast. `c15t` applies the warm paper and ink palette. Explicit colors always win.
 
@@ -109,6 +123,7 @@ An explicit `theme` argument takes priority over `ConsentTheme.current` and mani
 | `com.inth.consent.HEADLINE`, `INTRODUCTION` | First-layer copy |
 | `com.inth.consent.APPEARANCE` | `system` or `c15t` |
 | `com.inth.consent.SAVE_PLACEMENT` | `top` or `bottom` |
+| `com.inth.consent.PRESENTATION` | `fullPage` (default) or `card`. Without it, the older `FIRST_LAYER` key is read: `page` is the full page, `sheet` and `prompt` the card |
 
 ## Know where copy comes from
 

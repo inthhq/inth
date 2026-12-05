@@ -39,6 +39,31 @@ public struct IABPurposeRow: Identifiable {
     @MainActor public func setLegitimateInterest(_ value: Bool) { changeLegitimateInterest(value) }
 }
 
+/// A stack: the purposes it groups, with one switch for their consent. The second layer shows
+/// these where the vendor list's stacks group the declared purposes, as the web does; purposes
+/// no stack covers stay on their own.
+public struct IABStackRow: Identifiable {
+    /// The stack as the vendor list words it. Show its name and description unchanged.
+    public let stack: GVLStack
+    /// The stack's purposes, each with its own consent and legitimate-interest switches.
+    public let purposes: [IABPurposeRow]
+    /// Registered partners that use any of these purposes, on either legal basis.
+    public let partnerCount: Int
+    /// ``partnerCount`` as a translated line.
+    public let partnersNote: String
+    /// Whether the switches take input now.
+    public let isEnabled: Bool
+
+    public var id: Int { stack.id }
+    public var name: String { stack.name }
+    public var description: String { stack.description }
+    /// On when every purpose in the stack has consent.
+    public var consent: Bool { !purposes.isEmpty && purposes.allSatisfy(\.consent) }
+
+    /// Stage consent for every purpose in the stack.
+    @MainActor public func setConsent(_ value: Bool) { purposes.forEach { $0.setConsent(value) } }
+}
+
 /// One special feature with its opt-in switch.
 public struct IABSpecialFeatureRow: Identifiable {
     /// The special feature as the vendor list words it. Show the texts unchanged.
@@ -271,6 +296,32 @@ public final class IABDraftHandle {
                 changeConsent: { [self] in setPurposeConsent(id, $0) },
                 changeLegitimateInterest: { [self] in setPurposeLegitimateInterest(id, $0) })
         }
+    }
+
+    /// The vendor list's stacks that group this app's purposes, each with its purposes, in the
+    /// order the web shows them. Purpose 1 is never in a stack. See
+    /// ``GlobalVendorList/purposeStacks(for:)``.
+    public var purposeStacks: [IABStackRow] {
+        let rows = purposes
+        let byId = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        let enabled = enabled
+        let copy = copy
+        let vendors = disclosure.vendors
+        return disclosure.list.purposeStacks(for: rows.map(\.id)).map { entry in
+            let ids = Set(entry.purposeIds)
+            let partners = vendors.values.filter { disclosure in
+                !ids.isDisjoint(with: disclosure.consentPurposes) || !ids.isDisjoint(with: disclosure.legitimateInterestPurposes)
+            }.count
+            return IABStackRow(stack: entry.stack, purposes: entry.purposeIds.compactMap { byId[$0] }, partnerCount: partners,
+                partnersNote: copy.format(copy.preferenceCenterPurposeItemPartners, ["count": String(partners)]), isEnabled: enabled)
+        }
+    }
+
+    /// The purposes no stack groups, purpose 1 first, ascending.
+    public var standalonePurposes: [IABPurposeRow] {
+        let rows = purposes
+        let stacked = Set(disclosure.list.purposeStacks(for: rows.map(\.id)).flatMap(\.purposeIds))
+        return rows.filter { !stacked.contains($0.id) }
     }
 
     /// The special features some partner declares, each with an opt-in.

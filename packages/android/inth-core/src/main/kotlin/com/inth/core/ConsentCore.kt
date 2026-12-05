@@ -2222,10 +2222,9 @@ class ConsentCore private constructor(
 				}
 			}
 			is CommitIntent.Custom, is CommitIntent.Iab -> {
-				val draft = LinkedHashMap(buildCategoryDraft(env, intent.consentsByCategory) + vendorDraft)
-				// A TCF save that names no category repeats the answered switches as they stand, so
-				// the session sends an act carrying the new adapter record (the web derives this
-				// draft from the TCF purposes, so it is never empty).
+				val draft = LinkedHashMap(buildCategoryDraft(env, sessionCategories(intent)) + vendorDraft)
+				// A TCF save whose purposes map to no category repeats the answered switches as they
+				// stand, so the session still sends an act carrying the new adapter record.
 				if (draft.isEmpty() && intent is CommitIntent.Iab && !adapters.isNullOrEmpty()) {
 					for (ctrl in env.controls) {
 						val value = when (ctrl) {
@@ -2243,6 +2242,18 @@ class ConsentCore private constructor(
 				session.save(SaveOptions(source = ActSource.CUSTOM_UI, draft = draft, adapters = adapters))
 			}
 		}
+	}
+
+	/**
+	 * The category values a save records on the session. A TCF draft opens each category whose
+	 * TCF purposes it all consents, then its own category values win: Swift's `saveOnSession`
+	 * and the web's `buildSessionDraftFromPurposes`. A screen that shows no category switches
+	 * saves none, so stale category values never close the gates of purposes turned on.
+	 */
+	private fun sessionCategories(intent: CommitIntent): Map<ConsentCategory, Boolean> {
+		if (intent !is CommitIntent.Iab) return intent.consentsByCategory
+		val derived = SessionIabGates.categoriesFor(intent.choices.purposeConsents).mapKeys { it.key.toConsentCategory() }
+		return derived + intent.consents
 	}
 
 	/** The switch values a category save sends to the session for [consents]. */

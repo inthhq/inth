@@ -232,6 +232,12 @@ public final class ConsentDraft: ObservableObject {
     private var reloadAfterRefresh = false
     private var commitNumber = 0
 
+    /// Whether an IAB save also sends the staged category switches. The stock TCF second layer
+    /// shows none, so it saves the purposes alone and the core derives the categories from them;
+    /// stale seeded values would otherwise close category gates and narrow away purposes the
+    /// person turned on.
+    var savesCategoriesWithIAB = true
+
     /// Whether a clean draft reloads for a new snapshot. The stock presenter narrows it to an
     /// open session. `nil` follows the record whenever no error is shown.
     var follows: ((_ wasPolicyPending: Bool, _ next: ConsentSnapshot) -> Bool)?
@@ -536,6 +542,7 @@ public final class ConsentDraft: ObservableObject {
         let categoryDraft = categoryChoices
         let iabDraft = choices
         let isIAB = self.isIAB
+        let iabCategories = savesCategoriesWithIAB
         lastAction = action
         commitNumber += 1
         let number = commitNumber
@@ -551,7 +558,7 @@ public final class ConsentDraft: ObservableObject {
                 case .acknowledge: return (authority.dismissNotice(), "queue-write-failed")
                 case .acceptAll: intent = .all
                 case .rejectAll: intent = .necessary
-                case .save: intent = isIAB ? .iab(iabDraft, categories: categoryDraft) : .custom(categoryDraft)
+                case .save: intent = isIAB ? .iab(iabDraft, categories: iabCategories ? categoryDraft : [:]) : .custom(categoryDraft)
                 }
                 let result = authority.save(intent, expectedRevision: revision)
                 return (result.status == .committed, result.error?.code)

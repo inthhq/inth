@@ -199,15 +199,17 @@ export const CONSENT_COPY_KEYS = [
 	['saveFailed', 'native.saveFailed'],
 	['dismissFailed', 'native.dismissFailed'],
 	['actionTimeInvalid', 'native.actionTimeInvalid'],
-	// The opt-out confirmation, as web's `OptOutConfirmation` words it.
+	// The opt-out confirmation, as web's `OptOutConfirmation` words it. Its
+	// receipt says where the opt-out holds; web's says "on this browser", so
+	// apps read `native.` sentences that say "on this device".
 	['optOutTitle', 'rights.optOut'],
 	['managePreferences', 'rights.preferences'],
 	['optOutStatusRequest', 'optOut.statusRequest'],
 	['optOutStatusSignal', 'optOut.statusSignal'],
-	['optOutReceiptBrowser', 'optOut.receiptBrowser'],
-	['optOutReceiptBrowserWithRights', 'optOut.receiptBrowserWithRights'],
-	['optOutReceiptAccount', 'optOut.receiptAccount'],
-	['optOutReceiptAccountWithRights', 'optOut.receiptAccountWithRights'],
+	['optOutReceiptDevice', 'native.optOutReceiptDevice'],
+	['optOutReceiptDeviceWithRights', 'native.optOutReceiptDeviceWithRights'],
+	['optOutReceiptAccount', 'native.optOutReceiptAccount'],
+	['optOutReceiptAccountWithRights', 'native.optOutReceiptAccountWithRights'],
 	['optOutRightsAll', 'optOut.rightsAll'],
 	['optOutRightsSaleAndShare', 'optOut.rightsSaleAndShare'],
 	['optOutRightsSaleAndTargetedAds', 'optOut.rightsSaleAndTargetedAds'],

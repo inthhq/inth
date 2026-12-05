@@ -22,6 +22,8 @@ targets:
       - path: Host
       - path: ../../fixtures
         buildPhase: resources
+      - path: ../../../../../packages/native-protocol/iab/official-gvl-excerpt.json
+        buildPhase: resources
     dependencies:
       - package: InthNative
         product: InthConsentUI

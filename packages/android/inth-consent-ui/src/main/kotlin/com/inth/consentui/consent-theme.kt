@@ -86,9 +86,11 @@ data class ConsentTheme(
      */
     @Deprecated("The backend decides the provider tag; this field has no effect.")
     val branding: Branding = Branding.Inth,
-    /** No effect. The stock first layer is a full page under every policy. */
-    @Deprecated("The stock first layer is a full page under every policy; this field has no effect.")
-    val firstLayer: FirstLayer = FirstLayer.Page,
+    /**
+     * How the stock screens show the first layer and the notice. The app chooses it; the policy's
+     * container, position and edge style do not apply on mobile, but its blocking rule does.
+     */
+    val presentation: Presentation = Presentation.FullPage,
     /** Source of the stock colours. */
     val appearance: Appearance = Appearance.System,
     /** Position of Save Settings in Privacy Settings. */
@@ -276,15 +278,31 @@ data class ConsentTheme(
         data class Custom(override val name: String, val markResId: Int? = null) : Branding
     }
 
-    /** The value of [firstLayer], which has no effect: the stock first layer is always a full page. */
-    @Deprecated("The stock first layer is a full page under every policy.")
-    enum class FirstLayer {
-        /** A full-screen page. */
-        Page,
-        /** A floating sheet at the bottom, with the app dimmed behind it. */
-        Sheet,
-        /** A centred card in the manner of a system permission dialog, with the app dimmed behind it. */
-        Prompt,
+    /**
+     * How the first layer and the notice are shown. Under both, a policy that blocks the app waits
+     * for a choice, and one that does not gives a close button that records nothing.
+     */
+    enum class Presentation {
+        /** A full page: the default. */
+        FullPage,
+        /**
+         * A rounded card at the bottom of the screen. Under a policy that does not block, the app
+         * stays usable around it; under one that blocks, a scrim covers the app and the card waits
+         * for a choice.
+         */
+        Card;
+
+        internal companion object {
+            /** A `PRESENTATION` value (`fullPage` or `card`). */
+            fun of(value: String): Presentation? = entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
+
+            /** The retired `FIRST_LAYER` value: `page` is the full page, `sheet` and `prompt` the card. */
+            fun ofFirstLayer(value: String): Presentation? = when (value.trim().lowercase()) {
+                "page" -> FullPage
+                "sheet", "prompt" -> Card
+                else -> null
+            }
+        }
     }
 
     /**
@@ -367,8 +385,12 @@ data class ConsentTheme(
         const val META_BRAND_MARK = "com.inth.consent.BRAND_MARK"
         const val META_HEADLINE = "com.inth.consent.HEADLINE"
         const val META_INTRODUCTION = "com.inth.consent.INTRODUCTION"
-        /** No effect: the stock first layer is a full page under every policy. */
-        @Deprecated("The stock first layer is a full page under every policy; this key has no effect.")
+        /** `fullPage` or `card`: [presentation]. */
+        const val META_PRESENTATION = "com.inth.consent.PRESENTATION"
+        /**
+         * The retired layout key, read when [META_PRESENTATION] is absent so manifests written for it
+         * keep a meaning: `page` is the full page, `sheet` and `prompt` the card.
+         */
         const val META_FIRST_LAYER = "com.inth.consent.FIRST_LAYER"
         /** `paper` or `system`. */
         const val META_APPEARANCE = "com.inth.consent.APPEARANCE"
@@ -480,6 +502,8 @@ data class ConsentTheme(
             branding = provider,
             appearance = text(Meta.META_APPEARANCE)?.let { value -> Appearance.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } } ?: appearance,
             savePlacement = text(Meta.META_SAVE_PLACEMENT)?.let { value -> SavePlacement.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } } ?: savePlacement,
+            presentation = text(Meta.META_PRESENTATION)?.let(Presentation::of)
+                ?: text(Meta.META_FIRST_LAYER)?.let(Presentation::ofFirstLayer) ?: presentation,
         )
     }
 

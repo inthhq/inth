@@ -41,7 +41,7 @@ final class EvidenceHostModel: ObservableObject {
         // `-INTH_EVIDENCE_MODE schema3-optin` for launchers that pass no environment.
         let processEnv = ProcessInfo.processInfo.environment
         let keys = ["INTH_EVIDENCE_MODE", "INTH_EVIDENCE_STORAGE_ID", "INTH_EVIDENCE_RESET", "INTH_EVIDENCE_INIT_PATCH",
-            "INTH_EVIDENCE_INIT_FIXTURE"]
+            "INTH_EVIDENCE_INIT_FIXTURE", "INTH_EVIDENCE_PRESENTATION", "INTH_EVIDENCE_GVL"]
         let env = Dictionary(uniqueKeysWithValues: keys.compactMap { key in
             (processEnv[key] ?? UserDefaults.standard.string(forKey: key)).map { (key, $0) }
         })
@@ -54,6 +54,8 @@ final class EvidenceHostModel: ObservableObject {
         } ?? [:]
         started = true
 
+        // `card` draws the first layer and the notice as the card; anything else, the full page.
+        if env["INTH_EVIDENCE_PRESENTATION"] == "card" { ConsentTheme.current.presentation = .card }
         let storageID = env["INTH_EVIDENCE_STORAGE_ID"] ?? "default"
         let reset = env["INTH_EVIDENCE_RESET"] == "1"
         if reset {
@@ -67,11 +69,17 @@ final class EvidenceHostModel: ObservableObject {
                 let fixture = env["INTH_EVIDENCE_INIT_FIXTURE"].flatMap { name in
                     Bundle.main.url(forResource: name, withExtension: nil).flatMap { try? Data(contentsOf: $0) }
                 }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                // `official`: the official vendor list excerpt (17 vendors, every purpose, stacks and
+                // special features) with three Google ad tech providers, in place of the two-vendor sample.
+                let official = env["INTH_EVIDENCE_GVL"] == "official" ? Self.officialVendorList() : nil
                 let srv = try LoopbackSchema3Server(
                     online: true,
                     includeIABAdapter: mode == "schema3-iab",
                     initPatch: patch,
-                    initBody: fixture
+                    initBody: fixture,
+                    iabVendorIds: official?.vendorIds ?? [1, 2],
+                    vendorList: official?.list,
+                    adTechProviders: official == nil ? [] : Self.googleAdTechProviders
                 )
                 self.server = srv
 
@@ -119,6 +127,23 @@ final class EvidenceHostModel: ObservableObject {
             setupError = String(describing: error)
         }
     }
+
+    /// The `gvl` of the bundled `official-gvl-excerpt.json` and its vendor ids.
+    private static func officialVendorList() -> (list: Data, vendorIds: [Int])? {
+        guard let url = Bundle.main.url(forResource: "official-gvl-excerpt", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let gvl = root["gvl"] as? [String: Any], let vendors = gvl["vendors"] as? [String: Any],
+              let list = try? JSONSerialization.data(withJSONObject: gvl) else { return nil }
+        return (list, vendors.keys.compactMap(Int.init).sorted())
+    }
+
+    /// Three sample providers in the shape of Google's ad tech provider list.
+    private static let googleAdTechProviders: [[String: Any]] = [
+        ["id": 89, "name": "Tradedoubler AB", "policyUrl": "https://www.tradedoubler.com/en/privacy-policy/"],
+        ["id": 149, "name": "Adara Media Unlimited", "policyUrl": "https://adara.com/privacy-promise/"],
+        ["id": 323, "name": "DigiTrust / IAB Tech Lab", "policyUrl": "https://iabtechlab.com/privacy-policy/"],
+    ]
 
     func refresh(_ core: ConsentCore) {
         snapshot = core.snapshot()

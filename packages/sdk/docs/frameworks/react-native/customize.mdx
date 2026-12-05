@@ -126,17 +126,16 @@ Set `brandName` and `brandMark` on iOS (`BRAND_NAME` and `BRAND_MARK` on Android
 
 Privacy Settings keeps Reject All and Accept All together at the bottom with Save in the top bar by default. Set `savePlacement: 'bottom'` in the Expo theme (or `com.inth.consent.savePlacement` / `com.inth.consent.SAVE_PLACEMENT` to `bottom`) for a full-width Save Settings button below them. Accessibility text sizes always place Save at the bottom.
 
-## Choose a first-layer layout
+## Choose the presentation
 
-Set `firstLayer` in the Expo theme (or `com.inth.consent.firstLayer` / `com.inth.consent.FIRST_LAYER`):
+The native presenter draws the first layer and the notice as a full page by default. Set `presentation: 'card'` in the Expo theme (or `com.inth.consent.presentation` / `com.inth.consent.PRESENTATION` to `card`) to draw them as a card at the bottom of the screen instead:
 
-| Layout | Behavior |
+| Presentation | Behavior |
 | --- | --- |
-| `page` | Full-screen page (default). |
-| `sheet` | Floating bottom sheet over a dimmed app background. |
-| `prompt` | Centered alert-style card (translucent glass on iOS, near-opaque surface on Android) over a dimmed app. |
+| `fullPage` | A full page (default). |
+| `card` | A card at the bottom of the screen, over the app. |
 
-Every container renders the same copy, partner link, and equal Accept all and Reject all buttons. Customize always opens full screen, accessibility text sizes switch every layout to `page`, and IAB TCF expands `sheet` and `prompt` to `page` on tablets and wide windows.
+A policy's layout settings don't apply on mobile, but its blocking rule does. A policy that blocks dims the app behind the card and has no close button. One that doesn't block leaves the app usable and gets a close button that records no choice. Customize opens Privacy Settings full screen. The retired `firstLayer` setting is read only when `presentation` is unset: `page` as the full page, `sheet` and `prompt` as the card.
 
 A policy rule's `surface` (container, edge style and blocking) does not choose the native layout. The native cores read it and publish it on the snapshot as `resolution.surface`, with the phone layout it resolves to as `resolution.layout` (including whether the prompt should block the app). Every native first layer is a modal screen, so a rule that forbids blocking still gets one. Read `resolution.layout` if you present your own UI.
 
