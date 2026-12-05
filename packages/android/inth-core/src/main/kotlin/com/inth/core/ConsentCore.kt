@@ -7,6 +7,8 @@ import com.inth.core.gpp.GppStorageBusProjection
 import com.inth.core.iab.AdTechProvider
 import com.inth.core.iab.AdditionalConsent
 import com.inth.core.iab.AdditionalConsentList
+import com.inth.core.iab.IabAssetPhase
+import com.inth.core.iab.SessionTcfLists
 import com.inth.core.iab.IabAuthority
 import com.inth.core.iab.IabChoices
 import com.inth.core.iab.IabCommittedConsent
@@ -21,6 +23,7 @@ import com.inth.core.iab.IabPresentation
 import com.inth.core.iab.IabPublisherRestriction
 import com.inth.core.iab.disclosure
 import com.inth.core.iab.isCurrent
+import com.inth.core.iab.keepingAdTechProviders
 import com.inth.core.model.ActiveUI
 import com.inth.core.model.ConsentAction
 import com.inth.core.model.ConsentCategory
@@ -101,6 +104,7 @@ import com.inth.core.transport.InthTransport
 import com.inth.core.transport.TransportOutcome
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -354,6 +358,13 @@ class ConsentCore private constructor(
 	@Volatile
 	private var promptOwedSince: Long? = null
 
+	/**
+	 * The held TCF decision was dropped because it no longer stands, as web IAB's `askAgain`:
+	 * the session owes no first-layer choice, so the snapshot asks until a new decision is
+	 * held. Under [mutationLock].
+	 */
+	private var iabAskAgain = false
+
 	// Optional local choice used only in RN contract-1 compat mode when no policy is resolved yet
 	private var compatLocalChoice: ExplicitChoice? = null
 	private var compatGvl: GlobalVendorList? = null
@@ -394,6 +405,286 @@ class ConsentCore private constructor(
 
 	/** Vendors switched off on this device, sorted. Read by the session's gates without a lock; written under [mutationLock]. */
 	private val refusedServicesRef = AtomicReference<List<String>>(emptyList())
+	// -----------------------------------------------------------------------
+	// Session IAB lists: the vendor list and Google ATP list an `iab-tcf` policy needs,
+	// fetched and cached as `ConsentCore+Session.swift` does.
+
+	/** Fetches the lists; the session's own transport. */
+	private val listTransport: PolicyTransport? = policyTransport
+
+	/** The session's vendor list as fetched or cached, before the adapter's vendor scope. */
+	private var sessionBaseGvl: GlobalVendorList? = null
+	/** What [sessionBaseGvl] was fetched for. A list without one is not reused. */
+	private var sessionGvlSource: ListSource? = null
+	/** What the held Google ATP list was fetched for. A list without one is not reused. */
+	private var sessionAtpSource: ListSource? = null
+	private var sessionListsHydrated = false
+
+	/** What [compatGvl] was narrowed from, so an unchanged list is not narrowed and hashed again. */
+	private var narrowedFrom: Pair<GlobalVendorList, List<Int>?>? = null
+	/** [IabAuthority.listIdentity] of [compatGvl] on a session core. */
+	private var compatGvlIdentity: String? = null
+
+	private fun narrowSessionListLocked(vendors: List<Int>?) {
+		val base = sessionBaseGvl
+		if (base == null) {
+			compatGvl = null
+			compatGvlIdentity = null
+			narrowedFrom = null
+			return
+		}
+		val from = narrowedFrom
+		if (compatGvl != null && from != null && from.first === base && from.second == vendors) return
+		val narrowed = base.narrowToVendorIds(vendors)
+		compatGvl = narrowed
+		compatGvlIdentity = IabAuthority.listIdentity(narrowed)
+		narrowedFrom = base to vendors
+	}
+
+	/** The vendor list's and the ATP list's last failed fetch, kept across plans until it is retried. */
+	private var gvlRetry: ListRetry? = null
+	private var atpRetry: ListRetry? = null
+
+	/**
+	 * The scope ([ids]; `null` asks for the whole list) and [url] a list was fetched for,
+	 * stored beside it so a policy that changes either fetches again.
+	 */
+	private data class ListSource(val ids: List<Long>?, val url: String?) {
+		/** A vendor list fetched for this source serves [other]: the same URL, and a scope that holds [other]'s. */
+		fun servesVendors(other: ListSource): Boolean =
+			url == other.url && (ids == null || (other.ids != null && ids.toSet().containsAll(other.ids)))
+
+		fun toJson(): JsonObject = buildJsonObject {
+			put("ids", ids?.let { list -> JsonArray(list.map(::JsonPrimitive)) } ?: JsonNull)
+			put("url", url?.let(::JsonPrimitive) ?: JsonNull)
+		}
+
+		companion object {
+			/** `null` for a cache written before sources were stored: that cache is a miss. */
+			fun read(value: kotlinx.serialization.json.JsonElement?): ListSource? {
+				val obj = value as? JsonObject ?: return null
+				if ("ids" !in obj || "url" !in obj) return null
+				val ids = (obj["ids"] as? JsonArray)?.map { (it as JsonPrimitive).content.toLong() }
+				val url = (obj["url"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+				return ListSource(ids, url)
+			}
+		}
+	}
+
+	/** A list fetch for [source] failed on [attempt]; it is not asked for again before [retryAt]. */
+	private class ListRetry(val source: ListSource, val attempt: Int, val retryAt: Long)
+
+	private fun waitingLocked(retry: ListRetry?, source: ListSource): Boolean =
+		retry != null && retry.source == source && clock.nowMillis() < retry.retryAt
+
+	private fun nextRetryLocked(previous: ListRetry?, source: ListSource): ListRetry {
+		val attempt = if (previous?.source == source) previous.attempt + 1 else 1
+		return ListRetry(source, attempt, clock.nowMillis() + IabAssetPhase.delay(attempt))
+	}
+
+	private val iabAssets: StateMachine<IabAssetPhase, IabAssetPhase.Event> by lazy {
+		StateMachine(
+			initial = IabAssetPhase.Idle,
+			transition = IabAssetPhase::transition,
+			scheduler = scheduler,
+			onEnter = { state, scope ->
+				// The timer opens the way for the next plan and fetches nothing.
+				if (state is IabAssetPhase.Failed) {
+					scope.schedule(state.delayMs) { iabAssets.send(IabAssetPhase.Event.RetryDue(state.key)) }
+				}
+			},
+		)
+	}
+
+	private val gvlCacheKey: String
+		get() = if (config.testContext.isNullOrEmpty()) IAB_GVL_CACHE_KEY else TEST_IAB_GVL_CACHE_KEY
+
+	private val atpCacheKey: String
+		get() = if (config.testContext.isNullOrEmpty()) IAB_ATP_CACHE_KEY else TEST_IAB_ATP_CACHE_KEY
+
+	private class IabListPlan(
+		val key: String,
+		val transport: PolicyTransport,
+		val needGvl: Boolean,
+		val vendors: List<Int>?,
+		val gvlUrl: String?,
+		val needAtp: Boolean,
+		val atpProviders: List<Long>,
+		val atpUrl: String?,
+		val gvlSource: ListSource,
+		val atpSource: ListSource,
+	)
+
+	/** Restores the cached lists once, before the first plan. */
+	private fun hydrateSessionListsLocked() {
+		if (sessionListsHydrated) return
+		sessionListsHydrated = true
+		val kv = store.keyValueStore
+		val cachedGvl = runCatching {
+			val root = InthJson.storage.parseToJsonElement(kv.read(gvlCacheKey) ?: return@runCatching null) as JsonObject
+			val fetchedAt = (root["fetchedAt"] as JsonPrimitive).content.toLong()
+			val source = ListSource.read(root["source"]) ?: return@runCatching null
+			GlobalVendorListJson.read(root["gvl"])?.let { Triple(fetchedAt, it, source) }
+		}.getOrNull()
+		if (cachedGvl != null) {
+			sessionBaseGvl = cachedGvl.second
+			sessionGvlSource = cachedGvl.third
+			compatIabListFetchedAt = cachedGvl.first
+			compatIabListFromCache = true
+			iabAssets.send(IabAssetPhase.Event.Hydrated(fromCache = true))
+		}
+		if (compatAdditionalConsentList == null) {
+			runCatching {
+				val root = InthJson.storage.parseToJsonElement(kv.read(atpCacheKey) ?: return@runCatching) as JsonObject
+				val source = ListSource.read(root["source"]) ?: return@runCatching
+				compatAdditionalConsentList = InthJson.storage.decodeFromJsonElement(AdditionalConsentList.serializer(), root["list"]!!)
+				sessionAtpSource = source
+			}
+		}
+	}
+
+	/**
+	 * Narrows the held vendor list to the current `iab-tcf` adapter, and plans a fetch when
+	 * the list is missing or stale, or the adapter names Google ATPs and none are held.
+	 * `syncSessionIABLocked` in Swift.
+	 */
+	private fun syncSessionListsLocked(): IabListPlan? {
+		if (legacyTransport != null || disposed) return null
+		val view = session.view ?: return null
+		if (session.status == SessionStatus.FAILED) return null
+		hydrateSessionListsLocked()
+		val lists = SessionTcfLists.find(view.adapters)
+		if (lists == null) {
+			compatGvl = null
+			return null
+		}
+		// An empty scope names no scope, as `narrowToVendorIds` and the fetch read it: the whole list.
+		val vendors = (lists.vendors ?: config.vendors)?.takeIf { it.isNotEmpty() }
+		val gvlSource = ListSource(vendors?.map { it.toLong() }, lists.gvlUrl)
+		val atpSource = ListSource(lists.adTechProviders.distinct().sorted(), lists.adTechProvidersUrl)
+		// A list fetched for another scope or URL is not this policy's list.
+		if (sessionBaseGvl != null && sessionGvlSource?.servesVendors(gvlSource) != true) {
+			sessionBaseGvl = null
+			sessionGvlSource = null
+		}
+		if (compatAdditionalConsentList != null && sessionAtpSource != atpSource) {
+			compatAdditionalConsentList = null
+			sessionAtpSource = null
+		}
+		narrowSessionListLocked(vendors)
+		// A decision made against other disclosures is not this list's: it is dropped and asked again.
+		val decision = compatIabConsent
+		val heldBefore = decision
+		if (decision != null && listIsUsableLocked() && decision.listIdentity != compatGvlIdentity) {
+			compatIabConsent = null
+			iabAskAgain = true
+		}
+		// A provider the policy or Google's list no longer discloses keeps no grant. Until the list
+		// for this policy lands, the policy's own provider IDs bound what stands.
+		compatIabConsent = compatIabConsent?.keepingAdTechProviders(
+			(compatAdditionalConsentList?.providers?.map { it.id } ?: lists.adTechProviders).toSet(),
+		)
+		// The storage bus still carries the decision as it was: the next projection republishes it,
+		// whether or not a list is fetched.
+		if (compatIabConsent != heldBefore) iabBusDirty = true
+		// A list whose last fetch failed waits out its own backoff, whatever the other list did.
+		val needGvl = !listIsUsableLocked() && !waitingLocked(gvlRetry, gvlSource)
+		// The ATP list ages out as the vendor list does.
+		val needAtp = lists.adTechProviders.isNotEmpty() &&
+			compatAdditionalConsentList?.isCurrent(clock.nowMillis(), config.iabListMaxAgeMs) != true &&
+			!waitingLocked(atpRetry, atpSource)
+		val transport = listTransport ?: return null
+		if (!needGvl && !needAtp) return null
+		val key = listOf(
+			if (needGvl) 1 else 0,
+			vendors?.joinToString(",").orEmpty(),
+			lists.gvlUrl.orEmpty(),
+			if (needAtp) 1 else 0,
+			lists.adTechProviders.joinToString(","),
+			lists.adTechProvidersUrl.orEmpty(),
+		).joinToString("|")
+		// One fetch per key, and none for a key still waiting out a failure's backoff.
+		val before = iabAssets.state
+		iabAssets.send(IabAssetPhase.Event.Plan(key))
+		val after = iabAssets.state
+		if (after == before || after !is IabAssetPhase.Loading) return null
+		return IabListPlan(key, transport, needGvl, vendors, lists.gvlUrl, needAtp, lists.adTechProviders, lists.adTechProvidersUrl, gvlSource, atpSource)
+	}
+
+	private fun runListPlan(plan: IabListPlan) {
+		effectiveExecutor.execute {
+			if (disposed) return@execute
+			var gvl: GlobalVendorList? = null
+			var atp: List<AdTechProvider>? = null
+			var failure: String? = null
+			if (plan.needGvl) {
+				try {
+					gvl = plan.transport.fetchGvl(plan.vendors, plan.gvlUrl)
+				} catch (error: Exception) {
+					failure = "The vendor list could not be fetched: ${error.message ?: error}"
+				}
+			}
+			if (plan.needAtp) {
+				try {
+					atp = plan.transport.fetchAdTechProviders(plan.atpProviders, plan.atpUrl)
+				} catch (error: Exception) {
+					failure = listOfNotNull(failure, "The Google ATP list could not be fetched: ${error.message ?: error}").joinToString(" ")
+				}
+			}
+			// A list asked for and not served is a failed fetch too: without one the next
+			// session change would ask again at once.
+			if (failure == null && plan.needGvl && gvl == null) {
+				failure = "The vendor list fetch answered with no list."
+			} else if (failure == null && plan.needAtp && atp == null) {
+				failure = "The Google ATP list fetch answered with no list."
+			}
+			locked {
+				if (disposed) return@locked
+				// A refresh that changed the lists' scope or source started a newer plan: this
+				// one's lists are for the old one, so none of them is installed or cached.
+				val active = iabAssets.state
+				if (active !is IabAssetPhase.Loading || active.key != plan.key) return@locked
+				iabAssets.send(
+					if (failure != null) IabAssetPhase.Event.FetchFailed(plan.key) else IabAssetPhase.Event.Fetched(plan.key, fromCache = false),
+				)
+				val now = clock.nowMillis()
+				val kv = store.keyValueStore
+				if (plan.needGvl) gvlRetry = if (gvl == null) nextRetryLocked(gvlRetry, plan.gvlSource) else null
+				if (plan.needAtp) atpRetry = if (atp == null) nextRetryLocked(atpRetry, plan.atpSource) else null
+				if (gvl != null) {
+					sessionBaseGvl = gvl
+					sessionGvlSource = plan.gvlSource
+					compatIabListFetchedAt = now
+					compatIabListFromCache = false
+					compatIabListOffline = false
+					kv.write(
+						gvlCacheKey,
+						buildJsonObject {
+							put("fetchedAt", now)
+							put("source", plan.gvlSource.toJson())
+							put("gvl", GlobalVendorListJson.toJsonElement(gvl))
+						}.toString(),
+					)
+				}
+				if (atp != null) {
+					val list = AdditionalConsentList(providers = atp, fetchedAt = now)
+					compatAdditionalConsentList = list
+					sessionAtpSource = plan.atpSource
+					kv.write(
+						atpCacheKey,
+						buildJsonObject {
+							put("source", plan.atpSource.toJson())
+							put("list", InthJson.storage.encodeToJsonElement(AdditionalConsentList.serializer(), list))
+						}.toString(),
+					)
+				}
+				if (gvl != null || atp != null) {
+					publishBusLocked(publishProjectedSnapshotLocked())
+				}
+			}
+			failure?.let { emitError(KernelError("iab-assets-unavailable", it)) }
+		}
+	}
 
 	/**
 	 * `false` while the stored refusals could not be read. Until they are, every switchable
@@ -1054,6 +1345,8 @@ class ConsentCore private constructor(
 				// The save was refused: its device switches go too, except those a later save or reset set.
 				rollBackDeviceVendorsLocked(vendorSave, previousRefused)
 			}
+		} else if (stagedIabConsent) {
+			locked { iabAskAgain = false }
 		}
 		val next = publishProjectedSnapshot()
 		if (compatIabModel || compatIabConsent != null) {
@@ -1396,6 +1689,7 @@ class ConsentCore private constructor(
 			identityEpoch.incrementAndGet()
 			compatLocalChoice = null
 			compatIabConsent = null
+			iabAskAgain = false
 			compatGvl = null
 			compatIabListFetchedAt = null
 			compatIabListFromCache = false
@@ -1745,11 +2039,19 @@ class ConsentCore private constructor(
 
 	/** Store the projection and queue its notification for when [mutationLock] is released. */
 	private fun publishProjectedSnapshotLocked(): ConsentSnapshot {
+		syncSessionListsLocked()?.let(::runListPlan)
 		val (computed, changed) = computeAndStoreSnapshotLocked()
 		val next = if (changed) queuePublishedLocked(computed) else computed
 		scheduleDeadlineLocked(next)
+		if (iabBusDirty) {
+			iabBusDirty = false
+			publishBusLocked(next)
+		}
 		return next
 	}
+
+	/** The held IAB decision changed outside a save: the next projection republishes the storage bus. */
+	private var iabBusDirty = false
 
 	/** The last snapshot queued for observers: what [PermissionsChangedEvent.previous] is measured against. */
 	private var lastQueued: ConsentSnapshot = snapshotRef.get()
@@ -1917,7 +2219,17 @@ class ConsentCore private constructor(
 					purpose = PromptPurpose.INITIAL,
 					reason = PromptReason.MISSING,
 				)
-				FirstLayer.NONE -> PromptRequirement.NONE
+				// A TCF decision that no longer stands is asked again, though the session owes nothing.
+				FirstLayer.NONE -> if (iabAskAgain && compatIabConsent == null) {
+					PromptRequirement(
+						notice = true,
+						acknowledge = true,
+						purpose = PromptPurpose.UPDATE,
+						reason = PromptReason.POLICY_CHANGED,
+					)
+				} else {
+					PromptRequirement.NONE
+				}
 			}
 			val isOwed = promptReq.notice || promptReq.acknowledge
 			val wasOwed = previous.promptRequirement.notice || previous.promptRequirement.acknowledge
@@ -1996,7 +2308,7 @@ class ConsentCore private constructor(
 				privacySignals = PrivacySignals(gpc = gpc),
 				nextDeadline = nextDeadline,
 				evaluatedAt = now,
-				iab = compatGvl?.let(::KernelIabState),
+				iab = compatGvl?.let { KernelIabState(it, compatAdditionalConsentList?.disclosureID) },
 				optOut = optOut,
 				surfaceShownAt = surfaceShownAt,
 				unclaimed = view.rawInit.unclaimed?.let { Unclaimed(it.expiresAt) },
@@ -2053,7 +2365,7 @@ class ConsentCore private constructor(
 				overrides = overrides,
 				privacySignals = PrivacySignals(gpc = gpc),
 				evaluatedAt = now,
-				iab = compatGvl?.let(::KernelIabState),
+				iab = compatGvl?.let { KernelIabState(it, compatAdditionalConsentList?.disclosureID) },
 				surfaceShownAt = surfaceShownAt,
 				refusedServices = refusedServicesRef.get().takeIf { it.isNotEmpty() },
 			)
@@ -2279,6 +2591,11 @@ class ConsentCore private constructor(
 
 /** Where the device's code-vendor switches are kept: web's `<key>-vendors` record. */
 private const val REFUSED_SERVICES_KEY = "com.inth.vendors"
+/** Where a session core caches the vendor list and Google ATP list, as Swift's `SessionStorageKey`. */
+private const val IAB_GVL_CACHE_KEY = "com.inth.v4.iab.gvl"
+private const val TEST_IAB_GVL_CACHE_KEY = "com.inth.v4.test.iab.gvl"
+private const val IAB_ATP_CACHE_KEY = "com.inth.v4.iab.atp"
+private const val TEST_IAB_ATP_CACHE_KEY = "com.inth.v4.test.iab.atp"
 
 /** A TCF decision older than this asks again when the policy names no storage period. */
 private const val DEFAULT_IAB_CONSENT_DAYS = 390

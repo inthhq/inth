@@ -35,6 +35,19 @@ object AdditionalConsent {
 		} catch (_: Exception) { null }
 	}
 
+	/**
+	 * [acString] with every provider outside [listed] dropped, consented and disclosed alike, as
+	 * the web's `pruneAdditionalConsent`. Null for a string that does not read as AC v2.
+	 */
+	internal fun prune(acString: String, listed: Set<Long>): String? {
+		val parts = acString.split("~")
+		if (parts.size != 3 || parts[0] != "2" || !parts[2].startsWith("dv.")) return null
+		fun ids(group: String): List<Long>? = if (group.isEmpty()) emptyList() else group.split(".").map { it.toLongOrNull() ?: return null }
+		val consented = ids(parts[1]) ?: return null
+		val disclosed = ids(parts[2].removePrefix("dv.")) ?: return null
+		return "2~" + consented.filter { it in listed }.joinToString(".") + "~dv." + disclosed.filter { it in listed }.joinToString(".")
+	}
+
 	/** Consented IDs must have been disclosed; purposes 1, 3 and 4 gate all ATP grants. */
 	fun encode(consented: List<Long>, disclosed: List<Long>, purposeConsents: List<Int>): String {
 		val shown = disclosed.toSet()

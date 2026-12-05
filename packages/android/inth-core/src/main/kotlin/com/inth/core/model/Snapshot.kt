@@ -308,6 +308,12 @@ data class DecisionInputs(
 @Serializable
 data class KernelIabState(
 	val gvl: GlobalVendorList,
+	/**
+	 * The Google ATP list's disclosure ID, so a snapshot changes when only that list does.
+	 * Off the wire and out of storage.
+	 */
+	@kotlinx.serialization.Transient
+	val adTechProvidersID: String? = null,
 )
 
 /** An unclaimed temporary sandbox project, which stops answering at [expiresAt] (RFC 3339). */

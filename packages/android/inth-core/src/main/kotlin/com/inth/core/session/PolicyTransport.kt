@@ -1,10 +1,15 @@
 package com.inth.core.session
 
+import com.inth.core.iab.AdTechProvider
+import com.inth.core.iab.AdditionalConsent
 import com.inth.core.policies.PolicyDecodeException
 import com.inth.core.policies.canonicalize
 import com.inth.core.policies.parseJsonObject
 import com.inth.core.spi.HttpClient
 import com.inth.core.spi.HttpRequest
+import com.inth.core.tc.GlobalVendorList
+import com.inth.core.tc.GlobalVendorListJson
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
@@ -50,6 +55,19 @@ public interface PolicyTransport {
 	public fun commands(batch: V3CommandBatch): V3CommandsResponse
 	/** Best-effort first-layer experiment impression (`POST /v1/consent/impressions`). */
 	public fun impressions(body: V3ImpressionRequest) {}
+
+	/**
+	 * Fetches the Global Vendor List for an `iab-tcf` policy from [url], else
+	 * [PolicyHttpTransport.DEFAULT_GVL_ENDPOINT], scoped to [vendorIds]. `null` when there is no list.
+	 */
+	public fun fetchGvl(vendorIds: List<Int>?, url: String?): GlobalVendorList? = null
+
+	/**
+	 * Fetches the Google ATP disclosures for [providerIds] from [url], else
+	 * [PolicyHttpTransport.DEFAULT_AD_TECH_PROVIDERS_ENDPOINT]. `null` when there is no list.
+	 */
+	public fun fetchAdTechProviders(providerIds: List<Long>, url: String?): List<AdTechProvider>? = null
+
 	public fun invalidate() {}
 
 	public companion object {
@@ -108,6 +126,21 @@ public class PolicyHttpTransport(
 		public const val STATE_TIMEOUT_MS: Long = 3_000L
 		public const val IMPRESSIONS_TIMEOUT_MS: Long = 3_000L
 
+		/** Where the Global Vendor List comes from when the `iab-tcf` adapter names no `gvlUrl`. */
+		public const val DEFAULT_GVL_ENDPOINT: String = "https://gvl.inth.app"
+
+		/** Where Google ATP disclosures come from when the adapter names no `additionalConsent.url`. */
+		public const val DEFAULT_AD_TECH_PROVIDERS_ENDPOINT: String = "https://gvl.inth.app/additional-consent"
+
+		/** Above this many IDs a list request carries no ID filter, as `MAX_GVL_QUERY_VENDOR_IDS` on web. */
+		private const val MAX_QUERY_ID_COUNT = 500
+
+		private fun withIds(base: String, name: String, ids: List<Long>): String {
+			if (ids.isEmpty() || ids.size > MAX_QUERY_ID_COUNT) return base
+			val separator = if ('?' in base) '&' else '?'
+			return "$base$separator$name=${URLEncoder.encode(ids.joinToString(","), "UTF-8")}"
+		}
+
 		/** The threads requests run on while their caller waits; idle ones end after a minute. */
 		private val requests: ExecutorService by lazy {
 			Executors.newCachedThreadPool { r -> Thread(r, "inth-request").apply { isDaemon = true } }
@@ -130,6 +163,46 @@ public class PolicyHttpTransport(
 			Thread.currentThread().interrupt()
 			throw IOException("$route was interrupted", error)
 		}
+	}
+
+	/** GETs a list from another host, with no backend headers, as Swift does. `null` on 204. */
+	private fun getJson(route: String, url: String): String? {
+		val response = send(route, initTimeoutMs, HttpRequest(method = HttpRequest.GET, url = url, headers = mapOf("accept" to "application/json")))
+		if (response.status == 204) return null
+		if (!response.ok) {
+			val (code, reason) = parseV1ErrorBody(response.body)
+			throw ConsentRequestError(response.status, code, reason)
+		}
+		return response.body
+	}
+
+	override fun fetchGvl(vendorIds: List<Int>?, url: String?): GlobalVendorList? {
+		val ids = vendorIds.orEmpty().filter { it > 0 }.distinct().sorted().map { it.toLong() }
+		val body = getJson("gvl", withIds(url ?: DEFAULT_GVL_ENDPOINT, "vendorIds", ids)) ?: return null
+		val parsed = try {
+			parseJsonObject(body, "GlobalVendorList")
+		} catch (_: PolicyDecodeException) {
+			return null
+		}
+		return GlobalVendorListJson.read(parsed)
+	}
+
+	override fun fetchAdTechProviders(providerIds: List<Long>, url: String?): List<AdTechProvider>? {
+		val ids = providerIds.filter { it > 0 }.distinct().sorted()
+		if (ids.isEmpty()) return emptyList()
+		val body = getJson("additional-consent", withIds(url ?: DEFAULT_AD_TECH_PROVIDERS_ENDPOINT, "ids", ids)) ?: return null
+		val parsed = try {
+			kotlinx.serialization.json.Json.parseToJsonElement(body)
+		} catch (_: Exception) {
+			return null
+		}
+		val allowed = ids.toSet()
+		AdditionalConsent.providers(parsed)?.let { list -> return list.filter { it.id in allowed } }
+		val keyed = (parsed as? JsonObject)?.get("providers") as? JsonObject ?: return null
+		val rows = keyed.values.filter { entry ->
+			((entry as? JsonObject)?.get("id") as? JsonPrimitive)?.content?.toLongOrNull() in allowed
+		}
+		return AdditionalConsent.providers(JsonArray(rows))
 	}
 
 	override fun init(query: V3InitQuery): V3InitOutput {
