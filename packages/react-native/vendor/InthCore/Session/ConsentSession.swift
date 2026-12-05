@@ -66,6 +66,11 @@ public final class ConsentSession: @unchecked Sendable {
         var stepOnePending: (@Sendable () -> Bool)?
         var explicitNotExpanding: [SubmittedDraft]? = nil
         var views: [ViewCheck] = []
+        /// GPC as read when the act was built: its `observedSignals` capture.
+        var gpc: Bool = false
+        /// GPC read once for a press, so its size check, its signal act and the acts it builds
+        /// all use one reading. `nil` reads it when building.
+        var gpcSampled: Bool? = nil
     }
 
     /// The clear, the reset and the subject a request was made under. Its
@@ -121,6 +126,8 @@ public final class ConsentSession: @unchecked Sendable {
     var firstStateRetryTask: Task<Void, Never>?
     /// `/state` requests in flight.
     var statePending: Int = 0
+    /// A signal act was queued that no flush has picked up yet. See `flushQueuedSignals()`.
+    var signalFlushWanted = false
     var subjectId: String = ""
     var minted: Bool = false
     var serverDiscarded: Bool = false
@@ -546,7 +553,12 @@ public final class ConsentSession: @unchecked Sendable {
             let outcome: (active: Bool, current: Bool) = lock.withLock {
                 guard scope.isActive else { return (false, true) }
                 let current = round == 3 || lastInitQuery.map { initQueryLocked() == $0 } ?? true
-                if current { phaseMachine.send(.started) }
+                if current {
+                    // Writer rule (§3.9): decide on `signal.applied` once the mirror holds the server's
+                    // bindings. While `/state` is still awaited, the retry or its fallback queues it.
+                    if awaiting.isEmpty { queueSignalsLocked() }
+                    phaseMachine.send(.started)
+                }
                 return (true, current)
             }
             if !outcome.active { break }
@@ -617,7 +629,13 @@ public final class ConsentSession: @unchecked Sendable {
             return
         }
 
-        lock.withLock { phaseMachine.send(.refreshed) }
+        lock.withLock {
+            if awaiting.isEmpty {
+                // A binding the new policy requires applies before the view is published (§3.9).
+                queueSignalsLocked()
+            }
+            phaseMachine.send(.refreshed)
+        }
         recompute()
     }
 
@@ -1374,6 +1392,25 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
+    /// Adapter kinds whose readers narrow stored records against session gates on read.
+    static let narrowableAdapterKinds: Set<Policy.AdapterKind> = [.iabTCF]
+
+    /// The adapter records the session holds for `scope`, to carry across signal
+    /// transitions (`heldAdapterRecords` in session.ts). The engine drops a scope's
+    /// records when its decisions change under a command that carries none. Recording
+    /// a GPC signal narrows what a right covers without withdrawing unrelated consent,
+    /// so it passes `kinds` and only narrowable records (`iab-tcf`) are carried; the
+    /// others drop. Caller holds `lock`.
+    func heldAdapterRecordsLocked(
+        scope: Policy.Scope,
+        kinds: Set<Policy.AdapterKind>? = nil
+    ) -> [Policy.ActAdapterRecord] {
+        mirror.adapters[scope]
+            .filter { kinds?.contains($0.key) ?? true }
+            .sorted { $0.key.rawValue < $1.key.rawValue }
+            .map { Policy.ActAdapterRecord(kind: $0.key, version: $0.value.version, nativeInput: $0.value.nativeInput, output: $0.value.output) }
+    }
+
     /// Chooses the scope for a right opt-out, limit, or lift press:
     /// - explicit `.knownPerson` stays `.knownPerson`;
     /// - anonymous sessions and device-only rights stay `.device`;
@@ -1555,6 +1592,10 @@ public final class ConsentSession: @unchecked Sendable {
     // MARK: - Submission & Enqueue
 
     func submit(drafts: [SubmittedDraft], ctx: BuildContext) async -> SessionPressResult {
+        var ctx = ctx
+        if ctx.gpcSampled == nil { ctx.gpcSampled = options.readGpc() }
+        // A refused press can still have queued a signal act in its stale check.
+        defer { flushQueuedSignals() }
         enum ImmediateCheck {
             case fail(SessionPressFailure)
             case refuseForAge
@@ -1677,6 +1718,8 @@ public final class ConsentSession: @unchecked Sendable {
             let expected = ctx.expectedRevision ?? (early.last.map { "pending:\($0.requestId)" } ?? pressedIn?.expected)
             await flush()
 
+            // GPC may have changed during the wait: the deferred part reads it once again.
+            let deferredGpc = options.readGpc()
             let afterWait: SessionPressFailure? = lock.withLock {
                 if ageHeldLocked() { return .policyPending }
                 if !stillViewedLocked(viewed)
@@ -1687,6 +1730,7 @@ public final class ConsentSession: @unchecked Sendable {
                 if isExpiredLocked(ctx: ctx) { return .stepExpired }
                 var nextCtx = ctx
                 nextCtx.expectedRevision = expected
+                nextCtx.gpcSampled = deferredGpc
                 if !draftsFitBatchLocked(drafts: deferredDrafts, ctx: nextCtx, observed: observed) {
                     return .staleView
                 }
@@ -1697,6 +1741,7 @@ public final class ConsentSession: @unchecked Sendable {
             }
             var nextCtx = withObs
             nextCtx.expectedRevision = expected
+            nextCtx.gpcSampled = deferredGpc
             let expanded = enqueue(drafts: deferredDrafts, ctx: nextCtx)
             return .ok(acts: early + expanded)
         }
@@ -1705,12 +1750,16 @@ public final class ConsentSession: @unchecked Sendable {
     func enqueue(drafts: [SubmittedDraft], ctx: BuildContext) -> [SessionPressedAct] {
         guard !drafts.isEmpty else { return [] }
         let built: [QueuedAct] = lock.withLock {
+            let gpc = ctx.gpcSampled ?? options.readGpc()
+            queueSignalsLocked(gpc: gpc)
+            var withGpc = ctx
+            withGpc.gpc = gpc
             if let env = ctx.env, !ageHeldLocked() {
                 noteDeliveredLocked(env: env, pressed: ctx.pressed, surface: ctx.surface ?? ctx.pressed?.layer ?? .first)
             }
             var created: [QueuedAct] = []
             for item in drafts {
-                let act = buildActLocked(draft: item, ctx: ctx, preview: false)
+                let act = buildActLocked(draft: item, ctx: withGpc, preview: false)
                 outbox.append(act) { [self] in
                     persistBodiesLocked([act.envelopeHash])
                 }
@@ -1820,7 +1869,7 @@ public final class ConsentSession: @unchecked Sendable {
             digest: digestValue,
             observed: actObserved,
             shown: shownForLocked(),
-            observedSignals: [],
+            observedSignals: actCtx.gpc ? [.gpc] : [],
             envelopeHash: command.envelope,
             noticeId: item.draft.action == .acknowledge ? actCtx.notice?.id : nil,
             localOnly: backendFree ? true : nil,
@@ -1905,6 +1954,12 @@ public final class ConsentSession: @unchecked Sendable {
                 awaiting.remove(scope)
                 if scope == .knownPerson {
                     awaiting.remove(.device)
+                }
+                // A signal observed while this scope was awaited was deferred: queue it now,
+                // from a mirror rebuilt on this answer, which may have cleared a binding.
+                if awaiting.isEmpty, phase.state == .ready {
+                    recomputeMirrorLocked(persist: false)
+                    queueSignalsLocked()
                 }
                 return true
             }
@@ -2042,96 +2097,100 @@ public final class ConsentSession: @unchecked Sendable {
     // MARK: - Mirror Recomputation, Gates & Persistence
 
     func recompute(persist: Bool = true) {
-        let (shouldNotify, pendingImpression): (Bool, SessionImpressionRequest?) = lock.withLock {
-            guard let policy = view?.policy else {
-                gates = [:]
-                gateInput = nil
-                envelopes.removeAll()
-                envelopeObserved.removeAll()
-                return (true, nil)
-            }
-
-            let stepOnes: [String: SessionStateModel.StepOneSeed] = Dictionary(
-                uniqueKeysWithValues: lifts.values.map { mem in
-                    (
-                        mem.requestId,
-                        SessionStateModel.StepOneSeed(
-                            actor: mem.actor,
-                            authority: mem.authority,
-                            observed: mem.observed,
-                            resultingRevision: mem.resultingRevision
-                        )
-                    )
-                }
-            )
-            var state = SessionStateModel.seedFromServer(server ?? .empty(), stepOnes: stepOnes)
-
-            // Apply imported legacy restrictions until confirmed on server
-            importRestrictions = importRestrictions.filter { act in
-                !(stateConfirmed && importAnsweredLocked(act))
-            }
-            for act in importRestrictions {
-                var narrowed = narrowImportLocked(policy: policy, act: act)
-                narrowed = Policy.Act(
-                    requestId: narrowed.requestId,
-                    idempotencyKey: narrowed.idempotencyKey,
-                    action: narrowed.action,
-                    target: narrowed.target,
-                    scope: narrowed.scope,
-                    expectedRevision: state.revisions.device,
-                    observed: Policy.Observed(revisions: state.revisions, pending: []),
-                    actor: narrowed.actor,
-                    verification: narrowed.verification,
-                    source: narrowed.source,
-                    step: narrowed.step,
-                    occurredAt: narrowed.occurredAt,
-                    observedSignals: narrowed.observedSignals,
-                    adapters: narrowed.adapters
-                )
-                if let transition = try? Policy.applyCommand(state, act: narrowed, context: Policy.TransitionContext(policy: policy)) {
-                    state = transition.state
-                }
-            }
-
-            // Replay mirrored outbox acts in queue order
-            var applied = Set<String>()
-            var pendingApplied: [String] = []
-            var pendingSeen = Set<String>()
-            localEffective.removeAll()
-
-            for queued in overlayLocked() {
-                var effective = false
-                for act in overlayActsLocked(state: state, queued: queued, open: applied) {
-                    if let transition = try? Policy.applyCommand(state, act: act, context: Policy.TransitionContext(policy: policy)) {
-                        state = transition.state
-                        effective = effective || transition.effective
-                    }
-                }
-                let reqId = queued.command.requestId
-                applied.insert(reqId)
-                if effective && queued.isRestrictive && queued.isOpen && !pendingSeen.contains(reqId) {
-                    pendingSeen.insert(reqId)
-                    pendingApplied.append(reqId)
-                }
-                localEffective[queued.command.idempotencyKey] = effective
-            }
-
-            mirror = state
-            mirrorPending = pendingApplied
-            computeGatesLocked(policy: policy)
-            envelopes.removeAll()
-            envelopeObserved.removeAll()
-            if persist && hasStateToPersistLocked() {
-                persistRecordLocked()
-            }
-            let impression = reportExperimentFirstLayerLocked()
-            return (true, impression)
+        let pendingImpression: SessionImpressionRequest? = lock.withLock {
+            recomputeMirrorLocked(persist: persist)
+            return view?.policy == nil ? nil : reportExperimentFirstLayerLocked()
         }
         if let pendingImpression {
             dispatchExperimentImpression(pendingImpression)
         }
-        if shouldNotify {
-            notifyListeners()
+        notifyListeners()
+        flushQueuedSignals()
+    }
+
+    /// Rebuilds the mirror, gates and envelopes from the server state and the
+    /// outbox. Caller holds `lock` and notifies listeners after releasing it.
+    func recomputeMirrorLocked(persist: Bool) {
+        guard let policy = view?.policy else {
+            gates = [:]
+            gateInput = nil
+            envelopes.removeAll()
+            envelopeObserved.removeAll()
+            return
+        }
+
+        let stepOnes: [String: SessionStateModel.StepOneSeed] = Dictionary(
+            uniqueKeysWithValues: lifts.values.map { mem in
+                (
+                    mem.requestId,
+                    SessionStateModel.StepOneSeed(
+                        actor: mem.actor,
+                        authority: mem.authority,
+                        observed: mem.observed,
+                        resultingRevision: mem.resultingRevision
+                    )
+                )
+            }
+        )
+        var state = SessionStateModel.seedFromServer(server ?? .empty(), stepOnes: stepOnes)
+
+        // Apply imported legacy restrictions until confirmed on server
+        importRestrictions = importRestrictions.filter { act in
+            !(stateConfirmed && importAnsweredLocked(act))
+        }
+        for act in importRestrictions {
+            var narrowed = narrowImportLocked(policy: policy, act: act)
+            narrowed = Policy.Act(
+                requestId: narrowed.requestId,
+                idempotencyKey: narrowed.idempotencyKey,
+                action: narrowed.action,
+                target: narrowed.target,
+                scope: narrowed.scope,
+                expectedRevision: state.revisions.device,
+                observed: Policy.Observed(revisions: state.revisions, pending: []),
+                actor: narrowed.actor,
+                verification: narrowed.verification,
+                source: narrowed.source,
+                step: narrowed.step,
+                occurredAt: narrowed.occurredAt,
+                observedSignals: narrowed.observedSignals,
+                adapters: narrowed.adapters
+            )
+            if let transition = try? Policy.applyCommand(state, act: narrowed, context: Policy.TransitionContext(policy: policy)) {
+                state = transition.state
+            }
+        }
+
+        // Replay mirrored outbox acts in queue order
+        var applied = Set<String>()
+        var pendingApplied: [String] = []
+        var pendingSeen = Set<String>()
+        localEffective.removeAll()
+
+        for queued in overlayLocked() {
+            var effective = false
+            for act in overlayActsLocked(state: state, queued: queued, open: applied) {
+                if let transition = try? Policy.applyCommand(state, act: act, context: Policy.TransitionContext(policy: policy)) {
+                    state = transition.state
+                    effective = effective || transition.effective
+                }
+            }
+            let reqId = queued.command.requestId
+            applied.insert(reqId)
+            if effective && queued.isRestrictive && queued.isOpen && !pendingSeen.contains(reqId) {
+                pendingSeen.insert(reqId)
+                pendingApplied.append(reqId)
+            }
+            localEffective[queued.command.idempotencyKey] = effective
+        }
+
+        mirror = state
+        mirrorPending = pendingApplied
+        computeGatesLocked(policy: policy)
+        envelopes.removeAll()
+        envelopeObserved.removeAll()
+        if persist && hasStateToPersistLocked() {
+            persistRecordLocked()
         }
     }
 
@@ -2385,13 +2444,107 @@ public final class ConsentSession: @unchecked Sendable {
         }
         return Policy.GateInput(
             policy: policy,
-            state: filteredState,
+            state: withObservedSignalsLocked(policy: policy, state: filteredState, at: at),
             delivered: deliveriesLocked(),
             at: at,
             scope: scope,
             semantics: SessionWire.supportedSemantics,
             choicePurposes: choicePurposes
         )
+    }
+
+    /// GPC blocks its bound activities as soon as it is observed (§3.9 rule 1),
+    /// before the `signal.applied` that records it is queued: that waits for
+    /// the server's bindings (the writer rule). A lifted binding not yet seen
+    /// absent is not applied again.
+    func withObservedSignalsLocked(
+        policy: Policy.ResolvedPolicy,
+        state: Policy.SessionState,
+        at: String
+    ) -> Policy.SessionState {
+        let applications = SessionStateModel.signalApplications(state: mirror, gpc: options.readGpc(), policy: policy)
+        var next = state
+        for app in applications {
+            let act = Policy.Act(
+                requestId: "observed:\(app.right)",
+                action: .signal,
+                target: .signal(signal: .gpc, bindings: app.bindings),
+                scope: .device,
+                expectedRevision: next.revisions.device,
+                observed: Policy.Observed(revisions: next.revisions, pending: []),
+                actor: Policy.ActorInfo(type: .subject),
+                verification: .verified,
+                source: .signal,
+                occurredAt: at
+            )
+            if let transition = try? Policy.applyCommand(next, act: act, context: Policy.TransitionContext(policy: policy)) {
+                next = transition.state
+            }
+        }
+        return next
+    }
+
+    /// Writer rule (§3.9): `signal.applied` goes before any other act built
+    /// while GPC is present, one per right (`queueSignals` in session.ts).
+    /// Caller holds `lock` and recomputes or notifies after releasing it.
+    /// Returns the idempotency keys of the acts it queued.
+    @discardableResult
+    func queueSignalsLocked(gpc sampled: Bool? = nil) -> Set<String> {
+        var queued = Set<String>()
+        guard !disposed, let policy = view?.policy else { return queued }
+        let gpc = sampled ?? options.readGpc()
+        for app in SessionStateModel.signalApplications(state: mirror, gpc: gpc, policy: policy) {
+            let held = heldAdapterRecordsLocked(scope: .device, kinds: Self.narrowableAdapterKinds)
+            let draft = SessionActDraft(
+                action: .signal,
+                target: "right:\(app.right)",
+                control: "signal",
+                bindings: app.bindings,
+                adapters: held.isEmpty ? nil : held
+            )
+            let act = buildActLocked(
+                draft: SubmittedDraft(draft: draft, view: nil),
+                ctx: BuildContext(
+                    actor: Policy.ActorInfo(type: .subject),
+                    scope: .device,
+                    source: .signal,
+                    // A restrictive system signal never needs shown.pending.
+                    observed: Policy.Observed(revisions: confirmedRevisionsLocked(), pending: []),
+                    gpc: gpc
+                ),
+                preview: false
+            )
+            outbox.append(act)
+            queued.insert(act.command.idempotencyKey)
+            recomputeMirrorLocked(persist: true)
+        }
+        if !queued.isEmpty { signalFlushWanted = true }
+        return queued
+    }
+
+    /// Sends signal acts queued since the last call, in the background, on every path that
+    /// queues them: a refresh, a `/state` answer, a refused press. Called outside `lock`. Never
+    /// awaited by its caller, because `flush()` can call `refresh()` again.
+    func flushQueuedSignals() {
+        let wanted: Bool = lock.withLock {
+            guard signalFlushWanted, phase.state == .ready, !disposed else { return false }
+            signalFlushWanted = false
+            return true
+        }
+        guard wanted, options.autoFlush, options.transport != nil, !options.dryRun else { return }
+        Task { [weak self] in
+            await self?.flush()
+        }
+    }
+
+    /// Reads GPC again: gates close at once, and `signal.applied` is queued
+    /// once the session is ready and holds the server's bindings.
+    public func observeSignals() {
+        lock.withLock {
+            guard phase.state == .ready, awaiting.isEmpty else { return }
+            queueSignalsLocked()
+        }
+        recompute()
     }
 
     func computeGatesLocked(policy: Policy.ResolvedPolicy) {
@@ -2441,7 +2594,7 @@ public final class ConsentSession: @unchecked Sendable {
             view: Policy.ViewContext(
                 scope: scope,
                 viewRevision: server?.revision ?? SessionWire.rootRevision,
-                signalsPresent: false
+                signalsPresent: options.readGpc()
             ),
             semantics: input.semantics,
             choicePurposes: input.choicePurposes
@@ -2703,6 +2856,8 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     func isStaleLocked(expanding: [SessionActDraft], pressedIn: SessionCapture?, ctx: BuildContext) -> Bool {
+        // A signal observed now is queued before anything is built, and may cover the expansion.
+        queueSignalsLocked()
         var checks = ctx.views
         if let pressedIn {
             checks.append(ViewCheck(capture: pressedIn, drafts: nil))

@@ -66,6 +66,7 @@ extension ConsentSession {
         guard options.transport != nil, !drafts.isEmpty else { return true }
         var withObs = ctx
         withObs.observed = observed
+        withObs.gpc = ctx.gpcSampled ?? options.readGpc()
         for item in drafts {
             let act = buildActLocked(draft: item, ctx: withObs, preview: true)
             if act.observed.pending.count > SessionWire.shownMaxPending {

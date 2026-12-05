@@ -2283,6 +2283,9 @@ the contract moved, not the kernel.
 - Privacy signals follow `KernelPrivacySignals`: `gpc` is an object with
   `detected`, `override`, and `active`, and the evaluator honors `active`. There
   is no `msa` signal anywhere in v3.
+- A Swift core built around an existing session (`ConsentCore(session:)`) takes
+  GPC only from that session's `readGpc`: `setOverrides` ignores its `gpc` field,
+  and `privacySignals.gpc` reports what the session reads, with no override.
 - The retired alpha `optOutDirectives` snapshot field and `opt-out-directive`
   restriction reason remain gone. Instead, the kernel models a durable opt-out record
   on `snapshot.optOut` (`{ rights, method, recordedAt, heldBy } | null`) and an

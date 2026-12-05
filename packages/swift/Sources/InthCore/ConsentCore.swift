@@ -273,6 +273,10 @@ public final class ConsentCore: @unchecked Sendable {
     var isDisposedLocked: Bool { disposedLocked }
     var config: CoreConfig?
     var activeSession: ConsentSession?
+    /// Whether GPC is on, as the session reads it. It has its own lock: the
+    /// session reads it under the session's lock, and the core calls into the
+    /// session while holding `lock`.
+    let sessionGpc = SessionGpcFlag()
     var sessionUnsubscribe: (@Sendable () -> Void)?
     /// Counts language and territory changes, so only the newest one's scheduled work
     /// hands the session its inputs. Guarded by `lock`.
@@ -1803,7 +1807,8 @@ public final class ConsentCore: @unchecked Sendable {
     ///
     /// Policy was resolved for the previous context, so this re-resolves it. The
     /// local re-evaluation happens immediately so a caller sees the override on the
-    /// next read; the re-resolve refines it.
+    /// next read; the re-resolve refines it. On a core built with
+    /// ``init(session:)``, `gpc` does not apply: the session's `readGpc` owns GPC.
     public func setOverrides(_ overrides: ConsentOverrides) {
         if isDisposed { return }
         if let session = lock.withLock({ activeSession }) {

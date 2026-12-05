@@ -353,6 +353,9 @@ public struct SessionOptions: Sendable {
     public var identityToken: String?
     /// Optional consent-choice purpose scope for category-only, non-IAB policies.
     public var choicePurposes: [Policy.Purpose]?
+    /// Reads whether GPC is on now (`readGpc` in session.ts). It runs under the
+    /// session's lock, so it must not call back into the session.
+    public var readGpc: @Sendable () -> Bool
     /// Where the session's timers run (the retries of a first `/state` read).
     /// Tests inject a fake clock.
     @_spi(InthInternal) public var scheduler: any StateMachineScheduler = TaskScheduler()
@@ -379,7 +382,8 @@ public struct SessionOptions: Sendable {
         experiment: SessionExperiment? = nil,
         random: @escaping @Sendable () -> Double = { Double.random(in: 0 ..< 1) },
         identityToken: String? = nil,
-        choicePurposes: [Policy.Purpose]? = nil
+        choicePurposes: [Policy.Purpose]? = nil,
+        readGpc: @escaping @Sendable () -> Bool = { false }
     ) {
         self.property = property
         self.subjectId = subjectId
@@ -403,5 +407,6 @@ public struct SessionOptions: Sendable {
         self.random = random
         self.identityToken = identityToken
         self.choicePurposes = choicePurposes
+        self.readGpc = readGpc
     }
 }

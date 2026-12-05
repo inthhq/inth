@@ -4,6 +4,10 @@ import Foundation
 
 extension ConsentCore {
     /// Creates a `ConsentCore` backed directly by a `ConsentSession` (wire schema 3).
+    ///
+    /// The session's ``SessionOptions/readGpc`` is the only GPC source for this core:
+    /// ``setOverrides(_:)`` does not change GPC, and the snapshot reports what the
+    /// session reads.
     public convenience init(session: ConsentSession) {
         self.init()
         attachSession(session)
@@ -166,6 +170,10 @@ extension ConsentCore {
     }
 
     func bootstrapSession(_ config: CoreConfig) {
+        let gpcFlag = sessionGpc
+        lock.withLock {
+            gpcFlag.set(GpcSignal.derive(override: overrides.gpc, detected: config.gpc ?? false).active)
+        }
         let session = ConsentSession(SessionOptions(
             property: config.property,
             transport: config.sessionTransport,
@@ -192,7 +200,8 @@ extension ConsentCore {
             experiment: config.experiment,
             identityToken: config.identityToken,
             // The declared and registered categories; nothing declared offers `necessary` alone.
-            choicePurposes: lock.withLock { declaredChoicePurposesLocked() }
+            choicePurposes: lock.withLock { declaredChoicePurposesLocked() },
+            readGpc: { gpcFlag.get() }
         ))
 
         let (initialSnapshot, busPub, fetchPlan): (
@@ -655,7 +664,7 @@ extension ConsentCore {
             iabConsent: saved,
             policyReady: policyReady
         )
-        let gpcActive = GpcSignal.derive(override: overrides.gpc, detected: config?.gpc ?? false).active
+        let gpcActive = sessionPrivacySignalsLocked(session).gpc.active
         let gppSignal = SessionGPPResolver.resolve(
             session: session,
             tcString: saved?.tcString,
@@ -1064,18 +1073,37 @@ extension ConsentCore {
         handleSessionDidChange()
     }
 
+    /// GPC as the session records it. A bootstrapped core feeds its session the configured
+    /// signal and the override; a session passed to ``init(session:)`` reads its own
+    /// `readGpc`, which is the only source. Callers hold `lock`.
+    func sessionPrivacySignalsLocked(_ session: ConsentSession) -> PrivacySignals {
+        guard let config else { return PrivacySignals(detected: session.options.readGpc(), override: nil) }
+        return PrivacySignals(detected: config.gpc ?? false, override: overrides.gpc)
+    }
+
     func setOverridesOnSession(_ session: ConsentSession, overrides: ConsentOverrides) {
-        let epoch: Int? = lock.withLock {
-            guard self.overrides != overrides else { return nil }
+        let (epoch, gpcChanged): (Int?, Bool) = lock.withLock {
+            guard self.overrides != overrides else { return (nil, false) }
             let previous = self.overrides
             self.overrides = overrides
             self.configuredOverrides = overrides
+            // An attached session reads GPC through its own `readGpc`: the override does not apply.
+            var gpcChanged = false
+            if config != nil {
+                let gpc = GpcSignal.derive(override: overrides.gpc, detected: config?.gpc ?? false).active
+                gpcChanged = sessionGpc.get() != gpc
+                sessionGpc.set(gpc)
+            }
             let languageChanged = previous.language != overrides.language
             guard languageChanged || previous.country != overrides.country || previous.region != overrides.region
-            else { return nil }
+            else { return (nil, gpcChanged) }
             if languageChanged { initLanguagePending = true }
             initInputsEpoch += 1
-            return initInputsEpoch
+            return (initInputsEpoch, gpcChanged)
+        }
+        if gpcChanged {
+            // Gates close at once; `signal.applied` is queued once the session is ready.
+            session.observeSignals()
         }
         handleSessionDidChange()
         guard let epoch else { return }
@@ -1208,7 +1236,7 @@ extension ConsentCore {
             location = nil
         }
 
-        let privacySignals = PrivacySignals(detected: config?.gpc ?? false, override: overrides.gpc)
+        let privacySignals = sessionPrivacySignalsLocked(session)
 
         let nextDeadline: Int64? = session.currentGates.values
             .compactMap { $0.nextChangeAt.flatMap(SessionClock.parseISO) }
@@ -1383,4 +1411,13 @@ public extension ConsentCategory {
         case .marketing: self = .marketing
         }
     }
+}
+
+/// GPC as the session reads it (`readGpc`), under a lock of its own.
+final class SessionGpcFlag: @unchecked Sendable {
+    private let lock = Lock()
+    private var value = false
+
+    func get() -> Bool { lock.withLock { value } }
+    func set(_ newValue: Bool) { lock.withLock { value = newValue } }
 }

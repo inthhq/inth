@@ -111,10 +111,17 @@ extension ConsentSession {
         guard active else { return }
         if gaveUp {
             diagnostic("state-unconfirmed", nil)
+            // The device's own acts now count without `/state`, so a deferred signal is queued.
+            lock.withLock {
+                if scope.isActive, awaiting.isEmpty { queueSignalsLocked() }
+            }
             recompute()
             return
         }
         if stillAwaiting { return }
+        lock.withLock {
+            if scope.isActive { queueSignalsLocked() }
+        }
         recompute()
         if options.autoFlush, !openActsForOwnStream().isEmpty {
             await flush()
