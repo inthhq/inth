@@ -687,6 +687,12 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/native-protocol/**",
         "!$TURBO_ROOT$/packages/native-protocol/node_modules/**",
+        "$TURBO_ROOT$/packages/cli/vendor/c15t-mobile/src/mobile/gvl-fields.ts",
+        "$TURBO_ROOT$/packages/swift/Sources/InthCore/**",
+        "$TURBO_ROOT$/packages/swift/Sources/InthConsentUI/consent-theme.swift",
+        "$TURBO_ROOT$/packages/android/inth-core/src/main/kotlin/com/inth/core/**",
+        "$TURBO_ROOT$/packages/android/inth-android/src/main/kotlin/com/inth/android/InthAndroid.kt",
+        "$TURBO_ROOT$/packages/android/inth-consent-ui/src/main/kotlin/com/inth/consentui/consent-theme.kt",
         "$TURBO_ROOT$/packages/sdk/core/src/session/__tests__/**",
         "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**",
         "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
@@ -704,6 +710,15 @@
         "INTH_TEST_MYSQL_URL",
         "INTH_COVERAGE_RATCHET"
       ]
+    },
+    "@inth/mobile-bench#test": {
+      "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/native-protocol/**",
+        "!$TURBO_ROOT$/packages/native-protocol/node_modules/**"
+      ],
+      "outputs": []
     },
     "@inth/react-native#test:coverage": {
       "dependsOn": ["build", "^build", "transit"],
@@ -2676,6 +2691,12 @@
         "internals/fixtures/platform-default-project/**",
         "internals/fixtures/react-native-bare/**",
         "packages/native-protocol/**",
+        "packages/cli/vendor/c15t-mobile/src/mobile/gvl-fields.ts",
+        "packages/swift/Sources/InthCore/**",
+        "packages/swift/Sources/InthConsentUI/consent-theme.swift",
+        "packages/android/inth-core/src/main/kotlin/com/inth/core/**",
+        "packages/android/inth-android/src/main/kotlin/com/inth/android/InthAndroid.kt",
+        "packages/android/inth-consent-ui/src/main/kotlin/com/inth/consentui/consent-theme.kt",
         "packages/sdk/core/src/session/__tests__/**",
         "packages/sdk/iab/src/__tests__/fixtures/**",
         "scripts/react-native-autolink.ts",

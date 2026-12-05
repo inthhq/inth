@@ -113,6 +113,7 @@ const WORKSPACE_PARENT_DIRS = new Set([
   "internals/doc-snippets",
   "internals/fixtures",
   "internals/next-compat",
+  "npm",
   "packages",
   "packages/sdk",
 ]);
@@ -157,6 +158,8 @@ const dirCouldHaveNodeModules = (dir: string, repoRoot: string): boolean => {
   );
 };
 
+// Process-scoped cache keyed by repoRoot; assumes workspace manifests do not
+// mutate under the same path within a single CLI run or test process.
 const sdkPlanCache = new Map<string, ReturnType<typeof fullPlan>>();
 
 const readSdkPlan = (repoRoot: string): ReturnType<typeof fullPlan> => {
@@ -193,7 +196,6 @@ const auditSingleInputGlob = (
   const deepNegation = `!${prefix}${dir}/**/node_modules/**`;
   const requiresDeep =
     WORKSPACE_PARENT_DIRS.has(dir) ||
-    dir === "npm" ||
     hasNestedWorkspace(path.join(repoRoot, dir));
   const wildcardHint = isCrossPkg ? "" : ' (or "!**/node_modules/**")';
   if (requiresDeep) {
