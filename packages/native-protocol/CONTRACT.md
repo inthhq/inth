@@ -98,9 +98,10 @@ own:
                     Swift CoreConfig.gpp, the Expo plugin's `gpp` option). Then
                     both cores derive one GPP string per state, publish it as
                     `snapshot.gppString`, and write the IABGPP_* rows in the
-                    same publication as the IABTCF_* rows. Sections: US National
-                    (usnat, MSPA version 2) and TCF EU (the committed TC String,
-                    unchanged). See "IAB GPP" at the end of this document.
+                    same publication as the IABTCF_* rows. Sections: the US
+                    state sections web encodes, US National (usnat, MSPA
+                    version 2) and TCF EU (the committed TC String, unchanged).
+                    See "IAB GPP" at the end of this document.
 
 `packages/sdk/docs/internal/native-iab-commits.mdx` defines the native commit, migration,
 withdrawal and delivery contract, including the storage adapter requirements.
@@ -2637,10 +2638,10 @@ uninstalled and logs `INTH_CONFIGURATION_RETIRED`. Expo prebuild refuses `policy
 
 Both cores encode the IAB Global Privacy Platform string with the same rules as
 `@inth/sdk/iab/gpp` on the web. `GppEncoder.kt` and `GPPEncoder.swift` port
-`packages/sdk/iab/src/gpp/gpp-encoder.model.ts`; `GppResolver.kt` and `GPPResolver.swift` port
-`resolveUSSectionDefinition` and `resolveUSSectionValues` from
-`packages/sdk/iab/src/gpp/us-section.model.ts`, restricted to the two sections a device
-encodes. State sections (`usca`, `usva` and the rest) are not encoded on mobile.
+`packages/sdk/iab/src/gpp/gpp-encoder.model.ts` and its section table: US National
+and the 16 state sections web encodes (`usca` to `usmn`). Under a policy session,
+`GppResolver.kt` and `SessionGPP.swift` port
+`packages/sdk/iab/src/session/create-session-gpp.ts`.
 
 **GPP is off by default.** A US section reports notices as given, and that is
 the app's claim about its own UI, so the SDK makes it only when the host turns
@@ -2648,29 +2649,41 @@ GPP on. With `gpp` unset, `gppString` is `null` and no IABGPP_* row is written.
 Turning GPP off removes the rows an earlier launch wrote.
 
 **Which section applies.** Nothing applies until the snapshot is ready, no policy
-is pending and the resolution is `matched`. Then:
+is pending, the resolution is `matched` and the resolved policy carries an
+`iab-gpp` adapter. Then:
 
-| Matched rule | Section |
+| Resolved policy | Section |
 | --- | --- |
-| `iab`, with a committed TC String that still authorizes vendors, `tcf` not `false` | TCF EU (ID 2): the TC String, byte for byte |
-| `iab`, any other case | none |
-| any other model with the `preferences` or `opt-out` right, and the country (override, else location) is `US` | US National (ID 7) |
+| an `iab-tcf` adapter with a CMP ID, `tcf` not `false`, a committed TC String | TCF EU (ID 2): the TC String, byte for byte |
+| an `iab-tcf` adapter, any other case | none, also for a US visitor |
+| anything else, country `US`, `usApproach` `national` | US National (ID 7) |
+| anything else, country `US`, `usApproach` `state` (the default) | the state's section; for a state without one or no region, US National under `usFallback` `usnat` (the default), none under `none` |
 | anything else | none |
 
-The rule's `rights` come from `/init`. Kotlin's `EvaluationPolicy.rights` falls
-back to `requiredPolicyRights(model)` for an envelope stored before the key
-existed; Swift reads them from the stored wire.
+The country is the override, else the territory's country. The region is the
+override, else the territory's region unless the override names another
+country; a `US-` prefix is dropped.
 
-**US National values.** `SharingNotice` is 1 with the `disclosure` right, else 2.
-The three opt-out notices are 1. The sale, sharing and targeted advertising
-opt-outs are 1 when any `optOutCategories` entry (default `marketing`) is not
-permitted in the snapshot's effective permissions, else 2. `Gpc` is
-`privacySignals.gpc.active`. MSPA fields follow `mspaMode`: unset reports
+**US section values.** The sharing and processing notices are 1 when the policy
+has a notice at collection or any notice, else 2. Each opt-out notice is 1 when
+a right covers its activity (`sale`, `share`, `targeted-ads`), else 2. Each
+opt-out is 1 when the visitor used that right, a GPC signal the policy honours
+is on, or a purpose the policy ties to the activity is withheld (no grant,
+expired, objected, refused by a right or a signal); with no tied purpose,
+measurement and marketing decide. The sensitive data notices are 1 with a
+`sensitive-use` right, else 0. `Gpc` is the snapshot's GPC or an unlifted
+session signal. MSPA fields follow `mspaMode`: unset reports
 `MspaCoveredTransaction` 2 and both modes 0; service provider mode reports the
-notices and opt-outs as 0. Every field Inth has no input for is 0 (not
-applicable): `SensitiveDataProcessingOptOutNotice`,
-`SensitiveDataLimitUseNotice`, all 16 `SensitiveDataProcessing` entries, all 3
-`KnownChildSensitiveDataConsents` entries and `PersonalDataConsents`.
+sale, sharing and targeted advertising opt-outs and their opt-out notices as 0,
+and keeps the sharing, processing and sensitive data notices. Every other field
+is 0 (not applicable).
+`optOutCategories` is not read under a policy session.
+
+`packages/native-protocol/gpp/session-cases.json` records sessions with the
+string web publishes for each, and `SessionGppFixtureTest.kt` replays them.
+Swift does not replay them yet, and its session differs in three places: it
+publishes without host `gpp` options, it falls through to a US section when
+`tcf` is `false`, and it reads the opt-outs from `allows()` alone.
 
 **Why version 2.** IAB Tech Lab published US National version 3 on 2026-11-04.
 It replaces every field with `MspaVersion`, `MspaNotice`, `MspaOptOut` and a
@@ -2697,11 +2710,13 @@ No document defines per-field keys for US National, so none are written. The row
 share the IABTCF_* sink: Android replaces both tables in one preferences commit,
 Apple treats `IABGPP_HDR_GppString` as a marker it removes first and writes last.
 
-**Conformance.** `packages/native-protocol/gpp/cases.json` holds encoder and resolver
-cases with the expected string and in-app rows. `GppTest.kt` and
-`GPPTests.swift` assert every case, and
-`packages/sdk/iab/src/__tests__/native-gpp-fixtures.test.ts` checks each expected
-string against the web encoder and decodes it with `@iabgpp/cmpapi`.
+**Conformance.** `packages/native-protocol/gpp/cases.json` holds encoder and
+snapshot resolver cases with the expected string and in-app rows; `GPPTests.swift`
+asserts every case, and `packages/sdk/iab/src/__tests__/native-gpp-fixtures.test.ts`
+checks each expected string against the web encoder and decodes it with
+`@iabgpp/cmpapi`. `gpp/session-cases.json` is written and checked by
+`native-session-gpp-fixtures.test.ts` from `createSessionGPP`, which also decodes
+every string with `@iabgpp/cmpapi`.
 
 ## WebView consent
 

@@ -57,7 +57,7 @@ object GppStorageBusKeys {
 		TCF_EU_TC_STRING,
 		sectionString(GPP_TCF_EU_SECTION_ID),
 		sectionString(GppUsNational.ID),
-	) + TCF_EU_KEYS.values
+	) + GppUsSection.STATES.values.map { sectionString(it.id) }.distinct().sorted() + TCF_EU_KEYS.values
 }
 
 /** Egress only: the in-app projection of a [GppSignal]. Never read back as consent. */

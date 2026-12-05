@@ -2,7 +2,7 @@ package com.inth.core.gpp
 
 /**
  * GPP string encoding: the header, Fibonacci ranges, compressed base64url and the
- * fixed-width US National section.
+ * fixed-width US sections (US National and the state sections).
  *
  * A port of `packages/sdk/iab/src/gpp/gpp-encoder.model.ts`, so a device and a web page given the
  * same inputs write the same bytes. `packages/native-protocol/gpp/cases.json` holds the
@@ -130,11 +130,24 @@ object GppEncoder {
 	 * @param gpc the Global Privacy Control flag.
 	 * @throws IllegalArgumentException when a value does not fit its field.
 	 */
-	fun encodeUsNational(core: Map<String, List<Int>>, gpc: Boolean): String {
+	fun encodeUsNational(core: Map<String, List<Int>>, gpc: Boolean): String =
+		encodeUsSection(GppUsSection.NATIONAL, core, gpc)
+
+	/**
+	 * Encodes a US section, national or state: the core subsection, then the GPC
+	 * subsection when the section defines one. `encodeUSSection` on web.
+	 *
+	 * @param core field values by specification name; a scalar is a one-entry list.
+	 * @param gpc the Global Privacy Control flag, ignored by a section without GPC.
+	 * @throws IllegalArgumentException when a value does not fit its field.
+	 */
+	fun encodeUsSection(section: GppUsSection, core: Map<String, List<Int>>, gpc: Boolean): String {
+		val encodedCore = encodeSubsection(section.core, core)
+		if (!section.gpc) return encodedCore
 		val gpcBits = StringBuilder()
 		fixedInteger(GppUsNational.GPC_SUBSECTION_TYPE, 2, gpcBits)
 		gpcBits.append(if (gpc) '1' else '0')
-		return encodeSubsection(GppUsNational.CORE, core) + "." + compressedBase64Url(gpcBits)
+		return encodedCore + "." + compressedBase64Url(gpcBits)
 	}
 
 	/**
@@ -198,3 +211,136 @@ object GppUsNational {
 
 /** Section ID of IAB TCF EU v2 inside a GPP string. */
 const val GPP_TCF_EU_SECTION_ID: Int = 2
+
+/**
+ * One US section Inth encodes, national or state: `USSectionDefinition` in
+ * `packages/sdk/iab/src/gpp/gpp-sections.model.ts`.
+ */
+class GppUsSection(
+	val id: Int,
+	val prefix: String,
+	val version: Int,
+	/** Core subsection fields, in encoding order. */
+	val core: List<GppField>,
+	/** Whether the section defines a GPC subsection. */
+	val gpc: Boolean,
+) {
+	companion object {
+		private fun int(name: String) = GppField(name, 2)
+		private fun list(name: String, count: Int) = GppField(name, 2, count)
+		private val VERSION = GppField("Version", 6)
+		private val MSPA = listOf(
+			int("MspaCoveredTransaction"),
+			int("MspaOptOutOptionMode"),
+			int("MspaServiceProviderMode"),
+		)
+
+		/** Child consents: a single field in some sections, a list in others. */
+		private fun childConsents(count: Int) =
+			if (count == 1) int("KnownChildSensitiveDataConsents") else list("KnownChildSensitiveDataConsents", count)
+
+		/** Virginia, Colorado and Connecticut. */
+		private fun sharingNoticeLayout(sensitive: Int, children: Int) = listOf(
+			VERSION,
+			int("SharingNotice"),
+			int("SaleOptOutNotice"),
+			int("TargetedAdvertisingOptOutNotice"),
+			int("SaleOptOut"),
+			int("TargetedAdvertisingOptOut"),
+			list("SensitiveDataProcessing", sensitive),
+			childConsents(children),
+		) + MSPA
+
+		/** The layout most later state sections share. */
+		private fun processingNoticeLayout(sensitive: Int, children: Int, firstNotice: String = "ProcessingNotice") =
+			listOf(
+				VERSION,
+				int(firstNotice),
+				int("SaleOptOutNotice"),
+				int("TargetedAdvertisingOptOutNotice"),
+				int("SaleOptOut"),
+				int("TargetedAdvertisingOptOut"),
+				list("SensitiveDataProcessing", sensitive),
+				childConsents(children),
+				int("AdditionalDataProcessingConsent"),
+			) + MSPA
+
+		private fun state(id: Int, prefix: String, core: List<GppField>, gpc: Boolean = true) =
+			GppUsSection(id, prefix, 1, core, gpc)
+
+		/** The MSPA US National section, version 2. */
+		val NATIONAL: GppUsSection = GppUsSection(
+			GppUsNational.ID,
+			GppUsNational.PREFIX,
+			GppUsNational.VERSION,
+			GppUsNational.CORE,
+			gpc = true,
+		)
+
+		/**
+		 * State sections keyed by ISO 3166-2 subdivision code: `US_STATE_SECTIONS` on web.
+		 * Indiana, Kentucky, Maryland and Rhode Island are absent there too.
+		 */
+		val STATES: Map<String, GppUsSection> = mapOf(
+			"CA" to state(
+				8,
+				"usca",
+				listOf(
+					VERSION,
+					int("SaleOptOutNotice"),
+					int("SharingOptOutNotice"),
+					int("SensitiveDataLimitUseNotice"),
+					int("SaleOptOut"),
+					int("SharingOptOut"),
+					list("SensitiveDataProcessing", 9),
+					list("KnownChildSensitiveDataConsents", 2),
+					int("PersonalDataConsents"),
+				) + MSPA,
+			),
+			"VA" to state(9, "usva", sharingNoticeLayout(8, 1), gpc = false),
+			"CO" to state(10, "usco", sharingNoticeLayout(7, 1)),
+			"UT" to state(
+				11,
+				"usut",
+				listOf(
+					VERSION,
+					int("SharingNotice"),
+					int("SaleOptOutNotice"),
+					int("TargetedAdvertisingOptOutNotice"),
+					int("SensitiveDataProcessingOptOutNotice"),
+					int("SaleOptOut"),
+					int("TargetedAdvertisingOptOut"),
+					list("SensitiveDataProcessing", 8),
+					int("KnownChildSensitiveDataConsents"),
+				) + MSPA,
+				gpc = false,
+			),
+			"CT" to state(12, "usct", sharingNoticeLayout(8, 3)),
+			"FL" to state(13, "usfl", processingNoticeLayout(8, 3), gpc = false),
+			"MT" to state(14, "usmt", processingNoticeLayout(8, 3, firstNotice = "SharingNotice")),
+			"OR" to state(15, "usor", processingNoticeLayout(11, 3)),
+			"TX" to state(16, "ustx", processingNoticeLayout(8, 1)),
+			"DE" to state(17, "usde", processingNoticeLayout(9, 5)),
+			"IA" to state(
+				18,
+				"usia",
+				listOf(
+					VERSION,
+					int("ProcessingNotice"),
+					int("SaleOptOutNotice"),
+					int("TargetedAdvertisingOptOutNotice"),
+					int("SensitiveDataOptOutNotice"),
+					int("SaleOptOut"),
+					int("TargetedAdvertisingOptOut"),
+					list("SensitiveDataProcessing", 8),
+					int("KnownChildSensitiveDataConsents"),
+				) + MSPA,
+			),
+			"NE" to state(19, "usne", processingNoticeLayout(8, 1)),
+			"NH" to state(20, "usnh", processingNoticeLayout(8, 3)),
+			"NJ" to state(21, "usnj", processingNoticeLayout(10, 5)),
+			"TN" to state(22, "ustn", processingNoticeLayout(8, 1)),
+			"MN" to state(23, "usmn", processingNoticeLayout(8, 1)),
+		)
+	}
+}

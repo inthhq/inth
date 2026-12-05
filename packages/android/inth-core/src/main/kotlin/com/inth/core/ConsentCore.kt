@@ -1363,10 +1363,13 @@ class ConsentCore private constructor(
 			territoryChanged = next.country != prev.country || next.region != prev.region
 			gpcChanged = next.gpc != prev.gpc
 			if (languageChanged || territoryChanged) epoch = languageEpoch.incrementAndGet()
-			publishProjectedSnapshotLocked()
+			// A GPC change is published once the session has observed it, so the GPP string's
+			// Gpc bit and its opt-outs come from the same signal state.
+			if (!gpcChanged) publishProjectedSnapshotLocked()
 		}
 		if (gpcChanged) {
 			session.observeSignals()
+			locked { publishProjectedSnapshotLocked() }
 		}
 		if (legacyTransport != null) return
 		// `/init` resolves the policy for the territory, so a new one needs a new `/init`,
@@ -1999,7 +2002,7 @@ class ConsentCore private constructor(
 				unclaimed = view.rawInit.unclaimed?.let { Unclaimed(it.expiresAt) },
 				refusedServices = refusedServicesRef.get().takeIf { it.isNotEmpty() },
 			)
-			val gpp = GppResolver.resolve(candidate, policy, activeIabLocked()?.tcString, config.gpp, st)
+			val gpp = GppResolver.resolve(candidate, session, activeIabLocked()?.tcString, config.gpp)
 			val withGpp = candidate.copy(gppString = gpp?.gppString)
 			val forcedEpisode = isOwed && promptOwedSince == null
 			val changed = forcedEpisode || withGpp.copy(evaluatedAt = previous.evaluatedAt) != previous.copy(promptOwedSince = null)
@@ -2067,7 +2070,7 @@ class ConsentCore private constructor(
 	private fun publishBusLocked(snapshot: ConsentSnapshot) {
 		val readable = readableSnapshotLocked(snapshot)
 		val activeIab = activeIabLocked()
-		val gpp = GppResolver.resolve(readable, session.policy, activeIab?.tcString, config.gpp, session.state)
+		val gpp = GppResolver.resolve(readable, session, activeIab?.tcString, config.gpp)
 		val gppValues = GppStorageBusProjection.values(gpp, activeIab)
 		val env = SnapshotEnvelope(
 			snapshot = readable,
