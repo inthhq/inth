@@ -947,13 +947,13 @@ extension ConsentCore {
             let confirmed: [OptionalConsentCategory: Bool]
             switch intent {
             case .all:
-                pressResult = session.pressSync("accept-all", options: SessionPressOptions(source: .banner))
+                pressResult = setEverySwitch(session, to: true)
                 confirmed = Dictionary(uniqueKeysWithValues: OptionalConsentCategory.ordered.map {
                     ($0, session.has(.purpose($0.policyPurpose)))
                 })
 
             case .necessary:
-                pressResult = session.pressSync("reject-all", options: SessionPressOptions(source: .banner))
+                pressResult = setEverySwitch(session, to: false)
                 confirmed = Dictionary(uniqueKeysWithValues: OptionalConsentCategory.ordered.map {
                     ($0, false)
                 })
@@ -1037,6 +1037,32 @@ extension ConsentCore {
                 )
             }
         }
+    }
+
+    /// Accept or reject everything: the envelope's Accept all or Reject all control
+    /// while one is shown, else every switch the envelope offers, as Android does. The
+    /// first layer closes after the first answer, so a later Accept all from the app's
+    /// own settings screen has no control to press.
+    private func setEverySwitch(_ session: ConsentSession, to value: Bool) -> SessionPressResult {
+        let controls = session.currentEnvelope?.controls ?? []
+        let shown = controls.first { control in
+            switch control.payload {
+            case .acceptAll: return value
+            case .rejectAll: return !value
+            default: return false
+            }
+        }
+        if let shown {
+            return session.pressSync(shown.id, options: SessionPressOptions(source: .banner))
+        }
+        let draft: [(id: String, value: Bool)] = controls.compactMap { control in
+            switch control.payload {
+            case .purposeSwitch: return (control.id, value)
+            case let .operationSwitch(_, _, _, _, _, _, _, disabled, _): return disabled ? nil : (control.id, value)
+            default: return nil
+            }
+        }
+        return session.saveSync(SessionSaveOptions(source: .dialog, draft: draft))
     }
 
     func dismissNoticeOnSession(_ session: ConsentSession) -> Bool {
