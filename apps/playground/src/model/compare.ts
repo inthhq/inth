@@ -10,21 +10,21 @@
  * through the real SDK; where the two disagree, the SDK is the one to
  * check (see the README's known gaps).
  */
-import type { Artifact } from '@inth/policy-packs/artifact';
-import { firstLayer } from '@inth/policy-packs/envelope';
-import type { FirstLayer } from '@inth/policy-packs/envelope';
+import type { Artifact } from '@inth/policies/artifact';
+import { firstLayer } from '@inth/policies/envelope';
+import type { FirstLayer } from '@inth/policies/envelope';
 import {
 	artifactDeliveries,
 	gate,
 	settingsLinkShown,
-} from '@inth/policy-packs/gate';
-import type { GateInput, GateReason } from '@inth/policy-packs/gate';
-import { initialState, observeSignals } from '@inth/policy-packs/state';
+} from '@inth/policies/gate';
+import type { GateInput, GateReason } from '@inth/policies/gate';
+import { initialState, observeSignals } from '@inth/policies/state';
 import type {
 	Constraint,
 	Requirement,
 	ResolvedPolicy,
-} from '@inth/policy-packs/types';
+} from '@inth/policies/types';
 import type { V3AgeInput } from '@inth/sdk-schema/v3';
 
 import { serviceInfo } from './catalogue';

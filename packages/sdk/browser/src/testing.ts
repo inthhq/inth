@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { policyPacks } from '@inth/sdk-core/session';
+import { policies } from '@inth/sdk-core/session';
 import {
 	assertNotProduction,
 	createSessionTestingTransport,
@@ -17,7 +17,7 @@ export type { SessionTestingTransportOptions as TestingModeOptions } from '@inth
 /** Testing mode descriptor returned by {@link testing}. */
 export interface BrowserTestingMode extends SessionTestingTransportOptions {
 	readonly type: 'testing';
-	readonly sessionContract: () => ReturnType<typeof policyPacks>;
+	readonly sessionContract: () => ReturnType<typeof policies>;
 }
 
 /**
@@ -38,7 +38,7 @@ export const testing = function testing(
 			if (typeof window !== 'undefined') {
 				assertNotProduction('@inth/sdk/testing');
 			}
-			return policyPacks({
+			return policies({
 				transport: createSessionTestingTransport({
 					iab: options.iab,
 					now: options.now,

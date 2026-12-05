@@ -1,4 +1,4 @@
-import type { GateReason } from '@inth/policy-packs/gate';
+import type { GateReason } from '@inth/policies/gate';
 
 export interface ShowcasePlace {
 	id: string;

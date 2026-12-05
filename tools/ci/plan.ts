@@ -121,8 +121,8 @@ export const nativeSelection = (file: string): NativeSelection => {
   }
   // The native pre-JS gate ports replay the engine's gate vectors and track its gate.
   if (
-    file.startsWith("packages/policy-packs/vectors/") ||
-    /^packages\/policy-packs\/src\/(?:gate|period|internal\/calendar)\.ts$/u.test(
+    file.startsWith("packages/policies/vectors/") ||
+    /^packages\/policies\/src\/(?:gate|period|internal\/calendar)\.ts$/u.test(
       file
     )
   ) {

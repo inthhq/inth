@@ -1,6 +1,6 @@
-import type { Control, Envelope } from '@inth/policy-packs/envelope';
-import type { ActorInfo, Observed, Scope } from '@inth/policy-packs/state';
-import type { ResolvedPolicy } from '@inth/policy-packs/types';
+import type { Control, Envelope } from '@inth/policies/envelope';
+import type { ActorInfo, Observed, Scope } from '@inth/policies/state';
+import type { ResolvedPolicy } from '@inth/policies/types';
 import type { V3CommandTarget } from '@inth/sdk-schema/v3';
 
 import type { SessionClock } from '../clock';

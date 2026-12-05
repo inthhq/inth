@@ -20,8 +20,8 @@ Every mode except `testing()` requires `projectUrl`, your Inth project URL. When
 
 | Setup | How to pass the mode or transport |
 | --- | --- |
-| `@inth/sdk` | `init({ projectUrl, mode })`. `mode` is optional: `hosted()` or `manifest()` from `@inth/sdk`, or `testing()` from `@inth/sdk/testing`. Pass `contract: policyPacks({ transport })` for a custom schema-3 transport. |
-| `createConsentRuntime` | `projectUrl` and optional `mode` (or `contract: policyPacks({ transport })`). |
+| `@inth/sdk` | `init({ projectUrl, mode })`. `mode` is optional: `hosted()` or `manifest()` from `@inth/sdk`, or `testing()` from `@inth/sdk/testing`. Pass `contract: policies({ transport })` for a custom schema-3 transport. |
+| `createConsentRuntime` | `projectUrl` and optional `mode` (or `contract: policies({ transport })`). |
 | Script tag | `data-project-url`, plus `data-mode="hosted"` or `"manifest"` on headless and IAB tags. Tests load `inth.testing.js`. |
 | `createSessionKernel` / `createConsentSession` | `transport` from `@inth/sdk/session`, such as `createV2Transport({ backendURL })` or `createManifestTransport({ backendURL })`. |
 
@@ -31,10 +31,10 @@ Transports are created once; dispose the client or runtime to switch modes. `@in
 @inth/sdk: `mode` must be hosted() or manifest() from @inth/sdk, or testing() from @inth/sdk/testing. Mode names like "hosted" work only in the script-tag builds.
 ```
 
-Omitting `projectUrl` outside `testing()` or a custom `policyPacks(...)` contract throws:
+Omitting `projectUrl` outside `testing()` or a custom `policies(...)` contract throws:
 
 ```txt
-@inth/sdk: `projectUrl` is required. Set it to your Inth project URL (data-project-url on a script tag), or use policyPacks({ transport | policy | backendURL }) or testing() in tests.
+@inth/sdk: `projectUrl` is required. Set it to your Inth project URL (data-project-url on a script tag), or use policies({ transport | policy | backendURL }) or testing() in tests.
 ```
 
 ## Hosted
@@ -80,7 +80,7 @@ Add your app's origin to your Inth project's trusted origins, or browsers block 
 
 When policy rules vary by territory and neither `territory` nor `inputs` supplies one, the manifest transport calls `GET /v1/consent/init` so Inth resolves the visitor's territory.
 
-For lower-level session control, `createManifestTransport` from `@inth/sdk/session` accepts `backendURL`, `manifestBaseURL`, `manifestUrl`, `initBaseURL`, `geoUrl`, `territory`, `snapshot`, `headers`, `testContext`, `fetch`, `now`, `cache`, and `wordingCache`. Pass the returned transport to `policyPacks({ transport })` from `@inth/sdk` or `@inth/sdk/session`. For fully offline bundled tables, use `offlinePolicyFromManifest` from `@inth/sdk/session`.
+For lower-level session control, `createManifestTransport` from `@inth/sdk/session` accepts `backendURL`, `manifestBaseURL`, `manifestUrl`, `initBaseURL`, `geoUrl`, `territory`, `snapshot`, `headers`, `testContext`, `fetch`, `now`, `cache`, and `wordingCache`. Pass the returned transport to `policies({ transport })` from `@inth/sdk` or `@inth/sdk/session`. For fully offline bundled tables, use `offlinePolicyFromManifest` from `@inth/sdk/session`.
 
 ### Bundle the manifest during Vite builds
 

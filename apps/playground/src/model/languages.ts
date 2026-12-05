@@ -1,7 +1,7 @@
 /**
  * Languages supported by the unified SDK playground, including long-copy
  * European languages, CJK, and RTL scripts (Arabic & Hebrew). Stock UI chrome
- * and purpose descriptions come from `@inth/policy-packs/templates`
+ * and purpose descriptions come from `@inth/policies/templates`
  * (`stockTemplateSet`), while site-specific first-layer copy lives here.
  */
 export type LanguageCode = 'en' | 'de' | 'es' | 'fr' | 'ja' | 'ar' | 'he';

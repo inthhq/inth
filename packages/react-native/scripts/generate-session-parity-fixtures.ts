@@ -19,9 +19,9 @@ import {
 	pack,
 	rule,
 	T0,
-} from '../../policy-packs/src/testing';
-import type { Scenario } from '../../policy-packs/src/testing';
-import type { Pack, Period } from '../../policy-packs/src/types';
+} from '../../policies/src/testing';
+import type { Scenario } from '../../policies/src/testing';
+import type { Pack, Period } from '../../policies/src/types';
 import {
 	createFixtureBackend,
 	fakeLocks,

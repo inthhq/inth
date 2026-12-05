@@ -10,19 +10,19 @@
  * external grant.
  */
 
-import type { Envelope } from '@inth/policy-packs/envelope';
-import type { Deliveries, GateResult } from '@inth/policy-packs/gate';
-import type { Grant, Refusal, SessionState } from '@inth/policy-packs/state';
+import type { Envelope } from '@inth/policies/envelope';
+import type { Deliveries, GateResult } from '@inth/policies/gate';
+import type { Grant, Refusal, SessionState } from '@inth/policies/state';
 import type {
 	OperationKey,
 	Purpose,
 	ResolvedOperation,
-} from '@inth/policy-packs/types';
+} from '@inth/policies/types';
 import {
 	OPTIONAL_PURPOSES,
 	PURPOSES,
 	syntheticKey,
-} from '@inth/policy-packs/vocabulary';
+} from '@inth/policies/vocabulary';
 
 import type { ConsentState } from '../consent-kernel.model';
 import type { ExternalConsentSource } from '../runtime/consent-runtime.model';

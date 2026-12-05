@@ -55,7 +55,7 @@ deny a purpose the visitor allowed. Always gate features and scripts from
 | `policy` | The resolved client policy, or `null` before resolution. |
 | `session` | The session view summary (`status`, `firstLayer`, `revision`, `pending`, `held`). |
 | `wording` | The resolved wording bundle from `/v1/consent/init` or `/v1/consent/wording`. |
-| `model` | `'policy-packs'` (or `'iab'` when the `iab-tcf` adapter is active). |
+| `model` | `'policies'` (or `'iab'` when the `iab-tcf` adapter is active). |
 | `promptRequirement` | Derived first-layer requirement (`choice`, `notice`, or `none`). |
 | `hasConsentUi` | Whether the policy calls for any consent surface. |
 | `hasConsentPreferences` | Whether a way back to preferences should show. |
@@ -145,6 +145,6 @@ call it and does not update.
 | `manifest()` | The `mode` that resolves the policy in the browser from the manifest `consentManifest()` downloaded. |
 | `hosted()` | The `mode` that asks Inth's `/v1/consent/init` for every visitor (reads `projectUrl` from the provider or `consentManifest()`). |
 | `testing(options?)` | The `mode` that resolves default policies in memory with no backend (`territory` / `country` / `region`, `iab`). Throws in production builds. |
-| `policyPacks(options?)` | Passes advanced policies session options (`transport`, `policy`, `onIdentityTokenExpired`) to `InthProvider`'s `contract` prop. |
+| `policies(options?)` | Passes advanced policies session options (`transport`, `policy`, `onIdentityTokenExpired`) to `InthProvider`'s `contract` prop. |
 | `createConsentRuntime(options)` | Creates a policies session runtime to share between providers, through their `runtime` prop. |
 | `defaultTranslationConfig`, `mergeTranslationConfigs`, `prepareTranslationConfig`, `detectBrowserLanguage` | Translation helpers. |

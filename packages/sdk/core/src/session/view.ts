@@ -1,7 +1,7 @@
 /**
  * The session's view, in a module of its own with no engine import: the
  * snapshot type names it, and `@inth/sdk` declarations must not name the
- * policy-packs engine.
+ * policies engine.
  */
 
 export type SessionStatus = 'pending' | 'ready' | 'refreshing' | 'failed';

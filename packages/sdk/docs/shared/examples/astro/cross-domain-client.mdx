@@ -1,7 +1,7 @@
 {/* Generated from internals/doc-snippets/astro/src/cross-domain.client.ts (docs:cross-domain-client) by scripts/sync-example-docs.ts. Edit the source file. */}
 
 ```ts title="src/inth.client.ts"
-import { policyPacks } from '@inth/astro';
+import { policies } from '@inth/astro';
 import type { InthClientOptionsExtension } from '@inth/astro';
 
 const fetchUser = async () => {
@@ -12,7 +12,7 @@ const fetchUser = async () => {
 export default async function (): Promise<InthClientOptionsExtension> {
 	const data = await fetchUser();
 	return {
-		contract: policyPacks({
+		contract: policies({
 			onIdentityTokenExpired: async () =>
 				(await fetchUser())?.user?.identityToken,
 		}),

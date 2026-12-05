@@ -11,7 +11,7 @@
  * decides when the batch arrives.
  */
 
-import { reduceState } from '@inth/policy-packs/state';
+import { reduceState } from '@inth/policies/state';
 import type {
 	Act,
 	Grant,
@@ -24,14 +24,14 @@ import type {
 	SessionState,
 	SignalRestriction,
 	StoredAdapterRecord,
-} from '@inth/policy-packs/state';
+} from '@inth/policies/state';
 import type {
 	Activity,
 	AdapterKind,
 	Instant,
 	Purpose,
 	ResolvedPolicy,
-} from '@inth/policy-packs/types';
+} from '@inth/policies/types';
 import type { V3State } from '@inth/sdk-schema/v3';
 
 /** The window between the two steps of a lift (§10.7). */

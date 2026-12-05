@@ -6,14 +6,11 @@
  * row names the provision it stands for, but which services meet which
  * exception, and every value here, is a counsel question (spec §9).
  *
- * The engine (`@inth/policy-packs`) compiles these packs with the
+ * The engine (`@inth/policies`) compiles these packs with the
  * project's services and resolves them per place; nothing below is a
  * hand-written outcome.
  */
-import type {
-	PurposeDefaults,
-	TerritoryTable,
-} from '@inth/policy-packs/artifact';
+import type { PurposeDefaults, TerritoryTable } from '@inth/policies/artifact';
 import type {
 	CoverageEntry,
 	Pack,
@@ -21,7 +18,7 @@ import type {
 	Purpose,
 	Release,
 	Territory,
-} from '@inth/policy-packs/types';
+} from '@inth/policies/types';
 
 import { chFadp, deTdddg, esLssi, jpAppi, WORLD_PACKS } from './packs-world';
 

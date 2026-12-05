@@ -180,7 +180,7 @@ const sessionOptions = function sessionOptions(
 	};
 };
 
-/** `policyPacks()` with the page's transport, age and GPC, keeping the session it creates. */
+/** `policies()` with the page's transport, age and GPC, keeping the session it creates. */
 const sandboxContract = function sandboxContract(
 	settings: SandboxSettings,
 	fetchImpl: TransportFetch,

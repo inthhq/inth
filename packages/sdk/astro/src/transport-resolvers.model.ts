@@ -6,10 +6,10 @@
  */
 
 import type { RuntimeContract } from '@inth/sdk/runtime';
-import { createManifestTransport, policyPacks } from '@inth/sdk/session';
+import { createManifestTransport, policies } from '@inth/sdk/session';
 import type {
 	ManifestTransportOptions,
-	PolicyPacksOptions,
+	PoliciesOptions,
 	V2Transport,
 } from '@inth/sdk/session';
 
@@ -41,9 +41,9 @@ export type ResolveTransport = (
  * the session reuses for the same envelope.
  */
 const withServerInitOf = function withServerInitOf(
-	sessionOptions: PolicyPacksOptions,
+	sessionOptions: PoliciesOptions,
 	serverConfig: AstroServerConfig | undefined
-): PolicyPacksOptions {
+): PoliciesOptions {
 	const paint = serverConfig?.initialFirstPaint;
 	if (!paint?.init && !paint?.surface) {
 		return sessionOptions;
@@ -134,11 +134,11 @@ export const testingTransport: ResolveTransport = (options, serverConfig) => {
 			return (await load()).state(request);
 		},
 	};
-	const sessionOptions: PolicyPacksOptions = { transport };
+	const sessionOptions: PoliciesOptions = { transport };
 	if (options.i18n?.locale) {
 		sessionOptions.language = options.i18n.locale;
 	}
-	return policyPacks(sessionOptions);
+	return policies(sessionOptions);
 };
 
 const manifestTerritoryOf = (
@@ -199,15 +199,15 @@ export const manifestTransport: ResolveTransport = (options, serverConfig) => {
 	const language = options.i18n?.locale;
 	const manifestOptions = buildAstroManifestOptions(options, serverConfig);
 	if (!manifestOptions) {
-		return policyPacks(language ? { language } : undefined);
+		return policies(language ? { language } : undefined);
 	}
-	const sessionOptions: PolicyPacksOptions = {
+	const sessionOptions: PoliciesOptions = {
 		transport: createManifestTransport(manifestOptions),
 	};
 	if (language) {
 		sessionOptions.language = language;
 	}
-	return policyPacks(withServerInitOf(sessionOptions, serverConfig));
+	return policies(withServerInitOf(sessionOptions, serverConfig));
 };
 
 /**
@@ -217,12 +217,12 @@ export const manifestTransport: ResolveTransport = (options, serverConfig) => {
  * @internal
  */
 export const hostedTransport: ResolveTransport = (options, serverConfig) => {
-	const sessionOptions: PolicyPacksOptions = {};
+	const sessionOptions: PoliciesOptions = {};
 	if (options.projectUrl) {
 		sessionOptions.backendURL = options.projectUrl;
 	}
 	if (options.i18n?.locale) {
 		sessionOptions.language = options.i18n.locale;
 	}
-	return policyPacks(withServerInitOf(sessionOptions, serverConfig));
+	return policies(withServerInitOf(sessionOptions, serverConfig));
 };

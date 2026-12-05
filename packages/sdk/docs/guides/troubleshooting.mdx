@@ -53,7 +53,7 @@ npx @inth/cli login
 
 **Cause.** You passed the legacy `userConsent` option (or called `syncUserConsent()`) on a browser provider or server helper. Schema-3 sessions no longer accept client-supplied `userConsent` promises.
 
-**Fix.** Pass `user: { externalId, identityToken }` on the client provider with `onIdentityTokenExpired` on `policyPacks()`. For SSR first paint, fetch verified state on the server with `readVerifiedState()` from `@inth/sdk/session` and pass it in `firstPaintInput.state`. See [Cross-domain consent](/docs/guides/cross-domain-consent).
+**Fix.** Pass `user: { externalId, identityToken }` on the client provider with `onIdentityTokenExpired` on `policies()`. For SSR first paint, fetch verified state on the server with `readVerifiedState()` from `@inth/sdk/session` and pass it in `firstPaintInput.state`. See [Cross-domain consent](/docs/guides/cross-domain-consent).
 
 **Confirm.** Run your typecheck and verify signed-in state loads from `POST /v1/consent/state` without startup errors.
 

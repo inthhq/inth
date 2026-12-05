@@ -33,7 +33,7 @@ import {
 	createManifestTransport,
 	isRuntimeContract,
 	isSessionIABPolicy,
-	policyPacks,
+	policies,
 	resolveManifestTerritory,
 	resolveSessionDeclaredVendors,
 	resolveSessionOptOut,
@@ -244,7 +244,7 @@ const resolveClientContract = function resolveClientContract(
 			return contract;
 		}
 		throw new Error(
-			`${pkg}: invalid \`contract\` option ${JSON.stringify(contract)}. Pass 'policies' on a script tag or policyPacks() in ES modules.`
+			`${pkg}: invalid \`contract\` option ${JSON.stringify(contract)}. Pass 'policies' on a script tag or policies() in ES modules.`
 		);
 	}
 	if (mode.contract) {
@@ -261,13 +261,13 @@ const resolveClientContract = function resolveClientContract(
 			manifestOptions.territory = territory;
 		}
 		const transport = createManifestTransport(manifestOptions);
-		const sessionOptions: Parameters<typeof policyPacks>[0] = { transport };
+		const sessionOptions: Parameters<typeof policies>[0] = { transport };
 		if (onIdentityTokenExpired) {
 			sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
 		}
-		return policyPacks(sessionOptions);
+		return policies(sessionOptions);
 	}
-	return policyPacks(
+	return policies(
 		onIdentityTokenExpired ? { onIdentityTokenExpired } : undefined
 	);
 };
@@ -433,7 +433,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		!resolvedContract.hasOwnBackend
 	) {
 		throw new Error(
-			`${pkg}: \`projectUrl\` is required. Set it to your Inth project URL (data-project-url on a script tag), or use policyPacks({ transport | policy | backendURL }) or testing() in tests.`
+			`${pkg}: \`projectUrl\` is required. Set it to your Inth project URL (data-project-url on a script tag), or use policies({ transport | policy | backendURL }) or testing() in tests.`
 		);
 	}
 	if (options.iab && options.iab.enabled !== false && !context.createIAB) {

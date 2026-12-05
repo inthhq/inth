@@ -115,7 +115,7 @@ export const POLICY_FLOWS = ['expand-in-place', 'all-in-one'] as const;
  * or the centre, a Banner or a Pill on an edge, or a Drawer from a side.
  * The native SDKs read a Pill as a Banner on the same edge. Under
  * contract 2 it is the site's choice from the project config, carried by
- * the envelope (`Container` in `@inth/policy-packs`).
+ * the envelope (`Container` in `@inth/policies`).
  */
 export type PolicyContainer =
 	| {
@@ -546,7 +546,7 @@ export interface ConsentSnapshot {
 //
 // Under contract 2 the consent session runs in JavaScript (Hermes) and these
 // are the values it reads and hands the native core. They mirror the types of
-// `@inth/sdk/session` and `@inth/policy-packs` by structure, not by import, so
+// `@inth/sdk/session` and `@inth/policies` by structure, not by import, so
 // this protocol stays free of the web packages;
 // `__tests__/session-protocol.type-test.ts` fails when the two drift.
 
@@ -697,7 +697,7 @@ export interface PolicyPalette {
 }
 
 /**
- * A policy's fallback look, as `Appearance` in `@inth/policy-packs`: a palette per colour
+ * A policy's fallback look, as `Appearance` in `@inth/policies`: a palette per colour
  * scheme, the corner radii and the button style and emphasis. The stock native screens
  * apply it under the app's own theme.
  */

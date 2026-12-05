@@ -1,4 +1,4 @@
-import type { Requirement } from '@inth/policy-packs/types';
+import type { Requirement } from '@inth/policies/types';
 import { Check, ExternalLink, Link2, RotateCcw, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';

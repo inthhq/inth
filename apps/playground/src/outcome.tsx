@@ -3,7 +3,7 @@ import type {
 	Constraint,
 	Pack,
 	ResolvedPolicy,
-} from '@inth/policy-packs/types';
+} from '@inth/policies/types';
 import type { ConsentSession } from '@inth/sdk/session';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';

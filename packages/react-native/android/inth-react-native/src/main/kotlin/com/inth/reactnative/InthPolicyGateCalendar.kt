@@ -2,7 +2,7 @@ package com.inth.reactnative
 
 /**
  * An instant or `consentMax`/`noticeRepeat` deadline, exact to the nanosecond. The Kotlin
- * twin of `ExactInstant` in `@inth/policy-packs` (`src/internal/calendar.ts`), carrying
+ * twin of `ExactInstant` in `@inth/policies` (`src/internal/calendar.ts`), carrying
  * only what `gate` needs from it.
  *
  * The TypeScript engine keeps days as `bigint` so a deadline past year 9999 stays exact.

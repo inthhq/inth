@@ -1,5 +1,5 @@
 import { hosted } from '@inth/sdk-core/modes';
-import { policyPacks } from '@inth/sdk-core/session';
+import { policies } from '@inth/sdk-core/session';
 
 import type { CreateConsentClientContext } from './create-consent-client-with';
 import { createGlobalWith } from './create-global-with';
@@ -9,7 +9,7 @@ import { createHostedConsentClient } from './create-hosted-consent-client';
 /** The global API installed by the hosted browser bundle (`inth.js` / `inth.hosted.js`). */
 export interface HostedGlobalApi extends GlobalApiBase {
 	hosted: typeof hosted;
-	policyPacks: typeof policyPacks;
+	policies: typeof policies;
 }
 
 /**
@@ -29,6 +29,6 @@ export const createHostedGlobal = function createHostedGlobal(
 			createHostedConsentClient,
 			'hosted'
 		),
-		{ hosted, policyPacks }
+		{ hosted, policies }
 	);
 };

@@ -1,4 +1,4 @@
-import { policyPacks } from '@inth/sdk/session';
+import { policies } from '@inth/sdk/session';
 import { createSessionTestingTransport } from '@inth/sdk/testing';
 
 import { mockGVL } from '../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
@@ -15,7 +15,7 @@ type ConsentRecord = Record<string, boolean>;
 
 const sessionFactory = createStorybookSessionFactory({
 	createSessionTestingTransport,
-	policyPacks,
+	policies,
 });
 
 export const createStorybookSessionContract = sessionFactory.createContract;

@@ -1,5 +1,5 @@
 {
-	"name": "@inth/example-javascript-policy-packs",
+	"name": "@inth/example-javascript-policies",
 	"private": true,
 	"type": "module",
 	"scripts": {

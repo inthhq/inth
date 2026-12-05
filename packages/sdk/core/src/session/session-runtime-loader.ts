@@ -1,7 +1,7 @@
 /**
  * On-demand loader for the policies session runtime (`policy-engine` then
  * `session-core`, across two separate tasks) so clean SSR first-paint visits
- * never download `@inth/policy-packs` or `session.ts` until interaction or
+ * never download `@inth/policies` or `session.ts` until interaction or
  * stored-state reconciliation.
  *
  * Using one canonical dynamic import boundary keeps bundlers from hoisting

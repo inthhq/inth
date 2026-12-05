@@ -17,7 +17,7 @@
  * translations and UI keep their folder as a prefix.
  *
  * Private packages outside `packages/sdk` that the parts import, such as
- * `@inth/policy-packs`, are copied into `lib/<folder>/` too, but get no
+ * `@inth/policies`, are copied into `lib/<folder>/` too, but get no
  * public subpath: the parts' imports of them become relative paths, so
  * `@inth/sdk` neither depends on them nor exports them.
  *
@@ -70,9 +70,9 @@ const INLINED = [
 		// No part imports the test helpers.
 		exclude: ['dist/testing/**', 'dist-types/testing/**'],
 		files: ['dist', 'dist-types'],
-		folder: 'policy-packs',
-		name: '@inth/policy-packs',
-		root: resolve(SDK_ROOT, '..', 'policy-packs'),
+		folder: 'policies',
+		name: '@inth/policies',
+		root: resolve(SDK_ROOT, '..', 'policies'),
 	},
 ] as const;
 

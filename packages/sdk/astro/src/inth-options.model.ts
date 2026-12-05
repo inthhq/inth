@@ -224,7 +224,7 @@ export interface InthAstroOptions {
 	styles?: boolean;
 	/**
 	 * Module whose default export is a {@link InthClientOptionsExtension},
-	 * for anything that cannot be serialized: callbacks, `policyPacks({...})`
+	 * for anything that cannot be serialized: callbacks, `policies({...})`
 	 * session options, scripts with lifecycle hooks.
 	 *
 	 * A relative path resolves from the project root. Unset, the integration
@@ -297,7 +297,7 @@ export interface InthClientOptionsExtension {
 	/** External CMP owns consent decisions and preferences. */
 	consentSource?: ConsentRuntimeOptions['consentSource'];
 	/**
-	 * Pass `policyPacks({ ... })` to supply session options such as
+	 * Pass `policies({ ... })` to supply session options such as
 	 * `onIdentityTokenExpired`, a custom `transport`, or an inline `policy`.
 	 */
 	contract?: ConsentRuntimeOptions['contract'];

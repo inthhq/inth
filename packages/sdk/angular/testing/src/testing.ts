@@ -2,7 +2,7 @@ import type {
 	AngularTestingMode,
 	AngularTestingModeOptions,
 } from '@inth/angular';
-import { policyPacks } from '@inth/sdk/session';
+import { policies } from '@inth/sdk/session';
 import {
 	assertNotProduction,
 	createSessionTestingTransport,
@@ -65,7 +65,7 @@ export const testing = function testing(
 				purposes: options.purposes,
 				territory: explicitTerritory,
 			});
-			const policyOptions: Parameters<typeof policyPacks>[0] & {
+			const policyOptions: Parameters<typeof policies>[0] & {
 				transport: typeof transport;
 			} = {
 				transport,
@@ -79,7 +79,7 @@ export const testing = function testing(
 			if (context.v3StorageKey) {
 				policyOptions.v3StorageKey = context.v3StorageKey;
 			}
-			return policyPacks(policyOptions);
+			return policies(policyOptions);
 		},
 		type: 'testing',
 	};

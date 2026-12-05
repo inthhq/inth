@@ -42,7 +42,7 @@ Each starter shows the smallest production setup for one framework and rendering
 | SvelteKit | `examples/sveltekit` | Server hooks and server-rendered layouts |
 | HTML | `examples/html` | Single script tag on plain HTML pages |
 | JavaScript | `examples/javascript` | `@inth/sdk` with a bundler |
-| JavaScript (policy packs) | `examples/javascript-policy-packs` | `@inth/sdk/hosted` running an explicit `policyPacks()` session |
+| JavaScript (policies) | `examples/javascript-policies` | `@inth/sdk/hosted` running an explicit `policies()` session |
 
 Starters that download a manifest at build time commit a `.env` pointing at a demo project so they build on a fresh clone. To connect your own project, set your project URL in `.env.local` (such as `NEXT_PUBLIC_INTH_PROJECT_URL` in Next.js or `NUXT_PUBLIC_INTH_PROJECT_URL` in Nuxt), or run `npx @inth/cli init` inside the example directory and apply the `.env` replacement it prints (or copy the sandbox URL into `.env.local`), add the local origin to your project's trusted origins, and replace or remove the placeholder PostHog key.
 

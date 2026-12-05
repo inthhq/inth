@@ -46,7 +46,7 @@ export {
 declare const process: { env: { NODE_ENV?: string } };
 
 /**
- * Loads `@inth/policy-packs` then the consent session in two separate tasks
+ * Loads `@inth/policies` then the consent session in two separate tasks
  * through `sessionRuntimeLoader` when a live `ConsentSession` is needed.
  *
  * @internal

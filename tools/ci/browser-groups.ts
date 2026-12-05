@@ -42,10 +42,10 @@ const allParity = ["react", "svelte", "vue", "astro", "angular"];
 const allJourneys = ["nextjs", "nuxt", "sveltekit"];
 
 // Starters are the examples/ apps other than showcases and the benchmark-only
-// policy-packs app, plus the Svelte and Angular compatibility apps. Each
+// policies app, plus the Svelte and Angular compatibility apps. Each
 // directory name is its smoke-test target.
 const starterDirectory =
-  /^(?:examples\/(?!showcase-|javascript-policy-packs$)|internals\/(?:svelte|angular)-compat\/)(?<target>[^/]+)$/u;
+  /^(?:examples\/(?!showcase-|javascript-policies$)|internals\/(?:svelte|angular)-compat\/)(?<target>[^/]+)$/u;
 
 const styleBenches =
   /^benchmarks\/(?:tw3-test|tw4-test|no-tw-test|css-layer-preview|tailwind-matrix\/v[34](?:\/next-15(?:-turbopack)?)?)$/u;

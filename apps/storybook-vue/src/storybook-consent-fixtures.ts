@@ -1,4 +1,4 @@
-import { policyPacks } from '@inth/sdk/session';
+import { policies } from '@inth/sdk/session';
 import { createSessionTestingTransport } from '@inth/sdk/testing';
 import type { App } from 'vue';
 import {
@@ -43,7 +43,7 @@ import type {
 
 const sessionFactory = createStorybookSessionFactory({
 	createSessionTestingTransport,
-	policyPacks,
+	policies,
 });
 
 export const createStorybookSessionContract = sessionFactory.createContract;

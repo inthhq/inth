@@ -10,7 +10,7 @@ only. `ReactNative/InthConsentHost.swift` presents the stock SwiftUI screens fro
 
 | Path | Module | Contents |
 | --- | --- | --- |
-| `InthReactNative/Bridge/` | none of React | wire encoders, the change pump, `Info.plist` configuration, the module handler, the start and install calls that hand the core to `InthApple`, which owns the two lifecycle observers below and the tracking gate, and the pre-JS policy gate (`InthPolicyGate*.swift`, a port of `@inth/policy-packs/gate`). Compiles and tests with no Pods installed. |
+| `InthReactNative/Bridge/` | none of React | wire encoders, the change pump, `Info.plist` configuration, the module handler, the start and install calls that hand the core to `InthApple`, which owns the two lifecycle observers below and the tracking gate, and the pre-JS policy gate (`InthPolicyGate*.swift`, a port of `@inth/policies/gate`). Compiles and tests with no Pods installed. |
 | `InthReactNative/ReactNative/` | React + `ReactCodegen` | the TurboModule: the Swift implementation, and the ObjC++ category carrying the Codegen conformance, the JavaScript name, and the `getTurboModule:` provider. Also the constructor that starts the core before React Native initializes. |
 | `InthReactNative/Resources/Privacy.xcprivacy` | resource | privacy manifest, shipped in the pod resource bundle and the SPM resource bundle. |
 | `Tests/InthReactNativeTests/` | test | tests over the wire layer, the module handler, the lifecycle legs, and the tracking gate. |

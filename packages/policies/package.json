@@ -1,8 +1,8 @@
 {
-	"name": "@inth/policy-packs",
+	"name": "@inth/policies",
 	"version": "0.0.0-alpha.0",
 	"private": true,
-	"description": "The Inth policy pack engine: compile, resolve, state, gate and envelope for privacy rules by place.",
+	"description": "The Inth policies engine: compile, resolve, state, gate and envelope for privacy rules by place.",
 	"keywords": [
 		"ccpa",
 		"consent",
@@ -18,7 +18,7 @@
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/inthhq/inth.git",
-		"directory": "packages/policy-packs"
+		"directory": "packages/policies"
 	},
 	"files": [
 		"dist",

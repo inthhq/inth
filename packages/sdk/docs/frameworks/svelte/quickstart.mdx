@@ -86,7 +86,7 @@ Inspect requests in the Network panel to confirm blocking; a visible banner alon
 | --- | --- |
 | Tests without a backend | Pass `mode={testing()}` from `@inth/svelte/testing`; see [testing mode](/docs/concepts/modes#testing) |
 | Bundled schema-3 manifest at build time | Pass `mode={manifest()}` when location rules do not vary or your page supplies `inputs` / `territory`; see [consent modes](/docs/concepts/modes) |
-| Custom session options (`onIdentityTokenExpired`, custom `transport`) | Pass `contract={policyPacks({ ... })}` from `@inth/svelte` |
+| Custom session options (`onIdentityTokenExpired`, custom `transport`) | Pass `contract={policies({ ... })}` from `@inth/svelte` |
 | Banner in server HTML | Use SvelteKit; see [choose your setup](/docs/concepts/choose-your-setup) |
 
 ## Next steps

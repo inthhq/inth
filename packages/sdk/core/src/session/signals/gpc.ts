@@ -7,9 +7,9 @@
  * yet seen absent, and disappearance never lifts.
  */
 
-import { observeSignals } from '@inth/policy-packs/state';
-import type { SessionState } from '@inth/policy-packs/state';
-import type { Activity, ResolvedPolicy } from '@inth/policy-packs/types';
+import { observeSignals } from '@inth/policies/state';
+import type { SessionState } from '@inth/policies/state';
+import type { Activity, ResolvedPolicy } from '@inth/policies/types';
 
 import { readGlobalPrivacyControl } from '../../libs/read-global-privacy-control';
 import type { StoredSignal } from '../record-v4.model';

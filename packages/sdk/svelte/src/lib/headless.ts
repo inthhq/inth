@@ -10,8 +10,8 @@ export type {
 } from '@inth/sdk/engine';
 export { resolveIABCopy } from '@inth/sdk/engine';
 export type { ResolvedIABCopy } from '@inth/sdk/engine';
-export { policyPacks } from '@inth/sdk/session';
-export type { PolicyPacksOptions } from '@inth/sdk/session';
+export { policies } from '@inth/sdk/session';
+export type { PoliciesOptions } from '@inth/sdk/session';
 export { focusTrap } from './actions/focus-trap';
 export { portal } from './actions/portal';
 export { scrollLock } from './actions/scroll-lock';

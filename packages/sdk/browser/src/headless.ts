@@ -48,8 +48,8 @@ export type {
 } from '@inth/sdk-core/events';
 export { hosted } from '@inth/sdk-core/modes';
 export type { HostedMode } from '@inth/sdk-core/modes';
-export { policyPacks } from '@inth/sdk-core/session';
-export type { PolicyPacksOptions } from '@inth/sdk-core/session';
+export { policies } from '@inth/sdk-core/session';
+export type { PoliciesOptions } from '@inth/sdk-core/session';
 export {
 	ACTIVATED_ATTRIBUTE,
 	activateGatedScripts,

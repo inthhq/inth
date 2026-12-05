@@ -1,6 +1,6 @@
 /**
  * Generates golden wire fixtures for schema 3 under `fixtures/v3/` by running
- * the real `@inth/policy-packs` engine (compile, resolve, stock wording,
+ * the real `@inth/policies` engine (compile, resolve, stock wording,
  * envelope, state reducer) on synthetic packs with no declared services.
  *
  * No real legal content: territories, packs and rows here are synthetic test
@@ -13,13 +13,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { Artifact } from '@inth/policy-packs/artifact';
-import { digest } from '@inth/policy-packs/digest';
-import { envelope } from '@inth/policy-packs/envelope';
-import { resolve } from '@inth/policy-packs/resolve';
-import { applyCommand, initialState } from '@inth/policy-packs/state';
-import type { Act, SessionState } from '@inth/policy-packs/state';
-import { policyTemplateSet } from '@inth/policy-packs/templates';
+import type { Artifact } from '@inth/policies/artifact';
+import { digest } from '@inth/policies/digest';
+import { envelope } from '@inth/policies/envelope';
+import { resolve } from '@inth/policies/resolve';
+import { applyCommand, initialState } from '@inth/policies/state';
+import type { Act, SessionState } from '@inth/policies/state';
+import { policyTemplateSet } from '@inth/policies/templates';
 import {
 	artifactFor,
 	AT,
@@ -27,14 +27,10 @@ import {
 	pack,
 	rule,
 	T0,
-} from '@inth/policy-packs/testing';
-import type {
-	Purpose,
-	ResolvedPolicy,
-	Territory,
-} from '@inth/policy-packs/types';
-import { templateSetHash } from '@inth/policy-packs/wording';
-import type { WordingTemplateSet } from '@inth/policy-packs/wording';
+} from '@inth/policies/testing';
+import type { Purpose, ResolvedPolicy, Territory } from '@inth/policies/types';
+import { templateSetHash } from '@inth/policies/wording';
+import type { WordingTemplateSet } from '@inth/policies/wording';
 
 import { V3_FALLBACK_TERRITORY } from '../src/api/v3';
 import type {

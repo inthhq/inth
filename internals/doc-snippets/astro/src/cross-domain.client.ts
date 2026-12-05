@@ -1,6 +1,6 @@
 /* oxlint-disable func-names, unicorn/no-anonymous-default-export -- The cross-domain guide shows this code as written. */
 // #region docs:cross-domain-client title="src/inth.client.ts"
-import { policyPacks } from '@inth/astro';
+import { policies } from '@inth/astro';
 import type { InthClientOptionsExtension } from '@inth/astro';
 
 const fetchUser = async () => {
@@ -11,7 +11,7 @@ const fetchUser = async () => {
 export default async function (): Promise<InthClientOptionsExtension> {
 	const data = await fetchUser();
 	return {
-		contract: policyPacks({
+		contract: policies({
 			onIdentityTokenExpired: async () =>
 				(await fetchUser())?.user?.identityToken,
 		}),

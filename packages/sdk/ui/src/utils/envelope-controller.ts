@@ -118,7 +118,7 @@ export const warnIgnoredPresentation = function warnIgnoredPresentation(
 };
 
 const loadFormatter = async (): Promise<SurfaceWordingFormatter> => {
-	const { formatMessage } = await import('@inth/policy-packs/message');
+	const { formatMessage } = await import('@inth/policies/message');
 	return (template, variables) => formatMessage(template, variables as never);
 };
 

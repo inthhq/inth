@@ -1,4 +1,4 @@
-import { policyPacks } from '@inth/sdk/session';
+import { policies } from '@inth/sdk/session';
 import { createSessionTestingTransport, territoryOf } from '@inth/sdk/testing';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -28,14 +28,14 @@ type ConsentRecord = Record<string, boolean>;
 
 const sessionFactory = createStorybookSessionFactory({
 	createSessionTestingTransport,
-	policyPacks,
+	policies,
 });
 
 export const createStorybookSessionContract = sessionFactory.createContract;
 
 /**
  * The stories' policy, as the rules they name. The provider resolves them
- * on the policies session's in-memory transport (`policyPacks`), the one
+ * on the policies session's in-memory transport (`policies`), the one
  * engine the React SDK runs; `testing()` refuses to run in a Storybook
  * build, which is a production build.
  */
@@ -186,7 +186,7 @@ const useSessionOptions = function useSessionOptions(
 	const buildContract = () =>
 		sessionOptions
 			? createStorybookSessionContract(sessionOptions)
-			: policyPacks({
+			: policies({
 					transport: createSessionTestingTransport({ iab, territory }),
 				});
 	const [cached, setCached] = useState(() => ({

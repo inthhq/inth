@@ -1,9 +1,9 @@
-import type { Envelope } from '@inth/policy-packs/envelope';
-import { allows as engineAllows } from '@inth/policy-packs/gate';
-import { classifyAction } from '@inth/policy-packs/state';
-import type { ActorInfo, Observed, Scope } from '@inth/policy-packs/state';
-import type { OperationKey } from '@inth/policy-packs/types';
-import { syntheticKey } from '@inth/policy-packs/vocabulary';
+import type { Envelope } from '@inth/policies/envelope';
+import { allows as engineAllows } from '@inth/policies/gate';
+import { classifyAction } from '@inth/policies/state';
+import type { ActorInfo, Observed, Scope } from '@inth/policies/state';
+import type { OperationKey } from '@inth/policies/types';
+import { syntheticKey } from '@inth/policies/vocabulary';
 import type { V3CommandTarget, V3Decision } from '@inth/sdk-schema/v3';
 import { emptyV3State, isV3AgeRange } from '@inth/sdk-schema/v3-wire';
 

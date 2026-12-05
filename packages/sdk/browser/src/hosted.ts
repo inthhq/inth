@@ -44,8 +44,8 @@ export {
 } from './activate-gated-scripts';
 export { hosted } from '@inth/sdk-core/modes';
 export type { HostedMode } from '@inth/sdk-core/modes';
-export { policyPacks } from '@inth/sdk-core/session';
-export type { PolicyPacksOptions } from '@inth/sdk-core/session';
+export { policies } from '@inth/sdk-core/session';
+export type { PoliciesOptions } from '@inth/sdk-core/session';
 export type {
 	ConsentBannerOptions,
 	ConsentClient,

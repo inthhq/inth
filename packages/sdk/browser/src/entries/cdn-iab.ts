@@ -1,6 +1,6 @@
 /** One-tag IAB TCF install on the policies session. Load instead of `inth.js`. */
 import { hosted } from '@inth/sdk-core/modes';
-import { policyPacks } from '@inth/sdk-core/session';
+import { policies } from '@inth/sdk-core/session';
 import {
 	createSessionIAB,
 	destroyIABStub,
@@ -31,7 +31,7 @@ const api = installGlobal(
 			},
 			createScriptTagConsentClient
 		),
-		{ hosted, manifest, policyPacks }
+		{ hosted, manifest, policies }
 	)
 );
 if (api.pkg !== '@inth/sdk/iab-client') {

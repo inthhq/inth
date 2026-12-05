@@ -12,7 +12,7 @@ import {
 import { createLazyIABFactory } from '@inth/sdk/runtime';
 import type { RuntimeContract } from '@inth/sdk/runtime';
 import { mountRuntimeIAB } from '@inth/sdk/runtime/on-demand';
-import { policyPacks } from '@inth/sdk/session';
+import { policies } from '@inth/sdk/session';
 import { createSessionTestingTransport } from '@inth/sdk/testing';
 import { waitFor } from 'storybook/test';
 import prerendered from 'virtual:inth-astro-prerendered';
@@ -32,7 +32,7 @@ import type { AstroStoryVariant } from './story-variants';
 
 const sessionFactory = createStorybookSessionFactory({
 	createSessionTestingTransport,
-	policyPacks,
+	policies,
 });
 
 let activeContract: RuntimeContract = sessionFactory.createContract({

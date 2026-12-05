@@ -6,10 +6,10 @@
  * @packageDocumentation
  */
 
-export { formatMessage, WordingError } from '@inth/policy-packs/message';
+export { formatMessage, WordingError } from '@inth/policies/message';
 export type {
 	MessageNode,
 	PluralCategory,
 	WordingErrorCode,
 	WordingVariables,
-} from '@inth/policy-packs/message';
+} from '@inth/policies/message';

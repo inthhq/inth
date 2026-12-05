@@ -293,7 +293,7 @@
 		"test:watch": "pnpm run prebuild && vp test"
 	},
 	"dependencies": {
-		"@inth/policy-packs": "workspace:*",
+		"@inth/policies": "workspace:*",
 		"@inth/sdk-schema": "workspace:*",
 		"@inth/sdk-translations": "workspace:*"
 	},

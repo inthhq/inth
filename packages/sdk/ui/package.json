@@ -238,7 +238,7 @@
 		"test": "vp test run"
 	},
 	"dependencies": {
-		"@inth/policy-packs": "workspace:*",
+		"@inth/policies": "workspace:*",
 		"@inth/sdk-core": "workspace:*",
 		"@inth/sdk-schema": "workspace:*",
 		"@inth/sdk-translations": "workspace:*"

@@ -2,7 +2,7 @@
  * The wording slots the stock surfaces render under contract 2, and the slot
  * each envelope control reads its label, description and note from.
  *
- * These copy `@inth/policy-packs/templates` (whose entry carries the stock
+ * These copy `@inth/policies/templates` (whose entry carries the stock
  * translations, so it stays out of the app bundle); a test keeps them equal.
  * Every word a contract-2 surface shows is one of these slots, formatted
  * from the pack's template set. None has package copy behind it.

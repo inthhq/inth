@@ -17,8 +17,8 @@
  *   age or language.
  */
 
-import type { AgeInput } from '@inth/policy-packs/types';
-import { ageCell } from '@inth/policy-packs/vocabulary';
+import type { AgeInput } from '@inth/policies/types';
+import { ageCell } from '@inth/policies/vocabulary';
 import type {
 	V3InitOutput,
 	V3InitQuery,

@@ -1,24 +1,24 @@
 /**
  * One sandbox project: the vendor list a scenario declares, compiled with
- * the sandbox packs by the real engine (`@inth/policy-packs`), resolved per
+ * the sandbox packs by the real engine (`@inth/policies`), resolved per
  * place, and turned into the schema-3 wire bodies (`/init`, the manifest
  * and its `/wording`) the SDK reads. The mock backend and the page both run this
  * module, so the outcome panel shows exactly what the backend serves.
  */
-import type { Artifact } from '@inth/policy-packs/artifact';
-import { ageCells, compile } from '@inth/policy-packs/compile';
-import type { CompileResult } from '@inth/policy-packs/compile';
-import { lookupCoverage, resolve } from '@inth/policy-packs/resolve';
-import { STOCK_UI_SLOTS, stockTemplateSet } from '@inth/policy-packs/templates';
+import type { Artifact } from '@inth/policies/artifact';
+import { ageCells, compile } from '@inth/policies/compile';
+import type { CompileResult } from '@inth/policies/compile';
+import { lookupCoverage, resolve } from '@inth/policies/resolve';
+import { STOCK_UI_SLOTS, stockTemplateSet } from '@inth/policies/templates';
 import type {
 	Container,
 	EdgeStyle,
 	Purpose,
 	ResolvedPolicy,
 	Service,
-} from '@inth/policy-packs/types';
-import { buildTemplateSet, templateSetHash } from '@inth/policy-packs/wording';
-import type { WordingTemplateSet } from '@inth/policy-packs/wording';
+} from '@inth/policies/types';
+import { buildTemplateSet, templateSetHash } from '@inth/policies/wording';
+import type { WordingTemplateSet } from '@inth/policies/wording';
 import {
 	encodeAgeParam,
 	V3_DEFAULT_CONTAINER,
@@ -275,7 +275,7 @@ const disclosure = function disclosure(config: ProjectConfig): string {
 /**
  * The stock UI's chrome text (buttons, statuses, confirmations, cues) and
  * purpose descriptions across all playground languages, read from
- * `@inth/policy-packs/templates` so every language (including RTL Arabic &
+ * `@inth/policies/templates` so every language (including RTL Arabic &
  * Hebrew) gets authentic translated SDK copy.
  */
 const STOCK_CHROME = (() => {

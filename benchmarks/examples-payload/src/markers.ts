@@ -20,12 +20,12 @@ export const STATIC_MARKERS: Omit<MarkerTable, 'snapshotBytes'> = {
 	nonEnLocaleBytes: ['Wir respektieren deine', 'Nous respectons votre vie'],
 	// A rule id from `recommendedPolicyRules()` that the fixture doesn't use.
 	offlinePolicyBytes: ['quebec_opt_in'],
-	// A compile error code only `@inth/policy-packs/compile` declares.
+	// A compile error code only `@inth/policies/compile` declares.
 	policyCompileBytes: ['unknown-ignore-without-counsel'],
-	// A gate reason of `@inth/policy-packs/gate`, the engine a contract-2
+	// A gate reason of `@inth/policies/gate`, the engine a contract-2
 	// first load carries.
 	policyPacksBytes: ['unsupported-semantics'],
-	// The project tighten row prefix of `@inth/policy-packs/resolve`.
+	// The project tighten row prefix of `@inth/policies/resolve`.
 	policyResolverBytes: ['project:tighten/'],
 	// The contract-1 rule evaluator's policy checks (`createEvaluationPolicy`,
 	// which `evaluateConsentRecord` reads).
@@ -33,7 +33,7 @@ export const STATIC_MARKERS: Omit<MarkerTable, 'snapshotBytes'> = {
 	// Errors only `resolveInitFromManifest` throws: the code `manifest()`
 	// loads to resolve a policy in the browser.
 	resolverBytes: ['Unsupported pack field', 'Invalid matchers'],
-	// An error code only the formatter of `@inth/policy-packs/wording` declares.
+	// An error code only the formatter of `@inth/policies/wording` declares.
 	wordingFormatterBytes: ['locked-slot'],
 };
 

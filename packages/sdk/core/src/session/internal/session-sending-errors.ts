@@ -1,6 +1,6 @@
-import { digest } from '@inth/policy-packs/digest';
-import type { Envelope } from '@inth/policy-packs/envelope';
-import type { ActorInfo, Observed, Scope } from '@inth/policy-packs/state';
+import { digest } from '@inth/policies/digest';
+import type { Envelope } from '@inth/policies/envelope';
+import type { ActorInfo, Observed, Scope } from '@inth/policies/state';
 import type { V3WireCommand } from '@inth/sdk-schema/v3';
 import {
 	emptyV3State,

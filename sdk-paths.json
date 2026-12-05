@@ -10,7 +10,7 @@
   "packages/swift",
   "packages/android",
   "packages/native-protocol",
-  "packages/policy-packs",
+  "packages/policies",
   "oxlint.sdk.config.ts",
   "oxfmt.sdk.config.ts"
 ]

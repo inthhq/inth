@@ -1,5 +1,5 @@
 // #region docs:cross-domain-config title="app.config.ts"
-import { policyPacks, provideInth } from '@inth/angular';
+import { policies, provideInth } from '@inth/angular';
 
 // #hide docs
 import {
@@ -12,7 +12,7 @@ import {
 export const appConfig = {
 	providers: [
 		provideInth({
-			contract: policyPacks({
+			contract: policies({
 				onIdentityTokenExpired: () => refreshIdentityToken(),
 			}),
 			projectUrl: 'https://your-project.inth.app',

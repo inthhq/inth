@@ -5,14 +5,14 @@
  * with no context token.
  */
 
-import type { HexColor } from '@inth/policy-packs/types';
+import type { HexColor } from '@inth/policies/types';
 import {
 	APPEARANCE_RADIUS_MAX,
 	APPEARANCE_RADIUS_MIN,
 	BUTTON_EMPHASES,
 	BUTTON_STYLES,
 	HEX_COLOR_PATTERN,
-} from '@inth/policy-packs/vocabulary';
+} from '@inth/policies/vocabulary';
 import * as v from 'valibot';
 
 import { brandingSchema } from '../../shared/branding.model';

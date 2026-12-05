@@ -83,7 +83,7 @@ The route renders on demand, so `astro build` with `manifest()` needs a server a
 | `clearOnRevocation` | `ClearOnRevocationConfig` | None | Cookies and storage keys to remove when a category is withdrawn |
 | `reloadOnConsentRevoked` | `boolean` | `true` | Reloads the page after a save or one-click opt-out turns off a category that was allowed. Privacy signals and backend-synced opt-outs do not reload. With `persistence: false`, nothing reloads because a reload would discard the choice it was for. |
 | `storageConfig` | `StorageConfig` | `{ storageKey: 'inth' }` | Cookie domain, cross-subdomain, and expiry settings |
-| `contract` | `PolicyPacksOptions` | Policies session (default) | Optional session options built with `policyPacks({...})`. The policies session is always active and requires no `contract` option. |
+| `contract` | `PoliciesOptions` | Policies session (default) | Optional session options built with `policies({...})`. The policies session is always active and requires no `contract` option. |
 
 `storageConfig` accepts `storageKey` (the cookie and localStorage name), `crossSubdomain` to share the cookie across subdomains, `defaultDomain` to set the cookie domain explicitly, and `defaultExpiryDays` (defaults to one year). The server reads the same cookie name, so configure it here rather than only in the browser.
 

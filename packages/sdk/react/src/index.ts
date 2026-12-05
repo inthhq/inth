@@ -62,7 +62,7 @@ export type {
 	FirstPaint,
 	FirstPaintPayload,
 	FirstPaintSurfaceData,
-	PolicyPacksOptions,
+	PoliciesOptions,
 } from '@inth/sdk/session';
 export { hosted } from '@inth/sdk/modes';
 export type {

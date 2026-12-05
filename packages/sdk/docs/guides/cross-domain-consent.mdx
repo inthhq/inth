@@ -6,7 +6,7 @@ group: guides
 
 Share consent choices, vendor denials, and account opt-outs for signed-in users across domains in one Inth project.
 
-Your server mints a short-lived identity token with `@inth/node` (`inth.users.createIdentityToken()`). Your app passes `user: { externalId, identityToken }` to the Inth provider, along with an `onIdentityTokenExpired` callback on `policyPacks()` so the session can refresh expired tokens. On server-rendered pages that need verified grants on first paint, call `readVerifiedState()` on the server and pass the result in `firstPaintInput.state`.
+Your server mints a short-lived identity token with `@inth/node` (`inth.users.createIdentityToken()`). Your app passes `user: { externalId, identityToken }` to the Inth provider, along with an `onIdentityTokenExpired` callback on `policies()` so the session can refresh expired tokens. On server-rendered pages that need verified grants on first paint, call `readVerifiedState()` on the server and pass the result in `firstPaintInput.state`.
 
 > The legacy `userConsent` option and `syncUserConsent()` helper have been removed from browser providers and server helpers. Use `user: { externalId, identityToken }` on the client and `readVerifiedState()` with `firstPaintInput.state` on the server instead.
 
@@ -22,7 +22,7 @@ You do not need a separate endpoint. Any server response you already send works,
 
 ## Pass `user` to your framework
 
-Pass `user: { externalId, identityToken }` to the provider and supply `onIdentityTokenExpired` through `policyPacks()` so the policies session can refresh a token that expires mid-session.
+Pass `user: { externalId, identityToken }` to the provider and supply `onIdentityTokenExpired` through `policies()` so the policies session can refresh a token that expires mid-session.
 
 ### React
 
@@ -42,7 +42,7 @@ Pass `consentState` to `<InthProvider state={consentState} options={{ user: sess
 
 ### Vue and Nuxt
 
-Pass `user` and `contract: policyPacks({ onIdentityTokenExpired })` in the plugin options (or in `app.config.ts` for Nuxt):
+Pass `user` and `contract: policies({ onIdentityTokenExpired })` in the plugin options (or in `app.config.ts` for Nuxt):
 
 <include src="../shared/examples/vue/cross-domain-main.mdx" />
 
@@ -56,7 +56,7 @@ Pass `user` and `contract: policyPacks({ onIdentityTokenExpired })` in the plugi
 
 ### Astro
 
-Pass `user` and `contract: policyPacks({ onIdentityTokenExpired })` from your `clientEntrypoint` extension:
+Pass `user` and `contract: policies({ onIdentityTokenExpired })` from your `clientEntrypoint` extension:
 
 <include src="../shared/examples/astro/cross-domain-client.mdx" />
 

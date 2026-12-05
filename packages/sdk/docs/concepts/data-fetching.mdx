@@ -79,14 +79,14 @@ A proxy routes browser consent requests through your own origin, such as `/api/i
 
 Server-rendered frameworks enable proxying with `proxy: true` and a consent route like `routePrefix: '/api/inth'`. Every framework rejects `routePrefix: '/'` so the route cannot catch site pages. See the [Next.js proxy recipe](/docs/frameworks/next/optimization#keep-browser-consent-requests-on-your-origin).
 
-For low-level transport configuration, such as splitting a same-origin `initUrl` from `backendURL` in the browser client, build a schema-3 transport with `createV2Transport()` and pass it through `policyPacks()` from `@inth/sdk/session`:
+For low-level transport configuration, such as splitting a same-origin `initUrl` from `backendURL` in the browser client, build a schema-3 transport with `createV2Transport()` and pass it through `policies()` from `@inth/sdk/session`:
 
 {/* example: fragment */}
 
 ```ts title="src/consent-transport.ts"
-import { createV2Transport, policyPacks } from '@inth/sdk/session';
+import { createV2Transport, policies } from '@inth/sdk/session';
 
-export const contract = policyPacks({
+export const contract = policies({
 	transport: createV2Transport({
 		backendURL: 'https://your-project.inth.app',
 		initUrl: '/api/inth/v1/consent/init',

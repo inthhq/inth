@@ -241,7 +241,7 @@ const assertSerializable = function assertSerializable(
 	const found = findFunction(serialized, 'inth()', new Set());
 	if (found) {
 		throw new Error(
-			`@inth/astro: ${found} is a function. inth() options are serialized into the page as JSON, which drops functions. Move it to src/inth.client.ts, whose default export (an InthClientOptionsExtension) can hold scripts with callbacks, \`callbacks\`, \`contract: policyPacks({...})\` and \`networkBlocker.onRequestBlocked\`.`
+			`@inth/astro: ${found} is a function. inth() options are serialized into the page as JSON, which drops functions. Move it to src/inth.client.ts, whose default export (an InthClientOptionsExtension) can hold scripts with callbacks, \`callbacks\`, \`contract: policies({...})\` and \`networkBlocker.onRequestBlocked\`.`
 		);
 	}
 };

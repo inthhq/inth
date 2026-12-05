@@ -2,7 +2,7 @@
  * `@inth/sdk` — consent for sites with or without a build step.
  *
  * Runs the Inth policies session against your project URL (`/v1/consent/init`,
- * `/v1/consent/state`, `/v1/consent/commands`). Pass `contract: policyPacks({ ... })`
+ * `/v1/consent/state`, `/v1/consent/commands`). Pass `contract: policies({ ... })`
  * to supply session options such as `onIdentityTokenExpired`. The headless
  * subset lives at `@inth/sdk/headless`.
  *
@@ -56,8 +56,8 @@ export type {
 } from '@inth/sdk-core/events';
 export { hosted } from '@inth/sdk-core/modes';
 export type { HostedMode } from '@inth/sdk-core/modes';
-export { policyPacks } from '@inth/sdk-core/session';
-export type { PolicyPacksOptions } from '@inth/sdk-core/session';
+export { policies } from '@inth/sdk-core/session';
+export type { PoliciesOptions } from '@inth/sdk-core/session';
 export {
 	ACTIVATED_ATTRIBUTE,
 	activateGatedScripts,

@@ -11,8 +11,8 @@
  * signal it saw until a lift, so the state alone cannot say the browser
  * stopped sending it.
  */
-import type { LockReason } from '@inth/policy-packs/envelope';
-import type { Id, ResolvedPolicy } from '@inth/policy-packs/types';
+import type { LockReason } from '@inth/policies/envelope';
+import type { Id, ResolvedPolicy } from '@inth/policies/types';
 
 /** The reasons a lift is refused for: a subset of the engine's lock reasons. */
 export type LiftRefusal = Extract<LockReason, 'signal-active'>;

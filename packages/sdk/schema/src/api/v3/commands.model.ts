@@ -7,7 +7,7 @@
 import type {
 	Activity as V3Activity,
 	Purpose as V3Purpose,
-} from '@inth/policy-packs/types';
+} from '@inth/policies/types';
 import * as v from 'valibot';
 
 import {

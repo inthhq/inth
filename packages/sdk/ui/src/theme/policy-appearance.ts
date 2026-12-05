@@ -18,7 +18,7 @@ export type PolicyButtonEmphasis = 'equal' | 'accept';
 
 /**
  * Fallback visual tokens resolved onto a policy (`policy.presentation.appearance`).
- * Structural counterpart of `@inth/policy-packs/types`'s `Appearance` so UI
+ * Structural counterpart of `@inth/policies/types`'s `Appearance` so UI
  * modules stay independent of engine code.
  */
 export interface PolicyAppearance {

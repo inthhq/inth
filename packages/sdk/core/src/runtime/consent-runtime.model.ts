@@ -472,7 +472,7 @@ export interface ExperimentalScriptRegistryOptions {
  * External sources are initial-only; recreate the runtime to change authority.
  */
 /**
- * The kernel a runtime runs instead of the contract-1 one: `policyPacks()`
+ * The kernel a runtime runs instead of the contract-1 one: `policies()`
  * from `@inth/sdk-core/session`. It asks `/v1/consent/init` for wire schema 3
  * and fails start with closed gates if the backend answers anything else.
  */
@@ -489,9 +489,9 @@ export interface RuntimeContract {
 	) => ConsentKernel;
 	/** Whether the contract already carries its own backend URL, transport or offline policy. */
 	readonly hasOwnBackend?: boolean;
-	/** Explicit backend URL configured on `policyPacks({ backendURL })`, if any. */
+	/** Explicit backend URL configured on `policies({ backendURL })`, if any. */
 	readonly backendURL?: string;
-	/** True when `policyPacks({ policy })` runs purely offline without asking `/init`. */
+	/** True when `policies({ policy })` runs purely offline without asking `/init`. */
 	readonly hasOfflinePolicy?: boolean;
 	/**
 	 * Notifies a streamed-state contract when the runtime declines to rebuild for a streamed experiment.
@@ -557,9 +557,9 @@ export interface ConsentRuntimeOptions {
 		| RuntimeManifestMode
 		| ConsentTesting;
 	/**
-	 * `policyPacks()` from `@inth/sdk-core/session`: negotiate the policies
+	 * `policies()` from `@inth/sdk-core/session`: negotiate the policies
 	 * contract with `/init` (impl/sdk.md §3.2). Session options such as
-	 * `onIdentityTokenExpired` pass through `policyPacks({ ... })`. Omitted,
+	 * `onIdentityTokenExpired` pass through `policies({ ... })`. Omitted,
 	 * the runtime runs contract 1. Initial-only.
 	 */
 	contract?: RuntimeContract;

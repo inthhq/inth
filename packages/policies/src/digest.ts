@@ -7,7 +7,7 @@
 
 export type Hash = string;
 
-const SET = Symbol.for('inth.policy-packs.set');
+const SET = Symbol.for('inth.policies.set');
 
 /** An unordered set: sorted by canonical element before hashing. */
 export interface CanonicalSet<T> {

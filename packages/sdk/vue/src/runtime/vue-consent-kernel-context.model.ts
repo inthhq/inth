@@ -194,7 +194,7 @@ export type RuntimeConsentConfig = ConsentConfig & {
 	 */
 	gpp?: RuntimeGPPOptions | boolean;
 	/**
-	 * `policyPacks({ ... })`: pass session options such as
+	 * `policies({ ... })`: pass session options such as
 	 * `onIdentityTokenExpired`, `transport`, `policy`, or `backendURL`.
 	 */
 	contract?: RuntimeContract;

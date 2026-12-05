@@ -18,29 +18,22 @@
  * session builds for those controls and the same reducer.
  */
 
-import {
-	envelope as buildEnvelope,
-	firstLayer,
-} from '@inth/policy-packs/envelope';
-import type {
-	Control,
-	Envelope,
-	FirstLayer,
-} from '@inth/policy-packs/envelope';
-import { gate } from '@inth/policy-packs/gate';
-import type { GateInput, GateResult } from '@inth/policy-packs/gate';
+import { envelope as buildEnvelope, firstLayer } from '@inth/policies/envelope';
+import type { Control, Envelope, FirstLayer } from '@inth/policies/envelope';
+import { gate } from '@inth/policies/gate';
+import type { GateInput, GateResult } from '@inth/policies/gate';
 import {
 	applyCommand,
 	initialState,
 	observeSignals,
-} from '@inth/policy-packs/state';
-import type { Grant, Refusal, SessionState } from '@inth/policy-packs/state';
+} from '@inth/policies/state';
+import type { Grant, Refusal, SessionState } from '@inth/policies/state';
 import type {
 	Activity,
 	AgeInput,
 	OperationKey,
 	Purpose,
-} from '@inth/policy-packs/types';
+} from '@inth/policies/types';
 import { COUNTRY_HEADERS, REGION_HEADERS } from '@inth/sdk-schema/types';
 import { encodeAgeParam, parseV3Manifest } from '@inth/sdk-schema/v3';
 import type {

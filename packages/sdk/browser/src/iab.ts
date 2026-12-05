@@ -44,8 +44,8 @@ export const init = (
 };
 
 export { hosted } from '@inth/sdk-core/modes';
-export { policyPacks } from '@inth/sdk-core/session';
-export type { PolicyPacksOptions } from '@inth/sdk-core/session';
+export { policies } from '@inth/sdk-core/session';
+export type { PoliciesOptions } from '@inth/sdk-core/session';
 export { manifest } from './transports/manifest';
 export { mountSessionIABUI as mountIABConsentUI } from './iab/mount-session-iab-ui';
 export type {

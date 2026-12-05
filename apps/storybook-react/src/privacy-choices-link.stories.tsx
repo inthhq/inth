@@ -1,5 +1,5 @@
 import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
-import { policyPacks } from '@inth/sdk/session';
+import { policies } from '@inth/sdk/session';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
@@ -64,7 +64,7 @@ export const YourPrivacyChoices: Story = {
 		<InthProvider
 			options={{
 				...editableConsentOptions,
-				contract: policyPacks({
+				contract: policies({
 					cookie: null,
 					indexedDB: null,
 					locks: null,

@@ -278,7 +278,7 @@ export const applyFirstPaintToSnapshot = function applyFirstPaintToSnapshot(
 		firstLayer,
 		gates,
 		location,
-		model: 'policy-packs',
+		model: 'policies',
 		overrides,
 		policy,
 		policyPending: false,

@@ -11,8 +11,8 @@ import type {
 	Action,
 	CommandTarget,
 	Observed,
-} from '@inth/policy-packs/state';
-import type { Activity, OperationKey, Purpose } from '@inth/policy-packs/types';
+} from '@inth/policies/state';
+import type { Activity, OperationKey, Purpose } from '@inth/policies/types';
 import type {
 	V3CommandKind,
 	V3CommandTarget,

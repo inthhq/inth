@@ -2985,7 +2985,7 @@ Contract 2
 Policy packs v2 (impl/sdk.md §4.7) is opt-in through
 `createNativeConsentSession` in `@inth/react-native/session`. Under it the
 consent session from `@inth/sdk/session` runs in JavaScript (Hermes) with the
-`@inth/policy-packs` engine: it reads `/v1/consent/init`, sends every
+`@inth/policies` engine: it reads `/v1/consent/init`, sends every
 act to `/v1/consent/commands`, and keeps record v4 and the outbox in an app
 store. Contract 1 stays the default, and the native core keeps running beside
 the session for everything else (tracking, WebView, IAB).
@@ -3060,7 +3060,7 @@ storage (`InthPolicyGateStore.create(context)`). The payload is
 `policy`, `state`, `delivered`, `scope` and `semantics` with `writtenAt` as `at`
 are exactly the `GateInput` the session evaluated `gates` from. A native port of
 `gate` evaluates every operation of `policy` at the device clock plus
-`clockOffsetMs`, must agree with `@inth/policy-packs/vectors`, and then applies
+`clockOffsetMs`, must agree with `@inth/policies/vectors`, and then applies
 `hold` exactly as JavaScript does:
 
 - `age` (an age change is being read): every gate is closed;

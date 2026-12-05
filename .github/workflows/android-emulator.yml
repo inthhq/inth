@@ -31,7 +31,7 @@ on:
       - "packages/sdk/schema/**"
       - "packages/sdk/translations/**"
       - "packages/sdk/ui/**"
-      - "packages/policy-packs/**"
+      - "packages/policies/**"
       - "packages/cli/vendor/c15t-mobile/**"
       - "packages/cli/src/native/mobile/**"
       - "examples/native/**"

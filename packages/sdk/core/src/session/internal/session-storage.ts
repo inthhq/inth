@@ -1,8 +1,8 @@
-import type { Envelope } from '@inth/policy-packs/envelope';
-import { compareInstants, earliestDeadline } from '@inth/policy-packs/period';
-import { restrictionsOf } from '@inth/policy-packs/state';
-import type { OperationKey, Purpose } from '@inth/policy-packs/types';
-import { syntheticKey } from '@inth/policy-packs/vocabulary';
+import type { Envelope } from '@inth/policies/envelope';
+import { compareInstants, earliestDeadline } from '@inth/policies/period';
+import { restrictionsOf } from '@inth/policies/state';
+import type { OperationKey, Purpose } from '@inth/policies/types';
+import { syntheticKey } from '@inth/policies/vocabulary';
 import type { V3CommandBatch, V3State } from '@inth/sdk-schema/v3';
 
 import { STORAGE_KEY_V2 } from '../../libs/storage-keys';

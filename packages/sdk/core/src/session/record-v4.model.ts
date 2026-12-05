@@ -5,20 +5,20 @@
  * reads, never over 1,024 bytes.
  */
 
-import { sha256Hex, utf8Encode } from '@inth/policy-packs/digest';
+import { sha256Hex, utf8Encode } from '@inth/policies/digest';
 import type {
 	Act,
 	ActorInfo,
 	Observed,
 	SessionState,
-} from '@inth/policy-packs/state';
+} from '@inth/policies/state';
 import type {
 	Activity,
 	OperationKey,
 	Purpose,
 	ResolvedPolicy,
-} from '@inth/policy-packs/types';
-import { PURPOSES } from '@inth/policy-packs/vocabulary';
+} from '@inth/policies/types';
+import { PURPOSES } from '@inth/policies/vocabulary';
 import type { V3State } from '@inth/sdk-schema/v3';
 import { isValidV3StateAdapters } from '@inth/sdk-schema/v3-wire';
 

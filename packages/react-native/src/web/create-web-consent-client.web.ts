@@ -37,7 +37,7 @@ import type {
 import {
 	createV2Transport,
 	getKernelSession,
-	policyPacks,
+	policies,
 	resolveSessionLocation,
 	resolveSessionOptOut,
 } from '@inth/sdk/session';
@@ -478,7 +478,7 @@ const toOptOut = function toOptOut(
 const resolveNativeModel = function resolveNativeModel(
 	kernel: KernelSnapshot
 ): ConsentSnapshot['model'] {
-	if (kernel.model !== 'policy-packs') {
+	if (kernel.model !== 'policies') {
 		return kernel.model;
 	}
 	return kernel.resolution.status === 'matched'
@@ -722,7 +722,7 @@ const buildWebRuntimeOptions = function buildWebRuntimeOptions(params: {
 	const transportOptions =
 		mode === undefined
 			? {
-					contract: policyPacks({
+					contract: policies({
 						backendURL: projectUrl,
 						...(property !== undefined && { property }),
 						onDiagnostic: (code, detail) => {

@@ -6,17 +6,17 @@
  * acts come first. Each act carries every decision its control implies.
  */
 
-import type { Control, Envelope } from '@inth/policy-packs/envelope';
-import { grantGranularity, migratedDenial } from '@inth/policy-packs/gate';
-import { canResolicit, restrictionCovers } from '@inth/policy-packs/state';
-import type { Action, Refusal, SessionState } from '@inth/policy-packs/state';
+import type { Control, Envelope } from '@inth/policies/envelope';
+import { grantGranularity, migratedDenial } from '@inth/policies/gate';
+import { canResolicit, restrictionCovers } from '@inth/policies/state';
+import type { Action, Refusal, SessionState } from '@inth/policies/state';
 import type {
 	Activity,
 	Instant,
 	OperationKey,
 	Purpose,
 	ResolvedPolicy,
-} from '@inth/policy-packs/types';
+} from '@inth/policies/types';
 import type {
 	V3AdapterRecord,
 	V3CommandTarget,

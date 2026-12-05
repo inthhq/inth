@@ -2,8 +2,8 @@
  * Resolves the policies session contract and project URL for an
  * `<InthProvider>` or `createConsentRuntime()` call.
  *
- * Always produces a policies session `RuntimeContract` (`policyPacks(...)`):
- * - explicit `contract: policyPacks(...)` wins
+ * Always produces a policies session `RuntimeContract` (`policies(...)`):
+ * - explicit `contract: policies(...)` wins
  * - `mode: testing(...)` builds an in-memory session testing transport
  * - `mode: manifest(...)` builds a schema-3 `createManifestTransport`
  * - `mode: hosted(...)` or omitted uses hosted `/v1/consent/init`
@@ -23,11 +23,11 @@ import {
 	createV2Transport,
 	isRuntimeContract,
 	lazyTransport,
-	policyPacks,
+	policies,
 	resolveManifestTerritory,
 	territoryRequestHeaders,
 } from '@inth/sdk/session';
-import type { FetchLike, PolicyPacksOptions } from '@inth/sdk/session';
+import type { FetchLike, PoliciesOptions } from '@inth/sdk/session';
 
 import type { SvelteConsentMode } from './manager-options.model';
 import type { SvelteManifestMode, SvelteTestingMode } from './mode-types';
@@ -50,7 +50,7 @@ export interface ResolveSessionModeInput {
 	contract?: RuntimeContract;
 	enabled?: boolean;
 	mode?: SvelteConsentMode;
-	onIdentityTokenExpired?: PolicyPacksOptions['onIdentityTokenExpired'];
+	onIdentityTokenExpired?: PoliciesOptions['onIdentityTokenExpired'];
 	overrides?: KernelOverrides;
 	pkg?: string;
 	projectUrl?: string;
@@ -68,7 +68,7 @@ const buildManifestContract = function buildManifestContract(
 	projectUrl: string | undefined,
 	routePrefix: string | undefined,
 	overrides: KernelOverrides | undefined,
-	onIdentityTokenExpired: PolicyPacksOptions['onIdentityTokenExpired'],
+	onIdentityTokenExpired: PoliciesOptions['onIdentityTokenExpired'],
 	pkg: string
 ): RuntimeContract {
 	const backendURL = projectUrl ?? routePrefix;
@@ -110,18 +110,18 @@ const buildManifestContract = function buildManifestContract(
 					}
 					return createManifestTransport(transportOptions);
 				})();
-	const sessionOptions: PolicyPacksOptions = { transport };
+	const sessionOptions: PoliciesOptions = { transport };
 	if (onIdentityTokenExpired) {
 		sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
 	}
-	return policyPacks(sessionOptions);
+	return policies(sessionOptions);
 };
 
 const buildRoutePrefixContract = (
 	projectUrl: string | undefined,
 	routePrefix: string,
 	overrides: KernelOverrides | undefined,
-	onIdentityTokenExpired: PolicyPacksOptions['onIdentityTokenExpired']
+	onIdentityTokenExpired: PoliciesOptions['onIdentityTokenExpired']
 ): RuntimeContract => {
 	const transport = createV2Transport({
 		backendURL: projectUrl ?? routePrefix,
@@ -130,11 +130,11 @@ const buildRoutePrefixContract = (
 			resolveManifestTerritory({}, overrides)
 		),
 	});
-	const sessionOptions: PolicyPacksOptions = { transport };
+	const sessionOptions: PoliciesOptions = { transport };
 	if (onIdentityTokenExpired) {
 		sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
 	}
-	return policyPacks(sessionOptions);
+	return policies(sessionOptions);
 };
 
 const modeProjectUrlOf = (
@@ -166,7 +166,7 @@ export const resolveSessionMode = function resolveSessionMode(
 			return { contract, projectUrl };
 		}
 		throw new Error(
-			`${pkg}: invalid \`contract\` option ${JSON.stringify(contract)}. Pass policyPacks() from "@inth/svelte" or omit \`contract\` to use the default policies session.`
+			`${pkg}: invalid \`contract\` option ${JSON.stringify(contract)}. Pass policies() from "@inth/svelte" or omit \`contract\` to use the default policies session.`
 		);
 	}
 
@@ -176,7 +176,7 @@ export const resolveSessionMode = function resolveSessionMode(
 		// testing transport on first use so production bundles never include it.
 		const resolved = testingMode.sessionContract
 			? testingMode.sessionContract()
-			: policyPacks({
+			: policies({
 					transport: lazyTransport(async () => {
 						const { transportForTesting } = await import('./testing');
 						return transportForTesting(testingMode);
@@ -211,17 +211,17 @@ export const resolveSessionMode = function resolveSessionMode(
 		};
 	}
 
-	const sessionOptions: PolicyPacksOptions | undefined = onIdentityTokenExpired
+	const sessionOptions: PoliciesOptions | undefined = onIdentityTokenExpired
 		? { onIdentityTokenExpired }
 		: undefined;
-	const resolvedContract = policyPacks(sessionOptions);
+	const resolvedContract = policies(sessionOptions);
 	if (
 		options.enabled !== false &&
 		!projectUrl &&
 		!resolvedContract.hasOwnBackend
 	) {
 		throw new Error(
-			`${pkg}: \`projectUrl\` is required. Set it to your Inth project URL, or use policyPacks({ transport | policy | backendURL }) or testing() from "@inth/svelte/testing" in tests.`
+			`${pkg}: \`projectUrl\` is required. Set it to your Inth project URL, or use policies({ transport | policy | backendURL }) or testing() from "@inth/svelte/testing" in tests.`
 		);
 	}
 	return { contract: resolvedContract, projectUrl };

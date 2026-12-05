@@ -1,6 +1,6 @@
 /**
  * `@inth/vue/engine` — engine helpers the guides use, such as
- * `defineExperiment`, `validateExperiment`, `hasIn`, `policyPacks` and
+ * `defineExperiment`, `validateExperiment`, `hasIn`, `policies` and
  * `webViewConsentSource`, so an app imports them from `@inth/vue` instead of
  * installing `@inth/sdk`. They live in their own entry: the package root
  * re-exports their types only, so an app that does not use them keeps their
@@ -17,7 +17,7 @@ export {
 	declaredConsentCategories,
 	firstPaintForRequest,
 	firstPaintPayload,
-	policyPacks,
+	policies,
 	readVerifiedState,
 	resolveFirstPaint,
 } from '@inth/sdk/session';
@@ -25,7 +25,7 @@ export type {
 	FirstPaint,
 	FirstPaintOptions,
 	FirstPaintResult,
-	PolicyPacksOptions,
+	PoliciesOptions,
 	ReadVerifiedStateOptions,
 	VerifiedState,
 } from '@inth/sdk/session';

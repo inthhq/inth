@@ -604,7 +604,7 @@ const buildCompanionSources = (input: LiveCodeInput): CodeSource[] => {
 			];
 		}
 		extras.push({
-			code: `// Project policy config (compiled by @inth/policy-packs)\nexport const policyConfig = ${JSON.stringify(policyConfig, null, 2)} as const;`,
+			code: `// Project policy config (compiled by @inth/policies)\nexport const policyConfig = ${JSON.stringify(policyConfig, null, 2)} as const;`,
 			file: 'policy-config.ts',
 			language: 'ts',
 		});

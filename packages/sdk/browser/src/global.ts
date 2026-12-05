@@ -1,5 +1,5 @@
 import { hosted } from '@inth/sdk-core/modes';
-import { policyPacks } from '@inth/sdk-core/session';
+import { policies } from '@inth/sdk-core/session';
 
 import type { CreateConsentClientContext } from './create-consent-client-with';
 import { createGlobalWith } from './create-global-with';
@@ -15,7 +15,7 @@ export type { GlobalApiBase, QueuedCall } from './create-global-with';
 export interface GlobalApi extends GlobalApiBase {
 	hosted: typeof hosted;
 	manifest: typeof manifest;
-	policyPacks: typeof policyPacks;
+	policies: typeof policies;
 }
 
 /**
@@ -26,6 +26,6 @@ export const createGlobal = function createGlobal(
 ): GlobalApi {
 	return Object.assign(
 		createGlobalWith(context, createScriptTagConsentClient),
-		{ hosted, manifest, policyPacks }
+		{ hosted, manifest, policies }
 	);
 };

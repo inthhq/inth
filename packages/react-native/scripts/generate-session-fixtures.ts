@@ -22,9 +22,9 @@ import {
 	pack,
 	rule,
 	T0,
-} from '@inth/policy-packs/testing';
-import type { Scenario } from '@inth/policy-packs/testing';
-import type { Pack } from '@inth/policy-packs/types';
+} from '@inth/policies/testing';
+import type { Scenario } from '@inth/policies/testing';
+import type { Pack } from '@inth/policies/types';
 import {
 	ConsentRequestError,
 	createConsentSession,

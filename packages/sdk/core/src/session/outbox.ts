@@ -31,9 +31,9 @@
  * was built under and is dropped once a newer one is seen (rule 7).
  */
 
-import { utf8Encode } from '@inth/policy-packs/digest';
-import { classifyAction } from '@inth/policy-packs/state';
-import type { Observed } from '@inth/policy-packs/state';
+import { utf8Encode } from '@inth/policies/digest';
+import { classifyAction } from '@inth/policies/state';
+import type { Observed } from '@inth/policies/state';
 import type {
 	V3CommandBatchExperiment,
 	V3Shown,

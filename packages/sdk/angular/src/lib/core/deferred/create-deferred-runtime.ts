@@ -132,7 +132,7 @@ export const createDeferredRuntime = function createDeferredRuntime(
 					overrides: initialOpts.overrides,
 				}),
 				contract: 2 as const,
-				model: 'policy-packs' as const,
+				model: 'policies' as const,
 			});
 
 	let requestEngine: () => void = () => undefined;
@@ -288,7 +288,7 @@ export const createDeferredRuntime = function createDeferredRuntime(
 							overrides: current.overrides,
 						}),
 						contract: 2 as const,
-						model: 'policy-packs' as const,
+						model: 'policies' as const,
 					}),
 					[]
 				);

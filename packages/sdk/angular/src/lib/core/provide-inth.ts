@@ -23,7 +23,7 @@ import { assertRemovedOptionsAbsent } from './session-contract';
  * Runs the policies session by default (with no `contract` option needed) and
  * provides {@link ConsentManager}, {@link ConsentSession},
  * {@link HeadlessConsent}, {@link ConsentTheme} and {@link ConsentStyles}.
- * Pass `contract: policyPacks({ ... })` when you need session options such as
+ * Pass `contract: policies({ ... })` when you need session options such as
  * `onIdentityTokenExpired`.
  *
  * Works with zoneless change detection and with zone.js. It provides no

@@ -11,12 +11,8 @@
  * activity of that purpose, as the v3 opt-out record's rights do.
  */
 
-import type { Act } from '@inth/policy-packs/state';
-import type {
-	Activity,
-	Purpose,
-	ResolvedPolicy,
-} from '@inth/policy-packs/types';
+import type { Act } from '@inth/policies/state';
+import type { Activity, Purpose, ResolvedPolicy } from '@inth/policies/types';
 import type { OptOutRecord } from '@inth/sdk-schema/types';
 
 import type {

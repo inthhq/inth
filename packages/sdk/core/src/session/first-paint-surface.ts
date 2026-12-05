@@ -4,9 +4,9 @@
  * without a flash before the browser session finishes `/init`.
  */
 
-import type { GateResult } from '@inth/policy-packs/gate';
-import type { OperationKey } from '@inth/policy-packs/types';
-import { PURPOSES, syntheticKey } from '@inth/policy-packs/vocabulary';
+import type { GateResult } from '@inth/policies/gate';
+import type { OperationKey } from '@inth/policies/types';
+import { PURPOSES, syntheticKey } from '@inth/policies/vocabulary';
 
 import type {
 	FirstPaintJson,

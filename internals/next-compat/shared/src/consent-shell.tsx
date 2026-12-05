@@ -7,7 +7,7 @@ import {
 	defineConsentConfig,
 	hosted,
 	manifest as manifestMode,
-	policyPacks,
+	policies,
 } from '@inth/nextjs';
 import type { ConsentConfig, InthProviderProps } from '@inth/nextjs';
 import { useMemo } from 'react';
@@ -82,7 +82,7 @@ const createTransportOptions = function createTransportOptions({
 				throw new Error('ConsentShell: transport="static" needs a manifest');
 			}
 			return {
-				contract: policyPacks({
+				contract: policies({
 					transport: createStaticTransport({ manifest, projectUrl }),
 				}),
 			};

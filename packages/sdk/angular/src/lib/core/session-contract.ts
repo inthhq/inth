@@ -4,7 +4,7 @@
  * Every Angular app runs the policies session. `projectUrl` connects to the
  * hosted backend; `manifest()` resolves schema-3 `/v1/consent/manifest` and
  * `/v1/consent/wording` with fallback to `/v1/consent/init`; `testing()` runs
- * the in-memory schema-3 testing transport; `contract: policyPacks({...})`
+ * the in-memory schema-3 testing transport; `contract: policies({...})`
  * supplies session options such as `onIdentityTokenExpired`.
  *
  * @packageDocumentation
@@ -17,14 +17,10 @@ import {
 	assertRemovedOptionsAbsent as assertRemovedOptionsAbsentCore,
 	createManifestTransport,
 	isRuntimeContract,
-	policyPacks,
+	policies,
 	resolveManifestTerritory,
 } from '@inth/sdk/session';
-import type {
-	FetchLike,
-	PolicyPacksOptions,
-	ServerInit,
-} from '@inth/sdk/session';
+import type { FetchLike, PoliciesOptions, ServerInit } from '@inth/sdk/session';
 import type { SessionTestingTransportOptions } from '@inth/sdk/testing';
 
 /** Options for {@link manifest}. */
@@ -125,7 +121,7 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 	const pkg = options.pkg ?? '@inth/angular';
 	const projectUrl = resolveProjectUrl(options);
 	const persistenceOff = options.persistence === false;
-	const baseSessionOptions: PolicyPacksOptions = {};
+	const baseSessionOptions: PoliciesOptions = {};
 	if (persistenceOff) {
 		baseSessionOptions.cookie = null;
 		baseSessionOptions.indexedDB = null;
@@ -145,7 +141,7 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 	if (options.contract !== undefined) {
 		if (!isRuntimeContract(options.contract)) {
 			throw new Error(
-				`${pkg}: invalid \`contract\` option. Pass policyPacks() from "@inth/angular".`
+				`${pkg}: invalid \`contract\` option. Pass policies() from "@inth/angular".`
 			);
 		}
 		return { contract: options.contract, projectUrl };
@@ -175,12 +171,12 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 		}
 		const transport = createManifestTransport(manifestOptions);
 		return {
-			contract: policyPacks({ ...baseSessionOptions, transport }),
+			contract: policies({ ...baseSessionOptions, transport }),
 			projectUrl,
 		};
 	}
 
-	const contract = policyPacks(baseSessionOptions);
+	const contract = policies(baseSessionOptions);
 	if (
 		options.enabled !== false &&
 		!options.consentSource &&
@@ -188,7 +184,7 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 		!contract.hasOwnBackend
 	) {
 		throw new Error(
-			`${pkg}: \`projectUrl\` is required. Set it to your Inth project URL, or use policyPacks({ transport | policy | backendURL }) or testing() in tests.`
+			`${pkg}: \`projectUrl\` is required. Set it to your Inth project URL, or use policies({ transport | policy | backendURL }) or testing() in tests.`
 		);
 	}
 	return { contract, projectUrl };

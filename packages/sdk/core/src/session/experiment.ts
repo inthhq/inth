@@ -15,8 +15,8 @@
  * the experiment, arm and disallowed field.
  */
 
-import type { FirstLayer } from '@inth/policy-packs/envelope';
-import type { Container, EdgeStyle } from '@inth/policy-packs/types';
+import type { FirstLayer } from '@inth/policies/envelope';
+import type { Container, EdgeStyle } from '@inth/policies/types';
 import {
 	CONSENT_BANNER_EDGES,
 	CONSENT_CARD_POSITIONS,

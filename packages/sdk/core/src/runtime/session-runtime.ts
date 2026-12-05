@@ -4,7 +4,7 @@
  * v1 transports, or the contract-1 persistence writer.
  */
 
-import { policyPacks } from '../session/policy-packs';
+import { policies } from '../session/policies';
 import { buildSessionRuntime } from './build-session-runtime';
 import type { SessionRuntimeModules } from './build-session-runtime';
 import type {
@@ -22,8 +22,6 @@ export const createSessionRuntimeWith = function createSessionRuntimeWith(
 	modules: SessionRuntimeModules
 ): ConsentRuntime {
 	const enabled = options.enabled ?? true;
-	const contract = enabled
-		? (options.contract ?? policyPacks())
-		: policyPacks();
+	const contract = enabled ? (options.contract ?? policies()) : policies();
 	return buildSessionRuntime(options, modules, contract);
 };

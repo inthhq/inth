@@ -1,14 +1,6 @@
-import type {
-	Control,
-	Envelope,
-	FirstLayer,
-} from '@inth/policy-packs/envelope';
-import type {
-	GateInput,
-	GateReason,
-	GateResult,
-} from '@inth/policy-packs/gate';
-import type { WordingVariables } from '@inth/policy-packs/message';
+import type { Control, Envelope, FirstLayer } from '@inth/policies/envelope';
+import type { GateInput, GateReason, GateResult } from '@inth/policies/gate';
+import type { WordingVariables } from '@inth/policies/message';
 import type {
 	Act,
 	Action,
@@ -18,15 +10,15 @@ import type {
 	Scope,
 	SessionState,
 	StoredAdapterRecord,
-} from '@inth/policy-packs/state';
+} from '@inth/policies/state';
 import type {
 	Activity,
 	AdapterKind,
 	AgeInput,
 	OperationKey,
 	Purpose,
-} from '@inth/policy-packs/types';
-import { OPTIONAL_PURPOSES } from '@inth/policy-packs/vocabulary';
+} from '@inth/policies/types';
+import { OPTIONAL_PURPOSES } from '@inth/policies/vocabulary';
 import type {
 	V3Adapter,
 	V3AdapterRecord,
@@ -387,7 +379,7 @@ export interface ConsentSession {
 	/**
 	 * Formats wording slots with `format` from now on, on screen and in the
 	 * acts built after it; until called, plain `{name}` substitution. The
-	 * settings surfaces pass `formatMessage` from `@inth/policy-packs/message`
+	 * settings surfaces pass `formatMessage` from `@inth/policies/message`
 	 * (`@inth/sdk/message` outside the SDK's own packages) when they first
 	 * open, so the ICU formatter stays out of the session's
 	 * own bundle (impl/sdk.md §1.2, §2.5). Subscribers hear of it once.
@@ -552,7 +544,7 @@ export interface ConsentSessionOptions {
 	 */
 	serverEnvelope?: unknown;
 	/**
-	 * Keep the policies session runtime (`session.ts` + `@inth/policy-packs`)
+	 * Keep the policies session runtime (`session.ts` + `@inth/policies`)
 	 * unloaded after `init()` when a valid SSR `initialFirstPaint` matches
 	 * clean browser storage, waking it on first interaction or mutation.
 	 * @internal

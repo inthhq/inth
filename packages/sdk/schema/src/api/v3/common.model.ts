@@ -12,7 +12,7 @@ import {
 	OPTIONAL_PURPOSES,
 	PURPOSES,
 	REQUIREMENTS,
-} from '@inth/policy-packs/vocabulary';
+} from '@inth/policies/vocabulary';
 import * as v from 'valibot';
 
 import { isV3AgeRange, parseAgeParam } from './age.model';

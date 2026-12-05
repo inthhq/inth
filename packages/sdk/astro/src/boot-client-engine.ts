@@ -550,7 +550,7 @@ const resolveClientContract = function resolveClientContract(
 	if (extension.contract !== undefined) {
 		if (!isRuntimeContract(extension.contract)) {
 			throw new Error(
-				`@inth/astro: invalid \`contract\` option ${JSON.stringify(extension.contract)}. Pass policyPacks(...) from "@inth/astro".`
+				`@inth/astro: invalid \`contract\` option ${JSON.stringify(extension.contract)}. Pass policies(...) from "@inth/astro".`
 			);
 		}
 		return extension.contract;

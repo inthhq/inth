@@ -1,6 +1,6 @@
 import { effect, inject, provideEnvironmentInitializer } from '@angular/core';
 import type { ApplicationConfig } from '@angular/core';
-import { ConsentManager, policyPacks, provideInth } from '@inth/angular';
+import { ConsentManager, policies, provideInth } from '@inth/angular';
 import type { InthOptions, InthProviderOptions } from '@inth/angular';
 import { createSessionTestingTransport } from '@inth/sdk/testing';
 
@@ -20,7 +20,7 @@ type ConsentRecord = Record<string, boolean>;
 
 const sessionFactory = createStorybookSessionFactory({
 	createSessionTestingTransport,
-	policyPacks,
+	policies,
 });
 
 export const createStorybookSessionContract = sessionFactory.createContract;

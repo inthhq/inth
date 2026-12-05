@@ -49,8 +49,8 @@ import { createScriptLoader } from '../modules/script-loader';
 import { createWindowDebug } from '../modules/window-debug';
 import { resolveManifestTerritory } from '../session/client-state';
 import { createManifestTransport } from '../session/manifest';
-import { policyPacks } from '../session/policy-packs';
-import type { PolicyPacksOptions } from '../session/policy-packs';
+import { policies } from '../session/policies';
+import type { PoliciesOptions } from '../session/policies';
 import { createV2Transport } from '../session/transport';
 import type { FetchLike } from '../session/transport';
 import { readHostedMode } from '../transports/hosted-modes.model';
@@ -252,7 +252,7 @@ const hostedSessionOptions = function hostedSessionOptions(
 	) {
 		return null;
 	}
-	const sessionOptions: PolicyPacksOptions = {};
+	const sessionOptions: PoliciesOptions = {};
 	if (projectUrl !== undefined) {
 		const initHeaders = allowedInitHeaders(hostedOptions.headers);
 		const initUrl =
@@ -281,7 +281,7 @@ const hostedSessionOptions = function hostedSessionOptions(
 	}
 	return {
 		...options,
-		contract: policyPacks(sessionOptions),
+		contract: policies(sessionOptions),
 		projectUrl,
 	};
 };
@@ -314,7 +314,7 @@ const manifestSessionOptions = function manifestSessionOptions(
 	if (mode.source !== 'runtime' && isV3ManifestSnapshot(mode.snapshot)) {
 		manifestOptions.snapshot = mode.snapshot;
 	}
-	const sessionOptions: PolicyPacksOptions = {
+	const sessionOptions: PoliciesOptions = {
 		backendURL: projectUrl,
 		transport: createManifestTransport(manifestOptions),
 	};
@@ -323,7 +323,7 @@ const manifestSessionOptions = function manifestSessionOptions(
 	}
 	return {
 		...options,
-		contract: policyPacks(sessionOptions),
+		contract: policies(sessionOptions),
 		projectUrl,
 	};
 };

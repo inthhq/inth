@@ -42,11 +42,11 @@ export type {
 	TCDataOutsideTCF,
 	Translations,
 } from '@inth/sdk/engine';
-export { policyPacks } from '@inth/sdk/session';
+export { policies } from '@inth/sdk/session';
 export type {
 	ConsentSession,
 	ConsentSessionOptions,
-	PolicyPacksOptions,
+	PoliciesOptions,
 	SessionSnapshot,
 	V2Transport,
 } from '@inth/sdk/session';

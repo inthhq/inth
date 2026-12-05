@@ -9,4 +9,4 @@ export {
 	ConsentSessionProvider,
 	type ConsentSessionProviderProps,
 } from '../session/consent-session-provider';
-export { policyPacks, type PolicyPacksOptions } from '@inth/sdk/session';
+export { policies, type PoliciesOptions } from '@inth/sdk/session';

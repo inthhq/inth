@@ -5,16 +5,16 @@
  * the engine's `applyCommand`, as the backend will.
  */
 
-import { applyCommand, initialState } from '@inth/policy-packs/state';
+import { applyCommand, initialState } from '@inth/policies/state';
 import type {
 	Act,
 	CommandTarget,
 	Observed,
 	SessionState,
-} from '@inth/policy-packs/state';
-import { stockTemplateSet } from '@inth/policy-packs/templates';
-import type { Activity, Purpose, Vendor } from '@inth/policy-packs/types';
-import { noticeVersion, templateSetHash } from '@inth/policy-packs/wording';
+} from '@inth/policies/state';
+import { stockTemplateSet } from '@inth/policies/templates';
+import type { Activity, Purpose, Vendor } from '@inth/policies/types';
+import { noticeVersion, templateSetHash } from '@inth/policies/wording';
 import { ConsentRequestError, toClientPolicy } from '@inth/sdk-core/session';
 import type { V2Transport } from '@inth/sdk-core/session';
 import type {

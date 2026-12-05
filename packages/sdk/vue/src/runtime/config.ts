@@ -10,7 +10,7 @@ import type {
 	RuntimeIABOptions,
 } from '@inth/sdk/runtime';
 import type { ConsentConfig as BaseConsentConfig } from '@inth/sdk/schema/config';
-import type { PolicyPacksOptions } from '@inth/sdk/session';
+import type { PoliciesOptions } from '@inth/sdk/session';
 import type { Theme, UIOptions } from '@inth/sdk/ui/theme';
 import type { HTMLAttributes } from 'vue';
 
@@ -80,7 +80,7 @@ export interface ConsentConfig
 	 * expired `identityToken` with HTTP 401. Return a fresh token to retry
 	 * once, or `null` / `undefined` to stay on device scope.
 	 */
-	onIdentityTokenExpired?: PolicyPacksOptions['onIdentityTokenExpired'];
+	onIdentityTokenExpired?: PoliciesOptions['onIdentityTokenExpired'];
 	/**
 	 * A/B experiment on prompt/preferences presentation. The assigned arm is
 	 * merged over `presentation` (read it with `useResolvedPresentation()`),

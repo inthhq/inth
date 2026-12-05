@@ -1,20 +1,20 @@
 import {
 	envelope as buildEnvelope,
 	firstLayer as engineFirstLayer,
-} from '@inth/policy-packs/envelope';
-import type { Envelope, FirstLayer } from '@inth/policy-packs/envelope';
-import { gate } from '@inth/policy-packs/gate';
-import type { Deliveries, GateInput } from '@inth/policy-packs/gate';
-import { compareInstants } from '@inth/policy-packs/period';
-import { applyCommand } from '@inth/policy-packs/state';
+} from '@inth/policies/envelope';
+import type { Envelope, FirstLayer } from '@inth/policies/envelope';
+import { gate } from '@inth/policies/gate';
+import type { Deliveries, GateInput } from '@inth/policies/gate';
+import { compareInstants } from '@inth/policies/period';
+import { applyCommand } from '@inth/policies/state';
 import type {
 	Act,
 	IneffectiveReason,
 	Observed,
 	Scope,
 	SessionState,
-} from '@inth/policy-packs/state';
-import type { OperationKey } from '@inth/policy-packs/types';
+} from '@inth/policies/state';
+import type { OperationKey } from '@inth/policies/types';
 import type { V3State, V3WireCommand } from '@inth/sdk-schema/v3';
 import { emptyV3State } from '@inth/sdk-schema/v3-wire';
 

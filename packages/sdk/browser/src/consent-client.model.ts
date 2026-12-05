@@ -224,7 +224,7 @@ export interface ConsentClientBaseOptions extends Pick<
  * `@inth/sdk/headless` and `@inth/sdk/iab-client`.
  */
 export interface ConsentClientOptions extends ConsentClientBaseOptions {
-	/** Backend URL: your Inth project URL. Required unless `enabled: false`, `mode: testing()`, or `contract: policyPacks({ transport | policy | backendURL })`. */
+	/** Backend URL: your Inth project URL. Required unless `enabled: false`, `mode: testing()`, or `contract: policies({ transport | policy | backendURL })`. */
 	projectUrl?: string;
 	/** Policy resolution mode: `hosted()` (default), `manifest()`, or `testing()` in tests. */
 	mode?: HostedMode | BrowserManifestMode | BrowserTestingMode | ConsentTesting;
@@ -238,13 +238,13 @@ export interface ScriptTagClientOptions extends Omit<
 	/**
 	 * Optional contract setting. The policies session is the default engine;
 	 * `'policies'` (or `data-contract="policies"`) keeps working and is optional.
-	 * Pass `policyPacks({ ... })` to supply session options.
+	 * Pass `policies({ ... })` to supply session options.
 	 */
 	contract?: ConsentClientBaseOptions['contract'] | ConsentContractName;
 	/**
 	 * Called at most once per request when `/state` or `/commands` rejects
 	 * `identityToken` with HTTP 401. In ES modules, pass this to
-	 * `policyPacks({ onIdentityTokenExpired })`.
+	 * `policies({ onIdentityTokenExpired })`.
 	 */
 	onIdentityTokenExpired?: () =>
 		| Promise<string | null | undefined>
@@ -267,7 +267,7 @@ export interface HostedConsentClientOptions extends Omit<
 	ScriptTagClientOptions,
 	'contract' | 'mode' | 'onIdentityTokenExpired'
 > {
-	/** Pass policies session options via `policyPacks({ ... })`. */
+	/** Pass policies session options via `policies({ ... })`. */
 	contract?: ConsentClientBaseOptions['contract'];
 	/** Defaults to hosted. */
 	mode?: 'hosted' | HostedMode;

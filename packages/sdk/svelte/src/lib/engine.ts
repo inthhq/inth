@@ -1,6 +1,6 @@
 /**
  * `@inth/svelte/engine` — engine helpers the guides use, such as
- * `defineExperiment`, `validateExperiment`, `hasIn`, `policyPacks`, and
+ * `defineExperiment`, `validateExperiment`, `hasIn`, `policies`, and
  * `webViewConsentSource`, so an app imports them from `@inth/svelte` instead
  * of installing `@inth/sdk`.
  */
@@ -11,8 +11,8 @@ export {
 	webViewConsentSource,
 } from '@inth/sdk/engine';
 export { validateExperiment } from '@inth/sdk/experiment';
-export { policyPacks } from '@inth/sdk/session';
-export type { PolicyPacksOptions } from '@inth/sdk/session';
+export { policies } from '@inth/sdk/session';
+export type { PoliciesOptions } from '@inth/sdk/session';
 export type {
 	ExperimentArmName,
 	ExperimentAssignment,

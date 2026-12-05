@@ -104,7 +104,7 @@
 		"test:watch": "vp test"
 	},
 	"devDependencies": {
-		"@inth/policy-packs": "workspace:*",
+		"@inth/policies": "workspace:*",
 		"@inth/sdk": "workspace:*",
 		"@inth/typescript-config": "workspace:*",
 		"@inth/vitest-config": "workspace:*",

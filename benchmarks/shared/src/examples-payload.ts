@@ -58,7 +58,7 @@ export const examplesPayloadExamples: readonly ExamplesPayloadExample[] = [
 		contract: 2,
 		framework: 'core',
 		kind: 'spa',
-		name: 'javascript-policy-packs',
+		name: 'javascript-policies',
 	},
 	{ framework: 'vue', kind: 'spa', name: 'vue' },
 	{ framework: 'svelte', kind: 'spa', name: 'svelte' },

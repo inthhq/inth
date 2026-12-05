@@ -16,7 +16,7 @@
  * factory knows the address but holds no text, so the row rests on the
  * matrix review only.
  */
-import type { Pack, PackSource } from '@inth/policy-packs/types';
+import type { Pack, PackSource } from '@inth/policies/types';
 
 const display = (title: string, summary: string): Pack['display'] => ({
 	en: { summary, title },

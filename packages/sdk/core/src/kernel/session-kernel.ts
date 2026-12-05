@@ -9,13 +9,13 @@
  * which reads storage and listens to other tabs, is created by
  * `commands.init()`.
  */
-import type { Control } from '@inth/policy-packs/envelope';
-import type { OperationKey, Purpose } from '@inth/policy-packs/types';
+import type { Control } from '@inth/policies/envelope';
+import type { OperationKey, Purpose } from '@inth/policies/types';
 import {
 	isPurpose,
 	OPTIONAL_PURPOSES,
 	syntheticKey,
-} from '@inth/policy-packs/vocabulary';
+} from '@inth/policies/vocabulary';
 
 import type {
 	ConsentSnapshot,
@@ -264,7 +264,7 @@ type WordingLike = {
  * Policy wording slot → `@inth/sdk-translations` target paths.
  *
  * Mirrors `STOCK_ENGLISH`, `STOCK_PANEL_ENGLISH`, and `STOCK_PURPOSES` in
- * `@inth/policy-packs`. Only slots whose language matches the active language
+ * `@inth/policies`. Only slots whose language matches the active language
  * are folded into `snapshot.translations`.
  */
 const WORDING_SLOT_TARGETS: ReadonlyMap<

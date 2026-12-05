@@ -1,6 +1,6 @@
 /**
  * `@inth/astro/engine` — engine helpers the guides use, such as
- * `policyPacks`, `defineExperiment`, `validateExperiment`, `hasIn`, and
+ * `policies`, `defineExperiment`, `validateExperiment`, `hasIn`, and
  * `webViewConsentSource`, so an app imports them from `@inth/astro` instead
  * of installing `@inth/sdk`.
  */
@@ -11,8 +11,8 @@ export {
 	webViewConsentSource,
 } from '@inth/sdk/engine';
 export { validateExperiment } from '@inth/sdk/experiment';
-export { policyPacks } from '@inth/sdk/session';
-export type { PolicyPacksOptions } from '@inth/sdk/session';
+export { policies } from '@inth/sdk/session';
+export type { PoliciesOptions } from '@inth/sdk/session';
 export type {
 	CategoryDecision,
 	ExperimentArmName,

@@ -13,8 +13,8 @@ export type {
 	HostedMode,
 } from './mode';
 export type { AstroTestingMode, AstroTestingModeOptions } from './testing';
-export { policyPacks } from '@inth/sdk/session';
-export type { PolicyPacksOptions } from '@inth/sdk/session';
+export { policies } from '@inth/sdk/session';
+export type { PoliciesOptions } from '@inth/sdk/session';
 export type {
 	AstroConsentSession,
 	AstroServerConfig,

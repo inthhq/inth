@@ -41,7 +41,7 @@ SUITES = {
     ],
     # The Expo cells, which also copy the bare RN fixture's sources. The app
     # imports @inth/sdk, which packages/sdk/sdk assembles from the parts in
-    # packages/sdk/shared/sdk-parts.ts and from @inth/policy-packs. The policy
+    # packages/sdk/shared/sdk-parts.ts and from @inth/policies. The policy
     # export reaches into the CLI's vendored mobile exporter.
     'apps': [
         'packages/sdk/sdk',
@@ -56,7 +56,7 @@ SUITES = {
         'packages/react-native',
         'packages/android',
         'packages/native-protocol',
-        'packages/policy-packs',
+        'packages/policies',
         'packages/cli/vendor/c15t-mobile',
         'packages/cli/src/native/mobile',
         'internals/fixtures/react-native-bare',

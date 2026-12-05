@@ -216,7 +216,7 @@ export const useHasConsentPreferences =
 
 /**
  * Active model on the policies session: `'iab'` when the policy includes the
- * `iab-tcf` adapter, `'policy-packs'` when a policy is resolved, or `null`
+ * `iab-tcf` adapter, `'policies'` when a policy is resolved, or `null`
  * before a policy arrives.
  */
 export const useModel = function useModel(): KernelModel | null {
@@ -224,7 +224,7 @@ export const useModel = function useModel(): KernelModel | null {
 		if (snap.policy === null) {
 			return null;
 		}
-		return isSessionIABPolicy(snap) ? 'iab' : 'policy-packs';
+		return isSessionIABPolicy(snap) ? 'iab' : 'policies';
 	});
 };
 

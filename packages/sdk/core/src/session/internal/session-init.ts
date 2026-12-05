@@ -1,6 +1,6 @@
-import type { Scope } from '@inth/policy-packs/state';
-import type { AgeInput } from '@inth/policy-packs/types';
-import { ageCell } from '@inth/policy-packs/vocabulary';
+import type { Scope } from '@inth/policies/state';
+import type { AgeInput } from '@inth/policies/types';
+import { ageCell } from '@inth/policies/vocabulary';
 import type { V3InitQuery, V3State } from '@inth/sdk-schema/v3';
 import { emptyV3State, encodeAgeParam } from '@inth/sdk-schema/v3-wire';
 

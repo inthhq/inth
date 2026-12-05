@@ -1,6 +1,6 @@
 /**
  * The policies session modes a plain Vue app's `app.use(inth, …)` selects:
- * `manifest()`, `hosted()`, `testing()`, or an explicit `policyPacks()`
+ * `manifest()`, `hosted()`, `testing()`, or an explicit `policies()`
  * contract.
  *
  * `projectUrl` and the schema-3 build `snapshot` default to
@@ -18,12 +18,12 @@ import {
 	createManifestTransport,
 	createV2Transport,
 	isRuntimeContract,
-	policyPacks,
+	policies,
 	resolveManifestTerritory,
 } from '@inth/sdk/session';
 import type {
 	FetchLike,
-	PolicyPacksOptions,
+	PoliciesOptions,
 	V2Transport,
 } from '@inth/sdk/session';
 
@@ -128,7 +128,7 @@ export const manifest = function manifest(
 	return result;
 };
 
-/** Whether `value` is a valid policies session `RuntimeContract` (`policyPacks()`). */
+/** Whether `value` is a valid policies session `RuntimeContract` (`policies()`). */
 export { isRuntimeContract };
 
 /** Options for {@link resolveSessionContract}. @internal */
@@ -141,7 +141,7 @@ export interface ResolveSessionContractOptions {
 	overrides?: { country?: string; region?: string };
 	headers?: Record<string, string>;
 	fetch?: typeof globalThis.fetch;
-	onIdentityTokenExpired?: PolicyPacksOptions['onIdentityTokenExpired'];
+	onIdentityTokenExpired?: PoliciesOptions['onIdentityTokenExpired'];
 	testingContext?: TestingContractContext;
 	initialInit?: V3InitOutput;
 	pkg?: string;
@@ -160,14 +160,14 @@ const generatedFallbackUrl = (
 ): string | undefined =>
 	useGeneratedProjectUrl === false ? undefined : builtProjectUrl;
 
-const makePolicyPacks = (
-	base: PolicyPacksOptions,
-	onIdentityTokenExpired: PolicyPacksOptions['onIdentityTokenExpired']
+const makePolicies = (
+	base: PoliciesOptions,
+	onIdentityTokenExpired: PoliciesOptions['onIdentityTokenExpired']
 ): RuntimeContract => {
 	if (onIdentityTokenExpired) {
-		return policyPacks({ ...base, onIdentityTokenExpired });
+		return policies({ ...base, onIdentityTokenExpired });
 	}
-	return policyPacks(base);
+	return policies(base);
 };
 
 const resolveManifestContract = (
@@ -202,7 +202,7 @@ const resolveManifestContract = (
 		options.initialInit
 	);
 	return {
-		contract: makePolicyPacks({ transport }, options.onIdentityTokenExpired),
+		contract: makePolicies({ transport }, options.onIdentityTokenExpired),
 		projectUrl: resolvedProjectUrl,
 	};
 };
@@ -241,12 +241,12 @@ const resolveHostedContract = (
 			options.initialInit
 		);
 		return {
-			contract: makePolicyPacks({ transport }, options.onIdentityTokenExpired),
+			contract: makePolicies({ transport }, options.onIdentityTokenExpired),
 			projectUrl: resolvedProjectUrl,
 		};
 	}
 	return {
-		contract: makePolicyPacks(
+		contract: makePolicies(
 			{ backendURL: resolvedProjectUrl },
 			options.onIdentityTokenExpired
 		),
@@ -275,7 +275,7 @@ export const resolveSessionContract = function resolveSessionContract(
 			return { contract, projectUrl: fallbackUrl };
 		}
 		throw new Error(
-			`${pkg}: invalid \`contract\` option ${JSON.stringify(contract)}. Pass \`policyPacks()\` from "@inth/vue".`
+			`${pkg}: invalid \`contract\` option ${JSON.stringify(contract)}. Pass \`policies()\` from "@inth/vue".`
 		);
 	}
 
@@ -311,7 +311,7 @@ export const resolveSessionContract = function resolveSessionContract(
 
 	if (options.enabled === false || options.consentSource) {
 		return {
-			contract: makePolicyPacks({}, onIdentityTokenExpired),
+			contract: makePolicies({}, onIdentityTokenExpired),
 			projectUrl: resolvedProjectUrl,
 		};
 	}

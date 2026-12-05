@@ -20,7 +20,7 @@ import {
 	OPTIONAL_PURPOSES,
 	PURPOSES,
 	REQUIREMENTS,
-} from '@inth/policy-packs/vocabulary';
+} from '@inth/policies/vocabulary';
 
 import {
 	CONSENT_BANNER_EDGES,

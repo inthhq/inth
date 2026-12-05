@@ -4,7 +4,7 @@
  *
  * @internal
  */
-import { policyPacks } from '@inth/sdk-core/session';
+import { policies } from '@inth/sdk-core/session';
 import {
 	assertNotProduction,
 	createSessionTestingTransport,
@@ -27,7 +27,7 @@ const ENTRY = '@inth/sdk/testing';
 /** The global API installed by `inth.testing.js`. */
 export interface TestingGlobalApi extends GlobalApiBase {
 	testing: typeof testing;
-	policyPacks: typeof policyPacks;
+	policies: typeof policies;
 }
 
 /**
@@ -51,7 +51,7 @@ export const createTestingConsentClient = function createTestingConsentClient(
 	const contract =
 		options.contract && typeof options.contract === 'object'
 			? options.contract
-			: policyPacks({
+			: policies({
 					transport: createSessionTestingTransport({
 						iab: Boolean(options.iab),
 						purposes: options.consentCategories,
@@ -79,6 +79,6 @@ export const createTestingGlobal = function createTestingGlobal(
 			'testing',
 			readScriptOptions
 		),
-		{ policyPacks, testing }
+		{ policies, testing }
 	);
 };

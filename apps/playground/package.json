@@ -13,7 +13,7 @@
 		"typecheck": "tsrs --noEmit"
 	},
 	"dependencies": {
-		"@inth/policy-packs": "workspace:*",
+		"@inth/policies": "workspace:*",
 		"@inth/react": "workspace:*",
 		"@inth/sdk": "workspace:*",
 		"@inth/sdk-schema": "workspace:*",

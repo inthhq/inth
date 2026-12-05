@@ -16,7 +16,7 @@ import type {
 	ConsentRuntimeOptions,
 	WithProjectUrl,
 } from '@inth/sdk/runtime';
-import { policyPacks } from '@inth/sdk/session';
+import { policies } from '@inth/sdk/session';
 import { createSessionTestingTransport } from '@inth/sdk/testing';
 import { useEffect, useRef, useState } from 'react';
 
@@ -38,7 +38,7 @@ const Probe = () => {
 };
 const createRuntime = (iab: boolean) => {
 	const runtimeOptions: WithProjectUrl<ConsentRuntimeOptions> = {
-		contract: policyPacks({
+		contract: policies({
 			transport: createSessionTestingTransport({ iab, territory: 'DE' }),
 		}),
 		persistence: false,

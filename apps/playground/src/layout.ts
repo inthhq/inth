@@ -5,7 +5,7 @@
  * Container, edge style, close and block go into the project's `presentation`
  * config, which the engine compiles into the policy.
  */
-import type { Container, EdgeStyle } from '@inth/policy-packs/types';
+import type { Container, EdgeStyle } from '@inth/policies/types';
 
 export type ContainerType = Container['type'];
 

@@ -1,6 +1,6 @@
 /**
  * Policies session runtime assembly: builds a session kernel from an explicit
- * `RuntimeContract` without importing `@inth/policy-packs`, the legacy kernel,
+ * `RuntimeContract` without importing `@inth/policies`, the legacy kernel,
  * page-side policy rule evaluator, v1 transports, or legacy persistence writer.
  *
  * Legacy stored choices (v3 / c15t) are still read once on startup via

@@ -250,7 +250,7 @@ export const firstPaintToSnapshot = function firstPaintToSnapshot(
 			: null,
 		firstLayer: boot.firstLayer,
 		gates,
-		model: 'policy-packs' as const,
+		model: 'policies' as const,
 		nextDeadline:
 			boot.nextChangeAt === null ? null : Date.parse(boot.nextChangeAt),
 		policy,

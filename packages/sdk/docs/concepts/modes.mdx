@@ -31,7 +31,7 @@ Both explicit `hosted()` and `manifest()` run on the schema-3 policies session. 
 | Script tag | None | `inth.testing.js` | `data-mode="manifest"` on headless and IAB tags | Name |
 
 - **Data factories** return plain objects like `{ type: 'manifest' }` so SSR frameworks serialize config across server and browser and lazy-load non-default transports with `import()`. Shared code can import data factories from `@inth/sdk/modes`.
-- **Transport factories** let SPA bundlers tree-shake unused modes. Root `hosted()` (from every framework package, `@inth/sdk`, `@inth/sdk/modes`, and `@inth/sdk/engine`) takes zero arguments and reads `projectUrl` from the provider. For low-level schema-3 transport options such as a separate `initUrl`, build a transport with `createV2Transport()` and pass it through `policyPacks({ transport })` from `@inth/sdk/session` (see [same-origin proxy](/docs/concepts/data-fetching#same-origin-proxy)).
+- **Transport factories** let SPA bundlers tree-shake unused modes. Root `hosted()` (from every framework package, `@inth/sdk`, `@inth/sdk/modes`, and `@inth/sdk/engine`) takes zero arguments and reads `projectUrl` from the provider. For low-level schema-3 transport options such as a separate `initUrl`, build a transport with `createV2Transport()` and pass it through `policies({ transport })` from `@inth/sdk/session` (see [same-origin proxy](/docs/concepts/data-fetching#same-origin-proxy)).
 
 ## manifest()
 

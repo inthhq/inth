@@ -1,5 +1,5 @@
 /**
- * `policyPacks()`: the runtime option that runs the contract-2 kernel.
+ * `policies()`: the runtime option that runs the contract-2 kernel.
  */
 import { createSessionKernel } from '../kernel/session-kernel';
 import type { RuntimeContract } from '../runtime/consent-runtime.model';
@@ -10,14 +10,14 @@ import type { ConsentSessionOptions } from './session';
  * `backendURL` defaults to the runtime's `projectUrl`. Includes
  * `onIdentityTokenExpired` for refreshing an expired signed-in `identityToken`.
  */
-export type PolicyPacksOptions = Omit<ConsentSessionOptions, 'contract'>;
+export type PoliciesOptions = Omit<ConsentSessionOptions, 'contract'>;
 
 /** Session options that supply their own backend, transport, or inline policy. */
-export type OwnBackendPolicyPacksOptions = PolicyPacksOptions &
+export type OwnBackendPoliciesOptions = PoliciesOptions &
 	(
 		| { backendURL: string }
-		| { transport: NonNullable<PolicyPacksOptions['transport']> }
-		| { policy: NonNullable<PolicyPacksOptions['policy']> }
+		| { transport: NonNullable<PoliciesOptions['transport']> }
+		| { policy: NonNullable<PoliciesOptions['policy']> }
 	);
 
 /**
@@ -31,7 +31,7 @@ export type OwnBackendPolicyPacksOptions = PolicyPacksOptions &
  * @example
  * ```ts
  * init({
- *   contract: policyPacks({
+ *   contract: policies({
  *     onIdentityTokenExpired: () => fetchFreshIdentityToken(),
  *   }),
  *   projectUrl: 'https://your-project.inth.app',
@@ -39,11 +39,11 @@ export type OwnBackendPolicyPacksOptions = PolicyPacksOptions &
  * });
  * ```
  */
-export function policyPacks(
-	options: OwnBackendPolicyPacksOptions
+export function policies(
+	options: OwnBackendPoliciesOptions
 ): RuntimeContract & { readonly hasOwnBackend: true };
-export function policyPacks(options?: PolicyPacksOptions): RuntimeContract;
-export function policyPacks(options: PolicyPacksOptions = {}): RuntimeContract {
+export function policies(options?: PoliciesOptions): RuntimeContract;
+export function policies(options: PoliciesOptions = {}): RuntimeContract {
 	return {
 		backendURL:
 			typeof options.backendURL === 'string' &&
@@ -55,7 +55,7 @@ export function policyPacks(options: PolicyPacksOptions = {}): RuntimeContract {
 			config,
 			{ experiment, persistence, projectUrl, storageConfig }
 		) => {
-			const session: PolicyPacksOptions = { backendURL: projectUrl };
+			const session: PoliciesOptions = { backendURL: projectUrl };
 			if (experiment !== undefined) {
 				session.experiment = experiment;
 			}

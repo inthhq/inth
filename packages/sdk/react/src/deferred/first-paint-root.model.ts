@@ -9,7 +9,7 @@ import {
 	acceptedSessionExperiment,
 	firstPaintGateView,
 	isFirstPaintScriptOpen,
-	policyPacks,
+	policies,
 	resolveManifestTerritory,
 	sessionRuntimeLoader,
 	territoryRequestHeaders,
@@ -18,7 +18,7 @@ import {
 import type {
 	FetchLike,
 	FirstPaintPayload,
-	PolicyPacksOptions,
+	PoliciesOptions,
 	ServerInit,
 	V2Transport,
 } from '@inth/sdk/session';
@@ -355,7 +355,7 @@ export const createStreamedStateContract = function createStreamedStateContract<
 	settled: Promise<State | undefined>,
 	resolveTarget: (state: State | undefined) => StreamedStateResolution,
 	options: {
-		onIdentityTokenExpired?: PolicyPacksOptions['onIdentityTokenExpired'];
+		onIdentityTokenExpired?: PoliciesOptions['onIdentityTokenExpired'];
 		pkg: string;
 	}
 ): RuntimeContract {
@@ -444,14 +444,14 @@ export const createStreamedStateContract = function createStreamedStateContract<
 				},
 			};
 			// A first paint given to the kernel carries its own envelope.
-			const session: PolicyPacksOptions = { transport };
+			const session: PoliciesOptions = { transport };
 			if (config.initialFirstPaint?.surface?.envelope === undefined) {
 				session.serverEnvelope = () => streamedEnvelope;
 			}
 			if (options.onIdentityTokenExpired) {
 				session.onIdentityTokenExpired = options.onIdentityTokenExpired;
 			}
-			return policyPacks(session).createKernel(config, runtime);
+			return policies(session).createKernel(config, runtime);
 		},
 		hasOfflinePolicy: false,
 		hasOwnBackend: true,

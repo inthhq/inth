@@ -9,7 +9,7 @@
  * network.
  */
 import type { ReactTestingMode } from '@inth/react';
-import { policyPacks } from '@inth/sdk/session';
+import { policies } from '@inth/sdk/session';
 import { createSessionTestingTransport, territoryOf } from '@inth/sdk/testing';
 
 export interface BenchPolicyRuleHint {
@@ -60,7 +60,7 @@ export const benchPolicy = function benchPolicy(
 	return {
 		iab,
 		sessionContract: (overrides) =>
-			policyPacks({
+			policies({
 				transport: createSessionTestingTransport({
 					iab,
 					territory:

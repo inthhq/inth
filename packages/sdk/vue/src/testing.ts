@@ -32,7 +32,7 @@
  * @packageDocumentation
  */
 import type { RuntimeContract } from '@inth/sdk/runtime';
-import { policyPacks } from '@inth/sdk/session';
+import { policies } from '@inth/sdk/session';
 import {
 	assertNotProduction,
 	createSessionTestingTransport,
@@ -56,10 +56,8 @@ export interface TestingContractContext {
 	getTerritory?: () => string | null | undefined;
 	/** Whether the host enabled IAB when `testing()` did not set `iab`. */
 	iab?: boolean;
-	/** Custom session options merged into `policyPacks(...)`. */
-	onIdentityTokenExpired?: Parameters<
-		typeof policyPacks
-	>[0] extends infer Options
+	/** Custom session options merged into `policies(...)`. */
+	onIdentityTokenExpired?: Parameters<typeof policies>[0] extends infer Options
 		? Options extends { onIdentityTokenExpired?: infer Fn }
 			? Fn
 			: never
@@ -106,13 +104,13 @@ export const createTestingSessionContract =
 				return context.getTerritory?.() ?? pinnedTerritory;
 			},
 		};
-		const packOptions: Parameters<typeof policyPacks>[0] = {
+		const packOptions: Parameters<typeof policies>[0] = {
 			transport: createSessionTestingTransport(transportOptions),
 		};
 		if (context.onIdentityTokenExpired) {
 			packOptions.onIdentityTokenExpired = context.onIdentityTokenExpired;
 		}
-		return policyPacks(packOptions);
+		return policies(packOptions);
 	};
 
 /**

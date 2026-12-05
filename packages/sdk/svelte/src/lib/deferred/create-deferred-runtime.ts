@@ -108,7 +108,7 @@ const buildFirstPaintSnapshot = function buildFirstPaintSnapshot(
 		iab: null,
 		iabVendorCheck: null,
 		location: null,
-		model: 'policy-packs',
+		model: 'policies',
 		nextDeadline: firstPaint.payload.nextChangeAt
 			? Date.parse(firstPaint.payload.nextChangeAt)
 			: null,
@@ -119,7 +119,7 @@ const buildFirstPaintSnapshot = function buildFirstPaintSnapshot(
 		policyPending: false,
 		policyRule: {
 			id: firstPaint.init.policy.hash,
-			model: 'policy-packs',
+			model: 'policies',
 			prompt: firstLayer,
 			rights: [],
 			scope: [...allConsentNames],

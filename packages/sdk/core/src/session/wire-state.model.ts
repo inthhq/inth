@@ -5,8 +5,8 @@
  * both stay in lockstep with the wire schema.
  */
 
-import type { SessionState } from '@inth/policy-packs/state';
-import type { Purpose, ResolvedPolicy } from '@inth/policy-packs/types';
+import type { SessionState } from '@inth/policies/state';
+import type { Purpose, ResolvedPolicy } from '@inth/policies/types';
 import type { V3State } from '@inth/sdk-schema/v3';
 
 const purposeOf = (policy: ResolvedPolicy, key: string): Purpose => {

@@ -10,7 +10,7 @@ same props, except that `state` replaces `mode` and supplies `firstPaint`.
 | Prop | Type | Default | Behavior |
 | --- | --- | --- | --- |
 | `mode` | `manifest()` or `hosted()` from `@inth/svelte`, or `testing()` from `@inth/svelte/testing` | `hosted()` | Where policies come from and where choices are saved. Read once; remount the provider to change it. SvelteKit's `InthProvider` reads it from `state`. |
-| `contract` | `RuntimeContract` (`policyPacks(...)`) | `policyPacks()` | Optional policies session configuration (`transport`, `policy`, `onIdentityTokenExpired`). The provider runs the policies session by default with no `contract` prop. |
+| `contract` | `RuntimeContract` (`policies(...)`) | `policies()` | Optional policies session configuration (`transport`, `policy`, `onIdentityTokenExpired`). The provider runs the policies session by default with no `contract` prop. |
 | `firstPaint` | `SerializedFirstPaint` | none | Server-resolved first paint from `resolveFirstPaint()` / `loadConsent()`. Seeds server HTML and initial hydration with no banner flash. SvelteKit's `InthProvider` passes it from `state`. Read once. |
 | `scripts` | `Script[]` | none | Vendor scripts that load when their category is allowed. Updates after mount: new scripts go to the loader. See [scripts](../scripts). |
 | `consentCategories` | `AllConsentNames[]` | the policy's categories | Categories the preference UI offers, within the policy's scope. Updates after mount. |

@@ -1,6 +1,6 @@
 /* oxlint-disable func-style, react/function-component-definition -- The cross-domain guide shows this code as written. */
 // #region docs:cross-domain-app title="App.tsx"
-import { InthProvider, policyPacks } from '@inth/react';
+import { InthProvider, policies } from '@inth/react';
 
 async function refreshIdentityToken(): Promise<string | undefined> {
 	const res = await fetch('/api/user');
@@ -16,7 +16,7 @@ export function App({ user, children }) {
 	return (
 		<InthProvider
 			options={{
-				contract: policyPacks({
+				contract: policies({
 					onIdentityTokenExpired: refreshIdentityToken,
 				}),
 				projectUrl: import.meta.env.VITE_INTH_PROJECT_URL,

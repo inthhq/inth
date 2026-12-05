@@ -1,5 +1,5 @@
 // #region docs:cross-domain-main title="main.ts"
-import { inth, policyPacks } from '@inth/vue';
+import { inth, policies } from '@inth/vue';
 
 // #hide docs
 import {
@@ -11,7 +11,7 @@ import {
 // #endhide docs
 
 app.use(inth, {
-	contract: policyPacks({
+	contract: policies({
 		onIdentityTokenExpired: () => refreshIdentityToken(),
 	}),
 	projectUrl: import.meta.env.VITE_INTH_PROJECT_URL,

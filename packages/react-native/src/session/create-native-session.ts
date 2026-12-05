@@ -2,7 +2,7 @@
  * The contract-2 consent session on React Native.
  *
  * This is `@inth/sdk/session` itself, unforked, running in Hermes with the
- * engine from `@inth/policy-packs`. What differs from a browser is only what
+ * engine from `@inth/policies`. What differs from a browser is only what
  * the session is handed: in-process locks instead of `navigator.locks`, an
  * app store instead of `localStorage`, no cookie, no IndexedDB, no storage
  * events and no GPC. After every change the session's gate state goes to the

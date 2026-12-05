@@ -12,19 +12,15 @@ import type {
 	Purpose,
 	ResolvedOperation,
 	ResolvedPolicy,
-} from '@inth/policy-packs/types';
-import {
-	isSyntheticKey,
-	PURPOSES,
-	SEMANTICS,
-} from '@inth/policy-packs/vocabulary';
+} from '@inth/policies/types';
+import { isSyntheticKey, PURPOSES, SEMANTICS } from '@inth/policies/vocabulary';
 import type { ScriptRegistryWire } from '@inth/sdk-schema/types';
 import type { V3InitOutput } from '@inth/sdk-schema/v3';
 
 /**
  * Consent per operation when `vendors = 'choice'` or the purpose mixes
  * requirements across its site operations; else per purpose (spec §3).
- * Kept local so `toClientPolicy` does not pull `@inth/policy-packs/gate`
+ * Kept local so `toClientPolicy` does not pull `@inth/policies/gate`
  * into the deferred root chunk.
  */
 const purposeGranularity = function purposeGranularity(

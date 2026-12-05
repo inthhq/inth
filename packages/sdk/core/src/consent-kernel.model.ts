@@ -112,17 +112,12 @@ export type KernelHosting = 'inth' | 'self-hosted';
  * - `opt-in`  — optional categories are denied until a valid explicit grant
  * - `opt-out` — optional categories are allowed until denied
  * - `iab`     — an IAB rule with the IAB module enabled
- * - `policy-packs` — contract 2: gates come from the resolved policy
+ * - `policies` — contract 2: gates come from the resolved policy
  *
  * The kernel always resolves a model because every non-matched resolution uses the
  * safe opt-in fallback rule.
  */
-export type KernelModel =
-	| 'opt-in'
-	| 'opt-out'
-	| 'iab'
-	| 'none'
-	| 'policy-packs';
+export type KernelModel = 'opt-in' | 'opt-out' | 'iab' | 'none' | 'policies';
 
 /** Signals the visitor's browser sends (contract 2: GPC only). */
 export interface SignalObservations {
@@ -714,7 +709,7 @@ export type HydrationResult =
 export interface ConsentSnapshot {
 	// -- Policy contract -------------------------------------------------------
 	// A contract-1 snapshot carries none of these: `contract` absent is 1.
-	/** `2` when the kernel runs the policy-packs session. */
+	/** `2` when the kernel runs the policies session. */
 	readonly contract?: 2;
 	/** Contract 2: the policy `/init` resolved; `null` before init. */
 	readonly policy?: Readonly<SnapshotPolicy> | null;

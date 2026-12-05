@@ -8,7 +8,7 @@ import type {
 	RuntimePersistenceOptions,
 	RuntimeScriptLoaderOptions,
 } from '@inth/sdk/runtime';
-import type { PolicyPacksOptions } from '@inth/sdk/session';
+import type { PoliciesOptions } from '@inth/sdk/session';
 import type { Theme, UIOptions } from '@inth/sdk/ui/theme';
 
 import type { SerializedFirstPaint } from './first-paint.model';
@@ -52,7 +52,7 @@ export type SvelteConsentMode =
  * Options accepted by `<InthProvider>`.
  *
  * Runs the policies session by default — no `contract` option is needed. Pass
- * `contract: policyPacks({ ... })` when configuring session-level options such
+ * `contract: policies({ ... })` when configuring session-level options such
  * as a custom `transport`, inline `policy`, or `onIdentityTokenExpired`.
  */
 export interface ConsentManagerOptions
@@ -100,9 +100,9 @@ export interface ConsentManagerOptions
 	/**
 	 * Called when a signed-in request receives an expired `identityToken` error;
 	 * return a fresh token to retry. Shorthand for
-	 * `contract: policyPacks({ onIdentityTokenExpired })`.
+	 * `contract: policies({ onIdentityTokenExpired })`.
 	 */
-	onIdentityTokenExpired?: PolicyPacksOptions['onIdentityTokenExpired'];
+	onIdentityTokenExpired?: PoliciesOptions['onIdentityTokenExpired'];
 	/**
 	 * Server-resolved first paint from `resolveFirstPaint()` /
 	 * `loadConsent()`. Seeds server HTML and initial hydration so there is no

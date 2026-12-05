@@ -16,7 +16,7 @@ export {
 	firstPaintForRequest,
 	firstPaintPayload,
 	offlinePolicyFromManifest,
-	policyPacks,
+	policies,
 	readVerifiedState,
 	resolveFirstPaint,
 } from '@inth/sdk/session';
@@ -39,7 +39,7 @@ export type {
 	FirstPaintSurfaceData,
 	ManifestTransportOptions,
 	OfflineManifestOptions,
-	PolicyPacksOptions,
+	PoliciesOptions,
 	ReadVerifiedStateOptions,
 	V2Transport,
 	V2TransportOptions,

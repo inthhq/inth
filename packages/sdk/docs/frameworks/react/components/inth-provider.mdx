@@ -23,7 +23,7 @@ Keep `InthProvider` mounted across route navigation. It reads `mode`, `firstPain
 | `projectUrl` | Your Inth project URL. Uses `hosted()` mode when `mode` is omitted |
 | `mode` | Optional. Omitted or `hosted()` calls `/v1/consent/init` on your Inth project; `manifest()` resolves a build-time snapshot; `testing()` from `@inth/react/testing` runs offline for tests. See [Consent modes](/docs/concepts/modes) |
 | `firstPaint` | Server-resolved first-paint payload from `resolveFirstPaint()` or `firstPaintForRequest()` |
-| `contract` | Optional policies session options via `policyPacks({...})` |
+| `contract` | Optional policies session options via `policies({...})` |
 | `scripts` | Consent-gated vendor scripts. See [Scripts](/docs/frameworks/react/scripts) |
 | `vendors` | Vendors listed under their category with individual switches. See [Vendor consent](/docs/frameworks/react/vendor-consent) |
 | `scriptLoader` | Options for the script loader module |

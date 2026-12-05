@@ -14,15 +14,15 @@
  * forgets the old one. `/demo/beacon/*`
  * answers the page's demo network calls.
  */
-import type { Artifact } from '@inth/policy-packs/artifact';
-import { ageCell } from '@inth/policy-packs/compile';
+import type { Artifact } from '@inth/policies/artifact';
+import { ageCell } from '@inth/policies/compile';
 import {
 	applyCommand,
 	initialState,
 	observeSignals,
-} from '@inth/policy-packs/state';
-import type { Observed, SessionState } from '@inth/policy-packs/state';
-import type { AgeInput, ResolvedPolicy } from '@inth/policy-packs/types';
+} from '@inth/policies/state';
+import type { Observed, SessionState } from '@inth/policies/state';
+import type { AgeInput, ResolvedPolicy } from '@inth/policies/types';
 import { parseAgeParam } from '@inth/sdk-schema/v3';
 import type {
 	V3CommandBatch,

@@ -54,9 +54,7 @@ export const VisitorPreview = ({ copy }: { copy: Dictionary['preview'] }) => {
 		outcome = copy.outcome.unknown;
 	} else if (model) {
 		outcome =
-			copy.outcome[
-				model === 'iab' || model === 'policy-packs' ? 'opt-in' : model
-			];
+			copy.outcome[model === 'iab' || model === 'policies' ? 'opt-in' : model];
 	}
 
 	return (

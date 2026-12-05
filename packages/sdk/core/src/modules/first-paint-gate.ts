@@ -8,7 +8,7 @@
  * shared gate rule.
  *
  * Imports no engine code: the server-start bundle and `@inth/react` reach
- * this module without pulling `@inth/policy-packs` into browser chunks.
+ * this module without pulling `@inth/policies` into browser chunks.
  *
  * @packageDocumentation
  */

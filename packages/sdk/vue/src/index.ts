@@ -34,7 +34,7 @@ export type {
 	ResolvedConsentPresentation,
 } from '@inth/sdk/engine';
 export type * from '@inth/sdk/schema/config';
-export { policyPacks, type PolicyPacksOptions } from '@inth/sdk/session';
+export { policies, type PoliciesOptions } from '@inth/sdk/session';
 export { defineTheme, type Theme } from '@inth/sdk/ui/theme';
 export * from './runtime/components/index';
 export * from './runtime/composables';

@@ -2,7 +2,7 @@
  * In-memory schema-3 testing transport for `@inth/sdk/testing` and
  * `inth.testing.js`. Resolves a default policies pack locally by territory
  * (`DE`/EEA/GB opt-in, `US-CA` opt-out, `JP` none, optional IAB TCF) and
- * reduces commands with `@inth/policy-packs/state`, making zero network
+ * reduces commands with `@inth/policies/state`, making zero network
  * requests.
  */
 
@@ -10,16 +10,16 @@ import type {
 	Artifact,
 	PurposeDefaults,
 	TerritoryTable,
-} from '@inth/policy-packs/artifact';
-import { compile } from '@inth/policy-packs/compile';
-import { resolve } from '@inth/policy-packs/resolve';
+} from '@inth/policies/artifact';
+import { compile } from '@inth/policies/compile';
+import { resolve } from '@inth/policies/resolve';
 import {
 	applyCommand,
 	initialState,
 	observeSignals,
-} from '@inth/policy-packs/state';
-import type { Observed, SessionState } from '@inth/policy-packs/state';
-import { policyTemplateSet } from '@inth/policy-packs/templates';
+} from '@inth/policies/state';
+import type { Observed, SessionState } from '@inth/policies/state';
+import { policyTemplateSet } from '@inth/policies/templates';
 import type {
 	ActivityRule,
 	AgeInput,
@@ -27,8 +27,8 @@ import type {
 	Purpose,
 	ResolvedPolicy,
 	Service,
-} from '@inth/policy-packs/types';
-import { templateSetHash } from '@inth/policy-packs/wording';
+} from '@inth/policies/types';
+import { templateSetHash } from '@inth/policies/wording';
 import type {
 	V3Adapter,
 	V3CommandBatch,

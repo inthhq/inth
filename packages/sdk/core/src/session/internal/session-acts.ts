@@ -1,18 +1,13 @@
-import { digest } from '@inth/policy-packs/digest';
-import type { Control, Envelope } from '@inth/policy-packs/envelope';
-import type { WordingVariables } from '@inth/policy-packs/message';
+import { digest } from '@inth/policies/digest';
+import type { Control, Envelope } from '@inth/policies/envelope';
+import type { WordingVariables } from '@inth/policies/message';
 import {
 	classifyAction,
 	coveringRestrictions,
 	restrictionsOf,
-} from '@inth/policy-packs/state';
-import type {
-	Action,
-	ActorInfo,
-	Observed,
-	Scope,
-} from '@inth/policy-packs/state';
-import { SETTINGS_LINK_NOTICE } from '@inth/policy-packs/vocabulary';
+} from '@inth/policies/state';
+import type { Action, ActorInfo, Observed, Scope } from '@inth/policies/state';
+import { SETTINGS_LINK_NOTICE } from '@inth/policies/vocabulary';
 import type { V3Decision, V3WireCommand } from '@inth/sdk-schema/v3';
 import {
 	V3_BATCH_MAX_BYTES,
@@ -90,7 +85,7 @@ const wordingVariables = (): WordingVariables => ({});
 
 /**
  * The slot a control's label is in, as the pack's template set names it
- * (`controlLabelSlot` in `@inth/policy-packs/templates`): the notice slots
+ * (`controlLabelSlot` in `@inth/policies/templates`): the notice slots
  * for the notice at collection and the persistent settings link, else
  * `control.<id>`.
  */

@@ -62,7 +62,7 @@ import type { BuiltOptions } from './runtime/server/build-options.model';
 import type { StyleSourceIndex } from './style-sources.model';
 
 export { hosted, type HostedMode } from '@inth/sdk/modes';
-export { policyPacks, type PolicyPacksOptions } from '@inth/sdk/session';
+export { policies, type PoliciesOptions } from '@inth/sdk/session';
 export { defineTheme, type Theme } from '@inth/sdk/ui/theme';
 export type {
 	NuxtManifestMode as ManifestMode,

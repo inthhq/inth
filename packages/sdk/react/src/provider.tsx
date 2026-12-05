@@ -41,7 +41,7 @@ import {
 	firstPaintPayload,
 	isRuntimeContract,
 	lazyTransport,
-	policyPacks,
+	policies,
 	resolveManifestTerritory,
 	sessionRuntimeLoader,
 	territoryRequestHeaders,
@@ -51,7 +51,7 @@ import type {
 	FirstPaint,
 	FirstPaintPayload,
 	OwnedSessionRuntime,
-	PolicyPacksOptions,
+	PoliciesOptions,
 	V2Transport,
 } from '@inth/sdk/session';
 import {
@@ -167,16 +167,16 @@ export interface InthProviderOptions
 	 */
 	mode?: InthProviderMode;
 	/**
-	 * Policies session contract from `policyPacks({ ... })` in `@inth/sdk/session`
+	 * Policies session contract from `policies({ ... })` in `@inth/sdk/session`
 	 * (or `@inth/react`) to pass session options such as `transport`, `policy`,
 	 * `onIdentityTokenExpired`, `storage`, or `age`. Optional: the provider
 	 * always runs the policies session by default.
 	 */
 	contract?: RuntimeContract;
 	/**
-	 * Refresh an expired signed-in `identityToken`. Forwarded to `policyPacks()`.
+	 * Refresh an expired signed-in `identityToken`. Forwarded to `policies()`.
 	 */
-	onIdentityTokenExpired?: PolicyPacksOptions['onIdentityTokenExpired'];
+	onIdentityTokenExpired?: PoliciesOptions['onIdentityTokenExpired'];
 	/**
 	 * Server-resolved first paint from `resolveFirstPaint()` or
 	 * `firstPaintForRequest()` so SSR and first client render agree without a
@@ -424,16 +424,16 @@ const buildProviderManifestTransport = function buildProviderManifestTransport(
 
 const withTransportContract = (
 	transport: V2Transport,
-	onIdentityTokenExpired: PolicyPacksOptions['onIdentityTokenExpired']
+	onIdentityTokenExpired: PoliciesOptions['onIdentityTokenExpired']
 ): RuntimeContract => {
-	const sessionOptions: PolicyPacksOptions = {
+	const sessionOptions: PoliciesOptions = {
 		deferOnCleanFirstPaint: true,
 		transport,
 	};
 	if (onIdentityTokenExpired) {
 		sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
 	}
-	return policyPacks(sessionOptions);
+	return policies(sessionOptions);
 };
 
 const resolveProviderContract = function resolveProviderContract(
@@ -448,7 +448,7 @@ const resolveProviderContract = function resolveProviderContract(
 			return contract;
 		}
 		throw new Error(
-			`${pkg}: invalid \`contract\` option ${JSON.stringify(contract)}. Pass policyPacks() from "@inth/sdk/session" (or omit \`contract\` to use the default policies session).`
+			`${pkg}: invalid \`contract\` option ${JSON.stringify(contract)}. Pass policies() from "@inth/sdk/session" (or omit \`contract\` to use the default policies session).`
 		);
 	}
 	if (mode && typeof mode === 'object') {
@@ -463,7 +463,7 @@ const resolveProviderContract = function resolveProviderContract(
 			// boundary. Load the testing transport on first use so production
 			// bundles never include it.
 			const testingOptions = mode as TestingModeOptions;
-			return policyPacks({
+			return policies({
 				transport: lazyTransport(async () => {
 					const { createTestingTransport } = await import('./testing');
 					return createTestingTransport(`${pkg}/testing`, testingOptions);
@@ -499,7 +499,7 @@ const resolveProviderContract = function resolveProviderContract(
 			onIdentityTokenExpired
 		);
 	}
-	return policyPacks({
+	return policies({
 		deferOnCleanFirstPaint: true,
 		...(onIdentityTokenExpired ? { onIdentityTokenExpired } : undefined),
 	});
@@ -520,7 +520,7 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 		!contract.hasOwnBackend
 	) {
 		throw new Error(
-			`${pkg}: \`projectUrl\` is required. Set it to your Inth project URL, or use policyPacks({ transport | policy | backendURL }) or testing() in tests.`
+			`${pkg}: \`projectUrl\` is required. Set it to your Inth project URL, or use policies({ transport | policy | backendURL }) or testing() in tests.`
 		);
 	}
 
@@ -540,7 +540,7 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 					clearOnRevocation: on ? initial.clearOnRevocation : undefined,
 					consentCategories: current.consentCategories,
 					consentSource: on ? initial.consentSource : undefined,
-					contract: on ? contract : policyPacks(),
+					contract: on ? contract : policies(),
 					enabled: on,
 					experiment,
 					experimentalScriptRegistry: initial.experimentalScriptRegistry,
@@ -732,7 +732,7 @@ const OwnedRuntimeLifecycle = ({
  * controller to the React tree under it.
  *
  * Runs the policies session by default with no `contract` option. Pass
- * `contract: policyPacks({ ... })` to configure session options such as
+ * `contract: policies({ ... })` to configure session options such as
  * `onIdentityTokenExpired`, `transport`, or `policy`.
  *
  * Pass `runtime` to render a runtime created externally; the provider borrows

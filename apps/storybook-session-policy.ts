@@ -1,6 +1,6 @@
 /**
  * Shared policies-session helpers for the Vue, Svelte, Angular and Astro
- * Storybooks. Each Storybook passes its own `policyPacks` and
+ * Storybooks. Each Storybook passes its own `policies` and
  * `createSessionTestingTransport` (imported from `@inth/sdk/session` and
  * `@inth/sdk/testing`) so every package shares one module graph and one
  * `session-kernel-bridge` WeakMap.
@@ -14,7 +14,7 @@ import type {
 import type { ConsentKernel } from '../packages/sdk/core/src/consent-kernel.model';
 import type { RuntimeContract } from '../packages/sdk/core/src/runtime/consent-runtime.model';
 import type {
-	PolicyPacksOptions,
+	PoliciesOptions,
 	V2Transport,
 } from '../packages/sdk/core/src/session';
 import type { SessionTestingTransportOptions } from '../packages/sdk/core/src/session-testing';
@@ -65,8 +65,8 @@ export interface StorybookSessionDeps {
 	createSessionTestingTransport: (
 		options?: SessionTestingTransportOptions
 	) => V2Transport;
-	policyPacks: (
-		options?: PolicyPacksOptions
+	policies: (
+		options?: PoliciesOptions
 	) => RuntimeContract & { readonly hasOwnBackend: true };
 }
 
@@ -248,12 +248,12 @@ export const createStorybookSessionFactory =
 
 		const createContract = (
 			options: StorybookSessionOptions = {},
-			extra: Partial<PolicyPacksOptions> = {}
+			extra: Partial<PoliciesOptions> = {}
 		): RuntimeContract & { readonly hasOwnBackend: true } => {
 			const gpc =
 				options.gpc ??
 				(options.optOut === 'gpc' || options.optOut === 'signal');
-			return deps.policyPacks({
+			return deps.policies({
 				cookie: null,
 				indexedDB: null,
 				locks: null,

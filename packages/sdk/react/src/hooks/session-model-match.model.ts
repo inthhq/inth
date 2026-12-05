@@ -72,7 +72,7 @@ export const matchesSessionModels = function matchesSessionModels(
 		return (
 			models.includes('opt-in') ||
 			models.includes('opt-out') ||
-			models.includes('policy-packs')
+			models.includes('policies')
 		);
 	}
 	if (reqs.hasOptOut && models.includes('opt-out')) {

@@ -1,13 +1,13 @@
 /**
  * The wording slots the stock UI renders under contract 2, and the slot each
  * envelope control reads its label, description and note from. These copy
- * `@inth/policy-packs/templates` (whose entry carries the stock
+ * `@inth/policies/templates` (whose entry carries the stock
  * translations, so it stays out of the browser); a test keeps them equal.
  * Every word a contract-2 surface shows is one of these slots, formatted
  * from the pack's template set. None has SDK copy behind it.
  */
 
-import type { StockPanelSlot, StockUiSlot } from '@inth/policy-packs/templates';
+import type { StockPanelSlot, StockUiSlot } from '@inth/policies/templates';
 
 /** A named slot the stock UI renders, as `STOCK_UI_SLOTS` lists it. */
 export type SurfaceSlot = Exclude<StockUiSlot, StockPanelSlot>;

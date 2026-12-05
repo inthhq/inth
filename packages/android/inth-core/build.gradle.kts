@@ -37,7 +37,7 @@ tasks.withType<Test>().configureEach {
 		showStandardStreams = true
 	}
 	val packagesRoot = rootProject.projectDir.parentFile
-	val policyPackVectors = File(packagesRoot, "policy-packs/vectors")
+	val policyPackVectors = File(packagesRoot, "policies/vectors")
 	if (policyPackVectors.isDirectory) {
 		inputs.dir(policyPackVectors).withPropertyName("policyPackVectors").withPathSensitivity(PathSensitivity.RELATIVE)
 	}

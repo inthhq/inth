@@ -13,8 +13,8 @@
  * Catalogue facts are trusted (spec D3), so they can open an exception;
  * facts a project declares on its own services can only tighten.
  */
-import type { Catalogue, CatalogueEntry } from '@inth/policy-packs/artifact';
-import type { Purpose, Vendor } from '@inth/policy-packs/types';
+import type { Catalogue, CatalogueEntry } from '@inth/policies/artifact';
+import type { Purpose, Vendor } from '@inth/policies/types';
 
 /** How the sandbox page shows a service working, so its gate is visible. */
 export type DemoResource =

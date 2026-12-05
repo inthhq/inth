@@ -1,7 +1,7 @@
-import type { Control, Envelope } from '@inth/policy-packs/envelope';
-import type { ActorInfo, Observed, Scope } from '@inth/policy-packs/state';
-import type { AgeInput, Purpose } from '@inth/policy-packs/types';
-import { ageCell, ENGINE_VERSION } from '@inth/policy-packs/vocabulary';
+import type { Control, Envelope } from '@inth/policies/envelope';
+import type { ActorInfo, Observed, Scope } from '@inth/policies/state';
+import type { AgeInput, Purpose } from '@inth/policies/types';
+import { ageCell, ENGINE_VERSION } from '@inth/policies/vocabulary';
 import type {
 	V3AdapterRecord,
 	V3State,

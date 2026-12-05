@@ -34,7 +34,7 @@
  */
 import type { KernelOverrides } from '@inth/sdk/engine';
 import type { RuntimeContract } from '@inth/sdk/runtime';
-import { policyPacks } from '@inth/sdk/session';
+import { policies } from '@inth/sdk/session';
 import type { V2Transport } from '@inth/sdk/session';
 import {
 	assertNotProduction,
@@ -112,7 +112,7 @@ export const createTestingSessionContract =
 		options: TestingModeOptions = {},
 		_overrides?: KernelOverrides
 	): RuntimeContract {
-		return policyPacks({
+		return policies({
 			transport: createTestingTransport(entry, options),
 		});
 	};

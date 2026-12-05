@@ -117,7 +117,7 @@ const firstPaintSnapshot = function firstPaintSnapshot(
 		experimentPending: false,
 		firstLayer,
 		gates,
-		model: 'policy-packs',
+		model: 'policies',
 		nextDeadline: null,
 		overrides: {},
 		policy: boot.iab ? { adapters: [{ kind: 'iab-tcf', version: '1' }] } : null,

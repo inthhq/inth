@@ -56,7 +56,7 @@ type LearnImport = <Value>(
 
 /**
  * Imports the deferred root engine (`./root-engine`). On clean SSR first-paint
- * visits, `@inth/policy-packs` and the consent session stay unloaded until
+ * visits, `@inth/policies` and the consent session stay unloaded until
  * interaction or stored-state reconciliation triggers `sessionRuntimeLoader`
  * in two separate tasks.
  * An object, so a test can make the import fail.

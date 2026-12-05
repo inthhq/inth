@@ -28,13 +28,13 @@
  * shell, Svelte's IAB prompt and panel, the experiment assignment key).
  */
 
-import type { Control, FirstLayer } from '@inth/policy-packs/envelope';
-import type { OperationKey, Purpose } from '@inth/policy-packs/types';
+import type { Control, FirstLayer } from '@inth/policies/envelope';
+import type { OperationKey, Purpose } from '@inth/policies/types';
 import {
 	OPTIONAL_PURPOSES,
 	PURPOSES,
 	syntheticKey,
-} from '@inth/policy-packs/vocabulary';
+} from '@inth/policies/vocabulary';
 import type { V3InitOutput } from '@inth/sdk-schema/v3';
 
 import type {
@@ -1089,7 +1089,7 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		gates,
 		iabVendorCheck: session?.iabVendorCheck ?? null,
 		location,
-		model: 'policy-packs',
+		model: 'policies',
 		nextDeadline: nextDeadlineOf(gates),
 		noticeDismissal: stableNoticeDismissal(
 			current.noticeDismissal,

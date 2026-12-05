@@ -2,7 +2,7 @@
  * Generates `packages/native-protocol/policy-gate/cases.json`, the inputs the
  * Swift and Kotlin pre-JS gate ports run (impl/sdk.md §4.7).
  *
- * The conformance suite is `packages/policy-packs/vectors/gate.json`. Its
+ * The conformance suite is `packages/policies/vectors/gate.json`. Its
  * inputs are compile inputs and acts, which only the TypeScript engine can
  * turn into a policy and a session state, and the native ports carry `gate`
  * alone. So each vector is expanded here into what the gate itself reads: the
@@ -24,13 +24,13 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { compile } from '../../policy-packs/src/compile';
-import { allows, gate, noticeKind } from '../../policy-packs/src/gate';
-import type { Deliveries, GateInput } from '../../policy-packs/src/gate';
-import { resolve as resolvePolicy } from '../../policy-packs/src/resolve';
-import { initialState, reduceState } from '../../policy-packs/src/state';
-import type { SessionState } from '../../policy-packs/src/state';
-import { policyTemplateSet } from '../../policy-packs/src/templates';
+import { compile } from '../../policies/src/compile';
+import { allows, gate, noticeKind } from '../../policies/src/gate';
+import type { Deliveries, GateInput } from '../../policies/src/gate';
+import { resolve as resolvePolicy } from '../../policies/src/resolve';
+import { initialState, reduceState } from '../../policies/src/state';
+import type { SessionState } from '../../policies/src/state';
+import { policyTemplateSet } from '../../policies/src/templates';
 import {
 	accessesDevice,
 	artifactFor,
@@ -38,21 +38,21 @@ import {
 	pack,
 	rule,
 	T0,
-} from '../../policy-packs/src/testing';
-import type { GateVectorInput } from '../../policy-packs/src/testing/vectors';
+} from '../../policies/src/testing';
+import type { GateVectorInput } from '../../policies/src/testing/vectors';
 import type {
 	Activity,
 	OperationKey,
 	ResolvedPolicy,
-} from '../../policy-packs/src/types';
-import { ACTIVITIES } from '../../policy-packs/src/vocabulary';
+} from '../../policies/src/types';
+import { ACTIVITIES } from '../../policies/src/vocabulary';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repository = resolve(here, '../../..');
 
 export const VECTORS_PATH = resolve(
 	repository,
-	'packages/policy-packs/vectors/gate.json'
+	'packages/policies/vectors/gate.json'
 );
 export const CASES_PATH = resolve(
 	repository,
@@ -101,7 +101,7 @@ const gateState = (state: SessionState): GateState => ({
 	signals: state.signals,
 });
 
-/** What `runGate` in `@inth/policy-packs/testing` hands the gate. */
+/** What `runGate` in `@inth/policies/testing` hands the gate. */
 const expandVector = function expandVector(
 	input: GateVectorInput
 ): NativeGateInput {

@@ -100,7 +100,7 @@ factory rather than the plugin:
 
 | Option | What it does |
 | --- | --- |
-| `contract` | Pass `policyPacks({ ... })` from `@inth/vue` to configure custom session options (such as a custom transport or identity-token refresh handler). The plugin runs the policies session by default without `contract`. |
+| `contract` | Pass `policies({ ... })` from `@inth/vue` to configure custom session options (such as a custom transport or identity-token refresh handler). The plugin runs the policies session by default without `contract`. |
 | `runtime` | Uses an existing runtime instead of `mode`. The plugin renders it without starting or stopping it and ignores `callbacks`, blockers, `scripts`, and `tokens`. |
 | `user` | Signed-in user `{ externalId, identityToken }` for cross-domain consent sync through the session. |
 

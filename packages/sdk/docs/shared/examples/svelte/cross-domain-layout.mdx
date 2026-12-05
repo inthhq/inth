@@ -2,7 +2,7 @@
 
 ```svelte title="+layout.svelte"
 <script lang="ts">
-	import { InthProvider, policyPacks } from '@inth/svelte';
+	import { InthProvider, policies } from '@inth/svelte';
 	let { data, children } = $props();
 
 	const refreshIdentityToken = async (): Promise<string | undefined> => {
@@ -12,7 +12,7 @@
 </script>
 
 <InthProvider
-	contract={policyPacks({ onIdentityTokenExpired: refreshIdentityToken })}
+	contract={policies({ onIdentityTokenExpired: refreshIdentityToken })}
 	projectUrl={import.meta.env.VITE_INTH_PROJECT_URL}
 	user={data.user}
 >

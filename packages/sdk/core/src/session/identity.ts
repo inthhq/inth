@@ -6,7 +6,7 @@
  * server verifies) and never stores the token.
  */
 
-import { sha256Hex, utf8Decode } from '@inth/policy-packs/digest';
+import { sha256Hex, utf8Decode } from '@inth/policies/digest';
 
 const claimsOf = function claimsOf(
 	token: string
