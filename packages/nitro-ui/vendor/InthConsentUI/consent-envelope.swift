@@ -130,6 +130,87 @@ public struct ConsentEnvelopeScreen: Decodable, Equatable, Sendable {
     public let staged: [String: Bool]
     public let lifts: [Lift]
     public let privacyPolicyUrl: String?
+    /// The policy's fallback look, as the web reads `policy.presentation.appearance`. `nil` when
+    /// the policy has none, or from a host that predates it. A theme field set in code wins.
+    public let appearance: Appearance?
+
+    /// A policy's `appearance`: a palette per colour scheme, the corner radii, and the button
+    /// style and emphasis, as `PolicyAppearance` in `packages/sdk/ui/src/theme/policy-appearance.ts`.
+    /// A field this build cannot read is dropped on its own; it never costs the screen.
+    public struct Appearance: Decodable, Equatable, Sendable {
+        public enum ButtonStyle: String, Decodable, Sendable { case filled, outlined, ghost }
+        public enum Emphasis: String, Decodable, Sendable { case equal, accept }
+
+        /// Five `#rrggbb` colours for one colour scheme.
+        public struct Palette: Decodable, Equatable, Sendable {
+            public let border: String
+            public let button: String
+            public let surface: String
+            public let text: String
+            public let textMuted: String
+
+            public init(border: String, button: String, surface: String, text: String, textMuted: String) {
+                self.border = border
+                self.button = button
+                self.surface = surface
+                self.text = text
+                self.textMuted = textMuted
+            }
+        }
+
+        /// Button corners in points (`--inth-radius-md`).
+        public let buttonRadius: Int?
+        public let buttonStyle: ButtonStyle?
+        public let dark: Palette?
+        public let emphasis: Emphasis?
+        public let light: Palette?
+        /// Card corners in points (`--inth-radius-lg`).
+        public let radius: Int?
+
+        public init(buttonRadius: Int? = nil, buttonStyle: ButtonStyle? = nil, dark: Palette? = nil,
+            emphasis: Emphasis? = nil, light: Palette? = nil, radius: Int? = nil) {
+            self.buttonRadius = buttonRadius
+            self.buttonStyle = buttonStyle
+            self.dark = dark
+            self.emphasis = emphasis
+            self.light = light
+            self.radius = radius
+        }
+
+        private enum CodingKeys: String, CodingKey { case buttonRadius, buttonStyle, dark, emphasis, light, radius }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.init(
+                buttonRadius: (try? c.decodeIfPresent(Int.self, forKey: .buttonRadius)) ?? nil,
+                buttonStyle: (try? c.decodeIfPresent(ButtonStyle.self, forKey: .buttonStyle)) ?? nil,
+                dark: (try? c.decodeIfPresent(Palette.self, forKey: .dark)) ?? nil,
+                emphasis: (try? c.decodeIfPresent(Emphasis.self, forKey: .emphasis)) ?? nil,
+                light: (try? c.decodeIfPresent(Palette.self, forKey: .light)) ?? nil,
+                radius: (try? c.decodeIfPresent(Int.self, forKey: .radius)) ?? nil)
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case v, show, view, viewRevision, envelope, layer, wording, rights, staged, lifts, privacyPolicyUrl, appearance
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        v = try c.decode(Int.self, forKey: .v)
+        show = try c.decode(Show.self, forKey: .show)
+        view = try c.decode(String.self, forKey: .view)
+        viewRevision = try c.decode(String.self, forKey: .viewRevision)
+        envelope = try c.decode(Envelope.self, forKey: .envelope)
+        layer = try c.decodeIfPresent(Envelope.self, forKey: .layer)
+        wording = try c.decode(Wording.self, forKey: .wording)
+        rights = try c.decode([String: Right].self, forKey: .rights)
+        staged = try c.decode([String: Bool].self, forKey: .staged)
+        lifts = try c.decode([Lift].self, forKey: .lifts)
+        privacyPolicyUrl = try c.decodeIfPresent(String.self, forKey: .privacyPolicyUrl)
+        // A malformed look is no look: the screen still renders, in the theme's colours.
+        appearance = (try? c.decodeIfPresent(Appearance.self, forKey: .appearance)) ?? nil
+    }
 
     /// The screen `data` encodes, or `nil` when it is not one this build reads.
     public static func parse(_ data: Data) -> ConsentEnvelopeScreen? {

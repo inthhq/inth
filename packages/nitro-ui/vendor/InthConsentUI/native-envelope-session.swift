@@ -174,6 +174,9 @@ public final class NativeConsentEnvelopeController {
             "lifts": lifts,
             "privacyPolicyUrl": privacyURL,
         ]
+        if let appearance = session.currentPolicy?.appearance, let object = encodeJSONObject(appearance) {
+            payload["appearance"] = object
+        }
         payload["view"] = viewID(for: payload as NSDictionary)
         guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return nil }
         return ConsentEnvelopeScreen.parse(data)

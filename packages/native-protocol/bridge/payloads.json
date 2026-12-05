@@ -488,6 +488,11 @@
 		"sessionScreen": {
 			"direction": "js-to-native",
 			"fields": {
+				"appearance": {
+					"nullable": false,
+					"required": false,
+					"type": "object"
+				},
 				"envelope": {
 					"nullable": false,
 					"required": true,

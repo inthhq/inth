@@ -402,6 +402,15 @@ public struct ConsentTheme: Equatable, Sendable {
     public var appearance: Appearance
     /// Position of Save Settings in Privacy Settings.
     public var savePlacement: SavePlacement
+    /// The button looks a policy's `appearance` asks for. Only ``applyingPolicy(_:host:)`` sets it.
+    var policyButtons: PolicyButtons?
+    /// The button corners a policy's `buttonRadius` asks for, which then replace the capsule on cards.
+    var policyButtonRadius: CGFloat?
+    /// The appearances in which a ``FirstLayer/prompt`` card draws `colors.surface` in place of the
+    /// system material: those a policy palette gave a surface, whose text colours are chosen for
+    /// it. Elsewhere the prompt stays translucent. The system page's footer follows the same
+    /// rule. Only ``applyingPolicy(_:host:)`` sets it.
+    var promptSurface = PromptCardSurface()
 
     public init(colors: Colors = .default, radius: Radius = Radius(), spacing: Spacing = Spacing(),
         typography: Typography = Typography(), slots: [Slot: SlotStyle] = [:],
@@ -694,6 +703,160 @@ public struct ConsentTheme: Equatable, Sendable {
         theme.slots[.buttonPrimary]?.backgroundColor = nil
         report(String(format: "Inth: decision colours reach %.2f:1, under the 5:1 IAB TCF minimum. Using the stock decision colours.", ratio))
         return theme
+    }
+}
+
+/// How one button is drawn, as the web's button `data-mode` and `data-variant`: filled, outlined
+/// or ghost, in the accent (`primary`) or the text colour (`neutral`).
+struct ButtonLook: Equatable, Sendable {
+    enum Mode: Equatable, Sendable { case filled, outlined, ghost }
+    enum Tone: Equatable, Sendable { case primary, neutral }
+    let mode: Mode
+    let tone: Tone
+}
+
+/// Whether a prompt card draws its surface, in light and in dark appearance.
+struct PromptCardSurface: Equatable, Sendable {
+    var light = false
+    var dark = false
+
+    func draws(dark isDark: Bool) -> Bool { isDark ? dark : light }
+}
+
+/// What the first layer is drawn on. Only the first layer sets it; every other screen is `standard`.
+enum FirstLayerChrome: Equatable {
+    case standard, system, sheet, prompt
+    /// A card over the app, not a page.
+    var card: Bool { self == .sheet || self == .prompt }
+}
+
+/// What the first layer's pinned decisions are drawn on.
+enum FirstLayerFooterFill: Equatable {
+    case clear, surface, bar, canvas
+}
+
+extension ConsentTheme {
+    /// The prompt's footer is part of its card, the sheet's is its surface and the page's is its
+    /// canvas. The system page's footer is the bar material, except in an appearance whose policy
+    /// palette sets the surface: its label colours are for that surface, which the page's canvas
+    /// draws, so the footer draws it too.
+    func firstLayerFooterFill(_ chrome: FirstLayerChrome, dark: Bool) -> FirstLayerFooterFill {
+        switch chrome {
+        case .prompt: .clear
+        case .sheet: .surface
+        case .system: promptSurface.draws(dark: dark) ? .canvas : .bar
+        case .standard: .canvas
+        }
+    }
+}
+
+/// The looks a policy gives the first layer's buttons, as `policyConsentActions` on the web.
+/// Accept, Reject and a notice's acknowledge are the strong buttons and wear the policy's
+/// `buttonStyle`. Customize is the quiet one: outlined, or ghost beside ghost buttons.
+/// `emphasis: accept` makes Reject quiet too. A policy that sets only `emphasis` is drawn filled.
+struct PolicyButtons: Equatable, Sendable {
+    let accept: ButtonLook
+    let reject: ButtonLook
+    let customize: ButtonLook
+    let dismiss: ButtonLook
+
+    init?(_ appearance: ConsentEnvelopeScreen.Appearance) {
+        guard appearance.buttonStyle != nil || appearance.emphasis != nil else { return nil }
+        let style = appearance.buttonStyle ?? .filled
+        let strong = ButtonLook(mode: style == .filled ? .filled : style == .outlined ? .outlined : .ghost, tone: .primary)
+        let quiet = ButtonLook(mode: style == .ghost ? .ghost : .outlined, tone: .neutral)
+        accept = strong
+        dismiss = strong
+        customize = quiet
+        reject = appearance.emphasis == .accept ? quiet : strong
+    }
+}
+
+extension ConsentTheme {
+    /// `colour` as `#rrggbb`, or `nil`.
+    private static func rgb(_ text: String) -> UInt32? {
+        guard let color = ConsentThemeColor(hex: text), !text.contains(",") else { return nil }
+        return color.light
+    }
+
+    /// Black or white, whichever reads better on `background`, as `getContrastColor` on the web.
+    static func contrastLabel(on background: UInt32) -> UInt32 {
+        contrastRatio(0x000000, background) >= contrastRatio(0xFFFFFF, background) ? 0x000000 : 0xFFFFFF
+    }
+
+    /// This theme with a policy's `appearance` under what the app set in code, field by field, as
+    /// `mergePolicyAppearanceTheme` and the policy fallback variables do on the web.
+    ///
+    /// `self` is the theme the screens would draw (stock colours already resolved). `host` is the
+    /// theme the app passed. A colour, radius or slot the app moved off its stock value wins; every
+    /// other field takes the policy's. A palette only for light leaves dark mode stock, and the
+    /// reverse. `border` has no native token yet and is not drawn.
+    func applyingPolicy(_ appearance: ConsentEnvelopeScreen.Appearance?, host: ConsentTheme) -> ConsentTheme {
+        guard let appearance else { return self }
+        var theme = self
+        let stock = Colors.default
+        func paint(_ path: WritableKeyPath<Colors, ConsentThemeColor>, _ value: (ConsentEnvelopeScreen.Appearance.Palette) -> UInt32?) {
+            guard host.colors[keyPath: path] == stock[keyPath: path] else { return }
+            if let light = appearance.light.flatMap(value) { theme.colors[keyPath: path].light = light }
+            if let dark = appearance.dark.flatMap(value) { theme.colors[keyPath: path].dark = dark }
+        }
+        paint(\.surface) { Self.rgb($0.surface) }
+        // A prompt draws the palette's surface where it set one: its text colours are for it.
+        if host.colors.surface == stock.surface {
+            theme.promptSurface.light = appearance.light.flatMap { Self.rgb($0.surface) } != nil
+            theme.promptSurface.dark = appearance.dark.flatMap { Self.rgb($0.surface) } != nil
+        }
+        // The page behind a full-screen first layer is the consent surface too.
+        paint(\.canvas) { Self.rgb($0.surface) }
+        paint(\.text) { Self.rgb($0.text) }
+        paint(\.textMuted) { Self.rgb($0.textMuted) }
+        paint(\.primary) { Self.rgb($0.button) }
+        paint(\.textOnPrimary) { Self.rgb($0.button).map(Self.contrastLabel(on:)) }
+        paint(\.decision) { Self.rgb($0.button) }
+        paint(\.textOnDecision) { Self.rgb($0.button).map(Self.contrastLabel(on:)) }
+        if let radius = appearance.radius, host.radius.lg == nil { theme.radius.lg = CGFloat(radius) }
+        if let radius = appearance.buttonRadius, host.radius.md == Radius().md {
+            theme.radius.md = CGFloat(radius)
+            theme.policyButtonRadius = CGFloat(radius)
+        }
+        theme.policyButtons = PolicyButtons(appearance)
+        return theme
+    }
+
+    /// The label of a button in a policy `look`, unless the app set one on its slot. A filled
+    /// button's label sits on its fill; an outlined or ghost one's sits on the surface.
+    /// `decision` is Accept and Reject, which keep the decision colours.
+    func policyLookLabel(_ look: ButtonLook, decision: Bool) -> ConsentThemeColor {
+        let fill = decision ? colors.decision : colors.primary
+        if look.mode == .filled { return look.tone == .primary ? (decision ? colors.textOnDecision : colors.textOnPrimary) : colors.surface }
+        // The fill colour as text straight on the surface: kept only where it reads there.
+        return look.tone == .primary ? readableOnSurface(fill) : colors.text
+    }
+
+    /// `color` where it reaches `floor` on the surface, else the text colour where that does,
+    /// else black or white, whichever reads better. Android's `readableOnSurface`.
+    func readableOnSurface(_ color: ConsentThemeColor, floor: Double = ConsentTheme.minimumDecisionContrast) -> ConsentThemeColor {
+        func pick(_ wanted: UInt32, _ text: UInt32, _ surface: UInt32) -> UInt32 {
+            if Self.contrastRatio(wanted, surface) >= floor { return wanted }
+            if Self.contrastRatio(text, surface) >= floor { return text }
+            return Self.contrastLabel(on: surface)
+        }
+        return ConsentThemeColor(
+            light: pick(color.light, colors.text.light, colors.surface.light),
+            dark: pick(color.dark, colors.text.dark, colors.surface.dark)
+        )
+    }
+
+    /// The look a first-layer button takes from the policy, or `nil` for the stock look.
+    func policyLook(for kind: String) -> ButtonLook? {
+        guard let buttons = policyButtons else { return nil }
+        switch kind {
+        case "accept-all": return buttons.accept
+        case "reject-all": return buttons.reject
+        case "settings-link": return buttons.customize
+        case "acknowledge": return buttons.dismiss
+        default: return nil
+        }
     }
 }
 

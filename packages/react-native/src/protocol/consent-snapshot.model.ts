@@ -665,6 +665,31 @@ export interface ClientPolicy {
 	readonly grantGranularity: Readonly<
 		Record<SessionPurpose, 'purpose' | 'operation'>
 	>;
+	/** The place's fallback look (`Appearance`), absent when the policy sets none. */
+	readonly appearance?: PolicyAppearance;
+}
+
+/** One colour scheme's palette in {@link PolicyAppearance}, as `#rrggbb` colours. */
+export interface PolicyPalette {
+	readonly surface: string;
+	readonly text: string;
+	readonly textMuted: string;
+	readonly border: string;
+	readonly button: string;
+}
+
+/**
+ * A policy's fallback look, as `Appearance` in `@inth/policy-packs`: a palette per colour
+ * scheme, the corner radii and the button style and emphasis. The stock native screens
+ * apply it under the app's own theme.
+ */
+export interface PolicyAppearance {
+	readonly light?: PolicyPalette;
+	readonly dark?: PolicyPalette;
+	readonly radius?: number;
+	readonly buttonRadius?: number;
+	readonly buttonStyle?: 'filled' | 'outlined' | 'ghost';
+	readonly emphasis?: 'equal' | 'accept';
 }
 
 /** Session lifecycle: `refreshing` while a new `/init` is in flight. */
@@ -991,4 +1016,6 @@ export interface NativeSessionScreen {
 		readonly expiresAt: string;
 	}[];
 	readonly privacyPolicyUrl: string | null;
+	/** The policy's fallback look; absent when it sets none. */
+	readonly appearance?: PolicyAppearance;
 }

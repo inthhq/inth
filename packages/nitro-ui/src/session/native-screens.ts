@@ -141,6 +141,23 @@ export interface NativeScreenState {
 }
 
 /**
+ * The policy's look for a screen payload, leaving out each field the policy
+ * does not set.
+ *
+ * @param session - The session.
+ * @returns The look fields the session sets.
+ */
+const screenLook = function screenLook(
+	session: ConsentSession
+): Pick<NativeSessionScreen, 'appearance'> {
+	const look: { appearance?: NativeSessionScreen['appearance'] } = {};
+	if (session.policy?.appearance !== undefined) {
+		look.appearance = session.policy.appearance;
+	}
+	return look;
+};
+
+/**
  * The screen for the session as it is now, or `null` before an envelope.
  *
  * Every label is what the JavaScript stock components show for the same
@@ -200,6 +217,7 @@ export const buildNativeSessionScreen = function buildNativeSessionScreen(
 						},
 					]
 		),
+		...screenLook(session),
 		privacyPolicyUrl:
 			session.view?.legalLinks.privacyPolicy ?? state.privacyPolicyUrl,
 		rights: rightsOf(

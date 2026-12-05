@@ -2996,6 +2996,24 @@ The screen is `sessionScreen` in `bridge/payloads.json`, declared as
                       leaves the list when the session's window closes
                       (`expiresAt`, session clock)
     privacyPolicyUrl  `/init`'s privacy policy, else the provider's
+    appearance?       the resolved policy's `presentation.appearance`, unchanged:
+                      { light?, dark?: { border, button, surface, text,
+                      textMuted }, radius?, buttonRadius?, buttonStyle?:
+                      filled | outlined | ghost, emphasis?: equal | accept };
+                      absent when the policy has none. A field native cannot
+                      read is dropped on its own and never costs the screen
+
+Native draws `appearance` as the web's `policy-appearance.ts` does, under the
+host theme: a theme field the app set in code wins, field by field, and every
+field left stock takes the policy's. The palette paints the surface, text,
+muted text and the accent (`button`, with black or white on it, whichever reads
+better); a palette for one colour scheme leaves the other stock. `radius` is
+the card corner and `buttonRadius` the button corner. `buttonStyle` dresses
+Accept all, Reject all and acknowledge; the settings link stays quiet
+(outlined, or ghost beside ghost buttons); `emphasis: accept` makes Reject all
+quiet too; a policy that sets only `emphasis` is drawn filled. `border` has no
+native token yet. The native session fills `appearance` from its resolved
+policy; the SwiftUI screens read it.
 
 Native renders the controls by kind, laid out as the JavaScript components lay
 them out. The stock native screens are modal, so they map the envelope's

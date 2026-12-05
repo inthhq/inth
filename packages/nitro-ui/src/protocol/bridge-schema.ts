@@ -211,6 +211,7 @@ export const BRIDGE_PAYLOADS = {
 		reason: 'string?',
 	},
 	sessionScreen: {
+		appearance: 'object?',
 		envelope: 'object',
 		layer: 'object | null',
 		lifts: 'array',

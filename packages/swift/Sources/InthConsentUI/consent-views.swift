@@ -24,17 +24,24 @@ private struct ConsentButtonStyle: ButtonStyle {
     /// In the Privacy Settings footer and the notice card: the quiet buttons are tonal, everything
     /// but Save takes less height, and every button is a capsule when the first layer is a card.
     var settings = false
+    /// The policy's look for this button, which replaces the variant's colours and shape.
+    var look: ButtonLook? = nil
     @Environment(\.consentTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.firstLayerChrome) private var chrome
     /// Outside the stock page, Customize is a text action in the accent, not an outlined button.
-    private var link: Bool { variant == .quiet && chrome != .standard }
-    private var tonal: Bool { settings && variant == .quiet }
+    /// A policy look draws it as the policy asks instead.
+    private var link: Bool { variant == .quiet && chrome != .standard && look == nil }
+    private var tonal: Bool { settings && variant == .quiet && look == nil }
     private var compact: Bool { settings && variant != .accent }
-    func makeBody(configuration: Configuration) -> some View {
+    private var cornerRadius: CGFloat {
+        if let radius = theme.policyButtonRadius, slot?.borderRadius == nil { return radius }
         // A radius past half the height is a capsule at every text size.
-        let shape = RoundedRectangle(cornerRadius: chrome.card || (settings && theme.firstLayer != .page) ? 200 : slot?.borderRadius ?? theme.radius.md, style: .continuous)
+        return chrome.card || (settings && theme.firstLayer != .page) ? 200 : slot?.borderRadius ?? theme.radius.md
+    }
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         configuration.label.font(theme.font(.body, weight: link ? .medium : .semibold, slot: variant.slot))
             .multilineTextAlignment(.center).padding(EdgeInsets(top: link ? 8 : compact ? 11 : 14, leading: 16, bottom: link ? 8 : compact ? 11 : 14, trailing: 16))
             .frame(maxWidth: .infinity, minHeight: link ? 44 : compact ? 46 : 52)
@@ -42,7 +49,11 @@ private struct ConsentButtonStyle: ButtonStyle {
             .background(background, in: shape)
             // One overlay: the stroke fills the bounds whatever the alignment, and the spinner sits above it.
             .overlay(alignment: .leading) {
-                if variant == .quiet, !link, !tonal || slot?.backgroundColor != nil { shape.strokeBorder(theme.colors.text.color.opacity(0.18)) }
+                if let look, look.mode == .outlined {
+                    shape.strokeBorder(look.tone == .primary ? theme.colors.primary.color : theme.colors.text.color.opacity(0.18))
+                } else if look == nil, variant == .quiet, !link, !tonal || slot?.backgroundColor != nil {
+                    shape.strokeBorder(theme.colors.text.color.opacity(0.18))
+                }
                 if busy { ProgressView().tint(foreground).padding(.leading, 16).accessibilityIdentifier("inth.status.progress") }
             }
             .opacity(configuration.isPressed ? 0.85 : isEnabled || busy ? 1 : 0.5)
@@ -50,14 +61,30 @@ private struct ConsentButtonStyle: ButtonStyle {
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
     private var slot: ConsentTheme.SlotStyle? { variant.slot.map { theme.slot($0) } }
-    private var foreground: Color {
+    private var foreground: Color { look.map(foreground(for:)) ?? variantForeground }
+    private var background: Color { look.map(background(for:)) ?? variantBackground }
+    /// A policy look's label. A colour the app set on the slot still wins over the policy's.
+    private func foreground(for look: ButtonLook) -> Color {
+        if let color = slot?.color { return color.color }
+        return theme.policyLookLabel(look, decision: variant == .decision).color
+    }
+    private func background(for look: ButtonLook) -> Color {
+        if let color = slot?.backgroundColor { return color.color }
+        guard look.mode == .filled else { return .clear }
+        return (look.tone == .primary ? fill : theme.colors.text).color
+    }
+    /// The strong fill of a policy look: Accept and Reject keep the decision colours, which an
+    /// app can set apart from `primary`, and the policy paints only when the app left them stock.
+    private var fill: ConsentThemeColor { variant == .decision ? theme.colors.decision : theme.colors.primary }
+    private var labelOnFill: ConsentThemeColor { variant == .decision ? theme.colors.textOnDecision : theme.colors.textOnPrimary }
+    private var variantForeground: Color {
         switch variant {
         case .decision: chrome.card ? theme.cardDecisionLabel(prompt: chrome == .prompt).color : theme.decisionLabel.color
         case .accent: theme.colors.textOnPrimary.color
         case .quiet: link ? theme.colors.primary.color : (slot?.color ?? theme.colors.text).color
         }
     }
-    private var background: Color {
+    private var variantBackground: Color {
         switch variant {
         // On a card the twins are tonal: an accent tint on the sheet, a neutral one on the prompt.
         // The label is the text colour, or black or white where that would fall under 5:1.
@@ -72,13 +99,6 @@ private struct ConsentButtonStyle: ButtonStyle {
         case .quiet: link ? Color.clear : slot?.backgroundColor?.color ?? (tonal ? theme.colors.text.color.opacity(0.08) : Color.clear)
         }
     }
-}
-
-/// What the first layer is drawn on. Only the first layer sets it; every other screen is `standard`.
-enum FirstLayerChrome: Equatable {
-    case standard, system, sheet, prompt
-    /// A card over the app, not a page.
-    var card: Bool { self == .sheet || self == .prompt }
 }
 
 private struct FirstLayerChromeKey: EnvironmentKey { static let defaultValue = FirstLayerChrome.standard }
@@ -159,8 +179,9 @@ public extension View {
     @MainActor
     func inth(presenter: ConsentPresenter, privacyPolicyURL: URL, theme: ConsentTheme? = nil,
         onNoticeFrameChange: ((CGRect) -> Void)? = nil) -> some View {
-        modifier(ConsentPresentationModifier(presenter: presenter, privacyPolicyURL: privacyPolicyURL,
-            theme: (theme ?? ConsentTheme.resolved()).withSystemAppearance(tint: .appAccent()).withReadableDecisions(),
+        let host = theme ?? ConsentTheme.resolved()
+        return modifier(ConsentPresentationModifier(presenter: presenter, privacyPolicyURL: privacyPolicyURL,
+            host: host, stock: host.withSystemAppearance(tint: .appAccent()).withReadableDecisions(),
             onNoticeFrameChange: onNoticeFrameChange))
     }
 }
@@ -205,8 +226,15 @@ private final class PresentedCovers {
 private struct ConsentPresentationModifier: ViewModifier {
     @ObservedObject var presenter: ConsentPresenter
     let privacyPolicyURL: URL
-    let theme: ConsentTheme
+    /// The theme the app passed, and that theme with its stock colours resolved.
+    let host: ConsentTheme
+    let stock: ConsentTheme
     let onNoticeFrameChange: ((CGRect) -> Void)?
+    /// The policy's `appearance` under what the app set in code.
+    private var theme: ConsentTheme {
+        guard let appearance = presenter.envelope?.screen.appearance else { return stock }
+        return stock.applyingPolicy(appearance, host: host).withReadableDecisions()
+    }
     @State private var presented = PresentedCovers()
 
     /// The open session in `style`, while nothing else of ours is still on screen or leaving:
@@ -776,10 +804,12 @@ private struct EnvelopeParts {
         on surface: ActionSurface = .firstLayer) -> some View {
         if control.kind == "settings-link" {
             Button(screen.label(control)) { session.openSettings() }
-                .buttonStyle(ConsentButtonStyle(variant: link, settings: settings)).accessibilityIdentifier(Self.actionID(control.kind, on: surface))
+                .buttonStyle(ConsentButtonStyle(variant: link, settings: settings, look: theme.policyLook(for: control.kind)))
+                .accessibilityIdentifier(Self.actionID(control.kind, on: surface))
         } else {
             Button(screen.label(control)) { session.press(control, source: .banner) }
-                .buttonStyle(ConsentButtonStyle(variant: .decision, settings: settings)).accessibilityIdentifier(Self.actionID(control.kind, on: surface))
+                .buttonStyle(ConsentButtonStyle(variant: .decision, settings: settings, look: theme.policyLook(for: control.kind)))
+                .accessibilityIdentifier(Self.actionID(control.kind, on: surface))
         }
     }
 
@@ -883,6 +913,7 @@ private struct FirstLayer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.verticalSizeClass) private var heightClass
+    @Environment(\.colorScheme) private var scheme
     @AccessibilityFocusState private var titleFocused: Bool
     @Environment(\.openURL) private var openURL
 
@@ -960,11 +991,11 @@ private struct FirstLayer: View {
         .padding(.top, theme.spacing.sm + theme.spacing.xs).padding(.bottom, theme.spacing.sm)
         .frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
         .background {
-            switch chrome {
-            case .prompt: Color.clear
-            case .sheet: theme.colors.surface.color
-            case .system: Rectangle().fill(.bar).ignoresSafeArea()
-            case .standard: theme.colors.canvas.color.ignoresSafeArea()
+            switch theme.firstLayerFooterFill(chrome, dark: scheme == .dark) {
+            case .clear: Color.clear
+            case .surface: theme.colors.surface.color
+            case .bar: Rectangle().fill(.bar).ignoresSafeArea()
+            case .canvas: theme.colors.canvas.color.ignoresSafeArea()
             }
         }
         .disabled(session.busy)
@@ -1004,7 +1035,8 @@ private struct FirstLayerCard: View {
     var body: some View {
         GeometryReader { geometry in
             let limit = geometry.size.height * (prompt ? 0.72 : 0.84)
-            let shape = RoundedRectangle(cornerRadius: prompt ? 34 : 36, style: .continuous)
+            // The policy's or the app's card radius, else the stock corners.
+            let shape = RoundedRectangle(cornerRadius: theme.radius.lg ?? (prompt ? 34 : 36), style: .continuous)
             ZStack(alignment: prompt ? .center : .bottom) {
                 Color.black.opacity(arrived ? (prompt ? 0.32 : 0.4) : 0).ignoresSafeArea().accessibilityHidden(true)
                 FirstLayer(presenter: presenter, privacyPolicyURL: privacyPolicyURL)
@@ -1035,7 +1067,8 @@ private struct InfoCallout<Content: View>: View {
 }
 
 /// The sheet is the app's own surface. The prompt is translucent like a system alert: glass
-/// where the system has it, a material before that, so the app shows through in both.
+/// where the system has it, a material before that, so the app shows through in both. A prompt
+/// whose policy palette sets the surface draws that surface, which its text colours are for.
 private struct CardSurface: ViewModifier {
     let prompt: Bool
     let shape: RoundedRectangle
@@ -1047,6 +1080,9 @@ private struct CardSurface: ViewModifier {
         if !prompt {
             content.background(theme.colors.surface.color, in: shape).overlay(ring)
                 .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.14), radius: 24, y: 12)
+        } else if theme.promptSurface.draws(dark: scheme == .dark) {
+            content.background(theme.colors.surface.color, in: shape).overlay(ring)
+                .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.18), radius: 30, y: 14)
         } else if #available(iOS 26, *) {
             content.glassEffect(.regular, in: shape)
         } else {

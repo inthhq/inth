@@ -43,6 +43,10 @@ Pass the theme to `.inth` from the [Swift quickstart](/docs/frameworks/swift/qui
 | `appearance` | `.system` (default) or `.c15t` stock color palette |
 | `savePlacement` | `.top` (default) or `.bottom` position for Save in Privacy Settings |
 
+## Policy appearance
+
+A policy published from the Inth dashboard can carry its own look: a light and dark palette, card and button corners, a button style and an emphasis. The stock screens draw it under your theme, as the web SDK does. Any color or radius you set in your `ConsentTheme` wins; every field you leave at its stock value takes the policy's. The policy's button style applies to Accept all, Reject all and the notice's acknowledge button; Customize stays quiet.
+
 ## Place Save Settings
 
 ```swift
