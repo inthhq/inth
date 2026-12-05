@@ -42,6 +42,8 @@
 export {
 	ConsentBanner,
 	ConsentPreferences,
+	OptOutConfirmation,
+	PrivacyChoicesLink,
 	CONSENT_APPEARANCES,
 	CONSENT_COLOR_SCHEMES,
 	CONSENT_FIRST_LAYERS,
@@ -65,6 +67,8 @@ export type {
 	ConsentSavePlacement,
 	ConsentPartStyles,
 	ConsentPreferencesProps,
+	OptOutConfirmationProps,
+	PrivacyChoicesLinkProps,
 	ConsentStyles,
 	ConsentTheme,
 	ConsentNativeSlot,

@@ -99,7 +99,7 @@ Under a policy with opt-out rights, such as California's, show a "Do Not Sell or
 
 <include src="../../shared/examples/expo/rn-do-not-sell-link.mdx" />
 
-`optOut()` answers `{ ok: true, optOut, changed }`, or `{ ok: false, reason: 'not-available' }` when no policy is ready or it has no opt-out right.
+`optOut()` answers `{ ok: true, optOut, changed }`, or `{ ok: false, reason: 'not-available' }` when no policy is ready or it has no opt-out right; open your preferences then. Once the opt-out is honored it opens the opt-out confirmation, which `ConsentBanner` or an `OptOutConfirmation` you mount draws (see [React-rendered components](/docs/frameworks/react-native/customize#react-rendered-components)).
 
 To opt back in, show your own confirmation first and call `useOptIn()` from its confirm button: California asks for two steps. It refuses with `gpc-active` while Global Privacy Control holds the right and `held-by-account` while the person's account holds it. Don't ask before `state.optInPromptAllowedAt`, 366 days after the opt-out.
 
@@ -116,7 +116,7 @@ To opt back in, show your own confirmation first and call `useOptIn()` from its 
 | `at`, `reference` | When it was recorded, and the request id this device sent. |
 | `rights` | The refused rights: `sale`, `share`, `targeted_ads`. |
 
-A native build from before these methods reads `available: false`, and `optOut()` and `optIn()` reject with a message to rebuild. Under `<InthProvider session>`, the session's right links are the opt-out controls.
+The hooks answer the same way on both paths. Under `<InthProvider session>` they read and press the session's right links, as web does under the policy session. Otherwise the native core answers; a native build from before these methods reads `available: false`, and `optOut()` and `optIn()` reject with a message to rebuild.
 
 ## Gate a service, an IAB vendor or an ad tech provider
 

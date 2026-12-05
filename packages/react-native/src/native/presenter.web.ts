@@ -166,6 +166,14 @@ export const setSessionScreens = (screens: {
 };
 
 /**
+ * Web has no native screens.
+ *
+ * @internal
+ * @returns `false`.
+ */
+export const hasSessionScreens = (): boolean => false;
+
+/**
  * Resolves: web never opens a native session, so there is none to close.
  *
  * @param sessionId - Unused.

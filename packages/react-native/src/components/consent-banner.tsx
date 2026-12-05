@@ -92,6 +92,7 @@ import {
 } from './internal/session-rows';
 import { useAnnounceOnOpen } from './internal/use-announce-on-open';
 import { VisibleView } from './internal/visible-view';
+import { OptOutConfirmation } from './opt-out-confirmation';
 import type { ConsentPartStyles } from './theme/consent-theme-parts';
 import type { ConsentTheme } from './theme/create-consent-theme';
 import { policyActionLooks } from './theme/policy-appearance';
@@ -1183,6 +1184,12 @@ export const ConsentBanner = ({
 					text={text}
 				/>
 			)}
+			{/* The opt-out confirmation `useOptOut()` opens, as a centred card. */}
+			<OptOutConfirmation
+				onOpenPreferences={customize}
+				styles={styles}
+				theme={theme}
+			/>
 		</>
 	);
 };

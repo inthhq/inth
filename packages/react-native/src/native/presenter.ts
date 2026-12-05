@@ -306,6 +306,15 @@ export const setSessionScreens = (screens: {
 	};
 };
 
+/**
+ * Whether the provider connected the contract-2 native screens, so
+ * `presentPreferences` opens the session's settings.
+ *
+ * @internal
+ * @returns `true` while they are connected.
+ */
+export const hasSessionScreens = (): boolean => sessionScreens !== null;
+
 /** Open native standing preferences, including when no prompt is owed.
  * Under contract 2 they are the session's settings on the native screens.
  * @param privacyPolicyUrl - The app's HTTPS privacy-policy URL.

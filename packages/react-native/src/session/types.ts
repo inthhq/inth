@@ -215,6 +215,8 @@ export interface ConsentSession {
 	) => Promise<PressResult>;
 	/** Drops the lift `requestId` names; the next lift starts at step 1. */
 	cancel: (requestId: string) => void;
+	/** Why lifting `right` is refused now: `signal-active` while a live signal holds it. */
+	liftRefusal: (right: string) => string | undefined;
 	/**
 	 * A wording slot formatted with the variables acts record; `null` when
 	 * the wording has no such slot or it does not format.
