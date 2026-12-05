@@ -532,6 +532,13 @@ export interface ConsentSnapshot {
 	 * that predates it.
 	 */
 	readonly refusedServices: readonly string[];
+	/**
+	 * Set while the project is an unclaimed temporary sandbox, with the time it
+	 * stops answering (RFC 3339). Web's `unclaimed`. Consent works as usual until
+	 * then; claim the project before you ship. `null` otherwise, and on a binary
+	 * that predates it.
+	 */
+	readonly unclaimed: { readonly expiresAt: string } | null;
 	readonly surfaceShownAt: {
 		readonly banner: number | null;
 		readonly dialog: number | null;

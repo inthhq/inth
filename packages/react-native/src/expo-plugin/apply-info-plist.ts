@@ -141,6 +141,10 @@ export const buildInfoPlistEntries = function buildInfoPlistEntries(
 	if (params.dryRun) {
 		entries[IOS_PLIST_KEY.dryRun] = true;
 	}
+	// Only when on: a release build refuses an unclaimed sandbox project without it.
+	if (params.allowUnclaimedSandbox) {
+		entries[IOS_PLIST_KEY.allowUnclaimedSandbox] = true;
+	}
 
 	if (params.property !== null) {
 		entries[IOS_PLIST_KEY.property] = params.property;
@@ -298,6 +302,7 @@ export const applyInfoPlist = function applyInfoPlist(
 		...IOS_GPP_PLIST_KEYS,
 		...RETIRED_IOS_PLIST_KEYS,
 		IOS_PLIST_KEY.dryRun,
+		IOS_PLIST_KEY.allowUnclaimedSandbox,
 	]) {
 		Reflect.deleteProperty(next, key);
 	}

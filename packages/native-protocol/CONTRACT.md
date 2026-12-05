@@ -614,12 +614,15 @@ In a non-debuggable Android app (`ApplicationInfo.FLAG_DEBUGGABLE` clear),
 `InthAndroid.install` throws `UnclaimedSandboxInReleaseBuildException`, and
 manifest startup logs the message and stays inactive. `allowUnclaimedSandbox`
 (Kotlin `NativeConfig.allowUnclaimedSandbox`, manifest
-`com.inth.ALLOW_UNCLAIMED_SANDBOX`) lets a preview build through. A debug build
-installs.
+`com.inth.ALLOW_UNCLAIMED_SANDBOX`; Swift `InthAppleConfiguration.allowUnclaimedSandbox`,
+which the React Native bridge reads from `Info.plist` `com.inth.allowUnclaimedSandbox`;
+the Expo plugin option `allowUnclaimedSandbox` writes both keys) lets a preview
+build through. A debug build installs.
 
 At runtime the core reads `unclaimed` from `/init` and exposes it: Swift as
 `ConsentCore.unclaimed`, Kotlin as `snapshot.unclaimed`, which like
-`surfaceShownAt` stays off the wire and out of storage. Kotlin decodes it as the
+`surfaceShownAt` stays off the wire and out of storage. The React Native bridge
+adds it to the snapshot it sends as `unclaimed: { expiresAt } | null`. Kotlin decodes it as the
 web wire does: present means an object whose `expiresAt` is an instant, else
 the init is invalid. The core logs the expiry once (Kotlin's
 `warnWhileUnclaimed`, which `InthAndroid` installs). Consent keeps working until

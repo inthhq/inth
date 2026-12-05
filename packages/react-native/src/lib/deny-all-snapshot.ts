@@ -68,5 +68,6 @@ export const denyAllSnapshot = function denyAllSnapshot(
 		subject: null,
 		surfaceShownAt: { banner: null, dialog: null },
 		translations: null,
+		unclaimed: null,
 	};
 };

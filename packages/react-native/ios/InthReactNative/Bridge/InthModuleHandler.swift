@@ -233,7 +233,7 @@ public struct InthModuleHandler {
         }
         return InthPayload.snapshot(snapshot, fallbackLanguage: deviceLanguage,
             iabConsent: additions.0, iabAcceptAll: additions.1, iabPresentation: additions.2,
-            iabMarketingPurposes: additions.3, iabCustomVendors: additions.4)
+            iabMarketingPurposes: additions.3, iabCustomVendors: additions.4, unclaimed: core?.unclaimed)
     }
 
     /// The `getWebViewConsent()` payload: `{ state, token, key }`.

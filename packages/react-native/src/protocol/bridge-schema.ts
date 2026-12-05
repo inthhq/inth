@@ -483,6 +483,10 @@ export const BRIDGE_PAYLOADS = {
 			},
 		},
 		translations: 'object | null',
+		unclaimed: {
+			fields: { expiresAt: 'string' },
+			nullable: true,
+		},
 	},
 	snapshotEvent: {
 		dirty: 'boolean',

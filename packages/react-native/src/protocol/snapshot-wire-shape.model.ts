@@ -78,6 +78,7 @@ export const BRIDGE_SNAPSHOT_KEYS = [
 	'iabMarketingPurposes',
 	'surfaceShownAt',
 	'refusedServices',
+	'unclaimed',
 ] as const;
 
 /**
@@ -99,7 +100,8 @@ export const BRIDGE_SNAPSHOT_KEYS = [
  * the build holds no durable opt-out record. `promptOwedSince: null`
  * means the build names no owed prompt. `surfaceShownAt` with both `null`
  * means the build records no impression. `refusedServices: []` means no
- * code-declared vendor is switched off.
+ * code-declared vendor is switched off. `unclaimed: null` means the build
+ * reports no unclaimed sandbox.
  */
 export const ADDITIVE_SNAPSHOT_DEFAULTS = {
 	gppString: null,
@@ -108,6 +110,7 @@ export const ADDITIVE_SNAPSHOT_DEFAULTS = {
 	promptOwedSince: null,
 	refusedServices: [],
 	surfaceShownAt: { banner: null, dialog: null },
+	unclaimed: null,
 } as const satisfies Partial<
 	Record<
 		(typeof SNAPSHOT_KEYS)[number] | (typeof BRIDGE_SNAPSHOT_KEYS)[number],

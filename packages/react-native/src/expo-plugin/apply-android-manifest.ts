@@ -56,7 +56,8 @@ const metaDataEntry = function metaDataEntry(
  * `com.inth.android.InthAndroid.configFrom` and the bridge's bootstrap read.
  *
  * There is one mode, so no mode key: the core starts against the project URL.
- * `com.inth.DRY_RUN` is written only when `dryRun` is on.
+ * `com.inth.DRY_RUN` is written only when `dryRun` is on, and
+ * `com.inth.ALLOW_UNCLAIMED_SANDBOX` only when `allowUnclaimedSandbox` is.
  */
 export const buildMetaDataPairs = function buildMetaDataPairs(
 	params: ResolvedInthParams
@@ -65,6 +66,9 @@ export const buildMetaDataPairs = function buildMetaDataPairs(
 	pairs.push({ name: ANDROID_META.backendUrl, value: params.projectUrl });
 	if (params.dryRun) {
 		pairs.push({ name: ANDROID_META.dryRun, value: 'true' });
+	}
+	if (params.allowUnclaimedSandbox) {
+		pairs.push({ name: ANDROID_META.allowUnclaimedSandbox, value: 'true' });
 	}
 	if (params.property !== null) {
 		pairs.push({ name: ANDROID_META.property, value: params.property });
@@ -251,7 +255,8 @@ export const applyAndroidManifest = function applyAndroidManifest(
 		application['meta-data'] = application['meta-data'].filter(
 			(item) =>
 				!RETIRED_ANDROID_META_KEYS.includes(item.$['android:name']) &&
-				item.$['android:name'] !== ANDROID_META.dryRun
+				item.$['android:name'] !== ANDROID_META.dryRun &&
+				item.$['android:name'] !== ANDROID_META.allowUnclaimedSandbox
 		);
 	}
 

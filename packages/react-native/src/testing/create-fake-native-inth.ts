@@ -92,6 +92,7 @@ export const buildFakeSnapshot = function buildFakeSnapshot(
 		subject: { subjectId: 'sub-1' },
 		surfaceShownAt: { banner: null, dialog: null },
 		translations: null,
+		unclaimed: null,
 		...overrides,
 	};
 };

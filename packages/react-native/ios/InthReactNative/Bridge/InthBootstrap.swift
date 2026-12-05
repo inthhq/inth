@@ -52,6 +52,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         autoBootstrap: Bool = true,
         backendURL: String? = nil,
         dryRun: Bool = false,
+        allowUnclaimedSandbox: Bool = false,
         property: String? = nil,
         storageMode: StorageMode = .keychain,
         keychainService: String = InthBridgeConfiguration.defaultKeychainService,
@@ -65,6 +66,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         self.autoBootstrap = autoBootstrap
         self.backendURL = backendURL
         self.dryRun = dryRun
+        self.allowUnclaimedSandbox = allowUnclaimedSandbox
         self.property = property
         self.storageMode = storageMode
         self.keychainService = keychainService
@@ -84,6 +86,10 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
     /// `com.inth.dryRun`. Development and CI only: consent records are dropped, not
     /// queued or sent. A release build refuses to start with it.
     public var dryRun: Bool
+    /// `com.inth.allowUnclaimedSandbox`. Lets a release build start against an unclaimed
+    /// temporary sandbox project (a preview build). Without it, a release build refuses
+    /// one and the core is not started. Claim the project before you ship.
+    public var allowUnclaimedSandbox: Bool
     /// The `property` each consent record names, from `com.inth.backend.property`.
     /// `nil` names the app's bundle identifier. Sent lowercase.
     public var property: String?
@@ -122,6 +128,9 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         public static let backendURL = "com.inth.backend.url"
         /// `true` drops consent records. Development and CI only.
         public static let dryRun = "com.inth.dryRun"
+        /// Lets a release build start against an unclaimed temporary sandbox project, for a
+        /// preview build. The Expo plugin's `allowUnclaimedSandbox`.
+        public static let allowUnclaimedSandbox = "com.inth.allowUnclaimedSandbox"
         public static let property = "com.inth.backend.property"
         public static let storageMode = "com.inth.storage"
         public static let keychainService = "com.inth.keychain.service"
@@ -292,6 +301,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
             autoBootstrap: (infoPlist[InfoPlistKey.autoBootstrap] as? Bool) ?? true,
             backendURL: backendURL,
             dryRun: (infoPlist[InfoPlistKey.dryRun] as? Bool) ?? false,
+            allowUnclaimedSandbox: (infoPlist[InfoPlistKey.allowUnclaimedSandbox] as? Bool) ?? false,
             property: infoPlist[InfoPlistKey.property] as? String,
             storageMode: (infoPlist[InfoPlistKey.storageMode] as? String)
                 .flatMap(StorageMode.parse(_:)) ?? .keychain,
@@ -529,6 +539,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         // A core this bridge configures serves a React Native app, so requests say `rn`,
         // as the Android binding does.
         configuration.platform = "rn"
+        configuration.allowUnclaimedSandbox = allowUnclaimedSandbox
         return configuration
     }
 }

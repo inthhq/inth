@@ -17,6 +17,8 @@
 
 /** Android `<meta-data>` names the plugin writes, in full. */
 export const ANDROID_META = {
+	/** `true` lets a release build start against an unclaimed sandbox project. */
+	allowUnclaimedSandbox: 'com.inth.ALLOW_UNCLAIMED_SANDBOX',
 	/** Present only when the host bootstraps the core itself. */
 	autoBootstrap: 'com.inth.reactnative.AUTO_BOOTSTRAP',
 	/** Inth project URL, the value the core calls `backendUrl`. */
@@ -57,6 +59,8 @@ export const ANDROID_META = {
 
 /** iOS `Info.plist` keys, matching `InthBridgeConfiguration.InfoPlistKey`. */
 export const IOS_PLIST_KEY = {
+	/** `true` lets a release build start against an unclaimed sandbox project, as a real Boolean. */
+	allowUnclaimedSandbox: 'com.inth.allowUnclaimedSandbox',
 	/** Present only when the host bootstraps the core itself. */
 	autoBootstrap: 'com.inth.reactnative.AutoBootstrap',
 	/** Category id array the app offers, read by the iOS bridge. */

@@ -487,6 +487,23 @@ const resolveNativeModel = function resolveNativeModel(
 };
 
 /**
+ * The snapshot keys the native bridges add beyond the kernel wire, read from
+ * the browser kernel's snapshot.
+ */
+const bridgeOnlyFields = function bridgeOnlyFields(
+	kernel: KernelSnapshot
+): Pick<ConsentSnapshot, 'refusedServices' | 'surfaceShownAt' | 'unclaimed'> {
+	return {
+		refusedServices: kernel.refusedServices ?? [],
+		surfaceShownAt: {
+			banner: kernel.surfaceShownAt?.banner ?? null,
+			dialog: kernel.surfaceShownAt?.dialog ?? null,
+		},
+		unclaimed: kernel.unclaimed ?? null,
+	};
+};
+
+/**
  * The React Native snapshot for one kernel snapshot.
  *
  * @param kernel - The kernel snapshot.
@@ -557,7 +574,6 @@ export const toNativeSnapshot = function toNativeSnapshot(
 		promptOwedSince: state.promptOwedSince,
 		promptRequirement: kernel.promptRequirement,
 		ready: state.ready,
-		refusedServices: kernel.refusedServices ?? [],
 		resolution: mappedResolution,
 		restrictions: kernel.restrictions,
 		revision: state.revision,
@@ -571,11 +587,8 @@ export const toNativeSnapshot = function toNativeSnapshot(
 							([key]) => key !== 'identityProvider'
 						)
 					) as unknown as ConsentSnapshot['subject']),
-		surfaceShownAt: {
-			banner: kernel.surfaceShownAt?.banner ?? null,
-			dialog: kernel.surfaceShownAt?.dialog ?? null,
-		},
 		translations: kernel.translations,
+		...bridgeOnlyFields(kernel),
 	};
 };
 

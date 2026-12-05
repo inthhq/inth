@@ -62,6 +62,12 @@ Release builds refuse `dryRun`, leaving no engine installed (every read answers 
 
 Leave `dryRun` unset in release builds. In debug builds with `dryRun: true`, `projectUrl` also accepts any `https` URL or `http` on `localhost`, `127.0.0.1`, or `[::1]` with a port and path (credentials, queries, and fragments stay refused).
 
+## Preview builds on an unclaimed sandbox
+
+`npx inth init` without an account makes a temporary sandbox project on a `sandbox-…-inth-sandbox` host. A release build against one refuses to start Inth, as the web SDK's production build fails without `INTH_ALLOW_UNCLAIMED=1`; a debug build starts. For a preview build, set `allowUnclaimedSandbox: true`. Claim the project with `npx inth login`, move to its project URL and drop the option before you ship.
+
+While the project is unclaimed, `snapshot.unclaimed` is `{ expiresAt }`, the time the sandbox stops answering, and `null` otherwise. Consent works as usual until then.
+
 ## Set Expo options
 
 See [Configure the plugin](/docs/frameworks/react-native/expo#configure-the-plugin) for a complete `app.config.ts`. Supported plugin options:
@@ -70,6 +76,7 @@ See [Configure the plugin](/docs/frameworks/react-native/expo#configure-the-plug
 | --- | --- |
 | `projectUrl` | Required. Project URL from your Inth dashboard ([rules](#set-your-inth-project-url)). |
 | `dryRun` | Development and CI switch that drops consent records (default `false`; see [dryRun](#use-dryrun-in-development-and-ci)). |
+| `allowUnclaimedSandbox` | Let a release build start against an unclaimed sandbox project, for a preview build (default `false`; see [preview builds](#preview-builds-on-an-unclaimed-sandbox)). |
 | `domain` | Domain reported with subject writes. |
 | `consentCategories` | Optional app category scope. |
 | `vendors` | Optional IAB disclosure scope. |
@@ -93,6 +100,7 @@ Use these keys when configuring bare React Native (see [Bare React Native](/docs
 | --- | --- | --- |
 | `projectUrl` | `com.inth.backend.url` | `com.inth.BACKEND_URL` |
 | `dryRun` | `com.inth.dryRun` (Boolean) | `com.inth.DRY_RUN` |
+| `allowUnclaimedSandbox` | `com.inth.allowUnclaimedSandbox` (Boolean) | `com.inth.ALLOW_UNCLAIMED_SANDBOX` |
 | `domain` | `com.inth.backend.domain` | `com.inth.BACKEND_DOMAIN` |
 | `consentCategories` | `com.inth.categories` (string array) | `com.inth.CATEGORIES` (comma-separated) |
 | `vendors` | `com.inth.vendors` | `com.inth.VENDORS` (comma-separated) |

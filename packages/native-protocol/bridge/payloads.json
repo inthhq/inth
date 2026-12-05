@@ -1440,6 +1440,18 @@
 					"nullable": true,
 					"required": true,
 					"type": "object"
+				},
+				"unclaimed": {
+					"nullable": true,
+					"required": true,
+					"fields": {
+						"expiresAt": {
+							"nullable": false,
+							"required": true,
+							"type": "string"
+						}
+					},
+					"type": "object"
 				}
 			}
 		},

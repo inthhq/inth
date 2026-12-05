@@ -237,6 +237,8 @@ object InthPayload {
 		// Not kernel state, so SnapshotWire leaves it out; JavaScript reads it to tell a new
 		// owed prompt from one it already presented, even when it skipped the snapshots between.
 		conformed["promptOwedSince"] = snapshot.promptOwedSince?.let(::JsonPrimitive) ?: JsonNull
+		// Also off the kernel wire: an unclaimed temporary sandbox project's expiry, web's `unclaimed`.
+		conformed["unclaimed"] = snapshot.unclaimed?.let { buildJsonObject { put("expiresAt", it.expiresAt) } } ?: JsonNull
 		// Also off the kernel wire: the code-declared vendors switched off on this device.
 		conformed["refusedServices"] = JsonArray(snapshot.refusedServices.orEmpty().map(::JsonPrimitive))
 		// Also off the kernel wire: when each prompt surface was first shown, web's `surfaceShownAt`.

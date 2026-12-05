@@ -205,7 +205,8 @@ public enum InthPayload {
         iabAcceptAll: IABChoices? = nil,
         iabPresentation: IABPresentation? = nil,
         iabMarketingPurposes: Bool? = nil,
-        iabCustomVendors: [IABCustomVendor] = []
+        iabCustomVendors: [IABCustomVendor] = [],
+        unclaimed: SessionUnclaimed? = nil
     ) -> String {
         guard var wire = value(of: snapshot) else {
             // Encoding the core's own snapshot cannot fail in practice, and a silent
@@ -250,6 +251,8 @@ public enum InthPayload {
         // Not kernel state, so the core's encoding leaves it out; JavaScript reads it to tell a
         // new owed prompt from one it already presented, even when it skipped snapshots between.
         fields["promptOwedSince"] = snapshot.promptOwedSince.map { .integer(Int64($0)) } ?? .null
+        // Also off the kernel wire: an unclaimed temporary sandbox project's expiry, web's `unclaimed`.
+        fields["unclaimed"] = unclaimed.map { .object(["expiresAt": .string($0.expiresAt)]) } ?? .null
         // Also off the kernel wire: the code-declared vendors switched off on this device.
         fields["refusedServices"] = .array(snapshot.refusedServices.map { .string($0) })
         // Also off the kernel wire: when each prompt surface was first shown, web's `surfaceShownAt`.

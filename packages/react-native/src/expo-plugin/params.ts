@@ -129,6 +129,17 @@ export interface InthPluginProps {
 	 */
 	dryRun?: boolean;
 	/**
+	 * Lets a release build start against an unclaimed temporary sandbox project
+	 * (`sandbox-…-inth-sandbox`, made by `npx inth init` without an account),
+	 * for a preview build. Without it, a release build against one refuses to
+	 * start Inth, as the web SDK's production build fails without
+	 * `INTH_ALLOW_UNCLAIMED=1`. A debug build always starts. Claim the project
+	 * and drop this before you ship.
+	 *
+	 * @defaultValue false
+	 */
+	allowUnclaimedSandbox?: boolean;
+	/**
 	 * The `property` each consent record names. Defaults to the iOS bundle
 	 * identifier and the Android application ID. Sent lowercase.
 	 */
@@ -293,6 +304,8 @@ export interface ResolvedInthParams {
 	readonly backendHost: string;
 	/** Whether consent records are dropped instead of sent. */
 	readonly dryRun: boolean;
+	/** Whether a release build may start against an unclaimed sandbox project. */
+	readonly allowUnclaimedSandbox: boolean;
 	/** `property` for consent records, or `null` to let the core derive it. */
 	readonly property: string | null;
 	/**
@@ -919,6 +932,14 @@ export const resolveParams = function resolveParams(
 		);
 	}
 	const dryRun = props.dryRun === true;
+	if (
+		props.allowUnclaimedSandbox !== undefined &&
+		typeof props.allowUnclaimedSandbox !== 'boolean'
+	) {
+		throw new InthPluginError(
+			`allowUnclaimedSandbox must be true or false. Got ${JSON.stringify(props.allowUnclaimedSandbox)}.`
+		);
+	}
 	const projectUrl = resolveProjectUrl(props.projectUrl, dryRun);
 	const backendHost = hostOf(projectUrl);
 
@@ -954,6 +975,7 @@ export const resolveParams = function resolveParams(
 	}
 
 	return {
+		allowUnclaimedSandbox: props.allowUnclaimedSandbox === true,
 		androidMavenRepository: resolveAndroidMavenRepository(
 			props.androidMavenRepository
 		),
