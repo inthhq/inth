@@ -374,7 +374,8 @@ class ConsentCore private constructor(
 	private var compatLocalChoice: ExplicitChoice? = null
 	private var compatGvl: GlobalVendorList? = null
 	private var compatAdditionalConsentList: AdditionalConsentList? = null
-	private var compatCustomVendors: List<IabCustomVendor> = emptyList()
+	// The app's own on the policy session (`NativeConfig.customVendors`); the legacy body's on contract 1.
+	private var compatCustomVendors: List<IabCustomVendor> = config.customVendors
 	private var compatIabConsent: IabCommittedConsent? = null
 	private var compatIabMaxDays: Int? = null
 	@Volatile
@@ -1874,7 +1875,8 @@ class ConsentCore private constructor(
 			compatIabListFromCache = false
 			compatIabListOffline = false
 			compatAdditionalConsentList = null
-			compatCustomVendors = emptyList()
+			// The app's own outlive a reset; contract 1's /init sends its list again.
+			compatCustomVendors = config.customVendors
 			promptOwedSince = null
 			if (writeRefusedServices(emptyList())) {
 				refusedServicesRef.set(emptyList())

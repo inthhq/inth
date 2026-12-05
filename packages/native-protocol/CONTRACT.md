@@ -2588,7 +2588,10 @@ the list. The list lives in the stored envelope's `customVendors` key and goes w
 reset. A bundled manifest carries the list as `disclosures.customVendors`, `[]` when
 there are none, and both cores read it with the same rules, so a launch served only
 by a bundle lists the vendors and Accept all grants them. A bundle exported before
-that key existed keeps the held list, which is none on a first launch.
+that key existed keeps the held list, which is none on a first launch. The policy
+session's `/init` carries no `customVendors`: there the app declares them, as the web
+passes `iab.customVendors`, through Swift's `CoreConfig.customVendors` and Kotlin's
+`NativeConfig.customVendors`.
 
 A custom vendor's id is a string, `String(vendor.id)`, as the web keys its consent
 maps. `IABChoices` carries `customVendorConsents` and

@@ -55,6 +55,12 @@ data class NativeConfig(
 	val experiment: com.inth.core.session.ConsentExperiment? = null,
 	/** Vendors declared in code, outside IAB. Web's `vendors` option; see [CodeVendor]. */
 	val codeVendors: List<CodeVendor> = emptyList(),
+	/**
+	 * Partners the publisher declares under IAB TCF that are not on the Global Vendor List:
+	 * web's `customVendors` IAB option, Swift's `CoreConfig.customVendors`. The consent screens
+	 * list them, and a save records their choices beside the TC String, which cannot carry them.
+	 */
+	val customVendors: List<com.inth.core.iab.IabCustomVendor> = emptyList(),
 ) {
 	init {
 		require(iabListMaxAgeMs > 0)
