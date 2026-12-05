@@ -9,6 +9,7 @@ import com.inth.core.iab.AdditionalConsent
 import com.inth.core.iab.AdditionalConsentList
 import com.inth.core.iab.IabAssetPhase
 import com.inth.core.iab.SessionIabGates
+import com.inth.core.iab.SessionIabRestore
 import com.inth.core.iab.SessionTcfAdapter
 import com.inth.core.iab.adTechProviderPurposeIds
 import com.inth.core.iab.IabAuthority
@@ -488,6 +489,16 @@ class ConsentCore private constructor(
 	/** The CMP settings of the current `iab-tcf` adapter, over `NativeConfig.iab`; `null` outside one. */
 	private var sessionIabConfig: IabConfiguration? = null
 
+	/** What the held IAB decision was last restored from, so an unchanged session does not redo it. */
+	private var sessionIabRestoreKey: String? = null
+
+	/** A save's IAB decision waits on the session: the stored record is not yet the one being saved. */
+	/** Saves that staged an IAB decision and have not finished; a sync waits for none. */
+	private var iabSavesInFlight = 0
+
+	/** The held IAB decision changed outside a save: the next projection republishes the storage bus. */
+	private var iabBusDirty = false
+
 	/**
 	 * The CMP settings saves and the storage bus use: the policy adapter's on a session core,
 	 * as Swift and the web read them, and `NativeConfig.iab` on the RN contract-1 path.
@@ -572,6 +583,7 @@ class ConsentCore private constructor(
 			// The bus still names the adapter's CMP: the next projection takes it off.
 			if (sessionIabConfig != null) iabConfigUnpublished = true
 			sessionIabConfig = null
+			if (iabSavesInFlight == 0) setRestoredIabLocked(null, key = null)
 			return null
 		}
 		val resolved = lists.resolveConfiguration(config.iab, view.wording.language)
@@ -592,12 +604,14 @@ class ConsentCore private constructor(
 			sessionAtpSource = null
 		}
 		narrowSessionListLocked(vendors)
+		restoreSessionIabLocked(view.hashes.policy, view.policy)
 		// A decision made against other disclosures is not this list's: it is dropped and asked again.
 		val decision = compatIabConsent
 		val heldBefore = decision
 		if (decision != null && listIsUsableLocked() && decision.listIdentity != compatGvlIdentity) {
 			compatIabConsent = null
 			iabAskAgain = true
+			iabBusDirty = true
 		}
 		// A provider the policy or Google's list no longer discloses keeps no grant. Until the list
 		// for this policy lands, the policy's own provider IDs bound what stands.
@@ -644,6 +658,79 @@ class ConsentCore private constructor(
 		val after = iabAssets.state
 		if (after == before || after !is IabAssetPhase.Loading) return null
 		return IabListPlan(key, transport, needGvl, vendors, lists.gvlUrl, needAtp, lists.adTechProviders, lists.adTechProvidersUrl, gvlSource, atpSource)
+	}
+
+	/**
+	 * Holds the decision the session's stored `iab-tcf` record carries, narrowed to the gates
+	 * open now, so a restart, a state fetch or a withdrawal is reflected in the TC String:
+	 * the restore in Swift's `syncSessionIABLocked`. Without a record there is no decision.
+	 */
+	private fun restoreSessionIabLocked(fingerprint: String, policy: ResolvedPolicy) {
+		if (iabSavesInFlight > 0) return
+		val record = session.state.adapters[Scope.DEVICE][AdapterKind.IAB_TCF]
+		val configuration = sessionIabConfig
+		val gvl = compatGvl
+		if (record == null || configuration == null || gvl == null) {
+			setRestoredIabLocked(null, key = null)
+			return
+		}
+		val gates = session.gates
+		val key = listOf(
+			record.output,
+			record.nativeInput.orEmpty(),
+			gates.entries.sortedBy { it.key }.joinToString("|") { "${it.key}:${if (it.value.open) 1 else 0}" },
+			configuration.toString(),
+			gvl.vendorListVersion.toString(),
+			gvl.vendors.keys.sorted().joinToString(","),
+			compatAdditionalConsentList?.disclosureID.orEmpty(),
+			compatCustomVendors.joinToString(",") { it.id },
+			session.subjectId,
+			externalId.orEmpty(),
+			fingerprint,
+		).joinToString("\u0000")
+		if (key == sessionIabRestoreKey) return
+		// The restored decision keeps the identity of the list it was made against, not the list held now.
+		val restored = SessionIabRestore.restore(
+			record = record,
+			configuration = configuration,
+			gvl = gvl,
+			gates = gates,
+			policy = policy,
+			subjectId = session.subjectId,
+			externalId = externalId,
+			fingerprint = fingerprint,
+			additionalConsentList = compatAdditionalConsentList,
+			customVendors = compatCustomVendors,
+			previous = compatIabConsent,
+		)?.copy(listIdentity = storedListIdentitiesLocked()[record.output])
+		// A stored decision that no longer stands, such as one confirmed under other publisher
+		// restrictions, is asked again, as on the web.
+		if (restored == null) iabAskAgain = true
+		setRestoredIabLocked(restored, key)
+	}
+
+	private val listIdentitiesKey: String
+		get() = if (config.testContext.isNullOrEmpty()) IAB_LIST_IDENTITIES_KEY else TEST_IAB_LIST_IDENTITIES_KEY
+
+	/** The list identity of each recently saved TC String, so a restored decision keeps its own. */
+	private fun storedListIdentitiesLocked(): Map<String, String> = runCatching {
+		val root = InthJson.storage.parseToJsonElement(store.keyValueStore.read(listIdentitiesKey) ?: return emptyMap()) as JsonObject
+		root.mapValues { (it.value as JsonPrimitive).content }
+	}.getOrDefault(emptyMap())
+
+	/** Remembers [consent]'s list identity under its TC String, beside the last few saved. */
+	private fun rememberListIdentityLocked(consent: IabCommittedConsent) {
+		val identity = consent.listIdentity ?: return
+		val kept = (storedListIdentitiesLocked() - consent.tcString).entries.toList().takeLast(MAX_LIST_IDENTITIES - 1)
+		val next = JsonObject(kept.associate { it.key to JsonPrimitive(it.value) } + (consent.tcString to JsonPrimitive(identity)))
+		runCatching { store.keyValueStore.write(listIdentitiesKey, next.toString()) }
+	}
+
+	private fun setRestoredIabLocked(consent: IabCommittedConsent?, key: String?) {
+		sessionIabRestoreKey = key
+		if (consent == compatIabConsent) return
+		compatIabConsent = consent
+		iabBusDirty = true
 	}
 
 	private fun runListPlan(plan: IabListPlan) {
@@ -1266,12 +1353,18 @@ class ConsentCore private constructor(
 				previousIabConsent = compatIabConsent
 				stagedIabConsent = true
 				compatIabConsent = iabResult.committed
+				iabResult.committed?.let(::rememberListIdentityLocked)
+				// A save of the decision the record already holds leaves the record, the gates and
+				// the day as they were: the next sync restores it anyway, so it is narrowed again.
+				if (iabResult.committed?.tcString == session.state.adapters[Scope.DEVICE][AdapterKind.IAB_TCF]?.output) {
+					sessionIabRestoreKey = null
+				}
 				adapterRecords = iabResult.committed?.let { c ->
 					listOf(
 						ActAdapterRecord(
 							kind = AdapterKind.IAB_TCF,
 							version = "1",
-							nativeInput = InthJson.storage.encodeToString(IabChoices.serializer(), c.choices),
+							nativeInput = c.addtlConsent,
 							output = c.tcString,
 						),
 					)
@@ -1283,6 +1376,8 @@ class ConsentCore private constructor(
 			env = session.envelope
 			if (env != null && session.policy != null) {
 				useSession = true
+				// Until the session stores the record, a sync must not restore the one before it.
+				if (stagedIabConsent) iabSavesInFlight += 1
 			} else if (legacyTransport != null) {
 				val consents = intent.consentsByCategory.entries.associate { (k, v) -> k.wireName to v }
 				val now = clock.nowMillis()
@@ -1331,6 +1426,7 @@ class ConsentCore private constructor(
 					delivered = false,
 				)
 			} else {
+				if (stagedIabConsent) compatIabConsent = previousIabConsent
 				val err = KernelError("policy-pending", "No resolved policy is available yet")
 				emitError(err)
 				return CommitResult(
@@ -1373,7 +1469,11 @@ class ConsentCore private constructor(
 			return CommitResult(ok = false, revision = next.revision, confirmed = emptyMap(), queued = false, delivered = false, error = err)
 		}
 		// Execute session press/save OUTSIDE mutationLock so observer callbacks can preempt/re-enter safely!
-		val res = applyIntentToSessionLocked(intent, env!!, adapterRecords, vendors.policyDraft)
+		val res = try {
+			applyIntentToSessionLocked(intent, env!!, adapterRecords, vendors.policyDraft)
+		} finally {
+			if (stagedIabConsent) locked { iabSavesInFlight -= 1 }
+		}
 		if (res !is PressResult.Ok) {
 			locked {
 				if (stagedIabConsent) compatIabConsent = previousIabConsent
@@ -1725,6 +1825,7 @@ class ConsentCore private constructor(
 			compatLocalChoice = null
 			compatIabConsent = null
 			iabAskAgain = false
+			sessionIabRestoreKey = null
 			compatGvl = null
 			compatIabListFetchedAt = null
 			compatIabListFromCache = false
@@ -1737,6 +1838,7 @@ class ConsentCore private constructor(
 				refusalsRead = true
 			}
 			deviceVendorOwners.clear()
+			runCatching { store.keyValueStore.write(listIdentitiesKey, null) }
 		}
 		session.clear()
 		locked {
@@ -2078,6 +2180,23 @@ class ConsentCore private constructor(
 					}
 				}
 				draft.putAll(vendorDraft)
+				// A TCF save that names no category repeats the answered switches as they stand, so
+				// the session sends an act carrying the new adapter record (the web derives this
+				// draft from the TCF purposes, so it is never empty).
+				if (draft.isEmpty() && intent is CommitIntent.Iab && !adapters.isNullOrEmpty()) {
+					for (ctrl in env.controls) {
+						val value = when (ctrl) {
+							is Control.PurposeSwitch -> ctrl.value
+							is Control.OperationSwitch -> if (ctrl.disabled) null else ctrl.value
+							else -> null
+						}
+						when (value) {
+							SwitchValue.On -> draft[ctrl.id] = true
+							SwitchValue.Off -> draft[ctrl.id] = false
+							else -> Unit
+						}
+					}
+				}
 				session.save(SaveOptions(source = ActSource.CUSTOM_UI, draft = draft, adapters = adapters))
 			}
 		}
@@ -2110,6 +2229,7 @@ class ConsentCore private constructor(
 		val (computed, changed) = computeAndStoreSnapshotLocked()
 		val next = if (changed) queuePublishedLocked(computed) else computed
 		scheduleDeadlineLocked(next)
+		// A restored decision, or CMP settings the bus has not carried yet, publish the bus.
 		// CMP detection needs only the resolved settings, so it is published with or without a list.
 		if (iabBusDirty || iabConfigUnpublished) {
 			iabBusDirty = false
@@ -2118,9 +2238,6 @@ class ConsentCore private constructor(
 		}
 		return next
 	}
-
-	/** The held IAB decision changed outside a save: the next projection republishes the storage bus. */
-	private var iabBusDirty = false
 
 	/** The resolved CMP settings changed since the bus last carried them. */
 	private var iabConfigUnpublished = false
@@ -2668,6 +2785,11 @@ private const val IAB_GVL_CACHE_KEY = "com.inth.v4.iab.gvl"
 private const val TEST_IAB_GVL_CACHE_KEY = "com.inth.v4.test.iab.gvl"
 private const val IAB_ATP_CACHE_KEY = "com.inth.v4.iab.atp"
 private const val TEST_IAB_ATP_CACHE_KEY = "com.inth.v4.test.iab.atp"
+/** The list identity of each recently saved TC String; see [IabCommittedConsent.listIdentity]. */
+private const val IAB_LIST_IDENTITIES_KEY = "com.inth.v4.iab.lists"
+private const val TEST_IAB_LIST_IDENTITIES_KEY = "com.inth.v4.test.iab.lists"
+/** Saved TC Strings whose list identity is kept: the record's and the few saves that may still replace it. */
+private const val MAX_LIST_IDENTITIES = 4
 
 /** A TCF decision older than this asks again when the policy names no storage period. */
 private const val DEFAULT_IAB_CONSENT_DAYS = 390

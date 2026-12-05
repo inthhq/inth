@@ -618,6 +618,39 @@ internal fun saveActs(
 	return restrictiveActs(state, env, off, controlId) + objectOff + grantAct(keptOn, controlId) + objectOn
 }
 
+/**
+ * Repeat save for adapter-only changes (such as TCF choices when no mapped category
+ * changed): one act repeating the granted switches, or the refused ones when none is
+ * granted, so the command carries the new adapter record. `repeatSaveActs` in
+ * commands.model.ts.
+ */
+internal fun repeatSaveActs(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	draft: Map<String, Boolean>,
+	controlId: String = "save",
+): List<ActDraft> {
+	val on = ArrayList<V3Decision>()
+	val off = ArrayList<V3Decision>()
+	for ((id, value) in draft) {
+		val control = env.controls.firstOrNull { it.id == id } ?: continue
+		if (isDisabled(control)) continue
+		(if (value) on else off).addAll(switchDecisions(policy, state, env, control, value))
+	}
+	if (on.isNotEmpty()) return grantAct(on, controlId)
+	if (off.isEmpty()) return emptyList()
+	val refused = uniqueDecisions(off.map { it.copy(value = false) })
+	return listOf(
+		ActDraft(
+			action = Action.REFUSE,
+			control = controlId,
+			decisions = refused,
+			target = decisionsTarget(refused),
+		),
+	)
+}
+
 /** An objection switch: off sends `object`, on sends `lift`. */
 internal fun objectionActs(control: Control.ObjectionSwitch, value: Boolean): List<ActDraft> =
 	listOf(

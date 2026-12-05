@@ -42,4 +42,22 @@ internal object SessionIabGates {
 		}
 		return false
 	}
+
+	/**
+	 * [choices] without the purpose consents whose category gate is closed, and without ad
+	 * tech provider grants once purposes 1, 3 and 4 are not all left: `narrowChoices` in Swift.
+	 * The flag tells whether anything was taken away.
+	 */
+	fun narrowChoices(
+		choices: IabChoices,
+		gates: Map<String, SessionGateResult>,
+		policy: ResolvedPolicy?,
+	): Pair<IabChoices, Boolean> {
+		val kept = choices.purposeConsents.filter { isCategoryOpen(gates, it, policy) }
+		if (kept.size == choices.purposeConsents.size) return choices to false
+		val providers = choices.adTechProviderConsents?.let {
+			if (kept.containsAll(adTechProviderPurposeIds)) it else emptyList()
+		}
+		return choices.copy(purposeConsents = kept, adTechProviderConsents = providers) to true
+	}
 }

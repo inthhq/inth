@@ -56,4 +56,33 @@ object AdditionalConsent {
 		val grants = if (purposeConsents.containsAll(listOf(1, 3, 4))) consented.toSet() else emptySet()
 		return "2~" + grants.sorted().joinToString(".") + "~dv." + (shown - grants).sorted().joinToString(".")
 	}
+
+	/** An AC v2 string (`2~<consented>~dv.<disclosed>`) as its consented and disclosed IDs; `null` for v1 or malformed input. */
+	internal fun decode(value: String): Pair<List<Long>, List<Long>>? {
+		val parts = value.split('~')
+		if (parts.size != 3 || parts[0] != "2") return null
+		fun ids(raw: String): List<Long>? {
+			if (raw.isEmpty()) return emptyList()
+			return raw.split('.').map { token ->
+				val id = token.toLongOrNull() ?: return null
+				if (id !in 1..9_007_199_254_740_991L || id.toString() != token) return null
+				id
+			}
+		}
+		val consented = ids(parts[1]) ?: return null
+		val tail = when {
+			parts[2] == "dv" -> ""
+			parts[2].startsWith("dv.") -> parts[2].substring(3)
+			else -> return null
+		}
+		val disclosedOnly = ids(tail) ?: return null
+		return consented.toSortedSet().toList() to (consented + disclosedOnly).toSortedSet().toList()
+	}
+
+	/** [value] with every grant withdrawn unless purposes 1, 3 and 4 are all consented, as Google requires. */
+	internal fun narrow(value: String?, purposeConsents: Collection<Int>): String? {
+		val decoded = value?.let(::decode) ?: return null
+		if (purposeConsents.containsAll(adTechProviderPurposeIds)) return value
+		return encode(emptyList(), decoded.second, emptyList())
+	}
 }

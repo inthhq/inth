@@ -1833,7 +1833,12 @@ public class ConsentSession(
 							.filter { !isExpandingAction(it.action) }
 							.map { SubmittedDraft(it) }
 					}
-				val drafts = saveActs(p, mirrorState, env, submitted, "save", includeUntouched, at = clock.now())
+				var drafts = saveActs(p, mirrorState, env, submitted, "save", includeUntouched, at = clock.now())
+				// An adapter-only change (TCF choices under unchanged categories) still sends an act,
+				// so the command carries the new adapter record.
+				if (drafts.isEmpty() && !options.adapters.isNullOrEmpty() && submitted.isNotEmpty()) {
+					drafts = repeatSaveActs(p, mirrorState, env, submitted)
+				}
 				val exp = drafts.filter { isExpandingAction(it.action) }
 				plannedDrafts = drafts.map { SubmittedDraft(it) }
 				expectedRevision = seen?.expected
