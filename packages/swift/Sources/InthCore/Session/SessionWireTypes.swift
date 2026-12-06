@@ -411,12 +411,21 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
     public let signals: [Policy.SignalBinding]
     public let templateSet: String?
 
+    private enum LegacyCodingKeys: String, CodingKey {
+        case duties
+    }
+
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         adapters = try c.decodeIfPresent([Policy.ResolvedAdapter].self, forKey: .adapters) ?? []
         constraints = try c.decode([Policy.Constraint].self, forKey: .constraints)
         coverage = try c.decode(Policy.CoverageStatus.self, forKey: .coverage)
-        settings = try c.decode(Policy.ResolvedSettings.self, forKey: .settings)
+        if let decoded = try c.decodeIfPresent(Policy.ResolvedSettings.self, forKey: .settings) {
+            settings = decoded
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyCodingKeys.self)
+            settings = try legacy.decode(Policy.ResolvedSettings.self, forKey: .duties)
+        }
         hash = try c.decode(String.self, forKey: .hash)
         notices = try c.decode([Policy.NoticeVersion].self, forKey: .notices)
         operations = try c.decode([SessionWireOperation].self, forKey: .operations)

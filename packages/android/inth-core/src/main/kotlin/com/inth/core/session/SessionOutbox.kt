@@ -551,6 +551,10 @@ internal fun encodeQueuedAct(act: QueuedAct): JsonObject =
 private fun normalizeLegacyCommandJson(cmd: JsonObject): JsonObject = buildJsonObject {
 	for ((k, el) in cmd) {
 		when {
+			k == "action" && el is JsonPrimitive && el.isString && el.content == "lift" ->
+				put(k, "opt-back-in")
+			k == "kind" && el is JsonPrimitive && el.isString && el.content == "opt_out.lifted" ->
+				put(k, "opt_out.opted_back_in")
 			k == "target" && el is JsonPrimitive && el.isString && el.content == "purpose:measurement" ->
 				put(k, "purpose:analytics")
 			k == "decisions" && el is JsonArray -> put(

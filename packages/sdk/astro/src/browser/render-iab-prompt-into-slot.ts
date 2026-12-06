@@ -311,7 +311,7 @@ const renderIABShell = (
 					style: model.styles.card,
 					tabindex: '-1',
 				},
-		[renderHeader(model), expandPanel, footer]
+		[renderHeader(model), ...(expandPanel ? [expandPanel] : []), footer]
 	);
 	return createElement(
 		'div',

@@ -612,6 +612,12 @@ public final class SessionOutbox: @unchecked Sendable {
 
     private static func normalizeLegacyCommand(_ cmd: [String: Any]) -> [String: Any] {
         var next = cmd
+        if let action = cmd["action"] as? String, action == "lift" {
+            next["action"] = "opt-back-in"
+        }
+        if let kind = cmd["kind"] as? String, kind == "opt_out.lifted" {
+            next["kind"] = "opt_out.opted_back_in"
+        }
         if let target = cmd["target"] as? String, target == "purpose:measurement" {
             next["target"] = "purpose:analytics"
         }

@@ -396,7 +396,11 @@ export const mountSessionUI = function mountSessionUI(
 	const styleText = buildStyleText(activeTheme, renderedAppearance);
 	const ui = createUIRoot(
 		resolveContainer(options.container),
-		{ colorScheme: options.colorScheme, shadow: options.shadow },
+		{
+			colorScheme: options.colorScheme,
+			shadow: options.shadow,
+			useShadowDom: options.useShadowDom,
+		},
 		styleText,
 		options.nonce,
 		(created) => {

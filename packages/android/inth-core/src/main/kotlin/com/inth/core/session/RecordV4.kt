@@ -526,10 +526,12 @@ private fun normalizeLegacyServerJson(server: JsonObject): JsonObject = buildJso
 							add(buildJsonObject {
 								for ((rk, rv) in row) {
 									when {
-										rk == "liftedAt" && !row.containsKey("optedBackInAt") ->
+										rk == "liftedAt" -> if (!row.containsKey("optedBackInAt")) {
 											put("optedBackInAt", rv)
-										rk == "liftedRevision" && !row.containsKey("optedBackInRevision") ->
+										}
+										rk == "liftedRevision" -> if (!row.containsKey("optedBackInRevision")) {
 											put("optedBackInRevision", rv)
+										}
 										rk == "status" && rv is JsonPrimitive && rv.isString && rv.content == "lifted" ->
 											put(rk, JsonPrimitive("opted-back-in"))
 										else -> put(rk, rv)

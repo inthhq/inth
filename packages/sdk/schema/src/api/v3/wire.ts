@@ -1061,6 +1061,32 @@ const isValidWordingSlot = (value: unknown): boolean =>
 	typeof value[2] === 'boolean' &&
 	typeof value[3] === 'string';
 
+const LEGACY_WORDING_SLOT_MAP: Readonly<Record<string, string>> = {
+	'confirm.lift': 'confirm.opt-back-in',
+	'confirm.lift.description': 'confirm.opt-back-in.description',
+	'confirm.lift.yes': 'confirm.opt-back-in.yes',
+	'control.lift': 'control.opt-back-in',
+};
+
+const normalizeWireWordingSlots = (
+	slots: readonly V3Wording['slots'][number][]
+): V3Wording['slots'] => {
+	if (!slots.some(([name]) => Object.hasOwn(LEGACY_WORDING_SLOT_MAP, name))) {
+		return [...slots];
+	}
+	const seen = new Set(slots.map(([name]) => name));
+	return slots.map(([name, text, locked, language]) => {
+		const mapped = Object.hasOwn(LEGACY_WORDING_SLOT_MAP, name)
+			? LEGACY_WORDING_SLOT_MAP[name]
+			: undefined;
+		if (mapped !== undefined && !seen.has(mapped)) {
+			seen.add(mapped);
+			return [mapped, text, locked, language];
+		}
+		return [name, text, locked, language];
+	});
+};
+
 export const parseV3WordingWire = (input: unknown): V3WordingResponse => {
 	if (
 		!isRecord(input) ||
@@ -1080,10 +1106,12 @@ export const parseV3WordingWire = (input: unknown): V3WordingResponse => {
 	) {
 		throw wireError('wording.placeholders');
 	}
+	const raw = input as unknown as V3Wording;
 	return {
-		...(input as unknown as V3Wording),
+		...raw,
 		placeholders:
 			(input.placeholders as Record<string, string[]> | undefined) ?? {},
+		slots: normalizeWireWordingSlots(raw.slots),
 	};
 };
 

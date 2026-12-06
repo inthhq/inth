@@ -1239,7 +1239,10 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 		adapters = decodeAdapters(pObj.optArray("adapters", pCtx), "$pCtx.adapters"),
 		constraints = constraints,
 		coverage = coverage,
-		settings = decodeSettingsV3(pObj.reqObject("settings", pCtx), "$pCtx.settings"),
+		settings = decodeSettingsV3(
+			pObj.optObject("settings", pCtx) ?: pObj.reqObject("duties", pCtx),
+			"$pCtx.settings"
+		),
 		hash = pObj.reqString("hash", pCtx),
 		notices = notices,
 		operations = operations,

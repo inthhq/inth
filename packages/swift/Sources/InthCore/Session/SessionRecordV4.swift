@@ -433,12 +433,40 @@ public struct StoredStateV4: Codable, Equatable, Sendable {
                 return next
             }
         }
+        if out["pendingOptBackIns"] == nil {
+            if let legacyPending = server["pendingLifts"] {
+                out["pendingOptBackIns"] = legacyPending
+            } else {
+                out["pendingOptBackIns"] = []
+            }
+        }
+        out.removeValue(forKey: "pendingLifts")
+        if let rows = server["signals"] as? [[String: Any]] {
+            out["signals"] = rows.map { row -> [String: Any] in
+                var next = row
+                if next["optedBackInAt"] == nil, let legacyAt = row["liftedAt"] {
+                    next["optedBackInAt"] = legacyAt
+                }
+                next.removeValue(forKey: "liftedAt")
+                if next["optedBackInRevision"] == nil, let legacyRev = row["liftedRevision"] {
+                    next["optedBackInRevision"] = legacyRev
+                }
+                next.removeValue(forKey: "liftedRevision")
+                if let status = row["status"] as? String, status == "lifted" {
+                    next["status"] = "opted-back-in"
+                }
+                return next
+            }
+        }
         return out
     }
 
     private static func normalizeLegacyImported(_ imported: [[String: Any]]) -> [[String: Any]] {
         imported.map { act -> [String: Any] in
             var next = act
+            if let action = act["action"] as? String, action == "lift" {
+                next["action"] = "opt-back-in"
+            }
             if let targetStr = act["target"] as? String {
                 next["target"] = normalizeLegacyOperation(targetStr)
             } else if var targetObj = act["target"] as? [String: Any] {

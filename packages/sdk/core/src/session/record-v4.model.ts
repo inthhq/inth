@@ -263,6 +263,27 @@ const isValidStateRow = (row: unknown): boolean => {
 	);
 };
 
+const isValidPendingOptBackInRow = (row: unknown): boolean => {
+	if (typeof row !== 'object' || row === null) {
+		return false;
+	}
+	const { expiresAt, requestId, right, scope } = row as {
+		expiresAt?: unknown;
+		requestId?: unknown;
+		right?: unknown;
+		scope?: unknown;
+	};
+	return (
+		typeof expiresAt === 'string' &&
+		expiresAt.length > 0 &&
+		typeof requestId === 'string' &&
+		requestId.length > 0 &&
+		typeof right === 'string' &&
+		right.length > 0 &&
+		(scope === 'device' || scope === 'known-person')
+	);
+};
+
 const hasValidStoredState = (server: unknown): server is V3State => {
 	if (typeof server !== 'object' || server === null) {
 		return false;
@@ -280,7 +301,6 @@ const hasValidStoredState = (server: unknown): server is V3State => {
 	for (const key of [
 		'grants',
 		'objections',
-		'pendingOptBackIns',
 		'refusals',
 		'rights',
 		'signals',
@@ -289,6 +309,12 @@ const hasValidStoredState = (server: unknown): server is V3State => {
 		if (!Array.isArray(rows) || !rows.every(isValidStateRow)) {
 			return false;
 		}
+	}
+	if (
+		!Array.isArray(s.pendingOptBackIns) ||
+		!s.pendingOptBackIns.every(isValidPendingOptBackInRow)
+	) {
+		return false;
 	}
 	if (s.adapters !== undefined && !isValidV3StateAdapters(s.adapters)) {
 		return false;
