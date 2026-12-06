@@ -176,6 +176,10 @@ export const policyMatchers = {
 		};
 	},
 
+	eeaUk(): PolicyMatch {
+		return policyMatchers.merge(policyMatchers.eea(), policyMatchers.uk());
+	},
+
 	eu(): PolicyMatch {
 		return {
 			countries: [...EU_COUNTRY_CODES],
@@ -186,8 +190,9 @@ export const policyMatchers = {
 		return { fallback: true };
 	},
 
+	/** @deprecated Use {@link policyMatchers.eeaUk} instead. Kept for c15t backwards compatibility. */
 	iab(): PolicyMatch {
-		return policyMatchers.merge(policyMatchers.eea(), policyMatchers.uk());
+		return policyMatchers.eeaUk();
 	},
 
 	merge(...matches: PolicyMatch[]): PolicyMatch {

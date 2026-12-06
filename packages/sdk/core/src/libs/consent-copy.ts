@@ -310,7 +310,11 @@ export const resolveOptOutCopy = function resolveOptOutCopy(
  * targeted ads (`all`), sale and sharing (`sale-share`), or sale and
  * targeted ads (`sale-ads`).
  */
-export type RightsBundle = 'all' | 'sale-share' | 'sale-ads';
+export type RightsBundle =
+	| 'sale-share-ads'
+	| 'sale-share'
+	| 'sale-ads'
+	| 'unknown';
 
 /**
  * The bundle a set of opt-out rights forms.
@@ -333,7 +337,7 @@ export const resolveRightsBundle = function resolveRightsBundle(
 	const hasShare = unique.has('share');
 	const hasTargetedAds = unique.has('targeted_ads');
 	if (unique.size === 3 && hasShare && hasTargetedAds) {
-		return 'all';
+		return 'sale-share-ads';
 	}
 	if (unique.size === 2 && hasShare) {
 		return 'sale-share';
@@ -349,7 +353,7 @@ const rightsPhraseFor = function rightsPhraseFor(
 	rights: readonly OptOutRight[]
 ): string | null {
 	const combo = resolveRightsBundle(rights);
-	if (combo === 'all') {
+	if (combo === 'sale-share-ads') {
 		return copy.rightsAll;
 	}
 	if (combo === 'sale-share') {
@@ -375,7 +379,7 @@ export const resolveOptOutBlockHeading = function resolveOptOutBlockHeading(
 ): string {
 	const copy = resolveOptOutCopy(translations);
 	const combo = resolveRightsBundle(receipt.rights);
-	if (combo === 'all') {
+	if (combo === 'sale-share-ads') {
 		return copy.headingAll;
 	}
 	if (combo === 'sale-share') {

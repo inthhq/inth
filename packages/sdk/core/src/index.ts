@@ -315,6 +315,7 @@ export {
 	readPolicyResolutionWire,
 	resolvePolicyRules,
 	writePolicyResolutionWire,
+	fallbackPolicyRule,
 	safeFallbackPolicyRule,
 } from '@inth/sdk-schema/types';
 export { resolveConsentPresentation } from './libs/policy-actions';

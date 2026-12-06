@@ -28,9 +28,14 @@ export interface SurfacePresentation {
 	/** @default 'row' */
 	direction?: 'row' | 'column';
 	/**
-	 * `compact` sizes buttons to their labels. `balanced` and `strict`
-	 * stretch every button to the full width and stack the groups.
-	 * @default 'compact'
+	 * Action button width. `'fit'` sizes buttons to their labels; `'fill'`
+	 * stretches every button to the full width and stacks the groups.
+	 * @default 'fit'
+	 */
+	buttonWidth?: 'fit' | 'fill';
+	/**
+	 * @deprecated Use {@link buttonWidth} (`'fit'` | `'fill'`). Kept for c15t backwards compatibility.
+	 * `'compact'` maps to `'fit'`; `'balanced'` and `'strict'` map to `'fill'`.
 	 */
 	uiProfile?: 'balanced' | 'compact' | 'strict';
 }
@@ -103,6 +108,8 @@ export interface ResolvedConsentPresentation {
 	/** Resolved opt-out link form. Defaults to `'do-not-sell'`. */
 	optOutLink: OptOutLinkVariant;
 	direction: 'row' | 'column';
+	buttonWidth: 'fit' | 'fill';
+	/** @deprecated Use {@link buttonWidth}. Kept for c15t backwards compatibility. */
 	uiProfile: 'balanced' | 'compact' | 'strict';
 	shouldFillActions: boolean;
 	/**
@@ -426,9 +433,16 @@ export const resolveConsentPresentation =
 			}
 		}
 		const direction = options.direction ?? 'row';
-		// `compact` sizes buttons to their labels so the default split layout
-		// reads as one row; `balanced` and `strict` fill and stack instead.
-		const uiProfile = options.uiProfile ?? 'compact';
+		// `'fit'` (legacy `'compact'`) sizes buttons to their labels so the default
+		// split layout reads as one row; `'fill'` (legacy `'balanced'`/`'strict'`)
+		// fills and stacks instead.
+		const buttonWidth: 'fit' | 'fill' =
+			options.buttonWidth ??
+			(options.uiProfile === 'strict' || options.uiProfile === 'balanced'
+				? 'fill'
+				: 'fit');
+		const uiProfile =
+			options.uiProfile ?? (buttonWidth === 'fill' ? 'balanced' : 'compact');
 		const requested = requestedTierBlocking(
 			override,
 			input.presentation,
@@ -445,6 +459,7 @@ export const resolveConsentPresentation =
 			actionGroups,
 			allowedActions,
 			blocking,
+			buttonWidth,
 			container,
 			diagnostics,
 			direction,
@@ -460,7 +475,7 @@ export const resolveConsentPresentation =
 			primaryActions,
 			requiredActions,
 			rights: input.policy.rights,
-			shouldFillActions: uiProfile === 'strict' || uiProfile === 'balanced',
+			shouldFillActions: buttonWidth === 'fill',
 			uiProfile,
 		};
 	};

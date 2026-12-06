@@ -56,6 +56,7 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 			actionGroups: first?.actionGroups ?? EMPTY_GROUPS,
 			allowedActions: ordered,
 			blocking: session?.blocking ?? false,
+			buttonWidth: 'fill',
 			container: (session?.layout ??
 				null) as ResolvedConsentPresentation['container'],
 			diagnostics: EMPTY_DIAGNOSTICS,
@@ -81,6 +82,7 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 			actionGroups: settings?.actionGroups ?? EMPTY_GROUPS,
 			allowedActions: ordered,
 			blocking: false,
+			buttonWidth: 'fill',
 			container: null,
 			diagnostics: EMPTY_DIAGNOSTICS,
 			direction: 'row',
