@@ -129,8 +129,8 @@ export type DeferredShellOptions = Pick<
 	| 'firstPaint'
 	| 'legalLinks'
 	| 'networkBlocker'
-	| 'noStyle'
 	| 'nonce'
+	| 'noStyle'
 	| 'preloadDialog'
 	| 'presentation'
 	| 'scripts'
@@ -140,6 +140,7 @@ export type DeferredShellOptions = Pick<
 	| 'theme'
 	| 'trapFocus'
 	| 'vendors'
+	| 'webMCP'
 >;
 
 /** @internal */
@@ -359,6 +360,8 @@ const createSession = function createSession<EngineModule>(
 	live: string | undefined = undefined
 ): ShellSession {
 	let start: () => void = () => undefined;
+	/** Unregisters the stand-in consent tools once the root unmounted. */
+	let releasingTools: ReturnType<typeof setTimeout> | undefined;
 	/** Set once something asked for the engine. */
 	let requested = false;
 	const started = new Promise<void>((resolve) => {
@@ -380,6 +383,7 @@ const createSession = function createSession<EngineModule>(
 		serverSnapshot: boot.s,
 		settled: isPromiseLike(prefetch) ? record(settle(prefetch)) : undefined,
 		snapshot: boot.r ?? boot.s,
+		webMCP: options.webMCP,
 	});
 	const surfaces = new Map<string, Recorded<unknown>>();
 	let publishedSurface: SessionSurface | null = null;
@@ -1100,6 +1104,7 @@ const createSession = function createSession<EngineModule>(
 			holdPresses(false);
 			// After a task, as below: StrictMode's remount takes it back.
 			disposingHold = setTimeout(bannerHold.dispose, 0);
+			releasingTools = setTimeout(handle.releaseTools, 0);
 			// A server start still waiting for the page's priority images
 			// inserts nothing for a root that is gone; the engine's loader
 			// cancels those itself. After a task, so StrictMode's remount of
@@ -1163,6 +1168,7 @@ const createSession = function createSession<EngineModule>(
 		resume: () => {
 			clearTimeout(ending);
 			clearTimeout(disposingHold);
+			clearTimeout(releasingTools);
 		},
 		resumePendingTap,
 		routeTap,

@@ -10,10 +10,9 @@
  * - Refusals, withdrawals, objections, opt-outs and a notice's
  *   acknowledgement are recorded as the agent's (`actor.type: 'agent'`,
  *   source `agent-tool`).
- * - Anything that switches something on goes to the person. Without the
- *   site's `allow` callback, settings open with the choice staged and the
- *   person's Save records it (`actor.preparedBy: 'agent'`). With it, the
- *   site asks the person and the save says the agent prepared it.
+ * - Anything that switches something on goes to the person: settings open
+ *   with the choice staged, and the person's Save records it
+ *   (`actor.preparedBy: 'agent'`).
  * - A switch a held right or a browser signal (GPC) keeps off is locked:
  *   the tools never lift a right.
  *
@@ -35,7 +34,6 @@ import {
 	readSessionHandoff,
 	setSessionHandoff,
 } from '../surface-session/session-handoff';
-import { askPerson } from './act';
 import {
 	cap,
 	ERRORS,
@@ -56,7 +54,6 @@ import type {
 	ConsentAgentActResult,
 	ConsentAgentCategory,
 	ConsentAgentLock,
-	ConsentAgentOptions,
 	ConsentAgentQueryInput,
 	ConsentAgentQueryResult,
 	ConsentAgentSale,
@@ -77,7 +74,6 @@ const ACTIONS: readonly string[] = [
 	'dismiss',
 	'open',
 	'close',
-	'later',
 	'object',
 ];
 
@@ -280,8 +276,7 @@ const categoriesOf = function categoriesOf(
 
 const actionsOf = function actionsOf(
 	envelope: Envelope,
-	targets: readonly Target[],
-	options: ConsentAgentOptions
+	targets: readonly Target[]
 ): ConsentAgentAction[] {
 	const actions: ConsentAgentAction[] = [];
 	if (targets.length > 0) {
@@ -299,9 +294,6 @@ const actionsOf = function actionsOf(
 		actions.push('object');
 	}
 	actions.push('open', 'close');
-	if (options.later === true) {
-		actions.push('later');
-	}
 	return actions;
 };
 
@@ -314,8 +306,7 @@ const gpcOf = (session: ConsentSession): boolean =>
 
 /** `consent_snapshot` on a policies session. */
 export const sessionAgentState = function sessionAgentState(
-	kernel: ConsentKernel,
-	options: ConsentAgentOptions
+	kernel: ConsentKernel
 ): ConsentAgentState {
 	const session = getKernelSession(kernel);
 	const envelope = session?.envelope ?? null;
@@ -329,7 +320,7 @@ export const sessionAgentState = function sessionAgentState(
 	const title = session.slotText('firstLayer.title')?.text;
 	const grants = targets.some((target) => !target.value && !target.locked);
 	return {
-		actions: actionsOf(envelope, targets, options),
+		actions: actionsOf(envelope, targets),
 		categories: categoriesOf(targets),
 		model: modelOf(session, envelope),
 		surface: surfaceOf(kernel),
@@ -412,10 +403,9 @@ interface Staged {
 }
 
 const stateOf = function stateOf(
-	kernel: ConsentKernel,
-	options: ConsentAgentOptions
+	kernel: ConsentKernel
 ): ConsentAgentActResult['state'] {
-	const full = sessionAgentState(kernel, options);
+	const full = sessionAgentState(kernel);
 	return {
 		categories: full.categories,
 		surface: full.surface,
@@ -531,7 +521,6 @@ const findTarget = function findTarget(
 const runStep = async function runStep(
 	kernel: ConsentKernel,
 	session: ConsentSession,
-	options: ConsentAgentOptions,
 	staged: Staged,
 	action: string,
 	args: readonly unknown[]
@@ -710,13 +699,6 @@ const runStep = async function runStep(
 			kernel.set.activeUI('none');
 			return null;
 		}
-		case 'later': {
-			if (options.later !== true) {
-				return ERRORS.laterOff();
-			}
-			kernel.set.activeUI('none');
-			return null;
-		}
 		default: {
 			return ERRORS.unknownAction(action, ACTIONS);
 		}
@@ -805,7 +787,6 @@ const emptyStaged = (): Staged => ({
 const runSteps = async function runSteps(
 	kernel: ConsentKernel,
 	session: ConsentSession,
-	options: ConsentAgentOptions,
 	staged: Staged,
 	steps: readonly unknown[],
 	signal: AbortSignal | undefined,
@@ -824,92 +805,24 @@ const runSteps = async function runSteps(
 	const failed = await runStep(
 		kernel,
 		session,
-		options,
 		staged,
 		typeof action === 'string' ? action : String(action),
 		Array.isArray(args) ? args : []
 	);
 	return failed === null
-		? runSteps(kernel, session, options, staged, steps, signal, from + 1)
+		? runSteps(kernel, session, staged, steps, signal, from + 1)
 		: { index: from, message: failed };
 };
 
-/** A grant the site's `allow` callback asks the person about. */
-const grantThroughSite = async function grantThroughSite(
-	session: ConsentSession,
-	options: ConsentAgentOptions,
-	staged: Staged,
-	need: string,
-	signal: AbortSignal | undefined
-): Promise<Partial<ConsentAgentActResult> | null> {
-	const view = session.capture() ?? undefined;
-	const answer = await askPerson(
-		options,
-		{
-			categories: staged.grantCategories,
-			need,
-			vendors: staged.grantVendors,
-		},
-		signal
-	);
-	if (answer !== 'yes') {
-		return {
-			error: {
-				message:
-					answer === 'timeout' ? ERRORS.timedOut(need) : ERRORS.declined(need),
-				step: 0,
-			},
-			needsPerson: need,
-		};
-	}
-	const saved = await session.save({
-		draft: new Map(staged.grants),
-		includeUntouched: false,
-		preparedBy: 'agent',
-		...(view && { view }),
-	});
-	if (!saved.ok) {
-		return {
-			error: {
-				message:
-					saved.reason === 'stale-view'
-						? ERRORS.changedWhileWaiting(need)
-						: ERRORS.notSaved(need),
-				step: 0,
-			},
-		};
-	}
-	staged.recorded ||= saved.acts.length > 0;
-	return null;
-};
-
-/** What the call switches on: asked through the site, or handed to the person. */
-const finishGrants = async function finishGrants(
+/** What the call switches on: handed to the person. */
+const finishGrants = function finishGrants(
 	kernel: ConsentKernel,
 	session: ConsentSession,
-	options: ConsentAgentOptions,
 	staged: Staged,
 	report: Report,
-	steps: number,
-	context: { readonly signal?: AbortSignal; readonly trusted: boolean }
-): Promise<ConsentAgentActResult> {
+	steps: number
+): ConsentAgentActResult {
 	const need = describeNeed(staged.grantLabels);
-	if (options.allow && context.trusted) {
-		const failed = await grantThroughSite(
-			session,
-			options,
-			staged,
-			need,
-			context.signal
-		);
-		if (failed?.error) {
-			return report(steps - 1, {
-				...failed,
-				error: { ...failed.error, step: steps },
-			});
-		}
-		return report(steps);
-	}
 	// The person's turn: settings open with the choice staged for their Save.
 	kernel.set.activeUI('dialog');
 	if (staged.unstaged === true) {
@@ -931,15 +844,14 @@ const finishGrants = async function finishGrants(
 /** `consent_act` on a policies session. */
 export const runSessionSteps = async function runSessionSteps(
 	kernel: ConsentKernel,
-	options: ConsentAgentOptions,
 	input: ConsentAgentActInput,
-	context: { readonly signal?: AbortSignal; readonly trusted: boolean }
+	context: { readonly signal?: AbortSignal }
 ): Promise<ConsentAgentActResult> {
 	const refused = (error: { step: number; message: string }) => ({
 		done: 0,
 		error,
 		ok: false,
-		state: stateOf(kernel, options),
+		state: stateOf(kernel),
 	});
 	const steps = (input as { steps?: unknown } | undefined)?.steps;
 	if (!Array.isArray(steps) || steps.length === 0) {
@@ -968,20 +880,13 @@ export const runSessionSteps = async function runSessionSteps(
 		return {
 			done,
 			ok: extra.error === undefined,
-			state: stateOf(kernel, options),
+			state: stateOf(kernel),
 			...(changed.length > 0 && { changed }),
 			...(staged.recorded && { recorded: true as const }),
 			...extra,
 		};
 	};
-	const failed = await runSteps(
-		kernel,
-		session,
-		options,
-		staged,
-		steps,
-		context.signal
-	);
+	const failed = await runSteps(kernel, session, staged, steps, context.signal);
 	// What was refused before a failure is still the agent's to record.
 	const saveFailed = await flushRefusals(session, staged);
 	if (failed !== null) {
@@ -1000,13 +905,5 @@ export const runSessionSteps = async function runSessionSteps(
 	}
 	return staged.grants.size === 0
 		? report(steps.length)
-		: finishGrants(
-				kernel,
-				session,
-				options,
-				staged,
-				report,
-				steps.length,
-				context
-			);
+		: finishGrants(kernel, session, staged, report, steps.length);
 };

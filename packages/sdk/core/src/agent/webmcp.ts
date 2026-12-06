@@ -75,7 +75,7 @@ const unregisterOf = function unregisterOf(
 
 /**
  * Take the handle a registration resolves with, and swallow a refusal
- * reported late, as {@link registerConsentTools} does at once.
+ * reported late, as {@link registerToolsWith} does at once.
  */
 const settle = async function settle(
 	registration: Promise<unknown>,
@@ -101,17 +101,15 @@ const undoOne = function undoOne(unregister: () => void): void {
 };
 
 /**
- * Register `agent`'s three tools with the browser, or with a site's own
- * WebMCP registry. A call through either counts as a browser agent's: the
- * site's `allow` is never asked, so a grant goes to the person.
+ * Register `tools` with `context`, each call running through `run`: the
+ * mounted tools, or stand-ins that load them on the first call.
  *
- * @param agent - The tools, from `createConsentAgent`.
- * @param context - Where to register. Defaults to the browser's WebMCP.
- * @returns Unregister them. A no-op where there is nowhere to register.
+ * @internal
  */
-export const registerConsentTools = function registerConsentTools(
-	agent: ConsentAgent,
-	context: ConsentModelContext | undefined = findModelContext()
+export const registerToolsWith = function registerToolsWith(
+	tools: readonly ConsentToolDefinition[],
+	run: ConsentAgent['execute'],
+	context: ConsentModelContext | undefined
 ): () => void {
 	if (!context) {
 		return () => undefined;
@@ -126,17 +124,15 @@ export const registerConsentTools = function registerConsentTools(
 			undo.push(unregister);
 		}
 	};
-	for (const tool of agent.tools) {
+	for (const tool of tools) {
 		let registration: unknown;
 		try {
 			registration = context.registerTool(
 				{
 					...tool,
-					// The browser's agent never gets the site's `allow`; a
-					// cancelled call stops a step waiting on the person.
+					// A cancelled call stops a step waiting on the person.
 					execute: (input: unknown, client?: unknown) =>
-						agent.execute(tool.name, input ?? {}, {
-							fromBrowser: true,
+						run(tool.name, input ?? {}, {
 							signal: (client as { signal?: AbortSignal } | undefined)?.signal,
 						}),
 				},

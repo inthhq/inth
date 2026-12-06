@@ -16,10 +16,7 @@ import type {
 import type { V3Manifest } from '@inth/sdk-schema/v3';
 import type { I18nConfig } from '@inth/sdk-translations';
 
-import type {
-	RuntimeAgentMountOptions,
-	RuntimeAgentOptions,
-} from '../agent/types';
+import type { RuntimeAgentMountOptions } from '../agent/types';
 import type {
 	ConsentKernel,
 	ConsentSnapshot,
@@ -399,7 +396,7 @@ export interface ConsentRuntimeModules {
 	 * Mounts the consent tools on `start()` when the options set `agent`.
 	 * Pass `mountAgentOnDemand` from `@inth/sdk/runtime/on-demand`
 	 * (`onDemandRuntimeModules` does), which loads `@inth/sdk/agent` only
-	 * then, and only for the site's own assistant (`allow`, `webmcp: false`)
+	 * then, and only for the site's own assistant (`allow`, `registry: false`)
 	 * or a browser that offers WebMCP within a few seconds of `start()`.
 	 * Without it `agent` is ignored.
 	 */
@@ -725,13 +722,14 @@ export interface ConsentRuntimeOptions {
 	/** Loads `@inth/sdk/iab/gpp`. Without it `gpp` is ignored. */
 	loadGPP?: GPPModuleLoader;
 	/**
-	 * Typed consent tools for AI agents (`@inth/sdk/agent`): read the
-	 * consent and answer it in one call. Agents may refuse, withdraw and
-	 * opt out, recorded as theirs; anything that switches consent on goes to
-	 * the person. Omitted or `false` leaves them off. Needs the runtime's
-	 * `mountAgent` module.
+	 * Typed consent tools for AI agents over WebMCP (`@inth/sdk/agent`): an
+	 * agent reads the consent and answers it in one call. Agents may refuse,
+	 * withdraw and opt out, recorded as theirs; anything that switches
+	 * consent on goes to the person. On by default: in a browser that offers
+	 * WebMCP the tools register ahead of the engine, and elsewhere nothing
+	 * loads. `false` turns them off. Needs the runtime's `mountAgent` module.
 	 */
-	agent?: boolean | RuntimeAgentOptions;
+	webMCP?: boolean;
 	/**
 	 * Storage persistence. `true`/omitted hydrates from cookie +
 	 * localStorage on start and reconciles with other tabs; `false` disables

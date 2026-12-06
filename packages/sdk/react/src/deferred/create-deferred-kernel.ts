@@ -40,6 +40,8 @@ export interface DeferredEngine {
 
 /** @internal */
 export interface DeferredKernelOptions {
+	/** The provider's `webMCP` option: stand-in tools until the engine loads. */
+	webMCP?: unknown;
 	/** The snapshot the server rendered the page from. */
 	serverSnapshot: ConsentSnapshot;
 	/** The snapshot to read after hydration, until the engine attaches. */
@@ -100,6 +102,7 @@ export const createDeferredKernel = function createDeferredKernel(
 		requestEngine: options.requestEngine,
 		serverSnapshot: options.serverSnapshot,
 		snapshot: options.snapshot,
+		webMCP: options.webMCP,
 	});
 	const { kernel, ready } = standIn;
 	let committed: ConsentSnapshot | null = null;

@@ -7,7 +7,6 @@
  */
 
 import type { ConsentKernel } from '../consent-kernel.model';
-import type { ConsentModelContext } from './webmcp';
 
 /** Every action `consent_act` takes. */
 export type ConsentAgentAction =
@@ -19,7 +18,6 @@ export type ConsentAgentAction =
 	| 'dismiss'
 	| 'open'
 	| 'close'
-	| 'later'
 	| 'object';
 
 /** One step of `consent_act`. */
@@ -163,8 +161,10 @@ export interface ConsentAgentQueryResult {
 }
 
 /**
- * A grant the site's own `allow` callback is asked to approve. The site
- * shows it to the person and resolves `true` only when they confirm.
+ * A grant the tools hand to the person: plain words for it, and what it
+ * switches on.
+ *
+ * @internal
  */
 export interface ConsentAgentGrant {
 	/** Plain words for the person, such as "Turn on Measurement". */
@@ -173,10 +173,7 @@ export interface ConsentAgentGrant {
 	readonly categories: readonly string[];
 	/** Vendor ids switched on. */
 	readonly vendors: readonly string[];
-	/**
-	 * Under IAB TCF: every purpose, special feature and vendor switched on,
-	 * so the site can show the whole choice before the person confirms.
-	 */
+	/** Under IAB TCF: every purpose, special feature and vendor switched on. */
 	readonly iab?: readonly {
 		readonly kind: 'purpose' | 'feature' | 'vendor';
 		readonly id: number | string;
@@ -184,45 +181,7 @@ export interface ConsentAgentGrant {
 	}[];
 }
 
-/** Options for {@link createConsentAgent}. */
-export interface ConsentAgentOptions {
-	/**
-	 * Ask the person to approve a grant in the site's own UI. Without it a
-	 * grant is handed off: the dialog opens with the choice ready and the
-	 * person presses Save. Resolve `true` only on the person's own
-	 * confirmation; the record says the agent prepared it.
-	 */
-	readonly allow?: (
-		grant: ConsentAgentGrant,
-		context: { readonly signal: AbortSignal }
-	) => boolean | Promise<boolean>;
-	/** Milliseconds `allow` may wait. Defaults to five minutes. */
-	readonly timeout?: number;
-	/**
-	 * Offer `later`: hide the banner for this page view without recording a
-	 * choice. Off by default.
-	 */
-	readonly later?: boolean;
-}
-
-/** The runtime's `agent` option, as an object. */
-export interface RuntimeAgentOptions extends ConsentAgentOptions {
-	/**
-	 * Register the tools with the browser's agent through WebMCP
-	 * (`document.modelContext`), when the browser has it. Defaults to `true`.
-	 * With only WebMCP, a browser without it loads no tools and the engine
-	 * may still load after the page. `false`, or an `allow`, mounts them on
-	 * every page view for the site's own assistant (`getConsentAgent`).
-	 *
-	 * The site's own WebMCP registry or polyfill, anything with
-	 * `registerTool`, registers them there instead, on every page view.
-	 * Calls through it count as a browser agent's: `allow` is never asked.
-	 */
-	readonly webmcp?: boolean | ConsentModelContext;
-}
-
 /** What the runtime passes to the agent mount. */
 export interface RuntimeAgentMountOptions {
 	readonly kernel: ConsentKernel;
-	readonly agent: RuntimeAgentOptions;
 }

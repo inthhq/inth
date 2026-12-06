@@ -21,6 +21,7 @@ import { modeBundleBoundary } from './scripts/mode-bundle-boundary';
  * - `dist/inth.headless.js` — policies client without UI or CSS.
  * - `dist/inth.iab.js` — policies client with IAB TCF session CMP and UI.
  * - `dist/inth.gpp.js` — IAB GPP add-on as a second script tag.
+ * - `dist/inth.agent.js` — consent tools for AI agents as a second tag.
  * - `dist/inth.devtools.js` — DevTools panel as a second script tag.
  * - `dist/inth.testing.js` — in-memory policies session and stock UI for test pages.
  */
@@ -33,6 +34,7 @@ const HOSTED_BUNDLES = new Set(['inth', 'inth.hosted']);
 
 /** Script builds that run production policies without testing transport. */
 const PRODUCTION_BUNDLES = new Set([
+	'inth.agent',
 	'inth.headless',
 	'inth.iab',
 	'inth.gpp',
@@ -138,6 +140,7 @@ export default defineConfig({
 		scriptTagLib('inth.iab', './src/entries/cdn-iab.ts'),
 		scriptTagLib('inth.devtools', './src/entries/cdn-devtools.ts'),
 		scriptTagLib('inth.gpp', './src/entries/cdn-gpp.ts'),
+		scriptTagLib('inth.agent', './src/entries/cdn-agent.ts'),
 	],
 	output: {
 		cleanDistPath: true,

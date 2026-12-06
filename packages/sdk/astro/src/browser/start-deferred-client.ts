@@ -33,6 +33,7 @@ import {
 	EARLY_TAP_ROOT,
 	earlyTapQueue,
 } from '@inth/sdk/runtime/page-globals';
+import { mountToolStubsOnDemand } from '@inth/sdk/runtime/stand-in-kernel';
 import { firstPaintGateView, firstPaintHas } from '@inth/sdk/session';
 
 import type {
@@ -197,6 +198,7 @@ export const startDeferredClient = function startDeferredClient(
 	let disarmTapRetry: (() => void) | null = null;
 	let disposed = false;
 	let stopTrigger = (): void => undefined;
+	let stopToolStubs = (): void => undefined;
 
 	if (!boot) {
 		void (async () => {
@@ -316,6 +318,7 @@ export const startDeferredClient = function startDeferredClient(
 			}
 			disposed = true;
 			stopTrigger();
+			stopToolStubs();
 			disarmTapRetry?.();
 			listeners.clear();
 			engine?.dispose();
@@ -398,6 +401,12 @@ export const startDeferredClient = function startDeferredClient(
 	};
 
 	browserWindow[GLOBAL_KEY] = client;
+	// Stand-in consent tools while the engine waits: the first tool call
+	// starts it, as a visitor's first tap does.
+	stopToolStubs = mountToolStubsOnDemand(
+		options.webMCP,
+		async () => (await start()).runtime.kernel
+	);
 	registerDeferredClient(client, {
 		engine: start,
 		warm: () => {

@@ -7,6 +7,7 @@ import { createIframeBlocker } from '@inth/sdk-core/modules/iframe-blocker';
 import { createWindowDebug } from '@inth/sdk-core/modules/window-debug';
 import type {
 	ConsentRuntime,
+	ConsentRuntimeModules,
 	ConsentRuntimeOptions,
 } from '@inth/sdk-core/runtime';
 import {
@@ -22,7 +23,9 @@ import { createSessionRuntimeWith } from '@inth/sdk-core/runtime/session';
  */
 export const createBrowserRuntime = function createBrowserRuntime(
 	options: ConsentRuntimeOptions,
-	client: Pick<ConsentRuntimeOptions, 'contract' | 'projectUrl'> = {}
+	client: Pick<ConsentRuntimeOptions, 'contract' | 'projectUrl'> = {},
+	// On-demand modules a build adds, such as the script tag's consent tools.
+	extra?: Pick<ConsentRuntimeModules, 'mountAgent'>
 ): ConsentRuntime {
 	const runtimeOptions: ConsentRuntimeOptions = {
 		...options,
@@ -33,6 +36,7 @@ export const createBrowserRuntime = function createBrowserRuntime(
 		...onDemandRuntimeModules,
 		createIframeBlocker,
 		createWindowDebug,
+		mountAgent: extra?.mountAgent ?? onDemandRuntimeModules.mountAgent,
 		mountIAB: mountRuntimeIAB,
 		watchRevocationReload,
 	});

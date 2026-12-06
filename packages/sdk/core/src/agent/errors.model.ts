@@ -40,12 +40,8 @@ export const ERRORS = {
 	badSwitch: (value: unknown, target: string) =>
 		`${JSON.stringify(value)} is not on or off. Try ${example({ action: 'set', args: [target, false] })}.`,
 	cancelled: () => 'The call was cancelled. Nothing more was saved.',
-	changedWhileWaiting: (need: string) =>
-		`The site's consent changed while the person was deciding on "${need}". It was not saved. Read the snapshot and ask again.`,
 	closeBanner: () =>
 		'The banner needs an answer before it closes. Use refuse, or ask the person.',
-	declined: (need: string) =>
-		`The person did not confirm "${need}". It was not saved.`,
 	fixedVendor: (name: string) =>
 		`${name} can't be switched alone. Switch its category instead.`,
 	iabCategory: (label: string) =>
@@ -54,8 +50,6 @@ export const ERRORS = {
 		"The site's IAB consent tool is still loading. Try again in a moment.",
 	iabSession: (label: string) =>
 		`Under IAB TCF, ${label} can't be switched alone from the tools. Use refuse to refuse everything optional, or ask the person to choose in the site's privacy settings.`,
-	laterOff: () =>
-		'This site does not offer later. Use refuse, or ask the person.',
 	loading: () => "The site's consent is still loading. Try again in a moment.",
 	locked: (label: string, why: 'gpc' | 'opt-out' | 'account') => {
 		if (why === 'gpc') {
@@ -82,8 +76,6 @@ export const ERRORS = {
 		"The app this page runs in owns consent. Ask the person to change it in the app's privacy settings.",
 	refusalsSaved: () => 'The refusals in this call were saved.',
 	required: (label: string) => `${label} is always on. It can't be refused.`,
-	timedOut: (need: string) =>
-		`The person did not answer "${need}" in time. It was not saved.`,
 	unknownAction: (action: string, actions: readonly string[]) =>
 		`No action "${action}". Actions: ${actions.join(', ')}. Try ${example({ action: 'refuse' })}.`,
 	unknownObjection: (target: string, examples: readonly string[]) =>

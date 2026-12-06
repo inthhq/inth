@@ -1,11 +1,15 @@
 /**
  * A `mountAgent` that loads the consent tools on demand: only a runtime
- * whose options set `agent` fetches them, and only when they can be used.
+ * with `webMCP` on (the default) fetches them, and only when they can be used.
  *
  * @packageDocumentation
  */
 
-import { agentWanted, WEBMCP_POLL_MS, WEBMCP_WAIT_MS } from './agent-use.model';
+import {
+	browserOffersWebMCP,
+	WEBMCP_POLL_MS,
+	WEBMCP_WAIT_MS,
+} from './agent-use.model';
 import type { ConsentRuntimeModules } from './consent-runtime.model';
 
 /**
@@ -34,9 +38,9 @@ export const mountAgentOnDemand: NonNullable<
 		if (stopped) {
 			return;
 		}
-		if (agentWanted(options.agent)) {
+		if (browserOffersWebMCP()) {
 			void mount();
-		} else if (options.agent && Date.now() < until) {
+		} else if (Date.now() < until) {
 			timer = setTimeout(look, WEBMCP_POLL_MS);
 		}
 	};

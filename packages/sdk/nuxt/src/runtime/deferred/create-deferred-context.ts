@@ -99,6 +99,7 @@ export const createDeferredContext = function createDeferredContext(
 	const handle = createStandInKernel({
 		requestEngine: () => requestEngine(),
 		snapshot: initialSnapshot,
+		webMCP: options.config().webMCP,
 	});
 
 	const snapshot = shallowRef(handle.kernel.getSnapshot());

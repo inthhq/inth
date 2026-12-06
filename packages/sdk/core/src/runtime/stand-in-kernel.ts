@@ -45,6 +45,12 @@ export interface StandInKernelOptions {
 	 */
 	requestEngine: () => void;
 	/**
+	 * The runtime's `webMCP` option, on when omitted. Where the browser
+	 * offers WebMCP, stand-in tools register at once and the first call
+	 * starts the engine; elsewhere nothing loads.
+	 */
+	webMCP?: unknown;
+	/**
 	 * Runs a command called before the engine attached without waiting for
 	 * it, such as a save the shell can commit at once. Returns `undefined`
 	 * to wait for the engine; `engine` runs it there.
@@ -107,6 +113,12 @@ export interface StandInKernelHandle {
 	 * engine that attaches after it is ignored.
 	 */
 	dispose: () => void;
+	/**
+	 * Unregister the stand-in consent tools, for a host that keeps its
+	 * stand-in across a remount and drops the tools when it unmounts.
+	 * `dispose` does this too.
+	 */
+	releaseTools: () => void;
 }
 
 /**
@@ -116,6 +128,54 @@ export interface StandInKernelHandle {
  * @internal
  */
 export const WHEN_ENGINE: unique symbol = Symbol.for('inth.kernel.whenEngine');
+
+/**
+ * Whether stand-in consent tools register before the engine: `webMCP` is on
+ * (the default) and the browser offers WebMCP.
+ *
+ * @internal
+ */
+export const toolStubsWanted = function toolStubsWanted(
+	webMCP: unknown
+): boolean {
+	const offers = (host: unknown) =>
+		typeof (host as { modelContext?: { registerTool?: unknown } } | undefined)
+			?.modelContext?.registerTool === 'function';
+	return (
+		webMCP !== false &&
+		(offers(globalThis.document) || offers(globalThis.navigator))
+	);
+};
+
+/**
+ * Register stand-in consent tools when {@link toolStubsWanted}, loading
+ * them on demand; `wake` starts the deferred engine on the first call and
+ * resolves with the kernel the tools mount on.
+ *
+ * @returns Unregister.
+ * @internal
+ */
+export const mountToolStubsOnDemand = function mountToolStubsOnDemand(
+	webMCP: unknown,
+	wake: () => Promise<ConsentKernel>
+): () => void {
+	if (!toolStubsWanted(webMCP)) {
+		return () => undefined;
+	}
+	let stop: (() => void) | undefined;
+	let stopped = false;
+	const mount = async () => {
+		const { mountConsentToolStubs } = await import('../agent/tool-stubs');
+		if (!stopped) {
+			stop = mountConsentToolStubs({ wake });
+		}
+	};
+	void mount();
+	return () => {
+		stopped = true;
+		stop?.();
+	};
+};
 
 /** Commands that answer the prompt: the banner hides when one is called. */
 const ANSWERS: ReadonlySet<string> = new Set(['save', 'dismissNotice']);
@@ -510,6 +570,14 @@ export const createStandInKernel = function createStandInKernel(
 		value: () => later(() => undefined),
 	});
 
+	// Stand-in consent tools while the engine waits: the first tool call
+	// wakes it, as a visitor's first tap does.
+	const stopToolStubs = mountToolStubsOnDemand(options.webMCP, async () => {
+		await later(() => undefined);
+		// oxlint-disable-next-line no-use-before-define -- Runs on a tool call, after construction.
+		return kernel;
+	});
+
 	const SESSION_BRIDGE_SYMBOL = Symbol.for('inth.sessionKernelBridge');
 	const notifySessionCreated = registerSessionKernel(
 		stub,
@@ -588,6 +656,7 @@ export const createStandInKernel = function createStandInKernel(
 			return true;
 		},
 		dispose() {
+			stopToolStubs();
 			handover.send({ type: 'dispose' });
 		},
 		engine: () => engineOf() ?? undefined,
@@ -597,6 +666,7 @@ export const createStandInKernel = function createStandInKernel(
 		kernel,
 		pending: () => pending,
 		ready,
+		releaseTools: stopToolStubs,
 		setSnapshot(next) {
 			if (handover.matches('preEngine', 'failed') && next !== base) {
 				base = next;

@@ -116,12 +116,7 @@ export { lazyRuntimeModule } from './lazy-runtime-module';
 export { loadManifestRuntime } from './manifest-runtime-loader';
 export { mountRuntimeIAB } from './mount-runtime-iab';
 export type { RuntimeIABMountOptions } from './mount-runtime-iab';
-export type {
-	ConsentAgentGrant,
-	ConsentAgentOptions,
-	RuntimeAgentMountOptions,
-	RuntimeAgentOptions,
-} from '../agent/types';
+export type { RuntimeAgentMountOptions } from '../agent/types';
 export { mountRuntimeGPP } from './mount-runtime-gpp';
 export type { RuntimeGPPMountOptions } from './mount-runtime-gpp';
 

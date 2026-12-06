@@ -71,7 +71,6 @@ export const CONSENT_ACT_TOOL: ConsentToolDefinition = {
 								'dismiss',
 								'open',
 								'close',
-								'later',
 								'object',
 							],
 							type: 'string',

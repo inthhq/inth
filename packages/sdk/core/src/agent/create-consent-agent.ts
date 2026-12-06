@@ -24,7 +24,6 @@ import type { ConsentToolDefinition, ConsentToolName } from './tools';
 import type {
 	ConsentAgentActInput,
 	ConsentAgentActResult,
-	ConsentAgentOptions,
 	ConsentAgentQueryInput,
 	ConsentAgentQueryResult,
 	ConsentAgentState,
@@ -34,12 +33,6 @@ import type {
 export interface ConsentToolCallContext {
 	/** Stops a step waiting on the person, as a cancelled tool call does. */
 	readonly signal?: AbortSignal;
-	/**
-	 * The call came from the browser's agent (WebMCP), not the site's own
-	 * assistant: the site's `allow` never applies, so grants always go to
-	 * the dialog.
-	 */
-	readonly fromBrowser?: boolean;
 }
 
 /** The consent tools bound to one kernel. */
@@ -136,11 +129,9 @@ const eitherSignal = function eitherSignal(
  * Bind the consent tools to `kernel`.
  *
  * @param kernel - The runtime's kernel, or its stand-in before the engine loads.
- * @param options - The site's `allow` callback, its timeout, and `later`.
  */
 export const createConsentAgent = function createConsentAgent(
-	kernel: ConsentKernel,
-	options: ConsentAgentOptions = {}
+	kernel: ConsentKernel
 ): ConsentAgent {
 	installPartialSaveRules();
 	const stopFollowing = followHandoff(kernel);
@@ -151,12 +142,8 @@ export const createConsentAgent = function createConsentAgent(
 	// the session tools; the contract-1 kernel keeps its own.
 	const snapshot = () =>
 		isSessionKernel(kernel)
-			? sessionAgentState(kernel, options)
-			: buildAgentState(
-					kernel.getSnapshot(),
-					options,
-					getConsentHandoff(kernel)
-				);
+			? sessionAgentState(kernel)
+			: buildAgentState(kernel.getSnapshot(), getConsentHandoff(kernel));
 
 	// One call at a time: a step waiting on the person blocks later calls,
 	// so an agent cannot answer its own request.
@@ -170,10 +157,9 @@ export const createConsentAgent = function createConsentAgent(
 		const signal = eitherSignal(context.signal, lifetime.signal);
 		const run = (async () => {
 			await previous;
-			const runContext = { signal, trusted: context.fromBrowser !== true };
 			return isSessionKernel(kernel)
-				? runSessionSteps(kernel, options, input, runContext)
-				: runConsentSteps(kernel, options, input, runContext);
+				? runSessionSteps(kernel, input, { signal })
+				: runConsentSteps(kernel, input, { signal });
 		})();
 		queues.set(
 			kernel.events,

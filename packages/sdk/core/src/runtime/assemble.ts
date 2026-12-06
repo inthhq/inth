@@ -536,11 +536,10 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 					modules.mountIAB({ createIAB, iab, kernel, onHandle: emitIAB })
 				);
 			}
-			const { agent } = options;
-			if (enabled && agent && modules.mountAgent) {
-				disposers.push(
-					modules.mountAgent({ agent: agent === true ? {} : agent, kernel })
-				);
+			// The consent tools, on unless `webMCP: false`.
+			const { webMCP } = options;
+			if (enabled && webMCP !== false && modules.mountAgent) {
+				disposers.push(modules.mountAgent({ kernel }));
 			}
 			const { gpp, loadGPP } = options;
 			if (enabled && gpp && loadGPP && !consentSource) {

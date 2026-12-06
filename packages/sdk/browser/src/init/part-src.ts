@@ -1,6 +1,6 @@
 /**
  * Where companion script-tag files loaded next to `inth.js` / `inth.hosted.js`
- * live (`inth.session.js`).
+ * live (`inth.session.js`, `inth.manifests.js`, `inth.agent.js`).
  *
  * @packageDocumentation
  * @internal
@@ -9,9 +9,10 @@
 import { version } from '../version';
 
 /** A companion file loaded next to the script tag. */
-export type InitFile = 'session' | 'manifests';
+export type InitFile = 'session' | 'manifests' | 'agent';
 
 const BACKEND_SRC_GLOBALS: Record<InitFile, string> = {
+	agent: '__inthAgentSrc',
 	manifests: '__inthManifestsSrc',
 	session: '__inthSessionSrc',
 };

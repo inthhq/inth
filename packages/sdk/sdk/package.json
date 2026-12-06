@@ -41,6 +41,7 @@
 	"type": "module",
 	"sideEffects": [
 		"**/*.css",
+		"./lib/browser/dist/inth.agent.js",
 		"./lib/browser/dist/inth.devtools.js",
 		"./lib/browser/dist/inth.gpp.js",
 		"./lib/browser/dist/inth.headless.js",
@@ -87,6 +88,7 @@
 		"./inth.headless.js": "./lib/browser/dist/inth.headless.js",
 		"./inth.devtools.js": "./lib/browser/dist/inth.devtools.js",
 		"./inth.gpp.js": "./lib/browser/dist/inth.gpp.js",
+		"./inth.agent.js": "./lib/browser/dist/inth.agent.js",
 		"./inth.session.js": "./lib/browser/dist/inth.session.js",
 		"./iab-client": {
 			"types": "./lib/browser/dist-types/iab.d.ts",
@@ -104,6 +106,11 @@
 			"types": "./lib/core/dist-types/index.d.ts",
 			"import": "./lib/core/dist/index.js",
 			"default": "./lib/core/dist/index.js"
+		},
+		"./agent": {
+			"types": "./lib/core/dist-types/agent/index.d.ts",
+			"import": "./lib/core/dist/agent/index.js",
+			"default": "./lib/core/dist/agent/index.js"
 		},
 		"./consent-record": {
 			"types": "./lib/core/dist-types/consent-record/index.d.ts",

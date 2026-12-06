@@ -17,7 +17,6 @@
  */
 
 // oxlint-disable-next-line oxc/no-barrel-file -- The subpath's public interface.
-export { DEFAULT_ALLOW_TIMEOUT } from './act';
 export { createConsentAgent } from './create-consent-agent';
 export type {
 	ConsentAgent,
@@ -30,8 +29,6 @@ export {
 } from './handoff.store';
 export type { ConsentHandoff } from './handoff.store';
 export { mountConsentAgent } from './mount-agent';
-export { getConsentAgent } from './mounted.store';
-export { registerConsentTools } from './webmcp';
 export type { ConsentModelContext } from './webmcp';
 export {
 	CONSENT_ACT_TOOL,
@@ -45,10 +42,8 @@ export type {
 	ConsentAgentActInput,
 	ConsentAgentActResult,
 	ConsentAgentCategory,
-	ConsentAgentGrant,
 	ConsentAgentIABItem,
 	ConsentAgentLock,
-	ConsentAgentOptions,
 	ConsentAgentQueryInput,
 	ConsentAgentQueryResult,
 	ConsentAgentSale,
@@ -56,5 +51,4 @@ export type {
 	ConsentAgentStep,
 	ConsentAgentVendor,
 	RuntimeAgentMountOptions,
-	RuntimeAgentOptions,
 } from './types';

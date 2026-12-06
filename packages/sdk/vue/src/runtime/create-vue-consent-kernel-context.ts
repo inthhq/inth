@@ -287,6 +287,7 @@ export const createVueConsentKernelContext =
 					theme: config.theme,
 					user: config.user,
 					vendors: config.vendors,
+					webMCP: config.webMCP,
 				},
 				modules
 			);

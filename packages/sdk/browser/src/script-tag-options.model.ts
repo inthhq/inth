@@ -182,6 +182,11 @@ export const readScriptOptions = function readScriptOptions(
 	if (nonce) {
 		options.nonce = nonce;
 	}
+	// The consent tools for agents are on by default; `data-webmcp="false"`
+	// turns them off.
+	if (element.getAttribute('data-webmcp') === 'false') {
+		options.webMCP = false;
+	}
 	const optOutLink = element.getAttribute('data-opt-out-link');
 	if (optOutLink && OPT_OUT_LINKS.has(optOutLink)) {
 		options.presentation = { optOutLink: optOutLink as OptOutLinkVariant };

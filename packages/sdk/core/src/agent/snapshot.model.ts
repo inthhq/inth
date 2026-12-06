@@ -27,7 +27,6 @@ import type {
 	ConsentAgentAction,
 	ConsentAgentCategory,
 	ConsentAgentLock,
-	ConsentAgentOptions,
 	ConsentAgentSale,
 	ConsentAgentState,
 } from './types';
@@ -126,8 +125,7 @@ export const agentAsk = function agentAsk(
 
 /** The actions that work now, in the order the tools list them. */
 export const agentActions = function agentActions(
-	snapshot: ConsentSnapshot,
-	options: Pick<ConsentAgentOptions, 'later'>
+	snapshot: ConsentSnapshot
 ): ConsentAgentAction[] {
 	if (snapshot.externalPermissions) {
 		// The app owns consent: the tools can only ask it to open its settings.
@@ -148,9 +146,6 @@ export const agentActions = function agentActions(
 		actions.push('object');
 	}
 	actions.push(surface === 'dialog' ? 'close' : 'open');
-	if (options.later === true && surface === 'banner') {
-		actions.push('later');
-	}
 	return actions;
 };
 
@@ -162,7 +157,6 @@ type Mutable<Type> = { -readonly [Key in keyof Type]: Type[Key] };
  */
 export const buildAgentState = function buildAgentState(
 	snapshot: ConsentSnapshot,
-	options: Pick<ConsentAgentOptions, 'later'>,
 	handoff: ConsentHandoff | null
 ): ConsentAgentState {
 	const state: Mutable<ConsentAgentState> = {
@@ -214,7 +208,7 @@ export const buildAgentState = function buildAgentState(
 	if (iab) {
 		state.iab = iab;
 	}
-	state.actions = agentActions(snapshot, options);
+	state.actions = agentActions(snapshot);
 	if (state.actions.length > 0) {
 		state.needsPerson = ['allow', 'set on'];
 	}

@@ -23,6 +23,7 @@ import type {
 } from '@inth/sdk-core';
 import type {
 	ConsentRuntimeIABFactory,
+	ConsentRuntimeModules,
 	GPPModuleLoader,
 	RuntimeContract,
 	RuntimeGPPOptions,
@@ -95,6 +96,11 @@ export interface CreateConsentClientContext {
 	createIAB?: ConsentRuntimeIABFactory;
 	/** Loads `@inth/sdk/iab/gpp`. Only the script-tag global supplies it. */
 	loadGPP?: GPPModuleLoader;
+	/**
+	 * Mounts the consent tools for agents. The script-tag global supplies
+	 * one that waits for `inth.agent.js`; bundled apps load them on demand.
+	 */
+	mountAgent?: ConsentRuntimeModules['mountAgent'];
 	/** The `gpp` option when the page sets none. Off unless an entry sets it. */
 	defaultGPP?: RuntimeGPPOptions | boolean;
 	/** Mounts the prebuilt IAB UI. Absent in ordinary and headless builds. */
@@ -472,8 +478,10 @@ export const createConsentClientWith = function createConsentClientWith(
 			theme: options.ui === false ? undefined : options.ui?.theme,
 			user: options.user,
 			vendors: options.vendors,
+			webMCP: options.webMCP,
 		},
-		{ contract: resolvedContract, projectUrl: resolvedProjectUrl }
+		{ contract: resolvedContract, projectUrl: resolvedProjectUrl },
+		{ mountAgent: context.mountAgent }
 	);
 	const { kernel } = runtime;
 	const gatedScriptsOwnerSource = Symbol('gated-scripts');

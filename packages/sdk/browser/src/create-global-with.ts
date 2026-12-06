@@ -4,7 +4,10 @@ import type {
 	KernelUser,
 	Unsubscribe,
 } from '@inth/sdk-core';
-import type { ConsentRuntimeGPPFactory } from '@inth/sdk-core/runtime';
+import type {
+	ConsentRuntimeGPPFactory,
+	ConsentRuntimeModules,
+} from '@inth/sdk-core/runtime';
 import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 import type { DevToolsInstance } from '@inth/sdk-dev-tools';
 
@@ -19,12 +22,25 @@ import type { PublishDevToolsLauncher } from './create-browser-dev-tools';
 import type { CreateConsentClientContext } from './create-consent-client-with';
 import { createDeferred } from './create-deferred';
 import { GLOBAL_NAME } from './global-name';
+import { appendPartScript } from './init/part-file';
+import { partSrc } from './init/part-src';
 import {
 	mergeClientOptions,
 	readPageOptions,
 	readScriptOptions,
 } from './script-tag-options.model';
 import { version } from './version';
+
+/**
+ * Whether the browser offers WebMCP, so the consent tools can be used. Only
+ * then does the tag load `inth.agent.js`.
+ */
+const browserOffersWebMCP = function browserOffersWebMCP(): boolean {
+	const offers = (host: unknown) =>
+		typeof (host as { modelContext?: { registerTool?: unknown } } | undefined)
+			?.modelContext?.registerTool === 'function';
+	return offers(globalThis.document) || offers(globalThis.navigator);
+};
 
 /** A call queued before the script loaded: `[method, ...args]`. */
 export type QueuedCall = [method: string, ...args: unknown[]];
@@ -41,6 +57,16 @@ export interface GlobalApiBase {
 	config: (options: ScriptTagClientOptions) => void;
 	init: (options?: ScriptTagClientOptions) => ConsentClient;
 	onInit: (listener: (client: ConsentClient) => void) => Unsubscribe;
+	/**
+	 * Supply the consent tools for agents. `inth.agent.js` calls this,
+	 * before or after `init()`; a client with `agent` set mounts them once
+	 * they arrive.
+	 *
+	 * @internal
+	 */
+	provideAgent: (module: {
+		mountConsentAgent: NonNullable<ConsentRuntimeModules['mountAgent']>;
+	}) => void;
 	/** @internal */
 	provideGPP: (module: {
 		createGPP: ConsentRuntimeGPPFactory;
@@ -88,6 +114,7 @@ const QUEUE_SETUP_METHODS: ReadonlySet<string> = new Set([
 	'init',
 	'on',
 	'onInit',
+	'provideAgent',
 	'provideGPP',
 ]);
 
@@ -337,10 +364,53 @@ export const createGlobalWith = function createGlobalWith(
 	const current = (): ConsentClient | null =>
 		lifecycle.getSnapshot().context.client;
 	const gppModule = createDeferred<{ createGPP: ConsentRuntimeGPPFactory }>();
+	// Resolved by `inth.agent.js`. A client with `agent` set mounts the
+	// tools once it arrives; pages without the add-on never load it.
+	const agentModule = createDeferred<{
+		mountConsentAgent: NonNullable<ConsentRuntimeModules['mountAgent']>;
+	}>();
+	let agentFileRequested = false;
+	const loadAgentFile = (): void => {
+		if (
+			agentFileRequested ||
+			script === null ||
+			!browserOffersWebMCP() ||
+			document.querySelector('script[src*="inth.agent.js"]')
+		) {
+			return;
+		}
+		agentFileRequested = true;
+		const src = partSrc('agent', script, (script as HTMLScriptElement).src);
+		if (src) {
+			void appendPartScript(
+				src,
+				script.getAttribute('data-nonce') ||
+					(script as Partial<HTMLOrSVGElement>).nonce ||
+					undefined
+			);
+		}
+	};
 	const clientContext: CreateConsentClientContext = {
 		...context,
 		defaultGPP: true,
 		loadGPP: () => gppModule.promise,
+		mountAgent: (mountOptions) => {
+			let unmount: (() => void) | undefined;
+			let stopped = false;
+			// The tools are on by default: where they can be used, the tag
+			// loads `inth.agent.js` beside itself, as it does its other files.
+			loadAgentFile();
+			void (async () => {
+				const module = await agentModule.promise;
+				if (!stopped) {
+					unmount = module.mountConsentAgent(mountOptions);
+				}
+			})();
+			return () => {
+				stopped = true;
+				unmount?.();
+			};
+		},
 		scriptTag: true,
 	};
 	let readyClientDeferred: ReturnType<
@@ -496,6 +566,9 @@ export const createGlobalWith = function createGlobalWith(
 		pkg: context.pkg ?? '@inth/sdk',
 		processIframes: () => {
 			require().processIframes();
+		},
+		provideAgent(module) {
+			agentModule.resolve(module);
 		},
 		provideGPP(module) {
 			gppModule.resolve(module);

@@ -654,6 +654,7 @@ const createClient = function createClient(
 			theme: options.theme,
 			user: extension.user,
 			vendors: options.vendors,
+			webMCP: options.webMCP,
 		},
 		iab
 			? { ...registeredRuntimeModules(), mountIAB: iab.mount }

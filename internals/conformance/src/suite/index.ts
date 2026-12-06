@@ -19,6 +19,12 @@ import { runInitVisibilityConformance } from './request-lifecycle';
 import { runServerRenderConformance } from './ssr';
 
 export { runA11yConformance } from './a11y';
+export {
+	installModelContext,
+	runAgentConformance,
+	runDeferredAgentConformance,
+} from './agent';
+export type { AgentMount, DeferredAgentMount } from './agent';
 export { runErrorConformance } from './errors';
 export { runEventContractConformance } from './events';
 export { runGpcConformance } from './gpc';

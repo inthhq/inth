@@ -26,6 +26,7 @@ const compactJsOptions =
  */
 const selfContainedEntries = {
 	'agent/mount': './src/agent/mount.ts',
+	'agent/tool-stubs': './src/agent/tool-stubs.ts',
 	'runtime/script-server-start': './src/runtime/script-server-start.ts',
 };
 

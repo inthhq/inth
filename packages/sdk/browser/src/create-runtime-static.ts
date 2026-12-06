@@ -10,6 +10,7 @@ import { createScriptLoader } from '@inth/sdk-core/modules/script-loader';
 import { createWindowDebug } from '@inth/sdk-core/modules/window-debug';
 import type {
 	ConsentRuntime,
+	ConsentRuntimeModules,
 	ConsentRuntimeOptions,
 } from '@inth/sdk-core/runtime';
 import { connectConsentSource } from '@inth/sdk-core/runtime/controls';
@@ -25,7 +26,9 @@ import { loadManifestsFile } from './init/manifests-import';
  */
 export const createBrowserRuntime = function createBrowserRuntime(
 	options: ConsentRuntimeOptions,
-	client: Pick<ConsentRuntimeOptions, 'contract' | 'projectUrl'> = {}
+	client: Pick<ConsentRuntimeOptions, 'contract' | 'projectUrl'> = {},
+	// On-demand modules a build adds, such as the script tag's consent tools.
+	extra?: Pick<ConsentRuntimeModules, 'mountAgent'>
 ): ConsentRuntime {
 	const runtimeOptions: ConsentRuntimeOptions = {
 		...options,
@@ -41,6 +44,7 @@ export const createBrowserRuntime = function createBrowserRuntime(
 		createScriptLoader,
 		createWindowDebug,
 		loadManifestRuntime: () => loadManifestsFile(runtimeOptions.nonce),
+		mountAgent: extra?.mountAgent,
 		mountIAB: mountRuntimeIAB,
 		watchRevocationReload,
 	});

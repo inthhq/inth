@@ -210,6 +210,16 @@ export interface InthProviderOptions
 	 */
 	clearOnRevocation?: ClearOnRevocationConfig;
 	/**
+	 * The consent tools for AI agents over WebMCP: an agent reads the
+	 * consent and answers it in one call. Agents may refuse, withdraw and
+	 * opt out, recorded as theirs; anything that switches consent on opens
+	 * the settings for the visitor to confirm. On by default: in a browser
+	 * that offers WebMCP the tools register ahead of the consent engine,
+	 * which stays deferred until their first call; elsewhere nothing loads.
+	 * `false` turns them off.
+	 */
+	webMCP?: ConsentRuntimeOptions['webMCP'];
+	/**
 	 * Load `@inth/integrations` scripts from the Inth script registry.
 	 * @default false
 	 */
@@ -323,6 +333,53 @@ const connectConsentSourceOnDemand: SessionRuntimeModules['connectConsentSource'
 const loadScriptLoader = async () =>
 	(await import('./deferred/engine-script-loader')).createScriptLoader;
 
+/** How long a page looks for a browser that offers WebMCP after start. */
+const WEBMCP_WAIT_MS = 5000;
+
+/** Whether the browser offers WebMCP now. Inline: nothing more loads for it. */
+const browserOffersWebMCP = (): boolean => {
+	const offers = (host: unknown) =>
+		typeof (host as { modelContext?: { registerTool?: unknown } } | undefined)
+			?.modelContext?.registerTool === 'function';
+	return offers(globalThis.document) || offers(globalThis.navigator);
+};
+
+/**
+ * Mounts the consent tools, loading their mount only once the browser
+ * offers WebMCP: a page in a browser without it carries none of it.
+ */
+const mountAgentLazily: NonNullable<SessionRuntimeModules['mountAgent']> = (
+	mountOptions
+) => {
+	let unmount: (() => void) | undefined;
+	let stopped = false;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const mount = async () => {
+		const { mountAgentOnDemand } =
+			await import('@inth/sdk/runtime/on-demand-factories');
+		if (!stopped) {
+			unmount = mountAgentOnDemand(mountOptions);
+		}
+	};
+	const until = Date.now() + WEBMCP_WAIT_MS;
+	const look = () => {
+		if (stopped) {
+			return;
+		}
+		if (browserOffersWebMCP()) {
+			void mount();
+		} else if (Date.now() < until) {
+			timer = setTimeout(look, 250);
+		}
+	};
+	look();
+	return () => {
+		stopped = true;
+		clearTimeout(timer);
+		unmount?.();
+	};
+};
+
 const reactSessionRuntimeModules = (): SessionRuntimeModules => ({
 	connectConsentSource: connectConsentSourceOnDemand,
 	createClearOnRevocation: lazyRuntimeModule(
@@ -338,6 +395,7 @@ const reactSessionRuntimeModules = (): SessionRuntimeModules => ({
 	createScriptLoader: lazyRuntimeModule(loadScriptLoader),
 	createWindowDebug,
 	loadManifestRuntime: () => import('@inth/sdk/manifest-runtime'),
+	mountAgent: mountAgentLazily,
 	watchRevocationReload,
 });
 
@@ -562,6 +620,7 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 					theme: initial.theme,
 					user: current.user,
 					vendors: initial.vendors,
+					webMCP: initial.webMCP,
 				},
 				modules
 			);

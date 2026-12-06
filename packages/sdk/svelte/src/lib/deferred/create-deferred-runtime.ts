@@ -221,6 +221,7 @@ export const createDeferredRuntime = function createDeferredRuntime(
 	const handle = createStandInKernel({
 		requestEngine: () => requestEngine(),
 		snapshot: buildFirstPaintSnapshot(boot.f),
+		webMCP: options.options().webMCP,
 	});
 	const listeners = new Set<() => void>();
 	const notify = (): void => {

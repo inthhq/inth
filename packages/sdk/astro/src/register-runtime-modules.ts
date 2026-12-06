@@ -1,7 +1,10 @@
 import { watchRevocationReload } from '@inth/sdk/engine';
 import { createIframeBlocker } from '@inth/sdk/modules/iframe-blocker';
 import { createWindowDebug } from '@inth/sdk/modules/window-debug';
-import { clearOnRevocationOnDemand } from '@inth/sdk/runtime/on-demand-factories';
+import {
+	clearOnRevocationOnDemand,
+	mountAgentOnDemand,
+} from '@inth/sdk/runtime/on-demand-factories';
 import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
 
 /**
@@ -33,6 +36,8 @@ let pageRuntimeModules: SessionRuntimeModules = {
 	},
 	createScriptLoader: () => notRegistered('scripts'),
 	createWindowDebug,
+	// Loads the consent tools only for a page whose options set `agent`.
+	mountAgent: mountAgentOnDemand,
 	watchRevocationReload,
 };
 

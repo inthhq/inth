@@ -22,6 +22,7 @@ export interface InthNuxtConfig
 			| 'nonce'
 			| 'scriptLoader'
 			| 'storageConfig'
+			| 'webMCP'
 		> {
 	/**
 	 * Block `fetch` and XHR requests that match these rules until the

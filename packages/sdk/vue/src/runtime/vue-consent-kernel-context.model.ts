@@ -194,6 +194,16 @@ export type RuntimeConsentConfig = ConsentConfig & {
 	 */
 	gpp?: RuntimeGPPOptions | boolean;
 	/**
+	 * The consent tools for AI agents over WebMCP: an agent reads the
+	 * consent and answers it in one call. Agents may refuse, withdraw and
+	 * opt out, recorded as theirs; anything that switches consent on opens
+	 * the settings for the visitor to confirm. On by default: in a browser
+	 * that offers WebMCP the tools register ahead of the consent engine,
+	 * which stays deferred until their first call; elsewhere nothing loads.
+	 * `false` turns them off.
+	 */
+	webMCP?: boolean;
+	/**
 	 * `policies({ ... })`: pass session options such as
 	 * `onIdentityTokenExpired`, `transport`, `policy`, or `backendURL`.
 	 */

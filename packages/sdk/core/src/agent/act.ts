@@ -30,7 +30,6 @@ import type { AllConsentNames } from '../consent/consent-types';
 import { resolveOptOutState } from '../libs/opt-out-state.model';
 import { listedVendors } from '../libs/vendor-listing';
 import { isVendorDenied } from '../modules/vendor-denial';
-import { WHEN_ENGINE } from '../runtime/stand-in-kernel';
 import { hasConsentUI, showConsentSurface } from '../surface-actions/rules';
 import {
 	saveConsentSurface,
@@ -80,15 +79,21 @@ import type {
 	ConsentAgentActInput,
 	ConsentAgentActResult,
 	ConsentAgentGrant,
-	ConsentAgentOptions,
 	ConsentAgentStep,
 } from './types';
 
+/**
+ * The stand-in kernel's wait for its engine (`WHEN_ENGINE` in
+ * `runtime/stand-in-kernel.ts`), by its global key: importing it would
+ * carry the stand-in into the tools' own chunk.
+ */
+const WHEN_ENGINE: unique symbol = Symbol.for(
+	'inth.kernel.whenEngine'
+) as never;
 /** How long a hand-off waits for the dialog to show the staged choice. */
 const DIALOG_WAIT = 3000;
 
 /** Default time an `allow` callback may take: five minutes. */
-export const DEFAULT_ALLOW_TIMEOUT = 300_000;
 
 const ACTIONS = [
 	'refuse',
@@ -99,7 +104,6 @@ const ACTIONS = [
 	'dismiss',
 	'open',
 	'close',
-	'later',
 	'object',
 ] as const;
 
@@ -113,7 +117,6 @@ const ARGS: Readonly<
 	allow: { most: 0, sample: [] },
 	close: { most: 0, sample: [] },
 	dismiss: { most: 0, sample: [] },
-	later: { most: 0, sample: [] },
 	object: { most: 1, sample: ['purpose 2'] },
 	open: { most: 0, sample: [] },
 	optOut: { most: 0, sample: [] },
@@ -130,7 +133,6 @@ const RECORDING: ReadonlySet<string> = new Set([
 	'allow',
 	'optOut',
 	'dismiss',
-	'later',
 	'object',
 ]);
 
@@ -166,12 +168,6 @@ type Outcome =
 
 /** How this call reached the tools. */
 export interface ConsentAgentRun {
-	/**
-	 * The site's own assistant called the tools directly, so the site's
-	 * `allow` may ask the person for a grant. A browser's agent (WebMCP)
-	 * never gets it: its grants always go to the dialog.
-	 */
-	readonly trusted: boolean;
 	/** Aborts a step waiting on the person. */
 	readonly signal?: AbortSignal;
 }
@@ -290,81 +286,6 @@ const grantsIn = function grantsIn(
 	};
 };
 
-/**
- * The records a grant decision rests on. An approval stands only while
- * none of them changed: a refusal, opt-out or save recorded meanwhile
- * means the person decided on something that is no longer the state.
- */
-const recordsOf = function recordsOf(snapshot: ConsentSnapshot) {
-	return [
-		snapshot.explicitChoice,
-		snapshot.vendorChoice,
-		snapshot.optOut,
-		snapshot.iab?.authority ?? null,
-		// A policy that changed model or choice, or an app taking consent over.
-		snapshot.model,
-		snapshot.evaluationPolicy.choice.fingerprint,
-		snapshot.externalPermissions ?? null,
-		// Another person signed in: the approval was someone else's.
-		snapshot.user?.externalId ?? null,
-		snapshot.user?.externalIdType ?? null,
-		snapshot.user?.identityProvider ?? null,
-		snapshot.subject?.subjectId ?? null,
-	];
-};
-
-/** Whether the saved TC choice is still in force, not past its expiry. */
-const authorityInForce = function authorityInForce(
-	snapshot: ConsentSnapshot
-): boolean {
-	const authority = snapshot.iab?.authority;
-	return Boolean(authority && authority.expiresAt > Date.now());
-};
-
-const recordsChanged = function recordsChanged(
-	before: readonly unknown[],
-	after: ConsentSnapshot
-): boolean {
-	return recordsOf(after).some((value, index) => value !== before[index]);
-};
-
-/** Ask the site's `allow` callback, within the timeout. */
-export const askPerson = async function askPerson(
-	options: ConsentAgentOptions,
-	grant: ConsentAgentGrant,
-	signal?: AbortSignal
-): Promise<'yes' | 'no' | 'timeout'> {
-	const { allow } = options;
-	if (!allow || signal?.aborted) {
-		return 'no';
-	}
-	const controller = new AbortController();
-	signal?.addEventListener('abort', () => controller.abort(), { once: true });
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const timedOut = new Promise<'timeout'>((resolve) => {
-		timer = setTimeout(() => {
-			resolve('timeout');
-			controller.abort();
-		}, options.timeout ?? DEFAULT_ALLOW_TIMEOUT);
-	});
-	const answered = (async () => {
-		const approved = await allow(grant, { signal: controller.signal });
-		return approved === true ? ('yes' as const) : ('no' as const);
-	})();
-	try {
-		const cancelled = new Promise<'no'>((resolve) => {
-			controller.signal.addEventListener('abort', () => resolve('no'), {
-				once: true,
-			});
-		});
-		return await Promise.race([answered, timedOut, cancelled]);
-	} catch {
-		return 'no';
-	} finally {
-		clearTimeout(timer);
-	}
-};
-
 /** Whether a save between the two snapshots recorded anything. */
 const recordedBetween = function recordedBetween(
 	before: ConsentSnapshot,
@@ -415,31 +336,6 @@ const record = async function record(
 	return recordedBetween(snapshot, committed)
 		? committed
 		: kernel.getSnapshot();
-};
-
-/** Whether everything `grant` switches on is on in `snapshot`. */
-const grantHolds = function grantHolds(
-	snapshot: ConsentSnapshot,
-	grant: ConsentAgentGrant
-): boolean {
-	return (
-		grant.categories.every((category) =>
-			isOn(snapshot, category as AllConsentNames)
-		) && grant.vendors.every((vendor) => !isVendorDenied(snapshot, vendor))
-	);
-};
-
-/** Exactly what a grant the person approved switches on. */
-const approvedValues = function approvedValues(grant: ConsentAgentGrant) {
-	const values: Partial<ConsentState> = {};
-	for (const category of grant.categories) {
-		values[category as AllConsentNames] = true;
-	}
-	const vendors =
-		grant.vendors.length > 0
-			? Object.fromEntries(grant.vendors.map((id) => [id, true]))
-			: undefined;
-	return { values, vendors };
 };
 
 /** Values and vendors a grant approved by the person records. */
@@ -623,7 +519,6 @@ const handOffUnstaged = async function handOffUnstaged(
  */
 const saveIABEdit = async function saveIABEdit(
 	kernel: ConsentKernel,
-	options: ConsentAgentOptions,
 	edit: Edit,
 	run: ConsentAgentRun
 ): Promise<Outcome> {
@@ -664,64 +559,7 @@ const saveIABEdit = async function saveIABEdit(
 	if (grant === null) {
 		return recorded ? RECORDED : OK;
 	}
-	if (!(options.allow && run.trusted)) {
-		return { ...(await handOffUnstaged(kernel, grant)), recorded } as Outcome;
-	}
-	const asked = recordsOf(kernel.getSnapshot());
-	const inForce = authorityInForce(kernel.getSnapshot());
-	const answer = await askPerson(options, grant, run.signal);
-	if (answer !== 'yes') {
-		return failAfter(
-			answer === 'timeout'
-				? ERRORS.timedOut(grant.need)
-				: ERRORS.declined(grant.need),
-			recorded
-		);
-	}
-	// The person approved this grant; anything that changed while they
-	// decided needs a fresh look, the saved choice expiring included.
-	if (
-		recordsChanged(asked, kernel.getSnapshot()) ||
-		authorityInForce(kernel.getSnapshot()) !== inForce ||
-		JSON.stringify(grantsIn(kernel.getSnapshot(), edit)) !==
-			JSON.stringify(grant)
-	) {
-		return failAfter(ERRORS.changedWhileWaiting(grant.need), recorded);
-	}
-	// Only what the person was shown and approved goes into this save:
-	// not a value the edit names that was on already, nor anything staged
-	// in the CMP while they decided. The second pass catches a selection
-	// something staged while the grant was applied.
-	const shown = new Set(
-		(grant.iab ?? []).map(({ kind, id }) => `${kind}:${String(id)}`)
-	);
-	const approved = entries.filter(
-		({ target, value }) =>
-			value &&
-			shown.has(
-				`${target.kind === 'iab-vendor' ? 'vendor' : target.kind}:${String(target.id)}`
-			)
-	);
-	const keep = new Set(approved.map(({ target }) => target.key));
-	const granted = await saveIAB(
-		kernel,
-		controls,
-		// The person approved these grants, not a renewal of the rest.
-		{ preparedBy: 'agent', renew: false },
-		() => {
-			revertUnsavedGrants(controls, kernel.getSnapshot(), undefined, true);
-			for (const { target } of approved) {
-				applyIABValue(controls, target, true);
-			}
-		},
-		keep
-	);
-	if (!(granted.recorded && authorityHolds(granted.authority, approved))) {
-		// The CMP refuses a save whose selections changed while it encoded:
-		// nothing of the grant was recorded.
-		return failAfter(ERRORS.notSaved(grant.need), recorded);
-	}
-	return RECORDED;
+	return { ...(await handOffUnstaged(kernel, grant)), recorded } as Outcome;
 };
 
 /**
@@ -730,12 +568,11 @@ const saveIABEdit = async function saveIABEdit(
  */
 const saveEdit = async function saveEdit(
 	kernel: ConsentKernel,
-	options: ConsentAgentOptions,
 	edit: Edit,
 	run: ConsentAgentRun
 ): Promise<Outcome> {
 	if (edit.iab.size > 0) {
-		return saveIABEdit(kernel, options, edit, run);
+		return saveIABEdit(kernel, edit, run);
 	}
 	const grant = grantsIn(kernel.getSnapshot(), edit);
 	if (grant === null) {
@@ -750,51 +587,6 @@ const saveEdit = async function saveEdit(
 		return refused;
 	}
 	const recorded = refused.recorded === true;
-	if (
-		options.allow !== undefined &&
-		run.trusted &&
-		!liftsOptOut(kernel.getSnapshot(), grant)
-	) {
-		const asked = recordsOf(kernel.getSnapshot());
-		const answer = await askPerson(options, grant, run.signal);
-		if (answer !== 'yes') {
-			return failAfter(
-				answer === 'timeout'
-					? ERRORS.timedOut(grant.need)
-					: ERRORS.declined(grant.need),
-				recorded
-			);
-		}
-		// The person approved this grant; anything that changed while they
-		// decided, such as an opt-out recorded meanwhile, needs a fresh look.
-		const after = kernel.getSnapshot();
-		if (recordsChanged(asked, after)) {
-			return failAfter(ERRORS.changedWhileWaiting(grant.need), recorded);
-		}
-		const lockedNow = agentCategories(after).some(
-			(category) =>
-				category.locked !== undefined &&
-				grant.categories.includes(category.name)
-		);
-		if (
-			JSON.stringify(grantsIn(after, edit)) !== JSON.stringify(grant) ||
-			liftsOptOut(after, grant) ||
-			lockedNow
-		) {
-			return failAfter(ERRORS.changedWhileWaiting(grant.need), recorded);
-		}
-		// Only what the person approved: values already on are not renewed.
-		const { values, vendors } = approvedValues(grant);
-		const committed = await record(kernel, values, vendors, {
-			preparedBy: 'agent',
-			renew: false,
-		});
-		// Recorded only when it committed: the kernel refuses a grant the
-		// policy no longer offers.
-		return grantHolds(committed, grant)
-			? RECORDED
-			: failAfter(ERRORS.notSaved(grant.need), recorded);
-	}
 	const snapshot = kernel.getSnapshot();
 	if (appliesAtOnce(snapshot) || liftsOptOut(snapshot, grant)) {
 		return { ...(await handOffUnstaged(kernel, grant)), recorded };
@@ -907,14 +699,13 @@ const stageSet = function stageSet(
 /** Save the edit, if it holds anything, and empty it. */
 const flush = async function flush(
 	kernel: ConsentKernel,
-	options: ConsentAgentOptions,
 	edit: Edit,
 	run: ConsentAgentRun
 ): Promise<Outcome> {
 	if (isEmpty(edit)) {
 		return OK;
 	}
-	const outcome = await saveEdit(kernel, options, edit, run);
+	const outcome = await saveEdit(kernel, edit, run);
 	clear(edit);
 	return outcome;
 };
@@ -1146,7 +937,6 @@ const stageAll = function stageAll(snapshot: ConsentSnapshot, edit: Edit) {
 // oxlint-disable-next-line complexity -- One branch per action keeps the table readable.
 const runStep = function runStep(
 	kernel: ConsentKernel,
-	options: ConsentAgentOptions,
 	edit: Edit,
 	step: ConsentAgentStep,
 	run: ConsentAgentRun
@@ -1165,7 +955,7 @@ const runStep = function runStep(
 			return listLoading(snapshot) ?? stageSet(snapshot, edit, step);
 		}
 		case 'save': {
-			return flush(kernel, options, edit, run);
+			return flush(kernel, edit, run);
 		}
 		case 'refuse': {
 			clear(edit);
@@ -1180,7 +970,7 @@ const runStep = function runStep(
 				return loading;
 			}
 			stageAll(snapshot, edit);
-			return flush(kernel, options, edit, run);
+			return flush(kernel, edit, run);
 		}
 		case 'optOut': {
 			return optOut(kernel);
@@ -1194,15 +984,6 @@ const runStep = function runStep(
 		}
 		case 'close': {
 			return close(kernel);
-		}
-		case 'later': {
-			if (options.later !== true) {
-				return fail(ERRORS.laterOff());
-			}
-			if (agentSurface(snapshot) === 'banner') {
-				kernel.set.activeUI('none');
-			}
-			return OK;
 		}
 		default: {
 			return fail(ERRORS.unknownAction(step.action, ACTIONS));
@@ -1420,9 +1201,8 @@ const malformedStep = function malformedStep(
 // oxlint-disable-next-line max-statements, complexity -- The loop, the trailing save and the result in one place.
 export const runConsentSteps = async function runConsentSteps(
 	kernel: ConsentKernel,
-	options: ConsentAgentOptions,
 	input: ConsentAgentActInput,
-	run: ConsentAgentRun = { trusted: true }
+	run: ConsentAgentRun = {}
 ): Promise<ConsentAgentActResult> {
 	const waiting = engineAttached(kernel, run.signal);
 	const waited = waiting && (await waiting);
@@ -1478,7 +1258,7 @@ export const runConsentSteps = async function runConsentSteps(
 			break;
 		}
 		// oxlint-disable-next-line no-await-in-loop -- Steps run in order and stop at the first failure.
-		const outcome = await runStep(kernel, options, edit, step, run);
+		const outcome = await runStep(kernel, edit, step, run);
 		if (!outcome.ok) {
 			recorded ||= outcome.recorded === true;
 			failure = { outcome, step: index + 1 };
@@ -1490,7 +1270,7 @@ export const runConsentSteps = async function runConsentSteps(
 	if (failure === null) {
 		const outcome = run.signal?.aborted
 			? fail(ERRORS.cancelled())
-			: await flush(kernel, options, edit, run);
+			: await flush(kernel, edit, run);
 		recorded ||= outcome.recorded === true;
 		if (!outcome.ok) {
 			failure = { outcome, step: lastSet };

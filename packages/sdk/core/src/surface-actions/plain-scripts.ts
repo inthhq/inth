@@ -25,7 +25,6 @@ import {
 } from '../libs/page-globals';
 import type { StartedElement } from '../libs/page-globals';
 import type { Script } from '../libs/script-loader/script.model';
-import { siteUsesAgent } from '../runtime/agent-use.model';
 
 export { evaluateCategoryGate } from '../modules/category-gate';
 export {
@@ -358,7 +357,6 @@ export interface RootEngineInputs {
 	clearOnRevocation?: unknown;
 	networkBlocker?: { enabled?: boolean } | false;
 	options?: {
-		agent?: unknown;
 		enabled?: boolean;
 		experiment?: unknown;
 		remoteScripts?: boolean;
@@ -372,9 +370,7 @@ export interface RootEngineInputs {
  * `remoteScripts`, whose scripts only the engine's loader runs, an enabled
  * network blocker, which has to be in place before the page's
  * code sends a request, or `clearOnRevocation`, whose cleanup of a denied
- * category's cookies and storage runs only in the engine, or consent
- * tools for the site's own assistant (`agent` with `allow` or
- * `webmcp: false`). A browser's agent gets the tools once the engine loads.
+ * category's cookies and storage runs only in the engine.
  *
  * @param root - The root's `clearOnRevocation`, `networkBlocker` and
  * `options`.
@@ -388,7 +384,6 @@ export const rootNeedsEngine = function rootNeedsEngine({
 }: RootEngineInputs): boolean {
 	return Boolean(
 		clearOnRevocation ||
-		siteUsesAgent(options?.agent) ||
 		options?.experiment ||
 		options?.enabled === false ||
 		options?.userConsent !== undefined ||
