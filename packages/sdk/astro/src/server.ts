@@ -238,10 +238,7 @@ const resolveRequestTerritory = function resolveRequestTerritory(
 	if (mode.territory !== undefined) {
 		return mode.territory;
 	}
-	return (
-		territoryOf(mode.inputs?.country, mode.inputs?.region) ??
-		territoryOf(inputs.country, inputs.region)
-	);
+	return territoryOf(inputs.country, inputs.region);
 };
 
 const settleQuietly = async (task: Promise<unknown>): Promise<void> => {

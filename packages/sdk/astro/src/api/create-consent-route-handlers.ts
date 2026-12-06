@@ -286,10 +286,7 @@ export const createConsentRouteHandlers = function createConsentRouteHandlers(
 		);
 		const territory =
 			manifestMode?.territory === undefined
-				? (combineTerritory(
-						manifestMode?.inputs?.country,
-						manifestMode?.inputs?.region
-					) ?? combineTerritory(inputs.country, inputs.region))
+				? combineTerritory(inputs.country, inputs.region)
 				: manifestMode.territory;
 		const transportOptions: Parameters<typeof createManifestTransport>[0] = {
 			backendURL: backend,

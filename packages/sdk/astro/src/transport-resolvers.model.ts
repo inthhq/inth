@@ -6,7 +6,11 @@
  */
 
 import type { RuntimeContract } from '@inth/sdk/runtime';
-import { createManifestTransport, policies } from '@inth/sdk/session';
+import {
+	createManifestTransport,
+	createV2Transport,
+	policies,
+} from '@inth/sdk/session';
 import type {
 	ManifestTransportOptions,
 	PoliciesOptions,
@@ -148,10 +152,7 @@ const manifestTerritoryOf = (
 	if (mode?.territory !== undefined) {
 		return mode.territory;
 	}
-	return (
-		territoryFromInputs(mode?.inputs?.country, mode?.inputs?.region) ??
-		serverConfig?.territory
-	);
+	return serverConfig?.territory;
 };
 
 /**
@@ -180,9 +181,6 @@ export const buildAstroManifestOptions = (
 	if (mode?.manifestUrl !== undefined) {
 		manifestOptions.manifestUrl = mode.manifestUrl;
 	}
-	if (mode?.geoUrl !== undefined) {
-		manifestOptions.geoUrl = mode.geoUrl;
-	}
 	if (territory !== undefined) {
 		manifestOptions.territory = territory;
 	}
@@ -201,8 +199,17 @@ export const manifestTransport: ResolveTransport = (options, serverConfig) => {
 	if (!manifestOptions) {
 		return policies(language ? { language } : undefined);
 	}
+	const transport =
+		manifestOptions.territory === undefined &&
+		manifestOptions.manifestUrl === undefined
+			? createV2Transport({
+					backendURL: manifestOptions.backendURL,
+					headers: manifestOptions.headers,
+					initBaseURL: manifestOptions.initBaseURL,
+				})
+			: createManifestTransport(manifestOptions);
 	const sessionOptions: PoliciesOptions = {
-		transport: createManifestTransport(manifestOptions),
+		transport,
 	};
 	if (language) {
 		sessionOptions.language = language;

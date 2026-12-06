@@ -115,7 +115,6 @@ export type {
 	ConsentModeType,
 	HostedMode,
 	ManifestMode,
-	ManifestModeInputs,
 	TestingMode,
 	TestingModeOptions,
 } from './modes';

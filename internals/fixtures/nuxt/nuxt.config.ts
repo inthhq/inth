@@ -24,7 +24,7 @@
  * are not `NUXT_PUBLIC_*` names because Nitro would apply those at runtime
  * over `runtimeConfig.public.inth.experiment`.
  */
-import { manifest } from '@inth/nuxt';
+import { hosted } from '@inth/nuxt';
 import type { ModuleOptions } from '@inth/nuxt';
 
 const staticOutput = process.env.INTH_NUXT_OUTPUT === 'static';
@@ -61,7 +61,7 @@ if (experiment) {
 }
 // Left unset otherwise, so the layer's `mode` applies.
 if (process.env.INTH_NUXT_MANIFEST === 'client') {
-	inth.mode = manifest({ resolve: 'browser', source: 'runtime' });
+	inth.mode = hosted();
 }
 
 export default defineNuxtConfig({

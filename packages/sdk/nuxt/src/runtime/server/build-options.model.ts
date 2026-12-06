@@ -22,10 +22,9 @@ export interface BuiltOptions {
 }
 
 /**
- * The options a runtime override cannot change: `mode.type`, `mode.resolve`
- * and `routePrefix`.
+ * The options a runtime override cannot change: `mode.type` and `routePrefix`.
  */
-export type BuiltOptionName = 'resolve' | 'routePrefix' | 'type';
+export type BuiltOptionName = 'routePrefix' | 'type';
 
 /** The part of the runtime config the step reads and writes. */
 export interface BuiltOptionsRuntimeConfig {
@@ -34,17 +33,12 @@ export interface BuiltOptionsRuntimeConfig {
 
 /** The variable Nitro maps onto each option, as a deployment sets it. */
 const VARIABLES: Record<BuiltOptionName, string> = {
-	resolve: 'NUXT_PUBLIC_INTH_MODE_RESOLVE',
 	routePrefix: 'NUXT_PUBLIC_INTH_ROUTE_PREFIX',
 	type: 'NUXT_PUBLIC_INTH_MODE_TYPE',
 };
 
 /** The order options are checked and reported in. */
-const OPTION_NAMES: readonly BuiltOptionName[] = [
-	'type',
-	'resolve',
-	'routePrefix',
-];
+const OPTION_NAMES: readonly BuiltOptionName[] = ['type', 'routePrefix'];
 
 /** The environment variable that overrides an option at runtime. */
 export const buildOptionVariable = function buildOptionVariable(
@@ -118,12 +112,6 @@ export const pinBuildOptions = function pinBuildOptions(
 			? (inth.mode as Record<string, unknown>)
 			: {};
 	mode.type = built.mode.type;
-	const resolve = readOption(built, 'resolve');
-	if (resolve === undefined) {
-		delete mode.resolve;
-	} else {
-		mode.resolve = resolve;
-	}
 	inth.mode = mode;
 	inth.routePrefix = built.routePrefix;
 };

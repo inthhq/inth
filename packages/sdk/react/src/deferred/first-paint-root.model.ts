@@ -267,18 +267,24 @@ const buildManifestTransportFor = async (
 ): Promise<V2Transport> => {
 	const { createManifestTransport, createV2Transport } =
 		await loadSessionCore();
-	const isBrowserResolve = 'resolve' in mode && mode.resolve === 'browser';
 	const fetchImpl =
 		'fetch' in mode ? (mode.fetch as FetchLike | undefined) : undefined;
 	const headers = 'headers' in mode ? mode.headers : undefined;
-	const territory = resolveManifestTerritory(mode, overrides);
-	if (routePrefix && !isBrowserResolve && territory !== null) {
+	const territory = resolveManifestTerritory(
+		{
+			inputs: 'inputs' in mode ? mode.inputs : undefined,
+			territory: 'territory' in mode ? mode.territory : undefined,
+		},
+		overrides
+	);
+	if (routePrefix) {
 		return createV2Transport({
 			backendURL,
 			fetch: fetchImpl,
 			headers,
 			initBaseURL: routePrefix,
-			initHeaders: territoryRequestHeaders(territory),
+			initHeaders:
+				territory === null ? undefined : territoryRequestHeaders(territory),
 		});
 	}
 	const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
@@ -291,9 +297,6 @@ const buildManifestTransportFor = async (
 	}
 	if ('manifestUrl' in mode && typeof mode.manifestUrl === 'string') {
 		manifestOptions.manifestUrl = mode.manifestUrl;
-	}
-	if ('geoUrl' in mode && typeof mode.geoUrl === 'string') {
-		manifestOptions.geoUrl = mode.geoUrl;
 	}
 	if (territory !== undefined) {
 		manifestOptions.territory = territory;

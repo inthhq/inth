@@ -155,7 +155,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -964,7 +964,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -1385,7 +1385,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -2200,7 +2200,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -2710,7 +2710,7 @@
 											"rejectOnFirstLayer": true,
 											"vendors": "choice"
 										},
-										"hash": "policy:9681e0a31494344a9d6fc38ad179bc081ad3e6189d8cff6318e025fc9cbbd17d",
+										"hash": "policy:afc9893c8c3abaa13a238d44db38084340ac352170e2fae8ae45e4e96209df75",
 										"notices": [],
 										"operations": [
 											{
@@ -3896,7 +3896,7 @@
 									"artifact": "artifact:a036d915ba57bfeb492601ba94f192fea8eb4b460e4bf74e0dde1aff1b9d25a6",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:9681e0a31494344a9d6fc38ad179bc081ad3e6189d8cff6318e025fc9cbbd17d",
+									"policy": "policy:afc9893c8c3abaa13a238d44db38084340ac352170e2fae8ae45e4e96209df75",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -5213,7 +5213,7 @@
 									"artifact": "artifact:a036d915ba57bfeb492601ba94f192fea8eb4b460e4bf74e0dde1aff1b9d25a6",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:9681e0a31494344a9d6fc38ad179bc081ad3e6189d8cff6318e025fc9cbbd17d",
+									"policy": "policy:afc9893c8c3abaa13a238d44db38084340ac352170e2fae8ae45e4e96209df75",
 									"revisions": {
 										"device": "r4",
 										"known-person": "root"
@@ -5898,7 +5898,7 @@
 											"territory": "US-CA"
 										},
 										"duties": {},
-										"hash": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+										"hash": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 										"notices": [],
 										"operations": [
 											{
@@ -6671,7 +6671,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -7053,7 +7053,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -7424,7 +7424,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -7742,7 +7742,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -8790,7 +8790,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -9204,7 +9204,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -10101,7 +10101,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -10730,7 +10730,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -11539,7 +11539,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -11942,7 +11942,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -12363,7 +12363,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -13301,7 +13301,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -14003,7 +14003,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -14424,7 +14424,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -15239,7 +15239,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -15545,7 +15545,7 @@
 											"rejectOnFirstLayer": true,
 											"equalProminence": true
 										},
-										"hash": "policy:8ad2f773dd53a1866a00478366030cb07fbbc5edfcd21437fec7c75bd21a6e31",
+										"hash": "policy:04a53f839b96e61d8661675806017c3cacc16b55057a4bfbfe1c9a41c7e1608f",
 										"notices": [],
 										"operations": [
 											{
@@ -16334,7 +16334,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -17143,7 +17143,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -17399,7 +17399,7 @@
 											"rejectOnFirstLayer": true,
 											"equalProminence": true
 										},
-										"hash": "policy:8ad2f773dd53a1866a00478366030cb07fbbc5edfcd21437fec7c75bd21a6e31",
+										"hash": "policy:04a53f839b96e61d8661675806017c3cacc16b55057a4bfbfe1c9a41c7e1608f",
 										"notices": [],
 										"operations": [
 											{
@@ -18173,7 +18173,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -19221,7 +19221,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -19522,7 +19522,7 @@
 											"rejectOnFirstLayer": true,
 											"equalProminence": true
 										},
-										"hash": "policy:8ad2f773dd53a1866a00478366030cb07fbbc5edfcd21437fec7c75bd21a6e31",
+										"hash": "policy:04a53f839b96e61d8661675806017c3cacc16b55057a4bfbfe1c9a41c7e1608f",
 										"notices": [],
 										"operations": [
 											{
@@ -20304,7 +20304,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -21102,7 +21102,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -21683,7 +21683,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -22140,7 +22140,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -22955,7 +22955,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "r2",
 										"known-person": "root"
@@ -23331,7 +23331,7 @@
 											"territory": "US-CA"
 										},
 										"duties": {},
-										"hash": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+										"hash": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 										"notices": [],
 										"operations": [
 											{
@@ -24104,7 +24104,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -24617,7 +24617,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -25038,7 +25038,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r2"
@@ -25453,7 +25453,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r2"
@@ -25838,7 +25838,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r4"
@@ -26210,7 +26210,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r4"
@@ -26529,7 +26529,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -27474,7 +27474,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -27639,7 +27639,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -28050,7 +28050,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -28978,7 +28978,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -29143,7 +29143,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -29534,7 +29534,7 @@
 											"territory": "US-CA"
 										},
 										"duties": {},
-										"hash": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+										"hash": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 										"notices": [],
 										"operations": [
 											{
@@ -30418,7 +30418,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -30520,7 +30520,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -30851,7 +30851,7 @@
 											"territory": "US-CA"
 										},
 										"duties": {},
-										"hash": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+										"hash": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 										"notices": [],
 										"operations": [
 											{
@@ -31735,7 +31735,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -31837,7 +31837,7 @@
 									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:5da3d7f2473dcfdf59eb74b51b1241054c8c0f111dcfd856bb2566ded4e5f4f2",
+									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -32183,7 +32183,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -32992,7 +32992,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -33300,7 +33300,7 @@
 											"rejectOnFirstLayer": true,
 											"equalProminence": true
 										},
-										"hash": "policy:8ad2f773dd53a1866a00478366030cb07fbbc5edfcd21437fec7c75bd21a6e31",
+										"hash": "policy:04a53f839b96e61d8661675806017c3cacc16b55057a4bfbfe1c9a41c7e1608f",
 										"notices": [],
 										"operations": [
 											{
@@ -34083,7 +34083,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -34621,7 +34621,7 @@
 									"age": "unknown",
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"territory": "XT"
 								},
 								"subjectId": "id-0001",
@@ -34927,7 +34927,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -35398,7 +35398,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -36211,7 +36211,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -37020,7 +37020,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -37563,7 +37563,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -37971,7 +37971,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -38781,7 +38781,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -39677,7 +39677,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -40085,7 +40085,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -40899,7 +40899,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -41360,7 +41360,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -42268,7 +42268,7 @@
 												"P6M"
 											]
 										},
-										"hash": "policy:6e5e766a2e9c50e796b236ebc05e39b53d5979b99a77f1a0d7d9f650c13ea850",
+										"hash": "policy:bd397a5b894347f10967b9fab00a2a8e721c87e0a34aaff5a967cf24e5d82196",
 										"notices": [],
 										"operations": [
 											{
@@ -43083,7 +43083,7 @@
 									"artifact": "artifact:31237811e00b9a1a3abb6fa764f901fd4b2e23af3cfee9819c114c1d29f1eb0b",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6e5e766a2e9c50e796b236ebc05e39b53d5979b99a77f1a0d7d9f650c13ea850",
+									"policy": "policy:bd397a5b894347f10967b9fab00a2a8e721c87e0a34aaff5a967cf24e5d82196",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -43659,7 +43659,7 @@
 												"P6M"
 											]
 										},
-										"hash": "policy:6e5e766a2e9c50e796b236ebc05e39b53d5979b99a77f1a0d7d9f650c13ea850",
+										"hash": "policy:bd397a5b894347f10967b9fab00a2a8e721c87e0a34aaff5a967cf24e5d82196",
 										"notices": [],
 										"operations": [
 											{
@@ -44502,7 +44502,7 @@
 									"artifact": "artifact:31237811e00b9a1a3abb6fa764f901fd4b2e23af3cfee9819c114c1d29f1eb0b",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6e5e766a2e9c50e796b236ebc05e39b53d5979b99a77f1a0d7d9f650c13ea850",
+									"policy": "policy:bd397a5b894347f10967b9fab00a2a8e721c87e0a34aaff5a967cf24e5d82196",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -45001,7 +45001,7 @@
 												"P6M"
 											]
 										},
-										"hash": "policy:6e5e766a2e9c50e796b236ebc05e39b53d5979b99a77f1a0d7d9f650c13ea850",
+										"hash": "policy:bd397a5b894347f10967b9fab00a2a8e721c87e0a34aaff5a967cf24e5d82196",
 										"notices": [],
 										"operations": [
 											{
@@ -45933,7 +45933,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:7da967f7d4a2f6199c3cf0d86162a58705a490ed9f8aa4b2d9219b5907b2ae58",
+										"hash": "policy:bb5ec1b466a1bd0de44a833fc47528b496d8419ff5499ad77e9615e90bb312ce",
 										"notices": [],
 										"operations": [
 											{
@@ -46755,7 +46755,7 @@
 									"artifact": "artifact:173fbdbd92dccea6753f7afbdf5bd986f523e21a8ea843daa1717d364f2d29b0",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:7da967f7d4a2f6199c3cf0d86162a58705a490ed9f8aa4b2d9219b5907b2ae58",
+									"policy": "policy:bb5ec1b466a1bd0de44a833fc47528b496d8419ff5499ad77e9615e90bb312ce",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -47176,7 +47176,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:97bfa261dbbb49acea0ba54830a05727aee229481a88cbf117f2f30bb0c776ae",
+										"hash": "policy:bb5f9aa65a22f7f55bbf45b72e789ac67d2ae5a770f4dcd79d207c68bac538fd",
 										"notices": [],
 										"operations": [
 											{
@@ -48082,7 +48082,7 @@
 									"artifact": "artifact:194ef84d91229d906257de73605d250e42d0136fc5292b824517f47f1636765c",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:97bfa261dbbb49acea0ba54830a05727aee229481a88cbf117f2f30bb0c776ae",
+									"policy": "policy:bb5f9aa65a22f7f55bbf45b72e789ac67d2ae5a770f4dcd79d207c68bac538fd",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -48491,7 +48491,7 @@
 											"territory": "US-CA"
 										},
 										"duties": {},
-										"hash": "policy:6cf84d7ea7a5afd979efe55a732ea0bb350ce6cb50beb9f82a389648c203f6e6",
+										"hash": "policy:9e41610f3b07b48f4b7b7590c30f7039926030ade553815bc28e3ee873fdaeeb",
 										"notices": [
 											{
 												"id": "us-ca:device-access",
@@ -49451,7 +49451,7 @@
 									"artifact": "artifact:194ef84d91229d906257de73605d250e42d0136fc5292b824517f47f1636765c",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6cf84d7ea7a5afd979efe55a732ea0bb350ce6cb50beb9f82a389648c203f6e6",
+									"policy": "policy:9e41610f3b07b48f4b7b7590c30f7039926030ade553815bc28e3ee873fdaeeb",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -49935,7 +49935,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -50733,7 +50733,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -51282,7 +51282,7 @@
 									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -51694,7 +51694,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{
@@ -52462,7 +52462,7 @@
 											"territory": "US-CA"
 										},
 										"duties": {},
-										"hash": "policy:e3e99ca9dd1f1608ca8c8ada98ea299ef628c313a867af8af3715779a489d630",
+										"hash": "policy:f86c21891f509c73ef76a87a75a752ee5d19f94de76cd44539823e2713ac6089",
 										"notices": [],
 										"operations": [
 											{
@@ -53544,7 +53544,7 @@
 											"territory": "US-CA"
 										},
 										"duties": {},
-										"hash": "policy:d67248ded1b4c13c004029aa06959df646ce05b1dfa87d08a22707ae9d5b2d12",
+										"hash": "policy:d68b7e2a23c0de310b76a5b73502511d2be8cd2671694cad06b42db935310152",
 										"notices": [],
 										"operations": [
 											{
@@ -54229,7 +54229,7 @@
 									"artifact": "artifact:86f2e001adefbf0edb4c97819ce1cd8f7a180f779df60d2f0279b447799eba26",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:e3e99ca9dd1f1608ca8c8ada98ea299ef628c313a867af8af3715779a489d630",
+									"policy": "policy:f86c21891f509c73ef76a87a75a752ee5d19f94de76cd44539823e2713ac6089",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -54331,7 +54331,7 @@
 									"artifact": "artifact:86f2e001adefbf0edb4c97819ce1cd8f7a180f779df60d2f0279b447799eba26",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:e3e99ca9dd1f1608ca8c8ada98ea299ef628c313a867af8af3715779a489d630",
+									"policy": "policy:f86c21891f509c73ef76a87a75a752ee5d19f94de76cd44539823e2713ac6089",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -54663,7 +54663,7 @@
 											"territory": "US-CA"
 										},
 										"duties": {},
-										"hash": "policy:a748560e4507733f2bbd88f1caab96c6177035b6f1298cd61d624b794fafef55",
+										"hash": "policy:03fce926a1540a3d92212eba642d034637502daa05047eba9a5512f7621d6e82",
 										"notices": [],
 										"operations": [
 											{
@@ -55420,7 +55420,7 @@
 									"artifact": "artifact:903bf5a008715ae0411f907864f6014d0ffe92210d6c78432c88a6cf4c8cf89d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:a748560e4507733f2bbd88f1caab96c6177035b6f1298cd61d624b794fafef55",
+									"policy": "policy:03fce926a1540a3d92212eba642d034637502daa05047eba9a5512f7621d6e82",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -55653,7 +55653,7 @@
 											"territory": "US-CA"
 										},
 										"duties": {},
-										"hash": "policy:f9eb8fd035e7be32f7287a394fd370a8908248bbaee93fe4f2f555d7fed7d457",
+										"hash": "policy:92d8cb58ef2de660e1518a5e314ce40c3e41e3c0b89c4554d6fbd61bd02be342",
 										"notices": [],
 										"operations": [
 											{
@@ -56427,7 +56427,7 @@
 									"artifact": "artifact:dc7fd4cee7459ccb111955570b1140622126138de368d2356240233d131c9850",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:f9eb8fd035e7be32f7287a394fd370a8908248bbaee93fe4f2f555d7fed7d457",
+									"policy": "policy:92d8cb58ef2de660e1518a5e314ce40c3e41e3c0b89c4554d6fbd61bd02be342",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -56906,7 +56906,7 @@
 										"duties": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bea020ce1c5cd66a0a0e4741085dc183f03292db9edf1cae9f74e6c645b2d218",
+										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
 										"notices": [],
 										"operations": [
 											{

@@ -439,13 +439,19 @@ const buildProviderManifestTransport = function buildProviderManifestTransport(
 	overrides: KernelOverrides | undefined,
 	routePrefix: string | undefined
 ): V2Transport {
-	const isBrowserResolve = 'resolve' in mode && mode.resolve === 'browser';
 	const fetchImpl =
 		'fetch' in mode ? (mode.fetch as FetchLike | undefined) : undefined;
 	const headers = 'headers' in mode ? mode.headers : undefined;
-	const modeTerritory = resolveManifestTerritory(mode);
-	const effectiveTerritory = resolveManifestTerritory(mode, overrides);
-	if (routePrefix && !isBrowserResolve && effectiveTerritory !== null) {
+	const territorySource = {
+		inputs: 'inputs' in mode ? mode.inputs : undefined,
+		territory: 'territory' in mode ? mode.territory : undefined,
+	};
+	const modeTerritory = resolveManifestTerritory(territorySource);
+	const effectiveTerritory = resolveManifestTerritory(
+		territorySource,
+		overrides
+	);
+	if (routePrefix) {
 		return lazyTransport(async () => {
 			const { createV2Transport } = await loadSessionCore();
 			return createV2Transport({
@@ -453,7 +459,10 @@ const buildProviderManifestTransport = function buildProviderManifestTransport(
 				fetch: fetchImpl,
 				headers,
 				initBaseURL: routePrefix,
-				initHeaders: territoryRequestHeaders(effectiveTerritory),
+				initHeaders:
+					effectiveTerritory === null
+						? undefined
+						: territoryRequestHeaders(effectiveTerritory),
 			});
 		});
 	}
@@ -469,9 +478,6 @@ const buildProviderManifestTransport = function buildProviderManifestTransport(
 		}
 		if ('manifestUrl' in mode && typeof mode.manifestUrl === 'string') {
 			manifestOptions.manifestUrl = mode.manifestUrl;
-		}
-		if ('geoUrl' in mode && typeof mode.geoUrl === 'string') {
-			manifestOptions.geoUrl = mode.geoUrl;
 		}
 		if (modeTerritory !== undefined) {
 			manifestOptions.territory = modeTerritory;

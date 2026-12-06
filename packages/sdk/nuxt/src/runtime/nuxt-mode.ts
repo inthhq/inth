@@ -8,11 +8,9 @@ import type { V3Manifest } from '@inth/sdk/schema/v3';
 import { DEFAULT_CONSENT_ROUTE_PREFIX } from '@inth/sdk/server';
 import type { ConsentTesting } from '@inth/vue/testing';
 
-/** Nuxt manifest mode descriptor (plain JSON). */
+/** Nuxt manifest mode descriptor (plain JSON). Server-only. */
 export interface NuxtManifestMode {
 	readonly type: 'manifest';
-	/** `'server'` (default) resolves first paint on the server; `'browser'` resolves in the browser. */
-	resolve?: 'server' | 'browser';
 	/** `'runtime'` skips build-time snapshot download. */
 	source?: 'build' | 'runtime';
 	/** Inline schema-3 manifest snapshot. */
@@ -21,11 +19,6 @@ export interface NuxtManifestMode {
 	manifestUrl?: string;
 	/** Explicit territory override for manifest table lookups. */
 	territory?: string | null;
-	/** Known visitor country/region shorthand. */
-	inputs?: {
-		country?: string;
-		region?: string;
-	};
 	/** Extra headers sent with manifest and init requests. */
 	headers?: Record<string, string>;
 }
@@ -120,15 +113,16 @@ export const readNuxtRoutePrefix = function readNuxtRoutePrefix(
 
 /**
  * Whether the server render resolves the visitor's first paint: `hosted()`,
- * `manifest()` (unless `resolve: 'browser'`), and `testing()`.
+ * `manifest()`, and `testing()`.
  *
  * @internal
  */
 export const resolvesOnServer = function resolvesOnServer(
 	mode: NuxtMode
 ): boolean {
-	if (mode.type === 'manifest') {
-		return mode.resolve !== 'browser';
-	}
-	return mode.type === 'hosted' || mode.type === 'testing';
+	return (
+		mode.type === 'manifest' ||
+		mode.type === 'hosted' ||
+		mode.type === 'testing'
+	);
 };

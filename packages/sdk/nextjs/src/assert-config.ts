@@ -93,6 +93,5 @@ export const assertConsentConfig = function assertConsentConfig(
 	assertConsentURL('projectUrl', projectUrl);
 	if (mode?.type === 'manifest') {
 		assertConsentURL('mode.manifestUrl', mode.manifestUrl);
-		assertConsentURL('mode.geoUrl', mode.geoUrl);
 	}
 };

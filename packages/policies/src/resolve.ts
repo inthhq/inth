@@ -1317,6 +1317,26 @@ const pushConflict = (
 	}
 };
 
+/**
+ * The canonical policy hash over everything in a resolved policy except
+ * `coverage.territory` and `explain` (and excluding `at`). Preserves
+ * `coverage.status` and `coverage.entry` so active, expired, fallback, and
+ * unknown coverage rows never collide, while territories sharing identical
+ * rules, status, and validity window produce one `policy.hash` and deduplicate
+ * into a single entry in `manifest.policies`.
+ */
+export const policyHash = function policyHash(
+	body: Omit<ResolvedPolicy, 'explain' | 'hash'>
+): Hash {
+	return digest('policy', {
+		...body,
+		coverage: {
+			...body.coverage,
+			territory: null,
+		},
+	});
+};
+
 /** resolve with the conflicts compile reports as build errors. */
 export const resolveDetailed = function resolveDetailed(
 	artifact: Artifact,
@@ -1490,7 +1510,7 @@ export const resolveDetailed = function resolveDetailed(
 	if (resolvedAppearance !== undefined) {
 		body.appearance = resolvedAppearance;
 	}
-	const policy: ResolvedPolicy = { ...body, hash: digest('policy', body) };
+	const policy: ResolvedPolicy = { ...body, hash: policyHash(body) };
 	if (input.explain === true) {
 		const syntheticOps = new Set(
 			operations.filter((o) => o.synthetic).map((o) => o.key)

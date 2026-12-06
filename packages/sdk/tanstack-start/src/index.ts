@@ -7,7 +7,6 @@ export type {
 	ConsentModeType,
 	HostedMode,
 	ManifestMode,
-	ManifestModeInputs,
 	ManifestModeOptions,
 	TestingMode,
 } from '@inth/sdk/modes';

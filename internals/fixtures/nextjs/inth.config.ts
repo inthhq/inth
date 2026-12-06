@@ -12,10 +12,7 @@ import { testBackend } from './lib/test-backend';
 export default defineConsentConfig({
 	projectUrl: 'https://your-project.inth.app',
 	...testBackend('projectUrl'),
-	// Pages that pass no state resolve consent in the browser from the
-	// manifest and wording routes under `app/api/inth/v1/consent/*`, reading
-	// visitor geography from `/api/geo`.
-	mode: manifest({ geoUrl: '/api/geo', resolve: 'browser' }),
+	mode: manifest(),
 	routePrefix: '/api/inth',
 	scripts,
 });

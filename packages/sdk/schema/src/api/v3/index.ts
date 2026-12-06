@@ -62,12 +62,26 @@ export {
 
 export {
 	type V3Manifest,
+	type V3ManifestWordingOverrideSet,
+	type V3ManifestWordingOverrideValue,
+	type V3ManifestWordingValue,
 	type V3WordingRef,
 	V3_FALLBACK_TERRITORY,
 	parseV3Manifest,
 	v3ManifestSchema,
+	v3ManifestWordingOverrideSetSchema,
+	v3ManifestWordingOverrideValueSchema,
+	v3ManifestWordingValueSchema,
 	v3WordingRefSchema,
 } from './manifest.model';
+
+export {
+	type NormalizeManifestWordingInput,
+	expandManifestWording,
+	lookupWordingLanguageCandidates,
+	normalizeManifestWording,
+	resolveManifestWordingLanguage,
+} from './manifest-wording';
 
 export {
 	type V3WordingQuery,

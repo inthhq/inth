@@ -61,7 +61,12 @@ export interface PoliciesConsentRouteOptions {
 	/**
 	 * The paths this route answers. The rest are left to the adapter.
 	 *
-	 * @default ['init', 'manifest', 'wording']
+	 * Manifests are server-only by default, so this route answers only `'init'`
+	 * (resolving each visitor from the server's manifest and returning only
+	 * that visitor's single-language `V3InitOutput`). Pass `'manifest'` or
+	 * `'wording'` explicitly only when a caller intentionally exposes them.
+	 *
+	 * @default ['init']
 	 */
 	paths?: readonly PoliciesConsentRoutePath[];
 	/**
@@ -228,9 +233,7 @@ const backendOf = function backendOf(
 export const createPoliciesConsentRoute = function createPoliciesConsentRoute(
 	options: PoliciesConsentRouteOptions = {}
 ): PoliciesConsentRoute {
-	const answered = new Set<PoliciesConsentRoutePath>(
-		options.paths ?? ['init', 'manifest', 'wording']
-	);
+	const answered = new Set<PoliciesConsentRoutePath>(options.paths ?? ['init']);
 	const manifestCache = options.sharedCache
 		? serverManifestCache
 		: new Map<string, V3Manifest>();
@@ -360,11 +363,9 @@ export const createPoliciesConsentRoute = function createPoliciesConsentRoute(
 			return unavailable('Consent backend projectUrl is not configured.');
 		}
 		// A test context names its own policy, so nothing cached answers it.
-		// Otherwise the manifest and the wording this route has read stay with
-		// it, so it keeps answering while the backend is down: from the
-		// snapshot or the last manifest it read, and the wording it already
-		// holds. A snapshot carries no wording, so a route that has never
-		// reached the backend cannot answer.
+		// Otherwise the manifest and any cached wording stay on the server so
+		// it keeps answering while the backend is down. A manifest with inline
+		// normalized wording answers with zero backend requests.
 		const testContext = request.headers.get(TEST_CONTEXT_HEADER);
 		const transport = createManifestTransport({
 			backendURL: backend,

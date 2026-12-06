@@ -123,9 +123,6 @@ const buildServerTransport = function buildServerTransport(
 			: undefined;
 
 	if (mode.type === 'manifest') {
-		if (mode.resolve === 'browser') {
-			return undefined;
-		}
 		const buildSnap =
 			mode.source === 'runtime'
 				? undefined

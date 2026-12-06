@@ -39,7 +39,7 @@ import type {
 import type { ConsentJourneyOption, JourneyState } from '../libs/journey.store';
 import type { ConsentPresentation } from '../libs/policy-actions';
 import type { ScriptSource } from '../libs/script-loader/script.model';
-import type { HostedMode, ManifestModeInputs } from '../modes';
+import type { HostedMode } from '../modes';
 import type {
 	ClearOnRevocationConfig,
 	ClearOnRevocationHandle,
@@ -513,15 +513,13 @@ export interface RuntimeManifestMode {
 	readonly type: 'manifest';
 	readonly projectUrl?: string;
 	readonly manifestUrl?: string;
-	readonly geoUrl?: string;
-	readonly inputs?: ManifestModeInputs;
+	readonly inputs?: { readonly country?: string; readonly region?: string };
 	readonly territory?: string | null;
 	readonly fetch?: typeof globalThis.fetch;
 	readonly headers?: Record<string, string>;
 	readonly property?: string;
 	readonly source?: 'build' | 'runtime';
 	readonly snapshot?: ConsentManifest | V3Manifest;
-	readonly resolve?: 'server' | 'browser';
 }
 
 export interface ConsentRuntimeOptions {

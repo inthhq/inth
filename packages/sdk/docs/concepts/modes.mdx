@@ -8,7 +8,7 @@ Every Inth provider needs `projectUrl`, such as `https://your-project.inth.app`,
 
 | Mode | Policy resolution | First-visit requests to Inth | Default in |
 | --- | --- | --- | --- |
-| `manifest()` | Your server from a build snapshot. Browser in SPAs or with `resolve: 'browser'`. | Zero on the server. Choices post to `POST /v1/consent/commands`. | Next.js, TanStack Start, Nuxt, SvelteKit, Astro, Angular SSR with `provideInthServer()` |
+| `manifest()` | Your server from a build snapshot or runtime manifest. Server-only. | Zero on the server. Choices post to `POST /v1/consent/commands`. | Next.js, TanStack Start, Nuxt, SvelteKit, Astro, Angular SSR with `provideInthServer()` |
 | `hosted()` | Inth `GET /v1/consent/init` | One `/v1/consent/init` per page load. Choices post to `POST /v1/consent/commands`. | React, Vue, Svelte, Angular in browser, `@inth/sdk`, script tag |
 | `testing()` | Browser from local rules | None. | Never. Import from `/testing` in tests only. |
 
@@ -35,20 +35,15 @@ Both explicit `hosted()` and `manifest()` run on the schema-3 policies session. 
 
 ## manifest()
 
-`manifest()` resolves policies from your Inth project's schema-3 [consent manifest](/docs/concepts/data-fetching#what-is-a-consent-manifest) and `/v1/consent/wording` instead of calling `/v1/consent/init`.
+`manifest()` resolves policies on your server from your Inth project's schema-3 [consent manifest](/docs/concepts/data-fetching#what-is-a-consent-manifest), which includes deduplicated policies and normalized inline wording. When a valid local snapshot with inline wording has a matching table row, your server renders the banner with zero runtime requests to Inth; `source: 'runtime'` or a missing build snapshot fetches the manifest at runtime.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `source` | `'build'` | `'build'` reads the build snapshot and falls back to runtime fetch if missing. `'runtime'` always fetches at runtime so policy edits apply without rebuilding. |
 | `snapshot` | None | Supplies a manifest object directly. Cannot be combined with `source`. |
-| `resolve` | `'server'` | `'server'` resolves on your server and keeps the resolver out of browser bundles. `'browser'` resolves in the browser for static or cached pages. SSR frameworks only. |
-| `manifestUrl` | Derived | Custom manifest URL. Defaults to `${projectUrl}/v1/consent/manifest` on the server, and `${routePrefix}/v1/consent/manifest` or `${projectUrl}/v1/consent/manifest` in the browser. |
-| `geoUrl` | None | Same-origin endpoint returning `{ country, region }`. Browser resolution only. |
-| `inputs` | None | Known `{ country, region }` from an edge worker or host header. Browser resolution only. |
+| `manifestUrl` | Derived | Custom manifest URL read on your server. Defaults to `${projectUrl}/v1/consent/manifest`. |
 
-SPA transport `manifest()` factories in `@inth/react`, `@inth/vue/vue-plugin`, `@inth/svelte`, `@inth/angular`, and `@inth/sdk` always resolve in the browser, omit `resolve`, and accept `projectUrl`, `headers`, `credentials`, `domain`, `fetch`, and `initFallback`. With no arguments, they use the generated build snapshot and URL.
-
-When browser resolution needs a visitor's location for a regional policy, it calls `geoUrl` first, then falls back to `/v1/consent/init`. Set `initFallback: false` to resolve as an unknown location instead. The Vite `consentManifest()` plugins warn if an SPA bundles a regional policy without `inputs` or `geoUrl`.
+`manifest()` is server-only: the manifest stays on your server and is never shipped to browsers. Browser-only SPAs and static sites without a server use `hosted()`.
 
 ### Fallback behavior
 
@@ -98,7 +93,6 @@ Server-rendered frameworks send resolved state in the HTML and lazy-load mode co
 | Mode | First-load JavaScript | Lazy-loaded via `import()` |
 | --- | --- | --- |
 | `manifest()` | Deferred boot shell; full session runtime loads on demand | Session engine, policy packs, and `/v1/consent/init` fallback if the browser must re-init |
-| `manifest({ resolve: 'browser' })` | Deferred boot shell | Browser manifest resolver, wording fetch, and session engine |
 | `hosted()` | Deferred boot shell | Session engine and `/v1/consent/init` transport |
 | `testing()` | Nothing mode-specific | Testing transport, policy compiler, and stock translations (~230 KB decoded) |
 

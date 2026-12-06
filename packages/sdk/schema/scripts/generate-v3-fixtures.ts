@@ -32,7 +32,7 @@ import type { Purpose, ResolvedPolicy, Territory } from '@inth/policies/types';
 import { templateSetHash } from '@inth/policies/wording';
 import type { WordingTemplateSet } from '@inth/policies/wording';
 
-import { V3_FALLBACK_TERRITORY } from '../src/api/v3';
+import { normalizeManifestWording, V3_FALLBACK_TERRITORY } from '../src/api/v3';
 import type {
 	V3CommandBatch,
 	V3CommandsResponse,
@@ -547,8 +547,16 @@ const buildManifestAndWording = function buildManifestAndWording(): {
 	});
 	const policies: Record<string, V3Policy> = {};
 	for (const p of [fbPolicy, frPolicy, caPolicy]) {
-		policies[p.hash] = toV3Policy(p);
+		const wire = toV3Policy(p);
+		policies[p.hash] = {
+			...wire,
+			coverage: {
+				...wire.coverage,
+				territory: null,
+			},
+		};
 	}
+	const wording = toV3Wording(templates, 'en', 'en', ['en'], templateSet);
 	const envelopeInputs: V3Manifest['envelopeInputs'] = {
 		adapters: [],
 		agentOptOutRequiresSignedPermission:
@@ -579,13 +587,15 @@ const buildManifestAndWording = function buildManifestAndWording(): {
 			'US-CA': { parent: 'US' },
 		},
 		validUntil: null,
-		wording: {
+		wording: normalizeManifestWording({
 			default: 'en',
+			defaultTemplateSet: templateSet,
 			offer: ['en'],
-			templateSet,
-		},
+			wordings: {
+				[templateSet]: { en: wording },
+			},
+		}),
 	};
-	const wording = toV3Wording(templates, 'en', 'en', ['en'], templateSet);
 	return { manifest, wording };
 };
 

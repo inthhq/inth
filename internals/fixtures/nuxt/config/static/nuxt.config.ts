@@ -1,11 +1,10 @@
-import { manifest } from '@inth/nuxt';
+import { hosted } from '@inth/nuxt';
 import { defineNuxtConfig } from 'nuxt/config';
 
 export default defineNuxtConfig({
 	inth: {
-		// No server: the browser reads the backend's manifest and resolves the
-		// policy itself.
-		mode: manifest({ resolve: 'browser', source: 'runtime' }),
+		// No server: ask the hosted backend directly.
+		mode: hosted(),
 		projectUrl: 'https://your-project.inth.app',
 		routePrefix: false,
 	},

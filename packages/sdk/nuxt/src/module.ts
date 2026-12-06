@@ -42,7 +42,6 @@ import type { InthNuxtConfig, ModuleOptions } from './nuxt-options';
 import { bannerOnlyFiles } from './prefetch/banner-only-files';
 import { breakEntryImportCycles } from './prefetch/break-entry-import-cycles';
 import { createPackageCheck } from './prefetch/create-package-check';
-import { preloadBrowserResolver } from './prefetch/preload-browser-resolver';
 import { preloadDeferredEngine } from './prefetch/preload-deferred-engine';
 import { stopPrefetchingConsentChunks } from './prefetch/stop-prefetching-consent-chunks';
 import { preloadInlinedConsentStyles } from './preload-inlined-consent-styles';
@@ -312,7 +311,7 @@ const resolveSnapshots = async function resolveSnapshots(
 		);
 	}
 	return {
-		clientSnapshot: mode.resolve === 'browser' ? serverSnapshot : undefined,
+		clientSnapshot: undefined,
 		serverSnapshot,
 	};
 };
@@ -325,11 +324,10 @@ const warnStaticServerResolution = function warnStaticServerResolution(
 	if (
 		(generate || nuxt.options.nitro.static) &&
 		!nuxt.options._prepare &&
-		mode.type === 'manifest' &&
-		mode.resolve !== 'browser'
+		mode.type === 'manifest'
 	) {
 		useLogger('@inth/nuxt').warn(
-			"`nuxt generate` deploys no server, so `manifest()` cannot resolve the policy there. Set `inth: { mode: manifest({ resolve: 'browser' }), routePrefix: false }`, or use `mode: hosted()`."
+			'`nuxt generate` deploys no server, so server-only `manifest()` cannot resolve policies there. Use `mode: hosted()` for static deployments.'
 		);
 	}
 };
@@ -596,8 +594,6 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 		);
 
 		const iab = isIABConfigured(options.iab);
-		const browserResolve =
-			mode.type === 'manifest' && mode.resolve === 'browser';
 		nuxt.hook('build:manifest', (buildManifest) => {
 			breakEntryImportCycles(buildManifest);
 			const isConsentFile = createPackageCheck();
@@ -605,7 +601,7 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 				buildManifest,
 				nuxt.options.srcDir,
 				isConsentFile,
-				{ browserResolve, iab }
+				{ iab }
 			);
 			preloadInlinedConsentStyles(
 				buildManifest,
@@ -619,18 +615,11 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 				isConsentFile,
 				nuxt.options.ssr !== false
 			);
-			if (browserResolve) {
-				preloadBrowserResolver(
-					buildManifest,
-					nuxt.options.srcDir,
-					isConsentFile
-				);
-			}
 			bannerFiles = bannerOnlyFiles(
 				buildManifest,
 				nuxt.options.srcDir,
 				isConsentFile,
-				{ browserResolve, iab }
+				{ iab }
 			);
 		});
 

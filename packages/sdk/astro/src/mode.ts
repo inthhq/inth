@@ -30,21 +30,7 @@ export interface AstroManifestModeOptions {
 	manifestUrl?: string;
 	/** Explicit territory code such as `'DE'` or `'US-CA'`. */
 	territory?: string | null;
-	/**
-	 * A same-origin route that answers with the visitor's
-	 * `{ country, region }`, such as an edge function that reads the CDN's
-	 * geo headers. A browser that doesn't know the visitor's territory asks
-	 * it alongside the manifest, on every first load. Without it, a policy
-	 * that depends on where the visitor is sends that browser to
-	 * `/v1/consent/init` instead.
-	 */
-	geoUrl?: string;
-	/** Known visitor territory (`country` / `region`) for table lookups. */
-	inputs?: {
-		country?: string;
-		region?: string;
-	};
-	/** Extra headers sent with manifest, wording, and init requests. */
+	/** Extra headers sent with manifest and init requests. */
 	headers?: Record<string, string>;
 	/**
 	 * `'runtime'` skips downloading the schema-3 manifest during `astro build`

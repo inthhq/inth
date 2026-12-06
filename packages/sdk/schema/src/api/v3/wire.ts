@@ -82,7 +82,19 @@ export type {
 	V3SignalBinding,
 	V3Wording,
 } from './init.model';
-export type { V3Manifest, V3WordingRef } from './manifest.model';
+export type {
+	V3Manifest,
+	V3ManifestWordingOverrideSet,
+	V3ManifestWordingOverrideValue,
+	V3ManifestWordingValue,
+	V3WordingRef,
+} from './manifest.model';
+export {
+	expandManifestWording,
+	lookupWordingLanguageCandidates,
+	normalizeManifestWording,
+	resolveManifestWordingLanguage,
+} from './manifest-wording';
 export type { V3WordingQuery, V3WordingResponse } from './wording.model';
 export type {
 	V3State,
@@ -1041,6 +1053,111 @@ export const parseV3InitOutputWire = (input: unknown): V3InitOutput => {
 	};
 };
 
+const isValidWordingPlaceholderMap = (value: unknown): boolean =>
+	isRecord(value) && Object.values(value).every(isStringArray);
+
+const isValidWordingLanguagePlaceholders = (value: unknown): boolean =>
+	isRecord(value) &&
+	Object.entries(value).every(
+		([lang, map]) => isNonEmptyString(lang) && isValidWordingPlaceholderMap(map)
+	);
+
+const isValidManifestWordingValue = (value: unknown): boolean =>
+	value === null ||
+	typeof value === 'string' ||
+	(Array.isArray(value) &&
+		value.length === 2 &&
+		typeof value[0] === 'string' &&
+		isNonEmptyString(value[1]));
+
+const isValidManifestWordingOverrideValue = (value: unknown): boolean =>
+	value === null ||
+	typeof value === 'string' ||
+	(Array.isArray(value) &&
+		value.length === 3 &&
+		typeof value[0] === 'string' &&
+		typeof value[1] === 'boolean' &&
+		isNonEmptyString(value[2]));
+
+const isValidManifestWordingOverrideSet = (value: unknown): boolean =>
+	isRecord(value) &&
+	isRecord(value.languages) &&
+	Object.entries(value.languages).every(
+		([lang, slots]) =>
+			isNonEmptyString(lang) &&
+			isRecord(slots) &&
+			Object.entries(slots).every(
+				([slotId, entry]) =>
+					isNonEmptyString(slotId) && isValidManifestWordingOverrideValue(entry)
+			)
+	) &&
+	(value.placeholders === undefined ||
+		isValidWordingPlaceholderMap(value.placeholders)) &&
+	(value.languagePlaceholders === undefined ||
+		isValidWordingLanguagePlaceholders(value.languagePlaceholders));
+
+const validateInlineWordingTables = (input: Record<string, unknown>): void => {
+	const hasSlots = input.slots !== undefined;
+	const hasLanguages = input.languages !== undefined;
+	if (hasSlots !== hasLanguages) {
+		throw wireError('manifest.wording');
+	}
+	if (!hasSlots) {
+		return;
+	}
+	if (
+		!Array.isArray(input.slots) ||
+		!input.slots.every(isNonEmptyString) ||
+		!isRecord(input.languages)
+	) {
+		throw wireError('manifest.wording');
+	}
+	const slotCount = input.slots.length;
+	for (const [lang, values] of Object.entries(input.languages)) {
+		if (
+			!isNonEmptyString(lang) ||
+			!Array.isArray(values) ||
+			values.length !== slotCount ||
+			!values.every(isValidManifestWordingValue)
+		) {
+			throw wireError('manifest.wording.languages');
+		}
+	}
+};
+
+const validateOptionalInlineWordingMeta = (
+	input: Record<string, unknown>
+): void => {
+	if (
+		input.locked !== undefined &&
+		(!Array.isArray(input.locked) || !input.locked.every(isNonEmptyString))
+	) {
+		throw wireError('manifest.wording.locked');
+	}
+	if (
+		input.placeholders !== undefined &&
+		!isValidWordingPlaceholderMap(input.placeholders)
+	) {
+		throw wireError('manifest.wording.placeholders');
+	}
+	if (
+		input.languagePlaceholders !== undefined &&
+		!isValidWordingLanguagePlaceholders(input.languagePlaceholders)
+	) {
+		throw wireError('manifest.wording.languagePlaceholders');
+	}
+	if (
+		input.overrides !== undefined &&
+		(!isRecord(input.overrides) ||
+			!Object.entries(input.overrides).every(
+				([setHash, overrideSet]) =>
+					isHash(setHash) && isValidManifestWordingOverrideSet(overrideSet)
+			))
+	) {
+		throw wireError('manifest.wording.overrides');
+	}
+};
+
 const parseWordingRef = (input: unknown): V3WordingRef => {
 	if (
 		!isRecord(input) ||
@@ -1051,6 +1168,8 @@ const parseWordingRef = (input: unknown): V3WordingRef => {
 	) {
 		throw wireError('manifest.wording');
 	}
+	validateInlineWordingTables(input);
+	validateOptionalInlineWordingMeta(input);
 	return input as unknown as V3WordingRef;
 };
 

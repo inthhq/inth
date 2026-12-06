@@ -83,7 +83,6 @@ const resolveNuxtClientMode = async function resolveNuxtClientMode(
 			config: input.config,
 			mode: {
 				headers: rawMode.headers,
-				inputs: rawMode.inputs,
 				projectUrl: backendURL,
 				snapshot: rawMode.snapshot,
 				source: rawMode.source,

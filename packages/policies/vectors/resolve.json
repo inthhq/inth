@@ -25,7 +25,7 @@
 					"territory": "XT"
 				},
 				"notices": [],
-				"policy": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1",
+				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf",
 				"rights": [
 					{
 						"id": "xt:opt-out-sale",
@@ -301,12 +301,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -651,12 +651,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -1001,12 +1001,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -1088,7 +1088,7 @@
 					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
 					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:caadaf8c0c534f0150db4d2045ba711c6eff8a659926f55773954cee8928b249",
+				"policy": "policy:5a4bcd3cb3befc5d261f1fe5071595494ffd0d4d32c8b46338355e18911865fb",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -1386,12 +1386,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -1535,7 +1535,7 @@
 					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
 					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:458a447c4ad01049593befc928d2d67f09885de1f488468a330d2f01fc57e575",
+				"policy": "policy:f7966d9c86409b9ef3bad46c5082a9c9206a258812494853b327b82cef854b03",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -1835,12 +1835,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -1978,7 +1978,7 @@
 					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
 					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:8c7f5d28438288705f8cf26b73e177c7347e9e186c3bac10dbb8070dfd37ad85",
+				"policy": "policy:540d7df48e66f5cde1e2b1f7c1c5ded6cbacc6e54d201dd85729eefc0e3f50a5",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -2279,12 +2279,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -2416,7 +2416,7 @@
 					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
 					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:483f8a5314d2a153b4dfd44203ae6e551c3b5ab36242a45ac366ee4290c52379",
+				"policy": "policy:c52d4f01c67e1103f3db48d457ce23fc8a7129e698822199f9a409230702b0ba",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -2716,12 +2716,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -2853,7 +2853,7 @@
 					"@settings-link device notice:94d8d792b38d55308c428f6acac87ccc5e9d76813b58e9dea9b66da2b9b67fe3",
 					"@settings-link known-person notice:9e3c267cee929378bbe6dfe8f89675457d4bc52ab8de9479dc711f754a6140af"
 				],
-				"policy": "policy:0c94dd6eaad4fe4af3f40c898e7921e32faab4199ddbfc0b796053cd77373a66",
+				"policy": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b",
 				"rights": []
 			},
 			"input": {
@@ -3176,12 +3176,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -3531,12 +3531,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -3886,12 +3886,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -4242,12 +4242,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -4324,7 +4324,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:af26b69d8e90788d55c527bf9c2a7b91709ed9ac1f659c97358e12e2c89efc60",
+				"policy": "policy:8807cdc4c05038fb3a1ace46cad1779ef86c08935cb032fb0c80ac0351b1b685",
 				"rights": []
 			},
 			"input": {
@@ -4564,12 +4564,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -4644,7 +4644,7 @@
 					"territory": "US-CA"
 				},
 				"notices": [],
-				"policy": "policy:e12a4573a27ccade19af62b7d73695a7ccb63e9f782d689c074afa35ed1b70b4",
+				"policy": "policy:2f3dc2f5b482257d8ea3a127db4b5f779c4b4796baa8018f1c4bc63033de0286",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale-share",
@@ -4929,12 +4929,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -5014,7 +5014,7 @@
 					"xt-notice:processing device notice:9a43da90913b0b9f79b24ee1cb22bf59e6058b0cc342ce114ebe19288b1a1e6f",
 					"xt-notice:processing known-person notice:e83f2f6cdd6e6873e4bb3c3de919a6d015112e59c214c370e1d62e2b91814eaf"
 				],
-				"policy": "policy:d190b743386ec9972f0b239a9cad8e885c89121b347ccaf75a5851a39afbb15e",
+				"policy": "policy:e17120f631f77ad303d2450cb12b22e5d057ccc2396811dadda051e7c2d525fe",
 				"rights": []
 			},
 			"input": {
@@ -5245,12 +5245,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -5327,7 +5327,7 @@
 					"territory": "DE"
 				},
 				"notices": [],
-				"policy": "policy:f6fd92198c32ca5632e25a6622e861baeb4c366fc6a6f0339cb53b00fc854612",
+				"policy": "policy:a9fe0b42e3166977f15b2ea5acb3fa734b5a4d5d800f773cfd91a041cc0f906e",
 				"rights": [],
 				"adapters": [
 					{
@@ -5608,12 +5608,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -5972,12 +5972,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -6062,7 +6062,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:1b6b4e28bde3100cc7f24c035da2ff54f7405010167506789b87cbb427f1391e",
+				"policy": "policy:83d3c4305e1491a98c1b0859e3bd61d7a752cb869471fad69b35fa90bf2b9918",
 				"rights": [],
 				"adapters": [
 					{
@@ -6343,12 +6343,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -6707,12 +6707,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -7075,12 +7075,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -7165,7 +7165,7 @@
 					"territory": "DE"
 				},
 				"notices": [],
-				"policy": "policy:72cf0a8ed4a76512b302423f4f10f3690b429682d04adcb43f3d9267508b3632",
+				"policy": "policy:70027206522037d236ffebc573746b92b91880a2d060f0c953f0c3f2ef399c3d",
 				"rights": [],
 				"adapters": [
 					{
@@ -7441,12 +7441,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -7531,7 +7531,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:b51643d8870bd27579ab92269c538ca80960af049c5217584cf92fb969fd4e45",
+				"policy": "policy:c88f655cb0aba188c98d08f1e505ab23930bf5c003af83fd3721f2af0a38614e",
 				"rights": []
 			},
 			"input": {
@@ -7797,12 +7797,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {
@@ -7887,7 +7887,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:5e9ecf0514e1ad904a043fb54b94dd4be2170644a9d21f26edea5b777846a10a",
+				"policy": "policy:4c4d6b2ad693a4ea6e02653aed94e39974d068bd9ae1a1d68e0971b5cf2aae38",
 				"rights": [],
 				"adapters": [
 					{
@@ -8163,12 +8163,12 @@
 						}
 					],
 					"purposeDefaults": {
-						"experience": {},
-						"functionality": {},
-						"marketing": {},
 						"analytics": {
 							"valueExchange": "none"
 						},
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
 						"necessary": {}
 					},
 					"release": {

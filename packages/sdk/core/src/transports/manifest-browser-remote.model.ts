@@ -8,9 +8,14 @@
  */
 import type { ConsentManifest } from '@inth/sdk-schema/types';
 
-import type { ManifestModeInputs } from '../modes';
 import { createManifestRequestInit } from './manifest-request.model';
 import { readApiError } from './v1/inth-api-error';
+
+/** Legacy visitor location inputs for the internal manifest-browser transport. */
+export interface ManifestModeInputs {
+	country?: string;
+	region?: string;
+}
 
 /**
  * Fetch the backend's consent manifest.

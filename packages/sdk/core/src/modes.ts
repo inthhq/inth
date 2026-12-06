@@ -29,33 +29,13 @@
  */
 import type { ConsentManifest, PolicyRule } from '@inth/sdk-schema/types';
 
-/** A visitor location known before init, such as one an edge worker injected. */
-export interface ManifestModeInputs {
-	/** ISO 3166-1 alpha-2 country code, such as `DE`. */
-	country?: string;
-	/** ISO 3166-2 subdivision code without the country prefix, such as `CA`. */
-	region?: string;
-}
-
-/** Options every `manifest()` accepts, wherever it resolves. */
+/** Options every server-side `manifest()` accepts. */
 export interface ManifestModeBaseOptions {
 	/**
-	 * Where to fetch the manifest at runtime. On the server it defaults to
-	 * `${projectUrl}/v1/consent/manifest`. In the browser it defaults to
-	 * `${routePrefix}/v1/consent/manifest`, else `${projectUrl}/v1/consent/manifest`.
+	 * Where the server fetches the manifest at runtime. Defaults to
+	 * `${projectUrl}/v1/consent/manifest`.
 	 */
 	manifestUrl?: string;
-	/**
-	 * A same-origin route that answers with the visitor's
-	 * `{ country, region }`. Browser resolution only: asked when the
-	 * manifest's policy depends on a location the browser doesn't know yet.
-	 */
-	geoUrl?: string;
-	/**
-	 * The visitor's location, when the page already knows it. Browser
-	 * resolution only. Kernel overrides win over these.
-	 */
-	inputs?: ManifestModeInputs;
 }
 
 /**
@@ -79,17 +59,9 @@ export type ManifestModeSourceOptions =
 			source?: never;
 	  };
 
-/** Options for the data `manifest()` from `@inth/sdk/modes`. */
+/** Options for the data `manifest()` from `@inth/sdk/modes`. Server-only. */
 export type ManifestModeOptions = ManifestModeBaseOptions &
-	ManifestModeSourceOptions & {
-		/**
-		 * Where init is resolved. `'server'` (default) resolves on the server
-		 * and ships no resolver to the browser. `'browser'` loads the resolver
-		 * in the browser, for pages the server doesn't render per visitor.
-		 * Server-framework packages only.
-		 */
-		resolve?: 'server' | 'browser';
-	};
+	ManifestModeSourceOptions;
 
 /** Resolve init from the backend's consent manifest. */
 export type ManifestMode = { type: 'manifest' } & ManifestModeOptions;
@@ -168,20 +140,20 @@ export const hosted = function hosted(): HostedMode {
 };
 
 /**
- * Resolve init from the backend's consent manifest. The default mode in
- * every server-framework package. When the manifest is unavailable (the
- * build could not fetch it, the backend has no `/v1/consent/manifest`, or the read
- * fails at runtime), init falls back to the backend's `/v1/consent/init` with a
- * warning.
+ * Resolve init on your server from the backend's consent manifest. The default
+ * mode in every server-framework package. When the manifest is unavailable (the
+ * build could not fetch it, the backend has no `/v1/consent/manifest`, or the
+ * read fails at runtime), init falls back to the backend's `/v1/consent/init`
+ * with a warning.
  *
- * @param options - Where the manifest comes from and where init resolves.
+ * @param options - Where the server reads the manifest from.
  * @returns A serializable manifest mode.
  * @example
  * ```ts
  * import { manifest } from '@inth/sdk-core/modes';
  *
  * const mode = manifest();
- * const staticPages = manifest({ resolve: 'browser' });
+ * const live = manifest({ source: 'runtime' });
  * ```
  */
 export const manifest = function manifest(

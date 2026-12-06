@@ -88,25 +88,6 @@ export interface ServerModeOptions {
 	 */
 	browserTransports?: boolean;
 	/**
-	 * A render resolves `manifest({ resolve: 'browser' })` from the build's
-	 * snapshot or `${projectUrl}/v1/consent/manifest`, as it does `manifest()`, so a
-	 * page rendered per visitor holds the policy and the browser resolver
-	 * serves only re-inits and pages rendered without server state
-	 * (Next.js's `resolveConsent`). Otherwise the server reads the cookie
-	 * only.
-	 *
-	 * @default false
-	 */
-	serverResolvesBrowserMode?: boolean;
-	/**
-	 * The adapter ships the browser's snapshot in a module of its own
-	 * (Nuxt's `#inth/client-manifest-snapshot`), so `browser.mode` carries
-	 * none, even for `resolve: 'browser'`.
-	 *
-	 * @default false
-	 */
-	snapshotShipsSeparately?: boolean;
-	/**
 	 * The snapshot the build downloaded (`@inth/sdk/generated`, or the
 	 * adapter's own build output). `undefined` when it made none.
 	 */
@@ -185,7 +166,7 @@ const serverManifestUrl = function serverManifestUrl(
 	mode: ConsentMode,
 	routePrefix: string
 ): string | undefined {
-	if (mode.type !== 'manifest' || mode.resolve === 'browser') {
+	if (mode.type !== 'manifest') {
 		return undefined;
 	}
 	const { manifestUrl } = mode;
@@ -232,9 +213,6 @@ export const readModeData = function readModeData(
 	};
 	return data as ConsentMode;
 };
-
-/** What a transport without mode data resolves on the server: nothing. */
-const BROWSER_RESOLVES: ConsentMode = { resolve: 'browser', type: 'manifest' };
 
 const isDatalessTransport = (mode: ServerModeInput): boolean =>
 	typeof mode === 'function' &&
@@ -383,9 +361,6 @@ const resolvePolicy = function resolvePolicy(
 			};
 		}
 		default: {
-			if (mode.resolve === 'browser' && !options.serverResolvesBrowserMode) {
-				return {};
-			}
 			if (!(manifest || manifestUrl || projectUrl)) {
 				return {};
 			}
@@ -404,23 +379,15 @@ const resolvePolicy = function resolvePolicy(
 	}
 };
 
-/** The browser's copy of the mode. */
-const browserModeOf = function browserModeOf(
-	mode: ConsentMode,
-	snapshotShipsSeparately: boolean | undefined
-): ConsentMode {
+/**
+ * The browser's copy of the mode: manifests are strictly server-only, so
+ * `snapshot`, `source`, and `manifestUrl` never cross to the browser.
+ */
+const browserModeOf = function browserModeOf(mode: ConsentMode): ConsentMode {
 	if (mode.type !== 'manifest') {
 		return mode;
 	}
-	if (mode.resolve === 'browser') {
-		if (!(snapshotShipsSeparately && mode.snapshot)) {
-			return mode;
-		}
-		const { snapshot: _snapshot, ...data } = mode;
-		return data;
-	}
-	const { snapshot: _snapshot, source: _source, ...data } = mode;
-	return data;
+	return { type: 'manifest' };
 };
 
 /**
@@ -447,22 +414,35 @@ const browserModeOf = function browserModeOf(
 export const resolveServerMode = function resolveServerMode(
 	options: ServerModeOptions
 ): ServerMode {
-	const mode =
-		options.browserTransports && isDatalessTransport(options.mode)
-			? BROWSER_RESOLVES
-			: readModeData(options.adapter, options.mode);
+	const ownRoute = options.routePrefix ?? DEFAULT_CONSENT_ROUTE_PREFIX;
+	if (options.browserTransports && isDatalessTransport(options.mode)) {
+		const mode: ConsentMode = { type: 'hosted' };
+		return {
+			browser: {
+				mode,
+				projectUrl: options.proxy ? options.routePrefix : options.projectUrl,
+			},
+			consent: { ownRoutes: [ownRoute] },
+			mode,
+			route: {
+				manifest: undefined,
+				manifestUrl: undefined,
+				projectUrl: options.projectUrl,
+			},
+		};
+	}
+	const mode = readModeData(options.adapter, options.mode);
 	assertBackend(options, mode);
 	if (options.proxy && options.routePrefix === undefined) {
 		throw new TypeError(
 			`${options.adapter}: \`proxy\` sends saves through the consent route, so it needs \`routePrefix\`.`
 		);
 	}
-	const ownRoute = options.routePrefix ?? DEFAULT_CONSENT_ROUTE_PREFIX;
 	const manifest = heldManifest(mode, options.buildSnapshot);
 	const manifestUrl = serverManifestUrl(mode, ownRoute);
 	return {
 		browser: {
-			mode: browserModeOf(mode, options.snapshotShipsSeparately),
+			mode: browserModeOf(mode),
 			projectUrl: options.proxy ? options.routePrefix : options.projectUrl,
 		},
 		consent: {

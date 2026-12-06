@@ -28,9 +28,11 @@ import type {
 } from '@inth/sdk-schema/v3';
 import {
 	encodeAgeParam,
+	expandManifestWording,
 	parseAgeParam,
 	parseV3ManifestWire as parseV3Manifest,
 	parseV3WordingWire as parseV3Wording,
+	resolveManifestWordingLanguage,
 	V3_FALLBACK_TERRITORY,
 	V3_ROUTES,
 } from '@inth/sdk-schema/v3-wire';
@@ -101,14 +103,14 @@ const tableValidAt = (manifest: V3Manifest, at: number): boolean =>
 	(manifest.validUntil === null || at <= Date.parse(manifest.validUntil));
 
 /**
- * The policy hash the table gives a territory and age, or `null` when the
- * age spans several cells or no row holds.
+ * The policy hash and matched table row territory the table gives a territory
+ * and age, or `null` when the age spans several cells or no row holds.
  */
-export const lookupManifest = function lookupManifest(
+export const lookupManifestRow = function lookupManifestRow(
 	manifest: V3Manifest,
 	territory: string | null,
 	age: AgeInput
-): string | null {
+): { hash: string; row: string } | null {
 	const cell = manifestAgeCell(age, manifest.ageBounds);
 	if (cell === null) {
 		return null;
@@ -119,10 +121,22 @@ export const lookupManifest = function lookupManifest(
 				rowTerritory === candidate && rowCell === cell
 		);
 		if (row) {
-			return row[2];
+			return { hash: row[2], row: row[0] };
 		}
 	}
 	return null;
+};
+
+/**
+ * The policy hash the table gives a territory and age, or `null` when the
+ * age spans several cells or no row holds.
+ */
+export const lookupManifest = function lookupManifest(
+	manifest: V3Manifest,
+	territory: string | null,
+	age: AgeInput
+): string | null {
+	return lookupManifestRow(manifest, territory, age)?.hash ?? null;
 };
 
 /**
@@ -145,38 +159,21 @@ const locationFreeLookup = function locationFreeLookup(
 };
 
 /**
- * Picks the offered language for `requested`: full tag without case, then
- * base language (`fr-CA` reads `fr`), then `ref.default`.
+ * Picks the offered language for `requested`: case-insensitive RFC 4647
+ * right-truncation lookup (`zh-Hans-CN` -> `zh-Hans` -> `zh`, `fr-CA` -> `fr`),
+ * then `ref.default`.
  */
 export const resolveWordingLanguage = function resolveWordingLanguage(
 	ref: V3Manifest['wording'],
 	requested: string | undefined
 ): string {
-	if (!requested) {
-		return ref.default;
-	}
-	const exact = ref.offer.find((tag) => tag === requested);
-	if (exact !== undefined) {
-		return exact;
-	}
-	const lower = requested.toLowerCase();
-	const matched = ref.offer.find((tag) => tag.toLowerCase() === lower);
-	if (matched !== undefined) {
-		return matched;
-	}
-	const dash = lower.indexOf('-');
-	if (dash > 0) {
-		const base = lower.slice(0, dash);
-		const byBase = ref.offer.find((tag) => tag.toLowerCase() === base);
-		if (byBase !== undefined) {
-			return byBase;
-		}
-	}
-	return ref.default;
+	return resolveManifestWordingLanguage(ref, requested);
 };
 
 /** The parts of an init body the manifest lacks. */
 export interface ManifestView {
+	/** Matched table row territory (for example `DE` when resolving `DE-BY`), used to hydrate deduped `policy.coverage.territory`. */
+	matchedRow?: string | null;
 	policyHash: string;
 	resolution: V3Resolution;
 	serverTime: string;
@@ -191,10 +188,27 @@ export const initFromManifest = function initFromManifest(
 	manifest: V3Manifest,
 	view: ManifestView
 ): V3InitOutput {
-	const policy = manifest.policies[view.policyHash];
-	if (policy === undefined) {
+	const rawPolicy = manifest.policies[view.policyHash];
+	if (rawPolicy === undefined) {
 		throw new RangeError(`The manifest has no policy ${view.policyHash}`);
 	}
+	const coverageTerritory =
+		view.matchedRow && view.matchedRow !== V3_FALLBACK_TERRITORY
+			? view.matchedRow
+			: view.resolution.place.territory;
+	const policy =
+		rawPolicy.coverage.territory === null &&
+		(rawPolicy.coverage.status === 'active' ||
+			rawPolicy.coverage.status === 'expired') &&
+		coverageTerritory !== null
+			? {
+					...rawPolicy,
+					coverage: {
+						...rawPolicy.coverage,
+						territory: coverageTerritory,
+					},
+				}
+			: rawPolicy;
 	const adapters = policy.adapters ?? [];
 	const output: V3InitOutput = {
 		ageBounds: manifest.ageBounds,
@@ -256,9 +270,10 @@ export interface OfflineManifestOptions {
 	/**
 	 * Bundled wording for the manifest: one wording object, a map keyed by
 	 * BCP 47 tag, or a map keyed by templateSet hash (holding a wording object
-	 * or a map keyed by BCP 47 tag).
+	 * or a map keyed by BCP 47 tag). Optional when the manifest carries inline
+	 * normalized wording.
 	 */
-	wording:
+	wording?:
 		| V3Wording
 		| Readonly<Record<string, V3Wording>>
 		| Readonly<Record<string, Readonly<Record<string, V3Wording>>>>;
@@ -278,10 +293,23 @@ const pickOfflineWording = function pickOfflineWording(
 	source: OfflineManifestOptions['wording'],
 	requested: string | undefined
 ): V3Wording {
+	const ref = wordingRefForPolicy(manifest, policyHash);
+	if (source === undefined) {
+		const inline = expandManifestWording(
+			manifest.wording,
+			ref.templateSet,
+			requested
+		);
+		if (inline === null) {
+			throw new RangeError(
+				`Manifest has no inline wording for set ${ref.templateSet}`
+			);
+		}
+		return inline;
+	}
 	if (isSingleWording(source)) {
 		return parseV3Wording(source);
 	}
-	const ref = wordingRefForPolicy(manifest, policyHash);
 	const bySet = Object.hasOwn(source, ref.templateSet)
 		? (source as Record<string, unknown>)[ref.templateSet]
 		: undefined;
@@ -332,21 +360,22 @@ export const offlinePolicyFromManifest = function offlinePolicyFromManifest(
 		}
 		const age = parseAgeParam(query.age ?? 'unknown');
 		const cell = age === null ? null : manifestAgeCell(age, manifest.ageBounds);
-		const policyHash =
-			age === null ? null : lookupManifest(manifest, options.territory, age);
-		if (cell === null || policyHash === null) {
+		const matched =
+			age === null ? null : lookupManifestRow(manifest, options.territory, age);
+		if (cell === null || matched === null) {
 			throw new RangeError('The bundled manifest has no row for this visitor');
 		}
 		const instant = new Date(at).toISOString();
 		const wording = pickOfflineWording(
 			manifest,
-			policyHash,
+			matched.hash,
 			options.wording,
 			query.lang
 		);
 		return {
 			...initFromManifest(manifest, {
-				policyHash,
+				matchedRow: matched.row,
+				policyHash: matched.hash,
 				resolution: localResolution(cell, options.territory, 'none', instant),
 				serverTime: instant,
 				wording,
@@ -374,12 +403,6 @@ export interface ManifestTransportOptions {
 	 * `backendURL`. Defaults to `backendURL`.
 	 */
 	initBaseURL?: string;
-	/**
-	 * Same-origin endpoint returning `{ country, region }` JSON. Asked once,
-	 * alongside the manifest, whenever `territory` is omitted, so a manifest
-	 * that varies by territory need not wait for it.
-	 */
-	geoUrl?: string;
 	fetch?: FetchLike;
 	testContext?: string | null;
 	headers?: Record<string, string>;
@@ -416,32 +439,11 @@ const queryString = (query: Record<string, string | undefined>): string =>
 			.sort(([a], [b]) => (a < b ? -1 : 1))
 	).toString();
 
-const readGeoCode = (value: unknown): string | undefined =>
-	typeof value === 'string' && value.trim()
-		? value.trim().toUpperCase()
-		: undefined;
-
-const territoryFromGeoPayload = function territoryFromGeoPayload(
-	payload: unknown
-): string | undefined {
-	const geo = (payload ?? {}) as Record<string, unknown>;
-	const country = readGeoCode(geo.country) ?? readGeoCode(geo.countryCode);
-	if (!country) {
-		return undefined;
-	}
-	const region = readGeoCode(geo.region) ?? readGeoCode(geo.regionCode);
-	if (!region) {
-		return country;
-	}
-	return region.includes('-') ? region : `${country}-${region}`;
-};
-
 /**
- * Manifest mode: `/init` answered from the shared manifest plus
- * `/v1/consent/wording` cached by `(templateSet, language)` (falling back to
- * `wording.default` when the tag is not offered), with hosted `/init` when
- * the table or wording cannot answer. `/state` and `/commands` go to the
- * backend as in hosted mode.
+ * Manifest mode: `/init` answered on the server from the shared manifest
+ * (with inline normalized wording, or `/v1/consent/wording` for older
+ * manifests), falling back to hosted `/init` when the table or wording cannot
+ * answer. `/state` and `/commands` go to the backend as in hosted mode.
  */
 export const createManifestTransport = function createManifestTransport(
 	options: ManifestTransportOptions
@@ -467,7 +469,6 @@ export const createManifestTransport = function createManifestTransport(
 		options.snapshot === undefined
 			? undefined
 			: parseV3Manifest(options.snapshot);
-	let geoTerritoryTask: Promise<string | undefined> | undefined;
 
 	const getJsonWithHeaders = async function getJsonWithHeaders(
 		url: string
@@ -493,37 +494,6 @@ export const createManifestTransport = function createManifestTransport(
 
 	const getJson = async (url: string): Promise<unknown> =>
 		(await getJsonWithHeaders(url)).body;
-
-	const loadGeoTerritory = (): Promise<string | undefined> => {
-		if (!options.geoUrl) {
-			return Promise.resolve(undefined);
-		}
-		const { geoUrl } = options;
-		if (geoTerritoryTask === undefined) {
-			geoTerritoryTask = (async () => {
-				try {
-					const response = await fetchImpl(geoUrl, {
-						credentials: 'same-origin',
-						headers: { accept: 'application/json' },
-						method: 'GET',
-					});
-					if (!response.ok) {
-						geoTerritoryTask = undefined;
-						return undefined;
-					}
-					const territory = territoryFromGeoPayload(await response.json());
-					if (territory === undefined) {
-						geoTerritoryTask = undefined;
-					}
-					return territory;
-				} catch {
-					geoTerritoryTask = undefined;
-					return undefined;
-				}
-			})();
-		}
-		return geoTerritoryTask;
-	};
 
 	const manifestFor = async function manifestFor(
 		fresh = false
@@ -575,6 +545,7 @@ export const createManifestTransport = function createManifestTransport(
 	};
 
 	const wordingFor = async function wordingFor(
+		manifest: V3Manifest,
 		ref: V3Manifest['wording'],
 		requestedLang: string | undefined
 	): Promise<V3Wording> {
@@ -584,6 +555,15 @@ export const createManifestTransport = function createManifestTransport(
 		if (cached !== undefined) {
 			return cached;
 		}
+		const inline = expandManifestWording(
+			manifest.wording,
+			ref.templateSet,
+			requestedLang
+		);
+		if (inline !== null) {
+			writeWordingCache(wordingCache, key, inline);
+			return inline;
+		}
 		const qs = queryString({ lang, set: ref.templateSet });
 		const wording = parseV3Wording(
 			await getJson(`${manifestBase}${V3_ROUTES.wording}?${qs}`)
@@ -592,55 +572,55 @@ export const createManifestTransport = function createManifestTransport(
 		return wording;
 	};
 
-	const resolveRow = async (
+	const lookupRowForTerritory = (
 		manifest: V3Manifest,
-		query: V3InitQuery,
-		geo?: Promise<string | undefined>
-	) => {
+		age: AgeInput
+	): {
+		matchedRow: string | null;
+		policyHash: string | null;
+		territory: string | null;
+	} => {
+		const configuredTerritory =
+			territoryOverride === undefined ? options.territory : territoryOverride;
+		if (configuredTerritory !== undefined) {
+			const matched = lookupManifestRow(manifest, configuredTerritory, age);
+			return {
+				matchedRow: matched?.row ?? null,
+				policyHash: matched?.hash ?? null,
+				territory: configuredTerritory,
+			};
+		}
+		const locationFree = locationFreeLookup(manifest, age);
+		if (locationFree !== null) {
+			return {
+				matchedRow: V3_FALLBACK_TERRITORY,
+				policyHash: locationFree,
+				territory: null,
+			};
+		}
+		return { matchedRow: null, policyHash: null, territory: null };
+	};
+
+	const resolveRow = (manifest: V3Manifest, query: V3InitQuery) => {
 		const age = parseAgeParam(query.age ?? 'unknown');
 		const cell = age === null ? null : manifestAgeCell(age, manifest.ageBounds);
 		if (age === null || cell === null || !tableValidAt(manifest, now())) {
 			return null;
 		}
-		const configuredTerritory =
-			territoryOverride === undefined ? options.territory : territoryOverride;
-		let territory: string | null = configuredTerritory ?? null;
-		let policyHash: string | null;
-		if (configuredTerritory === undefined) {
-			policyHash = locationFreeLookup(manifest, age);
-			if (policyHash === null && options.geoUrl) {
-				const geoTerritory = await (geo ?? loadGeoTerritory());
-				if (geoTerritory !== undefined) {
-					territory = geoTerritory;
-					policyHash = lookupManifest(manifest, territory, age);
-				}
-			}
-		} else {
-			policyHash = lookupManifest(manifest, territory, age);
-		}
+		const { matchedRow, policyHash, territory } = lookupRowForTerritory(
+			manifest,
+			age
+		);
 		if (policyHash === null || !(policyHash in manifest.policies)) {
 			return null;
 		}
-		return { cell, policyHash, territory };
-	};
-
-	/**
-	 * A site that names a geo route expects the table to need a place, so
-	 * the place is asked for alongside the manifest rather than after it.
-	 */
-	const startGeoTerritory = (): Promise<string | undefined> | undefined => {
-		const configured =
-			territoryOverride === undefined ? options.territory : territoryOverride;
-		return configured === undefined && options.geoUrl
-			? loadGeoTerritory()
-			: undefined;
+		return { cell, matchedRow, policyHash, territory };
 	};
 
 	/** The view the table gives; `null` when the table or wording can't answer. */
 	const fromTable = async function fromTable(
 		query: V3InitQuery
 	): Promise<V2View | null> {
-		const geo = startGeoTerritory();
 		let manifest: V3Manifest;
 		try {
 			manifest = await manifestFor();
@@ -657,14 +637,14 @@ export const createManifestTransport = function createManifestTransport(
 			}
 			return null;
 		}
-		let row = await resolveRow(manifest, query, geo);
+		let row = resolveRow(manifest, query);
 		if (row === null) {
 			return null;
 		}
 		let wording: V3Wording;
 		const initialRef = wordingRefForPolicy(manifest, row.policyHash);
 		try {
-			wording = await wordingFor(initialRef, query.lang);
+			wording = await wordingFor(manifest, initialRef, query.lang);
 		} catch (error) {
 			// A 404 on /wording means the manifest named a wording set the server no
 			// longer has: drop the cached manifest, refetch it, then fetch its wording.
@@ -686,7 +666,7 @@ export const createManifestTransport = function createManifestTransport(
 				}
 				return null;
 			}
-			row = await resolveRow(manifest, query, geo);
+			row = resolveRow(manifest, query);
 			if (row === null) {
 				return null;
 			}
@@ -696,7 +676,7 @@ export const createManifestTransport = function createManifestTransport(
 				return null;
 			}
 			try {
-				wording = await wordingFor(nextRef, query.lang);
+				wording = await wordingFor(manifest, nextRef, query.lang);
 			} catch {
 				return null;
 			}
@@ -704,6 +684,7 @@ export const createManifestTransport = function createManifestTransport(
 		const at = new Date(now()).toISOString();
 		return {
 			...initFromManifest(manifest, {
+				matchedRow: row.matchedRow,
 				policyHash: row.policyHash,
 				resolution: localResolution(
 					row.cell,
@@ -727,7 +708,6 @@ export const createManifestTransport = function createManifestTransport(
 		},
 		invalidate() {
 			inlineSnapshot = undefined;
-			geoTerritoryTask = undefined;
 			deleteManifestCache(cache, manifestEndpoint);
 		},
 		setTerritory(territory: string | null | undefined) {

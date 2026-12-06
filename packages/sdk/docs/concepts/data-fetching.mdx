@@ -20,15 +20,15 @@ Find your framework's recommended path in [choose your setup](/docs/concepts/cho
 
 ## What is a consent manifest?
 
-A schema-3 consent manifest is a versioned public JSON document served by `GET ${projectUrl}/v1/consent/manifest`. It holds:
+A schema-3 consent manifest is a versioned, server-only JSON document served by `GET ${projectUrl}/v1/consent/manifest`. It holds everything a server needs to resolve a policy and render a banner with zero runtime fetches:
 
 - A pre-resolved `[territory, ageCell, policyHash]` lookup table valid from `issuedAt` to `validUntil` (or unbounded when `validUntil` is `null`).
-- The compiled `policies` map keyed by `policyHash`, plus territory hierarchy and `ageBounds`.
-- A wording reference `{ default, offer, templateSet }` containing no wording text.
+- The deduplicated `policies` map keyed by `policyHash`, plus territory hierarchy and `ageBounds`.
+- Normalized inline `wording` declaring slots once, global language text once per offered language, and sparse per-region overrides keyed by `templateSet` hash.
 
-Wording text is fetched separately from `GET ${projectUrl}/v1/consent/wording?set=<templateSet>&lang=<tag>` and cached by `(templateSet, language)`. Because wording is immutable per `templateSet` hash and the manifest carries no visitor data, one server or edge instance reuses both across all visitors.
+Because the manifest carries no visitor data and stays on your server (never sent to browsers by default), one server or edge instance reuses it across all visitors and languages with zero network hops. Same-origin consent routes serve only `/v1/consent/init` to browsers, returning the single visitor's resolved policy and language.
 
-When a visitor's age input spans multiple cells, no table row matches, or wording cannot be fetched, manifest mode falls back to `GET ${projectUrl}/v1/consent/init`. Keep personalized init responses out of shared caches. After editing policies or wording in Inth, rebuild build-time apps or wait for runtime caches to revalidate. See [download the manifest at build time](/docs/concepts/modes#download-the-manifest-at-build-time) and [what happens when the download fails](/docs/concepts/modes#what-happens-when-the-download-fails).
+When a visitor's age input spans multiple cells, no table row matches, or a legacy manifest lacks inline wording and `/v1/consent/wording` cannot be fetched, manifest mode falls back to `GET ${projectUrl}/v1/consent/init`. Keep personalized init responses out of shared caches. After editing policies or wording in Inth, rebuild build-time apps or wait for runtime caches to revalidate. See [download the manifest at build time](/docs/concepts/modes#download-the-manifest-at-build-time) and [what happens when the download fails](/docs/concepts/modes#what-happens-when-the-download-fails).
 
 ## Temporary sandboxes in builds
 

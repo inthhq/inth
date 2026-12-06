@@ -85,11 +85,8 @@ const modeFor = function modeFor(
 	if (options.manifestUrl === undefined && options.snapshot === undefined) {
 		return mode;
 	}
-	const {
-		resolve: _resolve,
-		source: _source,
-		...base
-	}: ManifestMode = mode?.type === 'manifest' ? mode : { type: 'manifest' };
+	const { source: _source, ...base }: ManifestMode =
+		mode?.type === 'manifest' ? mode : { type: 'manifest' };
 	const forced: ManifestMode = { ...base };
 	if (options.manifestUrl !== undefined) {
 		forced.manifestUrl = options.manifestUrl;
@@ -124,7 +121,6 @@ export const resolveConsentSource = function resolveConsentSource(
 			readProjectUrlFromEnv() ??
 			generatedProjectUrl,
 		routePrefix,
-		serverResolvesBrowserMode: true,
 	});
 	return { config, routePrefix, server };
 };

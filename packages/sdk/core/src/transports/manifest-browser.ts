@@ -35,7 +35,6 @@ import {
 } from '../manifest-runtime/level';
 import type {
 	ManifestModeBaseOptions,
-	ManifestModeInputs,
 	ManifestModeSourceOptions,
 } from '../modes';
 import { earlyInitModes } from './early-init-modes';
@@ -45,6 +44,7 @@ import {
 	hasLocationMatchers,
 	mayBeLocationFree,
 } from './manifest-browser-packs.model';
+import type { ManifestModeInputs } from './manifest-browser-remote.model';
 import type * as RemoteModule from './manifest-browser-remote.model';
 import type * as ResolveModule from './manifest-browser-resolve';
 import { resolveManifestFetch } from './manifest-browser.api';
@@ -60,6 +60,8 @@ import { V1_ROUTES } from './v1/v1-routes';
 /** Options for {@link manifest} and {@link createBrowserManifestTransport}. */
 export type BrowserManifestOptions = ManifestModeBaseOptions &
 	ManifestModeSourceOptions & {
+		geoUrl?: string;
+		inputs?: ManifestModeInputs;
 		/**
 		 * Project URL for saves, and for init when the policy depends on a
 		 * location the browser doesn't know. Derived from a `manifestUrl`

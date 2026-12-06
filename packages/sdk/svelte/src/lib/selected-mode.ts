@@ -77,39 +77,37 @@ const buildManifestContract = function buildManifestContract(
 			`${pkg}: \`projectUrl\` is required for manifest() mode. Set \`projectUrl\` on <InthProvider> or configure VITE_INTH_PROJECT_URL.`
 		);
 	}
-	const isBrowserResolve =
-		'resolve' in manifestMode &&
-		(manifestMode as { resolve?: string }).resolve === 'browser';
 	const modeTerritory = resolveManifestTerritory(manifestMode);
 	const effectiveTerritory = resolveManifestTerritory(manifestMode, overrides);
-	const transport =
-		routePrefix && !isBrowserResolve && effectiveTerritory !== null
-			? createV2Transport({
-					backendURL,
-					fetch: manifestMode.fetch as FetchLike | undefined,
-					headers: manifestMode.headers,
-					initBaseURL: routePrefix,
-					initHeaders: territoryRequestHeaders(effectiveTerritory),
-				})
-			: (() => {
-					const transportOptions: Parameters<
-						typeof createManifestTransport
-					>[0] = {
+	const transport = routePrefix
+		? createV2Transport({
+				backendURL,
+				fetch: manifestMode.fetch as FetchLike | undefined,
+				headers: manifestMode.headers,
+				initBaseURL: routePrefix,
+				initHeaders:
+					effectiveTerritory === null
+						? undefined
+						: territoryRequestHeaders(effectiveTerritory),
+			})
+		: (() => {
+				const transportOptions: Parameters<typeof createManifestTransport>[0] =
+					{
 						backendURL,
 						fetch: manifestMode.fetch as FetchLike | undefined,
 						headers: manifestMode.headers,
 					};
-					if (manifestMode.snapshot && manifestMode.source !== 'runtime') {
-						transportOptions.snapshot = manifestMode.snapshot;
-					}
-					if (routePrefix !== undefined) {
-						transportOptions.manifestBaseURL = routePrefix;
-					}
-					if (modeTerritory !== undefined) {
-						transportOptions.territory = modeTerritory;
-					}
-					return createManifestTransport(transportOptions);
-				})();
+				if (manifestMode.snapshot && manifestMode.source !== 'runtime') {
+					transportOptions.snapshot = manifestMode.snapshot;
+				}
+				if (routePrefix !== undefined) {
+					transportOptions.manifestBaseURL = routePrefix;
+				}
+				if (modeTerritory !== undefined) {
+					transportOptions.territory = modeTerritory;
+				}
+				return createManifestTransport(transportOptions);
+			})();
 	const sessionOptions: PoliciesOptions = { transport };
 	if (onIdentityTokenExpired) {
 		sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;

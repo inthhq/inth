@@ -675,7 +675,7 @@ export interface ResolvedPolicy {
 	terms?: Pack['terms'];
 	/** Resolved adapter entries for the place, sorted by kind; absent when none apply. */
 	adapters?: readonly ResolvedAdapter[];
-	/** Over everything above except `explain`; excludes `at`. */
+	/** Over everything above except `coverage.territory` and `explain`; excludes `at`. */
 	hash: Hash;
 	explain?: Explanation;
 }
