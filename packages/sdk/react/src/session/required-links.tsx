@@ -63,10 +63,7 @@ const SessionLink = ({
 				control={control}
 				label={surface.text.persistentLinkLabelOf(control)}
 			/>
-			<OptOutIcon
-				always
-				control={control}
-			/>
+			<OptOutIcon control={control} />
 		</>
 	);
 	return href === undefined ? (

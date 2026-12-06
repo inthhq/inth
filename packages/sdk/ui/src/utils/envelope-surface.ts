@@ -289,24 +289,34 @@ export const createSurfaceText = function createSurfaceText(
 	};
 	const uiOf = (id: SurfaceSlot): SurfaceLabel =>
 		required(id) ?? { lang: language, locked: false, text: '' };
+	const titleOf = (control: SurfaceControl): SurfaceLabel | null => {
+		const titles = control.titles ?? {};
+		const lang =
+			titles[language] === undefined ? Object.keys(titles)[0] : language;
+		return lang !== undefined && titles[lang] !== undefined
+			? { lang, locked: true, text: titles[lang] }
+			: null;
+	};
 	const labelOf = (control: SurfaceControl): SurfaceLabel | null => {
 		const id = slotOf(control);
 		const own = slot(id);
 		if (own !== null) {
 			return own;
 		}
-		const titles = control.titles ?? {};
-		const lang =
-			titles[language] === undefined ? Object.keys(titles)[0] : language;
-		if (lang !== undefined && titles[lang] !== undefined) {
-			return { lang, locked: true, text: titles[lang] };
+		const title = titleOf(control);
+		if (title === null) {
+			onMissing(id);
 		}
-		onMissing(id);
-		return null;
+		return title;
 	};
+	// A slot the pack sent empty reads as the right's title, as the first
+	// paint reads it, so the link keeps its label through hydration.
 	const persistentLinkLabelOf = (
 		control: SurfaceControl
-	): SurfaceLabel | null => labelOf(control);
+	): SurfaceLabel | null => {
+		const own = labelOf(control);
+		return own !== null && own.text === '' ? (titleOf(control) ?? own) : own;
+	};
 	const optional = (id: string | null): SurfaceLabel | null =>
 		id === null ? null : required(id);
 	const panelOf = (

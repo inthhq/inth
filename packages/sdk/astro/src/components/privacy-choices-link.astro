@@ -26,8 +26,9 @@ const { inth } = Astro.locals;
 const state = inth?.firstPaint
 	? projectFirstPaint(inth.firstPaint)
 	: null;
+const persistentRights = state ? state.persistent.rights : [];
 const rights = state
-	? [...state.persistent.rights, ...(state.banner?.rights ?? [])]
+	? [...persistentRights, ...(state.banner?.rights ?? [])]
 	: [];
 const shows =
 	state !== null &&
@@ -39,11 +40,20 @@ const shows =
 		rights.length > 0 ||
 		state.rightEntries.length > 0);
 const iconRight = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
+let primaryRight = iconRight;
+if (primaryRight === undefined) {
+	if (persistentRights.length === 1) {
+		[primaryRight] = persistentRights;
+	} else if (persistentRights.length === 0 && rights.length === 1) {
+		[primaryRight] = rights;
+	}
+}
 const label = state
-	? (iconRight
-			? state.text.persistentLinkLabel(iconRight)
-			: state.text.uiOf('link.privacy-choices')?.text) ?? ''
+	? (primaryRight
+			? state.text.persistentLinkLabel(primaryRight)
+			: '') || (state.text.uiOf('link.privacy-choices')?.text ?? '')
 	: '';
+const hasIcon = iconRight !== undefined;
 const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
 ---
 
@@ -60,7 +70,7 @@ const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
 	hidden={shows ? undefined : true}
 	href={as === 'a' ? '#inth-preferences' : undefined}
 	type={as === 'button' ? 'button' : undefined}
->{label}{shows && <Fragment set:html={privacyChoicesLinkIconSvg(iconClass, !noStyle)} />}</Tag>
+>{label}{shows && hasIcon && <Fragment set:html={privacyChoicesLinkIconSvg(iconClass, !noStyle)} />}</Tag>
 
 <script>
 	import { attachBannerActions } from '@inth/astro/client';

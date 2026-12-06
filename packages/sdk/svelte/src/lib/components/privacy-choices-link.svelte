@@ -2,7 +2,7 @@
 	/**
 	 * `PrivacyChoicesLink`: the footer link that opens the Privacy Choices
 	 * dialog. Reads the policy's rights and wording from the session envelope,
-	 * and shows the CPPA opt-out icon in every region.
+	 * and shows the CPPA opt-out icon when a right asks for it.
 	 */
 	import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 	import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
@@ -31,10 +31,19 @@
 			return null;
 		}
 		const { state } = surface;
-		const iconRight = [
-			...state.persistent.rights,
-			...state.rightEntries.map((entry) => entry.control),
-		].find((control) => control.icon === OPT_OUT_ICON_KIND);
+		const persistentRights = state.persistent.rights;
+		const entryRights = state.rightEntries.map((entry) => entry.control);
+		const iconRight = [...persistentRights, ...entryRights].find(
+			(control) => control.icon === OPT_OUT_ICON_KIND
+		);
+		let primaryRight = iconRight;
+		if (primaryRight === undefined) {
+			if (persistentRights.length === 1) {
+				[primaryRight] = persistentRights;
+			} else if (persistentRights.length === 0 && entryRights.length === 1) {
+				[primaryRight] = entryRights;
+			}
+		}
 		// Settings with nothing to show would not reopen the banner, so the
 		// link would open nothing.
 		const settingsHaveContent =
@@ -44,9 +53,10 @@
 			return null;
 		}
 		return {
-			label: iconRight
-				? state.text.persistentLinkLabel(iconRight)
-				: state.slots['link.privacy-choices'],
+			icon: iconRight !== undefined,
+			label:
+				(primaryRight ? state.text.persistentLinkLabel(primaryRight) : '') ||
+				state.slots['link.privacy-choices'],
 			variant: iconRight ? ('privacy-choices' as const) : ('choices' as const),
 		};
 	});
@@ -59,9 +69,9 @@
 		data-testid="privacy-choices-link"
 		{...restProps}
 	>
-		{sessionLink.label}<OptOutIcon
-			class={theme.noStyle ? '' : legalLinkStyles.optOutIcon || ''}
-			sized={!theme.noStyle}
-		/>
+		{sessionLink.label}{#if sessionLink.icon}<OptOutIcon
+				class={theme.noStyle ? '' : legalLinkStyles.optOutIcon || ''}
+				sized={!theme.noStyle}
+			/>{/if}
 	</ConsentButton>
 {/if}

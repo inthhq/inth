@@ -37,8 +37,6 @@ export const REQUIRED_LINKS_TEST_ID = 'consent-persistent-links';
  * Appends a control's label, with `lang` and `dir` when it is in another
  * language than the surface (§5.4), and the CPPA icon for a right that
  * asks for it (§4.6), as React's `ControlLabel` and `OptOutIcon` render.
- * `always` shows the icon on any right link, as a persistent privacy link
- * does in every region.
  *
  * @internal
  */
@@ -47,8 +45,7 @@ export const appendControlLabel = function appendControlLabel(
 	parent: Element,
 	text: SurfaceText,
 	control: SurfaceControl,
-	resolved?: SurfaceLabel | null,
-	always = false
+	resolved?: SurfaceLabel | null
 ): void {
 	// Pack wording only (contract 2): a label the pack did not send renders
 	// nothing and is already listed in the controller's errors.
@@ -62,10 +59,7 @@ export const appendControlLabel = function appendControlLabel(
 		renderer.appendChild(span, renderer.createText(own.text));
 		renderer.appendChild(parent, span);
 	}
-	if (
-		!(always && control.kind === 'right-link') &&
-		control.icon !== OPT_OUT_ICON_KIND
-	) {
+	if (control.icon !== OPT_OUT_ICON_KIND) {
 		return;
 	}
 	const svg = renderer.createElement('svg', 'svg');
@@ -193,8 +187,7 @@ export const createRequiredLinks = function createRequiredLinks(
 			element,
 			state.text,
 			control,
-			state.text.persistentLinkLabelOf(control),
-			true
+			state.text.persistentLinkLabelOf(control)
 		);
 		releases.push(renderer.listen(element, 'click', options.onClick));
 		renderer.appendChild(parent, element);

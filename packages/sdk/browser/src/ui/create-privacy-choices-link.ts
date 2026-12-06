@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import { placedPersistent } from '@inth/sdk-ui/utils/envelope-controller-banner';
 import { createSurfaceText } from '@inth/sdk-ui/utils/envelope-surface';
 import {
 	CPPA_OPT_OUT_ICON,
@@ -38,7 +39,7 @@ export interface PrivacyChoicesLinkHandle {
  * A "Your Privacy Choices" button that opens the preference dialog.
  *
  * Hidden before a policy resolves or while an external consent source owns
- * consent. Shows the CPPA opt-out icon in every region.
+ * consent. Shows the CPPA opt-out icon when a right asks for it.
  *
  * @example
  * ```ts
@@ -88,16 +89,30 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 		const marked = rightLinks.find(
 			(control) => control.icon === OPT_OUT_ICON_KIND
 		);
+		// The marked right, else the only persistent right, else the only
+		// right: the rule the framework packages use.
+		const persistentRightLinks = rightLinks.filter((control) =>
+			placedPersistent(session, control)
+		);
+		let primaryRight = marked;
+		if (primaryRight === undefined) {
+			if (persistentRightLinks.length === 1) {
+				[primaryRight] = persistentRightLinks;
+			} else if (persistentRightLinks.length === 0 && rightLinks.length === 1) {
+				[primaryRight] = rightLinks;
+			}
+		}
+		const hasIcon = marked !== undefined;
 		const hasOptOut = rightLinks.length > 0;
 		const text = createSurfaceText({
 			language: session.view?.wording?.language ?? 'en',
 			slotText: (slot) => session.slotText(slot),
 		});
 		const label =
-			(marked
-				? text.persistentLinkLabel(marked)
-				: text.slot('link.privacy-choices')?.text) || 'Your Privacy Choices';
-		const key = `${hasOptOut ? 'opt-out' : 'choices'}|${label}|${rights}`;
+			(primaryRight ? text.persistentLinkLabel(primaryRight) : '') ||
+			text.slot('link.privacy-choices')?.text ||
+			'Your Privacy Choices';
+		const key = `${hasOptOut ? 'opt-out' : 'choices'}|${hasIcon ? '1' : '0'}|${label}|${rights}`;
 		if (key === rendered) {
 			return;
 		}
@@ -105,22 +120,26 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 		element.hidden = false;
 		element.setAttribute('data-inth-rights', rights);
 		element.setAttribute('data-opt-out-variant', 'privacy-choices');
-		const icon = createOptOutIcon(
-			options.noStyle ? undefined : classes.legalLinks.optOutIcon
-		);
-		if (!options.noStyle) {
-			const [, , width = 30, height = 14] = CPPA_OPT_OUT_ICON.viewBox
-				.split(/\s+/u)
-				.map(Number);
-			icon.setAttribute('height', String(OPT_OUT_ICON_HEIGHT));
-			icon.setAttribute(
-				'width',
-				String(Math.round((OPT_OUT_ICON_HEIGHT * width) / height))
+		if (hasIcon) {
+			const icon = createOptOutIcon(
+				options.noStyle ? undefined : classes.legalLinks.optOutIcon
 			);
-			icon.style.verticalAlign = 'middle';
-			icon.style.marginInlineStart = '0.25em';
+			if (!options.noStyle) {
+				const [, , width = 30, height = 14] = CPPA_OPT_OUT_ICON.viewBox
+					.split(/\s+/u)
+					.map(Number);
+				icon.setAttribute('height', String(OPT_OUT_ICON_HEIGHT));
+				icon.setAttribute(
+					'width',
+					String(Math.round((OPT_OUT_ICON_HEIGHT * width) / height))
+				);
+				icon.style.verticalAlign = 'middle';
+				icon.style.marginInlineStart = '0.25em';
+			}
+			element.replaceChildren(label, icon);
+		} else {
+			element.replaceChildren(label);
 		}
-		element.replaceChildren(label, icon);
 	};
 
 	render();

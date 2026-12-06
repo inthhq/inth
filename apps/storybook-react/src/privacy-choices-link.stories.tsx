@@ -83,13 +83,13 @@ export const YourPrivacyChoices: Story = {
 	),
 };
 
-/** Outside California (`DE`): the link still carries the opt-out icon. */
+/** Outside California (`DE`): no right asks for the opt-out icon, so the link has none. */
 export const OutsideCalifornia: Story = {
 	play: async () => {
 		const link = await within(document.body).findByTestId(
 			'privacy-choices-link'
 		);
-		expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+		expect(link.querySelector('svg')).toBeNull();
 		await userEvent.click(link);
 		// The banner reopens with its settings: there is no separate dialog.
 		await waitFor(() =>

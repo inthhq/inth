@@ -24,16 +24,22 @@ export const sessionPrivacyChoicesLink = function sessionPrivacyChoicesLink(
 	if (!hasControls) {
 		return null;
 	}
-	const rights = [
-		...session.persistent.rights,
-		...session.rightEntries.map((entry) => entry.control),
-	];
+	const persistentRights = session.persistent.rights;
+	const entryRights = session.rightEntries.map((entry) => entry.control);
+	const rights = [...persistentRights, ...entryRights];
 	const marked = rights.find((control) => control.icon === OPT_OUT_ICON_KIND);
-	// The link carries the CPPA opt-out icon in every region.
+	let primaryRight = marked;
+	if (primaryRight === undefined) {
+		if (persistentRights.length === 1) {
+			[primaryRight] = persistentRights;
+		} else if (persistentRights.length === 0 && entryRights.length === 1) {
+			[primaryRight] = entryRights;
+		}
+	}
 	return {
-		icon: true,
-		label: marked
-			? session.text.persistentLinkLabel(marked)
-			: session.text.ui('link.privacy-choices'),
+		icon: marked !== undefined,
+		label:
+			(primaryRight ? session.text.persistentLinkLabel(primaryRight) : '') ||
+			session.text.ui('link.privacy-choices'),
 	};
 };

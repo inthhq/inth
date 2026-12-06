@@ -14,7 +14,7 @@ group: reference
   icon, it shows the right's title, such as "Do Not Sell or Share My Personal
   Information". Otherwise it shows "Your Privacy Choices" (or the active
   policy's wording). It shows the California Privacy Protection Agency opt-out
-  icon in every region.
+  icon only when a right in the policy asks for it.
 
   Clicking `PrivacyChoicesLink` reopens `ConsentBanner` in settings. It never
   records an opt-out on its own, so visitors see their choices before saving.
@@ -42,9 +42,10 @@ group: reference
   ## Verify
 
   Open the page under a US opt-out policy and inspect the footer. Confirm the
-  link shows the policy's opt-out title and the opt-out icon. Click it and
+  link shows the policy's opt-out title, with the opt-out icon under a
+  California policy. Click it and
   confirm `ConsentBanner` reopens in settings without recording an opt-out.
   Switch to an EU opt-in region and confirm the link matches the active
   policy's `link.privacy-choices` wording (defaulting to "Your Privacy
-  Choices"), keeps the icon, and reopens `ConsentBanner` in settings.
+  Choices"), shows no icon, and reopens `ConsentBanner` in settings.
 </section>

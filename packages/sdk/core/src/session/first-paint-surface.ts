@@ -67,23 +67,33 @@ export const firstPaintPrivacyChoicesLink =
 		const marked = [...persistentRights, ...entryRights].find(
 			(control) => control.icon === OPT_OUT_ICON_KIND
 		);
-		// The link carries the CPPA opt-out icon in every region.
-		if (!marked) {
-			return { icon: true, label: slots.get('link.privacy-choices') ?? '' };
+		let primaryRight = marked;
+		if (primaryRight === undefined) {
+			if (persistentRights.length === 1) {
+				[primaryRight] = persistentRights;
+			} else if (persistentRights.length === 0 && entryRights.length === 1) {
+				[primaryRight] = entryRights;
+			}
 		}
-		// The right's own title, as the hydrated link: § 7015 reserves
-		// "Your Privacy Choices" for a link that also offers the right to limit.
-		const controlSlot = slots.get(`control.${marked.id}`);
-		if (controlSlot !== undefined) {
-			return { icon: true, label: controlSlot };
+		const icon = marked !== undefined;
+		if (!primaryRight) {
+			return { icon, label: slots.get('link.privacy-choices') ?? '' };
 		}
-		const titles = marked.titles ?? {};
+		// Use the right's own title when present: § 7015 reserves "Your Privacy
+		// Choices" for a link that also offers the right to limit, and non-CA
+		// states (e.g. MT/MN/NV) specify their own statutory link wording.
+		const controlSlot = slots.get(`control.${primaryRight.id}`);
+		if (controlSlot !== undefined && controlSlot !== '') {
+			return { icon, label: controlSlot };
+		}
+		const titles = primaryRight.titles ?? {};
 		const language = wording?.language ?? 'en';
 		const lang =
 			titles[language] === undefined ? Object.keys(titles)[0] : language;
+		const title = lang === undefined ? undefined : titles[lang];
 		return {
-			icon: true,
-			label: (lang === undefined ? undefined : titles[lang]) ?? '',
+			icon,
+			label: title || (slots.get('link.privacy-choices') ?? ''),
 		};
 	};
 

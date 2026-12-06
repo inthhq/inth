@@ -48,8 +48,8 @@ Under an `opt-in` policy, in the US or the EU, it reads "Your Privacy
 Choices", because no opt-out right is offered. It is still the way back into
 the dialog.
 
-The link shows the California Privacy Protection Agency opt-out icon in every
-region.
+The link shows the California Privacy Protection Agency opt-out icon only when
+a right in the policy asks for it, as California's does.
 
 Clicking it always reopens `<inth-consent-banner>` in settings. It never
 records an opt-out on its own, so the visitor sees the choice before making it.
@@ -82,7 +82,9 @@ visible label once.
 ## Verify it
 
 Open the page under a US opt-out policy and check the footer. Confirm the
-link shows the right's title and the opt-out icon. Click it and confirm
+link shows the right's title, with the opt-out icon when the right sets
+`icon: 'ca-privacy-options'`, as California's stock policy does. Click it and
+confirm
 `<inth-consent-banner>` reopens in settings without recording an opt-out.
 Switch to an EU opt-in region and confirm the link reads "Your Privacy
-Choices", still shows the icon, and reopens settings.
+Choices", shows no icon unless a right asks for it, and reopens settings.

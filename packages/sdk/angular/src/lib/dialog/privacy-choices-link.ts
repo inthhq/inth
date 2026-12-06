@@ -58,12 +58,13 @@ export class PrivacyChoicesLink {
 		// external CMP owns its own link, so hasConsentUI() keeps it hidden.
 		if (this.#consent.isIABActive() && this.#consent.hasConsentUI()) {
 			return {
-				icon: 'cppa-opt-out',
+				icon: null,
 				label: state.slots['link.privacy-choices'],
 				variant: 'choices',
 			};
 		}
 		const rights = this.#session.rightControls();
+		const persistentRights = state.persistent.rights;
 		// Settings with nothing to show would not reopen the banner, so the
 		// link would open nothing.
 		const settingsHaveContent =
@@ -82,10 +83,17 @@ export class PrivacyChoicesLink {
 				variant: 'privacy-choices',
 			};
 		}
-		// The link carries the CPPA opt-out icon in every region.
+		let primaryRight;
+		if (persistentRights.length === 1) {
+			[primaryRight] = persistentRights;
+		} else if (persistentRights.length === 0 && rights.length === 1) {
+			[primaryRight] = rights;
+		}
 		return {
-			icon: 'cppa-opt-out',
-			label: state.slots['link.privacy-choices'],
+			icon: null,
+			label:
+				(primaryRight ? state.text.persistentLinkLabel(primaryRight) : '') ||
+				state.slots['link.privacy-choices'],
 			variant: 'choices',
 		};
 	});

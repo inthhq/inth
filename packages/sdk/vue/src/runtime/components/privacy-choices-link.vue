@@ -21,10 +21,9 @@ const link = computed(() => {
 	if (!current) {
 		return null;
 	}
-	const rights = [
-		...current.persistent.rights,
-		...current.rightEntries.map((entry) => entry.control),
-	];
+	const persistentRights = current.persistent.rights;
+	const entryRights = current.rightEntries.map((entry) => entry.control);
+	const rights = [...persistentRights, ...entryRights];
 	// Settings with nothing to show would not reopen the banner, so the link
 	// would open nothing.
 	const settingsHaveContent =
@@ -34,11 +33,19 @@ const link = computed(() => {
 		return null;
 	}
 	const marked = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
-	// The link carries the CPPA opt-out icon in every region.
+	let primaryRight = marked;
+	if (primaryRight === undefined) {
+		if (persistentRights.length === 1) {
+			[primaryRight] = persistentRights;
+		} else if (persistentRights.length === 0 && entryRights.length === 1) {
+			[primaryRight] = entryRights;
+		}
+	}
 	return {
-		label: marked
-			? current.text.persistentLinkLabel(marked)
-			: current.slots['link.privacy-choices'],
+		icon: marked !== undefined,
+		label:
+			(primaryRight ? current.text.persistentLinkLabel(primaryRight) : '') ||
+			current.slots['link.privacy-choices'],
 	};
 });
 
@@ -54,6 +61,10 @@ const onClick = function onClick() {
 		data-testid="privacy-choices-link"
 		@click="onClick"
 	>
-		{{ link.label }}<OptOutIcon :class="iconClass" />
+		{{ link.label
+		}}<OptOutIcon
+			v-if="link.icon"
+			:class="iconClass"
+		/>
 	</button>
 </template>

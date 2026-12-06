@@ -423,9 +423,54 @@ const matches = (query: string): boolean =>
 	typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
 
 /**
+ * The right a `<PrivacyChoicesLink />` is named after, and whether it asks
+ * for the CPPA opt-out icon: the marked right, else the only persistent
+ * right, else the only right.
+ */
+const resolveAstroPrivacyLinkRight = function resolveAstroPrivacyLinkRight(
+	persistentRights: SurfaceState['persistent']['rights'],
+	allRights: SurfaceState['persistent']['rights']
+) {
+	const iconRight = allRights.find((right) => right.icon === OPT_OUT_ICON_KIND);
+	if (iconRight !== undefined) {
+		return { hasIcon: true, primaryRight: iconRight };
+	}
+	if (persistentRights.length === 1) {
+		return { hasIcon: false, primaryRight: persistentRights[0] };
+	}
+	if (persistentRights.length === 0 && allRights.length === 1) {
+		return { hasIcon: false, primaryRight: allRights[0] };
+	}
+	return { hasIcon: false, primaryRight: undefined };
+};
+
+const syncPrivacyChoicesLinkIcon = function syncPrivacyChoicesLinkIcon(
+	link: HTMLElement,
+	hasIcon: boolean
+): void {
+	const icon = link.querySelector(ICON_SELECTOR);
+	if (!hasIcon) {
+		icon?.remove();
+		return;
+	}
+	// The icon follows the label, as in the persistent privacy links.
+	if (icon) {
+		if (icon !== link.lastChild) {
+			link.append(icon);
+		}
+		return;
+	}
+	const iconClass = link.getAttribute(ICON_CLASS_ATTRIBUTE) ?? undefined;
+	link.insertAdjacentHTML(
+		'beforeend',
+		privacyChoicesLinkIconSvg(iconClass, iconClass !== undefined)
+	);
+};
+
+/**
  * Keeps every `<PrivacyChoicesLink />` in step with the session: shown
  * while the envelope requires a link or a right, with the CPPA opt-out
- * icon in every region. A click opens the Privacy Choices
+ * icon when a right asks for it. A click opens the Privacy Choices
  * dialog, whose rights section acts through the envelope's right links,
  * or the IAB banner under an IAB policy.
  */
@@ -434,8 +479,12 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 	dialog: ConsentDialogKind
 ): void {
 	const { persistent } = state;
-	const rights = [...persistent.rights, ...(state.banner?.rights ?? [])];
-	const iconRight = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
+	const persistentRights = persistent.rights;
+	const rights = [...persistentRights, ...(state.banner?.rights ?? [])];
+	const { hasIcon, primaryRight } = resolveAstroPrivacyLinkRight(
+		persistentRights,
+		rights
+	);
 	const shows =
 		state.envelope !== null &&
 		(persistent.settings !== undefined ||
@@ -444,6 +493,16 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 			state.rowViews.length > 0 ||
 			rights.length > 0 ||
 			state.rightEntries.length > 0);
+	// Read for a shown link only: a slot the pack did not send is reported
+	// when it is looked up, and a page with no link needs no label.
+	const linkLabel = function linkLabel() {
+		const primaryLabel = primaryRight
+			? state.text.persistentLinkLabelOf(primaryRight)
+			: null;
+		return primaryLabel && primaryLabel.text !== ''
+			? primaryLabel
+			: state.text.uiOf('link.privacy-choices');
+	};
 	for (const link of document.querySelectorAll<HTMLElement>(
 		`[${PRIVACY_CHOICES_LINK_ATTRIBUTE}]`
 	)) {
@@ -458,27 +517,8 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 		// contract-1 opt-out variant.
 		link.removeAttribute('data-opt-out-variant');
 		link.removeAttribute('data-inth-rights');
-		setPackLabel(
-			link,
-			'PrivacyChoicesLink',
-			iconRight
-				? state.text.persistentLinkLabelOf(iconRight)
-				: state.text.uiOf('link.privacy-choices'),
-			state.text.language
-		);
-		// The icon follows the label, as in the persistent privacy links.
-		const icon = link.querySelector(ICON_SELECTOR);
-		if (icon) {
-			if (icon !== link.lastChild) {
-				link.append(icon);
-			}
-		} else {
-			const iconClass = link.getAttribute(ICON_CLASS_ATTRIBUTE) ?? undefined;
-			link.insertAdjacentHTML(
-				'beforeend',
-				privacyChoicesLinkIconSvg(iconClass, iconClass !== undefined)
-			);
-		}
+		setPackLabel(link, 'PrivacyChoicesLink', linkLabel(), state.text.language);
+		syncPrivacyChoicesLinkIcon(link, hasIcon);
 	}
 };
 

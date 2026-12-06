@@ -227,10 +227,8 @@ const linkOf = function linkOf(
 	};
 };
 
-// A persistent right link carries the CPPA opt-out icon in every region.
 const rightLink = (state: SurfaceState, right: SurfaceControl) =>
 	linkOf(state, right, 'right', {
-		optOutIcon: true,
 		status:
 			(right.exercised?.length ?? 0) > 0 ? state.exercisedText : undefined,
 	});
