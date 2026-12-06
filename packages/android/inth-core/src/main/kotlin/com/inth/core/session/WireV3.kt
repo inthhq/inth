@@ -1303,6 +1303,7 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 			else -> null
 		}
 		if (mapped != null && !presentSlotNames.contains(mapped)) {
+			presentSlotNames.add(mapped)
 			entry.copy(slot = mapped)
 		} else {
 			entry

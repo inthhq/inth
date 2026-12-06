@@ -44,15 +44,47 @@ export interface KeptInit {
 const upgradeLegacyKeptPolicy = (
 	rawPolicy: Record<string, unknown>
 ): Record<string, unknown> | undefined => {
-	if (typeof rawPolicy.settings === 'object' && rawPolicy.settings !== null) {
-		return rawPolicy;
-	}
-	if (typeof rawPolicy.duties !== 'object' || rawPolicy.duties === null) {
+	const hasSettings =
+		typeof rawPolicy.settings === 'object' && rawPolicy.settings !== null;
+	const hasDuties =
+		typeof rawPolicy.duties === 'object' && rawPolicy.duties !== null;
+	if (!hasSettings && !hasDuties) {
 		return undefined;
 	}
+	const hasLegacyConstraint =
+		Array.isArray(rawPolicy.constraints) &&
+		rawPolicy.constraints.some(
+			(c: unknown) =>
+				typeof c === 'object' &&
+				c !== null &&
+				(c as { requirement?: unknown }).requirement === 'objectable'
+		);
+	const hasLegacyRight =
+		Array.isArray(rawPolicy.rights) &&
+		rawPolicy.rights.some(
+			(r: unknown) =>
+				typeof r === 'object' && r !== null && Object.hasOwn(r, 'twoStepLift')
+		);
+	const hasLegacyOperation =
+		Array.isArray(rawPolicy.operations) &&
+		rawPolicy.operations.some(
+			(op: unknown) =>
+				typeof op === 'object' &&
+				op !== null &&
+				Array.isArray((op as { requires?: unknown }).requires) &&
+				(op as { requires: unknown[] }).requires.includes('two-step-lift')
+		);
+	if (
+		hasSettings &&
+		!hasLegacyConstraint &&
+		!hasLegacyRight &&
+		!hasLegacyOperation
+	) {
+		return rawPolicy;
+	}
 	const { duties, ...restPolicy } = rawPolicy;
-	const constraints = Array.isArray(restPolicy.constraints)
-		? restPolicy.constraints.map((c: unknown) =>
+	const constraints = hasLegacyConstraint
+		? (restPolicy.constraints as unknown[]).map((c: unknown) =>
 				typeof c === 'object' &&
 				c !== null &&
 				(c as { requirement?: unknown }).requirement === 'objectable'
@@ -60,8 +92,8 @@ const upgradeLegacyKeptPolicy = (
 					: c
 			)
 		: restPolicy.constraints;
-	const rights = Array.isArray(restPolicy.rights)
-		? restPolicy.rights.map((r: unknown) => {
+	const rights = hasLegacyRight
+		? (restPolicy.rights as unknown[]).map((r: unknown) => {
 				if (typeof r !== 'object' || r === null) {
 					return r;
 				}
@@ -75,8 +107,8 @@ const upgradeLegacyKeptPolicy = (
 					: { ...restRight, twoStepOptBackIn: twoStepLift };
 			})
 		: restPolicy.rights;
-	const operations = Array.isArray(restPolicy.operations)
-		? restPolicy.operations.map((op: unknown) => {
+	const operations = hasLegacyOperation
+		? (restPolicy.operations as unknown[]).map((op: unknown) => {
 				if (typeof op !== 'object' || op === null) {
 					return op;
 				}
@@ -100,7 +132,7 @@ const upgradeLegacyKeptPolicy = (
 		constraints,
 		operations,
 		rights,
-		settings: duties,
+		settings: hasSettings ? rawPolicy.settings : duties,
 	};
 };
 
