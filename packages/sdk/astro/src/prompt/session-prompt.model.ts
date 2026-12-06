@@ -375,8 +375,6 @@ const tagOf = function tagOf(
 	const branding = resolveBrandingTag({
 		branding: input.branding,
 		hostname: input.hostname,
-		styles: {},
-		surface: 'banner',
 	});
 	if (!branding) {
 		return null;

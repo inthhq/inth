@@ -1,5 +1,6 @@
 <script lang="ts">
 	import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
+	import brandingStyles from '@inth/sdk/ui/styles/components/branding';
 	import managerStyles from '@inth/sdk/ui/styles/components/consent-widget';
 	import switchStyles from '@inth/sdk/ui/styles/components/switch';
 	import { resolveActionAppearance } from '@inth/sdk/ui/theme';
@@ -256,6 +257,6 @@
 			{/snippet}
 		</PolicyActionsRenderer>
 
-		<Branding surface="widget" />
+		<Branding class={brandingStyles.widgetTag} />
 	</div>
 {/if}

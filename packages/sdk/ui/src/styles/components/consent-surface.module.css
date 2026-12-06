@@ -414,9 +414,11 @@
 	}
 
 	/* "Consent by [INTH]": a quiet neutral credit, never a trust badge.
-	   8px above the card by default; the presentations move it. */
+	   8px above the card by default; the presentations and the widget move
+	   it. Border-box on its own, so it stays 26px outside `.root`. */
 	.tag {
 		position: relative;
+		box-sizing: border-box;
 		align-self: flex-end;
 		display: inline-flex;
 		align-items: center;

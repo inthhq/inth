@@ -360,35 +360,12 @@ export const captureDomSnapshot = function captureDomSnapshot(
 					.join(' ')
 			);
 		};
-		const brandingChildren = (element: Element): ChildNode[] => {
-			const child = element.firstElementChild;
-			if (
-				element.children.length === 1 &&
-				Array.from(element.childNodes).every(
-					(node) =>
-						node === child ||
-						node.nodeType === 8 ||
-						(node.nodeType === 3 && !node.textContent?.trim())
-				) &&
-				child?.tagName === 'SPAN' &&
-				stripClasses(child.className) === 'brandingContent' &&
-				(child.attributes.length === 1 ||
-					(child.getAttribute('data-slot') === 'tag-content' &&
-						child.attributes.length === 2))
-			) {
-				return Array.from(child.childNodes);
-			}
-			return Array.from(element.childNodes);
-		};
 		const comparisonChildren = (
 			element: Element,
 			dialog: boolean
 		): ChildNode[] => {
 			if (dialog) {
 				return dialogChildren(element);
-			}
-			if (isBrandingAnchor(element)) {
-				return brandingChildren(element);
 			}
 			return Array.from(element.childNodes);
 		};

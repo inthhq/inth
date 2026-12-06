@@ -1116,8 +1116,6 @@ export class PromptSurface {
 		resolveBrandingTag({
 			branding: this.#consent.branding(),
 			hostname: this.#hostname(),
-			styles: {},
-			surface: 'banner',
 		})
 	);
 	/** @internal */

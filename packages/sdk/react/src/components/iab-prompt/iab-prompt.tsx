@@ -298,8 +298,6 @@ const IABConsentTag = ({ className }: { className?: string }): ReactNode => {
 	const tag = resolveBrandingTag({
 		branding,
 		hostname: isHydrated ? window.location.hostname : undefined,
-		styles: {},
-		surface: 'iab-banner',
 	});
 	if (!tag) {
 		return null;

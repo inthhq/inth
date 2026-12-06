@@ -629,8 +629,6 @@
 		resolveBrandingTag({
 			branding: consent.state.branding,
 			hostname,
-			styles: {},
-			surface: 'iab-banner',
 		})
 	);
 	const rawSecuredBy = $derived(

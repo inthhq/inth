@@ -9,7 +9,6 @@
  * injects.
  */
 
-import brandingStyles from '@inth/sdk/ui/styles/components/branding';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import bannerStyles from '@inth/sdk/ui/styles/components/consent-banner';
 import cardStyles from '@inth/sdk/ui/styles/components/consent-card';
@@ -30,7 +29,6 @@ export interface IABPromptClassNames {
 	expand: ClassNameMap;
 	iabSurface: ClassNameMap;
 	button: ClassNameMap;
-	branding: ClassNameMap;
 }
 
 const pick = function pick(
@@ -67,20 +65,6 @@ const CONTAINER_KEYS = [
 /** The unified folding IAB banner's class names, trimmed to the ones its markup uses. */
 export const iabPromptClassNames: IABPromptClassNames = {
 	banner: pick(bannerStyles, CONTAINER_KEYS),
-	branding: pick(brandingStyles, [
-		'branding',
-		'brandingC15T',
-		'brandingC15TMark',
-		'brandingContent',
-		'brandingCopy',
-		'brandingInth',
-		'brandingTag',
-		'brandingTagBanner',
-		'brandingTagDialog',
-		'brandingText',
-		'brandingWordmark',
-		'brandingWordmarkLabel',
-	]),
 	button: pick(buttonStyles, ['button']),
 	card: pick(cardStyles, CONTAINER_KEYS),
 	drawer: pick(drawerStyles, CONTAINER_KEYS),

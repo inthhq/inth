@@ -141,8 +141,6 @@ const buildBrandingTag = function buildBrandingTag(
 		branding: env.session.view?.branding,
 		hostname:
 			typeof window === 'undefined' ? undefined : window.location.hostname,
-		styles: {},
-		surface: 'banner',
 	});
 	if (!tag) {
 		return null;

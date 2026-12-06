@@ -768,8 +768,6 @@ const tag = computed(() =>
 	resolveBrandingTag({
 		branding: init.value?.branding,
 		hostname: hostname.value,
-		styles: {},
-		surface: 'banner',
 	})
 );
 

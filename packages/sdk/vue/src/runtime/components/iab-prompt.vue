@@ -582,8 +582,6 @@ const tag = computed(() =>
 	resolveBrandingTag({
 		branding: initValue.value?.branding,
 		hostname: hostname.value,
-		styles: {},
-		surface: 'iab-banner',
 	})
 );
 

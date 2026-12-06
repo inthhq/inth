@@ -641,8 +641,8 @@ export const createIABSurface = (
 
 		const branding = renderBranding({
 			branding: snapshot.branding,
+			className: container.classes.tag,
 			securedBy: all.common.securedBy,
-			surface: reopened ? 'iab-dialog' : 'iab-banner',
 		});
 
 		if (allInOne) {

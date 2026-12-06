@@ -713,8 +713,6 @@ export class IABConsentBanner {
 		resolveBrandingTag({
 			branding: this.#consent.branding(),
 			hostname: this.#hostname(),
-			styles: {},
-			surface: 'iab-banner',
 		})
 	);
 	/** @internal */

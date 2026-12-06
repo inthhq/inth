@@ -7,6 +7,9 @@ import type { PresentationAction } from '@inth/sdk/engine';
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
 
 import '@inth/sdk/ui/styles/components/accordion.css';
+import brandingStyles from '@inth/sdk/ui/styles/components/branding';
+
+import '@inth/sdk/ui/styles/components/branding.css';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 
 import '@inth/sdk/ui/styles/components/button.css';
@@ -378,6 +381,6 @@ const onAction = function onAction(action: PresentationAction) {
 				</button>
 			</div>
 		</div>
-		<ConsentTag surface="widget" />
+		<ConsentTag :class="brandingStyles.widgetTag" />
 	</div>
 </template>

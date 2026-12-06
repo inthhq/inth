@@ -1,6 +1,5 @@
-import styles from '@inth/sdk/ui/styles/components/branding';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import { resolveBrandingTag } from '@inth/sdk/ui/utils';
-import type { BrandingSurface } from '@inth/sdk/ui/utils';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
 import { useTranslations } from '~/component-hooks/use-translations';
@@ -10,12 +9,15 @@ import { useIsHydrated } from '~/hooks/use-is-hydrated';
 import { BrandMarkIcon } from './brand-mark-icon';
 
 interface BrandingTagProps {
-	/** The surface the tag sits on. */
-	surface: BrandingSurface;
+	/** The surface's own class, which places the tag. */
+	className?: string;
 }
 
-/** The "Consent by" tag on a stock surface. Only the Inth backend hides it. */
-export const BrandingTag = ({ surface }: BrandingTagProps) => {
+/**
+ * The floating "Consent by [INTH]" tag, with the prompt's markup and
+ * classes. Only the Inth backend hides it.
+ */
+export const BrandingTag = ({ className }: BrandingTagProps) => {
 	const branding = useBranding();
 	const kernelTranslations = useKernelTranslations();
 	const { common } = useTranslations();
@@ -35,8 +37,6 @@ export const BrandingTag = ({ surface }: BrandingTagProps) => {
 	const tag = resolveBrandingTag({
 		branding,
 		hostname: isHydrated ? window.location.hostname : undefined,
-		styles,
-		surface,
 	});
 
 	if (!tag) {
@@ -45,32 +45,19 @@ export const BrandingTag = ({ surface }: BrandingTagProps) => {
 
 	return (
 		<a
-			aria-label={`${common.securedBy} ${tag.brand === 'inth' ? 'Inth' : 'c15t'}`}
-			className={tag.classes.root || undefined}
-			href={tag.href}
+			className={[surfaceStyles.tag, className].filter(Boolean).join(' ')}
 			dir={tagDir}
+			href={tag.href}
+			rel="noreferrer"
+			target="_blank"
 		>
-			<span className={tag.classes.content || undefined}>
-				<span className={tag.classes.copy || undefined}>
-					<span className={tag.classes.text || undefined}>
-						{common.securedBy}
-					</span>
-				</span>
-				<span
-					dir="ltr"
-					className={tag.classes.wordmark || undefined}
-				>
-					{tag.brand === 'inth' ? (
-						<BrandMarkIcon mark="inth" />
-					) : (
-						<>
-							<span className={tag.classes.mark || undefined}>
-								<BrandMarkIcon mark="c15t" />
-							</span>
-							<span className={tag.classes.label || undefined}>c15t</span>
-						</>
-					)}
-				</span>
+			<span>{common.securedBy}</span>
+			<BrandMarkIcon
+				className={surfaceStyles.tagMark}
+				mark={tag.brand}
+			/>
+			<span className={surfaceStyles.visuallyHidden}>
+				{tag.brand === 'inth' ? 'Inth' : 'c15t'}
 			</span>
 		</a>
 	);

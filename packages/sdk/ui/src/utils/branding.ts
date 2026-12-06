@@ -77,27 +77,16 @@ export const brandMarkSvg = function brandMarkSvg(mark: BrandMark): string {
 	return `<svg aria-hidden="true" fill="none" viewBox="${glyph.viewBox}" xmlns="http://www.w3.org/2000/svg">${paths}</svg>`;
 };
 
-/** The stock surface a tag sits on. */
+/**
+ * The stock surface a tag sits on. Every surface shows the same floating
+ * tag; the surface only says where its markup goes.
+ */
 export type BrandingSurface =
 	| 'banner'
 	| 'dialog'
 	| 'widget'
 	| 'iab-banner'
 	| 'iab-dialog';
-
-/** Where a tag sits: on top of the card, or hanging below it. */
-export type BrandingTagVariant = 'banner-tag' | 'dialog-tag';
-
-const SURFACE_VARIANT: Readonly<Record<BrandingSurface, BrandingTagVariant>> = {
-	banner: 'banner-tag',
-	dialog: 'dialog-tag',
-	'iab-banner': 'banner-tag',
-	'iab-dialog': 'dialog-tag',
-	widget: 'dialog-tag',
-};
-
-/** The `branding` stylesheet's class names, as each adapter imports them. */
-export type BrandingClassNames = Readonly<Record<string, string | undefined>>;
 
 /** Input for {@link resolveBrandingTag}. */
 export interface BrandingTagInput {
@@ -106,43 +95,26 @@ export interface BrandingTagInput {
 	 * with `'none'`; nothing a site passes to the SDK does.
 	 */
 	branding: KernelBranding | null | undefined;
-	/** The surface the tag sits on. */
-	surface: BrandingSurface;
 	/**
 	 * The page's hostname, sent as `?ref=`. Leave it out while server HTML
 	 * hydrates, so the client's `href` matches the server's.
 	 */
 	hostname?: string;
-	/** The `branding` stylesheet's class names. */
-	styles: BrandingClassNames;
 }
-
-/** Everything the tag's markup needs. */
-export interface BrandingTag {
-	/** The mark and wordmark to show. */
-	brand: BrandMark;
-	/** Opens in the same tab, as a site's own links do. */
-	href: string;
-	variant: BrandingTagVariant;
-	/** Module-hashed classes from the `branding` stylesheet. */
-	classes: {
-		root: string;
-		content: string;
-		copy: string;
-		text: string;
-		wordmark: string;
-		/** The c15t mark's wrapper. */
-		mark: string;
-		/** The c15t wordmark's text. */
-		label: string;
-	};
-}
-
-const join = (...names: (string | undefined)[]): string =>
-	names.filter(Boolean).join(' ');
 
 /**
- * Resolve the "Consent by" tag for one surface.
+ * Everything the tag's markup needs. Each adapter draws it as the
+ * `consent-surface` `.tag`: the words, the mark (`.tagMark`) and the
+ * brand's name for screen readers (`.visuallyHidden`).
+ */
+export interface BrandingTag {
+	/** The mark to show. */
+	brand: BrandMark;
+	href: string;
+}
+
+/**
+ * Resolve the "Consent by" tag.
  *
  * @returns The tag, or `null` when the Inth backend sent `branding: 'none'`.
  */
@@ -153,30 +125,9 @@ export const resolveBrandingTag = function resolveBrandingTag(
 		return null;
 	}
 	const brand = resolveBrandMark(input.branding);
-	const variant = SURFACE_VARIANT[input.surface];
-	const { styles } = input;
 	const ref = input.hostname ? `?ref=${input.hostname}` : '';
 	return {
 		brand,
-		classes: {
-			content: join(styles.brandingContent),
-			copy: join(styles.brandingCopy),
-			label: join(styles.brandingWordmarkLabel),
-			mark: join(styles.brandingC15TMark),
-			root: join(
-				styles.branding,
-				styles.brandingTag,
-				variant === 'banner-tag'
-					? styles.brandingTagBanner
-					: styles.brandingTagDialog
-			),
-			text: join(styles.brandingText),
-			wordmark: join(
-				styles.brandingWordmark,
-				brand === 'inth' ? styles.brandingInth : styles.brandingC15T
-			),
-		},
 		href: `https://${brand === 'inth' ? 'inth.com' : 'c15t.com'}${ref}`,
-		variant,
 	};
 };

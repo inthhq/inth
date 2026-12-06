@@ -978,8 +978,6 @@
 		resolveBrandingTag({
 			branding: consent.state.branding,
 			hostname,
-			styles: {},
-			surface: 'banner',
 		})
 	);
 

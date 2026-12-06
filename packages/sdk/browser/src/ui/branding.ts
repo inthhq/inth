@@ -4,24 +4,27 @@ import {
 	resolveBrandingTag,
 	resolveBrandMark,
 } from '@inth/sdk-ui/utils/branding';
-import type { BrandingSurface, BrandMark } from '@inth/sdk-ui/utils/branding';
+import type { BrandMark } from '@inth/sdk-ui/utils/branding';
 
-import { classes } from '../generated/styles';
-import { h, svg } from './h';
+import { classes as surfaceStyles } from '../generated/ui/surface';
+import { cx, h, svg } from './h';
 
 /** What {@link renderBranding} needs. */
 export interface BrandingParams {
 	/** The brand the transport resolved. */
 	branding: ConsentSnapshot['branding'];
-	/** The surface the tag sits on. */
-	surface: BrandingSurface;
 	/** "Consent by", already translated. */
 	securedBy: string;
+	/** The container's own `.tag` class, which places the tag. */
+	className?: string;
 }
 
-const drawMark = function drawMark(mark: BrandMark): SVGSVGElement {
+const drawMark = function drawMark(
+	mark: BrandMark,
+	className?: string
+): SVGSVGElement {
 	const glyph = BRAND_MARKS[mark];
-	const element = svg(glyph.viewBox, [], { fill: 'none' });
+	const element = svg(glyph.viewBox, [], { class: className, fill: 'none' });
 	for (const path of glyph.paths) {
 		const node = document.createElementNS(element.namespaceURI, 'path');
 		node.setAttribute('fill', 'currentColor');
@@ -47,7 +50,8 @@ export const createBrandMark = function createBrandMark(
 };
 
 /**
- * Render the "Consent by" tag, or nothing when the Inth backend sent
+ * Render the floating "Consent by [INTH]" tag, with the markup and classes
+ * of the other SDKs' prompt tag, or nothing when the Inth backend sent
  * `branding: 'none'`.
  *
  * @returns The anchor, or `null` when hidden by the backend.
@@ -59,38 +63,24 @@ export const renderBranding = function renderBranding(
 		branding: params.branding,
 		hostname:
 			typeof window === 'undefined' ? undefined : window.location.hostname,
-		styles: classes.branding,
-		surface: params.surface,
 	});
 	if (!tag) {
 		return null;
 	}
-	const wordmark =
-		tag.brand === 'inth'
-			? h('span', { class: tag.classes.wordmark, dir: 'ltr' }, drawMark('inth'))
-			: h(
-					'span',
-					{ class: tag.classes.wordmark, dir: 'ltr' },
-					h('span', { class: tag.classes.mark }, drawMark('c15t')),
-					h('span', { class: tag.classes.label }, 'c15t')
-				);
-
 	return h(
 		'a',
 		{
-			'aria-label': `${params.securedBy} ${tag.brand === 'inth' ? 'Inth' : 'c15t'}`,
-			class: tag.classes.root,
+			class: cx(surfaceStyles.tag, params.className),
 			href: tag.href,
+			rel: 'noreferrer',
+			target: '_blank',
 		},
+		h('span', {}, params.securedBy),
+		drawMark(tag.brand, surfaceStyles.tagMark),
 		h(
 			'span',
-			{ class: tag.classes.content },
-			h(
-				'span',
-				{ class: tag.classes.copy },
-				h('span', { class: tag.classes.text }, params.securedBy)
-			),
-			wordmark
+			{ class: surfaceStyles.visuallyHidden },
+			tag.brand === 'inth' ? 'Inth' : 'c15t'
 		)
 	);
 };

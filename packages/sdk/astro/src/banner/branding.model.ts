@@ -7,23 +7,18 @@
 
 import type { ConsentSnapshot } from '@inth/sdk/engine';
 import { resolveBrandingTag } from '@inth/sdk/ui/utils/branding';
-import type { BrandingSurface, BrandingTag } from '@inth/sdk/ui/utils/branding';
+import type { BrandingTag } from '@inth/sdk/ui/utils/branding';
 
 import { brandMark } from '../parts/brand-mark';
 import { h, toHTML } from '../parts/vnode.model';
 import type { VElement } from '../parts/vnode.model';
-import type { ClassNameMap } from './banner-class-names.model';
 
 /** Input for {@link resolveBrandingModel}. */
 export interface BrandingModelInput {
-	/** The surface the tag sits on. */
-	surface: BrandingSurface;
 	/** The brand the snapshot resolved, or `undefined` when unknown on the server. */
 	branding: ConsentSnapshot['branding'] | undefined;
 	/** The host to attribute the referral to. */
 	hostname?: string;
-	/** The branding stylesheet's class names. */
-	styles: ClassNameMap;
 }
 
 /** The tag for one surface. */
@@ -32,7 +27,7 @@ export type BrandingModel = BrandingTag;
 /**
  * Resolve the tag for one surface.
  *
- * @param input - The snapshot's brand and the surface.
+ * @param input - The snapshot's brand.
  * @returns The tag, or `null` when branding is unknown on the server or the
  *   Inth backend sent `branding: 'none'`.
  */
@@ -45,8 +40,6 @@ export const resolveBrandingModel = function resolveBrandingModel(
 	return resolveBrandingTag({
 		branding: input.branding,
 		hostname: input.hostname,
-		styles: input.styles,
-		surface: input.surface,
 	});
 };
 

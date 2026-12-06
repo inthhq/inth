@@ -20,14 +20,14 @@ import { patchElement } from '../parts/patch-element';
 /**
  * Build the "Consent by" tag `branding.astro` renders.
  *
- * @param input - The snapshot's brand and the surface.
+ * @param input - The snapshot's brand.
  * @param securedBy - "Consent by", already translated.
  * @param dir - The text direction of `securedBy`.
  * @param classes - The tag's classes.
  * @returns The tag, or `null` when branding is unknown or the Inth backend sent `branding: 'none'`.
  */
 export const renderBrandingTag = function renderBrandingTag(
-	input: Omit<BrandingModelInput, 'hostname' | 'styles'>,
+	input: Omit<BrandingModelInput, 'hostname'>,
 	securedBy: string,
 	dir: 'ltr' | 'rtl',
 	classes: ConsentTagClasses
@@ -35,7 +35,6 @@ export const renderBrandingTag = function renderBrandingTag(
 	const tag = resolveBrandingModel({
 		...input,
 		hostname: window.location.hostname,
-		styles: {},
 	});
 	if (!tag) {
 		return null;
@@ -130,7 +129,7 @@ export const syncIABBannerBranding = function syncIABBannerBranding(
 	existing?.remove();
 	const dir = banner.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr';
 	const node = renderBrandingTag(
-		{ branding: snapshot.branding, surface: 'iab-banner' },
+		{ branding: snapshot.branding },
 		resolveSecuredBy(snapshot),
 		dir,
 		tagClassesFor(banner)

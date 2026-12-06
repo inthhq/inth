@@ -9,13 +9,10 @@
  * snapshot resolves.
  */
 import type { ConsentSnapshot } from '@inth/sdk/engine';
-import type { BrandingSurface } from '@inth/sdk/ui/utils/branding';
 import { consentTagHTML, resolveBrandingModel } from '@inth/astro/server';
 import type { ConsentTagClasses } from '@inth/astro/server';
 
 interface Props {
-	/** The surface the tag sits on. */
-	surface: BrandingSurface;
 	/** The brand the server resolved, or `undefined` when unknown. */
 	branding: ConsentSnapshot['branding'] | undefined;
 	/** "Consent by", already resolved from the translation bundle. */
@@ -29,7 +26,7 @@ interface Props {
 }
 
 const { securedBy, dir = 'ltr', classes, ...input } = Astro.props;
-const tag = resolveBrandingModel({ ...input, styles: {} });
+const tag = resolveBrandingModel(input);
 ---
 
 {tag && <Fragment set:html={consentTagHTML(tag, securedBy, dir, classes)} />}

@@ -42,6 +42,7 @@ import {
 	resolveOptOutReceiptSentence,
 } from '@inth/sdk/surface-state';
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
+import brandingStyles from '@inth/sdk/ui/styles/components/branding';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import managerStyles from '@inth/sdk/ui/styles/components/consent-widget';
 import optOutConfirmationStyles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
@@ -490,7 +491,7 @@ import { WIDGET_SHEETS } from './widget-sheets';
 		@if (showBranding()) {
 			<a
 				inth-branding
-				[surface]="'widget'"
+				[placement]="widgetTagClass"
 			></a>
 		}`,
 })
@@ -508,6 +509,8 @@ export class ConsentWidgetRoot {
 
 	/** @internal */
 	protected readonly accordion = accordionStyles;
+	/** @internal */
+	protected readonly widgetTagClass = brandingStyles.widgetTag;
 	/** @internal */
 	protected readonly manager = managerStyles;
 	/** @internal */

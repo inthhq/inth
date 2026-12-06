@@ -516,14 +516,25 @@ const yieldToAppRoot = function yieldToAppRoot(css: string): string {
  * Comments are dropped: the string ships in JavaScript and in every
  * server-rendered page, where nobody reads them.
  */
-const writeSheet = function writeSheet(name: string, css: string): string {
+const writeSheet = function writeSheet(
+	name: string,
+	css: string,
+	classes?: Readonly<Record<string, string>>
+): string {
 	const text = css
 		.replace(/\/\*[\s\S]*?\*\//gu, '')
 		.replace(/\n{2,}/gu, '\n')
 		.trim();
 	writeDist(
 		`styles/sheets/${name}.js`,
-		`export const id = ${JSON.stringify(`inth-${name}`)};\nexport const css = ${JSON.stringify(text)};\n`
+		[
+			`export const id = ${JSON.stringify(`inth-${name}`)};`,
+			`export const css = ${JSON.stringify(text)};`,
+			...(classes
+				? [`export const classes = ${JSON.stringify(classes)};`]
+				: []),
+			'',
+		].join('\n')
 	);
 	const declaration = join(TYPES_DIR, 'styles', 'sheets', `${name}.d.ts`);
 	mkdirSync(dirname(declaration), { recursive: true });
@@ -534,6 +545,14 @@ const writeSheet = function writeSheet(name: string, css: string): string {
 			'export declare const id: string;',
 			'/** The stylesheet text. */',
 			'export declare const css: string;',
+			...(classes
+				? [
+						'/** The class names its rules style. */',
+						`export declare const classes: { ${Object.keys(classes)
+							.map((key) => `readonly ${key}: string;`)
+							.join(' ')} };`,
+					]
+				: []),
 			'',
 		].join('\n')
 	);
@@ -889,12 +908,16 @@ writeSheet(
 );
 writeDeferredSheet('links');
 
-// Small sheet for the "Consent by" tag (both the prompt tag and the hanging
-// widget/IAB tag), so surfaces rendered with `noStyle` drop every other
-// stock rule while keeping the tag styled.
+// Small sheet for the "Consent by" tag: the floating tag every surface
+// shows (`consent-surface`'s `.tag`) and where the widget places it
+// (`branding`). The widget renders no prompt shell, so it loads this sheet,
+// and surfaces rendered with `noStyle` drop every other stock rule while
+// keeping the tag styled.
+const TAG_CLASS_KEYS = ['tag', 'tagMark', 'visuallyHidden'] as const;
+const tagClassNames = readClassMapNames('consent-surface', TAG_CLASS_KEYS);
 const promptTagRules = extractClassRules(
 	rulesOf(['consent-surface']).join('\n'),
-	readClassMapNames('consent-surface', ['tag', 'tagMark', 'visuallyHidden'])
+	tagClassNames
 );
 const brandingTagRules = [rulesOf(['branding']).join('\n'), promptTagRules]
 	.filter(Boolean)
@@ -912,7 +935,15 @@ writeSheet(
 		`@layer components{${brandingTagRules}}`,
 	]
 		.filter(Boolean)
-		.join('\n')
+		.join('\n'),
+	// The tag's class names travel with its rules, so code that must not
+	// reach the prompt's `consent-surface` class map can still draw it.
+	{
+		...Object.fromEntries(
+			TAG_CLASS_KEYS.map((key, index) => [key, tagClassNames[index] ?? ''])
+		),
+		widgetTag: readClassMapNames('branding', ['widgetTag'])[0] ?? '',
+	}
 );
 for (const [name, components] of Object.entries(LATER_SHEETS)) {
 	const text = writeComponentSheet(name, components);

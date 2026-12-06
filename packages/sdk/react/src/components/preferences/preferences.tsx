@@ -1,5 +1,6 @@
 'use client';
 
+import brandingStyles from '@inth/sdk/ui/styles/components/branding';
 import { useState } from 'react';
 
 import type { AccordionRootProps } from '~/components/shared/ui/accordion';
@@ -47,7 +48,7 @@ export const ConsentWidget = ({
 				<ConsentWidgetAccordionItems />
 			</ConsentWidgetAccordion>
 			<ConsentWidgetPolicyActions />
-			<BrandingTag surface="widget" />
+			<BrandingTag className={brandingStyles.widgetTag} />
 		</ConsentWidgetRoot>
 	);
 };

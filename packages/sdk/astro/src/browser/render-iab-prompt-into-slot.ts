@@ -52,7 +52,6 @@ export interface IABPromptSlotData {
 
 const EMPTY_CLASS_NAMES: IABPromptClassNames = {
 	banner: {},
-	branding: {},
 	button: {},
 	card: {},
 	drawer: {},
@@ -337,7 +336,7 @@ export const buildIABPrompt = function buildIABPrompt(
 	const footer = renderFooter(props, model, allInOne);
 
 	const branding = renderBrandingTag(
-		{ branding: snapshot.branding, surface: 'iab-banner' },
+		{ branding: snapshot.branding },
 		model.copy.securedBy,
 		model.textDirection,
 		model.classes

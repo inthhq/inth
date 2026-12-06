@@ -192,8 +192,6 @@ const ConsentTag = ({
 	const tag = resolveBrandingTag({
 		branding,
 		hostname: isHydrated ? window.location.hostname : undefined,
-		styles: {},
-		surface: 'banner',
 	});
 	if (!tag) {
 		return null;

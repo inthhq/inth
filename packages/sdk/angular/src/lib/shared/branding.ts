@@ -8,24 +8,24 @@ import {
 	input,
 	signal,
 } from '@angular/core';
-import styles from '@inth/sdk/ui/styles/components/branding';
+import { classes as tagClasses } from '@inth/sdk/ui/styles/sheets/branding';
 import { resolveBrandingTag } from '@inth/sdk/ui/utils';
-import type { BrandingSurface } from '@inth/sdk/ui/utils';
 
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentStyles } from '../core/consent-styles';
-import { resolveNoStyle } from '../core/no-style-scope';
 import { BrandMarkIcon } from './brand-mark-icon';
 
 /**
- * The "Consent by" attribution link. The host is the `<a>`; render it only
- * when `ConsentManager.branding() !== 'none'`. Only the Inth backend hides
- * it (`branding: 'none'`); no input, theme slot or `noStyle` reaches it.
+ * The floating "Consent by [INTH]" tag, with the prompt's markup and
+ * classes. The classes come from the branding sheet, not the prompt's
+ * `consent-surface` map, which only the deferred prompt may import. The host is the `<a>`; render it only when
+ * `ConsentManager.branding() !== 'none'`. Only the Inth backend hides it
+ * (`branding: 'none'`); no input, theme slot or `noStyle` reaches it.
  *
  * @example
  * ```html
  * @if (showBranding()) {
- *   <a inth-branding [surface]="'banner'"></a>
+ *   <a inth-branding [placement]="widgetTagClass"></a>
  * }
  * ```
  * @internal
@@ -33,51 +33,33 @@ import { BrandMarkIcon } from './brand-mark-icon';
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: {
-		'[attr.aria-label]': 'ariaLabel()',
 		'[attr.href]': 'tag()?.href',
 		'[class]': 'className()',
+		rel: 'noreferrer',
+		target: '_blank',
 	},
 	imports: [BrandMarkIcon],
 	selector: 'a[inth-branding]',
-	// No `dir` on the host: the copy follows the page direction and only
-	// the wordmark is pinned to LTR.
 	template: `@if (tag(); as tag) {
-		<span [class]="tag.classes.content">
-			<span [class]="tag.classes.copy">
-				<span [class]="tag.classes.text">{{
-					translations().common.securedBy
-				}}</span>
-			</span>
-			<span
-				dir="ltr"
-				[class]="tag.classes.wordmark"
-			>
-				@if (tag.brand === 'inth') {
-					<svg
-						inth-brand-mark-icon
-						[mark]="'inth'"
-					></svg>
-				} @else {
-					<span [class]="tag.classes.mark">
-						<svg
-							inth-brand-mark-icon
-							[mark]="'c15t'"
-						></svg>
-					</span>
-					<span [class]="tag.classes.label">c15t</span>
-				}
-			</span>
-		</span>
+		<span>{{ translations().common.securedBy }}</span><svg
+			inth-brand-mark-icon
+			[mark]="tag.brand"
+			[attr.class]="tagClasses.tagMark"
+		></svg
+		><span [attr.class]="tagClasses.visuallyHidden">{{
+			tag.brand === 'inth' ? 'Inth' : 'c15t'
+		}}</span>
 	}`,
 })
 export class Branding {
 	readonly #consent = inject(ConsentManager);
 	readonly #styles = inject(ConsentStyles, { optional: true });
-	readonly #noStyle = resolveNoStyle(signal<boolean | undefined>(undefined));
 
-	/** The surface the tag sits on. */
-	readonly surface = input.required<BrandingSurface>();
+	/** The surface's own class, which places the tag. */
+	readonly placement = input<string>();
 
+	/** @internal */
+	protected readonly tagClasses = tagClasses;
 	/** @internal */
 	protected readonly translations = this.#consent.copy;
 
@@ -87,25 +69,21 @@ export class Branding {
 		resolveBrandingTag({
 			branding: this.#consent.branding(),
 			hostname: this.#hostname(),
-			styles,
-			surface: this.surface(),
 		})
 	);
 
 	/** @internal */
-	protected readonly className = computed(() => this.tag()?.classes.root ?? '');
-	/** @internal */
-	protected readonly ariaLabel = computed(() => {
-		const tag = this.tag();
-		if (!tag) {
-			return null;
-		}
-		return `${this.translations().common.securedBy} ${tag.brand === 'inth' ? 'Inth' : 'c15t'}`;
-	});
+	protected readonly className = computed(() =>
+		this.tag()
+			? [tagClasses.tag, this.placement()].filter(Boolean).join(' ')
+			: ''
+	);
 
 	constructor() {
+		// The tag's rules ride in the branding sheet, which no surface sheet
+		// carries, so the tag inserts it under `noStyle` and without.
 		effect(() => {
-			if (this.#noStyle() && this.tag() !== null) {
+			if (this.tag() !== null) {
 				this.#styles?.ensureBranding();
 			}
 		});
