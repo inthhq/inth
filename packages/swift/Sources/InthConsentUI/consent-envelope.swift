@@ -201,7 +201,7 @@ public struct ConsentEnvelopeScreen: Decodable, Equatable, Sendable {
         wording = try c.decode(Wording.self, forKey: .wording)
         rights = try c.decode([String: Right].self, forKey: .rights)
         staged = try c.decode([String: Bool].self, forKey: .staged)
-        lifts = try c.decode([Lift].self, forKey: .lifts)
+        lifts = try c.decode([OptBackIn].self, forKey: .lifts)
         privacyPolicyUrl = try c.decodeIfPresent(String.self, forKey: .privacyPolicyUrl)
         // A malformed look is no look: the screen still renders, in the theme's colours.
         appearance = (try? c.decodeIfPresent(Appearance.self, forKey: .appearance)) ?? nil

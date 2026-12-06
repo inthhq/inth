@@ -75,9 +75,30 @@ const upgradeLegacyKeptPolicy = (
 					: { ...restRight, twoStepOptBackIn: twoStepLift };
 			})
 		: restPolicy.rights;
+	const operations = Array.isArray(restPolicy.operations)
+		? restPolicy.operations.map((op: unknown) => {
+				if (typeof op !== 'object' || op === null) {
+					return op;
+				}
+				const rec = op as Record<string, unknown>;
+				if (
+					!Array.isArray(rec.requires) ||
+					!rec.requires.includes('two-step-lift')
+				) {
+					return op;
+				}
+				return {
+					...rec,
+					requires: rec.requires.map((r) =>
+						r === 'two-step-lift' ? 'two-step-opt-back-in' : r
+					),
+				};
+			})
+		: restPolicy.operations;
 	return {
 		...restPolicy,
 		constraints,
+		operations,
 		rights,
 		settings: duties,
 	};

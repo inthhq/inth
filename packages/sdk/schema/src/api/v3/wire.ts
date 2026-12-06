@@ -930,13 +930,43 @@ const normalizeWirePolicy = (
 	const hasLegacyRights =
 		Array.isArray(input.rights) &&
 		input.rights.some((r) => isRecord(r) && Object.hasOwn(r, 'twoStepLift'));
-	if (!hasLegacyDuties && !hasLegacyConstraints && !hasLegacyRights) {
+	const hasLegacyOperations =
+		Array.isArray(input.operations) &&
+		input.operations.some(
+			(op) =>
+				isRecord(op) &&
+				Array.isArray(op.requires) &&
+				op.requires.includes('two-step-lift')
+		);
+	if (
+		!hasLegacyDuties &&
+		!hasLegacyConstraints &&
+		!hasLegacyRights &&
+		!hasLegacyOperations
+	) {
 		return input;
 	}
 	const { duties, ...rest } = input;
 	const out: Record<string, unknown> = { ...rest };
 	if (hasLegacyDuties) {
 		out.settings = duties;
+	}
+	if (hasLegacyOperations && Array.isArray(input.operations)) {
+		out.operations = input.operations.map((op) => {
+			if (
+				!isRecord(op) ||
+				!Array.isArray(op.requires) ||
+				!op.requires.includes('two-step-lift')
+			) {
+				return op;
+			}
+			return {
+				...op,
+				requires: op.requires.map((r) =>
+					r === 'two-step-lift' ? 'two-step-opt-back-in' : r
+				),
+			};
+		});
 	}
 	if (hasLegacyConstraints && Array.isArray(input.constraints)) {
 		out.constraints = input.constraints.map((c) =>

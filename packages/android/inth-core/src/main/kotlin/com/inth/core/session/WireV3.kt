@@ -1170,7 +1170,9 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 			id = oObj.reqString("id", oCtx),
 			purpose = Purpose.fromWire(oObj.reqString("purpose", oCtx)),
 			alsoServes = oObj.optStrings("alsoServes", oCtx)?.map(Purpose::fromWire),
-			requires = oObj.optStrings("requires", oCtx),
+			requires = oObj.optStrings("requires", oCtx)?.map {
+				if (it == "two-step-lift") "two-step-opt-back-in" else it
+			},
 			service = oObj["service"]?.let { if (it is JsonNull) null else it.asReqString("$oCtx.service") },
 			synthetic = oObj.reqBoolean("synthetic", oCtx),
 			vendor = oObj["vendor"]?.let { if (it is JsonNull) null else it.asReqString("$oCtx.vendor") },

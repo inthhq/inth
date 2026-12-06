@@ -576,10 +576,11 @@ public struct SessionWording: Codable, Equatable, Sendable {
         offer = try c.decode([String].self, forKey: .offer)
         placeholders = try c.decodeIfPresent([String: [String]].self, forKey: .placeholders) ?? [:]
         let decodedSlots = try c.decode([SessionWordingSlot].self, forKey: .slots)
-        let present = Set(decodedSlots.map(\.id))
+        var present = Set(decodedSlots.map(\.slot))
         slots = decodedSlots.map { entry in
-            if let mapped = Self.legacySlotNames[entry.id], !present.contains(mapped) {
-                return SessionWordingSlot(id: mapped, text: entry.text, locked: entry.locked, language: entry.language)
+            if let mapped = Self.legacySlotNames[entry.slot], !present.contains(mapped) {
+                present.insert(mapped)
+                return SessionWordingSlot(slot: mapped, text: entry.text, locked: entry.locked, lang: entry.lang)
             }
             return entry
         }
@@ -785,7 +786,9 @@ public struct SessionPolicyView: Equatable, Sendable {
             }
             let vendor: String? = (isPurposeKey || op.synthetic) ? nil : (op.vendor ?? vendorOf(key: op.id, service: service))
             let reqs: [String]? = (op.requires?.isEmpty == false)
-                ? op.requires!.sorted(by: PolicyDigest.compareUTF16)
+                ? op.requires!
+                    .map { $0 == "two-step-lift" ? "two-step-opt-back-in" : $0 }
+                    .sorted(by: PolicyDigest.compareUTF16)
                 : nil
             return Policy.ResolvedOperation(
                 key: op.id,
