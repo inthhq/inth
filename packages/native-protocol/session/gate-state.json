@@ -169,7 +169,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"hash": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
@@ -276,6 +275,7 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
@@ -505,7 +505,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"hash": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
@@ -612,6 +611,7 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
@@ -942,7 +942,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"hash": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
@@ -1049,6 +1048,7 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
@@ -1429,17 +1429,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"settings": {
-						"firstLayerFloor": "notice",
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "share",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"hash": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
@@ -1668,6 +1657,17 @@
 							"sources": []
 						}
 					],
+					"settings": {
+						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "share",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "share",
@@ -1994,17 +1994,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"settings": {
-						"firstLayerFloor": "notice",
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "share",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"hash": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
@@ -2233,6 +2222,17 @@
 							"sources": []
 						}
 					],
+					"settings": {
+						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "share",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "share",
@@ -2541,7 +2541,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"hash": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
@@ -2648,6 +2647,7 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
@@ -2915,7 +2915,6 @@
 						"status": "active",
 						"territory": "FR"
 					},
-					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"hash": "policy:5344e56d245be1e7cbab98a78648a08189bd2bed345f07369eb4e430789fbc69",
@@ -3008,6 +3007,7 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": "template-set:37c1caa0577cae8dbe490ce45aab1460580885836985e656d4dd23078eadf301",
 					"grantGranularity": {
@@ -3307,7 +3307,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"hash": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
@@ -3414,6 +3413,7 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
@@ -3878,17 +3878,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"settings": {
-						"firstLayerFloor": "notice",
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "share",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"hash": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
@@ -4117,6 +4106,17 @@
 							"sources": []
 						}
 					],
+					"settings": {
+						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "share",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "share",
@@ -4466,17 +4466,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"settings": {
-						"firstLayerFloor": "notice",
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "share",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"hash": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
@@ -4705,6 +4694,17 @@
 							"sources": []
 						}
 					],
+					"settings": {
+						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "share",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "share",

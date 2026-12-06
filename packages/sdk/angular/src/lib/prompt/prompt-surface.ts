@@ -1337,6 +1337,9 @@ export class PromptSurface {
 	}
 
 	#followBlocking(): void {
+		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+			return;
+		}
 		afterRenderEffect((onCleanup) => {
 			const root = this.root()?.nativeElement;
 			const shell = this.shell()?.nativeElement;
@@ -1356,6 +1359,9 @@ export class PromptSurface {
 	}
 
 	#followEscape(): void {
+		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+			return;
+		}
 		afterRenderEffect((onCleanup) => {
 			if (this.phase() !== 'shown' || this.frozen()) {
 				return;
