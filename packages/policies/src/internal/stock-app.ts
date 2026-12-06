@@ -37,7 +37,7 @@ export const STOCK_APP_ENGLISH = {
 		from: 'necessaryDescription',
 		text: 'Required for the app to work.',
 	},
-	'confirm.lift.description': {
+	'confirm.opt-back-in.description': {
 		text: 'Confirming ends your opt-out on this device.',
 		translations: {
 			ar: 'يؤدي التأكيد إلى إنهاء إلغاء الاشتراك على هذا الجهاز.',

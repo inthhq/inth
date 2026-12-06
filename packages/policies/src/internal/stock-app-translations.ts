@@ -10,7 +10,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 	Record<string, Readonly<Record<string, string>>>
 > = {
 	ar: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'يؤدي التأكيد إلى إنهاء إلغاء الاشتراك على هذا الجهاز.',
 		'control.purpose:analytics.description':
 			'مساعدتنا على فهم كيفية استخدام التطبيق.',
@@ -27,7 +27,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 		'note.signal-active': 'مُعطَّل لأن جهازك يرسل إشارة Global Privacy Control.',
 	},
 	bg: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Потвърждаването прекратява отказа ви на това устройство.',
 		'control.purpose:analytics.description':
 			'Помага ни да разберем как се използва приложението.',
@@ -48,7 +48,8 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Изключено, защото устройството ви изпраща сигнал Global Privacy Control.',
 	},
 	bn: {
-		'confirm.lift.description': 'নিশ্চিত করলে এই ডিভাইসে আপনার অপ্ট-আউট শেষ হবে।',
+		'confirm.opt-back-in.description':
+			'নিশ্চিত করলে এই ডিভাইসে আপনার অপ্ট-আউট শেষ হবে।',
 		'control.purpose:analytics.description':
 			'অ্যাপটি কীভাবে ব্যবহার হয় তা বুঝতে আমাদের সাহায্য করে।',
 		'control.purpose:experience.description':
@@ -65,7 +66,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'বন্ধ, কারণ আপনার ডিভাইস একটি Global Privacy Control সংকেত পাঠায়।',
 	},
 	cs: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Potvrzením ukončíte své odhlášení v tomto zařízení.',
 		'control.purpose:analytics.description':
 			'Pomáhá nám pochopit, jak se aplikace používá.',
@@ -85,7 +86,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Vypnuto, protože vaše zařízení odesílá signál Global Privacy Control.',
 	},
 	cy: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			"Mae cadarnhau yn dod â'ch optio allan i ben ar y ddyfais hon.",
 		'control.purpose:analytics.description':
 			'Ein helpu i ddeall sut mae’r ap yn cael ei ddefnyddio.',
@@ -106,7 +107,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'I ffwrdd oherwydd bod eich dyfais yn anfon signal Global Privacy Control.',
 	},
 	da: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Bekræftelse afslutter din framelding på denne enhed.',
 		'control.purpose:analytics.description':
 			'Hjælper os med at forstå, hvordan appen bruges.',
@@ -126,7 +127,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Slået fra, fordi din enhed sender et Global Privacy Control-signal.',
 	},
 	de: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Mit der Bestätigung endet dein Widerspruch auf diesem Gerät.',
 		'control.purpose:analytics.description':
 			'Hilft uns zu verstehen, wie die App genutzt wird.',
@@ -147,7 +148,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Aus, weil dein Gerät ein Global-Privacy-Control-Signal sendet.',
 	},
 	el: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Η επιβεβαίωση τερματίζει την εξαίρεσή σας σε αυτή τη συσκευή.',
 		'control.purpose:analytics.description':
 			'Μας βοηθά να καταλάβουμε πώς χρησιμοποιείται η εφαρμογή.',
@@ -168,7 +169,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Ανενεργό, επειδή η συσκευή σας στέλνει σήμα Global Privacy Control.',
 	},
 	es: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Confirmar finaliza tu exclusión en este dispositivo.',
 		'control.purpose:analytics.description':
 			'Nos ayuda a entender cómo se usa la aplicación.',
@@ -189,7 +190,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Desactivado porque tu dispositivo envía una señal de Global Privacy Control.',
 	},
 	et: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Kinnitamine lõpetab sinu loobumise selles seadmes.',
 		'control.purpose:analytics.description':
 			'Aitab meil mõista, kuidas rakendust kasutatakse.',
@@ -209,7 +210,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Väljas, sest teie seade saadab Global Privacy Controli signaali.',
 	},
 	fi: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Vahvistaminen päättää kieltäytymisesi tässä laitteessa.',
 		'control.purpose:analytics.description':
 			'Auttaa meitä ymmärtämään, miten sovellusta käytetään.',
@@ -230,7 +231,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Pois päältä, koska laitteesi lähettää Global Privacy Control -signaalin.',
 	},
 	fr: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Confirmer met fin à votre opposition sur cet appareil.',
 		'control.purpose:analytics.description':
 			"Nous aide à comprendre comment l'application est utilisée.",
@@ -251,7 +252,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Désactivé, car votre appareil envoie un signal Global Privacy Control.',
 	},
 	ga: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Cuireann deimhniú deireadh le do dhiúltú ar an ngléas seo.',
 		'control.purpose:analytics.description':
 			'Cabhraíonn sé linn tuiscint a fháil ar an gcaoi a n-úsáidtear an aip.',
@@ -272,7 +273,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'As, mar go seolann do ghléas comhartha Global Privacy Control.',
 	},
 	gu: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'પુષ્ટિ કરવાથી આ ઉપકરણ પર તમારું ઑપ્ટ-આઉટ સમાપ્ત થાય છે.',
 		'control.purpose:analytics.description':
 			'ઍપનો ઉપયોગ કેવી રીતે થાય છે તે સમજવામાં અમને મદદ કરે છે.',
@@ -291,7 +292,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'બંધ, કારણ કે તમારું ઉપકરણ Global Privacy Control સિગ્નલ મોકલે છે.',
 	},
 	he: {
-		'confirm.lift.description': 'האישור מסיים את הביטול שלך במכשיר הזה.',
+		'confirm.opt-back-in.description': 'האישור מסיים את הביטול שלך במכשיר הזה.',
 		'control.purpose:analytics.description':
 			'עוזרות לנו להבין איך משתמשים באפליקציה.',
 		'control.purpose:experience.description':
@@ -307,7 +308,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 		'note.signal-active': 'כבוי כי המכשיר שלך שולח אות Global Privacy Control.',
 	},
 	hi: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'पुष्टि करने से इस डिवाइस पर आपका ऑप्ट-आउट समाप्त हो जाता है।',
 		'control.purpose:analytics.description':
 			'यह समझने में हमारी मदद करता है कि ऐप का इस्तेमाल कैसे होता है.',
@@ -326,7 +327,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'बंद है, क्योंकि आपका डिवाइस Global Privacy Control सिग्नल भेजता है.',
 	},
 	hr: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Potvrda završava vaše isključenje na ovom uređaju.',
 		'control.purpose:analytics.description':
 			'Pomaže nam razumjeti kako se aplikacija koristi.',
@@ -346,7 +347,8 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Isključeno jer vaš uređaj šalje signal Global Privacy Control.',
 	},
 	ht: {
-		'confirm.lift.description': 'Konfime mete fen nan refi ou sou aparèy sa a.',
+		'confirm.opt-back-in.description':
+			'Konfime mete fen nan refi ou sou aparèy sa a.',
 		'control.purpose:analytics.description':
 			'Ede nou konprann jan moun itilize aplikasyon an.',
 		'control.purpose:experience.description':
@@ -364,7 +366,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Fèmen paske aparèy ou voye yon siyal Global Privacy Control.',
 	},
 	hu: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'A megerősítés megszünteti a letiltást ezen az eszközön.',
 		'control.purpose:analytics.description':
 			'Segít megérteni, hogyan használják az alkalmazást.',
@@ -385,7 +387,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Kikapcsolva, mert az eszköze Global Privacy Control jelzést küld.',
 	},
 	id: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Mengonfirmasi mengakhiri penolakan Anda di perangkat ini.',
 		'control.purpose:analytics.description':
 			'Membantu kami memahami cara aplikasi digunakan.',
@@ -406,7 +408,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Nonaktif karena perangkat Anda mengirim sinyal Global Privacy Control.',
 	},
 	is: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Staðfesting lýkur afskráningu þinni í þessu tæki.',
 		'control.purpose:analytics.description':
 			'Hjálpar okkur að skilja hvernig forritið er notað.',
@@ -426,7 +428,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Slökkt því tækið þitt sendir Global Privacy Control-merki.',
 	},
 	it: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'La conferma termina la tua esclusione su questo dispositivo.',
 		'control.purpose:analytics.description':
 			"Ci aiuta a capire come viene usata l'app.",
@@ -447,7 +449,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Disattivato perché il tuo dispositivo invia un segnale Global Privacy Control.',
 	},
 	ja: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'確認すると、このデバイスでのオプトアウトが終了します。',
 		'control.purpose:analytics.description':
 			'アプリの利用状況を把握するのに役立ちます。',
@@ -466,7 +468,8 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'お使いのデバイスが Global Privacy Control 信号を送信しているため、オフになっています。',
 	},
 	kn: {
-		'confirm.lift.description': 'ದೃಢೀಕರಿಸುವುದರಿಂದ ಈ ಸಾಧನದಲ್ಲಿ ನಿಮ್ಮ ಆಪ್ಟ್-ಔಟ್ ಕೊನೆಗೊಳ್ಳುತ್ತದೆ.',
+		'confirm.opt-back-in.description':
+			'ದೃಢೀಕರಿಸುವುದರಿಂದ ಈ ಸಾಧನದಲ್ಲಿ ನಿಮ್ಮ ಆಪ್ಟ್-ಔಟ್ ಕೊನೆಗೊಳ್ಳುತ್ತದೆ.',
 		'control.purpose:analytics.description':
 			'ಆ್ಯಪ್ ಹೇಗೆ ಬಳಕೆಯಾಗುತ್ತದೆ ಎಂಬುದನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳಲು ನಮಗೆ ಸಹಾಯ ಮಾಡುತ್ತದೆ.',
 		'control.purpose:experience.description':
@@ -484,7 +487,8 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'ಆಫ್ ಆಗಿದೆ, ಏಕೆಂದರೆ ನಿಮ್ಮ ಸಾಧನ Global Privacy Control ಸಂಕೇತವನ್ನು ಕಳುಹಿಸುತ್ತದೆ.',
 	},
 	ko: {
-		'confirm.lift.description': '확인하면 이 기기에서의 옵트아웃이 종료됩니다.',
+		'confirm.opt-back-in.description':
+			'확인하면 이 기기에서의 옵트아웃이 종료됩니다.',
 		'control.purpose:analytics.description':
 			'앱이 어떻게 사용되는지 파악하는 데 도움이 됩니다.',
 		'control.purpose:experience.description':
@@ -502,7 +506,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'기기가 Global Privacy Control 신호를 보내므로 꺼져 있습니다.',
 	},
 	lb: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Mat der Bestätegung endegt ären Widdersproch op dësem Apparat.',
 		'control.purpose:analytics.description':
 			'Hëlleft eis ze verstoen, wéi d’App benotzt gëtt.',
@@ -523,7 +527,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Aus, well Ären Apparat e Global-Privacy-Control-Signal schéckt.',
 	},
 	lt: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Patvirtinimas užbaigia jūsų atsisakymą šiame įrenginyje.',
 		'control.purpose:analytics.description':
 			'Padeda mums suprasti, kaip naudojama programėlė.',
@@ -542,7 +546,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Išjungta, nes jūsų įrenginys siunčia Global Privacy Control signalą.',
 	},
 	lv: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Apstiprināšana izbeidz jūsu atteikšanos šajā ierīcē.',
 		'control.purpose:analytics.description':
 			'Palīdz mums saprast, kā tiek lietota lietotne.',
@@ -562,7 +566,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Izslēgts, jo jūsu ierīce sūta Global Privacy Control signālu.',
 	},
 	ml: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'സ്ഥിരീകരിക്കുന്നത് ഈ ഉപകരണത്തിലെ നിങ്ങളുടെ ഒപ്റ്റ്-ഔട്ട് അവസാനിപ്പിക്കുന്നു.',
 		'control.purpose:analytics.description':
 			'ആപ്പ് എങ്ങനെ ഉപയോഗിക്കുന്നുവെന്ന് മനസ്സിലാക്കാൻ ഞങ്ങളെ സഹായിക്കുന്നു.',
@@ -581,7 +585,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'ഓഫാണ്, കാരണം നിങ്ങളുടെ ഉപകരണം ഒരു Global Privacy Control സിഗ്നൽ അയയ്ക്കുന്നു.',
 	},
 	mr: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'पुष्टी केल्याने या डिव्हाइसवरील तुमचे ऑप्ट-आउट समाप्त होते.',
 		'control.purpose:analytics.description':
 			'अ‍ॅप कसे वापरले जाते हे समजून घेण्यास आम्हाला मदत करते.',
@@ -600,7 +604,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'बंद, कारण तुमचे डिव्हाइस Global Privacy Control सिग्नल पाठवते.',
 	},
 	ms: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Mengesahkan menamatkan pilihan keluar anda pada peranti ini.',
 		'control.purpose:analytics.description':
 			'Membantu kami memahami cara aplikasi digunakan.',
@@ -621,7 +625,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Dimatikan kerana peranti anda menghantar isyarat Global Privacy Control.',
 	},
 	mt: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Il-konferma ttemm l-esklużjoni tiegħek fuq dan it-tagħmir.',
 		'control.purpose:analytics.description':
 			'Tgħinna nifhmu kif tintuża l-app.',
@@ -640,7 +644,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Mitfi għax it-tagħmir tiegħek jibgħat sinjal Global Privacy Control.',
 	},
 	nb: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Bekreftelse avslutter avmeldingen din på denne enheten.',
 		'control.purpose:analytics.description':
 			'Hjelper oss å forstå hvordan appen brukes.',
@@ -661,7 +665,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Av fordi enheten din sender et Global Privacy Control-signal.',
 	},
 	nl: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Bevestigen beëindigt je afmelding op dit apparaat.',
 		'control.purpose:analytics.description':
 			'Helpt ons begrijpen hoe de app wordt gebruikt.',
@@ -681,7 +685,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Uit omdat je apparaat een Global Privacy Control-signaal verstuurt.',
 	},
 	nn: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Stadfesting avsluttar avmeldinga di på denne eininga.',
 		'control.purpose:analytics.description':
 			'Hjelper oss å forstå korleis appen blir brukt.',
@@ -702,7 +706,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Av fordi eininga di sender eit Global Privacy Control-signal.',
 	},
 	pa: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'ਪੁਸ਼ਟੀ ਕਰਨ ਨਾਲ ਇਸ ਡੀਵਾਈਸ ’ਤੇ ਤੁਹਾਡਾ ਆਪਟ-ਆਊਟ ਖ਼ਤਮ ਹੋ ਜਾਂਦਾ ਹੈ।',
 		'control.purpose:analytics.description':
 			'ਐਪ ਦੀ ਵਰਤੋਂ ਕਿਵੇਂ ਹੁੰਦੀ ਹੈ, ਇਹ ਸਮਝਣ ਵਿੱਚ ਸਾਡੀ ਮਦਦ ਕਰਦਾ ਹੈ।',
@@ -721,7 +725,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'ਬੰਦ, ਕਿਉਂਕਿ ਤੁਹਾਡਾ ਡੀਵਾਈਸ Global Privacy Control ਸਿਗਨਲ ਭੇਜਦਾ ਹੈ।',
 	},
 	pl: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Potwierdzenie kończy Twoją rezygnację na tym urządzeniu.',
 		'control.purpose:analytics.description':
 			'Pomaga nam zrozumieć, jak używana jest aplikacja.',
@@ -742,7 +746,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Wyłączone, ponieważ Twoje urządzenie wysyła sygnał Global Privacy Control.',
 	},
 	pt: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Confirmar encerra sua exclusão neste dispositivo.',
 		'control.purpose:analytics.description':
 			'Nos ajuda a entender como o app é usado.',
@@ -763,7 +767,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Desativado porque seu dispositivo envia um sinal Global Privacy Control.',
 	},
 	rm: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Cun confermar finescha tia deannunzia sin quest apparat.',
 		'control.purpose:analytics.description':
 			'Ans gida a chapir co l’app vegn utilisada.',
@@ -783,7 +787,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Deactivà, perquai che Voss apparat trametta in signal Global Privacy Control.',
 	},
 	ro: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Confirmarea încheie renunțarea ta pe acest dispozitiv.',
 		'control.purpose:analytics.description':
 			'Ne ajută să înțelegem cum este folosită aplicația.',
@@ -804,7 +808,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Dezactivat deoarece dispozitivul tău trimite un semnal Global Privacy Control.',
 	},
 	ru: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Подтверждение отменит ваш отказ на этом устройстве.',
 		'control.purpose:analytics.description':
 			'Помогает нам понять, как используется приложение.',
@@ -824,7 +828,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Выключено, потому что ваше устройство отправляет сигнал Global Privacy Control.',
 	},
 	sk: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Potvrdením ukončíte svoje odhlásenie v tomto zariadení.',
 		'control.purpose:analytics.description':
 			'Pomáha nám pochopiť, ako sa aplikácia používa.',
@@ -845,7 +849,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Vypnuté, pretože vaše zariadenie odosiela signál Global Privacy Control.',
 	},
 	sl: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Potrditev konča vašo izključitev v tej napravi.',
 		'control.purpose:analytics.description':
 			'Pomaga nam razumeti, kako se aplikacija uporablja.',
@@ -866,7 +870,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Izklopljeno, ker vaša naprava pošilja signal Global Privacy Control.',
 	},
 	sv: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Bekräftelse avslutar din avanmälan på den här enheten.',
 		'control.purpose:analytics.description':
 			'Hjälper oss att förstå hur appen används.',
@@ -886,7 +890,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Av eftersom din enhet skickar en Global Privacy Control-signal.',
 	},
 	ta: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'உறுதிப்படுத்துவது இந்தச் சாதனத்தில் உங்கள் விலகலை முடிவுக்குக் கொண்டுவரும்.',
 		'control.purpose:analytics.description':
 			'ஆப்ஸ் எவ்வாறு பயன்படுத்தப்படுகிறது என்பதைப் புரிந்துகொள்ள எங்களுக்கு உதவுகிறது.',
@@ -906,7 +910,8 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'முடக்கப்பட்டுள்ளது, ஏனெனில் உங்கள் சாதனம் Global Privacy Control சிக்னலை அனுப்புகிறது.',
 	},
 	te: {
-		'confirm.lift.description': 'నిర్ధారించడం ఈ పరికరంలో మీ ఆప్ట్-అవుట్‌ను ముగిస్తుంది.',
+		'confirm.opt-back-in.description':
+			'నిర్ధారించడం ఈ పరికరంలో మీ ఆప్ట్-అవుట్‌ను ముగిస్తుంది.',
 		'control.purpose:analytics.description':
 			'యాప్ ఎలా ఉపయోగించబడుతుందో అర్థం చేసుకోవడానికి మాకు సహాయపడుతుంది.',
 		'control.purpose:experience.description':
@@ -924,7 +929,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'ఆఫ్‌లో ఉంది, ఎందుకంటే మీ పరికరం Global Privacy Control సిగ్నల్‌ను పంపుతుంది.',
 	},
 	th: {
-		'confirm.lift.description': 'การยืนยันจะสิ้นสุดการเลือกไม่รับของคุณในอุปกรณ์นี้',
+		'confirm.opt-back-in.description': 'การยืนยันจะสิ้นสุดการเลือกไม่รับของคุณในอุปกรณ์นี้',
 		'control.purpose:analytics.description':
 			'ช่วยให้เราเข้าใจว่ามีการใช้งานแอปอย่างไร',
 		'control.purpose:experience.description': 'ปรับแอปให้เข้ากับวิธีที่คุณใช้งาน',
@@ -939,7 +944,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 		'note.signal-active': 'ปิดอยู่เพราะอุปกรณ์ของคุณส่งสัญญาณ Global Privacy Control',
 	},
 	tr: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Onaylamak bu cihazdaki devre dışı bırakma tercihinizi sonlandırır.',
 		'control.purpose:analytics.description':
 			'Uygulamanın nasıl kullanıldığını anlamamıza yardımcı olur.',
@@ -960,7 +965,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Kapalı, çünkü cihazınız Global Privacy Control sinyali gönderiyor.',
 	},
 	ur: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'تصدیق کرنے سے اس ڈیوائس پر آپ کا آپٹ آؤٹ ختم ہو جاتا ہے۔',
 		'control.purpose:analytics.description':
 			'یہ سمجھنے میں ہماری مدد کرتی ہیں کہ ایپ کیسے استعمال ہوتی ہے۔',
@@ -980,7 +985,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'بند ہے کیونکہ آپ کی ڈیوائس Global Privacy Control سگنل بھیجتی ہے۔',
 	},
 	vi: {
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Xác nhận sẽ kết thúc lựa chọn từ chối của bạn trên thiết bị này.',
 		'control.purpose:analytics.description':
 			'Giúp chúng tôi hiểu cách ứng dụng được sử dụng.',
@@ -1000,7 +1005,8 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'Đang tắt vì thiết bị của bạn gửi tín hiệu Global Privacy Control.',
 	},
 	yi: {
-		'confirm.lift.description': 'באַשטעטיקן ענדיקט דײַן אָפּזאָג אויף דעם מכשיר.',
+		'confirm.opt-back-in.description':
+			'באַשטעטיקן ענדיקט דײַן אָפּזאָג אויף דעם מכשיר.',
 		'control.purpose:analytics.description':
 			'העלפֿט אונדז פֿאַרשטײן װי מע ניצט די אַפּ.',
 		'control.purpose:experience.description':
@@ -1018,7 +1024,7 @@ export const STOCK_APP_TRANSLATIONS: Readonly<
 			'אױסגעלאָשן, װײַל אײַער מכשיר שיקט אַ Global Privacy Control סיגנאַל.',
 	},
 	zh: {
-		'confirm.lift.description': '确认后将结束您在此设备上的退出状态。',
+		'confirm.opt-back-in.description': '确认后将结束您在此设备上的退出状态。',
 		'control.purpose:analytics.description': '帮助我们了解应用的使用情况。',
 		'control.purpose:experience.description': '根据您的使用方式调整应用。',
 		'control.purpose:functionality.description': '记住您的设置和选择。',

@@ -301,7 +301,7 @@ const actionsOf = function actionsOf(
 const gpcOf = (session: ConsentSession): boolean =>
 	readGpc() ||
 	session.state.signals.some(
-		(signal) => signal.signal === 'gpc' && signal.liftedAt === undefined
+		(signal) => signal.signal === 'gpc' && signal.optedBackInAt === undefined
 	);
 
 /** `consent_snapshot` on a policies session. */
