@@ -25,7 +25,7 @@
 					"territory": "XT"
 				},
 				"notices": [],
-				"policy": "policy:ef092643e18563fb62510844ae57db510cad46fef6f268c1cd93c65a8ce39939",
+				"policy": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984",
 				"rights": [
 					{
 						"id": "xt:opt-out-sale",
@@ -1088,7 +1088,7 @@
 					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
 					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:46384b0720d78efbd1c28043e9fbd8075058844ca70315a6d4e43ca1751eee17",
+				"policy": "policy:3e52dce94602a82c9e307be36c4676bfce1805eb6f4585d9e633d9860796a970",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -1535,7 +1535,7 @@
 					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
 					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:e6d9abdfaeaf82f52fdc296d5607415e30ac0625f0e79a5f8dd3ca81bf0bae62",
+				"policy": "policy:e0e4a17d2e92230a650b304874c2fbdf4908e0c2a2250749656a0e98c7d28dc5",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -1978,7 +1978,7 @@
 					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
 					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:bc69f3e9ffb572f5037ae8cfd194d37a635c022c67e2749298acb9104aaf5741",
+				"policy": "policy:37b657d59029dc8e62fd79ac15ef1a5a671903dcf9a49189fc36b675341cecd4",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -2416,7 +2416,7 @@
 					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
 					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:24e5373ebf631d5059a08b7a24eba068040f6d667b4f82e2eefb7d6d563e4f5e",
+				"policy": "policy:2e242ceb1a2aed81afe5edd0097ecd0ae1b2e4fd7d551f17cd7bec4639744580",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -2853,7 +2853,7 @@
 					"@settings-link device notice:94d8d792b38d55308c428f6acac87ccc5e9d76813b58e9dea9b66da2b9b67fe3",
 					"@settings-link known-person notice:9e3c267cee929378bbe6dfe8f89675457d4bc52ab8de9479dc711f754a6140af"
 				],
-				"policy": "policy:def10d21e4c5bbc3e00fec793a3566938aacb2bf12e816245deb7b343317d63a",
+				"policy": "policy:159bdb05dd45851e1cbee6a706d58ff632ff43574f7ff6d2efc0dd25f2164535",
 				"rights": []
 			},
 			"input": {
@@ -4324,7 +4324,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:d0594ab37d9d8a311cb10949972f70c502563f43a4fd605c66163053d4c22966",
+				"policy": "policy:e4529a0957fc72fcc6b9c8f4c1eec05a3f7ecd1fc9a7bdc008b4116f09080792",
 				"rights": []
 			},
 			"input": {
@@ -4644,7 +4644,7 @@
 					"territory": "US-CA"
 				},
 				"notices": [],
-				"policy": "policy:ed6893c5b5341099923cb12a9fbdc335616d4f4529386df25fbd15059e4f9653",
+				"policy": "policy:a64340454cdd6c62ee86434d72c06a3a0e4c21ef8a493b4a45eeb69160a8ddb6",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale-share",
@@ -5014,7 +5014,7 @@
 					"xt-notice:processing device notice:9a43da90913b0b9f79b24ee1cb22bf59e6058b0cc342ce114ebe19288b1a1e6f",
 					"xt-notice:processing known-person notice:e83f2f6cdd6e6873e4bb3c3de919a6d015112e59c214c370e1d62e2b91814eaf"
 				],
-				"policy": "policy:000667654ad2c7ca5682516694f7aa20245ceed8f92abedea436cd6719750507",
+				"policy": "policy:1401f4e84d7e2d5c96bc5bcfe0c1596fdf1cfd2e9f8f68cd95369addf4f89f4b",
 				"rights": []
 			},
 			"input": {
@@ -5327,7 +5327,7 @@
 					"territory": "DE"
 				},
 				"notices": [],
-				"policy": "policy:037bbcbb445b255489306cbc5e061201ee1f632905c5ceae8266ea01f2b4ca9e",
+				"policy": "policy:44163956164ed50d791c3b4e8b3a5e1955db4531ba1bf647117c999bbc0dcf80",
 				"rights": [],
 				"adapters": [
 					{
@@ -6062,7 +6062,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:070450837a3b58d8173cff889b432337575aa50579907f521e5c4aff3f965438",
+				"policy": "policy:05ab6e9606e5a1eee02859e280cb97fdd66eaccb2ffa8130b1214e9a6c3a0f34",
 				"rights": [],
 				"adapters": [
 					{
@@ -7165,7 +7165,7 @@
 					"territory": "DE"
 				},
 				"notices": [],
-				"policy": "policy:3f48660becda916d8b64f7f7e6d6993ae13c6c01d4944d6fffab6ea2d598d84a",
+				"policy": "policy:6fc4b1fd09ba2a3db254fe1e6169a291aa8c4f1577ba8a04dcdae85b0fdd1b07",
 				"rights": [],
 				"adapters": [
 					{
@@ -7531,7 +7531,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:3e79af9e8d69767b27c7a83faecd4eb5649df23cbf7af4fa56ca63879a475cd8",
+				"policy": "policy:94a428a888adc42c07d726621d7fd01bb4d28cba02b7e17a12232cdecc2a9507",
 				"rights": []
 			},
 			"input": {
@@ -7887,7 +7887,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:b6a372cf351a935e1039b15bbda6c43a23f275785bf1245b2ec1c87bdc40c8fb",
+				"policy": "policy:6d0d78cdee58f39a9c12eb7b84c5549fc07c5896154eac90cf56eb90760bd6c2",
 				"rights": [],
 				"adapters": [
 					{

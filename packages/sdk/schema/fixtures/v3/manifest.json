@@ -172,7 +172,7 @@
 			"signals": [],
 			"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 		},
-		"policy:ab1cf42c7eedee7da7fe4f8c55d7c18ef81b4c64cbb6956b28f5877e93c69f90": {
+		"policy:1fdc92dba860ed059187a557450f5df141d288ddcabb1c2ec387c22464f83aeb": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -223,12 +223,12 @@
 			],
 			"coverage": {
 				"status": "active",
-				"territory": "FR",
+				"territory": null,
 				"entry": {
 					"from": "2026-01-01T00:00:00Z"
 				}
 			},
-			"hash": "policy:ab1cf42c7eedee7da7fe4f8c55d7c18ef81b4c64cbb6956b28f5877e93c69f90",
+			"hash": "policy:1fdc92dba860ed059187a557450f5df141d288ddcabb1c2ec387c22464f83aeb",
 			"notices": [],
 			"operations": [
 				{
@@ -287,7 +287,7 @@
 			"signals": [],
 			"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 		},
-		"policy:8621dbebcfa89cfca304ae9ae767aa7fa1330cd92791991e9c87340b7809ec5f": {
+		"policy:58e8d750ca6d171d7844a4ba952b01d8f080a6a804187e988f2689766984ae63": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -318,12 +318,12 @@
 			],
 			"coverage": {
 				"status": "active",
-				"territory": "US-CA",
+				"territory": null,
 				"entry": {
 					"from": "2026-01-01T00:00:00Z"
 				}
 			},
-			"hash": "policy:8621dbebcfa89cfca304ae9ae767aa7fa1330cd92791991e9c87340b7809ec5f",
+			"hash": "policy:58e8d750ca6d171d7844a4ba952b01d8f080a6a804187e988f2689766984ae63",
 			"notices": [
 				{
 					"id": "us-ca:gpc",
@@ -474,12 +474,12 @@
 		[
 			"FR",
 			"unknown",
-			"policy:ab1cf42c7eedee7da7fe4f8c55d7c18ef81b4c64cbb6956b28f5877e93c69f90"
+			"policy:1fdc92dba860ed059187a557450f5df141d288ddcabb1c2ec387c22464f83aeb"
 		],
 		[
 			"US-CA",
 			"unknown",
-			"policy:8621dbebcfa89cfca304ae9ae767aa7fa1330cd92791991e9c87340b7809ec5f"
+			"policy:58e8d750ca6d171d7844a4ba952b01d8f080a6a804187e988f2689766984ae63"
 		]
 	],
 	"territories": {
@@ -493,7 +493,154 @@
 	"validUntil": null,
 	"wording": {
 		"default": "en",
+		"languages": {
+			"en": [
+				"Your privacy choices",
+				"This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
+				"Notice at Collection",
+				"Privacy settings",
+				"Accept all",
+				"Reject all",
+				"Customize",
+				"OK",
+				"Close",
+				"Save choices",
+				"Opt-Out Request Honored",
+				"Request honored",
+				"Opt back in",
+				"Confirm that you want to opt back in.",
+				"Confirm",
+				"Keep opted out",
+				"Needs a parent or guardian",
+				"A choice changed since you opened this. Review and save again.",
+				"Your browser's Global Privacy Control signal is on, so this stays off.",
+				"Off because you opted out.",
+				"Not available where you are.",
+				"Privacy links",
+				"Privacy Policy",
+				"Cookie Policy",
+				"Your Privacy Choices",
+				"Open privacy settings",
+				"Privacy settings",
+				"Customize your privacy settings here. You can choose which types of cookies and tracking technologies you allow.",
+				"Close",
+				"Done",
+				"Saved",
+				"Your rights",
+				"Your choices",
+				"Choices saved.",
+				"Optional uses turned off.",
+				"More options shown.",
+				"Strictly Necessary",
+				"These cookies are essential for the website to function properly and cannot be disabled.",
+				"Always on",
+				"Opt out",
+				"Allow",
+				"Confirming ends your opt-out on this browser.",
+				"View {count} vendors",
+				"View 1 vendor",
+				"Hide {count} vendors",
+				"Hide 1 vendor",
+				"for {category}",
+				"{count} on",
+				"{category} vendors",
+				"Vendor",
+				"Purpose",
+				"Privacy policy",
+				"On",
+				"{vendor} privacy policy",
+				"Close {category} vendors",
+				"Changes apply when you save in Privacy settings.",
+				"Save your choices in Privacy settings",
+				"Analytics",
+				"These cookies help us understand how visitors interact with the website and improve its performance.",
+				"Experience",
+				"These cookies help us provide a better user experience and test new features.",
+				"Functionality",
+				"These cookies enable enhanced functionality and personalization of the website.",
+				"Marketing",
+				"These cookies are used to deliver relevant advertisements and track their effectiveness.",
+				"Strictly Necessary",
+				"These cookies are essential for the website to function properly and cannot be disabled.",
+				"Do Not Sell or Share My Personal Information"
+			]
+		},
 		"offer": ["en"],
-		"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
+		"slots": [
+			"firstLayer.title",
+			"firstLayer.body",
+			"noticeAtCollection.title",
+			"settingsLink.label",
+			"control.accept-all",
+			"control.reject-all",
+			"control.settings-link",
+			"control.acknowledge",
+			"control.close",
+			"control.save",
+			"control.signal-status",
+			"status.exercised",
+			"control.opt-back-in",
+			"confirm.opt-back-in",
+			"confirm.opt-back-in.yes",
+			"control.cancel",
+			"note.needs-guardian",
+			"note.stale-view",
+			"note.signal-active",
+			"note.right-exercised",
+			"note.prohibited",
+			"links.label",
+			"link.privacy-policy",
+			"link.cookie-policy",
+			"link.privacy-choices",
+			"trigger.label",
+			"dialog.title",
+			"dialog.intro",
+			"dialog.close",
+			"dialog.done",
+			"dialog.saved-cue",
+			"dialog.heading.rights",
+			"dialog.heading.choices",
+			"announce.saved",
+			"announce.rejected",
+			"announce.expanded",
+			"necessary.title",
+			"necessary.description",
+			"status.always-on",
+			"right.option.protect",
+			"right.option.allow",
+			"confirm.opt-back-in.description",
+			"vendors.view",
+			"vendors.view-one",
+			"vendors.hide",
+			"vendors.hide-one",
+			"vendors.for",
+			"vendors.on-count",
+			"vendors.table",
+			"vendors.column.vendor",
+			"vendors.column.purpose",
+			"vendors.column.policy",
+			"vendors.column.switch",
+			"vendors.policy",
+			"vendors.close",
+			"vendors.sheet-intro",
+			"dialog.sheet-note",
+			"control.purpose:analytics",
+			"control.purpose:analytics.description",
+			"control.purpose:experience",
+			"control.purpose:experience.description",
+			"control.purpose:functionality",
+			"control.purpose:functionality.description",
+			"control.purpose:marketing",
+			"control.purpose:marketing.description",
+			"control.purpose:necessary",
+			"control.purpose:necessary.description",
+			"control.right:us-ca:opt-out-sale-share"
+		],
+		"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81",
+		"locked": [
+			"noticeAtCollection.title",
+			"control.signal-status",
+			"control.right:us-ca:opt-out-sale-share"
+		]
 	}
 }
