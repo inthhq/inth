@@ -1218,7 +1218,8 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 			alternativeGroup = rObj.optString("alternativeGroup", rCtx),
 			placement = rObj.reqStrings("placement", rCtx).map(RightPlacement::fromWire),
 			scope = RightScope.fromWire(rObj.reqString("scope", rCtx)),
-			twoStepOptBackIn = rObj.optBoolean("twoStepOptBackIn", rCtx),
+			twoStepOptBackIn = rObj.optBoolean("twoStepOptBackIn", rCtx)
+				?: rObj.optBoolean("twoStepLift", rCtx),
 			agentPermissionMayBeRequired = rObj.optBoolean("agentPermissionMayBeRequired", rCtx),
 			targets = targets,
 		)
@@ -1280,7 +1281,7 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 			}
 		}
 	}.orEmpty()
-	val slots = wObj.reqArray("slots", wCtx).mapIndexed { i, el ->
+	val rawSlots = wObj.reqArray("slots", wCtx).mapIndexed { i, el ->
 		val arr = el as? JsonArray ?: throw PolicyDecodeException("$wCtx.slots[$i] must be a 4-tuple")
 		if (arr.size != 4) throw PolicyDecodeException("$wCtx.slots[$i] must have 4 elements")
 		V3WordingSlot(
@@ -1289,6 +1290,21 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 			locked = arr[2].asReqBoolean("$wCtx.slots[$i][2]"),
 			lang = arr[3].asReqString("$wCtx.slots[$i][3]"),
 		)
+	}
+	val presentSlotNames = rawSlots.mapTo(HashSet(rawSlots.size)) { it.slot }
+	val slots = rawSlots.map { entry ->
+		val mapped = when (entry.slot) {
+			"confirm.lift" -> "confirm.opt-back-in"
+			"confirm.lift.description" -> "confirm.opt-back-in.description"
+			"confirm.lift.yes" -> "confirm.opt-back-in.yes"
+			"control.lift" -> "control.opt-back-in"
+			else -> null
+		}
+		if (mapped != null && !presentSlotNames.contains(mapped)) {
+			entry.copy(slot = mapped)
+		} else {
+			entry
+		}
 	}
 	val wording = V3Wording(
 		default = wObj.reqString("default", wCtx),

@@ -371,6 +371,30 @@ public struct SessionWireRight: Codable, Equatable, Sendable {
     public let titles: [String: String]
     public let twoStepOptBackIn: Bool?
 
+    private enum LegacyCodingKeys: String, CodingKey {
+        case twoStepLift
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        activities = try c.decode([Policy.Activity].self, forKey: .activities)
+        agentPermissionMayBeRequired = try c.decodeIfPresent(Bool.self, forKey: .agentPermissionMayBeRequired)
+        alternativeGroup = try c.decodeIfPresent(String.self, forKey: .alternativeGroup)
+        icon = try c.decodeIfPresent(Policy.RightIcon.self, forKey: .icon)
+        id = try c.decode(String.self, forKey: .id)
+        pack = try c.decode(String.self, forKey: .pack)
+        placement = try c.decode([Policy.RightPlacement].self, forKey: .placement)
+        scope = try c.decode(Policy.RightScope.self, forKey: .scope)
+        targets = try c.decode([Policy.RightTarget].self, forKey: .targets)
+        titles = try c.decode([String: String].self, forKey: .titles)
+        if let decoded = try c.decodeIfPresent(Bool.self, forKey: .twoStepOptBackIn) {
+            twoStepOptBackIn = decoded
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyCodingKeys.self)
+            twoStepOptBackIn = try legacy.decodeIfPresent(Bool.self, forKey: .twoStepLift)
+        }
+    }
+
     public init(
         activities: [Policy.Activity],
         agentPermissionMayBeRequired: Bool? = nil,
@@ -538,13 +562,27 @@ public struct SessionWording: Codable, Equatable, Sendable {
         self.templateSet = templateSet
     }
 
+    private static let legacySlotNames: [String: String] = [
+        "confirm.lift": "confirm.opt-back-in",
+        "confirm.lift.description": "confirm.opt-back-in.description",
+        "confirm.lift.yes": "confirm.opt-back-in.yes",
+        "control.lift": "control.opt-back-in",
+    ]
+
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.`default` = try c.decode(String.self, forKey: .default)
         language = try c.decode(String.self, forKey: .language)
         offer = try c.decode([String].self, forKey: .offer)
         placeholders = try c.decodeIfPresent([String: [String]].self, forKey: .placeholders) ?? [:]
-        slots = try c.decode([SessionWordingSlot].self, forKey: .slots)
+        let decodedSlots = try c.decode([SessionWordingSlot].self, forKey: .slots)
+        let present = Set(decodedSlots.map(\.id))
+        slots = decodedSlots.map { entry in
+            if let mapped = Self.legacySlotNames[entry.id], !present.contains(mapped) {
+                return SessionWordingSlot(id: mapped, text: entry.text, locked: entry.locked, language: entry.language)
+            }
+            return entry
+        }
         templateSet = try c.decode(String.self, forKey: .templateSet)
     }
 

@@ -50,6 +50,22 @@ extension Policy {
         case optOut = "opt-out"
         case consent
         case prohibited
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            let raw = try container.decode(String.self)
+            if raw == "objectable" {
+                self = .canObject
+                return
+            }
+            guard let parsed = Self(rawValue: raw) else {
+                throw DecodingError.dataCorruptedError(
+                    in: container,
+                    debugDescription: "Unknown requirement: \(raw)"
+                )
+            }
+            self = parsed
+        }
     }
 
     /// Who may satisfy a consent constraint (spec D16).

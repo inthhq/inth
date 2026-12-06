@@ -514,7 +514,9 @@ private fun normalizeLegacyServerJson(server: JsonObject): JsonObject = buildJso
 					}
 				}
 			)
-			k == "pendingLifts" && !server.containsKey("pendingOptBackIns") -> put("pendingOptBackIns", el)
+			k == "pendingLifts" -> if (!server.containsKey("pendingOptBackIns")) {
+				put("pendingOptBackIns", el)
+			}
 			k == "signals" && el is JsonArray -> put(
 				k,
 				buildJsonArray {

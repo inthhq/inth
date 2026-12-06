@@ -83,6 +83,56 @@ const upgradeLegacyKeptPolicy = (
 	};
 };
 
+const LEGACY_KEPT_WORDING_SLOTS: Readonly<Record<string, string>> = {
+	'confirm.lift': 'confirm.opt-back-in',
+	'confirm.lift.description': 'confirm.opt-back-in.description',
+	'confirm.lift.yes': 'confirm.opt-back-in.yes',
+	'control.lift': 'control.opt-back-in',
+};
+
+const upgradeLegacyKeptWording = (
+	rawWording: unknown
+): { changed: boolean; wording: unknown } => {
+	if (typeof rawWording !== 'object' || rawWording === null) {
+		return { changed: false, wording: rawWording };
+	}
+	const wording = rawWording as { slots?: unknown };
+	if (!Array.isArray(wording.slots)) {
+		return { changed: false, wording: rawWording };
+	}
+	const hasLegacy = wording.slots.some(
+		(entry) =>
+			Array.isArray(entry) &&
+			typeof entry[0] === 'string' &&
+			Object.hasOwn(LEGACY_KEPT_WORDING_SLOTS, entry[0])
+	);
+	if (!hasLegacy) {
+		return { changed: false, wording: rawWording };
+	}
+	const present = new Set(
+		wording.slots
+			.filter(
+				(e): e is [string, ...unknown[]] =>
+					Array.isArray(e) && typeof e[0] === 'string'
+			)
+			.map((e) => e[0])
+	);
+	const slots = wording.slots.map((entry) => {
+		if (!Array.isArray(entry) || typeof entry[0] !== 'string') {
+			return entry;
+		}
+		const mapped = Object.hasOwn(LEGACY_KEPT_WORDING_SLOTS, entry[0])
+			? LEGACY_KEPT_WORDING_SLOTS[entry[0]]
+			: undefined;
+		if (mapped !== undefined && !present.has(mapped)) {
+			present.add(mapped);
+			return [mapped, ...entry.slice(1)];
+		}
+		return entry;
+	});
+	return { changed: true, wording: { ...wording, slots } };
+};
+
 /**
  * The kept answer for `key`, or `undefined` when there is none, it is
  * unreadable, for another key, older than seven days, or past its
@@ -130,15 +180,21 @@ export const readKeptInit = function readKeptInit(
 	if (!upgradedPolicy) {
 		return undefined;
 	}
-	if (upgradedPolicy === rawPolicy) {
+	const rawWording = (entry.view as { wording?: unknown }).wording;
+	const upgradedWording = upgradeLegacyKeptWording(rawWording);
+	if (upgradedPolicy === rawPolicy && !upgradedWording.changed) {
 		return { offsetMs: entry.o, view: entry.view };
+	}
+	const nextView: Record<string, unknown> = {
+		...entry.view,
+		policy: upgradedPolicy,
+	};
+	if (upgradedWording.changed) {
+		nextView.wording = upgradedWording.wording;
 	}
 	return {
 		offsetMs: entry.o,
-		view: {
-			...entry.view,
-			policy: upgradedPolicy,
-		} as V2View,
+		view: nextView as unknown as V2View,
 	};
 };
 

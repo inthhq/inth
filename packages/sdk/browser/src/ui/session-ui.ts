@@ -111,6 +111,8 @@ interface SessionUIBaseOptions {
 	container?: string | HTMLElement;
 	/** Render inside a shadow root. Defaults to `true`. */
 	shadow?: boolean;
+	/** Canonical alias for `shadow` (mounts the stock UI in a shadow root when true). */
+	useShadowDom?: boolean;
 	colorScheme?: 'light' | 'dark' | 'system' | null;
 	theme?: Theme;
 	/** Extra CSS for the UI root. */

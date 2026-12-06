@@ -77,7 +77,8 @@ public enum class Requirement(public val wire: String) {
 		private val byWire = entries.associateBy { it.wire }
 
 		fun fromWire(value: String): Requirement =
-			byWire[value] ?: throw PolicyDecodeException("Unknown requirement: $value")
+			if (value == "objectable") CAN_OBJECT
+			else byWire[value] ?: throw PolicyDecodeException("Unknown requirement: $value")
 	}
 }
 

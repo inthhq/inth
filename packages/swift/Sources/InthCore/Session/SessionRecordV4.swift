@@ -434,7 +434,7 @@ public struct StoredStateV4: Codable, Equatable, Sendable {
             }
         }
         if out["pendingOptBackIns"] == nil {
-            if let legacyPending = server["pendingLifts"] {
+            if let legacyPending = server["pendingLifts"] as? [[String: Any]] {
                 out["pendingOptBackIns"] = legacyPending
             } else {
                 out["pendingOptBackIns"] = []
