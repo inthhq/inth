@@ -82,7 +82,7 @@ export interface PolicyResolutionMatched {
 	fingerprints: PolicyFingerprints;
 }
 
-/** Result of resolving a v3 policy pack for one request. */
+/** Result of resolving a v3 policy for one request. */
 export type PolicyResolution =
 	| PolicyResolutionUnconfigured
 	| PolicyResolutionNoMatch

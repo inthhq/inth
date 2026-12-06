@@ -92,7 +92,7 @@ Server-rendered frameworks send resolved state in the HTML and lazy-load mode co
 
 | Mode | First-load JavaScript | Lazy-loaded via `import()` |
 | --- | --- | --- |
-| `manifest()` | Deferred boot shell; full session runtime loads on demand | Session engine, policy packs, and `/v1/consent/init` fallback if the browser must re-init |
+| `manifest()` | Deferred boot shell; full session runtime loads on demand | Session engine, policies, and `/v1/consent/init` fallback if the browser must re-init |
 | `hosted()` | Deferred boot shell | Session engine and `/v1/consent/init` transport |
 | `testing()` | Nothing mode-specific | Testing transport, policy compiler, and stock translations (~230 KB decoded) |
 

@@ -388,7 +388,7 @@ const WhatApplies = ({ live }: { live: FrameSession | null }) => {
 			data-testid="showcase-summary"
 		>
 			<div className="grid gap-1">
-				<span className="text-text-sub-600 text-xs">Default policy pack</span>
+				<span className="text-text-sub-600 text-xs">Default policy</span>
 				{authorities.map((pack) => (
 					<div key={pack.id}>
 						<span className="text-xs font-medium">

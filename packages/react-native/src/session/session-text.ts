@@ -125,7 +125,7 @@ export const reportMissingSlot = function reportMissingSlot(
 		reportDiagnostic(session, 'wording-missing', [slot]);
 	} else {
 		console.error(
-			`Inth: ${slot}: no pack wording for this slot. Every word a contract-2 surface shows comes from the policy pack; the surface renders it empty.`
+			`Inth: ${slot}: no pack wording for this slot. Every word a contract-2 surface shows comes from the policy; the surface renders it empty.`
 		);
 	}
 };

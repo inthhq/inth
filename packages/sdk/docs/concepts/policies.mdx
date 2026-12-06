@@ -1,12 +1,12 @@
 ---
 title: Policies
-description: Configure schema-3 regional policy packs in Inth with opt-in, opt-out, IAB TCF, category narrowing, server branding, and local testing.
+description: Configure schema-3 regional policies in Inth with opt-in, opt-out, IAB TCF, category narrowing, server branding, and local testing.
 group: concepts
 ---
 
-Inth compiles your regional privacy rules into schema-3 policy packs and matches each visitor by territory and age input, deciding permissions, first-layer UI, branding, and privacy controls without branching in your app code.
+Inth compiles your regional privacy rules into schema-3 policies and matches each visitor by territory and age input, deciding permissions, first-layer UI, branding, and privacy controls without branching in your app code.
 
-## What a schema-3 policy pack controls
+## What a schema-3 policy controls
 
 Your app reads the resolved policy and `effectivePermissions`. Do not branch on region in client code to hide a banner.
 
@@ -32,7 +32,7 @@ For category-only, non-IAB policies, Inth narrows first-layer actions and `Conse
 
 ## Where rules live
 
-Define and publish policy packs in your [Inth](https://inth.com) project. Your app receives compiled policies through your [data-fetching path](/docs/concepts/data-fetching), either bundled at build time via `/v1/consent/manifest` or resolved at runtime.
+Define and publish policies in your [Inth](https://inth.com) project. Your app receives compiled policies through your [data-fetching path](/docs/concepts/data-fetching), either bundled at build time via `/v1/consent/manifest` or resolved at runtime.
 
 Policy presets are starting templates, not legal advice. Review each rule's model, categories, and expiry against your actual data processing before allowing optional categories by default.
 

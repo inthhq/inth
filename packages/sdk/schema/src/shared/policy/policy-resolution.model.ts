@@ -204,7 +204,7 @@ export const matchPolicyRules = function matchPolicyRules(params: {
 };
 
 /**
- * Resolves a v3 policy pack for one request.
+ * Resolves a v3 policy for one request.
  *
  * @remarks
  * Synchronous. Validation failure, an unknown location without a fallback or

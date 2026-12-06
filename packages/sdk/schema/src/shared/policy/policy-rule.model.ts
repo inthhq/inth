@@ -1,7 +1,7 @@
 import { isLegacyMaterialCompatibility } from './legacy-material-policy.model';
 import type { LegacyMaterialCompatibility } from './legacy-material-policy.model';
 /**
- * v3 policy rules: the behavior contract a policy pack entry declares.
+ * v3 policy rules: the behavior contract a policy entry declares.
  *
  * A rule owns behavior only. It says which permission model applies, which
  * first-layer interaction is required, which categories are in scope, which
@@ -142,7 +142,7 @@ export interface PolicyRuleReview {
 }
 
 /**
- * Author-facing policy rule. One entry in a v3 policy pack.
+ * Author-facing policy rule. One entry in a v3 policy.
  *
  * @remarks
  * Presentation is the host's, apart from `surface`: layout defaults the
@@ -991,7 +991,7 @@ const collectPackWarnings = function collectPackWarnings(
 };
 
 /**
- * Inspects a v3 policy pack and returns errors and warnings.
+ * Inspects a v3 policy and returns errors and warnings.
  *
  * @remarks
  * Errors mean the pack is invalid and resolution fails safely. Warnings point
@@ -1029,7 +1029,7 @@ export const inspectPolicyRules = function inspectPolicyRules(
 };
 
 /**
- * Validates a v3 policy pack and throws on the first error.
+ * Validates a v3 policy and throws on the first error.
  *
  * @throws {TypeError} with the first validation error.
  */

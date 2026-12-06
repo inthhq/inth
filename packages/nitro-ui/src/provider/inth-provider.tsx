@@ -173,7 +173,7 @@ export interface InthProviderBaseProps {
 	 */
 	readonly client?: ConsentClient;
 	/**
-	 * Opt in to contract 2 (policy packs v2): the consent session from
+	 * Opt in to contract 2 (policies): the consent session from
 	 * `createNativeConsentSession` in `@inth/nitro-ui/session`.
 	 *
 	 * The hooks and the stock JavaScript components then read and record

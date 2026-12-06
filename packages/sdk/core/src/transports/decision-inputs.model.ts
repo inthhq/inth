@@ -95,7 +95,7 @@ export const rememberDecisionInputs = function rememberDecisionInputs(
  * Decision fields to send with a save, or `undefined` when none apply.
  *
  * Only asserted when the payload carries no signed snapshot token and init
- * resolved a policy pack or explicitly found no match. Partial inputs (country/language without
+ * resolved a policy or explicitly found no match. Partial inputs (country/language without
  * policyId/fingerprint, e.g. a manifest with no packs configured) are
  * rejected by the backend as incomplete.
  */

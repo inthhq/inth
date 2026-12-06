@@ -565,7 +565,7 @@ export interface ConsentSnapshot {
 }
 
 // ---------------------------------------------------------------------------
-// Contract 2 (policy packs v2)
+// Contract 2 (policies)
 //
 // Under contract 2 the consent session runs in JavaScript (Hermes) and these
 // are the values it reads and hands the native core. They mirror the types of

@@ -1,5 +1,5 @@
 /**
- * Policy packs v2 types, transcribed from the normative engine spec
+ * Policies types, transcribed from the normative engine spec
  * (`final-shape.md` §2, revision 9). Keep this file in step with the spec:
  * a change here is a spec change. Types the spec leaves to the
  * implementation (resolved output) follow at the end.

@@ -1,5 +1,5 @@
 /**
- * The sandbox's policy packs, coverage table and release. ILLUSTRATIVE:
+ * The sandbox's policies, coverage table and release. ILLUSTRATIVE:
  * counsel has not reviewed any of this content. Rows follow the research
  * folder (`~/inth-context/policy-packs-v2/`: `final-shape.md`,
  * `impl/defaults.md`, `research/industry.md`, `jurisdictions/`), and every

@@ -10,7 +10,7 @@ Native consent management SDK for [NitroUI](https://nitro-ui.com/) iOS and Andro
 - **Pre-JS startup**: `InthNitroActivityInitializer` (`NitroActivityInitializer`) hydrates `InthAndroid` on Android before Hermes starts; iOS reads `Info.plist` on startup or attaches to an app-installed `InthApple` core.
 - **NitroUI-native React components**: `ConsentBanner`, `ConsentDialog`, and `ConsentPreferences` built directly on `nitro-ui-renderer` (`View`, `Text`, `ScrollView`, `ScrollViewContent`, `TapGestureRecognizer`, `useSafeAreaInsets`, `useColorScheme`).
 - **Headless hooks & gates**: `InthProvider`, `ConsentGate`, `ConsentReady`, `ConsentPrompt`, `ConsentDraftProvider`, `useConsent`, `useConsentDecision`, `useSnapshot`, `useSaveConsents`, IAB TCF / GPP hooks, and iOS App Tracking Transparency sequencing.
-- **Contract-2 Policy Packs (`@inth/nitro-ui/session`)**: includes `createMmkvSessionStore` for synchronous persistence with `nitro-mmkv`.
+- **Contract-2 Policies (`@inth/nitro-ui/session`)**: includes `createMmkvSessionStore` for synchronous persistence with `nitro-mmkv`.
 - **Mobile vendor integrations (`@inth/nitro-ui/integrations`)**: Google Consent Mode v2, Firebase Analytics, PostHog, Sentry Replay, Amplitude, Mixpanel, Adjust, AdMob, AppsFlyer, Branch, Braze, Meta App Events, and Singular.
 - **Test harness (`@inth/nitro-ui/testing`)**: `createTestConsentClient` with simulated native screens and foreground lifecycle helpers.
 

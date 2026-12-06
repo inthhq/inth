@@ -5,7 +5,7 @@
  * object whose `enabled` is `false`, which keeps the configuration around
  * but inert. Every path that has to agree on this — the runtime kernel's
  * transport context, the lazy CMP factory, a server render deciding
- * whether an `iab` policy pack is eligible — reads it from here, so a
+ * whether an `iab` policy is eligible — reads it from here, so a
  * server and the browser it hands off to resolve the same policy.
  *
  * @param iab - The `iab` option as the caller received it.

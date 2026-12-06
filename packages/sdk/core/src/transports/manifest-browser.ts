@@ -3,7 +3,7 @@
  * from the backend's consent manifest.
  *
  * The manifest is the location-independent half of the backend's decision:
- * policy packs, translations, branding. With it the browser can render the
+ * policies, translations, branding. With it the browser can render the
  * banner without a per-visitor `/v1/consent/init` round trip. Saves still go to the
  * backend.
  *

@@ -294,7 +294,7 @@ export interface SavePayload {
 export type NativeSavePayload = SavePayload;
 
 // ---------------------------------------------------------------------------
-// Contract 2 (policy packs v2)
+// Contract 2 (policies)
 
 /**
  * Where a contract-2 press came from. A stock surface names its own; every

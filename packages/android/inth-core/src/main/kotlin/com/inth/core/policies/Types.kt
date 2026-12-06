@@ -46,7 +46,7 @@ public enum class Purpose(public val wire: String) {
 	}
 }
 
-/** Regulated activities classified by policy packs. */
+/** Regulated activities classified by policies. */
 public enum class Activity(public val wire: String) {
 	DEVICE_ACCESS("device-access"),
 	PROCESSING("processing"),
@@ -426,7 +426,7 @@ public data class GpcSetting(
 	val handling: GpcHandling,
 )
 
-/** Localized title and summary for a policy pack row. */
+/** Localized title and summary for a policy row. */
 public data class DisplayEntry(
 	val title: String,
 	val summary: String,

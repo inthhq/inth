@@ -17,7 +17,7 @@ import { resolveNoStyle } from '../core/no-style-scope';
 /** Which legal links a surface shows. `null` or unset shows none. */
 export type LegalLinkSelection = readonly (keyof LegalLinks)[] | null;
 
-/** Legal link labels from the policy pack, by link; a link without one does not show. */
+/** Legal link labels from the policy, by link; a link without one does not show. */
 export type PackLegalLabels = Partial<Record<keyof LegalLinks, string>>;
 
 /**

@@ -359,7 +359,7 @@ const setPackLabel = function setPackLabel(
 		if (host && !warnedHostText.has(component) && !isProduction()) {
 			warnedHostText.add(component);
 			console.warn(
-				`[inth] ${component}'s \`children\` is ignored under a contract-2 session: every word comes from the policy pack. Change it with the project's wording instead.`
+				`[inth] ${component}'s \`children\` is ignored under a contract-2 session: every word comes from the policy. Change it with the project's wording instead.`
 			);
 		}
 		for (const node of rest) {

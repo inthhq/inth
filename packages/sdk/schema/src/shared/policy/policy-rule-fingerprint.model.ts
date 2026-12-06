@@ -247,7 +247,7 @@ export const noticePromptFingerprintInput =
  * Fingerprint of intended presentation (copy, layout, variants).
  *
  * @remarks
- * It never affects prompt requirements. A policy pack carries it as
+ * It never affects prompt requirements. A policy carries it as
  * `fingerprints.presentation` when its rule has a `surface`
  * ({@link createPolicyRuleFingerprints}); otherwise it is computed only
  * when a consumer asks for it. It does not prove what a headless
