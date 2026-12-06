@@ -17,7 +17,9 @@
  *
  * Hooks, read with a fallback:
  *
- *   --consent-drawer-max-width     (960px, the top and bottom column)
+ *   --consent-drawer-max-width     (960px, the top and bottom column when
+ *                                   flush; the floating drawer ceiling when
+ *                                   inset)
  *   --consent-drawer-side-width    (460px, the start and end drawer)
  *   --consent-drawer-radius        (--inth-radius-lg when inset)
  *   --consent-drawer-shadow        (layered when inset, one-sided when flush)
@@ -160,6 +162,22 @@
 		padding: calc(var(--inth-space-sm) * 1.5);
 	}
 
+	.root[data-edge-style='inset'][data-placement='drawer-bottom'],
+	.root[data-edge-style='inset'][data-placement='drawer-top'] {
+		--_consent-gutter: var(--inth-space-lg);
+		align-items: center;
+	}
+
+	.root[data-edge-style='inset'][data-placement='drawer-bottom'] .shell,
+	.root[data-edge-style='inset'][data-placement='drawer-top'] .shell {
+		max-width: var(--consent-drawer-max-width, 960px);
+	}
+
+	.root[data-edge-style='inset'][data-placement='drawer-bottom'] .tag,
+	.root[data-edge-style='inset'][data-placement='drawer-top'] .tag {
+		margin-inline-end: 0;
+	}
+
 	.root[data-edge-style='inset'][data-placement='drawer-bottom'] {
 		padding: 0 calc(var(--inth-space-sm) * 1.5)
 			calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-bottom, 0px));
@@ -282,7 +300,9 @@
 	   takes the card's 16px phone inset, which made the flush drawer float
 	   with clipped corners. */
 	@media (max-width: 640px) {
-		.root {
+		.root,
+		.root[data-edge-style='inset'][data-placement='drawer-bottom'],
+		.root[data-edge-style='inset'][data-placement='drawer-top'] {
 			--_consent-gutter: var(--inth-space-md);
 			--_consent-scroll-height: var(--consent-drawer-panel-height, 300px);
 		}
