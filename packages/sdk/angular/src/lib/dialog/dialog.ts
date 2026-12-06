@@ -422,7 +422,7 @@ export class ConsentDialogBody {
 	/** @internal */
 	protected readonly styles = styles;
 	/** @internal */
-	protected readonly prefix = uniqueId('inth-pcd');
+	protected readonly prefix = uniqueId('inth-dialog');
 
 	readonly #noStyle = resolveNoStyle(this.noStyle);
 	readonly #surface = injectSurfaceSession();

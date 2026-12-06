@@ -57,8 +57,8 @@ export const captureDomSnapshot = function captureDomSnapshot(
 		const AUTO_ID_SEGMENT =
 			/-(?:_r_[0-9a-v]+_|r(?=[a-v]*[0-9])[0-9a-v]+|c[0-9]+|v(?:-[0-9]+)+)-/gu;
 		// Angular has no `useId`: @inth/angular counts ids per application and
-		// appends the count to the part's `inth-` prefix, `inth-pc-3-category-
-		// necessary` where React writes `inth-pc-_r_1_-category-necessary`.
+		// appends the count to the part's `inth-` prefix, `inth-banner-3-category-
+		// necessary` where React writes `inth-banner-_r_1_-category-necessary`.
 		// Only the count is generated; the rest of the id still compares.
 		// DevTools ids are not Angular's: their number is the DevTools' own
 		// instance count, the same in every adapter, which the DevTools
@@ -149,12 +149,12 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			'__inthAstroConfig' in window ||
 			document.querySelector('script[data-inth-config]') !== null;
 		// Astro's consent prompt prefixes its element ids with a fixed
-		// `inth-pc-banner`: the server and the browser render the same ids,
+		// `inth-banner`: the server and the browser render the same ids,
 		// and a page has one prompt. React builds the same ids from `useId`
-		// (`inth-pc-_r_1_-category-…`), which the generated-token rules below
+		// (`inth-banner-_r_1_-category-…`), which the generated-token rules below
 		// already reduce to `__AUTO__`. On an Astro page the fixed prefix is
 		// that token; the rest of the id stays compared.
-		const ASTRO_PROMPT_ID = /^inth-pc-banner(?=-)/u;
+		const ASTRO_PROMPT_ID = /^inth-banner(?=-)/u;
 
 		const normAttr = function normAttr(
 			element: Element,
@@ -199,7 +199,7 @@ export const captureDomSnapshot = function captureDomSnapshot(
 						return id.replace(ANGULAR_ID, '$<prefix>-__AUTO__');
 					}
 					if (astroPage) {
-						return id.replace(ASTRO_PROMPT_ID, 'inth-pc-__AUTO__');
+						return id.replace(ASTRO_PROMPT_ID, 'inth-banner-__AUTO__');
 					}
 					return id;
 				};

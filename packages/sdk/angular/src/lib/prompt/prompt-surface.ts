@@ -776,7 +776,7 @@ export class PromptSurface {
 	};
 
 	/** @internal */
-	protected readonly idPrefix = uniqueId('inth-pc');
+	protected readonly idPrefix = uniqueId('inth-banner');
 	/** @internal */
 	protected readonly ids = {
 		panel: `${this.idPrefix}-panel`,
