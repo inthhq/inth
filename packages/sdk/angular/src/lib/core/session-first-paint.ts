@@ -299,7 +299,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 			envelope: null,
 			has: (target) => target === 'necessary',
 			markDelivered: noop,
-			pendingLifts: [],
+			pendingOptBackIns: [],
 			press: refused,
 			save: refused,
 			slotText: () => null,
@@ -348,7 +348,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 				target as HasTarget | HasCondition<AllConsentNames>
 			),
 		markDelivered: noop,
-		pendingLifts: [],
+		pendingOptBackIns: [],
 		press: refused,
 		save: refused,
 		slotText: (slot) => slots.get(slot) ?? null,

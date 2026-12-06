@@ -1254,11 +1254,11 @@ const operationRequirements = function operationRequirements(
 		if (
 			rights.some(
 				(r) =>
-					r.twoStepLift === true &&
+					r.twoStepOptBackIn === true &&
 					r.targets.some((t) => t.operation === op.key)
 			)
 		) {
-			flags.add('two-step-lift');
+			flags.add('two-step-opt-back-in');
 		}
 		if (
 			!op.synthetic &&

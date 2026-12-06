@@ -537,7 +537,7 @@ source `custom-ui`. The session records the acts; the snapshot carries no
 `optOut` record on this path, as on the web.
 
 Kotlin's `optOut` skips a right the session refuses. Its `optIn` reads GPC live
-for each exercised right (`liftRefusalOf`) and lifts each right with up to two
+for each exercised right (`optBackInRefusalOf`) and lifts each right with up to two
 attempts, taking the second step of a two-step lift.
 
 Code-declared vendors

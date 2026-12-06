@@ -1418,7 +1418,7 @@ export const mountSessionUI = function mountSessionUI(
 			}
 			event.preventDefault();
 			if (state.confirm) {
-				controller.cancelLift();
+				controller.cancelOptBackIn();
 			} else {
 				controller.closeSettings(settingsHost);
 			}
@@ -1429,7 +1429,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		if (state.confirm && (blocking || focusInside)) {
 			event.preventDefault();
-			controller.cancelLift();
+			controller.cancelOptBackIn();
 		} else if (
 			(expanded || pendingOpen !== null) &&
 			(blocking || focusInside)

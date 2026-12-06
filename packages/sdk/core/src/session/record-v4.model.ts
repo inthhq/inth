@@ -42,8 +42,8 @@ export interface StoredDecision {
 
 export interface StoredSignal {
 	firstSeenAt: string;
-	liftedAt?: string;
-	absentSinceLift?: boolean;
+	optedBackInAt?: string;
+	absentSinceOptBackIn?: boolean;
 }
 
 export interface StoredStateV4 {
@@ -584,7 +584,7 @@ export const encodeRecordV4Cookie = function encodeRecordV4Cookie(
 		...state.rights.map((r) => `right:${r.right}|${r.scope}`),
 		...state.objections.map((o) => `object:${o.operation}|${o.scope}`),
 		...state.signals
-			.filter((s) => s.liftedAt === undefined)
+			.filter((s) => s.optedBackInAt === undefined)
 			.map((s) => `signal:${s.activity}|${s.right}|${s.scope}`),
 	]
 		.map(hash8)

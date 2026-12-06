@@ -266,7 +266,7 @@ public enum PolicyGateEngine {
                 reasons.append(.rightExercised(right: right.id, scope: exercised.scope))
             }
         }
-        for signal in input.state.signals where signal.liftedAt == nil {
+        for signal in input.state.signals where signal.optedBackInAt == nil {
             let bindingKey = Policy.ResolvedPolicy.SignalBindingKey(activity: signal.activity, right: signal.right)
             if input.policy.index.signalBindings.contains(bindingKey),
                input.policy.index.rightsByID[signal.right]?.targets.contains(where: {
@@ -605,7 +605,7 @@ public enum PolicyGateEngine {
         }
         if exercised { return false }
         let signalled = input.state.signals.contains { s in
-            s.liftedAt == nil
+            s.optedBackInAt == nil
                 && s.activity == activity
                 && input.policy.index.signalBindings.contains(
                     Policy.ResolvedPolicy.SignalBindingKey(activity: s.activity, right: s.right)

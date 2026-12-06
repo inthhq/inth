@@ -504,7 +504,7 @@ public data class ResolvedRight(
 	val alternativeGroup: String? = null,
 	val placement: List<RightPlacement>,
 	val scope: RightScope,
-	val twoStepLift: Boolean? = null,
+	val twoStepOptBackIn: Boolean? = null,
 	val agentPermissionMayBeRequired: Boolean? = null,
 	val targets: List<RightTarget>,
 )

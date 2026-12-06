@@ -79,19 +79,19 @@
 			"en"
 		],
 		[
-			"control.lift",
-			"Allow again",
+			"control.opt-back-in",
+			"Opt back in",
 			false,
 			"en"
 		],
 		[
-			"confirm.lift",
-			"Confirm that you want to allow this again.",
+			"confirm.opt-back-in",
+			"Confirm that you want to opt back in.",
 			false,
 			"en"
 		],
 		[
-			"confirm.lift.yes",
+			"confirm.opt-back-in.yes",
 			"Confirm",
 			false,
 			"en"
@@ -253,7 +253,7 @@
 			"en"
 		],
 		[
-			"confirm.lift.description",
+			"confirm.opt-back-in.description",
 			"Confirming ends your opt-out on this browser.",
 			false,
 			"en"
@@ -415,5 +415,5 @@
 			"en"
 		]
 	],
-	"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
+	"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 }

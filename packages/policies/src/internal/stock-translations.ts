@@ -15,7 +15,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 > = {
 	ar: {
 		'announce.expanded': 'تم عرض خيارات إضافية.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'يؤدي التأكيد إلى إنهاء إلغاء الاشتراك على هذا المتصفح.',
 		'control.accept-all': 'قبول الكل',
 		'control.acknowledge': 'حسنًا',
@@ -78,7 +78,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	bg: {
 		'announce.expanded': 'Показани са още опции.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Потвърждаването прекратява отказа ви в този браузър.',
 		'control.accept-all': 'Приеми всички',
 		'control.acknowledge': 'Добре',
@@ -142,7 +142,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	bn: {
 		'announce.expanded': 'আরও বিকল্প দেখানো হচ্ছে।',
-		'confirm.lift.description': 'নিশ্চিত করলে এই ব্রাউজারে আপনার অপ্ট-আউট শেষ হবে।',
+		'confirm.opt-back-in.description':
+			'নিশ্চিত করলে এই ব্রাউজারে আপনার অপ্ট-আউট শেষ হবে।',
 		'control.accept-all': 'সব গ্রহণ করুন',
 		'control.acknowledge': 'ঠিক আছে',
 		'control.cancel': 'অপ্ট-আউট থাকুন',
@@ -204,7 +205,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	cs: {
 		'announce.expanded': 'Zobrazeny další možnosti.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Potvrzením ukončíte své odhlášení v tomto prohlížeči.',
 		'control.accept-all': 'Přijmout vše',
 		'control.acknowledge': 'OK',
@@ -267,7 +268,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	cy: {
 		'announce.expanded': "Mae rhagor o opsiynau i'w gweld.",
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			"Mae cadarnhau yn dod â'ch optio allan i ben ar y porwr hwn.",
 		'control.accept-all': 'Derbyn pob un',
 		'control.acknowledge': 'Iawn',
@@ -331,7 +332,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	da: {
 		'announce.expanded': 'Flere muligheder vises.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Bekræftelse afslutter din framelding i denne browser.',
 		'control.accept-all': 'Accepter alle',
 		'control.acknowledge': 'OK',
@@ -395,7 +396,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	de: {
 		'announce.expanded': 'Weitere Optionen werden angezeigt.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Mit der Bestätigung endet dein Widerspruch in diesem Browser.',
 		'control.accept-all': 'Alle akzeptieren',
 		'control.acknowledge': 'OK',
@@ -460,7 +461,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	el: {
 		'announce.expanded': 'Εμφανίζονται περισσότερες επιλογές.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Η επιβεβαίωση τερματίζει την εξαίρεσή σας σε αυτό το πρόγραμμα περιήγησης.',
 		'control.accept-all': 'Αποδοχή όλων',
 		'control.acknowledge': 'Εντάξει',
@@ -525,7 +526,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	es: {
 		'announce.expanded': 'Se muestran más opciones.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Confirmar finaliza tu exclusión en este navegador.',
 		'control.accept-all': 'Aceptar todo',
 		'control.acknowledge': 'OK',
@@ -589,7 +590,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	et: {
 		'announce.expanded': 'Kuvatakse rohkem valikuid.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Kinnitamine lõpetab sinu loobumise selles brauseris.',
 		'control.accept-all': 'Nõustu kõigiga',
 		'control.acknowledge': 'OK',
@@ -653,7 +654,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	fi: {
 		'announce.expanded': 'Lisää vaihtoehtoja näkyvissä.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Vahvistaminen päättää kieltäytymisesi tässä selaimessa.',
 		'control.accept-all': 'Hyväksy kaikki',
 		'control.acknowledge': 'OK',
@@ -717,7 +718,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	fr: {
 		'announce.expanded': "Plus d'options affichées.",
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Confirmer met fin à votre opposition sur ce navigateur.',
 		'control.accept-all': 'Accepter tout',
 		'control.acknowledge': 'OK',
@@ -782,7 +783,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	ga: {
 		'announce.expanded': 'Tá tuilleadh roghanna ar taispeáint.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Cuireann deimhniú deireadh le do dhiúltú ar an mbrabhsálaí seo.',
 		'control.accept-all': 'Glac le Gach Rud',
 		'control.acknowledge': 'OK',
@@ -846,7 +847,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	gu: {
 		'announce.expanded': 'વધુ વિકલ્પો બતાવ્યા.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'પુષ્ટિ કરવાથી આ બ્રાઉઝર પર તમારું ઑપ્ટ-આઉટ સમાપ્ત થાય છે.',
 		'control.accept-all': 'બધું સ્વીકારો',
 		'control.acknowledge': 'ઠીક છે',
@@ -909,7 +910,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	he: {
 		'announce.expanded': 'אפשרויות נוספות מוצגות.',
-		'confirm.lift.description': 'האישור מסיים את הביטול שלך בדפדפן זה.',
+		'confirm.opt-back-in.description': 'האישור מסיים את הביטול שלך בדפדפן זה.',
 		'control.accept-all': 'אפשר הכל',
 		'control.acknowledge': 'אישור',
 		'control.cancel': 'להשאיר את הביטול',
@@ -971,7 +972,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	hi: {
 		'announce.expanded': 'और विकल्प दिखाए गए।',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'पुष्टि करने से इस ब्राउज़र पर आपका ऑप्ट-आउट समाप्त हो जाता है।',
 		'control.accept-all': 'सभी स्वीकार करें',
 		'control.acknowledge': 'ठीक है',
@@ -1035,7 +1036,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	hr: {
 		'announce.expanded': 'Prikazano je više opcija.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Potvrda završava vaše isključenje u ovom pregledniku.',
 		'control.accept-all': 'Prihvati sve',
 		'control.acknowledge': 'U redu',
@@ -1099,7 +1100,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	ht: {
 		'announce.expanded': 'Plis opsyon parèt.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Konfime mete fen nan refi ou sou navigatè sa a.',
 		'control.accept-all': 'Aksepte tout',
 		'control.acknowledge': 'Dakò',
@@ -1163,7 +1164,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	hu: {
 		'announce.expanded': 'További lehetőségek láthatók.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'A megerősítés megszünteti a letiltást ebben a böngészőben.',
 		'control.accept-all': 'Összes elfogadása',
 		'control.acknowledge': 'OK',
@@ -1227,7 +1228,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	id: {
 		'announce.expanded': 'Opsi lainnya ditampilkan.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Mengonfirmasi mengakhiri penolakan Anda di browser ini.',
 		'control.accept-all': 'Terima Semua',
 		'control.acknowledge': 'Oke',
@@ -1291,7 +1292,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	is: {
 		'announce.expanded': 'Fleiri valkostir sýndir.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Staðfesting lýkur afskráningu þinni í þessum vafra.',
 		'control.accept-all': 'Samþykkja allt',
 		'control.acknowledge': 'Í lagi',
@@ -1355,7 +1356,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	it: {
 		'announce.expanded': 'Altre opzioni visualizzate.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'La conferma termina la tua esclusione su questo browser.',
 		'control.accept-all': 'Accetta tutto',
 		'control.acknowledge': 'OK',
@@ -1419,7 +1420,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	ja: {
 		'announce.expanded': 'その他のオプションを表示しました。',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'確認すると、このブラウザでのオプトアウトが終了します。',
 		'control.accept-all': 'すべて同意する',
 		'control.acknowledge': '了解しました',
@@ -1482,7 +1483,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	kn: {
 		'announce.expanded': 'ಹೆಚ್ಚಿನ ಆಯ್ಕೆಗಳನ್ನು ತೋರಿಸಲಾಗಿದೆ.',
-		'confirm.lift.description': 'ದೃಢೀಕರಿಸುವುದರಿಂದ ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಆಪ್ಟ್-ಔಟ್ ಕೊನೆಗೊಳ್ಳುತ್ತದೆ.',
+		'confirm.opt-back-in.description':
+			'ದೃಢೀಕರಿಸುವುದರಿಂದ ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಆಪ್ಟ್-ಔಟ್ ಕೊನೆಗೊಳ್ಳುತ್ತದೆ.',
 		'control.accept-all': 'ಎಲ್ಲವನ್ನೂ ಸ್ವೀಕರಿಸಿ',
 		'control.acknowledge': 'ಸರಿ',
 		'control.cancel': 'ಆಪ್ಟ್-ಔಟ್ ಆಗಿಯೇ ಇರಿ',
@@ -1544,7 +1546,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	ko: {
 		'announce.expanded': '추가 옵션이 표시되었습니다.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'확인하면 이 브라우저에서의 옵트아웃이 종료됩니다.',
 		'control.accept-all': '모두 허용',
 		'control.acknowledge': '확인',
@@ -1608,7 +1610,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	lb: {
 		'announce.expanded': 'Méi Optioune ginn ugewisen.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Mat der Bestätegung endegt ären Widdersproch op dësem Browser.',
 		'control.accept-all': 'All akzeptéieren',
 		'control.acknowledge': 'OK',
@@ -1672,7 +1674,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	lt: {
 		'announce.expanded': 'Rodoma daugiau parinkčių.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Patvirtinimas užbaigia jūsų atsisakymą šioje naršyklėje.',
 		'control.accept-all': 'Priimti visus',
 		'control.acknowledge': 'Gerai',
@@ -1736,7 +1738,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	lv: {
 		'announce.expanded': 'Parādītas papildu iespējas.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Apstiprināšana izbeidz jūsu atteikšanos šajā pārlūkprogrammā.',
 		'control.accept-all': 'Pieņemt visu',
 		'control.acknowledge': 'Labi',
@@ -1800,7 +1802,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	ml: {
 		'announce.expanded': 'കൂടുതൽ ഓപ്ഷനുകൾ കാണിക്കുന്നു.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'സ്ഥിരീകരിക്കുന്നത് ഈ ബ്രൗസറിലെ നിങ്ങളുടെ ഒപ്റ്റ്-ഔട്ട് അവസാനിപ്പിക്കുന്നു.',
 		'control.accept-all': 'എല്ലാം സ്വീകരിക്കുക',
 		'control.acknowledge': 'ശരി',
@@ -1864,7 +1866,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	mr: {
 		'announce.expanded': 'आणखी पर्याय दाखवले आहेत.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'पुष्टी केल्याने या ब्राउझरवरील तुमचे ऑप्ट-आउट समाप्त होते.',
 		'control.accept-all': 'सर्व स्वीकारा',
 		'control.acknowledge': 'ठीक आहे',
@@ -1927,7 +1929,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	ms: {
 		'announce.expanded': 'Lebih banyak pilihan ditunjukkan.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Mengesahkan menamatkan pilihan keluar anda pada pelayar ini.',
 		'control.accept-all': 'Terima Semua',
 		'control.acknowledge': 'Baiklah',
@@ -1991,7 +1993,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	mt: {
 		'announce.expanded': 'Qed jintwerew aktar għażliet.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Il-konferma ttemm l-esklużjoni tiegħek fuq dan il-browser.',
 		'control.accept-all': 'Aċċetta kollox',
 		'control.acknowledge': 'OK',
@@ -2056,7 +2058,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	nb: {
 		'announce.expanded': 'Flere valg vises.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Bekreftelse avslutter avmeldingen din i denne nettleseren.',
 		'control.accept-all': 'Godta alle',
 		'control.acknowledge': 'OK',
@@ -2120,7 +2122,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	nl: {
 		'announce.expanded': 'Meer opties weergegeven.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Bevestigen beëindigt je afmelding in deze browser.',
 		'control.accept-all': 'Alles accepteren',
 		'control.acknowledge': 'OK',
@@ -2184,7 +2186,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	nn: {
 		'announce.expanded': 'Fleire val vert viste.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Stadfesting avsluttar avmeldinga di i denne nettlesaren.',
 		'control.accept-all': 'Godta alle',
 		'control.acknowledge': 'OK',
@@ -2248,7 +2250,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	pa: {
 		'announce.expanded': 'ਹੋਰ ਵਿਕਲਪ ਦਿਖਾਏ ਗਏ ਹਨ।',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'ਪੁਸ਼ਟੀ ਕਰਨ ਨਾਲ ਇਸ ਬ੍ਰਾਊਜ਼ਰ ਤੇ ਤੁਹਾਡਾ ਆਪਟ-ਆਊਟ ਖ਼ਤਮ ਹੋ ਜਾਂਦਾ ਹੈ।',
 		'control.accept-all': 'ਸਭ ਸਵੀਕਾਰ ਕਰੋ',
 		'control.acknowledge': 'ਠੀਕ ਹੈ',
@@ -2312,7 +2314,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	pl: {
 		'announce.expanded': 'Wyświetlono więcej opcji.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Potwierdzenie kończy Twoją rezygnację w tej przeglądarce.',
 		'control.accept-all': 'Zaakceptuj wszystkie',
 		'control.acknowledge': 'OK',
@@ -2376,7 +2378,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	pt: {
 		'announce.expanded': 'Mais opções exibidas.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Confirmar encerra sua exclusão neste navegador.',
 		'control.accept-all': 'Aceitar todos',
 		'control.acknowledge': 'OK',
@@ -2440,7 +2442,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	rm: {
 		'announce.expanded': 'Dapli opziuns vegnan mussadas.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Cun confermar finescha tia deannunzia en quest navigatur.',
 		'control.accept-all': 'Acceptar tut',
 		'control.acknowledge': 'OK',
@@ -2505,7 +2507,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	ro: {
 		'announce.expanded': 'Sunt afișate mai multe opțiuni.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Confirmarea încheie renunțarea ta în acest browser.',
 		'control.accept-all': 'Acceptă toate',
 		'control.acknowledge': 'OK',
@@ -2569,7 +2571,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	ru: {
 		'announce.expanded': 'Показаны дополнительные параметры.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Подтверждение отменит ваш отказ в этом браузере.',
 		'control.accept-all': 'Принять все',
 		'control.acknowledge': 'Понятно',
@@ -2634,7 +2636,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	sk: {
 		'announce.expanded': 'Zobrazili sa ďalšie možnosti.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Potvrdením ukončíte svoje odhlásenie v tomto prehliadači.',
 		'control.accept-all': 'Prijať všetko',
 		'control.acknowledge': 'OK',
@@ -2698,7 +2700,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	sl: {
 		'announce.expanded': 'Prikazanih je več možnosti.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Potrditev konča vašo izključitev v tem brskalniku.',
 		'control.accept-all': 'Sprejmi vse',
 		'control.acknowledge': 'V redu',
@@ -2762,7 +2764,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	sv: {
 		'announce.expanded': 'Fler alternativ visas.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Bekräftelse avslutar din avanmälan i den här webbläsaren.',
 		'control.accept-all': 'Acceptera alla',
 		'control.acknowledge': 'OK',
@@ -2826,7 +2828,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	ta: {
 		'announce.expanded': 'கூடுதல் விருப்பங்கள் காட்டப்படுகின்றன.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'உறுதிப்படுத்துவது இந்த உலாவியில் உங்கள் விலகலை முடிவுக்குக் கொண்டுவரும்.',
 		'control.accept-all': 'அனைத்தையும் ஏற்கவும்',
 		'control.acknowledge': 'சரி',
@@ -2890,7 +2892,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	te: {
 		'announce.expanded': 'మరిన్ని ఎంపికలు చూపబడ్డాయి.',
-		'confirm.lift.description': 'నిర్ధారించడం ఈ బ్రౌజర్‌లో మీ ఆప్ట్-అవుట్‌ను ముగిస్తుంది.',
+		'confirm.opt-back-in.description':
+			'నిర్ధారించడం ఈ బ్రౌజర్‌లో మీ ఆప్ట్-అవుట్‌ను ముగిస్తుంది.',
 		'control.accept-all': 'అన్నింటినీ అంగీకరించండి',
 		'control.acknowledge': 'సరే',
 		'control.cancel': 'వైదొలగే ఉండండి',
@@ -2952,7 +2955,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	th: {
 		'announce.expanded': 'แสดงตัวเลือกเพิ่มเติมแล้ว',
-		'confirm.lift.description': 'การยืนยันจะสิ้นสุดการเลือกไม่รับของคุณบนเบราว์เซอร์นี้',
+		'confirm.opt-back-in.description':
+			'การยืนยันจะสิ้นสุดการเลือกไม่รับของคุณบนเบราว์เซอร์นี้',
 		'control.accept-all': 'ยอมรับทั้งหมด',
 		'control.acknowledge': 'ตกลง',
 		'control.cancel': 'ยังคงเลือกไม่รับ',
@@ -3014,7 +3018,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	tr: {
 		'announce.expanded': 'Daha fazla seçenek gösteriliyor.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Onaylamak bu tarayıcıdaki devre dışı bırakma tercihinizi sonlandırır.',
 		'control.accept-all': 'Tümünü Kabul Et',
 		'control.acknowledge': 'Tamam',
@@ -3078,7 +3082,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	ur: {
 		'announce.expanded': 'مزید اختیارات دکھائے گئے ہیں۔',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'تصدیق کرنے سے اس براؤزر پر آپ کا آپٹ آؤٹ ختم ہو جاتا ہے۔',
 		'control.accept-all': 'سب قبول کریں',
 		'control.acknowledge': 'ٹھیک ہے',
@@ -3142,7 +3146,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	vi: {
 		'announce.expanded': 'Đã hiển thị thêm tùy chọn.',
-		'confirm.lift.description':
+		'confirm.opt-back-in.description':
 			'Xác nhận sẽ kết thúc lựa chọn từ chối của bạn trên trình duyệt này.',
 		'control.accept-all': 'Chấp nhận tất cả',
 		'control.acknowledge': 'Đã hiểu',
@@ -3206,7 +3210,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	yi: {
 		'announce.expanded': 'מער אָפּציעס װערן געװיזן.',
-		'confirm.lift.description': 'באַשטעטיקן ענדיקט דײַן אָפּזאָג אויף דעם בלעטערער.',
+		'confirm.opt-back-in.description':
+			'באַשטעטיקן ענדיקט דײַן אָפּזאָג אויף דעם בלעטערער.',
 		'control.accept-all': 'אַלץ אָננעמען',
 		'control.acknowledge': 'פֿאַרשטאַנען',
 		'control.cancel': 'בלײַבן אָפּגעזאָגט',
@@ -3269,7 +3274,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 	},
 	zh: {
 		'announce.expanded': '已显示更多选项。',
-		'confirm.lift.description': '确认后将结束您在此浏览器上的退出状态。',
+		'confirm.opt-back-in.description': '确认后将结束您在此浏览器上的退出状态。',
 		'control.accept-all': '全部同意',
 		'control.acknowledge': '好的',
 		'control.cancel': '保持退出状态',

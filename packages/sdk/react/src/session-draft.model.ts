@@ -99,7 +99,7 @@ const hasRecordedState = (session: ConsentSession | null): boolean => {
 		state.refusals.length > 0 ||
 		state.objections.length > 0 ||
 		state.rights.length > 0 ||
-		state.signals.some((signal) => signal.liftedAt === undefined)
+		state.signals.some((signal) => signal.optedBackInAt === undefined)
 	);
 };
 

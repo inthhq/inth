@@ -260,14 +260,14 @@ const SessionRightsRows = ({
 						description: copy.confirmDescription,
 						nudges: right.nudges,
 						onAllow: async () => {
-							const result = await surface.controller.confirmLift(
+							const result = await surface.controller.confirmOptBackIn(
 								source ?? 'dialog'
 							);
 							if (result.ok) {
 								recorded();
 							}
 						},
-						onCancel: () => surface.controller.cancelLift(),
+						onCancel: () => surface.controller.cancelOptBackIn(),
 						open: right.confirming,
 						title: copy.confirmTitle,
 					}}
@@ -276,7 +276,7 @@ const SessionRightsRows = ({
 						const press = pressPanelRight(actions, right, option);
 						if (press.outcome === 'cancel') {
 							// Opt out with the question open: it stays opted out.
-							surface.controller.cancelLift();
+							surface.controller.cancelOptBackIn();
 							return;
 						}
 						if (press.outcome === 'confirm' && asked) {

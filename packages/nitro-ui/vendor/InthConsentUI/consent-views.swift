@@ -698,18 +698,18 @@ private struct EnvelopeParts {
             .accessibilityIdentifier("inth.prefs.right.\(right)")
             if exercised { status(screen.string("status.exercised")) }
             if exercised, !held, confirming == nil {
-                Button(screen.string("control.lift")) { session.lift(control, right: right) }
-                    .buttonStyle(TextLinkStyle()).disabled(session.busy).accessibilityIdentifier("inth.prefs.right.\(right).lift")
+                Button(screen.string("control.opt-back-in")) { session.optBackIn(control, right: right) }
+                    .buttonStyle(TextLinkStyle()).disabled(session.busy).accessibilityIdentifier("inth.prefs.right.\(right).optBackIn")
             }
             if exercised, !held, let confirming {
-                status(screen.string("confirm.lift"))
+                status(screen.string("confirm.opt-back-in"))
                 EqualDecisionLayout {
-                    Button(screen.string("control.cancel")) { session.cancelLift(confirming) }
+                    Button(screen.string("control.cancel")) { session.cancelOptBackIn(confirming) }
                         .buttonStyle(ConsentButtonStyle(variant: .quiet, settings: true))
-                        .accessibilityIdentifier("inth.prefs.right.\(right).lift.dismiss")
-                    Button(screen.string("confirm.lift.yes")) { session.confirmLift(confirming) }
+                        .accessibilityIdentifier("inth.prefs.right.\(right).optBackIn.dismiss")
+                    Button(screen.string("confirm.opt-back-in.yes")) { session.confirmOptBackIn(confirming) }
                         .buttonStyle(ConsentButtonStyle(variant: .accent, settings: true))
-                        .accessibilityIdentifier("inth.prefs.right.\(right).lift.confirm")
+                        .accessibilityIdentifier("inth.prefs.right.\(right).optBackIn.confirm")
                 }.disabled(session.busy)
             }
         }

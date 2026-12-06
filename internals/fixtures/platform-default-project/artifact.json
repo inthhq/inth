@@ -2734,7 +2734,7 @@
 					"titles": {
 						"en": "Do Not Sell or Share My Personal Information"
 					},
-					"twoStepLift": true
+					"twoStepOptBackIn": true
 				}
 			],
 			"rules": [

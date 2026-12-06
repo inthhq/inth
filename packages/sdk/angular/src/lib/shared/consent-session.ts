@@ -597,13 +597,13 @@ export class ConsentSession {
 	}
 
 	/** Confirms the open lift (step 2), recorded under `source`. @internal */
-	confirmLift(source?: SurfaceSource): Promise<SurfacePressResult> {
-		return this.#controller.confirmLift(source);
+	confirmOptBackIn(source?: SurfaceSource): Promise<SurfacePressResult> {
+		return this.#controller.confirmOptBackIn(source);
 	}
 
 	/** @internal */
-	cancelLift(): void {
-		this.#controller.cancelLift();
+	cancelOptBackIn(): void {
+		this.#controller.cancelOptBackIn();
 	}
 
 	/** Close: `dismiss('close')`. @internal */

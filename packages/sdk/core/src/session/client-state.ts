@@ -120,7 +120,7 @@ export const resolveSessionOptOut = function resolveSessionOptOut(
 	const activeRights = session.state.rights;
 	const activeSignals = session.state.signals.filter(
 		(signal) =>
-			signal.liftedAt === undefined &&
+			signal.optedBackInAt === undefined &&
 			policy.signals.some(
 				(binding) =>
 					binding.activity === signal.activity && binding.right === signal.right

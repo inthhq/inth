@@ -198,9 +198,9 @@ export const TEST_IDS = {
 		// The stale-view note when the choices are open in place on the banner.
 		bannerStaleView: 'consent-banner-stale',
 		cancel: 'consent-dialog-cancel',
-		confirmLift: 'consent-widget-confirm-lift',
-		confirmLiftCancel: 'consent-widget-confirm-lift-cancel',
-		confirmLiftYes: 'consent-widget-confirm-lift-yes',
+		confirmOptBackIn: 'consent-widget-confirm-opt-back-in',
+		confirmLiftCancel: 'consent-widget-confirm-opt-back-in-cancel',
+		confirmLiftYes: 'consent-widget-confirm-opt-back-in-yes',
 		optOutIcon: 'consent-opt-out-icon',
 		persistentLinks: 'consent-persistent-links',
 		signalStatus: 'consent-control-signal-status',
@@ -285,7 +285,7 @@ export const TEST_ID_PATTERNS = [
 	// which may contain `:`, `@`, `#` and dots (`right:us-ca:sale-share`).
 	/^consent-[a-z][a-z0-9-]*-links$/u,
 	/^consent-control-status-[a-z][a-z0-9:@#._-]*$/u,
-	/^consent-control-lift-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-control-opt-back-in-[a-z][a-z0-9:@#._-]*$/u,
 	/^consent-widget-nested-[a-z][a-z0-9:@#._-]*$/u,
 	/^consent-control-[a-z][a-z0-9:@#._-]*$/u,
 	/^consent-banner-objection-[a-z][a-z0-9:@#._-]*$/u,

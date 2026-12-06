@@ -60,7 +60,7 @@ interface HeldRow {
 	readonly activity?: string;
 	readonly at?: string;
 	readonly firstSeenAt?: string;
-	readonly liftedAt?: string;
+	readonly optedBackInAt?: string;
 	readonly requestId: string;
 	readonly right: string;
 	readonly scope: SessionScope;
@@ -126,7 +126,7 @@ export const resolveSessionOptOut = function resolveSessionOptOut(
 	const rights = session.state.rights as readonly HeldRow[];
 	const signals = (session.state.signals as readonly HeldRow[]).filter(
 		(signal) =>
-			signal.liftedAt === undefined &&
+			signal.optedBackInAt === undefined &&
 			policy.signals.some(
 				(binding) =>
 					binding.activity === signal.activity && binding.right === signal.right

@@ -476,13 +476,15 @@ const liftMemory = function liftMemory(
 ): NonNullable<StoredStateV4['lifts']> {
 	const now = core.clock.nowMs();
 	// Only step 1s still pending: a completed one never comes back from the record, a cancelled one is listed as such.
-	const pending = new Set(core.mirror.pendingLifts.map((p) => p.requestId));
+	const pending = new Set(
+		core.mirror.pendingOptBackIns.map((p) => p.requestId)
+	);
 	const lifts: NonNullable<StoredStateV4['lifts']> = Object.fromEntries(
 		[...core.lifts].filter(
 			([, m]) => now - m.at <= TWO_STEP_WINDOW_MS && pending.has(m.requestId)
 		)
 	);
-	for (const [requestId, at] of core.cancelledLifts) {
+	for (const [requestId, at] of core.cancelledOptBackIns) {
 		if (now - at <= TWO_STEP_WINDOW_MS) {
 			lifts[requestId] = { at, cancelled: true, requestId };
 		}

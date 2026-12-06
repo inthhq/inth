@@ -123,7 +123,7 @@ const usCaOptOutScenario = () => ({
 					scope: 'both',
 					sources: ['law'],
 					titles: { en: 'Do Not Sell or Share My Personal Information' },
-					twoStepLift: true,
+					twoStepOptBackIn: true,
 				},
 			],
 			settings: [
@@ -220,8 +220,8 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 		if (r.icon !== undefined) {
 			right.icon = r.icon;
 		}
-		if (r.twoStepLift !== undefined) {
-			right.twoStepLift = r.twoStepLift;
+		if (r.twoStepOptBackIn !== undefined) {
+			right.twoStepOptBackIn = r.twoStepOptBackIn;
 		}
 		return right;
 	});
@@ -346,11 +346,11 @@ const purposeOf = (policy: ResolvedPolicy, key: string): Purpose => {
 
 const signalStatus = (
 	signal: SessionState['signals'][number]
-): 'active' | 'lifted' | 'clear' => {
-	if (signal.liftedAt === undefined) {
+): 'active' | 'opted-back-in' | 'clear' => {
+	if (signal.optedBackInAt === undefined) {
 		return 'active';
 	}
-	return signal.absentAfterLift ? 'clear' : 'lifted';
+	return signal.absentAfterOptBackIn ? 'clear' : 'opted-back-in';
 };
 
 const compareKeys = (a: string, b: string): number => {
@@ -420,7 +420,7 @@ const toV3State = function toV3State(
 				? o.operation
 				: `operation:${o.operation}`,
 		})),
-		pendingLifts: state.pendingLifts.map((p) => ({
+		pendingOptBackIns: state.pendingOptBackIns.map((p) => ({
 			expiresAt: new Date(Date.parse(p.at) + 15 * 60 * 1000).toISOString(),
 			requestId: p.requestId,
 			right: p.right,
@@ -458,8 +458,8 @@ const toV3State = function toV3State(
 		signals: state.signals.map((s) => ({
 			activity: s.activity,
 			firstSeenAt: s.firstSeenAt,
-			liftedAt: s.liftedAt ?? null,
-			liftedRevision: s.liftedRevision ?? null,
+			optedBackInAt: s.optedBackInAt ?? null,
+			optedBackInRevision: s.optedBackInRevision ?? null,
 			requestId: s.requestId,
 			right: s.right,
 			scope: s.scope,

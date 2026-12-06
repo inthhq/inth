@@ -29,7 +29,7 @@ extension ConsentCore {
     }
 
     /// Pending step-1 two-step lifts waiting for confirmation within their window.
-    public var pendingLifts: [SessionPendingLift] {
+    public var pendingOptBackIns: [SessionPendingOptBackIn] {
         lock.withLock { activeSession }?.currentPendingLifts ?? []
     }
 
@@ -99,7 +99,7 @@ extension ConsentCore {
 
     /// Confirms step 2 of a two-step opt-out lift.
     @discardableResult
-    public func confirmLift(
+    public func confirmOptBackIn(
         _ requestId: String,
         source: Policy.ActSource = .customUI
     ) async -> SessionPressResult {
@@ -110,7 +110,7 @@ extension ConsentCore {
     }
 
     /// Cancels a pending step-1 two-step lift.
-    public func cancelLift(_ requestId: String) {
+    public func cancelOptBackIn(_ requestId: String) {
         lock.withLock { activeSession }?.cancel(requestId)
     }
 

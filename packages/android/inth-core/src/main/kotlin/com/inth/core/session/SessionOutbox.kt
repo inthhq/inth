@@ -106,7 +106,7 @@ internal fun isRestrictiveAction(action: Action): Boolean =
 	}
 
 internal fun isExpandingAction(action: Action): Boolean =
-	action == Action.GRANT || action == Action.LIFT
+	action == Action.GRANT || action == Action.OPT_BACK_IN
 
 public fun isRestrictive(act: QueuedAct): Boolean = isRestrictiveAction(act.command.action)
 

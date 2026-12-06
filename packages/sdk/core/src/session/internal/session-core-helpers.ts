@@ -190,7 +190,7 @@ export const ofScope = (state: V3State, scope: Scope): V3State => ({
 	grants: state.grants.filter((g) => g.scope === scope),
 	notices: state.notices.filter((n) => n.scope === scope),
 	objections: state.objections.filter((o) => o.scope === scope),
-	pendingLifts: state.pendingLifts.filter((p) => p.scope === scope),
+	pendingOptBackIns: state.pendingOptBackIns.filter((p) => p.scope === scope),
 	refusals: state.refusals.filter((r) => r.scope === scope),
 	revision: state.revision,
 	revisions: {
@@ -224,7 +224,7 @@ export const refreshServer = function refreshServer(core: Core): void {
 		grants: [...d.grants, ...p.grants],
 		notices: [...d.notices, ...p.notices],
 		objections: [...d.objections, ...p.objections],
-		pendingLifts: [...d.pendingLifts, ...p.pendingLifts],
+		pendingOptBackIns: [...d.pendingOptBackIns, ...p.pendingOptBackIns],
 		refusals: [...d.refusals, ...p.refusals],
 		revision,
 		revisions: {
@@ -473,7 +473,7 @@ export const answeredKeys = function answeredKeys(
 		case 'limit':
 		case 'signal':
 			return [`right|${command.target}|${command.scope}`];
-		case 'lift':
+		case 'opt-back-in':
 			if (!command.target.startsWith('right:')) {
 				return [`object|${command.target}|${command.scope}`];
 			}

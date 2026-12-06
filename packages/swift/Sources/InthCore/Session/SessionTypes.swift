@@ -148,7 +148,7 @@ public struct SessionConfirmationRequired: Codable, Equatable, Hashable, Sendabl
     }
 }
 
-public struct SessionPendingLift: Codable, Equatable, Hashable, Sendable {
+public struct SessionPendingOptBackIn: Codable, Equatable, Hashable, Sendable {
     public let requestId: String
     public let control: String?
     public let right: String

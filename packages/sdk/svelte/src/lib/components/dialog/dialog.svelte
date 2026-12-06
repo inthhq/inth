@@ -300,7 +300,7 @@
 				return;
 			}
 			if (lifting && current && session.getState().sheets.length === 0) {
-				current.cancelLift();
+				current.cancelOptBackIn();
 				event.preventDefault();
 				return;
 			}

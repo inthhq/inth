@@ -152,10 +152,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -233,6 +230,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -331,19 +331,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -505,7 +505,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -673,7 +673,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -754,7 +754,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -870,7 +870,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -933,7 +933,7 @@
 												"firstLayer.body",
 												"control.accept-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -964,7 +964,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -1112,7 +1112,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -1210,7 +1210,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -1382,10 +1382,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -1463,6 +1460,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -1561,19 +1561,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -1735,7 +1735,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -1903,7 +1903,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -1984,7 +1984,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -2091,7 +2091,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -2169,7 +2169,7 @@
 												"firstLayer.body",
 												"control.reject-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -2200,7 +2200,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -2325,7 +2325,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"at": "2026-06-01T00:00:00.000Z",
@@ -2435,7 +2435,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -2706,11 +2706,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true,
-											"vendors": "choice"
-										},
-										"hash": "policy:4c1b2309dd224d696148bedc07bff4cce65abfd2874ff8212755aad9ea8f2217",
+										"hash": "policy:c0fde4ad3b4baa10cfd3f1194a5961b826776601d04fde4c9d92c3d3d41588da",
 										"notices": [],
 										"operations": [
 											{
@@ -2804,6 +2800,10 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true,
+											"vendors": "choice"
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -2902,19 +2902,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -3076,7 +3076,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -3286,7 +3286,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:ec6b64dd3429e836c9ad16d14538ae8a79972513f20bc82381071afdef329469"
+										"templateSet": "template-set:777fa7f92728555060d6fc27cbd0f85cd355df8c22f23b96db2361df82144e05"
 									}
 								},
 								"ok": true
@@ -3374,7 +3374,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -3478,7 +3478,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -3582,7 +3582,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -3720,7 +3720,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -3817,7 +3817,7 @@
 												"firstLayer.body",
 												"control.save"
 											],
-											"templateSet": "template-set:ec6b64dd3429e836c9ad16d14538ae8a79972513f20bc82381071afdef329469",
+											"templateSet": "template-set:777fa7f92728555060d6fc27cbd0f85cd355df8c22f23b96db2361df82144e05",
 											"variables": {}
 										},
 										"decisions": [
@@ -3873,7 +3873,7 @@
 												"firstLayer.body",
 												"control.save"
 											],
-											"templateSet": "template-set:ec6b64dd3429e836c9ad16d14538ae8a79972513f20bc82381071afdef329469",
+											"templateSet": "template-set:777fa7f92728555060d6fc27cbd0f85cd355df8c22f23b96db2361df82144e05",
 											"variables": {}
 										},
 										"decisions": [
@@ -3896,7 +3896,7 @@
 									"artifact": "artifact:fcd22dd7934c259c6a6253a21cf73b4a273494a73235b2276103ac8a6b6ae74a",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:4c1b2309dd224d696148bedc07bff4cce65abfd2874ff8212755aad9ea8f2217",
+									"policy": "policy:c0fde4ad3b4baa10cfd3f1194a5961b826776601d04fde4c9d92c3d3d41588da",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -4266,7 +4266,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"at": "2026-06-01T00:00:00.000Z",
@@ -4402,7 +4402,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -4539,7 +4539,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -4676,7 +4676,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -4813,7 +4813,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -5002,7 +5002,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -5104,7 +5104,7 @@
 												"firstLayer.body",
 												"control.save"
 											],
-											"templateSet": "template-set:ec6b64dd3429e836c9ad16d14538ae8a79972513f20bc82381071afdef329469",
+											"templateSet": "template-set:777fa7f92728555060d6fc27cbd0f85cd355df8c22f23b96db2361df82144e05",
 											"variables": {}
 										},
 										"decisions": [
@@ -5143,7 +5143,7 @@
 												"firstLayer.body",
 												"control.save"
 											],
-											"templateSet": "template-set:ec6b64dd3429e836c9ad16d14538ae8a79972513f20bc82381071afdef329469",
+											"templateSet": "template-set:777fa7f92728555060d6fc27cbd0f85cd355df8c22f23b96db2361df82144e05",
 											"variables": {}
 										},
 										"decisions": [
@@ -5181,7 +5181,7 @@
 												"firstLayer.body",
 												"control.save"
 											],
-											"templateSet": "template-set:ec6b64dd3429e836c9ad16d14538ae8a79972513f20bc82381071afdef329469",
+											"templateSet": "template-set:777fa7f92728555060d6fc27cbd0f85cd355df8c22f23b96db2361df82144e05",
 											"variables": {}
 										},
 										"decisions": [
@@ -5213,7 +5213,7 @@
 									"artifact": "artifact:fcd22dd7934c259c6a6253a21cf73b4a273494a73235b2276103ac8a6b6ae74a",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:4c1b2309dd224d696148bedc07bff4cce65abfd2874ff8212755aad9ea8f2217",
+									"policy": "policy:c0fde4ad3b4baa10cfd3f1194a5961b826776601d04fde4c9d92c3d3d41588da",
 									"revisions": {
 										"device": "r4",
 										"known-person": "root"
@@ -5568,7 +5568,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"activity": "profiling",
@@ -5712,7 +5712,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -5760,7 +5760,7 @@
 		},
 		{
 			"autoFlush": false,
-			"name": "opt-out-and-two-step-lift",
+			"name": "opt-out-and-two-step-opt-back-in",
 			"property": "shop.example",
 			"sdk": "@inth/sdk@test+e1",
 			"startTimeMs": 1780272000000,
@@ -5781,7 +5781,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+										"digest": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -5897,8 +5897,7 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"settings": {},
-										"hash": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+										"hash": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 										"notices": [],
 										"operations": [
 											{
@@ -5906,7 +5905,7 @@
 												"id": "purpose:analytics",
 												"purpose": "analytics",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -5917,7 +5916,7 @@
 												"id": "purpose:experience",
 												"purpose": "experience",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -5928,7 +5927,7 @@
 												"id": "purpose:functionality",
 												"purpose": "functionality",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -5939,7 +5938,7 @@
 												"id": "purpose:marketing",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -5950,7 +5949,7 @@
 												"id": "purpose:necessary",
 												"purpose": "necessary",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -5961,7 +5960,7 @@
 												"id": "shop-ads",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": "shop-ads",
 												"synthetic": false,
@@ -6027,9 +6026,10 @@
 												"titles": {
 													"en": "Do not sell"
 												},
-												"twoStepLift": true
+												"twoStepOptBackIn": true
 											}
 										],
+										"settings": {},
 										"signals": []
 									},
 									"resolution": {
@@ -6128,19 +6128,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -6302,7 +6302,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -6422,7 +6422,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3"
+										"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa"
 									}
 								},
 								"ok": true
@@ -6484,7 +6484,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -6585,7 +6585,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -6657,7 +6657,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale"
@@ -6668,10 +6668,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -6742,7 +6742,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -6833,7 +6833,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -6937,14 +6937,14 @@
 							},
 							"log": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "id-0004",
 									"resultingRevision": "r2"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-06-01T00:00:02.000Z",
@@ -6989,7 +6989,7 @@
 						"pressResult": {
 							"acts": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": "pending",
 									"requestId": "id-0004"
 								}
@@ -7015,13 +7015,13 @@
 							"request": {
 								"commands": [
 									{
-										"action": "lift",
+										"action": "opt-back-in",
 										"actor": {
 											"type": "subject"
 										},
 										"expectedRevision": "r1",
 										"idempotencyKey": "id-0005",
-										"kind": "opt_out.lifted",
+										"kind": "opt_out.opted_back_in",
 										"occurredAt": "2026-06-01T00:00:02.000Z",
 										"requestId": "id-0004",
 										"scope": "device",
@@ -7038,7 +7038,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale",
@@ -7050,10 +7050,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -7126,7 +7126,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [
+										"pendingOptBackIns": [
 											{
 												"expiresAt": "2026-06-01T00:15:02.000Z",
 												"requestId": "id-0004",
@@ -7224,7 +7224,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-06-01T00:00:02.000Z",
@@ -7339,14 +7339,14 @@
 							},
 							"log": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "id-0004",
 									"resultingRevision": "r3"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -7366,7 +7366,7 @@
 						"pressResult": {
 							"acts": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": "pending",
 									"requestId": "id-0004"
 								}
@@ -7386,13 +7386,13 @@
 							"request": {
 								"commands": [
 									{
-										"action": "lift",
+										"action": "opt-back-in",
 										"actor": {
 											"type": "subject"
 										},
 										"expectedRevision": "r2",
 										"idempotencyKey": "id-0006",
-										"kind": "opt_out.lifted",
+										"kind": "opt_out.opted_back_in",
 										"occurredAt": "2026-06-01T00:00:04.000Z",
 										"requestId": "id-0004",
 										"scope": "device",
@@ -7409,7 +7409,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale",
@@ -7421,10 +7421,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -7497,7 +7497,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r3",
 										"revisions": {
@@ -7567,7 +7567,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -7739,10 +7739,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -7820,6 +7817,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -7918,19 +7918,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -8092,7 +8092,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -8260,7 +8260,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -8341,7 +8341,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -8438,7 +8438,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -8535,7 +8535,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -8652,7 +8652,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -8729,7 +8729,7 @@
 												"firstLayer.body",
 												"control.save"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -8767,7 +8767,7 @@
 												"firstLayer.body",
 												"control.save"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -8790,7 +8790,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -8920,7 +8920,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "root",
 										"revisions": {
@@ -9019,7 +9019,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -9201,10 +9201,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -9282,6 +9279,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -9380,19 +9380,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -9554,7 +9554,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -9722,7 +9722,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -9803,7 +9803,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -9899,7 +9899,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -10007,7 +10007,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -10078,7 +10078,7 @@
 												"firstLayer.body",
 												"control.purpose:analytics"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -10101,7 +10101,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -10226,7 +10226,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"at": "2026-06-01T00:00:00.000Z",
@@ -10326,7 +10326,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -10432,7 +10432,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -10543,7 +10543,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -10727,10 +10727,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -10808,6 +10805,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -10906,19 +10906,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -11080,7 +11080,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -11248,7 +11248,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -11329,7 +11329,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -11445,7 +11445,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -11508,7 +11508,7 @@
 												"firstLayer.body",
 												"control.accept-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -11539,7 +11539,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -11741,7 +11741,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -11858,7 +11858,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -11911,7 +11911,7 @@
 												"firstLayer.body",
 												"control.accept-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -11942,7 +11942,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -12090,7 +12090,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -12188,7 +12188,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -12360,10 +12360,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -12441,6 +12438,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -12539,19 +12539,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -12713,7 +12713,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -12881,7 +12881,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -12962,7 +12962,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -13078,7 +13078,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -13136,7 +13136,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -13298,10 +13298,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -13379,6 +13376,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -13477,19 +13477,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -13651,7 +13651,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -13819,7 +13819,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -13919,7 +13919,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -13972,7 +13972,7 @@
 												"firstLayer.body",
 												"control.accept-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -14003,7 +14003,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -14151,7 +14151,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -14249,7 +14249,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -14421,10 +14421,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -14502,6 +14499,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -14600,19 +14600,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -14774,7 +14774,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -14942,7 +14942,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -15023,7 +15023,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -15130,7 +15130,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -15208,7 +15208,7 @@
 												"firstLayer.body",
 												"control.reject-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -15239,7 +15239,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -15364,7 +15364,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"at": "2026-06-01T00:00:00.000Z",
@@ -15541,11 +15541,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true,
-											"equalProminence": true
-										},
-										"hash": "policy:9f33e1663f2aeafebf888d6d22992bc1f7caf23b0a51ff9b67321efe7b8cd3fc",
+										"hash": "policy:7cab439c27a3211d1280a9157481115cd53b8a946ec351b6d3c9f7b43b95fca2",
 										"notices": [],
 										"operations": [
 											{
@@ -15623,6 +15619,10 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true,
+											"equalProminence": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -15721,19 +15721,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -15895,7 +15895,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -16063,7 +16063,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -16144,7 +16144,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -16331,10 +16331,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -16412,6 +16409,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -16510,19 +16510,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -16684,7 +16684,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -16852,7 +16852,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -16933,7 +16933,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -17049,7 +17049,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -17112,7 +17112,7 @@
 												"firstLayer.body",
 												"control.accept-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -17143,7 +17143,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -17395,11 +17395,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true,
-											"equalProminence": true
-										},
-										"hash": "policy:9f33e1663f2aeafebf888d6d22992bc1f7caf23b0a51ff9b67321efe7b8cd3fc",
+										"hash": "policy:7cab439c27a3211d1280a9157481115cd53b8a946ec351b6d3c9f7b43b95fca2",
 										"notices": [],
 										"operations": [
 											{
@@ -17477,6 +17473,10 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true,
+											"equalProminence": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -17575,19 +17575,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -17749,7 +17749,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -17917,7 +17917,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -17998,7 +17998,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -18170,10 +18170,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -18251,6 +18248,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -18349,19 +18349,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -18523,7 +18523,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -18691,7 +18691,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -18772,7 +18772,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -18869,7 +18869,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -18966,7 +18966,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -19083,7 +19083,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -19160,7 +19160,7 @@
 												"firstLayer.body",
 												"control.save"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -19198,7 +19198,7 @@
 												"firstLayer.body",
 												"control.save"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -19221,7 +19221,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -19351,7 +19351,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"at": "2026-06-01T00:00:00.000Z",
@@ -19518,11 +19518,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true,
-											"equalProminence": true
-										},
-										"hash": "policy:9f33e1663f2aeafebf888d6d22992bc1f7caf23b0a51ff9b67321efe7b8cd3fc",
+										"hash": "policy:7cab439c27a3211d1280a9157481115cd53b8a946ec351b6d3c9f7b43b95fca2",
 										"notices": [],
 										"operations": [
 											{
@@ -19600,6 +19596,10 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true,
+											"equalProminence": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -19698,19 +19698,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -19872,7 +19872,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -20040,7 +20040,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -20121,7 +20121,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -20301,10 +20301,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -20382,6 +20379,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -20480,19 +20480,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -20654,7 +20654,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -20822,7 +20822,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -20903,7 +20903,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -21016,7 +21016,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -21079,7 +21079,7 @@
 												"firstLayer.body",
 												"control.purpose:analytics"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -21102,7 +21102,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -21239,7 +21239,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -21333,7 +21333,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -21386,7 +21386,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -21480,7 +21480,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -21597,7 +21597,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -21660,7 +21660,7 @@
 												"firstLayer.body",
 												"control.purpose:marketing"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -21683,7 +21683,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -21831,7 +21831,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r2",
 										"revisions": {
@@ -21929,7 +21929,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -21975,7 +21975,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -22137,10 +22137,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -22218,6 +22215,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -22316,19 +22316,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -22490,7 +22490,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -22658,7 +22658,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -22748,7 +22748,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -22861,7 +22861,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:04.000Z",
@@ -22932,7 +22932,7 @@
 												"firstLayer.body",
 												"control.purpose:marketing"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -22955,7 +22955,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "r2",
 										"known-person": "root"
@@ -23058,7 +23058,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"at": "2026-06-01T00:00:04.000Z",
@@ -23163,7 +23163,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:04.000Z",
@@ -23214,7 +23214,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+										"digest": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -23330,8 +23330,7 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"settings": {},
-										"hash": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+										"hash": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 										"notices": [],
 										"operations": [
 											{
@@ -23339,7 +23338,7 @@
 												"id": "purpose:analytics",
 												"purpose": "analytics",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -23350,7 +23349,7 @@
 												"id": "purpose:experience",
 												"purpose": "experience",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -23361,7 +23360,7 @@
 												"id": "purpose:functionality",
 												"purpose": "functionality",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -23372,7 +23371,7 @@
 												"id": "purpose:marketing",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -23383,7 +23382,7 @@
 												"id": "purpose:necessary",
 												"purpose": "necessary",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -23394,7 +23393,7 @@
 												"id": "shop-ads",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": "shop-ads",
 												"synthetic": false,
@@ -23460,9 +23459,10 @@
 												"titles": {
 													"en": "Do not sell"
 												},
-												"twoStepLift": true
+												"twoStepOptBackIn": true
 											}
 										],
+										"settings": {},
 										"signals": []
 									},
 									"resolution": {
@@ -23561,19 +23561,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -23735,7 +23735,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -23855,7 +23855,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3"
+										"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa"
 									}
 								},
 								"ok": true
@@ -23917,7 +23917,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -24018,7 +24018,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -24090,7 +24090,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale"
@@ -24101,10 +24101,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -24175,7 +24175,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -24266,7 +24266,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -24316,7 +24316,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -24407,7 +24407,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -24523,7 +24523,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -24603,7 +24603,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale"
@@ -24614,10 +24614,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -24691,7 +24691,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r2",
 										"revisions": {
@@ -24796,7 +24796,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -24914,14 +24914,14 @@
 							},
 							"log": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "id-0006",
 									"resultingRevision": "r3"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-06-01T00:00:04.000Z",
@@ -24974,7 +24974,7 @@
 						"pressResult": {
 							"acts": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": "pending",
 									"requestId": "id-0006"
 								}
@@ -25000,13 +25000,13 @@
 							"request": {
 								"commands": [
 									{
-										"action": "lift",
+										"action": "opt-back-in",
 										"actor": {
 											"type": "subject"
 										},
 										"expectedRevision": "r2",
 										"idempotencyKey": "id-0007",
-										"kind": "opt_out.lifted",
+										"kind": "opt_out.opted_back_in",
 										"occurredAt": "2026-06-01T00:00:04.000Z",
 										"requestId": "id-0006",
 										"scope": "known-person",
@@ -25023,7 +25023,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale",
@@ -25035,10 +25035,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r2"
@@ -25112,7 +25112,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [
+										"pendingOptBackIns": [
 											{
 												"expiresAt": "2026-06-01T00:15:04.000Z",
 												"requestId": "id-0006",
@@ -25224,7 +25224,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-06-01T00:00:04.000Z",
@@ -25359,14 +25359,14 @@
 							},
 							"log": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "id-0006",
 									"resultingRevision": "r4"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -25395,7 +25395,7 @@
 						"pressResult": {
 							"acts": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": "pending",
 									"requestId": "id-0006"
 								}
@@ -25415,13 +25415,13 @@
 							"request": {
 								"commands": [
 									{
-										"action": "lift",
+										"action": "opt-back-in",
 										"actor": {
 											"type": "subject"
 										},
 										"expectedRevision": "r3",
 										"idempotencyKey": "id-0008",
-										"kind": "opt_out.lifted",
+										"kind": "opt_out.opted_back_in",
 										"occurredAt": "2026-06-01T00:00:06.000Z",
 										"requestId": "id-0006",
 										"scope": "known-person",
@@ -25438,7 +25438,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale",
@@ -25450,10 +25450,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r2"
@@ -25527,7 +25527,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r4",
 										"revisions": {
@@ -25618,7 +25618,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -25722,14 +25722,14 @@
 							},
 							"log": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "id-0009",
 									"resultingRevision": "r5"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-06-01T00:00:08.000Z",
@@ -25774,7 +25774,7 @@
 						"pressResult": {
 							"acts": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": "pending",
 									"requestId": "id-0009"
 								}
@@ -25800,13 +25800,13 @@
 							"request": {
 								"commands": [
 									{
-										"action": "lift",
+										"action": "opt-back-in",
 										"actor": {
 											"type": "subject"
 										},
 										"expectedRevision": "r4",
 										"idempotencyKey": "id-0010",
-										"kind": "opt_out.lifted",
+										"kind": "opt_out.opted_back_in",
 										"occurredAt": "2026-06-01T00:00:08.000Z",
 										"requestId": "id-0009",
 										"scope": "device",
@@ -25823,7 +25823,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale",
@@ -25835,10 +25835,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r4"
@@ -25912,7 +25912,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [
+										"pendingOptBackIns": [
 											{
 												"expiresAt": "2026-06-01T00:15:08.000Z",
 												"requestId": "id-0009",
@@ -26010,7 +26010,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-06-01T00:00:08.000Z",
@@ -26125,14 +26125,14 @@
 							},
 							"log": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "id-0009",
 									"resultingRevision": "r6"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r6",
@@ -26152,7 +26152,7 @@
 						"pressResult": {
 							"acts": [
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": "pending",
 									"requestId": "id-0009"
 								}
@@ -26172,13 +26172,13 @@
 							"request": {
 								"commands": [
 									{
-										"action": "lift",
+										"action": "opt-back-in",
 										"actor": {
 											"type": "subject"
 										},
 										"expectedRevision": "r5",
 										"idempotencyKey": "id-0011",
-										"kind": "opt_out.lifted",
+										"kind": "opt_out.opted_back_in",
 										"occurredAt": "2026-06-01T00:00:10.000Z",
 										"requestId": "id-0009",
 										"scope": "device",
@@ -26195,7 +26195,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale",
@@ -26207,10 +26207,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r4"
@@ -26284,7 +26284,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r6",
 										"revisions": {
@@ -26354,7 +26354,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r6",
@@ -26526,10 +26526,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -26607,6 +26604,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -26705,19 +26705,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -26879,7 +26879,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -27047,7 +27047,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -27128,7 +27128,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -27186,7 +27186,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "root",
 										"revisions": {
@@ -27275,7 +27275,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -27388,7 +27388,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -27451,7 +27451,7 @@
 												"firstLayer.body",
 												"control.purpose:marketing"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -27474,7 +27474,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -27616,7 +27616,7 @@
 												"firstLayer.body",
 												"control.purpose:marketing"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -27639,7 +27639,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -27777,7 +27777,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -27871,7 +27871,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -28047,10 +28047,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -28128,6 +28125,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -28226,19 +28226,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -28400,7 +28400,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -28568,7 +28568,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -28649,7 +28649,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -28690,7 +28690,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "root",
 										"revisions": {
@@ -28779,7 +28779,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -28892,7 +28892,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -28955,7 +28955,7 @@
 												"firstLayer.body",
 												"control.purpose:analytics"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -28978,7 +28978,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -29120,7 +29120,7 @@
 												"firstLayer.body",
 												"control.purpose:analytics"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -29143,7 +29143,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -29280,7 +29280,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -29374,7 +29374,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -29417,7 +29417,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+										"digest": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -29533,8 +29533,7 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"settings": {},
-										"hash": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+										"hash": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 										"notices": [],
 										"operations": [
 											{
@@ -29542,7 +29541,7 @@
 												"id": "purpose:analytics",
 												"purpose": "analytics",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -29553,7 +29552,7 @@
 												"id": "purpose:experience",
 												"purpose": "experience",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -29564,7 +29563,7 @@
 												"id": "purpose:functionality",
 												"purpose": "functionality",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -29575,7 +29574,7 @@
 												"id": "purpose:marketing",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -29586,7 +29585,7 @@
 												"id": "purpose:necessary",
 												"purpose": "necessary",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -29597,7 +29596,7 @@
 												"id": "shop-ads",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": "shop-ads",
 												"synthetic": false,
@@ -29663,9 +29662,10 @@
 												"titles": {
 													"en": "Do not sell"
 												},
-												"twoStepLift": true
+												"twoStepOptBackIn": true
 											}
 										],
+										"settings": {},
 										"signals": []
 									},
 									"resolution": {
@@ -29764,19 +29764,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -29938,7 +29938,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -30058,7 +30058,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3"
+										"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa"
 									}
 								},
 								"ok": true
@@ -30120,7 +30120,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -30161,7 +30161,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "root",
 										"revisions": {
@@ -30231,7 +30231,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -30332,7 +30332,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -30404,7 +30404,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale"
@@ -30415,10 +30415,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -30506,7 +30506,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale"
@@ -30517,10 +30517,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -30591,7 +30591,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -30682,7 +30682,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -30734,7 +30734,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+										"digest": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -30850,8 +30850,7 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"settings": {},
-										"hash": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+										"hash": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 										"notices": [],
 										"operations": [
 											{
@@ -30859,7 +30858,7 @@
 												"id": "purpose:analytics",
 												"purpose": "analytics",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -30870,7 +30869,7 @@
 												"id": "purpose:experience",
 												"purpose": "experience",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -30881,7 +30880,7 @@
 												"id": "purpose:functionality",
 												"purpose": "functionality",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -30892,7 +30891,7 @@
 												"id": "purpose:marketing",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -30903,7 +30902,7 @@
 												"id": "purpose:necessary",
 												"purpose": "necessary",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -30914,7 +30913,7 @@
 												"id": "shop-ads",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": "shop-ads",
 												"synthetic": false,
@@ -30980,9 +30979,10 @@
 												"titles": {
 													"en": "Do not sell"
 												},
-												"twoStepLift": true
+												"twoStepOptBackIn": true
 											}
 										],
+										"settings": {},
 										"signals": []
 									},
 									"resolution": {
@@ -31081,19 +31081,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -31255,7 +31255,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -31375,7 +31375,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3"
+										"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa"
 									}
 								},
 								"ok": true
@@ -31437,7 +31437,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -31478,7 +31478,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "root",
 										"revisions": {
@@ -31548,7 +31548,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -31649,7 +31649,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -31721,7 +31721,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale"
@@ -31732,10 +31732,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -31823,7 +31823,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:d453ddf66397c2ac726290cf5cd966c8678e6a8ea5f0676bb64c20a1513ab5d3",
+											"templateSet": "template-set:e4c0e955a66926c366cbd8b2dd08546a5122133ea01dc713d1ee020874dc18aa",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale"
@@ -31834,10 +31834,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
+									"artifact": "artifact:e84dc7c382f58cb2be6472e36de7f368e67f8b29c86fa1c14146bf8b0ce4cc0d",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
+									"policy": "policy:63f6e31d37f44ba713b320e98cfb373f0e79759967426bff8a9131e530b43727",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -31908,7 +31908,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -31999,7 +31999,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -32180,10 +32180,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -32261,6 +32258,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -32359,19 +32359,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -32533,7 +32533,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -32701,7 +32701,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -32782,7 +32782,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -32898,7 +32898,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -32961,7 +32961,7 @@
 												"firstLayer.body",
 												"control.accept-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -32992,7 +32992,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -33140,7 +33140,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -33296,11 +33296,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true,
-											"equalProminence": true
-										},
-										"hash": "policy:9f33e1663f2aeafebf888d6d22992bc1f7caf23b0a51ff9b67321efe7b8cd3fc",
+										"hash": "policy:7cab439c27a3211d1280a9157481115cd53b8a946ec351b6d3c9f7b43b95fca2",
 										"notices": [],
 										"operations": [
 											{
@@ -33378,6 +33374,10 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true,
+											"equalProminence": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -33476,19 +33476,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -33650,7 +33650,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -33818,7 +33818,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -33908,7 +33908,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -34080,10 +34080,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -34161,6 +34158,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -34259,19 +34259,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -34433,7 +34433,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -34601,7 +34601,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -34621,7 +34621,7 @@
 									"age": "unknown",
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"territory": "XT"
 								},
 								"subjectId": "id-0001",
@@ -34707,7 +34707,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -34828,7 +34828,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -34896,7 +34896,7 @@
 												"firstLayer.body",
 												"control.accept-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -34927,7 +34927,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -35079,7 +35079,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -35177,7 +35177,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -35228,7 +35228,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -35395,10 +35395,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -35476,6 +35473,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -35574,19 +35574,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -35748,7 +35748,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -35916,7 +35916,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -36006,7 +36006,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -36208,10 +36208,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -36289,6 +36286,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -36387,19 +36387,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -36561,7 +36561,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -36729,7 +36729,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -36810,7 +36810,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -36926,7 +36926,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -36989,7 +36989,7 @@
 												"firstLayer.body",
 												"control.accept-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -37020,7 +37020,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -37168,7 +37168,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -37266,7 +37266,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -37361,7 +37361,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -37469,7 +37469,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:02.000Z",
@@ -37540,7 +37540,7 @@
 												"firstLayer.body",
 												"control.purpose:marketing"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -37563,7 +37563,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -37688,7 +37688,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"at": "2026-06-01T00:00:02.000Z",
@@ -37788,7 +37788,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:02.000Z",
@@ -37968,10 +37968,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -38049,6 +38046,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -38147,19 +38147,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -38321,7 +38321,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -38489,7 +38489,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -38570,7 +38570,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -38616,7 +38616,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -38778,10 +38778,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -38859,6 +38856,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -38957,19 +38957,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -39131,7 +39131,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -39299,7 +39299,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -39380,7 +39380,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -39475,7 +39475,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -39583,7 +39583,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -39654,7 +39654,7 @@
 												"firstLayer.body",
 												"control.purpose:marketing"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -39677,7 +39677,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -39802,7 +39802,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"at": "2026-06-01T00:00:00.000Z",
@@ -39902,7 +39902,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -40082,10 +40082,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -40163,6 +40160,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -40261,19 +40261,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -40435,7 +40435,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -40603,7 +40603,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -40684,7 +40684,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -40790,7 +40790,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -40868,7 +40868,7 @@
 												"firstLayer.body",
 												"control.save"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -40899,7 +40899,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -41024,7 +41024,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"at": "2026-06-01T00:00:00.000Z",
@@ -41134,7 +41134,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -41195,7 +41195,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -41357,10 +41357,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -41438,6 +41435,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -41536,19 +41536,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -41710,7 +41710,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -41878,7 +41878,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -41959,7 +41959,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -42070,7 +42070,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -42262,13 +42262,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true,
-											"refusalMin": [
-												"P6M"
-											]
-										},
-										"hash": "policy:629b2c25b34d50d32e1a9485929b05582f4c8145446df6af438968281c9e6914",
+										"hash": "policy:46b67849886e18bd8412ab637a2c2679f688d35bb5f637df8228bc516e8799b0",
 										"notices": [],
 										"operations": [
 											{
@@ -42346,6 +42340,12 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true,
+											"refusalMin": [
+												"P6M"
+											]
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -42444,19 +42444,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -42618,7 +42618,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -42786,7 +42786,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -42867,7 +42867,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -42974,7 +42974,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -43052,7 +43052,7 @@
 												"firstLayer.body",
 												"control.reject-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -43083,7 +43083,7 @@
 									"artifact": "artifact:5c1fe2333403371bd50d861d36cf498f815f649855c95b29027b706e07f60fd0",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:629b2c25b34d50d32e1a9485929b05582f4c8145446df6af438968281c9e6914",
+									"policy": "policy:46b67849886e18bd8412ab637a2c2679f688d35bb5f637df8228bc516e8799b0",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -43208,7 +43208,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"at": "2026-06-01T00:00:00.000Z",
@@ -43318,7 +43318,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -43429,7 +43429,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -43490,7 +43490,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -43653,13 +43653,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true,
-											"refusalMin": [
-												"P6M"
-											]
-										},
-										"hash": "policy:629b2c25b34d50d32e1a9485929b05582f4c8145446df6af438968281c9e6914",
+										"hash": "policy:46b67849886e18bd8412ab637a2c2679f688d35bb5f637df8228bc516e8799b0",
 										"notices": [],
 										"operations": [
 											{
@@ -43737,6 +43731,12 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true,
+											"refusalMin": [
+												"P6M"
+											]
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -43835,19 +43835,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -44009,7 +44009,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -44177,7 +44177,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -44258,7 +44258,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -44379,7 +44379,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -44471,7 +44471,7 @@
 												"firstLayer.body",
 												"control.save"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -44502,7 +44502,7 @@
 									"artifact": "artifact:5c1fe2333403371bd50d861d36cf498f815f649855c95b29027b706e07f60fd0",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:629b2c25b34d50d32e1a9485929b05582f4c8145446df6af438968281c9e6914",
+									"policy": "policy:46b67849886e18bd8412ab637a2c2679f688d35bb5f637df8228bc516e8799b0",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -44627,7 +44627,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [
 											{
 												"at": "2026-06-01T00:00:00.000Z",
@@ -44757,7 +44757,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -44832,7 +44832,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -44995,13 +44995,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true,
-											"refusalMin": [
-												"P6M"
-											]
-										},
-										"hash": "policy:629b2c25b34d50d32e1a9485929b05582f4c8145446df6af438968281c9e6914",
+										"hash": "policy:46b67849886e18bd8412ab637a2c2679f688d35bb5f637df8228bc516e8799b0",
 										"notices": [],
 										"operations": [
 											{
@@ -45079,6 +45073,12 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true,
+											"refusalMin": [
+												"P6M"
+											]
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -45177,19 +45177,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -45351,7 +45351,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -45519,7 +45519,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -45600,7 +45600,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -45725,7 +45725,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-06-01T00:00:00.000Z",
@@ -45930,10 +45930,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:8849869d122d8b048af875e9baf6744f7cdbef64dda029f2a761b751ea1b6d62",
+										"hash": "policy:6b966e190c21699fe2c1a6258b759551e397369d34411685981430e184c23632",
 										"notices": [],
 										"operations": [
 											{
@@ -46024,6 +46021,9 @@
 											}
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -46122,19 +46122,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -46296,7 +46296,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -46464,7 +46464,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -46545,7 +46545,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -46661,7 +46661,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -46724,7 +46724,7 @@
 												"firstLayer.body",
 												"control.accept-all"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -46755,7 +46755,7 @@
 									"artifact": "artifact:06d4c7b60d540e60b55b3ceb6fea6d8763a7ea6fad1f1dcd04190a0e915f95f1",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:8849869d122d8b048af875e9baf6744f7cdbef64dda029f2a761b751ea1b6d62",
+									"policy": "policy:6b966e190c21699fe2c1a6258b759551e397369d34411685981430e184c23632",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -46903,7 +46903,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -47001,7 +47001,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -47173,10 +47173,7 @@
 											"status": "active",
 											"territory": "DE"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:217aa1e55e560683087cc03fc04752a23b2e36dc0290dda8203748e798d507bb",
+										"hash": "policy:3fa4137b9f3ca894a6f409562dea022bcb59a6bca5c813e66cc5dade81399b38",
 										"notices": [],
 										"operations": [
 											{
@@ -47254,8 +47251,11 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": [],
-										"templateSet": "template-set:70de28bd603d00fae66e6755889be2a6c1775be4cebc9b0d742ef5c70a8859a9"
+										"templateSet": "template-set:490e2e706d58aa6812a78c0b886ebd05c8471a79210246b10f3b62e62588a541"
 									},
 									"resolution": {
 										"age": {
@@ -47353,19 +47353,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -47527,7 +47527,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -47695,7 +47695,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:70de28bd603d00fae66e6755889be2a6c1775be4cebc9b0d742ef5c70a8859a9"
+										"templateSet": "template-set:490e2e706d58aa6812a78c0b886ebd05c8471a79210246b10f3b62e62588a541"
 									}
 								},
 								"ok": true
@@ -47776,7 +47776,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -47872,7 +47872,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -47988,7 +47988,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -48051,7 +48051,7 @@
 												"firstLayer.body",
 												"control.accept-all"
 											],
-											"templateSet": "template-set:70de28bd603d00fae66e6755889be2a6c1775be4cebc9b0d742ef5c70a8859a9",
+											"templateSet": "template-set:490e2e706d58aa6812a78c0b886ebd05c8471a79210246b10f3b62e62588a541",
 											"variables": {}
 										},
 										"decisions": [
@@ -48082,7 +48082,7 @@
 									"artifact": "artifact:41be83ac3547d49dde26895a5f7ad553c6b22191a5bff18773aebda06859d598",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:217aa1e55e560683087cc03fc04752a23b2e36dc0290dda8203748e798d507bb",
+									"policy": "policy:3fa4137b9f3ca894a6f409562dea022bcb59a6bca5c813e66cc5dade81399b38",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -48230,7 +48230,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -48328,7 +48328,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -48490,8 +48490,7 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"settings": {},
-										"hash": "policy:a39f39a302391b089ce452b3d4985d20a548e9718a662aa66ed31f9bb1a53b1a",
+										"hash": "policy:61f828ae6dc502e7d1b8f07af5abaeb86de4322a06f27999c9180b27fd9465ef",
 										"notices": [
 											{
 												"id": "us-ca:device-access",
@@ -48600,8 +48599,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {},
 										"signals": [],
-										"templateSet": "template-set:0716cd0ee599db2c83d02510c5ad73486b8348f2c2cc18a3ce94495825adf034"
+										"templateSet": "template-set:c7da2300cd9218d541d1904fc50a653143e2d06368b012b9c5af01a384ebb7b5"
 									},
 									"resolution": {
 										"age": {
@@ -48699,19 +48699,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -48873,7 +48873,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -49041,7 +49041,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:0716cd0ee599db2c83d02510c5ad73486b8348f2c2cc18a3ce94495825adf034"
+										"templateSet": "template-set:c7da2300cd9218d541d1904fc50a653143e2d06368b012b9c5af01a384ebb7b5"
 									}
 								},
 								"ok": true
@@ -49139,7 +49139,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -49254,7 +49254,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -49374,7 +49374,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -49437,7 +49437,7 @@
 												"firstLayer.body",
 												"control.acknowledge"
 											],
-											"templateSet": "template-set:0716cd0ee599db2c83d02510c5ad73486b8348f2c2cc18a3ce94495825adf034",
+											"templateSet": "template-set:c7da2300cd9218d541d1904fc50a653143e2d06368b012b9c5af01a384ebb7b5",
 											"variables": {}
 										},
 										"notice": "notice:ea25d478e52492ed6c5893f4f8a3479e28cb2f63f36bc875b7738ea7fe4c3e86"
@@ -49451,7 +49451,7 @@
 									"artifact": "artifact:41be83ac3547d49dde26895a5f7ad553c6b22191a5bff18773aebda06859d598",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:a39f39a302391b089ce452b3d4985d20a548e9718a662aa66ed31f9bb1a53b1a",
+									"policy": "policy:61f828ae6dc502e7d1b8f07af5abaeb86de4322a06f27999c9180b27fd9465ef",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -49550,7 +49550,7 @@
 											}
 										],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r2",
 										"revisions": {
@@ -49649,7 +49649,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -49717,7 +49717,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -49764,7 +49764,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -49932,10 +49932,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -50013,6 +50010,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -50111,19 +50111,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -50285,7 +50285,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -50453,7 +50453,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -50534,7 +50534,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -50647,7 +50647,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -50710,7 +50710,7 @@
 												"firstLayer.body",
 												"control.purpose:analytics"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -50733,7 +50733,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -50870,7 +50870,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -50964,7 +50964,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -51079,7 +51079,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -51196,7 +51196,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -51259,7 +51259,7 @@
 												"firstLayer.body",
 												"control.purpose:marketing"
 											],
-											"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+											"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 											"variables": {}
 										},
 										"decisions": [
@@ -51282,7 +51282,7 @@
 									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+									"policy": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -51429,7 +51429,7 @@
 										],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r2",
 										"revisions": {
@@ -51527,7 +51527,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -51691,10 +51691,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -51772,6 +51769,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -51870,19 +51870,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -52044,7 +52044,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -52212,7 +52212,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -52302,7 +52302,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -52345,7 +52345,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:1ef4dbaf7d4d57ed3d2156ad3900191ad8302c1160424cdb1da6bc74010e1cf4",
+										"digest": "artifact:8bc1bc1bd31beef6436a85f8b96632942d070aa7bd6e53385462a9a335ac1f37",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -52461,8 +52461,7 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"settings": {},
-										"hash": "policy:d7c8da6d98e68aea602ec2eaaf0760b98aacd786821c98722ff9f9306213d6b9",
+										"hash": "policy:80c733c4d50d03351b012941a9b127765cd1ab7afab78b263d19c6076fb88b66",
 										"notices": [],
 										"operations": [
 											{
@@ -52470,7 +52469,7 @@
 												"id": "purpose:analytics",
 												"purpose": "analytics",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -52481,7 +52480,7 @@
 												"id": "purpose:experience",
 												"purpose": "experience",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -52492,7 +52491,7 @@
 												"id": "purpose:functionality",
 												"purpose": "functionality",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -52503,7 +52502,7 @@
 												"id": "purpose:marketing",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -52514,7 +52513,7 @@
 												"id": "purpose:necessary",
 												"purpose": "necessary",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -52525,7 +52524,7 @@
 												"id": "shop-ads",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": "shop-ads",
 												"synthetic": false,
@@ -52591,11 +52590,12 @@
 												"titles": {
 													"en": "Do not sell"
 												},
-												"twoStepLift": true
+												"twoStepOptBackIn": true
 											}
 										],
+										"settings": {},
 										"signals": [],
-										"templateSet": "template-set:9ad92ccaf60db571b2dd87070e6b66ba175255008c98967ae154a6097317ce46"
+										"templateSet": "template-set:2e713526996be6f348adaa0801c50371f16e48d1ecbff40d1ad5241f24267813"
 									},
 									"resolution": {
 										"age": {
@@ -52693,19 +52693,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -52867,7 +52867,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -52987,7 +52987,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:9ad92ccaf60db571b2dd87070e6b66ba175255008c98967ae154a6097317ce46"
+										"templateSet": "template-set:2e713526996be6f348adaa0801c50371f16e48d1ecbff40d1ad5241f24267813"
 									}
 								},
 								"ok": true
@@ -53049,7 +53049,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -53090,7 +53090,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "root",
 										"revisions": {
@@ -53160,7 +53160,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -53261,7 +53261,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -53381,7 +53381,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -53427,7 +53427,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:50f6963f0c30c19194d9028530433f78e6e16b234df9a9f174bd04e83472d448",
+										"digest": "artifact:26e002974c7668c12f52cab49d0f5691902f7bfc32fe8c85f248bcc3d2191658",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -53543,8 +53543,7 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"settings": {},
-										"hash": "policy:3f4e6da53b70cfe024caa8b4a33a7a394e784d57c2d4949ee64da9e0b3991970",
+										"hash": "policy:624686e072384cdc11a9feb2b6066bd374905d65070ab1ca3c8d696d97b4c1a9",
 										"notices": [],
 										"operations": [
 											{
@@ -53552,7 +53551,7 @@
 												"id": "purpose:analytics",
 												"purpose": "analytics",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -53563,7 +53562,7 @@
 												"id": "purpose:experience",
 												"purpose": "experience",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -53574,7 +53573,7 @@
 												"id": "purpose:functionality",
 												"purpose": "functionality",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -53585,7 +53584,7 @@
 												"id": "purpose:marketing",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -53596,7 +53595,7 @@
 												"id": "purpose:necessary",
 												"purpose": "necessary",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": null,
 												"synthetic": true,
@@ -53607,7 +53606,7 @@
 												"id": "shop-ads",
 												"purpose": "marketing",
 												"requires": [
-													"two-step-lift"
+													"two-step-opt-back-in"
 												],
 												"service": "shop-ads",
 												"synthetic": false,
@@ -53673,11 +53672,12 @@
 												"titles": {
 													"en": "Do not sell"
 												},
-												"twoStepLift": true
+												"twoStepOptBackIn": true
 											}
 										],
+										"settings": {},
 										"signals": [],
-										"templateSet": "template-set:09a9bc942061340dd44bee168d0eab6722830e9163d0fe5fe21ab7f773cc1b17"
+										"templateSet": "template-set:2721cbeb22ea89d9dee9a187f55ba13173b56ed068bf5148284eb0c6259a97c5"
 									},
 									"resolution": {
 										"age": {
@@ -53775,19 +53775,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -53949,7 +53949,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -54069,7 +54069,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:09a9bc942061340dd44bee168d0eab6722830e9163d0fe5fe21ab7f773cc1b17"
+										"templateSet": "template-set:2721cbeb22ea89d9dee9a187f55ba13173b56ed068bf5148284eb0c6259a97c5"
 									}
 								},
 								"ok": true
@@ -54153,7 +54153,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -54215,7 +54215,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:9ad92ccaf60db571b2dd87070e6b66ba175255008c98967ae154a6097317ce46",
+											"templateSet": "template-set:2e713526996be6f348adaa0801c50371f16e48d1ecbff40d1ad5241f24267813",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale"
@@ -54226,10 +54226,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:1ef4dbaf7d4d57ed3d2156ad3900191ad8302c1160424cdb1da6bc74010e1cf4",
+									"artifact": "artifact:8bc1bc1bd31beef6436a85f8b96632942d070aa7bd6e53385462a9a335ac1f37",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d7c8da6d98e68aea602ec2eaaf0760b98aacd786821c98722ff9f9306213d6b9",
+									"policy": "policy:80c733c4d50d03351b012941a9b127765cd1ab7afab78b263d19c6076fb88b66",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -54317,7 +54317,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:opt-out-sale"
 											],
-											"templateSet": "template-set:9ad92ccaf60db571b2dd87070e6b66ba175255008c98967ae154a6097317ce46",
+											"templateSet": "template-set:2e713526996be6f348adaa0801c50371f16e48d1ecbff40d1ad5241f24267813",
 											"variables": {}
 										},
 										"right": "us-ca:opt-out-sale"
@@ -54328,10 +54328,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:1ef4dbaf7d4d57ed3d2156ad3900191ad8302c1160424cdb1da6bc74010e1cf4",
+									"artifact": "artifact:8bc1bc1bd31beef6436a85f8b96632942d070aa7bd6e53385462a9a335ac1f37",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:d7c8da6d98e68aea602ec2eaaf0760b98aacd786821c98722ff9f9306213d6b9",
+									"policy": "policy:80c733c4d50d03351b012941a9b127765cd1ab7afab78b263d19c6076fb88b66",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -54402,7 +54402,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -54421,7 +54421,7 @@
 										],
 										"signals": []
 									},
-									"currentArtifact": "artifact:50f6963f0c30c19194d9028530433f78e6e16b234df9a9f174bd04e83472d448"
+									"currentArtifact": "artifact:26e002974c7668c12f52cab49d0f5691902f7bfc32fe8c85f248bcc3d2191658"
 								},
 								"ok": true
 							},
@@ -54494,7 +54494,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -54662,8 +54662,7 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"settings": {},
-										"hash": "policy:6d0b78df6f806e7dc017db98a0fa0f03f12ccd0808ab8a7b2a405a228d3e1cb4",
+										"hash": "policy:3a71999c8b9635b0655c479c5123b3acff240559664e44e958622423afe47410",
 										"notices": [],
 										"operations": [
 											{
@@ -54779,6 +54778,7 @@
 												}
 											}
 										],
+										"settings": {},
 										"signals": []
 									},
 									"resolution": {
@@ -54877,19 +54877,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -55051,7 +55051,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -55171,7 +55171,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:b1e5afb1ab5939fa635c2671c46015fbc8d4c6699b9066895d80d2eae3140635"
+										"templateSet": "template-set:fdab6d457ef37189093e3031751b17dab2016c90f9f299986c3ef4bdd59e94d1"
 									}
 								},
 								"ok": true
@@ -55233,7 +55233,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -55334,7 +55334,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -55406,7 +55406,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:r-old"
 											],
-											"templateSet": "template-set:b1e5afb1ab5939fa635c2671c46015fbc8d4c6699b9066895d80d2eae3140635",
+											"templateSet": "template-set:fdab6d457ef37189093e3031751b17dab2016c90f9f299986c3ef4bdd59e94d1",
 											"variables": {}
 										},
 										"right": "us-ca:r-old"
@@ -55420,7 +55420,7 @@
 									"artifact": "artifact:76ef6e8c01f281fdcc62c24d1405346fbad2bff7294ec12a55fdba5d222588bd",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6d0b78df6f806e7dc017db98a0fa0f03f12ccd0808ab8a7b2a405a228d3e1cb4",
+									"policy": "policy:3a71999c8b9635b0655c479c5123b3acff240559664e44e958622423afe47410",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -55501,7 +55501,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -55652,8 +55652,7 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"settings": {},
-										"hash": "policy:86a69f164aabf4f1db67a58c9decb073d2243122e0f767264e37a4b994d8cb82",
+										"hash": "policy:739fb34a84f81b2d378de20146a2d544ebf3820abf3bc8a5d0fff0e33ed26486",
 										"notices": [],
 										"operations": [
 											{
@@ -55769,6 +55768,7 @@
 												}
 											}
 										],
+										"settings": {},
 										"signals": []
 									},
 									"resolution": {
@@ -55867,19 +55867,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -56041,7 +56041,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -56161,7 +56161,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:8a7e140e9d69c7f183490213effd780768a52346174051c9011d49a3f48dadf5"
+										"templateSet": "template-set:d6e6c57c8afc270bc56652d559247ff90b65c8528dd00d3f6c818cda7423e340"
 									}
 								},
 								"ok": true
@@ -56223,7 +56223,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -56333,7 +56333,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -56413,7 +56413,7 @@
 												"firstLayer.body",
 												"control.right:us-ca:r-new"
 											],
-											"templateSet": "template-set:8a7e140e9d69c7f183490213effd780768a52346174051c9011d49a3f48dadf5",
+											"templateSet": "template-set:d6e6c57c8afc270bc56652d559247ff90b65c8528dd00d3f6c818cda7423e340",
 											"variables": {}
 										},
 										"right": "us-ca:r-new"
@@ -56427,7 +56427,7 @@
 									"artifact": "artifact:0f6bdac24571050bd67ca01cb7c6e49063eb00608e43a981fd40302379a7543b",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:86a69f164aabf4f1db67a58c9decb073d2243122e0f767264e37a4b994d8cb82",
+									"policy": "policy:739fb34a84f81b2d378de20146a2d544ebf3820abf3bc8a5d0fff0e33ed26486",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -56507,7 +56507,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "r1",
 										"revisions": {
@@ -56598,7 +56598,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -56656,7 +56656,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "root",
 										"revisions": {
@@ -56707,7 +56707,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",
@@ -56747,7 +56747,7 @@
 										"grants": [],
 										"notices": [],
 										"objections": [],
-										"pendingLifts": [],
+										"pendingOptBackIns": [],
 										"refusals": [],
 										"revision": "root",
 										"revisions": {
@@ -56903,10 +56903,7 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"settings": {
-											"rejectOnFirstLayer": true
-										},
-										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
+										"hash": "policy:578e5c2f7bd39ca6d1555538d1cad55616fb7a6620330bee61c19cda80fe65e3",
 										"notices": [],
 										"operations": [
 											{
@@ -56984,6 +56981,9 @@
 											"preselected": []
 										},
 										"rights": [],
+										"settings": {
+											"rejectOnFirstLayer": true
+										},
 										"signals": []
 									},
 									"resolution": {
@@ -57082,19 +57082,19 @@
 												"en"
 											],
 											[
-												"control.lift",
-												"Allow again",
+												"control.opt-back-in",
+												"Opt back in",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift",
-												"Confirm that you want to allow this again.",
+												"confirm.opt-back-in",
+												"Confirm that you want to opt back in.",
 												false,
 												"en"
 											],
 											[
-												"confirm.lift.yes",
+												"confirm.opt-back-in.yes",
 												"Confirm",
 												false,
 												"en"
@@ -57256,7 +57256,7 @@
 												"en"
 											],
 											[
-												"confirm.lift.description",
+												"confirm.opt-back-in.description",
 												"Confirming ends your opt-out on this browser.",
 												false,
 												"en"
@@ -57424,7 +57424,7 @@
 												"en"
 											]
 										],
-										"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+										"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 									}
 								},
 								"ok": true
@@ -57505,7 +57505,7 @@
 							},
 							"log": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "root",

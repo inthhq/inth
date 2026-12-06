@@ -495,12 +495,16 @@ const ConsentSessionPreferences = ({
 		[draft]
 	);
 	const staged = useSessionDraftValues(draft);
-	const pendingLifts = usePendingLifts(session);
+	const pendingOptBackIns = usePendingLifts(session);
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 	const pending = useRef(false);
 
-	const panel = sessionPanel(session, envelope, { pendingLifts, staged, text });
+	const panel = sessionPanel(session, envelope, {
+		pendingOptBackIns,
+		staged,
+		text,
+	});
 	const rightLinks = envelope.controls.filter(
 		(control) => control.kind === 'right-link'
 	);

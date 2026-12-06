@@ -311,7 +311,7 @@ export type WireAction =
 	| 'object'
 	| 'opt-out'
 	| 'limit'
-	| 'lift'
+	| 'opt-back-in'
 	| 'acknowledge'
 	| 'dismiss'
 	| 'signal'
@@ -337,7 +337,7 @@ export interface WireCommand {
 		| 'notice.acknowledged'
 		| 'prompt.dismissed'
 		| 'opt_out.recorded'
-		| 'opt_out.lifted'
+		| 'opt_out.opted_back_in'
 		| 'signal.applied';
 	readonly action: WireAction;
 	/** `purpose:<p>`, `operation:<key>`, `right:<id>`, `notice:<scope>`, `prompt` or `request:<id>`. */

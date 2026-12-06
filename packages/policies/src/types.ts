@@ -202,7 +202,7 @@ export interface Right extends Row {
 	placement: readonly ('persistent-link' | 'settings' | 'first-layer')[];
 	scope: 'device' | 'known-person' | 'both';
 	/** CA §7028. */
-	twoStepLift?: boolean;
+	twoStepOptBackIn?: boolean;
 	/** CA §7026(j); D17. */
 	agentPermissionMayBeRequired?: boolean;
 }

@@ -193,7 +193,7 @@ const emptyDryRunState = (): DryRunState => ({
 	grants: [],
 	notices: [],
 	objections: [],
-	pendingLifts: [],
+	pendingOptBackIns: [],
 	refusals: [],
 	revision: 'root',
 	revisions: { device: 'root', 'known-person': 'root' },
@@ -209,7 +209,7 @@ const cloneDryRunState = (state: DryRunState): DryRunState => ({
 	grants: [...state.grants],
 	notices: [...state.notices],
 	objections: [...state.objections],
-	pendingLifts: [...state.pendingLifts],
+	pendingOptBackIns: [...state.pendingOptBackIns],
 	refusals: [...state.refusals],
 	revision: state.revision,
 	revisions: { ...state.revisions },
@@ -308,7 +308,7 @@ const applyDryRunCommand = function applyDryRunCommand(
 			scope: command.scope,
 			seq,
 		});
-	} else if (command.action === 'lift' && command.right) {
+	} else if (command.action === 'opt-back-in' && command.right) {
 		state.rights = state.rights.filter(
 			(item) => !(item.right === command.right && item.scope === command.scope)
 		);
@@ -317,8 +317,8 @@ const applyDryRunCommand = function applyDryRunCommand(
 			state.signals.push({
 				activity: binding.activity,
 				firstSeenAt: command.occurredAt,
-				liftedAt: null,
-				liftedRevision: null,
+				optedBackInAt: null,
+				optedBackInRevision: null,
 				requestId: command.requestId,
 				right: binding.right,
 				scope: command.scope,

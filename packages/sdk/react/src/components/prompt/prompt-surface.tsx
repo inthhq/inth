@@ -643,7 +643,7 @@ const SurfaceContent = ({
 			// Contract 2: the rights row's open confirmation closes first, as
 			// contract 1's does (PERM-15). The lift stays unconfirmed.
 			if (confirmOpen && controller && (layout.blocking || focusInside)) {
-				controller.cancelLift();
+				controller.cancelOptBackIn();
 				event.preventDefault();
 				return;
 			}

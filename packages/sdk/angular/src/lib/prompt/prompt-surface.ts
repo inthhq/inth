@@ -1378,7 +1378,7 @@ export class PromptSurface {
 					return;
 				}
 				if (untracked(this.#liveState).confirm && (blocking || focusInside)) {
-					this.session.cancelLift();
+					this.session.cancelOptBackIn();
 					event.preventDefault();
 					return;
 				}

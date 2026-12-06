@@ -110,7 +110,9 @@ export interface ControllerActions {
 		source: SurfaceSource,
 		actionAt?: number
 	) => Promise<boolean>;
-	readonly confirmLift: (source?: SurfaceSource) => Promise<SurfacePressResult>;
+	readonly confirmOptBackIn: (
+		source?: SurfaceSource
+	) => Promise<SurfacePressResult>;
 	readonly dropConfirm: () => boolean;
 	readonly end: (
 		how: 'close' | 'continue',
@@ -658,7 +660,7 @@ export const createControllerActions = function createControllerActions(
 			// Shown disabled with its reason. The session refuses it too.
 			return;
 		}
-		const step = session.pendingLifts.find(
+		const step = session.pendingOptBackIns.find(
 			(p) => p.control === control && (right === undefined || p.right === right)
 		);
 		if (step) {
@@ -670,7 +672,7 @@ export const createControllerActions = function createControllerActions(
 		const coreAsks =
 			rights.length > 0 &&
 			rights.every((id) =>
-				policyRights.some((r) => r.id === id && r.twoStepLift === true)
+				policyRights.some((r) => r.id === id && r.twoStepOptBackIn === true)
 			);
 		if (coreAsks) {
 			// Core records step 1 and asks for the confirmation (§10.7).
@@ -695,7 +697,7 @@ export const createControllerActions = function createControllerActions(
 		);
 	};
 
-	const confirmLift = async function confirmLift(
+	const confirmOptBackIn = async function confirmOptBackIn(
 		source: SurfaceSource = 'dialog'
 	): Promise<SurfacePressResult> {
 		const open = confirmNowOf(rt);
@@ -846,7 +848,7 @@ export const createControllerActions = function createControllerActions(
 
 	return {
 		actNow,
-		confirmLift,
+		confirmOptBackIn,
 		dropConfirm,
 		end,
 		lift,

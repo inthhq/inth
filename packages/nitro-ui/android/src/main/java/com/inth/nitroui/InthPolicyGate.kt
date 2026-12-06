@@ -378,7 +378,7 @@ class InthGateState(
 	data class Signal(
 		val activity: String,
 		val right: String,
-		val liftedAt: String?,
+		val optedBackInAt: String?,
 	)
 
 	internal val coreState: SessionState by lazy(LazyThreadSafetyMode.PUBLICATION) {
@@ -439,10 +439,10 @@ class InthGateState(
 					firstSeenAt = "",
 					seq = 0,
 					requestId = "",
-					liftedAt = s.liftedAt,
+					optedBackInAt = s.optedBackInAt,
 				)
 			},
-			pendingLifts = emptyList(),
+			pendingOptBackIns = emptyList(),
 			cleared = ClearedRestrictions(),
 			acknowledgements = emptyList(),
 			adapters = ScopeAdapters(),
@@ -461,7 +461,7 @@ class InthGateState(
 				},
 				rights = json.list("rights").map { RightRestriction(it.string("right"), it.string("scope")) },
 				objections = json.list("objections").map { Objection(it.string("operation")) },
-				signals = json.list("signals").map { Signal(it.string("activity"), it.string("right"), it.stringOrNull("liftedAt")) },
+				signals = json.list("signals").map { Signal(it.string("activity"), it.string("right"), it.stringOrNull("optedBackInAt")) },
 			)
 	}
 }
@@ -658,7 +658,7 @@ class InthPolicyGate(
 	fun allows(activity: String): Boolean {
 		val exercised = policy.rights.any { right -> activity in right.activities && state.rights.any { it.right == right.id } }
 		val signalled = state.signals.any { s ->
-			s.liftedAt == null && s.activity == activity && policy.signals.any { it.activity == s.activity && it.right == s.right }
+			s.optedBackInAt == null && s.activity == activity && policy.signals.any { it.activity == s.activity && it.right == s.right }
 		}
 		return !exercised && !signalled
 	}

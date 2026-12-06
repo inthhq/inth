@@ -464,7 +464,7 @@ export const sessionRightsRows = function sessionRightsRows(
 				nudges: right.nudges,
 				onAllow: () => {
 					void (async () => {
-						const result = await env.controller.confirmLift(
+						const result = await env.controller.confirmOptBackIn(
 							params.source ?? 'dialog'
 						);
 						if (result.ok) {
@@ -472,7 +472,7 @@ export const sessionRightsRows = function sessionRightsRows(
 						}
 					})();
 				},
-				onCancel: () => env.controller.cancelLift(),
+				onCancel: () => env.controller.cancelOptBackIn(),
 				open: right.confirming,
 				title: copy.confirmTitle,
 			},
@@ -494,7 +494,7 @@ export const sessionRightsRows = function sessionRightsRows(
 				const press = pressPanelRight(actions(), live, option);
 				if (press.outcome === 'cancel') {
 					// Opt out with the question open: it stays opted out.
-					env.controller.cancelLift();
+					env.controller.cancelOptBackIn();
 					return;
 				}
 				if (press.outcome === 'confirm' && asked) {

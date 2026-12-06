@@ -80,7 +80,7 @@ export interface StepSnapshot {
 	subjectId: string;
 	mirror: unknown;
 	gates: Record<string, unknown>;
-	pendingLifts: unknown[];
+	pendingOptBackIns: unknown[];
 	experiment?: { id: string; arm: string; assignedBy: string };
 }
 
@@ -239,7 +239,7 @@ const usCaTwoStepPack = (): Pack =>
 				scope: 'both',
 				sources: ['law'],
 				titles: { en: 'Your privacy choices' },
-				twoStepLift: true,
+				twoStepOptBackIn: true,
 			},
 		],
 		settings: [
@@ -296,7 +296,7 @@ const snapshotOf = (session: ConsentSession): StepSnapshot => {
 			.map(([key, result]) => [key, jsonClone(result)])
 	);
 	snap.mirror = jsonClone(session.state);
-	snap.pendingLifts = jsonClone([...session.pendingLifts]);
+	snap.pendingOptBackIns = jsonClone([...session.pendingOptBackIns]);
 	snap.staleRejections = session.staleRejections;
 	snap.status = session.status;
 	snap.subjectId = session.subjectId;
@@ -746,7 +746,7 @@ export const buildSessionParityDocument =
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
 				makeCase(
-					'opt-out-right-two-step-lift',
+					'opt-out-right-two-step-opt-back-in',
 					'US-CA opt-out right blocks sale operation; two-step lift requires step 1 then confirm(requestId).',
 					subjectId,
 					r,
@@ -1151,8 +1151,8 @@ export const buildSessionParityDocument =
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
 				makeCase(
-					'signed-in-opt-out-and-two-step-lift',
-					'After identify, exercising a non-device-only right records at known-person scope; signed-in lifts target known-person first, leaving device opt-out alone, and pendingLifts/confirm cover both scopes.',
+					'signed-in-opt-out-and-two-step-opt-back-in',
+					'After identify, exercising a non-device-only right records at known-person scope; signed-in lifts target known-person first, leaving device opt-out alone, and pendingOptBackIns/confirm cover both scopes.',
 					subjectId,
 					r,
 					{ age: { atLeast: 16 } }
@@ -2031,7 +2031,7 @@ export const buildSessionParityDocument =
 							grants: [],
 							notices: [],
 							objections: [],
-							pendingLifts: [],
+							pendingOptBackIns: [],
 							refusals: [],
 							revision: 'r1',
 							revisions: { device: 'r1', 'known-person': 'root' },

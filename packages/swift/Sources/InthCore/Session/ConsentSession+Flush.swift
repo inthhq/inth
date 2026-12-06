@@ -390,10 +390,10 @@ extension ConsentSession {
 
     private func rememberStepOneLocked(act: QueuedAct, resultingRevision: String) {
         let cmd = act.command
-        guard cmd.action == .lift,
+        guard cmd.action == .optBackIn,
               cmd.step == .one,
               let right = cmd.right,
-              cancelledLifts[cmd.requestId] == nil
+              cancelledOptBackIns[cmd.requestId] == nil
         else { return }
         let key = Self.liftKey(right: right, scope: cmd.scope)
         if var existing = lifts[key], existing.requestId == cmd.requestId {
@@ -442,7 +442,7 @@ extension ConsentSession {
             return ["object|\(cmd.target)|\(cmd.scope.rawValue)"]
         case .optOut, .limit, .signal:
             return ["right|\(cmd.target)|\(cmd.scope.rawValue)"]
-        case .lift:
+        case .optBackIn:
             if !cmd.target.hasPrefix("right:") {
                 return ["object|\(cmd.target)|\(cmd.scope.rawValue)"]
             }

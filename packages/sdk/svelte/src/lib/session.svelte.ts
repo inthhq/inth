@@ -127,7 +127,7 @@ const EMPTY_SESSION: SvelteConsentSession = {
 	envelope: null,
 	has: () => false,
 	markDelivered: () => undefined,
-	pendingLifts: [],
+	pendingOptBackIns: [],
 	press: () => PENDING_PRESS,
 	save: () => PENDING_PRESS,
 	slotText: () => null,

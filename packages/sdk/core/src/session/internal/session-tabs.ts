@@ -258,18 +258,18 @@ const storedStepOnes = function storedStepOnes(
 	const lifts = Object.entries(stored.lifts ?? {});
 	for (const [, memory] of lifts) {
 		if (memory.cancelled === true) {
-			core.cancelledLifts.set(memory.requestId, memory.at);
+			core.cancelledOptBackIns.set(memory.requestId, memory.at);
 		}
 	}
 	for (const [key, memory] of core.lifts) {
-		if (core.cancelledLifts.has(memory.requestId)) {
+		if (core.cancelledOptBackIns.has(memory.requestId)) {
 			core.lifts.delete(key);
 		}
 	}
 	return lifts.filter(
 		(entry): entry is [string, StoredLift] =>
 			entry[1].cancelled !== true &&
-			!core.cancelledLifts.has(entry[1].requestId)
+			!core.cancelledOptBackIns.has(entry[1].requestId)
 	);
 };
 

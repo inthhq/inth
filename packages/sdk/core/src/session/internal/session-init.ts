@@ -759,8 +759,8 @@ const applySharedCookieRestrictions = function applySharedCookieRestrictions(
 			signals.push({
 				activity: restriction.activity,
 				firstSeenAt: at,
-				liftedAt: null,
-				liftedRevision: null,
+				optedBackInAt: null,
+				optedBackInRevision: null,
 				requestId: 'cookie',
 				right: restriction.right,
 				scope: restriction.scope,

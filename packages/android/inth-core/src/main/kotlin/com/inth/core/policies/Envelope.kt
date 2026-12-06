@@ -896,7 +896,7 @@ private fun buildRightControls(
 		input.state.rights.any { r -> r.right == rightId } ||
 			input.state.signals.any { s ->
 				s.right == rightId &&
-					s.liftedAt == null &&
+					s.optedBackInAt == null &&
 					input.policy.signals.any { b -> b.activity == s.activity && b.right == s.right }
 			}
 
@@ -1026,7 +1026,7 @@ public fun envelope(input: EnvelopeInput): Envelope {
 		)
 	}
 
-	val signalPresent = view.signalsPresent == true || state.signals.any { it.liftedAt == null }
+	val signalPresent = view.signalsPresent == true || state.signals.any { it.optedBackInAt == null }
 	if (settings.signalStatus == true && signalPresent) {
 		controls.add(
 			Control.SignalStatus(

@@ -412,11 +412,11 @@ export const ConsentSessionContent = ({
 		void session.loadWordingFormatter?.();
 	}, [session]);
 	useAnnounceOnOpen(failure !== null, failure ?? '');
-	const pendingLifts = usePendingLifts(session);
+	const pendingOptBackIns = usePendingLifts(session);
 	const panel =
 		envelope === null
 			? null
-			: sessionPanel(session, envelope, { pendingLifts, staged, text });
+			: sessionPanel(session, envelope, { pendingOptBackIns, staged, text });
 	const rightLinks =
 		envelope?.controls.filter((control) => control.kind === 'right-link') ?? [];
 	const shown =
@@ -505,7 +505,7 @@ export const ConsentSessionContent = ({
 	};
 
 	/** Step 2 of the lift the row shows: that request, and no other. */
-	const confirmLift = async (requestId: string): Promise<void> => {
+	const confirmOptBackIn = async (requestId: string): Promise<void> => {
 		await run(() => session.confirm(requestId, { source: 'dialog' }), false);
 	};
 
@@ -585,7 +585,7 @@ export const ConsentSessionContent = ({
 				}}
 				onConfirm={() => {
 					if (right.confirming !== undefined) {
-						void confirmLift(right.confirming.requestId);
+						void confirmOptBackIn(right.confirming.requestId);
 					}
 				}}
 				onPress={(option) => {

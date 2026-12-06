@@ -64,8 +64,8 @@ enum SessionCommands {
             return .optOutRecorded
         case .signal:
             return .signalApplied
-        case .lift:
-            return target.hasPrefix(rightPrefix) ? .optOutLifted : .consentSaved
+        case .optBackIn:
+            return target.hasPrefix(rightPrefix) ? .optOutOptedBackIn : .consentSaved
         case .refuse:
             if target == "prompt", control == "close" || control == "continue" {
                 return .promptDismissed
@@ -829,7 +829,7 @@ enum SessionCommands {
     static func objectionActs(control: Policy.Control, value: Bool) -> [SessionActDraft] {
         guard case let .objectionSwitch(op, _, _) = control.payload else { return [] }
         return [SessionActDraft(
-            action: value ? .lift : .object,
+            action: value ? .optBackIn : .object,
             target: operationTarget(op),
             control: control.id
         )]
@@ -882,7 +882,7 @@ enum SessionCommands {
         step: Policy.LiftStep? = nil
     ) -> [SessionActDraft] {
         [SessionActDraft(
-            action: .lift,
+            action: .optBackIn,
             target: "\(rightPrefix)\(right)",
             control: control.id,
             right: right,

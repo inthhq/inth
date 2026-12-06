@@ -134,7 +134,7 @@ export const SEMANTICS = [
 	'objection-route',
 	'per-operation-switches',
 	'separate-grants',
-	'two-step-lift',
+	'two-step-opt-back-in',
 ] as const;
 export type SemanticsFlag = (typeof SEMANTICS)[number];
 

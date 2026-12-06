@@ -139,7 +139,7 @@ const ccpaRight: V3InitOutput['policy']['rights'][number] = {
 		en: 'Do Not Sell or Share My Personal Information',
 		es: 'No vender ni compartir mi información personal',
 	},
-	twoStepLift: true,
+	twoStepOptBackIn: true,
 };
 
 const everyConstraint: V3Constraint[] = [
@@ -560,7 +560,7 @@ const toWireState = (
 			? o.operation
 			: `operation:${o.operation}`,
 	})),
-	pendingLifts: state.pendingLifts.map((p) => ({
+	pendingOptBackIns: state.pendingOptBackIns.map((p) => ({
 		expiresAt: new Date(Date.parse(p.at) + 15 * 60 * 1000).toISOString(),
 		requestId: p.requestId,
 		right: p.right,
@@ -593,15 +593,17 @@ const toWireState = (
 	signals: state.signals.map((s) => ({
 		activity: s.activity,
 		firstSeenAt: s.firstSeenAt,
-		liftedAt: s.liftedAt ?? null,
-		liftedRevision: s.liftedRevision ?? null,
+		optedBackInAt: s.optedBackInAt ?? null,
+		optedBackInRevision: s.optedBackInRevision ?? null,
 		requestId: s.requestId,
 		right: s.right,
 		scope: s.scope,
 		seq: s.seq,
 		signal: 'gpc' as const,
 		status:
-			s.liftedAt === undefined ? ('active' as const) : ('lifted' as const),
+			s.optedBackInAt === undefined
+				? ('active' as const)
+				: ('opted-back-in' as const),
 	})),
 });
 

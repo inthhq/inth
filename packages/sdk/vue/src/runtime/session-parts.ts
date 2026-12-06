@@ -240,7 +240,7 @@ const liftConfirmation = function liftConfirmation(
 		{
 			class: classes?.confirm,
 			'data-deadline': deadline,
-			'data-testid': 'consent-widget-confirm-lift',
+			'data-testid': 'consent-widget-confirm-opt-back-in',
 			role: 'alert',
 		},
 		[
@@ -257,9 +257,9 @@ const liftConfirmation = function liftConfirmation(
 				'button',
 				{
 					class: classes?.textButton,
-					'data-testid': 'consent-widget-confirm-lift-yes',
+					'data-testid': 'consent-widget-confirm-opt-back-in-yes',
 					onClick: () => {
-						void surface.controller.confirmLift();
+						void surface.controller.confirmOptBackIn();
 					},
 					type: 'button',
 				},
@@ -269,8 +269,8 @@ const liftConfirmation = function liftConfirmation(
 				'button',
 				{
 					class: classes?.textButton,
-					'data-testid': 'consent-widget-confirm-lift-cancel',
-					onClick: () => surface.controller.cancelLift(),
+					'data-testid': 'consent-widget-confirm-opt-back-in-cancel',
+					onClick: () => surface.controller.cancelOptBackIn(),
 					type: 'button',
 				},
 				surface.cancelText
@@ -355,7 +355,7 @@ const rightEntry = function rightEntry(
 								: undefined,
 							'aria-disabled': liftNote ? true : undefined,
 							class: classes?.textButton,
-							'data-testid': `consent-control-lift-${right ?? c.id}`,
+							'data-testid': `consent-control-opt-back-in-${right ?? c.id}`,
 							onClick: () => surface.actions.lift(c.id, right),
 							type: 'button',
 						},
@@ -367,7 +367,7 @@ const rightEntry = function rightEntry(
 						'span',
 						{
 							class: classes?.note,
-							'data-testid': `consent-control-lift-note-${right ?? c.id}`,
+							'data-testid': `consent-control-opt-back-in-note-${right ?? c.id}`,
 							id: `consent-lift-note-${right ?? c.id}`,
 						},
 						` ${liftNote}`

@@ -538,7 +538,7 @@
 				return;
 			}
 			if (lifting && current && (layoutBlocking || focusInside)) {
-				current.cancelLift();
+				current.cancelOptBackIn();
 				event.preventDefault();
 				return;
 			}

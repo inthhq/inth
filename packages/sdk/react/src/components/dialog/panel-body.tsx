@@ -740,7 +740,7 @@ const DialogContent = ({
 				sessionController &&
 				session.getState().sheets.length === 0
 			) {
-				sessionController.cancelLift();
+				sessionController.cancelOptBackIn();
 				event.preventDefault();
 				return;
 			}

@@ -319,7 +319,7 @@ export const usCa: Pack = {
 			scope: 'both',
 			sources: ['ccpa-135', 'regs-7015'],
 			titles: { en: 'Your Privacy Choices' },
-			twoStepLift: true,
+			twoStepOptBackIn: true,
 		},
 	],
 	schema: 2,

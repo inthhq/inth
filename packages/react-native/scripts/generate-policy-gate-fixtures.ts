@@ -401,10 +401,10 @@ const supplementary = function supplementary(
 				);
 				input.policy.operations = input.policy.operations.map((o) =>
 					o.key === 'ads'
-						? { ...o, requires: ['future-flag', 'two-step-lift'] }
+						? { ...o, requires: ['future-flag', 'two-step-opt-back-in'] }
 						: o
 				);
-				input.semantics = ['age-range', 'two-step-lift'];
+				input.semantics = ['age-range', 'two-step-opt-back-in'];
 				input.state = emptyState();
 				return input;
 			}),
@@ -454,7 +454,7 @@ const supplementary = function supplementary(
 						{
 							activity: 'sale',
 							firstSeenAt: '2026-05-01T00:00:07Z',
-							liftedAt: '2026-05-01T00:00:08Z',
+							optedBackInAt: '2026-05-01T00:00:08Z',
 							requestId: 's-7',
 							right: 'us-ca:opt-out-sale',
 							scope: 'device',

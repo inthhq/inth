@@ -84,7 +84,7 @@ import com.inth.core.session.ConsentSession
 import com.inth.core.session.ConsentSessionConfig
 import com.inth.core.session.DismissOptions
 import com.inth.core.session.GateTarget
-import com.inth.core.session.PendingLiftRequest
+import com.inth.core.session.PendingOptBackInRequest
 import com.inth.core.session.PolicyTransport
 import com.inth.core.session.PressFailure
 import com.inth.core.session.PressOptions
@@ -1112,8 +1112,8 @@ class ConsentCore private constructor(
 	/** Formatted server wording slot text, or `null` if absent. */
 	fun slotText(slot: String): SessionSlotText? = session.slotText(slot)
 
-	/** Pending two-step lifts awaiting [confirmLift]. */
-	fun pendingLifts(): List<PendingLiftRequest> = session.pendingLifts
+	/** Pending two-step lifts awaiting [confirmOptBackIn]. */
+	fun pendingOptBackIns(): List<PendingOptBackInRequest> = session.pendingOptBackIns
 
 	/** Assigned experiment arm for this session, or `null` when no experiment is configured. */
 	fun experiment(): com.inth.core.session.ExperimentAssignment? = session.experiment
@@ -1225,11 +1225,11 @@ class ConsentCore private constructor(
 		session.press(control, options)
 
 	/** Confirm step 2 of a two-step lift started by [press]. */
-	fun confirmLift(requestId: String, options: ConfirmOptions = ConfirmOptions()): PressResult =
+	fun confirmOptBackIn(requestId: String, options: ConfirmOptions = ConfirmOptions()): PressResult =
 		session.confirm(requestId, options)
 
 	/** Cancel a pending two-step lift. */
-	fun cancelLift(requestId: String) = session.cancel(requestId)
+	fun cancelOptBackIn(requestId: String) = session.cancel(requestId)
 
 	/** Record that a notice version or objection route was visibly delivered. */
 	fun markDelivered(target: String) = session.markDelivered(target)
@@ -1689,7 +1689,7 @@ class ConsentCore private constructor(
 	private fun heldRightLinks(): List<Control.RightLink> =
 		session.envelope?.controls?.filterIsInstance<Control.RightLink>().orEmpty().filter { it.exercised.isNotEmpty() }
 
-	/** Web `liftRefusalOf`: GPC, read live, holds [right] when the policy binds the signal to it. */
+	/** Web `optBackInRefusalOf`: GPC, read live, holds [right] when the policy binds the signal to it. */
 	private fun liftRefusedBySignal(right: String): Boolean =
 		currentGpcSignal().active &&
 			session.policy?.signals.orEmpty().any { it.signal == SignalKind.GPC && it.right == right }
@@ -2768,7 +2768,7 @@ class ConsentCore private constructor(
 		state: com.inth.core.policies.SessionState,
 		policy: com.inth.core.policies.ResolvedPolicy,
 	): OptOutRecord? {
-		val activeSignal = state.signals.firstOrNull { it.liftedAt == null }
+		val activeSignal = state.signals.firstOrNull { it.optedBackInAt == null }
 		val liveRightIds = policy.rights.map { it.id }.toHashSet()
 		val liveRights = state.rights.filter { it.right in liveRightIds }
 		val exercisedRight = liveRights.lastOrNull()

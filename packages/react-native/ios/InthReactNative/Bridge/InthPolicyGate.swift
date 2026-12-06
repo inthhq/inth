@@ -291,7 +291,7 @@ public struct InthGateState: Decodable, Sendable {
     public struct Signal: Decodable, Sendable {
         public let activity: String
         public let right: String
-        public let liftedAt: String?
+        public let optedBackInAt: String?
     }
 
     public let grants: [Grant]
@@ -426,7 +426,7 @@ public struct InthGateState: Decodable, Sendable {
                 firstSeenAt: "",
                 seq: 0,
                 requestId: "",
-                liftedAt: s.liftedAt
+                optedBackInAt: s.optedBackInAt
             )
         }
 
@@ -441,7 +441,7 @@ public struct InthGateState: Decodable, Sendable {
             rights: coreRights,
             objections: coreObjections,
             signals: coreSignals,
-            pendingLifts: empty.pendingLifts,
+            pendingOptBackIns: empty.pendingOptBackIns,
             cleared: empty.cleared,
             acknowledgements: empty.acknowledgements,
             adapters: empty.adapters,

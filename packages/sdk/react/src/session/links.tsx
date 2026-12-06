@@ -197,7 +197,7 @@ const LiftConfirmation = ({
 			role="alert"
 			className={noStyle ? undefined : dialogStyles.confirm}
 			data-deadline={deadline.toISOString()}
-			data-testid="consent-widget-confirm-lift"
+			data-testid="consent-widget-confirm-opt-back-in"
 		>
 			{session.confirmText}{' '}
 			<time dateTime={deadline.toISOString()}>
@@ -209,9 +209,9 @@ const LiftConfirmation = ({
 			<button
 				type="button"
 				className={noStyle ? undefined : dialogStyles.textButton}
-				data-testid="consent-widget-confirm-lift-yes"
+				data-testid="consent-widget-confirm-opt-back-in-yes"
 				onClick={() => {
-					void session.controller.confirmLift();
+					void session.controller.confirmOptBackIn();
 				}}
 			>
 				{session.confirmYesText}
@@ -219,8 +219,8 @@ const LiftConfirmation = ({
 			<button
 				type="button"
 				className={noStyle ? undefined : dialogStyles.textButton}
-				data-testid="consent-widget-confirm-lift-cancel"
-				onClick={() => session.controller.cancelLift()}
+				data-testid="consent-widget-confirm-opt-back-in-cancel"
+				onClick={() => session.controller.cancelOptBackIn()}
 			>
 				{session.cancelText}
 			</button>
@@ -303,7 +303,7 @@ const SessionLinks = createForwardRef<
 							<button
 								type="button"
 								className={noStyle ? undefined : dialogStyles.textButton}
-								data-testid={`consent-control-lift-${right ?? c.id}`}
+								data-testid={`consent-control-opt-back-in-${right ?? c.id}`}
 								// Held by a live signal: shown, not pressable, and it says why.
 								aria-disabled={liftNote ? true : undefined}
 								aria-describedby={
@@ -318,7 +318,7 @@ const SessionLinks = createForwardRef<
 							<span
 								id={`consent-lift-note-${right ?? c.id}`}
 								className={noStyle ? undefined : dialogStyles.note}
-								data-testid={`consent-control-lift-note-${right ?? c.id}`}
+								data-testid={`consent-control-opt-back-in-note-${right ?? c.id}`}
 							>
 								{' '}
 								{liftNote}

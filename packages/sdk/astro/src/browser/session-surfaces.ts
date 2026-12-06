@@ -912,7 +912,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		const press = pressPanelRight(state.actions.as(source), right, option);
 		if (press.outcome === 'cancel') {
 			// Opt out with the question open: it stays opted out.
-			controller.cancelLift();
+			controller.cancelOptBackIn();
 			return;
 		}
 		if (press.outcome === 'confirm' && asked) {
@@ -928,11 +928,11 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		})();
 	};
 
-	const confirmLift = async function confirmLift(
+	const confirmOptBackIn = async function confirmOptBackIn(
 		state: SurfaceState,
 		source: 'banner' | 'dialog'
 	): Promise<void> {
-		const result = await controller.confirmLift(source);
+		const result = await controller.confirmOptBackIn(source);
 		if (result.ok) {
 			surfaceSession.announce(state.text.ui('announce.saved'));
 		}
@@ -986,11 +986,11 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			return true;
 		}
 		if (testId === 'consent-banner-confirm-cancel') {
-			controller.cancelLift();
+			controller.cancelOptBackIn();
 			return true;
 		}
 		if (testId === 'consent-banner-confirm-allow') {
-			void confirmLift(state, source);
+			void confirmOptBackIn(state, source);
 			return true;
 		}
 		// A pointer shortcut like a label's; the switch stays the only
@@ -1887,7 +1887,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		// The rights row's open confirmation closes first, as contract 1's
 		// does (PERM-15). The lift stays unconfirmed.
 		if (controller.getState().confirm && (blocking || focusInside)) {
-			controller.cancelLift();
+			controller.cancelOptBackIn();
 			event.preventDefault();
 			return;
 		}

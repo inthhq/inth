@@ -49,9 +49,9 @@ internal val NATIVE_SURFACE_SLOTS: List<String> = listOf(
     "control.save",
     "control.signal-status",
     "status.exercised",
-    "control.lift",
-    "confirm.lift",
-    "confirm.lift.yes",
+    "control.opt-back-in",
+    "confirm.opt-back-in",
+    "confirm.opt-back-in.yes",
     "control.cancel",
     "note.needs-guardian",
     "note.stale-view",
@@ -122,7 +122,7 @@ private fun rightTitle(session: ConsentSession, control: Control.RightLink, righ
 private fun signalHoldsRight(session: ConsentSession, rightId: String): Boolean {
     val policy = session.policy ?: return false
     return session.state.signals.any { s ->
-        s.right == rightId && s.liftedAt == null &&
+        s.right == rightId && s.optedBackInAt == null &&
             policy.signals.any { b -> b.activity == s.activity && b.right == s.right }
     }
 }
@@ -302,7 +302,7 @@ fun buildNativeEnvelopeScreen(
     }
 
     val liftsJson = JsonArray(
-        session.pendingLifts.mapNotNull { lift ->
+        session.pendingOptBackIns.mapNotNull { lift ->
             val ctrl = lift.control ?: return@mapNotNull null
             buildJsonObject {
                 put("requestId", lift.requestId)

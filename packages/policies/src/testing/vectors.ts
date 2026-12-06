@@ -718,7 +718,7 @@ export const vectorInputs = function vectorInputs(): Record<
 			...ca,
 			packs: ca.packs.map((p) => ({
 				...p,
-				rights: p.rights.map((r) => ({ ...r, twoStepLift: true })),
+				rights: p.rights.map((r) => ({ ...r, twoStepOptBackIn: true })),
 				settings: [
 					{
 						id: 'gpc',
@@ -1791,7 +1791,7 @@ export const vectorInputs = function vectorInputs(): Record<
 							target: { kind: 'operations', operations: ['stats'] },
 						}),
 						vact(2, {
-							action: 'lift',
+							action: 'opt-back-in',
 							expectedRevision: 'r1',
 							target: { kind: 'operations', operations: ['stats'] },
 						}),
@@ -2053,7 +2053,7 @@ export const vectorInputs = function vectorInputs(): Record<
 							target: { kind: 'right', right: 'xt:opt-out-sale' },
 						}),
 						vact(4, {
-							action: 'lift',
+							action: 'opt-back-in',
 							actor: {
 								authorization: { kind: 'account', ref: 'acct-1' },
 								type: 'subject',
@@ -2759,7 +2759,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(2, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r1',
 								target: { kind: 'right', right: 'xt:opt-out-sale' },
 							}),
@@ -2781,7 +2781,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(2, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r1',
 								requestId: 'req-lift',
 								step: 1,
@@ -2791,7 +2791,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(3, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r2',
 								observed: {
 									pending: [],
@@ -2805,7 +2805,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 					],
 				},
-				name: 'two-step-lift',
+				name: 'two-step-opt-back-in',
 			},
 			{
 				input: {
@@ -2825,7 +2825,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(2, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r1',
 								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
 							}),
@@ -2872,7 +2872,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(2, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r1',
 								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
 							}),
@@ -2943,7 +2943,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(2, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r1',
 								target: { kind: 'operations', operations: ['stats'] },
 							}),
@@ -2991,7 +2991,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(2, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r1',
 								target: { kind: 'right', right: 'xt-limit:limit-sensitive' },
 							}),
@@ -3057,7 +3057,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(2, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r1',
 								requestId: 'req-lift',
 								step: 1,
@@ -3067,7 +3067,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(3, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r1',
 								idempotencyKey: 'req-lift#2-mismatch',
 								observed: {
@@ -3082,7 +3082,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(4, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r2',
 								idempotencyKey: 'req-lift#2-expired',
 								observed: {
@@ -3097,7 +3097,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 					],
 				},
-				name: 'two-step-lift-errors',
+				name: 'two-step-opt-back-in-errors',
 			},
 			{
 				input: {
@@ -3254,7 +3254,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(4, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r3',
 								target: { kind: 'operations', operations: ['stats'] },
 							}),
@@ -3306,7 +3306,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(4, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r3',
 								requestId: 'req-two-step',
 								step: 1,
@@ -3316,7 +3316,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(5, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r4',
 								observed: {
 									pending: [],
@@ -3352,7 +3352,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 					],
 				},
-				name: 'adapter-record-repeat-opt-out-and-two-step-lift',
+				name: 'adapter-record-repeat-opt-out-and-two-step-opt-back-in',
 			},
 			{
 				input: {
@@ -3397,7 +3397,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(4, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r3',
 								target: { kind: 'right', right: 'xt-limit:limit-sensitive' },
 							}),
@@ -3466,7 +3466,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(5, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r3',
 								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
 							}),
@@ -3694,7 +3694,7 @@ export const vectorInputs = function vectorInputs(): Record<
 			{
 				// An account-scoped act built at expectedRevision 'root' whose observed
 				// device revision is at or past a lifted device GPC signal marks that
-				// device signal absentAfterLift: true.
+				// device signal absentAfterOptBackIn: true.
 				input: {
 					policy: caTwoStepPolicy,
 					steps: [
@@ -3713,7 +3713,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(2, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r1',
 								requestId: 'lift-dev',
 								step: 1,
@@ -3722,7 +3722,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(3, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r2',
 								requestId: 'lift-dev',
 								step: 2,
@@ -3753,7 +3753,7 @@ export const vectorInputs = function vectorInputs(): Record<
 			{
 				// An account-scoped act whose account revision is past a device lift
 				// ('r4' >= 'r3') but whose observed device revision is before it
-				// ('r1' < 'r3') must leave the device signal absentAfterLift: false.
+				// ('r1' < 'r3') must leave the device signal absentAfterOptBackIn: false.
 				input: {
 					policy: caTwoStepPolicy,
 					steps: [
@@ -3772,7 +3772,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(2, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r1',
 								requestId: 'lift-dev',
 								step: 1,
@@ -3781,7 +3781,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(3, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r2',
 								requestId: 'lift-dev',
 								step: 2,
@@ -3878,7 +3878,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(2, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r1',
 								requestId: 'lift-gpc',
 								step: 1,
@@ -3887,7 +3887,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						{
 							act: vact(3, {
-								action: 'lift',
+								action: 'opt-back-in',
 								expectedRevision: 'r2',
 								requestId: 'lift-gpc',
 								step: 2,

@@ -169,7 +169,7 @@ export interface ControllerSession extends BindingSession {
 				readonly id: string;
 				readonly placement: readonly string[];
 				/** Core asks for the confirmation itself (§10.7). */
-				readonly twoStepLift?: boolean;
+				readonly twoStepOptBackIn?: boolean;
 			}[];
 		};
 		readonly legalLinks: Readonly<Record<string, string>>;
@@ -209,7 +209,7 @@ export interface ControllerSession extends BindingSession {
 	 * session clock (§10.7). The confirmation shows while core lists its
 	 * request; core republishes when a window closes.
 	 */
-	readonly pendingLifts: readonly {
+	readonly pendingOptBackIns: readonly {
 		readonly requestId: string;
 		readonly control: string | null;
 		readonly right: string;
@@ -495,13 +495,13 @@ export interface SurfaceState {
 	readonly noticeHref: string;
 	/** `status.exercised`. */
 	readonly exercisedText: string;
-	/** `control.lift`. */
+	/** `control.opt-back-in`. */
 	readonly liftText: string;
 	/** `control.close`. */
 	readonly closeText: string;
-	/** `confirm.lift`. */
+	/** `confirm.opt-back-in`. */
 	readonly confirmText: string;
-	/** `confirm.lift.yes`. */
+	/** `confirm.opt-back-in.yes`. */
 	readonly confirmYesText: string;
 	/** `control.cancel`. */
 	readonly cancelText: string;
@@ -541,8 +541,8 @@ export interface SurfaceController {
 		source?: SurfaceSource
 	) => void;
 	/** Confirms the open lift: step 2 under step 1's request. */
-	confirmLift: (source?: SurfaceSource) => Promise<SurfacePressResult>;
-	cancelLift: () => void;
+	confirmOptBackIn: (source?: SurfaceSource) => Promise<SurfacePressResult>;
+	cancelOptBackIn: () => void;
 	/** Close: `dismiss('close')` with the banner's view. */
 	close: (view?: SurfaceView | null, source?: SurfaceSource) => void;
 	/** An explicit Continue: `dismiss('continue')` with the banner's view. */

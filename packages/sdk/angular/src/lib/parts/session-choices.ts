@@ -347,7 +347,7 @@ export class SessionRightsRow extends RightsRowBase {
 		const press = pressPanelRight(actions, right, option);
 		if (press.outcome === 'cancel') {
 			// Opt out with the question open: it stays opted out.
-			this.#session.cancelLift();
+			this.#session.cancelOptBackIn();
 			return;
 		}
 		if (press.outcome === 'confirm' && asked) {
@@ -369,7 +369,9 @@ export class SessionRightsRow extends RightsRowBase {
 	/** @internal */
 	protected confirmAllow(): void {
 		void (async () => {
-			const result = await this.#session.confirmLift(this.source() ?? 'dialog');
+			const result = await this.#session.confirmOptBackIn(
+				this.source() ?? 'dialog'
+			);
 			if (result.ok) {
 				this.#recorded();
 			}
@@ -378,6 +380,6 @@ export class SessionRightsRow extends RightsRowBase {
 
 	/** @internal */
 	protected cancelConfirm(): void {
-		this.#session.cancelLift();
+		this.#session.cancelOptBackIn();
 	}
 }

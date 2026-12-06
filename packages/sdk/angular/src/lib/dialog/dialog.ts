@@ -797,7 +797,7 @@ export class ConsentDialogBody {
 					untracked(this.#sessionState).confirm &&
 					session.getState().sheets.length === 0
 				) {
-					this.session.cancelLift();
+					this.session.cancelOptBackIn();
 					event.preventDefault();
 					return;
 				}

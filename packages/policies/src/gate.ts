@@ -466,7 +466,7 @@ export const blockedByRestrictions = function blockedByRestrictions(
 		}
 	}
 	for (const signal of state.signals) {
-		if (signal.liftedAt !== undefined) {
+		if (signal.optedBackInAt !== undefined) {
 			continue;
 		}
 		const bound = policy.signals.some(
@@ -910,7 +910,7 @@ export const allows = function allows(
 	// A saved signal blocks only while the current policy binds it (§3).
 	const signalled = state.signals.some(
 		(s) =>
-			s.liftedAt === undefined &&
+			s.optedBackInAt === undefined &&
 			s.activity === activity &&
 			policy.signals.some(
 				(b) => b.activity === s.activity && b.right === s.right

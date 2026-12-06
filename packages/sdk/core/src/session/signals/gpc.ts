@@ -52,10 +52,10 @@ export const signalApplications = function signalApplications(
 };
 
 /**
- * Per-binding memory for record v4 (`firstSeenAt`, `liftedAt`,
- * `absentSinceLift`), taken from the mirror. Each acknowledgement replaces
+ * Per-binding memory for record v4 (`firstSeenAt`, `optedBackInAt`,
+ * `absentSinceOptBackIn`), taken from the mirror. Each acknowledgement replaces
  * the mirror's server part, so a refused or dropped act never leaves
- * `absentSinceLift` set.
+ * `absentSinceOptBackIn` set.
  */
 export const signalMemory = function signalMemory(
 	state: SessionState,
@@ -69,9 +69,9 @@ export const signalMemory = function signalMemory(
 				? previous[key].firstSeenAt
 				: s.firstSeenAt;
 		const entry: StoredSignal = { firstSeenAt };
-		if (s.liftedAt !== undefined) {
-			entry.liftedAt = s.liftedAt;
-			entry.absentSinceLift = s.absentAfterLift === true;
+		if (s.optedBackInAt !== undefined) {
+			entry.optedBackInAt = s.optedBackInAt;
+			entry.absentSinceOptBackIn = s.absentAfterOptBackIn === true;
 		}
 		out[key] = entry;
 	}

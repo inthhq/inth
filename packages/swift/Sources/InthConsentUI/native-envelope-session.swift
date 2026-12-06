@@ -24,9 +24,9 @@ public final class NativeConsentEnvelopeController {
         "control.save",
         "control.signal-status",
         "status.exercised",
-        "control.lift",
-        "confirm.lift",
-        "confirm.lift.yes",
+        "control.opt-back-in",
+        "confirm.opt-back-in",
+        "confirm.opt-back-in.yes",
         "control.cancel",
         "note.needs-guardian",
         "note.stale-view",
@@ -513,7 +513,7 @@ public final class NativeConsentEnvelopeController {
         let policyRights = session.currentPolicy?.rights ?? []
         let activeSignalRights = Set(
             session.currentState.signals
-                .filter { $0.liftedAt == nil }
+                .filter { $0.optedBackInAt == nil }
                 .map(\.right)
         )
         var out: [String: [String: Any]] = [:]

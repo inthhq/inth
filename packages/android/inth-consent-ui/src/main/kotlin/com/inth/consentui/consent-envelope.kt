@@ -580,14 +580,14 @@ class ConsentEnvelopeSession(
         press(control, source, right = right)
     }
 
-    /** Lift an exercised right. A two-step right then waits for [confirmLift]; pressing it again while it waits asks for the same request. */
+    /** Lift an exercised right. A two-step right then waits for [confirmOptBackIn]; pressing it again while it waits asks for the same request. */
     fun lift(control: ConsentEnvelopeScreen.Control, right: String) = press(control, ConsentEnvelopeSource.DIALOG, right = right, lift = true)
 
     /** The second step of the lift the confirmation shows: that request and no other. */
-    fun confirmLift(lift: ConsentEnvelopeScreen.Lift) = intent(ConsentEnvelopeIntent.ConfirmLift(lift.requestId))
+    fun confirmOptBackIn(lift: ConsentEnvelopeScreen.Lift) = intent(ConsentEnvelopeIntent.ConfirmLift(lift.requestId))
 
     /** Put a lift's confirmation away without lifting; the session drops that request. */
-    fun cancelLift(lift: ConsentEnvelopeScreen.Lift) = intent(ConsentEnvelopeIntent.CancelLift(lift.requestId))
+    fun cancelOptBackIn(lift: ConsentEnvelopeScreen.Lift) = intent(ConsentEnvelopeIntent.CancelLift(lift.requestId))
 
     /** The lift of [right] on [control] waiting for its confirmation, if any. */
     fun confirming(control: ConsentEnvelopeScreen.Control, right: String): ConsentEnvelopeScreen.Lift? = screen.confirming(control, right)

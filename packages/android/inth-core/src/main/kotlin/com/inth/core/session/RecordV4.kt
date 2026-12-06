@@ -74,8 +74,8 @@ public data class StoredDecision(
 
 public data class StoredSignal(
 	val firstSeenAt: String,
-	val liftedAt: String? = null,
-	val absentSinceLift: Boolean? = null,
+	val optedBackInAt: String? = null,
+	val absentSinceOptBackIn: Boolean? = null,
 )
 
 public data class StoredDelivery(
@@ -383,9 +383,9 @@ internal fun encodeRecordV4(record: StoredStateV4): JsonObject =
 					put(
 						k,
 						buildJsonObject {
-							s.absentSinceLift?.let { put("absentSinceLift", it) }
+							s.absentSinceOptBackIn?.let { put("absentSinceOptBackIn", it) }
 							put("firstSeenAt", s.firstSeenAt)
-							s.liftedAt?.let { put("liftedAt", it) }
+							s.optedBackInAt?.let { put("optedBackInAt", it) }
 						},
 					)
 				}
@@ -710,8 +710,8 @@ internal fun decodeRecordV4(raw: String?): StoredStateV4? {
 					val o = el.asReqObject("record.signals.$k")
 					out[k] = StoredSignal(
 						firstSeenAt = o.reqString("firstSeenAt", "record.signals.$k"),
-						liftedAt = o.optString("liftedAt", "record.signals.$k"),
-						absentSinceLift = o.optBoolean("absentSinceLift", "record.signals.$k"),
+						optedBackInAt = o.optString("optedBackInAt", "record.signals.$k"),
+						absentSinceOptBackIn = o.optBoolean("absentSinceOptBackIn", "record.signals.$k"),
 					)
 				}
 			}

@@ -651,7 +651,7 @@ export interface ClientPolicyRight {
 	readonly titles: Readonly<Record<string, string>>;
 	readonly icon?: 'ca-privacy-options';
 	readonly alternativeGroup?: string;
-	readonly twoStepLift?: boolean;
+	readonly twoStepOptBackIn?: boolean;
 	readonly agentPermissionMayBeRequired?: boolean;
 }
 
@@ -863,7 +863,7 @@ export interface SessionMirror {
 	readonly rights: readonly object[];
 	readonly objections: readonly object[];
 	readonly signals: readonly object[];
-	readonly pendingLifts: readonly object[];
+	readonly pendingOptBackIns: readonly object[];
 	readonly acknowledgements: readonly {
 		readonly notice: string;
 		readonly version: string;

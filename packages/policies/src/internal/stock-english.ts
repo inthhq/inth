@@ -44,7 +44,7 @@ export const STOCK_PANEL_ENGLISH = {
 		text: 'Opt out',
 	},
 	'right.option.allow': { from: 'privacyChoices.allow', text: 'Allow' },
-	'confirm.lift.description': {
+	'confirm.opt-back-in.description': {
 		from: 'optOut.optInDescription',
 		text: 'Confirming ends your opt-out on this browser.',
 	},
@@ -147,9 +147,9 @@ export const STOCK_ENGLISH = {
 	},
 	// Rights: status, "allow again" and the two-step lift (§10.7).
 	'status.exercised': { text: 'Request honored' },
-	'control.lift': { text: 'Allow again' },
-	'confirm.lift': { text: 'Confirm that you want to allow this again.' },
-	'confirm.lift.yes': { text: 'Confirm' },
+	'control.opt-back-in': { text: 'Opt back in' },
+	'confirm.opt-back-in': { text: 'Confirm that you want to opt back in.' },
+	'confirm.opt-back-in.yes': { text: 'Confirm' },
 	'control.cancel': {
 		from: 'privacyChoices.confirmKeepOptedOut',
 		text: 'Keep opted out',

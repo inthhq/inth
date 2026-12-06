@@ -485,7 +485,7 @@ export const objectionActs = function objectionActs(
 	}
 	return [
 		{
-			action: value ? 'lift' : 'object',
+			action: value ? 'opt-back-in' : 'object',
 			control: control.id,
 			target: operationTarget(control.operation),
 		},
@@ -996,7 +996,7 @@ export const liftRightActs = function liftRightActs(
 	step?: 1 | 2
 ): ActDraft[] {
 	const act: ActDraft = {
-		action: 'lift',
+		action: 'opt-back-in',
 		control: control.id,
 		right,
 		target: `right:${right}`,

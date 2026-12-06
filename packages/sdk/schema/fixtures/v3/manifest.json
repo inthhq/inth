@@ -2,7 +2,7 @@
 	"ageBounds": [],
 	"artifact": {
 		"config": "config:4606dc7c6ee5f1d315178f4a2d24502b33f473cddbada7b951990d5431dc2507",
-		"digest": "artifact:bcf82cf8bd9ef7f702454d25275c6725cbcdf94d2e300655f643f53b24fe05a6",
+		"digest": "artifact:032d42dbce3c6c73500b86b6c30a03614c5101af1e8f9af2b84ae3dab7041747",
 		"engine": "0.0.0+e1",
 		"registration": null,
 		"release": "release:test"
@@ -15,7 +15,7 @@
 	},
 	"issuedAt": "2026-06-01T00:00:00Z",
 	"policies": {
-		"policy:2db5bc9d74af2d3bab6e568e71257461fa5bd868d02146aff19c1553b82cd063": {
+		"policy:cc37700d8e7a4d693340372d70951d04899db930027e7e3216065402356740fe": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -136,8 +136,7 @@
 				"status": "fallback",
 				"territory": null
 			},
-			"settings": {},
-			"hash": "policy:2db5bc9d74af2d3bab6e568e71257461fa5bd868d02146aff19c1553b82cd063",
+			"hash": "policy:cc37700d8e7a4d693340372d70951d04899db930027e7e3216065402356740fe",
 			"notices": [],
 			"operations": [
 				{
@@ -187,10 +186,11 @@
 				"preselected": []
 			},
 			"rights": [],
+			"settings": {},
 			"signals": [],
-			"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
+			"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 		},
-		"policy:4c7ac1713a4b081a0fc6d98bea9c912ffa9e28ed2c140060c010e3d404759dca": {
+		"policy:ab1cf42c7eedee7da7fe4f8c55d7c18ef81b4c64cbb6956b28f5877e93c69f90": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -254,15 +254,7 @@
 					"from": "2026-01-01T00:00:00Z"
 				}
 			},
-			"settings": {
-				"rejectOnFirstLayer": true,
-				"equalProminence": true,
-				"languagesOffer": [
-					"en"
-				],
-				"languageDefault": "en"
-			},
-			"hash": "policy:4c7ac1713a4b081a0fc6d98bea9c912ffa9e28ed2c140060c010e3d404759dca",
+			"hash": "policy:ab1cf42c7eedee7da7fe4f8c55d7c18ef81b4c64cbb6956b28f5877e93c69f90",
 			"notices": [],
 			"operations": [
 				{
@@ -312,10 +304,18 @@
 				"preselected": []
 			},
 			"rights": [],
+			"settings": {
+				"rejectOnFirstLayer": true,
+				"equalProminence": true,
+				"languagesOffer": [
+					"en"
+				],
+				"languageDefault": "en"
+			},
 			"signals": [],
-			"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
+			"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 		},
-		"policy:90446e97af71edb9f13c549236f3e4413fbd69017210a79fcd0eed922675f94f": {
+		"policy:8621dbebcfa89cfca304ae9ae767aa7fa1330cd92791991e9c87340b7809ec5f": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -355,25 +355,7 @@
 					"from": "2026-01-01T00:00:00Z"
 				}
 			},
-			"settings": {
-				"noticeAtCollection": true,
-				"signalStatus": true,
-				"languagesOffer": [
-					"en"
-				],
-				"languageDefault": "en",
-				"gpc": [
-					{
-						"activity": "sale",
-						"handling": "required"
-					},
-					{
-						"activity": "share",
-						"handling": "required"
-					}
-				]
-			},
-			"hash": "policy:90446e97af71edb9f13c549236f3e4413fbd69017210a79fcd0eed922675f94f",
+			"hash": "policy:8621dbebcfa89cfca304ae9ae767aa7fa1330cd92791991e9c87340b7809ec5f",
 			"notices": [
 				{
 					"id": "us-ca:gpc",
@@ -441,7 +423,7 @@
 					"vendor": null,
 					"requires": [
 						"notice-at-collection",
-						"two-step-lift"
+						"two-step-opt-back-in"
 					]
 				},
 				{
@@ -494,9 +476,27 @@
 					},
 					"agentPermissionMayBeRequired": true,
 					"icon": "ca-privacy-options",
-					"twoStepLift": true
+					"twoStepOptBackIn": true
 				}
 			],
+			"settings": {
+				"noticeAtCollection": true,
+				"signalStatus": true,
+				"languagesOffer": [
+					"en"
+				],
+				"languageDefault": "en",
+				"gpc": [
+					{
+						"activity": "sale",
+						"handling": "required"
+					},
+					{
+						"activity": "share",
+						"handling": "required"
+					}
+				]
+			},
 			"signals": [
 				{
 					"activity": "sale",
@@ -511,7 +511,7 @@
 					"signal": "gpc"
 				}
 			],
-			"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
+			"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 		}
 	},
 	"schema": 3,
@@ -519,17 +519,17 @@
 		[
 			"*fallback",
 			"unknown",
-			"policy:2db5bc9d74af2d3bab6e568e71257461fa5bd868d02146aff19c1553b82cd063"
+			"policy:cc37700d8e7a4d693340372d70951d04899db930027e7e3216065402356740fe"
 		],
 		[
 			"FR",
 			"unknown",
-			"policy:4c7ac1713a4b081a0fc6d98bea9c912ffa9e28ed2c140060c010e3d404759dca"
+			"policy:ab1cf42c7eedee7da7fe4f8c55d7c18ef81b4c64cbb6956b28f5877e93c69f90"
 		],
 		[
 			"US-CA",
 			"unknown",
-			"policy:90446e97af71edb9f13c549236f3e4413fbd69017210a79fcd0eed922675f94f"
+			"policy:8621dbebcfa89cfca304ae9ae767aa7fa1330cd92791991e9c87340b7809ec5f"
 		]
 	],
 	"territories": {
@@ -546,6 +546,6 @@
 		"offer": [
 			"en"
 		],
-		"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
+		"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 	}
 }

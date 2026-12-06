@@ -126,7 +126,7 @@ object GppResolver {
 			options.usFallback,
 		) ?: return null
 		val gpc = snapshot.privacySignals.gpc.active ||
-			session.state.signals.any { it.signal == SignalKind.GPC && it.liftedAt == null }
+			session.state.signals.any { it.signal == SignalKind.GPC && it.optedBackInAt == null }
 		val values = usSectionValues(section, view.policy, session, options.mspaMode)
 		return GppSignal(listOf(GppSection(section.id, GppEncoder.encodeUsSection(section, values, gpc))))
 	}

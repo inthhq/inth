@@ -78,7 +78,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		has: (target: unknown) =>
 			firstPaintHas(gateView, target as HasTarget | LegacyCondition),
 		markDelivered: () => undefined,
-		pendingLifts: [],
+		pendingOptBackIns: [],
 		press: () => PENDING_PRESS,
 		save: () => PENDING_PRESS,
 		slotText: (slot) => slotMap.get(slot) ?? null,

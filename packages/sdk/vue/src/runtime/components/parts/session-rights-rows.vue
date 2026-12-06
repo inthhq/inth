@@ -79,7 +79,7 @@ const press = async (right: PanelRight, option: RightOption) => {
 	const pressed = current.parts.pressRight(actions, right, option);
 	if (pressed.outcome === 'cancel') {
 		// Opt out with the question open: it stays opted out.
-		current.controller.cancelLift();
+		current.controller.cancelOptBackIn();
 		return;
 	}
 	if (pressed.outcome === 'confirm' && asked) {
@@ -98,7 +98,7 @@ const confirmAllow = async () => {
 	if (!current) {
 		return;
 	}
-	const result = await current.controller.confirmLift(props.source ?? 'dialog');
+	const result = await current.controller.confirmOptBackIn(props.source ?? 'dialog');
 	if (result.ok) {
 		recorded();
 	}
@@ -159,7 +159,7 @@ const rows = computed(() => {
 		:row-attrs="{ 'data-inth-control': row.right.control.id }"
 		:part="part"
 		@press="(option: RightOption) => press(row.right, option)"
-		@confirm-cancel="sessionSurface?.controller.cancelLift()"
+		@confirm-cancel="sessionSurface?.controller.cancelOptBackIn()"
 		@confirm-allow="confirmAllow"
 	/>
 </template>

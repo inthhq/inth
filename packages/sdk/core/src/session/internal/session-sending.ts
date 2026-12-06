@@ -247,9 +247,9 @@ const rememberStepOne = function rememberStepOne(
 	const { command } = act;
 	// A late answer never brings back a step 1 that was cancelled.
 	if (
-		command.action !== 'lift' ||
+		command.action !== 'opt-back-in' ||
 		command.step !== 1 ||
-		core.cancelledLifts.has(command.requestId)
+		core.cancelledOptBackIns.has(command.requestId)
 	) {
 		return;
 	}

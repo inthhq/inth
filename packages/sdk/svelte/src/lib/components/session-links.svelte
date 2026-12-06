@@ -204,7 +204,7 @@
 					>{/if}{#if exercised && layer === 'settings'}<button
 						type="button"
 						class={noStyle ? undefined : dialogStyles.textButton}
-						data-testid={`consent-control-lift-${right ?? c.id}`}
+						data-testid={`consent-control-opt-back-in-${right ?? c.id}`}
 						aria-disabled={liftNote ? true : undefined}
 						aria-describedby={liftNote
 							? `consent-lift-note-${right ?? c.id}`
@@ -215,7 +215,7 @@
 					</button>{/if}{#if exercised && layer === 'settings' && liftNote}<!-- Held by a live signal: shown, not pressable, and it says why. --><span
 						id={`consent-lift-note-${right ?? c.id}`}
 						class={noStyle ? undefined : dialogStyles.note}
-						data-testid={`consent-control-lift-note-${right ?? c.id}`}
+						data-testid={`consent-control-opt-back-in-note-${right ?? c.id}`}
 						>{' '}{liftNote}</span
 					>{/if}
 			</span>
@@ -260,7 +260,7 @@
 				role="alert"
 				class={cx(noStyle, confirmStyles.card)}
 				data-deadline={confirmDeadline.toISOString()}
-				data-testid="consent-widget-confirm-lift"
+				data-testid="consent-widget-confirm-opt-back-in"
 			>
 				<span class={cx(noStyle, confirmStyles.description)}>
 					{state.confirmText}{' '}
@@ -279,8 +279,8 @@
 						data-variant={noStyle ? undefined : 'neutral'}
 						class={buttonPart.class}
 						style={buttonPart.style}
-						data-testid="consent-widget-confirm-lift-cancel"
-						onclick={() => surface.cancelLift()}
+						data-testid="consent-widget-confirm-opt-back-in-cancel"
+						onclick={() => surface.cancelOptBackIn()}
 					>
 						{state.cancelText}
 					</button>
@@ -291,8 +291,8 @@
 						data-variant={noStyle ? undefined : 'neutral'}
 						class={buttonPart.class}
 						style={buttonPart.style}
-						data-testid="consent-widget-confirm-lift-yes"
-						onclick={() => surface.confirmLift()}
+						data-testid="consent-widget-confirm-opt-back-in-yes"
+						onclick={() => surface.confirmOptBackIn()}
 					>
 						{state.confirmYesText}
 					</button>

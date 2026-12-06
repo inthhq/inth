@@ -380,7 +380,7 @@ internal fun decodeResolvedPolicy(json: JsonObject): ResolvedPolicy {
 			alternativeGroup = obj.optString("alternativeGroup", rCtx),
 			placement = obj.reqStrings("placement", rCtx).map(RightPlacement::fromWire),
 			scope = RightScope.fromWire(obj.reqString("scope", rCtx)),
-			twoStepLift = obj.optBoolean("twoStepLift", rCtx),
+			twoStepOptBackIn = obj.optBoolean("twoStepOptBackIn", rCtx),
 			agentPermissionMayBeRequired = obj.optBoolean("agentPermissionMayBeRequired", rCtx),
 			targets = targets,
 		)
@@ -524,7 +524,7 @@ private fun encodeResolvedRight(r: ResolvedRight): JsonObject =
 		put("sources", JsonArray(r.sources.map(::JsonPrimitive)))
 		put("targets", JsonArray(r.targets.map(::encodeRightTarget)))
 		put("titles", buildJsonObject { for ((lang, text) in r.titles) put(lang, text) })
-		r.twoStepLift?.let { put("twoStepLift", it) }
+		r.twoStepOptBackIn?.let { put("twoStepOptBackIn", it) }
 	}
 
 private fun encodeSignalBinding(s: SignalBinding): JsonObject =
@@ -782,18 +782,18 @@ private fun decodeSignalRestriction(obj: JsonObject, ctx: String): SignalRestric
 		firstSeenAt = obj.reqString("firstSeenAt", ctx),
 		seq = obj.reqInt("seq", ctx),
 		requestId = obj.reqString("requestId", ctx),
-		liftedAt = obj.optString("liftedAt", ctx),
-		liftedRevision = obj.optString("liftedRevision", ctx),
-		absentAfterLift = obj.optBoolean("absentAfterLift", ctx),
+		optedBackInAt = obj.optString("optedBackInAt", ctx),
+		optedBackInRevision = obj.optString("optedBackInRevision", ctx),
+		absentAfterOptBackIn = obj.optBoolean("absentAfterOptBackIn", ctx),
 	)
 
 private fun encodeSignalRestriction(s: SignalRestriction): JsonObject =
 	buildJsonObject {
-		s.absentAfterLift?.let { put("absentAfterLift", it) }
+		s.absentAfterOptBackIn?.let { put("absentAfterOptBackIn", it) }
 		put("activity", s.activity.wire)
 		put("firstSeenAt", s.firstSeenAt)
-		s.liftedAt?.let { put("liftedAt", it) }
-		s.liftedRevision?.let { put("liftedRevision", it) }
+		s.optedBackInAt?.let { put("optedBackInAt", it) }
+		s.optedBackInRevision?.let { put("optedBackInRevision", it) }
 		put("requestId", s.requestId)
 		put("right", s.right)
 		put("scope", s.scope.wire)
@@ -900,11 +900,11 @@ internal fun decodeSessionState(json: JsonObject): SessionState {
 		signals = json.reqArray("signals", ctx).mapIndexed { i, el ->
 			decodeSignalRestriction(el.asReqObject("$ctx.signals[$i]"), "$ctx.signals[$i]")
 		},
-		pendingLifts = json.reqArray("pendingLifts", ctx).mapIndexed { i, el ->
-			val pCtx = "$ctx.pendingLifts[$i]"
+		pendingOptBackIns = json.reqArray("pendingOptBackIns", ctx).mapIndexed { i, el ->
+			val pCtx = "$ctx.pendingOptBackIns[$i]"
 			val obj = el.asReqObject(pCtx)
 			val obsObj = obj.reqObject("observedSeq", pCtx)
-			PendingLift(
+			PendingOptBackIn(
 				right = obj.reqString("right", pCtx),
 				scope = Scope.fromWire(obj.reqString("scope", pCtx)),
 				requestId = obj.reqString("requestId", pCtx),
@@ -979,7 +979,7 @@ private fun encodeLogEntry(entry: LogEntry): JsonObject =
 		put("resultingRevision", entry.resultingRevision)
 	}
 
-private fun encodePendingLift(p: PendingLift): JsonObject =
+private fun encodePendingOptBackIn(p: PendingOptBackIn): JsonObject =
 	buildJsonObject {
 		put("actor", p.actor.wire)
 		put("at", p.at)
@@ -1027,7 +1027,7 @@ internal fun encodeSessionState(state: SessionState): JsonObject =
 		)
 		put("log", JsonArray(state.log.map(::encodeLogEntry)))
 		put("objections", JsonArray(state.objections.map(::encodeObjection)))
-		put("pendingLifts", JsonArray(state.pendingLifts.map(::encodePendingLift)))
+		put("pendingOptBackIns", JsonArray(state.pendingOptBackIns.map(::encodePendingOptBackIn)))
 		put("refusals", JsonArray(state.refusals.map(::encodeRefusal)))
 		put(
 			"revisions",

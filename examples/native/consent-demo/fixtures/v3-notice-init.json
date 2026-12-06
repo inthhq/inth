@@ -265,14 +265,14 @@
 			["control.save", "Save choices", false, "en"],
 			["control.signal-status", "Opt-Out Request Honored", true, "en"],
 			["status.exercised", "Request honored", false, "en"],
-			["control.lift", "Allow again", false, "en"],
+			["control.opt-back-in", "Allow again", false, "en"],
 			[
-				"confirm.lift",
+				"confirm.opt-back-in",
 				"Confirm that you want to allow this again.",
 				false,
 				"en"
 			],
-			["confirm.lift.yes", "Confirm", false, "en"],
+			["confirm.opt-back-in.yes", "Confirm", false, "en"],
 			["control.cancel", "Keep opted out", false, "en"],
 			["note.needs-guardian", "Needs a parent or guardian", false, "en"],
 			[
@@ -320,7 +320,7 @@
 			["right.option.protect", "Opt out", false, "en"],
 			["right.option.allow", "Allow", false, "en"],
 			[
-				"confirm.lift.description",
+				"confirm.opt-back-in.description",
 				"Confirming ends your opt-out on this device.",
 				false,
 				"en"

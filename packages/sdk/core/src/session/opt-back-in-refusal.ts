@@ -15,10 +15,10 @@ import type { LockReason } from '@inth/policies/envelope';
 import type { Id, ResolvedPolicy } from '@inth/policies/types';
 
 /** The reasons a lift is refused for: a subset of the engine's lock reasons. */
-export type LiftRefusal = Extract<LockReason, 'signal-active'>;
+export type OptBackInRefusal = Extract<LockReason, 'signal-active'>;
 
 /** What the rule reads. */
-export interface LiftRefusalInput {
+export interface OptBackInRefusalInput {
 	/** The policy in force. Its signal bindings name the rights a signal holds. */
 	policy: Pick<ResolvedPolicy, 'signals'>;
 	/** Whether the browser sends Global Privacy Control now. */
@@ -31,14 +31,14 @@ export interface LiftRefusalInput {
  *
  * @example
  * ```ts
- * liftRefusalOf({ gpc: true, policy }, 'california-opt-out:opt-out-sale-share');
+ * optBackInRefusalOf({ gpc: true, policy }, 'california-opt-out:opt-out-sale-share');
  * // 'signal-active' in California, where GPC is bound to that right
  * ```
  */
-export const liftRefusalOf = function liftRefusalOf(
-	input: LiftRefusalInput,
+export const optBackInRefusalOf = function optBackInRefusalOf(
+	input: OptBackInRefusalInput,
 	right: Id
-): LiftRefusal | undefined {
+): OptBackInRefusal | undefined {
 	return input.gpc &&
 		input.policy.signals.some(
 			(binding) => binding.signal === 'gpc' && binding.right === right

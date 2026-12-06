@@ -429,8 +429,8 @@ const applyGpcBindings = function applyGpcBindings(
 		const entry: V3State['signals'][number] = {
 			activity: binding.activity,
 			firstSeenAt: occurredAt,
-			liftedAt: null,
-			liftedRevision: null,
+			optedBackInAt: null,
+			optedBackInRevision: null,
 			requestId,
 			right: binding.right,
 			scope: 'device',
@@ -562,7 +562,7 @@ const applyOptOutCommand = function applyOptOutCommand(
 		scope,
 		seq,
 	});
-	state.pendingLifts = state.pendingLifts.filter(
+	state.pendingOptBackIns = state.pendingOptBackIns.filter(
 		(p) => !(p.right === rightId && p.scope === scope)
 	);
 };
@@ -582,8 +582,8 @@ const applyLiftCommand = function applyLiftCommand(
 	}
 	const rightId = command.target.slice('right:'.length);
 	const rightDef = policy.rights.find((r) => r.id === rightId);
-	if (rightDef?.twoStepLift === true && command.step !== 2) {
-		state.pendingLifts = state.pendingLifts.filter(
+	if (rightDef?.twoStepOptBackIn === true && command.step !== 2) {
+		state.pendingOptBackIns = state.pendingOptBackIns.filter(
 			(p) =>
 				!(
 					p.right === rightId &&
@@ -591,7 +591,7 @@ const applyLiftCommand = function applyLiftCommand(
 					p.requestId === command.requestId
 				)
 		);
-		state.pendingLifts.push({
+		state.pendingOptBackIns.push({
 			expiresAt: new Date(
 				Date.parse(command.occurredAt) + FIFTEEN_MINUTES_MS
 			).toISOString(),
@@ -604,16 +604,16 @@ const applyLiftCommand = function applyLiftCommand(
 	state.rights = state.rights.filter(
 		(r) => !(r.right === rightId && r.scope === scope)
 	);
-	state.pendingLifts = state.pendingLifts.filter(
+	state.pendingOptBackIns = state.pendingOptBackIns.filter(
 		(p) => !(p.right === rightId && p.scope === scope)
 	);
 	state.signals = state.signals.map((sig) =>
 		sig.right === rightId && sig.scope === scope && sig.status === 'active'
 			? {
 					...sig,
-					liftedAt: command.occurredAt,
-					liftedRevision: revision,
-					status: 'lifted',
+					optedBackInAt: command.occurredAt,
+					optedBackInRevision: revision,
+					status: 'opted-back-in',
 				}
 			: sig
 	);
@@ -663,7 +663,7 @@ const applyWireCommand = function applyWireCommand(
 		case 'limit':
 			applyOptOutCommand(state, command, seq, eventId);
 			break;
-		case 'lift':
+		case 'opt-back-in':
 			applyLiftCommand(state, command, policy, revision);
 			break;
 		case 'object':

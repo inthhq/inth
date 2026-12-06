@@ -139,7 +139,7 @@
 				"vendor": null,
 				"requires": [
 					"notice-at-collection",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				]
 			},
 			{
@@ -173,7 +173,7 @@
 				"vendor": null,
 				"requires": [
 					"notice-at-collection",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				]
 			},
 			{
@@ -238,7 +238,7 @@
 				},
 				"agentPermissionMayBeRequired": true,
 				"icon": "ca-privacy-options",
-				"twoStepLift": true
+				"twoStepOptBackIn": true
 			}
 		],
 		"signals": [
@@ -376,19 +376,19 @@
 				"en"
 			],
 			[
-				"control.lift",
+				"control.opt-back-in",
 				"Allow again",
 				false,
 				"en"
 			],
 			[
-				"confirm.lift",
+				"confirm.opt-back-in",
 				"Confirm that you want to allow this again.",
 				false,
 				"en"
 			],
 			[
-				"confirm.lift.yes",
+				"confirm.opt-back-in.yes",
 				"Confirm",
 				false,
 				"en"
@@ -550,7 +550,7 @@
 				"en"
 			],
 			[
-				"confirm.lift.description",
+				"confirm.opt-back-in.description",
 				"Confirming ends your opt-out on this browser.",
 				false,
 				"en"

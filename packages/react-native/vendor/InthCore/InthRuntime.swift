@@ -155,8 +155,8 @@ public final class Inth: @unchecked Sendable {
     }
 
     /// Pending step-1 two-step opt-out lifts waiting for confirmation.
-    public static var pendingLifts: [SessionPendingLift] {
-        current?.pendingLifts ?? []
+    public static var pendingOptBackIns: [SessionPendingOptBackIn] {
+        current?.pendingOptBackIns ?? []
     }
 
     /// The assigned experiment arm on the running core, or `nil` when none is running.

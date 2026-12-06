@@ -29,7 +29,7 @@ import com.inth.core.policies.NoticePlacement
 import com.inth.core.policies.NoticeVersion
 import com.inth.core.policies.Objection
 import com.inth.core.policies.Observed
-import com.inth.core.policies.PendingLift
+import com.inth.core.policies.PendingOptBackIn
 import com.inth.core.policies.PolicyDecodeException
 import com.inth.core.policies.PreparedBy
 import com.inth.core.policies.Purpose
@@ -128,7 +128,7 @@ public val SUPPORTED_SEMANTICS: List<String> = listOf(
 	"objection-route",
 	"per-operation-switches",
 	"separate-grants",
-	"two-step-lift",
+	"two-step-opt-back-in",
 )
 
 /** The authorization ref the mirror uses for the batch identity token. */
@@ -523,7 +523,7 @@ public data class V3StateObjection(
 	val seq: Int,
 )
 
-public data class V3StatePendingLift(
+public data class V3StatePendingOptBackIn(
 	val right: String,
 	val scope: Scope,
 	val requestId: String,
@@ -557,8 +557,8 @@ public data class V3StateSignal(
 	val right: String,
 	val scope: Scope,
 	val firstSeenAt: String,
-	val liftedAt: String?,
-	val liftedRevision: String?,
+	val optedBackInAt: String?,
+	val optedBackInRevision: String?,
 	val requestId: String,
 	val seq: Int,
 	val status: String,
@@ -569,7 +569,7 @@ public data class V3State(
 	val grants: List<V3StateGrant> = emptyList(),
 	val notices: List<V3StateNotice> = emptyList(),
 	val objections: List<V3StateObjection> = emptyList(),
-	val pendingLifts: List<V3StatePendingLift> = emptyList(),
+	val pendingOptBackIns: List<V3StatePendingOptBackIn> = emptyList(),
 	val refusals: List<V3StateRefusal> = emptyList(),
 	val revision: String = ROOT_REVISION,
 	val revisions: ScopeRevisions = ScopeRevisions(),
@@ -680,7 +680,7 @@ internal fun seedFromServer(
 	for (o in objections) seq = maxOf(seq, o.seq)
 	for (s in server.signals) {
 		seq = maxOf(seq, s.seq)
-		val lifted = s.liftedRevision?.let(::revisionNumber)
+		val lifted = s.optedBackInRevision?.let(::revisionNumber)
 		if (lifted != null && lifted > seq) seq = lifted
 	}
 	val revision = if (seq == 0) ROOT_REVISION else "r$seq"
@@ -697,9 +697,9 @@ internal fun seedFromServer(
 			)
 		} else {
 			val liftedRev = when {
-				s.status == "lifted" ->
-					if (s.liftedRevision != null && revisionNumber(s.liftedRevision) != null) s.liftedRevision else revision
-				s.liftedRevision != null -> s.liftedRevision
+				s.status == "opted-back-in" ->
+					if (s.optedBackInRevision != null && revisionNumber(s.optedBackInRevision) != null) s.optedBackInRevision else revision
+				s.optedBackInRevision != null -> s.optedBackInRevision
 				else -> null
 			}
 			SignalRestriction(
@@ -710,13 +710,13 @@ internal fun seedFromServer(
 				firstSeenAt = s.firstSeenAt,
 				seq = s.seq,
 				requestId = s.requestId,
-				liftedAt = s.liftedAt ?: s.firstSeenAt,
-				liftedRevision = liftedRev,
-				absentAfterLift = s.status == "clear",
+				optedBackInAt = s.optedBackInAt ?: s.firstSeenAt,
+				optedBackInRevision = liftedRev,
+				absentAfterOptBackIn = s.status == "clear",
 			)
 		}
 	}
-	val pendingLifts = server.pendingLifts.map { p ->
+	val pendingOptBackIns = server.pendingOptBackIns.map { p ->
 		val stepOne = stepOnes[p.requestId]
 		val stepObserved = stepOne?.observed
 		val authority = if (stepOne == null) {
@@ -725,7 +725,7 @@ internal fun seedFromServer(
 			stepOne.authority
 		}
 		val expiresMs = parseIsoToEpochMs(p.expiresAt)
-		PendingLift(
+		PendingOptBackIn(
 			right = p.right,
 			scope = p.scope,
 			requestId = p.requestId,
@@ -773,7 +773,7 @@ internal fun seedFromServer(
 		rights = rights,
 		objections = objections,
 		signals = signals,
-		pendingLifts = pendingLifts,
+		pendingOptBackIns = pendingOptBackIns,
 		cleared = ClearedRestrictions(),
 		acknowledgements = server.notices.map { n ->
 			Acknowledgement(
@@ -805,7 +805,7 @@ public enum class V3CommandKind(public val wire: String) {
 	NOTICE_ACKNOWLEDGED("notice.acknowledged"),
 	PROMPT_DISMISSED("prompt.dismissed"),
 	OPT_OUT_RECORDED("opt_out.recorded"),
-	OPT_OUT_LIFTED("opt_out.lifted"),
+	OPT_OUT_OPTED_BACK_IN("opt_out.opted_back_in"),
 	SIGNAL_APPLIED("signal.applied");
 
 	internal companion object {
@@ -1218,7 +1218,7 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 			alternativeGroup = rObj.optString("alternativeGroup", rCtx),
 			placement = rObj.reqStrings("placement", rCtx).map(RightPlacement::fromWire),
 			scope = RightScope.fromWire(rObj.reqString("scope", rCtx)),
-			twoStepLift = rObj.optBoolean("twoStepLift", rCtx),
+			twoStepOptBackIn = rObj.optBoolean("twoStepOptBackIn", rCtx),
 			agentPermissionMayBeRequired = rObj.optBoolean("agentPermissionMayBeRequired", rCtx),
 			targets = targets,
 		)
@@ -1454,7 +1454,7 @@ internal fun encodeV3InitOutput(init: V3InitOutput): JsonObject =
 									),
 								)
 								put("titles", buildJsonObject { for ((k, v) in r.titles) put(k, v) })
-								r.twoStepLift?.let { put("twoStepLift", it) }
+								r.twoStepOptBackIn?.let { put("twoStepOptBackIn", it) }
 							}
 						},
 					),
@@ -1606,10 +1606,10 @@ internal fun decodeV3State(json: JsonObject): V3State {
 				seq = o.reqInt("seq", oCtx),
 			)
 		},
-		pendingLifts = json.reqArray("pendingLifts", ctx).mapIndexed { i, el ->
-			val pCtx = "$ctx.pendingLifts[$i]"
+		pendingOptBackIns = json.reqArray("pendingOptBackIns", ctx).mapIndexed { i, el ->
+			val pCtx = "$ctx.pendingOptBackIns[$i]"
 			val o = el.asReqObject(pCtx)
-			V3StatePendingLift(
+			V3StatePendingOptBackIn(
 				right = o.reqString("right", pCtx),
 				scope = Scope.fromWire(o.reqString("scope", pCtx)),
 				requestId = o.reqString("requestId", pCtx),
@@ -1657,8 +1657,8 @@ internal fun decodeV3State(json: JsonObject): V3State {
 				right = o.reqString("right", sCtx),
 				scope = Scope.fromWire(o.reqString("scope", sCtx)),
 				firstSeenAt = o.reqString("firstSeenAt", sCtx),
-				liftedAt = o.nullableString("liftedAt", sCtx),
-				liftedRevision = o.nullableString("liftedRevision", sCtx),
+				optedBackInAt = o.nullableString("optedBackInAt", sCtx),
+				optedBackInRevision = o.nullableString("optedBackInRevision", sCtx),
 				requestId = o.reqString("requestId", sCtx),
 				seq = o.reqInt("seq", sCtx),
 				status = o.reqString("status", sCtx),
@@ -1724,9 +1724,9 @@ internal fun encodeV3State(s: V3State): JsonObject =
 			),
 		)
 		put(
-			"pendingLifts",
+			"pendingOptBackIns",
 			JsonArray(
-				s.pendingLifts.map { p ->
+				s.pendingOptBackIns.map { p ->
 					buildJsonObject {
 						put("expiresAt", p.expiresAt)
 						put("requestId", p.requestId)
@@ -1784,8 +1784,8 @@ internal fun encodeV3State(s: V3State): JsonObject =
 					buildJsonObject {
 						put("activity", sig.activity.wire)
 						put("firstSeenAt", sig.firstSeenAt)
-						put("liftedAt", sig.liftedAt?.let(::JsonPrimitive) ?: JsonNull)
-						put("liftedRevision", sig.liftedRevision?.let(::JsonPrimitive) ?: JsonNull)
+						put("optedBackInAt", sig.optedBackInAt?.let(::JsonPrimitive) ?: JsonNull)
+						put("optedBackInRevision", sig.optedBackInRevision?.let(::JsonPrimitive) ?: JsonNull)
 						put("requestId", sig.requestId)
 						put("right", sig.right)
 						put("scope", sig.scope.wire)

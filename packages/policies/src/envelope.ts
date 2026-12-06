@@ -911,7 +911,7 @@ const rightControls = function rightControls(b: Builder): void {
 		input.state.signals.some(
 			(s) =>
 				s.right === right &&
-				s.liftedAt === undefined &&
+				s.optedBackInAt === undefined &&
 				input.policy.signals.some(
 					(binding) =>
 						binding.activity === s.activity && binding.right === s.right
@@ -1063,7 +1063,7 @@ export const envelope = function envelope(
 	}
 	const signalPresent =
 		view.signalsPresent === true ||
-		state.signals.some((s) => s.liftedAt === undefined);
+		state.signals.some((s) => s.optedBackInAt === undefined);
 	if (settings.signalStatus === true && signalPresent) {
 		push(b, {
 			group: 'links',

@@ -100,7 +100,7 @@ export const buildFirstPaintSurface = function buildFirstPaintSurface(
 			return firstPaintHas(gateView, target as HasTarget | LegacyCondition);
 		},
 		markDelivered: () => undefined,
-		pendingLifts: [],
+		pendingOptBackIns: [],
 		press: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
 		save: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
 		slotText: (slot) => state.text.slot(slot),

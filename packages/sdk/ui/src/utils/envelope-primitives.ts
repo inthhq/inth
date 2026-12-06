@@ -144,11 +144,11 @@ export interface PanelCopy {
 	readonly alwaysOn: string;
 	readonly protect: string;
 	readonly allow: string;
-	/** The confirmation's question (`confirm.lift`). */
+	/** The confirmation's question (`confirm.opt-back-in`). */
 	readonly confirmTitle: string;
-	/** What confirming does (`confirm.lift.description`). */
+	/** What confirming does (`confirm.opt-back-in.description`). */
 	readonly confirmDescription: string;
-	/** Allow in the confirmation (`confirm.lift.yes`). */
+	/** Allow in the confirmation (`confirm.opt-back-in.yes`). */
 	readonly confirmAllow: string;
 	/** Cancel in the confirmation (`control.cancel`). */
 	readonly confirmCancel: string;
@@ -233,10 +233,10 @@ export const panelCopy = function panelCopy(text: SurfaceText): PanelCopy {
 	return {
 		allow: text.panel('right.option.allow'),
 		alwaysOn: text.panel('status.always-on'),
-		confirmAllow: text.ui('confirm.lift.yes'),
+		confirmAllow: text.ui('confirm.opt-back-in.yes'),
 		confirmCancel: text.ui('control.cancel'),
-		confirmDescription: text.panel('confirm.lift.description'),
-		confirmTitle: text.ui('confirm.lift'),
+		confirmDescription: text.panel('confirm.opt-back-in.description'),
+		confirmTitle: text.ui('confirm.opt-back-in'),
 		protect: text.panel('right.option.protect'),
 		vendors: ({ category, count, onCount, open }) => {
 			let trigger: string;
@@ -601,7 +601,7 @@ export const panelVendorSheet = function panelVendorSheet(
 /**
  * What pressing a rights row option did, for the announcement and the
  * "Saved" cue. `cancel`: the selected option was pressed with the lift's
- * confirmation open, which the caller closes (`controller.cancelLift()`).
+ * confirmation open, which the caller closes (`controller.cancelOptBackIn()`).
  */
 export type PanelRightOutcome = 'protect' | 'confirm' | 'cancel' | 'none';
 

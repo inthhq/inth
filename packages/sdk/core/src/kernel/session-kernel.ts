@@ -272,7 +272,7 @@ const WORDING_SLOT_TARGETS: ReadonlyMap<
 	readonly (readonly string[])[]
 > = new Map([
 	['announce.expanded', [['privacyChoices', 'panelExpanded']]],
-	['confirm.lift.description', [['optOut', 'optInDescription']]],
+	['confirm.opt-back-in.description', [['optOut', 'optInDescription']]],
 	[
 		'control.accept-all',
 		[

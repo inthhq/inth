@@ -245,19 +245,19 @@ struct DemoTransport: SessionTransport {
         "en"
        ],
        [
-        "control.lift",
+        "control.opt-back-in",
         "Allow again",
         false,
         "en"
        ],
        [
-        "confirm.lift",
+        "confirm.opt-back-in",
         "Confirm that you want to allow this again.",
         false,
         "en"
        ],
        [
-        "confirm.lift.yes",
+        "confirm.opt-back-in.yes",
         "Confirm",
         false,
         "en"
@@ -419,7 +419,7 @@ struct DemoTransport: SessionTransport {
         "en"
        ],
        [
-        "confirm.lift.description",
+        "confirm.opt-back-in.description",
         "Confirming ends your opt-out on this browser.",
         false,
         "en"

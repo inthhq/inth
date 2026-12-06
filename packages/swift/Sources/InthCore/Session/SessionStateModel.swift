@@ -107,31 +107,31 @@ enum SessionStateModel {
         for o in objections { seq = max(seq, o.seq) }
         for s in server.signals {
             seq = max(seq, s.seq)
-            if let liftedRev = s.liftedRevision, let liftedSeq = PolicyStateEngine.revisionSeq(liftedRev) {
+            if let liftedRev = s.optedBackInRevision, let liftedSeq = PolicyStateEngine.revisionSeq(liftedRev) {
                 seq = max(seq, liftedSeq)
             }
         }
         let revision = seq == 0 ? Policy.rootRevision : "r\(seq)"
         let signals: [Policy.SignalRestriction] = server.signals.map { s in
-            let liftedAt: String?
-            let liftedRevision: String?
-            let absentAfterLift: Bool?
+            let optedBackInAt: String?
+            let optedBackInRevision: String?
+            let absentAfterOptBackIn: Bool?
             if s.status != .active {
-                liftedAt = s.liftedAt ?? s.firstSeenAt
-                absentAfterLift = (s.status == .clear)
-                if s.status == .lifted {
-                    if let lr = s.liftedRevision, PolicyStateEngine.revisionSeq(lr) != nil {
-                        liftedRevision = lr
+                optedBackInAt = s.optedBackInAt ?? s.firstSeenAt
+                absentAfterOptBackIn = (s.status == .clear)
+                if s.status == .optedBackIn {
+                    if let lr = s.optedBackInRevision, PolicyStateEngine.revisionSeq(lr) != nil {
+                        optedBackInRevision = lr
                     } else {
-                        liftedRevision = revision
+                        optedBackInRevision = revision
                     }
                 } else {
-                    liftedRevision = s.liftedRevision
+                    optedBackInRevision = s.optedBackInRevision
                 }
             } else {
-                liftedAt = nil
-                liftedRevision = nil
-                absentAfterLift = nil
+                optedBackInAt = nil
+                optedBackInRevision = nil
+                absentAfterOptBackIn = nil
             }
             return Policy.SignalRestriction(
                 signal: .gpc,
@@ -141,12 +141,12 @@ enum SessionStateModel {
                 firstSeenAt: s.firstSeenAt,
                 seq: s.seq,
                 requestId: s.requestId,
-                liftedAt: liftedAt,
-                liftedRevision: liftedRevision,
-                absentAfterLift: absentAfterLift
+                optedBackInAt: optedBackInAt,
+                optedBackInRevision: optedBackInRevision,
+                absentAfterOptBackIn: absentAfterOptBackIn
             )
         }
-        let pendingLifts: [Policy.PendingLift] = server.pendingLifts.map { p in
+        let pendingOptBackIns: [Policy.PendingOptBackIn] = server.pendingOptBackIns.map { p in
             let stepOne = stepOnes[p.requestId]
             let stepObserved = stepOne?.observed
             let atMs = (SessionClock.parseISO(p.expiresAt) ?? 0) - twoStepWindowMs
@@ -156,7 +156,7 @@ enum SessionStateModel {
             } else {
                 authority = p.scope == .knownPerson ? "account:\(identityTokenRef)" : nil
             }
-            return Policy.PendingLift(
+            return Policy.PendingOptBackIn(
                 right: p.right,
                 scope: p.scope,
                 requestId: p.requestId,
@@ -199,7 +199,7 @@ enum SessionStateModel {
             rights: rights,
             objections: objections,
             signals: signals,
-            pendingLifts: pendingLifts,
+            pendingOptBackIns: pendingOptBackIns,
             cleared: Policy.ClearedRestrictions(),
             acknowledgements: acknowledgements,
             adapters: adapters,
@@ -247,7 +247,7 @@ enum SessionStateModel {
                 }) else {
                     return true
                 }
-                return existing.liftedAt != nil && existing.absentAfterLift == true
+                return existing.optedBackInAt != nil && existing.absentAfterOptBackIn == true
             }
             .map { Policy.SignalTargetBinding(activity: $0.activity, right: $0.right) }
             .sorted {
@@ -270,11 +270,11 @@ enum SessionStateModel {
         for s in state.signals {
             let key = signalKey(activity: s.activity, right: s.right, scope: s.scope)
             let firstSeenAt = (s.firstSeenAt.hasPrefix("1970-") ? previous[key]?.firstSeenAt : nil) ?? s.firstSeenAt
-            if let liftedAt = s.liftedAt {
+            if let optedBackInAt = s.optedBackInAt {
                 out[key] = StoredSignalV4(
                     firstSeenAt: firstSeenAt,
-                    liftedAt: liftedAt,
-                    absentSinceLift: s.absentAfterLift == true
+                    optedBackInAt: optedBackInAt,
+                    absentSinceOptBackIn: s.absentAfterOptBackIn == true
                 )
             } else {
                 out[key] = StoredSignalV4(firstSeenAt: firstSeenAt)

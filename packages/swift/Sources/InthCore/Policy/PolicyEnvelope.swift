@@ -1132,7 +1132,7 @@ enum PolicyEnvelopeEngine {
             }
             return input.state.signals.contains { s in
                 s.right == rightID
-                    && s.liftedAt == nil
+                    && s.optedBackInAt == nil
                     && policy.index.signalBindings.contains(
                         Policy.ResolvedPolicy.SignalBindingKey(activity: s.activity, right: s.right)
                     )
@@ -1229,7 +1229,7 @@ enum PolicyEnvelopeEngine {
 
         // 10. Signal status
         let signalPresent = view.signalsPresent == true
-            || input.state.signals.contains { $0.liftedAt == nil }
+            || input.state.signals.contains { $0.optedBackInAt == nil }
         if settings.signalStatus == true && signalPresent {
             push(
                 id: "signal-status",

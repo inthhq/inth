@@ -77,7 +77,7 @@ export interface SessionCapture {
 }
 
 /** A two-step lift waiting for `confirm(requestId)` (impl/sdk.md §3.4 rule 4). */
-export interface PendingLiftRequest {
+export interface PendingOptBackInRequest {
 	readonly requestId: string;
 	readonly control: string | null;
 	readonly right: string;
@@ -206,7 +206,7 @@ export interface ConsentSession {
 	/** What the person sees now, to pass with the choice they make in it. */
 	capture: () => SessionCapture | null;
 	/** Two-step lifts waiting for `confirm`, inside their window. */
-	readonly pendingLifts: readonly PendingLiftRequest[];
+	readonly pendingOptBackIns: readonly PendingOptBackInRequest[];
 	/** Step 2 of the lift `requestId` names; `step-expired` once it is no longer pending. */
 	confirm: (
 		requestId: string,

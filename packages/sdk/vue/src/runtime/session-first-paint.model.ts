@@ -151,7 +151,7 @@ export const createFirstPaintSurface = function createFirstPaintSurface(
 		has: (target) =>
 			contractTwoHas(initialSnapshot, target as HasTarget | LegacyCondition),
 		markDelivered: () => undefined,
-		pendingLifts: [],
+		pendingOptBackIns: [],
 		press: refused,
 		save: refused,
 		slotText: (slot) => slots.get(slot) ?? null,

@@ -540,7 +540,7 @@ const RightsAndNotices = ({ policy }: { policy: ResolvedPolicy }) => {
 								<div className="text-text-sub-600 text-xs">
 									<Code>{r.id}</Code> · {r.activities.join(', ')} ·{' '}
 									{r.placement.join(', ')} · scope {r.scope}
-									{r.twoStepLift ? ' · two-step lift' : ''}
+									{r.twoStepOptBackIn ? ' · two-step lift' : ''}
 								</div>
 							</li>
 						))}

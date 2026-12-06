@@ -169,7 +169,7 @@ export const emptyV3State = function emptyV3State(): V3State {
 		grants: [],
 		notices: [],
 		objections: [],
-		pendingLifts: [],
+		pendingOptBackIns: [],
 		refusals: [],
 		revision: 'root',
 		revisions: { device: 'root', 'known-person': 'root' },
@@ -253,7 +253,7 @@ const NOTICE_VIA_SET: ReadonlySet<string> = new Set([
 ]);
 const SIGNAL_STATUS_SET: ReadonlySet<string> = new Set([
 	'active',
-	'lifted',
+	'opted-back-in',
 	'clear',
 ]);
 const AGE_SOURCE_SET: ReadonlySet<string> = new Set(['site', 'none', 'test']);
@@ -447,7 +447,7 @@ const isValidObjectionRow = (value: unknown): boolean =>
 	isNonNegInt(value.seq) &&
 	typeof value.target === 'string';
 
-const isValidPendingLiftRow = (value: unknown): boolean =>
+const isValidPendingOptBackInRow = (value: unknown): boolean =>
 	isRecord(value) &&
 	isInstant(value.expiresAt) &&
 	typeof value.requestId === 'string' &&
@@ -479,8 +479,9 @@ const isValidSignalRow = (value: unknown): boolean =>
 	isRecord(value) &&
 	isActivity(value.activity) &&
 	isInstant(value.firstSeenAt) &&
-	(value.liftedAt === null || isInstant(value.liftedAt)) &&
-	(value.liftedRevision === null || isNonEmptyString(value.liftedRevision)) &&
+	(value.optedBackInAt === null || isInstant(value.optedBackInAt)) &&
+	(value.optedBackInRevision === null ||
+		isNonEmptyString(value.optedBackInRevision)) &&
 	isNonEmptyString(value.requestId) &&
 	typeof value.right === 'string' &&
 	isScope(value.scope) &&
@@ -493,7 +494,7 @@ const STATE_ROW_VALIDATORS = [
 	['grants', isValidGrantRow],
 	['notices', isValidNoticeRow],
 	['objections', isValidObjectionRow],
-	['pendingLifts', isValidPendingLiftRow],
+	['pendingOptBackIns', isValidPendingOptBackInRow],
 	['refusals', isValidRefusalRow],
 	['rights', isValidRightRow],
 	['signals', isValidSignalRow],
@@ -747,7 +748,8 @@ const isValidRight = (value: unknown): boolean =>
 	Array.isArray(value.targets) &&
 	value.targets.every(isValidRightTarget) &&
 	isStringRecord(value.titles) &&
-	(value.twoStepLift === undefined || typeof value.twoStepLift === 'boolean');
+	(value.twoStepOptBackIn === undefined ||
+		typeof value.twoStepOptBackIn === 'boolean');
 
 const isValidNotice = (value: unknown): boolean =>
 	isRecord(value) &&

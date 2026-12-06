@@ -117,7 +117,7 @@ export const v3RightSchema = v.object({
 		})
 	),
 	titles: v.record(v.string(), v.string()),
-	twoStepLift: v.optional(v.boolean()),
+	twoStepOptBackIn: v.optional(v.boolean()),
 });
 
 export const v3NoticeSchema = v.object({

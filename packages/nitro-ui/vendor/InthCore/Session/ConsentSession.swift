@@ -174,7 +174,7 @@ public final class ConsentSession: @unchecked Sendable {
     var receipts: [String: String] = [:]
     var actReceipts: [String: String] = [:]
     var lifts: [String: LiftMemory] = [:]
-    var cancelledLifts: [String: Int64] = [:]
+    var cancelledOptBackIns: [String: Int64] = [:]
     var localEffective: [String: Bool] = [:]
     var draft: [(id: String, value: Bool)] = []
     var record: StoredStateV4 = .empty()
@@ -319,16 +319,16 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
-    public var currentPendingLifts: [SessionPendingLift] {
+    public var currentPendingLifts: [SessionPendingOptBackIn] {
         lock.withLock {
-            let device = pendingLiftsLocked(scope: .device)
+            let device = pendingOptBackInsLocked(scope: .device)
             guard identityToken != nil else { return device }
-            return device + pendingLiftsLocked(scope: .knownPerson)
+            return device + pendingOptBackInsLocked(scope: .knownPerson)
         }
     }
 
-    public func pendingLifts(for scope: Policy.Scope = .device) -> [SessionPendingLift] {
-        lock.withLock { pendingLiftsLocked(scope: scope) }
+    public func pendingOptBackIns(for scope: Policy.Scope = .device) -> [SessionPendingOptBackIn] {
+        lock.withLock { pendingOptBackInsLocked(scope: scope) }
     }
 
     public var currentSessionView: SessionView {
@@ -1127,8 +1127,8 @@ public final class ConsentSession: @unchecked Sendable {
             let effectiveScope: Policy.Scope
             if scope == .device,
                identityToken != nil,
-               !pendingLiftsLocked(scope: .device).contains(where: { $0.requestId == requestId }),
-               pendingLiftsLocked(scope: .knownPerson).contains(where: { $0.requestId == requestId })
+               !pendingOptBackInsLocked(scope: .device).contains(where: { $0.requestId == requestId }),
+               pendingOptBackInsLocked(scope: .knownPerson).contains(where: { $0.requestId == requestId })
             {
                 effectiveScope = .knownPerson
             } else {
@@ -1137,7 +1137,7 @@ public final class ConsentSession: @unchecked Sendable {
             guard view != nil, let env = envelopeForLocked(scope: effectiveScope) else {
                 return .fail(.policyPending)
             }
-            guard let pending = pendingLiftsLocked(scope: effectiveScope).first(where: { $0.requestId == requestId }),
+            guard let pending = pendingOptBackInsLocked(scope: effectiveScope).first(where: { $0.requestId == requestId }),
                   let memory = stepOneLocked(right: pending.right, scope: effectiveScope)
             else {
                 return .fail(.stepExpired)
@@ -1212,13 +1212,13 @@ public final class ConsentSession: @unchecked Sendable {
 
     public func cancel(_ requestId: String) {
         lock.withLock {
-            let pending = mirror.pendingLifts.first { $0.requestId == requestId }
+            let pending = mirror.pendingOptBackIns.first { $0.requestId == requestId }
             var at = pending.flatMap { SessionClock.parseISO($0.at) } ?? clock.nowMs()
             for (key, memory) in lifts where memory.requestId == requestId {
                 at = memory.at
                 lifts.removeValue(forKey: key)
             }
-            cancelledLifts[requestId] = at
+            cancelledOptBackIns[requestId] = at
         }
         recompute()
     }
@@ -1534,13 +1534,13 @@ public final class ConsentSession: @unchecked Sendable {
         }
         if lift {
             let hasKnownPerson = mirror.rights.contains(where: { $0.right == right && $0.scope == .knownPerson })
-                || mirror.pendingLifts.contains(where: { $0.right == right && $0.scope == .knownPerson })
+                || mirror.pendingOptBackIns.contains(where: { $0.right == right && $0.scope == .knownPerson })
             if hasKnownPerson {
                 return .knownPerson
             }
             let hasDevice = mirror.rights.contains(where: { $0.right == right && $0.scope == .device })
-                || mirror.signals.contains(where: { $0.right == right && $0.scope == .device && $0.liftedAt == nil })
-                || mirror.pendingLifts.contains(where: { $0.right == right && $0.scope == .device })
+                || mirror.signals.contains(where: { $0.right == right && $0.scope == .device && $0.optedBackInAt == nil })
+                || mirror.pendingOptBackIns.contains(where: { $0.right == right && $0.scope == .device })
             if hasDevice {
                 return .device
             }
@@ -1564,7 +1564,7 @@ public final class ConsentSession: @unchecked Sendable {
                 policy: policy,
                 baseScope: base.scope,
                 right: right,
-                lift: pressOptions.lift
+                lift: pressOptions.optBackIn
             )
         }
         var scopedBase = base
@@ -1595,7 +1595,7 @@ public final class ConsentSession: @unchecked Sendable {
                 return ViewCheck(capture: promoted, drafts: entry.drafts)
             }
         }
-        if !pressOptions.lift {
+        if !pressOptions.optBackIn {
             let held: [Policy.ActAdapterRecord] = lock.withLock {
                 lifts.removeValue(forKey: Self.liftKey(right: right, scope: targetScope))
                 return heldAdapterRecordsLocked(scope: targetScope, kinds: Self.narrowableAdapterKinds)
@@ -1620,7 +1620,7 @@ public final class ConsentSession: @unchecked Sendable {
                 return .alreadyPending(Self.confirmation(for: control, memory: waiting))
             }
             let definition = view?.policy.rights.first { $0.id == right }
-            if definition?.twoStepLift != true {
+            if definition?.twoStepOptBackIn != true {
                 return .singleStep(SessionCommands.liftRightActs(control: control, right: right))
             }
             let reqId = options.uuid()
@@ -1656,7 +1656,7 @@ public final class ConsentSession: @unchecked Sendable {
                 // A clear() while step one was submitted forgot it: no lift waits for step two.
                 guard epochLocked() == epoch else { return nil }
                 let queuedStepOne = outbox.all().first {
-                    $0.command.requestId == requestId && $0.command.action == .lift && $0.command.step == .one
+                    $0.command.requestId == requestId && $0.command.action == .optBackIn && $0.command.step == .one
                 }
                 let memory = LiftMemory(
                     requestId: requestId,
@@ -2217,7 +2217,7 @@ public final class ConsentSession: @unchecked Sendable {
             || !legacyDecisions.isEmpty
             || !deliveredNotices.isEmpty
             || !lifts.isEmpty
-            || !cancelledLifts.isEmpty
+            || !cancelledOptBackIns.isEmpty
             || !actReceipts.isEmpty
             || !receipts.isEmpty
             || !mirror.grants.isEmpty
@@ -2225,7 +2225,7 @@ public final class ConsentSession: @unchecked Sendable {
             || !mirror.objections.isEmpty
             || !mirror.rights.isEmpty
             || !mirror.signals.isEmpty
-            || !mirror.pendingLifts.isEmpty
+            || !mirror.pendingOptBackIns.isEmpty
             || outbox.all().contains { $0.isMirrored && belongsLocked($0) }
     }
 
@@ -2493,7 +2493,7 @@ public final class ConsentSession: @unchecked Sendable {
         let cmd = queued.command
         var expected = builtAtLocked(cmd.expectedRevision, open: open)
         if cmd.step == .two, expectsStepOneLocked(cmd) {
-            if let pendingLift = state.pendingLifts.first(where: {
+            if let pendingLift = state.pendingOptBackIns.first(where: {
                 $0.right == cmd.right && $0.scope == cmd.scope && $0.requestId == cmd.requestId
             }) {
                 expected = pendingLift.resultingRevision
@@ -2578,7 +2578,7 @@ public final class ConsentSession: @unchecked Sendable {
                 rights: mirror.rights,
                 objections: mirror.objections,
                 signals: mirror.signals,
-                pendingLifts: mirror.pendingLifts,
+                pendingOptBackIns: mirror.pendingOptBackIns,
                 cleared: mirror.cleared,
                 acknowledgements: mirror.acknowledgements,
                 adapters: mirror.adapters,
@@ -2816,7 +2816,7 @@ public final class ConsentSession: @unchecked Sendable {
             grants: d.grants + p.grants,
             notices: d.notices + p.notices,
             objections: d.objections + p.objections,
-            pendingLifts: d.pendingLifts + p.pendingLifts,
+            pendingOptBackIns: d.pendingOptBackIns + p.pendingOptBackIns,
             refusals: d.refusals + p.refusals,
             revision: revision,
             revisions: Policy.Scoped(
@@ -3345,19 +3345,19 @@ public final class ConsentSession: @unchecked Sendable {
     func stepOneLocked(right: String, scope: Policy.Scope) -> LiftMemory? {
         let key = Self.liftKey(right: right, scope: scope)
         if let mem = lifts[key],
-           cancelledLifts[mem.requestId] == nil,
-           mirror.pendingLifts.contains(where: { $0.requestId == mem.requestId })
+           cancelledOptBackIns[mem.requestId] == nil,
+           mirror.pendingOptBackIns.contains(where: { $0.requestId == mem.requestId })
         {
             return mem
         }
         lifts.removeValue(forKey: key)
-        guard let pending = mirror.pendingLifts.first(where: {
-            $0.right == right && $0.scope == scope && cancelledLifts[$0.requestId] == nil
+        guard let pending = mirror.pendingOptBackIns.first(where: {
+            $0.right == right && $0.scope == scope && cancelledOptBackIns[$0.requestId] == nil
         }) else {
             return nil
         }
         let queued = outbox.all().first {
-            $0.command.requestId == pending.requestId && $0.command.action == .lift && $0.command.step == .one
+            $0.command.requestId == pending.requestId && $0.command.action == .optBackIn && $0.command.step == .one
         }
         return LiftMemory(
             requestId: pending.requestId,
@@ -3399,17 +3399,17 @@ public final class ConsentSession: @unchecked Sendable {
             if openActsForOwnStreamLocked().contains(where: {
                 $0.command.requestId == memory.requestId && $0.command.step == .one
             }) {
-                return mirror.pendingLifts.first { $0.requestId == memory.requestId }?.resultingRevision
+                return mirror.pendingOptBackIns.first { $0.requestId == memory.requestId }?.resultingRevision
             }
             return nil
         }
     }
 
-    func pendingLiftsLocked(scope: Policy.Scope) -> [SessionPendingLift] {
+    func pendingOptBackInsLocked(scope: Policy.Scope) -> [SessionPendingOptBackIn] {
         guard let policy = view?.policy else { return [] }
         let env = envelopeForLocked(scope: scope)
         let now = clock.nowMs()
-        var out: [SessionPendingLift] = []
+        var out: [SessionPendingOptBackIn] = []
         for definition in policy.rights {
             guard let memory = stepOneLocked(right: definition.id, scope: scope),
                   now - memory.at <= SessionStateModel.twoStepWindowMs
@@ -3420,7 +3420,7 @@ public final class ConsentSession: @unchecked Sendable {
                 }
                 return false
             }
-            out.append(SessionPendingLift(
+            out.append(SessionPendingOptBackIn(
                 requestId: memory.requestId,
                 control: control?.id,
                 right: definition.id,
@@ -3615,7 +3615,7 @@ public final class ConsentSession: @unchecked Sendable {
                         resultingRevision: lift.resultingRevision
                     )
                 case let .cancelled(c):
-                    cancelledLifts[c.requestId] = c.at
+                    cancelledOptBackIns[c.requestId] = c.at
                 }
             }
         }
@@ -3747,7 +3747,7 @@ public final class ConsentSession: @unchecked Sendable {
                 resultingRevision: mem.resultingRevision
             ))
         }
-        for (reqId, at) in cancelledLifts {
+        for (reqId, at) in cancelledOptBackIns {
             storedLifts["cancelled:\(reqId)"] = .cancelled(CancelledLiftV4(requestId: reqId, at: at))
         }
         let hashes = StoredStateV4.Hashes(
@@ -3838,7 +3838,7 @@ public final class ConsentSession: @unchecked Sendable {
         receipts.removeAll()
         actReceipts.removeAll()
         lifts.removeAll()
-        cancelledLifts.removeAll()
+        cancelledOptBackIns.removeAll()
         localEffective.removeAll()
         draft.removeAll()
         legacyDecisions.removeAll()

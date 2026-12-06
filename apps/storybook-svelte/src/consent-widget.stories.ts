@@ -67,7 +67,7 @@ export const OptOutWithOptInLink: Story = {
 	play: async ({ canvasElement }) => {
 		await waitFor(() => {
 			const lift = canvasElement.querySelector(
-				'[data-testid^="consent-control-lift-"]'
+				'[data-testid^="consent-control-opt-back-in-"]'
 			);
 			expect(lift).not.toBeNull();
 			expect(lift).toBeVisible();

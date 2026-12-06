@@ -215,7 +215,7 @@ export const buildNativeSessionScreen = function buildNativeSessionScreen(
 	return {
 		envelope,
 		layer,
-		lifts: session.pendingLifts.flatMap((lift) =>
+		lifts: session.pendingOptBackIns.flatMap((lift) =>
 			lift.control === null
 				? []
 				: [

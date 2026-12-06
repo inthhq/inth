@@ -104,7 +104,7 @@ public struct ConsentEnvelopeScreen: Decodable, Equatable, Sendable {
 
     /// A two-step lift the session holds for `confirm(requestId)`. It is listed while the
     /// session's window is open; `expiresAt` is that window's end on the session clock.
-    public struct Lift: Decodable, Equatable, Sendable {
+    public struct OptBackIn: Decodable, Equatable, Sendable {
         public let requestId: String
         public let control: String
         public let right: String
@@ -123,7 +123,7 @@ public struct ConsentEnvelopeScreen: Decodable, Equatable, Sendable {
     public let wording: Wording
     public let rights: [String: Right]
     public let staged: [String: Bool]
-    public let lifts: [Lift]
+    public let lifts: [OptBackIn]
     public let privacyPolicyUrl: String?
     /// The policy's fallback look, as the web reads `policy.presentation.appearance`. `nil` when
     /// the policy has none, or from a host that predates it. A theme field set in code wins.
@@ -229,8 +229,8 @@ public enum ConsentEnvelopeIntent: Equatable, Sendable {
     case set(control: String, value: Bool)
     case save
     case dismiss(ConsentEnvelopeDismissal)
-    case confirmLift(requestId: String)
-    case cancelLift(requestId: String)
+    case confirmOptBackIn(requestId: String)
+    case cancelOptBackIn(requestId: String)
     /// A surface's body, or one of its links or objection rows, was half on screen.
     case delivered(ConsentEnvelopeSurface, control: String? = nil)
     case closed
@@ -238,7 +238,7 @@ public enum ConsentEnvelopeIntent: Equatable, Sendable {
     /// Whether the session answers it.
     public var answered: Bool {
         switch self {
-        case .press, .save, .dismiss, .confirmLift: true
+        case .press, .save, .dismiss, .confirmOptBackIn: true
         default: false
         }
     }
@@ -262,10 +262,10 @@ public enum ConsentEnvelopeIntent: Equatable, Sendable {
         case let .dismiss(how):
             body["type"] = "dismiss"
             body["how"] = how.rawValue
-        case let .confirmLift(requestId):
+        case let .confirmOptBackIn(requestId):
             body["type"] = "confirm-lift"
             body["requestId"] = requestId
-        case let .cancelLift(requestId):
+        case let .cancelOptBackIn(requestId):
             body["type"] = "cancel-lift"
             body["requestId"] = requestId
         case let .delivered(surface, control):
@@ -414,7 +414,7 @@ public extension ConsentEnvelopeScreen {
     func shownValue(_ control: Control) -> Bool { staged[control.id] ?? (control.value == .on) }
 
     /// The lift of `right` on `control` the session holds for its confirmation, if any.
-    func confirming(_ control: Control, right: String) -> Lift? {
+    func confirming(_ control: Control, right: String) -> OptBackIn? {
         lifts.first { $0.control == control.id && $0.right == right }
     }
 
@@ -622,24 +622,24 @@ public final class ConsentEnvelopeSession: ObservableObject {
         press(control, source: source, right: right)
     }
 
-    /// Lift an exercised right. A two-step right then waits for ``confirmLift(_:)``; pressing it
+    /// Lift an exercised right. A two-step right then waits for ``confirmOptBackIn(_:)``; pressing it
     /// again while it waits asks for the same request.
-    public func lift(_ control: ConsentEnvelopeScreen.Control, right: String) {
+    public func optBackIn(_ control: ConsentEnvelopeScreen.Control, right: String) {
         press(control, source: .dialog, right: right, lift: true)
     }
 
     /// The second step of the lift the confirmation shows: that request and no other.
-    public func confirmLift(_ lift: ConsentEnvelopeScreen.Lift) {
-        intent(.confirmLift(requestId: lift.requestId))
+    public func confirmOptBackIn(_ lift: ConsentEnvelopeScreen.OptBackIn) {
+        intent(.confirmOptBackIn(requestId: lift.requestId))
     }
 
     /// Put a lift's confirmation away without lifting; the session drops that request.
-    public func cancelLift(_ lift: ConsentEnvelopeScreen.Lift) {
-        intent(.cancelLift(requestId: lift.requestId))
+    public func cancelOptBackIn(_ lift: ConsentEnvelopeScreen.OptBackIn) {
+        intent(.cancelOptBackIn(requestId: lift.requestId))
     }
 
     /// The lift of `right` on `control` waiting for its confirmation, if any.
-    public func confirming(_ control: ConsentEnvelopeScreen.Control, right: String) -> ConsentEnvelopeScreen.Lift? {
+    public func confirming(_ control: ConsentEnvelopeScreen.Control, right: String) -> ConsentEnvelopeScreen.OptBackIn? {
         screen.confirming(control, right: right)
     }
 

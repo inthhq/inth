@@ -260,7 +260,7 @@ const twoStepRight: Pack['rights'][number] = {
 	scope: 'both',
 	sources: ['law'],
 	titles: { en: 'Do not sell' },
-	twoStepLift: true,
+	twoStepOptBackIn: true,
 };
 
 const optOutTwoStepScenario: Scenario = {
@@ -969,7 +969,7 @@ export const buildSessionParityCases =
 		// 4. Opt-out right and its two-step lift
 		{
 			const r = createCaseRunner(
-				'opt-out-and-two-step-lift',
+				'opt-out-and-two-step-opt-back-in',
 				optOutTwoStepScenario,
 				{
 					autoFlush: false,
@@ -1950,7 +1950,7 @@ export const buildSessionParityCases =
 									grants: [],
 									notices: [],
 									objections: [],
-									pendingLifts: [],
+									pendingOptBackIns: [],
 									refusals: [],
 									revision: 'r1',
 									revisions: { device: 'r1', 'known-person': 'root' },

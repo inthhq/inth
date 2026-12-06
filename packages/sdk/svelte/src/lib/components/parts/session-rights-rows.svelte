@@ -78,7 +78,7 @@
 		const pressed = pressPanelRight(settingsActions(), right, option);
 		if (pressed.outcome === 'cancel') {
 			// Opt out with the question open: it stays opted out.
-			surface.cancelLift();
+			surface.cancelOptBackIn();
 			return;
 		}
 		if (pressed.outcome === 'confirm' && asked) {
@@ -92,7 +92,7 @@
 		}
 	};
 	const allow = async () => {
-		const result = await surface.store.controller.confirmLift(
+		const result = await surface.store.controller.confirmOptBackIn(
 			source ?? 'dialog'
 		);
 		if (result.ok) {
@@ -121,7 +121,7 @@
 			description: copy.confirmDescription,
 			nudges: right.nudges,
 			onAllow: allow,
-			onCancel: () => surface.cancelLift(),
+			onCancel: () => surface.cancelOptBackIn(),
 			open: right.confirming,
 			title: copy.confirmTitle,
 		}}

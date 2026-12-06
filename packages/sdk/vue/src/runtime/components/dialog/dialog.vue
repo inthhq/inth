@@ -298,7 +298,7 @@ const onKeyDown = (event: KeyboardEvent) => {
 	}
 	const current = sessionSurface.value;
 	if (current?.confirm && session.getState().sheets.length === 0) {
-		current.controller.cancelLift();
+		current.controller.cancelOptBackIn();
 		event.preventDefault();
 		return;
 	}

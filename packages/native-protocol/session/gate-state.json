@@ -172,7 +172,7 @@
 					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
+					"hash": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
 					"notices": [],
 					"operations": [
 						{
@@ -277,7 +277,7 @@
 					"preselected": [],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -308,7 +308,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -328,7 +328,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "root",
@@ -508,7 +508,7 @@
 					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
+					"hash": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
 					"notices": [],
 					"operations": [
 						{
@@ -613,7 +613,7 @@
 					"preselected": [],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -629,7 +629,7 @@
 						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
+						"policy": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -652,7 +652,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+						"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 					},
 					"imported": [],
 					"lifts": {},
@@ -692,7 +692,7 @@
 						],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -720,7 +720,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -757,7 +757,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
@@ -945,7 +945,7 @@
 					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
+					"hash": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
 					"notices": [],
 					"operations": [
 						{
@@ -1050,7 +1050,7 @@
 					"preselected": [],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -1066,7 +1066,7 @@
 						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
+						"policy": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -1089,7 +1089,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+						"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 					},
 					"imported": [],
 					"lifts": {},
@@ -1106,7 +1106,7 @@
 						"grants": [],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [
 							{
 								"at": "2026-06-01T00:00:00.000Z",
@@ -1155,7 +1155,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -1175,7 +1175,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [
 						{
 							"at": "2026-06-01T00:00:00.000Z",
@@ -1442,7 +1442,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
+					"hash": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -1676,7 +1676,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8",
+					"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -1692,7 +1692,7 @@
 						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
+						"policy": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -1709,7 +1709,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8"
+						"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96"
 					},
 					"imported": [],
 					"lifts": {},
@@ -1733,7 +1733,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -1753,7 +1753,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "root",
@@ -2007,7 +2007,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
+					"hash": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -2241,7 +2241,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8",
+					"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -2257,7 +2257,7 @@
 						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
+						"policy": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -2274,7 +2274,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8"
+						"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96"
 					},
 					"imported": [],
 					"lifts": {},
@@ -2300,7 +2300,7 @@
 								"target": "operation:chat"
 							}
 						],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -2328,7 +2328,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -2356,7 +2356,7 @@
 							"seq": 1
 						}
 					],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
@@ -2544,7 +2544,7 @@
 					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
+					"hash": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
 					"notices": [],
 					"operations": [
 						{
@@ -2649,7 +2649,7 @@
 					"preselected": [],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -2665,7 +2665,7 @@
 						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
+						"policy": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -2680,7 +2680,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+						"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 					},
 					"imported": [],
 					"lifts": {},
@@ -2695,7 +2695,7 @@
 						"grants": [],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -2721,7 +2721,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -2741,7 +2741,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "root",
@@ -2918,7 +2918,7 @@
 					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:92469e03bc5676b05af1991830a673307c9b1b0a127f2c564546a4591c843ba2",
+					"hash": "policy:5344e56d245be1e7cbab98a78648a08189bd2bed345f07369eb4e430789fbc69",
 					"notices": [],
 					"operations": [
 						{
@@ -3009,7 +3009,7 @@
 					"preselected": [],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:f29abf96abd94e28a10c60fd17074e1a1a675dccf1056dc4b647f683a8dacf5f",
+					"templateSet": "template-set:37c1caa0577cae8dbe490ce45aab1460580885836985e656d4dd23078eadf301",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -3028,7 +3028,7 @@
 						"artifact": "artifact:0156040d3ffc67b59dec885c59602e7f27f65b4896a7ed588305d35e0d6413bf",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:92469e03bc5676b05af1991830a673307c9b1b0a127f2c564546a4591c843ba2",
+						"policy": "policy:5344e56d245be1e7cbab98a78648a08189bd2bed345f07369eb4e430789fbc69",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -3044,7 +3044,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:f29abf96abd94e28a10c60fd17074e1a1a675dccf1056dc4b647f683a8dacf5f"
+						"templateSet": "template-set:37c1caa0577cae8dbe490ce45aab1460580885836985e656d4dd23078eadf301"
 					},
 					"imported": [],
 					"lifts": {},
@@ -3073,7 +3073,7 @@
 						],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -3101,7 +3101,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -3130,7 +3130,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
@@ -3310,7 +3310,7 @@
 					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
+					"hash": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
 					"notices": [],
 					"operations": [
 						{
@@ -3415,7 +3415,7 @@
 					"preselected": [],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -3431,7 +3431,7 @@
 						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
+						"policy": "policy:37707f70c82e90f6adb402822f859e9fa202598ca41b417637869a8a772586ec",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -3454,7 +3454,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+						"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 					},
 					"imported": [],
 					"lifts": {},
@@ -3494,7 +3494,7 @@
 						],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -3522,7 +3522,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -3559,7 +3559,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
@@ -3611,7 +3611,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -3631,7 +3631,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "root",
@@ -3891,7 +3891,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
+					"hash": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -4125,7 +4125,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8",
+					"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -4141,7 +4141,7 @@
 						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
+						"policy": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -4149,7 +4149,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8"
+						"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96"
 					},
 					"imported": [],
 					"lifts": {},
@@ -4177,7 +4177,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -4207,7 +4207,7 @@
 						}
 					],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
@@ -4479,7 +4479,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
+					"hash": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -4713,7 +4713,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8",
+					"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -4729,7 +4729,7 @@
 						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
+						"policy": "policy:5eede9e70def4d6a84a39b299e8ce05665e759515af320ac7a09fb4d69677b0e",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -4746,7 +4746,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8"
+						"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96"
 					},
 					"imported": [],
 					"lifts": {},
@@ -4763,7 +4763,7 @@
 						"grants": [],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -4775,8 +4775,8 @@
 							{
 								"activity": "share",
 								"firstSeenAt": "2026-06-01T00:00:00.000Z",
-								"liftedAt": null,
-								"liftedRevision": null,
+								"optedBackInAt": null,
+								"optedBackInRevision": null,
 								"requestId": "id-0003",
 								"right": "xt:opt-out-share",
 								"scope": "device",
@@ -4808,7 +4808,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -4828,7 +4828,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",

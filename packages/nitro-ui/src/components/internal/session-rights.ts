@@ -11,12 +11,15 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
-import type { ConsentSession, PendingLiftRequest } from '../../session/types';
+import type {
+	ConsentSession,
+	PendingOptBackInRequest,
+} from '../../session/types';
 
 interface SignalEntry {
 	readonly right?: string;
 	readonly scope?: string;
-	readonly liftedAt?: string;
+	readonly optedBackInAt?: string;
 }
 
 /**
@@ -31,7 +34,7 @@ export const signalHolds = (session: ConsentSession, right: string): boolean =>
 	(session.state.signals as readonly SignalEntry[]).some(
 		(signal) =>
 			signal.right === right &&
-			signal.liftedAt === undefined &&
+			signal.optedBackInAt === undefined &&
 			signal.scope === 'device'
 	);
 
@@ -44,17 +47,17 @@ export const signalHolds = (session: ConsentSession, right: string): boolean =>
  */
 export const usePendingLifts = function usePendingLifts(
 	session: ConsentSession
-): readonly PendingLiftRequest[] {
+): readonly PendingOptBackInRequest[] {
 	const subscribe = useCallback(
 		(listener: () => void) => session.subscribe(listener),
 		[session]
 	);
 	const read = useCallback(
-		() => JSON.stringify(session.pendingLifts),
+		() => JSON.stringify(session.pendingOptBackIns),
 		[session]
 	);
 	const key = useSyncExternalStore(subscribe, read, read);
-	return useMemo(() => JSON.parse(key) as PendingLiftRequest[], [key]);
+	return useMemo(() => JSON.parse(key) as PendingOptBackInRequest[], [key]);
 };
 
 /**
@@ -66,8 +69,8 @@ export const usePendingLifts = function usePendingLifts(
  * @returns The request, or `undefined` without one.
  */
 export const pendingLiftOf = (
-	pending: readonly PendingLiftRequest[],
+	pending: readonly PendingOptBackInRequest[],
 	control: string,
 	right: string
-): PendingLiftRequest | undefined =>
+): PendingOptBackInRequest | undefined =>
 	pending.find((each) => each.control === control && each.right === right);

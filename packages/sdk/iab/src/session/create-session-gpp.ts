@@ -125,11 +125,13 @@ const isSessionGpcActive = function isSessionGpcActive(
 		return true;
 	}
 	const gateSignals = session.gateInput?.input.state.signals ?? [];
-	if (gateSignals.some((s) => s.signal === 'gpc' && s.liftedAt === undefined)) {
+	if (
+		gateSignals.some((s) => s.signal === 'gpc' && s.optedBackInAt === undefined)
+	) {
 		return true;
 	}
 	return session.state.signals.some(
-		(s) => s.signal === 'gpc' && s.liftedAt === undefined
+		(s) => s.signal === 'gpc' && s.optedBackInAt === undefined
 	);
 };
 

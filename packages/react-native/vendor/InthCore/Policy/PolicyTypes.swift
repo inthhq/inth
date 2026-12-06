@@ -384,7 +384,7 @@ extension Policy {
         public let alternativeGroup: String?
         public let placement: [RightPlacement]
         public let scope: RightScope
-        public let twoStepLift: Bool?
+        public let twoStepOptBackIn: Bool?
         public let agentPermissionMayBeRequired: Bool?
         public let sources: [String]
         public let effective: Interval?
@@ -401,7 +401,7 @@ extension Policy {
             alternativeGroup: String? = nil,
             placement: [RightPlacement],
             scope: RightScope,
-            twoStepLift: Bool? = nil,
+            twoStepOptBackIn: Bool? = nil,
             agentPermissionMayBeRequired: Bool? = nil,
             sources: [String],
             effective: Interval? = nil,
@@ -417,7 +417,7 @@ extension Policy {
             self.alternativeGroup = alternativeGroup
             self.placement = placement
             self.scope = scope
-            self.twoStepLift = twoStepLift
+            self.twoStepOptBackIn = twoStepOptBackIn
             self.agentPermissionMayBeRequired = agentPermissionMayBeRequired
             self.sources = sources
             self.effective = effective
@@ -875,7 +875,7 @@ extension Policy.ResolvedOperation: Codable {
 extension Policy.ResolvedRight: Codable {
     private enum CodingKeys: String, CodingKey {
         case id, key, pack, activities, titles, icon, alternativeGroup
-        case placement, scope, twoStepLift, agentPermissionMayBeRequired
+        case placement, scope, twoStepOptBackIn, agentPermissionMayBeRequired
         case sources, effective, display, targets
     }
 
@@ -890,7 +890,7 @@ extension Policy.ResolvedRight: Codable {
         alternativeGroup = try container.decodeIfPresent(String.self, forKey: .alternativeGroup)
         placement = try container.decode([Policy.RightPlacement].self, forKey: .placement)
         scope = try container.decode(Policy.RightScope.self, forKey: .scope)
-        twoStepLift = try container.decodeIfPresent(Bool.self, forKey: .twoStepLift)
+        twoStepOptBackIn = try container.decodeIfPresent(Bool.self, forKey: .twoStepOptBackIn)
         agentPermissionMayBeRequired = try container.decodeIfPresent(Bool.self, forKey: .agentPermissionMayBeRequired)
         sources = try container.decode([String].self, forKey: .sources)
         effective = try container.decodeIfPresent(Policy.Interval.self, forKey: .effective)
@@ -909,7 +909,7 @@ extension Policy.ResolvedRight: Codable {
         try container.encodeIfPresent(alternativeGroup, forKey: .alternativeGroup)
         try container.encode(placement, forKey: .placement)
         try container.encode(scope, forKey: .scope)
-        try container.encodeIfPresent(twoStepLift, forKey: .twoStepLift)
+        try container.encodeIfPresent(twoStepOptBackIn, forKey: .twoStepOptBackIn)
         try container.encodeIfPresent(agentPermissionMayBeRequired, forKey: .agentPermissionMayBeRequired)
         try container.encode(sources, forKey: .sources)
         try container.encodeIfPresent(effective, forKey: .effective)

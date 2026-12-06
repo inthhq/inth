@@ -629,14 +629,14 @@ const collectSignalEvidence = (
 	rightPurposes: Map<string, readonly OptionalConsentCategory[]>
 ): void => {
 	for (const signal of signals) {
-		if (signal.liftedAt === undefined) {
+		if (signal.optedBackInAt === undefined) {
 			continue;
 		}
-		const at = parseInstantMs(signal.liftedAt);
+		const at = parseInstantMs(signal.optedBackInAt);
 		if (at === null) {
 			continue;
 		}
-		const seq = revisionSeq(signal.liftedRevision, signal.seq);
+		const seq = revisionSeq(signal.optedBackInRevision, signal.seq);
 		for (const category of rightPurposes.get(signal.right) ?? []) {
 			const slot = evidence[category];
 			if (isNewer(seq, at, slot.liftedSignal)) {
@@ -678,7 +678,7 @@ const explicitChoiceOf = function explicitChoiceOf(
 		// lift, so it would be a choice here and none after the next sync.
 		state.cleared.refusals.length > 0 ||
 		state.cleared.objections.length > 0 ||
-		state.signals.some((signal) => signal.liftedAt !== undefined);
+		state.signals.some((signal) => signal.optedBackInAt !== undefined);
 	if (!hasVisitorAct) {
 		return null;
 	}

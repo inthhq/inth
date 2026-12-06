@@ -303,7 +303,8 @@ import { WIDGET_SHEETS } from './widget-sheets';
 									type="button"
 									[class]="resolvedNoStyle() ? '' : linkClasses().textButton"
 									[attr.data-testid]="
-										'consent-control-lift-' + (entry.right ?? entry.control.id)
+										'consent-control-opt-back-in-' +
+										(entry.right ?? entry.control.id)
 									"
 									[attr.aria-disabled]="entry.liftNote ? true : null"
 									[attr.aria-describedby]="
@@ -323,7 +324,7 @@ import { WIDGET_SHEETS } from './widget-sheets';
 										"
 										[class]="resolvedNoStyle() ? '' : linkClasses().note"
 										[attr.data-testid]="
-											'consent-control-lift-note-' +
+											'consent-control-opt-back-in-note-' +
 											(entry.right ?? entry.control.id)
 										"
 										>{{ ' ' + liftNote }}</span
@@ -337,21 +338,21 @@ import { WIDGET_SHEETS } from './widget-sheets';
 							role="alert"
 							[class]="resolvedNoStyle() ? '' : linkClasses().confirm"
 							[attr.data-deadline]="confirm.at"
-							data-testid="consent-widget-confirm-lift"
+							data-testid="consent-widget-confirm-opt-back-in"
 							>{{ links.confirmText + ' '
 							}}<time [attr.datetime]="confirm.at">{{ confirm.time }}</time
 							><button
 								type="button"
 								[class]="resolvedNoStyle() ? '' : linkClasses().textButton"
-								data-testid="consent-widget-confirm-lift-yes"
-								(click)="session.confirmLift()"
+								data-testid="consent-widget-confirm-opt-back-in-yes"
+								(click)="session.confirmOptBackIn()"
 							>
 								{{ links.confirmYesText }}</button
 							><button
 								type="button"
 								[class]="resolvedNoStyle() ? '' : linkClasses().textButton"
-								data-testid="consent-widget-confirm-lift-cancel"
-								(click)="session.cancelLift()"
+								data-testid="consent-widget-confirm-opt-back-in-cancel"
+								(click)="session.cancelOptBackIn()"
 							>
 								{{ links.cancelText }}
 							</button></output

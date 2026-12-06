@@ -365,7 +365,7 @@ export const createSurfaceController = function createSurfaceController(
 		}),
 		bind: (control, element) =>
 			bindControllerControl(session, control, element),
-		cancelLift: live(() => {
+		cancelOptBackIn: live(() => {
 			actions.dropConfirm();
 			notify();
 		}),
@@ -378,7 +378,7 @@ export const createSurfaceController = function createSurfaceController(
 			setSessionHandoff(session, null);
 			host.closeSettings();
 		}),
-		confirmLift: actions.confirmLift,
+		confirmOptBackIn: actions.confirmOptBackIn,
 		continue: live((view, source) =>
 			actions.end('continue', view, source ?? 'banner')
 		),
@@ -567,7 +567,7 @@ export const projectFirstPaint = function projectFirstPaint(
 		dismiss: refused,
 		envelope: input.envelope,
 		markDelivered: () => undefined,
-		pendingLifts: [],
+		pendingOptBackIns: [],
 		press: refused,
 		save: refused,
 		slotText: input.slotText ?? ((slot) => slots.get(slot) ?? null),

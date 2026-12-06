@@ -7107,7 +7107,7 @@
 					"vendor": null,
 					"requires": [
 						"notice-at-collection",
-						"two-step-lift"
+						"two-step-opt-back-in"
 					]
 				},
 				{
@@ -7141,7 +7141,7 @@
 					"vendor": null,
 					"requires": [
 						"notice-at-collection",
-						"two-step-lift"
+						"two-step-opt-back-in"
 					]
 				},
 				{
@@ -7206,7 +7206,7 @@
 					},
 					"agentPermissionMayBeRequired": true,
 					"icon": "ca-privacy-options",
-					"twoStepLift": true
+					"twoStepOptBackIn": true
 				}
 			],
 			"signals": [

@@ -483,7 +483,7 @@ const onKeyDown = (event: KeyboardEvent) => {
 	}
 	const controller = sessionSurface.value?.controller;
 	if (liveEnvelope.value?.confirm && controller && reach) {
-		controller.cancelLift();
+		controller.cancelOptBackIn();
 		event.preventDefault();
 		return;
 	}

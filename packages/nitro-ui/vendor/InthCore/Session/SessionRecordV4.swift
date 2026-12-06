@@ -73,13 +73,13 @@ public struct StoredDecisionV4: Codable, Equatable, Sendable {
 
 public struct StoredSignalV4: Codable, Equatable, Sendable {
     public var firstSeenAt: String
-    public var liftedAt: String?
-    public var absentSinceLift: Bool?
+    public var optedBackInAt: String?
+    public var absentSinceOptBackIn: Bool?
 
-    public init(firstSeenAt: String, liftedAt: String? = nil, absentSinceLift: Bool? = nil) {
+    public init(firstSeenAt: String, optedBackInAt: String? = nil, absentSinceOptBackIn: Bool? = nil) {
         self.firstSeenAt = firstSeenAt
-        self.liftedAt = liftedAt
-        self.absentSinceLift = absentSinceLift
+        self.optedBackInAt = optedBackInAt
+        self.absentSinceOptBackIn = absentSinceOptBackIn
     }
 }
 

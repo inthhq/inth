@@ -453,7 +453,7 @@ internal fun blockedByRestrictions(input: GateInput, key: String): MutableList<G
 	}
 	val rightsById = policy.index.rightsById
 	for (signal in state.signals) {
-		if (signal.liftedAt != null) continue
+		if (signal.optedBackInAt != null) continue
 		val bound = policy.signals.any { b -> b.activity == signal.activity && b.right == signal.right }
 		if (!bound) continue
 		val right = rightsById[signal.right]
@@ -559,7 +559,7 @@ internal fun allows(activity: Activity, input: GateInput): Boolean {
 	}
 	if (exercised) return false
 	val signalled = state.signals.any { s ->
-		s.liftedAt == null &&
+		s.optedBackInAt == null &&
 			s.activity == activity &&
 			policy.signals.any { b -> b.activity == s.activity && b.right == s.right }
 	}

@@ -90,7 +90,7 @@ export const v3StateSchema = v.object({
 			target: v.string(),
 		})
 	),
-	pendingLifts: v.array(
+	pendingOptBackIns: v.array(
 		v.object({
 			expiresAt: v3InstantSchema,
 			requestId: v.string(),
@@ -127,14 +127,14 @@ export const v3StateSchema = v.object({
 		v.object({
 			activity: v3ActivitySchema,
 			firstSeenAt: v3InstantSchema,
-			liftedAt: v.nullable(v3InstantSchema),
-			liftedRevision: v.nullable(v3RevisionSchema),
+			optedBackInAt: v.nullable(v3InstantSchema),
+			optedBackInRevision: v.nullable(v3RevisionSchema),
 			requestId: v3RequestIdSchema,
 			right: v.string(),
 			scope: v3ScopeSchema,
 			seq: v3SeqSchema,
 			signal: v.literal('gpc'),
-			status: v.picklist(['active', 'lifted', 'clear']),
+			status: v.picklist(['active', 'opted-back-in', 'clear']),
 		})
 	),
 });
@@ -159,7 +159,7 @@ export const emptyV3State = function emptyV3State(): V3State {
 		grants: [],
 		notices: [],
 		objections: [],
-		pendingLifts: [],
+		pendingOptBackIns: [],
 		refusals: [],
 		revision: 'root',
 		revisions: { device: 'root', 'known-person': 'root' },

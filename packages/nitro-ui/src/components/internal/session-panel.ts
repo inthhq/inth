@@ -25,7 +25,7 @@ import { controlLabel } from '../../session/session-text';
 import type { SessionText } from '../../session/session-text';
 import type {
 	ConsentSession,
-	PendingLiftRequest,
+	PendingOptBackInRequest,
 	PressOptions,
 } from '../../session/types';
 import { pendingLiftOf, signalHolds } from './session-rights';
@@ -75,7 +75,7 @@ export interface PanelRight {
 	/** The other option cannot be chosen: a lock or a signal holds it. */
 	readonly locked: boolean;
 	/** The two-step lift waiting for its confirmation on this right. */
-	readonly confirming: PendingLiftRequest | undefined;
+	readonly confirming: PendingOptBackInRequest | undefined;
 	readonly icon: EnvelopeControl['icon'];
 }
 
@@ -137,10 +137,10 @@ export const panelCopy = function panelCopy(
 	return {
 		allow: panel('right.option.allow'),
 		alwaysOn: panel('status.always-on'),
-		confirmAllow: ui('confirm.lift.yes'),
+		confirmAllow: ui('confirm.opt-back-in.yes'),
 		confirmCancel: ui('control.cancel'),
-		confirmDescription: panel('confirm.lift.description'),
-		confirmTitle: ui('confirm.lift'),
+		confirmDescription: panel('confirm.opt-back-in.description'),
+		confirmTitle: ui('confirm.opt-back-in'),
 		protect: panel('right.option.protect'),
 		vendors: ({ category, count, onCount, open }) => {
 			const one = count === 1;
@@ -258,7 +258,7 @@ const rightsOf = function rightsOf(
 	session: ConsentSession,
 	envelope: Envelope,
 	text: SessionText | null,
-	pendingLifts: readonly PendingLiftRequest[]
+	pendingOptBackIns: readonly PendingOptBackInRequest[]
 ): PanelRight[] {
 	return envelope.controls
 		.filter((control) => control.kind === 'right-link')
@@ -270,7 +270,7 @@ const rightsOf = function rightsOf(
 				const status = exercised ? (text?.ui('status.exercised') ?? '') : '';
 				return {
 					confirming: exercised
-						? pendingLiftOf(pendingLifts, control.id, right)
+						? pendingLiftOf(pendingOptBackIns, control.id, right)
 						: undefined,
 					control,
 					description: lines(own, note === '' ? status : note),
@@ -300,7 +300,7 @@ export const sessionPanel = function sessionPanel(
 	session: ConsentSession,
 	envelope: Envelope,
 	context: PanelContext & {
-		readonly pendingLifts: readonly PendingLiftRequest[];
+		readonly pendingOptBackIns: readonly PendingOptBackInRequest[];
 	}
 ): SessionPanel {
 	const { controls } = envelope;
@@ -326,7 +326,12 @@ export const sessionPanel = function sessionPanel(
 				control.kind === 'notice-at-collection-link' ||
 				control.kind === 'signal-status'
 		),
-		rights: rightsOf(session, envelope, context.text, context.pendingLifts),
+		rights: rightsOf(
+			session,
+			envelope,
+			context.text,
+			context.pendingOptBackIns
+		),
 	};
 };
 

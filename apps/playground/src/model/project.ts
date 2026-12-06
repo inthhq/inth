@@ -545,7 +545,7 @@ export const wirePolicy = (policy: ResolvedPolicy): V3Policy => ({
 		scope: r.scope,
 		targets: r.targets.map((t) => ({ ...t })),
 		titles: { ...r.titles },
-		twoStepLift: r.twoStepLift,
+		twoStepOptBackIn: r.twoStepOptBackIn,
 	})),
 	settings: policy.settings as V3Policy['settings'],
 	signals: policy.signals.map((s) => ({ ...s })),

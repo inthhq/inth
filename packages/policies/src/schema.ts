@@ -294,7 +294,7 @@ export const RightSchema = strictObject({
 	),
 	scope: v.picklist(['device', 'known-person', 'both']),
 	titles: record(Bcp47Schema, v.string()),
-	twoStepLift: v.optional(v.boolean()),
+	twoStepOptBackIn: v.optional(v.boolean()),
 });
 
 export const SettingsSchema = strictObject({
@@ -624,7 +624,7 @@ export const ActionSchema = v.picklist([
 	'object',
 	'opt-out',
 	'limit',
-	'lift',
+	'opt-back-in',
 	'acknowledge',
 	'dismiss',
 	'signal',
@@ -737,7 +737,7 @@ export const ConsentEventSchema = v.union([
 	}),
 	strictObject({
 		...interactive,
-		kind: v.picklist(['opt_out.recorded', 'opt_out.lifted']),
+		kind: v.picklist(['opt_out.recorded', 'opt_out.opted_back_in']),
 		right: IdSchema,
 		step: v.optional(v.picklist([1, 2])),
 	}),
@@ -756,7 +756,7 @@ export const ConsentEventSchema = v.union([
 	}),
 	strictObject({
 		...eventBase,
-		kind: v.picklist(['opt_out.recorded', 'opt_out.lifted']),
+		kind: v.picklist(['opt_out.recorded', 'opt_out.opted_back_in']),
 		right: IdSchema,
 		source: v.picklist(['api', 'migration']),
 	}),
