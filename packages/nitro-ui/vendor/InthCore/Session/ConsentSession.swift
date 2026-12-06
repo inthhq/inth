@@ -1564,7 +1564,7 @@ public final class ConsentSession: @unchecked Sendable {
                 policy: policy,
                 baseScope: base.scope,
                 right: right,
-                lift: pressOptions.optBackIn
+                lift: pressOptions.lift
             )
         }
         var scopedBase = base
@@ -1595,7 +1595,7 @@ public final class ConsentSession: @unchecked Sendable {
                 return ViewCheck(capture: promoted, drafts: entry.drafts)
             }
         }
-        if !pressOptions.optBackIn {
+        if !pressOptions.lift {
             let held: [Policy.ActAdapterRecord] = lock.withLock {
                 lifts.removeValue(forKey: Self.liftKey(right: right, scope: targetScope))
                 return heldAdapterRecordsLocked(scope: targetScope, kinds: Self.narrowableAdapterKinds)

@@ -261,7 +261,7 @@ public struct SessionPressOptions: Sendable {
         self.actionAtMs = actionAtMs
         self.value = value
         self.right = right
-        self.optBackIn = lift
+        self.lift = lift
         self.viewRevision = viewRevision
         self.view = view
         self.adapters = adapters

@@ -123,7 +123,7 @@ public struct ConsentEnvelopeScreen: Decodable, Equatable, Sendable {
     public let wording: Wording
     public let rights: [String: Right]
     public let staged: [String: Bool]
-    public let lifts: [Lift]
+    public let lifts: [OptBackIn]
     public let privacyPolicyUrl: String?
     /// The policy's fallback look, as the web reads `policy.presentation.appearance`. `nil` when
     /// the policy has none, or from a host that predates it. A theme field set in code wins.
@@ -414,7 +414,7 @@ public extension ConsentEnvelopeScreen {
     func shownValue(_ control: Control) -> Bool { staged[control.id] ?? (control.value == .on) }
 
     /// The lift of `right` on `control` the session holds for its confirmation, if any.
-    func confirming(_ control: Control, right: String) -> Lift? {
+    func confirming(_ control: Control, right: String) -> OptBackIn? {
         lifts.first { $0.control == control.id && $0.right == right }
     }
 
@@ -624,7 +624,7 @@ public final class ConsentEnvelopeSession: ObservableObject {
 
     /// Lift an exercised right. A two-step right then waits for ``confirmOptBackIn(_:)``; pressing it
     /// again while it waits asks for the same request.
-    public func lift(_ control: ConsentEnvelopeScreen.Control, right: String) {
+    public func optBackIn(_ control: ConsentEnvelopeScreen.Control, right: String) {
         press(control, source: .dialog, right: right, lift: true)
     }
 

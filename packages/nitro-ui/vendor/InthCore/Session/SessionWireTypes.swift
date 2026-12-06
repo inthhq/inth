@@ -1033,7 +1033,9 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
 
     public struct Signal: Codable, Equatable, Hashable, Sendable {
         public enum Status: String, Codable, Equatable, Hashable, Sendable {
-            case active, lifted, clear
+            case active
+            case optedBackIn = "opted-back-in"
+            case clear
         }
         public let activity: Policy.Activity
         public let firstSeenAt: String
