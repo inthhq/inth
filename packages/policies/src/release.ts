@@ -376,11 +376,59 @@ const classifyDuties = function classifyDuties(
 // ---------------------------------------------------------------------------
 // Envelope and wording (§10.8 subjects)
 
+/** The wording slot of a right's control (`control.right:<right id>`). */
+const RIGHT_SLOT_PREFIX = 'control.right:';
+
+/** The ids of the rights either side shows at one place. */
+const shownRightIds = (a: ResolvedPolicy, b: ResolvedPolicy): Set<Id> =>
+	new Set([...a.rights, ...b.rights].map((r) => r.id));
+
+/**
+ * The project wording an envelope at `place` can show. A right's control
+ * label (`control.right:<right id>`) belongs to that right, so it counts
+ * only where either side shows the right: a title the project sets for
+ * one region's right does not change the envelope of any other place. Every
+ * other slot, and every right slot of a right shown at the place, stays in.
+ */
+const wordingShownAt = (
+	artifact: Artifact,
+	place: Territory | null,
+	shownRights: ReadonlySet<Id>
+): unknown => {
+	const wording = effectiveWordingForPlace(artifact, place);
+	if (wording === undefined) {
+		return null;
+	}
+	const kept: Record<string, Record<string, string>> = {};
+	let dropped = false;
+	for (const [lang, slots] of Object.entries(wording)) {
+		const own: Record<string, string> = {};
+		for (const [slot, text] of Object.entries(slots)) {
+			if (
+				slot.startsWith(RIGHT_SLOT_PREFIX) &&
+				!shownRights.has(slot.slice(RIGHT_SLOT_PREFIX.length))
+			) {
+				dropped = true;
+			} else {
+				own[slot] = text;
+			}
+		}
+		if (Object.keys(own).length > 0 || Object.keys(slots).length === 0) {
+			kept[lang] = own;
+		}
+	}
+	if (!dropped) {
+		return wording;
+	}
+	return Object.keys(kept).length > 0 ? kept : null;
+};
+
 /** Envelope inputs with no strictness order: any change is unproven. */
 const unorderedEnvelopeInputs = (
 	policy: ResolvedPolicy,
 	artifact: Artifact,
-	place: Territory | null
+	place: Territory | null,
+	shownRights: ReadonlySet<Id>
 ) => {
 	const out: Record<string, unknown> = {
 		adapters: policy.adapters ?? [],
@@ -390,7 +438,7 @@ const unorderedEnvelopeInputs = (
 		edgeStyle: policy.edgeStyle,
 		preselected: policy.preselected,
 		templateSet: policy.templateSet,
-		wording: effectiveWordingForPlace(artifact, place) ?? null,
+		wording: wordingShownAt(artifact, place, shownRights),
 	};
 	if (policy.appearance !== undefined) {
 		out.appearance = policy.appearance;
@@ -402,9 +450,10 @@ const unorderedEnvelopeInputs = (
 const envelopeInputs = (
 	policy: ResolvedPolicy,
 	artifact: Artifact,
-	place: Territory | null
+	place: Territory | null,
+	shownRights: ReadonlySet<Id>
 ) => ({
-	...unorderedEnvelopeInputs(policy, artifact, place),
+	...unorderedEnvelopeInputs(policy, artifact, place, shownRights),
 	notices: policy.notices,
 	reaskAfter: policy.reaskAfter ?? null,
 	signedPermission: policy.agentOptOutRequiresSignedPermission,
@@ -478,9 +527,10 @@ const classifyEnvelope = function classifyEnvelope(
 	const after = b.agentOptOutRequiresSignedPermission;
 	out.looser ||= !before && after;
 	out.tighter ||= before && !after;
+	const shown = shownRightIds(a, b);
 	out.unordered ||=
-		canonicalize(unorderedEnvelopeInputs(a, previous, place)) !==
-		canonicalize(unorderedEnvelopeInputs(b, next, place));
+		canonicalize(unorderedEnvelopeInputs(a, previous, place, shown)) !==
+		canonicalize(unorderedEnvelopeInputs(b, next, place, shown));
 	return combine(out.looser, out.tighter, out.unordered);
 };
 
@@ -1322,8 +1372,14 @@ const compareAt = function compareAt(
 		push(
 			'envelope',
 			classifyEnvelope(a, b, variant.previous, variant.next, territory),
-			digest('policy', envelopeInputs(a, variant.previous, territory)),
-			digest('policy', envelopeInputs(b, variant.next, territory))
+			digest(
+				'policy',
+				envelopeInputs(a, variant.previous, territory, shownRightIds(a, b))
+			),
+			digest(
+				'policy',
+				envelopeInputs(b, variant.next, territory, shownRightIds(a, b))
+			)
 		);
 		for (const lang of changedTerms(a, b)) {
 			push(
