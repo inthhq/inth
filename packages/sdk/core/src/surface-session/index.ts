@@ -51,6 +51,7 @@ export type {
 } from './category-switch.model';
 export { resolveRightsReceipt } from './resolve-rights-receipt';
 export type { ReceiptSnapshot, RightsReceipt } from './resolve-rights-receipt';
+export { readSurfaceHandoff } from './handoff-slot';
 export { getSurfaceSession } from './session';
 export type {
 	SurfaceCopyFinish,
@@ -74,6 +75,7 @@ export type {
 	SurfaceCopyStatus,
 	SurfaceRight,
 	SurfaceSessionAction,
+	SurfaceHandoff,
 	SurfaceSessionState,
 	SurfaceSheet,
 } from './surface-session-state.model';

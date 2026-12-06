@@ -6,6 +6,7 @@
 import type { OptOutRecord, OptOutRight } from '@inth/sdk-schema/types';
 
 import type {
+	ConsentActor,
 	ConsentSnapshot,
 	KernelUser,
 	LiftOptOutPayload,
@@ -191,7 +192,8 @@ export const buildOptOutPayload = function buildOptOutPayload(
 	optOut: Pick<OptOutRecord, 'method'>,
 	actionAt: number,
 	uiSource?: SaveUISource,
-	idempotencyKey: string = createIdempotencyKey()
+	idempotencyKey: string = createIdempotencyKey(),
+	actor?: ConsentActor
 ): OptOutPayload {
 	const country =
 		snapshot.overrides.country ?? snapshot.location?.countryCode ?? null;
@@ -218,6 +220,9 @@ export const buildOptOutPayload = function buildOptOutPayload(
 	}
 	if (uiSource !== undefined) {
 		payload.uiSource = uiSource;
+	}
+	if (actor) {
+		payload.metadata = { actor };
 	}
 	return payload;
 };

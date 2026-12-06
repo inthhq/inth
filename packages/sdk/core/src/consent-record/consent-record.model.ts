@@ -33,6 +33,12 @@ export interface RecordPatchOptions {
 	actionAt: number;
 	/** Current time, used to reject a future `actionAt`. Defaults to `actionAt`. */
 	now?: number;
+	/**
+	 * Whether a grant of `key` in the patch is left out: it keeps the
+	 * person's own decision and confirmation time, neither renewed nor
+	 * confirmed. Defaults to recording every grant.
+	 */
+	keepsGrant?: (key: OptionalConsentCategory) => boolean;
 }
 
 export type RecordPatchResult =
@@ -98,6 +104,9 @@ export const recordCategoryPatch = function recordCategoryPatch(
 		}
 		if (value && !options.policy.scope.includes(key)) {
 			issues.push({ code: 'out-of-scope', path: key });
+			continue;
+		}
+		if (value && options.keepsGrant?.(key)) {
 			continue;
 		}
 		values.set(key, value);

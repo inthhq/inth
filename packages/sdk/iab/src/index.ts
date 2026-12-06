@@ -15,6 +15,7 @@ import type {
 	NonIABVendor,
 	PublisherRestriction,
 } from '@inth/sdk-core';
+import type { IABSaveContext } from '@inth/sdk-core/iab-support';
 
 import { createSessionIAB } from './session/create-session-iab';
 import {
@@ -166,8 +167,12 @@ export interface IABHandle {
 	rejectAll: () => void;
 	/** Encode the current state as a TCF 2.4 string. */
 	generateTCString: () => Promise<string>;
-	/** Generate the TC string and persist the choice through the session. */
-	save: () => Promise<void>;
+	/**
+	 * Generate the TC string and persist the choice through the session.
+	 * `context` attributes it when software made or prepared it, such as an
+	 * AI agent.
+	 */
+	save: (context?: IABSaveContext) => Promise<void>;
 	/** Current TCF store state on a policies session (or `null` when not applicable). */
 	getState?: () => Readonly<KernelIABState> | null;
 	/** Subscribe to TCF store state changes on a policies session. */

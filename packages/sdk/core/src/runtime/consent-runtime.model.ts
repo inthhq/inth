@@ -17,6 +17,10 @@ import type { V3Manifest } from '@inth/sdk-schema/v3';
 import type { I18nConfig } from '@inth/sdk-translations';
 
 import type {
+	RuntimeAgentMountOptions,
+	RuntimeAgentOptions,
+} from '../agent/types';
+import type {
 	ConsentKernel,
 	ConsentSnapshot,
 	ConsentState,
@@ -44,6 +48,7 @@ import type {
 	ClearOnRevocationHandle,
 	ClearOnRevocationOptions,
 } from '../modules/clear-on-revocation/clear-on-revocation.model';
+import type { IABSaveContext } from '../modules/iab-controls';
 import type {
 	IframeBlockerHandle,
 	IframeBlockerOptions,
@@ -209,7 +214,8 @@ export interface ConsentRuntimeIABHandle {
 	/** Encode the current state as a TCF 2.4 string and commit it. */
 	generateTCString: () => Promise<string>;
 	/** Generate the TC string, commit it, and run the kernel save flow. */
-	save: () => Promise<void>;
+	/** Encode, commit and send the choice; `context` says who made it. */
+	save: (context?: IABSaveContext) => Promise<void>;
 	/**
 	 * Current TCF store state on a contract-2 policies session (or `null` when
 	 * not applicable). Avoids reading or writing `kernel.getSnapshot().iab`.
@@ -389,6 +395,15 @@ export interface ConsentRuntimeModules {
 	 * that renders IAB another way ships none of the mounting code.
 	 */
 	mountIAB?: (options: RuntimeIABMountOptions) => () => void;
+	/**
+	 * Mounts the consent tools on `start()` when the options set `agent`.
+	 * Pass `mountAgentOnDemand` from `@inth/sdk/runtime/on-demand`
+	 * (`onDemandRuntimeModules` does), which loads `@inth/sdk/agent` only
+	 * then, and only for the site's own assistant (`allow`, `webmcp: false`)
+	 * or a browser that offers WebMCP within a few seconds of `start()`.
+	 * Without it `agent` is ignored.
+	 */
+	mountAgent?: (options: RuntimeAgentMountOptions) => () => void;
 	/**
 	 * Builds the transport factory for the options' `projectUrl`. Pass
 	 * `hosted()`'s builder from `@inth/sdk/transports`
@@ -709,6 +724,14 @@ export interface ConsentRuntimeOptions {
 	gpp?: RuntimeGPPOptions | boolean;
 	/** Loads `@inth/sdk/iab/gpp`. Without it `gpp` is ignored. */
 	loadGPP?: GPPModuleLoader;
+	/**
+	 * Typed consent tools for AI agents (`@inth/sdk/agent`): read the
+	 * consent and answer it in one call. Agents may refuse, withdraw and
+	 * opt out, recorded as theirs; anything that switches consent on goes to
+	 * the person. Omitted or `false` leaves them off. Needs the runtime's
+	 * `mountAgent` module.
+	 */
+	agent?: boolean | RuntimeAgentOptions;
 	/**
 	 * Storage persistence. `true`/omitted hydrates from cookie +
 	 * localStorage on start and reconciles with other tabs; `false` disables

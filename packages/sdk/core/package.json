@@ -65,6 +65,11 @@
 			"import": "./dist/index.js",
 			"default": "./dist/index.js"
 		},
+		"./agent": {
+			"types": "./dist-types/agent/index.d.ts",
+			"import": "./dist/agent/index.js",
+			"default": "./dist/agent/index.js"
+		},
 		"./consent-record": {
 			"types": "./dist-types/consent-record/index.d.ts",
 			"import": "./dist/consent-record.js",

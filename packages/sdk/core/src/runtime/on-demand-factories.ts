@@ -31,3 +31,5 @@ export * from './on-demand-consent-source';
 export * from './on-demand-network-blocker';
 // oxlint-disable-next-line oxc/no-barrel-file -- One module.
 export * from './on-demand-script-loader';
+// oxlint-disable-next-line oxc/no-barrel-file -- One module.
+export * from './on-demand-agent';

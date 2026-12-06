@@ -36,6 +36,7 @@
 import { compareCanonical } from '@inth/sdk-schema/canonical-order';
 
 import type {
+	ConsentActor,
 	ConsentKernel,
 	ConsentSnapshot,
 	ConsentState,
@@ -57,6 +58,7 @@ import { vendorAxisActive } from '../libs/vendors';
 import { deniedVendorIds, toggleableVendorIds } from '../modules/vendor-denial';
 import { openOptInConfirmation } from '../surface-actions/opt-in';
 import { saveConsentSurface } from '../surface-actions/save-consent-surface';
+import { readSurfaceHandoff } from '../surface-session/handoff-slot';
 
 /** Granted flag per vendor id. */
 type Grants = Record<string, boolean>;
@@ -106,6 +108,8 @@ export interface PreferenceDraftSaveOptions {
 	categories?: readonly AllConsentNames[];
 	/** Surface to attribute the save to. */
 	uiSource?: SaveUISource;
+	/** Software prepared this draft and the visitor pressed Save. */
+	preparedBy?: ConsentActor;
 }
 
 /** The categories and moved vendors a save of the draft records. */
@@ -595,7 +599,16 @@ export const createPreferenceDraft = function createPreferenceDraft(
 		reset,
 		save(saveOptions = {}) {
 			const { categories, input, uiSource } = saveOptions;
-			const context = { categories, uiSource };
+			// A Save on a dialog showing a prepared choice records that
+			// software prepared it; the press is still the visitor's own.
+			// Accept all and Reject all are the visitor's own choice, not
+			// the one prepared for them.
+			const preparedBy =
+				saveOptions.preparedBy ??
+				(input === undefined && readSurfaceHandoff(kernel)
+					? ('agent' as const)
+					: undefined);
+			const context = { categories, preparedBy, uiSource };
 			if (input === 'all' || input === 'none') {
 				const { displayedCategories } = current();
 				if (input === 'all' && locked.size > 0) {

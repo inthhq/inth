@@ -140,8 +140,31 @@ export type PressResult =
 	  }
 	| { ok: false; reason: PressFailure };
 
+/**
+ * Where an act came from: a surface, or the consent tools for AI agents
+ * (`agent-tool`), which only `by: 'agent'` acts carry.
+ *
+ * @internal
+ */
+export type ActSource = NonNullable<PressOptions['source']> | 'agent-tool';
+
 export interface PressOptions {
 	source?: 'banner' | 'dialog' | 'widget' | 'custom-ui';
+	/**
+	 * Software acting for the person made this choice: the act's actor is
+	 * `agent`, from the consent tools for AI agents (source `agent-tool`). An expanding act by an agent is refused locally and by the
+	 * backend unless the policy lets agents grant (`needs-person`).
+	 *
+	 * @internal
+	 */
+	by?: 'agent';
+	/**
+	 * Software prepared this choice and the person pressed it: the actor
+	 * stays the session's, with `preparedBy: 'agent'`.
+	 *
+	 * @internal
+	 */
+	preparedBy?: 'agent';
 	/** Early taps keep the original time (epoch ms on the page clock). */
 	actionAt?: number;
 	/** The value for a switch-like control (objection, step, switches). */
@@ -254,7 +277,7 @@ export interface CommittedChoiceActs {
 	/** Deduplicated optional purpose categories confirmed by this press, save, or dismiss. */
 	readonly confirmed: readonly OptionalConsentCategory[];
 	/** Surface source attributed to the press, save, or dismiss. */
-	readonly source: NonNullable<PressOptions['source']>;
+	readonly source: ActSource;
 	/** Wall-clock epoch ms captured for the action. */
 	readonly actionAt: number;
 }
@@ -791,7 +814,7 @@ export interface BuildContext {
 	actor: ActorInfo;
 	scope: Scope;
 	env: Envelope | null;
-	source: NonNullable<PressOptions['source']> | 'signal';
+	source: ActSource | 'signal';
 	actionAt?: number;
 	choiceMeta?: ChoiceCommitMeta;
 	choiceObserver?: ChoiceCommitObserver;

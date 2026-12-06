@@ -30,7 +30,10 @@ import {
 	registerIABControls,
 	wakeKernelSession,
 } from '@inth/sdk-core/iab-support';
-import type { KernelIABControls } from '@inth/sdk-core/iab-support';
+import type {
+	IABSaveContext,
+	KernelIABControls,
+} from '@inth/sdk-core/iab-support';
 import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 import type { FSMSnapshot, StateScope } from '@inth/sdk-core/runtime/fsm';
 import type { ConsentSession } from '@inth/sdk-core/session';
@@ -104,7 +107,22 @@ interface SaveClick {
 	awaitingProviders: boolean;
 	/** The providers listed at the click, when the list was still loading. */
 	shownProviders: ReadonlySet<string> | null;
+	/**
+	 * Who the save is by, when software made or prepared it (the consent
+	 * tools for AI agents): the session records the act as theirs.
+	 */
+	by: { by?: 'agent'; preparedBy?: 'agent' };
 }
+
+/** The act options a save's `context` asks for. */
+const attributionOf = function attributionOf(
+	context: IABSaveContext | undefined
+): SaveClick['by'] {
+	if (context?.actor === 'agent') {
+		return { by: 'agent' };
+	}
+	return context?.preparedBy === 'agent' ? { preparedBy: 'agent' } : {};
+};
 
 const CLEARED_MESSAGE = 'IAB action cancelled: consent was cleared.';
 const SELECTIONS_CHANGED_MESSAGE =
@@ -1468,29 +1486,33 @@ export const createSessionIAB = function createSessionIAB(
 		blanket: 'accept' | 'reject' | null,
 		customDraft: Map<string, boolean>,
 		record: V3AdapterRecord,
-		actionAt: number | undefined
+		actionAt: number | undefined,
+		by: SaveClick['by'] = {}
 	) => {
-		const when = actionAt === undefined ? {} : { actionAt };
+		const when: SaveClick['by'] & { actionAt?: number } = { ...by };
+		if (actionAt !== undefined) {
+			when.actionAt = actionAt;
+		}
 		const controls = current.envelope?.controls ?? [];
 		if (blanket === 'accept' && controls.some((c) => c.kind === 'accept-all')) {
 			return current.press('accept-all', {
-				...when,
 				adapters: [record],
 				source: 'banner',
+				...when,
 			});
 		}
 		if (blanket === 'reject' && controls.some((c) => c.kind === 'reject-all')) {
 			return current.press('reject-all', {
-				...when,
 				adapters: [record],
 				source: 'banner',
+				...when,
 			});
 		}
 		return current.save({
-			...when,
 			adapters: [record],
 			draft: customDraft,
 			source: 'dialog',
+			...when,
 		});
 	};
 
@@ -1519,7 +1541,7 @@ export const createSessionIAB = function createSessionIAB(
 
 	const sessionResets = (): number | undefined => session?.capture()?.resets;
 
-	const captureClick = (): SaveClick => {
+	const captureClick = (context?: IABSaveContext): SaveClick => {
 		const awaitingProviders =
 			readiness.matches('unsynced') &&
 			Boolean(
@@ -1528,6 +1550,7 @@ export const createSessionIAB = function createSessionIAB(
 		return {
 			at: Date.now(),
 			awaitingProviders,
+			by: attributionOf(context),
 			resets: sessionResets(),
 			revision: selectionRevision,
 			shownProviders: awaitingProviders
@@ -1608,7 +1631,8 @@ export const createSessionIAB = function createSessionIAB(
 				blanket,
 				customDraft,
 				record,
-				click.awaitingProviders ? click.at : undefined
+				click.awaitingProviders ? click.at : undefined,
+				click.by
 			));
 		} catch (error) {
 			restore();
@@ -1710,10 +1734,10 @@ export const createSessionIAB = function createSessionIAB(
 				)
 			);
 		},
-		async save() {
+		async save(context?: IABSaveContext) {
 			// The visitor confirmed now. The time, the selections and the
 			// providers listed are the click's, not those at the end of a wait.
-			const click = captureClick();
+			const click = captureClick(context);
 			await whenSettled();
 			if (isDisposed() || !session || !narrowedGvl || !tcfAdapter) {
 				return;
@@ -1953,7 +1977,7 @@ export const createSessionIAB = function createSessionIAB(
 			acceptAll: () => handle.acceptAll(),
 			getState: () => ({ ...store }),
 			rejectAll: () => handle.rejectAll(),
-			save: () => handle.save(),
+			save: (context) => handle.save(context),
 			setAdTechProviderConsent: (id, value) =>
 				handle.setAdTechProviderConsent(id, value),
 			setPurposeConsent: (id, value) => handle.setPurposeConsent(id, value),

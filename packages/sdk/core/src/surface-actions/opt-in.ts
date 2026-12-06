@@ -24,6 +24,7 @@ import {
 	saveWouldLiftOptOut,
 } from '../consent-record/opt-out-rules.model';
 import type { AllConsentNames } from '../consent/consent-types';
+import { sharedRegistry } from '../libs/shared-registry';
 import {
 	createConfirmationStore,
 	readFocusedElement,
@@ -35,7 +36,8 @@ import { saveConsentSurface } from './save-consent-surface';
 /** Deferred opt-in or lifting save executed when the visitor confirms. */
 export type OptInPendingAction = ConfirmationAction;
 
-const store = createConfirmationStore();
+// Shared by every copy of this module (see `libs/shared-registry.ts`).
+const store = sharedRegistry('opt-in-confirmations', createConfirmationStore);
 
 /** Cancel and close the opt-in confirmation dialog without running its action. */
 export const closeOptInConfirmation = function closeOptInConfirmation(

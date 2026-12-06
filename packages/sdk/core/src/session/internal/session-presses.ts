@@ -42,6 +42,7 @@ import {
 } from './session-core-helpers';
 import { ageHeld, envelopeFor, notify, recompute } from './session-mirror';
 import type {
+	ActSource,
 	BuildContext,
 	ChoiceCommitMeta,
 	Core,
@@ -644,13 +645,38 @@ const pressChoiceMeta = (
 	controlKind: control.kind,
 });
 
+/**
+ * Who an act is by: an agent's own (`by: 'agent'`), one the person pressed
+ * after an agent prepared it (`preparedBy: 'agent'`), or the session's.
+ *
+ * @internal
+ */
+export const actingActor = function actingActor(
+	actor: ActorInfo,
+	options: Pick<PressOptions, 'by' | 'preparedBy'>
+): ActorInfo {
+	if (options.by === 'agent') {
+		return { type: 'agent' };
+	}
+	return options.preparedBy === 'agent'
+		? { ...actor, preparedBy: 'agent' }
+		: actor;
+};
+
+/** The source an act is attributed to: an agent's acts come from its tools. */
+export const actingSource = (
+	options: Pick<PressOptions, 'by' | 'source'>
+): ActSource =>
+	options.by === 'agent' ? 'agent-tool' : (options.source ?? 'custom-ui');
+
 export const press = function press(
 	core: Core,
-	actor: ActorInfo,
+	sessionActor: ActorInfo,
 	scope: Scope,
 	controlId: string,
 	options: PressOptions = {}
 ): Promise<PressResult> {
+	const actor = actingActor(sessionActor, options);
 	const policy = core.view?.policy;
 	const current = envelopeFor(core, scope);
 	if (policy === undefined || current === null) {
@@ -686,7 +712,7 @@ export const press = function press(
 		observed: capturedObserved,
 		pressed: control,
 		scope,
-		source: options.source ?? 'custom-ui',
+		source: actingSource(options),
 	};
 	if (view !== undefined) {
 		// Accept-all is checked for what the one the person saw grants.

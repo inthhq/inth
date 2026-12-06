@@ -15,6 +15,7 @@
 import type { Translations } from '@inth/sdk-translations';
 
 import type {
+	ConsentActor,
 	ConsentKernel,
 	OptInResult,
 	OptOutResult,
@@ -31,6 +32,7 @@ import {
 	saveConsentSurface,
 	settleSurface,
 } from '../surface-actions/save-consent-surface';
+import { readSurfaceHandoff } from './handoff-slot';
 import { getSurfaceSession } from './session';
 import {
 	resolveBannerCommit,
@@ -53,6 +55,8 @@ export interface BannerCommitOptions {
 	draft?: PreferenceDraft;
 	/** Surface to attribute the save to. Defaults to `'banner'`. */
 	uiSource?: SaveUISource;
+	/** Software made the choice for the visitor (`metadata.actor`). */
+	actor?: ConsentActor;
 	/**
 	 * When the visitor chose, such as a tap the early-tap script recorded
 	 * before the banner hydrated. Defaults to now. Allow and Don't allow
@@ -95,7 +99,7 @@ export const commitBannerChoice = function commitBannerChoice(
 				: undefined,
 	});
 	const uiSource = options.uiSource ?? 'banner';
-	const { actionAt } = options;
+	const { actionAt, actor } = options;
 	const { categories } = plan;
 	const { draft } = options;
 	// Vendor edits in the panel are still the visitor's to keep when no
@@ -114,12 +118,17 @@ export const commitBannerChoice = function commitBannerChoice(
 		if (plan.input === 'draft') {
 			return draft
 				? draft.save({ categories, uiSource })
-				: kernel.commands.save(undefined, { categories, uiSource });
+				: kernel.commands.save(undefined, { actor, categories, uiSource });
 		}
 		if (plan.input === 'all' && categories !== undefined) {
-			return kernel.commands.save('all', { actionAt, categories, uiSource });
+			return kernel.commands.save('all', {
+				actionAt,
+				actor,
+				categories,
+				uiSource,
+			});
 		}
-		return kernel.commands.save(plan.input, { actionAt, uiSource });
+		return kernel.commands.save(plan.input, { actionAt, actor, uiSource });
 	};
 	const result = saveConsentSurface(kernel, save);
 	getSurfaceSession(kernel).commit();
@@ -171,6 +180,8 @@ export const applyDialogCategories = function applyDialogCategories(
 		}
 	}
 	const result = kernel.commands.save(picked, {
+		// The visitor applies a choice software prepared for them.
+		preparedBy: readSurfaceHandoff(kernel) ? 'agent' : undefined,
 		rightsControl: true,
 		uiSource: options.uiSource ?? 'dialog',
 		vendors,
@@ -191,6 +202,8 @@ export interface RightPressResult {
 export interface RightCommandOptions {
 	/** Surface to attribute the choice to. Defaults to the snapshot's `activeUI`. */
 	uiSource?: SaveUISource;
+	/** Software made the choice for the visitor (`metadata.actor`). */
+	actor?: ConsentActor;
 }
 
 /**
@@ -228,18 +241,23 @@ export const pressSaleRight = function pressSaleRight(
 	// must not record its grant once the backend answers.
 	beginAction(kernel);
 	const uiSource = options.uiSource ?? snapshot.activeUI;
+	const { actor } = options;
 	// A rights control records one right and the visitor carries on: the
 	// surface stays open, and the right answers the first-layer prompt.
 	const record = (value: boolean) =>
 		kernel.commands.save(
 			{ [category]: value },
-			{ rightsControl: true, uiSource }
+			{ actor, rightsControl: true, uiSource }
 		);
 	// The opt-out may reload the page (`reloadOnConsentRevoked`). The
 	// marker brings the visitor back to the receipt on the next document,
 	// as the one-click opt-out does; without it they would see nothing.
 	const optOut = () => {
-		const result = kernel.commands.optOut({ rightsControl: true, uiSource });
+		const result = kernel.commands.optOut({
+			actor,
+			rightsControl: true,
+			uiSource,
+		});
 		const after = kernel.getSnapshot();
 		if (resolveOptOutState(after).honored) {
 			markOptOutReloadIfDue(kernel, snapshot, after);
@@ -334,7 +352,11 @@ export const confirmSaleRight = function confirmSaleRight(
 	const grant = () =>
 		kernel.commands.save(
 			{ [right.category as AllConsentNames]: true },
-			{ rightsControl: true, uiSource }
+			{
+				preparedBy: readSurfaceHandoff(kernel) ? 'agent' : undefined,
+				rightsControl: true,
+				uiSource,
+			}
 		);
 	if (!snapshot.optOut) {
 		return grant();

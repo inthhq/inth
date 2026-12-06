@@ -69,6 +69,7 @@ import { connectConsentSource } from './controls';
 import { lazyRuntimeModule } from './lazy-runtime-module';
 import { loadManifestRuntime } from './manifest-runtime-loader';
 import { mountRuntimeIAB } from './mount-runtime-iab';
+import { mountAgentOnDemand } from './on-demand-agent';
 import { createSessionRuntimeWith } from './session-runtime';
 
 export { connectConsentSource } from './controls';
@@ -115,6 +116,12 @@ export { lazyRuntimeModule } from './lazy-runtime-module';
 export { loadManifestRuntime } from './manifest-runtime-loader';
 export { mountRuntimeIAB } from './mount-runtime-iab';
 export type { RuntimeIABMountOptions } from './mount-runtime-iab';
+export type {
+	ConsentAgentGrant,
+	ConsentAgentOptions,
+	RuntimeAgentMountOptions,
+	RuntimeAgentOptions,
+} from '../agent/types';
 export { mountRuntimeGPP } from './mount-runtime-gpp';
 export type { RuntimeGPPMountOptions } from './mount-runtime-gpp';
 
@@ -164,6 +171,7 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
 	createWindowDebug,
 	hostedMode: (projectUrl) => hosted({ projectUrl }),
 	loadManifestRuntime,
+	mountAgent: mountAgentOnDemand,
 	mountIAB: mountRuntimeIAB,
 	watchRevocationReload,
 };

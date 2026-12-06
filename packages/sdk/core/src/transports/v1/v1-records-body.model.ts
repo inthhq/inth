@@ -59,6 +59,12 @@ const buildMetadata = function buildMetadata(
 	if (payload.experiment) {
 		metadata.experiment = { ...payload.experiment };
 	}
+	if (payload.actor) {
+		metadata.actor = payload.actor;
+	}
+	if (payload.preparedBy) {
+		metadata.preparedBy = payload.preparedBy;
+	}
 	return Object.keys(metadata).length > 0 ? metadata : undefined;
 };
 

@@ -25,6 +25,7 @@ const compactJsOptions =
  * language it needs.
  */
 const selfContainedEntries = {
+	'agent/mount': './src/agent/mount.ts',
 	'runtime/script-server-start': './src/runtime/script-server-start.ts',
 };
 

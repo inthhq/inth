@@ -26,3 +26,5 @@
 export * from './on-demand-runtime-modules';
 // oxlint-disable-next-line oxc/no-barrel-file -- The entry.
 export * from './mount-runtime-iab';
+// oxlint-disable-next-line oxc/no-barrel-file -- The entry.
+export * from './on-demand-agent';

@@ -9,6 +9,13 @@
  * reactivity and render its state, calling the actions each state carries.
  */
 
+import {
+	readSessionHandoff,
+	setSessionHandoff,
+	subscribeAgentAnswers,
+	subscribeSessionHandoff,
+} from '@inth/sdk-core/iab-support';
+import type { SessionHandoffOwner } from '@inth/sdk-core/iab-support';
 import { runFSM } from '@inth/sdk-core/runtime/fsm';
 
 import { createDomAdapter } from './envelope-binding';
@@ -327,6 +334,27 @@ export const createSurfaceController = function createSurfaceController(
 	banner.reconcile();
 	const stopReconciling = session.subscribe(banner.reconcile);
 
+	// A choice the consent tools for agents prepared: staged in the draft,
+	// so settings show it ready for the person's Save.
+	const adoptHandoff = (changed: SessionHandoffOwner): void => {
+		const handoff = changed === session ? readSessionHandoff(session) : null;
+		if (handoff === null || rt.disposed) {
+			return;
+		}
+		for (const [control, value] of handoff.draft) {
+			draft.toggle(control, value, undefined, 'dialog');
+		}
+	};
+	adoptHandoff(session);
+	const stopHandoff = subscribeSessionHandoff(adoptHandoff);
+	// An answer the consent tools gave ends the banner as the person's does:
+	// the session never takes an open banner from under a visitor by itself.
+	const stopAgentAnswers = subscribeAgentAnswers((answered, policy) => {
+		if (answered === session && !rt.disposed) {
+			banner.answered('answered', policy);
+		}
+	});
+
 	const setViewportWidth = function setViewportWidth(next: number): void {
 		rt.width = next;
 	};
@@ -346,6 +374,8 @@ export const createSurfaceController = function createSurfaceController(
 		),
 		closeSettings: live((host) => {
 			draft.discardDraft();
+			// The person closed settings without saving what was prepared.
+			setSessionHandoff(session, null);
 			host.closeSettings();
 		}),
 		confirmLift: actions.confirmLift,
@@ -355,6 +385,8 @@ export const createSurfaceController = function createSurfaceController(
 		dispose() {
 			rt.disposed = true;
 			stopReconciling();
+			stopHandoff();
+			stopAgentAnswers();
 			for (const watch of rt.watches) {
 				watch.stop?.();
 			}

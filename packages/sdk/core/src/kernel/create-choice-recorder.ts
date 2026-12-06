@@ -28,6 +28,7 @@ import {
 import type { OptOutRecord, OptOutRight } from '@inth/sdk-schema/types';
 
 import type {
+	ConsentActor,
 	ConsentSnapshot,
 	ConsentState,
 	KernelEvent,
@@ -84,6 +85,8 @@ import {
 } from './kernel-opt-out.model';
 import type { SnapshotPatch } from './kernel-patch.model';
 import { buildDraft, copyIABAuthority } from './kernel-snapshot.model';
+import { partialSaveRules } from './partial-save-rules';
+import type { PartialSaveRules } from './partial-save-rules';
 import type { SaveOutbox } from './save-outbox';
 import {
 	applyNoticeAcknowledgement,
@@ -642,7 +645,8 @@ const vendorChoicePayload = function vendorChoicePayload(
 	>,
 	previous: ConsentSnapshot['vendorChoice'],
 	activeAccount: AccountConsentLayer | null = null,
-	decidedVendorIds: readonly string[] = []
+	decidedVendorIds: readonly string[] = [],
+	partial?: PartialSaveRules
 ): SavePayload['vendorChoice'] {
 	const browserVendorChoice = browserAfter.vendorChoice;
 	const declared = snapshot.vendors?.declared ?? [];
@@ -675,6 +679,20 @@ const vendorChoicePayload = function vendorChoicePayload(
 		}
 	}
 	addLiftedBrowserDenials(grants, previous, false);
+	if (partial) {
+		// A save the person did not make in full carries only the vendors
+		// this action moved, and no map at all when it moved none.
+		const decided = partial.vendorGrants(grants, previous);
+		if (!decided) {
+			return undefined;
+		}
+		return {
+			confirmedAt: browserVendorChoice.confirmedAt,
+			grants: decided,
+			partial: true,
+			version: 1,
+		};
+	}
 	return {
 		confirmedAt: browserVendorChoice.confirmedAt,
 		grants,
@@ -1039,6 +1057,20 @@ const adoptDeviceLiftAnswer = function adoptDeviceLiftAnswer(
 		browserOptOut,
 		browserOptOut !== null && answersHeldOptOut(deviceAnswer, browserOptOut)
 	);
+};
+
+/**
+ * Which grants a save records: an agent's records none, an approval of some
+ * grants records only those newly switched on.
+ */
+const grantsRecorded = function grantsRecorded(context?: {
+	readonly actor?: ConsentActor;
+	readonly renew?: false;
+}): 'none' | 'new' | undefined {
+	if (context?.actor === 'agent') {
+		return 'none';
+	}
+	return context?.renew === false ? 'new' : undefined;
 };
 
 /**
@@ -1552,6 +1584,7 @@ export const createChoiceRecorder = function createChoiceRecorder({
 	return {
 		dismissNotice(context?: {
 			actionAt?: number;
+			actor?: ConsentActor;
 		}): Promise<NoticeDismissResult> {
 			const snapshot = getSnapshot();
 			if (snapshot.promptRequirement.kind !== 'notice') {
@@ -1593,6 +1626,9 @@ export const createChoiceRecorder = function createChoiceRecorder({
 				}
 				if (experiment) {
 					event.experiment = experiment;
+				}
+				if (context?.actor) {
+					event.actor = context.actor;
 				}
 				emit(event);
 			});
@@ -1660,6 +1696,7 @@ export const createChoiceRecorder = function createChoiceRecorder({
 		async optOut(context?: {
 			uiSource?: SaveUISource;
 			actionAt?: number;
+			actor?: ConsentActor;
 			rightsControl?: boolean;
 		}): Promise<OptOutResult> {
 			const before = getSnapshot();
@@ -1735,6 +1772,9 @@ export const createChoiceRecorder = function createChoiceRecorder({
 				if (context?.uiSource !== undefined) {
 					event.uiSource = context.uiSource;
 				}
+				if (context?.actor) {
+					event.actor = context.actor;
+				}
 				emit(event);
 				return {
 					actVersion: nextActVersion,
@@ -1748,7 +1788,8 @@ export const createChoiceRecorder = function createChoiceRecorder({
 				nextOptOut,
 				actionAt,
 				context?.uiSource,
-				reference
+				reference,
+				context?.actor
 			);
 			await outbox.sendOptOut(payload, { actVersion, generation });
 			const current = getSnapshot().optOut;
@@ -1773,6 +1814,9 @@ export const createChoiceRecorder = function createChoiceRecorder({
 				categories?: readonly AllConsentNames[];
 				vendors?: Record<string, boolean>;
 				uiSource?: SaveUISource;
+				actor?: ConsentActor;
+				preparedBy?: ConsentActor;
+				renew?: false;
 				rightsControl?: boolean;
 			}
 		): Promise<SaveResult> {
@@ -1813,6 +1857,13 @@ export const createChoiceRecorder = function createChoiceRecorder({
 					ok: false,
 				};
 			}
+			const grants = grantsRecorded(context);
+			const rules = partialSaveRules.current;
+			// Such a save needs the consent tools' rules, loaded with them.
+			if (grants && !rules) {
+				return { ok: false };
+			}
+			const partial = grants && rules;
 			emit({ type: 'command:save:started' });
 
 			const before = getSnapshot();
@@ -1850,6 +1901,15 @@ export const createChoiceRecorder = function createChoiceRecorder({
 				context?.uiSource,
 				actionAt
 			);
+			// Who chose travels with the payload and the events, never as a
+			// surface: a queued save is replayed only with a known `uiSource`.
+			const attribution: Pick<SavePayload, 'actor' | 'preparedBy'> = {};
+			if (context?.actor) {
+				attribution.actor = context.actor;
+			}
+			if (context?.preparedBy) {
+				attribution.preparedBy = context.preparedBy;
+			}
 			let consentAction: SavePayload['consentAction'] = 'custom';
 			let recorded: ReturnType<typeof recordCategoryPatch>;
 			if (owedNothing) {
@@ -1869,6 +1929,19 @@ export const createChoiceRecorder = function createChoiceRecorder({
 				({ consentAction } = selection);
 				recorded = recordCategoryPatch(browserBefore.choice, selection.values, {
 					actionAt,
+					keepsGrant:
+						partial && grants
+							? (key) =>
+									partial.keepsGrant(
+										{
+											actionAt,
+											grants,
+											policy: before.evaluationPolicy,
+											previous: browserBefore.choice,
+										},
+										key
+									)
+							: undefined,
 					now: currentTime,
 					policy: before.evaluationPolicy,
 				});
@@ -1890,7 +1963,14 @@ export const createChoiceRecorder = function createChoiceRecorder({
 						recorded,
 						currentTime
 					);
-			if (!categoriesChanged && !vendorsChanged && !acknowledgement) {
+			if (
+				!categoriesChanged &&
+				!vendorsChanged &&
+				!acknowledgement &&
+				// A new IAB authority is a choice even when no category moved,
+				// such as an objection to legitimate interest.
+				context?.iabAuthority === undefined
+			) {
 				// Nothing confirmed: no receipt, no choice event, no request, no write.
 				const result: SaveResult = {
 					confirmed: [],
@@ -1903,7 +1983,6 @@ export const createChoiceRecorder = function createChoiceRecorder({
 
 			const subjectId = before.subject?.subjectId ?? generateUuidV7();
 			const subject = saveSubject(before, subjectId);
-			draft.set(null);
 			const patch: SnapshotPatch = {
 				now: currentTime,
 				subject,
@@ -1925,6 +2004,15 @@ export const createChoiceRecorder = function createChoiceRecorder({
 			const liftsOptOut = grantsDecidingCategory && optOutBlocker === null;
 			const liftsAccountOptOut =
 				grantsDecidingCategory && optOutBlocker === 'held-by-account';
+			// An agent's approved grant never lifts an opt-out: that takes the
+			// person's own confirmation (11 CCR §7028(a)). Its approval may
+			// predate an opt-out this kernel restored since.
+			if (context?.renew === false && (liftsOptOut || liftsAccountOptOut)) {
+				const result: SaveResult = { ok: false };
+				emit({ result, type: 'command:save:completed' });
+				return result;
+			}
+			draft.set(null);
 			const liftedAccountRights = liftsAccountOptOut
 				? filterSupportedOptOutRights(before.optOut?.rights)
 				: [];
@@ -2020,6 +2108,7 @@ export const createChoiceRecorder = function createChoiceRecorder({
 							type: 'choice:recorded',
 							uiSource,
 							...decisionTiming,
+							...attribution,
 						});
 					}
 					if (liftsOptOut) {
@@ -2038,6 +2127,7 @@ export const createChoiceRecorder = function createChoiceRecorder({
 							snapshot: committed,
 							type: 'opt-out:recorded',
 							uiSource,
+							...(attribution.actor && { actor: attribution.actor }),
 						});
 					}
 					if (vendorsChanged) {
@@ -2071,6 +2161,7 @@ export const createChoiceRecorder = function createChoiceRecorder({
 				timing: decisionTiming,
 				uiSource,
 			});
+			Object.assign(payload, attribution);
 			const activeAccountLayer = runtime.getAccountLayer();
 			const activeAccountForPayload =
 				activeAccountLayer !== null &&
@@ -2083,7 +2174,8 @@ export const createChoiceRecorder = function createChoiceRecorder({
 				browserAfter,
 				browserBefore.vendorChoice,
 				activeAccountForPayload,
-				decidedVendorIds
+				decidedVendorIds,
+				partial
 			);
 			if (vendorChoice) {
 				payload.vendorChoice = vendorChoice;
@@ -2100,7 +2192,8 @@ export const createChoiceRecorder = function createChoiceRecorder({
 						recordedOptOut,
 						actionAt,
 						uiSource,
-						recordedOptOutReference
+						recordedOptOutReference,
+						attribution.actor
 					),
 					{ actVersion: optOutActVersion, generation }
 				);

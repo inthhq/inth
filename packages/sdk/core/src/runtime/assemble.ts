@@ -536,6 +536,12 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 					modules.mountIAB({ createIAB, iab, kernel, onHandle: emitIAB })
 				);
 			}
+			const { agent } = options;
+			if (enabled && agent && modules.mountAgent) {
+				disposers.push(
+					modules.mountAgent({ agent: agent === true ? {} : agent, kernel })
+				);
+			}
 			const { gpp, loadGPP } = options;
 			if (enabled && gpp && loadGPP && !consentSource) {
 				disposers.push(

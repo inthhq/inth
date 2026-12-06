@@ -16,6 +16,7 @@ import type {
 	ConsentKernel,
 	Unsubscribe,
 } from '../consent-kernel.model';
+import { sharedRegistry } from '../libs/shared-registry';
 import type { PreferenceDraft } from '../preference-draft';
 import {
 	onSurfaceNavigation,
@@ -123,6 +124,21 @@ export interface SurfaceSession {
 	 * @returns Stops discarding.
 	 */
 	attachDraft: (draft: PreferenceDraft) => Unsubscribe;
+	/**
+	 * Call `watch` with each draft a surface attaches, now and later. What
+	 * it returns runs when that draft detaches.
+	 *
+	 * @returns Stops watching for new drafts.
+	 */
+	watchDrafts: (
+		watch: (draft: PreferenceDraft) => Unsubscribe | undefined
+	) => Unsubscribe;
+	/**
+	 * Call `listener` whenever the surface showing is left: a close, a
+	 * reopen, a navigation or a commit. It runs before any subscriber hears
+	 * of the change.
+	 */
+	onLeave: (listener: () => void) => Unsubscribe;
 	/** Whether work scheduled at `token` still belongs to the surface showing. */
 	isCurrent: (token: number) => boolean;
 }
@@ -131,7 +147,22 @@ type SessionKey = ConsentKernel['events'];
 
 const keyOf = (kernel: ConsentKernel): SessionKey | undefined => kernel?.events;
 
-const sessions = new WeakMap<SessionKey, SurfaceSession>();
+// Shared by every copy of this module, such as the one the consent tools'
+// self-contained chunk carries, with one navigation hook between them.
+const registry = sharedRegistry('surface-sessions', () => ({
+	followsSwaps: false,
+	onNavigation: undefined as ((kernel: ConsentKernel) => void) | undefined,
+	sessions: new WeakMap<SessionKey, SurfaceSession>(),
+}));
+const { sessions } = registry;
+
+// A deferred stand-in kernel runs these as it swaps its events for its
+// engine's (`runtime/stand-in-kernel.ts` reads the set without importing
+// it), before any listener could look a session up under either.
+const eventsSwaps = sharedRegistry(
+	'kernel-events-swaps',
+	() => new Set<(from: SessionKey, to: SessionKey) => void>()
+);
 
 /** `null` reads as `'none'`, as everywhere else. */
 const activeOf = (kernel: ConsentKernel): ActiveUI =>
@@ -149,15 +180,28 @@ const createSurfaceSession = function createSurfaceSession(
 ): SurfaceSession {
 	let state = initialSurfaceSession(activeOf(kernel));
 	const listeners = new Set<() => void>();
-	const drafts = new Set<PreferenceDraft>();
+	// Each attached draft, with what its watchers run when it detaches.
+	const drafts = new Map<PreferenceDraft, (() => void)[]>();
+	const watchers = new Set<
+		(draft: PreferenceDraft) => Unsubscribe | undefined
+	>();
+	const leaving = new Set<() => void>();
 	let key = keyOf(kernel);
 
-	/** Discard attached drafts' edits when the dialog closes (EU-02). */
+	/**
+	 * Tell `onLeave` listeners when the surface showing was left, then
+	 * discard attached drafts' edits when the dialog closed (EU-02).
+	 */
 	const resetDrafts = function resetDrafts(
 		previous: SurfaceSessionState
 	): void {
+		if (state.token !== previous.token) {
+			for (const listener of [...leaving]) {
+				listener();
+			}
+		}
 		if (previous.surface === 'dialog' && state.surface !== 'dialog') {
-			for (const draft of drafts) {
+			for (const draft of drafts.keys()) {
 				draft.reset();
 			}
 		}
@@ -211,9 +255,19 @@ const createSurfaceSession = function createSurfaceSession(
 			dispatch({ layer, message, type: 'announce' });
 		},
 		attachDraft(draft) {
-			drafts.add(draft);
+			const detach: (() => void)[] = [];
+			drafts.set(draft, detach);
+			for (const watch of [...watchers]) {
+				const undo = watch(draft);
+				if (undo) {
+					detach.push(undo);
+				}
+			}
 			return () => {
 				drafts.delete(draft);
+				for (const undo of detach.splice(0)) {
+					undo();
+				}
 			};
 		},
 		beginCopy() {
@@ -302,6 +356,12 @@ const createSurfaceSession = function createSurfaceSession(
 		nudgeConfirmation() {
 			dispatch({ type: 'nudge-confirmation' });
 		},
+		onLeave(listener) {
+			leaving.add(listener);
+			return () => {
+				leaving.delete(listener);
+			};
+		},
 		openConfirmation(right) {
 			follow();
 			dispatch({ right, type: 'open-confirmation' });
@@ -329,6 +389,18 @@ const createSurfaceSession = function createSurfaceSession(
 		toggleReceipt(open) {
 			dispatch({ open, type: 'toggle-receipt' });
 		},
+		watchDrafts(watch) {
+			watchers.add(watch);
+			for (const [draft, detach] of drafts) {
+				const undo = watch(draft);
+				if (undo) {
+					detach.push(undo);
+				}
+			}
+			return () => {
+				watchers.delete(watch);
+			};
+		},
 	};
 
 	kernel.subscribe(() => {
@@ -345,6 +417,18 @@ const createSurfaceSession = function createSurfaceSession(
 	});
 
 	return session;
+};
+
+/**
+ * The surface session for `kernel` when one exists, without creating it.
+ *
+ * @internal
+ */
+export const findSurfaceSession = function findSurfaceSession(
+	kernel: ConsentKernel
+): SurfaceSession | undefined {
+	const key = keyOf(kernel);
+	return key && sessions.get(key);
 };
 
 /**
@@ -366,7 +450,17 @@ export const getSurfaceSession = function getSurfaceSession(
 	}
 	let session = sessions.get(key);
 	if (!session) {
-		onSurfaceNavigation(onNavigation);
+		if (!registry.followsSwaps) {
+			registry.followsSwaps = true;
+			eventsSwaps.add((from, to) => {
+				const moved = sessions.get(from);
+				if (moved && !sessions.has(to)) {
+					sessions.set(to, moved);
+				}
+			});
+		}
+		registry.onNavigation ??= onNavigation;
+		onSurfaceNavigation(registry.onNavigation);
 		session = createSurfaceSession(kernel);
 		sessions.set(key, session);
 	}

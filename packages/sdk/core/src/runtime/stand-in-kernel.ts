@@ -109,6 +109,14 @@ export interface StandInKernelHandle {
 	dispose: () => void;
 }
 
+/**
+ * The key of a stand-in's `() => Promise<void>` that waits for its engine,
+ * global so every copy of the SDK on the page finds it.
+ *
+ * @internal
+ */
+export const WHEN_ENGINE: unique symbol = Symbol.for('inth.kernel.whenEngine');
+
 /** Commands that answer the prompt: the banner hides when one is called. */
 const ANSWERS: ReadonlySet<string> = new Set(['save', 'dismissNotice']);
 
@@ -256,6 +264,8 @@ export const createStandInKernel = function createStandInKernel(
 	/** Every `events.on` made through the stand-in, so dispose can end it. */
 	const subscriptions = new Set<() => void>();
 	let committed: ConsentSnapshot | null = null;
+	// The events object listeners were last moved from (`kernel-events-swaps`).
+	let lastEvents: ConsentKernel['events'] | undefined;
 	// A surface shown before the engine, over the snapshot reads return.
 	// The same object for the same input, as `useSyncExternalStore` compares.
 	let shown: KernelActiveUI | undefined;
@@ -284,6 +294,27 @@ export const createStandInKernel = function createStandInKernel(
 			// any optional module (such as IABProvider) registered on the stand-in.
 			// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
 			scope.onExit(onKernelSession(engine, notifySessionCreated));
+			// The page's `kernel-events-swaps` set (`surface-session/session.ts`),
+			// read off the global without an import: one would split a shared
+			// module into its own first-load chunk.
+			// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
+			const from = lastEvents ?? stub.events;
+			lastEvents = engine.events;
+			const swaps = (
+				globalThis as unknown as Record<
+					symbol,
+					| Set<
+							(
+								from: ConsentKernel['events'],
+								to: ConsentKernel['events']
+							) => void
+					  >
+					| undefined
+				>
+			)[Symbol.for('inth.kernel-events-swaps')];
+			for (const swap of [...(swaps ?? [])]) {
+				swap(from, engine.events);
+			}
 			// The handover itself: a no-op when an engine replaces another.
 			eventListeners.clear();
 			pending.length = 0;
@@ -471,6 +502,13 @@ export const createStandInKernel = function createStandInKernel(
 			return false;
 		},
 	};
+
+	// Asks for the engine and settles once it attaches, or rejects when it
+	// fails to load. Attached, reads go to the engine, which has no such key.
+	Object.defineProperty(stub, WHEN_ENGINE, {
+		configurable: true,
+		value: () => later(() => undefined),
+	});
 
 	const SESSION_BRIDGE_SYMBOL = Symbol.for('inth.sessionKernelBridge');
 	const notifySessionCreated = registerSessionKernel(

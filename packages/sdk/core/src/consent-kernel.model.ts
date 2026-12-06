@@ -417,6 +417,13 @@ export type KernelActiveUI = 'none' | 'banner' | 'dialog' | null;
  */
 export type SaveUISource = KernelActiveUI | 'widget';
 
+/**
+ * Who made a recorded choice, when it was not the visitor's own press.
+ * `'agent'`: software acting for the visitor, such as an AI agent, made it.
+ * Records carry it as `metadata.actor`; a visitor's own choice carries none.
+ */
+export type ConsentActor = 'agent';
+
 /** Prompt surfaces whose first appearance the kernel timestamps. */
 export type PromptSurface = 'banner' | 'dialog';
 
@@ -1092,7 +1099,11 @@ export interface SavePayload {
 	choice: Readonly<ExplicitChoice>;
 	/** Exactly the categories this action confirmed. */
 	confirmed: ConfirmedCoverage;
-	/** Effective permissions after the action. */
+	/**
+	 * Effective permissions after the action. A replay narrowed to the
+	 * categories no newer save covers holds denied for the rest: read
+	 * `confirmed.categories` for what the action decided.
+	 */
 	consents: Readonly<ConsentState>;
 	overrides: Readonly<KernelOverrides>;
 	user: Readonly<KernelUser> | null;
@@ -1108,6 +1119,13 @@ export interface SavePayload {
 	timeToDecisionMs?: number;
 	/** The presentation experiment arm the visitor ran when acting, when any. */
 	experiment?: ExperimentAssignment;
+	/** Software made this choice for the visitor. Sent as `metadata.actor`. */
+	actor?: ConsentActor;
+	/**
+	 * Software prepared this choice and the visitor confirmed it with their
+	 * own press. Sent as `metadata.preparedBy`.
+	 */
+	preparedBy?: ConsentActor;
 	/**
 	 * Resolved policy inputs captured with the action. The backend
 	 * recomputes them before accepting a choice; retries keep the
@@ -1145,6 +1163,15 @@ export interface SavePayload {
 		version: 1;
 		confirmedAt: number;
 		grants: Readonly<Record<string, boolean>>;
+		/**
+		 * The map holds only this action's decisions, not every vendor: an
+		 * agent's refusal, or an approval of some vendors. It never replaces
+		 * an older full map. Not sent to the backend, which keeps its earlier
+		 * decision for a vendor the map omits.
+		 *
+		 * @internal
+		 */
+		partial?: true;
 	};
 }
 
@@ -1287,6 +1314,10 @@ export type KernelEvent =
 			timeToDecisionMs?: number;
 			/** The experiment arm the visitor ran, when an experiment is assigned. */
 			experiment?: ExperimentAssignment;
+			/** Software made the choice for the visitor. */
+			actor?: ConsentActor;
+			/** Software prepared the choice and the visitor confirmed it. */
+			preparedBy?: ConsentActor;
 	  }
 	| {
 			/** A prompt surface became visible. */
@@ -1322,6 +1353,8 @@ export type KernelEvent =
 			timeToDecisionMs?: number;
 			/** Experiment arm active at the dismissal. */
 			experiment?: ExperimentAssignment;
+			/** Software dismissed the notice for the visitor. */
+			actor?: ConsentActor;
 	  }
 	| {
 			/** A durable opt-out was recorded, by explicit action or detected GPC. */
@@ -1330,6 +1363,8 @@ export type KernelEvent =
 			optOut: Readonly<OptOutRecord>;
 			actionAt: number;
 			uiSource?: SaveUISource;
+			/** Software opted out for the visitor. */
+			actor?: ConsentActor;
 	  }
 	| {
 			/** A durable opt-out was lifted, by `optIn()` or a preference save. */
@@ -1605,6 +1640,24 @@ export interface ConsentKernel {
 				/** Surface to attribute the save to. Defaults to the snapshot's `activeUI`. */
 				uiSource?: SaveUISource;
 				/**
+				 * Software made this choice for the visitor (`metadata.actor`).
+				 * Only refusals are recorded for `'agent'`: a grant in the input
+				 * keeps the person's own decision, without an error. Needs the
+				 * consent tools (`@inth/sdk/agent`) loaded; without them the
+				 * save fails with `ok: false`.
+				 */
+				actor?: ConsentActor;
+				/** Software prepared it and the visitor pressed Save (`metadata.preparedBy`). */
+				preparedBy?: ConsentActor;
+				/**
+				 * `false` when the person approved only some grants: grants they
+				 * already held keep their decisions and expiry, not renewed.
+				 * Needs the consent tools loaded, as `actor` does.
+				 *
+				 * @internal
+				 */
+				renew?: false;
+				/**
 				 * The save records a statutory right from a rights control on an
 				 * open surface, such as the sale control in Your Privacy Choices.
 				 * The surface stays open so the visitor sees the outcome, and
@@ -1627,6 +1680,8 @@ export interface ConsentKernel {
 		dismissNotice: (context?: {
 			/** When the visitor dismissed the notice. Defaults to now. */
 			actionAt?: number;
+			/** Software dismissed it for the visitor. Carried on the event only. */
+			actor?: ConsentActor;
 		}) => Promise<NoticeDismissResult>;
 		/**
 		 * Record a durable opt-out in one step, without opening preferences or
@@ -1635,6 +1690,8 @@ export interface ConsentKernel {
 		optOut: (context?: {
 			uiSource?: SaveUISource;
 			actionAt?: number;
+			/** Software opted out for the visitor (`metadata.actor`). */
+			actor?: ConsentActor;
 			/**
 			 * The opt-out comes from a rights control on an open surface,
 			 * which stays open so the visitor sees the outcome.

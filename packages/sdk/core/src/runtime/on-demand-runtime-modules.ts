@@ -1,5 +1,6 @@
 import type { ConsentRuntimeModules } from './consent-runtime.model';
 import { loadManifestRuntime } from './manifest-runtime-loader';
+import { mountAgentOnDemand } from './on-demand-agent';
 /**
  * Runtime modules a framework provider loads only when the page configures
  * them: the script loader, the network blocker, data clearing and a
@@ -56,6 +57,7 @@ export type OnDemandRuntimeModules = Pick<
 	| 'createNetworkBlocker'
 	| 'createScriptLoader'
 	| 'loadManifestRuntime'
+	| 'mountAgent'
 >;
 
 /**
@@ -79,4 +81,5 @@ export const onDemandRuntimeModules: OnDemandRuntimeModules = {
 	connectConsentSource: connectConsentSourceOnDemand,
 	createClearOnRevocation: clearOnRevocationOnDemand,
 	loadManifestRuntime,
+	mountAgent: mountAgentOnDemand,
 };

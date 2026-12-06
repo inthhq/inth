@@ -34,10 +34,27 @@ export {
 	registerIABControls,
 	subscribeIABControls,
 } from './modules/iab-controls';
-export type { KernelIABControls } from './modules/iab-controls';
+export type { IABSaveContext, KernelIABControls } from './modules/iab-controls';
 export {
 	commitDeferredFirstPaintTap,
 	getKernelSession,
 	onKernelSession,
 	wakeKernelSession,
 } from './session/session-kernel-bridge';
+// A visitor's save on a banner that shows a choice software prepared.
+export {
+	endPreparedChoice,
+	readSurfaceHandoff,
+	takePreparedSave,
+} from './surface-session/handoff-slot';
+export {
+	announceAgentAnswer,
+	readSessionHandoff,
+	setSessionHandoff,
+	subscribeAgentAnswers,
+	subscribeSessionHandoff,
+} from './surface-session/session-handoff';
+export type {
+	SessionHandoff,
+	SessionHandoffOwner,
+} from './surface-session/session-handoff';

@@ -1,3 +1,8 @@
+import {
+	readSessionHandoff,
+	setSessionHandoff,
+} from '@inth/sdk-core/iab-support';
+
 import { bindControl } from './envelope-binding';
 import type { BannerLifecycle } from './envelope-controller-banner';
 import { buildBulkDraft } from './envelope-controller-draft';
@@ -372,16 +377,21 @@ export const createControllerActions = function createControllerActions(
 		try {
 			// The draft keeps the view of its first edit; a retry sends the same,
 			// until core refuses it as stale and the draft is rebased.
+			// Settings showing a choice an agent prepared: the Save is the
+			// person's, the preparation the agent's.
+			const handoff = readSessionHandoff(session);
 			const result = await settled(
 				session.save({
 					...stamp(targetView),
 					draft: new Map(rt.draft),
+					...(handoff !== null && { preparedBy: 'agent' as const }),
 					source,
 				})
 			);
 			if (result.ok) {
 				prepared?.commit();
 				committed = true;
+				setSessionHandoff(session, null);
 			}
 			return result;
 		} finally {
@@ -558,6 +568,11 @@ export const createControllerActions = function createControllerActions(
 		}
 		if (action === 'save') {
 			return settle(save(source, view), host);
+		}
+		if (action === 'accept' || action === 'reject') {
+			// Accept all and Reject all are the person's own choice: they end
+			// any choice an agent prepared.
+			setSessionHandoff(session, null);
 		}
 		if (action === 'dismiss') {
 			const shownIn = bannerView(view);

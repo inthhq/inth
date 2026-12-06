@@ -877,7 +877,9 @@ const choiceRecordedEventOf = (
 	attribution: ChoiceAttribution
 ): Extract<KernelEvent, { type: 'choice:recorded' }> => {
 	const uiSource: SaveUISource =
-		committed.source === 'custom-ui' ? 'none' : committed.source;
+		committed.source === 'custom-ui' || committed.source === 'agent-tool'
+			? 'none'
+			: committed.source;
 	let consentAction: 'all' | 'necessary' | 'custom' = 'custom';
 	if (committed.controlKind === 'accept-all') {
 		consentAction = 'all';
@@ -896,6 +898,13 @@ const choiceRecordedEventOf = (
 		type: 'choice:recorded',
 		uiSource,
 	};
+	// Software made the choice, or prepared it for the person's press.
+	const actor = committed.acts[0]?.actor;
+	if (actor?.type === 'agent') {
+		event.actor = 'agent';
+	} else if (actor?.preparedBy === 'agent') {
+		event.preparedBy = 'agent';
+	}
 	if (attribution.experiment && attribution.surfaceShownAt.banner !== null) {
 		event.experiment = attribution.experiment;
 	}

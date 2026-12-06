@@ -74,6 +74,8 @@ export interface SurfacePressOptions {
 export interface SurfaceSaveOptions extends SurfacePressOptions {
 	/** The switches the person changed, by control id: the whole save. */
 	draft?: ReadonlyMap<string, boolean>;
+	/** An agent prepared the choice and the person pressed Save. */
+	preparedBy?: 'agent';
 }
 
 export interface SurfacePressResult {

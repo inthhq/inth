@@ -11,15 +11,23 @@ import type {
 	KernelActiveUI,
 } from '../consent-kernel.model';
 import { deriveActiveUI } from '../derive-surface';
+import { sharedRegistry } from '../libs/shared-registry';
 
 /**
  * The latest action per kernel. A newer action or navigation replaces it.
  *
  * @internal
  */
-export const actions = new WeakMap<ConsentKernel, object>();
+export const actions = sharedRegistry(
+	'surface-actions',
+	() => new WeakMap<ConsentKernel, object>()
+);
 
-const navigationHooks = new Set<(kernel: ConsentKernel) => void>();
+// Shared by every copy of this module (see `libs/shared-registry.ts`).
+const navigationHooks = sharedRegistry(
+	'surface-navigation-hooks',
+	() => new Set<(kernel: ConsentKernel) => void>()
+);
 
 /**
  * Register a callback invoked whenever explicit surface navigation occurs.

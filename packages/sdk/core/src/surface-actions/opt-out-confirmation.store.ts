@@ -9,6 +9,7 @@
 import type { ConsentKernel, ConsentSnapshot } from '../consent-kernel.model';
 import { runFSM } from '../libs/run-fsm';
 import type { FSMRunner } from '../libs/run-fsm';
+import { sharedRegistry } from '../libs/shared-registry';
 import { createFSM } from '../vendor/xstate-fsm';
 import { beginAction, onSurfaceNavigation } from './rules';
 
@@ -28,7 +29,11 @@ export interface OptOutReloadHook {
 	willReload: (before: ConsentSnapshot, after: ConsentSnapshot) => boolean;
 }
 
-const reloadHooks = new WeakMap<ConfirmationKey, Set<OptOutReloadHook>>();
+// Shared by every copy of this module (see `libs/shared-registry.ts`).
+const reloadHooks = sharedRegistry(
+	'opt-out-reload-hooks',
+	() => new WeakMap<ConfirmationKey, Set<OptOutReloadHook>>()
+);
 
 /**
  * Register a revocation-reload hook for `kernel` so `optOutConsentSurface`
@@ -368,7 +373,7 @@ export const createConfirmationStore =
 		};
 	};
 
-const store = createConfirmationStore();
+const store = sharedRegistry('opt-out-confirmations', createConfirmationStore);
 
 /** Close the opt-out confirmation view for `kernel`. */
 export const closeOptOutConfirmation = function closeOptOutConfirmation(

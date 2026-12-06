@@ -74,6 +74,20 @@ export interface SurfaceCopy {
 	readonly status: SurfaceCopyStatus;
 }
 
+/**
+ * A choice software prepared that only the visitor can make, such as an
+ * AI agent asking to switch a category on. The dialog shows it staged and
+ * the visitor presses Save; nothing is recorded until they do.
+ */
+export interface SurfaceHandoff {
+	/** Plain words for the visitor, such as "Turn on Analytics". */
+	readonly need: string;
+	/** Category values to stage in the dialog. */
+	readonly categories: Readonly<Partial<Record<string, boolean>>>;
+	/** Vendor values to stage in the dialog, by id. */
+	readonly vendors: Readonly<Record<string, boolean>>;
+}
+
 /** The surface session for one kernel. Replaced, never mutated. */
 export interface SurfaceSessionState {
 	/** The surface the kernel showed when this state was made. */

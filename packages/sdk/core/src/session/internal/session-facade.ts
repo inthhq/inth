@@ -63,6 +63,8 @@ import {
 	markDelivered,
 	noticeFor,
 	pendingLiftsOf,
+	actingActor,
+	actingSource,
 	press,
 	wrongActor,
 } from './session-presses';
@@ -412,14 +414,14 @@ export const facade = function facade(
 				],
 				{
 					actionAt: options.actionAt,
-					actor,
+					actor: actingActor(actor, options),
 					env,
 					expectedRevision: options.view?.expected,
 					notice,
 					observed: capturedObserved,
 					pressed: control,
 					scope,
-					source: options.source ?? 'custom-ui',
+					source: actingSource(options),
 				}
 			);
 		},
@@ -692,6 +694,7 @@ export const facade = function facade(
 			};
 		},
 		async save(options = {}) {
+			const acting = actingActor(actor, options);
 			const policy = policyOf();
 			const current = envelopeFor(core, scope);
 			if (policy === null || current === null) {
@@ -705,7 +708,7 @@ export const facade = function facade(
 				return { ok: false, reason: 'stale-view' };
 			}
 			const draft = options.draft ?? core.draft;
-			const wrong = wrongSaveActor(draft, current, actor, options);
+			const wrong = wrongSaveActor(draft, current, acting, options);
 			if (wrong !== null) {
 				return { ok: false, reason: wrong };
 			}
@@ -719,7 +722,7 @@ export const facade = function facade(
 				attachAdapters(planned.drafts, options.adapters),
 				{
 					actionAt: options.actionAt,
-					actor,
+					actor: acting,
 					choiceMeta: {
 						actionAt: options.actionAt ?? core.clock.wallMs(),
 						choiceCategories: options.choiceCategories,
@@ -734,7 +737,7 @@ export const facade = function facade(
 					explicitNotExpanding: planned.explicitNotExpanding,
 					observed: planned.observed,
 					scope,
-					source: options.source ?? 'custom-ui',
+					source: actingSource(options),
 					surface: 'settings',
 					views: planned.views,
 				}

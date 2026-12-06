@@ -124,6 +124,7 @@ export type { ConsentTesting } from './transports/testing';
 export type {
 	AdTechProvider,
 	ConfirmedCoverage,
+	ConsentActor,
 	ConsentKernel,
 	ConsentSnapshot,
 	ConsentState,

@@ -107,7 +107,7 @@ interface SubjectReassignment {
  * What `newer` covers of an older save of the same subject: the categories
  * it confirmed and the vendors its vendor map carries.
  */
-const supersededBy = (newer: SavePayload): Supersession => ({
+export const supersededBy = (newer: SavePayload): Supersession => ({
 	category: (category) => Object.hasOwn(newer.confirmed.categories, category),
 	vendor: (id) =>
 		newer.vendorChoice !== undefined &&
@@ -236,7 +236,8 @@ const createStoredLists = function createStoredLists(
 				typeof value.confirmedAt === 'number' &&
 				Number.isSafeInteger(value.confirmedAt) &&
 				value.confirmedAt >= 0 &&
-				isBooleanRecord(value.grants))
+				isBooleanRecord(value.grants) &&
+				(value.partial === undefined || value.partial === true))
 		);
 	};
 
@@ -286,6 +287,8 @@ const createStoredLists = function createStoredLists(
 			isOptionalFiniteNumber(value.timeToDecisionMs) &&
 			(value.experiment === undefined ||
 				isExperimentAssignment(value.experiment)) &&
+			(value.actor === undefined || value.actor === 'agent') &&
+			(value.preparedBy === undefined || value.preparedBy === 'agent') &&
 			(value.policySnapshotToken === null ||
 				typeof value.policySnapshotToken === 'string') &&
 			(value.tcString === undefined ||

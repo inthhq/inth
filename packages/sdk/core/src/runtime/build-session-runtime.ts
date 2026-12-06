@@ -83,6 +83,7 @@ export type SessionRuntimeModules = Pick<
 	| 'createScriptLoader'
 	| 'createWindowDebug'
 	| 'loadManifestRuntime'
+	| 'mountAgent'
 	| 'mountIAB'
 	| 'watchRevocationReload'
 >;
@@ -594,6 +595,12 @@ export const buildSessionRuntime = function buildSessionRuntime(
 			if (enabled && createIAB && iab && !consentSource && modules.mountIAB) {
 				disposers.push(
 					modules.mountIAB({ createIAB, iab, kernel, onHandle: emitIAB })
+				);
+			}
+			const { agent } = options;
+			if (enabled && agent && modules.mountAgent) {
+				disposers.push(
+					modules.mountAgent({ agent: agent === true ? {} : agent, kernel })
 				);
 			}
 
