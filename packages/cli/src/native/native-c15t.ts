@@ -10,6 +10,7 @@ import {
 import { basename, delimiter, dirname, join } from "node:path";
 
 import { createInthAgentSetupPlan } from "../../vendor/inth-setup/frontend/agent/inth.ts";
+import type { InthAgentSandboxInfo } from "../../vendor/inth-setup/frontend/agent/inth.ts";
 import {
   requireProjectBackendURL,
   resolveProject,
@@ -866,10 +867,11 @@ const requireSetupOptions = (
 const agentSetupPlan = (
   product: SetupProduct,
   projectUrl: string,
-  framework: BoilerplateFramework | undefined
+  framework: BoilerplateFramework | undefined,
+  sandbox?: InthAgentSandboxInfo
 ): { prompt: string } =>
   product.command === "init"
-    ? createInthAgentSetupPlan({ framework, projectUrl })
+    ? createInthAgentSetupPlan({ framework, projectUrl, sandbox })
     : createAgentSetupPlan({
         backendURL: projectUrl,
         framework,
@@ -877,6 +879,25 @@ const agentSetupPlan = (
       });
 
 type SetupFlags = ReturnType<typeof requireSetupOptions>;
+
+const hasCompleteSandboxEnv = (
+  cwd: string,
+  envFile: string,
+  projectUrl: string
+): boolean => {
+  const fullPath = join(cwd, envFile);
+  if (!existsSync(fullPath)) {
+    return false;
+  }
+  try {
+    const content = readFileSync(fullPath, "utf-8");
+    return (
+      /^INTH_SECRET_KEY=.+$/mu.test(content) && content.includes(projectUrl)
+    );
+  } catch {
+    return false;
+  }
+};
 
 const persistAnonymousProvision = async (input: {
   apiOrigin: string;
@@ -890,14 +911,36 @@ const persistAnonymousProvision = async (input: {
   if (existing) {
     const existingExpiryMs = Date.parse(existing.expiresAt);
     if (!Number.isFinite(existingExpiryMs) || existingExpiryMs > Date.now()) {
-      throw new CliError(
-        "invalid_config",
-        existingSandboxMessage(
-          existing.projectUrl,
-          formatExpirySummary(existing.expiresAt),
-          authAudience()
-        )
-      );
+      if (
+        !hasCompleteSandboxEnv(input.cwd, existing.envFile, existing.projectUrl)
+      ) {
+        throw new CliError(
+          "invalid_config",
+          `${existingSandboxMessage(
+            existing.projectUrl,
+            formatExpirySummary(existing.expiresAt),
+            authAudience()
+          )} Its local credentials file (${existing.envFile}) is missing or incomplete.`
+        );
+      }
+      return {
+        envFile: existing.envFile,
+        provisioned: {
+          claimToken: existing.claimToken,
+          expiresAt: existing.expiresAt,
+          projectId: existing.projectId,
+          projectName: existing.projectName,
+          projectSlug: existing.projectSlug,
+          projectUrl: existing.projectUrl,
+          region: existing.region,
+          registrationId: "",
+          secretKey: "",
+          userCode: existing.userCode,
+          verificationUri: existing.verificationUri,
+          website: existing.website ?? null,
+        },
+        reused: true,
+      };
     }
   }
   assertLocalCredentialFilesSafe(input.cwd, LOCAL_SECRET_ENV_FILE);
@@ -929,7 +972,7 @@ const persistAnonymousProvision = async (input: {
     projectUrl: provisioned.projectUrl,
     secretKey: provisioned.secretKey,
   });
-  return { envFile, provisioned };
+  return { envFile, provisioned, reused: false };
 };
 
 const outputSetupPrompt = (input: {
@@ -1000,7 +1043,7 @@ const runAnonymousSetup = async (input: {
   }
   const requestedAgent =
     action === "agent" ? await input.setup.agent(input.agents) : undefined;
-  const { envFile, provisioned } = await persistAnonymousProvision({
+  const { envFile, provisioned, reused } = await persistAnonymousProvision({
     apiOrigin: input.apiOrigin,
     cwd: input.cwd,
     frameworkEnvVar,
@@ -1008,14 +1051,29 @@ const runAnonymousSetup = async (input: {
     region,
     website,
   });
+  const audience = authAudience();
+  const claimCommand =
+    audience.kind === "ci" ||
+    (audience.kind === "remote" && audience.session === "cloud-sandbox")
+      ? null
+      : "npx @inth/cli login";
+  const sandboxInfo: InthAgentSandboxInfo = {
+    claimCommand,
+    envFile,
+    expiresAt: provisioned.expiresAt,
+    userCode: provisioned.userCode || undefined,
+    verificationUri: provisioned.verificationUri || undefined,
+  };
   const plan = agentSetupPlan(
     input.product,
     provisioned.projectUrl,
-    input.detected
+    input.detected,
+    sandboxInfo
   );
-  const audience = authAudience();
   const expirySummary = formatExpirySummary(provisioned.expiresAt);
-  const claimReminder = claimReminderMessage(expirySummary, envFile, audience);
+  const claimReminder = reused
+    ? existingSandboxMessage(provisioned.projectUrl, expirySummary, audience)
+    : claimReminderMessage(expirySummary, envFile, audience);
   if (action === "agent" && requestedAgent) {
     console.error(claimReminder);
     await startAgent(
@@ -1036,12 +1094,10 @@ const runAnonymousSetup = async (input: {
       action,
       anonymous: true,
       claim: {
-        command:
-          audience.kind === "ci" ||
-          (audience.kind === "remote" && audience.session === "cloud-sandbox")
-            ? null
-            : "npx inth login",
+        command: claimCommand,
         expiresAt: provisioned.expiresAt,
+        userCode: provisioned.userCode || undefined,
+        verificationUri: provisioned.verificationUri || undefined,
       },
       envFile,
       expiresAt: provisioned.expiresAt,
@@ -1052,6 +1108,7 @@ const runAnonymousSetup = async (input: {
         region: provisioned.region,
       },
       prompt: plan.prompt,
+      reused,
     }),
     prompt: plan.prompt,
     reminder: claimReminder,

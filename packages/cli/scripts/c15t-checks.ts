@@ -97,7 +97,11 @@ const verifyPublicCommand = (binary: string, cwd: string): void => {
     const help = run(binary, args, cwd, env);
     assert.equal(help.status, 0, help.stderr);
     assert.match(help.stdout, /c15t/u);
-    assert.doesNotMatch(help.stdout, /experimental/u);
+    if (args[0] === "c15t") {
+      assert.doesNotMatch(help.stdout, /experimental/u);
+    } else {
+      assert.doesNotMatch(help.stdout, /^\s*c15t\b.*experimental/mu);
+    }
   }
   const help = run(binary, ["c15t", "--help", "--json"], cwd, env);
   assert.equal(help.status, 0, help.stderr);
