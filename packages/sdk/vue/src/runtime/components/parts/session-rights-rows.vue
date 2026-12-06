@@ -98,7 +98,9 @@ const confirmAllow = async () => {
 	if (!current) {
 		return;
 	}
-	const result = await current.controller.confirmOptBackIn(props.source ?? 'dialog');
+	const result = await current.controller.confirmOptBackIn(
+		props.source ?? 'dialog'
+	);
 	if (result.ok) {
 		recorded();
 	}

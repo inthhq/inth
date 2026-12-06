@@ -23,6 +23,27 @@ import type { SessionGateResult } from './session';
 
 const OPT_OUT_ICON_KIND = 'ca-privacy-options';
 
+const fallbackPrivacyLabel = function fallbackPrivacyLabel(
+	slots: ReadonlyMap<string, string>,
+	icon: boolean
+): string {
+	return icon
+		? (slots.get('link.privacy-choices') ?? '')
+		: (slots.get('settingsLink.label') ?? 'Privacy settings');
+};
+
+const localizedRightTitle = function localizedRightTitle(
+	titles: Readonly<Record<string, string>> | undefined,
+	language: string
+): string | undefined {
+	if (!titles) {
+		return undefined;
+	}
+	const lang =
+		titles[language] === undefined ? Object.keys(titles)[0] : language;
+	return lang === undefined ? undefined : titles[lang];
+};
+
 /**
  * Project the `PrivacyChoicesLink` state from a resolved first paint so
  * deferred roots hydrating without `ServerBootData` match the server's link
@@ -76,9 +97,7 @@ export const firstPaintPrivacyChoicesLink =
 			}
 		}
 		const icon = marked !== undefined;
-		const fallbackLabel = icon
-			? (slots.get('link.privacy-choices') ?? '')
-			: (slots.get('settingsLink.label') ?? 'Privacy settings');
+		const fallbackLabel = fallbackPrivacyLabel(slots, icon);
 		if (!primaryRight) {
 			return { icon, label: fallbackLabel };
 		}
@@ -86,14 +105,13 @@ export const firstPaintPrivacyChoicesLink =
 		// Choices" for a link that also offers the right to limit and carries
 		// the opt-out icon, and non-CA states specify their own statutory wording.
 		const controlSlot = slots.get(`control.${primaryRight.id}`);
-		if (controlSlot !== undefined && controlSlot !== '') {
+		if (controlSlot) {
 			return { icon, label: controlSlot };
 		}
-		const titles = primaryRight.titles ?? {};
-		const language = wording?.language ?? 'en';
-		const lang =
-			titles[language] === undefined ? Object.keys(titles)[0] : language;
-		const title = lang === undefined ? undefined : titles[lang];
+		const title = localizedRightTitle(
+			primaryRight.titles,
+			wording?.language ?? 'en'
+		);
 		return {
 			icon,
 			label: title || fallbackLabel,

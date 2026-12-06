@@ -2,10 +2,10 @@
 	"ageBounds": [],
 	"artifact": {
 		"config": "config:d3c49ff181f4a9d02fe7c4da813e325e9ee041a1cbc1641440f9a7a10e0b6d46",
-		"digest": "artifact:117162336d64b87572afaa67f07335c08a725cc92a5c8058b0a533ce825443d7",
+		"digest": "artifact:258b1820360d484997d414156f3c563e80088f562c0e8a3f09fda619f528b19e",
 		"engine": "0.0.0+e1",
 		"registration": null,
-		"release": "release:05fed207d839559dc70d08fbb69317b6cb22435223dfca41f262afeb6d361a31"
+		"release": "release:d446029ff6db9767bc5f560e547c0ad28548ad39c91f45ad02403dab7c18569e"
 	},
 	"envelopeInputs": {
 		"adapters": [],
@@ -29,7 +29,7 @@
 			}
 		},
 		"settings": {},
-		"hash": "policy:b15b5589fab16d2a7fed60c0f5e398c033d3dd1e088d05b2d8a619e050d4b3d8",
+		"hash": "policy:69dfb5648919e652d25a8964c375f1f6784d401fcfd97c22ae6acd33c341c47b",
 		"notices": [],
 		"operations": [
 			{
@@ -205,13 +205,13 @@
 			],
 			[
 				"control.opt-back-in",
-				"Allow again",
+				"Opt back in",
 				false,
 				"en"
 			],
 			[
 				"confirm.opt-back-in",
-				"Confirm that you want to allow this again.",
+				"Confirm that you want to opt back in.",
 				false,
 				"en"
 			],
@@ -540,6 +540,6 @@
 				"en"
 			]
 		],
-		"templateSet": "template-set:7bdb1f65b6f60cfb6f3273bfae6df5b5f18d700ad8b0c9535857ce163ef08e30"
+		"templateSet": "template-set:74760edb61038b7f8f06f6cec9c40c3136fe6c63866230d6353c7ca1bdd99139"
 	}
 }

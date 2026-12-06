@@ -21,14 +21,6 @@
 			"evaluatedAt": 1770000000000,
 			"explicitChoice": {
 				"categories": {
-					"marketing": {
-						"basis": {
-							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
-							"kind": "choice-v1"
-						},
-						"confirmedAt": 1770000000000,
-						"value": false
-					},
 					"analytics": {
 						"basis": {
 							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
@@ -36,6 +28,14 @@
 						},
 						"confirmedAt": 1770000000000,
 						"value": true
+					},
+					"marketing": {
+						"basis": {
+							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": false
 					}
 				},
 				"version": 3
@@ -268,8 +268,8 @@
 		"action": {
 			"action": "explicit",
 			"consents": {
-				"marketing": false,
-				"analytics": true
+				"analytics": true,
+				"marketing": false
 			}
 		}
 	},

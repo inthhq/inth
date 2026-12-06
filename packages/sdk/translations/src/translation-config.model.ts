@@ -131,6 +131,28 @@ const warnLegacyFrameOnce = function warnLegacyFrameOnce(): void {
  * // { consentGate: { title: 'Blocked' } }
  * ```
  */
+const foldSectionAlias = function foldSectionAlias(
+	record: Record<string, unknown>,
+	fromKey: string,
+	toKey: string,
+	preferIncoming: boolean
+): Record<string, unknown> {
+	if (!Object.hasOwn(record, fromKey)) {
+		return record;
+	}
+	const { [fromKey]: source, ...rest } = record;
+	if (!isPlainObject(source)) {
+		return rest;
+	}
+	const existing = isPlainObject(rest[toKey]) ? rest[toKey] : {};
+	return {
+		...rest,
+		[toKey]: preferIncoming
+			? { ...existing, ...source }
+			: { ...source, ...existing },
+	};
+};
+
 export const migrateLegacyTranslationKeys =
 	function migrateLegacyTranslationKeys<
 		TranslationsType extends Partial<Translations>,
@@ -139,74 +161,36 @@ export const migrateLegacyTranslationKeys =
 			return translations;
 		}
 		const record = translations as Record<string, unknown>;
-		const hasFrame = Object.hasOwn(record, 'frame');
-		const hasBanner = Object.hasOwn(record, 'banner');
-		const hasDialog = Object.hasOwn(record, 'dialog');
-		const hasCategories = Object.hasOwn(record, 'categories');
 		const commonObj = isPlainObject(record.common) ? record.common : null;
 		const hasAttribution =
 			commonObj !== null && Object.hasOwn(commonObj, 'attribution');
-		if (
-			!hasFrame &&
-			!hasBanner &&
-			!hasDialog &&
-			!hasCategories &&
-			!hasAttribution
-		) {
+		const hasAlias =
+			Object.hasOwn(record, 'frame') ||
+			Object.hasOwn(record, 'banner') ||
+			Object.hasOwn(record, 'dialog') ||
+			Object.hasOwn(record, 'categories') ||
+			hasAttribution;
+		if (!hasAlias) {
 			return translations;
 		}
-		const next: Record<string, unknown> = { ...record };
-		if (hasFrame) {
-			const frame = next.frame;
-			delete next.frame;
-			if (isPlainObject(frame)) {
-				warnLegacyFrameOnce();
-				const existing = isPlainObject(next.consentGate)
-					? next.consentGate
-					: {};
-				next.consentGate = { ...frame, ...existing };
-			}
+		if (Object.hasOwn(record, 'frame') && isPlainObject(record.frame)) {
+			warnLegacyFrameOnce();
 		}
-		// Forward-compatible canonical section names (audit G1/G2) folded onto
-		// the c15t-compatible internal keys while preserving c15t overrides.
-		if (hasBanner) {
-			const banner = next.banner;
-			delete next.banner;
-			if (isPlainObject(banner)) {
-				const existing = isPlainObject(next.cookieBanner)
-					? next.cookieBanner
-					: {};
-				next.cookieBanner = { ...existing, ...banner };
-			}
-		}
-		if (hasDialog) {
-			const dialog = next.dialog;
-			delete next.dialog;
-			if (isPlainObject(dialog)) {
-				const existing = isPlainObject(next.consentManagerDialog)
-					? next.consentManagerDialog
-					: {};
-				next.consentManagerDialog = { ...existing, ...dialog };
-			}
-		}
-		if (hasCategories) {
-			const categories = next.categories;
-			delete next.categories;
-			if (isPlainObject(categories)) {
-				const existing = isPlainObject(next.consentTypes)
-					? next.consentTypes
-					: {};
-				next.consentTypes = { ...existing, ...categories };
-			}
-		}
+		let next = foldSectionAlias(record, 'frame', 'consentGate', false);
+		next = foldSectionAlias(next, 'banner', 'cookieBanner', true);
+		next = foldSectionAlias(next, 'dialog', 'consentManagerDialog', true);
+		next = foldSectionAlias(next, 'categories', 'consentTypes', true);
 		if (hasAttribution && commonObj) {
 			const { attribution, ...commonRest } = commonObj;
-			next.common = {
-				...commonRest,
-				securedBy:
-					typeof attribution === 'string'
-						? attribution
-						: commonRest.securedBy,
+			next = {
+				...next,
+				common: {
+					...commonRest,
+					securedBy:
+						typeof attribution === 'string'
+							? attribution
+							: commonRest.securedBy,
+				},
 			};
 		}
 		return next as TranslationsType;

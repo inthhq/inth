@@ -9,10 +9,10 @@
 		"relaunch": {
 			"decision": {
 				"allowed": {
+					"analytics": false,
 					"experience": false,
 					"functionality": false,
 					"marketing": false,
-					"analytics": false,
 					"necessary": true
 				},
 				"policyPending": true,

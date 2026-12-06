@@ -1,11 +1,11 @@
 {
-	"commit": "b53ac532ad84b2eacde52c3d33111db4406cb7a8",
+	"commit": "866ac03e7199c5cc1425acdbeea99527a3a1a683",
 	"files": {
-		"artifact.json": "48e0f27c16cd621a37a653de305e16bf4e61297d491c8e1732deae284b33f50b",
-		"init.DE.json": "1c3414fd108ea30a7705ae091271023bdf071d96bf1fa138b08199f2396e1181",
-		"init.JP.json": "46e1d37efb72423771d205c62a41017b11ae10dcae93664513db92d7db01010f",
-		"init.US-CA.json": "2b51de1dbe70e3e05448660f0a5acd5a0f6ba453686c83052693cf357ffbc079",
-		"manifest.json": "79abbb62df458cd38379615c9aa5f09a69cefa1b92b9ec45786d23639f5a1058"
+		"artifact.json": "d07cb70d48a39619d269e3826b0c784e40001d61006deb9e168059287ee98091",
+		"init.DE.json": "da297b2c9b4a32e58ce1c4c4255422f205cf2ad1c8948daf7ba066a2efadce35",
+		"init.JP.json": "5dac4fc0e3eb7d7463dc55b09771744430658a90858af69336a7e314e4de78a6",
+		"init.US-CA.json": "db2dbd7534d0c2e4392e9cd5787ae63fc58be5c093a4d570ca797a744cc9e8f6",
+		"manifest.json": "8889d5c741a9b0f0bb08f48260eae7eb53421f7417d5abe061f82b3e6d8a286e"
 	},
 	"path": "packages/policy-release/fixtures/sdk-default-project",
 	"writtenBy": "pnpm policies:sdk-fixture:write"

@@ -5,10 +5,10 @@
 	import {
 		ConsentBanner,
 		getConsentKernel,
-		getConsentStore,
+		getConsentManager,
 	} from '@inth/svelte';
 
-	const consent = getConsentStore();
+	const consent = getConsentManager();
 	const kernel = getConsentKernel();
 
 	// Record one category from your own button through the policies session.

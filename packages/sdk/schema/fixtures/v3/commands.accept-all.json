@@ -8,33 +8,25 @@
 			"control": "accept-all",
 			"decisions": [
 				{
-					"constraintSources": [
-						"law"
-					],
+					"constraintSources": ["law"],
 					"operation": "purpose:analytics",
 					"purpose": "analytics",
 					"value": true
 				},
 				{
-					"constraintSources": [
-						"law"
-					],
+					"constraintSources": ["law"],
 					"operation": "purpose:experience",
 					"purpose": "experience",
 					"value": true
 				},
 				{
-					"constraintSources": [
-						"law"
-					],
+					"constraintSources": ["law"],
 					"operation": "purpose:functionality",
 					"purpose": "functionality",
 					"value": true
 				},
 				{
-					"constraintSources": [
-						"law"
-					],
+					"constraintSources": ["law"],
 					"operation": "purpose:marketing",
 					"purpose": "marketing",
 					"value": true
@@ -75,12 +67,7 @@
 			{
 				"grants": {
 					"operations": [],
-					"purposes": [
-						"analytics",
-						"experience",
-						"functionality",
-						"marketing"
-					]
+					"purposes": ["analytics", "experience", "functionality", "marketing"]
 				},
 				"group": "primary",
 				"id": "accept-all",
@@ -100,12 +87,7 @@
 				"locked": false,
 				"refuses": {
 					"operations": [],
-					"purposes": [
-						"analytics",
-						"experience",
-						"functionality",
-						"marketing"
-					]
+					"purposes": ["analytics", "experience", "functionality", "marketing"]
 				},
 				"required": true,
 				"weight": "equal",
@@ -118,9 +100,7 @@
 				"kind": "purpose-switch",
 				"layer": "settings",
 				"locked": false,
-				"purposes": [
-					"functionality"
-				],
+				"purposes": ["functionality"],
 				"required": true,
 				"value": "unanswered",
 				"scope": "device",
@@ -132,9 +112,7 @@
 				"kind": "purpose-switch",
 				"layer": "settings",
 				"locked": false,
-				"purposes": [
-					"experience"
-				],
+				"purposes": ["experience"],
 				"required": true,
 				"value": "unanswered",
 				"scope": "device",
@@ -146,9 +124,7 @@
 				"kind": "purpose-switch",
 				"layer": "settings",
 				"locked": false,
-				"purposes": [
-					"analytics"
-				],
+				"purposes": ["analytics"],
 				"required": true,
 				"value": "unanswered",
 				"scope": "device",
@@ -160,9 +136,7 @@
 				"kind": "purpose-switch",
 				"layer": "settings",
 				"locked": false,
-				"purposes": [
-					"marketing"
-				],
+				"purposes": ["marketing"],
 				"required": true,
 				"value": "unanswered",
 				"scope": "device",
@@ -185,9 +159,7 @@
 		"firstLayer": "choice",
 		"languages": {
 			"default": "en",
-			"offer": [
-				"en"
-			]
+			"offer": ["en"]
 		},
 		"notices": [],
 		"onClose": "nothing",

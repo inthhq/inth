@@ -222,7 +222,7 @@ enum class OptOutActKind(val wireName: String) {
 	RECORD("record"),
 
 	@SerialName("lift")
-	OPT_BACK_IN("opt-back-in"),
+	LIFT("lift"),
 }
 
 /**

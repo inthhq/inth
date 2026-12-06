@@ -198,9 +198,9 @@ export const TEST_IDS = {
 		// The stale-view note when the choices are open in place on the banner.
 		bannerStaleView: 'consent-banner-stale',
 		cancel: 'consent-dialog-cancel',
-		confirmOptBackIn: 'consent-widget-confirm-opt-back-in',
 		confirmLiftCancel: 'consent-widget-confirm-opt-back-in-cancel',
 		confirmLiftYes: 'consent-widget-confirm-opt-back-in-yes',
+		confirmOptBackIn: 'consent-widget-confirm-opt-back-in',
 		optOutIcon: 'consent-opt-out-icon',
 		persistentLinks: 'consent-persistent-links',
 		signalStatus: 'consent-control-signal-status',

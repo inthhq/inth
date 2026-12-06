@@ -86,10 +86,7 @@
 			"input": {
 				"at": "2026-01-31T00:00:00Z",
 				"op": "earliest",
-				"periods": [
-					"P1M",
-					"P30D"
-				]
+				"periods": ["P1M", "P30D"]
 			},
 			"name": "earliest"
 		},
@@ -98,10 +95,7 @@
 			"input": {
 				"at": "2026-01-31T00:00:00Z",
 				"op": "latest",
-				"periods": [
-					"P1M",
-					"P30D"
-				]
+				"periods": ["P1M", "P30D"]
 			},
 			"name": "latest"
 		},
@@ -128,10 +122,7 @@
 			"input": {
 				"at": "2026-01-01T00:00:00Z",
 				"op": "earliest",
-				"periods": [
-					"P1D",
-					"P10000Y"
-				]
+				"periods": ["P1D", "P10000Y"]
 			},
 			"name": "earliest-past-9999-mixed"
 		},
@@ -140,10 +131,7 @@
 			"input": {
 				"at": "2026-01-01T00:00:00Z",
 				"op": "latest",
-				"periods": [
-					"P1D",
-					"P10000Y"
-				]
+				"periods": ["P1D", "P10000Y"]
 			},
 			"name": "latest-past-9999-mixed"
 		}

@@ -289,14 +289,14 @@ const PolicySettings = ({
 				{trace.map((d) => (
 					<tr
 						className="border-t border-(--rule)"
-						key={d.duty}
+						key={d.setting}
 					>
 						<td className="px-2 py-1.5">
-							<Code>{d.duty}</Code>
+							<Code>{d.setting}</Code>
 						</td>
 						<td className="px-2 py-1.5 font-mono text-xs">
 							{JSON.stringify(
-								(policy.settings as Record<string, unknown>)[d.duty]
+								(policy.settings as Record<string, unknown>)[d.setting]
 							).replaceAll(',', ', ')}
 						</td>
 						<td className="text-text-sub-600 px-2 py-1.5 text-xs">

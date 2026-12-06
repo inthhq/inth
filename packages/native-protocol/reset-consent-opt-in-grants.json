@@ -115,10 +115,10 @@
 					"analytics"
 				],
 				"effectivePermissions": {
+					"analytics": false,
 					"experience": false,
 					"functionality": false,
 					"marketing": false,
-					"analytics": false,
 					"necessary": true
 				},
 				"overrides": {

@@ -169,7 +169,6 @@ export const toClientPolicy = function toClientPolicy(
 		constraints: wire.constraints.map((c) => ({ ...c })),
 		container: wire.presentation.container,
 		coverage: { ...wire.coverage },
-		settings: wire.settings,
 		edgeStyle: wire.presentation.edgeStyle,
 		engine: init.artifact.engine,
 		hash: wire.hash,
@@ -183,6 +182,7 @@ export const toClientPolicy = function toClientPolicy(
 			key: r.id,
 			sources: [],
 		})),
+		settings: wire.settings,
 		signals: wire.signals.map((s) => ({ ...s })),
 		templateSet: wire.templateSet ?? init.wording.templateSet,
 	};

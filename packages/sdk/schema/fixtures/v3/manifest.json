@@ -31,9 +31,7 @@
 					"purpose": "analytics",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"product"
-					]
+					"sources": ["product"]
 				},
 				{
 					"activity": "processing",
@@ -43,9 +41,7 @@
 					"purpose": "analytics",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"product"
-					]
+					"sources": ["product"]
 				},
 				{
 					"activity": "device-access",
@@ -55,9 +51,7 @@
 					"purpose": "experience",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"product"
-					]
+					"sources": ["product"]
 				},
 				{
 					"activity": "processing",
@@ -67,9 +61,7 @@
 					"purpose": "experience",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"product"
-					]
+					"sources": ["product"]
 				},
 				{
 					"activity": "device-access",
@@ -79,9 +71,7 @@
 					"purpose": "functionality",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"product"
-					]
+					"sources": ["product"]
 				},
 				{
 					"activity": "processing",
@@ -91,9 +81,7 @@
 					"purpose": "functionality",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"product"
-					]
+					"sources": ["product"]
 				},
 				{
 					"activity": "device-access",
@@ -103,9 +91,7 @@
 					"purpose": "marketing",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"product"
-					]
+					"sources": ["product"]
 				},
 				{
 					"activity": "processing",
@@ -115,9 +101,7 @@
 					"purpose": "marketing",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"product"
-					]
+					"sources": ["product"]
 				},
 				{
 					"activity": "device-access",
@@ -127,9 +111,7 @@
 					"purpose": "necessary",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"product"
-					]
+					"sources": ["product"]
 				}
 			],
 			"coverage": {
@@ -206,9 +188,7 @@
 					"purpose": "analytics",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"law"
-					]
+					"sources": ["law"]
 				},
 				{
 					"activity": "processing",
@@ -218,9 +198,7 @@
 					"purpose": "experience",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"law"
-					]
+					"sources": ["law"]
 				},
 				{
 					"activity": "processing",
@@ -230,9 +208,7 @@
 					"purpose": "functionality",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"law"
-					]
+					"sources": ["law"]
 				},
 				{
 					"activity": "processing",
@@ -242,9 +218,7 @@
 					"purpose": "marketing",
 					"requirement": "consent",
 					"separate": false,
-					"sources": [
-						"law"
-					]
+					"sources": ["law"]
 				}
 			],
 			"coverage": {
@@ -307,9 +281,7 @@
 			"settings": {
 				"rejectOnFirstLayer": true,
 				"equalProminence": true,
-				"languagesOffer": [
-					"en"
-				],
+				"languagesOffer": ["en"],
 				"languageDefault": "en"
 			},
 			"signals": [],
@@ -331,9 +303,7 @@
 					"purpose": "marketing",
 					"requirement": "opt-out",
 					"separate": false,
-					"sources": [
-						"law"
-					]
+					"sources": ["law"]
 				},
 				{
 					"activity": "share",
@@ -343,9 +313,7 @@
 					"purpose": "marketing",
 					"requirement": "opt-out",
 					"separate": false,
-					"sources": [
-						"law"
-					]
+					"sources": ["law"]
 				}
 			],
 			"coverage": {
@@ -391,9 +359,7 @@
 					"service": null,
 					"synthetic": false,
 					"vendor": null,
-					"requires": [
-						"notice-at-collection"
-					]
+					"requires": ["notice-at-collection"]
 				},
 				{
 					"id": "purpose:experience",
@@ -401,9 +367,7 @@
 					"service": null,
 					"synthetic": false,
 					"vendor": null,
-					"requires": [
-						"notice-at-collection"
-					]
+					"requires": ["notice-at-collection"]
 				},
 				{
 					"id": "purpose:functionality",
@@ -411,9 +375,7 @@
 					"service": null,
 					"synthetic": false,
 					"vendor": null,
-					"requires": [
-						"notice-at-collection"
-					]
+					"requires": ["notice-at-collection"]
 				},
 				{
 					"id": "purpose:marketing",
@@ -421,10 +383,7 @@
 					"service": null,
 					"synthetic": false,
 					"vendor": null,
-					"requires": [
-						"notice-at-collection",
-						"two-step-opt-back-in"
-					]
+					"requires": ["notice-at-collection", "two-step-opt-back-in"]
 				},
 				{
 					"id": "purpose:necessary",
@@ -432,9 +391,7 @@
 					"service": null,
 					"synthetic": false,
 					"vendor": null,
-					"requires": [
-						"notice-at-collection"
-					]
+					"requires": ["notice-at-collection"]
 				}
 			],
 			"presentation": {
@@ -449,15 +406,10 @@
 			},
 			"rights": [
 				{
-					"activities": [
-						"sale",
-						"share"
-					],
+					"activities": ["sale", "share"],
 					"id": "us-ca:opt-out-sale-share",
 					"pack": "us-ca",
-					"placement": [
-						"persistent-link"
-					],
+					"placement": ["persistent-link"],
 					"scope": "both",
 					"targets": [
 						{
@@ -482,9 +434,7 @@
 			"settings": {
 				"noticeAtCollection": true,
 				"signalStatus": true,
-				"languagesOffer": [
-					"en"
-				],
+				"languagesOffer": ["en"],
 				"languageDefault": "en",
 				"gpc": [
 					{
@@ -543,9 +493,7 @@
 	"validUntil": null,
 	"wording": {
 		"default": "en",
-		"offer": [
-			"en"
-		],
+		"offer": ["en"],
 		"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 	}
 }

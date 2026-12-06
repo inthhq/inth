@@ -87,10 +87,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -157,6 +153,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -285,13 +285,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -650,7 +650,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -749,10 +749,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -819,6 +815,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -947,13 +947,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -1312,7 +1312,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -1457,10 +1457,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -1527,6 +1523,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -1655,13 +1655,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -2020,7 +2020,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -2167,10 +2167,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -2237,6 +2233,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -2365,13 +2365,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -2730,7 +2730,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -2831,10 +2831,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -2901,6 +2897,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -3029,13 +3029,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -3394,7 +3394,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -3491,10 +3491,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -3561,6 +3557,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -3689,13 +3689,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -4054,7 +4054,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -4155,10 +4155,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -4225,6 +4221,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -4353,13 +4353,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -4718,7 +4718,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -4817,10 +4817,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -4887,6 +4883,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -5015,13 +5015,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -5380,7 +5380,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -5479,10 +5479,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -5549,6 +5545,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -5677,13 +5677,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -6042,7 +6042,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -6141,10 +6141,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -6211,6 +6207,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -6339,13 +6339,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -6704,7 +6704,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -6805,10 +6805,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -6875,6 +6871,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -7003,13 +7003,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -7368,7 +7368,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -7469,10 +7469,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -7539,6 +7535,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -7667,13 +7667,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -8032,7 +8032,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -8133,10 +8133,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -8203,6 +8199,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -8331,13 +8331,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -8696,7 +8696,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -8785,10 +8785,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -8855,6 +8851,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -8978,13 +8978,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -9343,7 +9343,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -9440,10 +9440,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -9510,6 +9506,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -9638,13 +9638,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -10003,7 +10003,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -10124,10 +10124,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -10194,6 +10190,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -10334,13 +10334,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -10699,7 +10699,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -10822,10 +10822,6 @@
 									]
 								}
 							],
-							"settings": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -10892,6 +10888,10 @@
 									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -11032,13 +11032,13 @@
 								],
 								[
 									"control.opt-back-in",
-									"Allow again",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
 									"confirm.opt-back-in",
-									"Confirm that you want to allow this again.",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
@@ -11397,7 +11397,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"

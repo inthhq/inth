@@ -8,7 +8,7 @@
 			"id": "evaluation-eu-opt-in",
 			"kind": "evaluation",
 			"protocolVersion": 1,
-			"sha256": "8eed0e03c1af7210ecd37850f82c9a4f1c7b7201c540c43cb04636b233033982"
+			"sha256": "6b1ac0a399c8a1e938a9098bc0c06f2bebb7e6579af018ef2493162601d87500"
 		},
 		{
 			"bytes": 6259,
@@ -48,7 +48,7 @@
 			"id": "evaluation-eu-explicit-grants",
 			"kind": "evaluation",
 			"protocolVersion": 1,
-			"sha256": "702eccac1e7e114fe86400494f609ba74edcb79a7230b1f04be5310c060e5f06"
+			"sha256": "05412d6b173772a3260d4b3e2945a618ca7221ae2f020cd8e605c08c4816cf5c"
 		},
 		{
 			"bytes": 7439,
@@ -56,7 +56,7 @@
 			"id": "evaluation-eu-partial-denials",
 			"kind": "evaluation",
 			"protocolVersion": 1,
-			"sha256": "fc7de5ad75aa9f01bd32228c6d6ef83dd4d20ab2181811c62ff89394ca393e52"
+			"sha256": "f497a712b0ab0e0db85e490fda026afadfceed3f52f3c409e7890a25a7dfc450"
 		},
 		{
 			"bytes": 6353,
@@ -112,7 +112,7 @@
 			"id": "evaluation-opt-in-grant-expired",
 			"kind": "evaluation",
 			"protocolVersion": 1,
-			"sha256": "af233115d9885cbae1d3494fdacf98a4ee278850a813cb702b56c57825022808"
+			"sha256": "dd7184a7a59ed6a03b655d6b01a6ae03e7111d7a797b8cffe9c39a915630d76a"
 		},
 		{
 			"bytes": 6303,
@@ -144,7 +144,7 @@
 			"id": "evaluation-opt-out-denial-under-stale-policy",
 			"kind": "evaluation",
 			"protocolVersion": 1,
-			"sha256": "bda796befe7dc86f323e310c20fd5f190168b4e962e71247f8feddef94c57d4f"
+			"sha256": "d711a769493d1c99e6f9bfd4ccd9fff3fb4b89d608bc0c30390dcb69286b5032"
 		},
 		{
 			"bytes": 7443,
@@ -152,7 +152,7 @@
 			"id": "evaluation-opt-out-grant-under-stale-policy",
 			"kind": "evaluation",
 			"protocolVersion": 1,
-			"sha256": "2c9b4330f59997db8041ada72e5525015937a4d9636672c9caf768438de8c08e"
+			"sha256": "8c2df3ab7a376b8e11dda688453f5823150b91afadb7017c7d60344fe85ff9f3"
 		},
 		{
 			"bytes": 6500,
@@ -160,7 +160,7 @@
 			"id": "evaluation-eu-fresh-install",
 			"kind": "evaluation",
 			"protocolVersion": 1,
-			"sha256": "707556b926cb6700027003c30c3c7af6d0e2e204dd5147e1fd231116e45d2a26"
+			"sha256": "7ab0d61e4ca4ed91a1085146c6ee130895541d2f7b169e240d75c5d98f209058"
 		},
 		{
 			"bytes": 6438,
@@ -256,7 +256,7 @@
 			"id": "evaluation-opt-out-measurement-granted",
 			"kind": "evaluation",
 			"protocolVersion": 1,
-			"sha256": "f09cc2b3a567c84b242a4db5d89dea8402c575b7a98488b3cfce25f9a1c254c9"
+			"sha256": "1cc72b85c0ccfb393de9e5989a0b68a5e6f71ed2bc25619abbdb8630e382eaba"
 		},
 		{
 			"bytes": 13679,
@@ -264,7 +264,7 @@
 			"id": "save-body-all",
 			"kind": "save-body",
 			"protocolVersion": 1,
-			"sha256": "df2b639ad728c20d23806b887d1fd165f5d8875ed132c3a7f09b7b1d82f79343"
+			"sha256": "3493cdd43715acfe7b1836963ce5cb4aaa61c6e2de99963825597c01a34da16d"
 		},
 		{
 			"bytes": 13815,
@@ -272,7 +272,7 @@
 			"id": "save-body-necessary",
 			"kind": "save-body",
 			"protocolVersion": 1,
-			"sha256": "a6738258df4956645a65a84c5b46933f0592c3550dd6226c685272a9e61de052"
+			"sha256": "4edb291c38615814813ba01e790eb7cad89300059dd0406d9c77bf9a14c6380b"
 		},
 		{
 			"bytes": 12329,
@@ -280,7 +280,7 @@
 			"id": "save-body-explicit-partial",
 			"kind": "save-body",
 			"protocolVersion": 1,
-			"sha256": "7c5fdf97ceb9ddfb6d9b9f807926a763528c3f1aff0123670d355525611433c6"
+			"sha256": "09b3441dd96641453b518f1f84517cbff8e8dda8d125065c58de984c4e415288"
 		},
 		{
 			"bytes": 14004,
@@ -320,7 +320,7 @@
 			"id": "save-body-ccpa-opt-out-measurement-grant",
 			"kind": "save-body",
 			"protocolVersion": 1,
-			"sha256": "2a042960647a2ab0862810715def49d11b1a0acb2addb58a4848f34942abf692"
+			"sha256": "6043ddd99db36c8a7e287d3d4b728d961ffa62fcc58ea75f2767f007f07d16e4"
 		},
 		{
 			"bytes": 11719,
@@ -344,7 +344,7 @@
 			"id": "native-envelope-opt-in-grants",
 			"kind": "native-envelope",
 			"protocolVersion": 1,
-			"sha256": "5fbef82483122a3c8f0863e054a6cb72cb2ce7f716061ddef93fd473112a8e36"
+			"sha256": "6e09530751870a168ba7c76ed8fcf18e5910fb0bfe6a1da35dc0f1f4dde945d6"
 		},
 		{
 			"bytes": 11694,
@@ -352,7 +352,7 @@
 			"id": "native-envelope-partial-denials",
 			"kind": "native-envelope",
 			"protocolVersion": 1,
-			"sha256": "c71471d0db17ed56afd46e624dcabc815d056cf1d5eb0b636b3140ee4515614f"
+			"sha256": "2d1cab679157274f336d075ee3472df6cb39ecafa4f7b0b6362c434e5f2f5285"
 		},
 		{
 			"bytes": 10943,
@@ -384,7 +384,7 @@
 			"id": "native-envelope-unknown-field",
 			"kind": "native-envelope",
 			"protocolVersion": 1,
-			"sha256": "b5bedb352e4de662366cd51c0a586f69b95fd7e91056fbe1cd4ee05b5da90d5c"
+			"sha256": "80687592fa19cef4b5bc9b0cf3ebc8fc257fb1d73d78be03f45958bf822af1d1"
 		},
 		{
 			"bytes": 9615,
@@ -392,7 +392,7 @@
 			"id": "native-envelope-truncated-write",
 			"kind": "native-envelope",
 			"protocolVersion": 1,
-			"sha256": "e141de856a2955c7690a25546cb26f89425de5abff6fb6b129677813849f1350"
+			"sha256": "d2bae8d5e8994204bee4a58fe5bc3da1bb0be2037d5fc3e2d6230599bdd99b50"
 		},
 		{
 			"bytes": 9686,
@@ -400,7 +400,7 @@
 			"id": "native-envelope-pre-correction-shape",
 			"kind": "native-envelope",
 			"protocolVersion": 1,
-			"sha256": "3e48c444210652b6f7e18320414e579954b9649fd404fc4369c6ca607b454617"
+			"sha256": "ecb43f3f3ba4d6091c56f1296e1fa49914834bdb02fcde50acac24fcf2289f9f"
 		},
 		{
 			"bytes": 10531,
@@ -408,7 +408,7 @@
 			"id": "native-envelope-foreign-wire",
 			"kind": "native-envelope",
 			"protocolVersion": 1,
-			"sha256": "316d9713f889fdc579af829987f48e7c9243bf8891955ad16e75aa7799ee4673"
+			"sha256": "73f81e396b0673822786ff5450a6d2a7b7a1c1f8ebefee2bc364cbc454b223e3"
 		},
 		{
 			"bytes": 11826,
@@ -416,7 +416,7 @@
 			"id": "reset-consent-opt-in-grants",
 			"kind": "reset-consent",
 			"protocolVersion": 1,
-			"sha256": "c1846ab883a7f8255942596d56cf8c4219b7af6389a52a92bcfec5719be479a0"
+			"sha256": "b3bf852b98a0dc145fac9ce4ae127e9c6e6868e5098959c720a30ccd73ae4de9"
 		},
 		{
 			"bytes": 11911,
@@ -424,7 +424,7 @@
 			"id": "reset-consent-recorded-denial",
 			"kind": "reset-consent",
 			"protocolVersion": 1,
-			"sha256": "36955fe53b981ce1bffa3e522f830e5eaae628abb9764f4caa971a64e92919a3"
+			"sha256": "f0be0f8313fbcb5aa4aa6405d5f669d3600a0ff67a6e6ea27b7151226bdfd274"
 		},
 		{
 			"bytes": 13122,
@@ -432,7 +432,7 @@
 			"id": "revision-trace-error-writes",
 			"kind": "revision-trace",
 			"protocolVersion": 1,
-			"sha256": "b4ae71f76bc6010a1e953fd08de6d98942b249a0b578a13f0269c37cd825f35b"
+			"sha256": "50c14443a4997e4390439a38ef0c556b0ca42cc631311d5900a13aeec1c42422"
 		},
 		{
 			"bytes": 8942,
