@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { AuthAudience } from "../../src/auth-context.ts";
 import { AuthFlow } from "../../src/auth-flow.ts";
 import type { Credentials, OAuthResponse } from "../../src/auth-types.ts";
 import type { HttpClient } from "./http.ts";
@@ -26,7 +27,11 @@ const restore = (response: OAuthResponse): Response =>
   });
 
 export class Auth extends AuthFlow {
-  constructor(http: HttpClient, store: CredentialStore) {
+  constructor(
+    http: HttpClient,
+    store: CredentialStore,
+    audience?: AuthAudience
+  ) {
     super(
       {
         clock: http.clock,
@@ -35,7 +40,8 @@ export class Auth extends AuthFlow {
         error: (response) => http.error(restore(response)),
         form: async (url, fields, deadline) =>
           capture(await http.form(url, fields, deadline)),
-        request: async (url) => capture(await http.request(url)),
+        request: async (url, deadline) =>
+          capture(await http.request(url, {}, deadline)),
         tokens: (response, previousRefreshToken) =>
           http.json(
             restore(response),
@@ -49,7 +55,8 @@ export class Auth extends AuthFlow {
                 })
           ),
       },
-      store
+      store,
+      audience
     );
   }
 }

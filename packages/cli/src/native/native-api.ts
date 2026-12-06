@@ -3,6 +3,7 @@ import type {
   RequestDispatchObserver,
 } from "../agent-types.ts";
 import { apiUrl } from "../api-options.ts";
+import { authAudience, notSignedInMessage } from "../auth-context.ts";
 import { API_ORIGIN } from "../auth-types.ts";
 import type { OAuthResponse } from "../auth-types.ts";
 import { CliError } from "../cli-error.ts";
@@ -283,7 +284,10 @@ export class NativeApi {
       token = await auth.accessToken(undefined, false);
     }
     if (!token) {
-      throw new Error("Not signed in. Run inth login.");
+      throw new CliError(
+        "authentication_required",
+        notSignedInMessage(authAudience())
+      );
     }
     observeDispatch?.(true);
     let response = await this.send(

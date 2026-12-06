@@ -8,6 +8,13 @@ The CLI fetches [OAuth discovery](https://api.inth.com/.well-known/oauth-authori
 
 Device authorization requests use `client_id=inth-cli`, the `openid profile email offline_access` scopes plus the CLI's resource capabilities, and `resource=https://api.inth.com`. The [resource scope guide](cli/authentication.md) lists the permissions for each task. The CLI prints the user code, opens `verification_uri_complete`, and waits at the advertised interval. `authorization_pending` keeps polling; each `slow_down` adds five seconds to subsequent intervals. Refusal stops login. Expiry asks the person to run `inth login` again, avoiding an unattended loop of new approval sessions. Ctrl+C cancels requests and waits.
 
+Environment-aware auth guidance lives in `src/auth-context.ts`:
+
+- In CI (`CI` truthy), `inth login` refuses to start a sign-in and all signed-out errors ask for `INTH_TOKEN` without suggesting `inth login`.
+- In detected local coding agent shells (such as Cursor, Claude Code, and Codex), `inth login` prints the approval URL, instructs the agent to keep the command running and never paste API keys into chat, and bounds the wait to 90 seconds before exiting signed out with next steps.
+- In non-interactive shells without a TTY and without a detected agent, `inth login` exits immediately with next steps instead of waiting on a browser.
+- Over SSH, in cloud sandboxes, or on headless Linux without a display (unless `BROWSER` bridges a remote editor), auth guidance leads with `INTH_TOKEN` (as a sandbox secret in cloud sandboxes) and skips launching a remote browser.
+
 A login rejected with `400 invalid_scope` means the OAuth server refused the requested scopes. Check the deployed `inth-cli` registration and its allowed scopes. Discovery advertising a scope does not mean the client registration allows it. The CLI preserves the saved sign-in on this failure.
 
 Sign-ins made before the capability policy need a fresh `inth login`. Refreshing an old token cannot add scopes. A `403 INSUFFICIENT_SCOPE` response produces the CLI error `insufficient_scope` with sign-in guidance. Other 403 responses remain `access_denied`. Organization API keys have a fixed capability set and cannot gain scopes through login. `whoami` reports the API's `scopes` array; if a user token lacks `organizations.read`, it explains that organization access was not granted.

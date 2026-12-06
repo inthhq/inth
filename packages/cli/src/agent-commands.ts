@@ -1,8 +1,9 @@
 import type { AgentAuth } from "./agent-auth.ts";
 import type { CliArguments } from "./arguments.ts";
+import type { AuthAudience } from "./auth-context.ts";
 import { CAPABILITIES } from "./auth-types.ts";
 import { CliError } from "./cli-error.ts";
-import { printResult } from "./output.ts";
+import { printResult, requireInteractiveLogin } from "./output.ts";
 
 export const requestedAgentScopes = (value?: string): string[] => {
   const scopes = (value ?? "organizations.read")
@@ -28,6 +29,19 @@ const savedAgentSelected = async (
   }
 };
 
+const guardAgentSignInInCi = (
+  options: CliArguments,
+  audience?: AuthAudience
+): void => {
+  if (
+    audience?.kind === "ci" &&
+    options.command === "auth" &&
+    ["start", "complete", "retry"].includes(options.argument)
+  ) {
+    requireInteractiveLogin(false, audience);
+  }
+};
+
 // Runs auth.md account commands when the agent connection is selected.
 // Returns false, without constructing the agent, for every other command.
 export const runAgentCommand = async (
@@ -35,7 +49,8 @@ export const runAgentCommand = async (
   getAgent: () => Promise<AgentAuth>,
   selectConnection: () => Promise<void>,
   selectedConnection: () => Promise<string | undefined> = () =>
-    Promise.resolve("")
+    Promise.resolve(""),
+  audience?: AuthAudience
 ): Promise<boolean> => {
   if (
     options.authMode !== "agent" ||
@@ -43,6 +58,7 @@ export const runAgentCommand = async (
   ) {
     return false;
   }
+  guardAgentSignInInCi(options, audience);
   const auth = await getAgent();
   if (options.command === "logout") {
     await auth.logout();

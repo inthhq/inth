@@ -1,5 +1,12 @@
 /* eslint-disable no-await-in-loop -- The device grant requires sequential, timed polling. */
 import type { AccessTokenProvider } from "./agent-types.ts";
+import {
+  expiredApprovalMessage,
+  expiredSessionMessage,
+  notSignedInMessage,
+  signInTimeoutMessage,
+} from "./auth-context.ts";
+import type { AuthAudience } from "./auth-context.ts";
 import { API_ORIGIN, CLIENT_ID, DISCOVERY_URL, SCOPE } from "./auth-types.ts";
 import type {
   AuthStore,
@@ -15,15 +22,23 @@ export interface LoginUI {
   show: (device: DeviceAuthorization) => Promise<void>;
 }
 
+const DEFAULT_AUDIENCE: AuthAudience = { kind: "terminal" };
+
 export class AuthFlow {
   private readonly http: OAuthTransport;
   private readonly store: AuthStore;
   private readonly clock: Clock;
+  private readonly audience: AuthAudience;
   private metadata: Discovery | undefined;
-  constructor(http: OAuthTransport, store: AuthStore) {
+  constructor(
+    http: OAuthTransport,
+    store: AuthStore,
+    audience: AuthAudience = DEFAULT_AUDIENCE
+  ) {
     this.http = http;
     this.store = store;
     this.clock = http.clock;
+    this.audience = audience;
   }
   // Scriptc (SC2002) only accepts record literals for interface parameters, not class instances.
   tokenProvider(): AccessTokenProvider {
@@ -32,12 +47,11 @@ export class AuthFlow {
       userInfoEndpoint: () => this.userInfoEndpoint(),
     };
   }
-  private async discover(): Promise<Discovery> {
+  private async discover(
+    deadline = Number.POSITIVE_INFINITY
+  ): Promise<Discovery> {
     if (!this.metadata) {
-      const response = await this.http.request(
-        DISCOVERY_URL,
-        Number.POSITIVE_INFINITY
-      );
+      const response = await this.http.request(DISCOVERY_URL, deadline);
       this.metadata = await this.http.discovery(response);
     }
     return this.metadata;
@@ -60,35 +74,82 @@ export class AuthFlow {
     }
     return endpoint;
   }
-  async login(ui: LoginUI): Promise<void> {
-    const metadata = await this.discover();
-    const startedAt = this.clock.now();
-    const response = await this.http.form(
-      metadata.device_authorization_endpoint,
-      new URLSearchParams({
-        client_id: CLIENT_ID,
-        resource: API_ORIGIN,
-        scope: SCOPE,
-      }),
-      Number.POSITIVE_INFINITY
-    );
+  private throwIfTimedOut(
+    boundedDeadline: number | undefined,
+    timeoutSeconds: number | undefined
+  ): void {
+    if (
+      boundedDeadline !== undefined &&
+      timeoutSeconds !== undefined &&
+      this.clock.now() >= boundedDeadline
+    ) {
+      throw new CliError(
+        "approval_timeout",
+        signInTimeoutMessage(timeoutSeconds, this.audience)
+      );
+    }
+  }
+  async login(ui: LoginUI, timeoutSeconds?: number): Promise<void> {
+    const loginStartedAt = this.clock.now();
+    const overallDeadline =
+      timeoutSeconds === undefined
+        ? undefined
+        : loginStartedAt + timeoutSeconds * 1000;
+    const requestDeadline = overallDeadline ?? Number.POSITIVE_INFINITY;
+    let metadata: Discovery;
+    try {
+      metadata = await this.discover(requestDeadline);
+    } catch (error) {
+      this.throwIfTimedOut(overallDeadline, timeoutSeconds);
+      throw error;
+    }
+    this.throwIfTimedOut(overallDeadline, timeoutSeconds);
+    const deviceStartedAt = this.clock.now();
+    let response;
+    try {
+      response = await this.http.form(
+        metadata.device_authorization_endpoint,
+        new URLSearchParams({
+          client_id: CLIENT_ID,
+          resource: API_ORIGIN,
+          scope: SCOPE,
+        }),
+        requestDeadline
+      );
+    } catch (error) {
+      this.throwIfTimedOut(overallDeadline, timeoutSeconds);
+      throw error;
+    }
     const device = await this.http.device(response);
-    const deadline = startedAt + device.expires_in * 1000;
+    const deviceDeadline = deviceStartedAt + device.expires_in * 1000;
+    const boundedDeadline =
+      overallDeadline !== undefined && overallDeadline < deviceDeadline
+        ? overallDeadline
+        : undefined;
+    this.throwIfTimedOut(boundedDeadline, timeoutSeconds);
+    const deadline = boundedDeadline ?? deviceDeadline;
     await ui.show(device);
+    this.throwIfTimedOut(boundedDeadline, timeoutSeconds);
     let interval = device.interval * 1000;
     while (this.clock.now() + interval < deadline) {
       await this.clock.sleep(interval);
       const issuedAt = this.clock.now();
-      const poll = await this.http.form(
-        metadata.token_endpoint,
-        new URLSearchParams({
-          client_id: CLIENT_ID,
-          device_code: device.device_code,
-          grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-          resource: API_ORIGIN,
-        }),
-        deadline
-      );
+      let poll;
+      try {
+        poll = await this.http.form(
+          metadata.token_endpoint,
+          new URLSearchParams({
+            client_id: CLIENT_ID,
+            device_code: device.device_code,
+            grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+            resource: API_ORIGIN,
+          }),
+          deadline
+        );
+      } catch (error) {
+        this.throwIfTimedOut(boundedDeadline, timeoutSeconds);
+        throw error;
+      }
       if (poll.ok) {
         const tokens = await this.http.tokens(poll, null);
         await this.store.exclusive(() =>
@@ -119,16 +180,22 @@ export class AuthFlow {
       if (error.code === "expired_token") {
         throw new CliError(
           "authentication_expired",
-          `The approval code expired. Run \`inth login\` to start again. ${error.message}`,
+          expiredApprovalMessage(this.audience, error.message),
           error.status,
           error.requestId
         );
       }
       throw error;
     }
+    if (boundedDeadline !== undefined && timeoutSeconds !== undefined) {
+      throw new CliError(
+        "approval_timeout",
+        signInTimeoutMessage(timeoutSeconds, this.audience)
+      );
+    }
     throw new CliError(
       "authentication_expired",
-      "The approval code expired. Run `inth login` to start again."
+      expiredApprovalMessage(this.audience)
     );
   }
   refresh(): Promise<string> {
@@ -144,7 +211,7 @@ export class AuthFlow {
       if (!current) {
         throw new CliError(
           "authentication_required",
-          "You are not signed in. Run `inth login` or set INTH_TOKEN."
+          notSignedInMessage(this.audience)
         );
       }
       if (
@@ -173,7 +240,7 @@ export class AuthFlow {
           await this.store.clear();
           throw new CliError(
             "authentication_required",
-            `Your sign-in expired or was revoked. Run \`inth login\` again. ${error.message}`,
+            expiredSessionMessage(this.audience, error.message),
             error.status,
             error.requestId
           );

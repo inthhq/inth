@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include <spawn.h>
 #include <sys/wait.h>
+#include <time.h>
 #ifdef __APPLE__
 #include <copyfile.h>
 #else
@@ -46,13 +47,35 @@ int32_t inth_open_browser(const uint8_t *url, size_t length) {
 #else
   char *args[] = {"xdg-open", value, NULL};
 #endif
+  // Detach stdio so a launched browser cannot hold an agent harness's pipes open.
+  posix_spawn_file_actions_t actions;
+  int have_actions = posix_spawn_file_actions_init(&actions) == 0;
+  if (have_actions) {
+    posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+    posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+    posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
+  }
   pid_t child;
-  int result = posix_spawnp(&child, args[0], NULL, NULL, args, environ);
+  int result = posix_spawnp(
+      &child, args[0], have_actions ? &actions : NULL, NULL, args, environ);
+  if (have_actions) posix_spawn_file_actions_destroy(&actions);
   free(value);
   if (result) return -1;
-  int status;
-  while (waitpid(child, &status, 0) < 0) { if (errno != EINTR) return -1; }
-  return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : -1;
+  // Bound waiting so a long-lived Linux xdg-open cannot overrun bounded agent timeouts.
+  int status = 0;
+  struct timespec delay = {0, 25000000L};
+  for (int attempt = 0; attempt < 80; attempt++) {
+    pid_t waited = waitpid(child, &status, WNOHANG);
+    if (waited == child) {
+      return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : -1;
+    }
+    if (waited < 0) {
+      if (errno == EINTR) continue;
+      return -1;
+    }
+    nanosleep(&delay, NULL);
+  }
+  return 0;
 }
 
 int32_t inth_remove_directory(const uint8_t *path, size_t length) {

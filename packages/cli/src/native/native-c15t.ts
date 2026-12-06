@@ -20,6 +20,11 @@ import { boilerplateFrameworks } from "../../vendor/inth-setup/generate/index.ts
 import type { BoilerplateFramework } from "../../vendor/inth-setup/generate/index.ts";
 import type { CliArguments } from "../arguments.ts";
 import {
+  authAudience,
+  claimReminderMessage,
+  existingSandboxMessage,
+} from "../auth-context.ts";
+import {
   defaultProjectName,
   dependencyNames,
   detectFramework,
@@ -887,7 +892,11 @@ const persistAnonymousProvision = async (input: {
     if (!Number.isFinite(existingExpiryMs) || existingExpiryMs > Date.now()) {
       throw new CliError(
         "invalid_config",
-        `This directory already has an active unclaimed sandbox in .inth/claim.json (${existing.projectUrl}, expires ${formatExpirySummary(existing.expiresAt)}). Run \`npx inth login\` or \`npx inth claim\` to claim it, or remove .inth/claim.json before provisioning a new sandbox.`
+        existingSandboxMessage(
+          existing.projectUrl,
+          formatExpirySummary(existing.expiresAt),
+          authAudience()
+        )
       );
     }
   }
@@ -1004,8 +1013,9 @@ const runAnonymousSetup = async (input: {
     provisioned.projectUrl,
     input.detected
   );
+  const audience = authAudience();
   const expirySummary = formatExpirySummary(provisioned.expiresAt);
-  const claimReminder = `Temporary sandbox project expires ${expirySummary}. Credentials written to ${envFile}. Run "npx inth login" to claim it into your organization.`;
+  const claimReminder = claimReminderMessage(expirySummary, envFile, audience);
   if (action === "agent" && requestedAgent) {
     console.error(claimReminder);
     await startAgent(
@@ -1026,7 +1036,11 @@ const runAnonymousSetup = async (input: {
       action,
       anonymous: true,
       claim: {
-        command: "npx inth login",
+        command:
+          audience.kind === "ci" ||
+          (audience.kind === "remote" && audience.session === "cloud-sandbox")
+            ? null
+            : "npx inth login",
         expiresAt: provisioned.expiresAt,
       },
       envFile,

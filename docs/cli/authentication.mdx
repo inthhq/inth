@@ -15,6 +15,13 @@ inth auth status
 
 `login` opens an approval page, stores the session in your operating system's credential store, and helps you choose an organization. Use `inth login --no-browser` to open the printed URL yourself.
 
+`login` adapts to the environment where it runs:
+
+- **CI (`CI` set):** refuses interactive sign-in and asks for `INTH_TOKEN`.
+- **Detected coding agent shell on your machine (Cursor, Claude Code, Codex):** starts browser sign-in even without a TTY, prints the approval URL with agent instructions, and waits up to 90 seconds before exiting signed out with next steps.
+- **Non-interactive shell (no TTY, no detected agent):** exits immediately with next steps instead of waiting on a browser.
+- **SSH, cloud sandboxes, and headless Linux without a display:** leads with setting `INTH_TOKEN` (as a secret in a cloud sandbox) and never launches a browser on the remote host.
+
 `whoami` checks your identity and granted scopes with the API. `auth status` reads local state without contacting the server; it does not confirm that credentials are still valid.
 
 Saved browser sessions refresh automatically near expiry or after an unauthorized response. To refresh explicitly:

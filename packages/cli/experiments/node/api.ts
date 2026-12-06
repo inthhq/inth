@@ -5,6 +5,7 @@ import type {
   RequestDispatchObserver,
 } from "../../src/agent-types.ts";
 import { apiUrl } from "../../src/api-options.ts";
+import { authAudience, notSignedInMessage } from "../../src/auth-context.ts";
 import { API_ORIGIN } from "../../src/auth-types.ts";
 import { CliError } from "../../src/cli-error.ts";
 import { downloadAccept, readDownload } from "../../src/download.ts";
@@ -267,7 +268,10 @@ export class ApiClient {
       token = await auth.accessToken();
     }
     if (!token) {
-      throw new Error("No authentication token available. Run `inth login`.");
+      throw new CliError(
+        "authentication_required",
+        notSignedInMessage(authAudience())
+      );
     }
     observeDispatch?.(true);
     let response = await this.http.request(

@@ -86,6 +86,7 @@ export const telemetryError = (error: Error): string => {
       "invalid_scope",
       "insufficient_scope",
       "sandbox_restricted",
+      "approval_timeout",
     ].includes(error.code)
   ) {
     return error.code;

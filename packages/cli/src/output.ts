@@ -1,3 +1,5 @@
+import type { AuthAudience } from "./auth-context.ts";
+import { authAudience, loginRefusedMessage } from "./auth-context.ts";
 import { CliError } from "./cli-error.ts";
 import { diagnosticStep } from "./error-diagnostics.ts";
 import { COMMANDS, OPTIONS, formatHelp, helpCommands } from "./help.ts";
@@ -93,11 +95,15 @@ export const reportError = (
   }
   return cancelled || code === "cancelled" ? 130 : 1;
 };
-export const requireInteractiveLogin = (interactive: boolean): void => {
+export const requireInteractiveLogin = (
+  interactive: boolean,
+  audience?: AuthAudience,
+  explicitNonInteractive = false
+): void => {
   if (!interactive) {
     throw new CliError(
       "interaction_required",
-      "Browser login requires an interactive terminal. For agents, run inth login --email <email> --json and return the approval URL and code to the person. You can also run inth login in a terminal first, or supply an organization API key through INTH_TOKEN."
+      loginRefusedMessage(audience ?? authAudience(), explicitNonInteractive)
     );
   }
 };

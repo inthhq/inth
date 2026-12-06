@@ -13,6 +13,14 @@ import type { AccessTokenProvider } from "./agent-types.ts";
 import { apiKey } from "./api-options.ts";
 import type { CliArguments } from "./arguments.ts";
 import { parseArguments } from "./arguments.ts";
+import {
+  authAudience,
+  hasInteractiveTty,
+  notSignedInMessage,
+  planBrowserLogin,
+  signInStartedMessage,
+} from "./auth-context.ts";
+import type { AuthAudience } from "./auth-context.ts";
 import { AuthFlow } from "./auth-flow.ts";
 import { c15tCodemodsHelp } from "./c15t-codemods.ts";
 import { c15tHelp, initHelp } from "./c15t.ts";
@@ -234,17 +242,28 @@ const confirmInteractiveClaim = async (input: {
   allowInteractive: boolean;
   autoConfirm: boolean;
   envFile: string;
+  explicit: boolean;
   jsonOutput: boolean;
   organizationLabel: string;
   projectName: string;
 }): Promise<boolean> => {
+  if (input.autoConfirm) {
+    return true;
+  }
   if (
-    input.autoConfirm ||
     input.jsonOutput ||
     !input.allowInteractive ||
     !process.stdin.isTTY ||
     !process.stderr.isTTY
   ) {
+    if (!input.explicit) {
+      if (!input.jsonOutput) {
+        console.error(
+          `Skipped claiming "${terminalText(input.projectName)}" without confirmation. Run "npx inth claim --yes" to claim it.`
+        );
+      }
+      return false;
+    }
     return true;
   }
   const choice = await nativeUI(
@@ -411,6 +430,7 @@ const runAutoClaimIfPresent = async (
     allowInteractive,
     autoConfirm,
     envFile: breadcrumb.envFile,
+    explicit,
     jsonOutput,
     organizationLabel,
     projectName: breadcrumb.projectName,
@@ -494,31 +514,43 @@ const signInViaBrowser = async (
   options: CliArguments,
   getAuth: () => AuthFlow,
   context: NativeContext,
-  allowInteractive: boolean
+  allowInteractive: boolean,
+  audience: AuthAudience
 ): Promise<void> => {
-  requireInteractiveLogin(
-    allowInteractive && Boolean(process.stdin.isTTY && process.stdout.isTTY)
+  const plan = planBrowserLogin(
+    allowInteractive,
+    hasInteractiveTty(),
+    options.noBrowser,
+    audience
   );
-  await getAuth().login({
-    show: async (device) => {
-      if (!httpsUrl(device.verification_uri_complete)) {
-        throw new Error("Invalid browser approval URL.");
-      }
-      console.log(
-        `Your code: ${device.user_code.replaceAll(/[^\u0020-\u007E]/gu, "")}`
-      );
-      console.log(`Approve sign-in: ${device.verification_uri_complete}`);
-      if (
-        !options.noBrowser &&
-        openBrowser(device.verification_uri_complete) !== 0
-      ) {
-        console.error(
-          "Could not open the browser. Open the approval link above."
+  requireInteractiveLogin(plan.allowed, plan.audience, !allowInteractive);
+  await getAuth().login(
+    {
+      show: async (device) => {
+        if (!httpsUrl(device.verification_uri_complete)) {
+          throw new Error("Invalid browser approval URL.");
+        }
+        const userCode = device.user_code.replaceAll(/[^\u0020-\u007E]/gu, "");
+        console.log(
+          signInStartedMessage({
+            approvalUrl: device.verification_uri_complete,
+            audience: plan.audience,
+            timeoutSeconds: Math.min(device.expires_in, plan.timeoutSeconds),
+            userCode,
+          })
         );
-      }
-      console.log("Waiting for approval. Press Ctrl+C to cancel.");
+        if (
+          plan.openBrowser &&
+          openBrowser(device.verification_uri_complete) !== 0
+        ) {
+          console.error(
+            "Could not open the browser. Open the approval link above."
+          );
+        }
+      },
     },
-  });
+    plan.timeoutSeconds
+  );
   await context.selectConnection("browser");
   options.authMode = "browser";
   console.log("Signed in.");
@@ -530,7 +562,8 @@ const loadOrganizationsForClaim = async (
   getAuth: () => AuthFlow,
   api: NativeApi,
   context: NativeContext,
-  allowInteractive: boolean
+  allowInteractive: boolean,
+  audience: AuthAudience
 ): Promise<Organization[]> => {
   try {
     return await api.organizations();
@@ -541,7 +574,13 @@ const loadOrganizationsForClaim = async (
           error.code === "authentication_expired")) ||
       (error instanceof HttpError && error.status === 401);
     if (isAuthError && !key) {
-      await signInViaBrowser(options, getAuth, context, allowInteractive);
+      await signInViaBrowser(
+        options,
+        getAuth,
+        context,
+        allowInteractive,
+        audience
+      );
       return await api.organizations();
     }
     throw error;
@@ -556,7 +595,8 @@ const runClaimCommand = async (
   context: NativeContext,
   allowInteractive: boolean,
   apiOrigin: string,
-  dashboardOrigin: string
+  dashboardOrigin: string,
+  audience: AuthAudience
 ): Promise<void> => {
   if (options.argument === "status") {
     const breadcrumb = readClaimBreadcrumb(process.cwd());
@@ -586,7 +626,8 @@ const runClaimCommand = async (
     getAuth,
     api,
     context,
-    allowInteractive
+    allowInteractive,
+    audience
   );
   if (organizations.length === 0 && !options.organization) {
     const createdOrg = await createFirstOrganizationIfInteractive(
@@ -632,7 +673,8 @@ const runLogin = async (
   api: NativeApi,
   context: NativeContext,
   allowInteractive: boolean,
-  dashboardOrigin: string
+  dashboardOrigin: string,
+  audience: AuthAudience
 ): Promise<void> => {
   if (key) {
     printResult(
@@ -641,7 +683,13 @@ const runLogin = async (
       JSON.stringify({ credentialSource: "api_key", validated: false })
     );
   } else {
-    await signInViaBrowser(options, getAuth, context, allowInteractive);
+    await signInViaBrowser(
+      options,
+      getAuth,
+      context,
+      allowInteractive,
+      audience
+    );
     let organizations = await api.organizations();
     if (organizations.length === 0 && !options.organization) {
       const createdOrg = await createFirstOrganizationIfInteractive(
@@ -662,11 +710,28 @@ const runLogin = async (
         return;
       }
     }
+    const ui = nativeUI(controller.signal, allowInteractive);
+    const currentDefault = await context.defaultOrganization();
+    if (
+      organizations.length > 1 &&
+      !options.organization &&
+      (!currentDefault ||
+        !organizations.some((org) => org.id === currentDefault)) &&
+      !ui.interactive
+    ) {
+      const hasClaim = Boolean(readClaimBreadcrumb(process.cwd()));
+      console.log(
+        hasClaim
+          ? "Choose a default organization with inth switch <organization-id>, then run npx inth claim --yes to claim your sandbox project."
+          : "Choose a default organization with inth switch <organization-id>."
+      );
+      return;
+    }
     const selected = await chooseOrganization(
       organizations,
       options.organization,
-      await context.defaultOrganization(),
-      nativeUI(controller.signal, allowInteractive)
+      currentDefault,
+      ui
     );
     await context.select(selected);
     const organizationLabel = organizationReference(organizations, selected);
@@ -705,7 +770,8 @@ const runAuth = async (
   key: string | undefined,
   getAuth: () => AuthFlow,
   getStore: () => NativeStore,
-  context: NativeContext
+  context: NativeContext,
+  audience: AuthAudience
 ): Promise<void> => {
   if (key) {
     if (options.argument === "refresh") {
@@ -737,7 +803,7 @@ const runAuth = async (
     if (saved === null) {
       throw new CliError(
         "authentication_required",
-        "Not signed in. Run inth login."
+        notSignedInMessage(audience)
       );
     }
     const selected = await context.resolve(options.organization);
@@ -1051,7 +1117,9 @@ const run = async (options: CliArguments): Promise<void> => {
       observeCredential
     );
   };
-  const getAuth = (): AuthFlow => new AuthFlow(http, getStore().adapter());
+  const audience = authAudience();
+  const getAuth = (): AuthFlow =>
+    new AuthFlow(http, getStore().adapter(), audience);
   const getAgent = (): AgentAuth => {
     getStore();
     const entry = new NativeKeychain("com.inth.cli", environment.account);
@@ -1091,7 +1159,8 @@ const run = async (options: CliArguments): Promise<void> => {
       options,
       async () => getAgent(),
       () => context.selectConnection("agent"),
-      () => context.selectedConnection()
+      () => context.selectedConnection(),
+      audience
     )
   ) {
     return;
@@ -1116,7 +1185,8 @@ const run = async (options: CliArguments): Promise<void> => {
       context,
       allowInteractive,
       environment.apiOrigin,
-      environment.dashboardOrigin
+      environment.dashboardOrigin,
+      audience
     );
     return;
   }
@@ -1128,7 +1198,8 @@ const run = async (options: CliArguments): Promise<void> => {
       api,
       context,
       allowInteractive,
-      environment.dashboardOrigin
+      environment.dashboardOrigin,
+      audience
     );
   } else if (options.command === "logout") {
     await getAuth().logout();
@@ -1143,7 +1214,7 @@ const run = async (options: CliArguments): Promise<void> => {
       JSON.stringify({ apiKeyStillActive: Boolean(key), signedOut: true })
     );
   } else if (options.command === "auth") {
-    await runAuth(options, key, getAuth, getStore, context);
+    await runAuth(options, key, getAuth, getStore, context, audience);
   } else if (options.command === "whoami") {
     const identity = await api.getMe(true);
     printResult(
