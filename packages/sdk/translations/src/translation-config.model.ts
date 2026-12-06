@@ -135,22 +135,81 @@ export const migrateLegacyTranslationKeys =
 	function migrateLegacyTranslationKeys<
 		TranslationsType extends Partial<Translations>,
 	>(translations: TranslationsType): TranslationsType {
-		if (!isPlainObject(translations) || !Object.hasOwn(translations, 'frame')) {
+		if (!isPlainObject(translations)) {
 			return translations;
 		}
-		// `frame` is not in the `Translations` type: only copy from a backend
-		// or a stored prefetch still carries it.
-		const { frame, ...rest } = translations as TranslationsType & {
-			frame?: unknown;
-		};
-		if (!isPlainObject(frame)) {
-			return rest as TranslationsType;
+		const record = translations as Record<string, unknown>;
+		const hasFrame = Object.hasOwn(record, 'frame');
+		const hasBanner = Object.hasOwn(record, 'banner');
+		const hasDialog = Object.hasOwn(record, 'dialog');
+		const hasCategories = Object.hasOwn(record, 'categories');
+		const commonObj = isPlainObject(record.common) ? record.common : null;
+		const hasAttribution =
+			commonObj !== null && Object.hasOwn(commonObj, 'attribution');
+		if (
+			!hasFrame &&
+			!hasBanner &&
+			!hasDialog &&
+			!hasCategories &&
+			!hasAttribution
+		) {
+			return translations;
 		}
-		warnLegacyFrameOnce();
-		return {
-			...rest,
-			consentGate: { ...frame, ...rest.consentGate },
-		} as TranslationsType;
+		const next: Record<string, unknown> = { ...record };
+		if (hasFrame) {
+			const frame = next.frame;
+			delete next.frame;
+			if (isPlainObject(frame)) {
+				warnLegacyFrameOnce();
+				const existing = isPlainObject(next.consentGate)
+					? next.consentGate
+					: {};
+				next.consentGate = { ...frame, ...existing };
+			}
+		}
+		// Forward-compatible canonical section names (audit G1/G2) folded onto
+		// the c15t-compatible internal keys while preserving c15t overrides.
+		if (hasBanner) {
+			const banner = next.banner;
+			delete next.banner;
+			if (isPlainObject(banner)) {
+				const existing = isPlainObject(next.cookieBanner)
+					? next.cookieBanner
+					: {};
+				next.cookieBanner = { ...existing, ...banner };
+			}
+		}
+		if (hasDialog) {
+			const dialog = next.dialog;
+			delete next.dialog;
+			if (isPlainObject(dialog)) {
+				const existing = isPlainObject(next.consentManagerDialog)
+					? next.consentManagerDialog
+					: {};
+				next.consentManagerDialog = { ...existing, ...dialog };
+			}
+		}
+		if (hasCategories) {
+			const categories = next.categories;
+			delete next.categories;
+			if (isPlainObject(categories)) {
+				const existing = isPlainObject(next.consentTypes)
+					? next.consentTypes
+					: {};
+				next.consentTypes = { ...existing, ...categories };
+			}
+		}
+		if (hasAttribution && commonObj) {
+			const { attribution, ...commonRest } = commonObj;
+			next.common = {
+				...commonRest,
+				securedBy:
+					typeof attribution === 'string'
+						? attribution
+						: commonRest.securedBy,
+			};
+		}
+		return next as TranslationsType;
 	};
 
 /**

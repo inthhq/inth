@@ -33,7 +33,10 @@
 			var(--inth-space-lg),
 			calc(50% - var(--consent-drawer-max-width, 960px) / 2)
 		);
-		--_consent-scroll-height: var(--consent-drawer-panel-height, 400px);
+		--_consent-scroll-height: var(
+			--consent-drawer-details-height,
+			var(--consent-drawer-panel-height, 400px)
+		);
 		--_consent-enter-duration: calc(var(--inth-duration-slow) * 1.4);
 		--_consent-inset: 0px;
 		/* 1 left to right, -1 right to left: the sign of a slide toward the

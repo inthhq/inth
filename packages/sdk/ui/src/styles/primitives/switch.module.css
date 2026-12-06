@@ -19,8 +19,14 @@
 		--switch-background-color-dark: var(--inth-switch-track-off);
 		--switch-background-color-hover: var(--inth-surface-hover);
 		--switch-background-color-hover-dark: var(--inth-surface-hover);
-		--switch-background-color-checked: var(--inth-switch-track-active);
-		--switch-background-color-checked-dark: var(--inth-switch-track-active);
+		--switch-background-color-checked: var(
+			--inth-switch-track-on,
+			var(--inth-switch-track-active)
+		);
+		--switch-background-color-checked-dark: var(
+			--inth-switch-track-on,
+			var(--inth-switch-track-active)
+		);
 		--switch-background-color-disabled: var(--inth-border);
 		--switch-background-color-disabled-dark: var(--inth-border);
 		--switch-thumb-background-color: var(--inth-switch-thumb);

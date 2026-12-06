@@ -146,12 +146,18 @@
 		background: var(--inth-surface);
 		border: 1px solid
 			var(
-				--consent-expand-group-border-color,
-				var(--inth-border-strong, rgba(15, 23, 42, 0.16))
+				--consent-category-group-border-color,
+				var(
+					--consent-expand-group-border-color,
+					var(--inth-border-strong, rgba(15, 23, 42, 0.16))
+				)
 			);
 		border-radius: var(
-			--consent-expand-group-radius,
-			var(--inth-radius-container, 12px)
+			--consent-category-group-radius,
+			var(
+				--consent-expand-group-radius,
+				var(--inth-radius-group, var(--inth-radius-container, 12px))
+			)
 		);
 	}
 
