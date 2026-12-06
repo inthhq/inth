@@ -48,27 +48,30 @@ export const brandName = function brandName(tag: BrandingTag): string {
 	return tag.brand === 'inth' ? 'Inth' : 'c15t';
 };
 
-/** The classes of the IAB banner's "Consent by" tag. */
-export interface ConsentTagClasses {
+/** The classes of the IAB banner's "Consent by" attribution. */
+export interface ConsentBrandingClasses {
 	tag: string;
 	tagMark: string;
 	visuallyHidden: string;
 }
 
+/** @deprecated Use {@link ConsentBrandingClasses}. */
+export type ConsentTagClasses = ConsentBrandingClasses;
+
 /**
- * The IAB banner's "Consent by" tag, with React's markup: the words, the
+ * The IAB banner's "Consent by" attribution, with React's markup: the words, the
  * brand mark, and the brand's name for screen readers.
  *
- * @param tag - The resolved tag.
+ * @param tag - The resolved branding badge.
  * @param securedBy - "Consent by", already translated.
  * @param dir - The text direction of `securedBy`.
- * @param classes - The tag's classes.
+ * @param classes - The branding classes.
  */
 export const consentTagTree = function consentTagTree(
 	tag: BrandingTag,
 	securedBy: string,
 	dir: 'ltr' | 'rtl',
-	classes: ConsentTagClasses
+	classes: ConsentBrandingClasses
 ): VElement {
 	return h(
 		'a',
@@ -86,18 +89,21 @@ export const consentTagTree = function consentTagTree(
 };
 
 /**
- * The IAB banner's "Consent by" tag as server HTML, for `branding.astro`.
+ * The IAB banner's "Consent by" attribution as server HTML, for `branding.astro`.
  *
- * @param tag - The resolved tag.
+ * @param tag - The resolved branding badge.
  * @param securedBy - "Consent by", already translated.
  * @param dir - The text direction of `securedBy`.
- * @param classes - The tag's classes.
+ * @param classes - The branding classes.
  */
-export const consentTagHTML = function consentTagHTML(
+export const consentBrandingHTML = function consentBrandingHTML(
 	tag: BrandingTag,
 	securedBy: string,
 	dir: 'ltr' | 'rtl',
-	classes: ConsentTagClasses
+	classes: ConsentBrandingClasses
 ): string {
 	return toHTML([consentTagTree(tag, securedBy, dir, classes)]);
 };
+
+/** @deprecated Use {@link consentBrandingHTML}. */
+export const consentTagHTML = consentBrandingHTML;

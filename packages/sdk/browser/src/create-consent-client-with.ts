@@ -502,11 +502,13 @@ export const createConsentClientWith = function createConsentClientWith(
 			(payload: ConsentClientEventMap[EventName]) => void
 		>;
 	} = {
+		choicesChanged: new Set(),
 		consent: new Set(),
 		error: new Set(),
 		ready: new Set(),
 		surfaceShown: new Set(),
 		ui: new Set(),
+		uiChanged: new Set(),
 	};
 	const dispatch = function dispatch<
 		EventName extends keyof ConsentClientEventMap,
@@ -637,6 +639,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		if (lifecycle.matches('replaying', 'started')) {
 			gatedScripts.scan();
 		}
+		emit('choicesChanged', snapshot);
 		emit('consent', snapshot);
 	};
 
@@ -666,6 +669,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			const nextUI = ui?.getActiveUI?.() ?? snapshot.activeUI;
 			if (nextUI !== lastActiveUI) {
 				lastActiveUI = nextUI;
+				emit('uiChanged', nextUI);
 				emit('ui', nextUI);
 			}
 		}),
@@ -686,6 +690,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		}
 		if (next !== lastActiveUI) {
 			lastActiveUI = next;
+			emit('uiChanged', next);
 			emit('ui', next);
 		}
 	};
@@ -884,6 +889,7 @@ export const createConsentClientWith = function createConsentClientWith(
 
 	const client: ConsentClient = {
 		acceptAll,
+		closeConsentUI: closeSurfaces,
 		closeDialog: closeSurfaces,
 		get consentCategories() {
 			return categories();
@@ -933,6 +939,9 @@ export const createConsentClientWith = function createConsentClientWith(
 			return contractTwoHas(kernel.getSnapshot(), target);
 		},
 		hasConsented() {
+			return hasSessionConsented(kernel);
+		},
+		hasDecided() {
 			return hasSessionConsented(kernel);
 		},
 		async identify(user?: KernelUser | null) {

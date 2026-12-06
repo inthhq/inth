@@ -125,11 +125,13 @@ export const toSessionUIOptions = function toSessionUIOptions(
 	options: ConsentUIOptions = {}
 ): SessionUIOptions {
 	const base: Omit<SessionUIOptions, 'dialog' | 'onOpenSettings'> = {};
-	if (options.container !== undefined) {
-		base.container = options.container;
+	const mountTarget = options.mountTarget ?? options.container;
+	if (mountTarget !== undefined) {
+		base.container = mountTarget;
 	}
-	if (options.shadow !== undefined) {
-		base.shadow = options.shadow;
+	const useShadowDom = options.useShadowDom ?? options.shadow;
+	if (useShadowDom !== undefined) {
+		base.shadow = useShadowDom;
 	}
 	if (options.colorScheme !== undefined) {
 		base.colorScheme = options.colorScheme;

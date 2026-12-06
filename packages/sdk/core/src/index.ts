@@ -42,7 +42,7 @@ export {
 export { consentPending } from './consent-pending';
 export { createConsentKernel } from './kernel';
 export { hasIn } from './session/has';
-export { contractTwoHas } from './session/contract-two-gates';
+export { contractTwoHas, sessionHas } from './session/contract-two-gates';
 export type { HasTarget, LegacyCondition } from './session/has';
 
 export {

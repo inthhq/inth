@@ -24,6 +24,7 @@ export type {
 export {
 	getConsentKernel,
 	getConsentManager,
+	getConsentStore,
 	getHeadlessConsent,
 	getIAB,
 	getSnapshot,

@@ -31,17 +31,23 @@ export const useConsentSession = (): Readonly<
 	return toRef(() => surface.value?.session ?? null);
 };
 
-/** The current envelope, or `null` before the policy arrives. */
-export const useEnvelope = (): ComputedRef<SurfaceEnvelope | null> => {
+/** The current consent view, or `null` before the policy arrives. */
+export const useConsentView = (): ComputedRef<SurfaceEnvelope | null> => {
 	const surface = useSessionSurface();
 	return computed(() => surface.value?.envelope ?? null);
 };
 
+/** @deprecated Use {@link useConsentView}. */
+export const useEnvelope = useConsentView;
+
 /** `none`, `notice` or `choice`; `none` without a session. */
-export const useFirstLayer = (): ComputedRef<SurfaceEnvelope['firstLayer']> => {
+export const usePromptKind = (): ComputedRef<SurfaceEnvelope['firstLayer']> => {
 	const surface = useSessionSurface();
 	return computed(() => surface.value?.envelope?.firstLayer ?? 'none');
 };
+
+/** @deprecated Use {@link usePromptKind}. */
+export const useFirstLayer = usePromptKind;
 
 /** One envelope control with its text and the actions a custom part needs. */
 export interface SessionControl {

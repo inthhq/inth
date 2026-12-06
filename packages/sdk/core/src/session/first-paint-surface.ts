@@ -76,12 +76,15 @@ export const firstPaintPrivacyChoicesLink =
 			}
 		}
 		const icon = marked !== undefined;
+		const fallbackLabel = icon
+			? (slots.get('link.privacy-choices') ?? '')
+			: (slots.get('settingsLink.label') ?? 'Privacy settings');
 		if (!primaryRight) {
-			return { icon, label: slots.get('link.privacy-choices') ?? '' };
+			return { icon, label: fallbackLabel };
 		}
 		// Use the right's own title when present: § 7015 reserves "Your Privacy
-		// Choices" for a link that also offers the right to limit, and non-CA
-		// states (e.g. MT/MN/NV) specify their own statutory link wording.
+		// Choices" for a link that also offers the right to limit and carries
+		// the opt-out icon, and non-CA states specify their own statutory wording.
 		const controlSlot = slots.get(`control.${primaryRight.id}`);
 		if (controlSlot !== undefined && controlSlot !== '') {
 			return { icon, label: controlSlot };
@@ -93,7 +96,7 @@ export const firstPaintPrivacyChoicesLink =
 		const title = lang === undefined ? undefined : titles[lang];
 		return {
 			icon,
-			label: title || (slots.get('link.privacy-choices') ?? ''),
+			label: title || fallbackLabel,
 		};
 	};
 

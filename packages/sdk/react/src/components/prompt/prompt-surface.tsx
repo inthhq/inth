@@ -393,8 +393,8 @@ const SurfaceContent = ({
 	const pendingExpandFocus = useRef(false);
 	const id = useId().replace(/:/gu, '');
 	const ids = {
-		panel: `inth-pc-${id}-panel`,
-		title: `inth-pc-${id}-title`,
+		panel: `inth-banner-${id}-panel`,
+		title: `inth-banner-${id}-title`,
 	};
 
 	const allInOne = layout.flow === 'all-in-one';
@@ -1211,7 +1211,7 @@ const SurfaceContent = ({
 	if (envelope && wantPanel) {
 		panel = (
 			<LazySessionPanel
-				idPrefix={`inth-pc-${id}`}
+				idPrefix={`inth-banner-${id}`}
 				noStyle={noStyle}
 				onReady={onPanelReady}
 				source={asSettings ? 'dialog' : 'banner'}

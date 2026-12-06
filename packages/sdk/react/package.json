@@ -157,6 +157,11 @@
 			"import": "./dist/privacy-choices-link.js",
 			"default": "./dist/privacy-choices-link.js"
 		},
+		"./consent-trigger": {
+			"types": "./dist-types/panel-trigger.d.ts",
+			"import": "./dist/panel-trigger.js",
+			"default": "./dist/panel-trigger.js"
+		},
 		"./consent-banner-trigger": {
 			"types": "./dist-types/panel-trigger.d.ts",
 			"import": "./dist/panel-trigger.js",

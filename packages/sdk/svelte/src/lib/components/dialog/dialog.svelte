@@ -116,7 +116,7 @@
 	const phoneLayout = usePhoneLayout();
 	const systemMotion = useReducedMotion();
 	const uid = $props.id();
-	const prefix = `inth-pcd-${uid}`;
+	const prefix = `inth-dialog-${uid}`;
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
 	const animationOff = $derived(

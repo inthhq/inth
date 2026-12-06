@@ -84,7 +84,7 @@ const textDirection = computed(() => sessionSurface.value?.text.dir ?? 'ltr');
 const { session, state } = useSurfaceSession();
 const phone = usePhoneLayout();
 const mounted = useMounted();
-const prefix = `inth-pcd-${useId().replace(/:/gu, '')}`;
+const prefix = `inth-dialog-${useId().replace(/:/gu, '')}`;
 const disableAnimation = computed(() =>
 	Boolean(props.disableAnimation ?? config.value.disableAnimation)
 );
