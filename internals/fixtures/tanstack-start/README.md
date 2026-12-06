@@ -2,7 +2,7 @@
 
 A TanStack Start app wired to Inth through `@inth/tanstack-start`. The files that set it up:
 
-- `src/start.ts` registers `consentRequestMiddleware()`, so every server
+- `src/start.ts` registers `inthMiddleware()`, so every server
   request reads one normalized set of geo, language and GPC headers.
 - `src/routes/__root.tsx` declares `getConsentState` with
   `createServerFn().handler(createConsentStateHandler({ projectUrl }))`. The

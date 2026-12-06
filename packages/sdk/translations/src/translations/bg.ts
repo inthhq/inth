@@ -173,8 +173,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Отказ',
-		description:
-			'Този сайт няма да продава или споделя личните ви данни и изборът ви е запазен в този браузър.',
 		done: 'Готово',
 		headingAll:
 			'Продажба и споделяне на личните ви данни и таргетирана реклама',

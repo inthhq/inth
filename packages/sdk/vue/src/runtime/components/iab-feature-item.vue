@@ -11,7 +11,7 @@ import '@inth/sdk/ui/styles/components/iab-surface.css';
 import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import { ref } from 'vue';
 
-import { useConsentConfig, useIabTranslations } from '#inth/composables';
+import { useConsentConfig, useIABTranslations } from '#inth/composables';
 
 import { slotAttrs } from '../utils/slot-attrs';
 import type { IabProcessedPurpose } from './iab-purpose-item.vue';
@@ -23,7 +23,7 @@ defineProps<{
 }>();
 
 const config = useConsentConfig();
-const iabT = useIabTranslations();
+const iabT = useIABTranslations();
 const isExpanded = ref(false);
 const vendorsOpen = ref(false);
 </script>

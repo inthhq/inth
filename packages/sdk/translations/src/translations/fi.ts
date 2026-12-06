@@ -171,8 +171,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Kieltäydy',
-		description:
-			'Tämä sivusto ei myy eikä jaa henkilötietojasi, ja valintasi on tallennettu tähän selaimeen.',
 		done: 'Valmis',
 		headingAll: 'Henkilötietojesi myynti, jakaminen ja kohdennettu mainonta',
 		headingSaleAndShare: 'Henkilötietojesi myynti ja jakaminen',

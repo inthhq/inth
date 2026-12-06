@@ -42,15 +42,15 @@ export default onRequest;
  * @example
  * ```ts
  * // src/middleware.ts
- * import { consentMiddleware } from '@inth/astro/middleware';
+ * import { inthMiddleware } from '@inth/astro/middleware';
  *
- * export const onRequest = consentMiddleware({
+ * export const onRequest = inthMiddleware({
  *   experimentArm: (context) =>
  *     context.cookies.get('banner-arm')?.value === 'wall' ? 'wall' : 'floating',
  * });
  * ```
  */
-export const consentMiddleware = function consentMiddleware(
+export const inthMiddleware = function inthMiddleware(
 	middlewareOptions: ConsentMiddlewareOptions = {}
 ): MiddlewareHandler {
 	return createConsentMiddleware(options, middlewareOptions);

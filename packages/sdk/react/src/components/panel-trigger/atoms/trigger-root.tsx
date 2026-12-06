@@ -1,12 +1,12 @@
 'use client';
 
 import type { KernelBranding } from '@inth/sdk/engine';
-import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
+import type { ConsentBannerTriggerVisibility } from '@inth/sdk/schema/config';
 import { createContext, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-import { useConsentDialogTrigger } from '~/component-hooks/use-panel-trigger';
+import { useConsentBannerTrigger } from '~/component-hooks/use-panel-trigger';
 import { useBranding } from '~/hooks';
 import { useIsHydrated } from '~/hooks/use-is-hydrated';
 
@@ -41,14 +41,14 @@ const TriggerContext = createContext<TriggerContextValue | null>(null);
 
 /**
  * Hook to access the trigger context.
- * Must be used within a ConsentDialogTrigger.Root component.
+ * Must be used within a ConsentBannerTrigger.Root component.
  */
 export const useTriggerContext =
 	function useTriggerContext(): TriggerContextValue {
 		const context = useContext(TriggerContext);
 		if (!context) {
 			throw new Error(
-				'ConsentDialogTrigger components must be used within a ConsentDialogTrigger.Root'
+				'ConsentBannerTrigger components must be used within a ConsentBannerTrigger.Root'
 			);
 		}
 		return context;
@@ -73,7 +73,7 @@ export interface TriggerRootProps {
 	 * Controls when the trigger is visible.
 	 * @default 'always'
 	 */
-	showWhen?: ConsentDialogTriggerVisibility;
+	showWhen?: ConsentBannerTriggerVisibility;
 
 	/**
 	 * Replaces the `showWhen` calculation with a host-computed value. The
@@ -95,11 +95,11 @@ const NO_SHEETS: readonly SurfaceStyleSheet[] = [];
  *
  * @example
  * ```tsx
- * <ConsentDialogTrigger.Root>
- *   <ConsentDialogTrigger.Button>
- *     <ConsentDialogTrigger.Icon />
- *   </ConsentDialogTrigger.Button>
- * </ConsentDialogTrigger.Root>
+ * <ConsentBannerTrigger.Root>
+ *   <ConsentBannerTrigger.Button>
+ *     <ConsentBannerTrigger.Icon />
+ *   </ConsentBannerTrigger.Button>
+ * </ConsentBannerTrigger.Root>
  * ```
  */
 export const TriggerRoot = ({
@@ -116,7 +116,7 @@ export const TriggerRoot = ({
 		isOptOut,
 		isVisible: computedVisible,
 		openDialog,
-	} = useConsentDialogTrigger({
+	} = useConsentBannerTrigger({
 		onClick,
 		showWhen,
 	});
@@ -178,6 +178,6 @@ export const TriggerRoot = ({
 	);
 };
 
-TriggerRoot.displayName = 'ConsentDialogTrigger.Root';
+TriggerRoot.displayName = 'ConsentBannerTrigger.Root';
 
 export { TriggerContext };

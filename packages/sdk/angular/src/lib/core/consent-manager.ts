@@ -272,13 +272,13 @@ export class ConsentManager {
 	/** The policy pack's resolved wording payload, or `null`. */
 	readonly wording: Signal<ConsentSnapshot['wording']>;
 	/** Whether the resolved policy includes the IAB TCF adapter. */
-	readonly isIabPolicy: Signal<boolean>;
+	readonly isIABPolicy: Signal<boolean>;
 	/** Whether IAB TCF is both required by the resolved policy and configured on the provider. */
-	readonly isIabActive: Signal<boolean>;
+	readonly isIABActive: Signal<boolean>;
 	/** Whether a policy is resolved (or external permissions are active). */
 	readonly hasPolicy: Signal<boolean>;
 	/** Whether the resolved policy owes or offers any consent UI. */
-	readonly hasConsentUi: Signal<boolean>;
+	readonly hasConsentUI: Signal<boolean>;
 	/** Whether Inth or an external CMP offers a preferences control. */
 	readonly hasConsentPreferences: Signal<boolean>;
 	/** The provider's `legalLinks` option. */
@@ -442,13 +442,13 @@ export class ConsentManager {
 		);
 		this.signals = computed(() => snapshot().signals);
 		this.wording = computed(() => snapshot().wording);
-		this.isIabPolicy = computed(
+		this.isIABPolicy = computed(
 			() =>
 				snapshot().policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
 		);
-		this.isIabActive = computed(
+		this.isIABActive = computed(
 			() =>
-				this.isIabPolicy() &&
+				this.isIABPolicy() &&
 				(isIABConfigured(this.#options().iab) ||
 					this.iab()?.config.enabled === true)
 		);
@@ -456,13 +456,13 @@ export class ConsentManager {
 			const s = snapshot();
 			return Boolean(s.policy) || s.externalPermissions !== undefined;
 		});
-		this.hasConsentUi = computed(() => {
+		this.hasConsentUI = computed(() => {
 			const s = snapshot();
 			const policy = this.policy();
 			if (s.externalPermissions !== undefined || !policy) {
 				return false;
 			}
-			if (this.isIabPolicy() || (s.firstLayer ?? 'none') !== 'none') {
+			if (this.isIABPolicy() || (s.firstLayer ?? 'none') !== 'none') {
 				return true;
 			}
 			if (policy.rights.length > 0) {
@@ -479,7 +479,7 @@ export class ConsentManager {
 			if (s.externalPermissions !== undefined) {
 				return true;
 			}
-			return this.hasConsentUi();
+			return this.hasConsentUI();
 		});
 		this.legalLinks = computed(() => this.#options().legalLinks);
 		this.copy = computed(() => resolveSurfaceTranslations(snapshot()));
@@ -488,7 +488,7 @@ export class ConsentManager {
 			() =>
 				this.#owned !== undefined &&
 				!isIABConfigured(this.#options().iab) &&
-				this.isIabPolicy()
+				this.isIABPolicy()
 		);
 
 		this.draft = this.#createDraftState();
@@ -619,7 +619,7 @@ export class ConsentManager {
 	 * Presentable vendors listed under one category. Empty under an IAB policy.
 	 */
 	getDisplayedVendors(category: AllConsentNames): ResolvedVendor[] {
-		if (this.isIabPolicy()) {
+		if (this.isIABPolicy()) {
 			return [];
 		}
 		const declared = this.vendors()?.declared ?? [];

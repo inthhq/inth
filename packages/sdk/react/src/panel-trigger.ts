@@ -1,13 +1,13 @@
 'use client';
 
 export {
-	ConsentDialogTrigger,
-	type ConsentDialogTriggerCompound,
-	type ConsentDialogTriggerProps,
-	ConsentDialogTriggerToolbar,
-	type ConsentDialogTriggerToolbarAction,
-	type ConsentDialogTriggerToolbarPreferences,
-	type ConsentDialogTriggerToolbarProps,
+	ConsentBannerTrigger,
+	type ConsentBannerTriggerCompound,
+	type ConsentBannerTriggerProps,
+	ConsentBannerTriggerToolbar,
+	type ConsentBannerTriggerToolbarAction,
+	type ConsentBannerTriggerToolbarPreferences,
+	type ConsentBannerTriggerToolbarProps,
 	type CornerPosition,
 	TriggerButton,
 	type TriggerButtonProps,

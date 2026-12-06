@@ -35,7 +35,7 @@ inth c15t codemods --list
 inth c15t codemods packages-to-c15t use-consent-manager-to-hooks scripts-to-integrations consent-provider-options root-exports-to-subpaths dev-tools-to-c15t policy-packs-to-policy-rules css-variables-to-v3 postcss-tailwind3 callbacks-to-v3 theme-to-consent-theme iab-option-to-iab-provider --dry-run --json
 ```
 
-The codemods run locally without sign-in, never modify `package.json`, and leave `TODO(c15t v3)` comments for manual edits such as offline/custom modes, `onConsentSet`, and `onBannerFetched`. Re-run without `--dry-run`, then swap all remaining `c15t/*` and `@c15t/*` specifiers to `@inth/*` and `@inth/integrations/*`.
+The codemods run locally without sign-in, never modify `package.json`, and leave `TODO(c15t v3)` comments for manual edits such as offline/custom modes, `onConsentSet`, and `onBannerFetched`. Re-run without `--dry-run`, then swap all remaining `c15t/*` and `@c15t/*` specifiers to `@inth/*` and `@inth/integrations/*`. One subpath also changes name: `@c15t/react/consent-dialog-trigger` or `c15t/react/consent-dialog-trigger` becomes `@inth/react/consent-banner-trigger`.
 
 ## Replace packages
 
@@ -165,7 +165,7 @@ Set your framework's `*_INTH_PROJECT_URL` variable (`NEXT_PUBLIC_INTH_PROJECT_UR
 | `c15t.js`, `window.c15tStore`, `window.c15t` | `inth.js`, `window.inth` |
 | `data-c15t-*`, `#c15t-preferences` | `data-inth-*`, `#inth-preferences` |
 
-In every Inth web SDK, `PrivacyChoicesLink` replaces `ConsentDialogLink` (`<inth-privacy-choices-link>` in Angular). Custom link text no longer applies: the active policy sets the label, and `PrivacyChoicesLink` ignores `children`, `label` and slot content. In React, Next.js, and TanStack Start, `ConsentBannerTrigger` replaces `ConsentDialogTrigger`. Size `ConsentGate` containers explicitly to avoid layout shift because embeds mount after hydration.
+In every Inth web SDK, `PrivacyChoicesLink` replaces `ConsentDialogLink` (`<inth-privacy-choices-link>` in Angular). Custom link text no longer applies: the active policy sets the label and icon, and `PrivacyChoicesLink` takes no `children`, `label`, `variant` or slot content for them. `ConsentBannerTrigger` replaces `ConsentDialogTrigger` in React, Next.js, TanStack Start, Vue, Nuxt, Svelte and Angular (`<inth-consent-banner-trigger>`). Astro, `@inth/sdk` and the script tag have no floating trigger. In Astro, use `PrivacyChoicesLink`. With `@inth/sdk`, use `createPrivacyChoicesLink()` or `openDialog()` on the client. With the script tag, use a link to `#inth-preferences`, a `data-inth-action="customize"` button, or `inth.openDialog()`. Size `ConsentGate` containers explicitly to avoid layout shift because embeds mount after hydration.
 
 ### Hooks replacing `useConsentManager()`
 

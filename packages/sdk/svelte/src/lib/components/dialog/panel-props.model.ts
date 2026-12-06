@@ -1,14 +1,12 @@
 import type { LegalLinks } from '@inth/sdk/engine';
-import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
+import type { ConsentBannerTriggerVisibility } from '@inth/sdk/schema/config';
 
 /** Props for the trigger `ConsentDialog` renders when `showTrigger` is set. */
-export interface ConsentDialogTriggerProps {
+export interface ConsentBannerTriggerProps {
 	defaultPosition?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
 	persistPosition?: boolean;
-	showWhen?: ConsentDialogTriggerVisibility;
+	showWhen?: ConsentBannerTriggerVisibility;
 	size?: 'sm' | 'md' | 'lg';
-	/** @deprecated Ignored: label comes from the policy wording. */
-	ariaLabel?: string;
 	noStyle?: boolean;
 	class?: string;
 }
@@ -26,5 +24,5 @@ export interface ConsentDialogProps {
 	 */
 	disableAnimation?: boolean;
 	legalLinks?: (keyof LegalLinks)[] | null;
-	showTrigger?: boolean | ConsentDialogTriggerProps;
+	showTrigger?: boolean | ConsentBannerTriggerProps;
 }

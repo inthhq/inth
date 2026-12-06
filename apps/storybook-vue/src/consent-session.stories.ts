@@ -9,7 +9,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { defineComponent, onMounted, shallowRef, toRaw } from 'vue';
 
-import ConsentDialogTrigger from '../../../packages/sdk/vue/src/runtime/components/panel-trigger.vue';
+import ConsentBannerTrigger from '../../../packages/sdk/vue/src/runtime/components/panel-trigger.vue';
 import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prompt/prompt.vue';
 import { provideConsentSession } from '../../../packages/sdk/vue/src/runtime/composables/provide-consent-session';
 import type { VueConsentSession } from '../../../packages/sdk/vue/src/runtime/session-surface';
@@ -17,14 +17,14 @@ import { useStorybookConsent as setupStorybookConsent } from './storybook-consen
 
 /** Provides the session to the stock components below it. */
 const SessionScope = defineComponent({
-	components: { ConsentBanner, ConsentDialogTrigger },
+	components: { ConsentBanner, ConsentBannerTrigger },
 	props: {
 		session: { required: true, type: Object as () => VueConsentSession },
 	},
 	setup(props) {
 		provideConsentSession(() => props.session);
 	},
-	template: '<ConsentBanner /><ConsentDialogTrigger />',
+	template: '<ConsentBanner /><ConsentBannerTrigger />',
 });
 
 /**

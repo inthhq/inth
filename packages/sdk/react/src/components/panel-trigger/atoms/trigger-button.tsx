@@ -1,12 +1,15 @@
 'use client';
 
-import styles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
+import { isOptOutTrigger } from '@inth/sdk/surface-actions';
+import { resolveOptOutLink } from '@inth/sdk/surface-state';
+import styles from '@inth/sdk/ui/styles/components/consent-banner-trigger';
 import { forwardRef as createForwardRef } from 'react';
 import type { FocusEvent, MouseEvent, PointerEvent, ReactNode } from 'react';
 
+import { useTranslations } from '~/component-hooks/use-translations';
 import { useTriggerLabels } from '~/component-hooks/use-trigger-labels';
 import { useSessionSurface } from '~/context/session-surface-context';
-import { ignoreHostText } from '~/context/session-text';
+import { useResolvedPresentation, useSnapshot } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 import { useIdleDialogWarming } from '~/use-idle-dialog-warming';
 import { useUIConfig } from '~/use-ui-config';
@@ -38,12 +41,6 @@ export interface TriggerButtonProps {
 	 */
 	size?: TriggerSize;
 
-	/**
-	 * Accessible label for the button. Defaults to the `trigger.label`
-	 * translation ("Open privacy settings").
-	 */
-	ariaLabel?: string;
-
 	className?: string;
 
 	/**
@@ -60,12 +57,30 @@ export interface TriggerButtonProps {
  *
  * @example
  * ```tsx
- * <ConsentDialogTrigger.Button>
- *   <ConsentDialogTrigger.Icon />
+ * <ConsentBannerTrigger.Button>
+ *   <ConsentBannerTrigger.Icon />
  *   <span>Privacy Settings</span>
- * </ConsentDialogTrigger.Button>
+ * </ConsentBannerTrigger.Button>
  * ```
  */
+/**
+ * The trigger button's accessible name: the `trigger.label` translation, or
+ * under a contract-2 session the pack's. Without a session, a rule that
+ * carries the opt-out right names it after the opt-out link instead.
+ *
+ * @internal
+ */
+export const useTriggerButtonLabel = function useTriggerButtonLabel(): string {
+	const triggerLabels = useTriggerLabels();
+	const contract2 = useSessionSurface() !== null;
+	const snapshot = useSnapshot();
+	const translations = useTranslations();
+	const presentation = useResolvedPresentation();
+	return !contract2 && isOptOutTrigger(snapshot)
+		? resolveOptOutLink(translations, presentation?.optOutLink).label
+		: triggerLabels.label;
+};
+
 export const TriggerButton = createForwardRef<
 	HTMLButtonElement,
 	TriggerButtonProps
@@ -74,14 +89,13 @@ export const TriggerButton = createForwardRef<
 		{
 			children,
 			size = 'md',
-			ariaLabel,
 			className,
 			'data-testid': dataTestId = 'consent-dialog-trigger',
 			noStyle,
 		},
 		ref
 	) => {
-		const triggerLabels = useTriggerLabels();
+		const label = useTriggerButtonLabel();
 		const { components } = useUIConfig();
 		const { disableAnimation, noStyle: contextNoStyle } = useTheme();
 		const {
@@ -93,12 +107,6 @@ export const TriggerButton = createForwardRef<
 			dragStyle,
 			openDialog,
 		} = useTriggerContext();
-		const contract2 = useSessionSurface() !== null;
-		if (contract2) {
-			ignoreHostText('ConsentDialogTrigger.Button', { ariaLabel });
-		}
-		const defaultLabel = triggerLabels.label;
-
 		// The trigger only opens the dialog, so it preloads it like every other
 		// dialog opener: in idle time while mounted, and on hover or focus.
 		useIdleDialogWarming(true);
@@ -145,7 +153,7 @@ export const TriggerButton = createForwardRef<
 				data-inth-trigger="true"
 				// Stops the hover and snap transitions, as on the other surfaces.
 				data-disable-animation={disableAnimation ? '' : undefined}
-				aria-label={contract2 ? defaultLabel : (ariaLabel ?? defaultLabel)}
+				aria-label={label}
 				onClick={handleClick}
 				onFocus={handleFocus}
 				onPointerEnter={handlePointerEnter}
@@ -156,4 +164,4 @@ export const TriggerButton = createForwardRef<
 	}
 );
 
-TriggerButton.displayName = 'ConsentDialogTrigger.Button';
+TriggerButton.displayName = 'ConsentBannerTrigger.Button';

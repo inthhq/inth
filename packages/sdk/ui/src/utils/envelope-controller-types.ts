@@ -12,7 +12,6 @@ import type {
 	SurfaceEnvelope,
 	SurfaceLabel,
 	SurfaceLayout,
-	SurfaceLayoutInput,
 	SurfaceLinks,
 	SurfaceNotice,
 	SurfaceRow,
@@ -583,12 +582,6 @@ export interface SurfaceController {
 	) => () => void;
 	/** The viewport width, for hosts without `matchMedia`; it only decides the container an act records. */
 	setViewportWidth: (width: number) => void;
-	/**
-	 * @deprecated Ignored on the policies session: the envelope decides the
-	 * container, edge style and page blocking. Passing `container`, `edgeStyle`
-	 * or `blockUntilChoice` logs a one-time development warning.
-	 */
-	setPresentation: (presentation: SurfaceLayoutInput['presentation']) => void;
 	/** Stops every observer, timer and subscription. */
 	dispose: () => void;
 }
@@ -600,11 +593,6 @@ export interface FirstPaintInput {
 	readonly subjectId?: string;
 	/** Formatted slot text; defaults to the `/init` wording with no substitution. */
 	readonly slotText?: (slot: string) => SurfaceLabel | null;
-	/**
-	 * @deprecated Ignored on the policies session: the envelope decides the
-	 * container, edge style and page blocking.
-	 */
-	readonly presentation?: SurfaceLayoutInput['presentation'];
 }
 
 /** What an open banner shows, fixed when it opened. @internal */
@@ -667,11 +655,6 @@ export interface SurfaceControllerOptions {
 	viewportWidth?: number;
 	/** Loads the formatter `settingsOpened` hands the session; the ICU one by default. */
 	loadFormatter?: () => Promise<SurfaceWordingFormatter>;
-	/**
-	 * @deprecated Ignored on the policies session: the envelope decides the
-	 * container, edge style and page blocking (see {@link SurfaceController.setPresentation}).
-	 */
-	presentation?: SurfaceLayoutInput['presentation'];
 }
 
 /** Shared mutable runtime state for a single controller instance. @internal */

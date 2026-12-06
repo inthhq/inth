@@ -22,7 +22,7 @@ dedicated subpaths so pages download only what they render.
 | `button[inth-consent-button]` | `ConsentButton` | `@inth/angular` | Button that accepts, rejects, saves or opens preferences. | [ConsentButton](./components/consent-button) |
 | `<inth-provider>` | `InthProvider` | `@inth/angular/provider` | Consent banner and optional floating trigger in one tag. | [InthProvider](./components/inth-provider) |
 | `<inth-consent-widget>` | `ConsentWidget` | `@inth/angular/consent-widget` | Inline preference controls for a settings page. | [ConsentWidget](./components/consent-widget) |
-| `<inth-consent-dialog-trigger>` | `ConsentDialogTrigger` | `@inth/angular/consent-dialog-trigger` | Floating, draggable button that reopens preferences. | [ConsentDialogTrigger](./components/consent-dialog-trigger) |
+| `<inth-consent-banner-trigger>` | `ConsentBannerTrigger` | `@inth/angular/consent-banner-trigger` | Floating, draggable button that reopens preferences. | [ConsentBannerTrigger](./components/consent-banner-trigger) |
 | `<inth-consent-gate>` | `ConsentGate` | `@inth/angular/consent-gate` | Content gated behind a category or vendor. | [ConsentGate](./components/consent-gate) |
 | `<inth-iab-consent-banner>` | `IABConsentBanner` | `@inth/angular/iab` | Folding IAB TCF banner and preference center under an IAB policy. | [IABConsentBanner](./components/iab-consent-banner) |
 | `<inth-consent-dev-tools>` | `ConsentDevTools` | `@inth/angular/devtools` | Development panel for inspecting consent state. | [Dev tools](./components/dev-tools) |
@@ -59,7 +59,6 @@ the policy requires no prompt and exposes no preferences. See
 | --- | --- |
 | `noStyle` | Drops `inth` classes while keeping markup and behavior. Set on `provideInth()` or per component. |
 | `rootClass` | Adds a class to the root element of the widget, the trigger, `<inth-privacy-choices-link>` and the IAB surfaces. The banner takes theme slots instead. |
-| `models` | Policy models the surface renders for: `opt-in`, `opt-out`, `iab` and `none`. |
 | `legalLinks` | Provider `legalLinks` keys to display, or `null` for none. |
 | `disableAnimation` | Disables enter and exit transitions for that surface. |
 

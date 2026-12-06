@@ -173,8 +173,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Afmelden',
-		description:
-			'Deze site verkoopt of deelt je persoonsgegevens niet, en je keuze is opgeslagen in deze browser.',
 		done: 'Klaar',
 		headingAll:
 			'Verkoop en delen van uw persoonlijke gegevens en gerichte advertenties',

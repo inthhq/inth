@@ -78,7 +78,7 @@ this app.
 The banner is server-rendered, so `@inth/astro` has no built-in assignment:
 the host resolves the arm, the way a flag provider would. The config sets
 `middleware: false` and registers `src/experiment-middleware.ts`, which
-exports `consentMiddleware({ experimentArm })` and reads the arm from the URL.
+exports `inthMiddleware({ experimentArm })` and reads the arm from the URL.
 
 ```bash
 INTH_EXPERIMENT=1 bun run --cwd internals/fixtures/astro-demo dev

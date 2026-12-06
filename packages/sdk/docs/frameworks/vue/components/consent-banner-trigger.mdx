@@ -1,0 +1,45 @@
+---
+title: ConsentBannerTrigger
+description: Show a floating, draggable button in Vue that reopens Inth preferences and configure its corner, size, and icon.
+group: frameworks
+---
+
+Enable a persistent floating button in Vue so visitors can reopen privacy
+preferences from any page.
+
+## Turn on the trigger in the plugin options
+
+Enable `showTrigger` in `inth` so `InthProvider` renders the trigger
+automatically:
+
+{/* example: fragment */}
+
+```ts title="src/main.ts"
+app.use(inth, {
+	mode: hosted(),
+	scripts,
+	showTrigger: true,
+	triggerDefaultPosition: 'bottom-left',
+});
+```
+
+If you compose surfaces without `InthProvider`, import `ConsentBannerTrigger`
+from `@inth/vue/vue-plugin` and render it directly:
+
+<include src="../../../shared/examples/vue/consent-surfaces.mdx" />
+
+<import src="../../../shared/vue/components/consent-banner-trigger.mdx#behavior" />
+
+<import src="../../../shared/vue/components/consent-banner-trigger.mdx#options" />
+
+Pass all trigger options to `app.use(inth, ...)`.
+
+<import src="../../../shared/vue/components/consent-banner-trigger.mdx#accessibility" />
+
+<import src="../../../shared/vue/components/consent-banner-trigger.mdx#verify" />
+
+## Next steps
+
+- [PrivacyChoicesLink](/docs/frameworks/vue/components/privacy-choices-link):
+  render an inline footer link instead.
+- [inth plugin](/docs/frameworks/vue/plugin): inspect every plugin option.

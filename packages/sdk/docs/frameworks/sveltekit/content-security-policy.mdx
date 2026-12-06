@@ -59,7 +59,7 @@ The `<style id="inth-theme">` element from [customize](./customize#render-brand-
 
 ## Style attributes in server HTML
 
-In the browser, Svelte sets `style` values through the DOM, which CSP allows. Server-rendered HTML is different: a `style` attribute in HTML counts as inline style, and `style-src` without `'unsafe-inline'` blocks it. Inth renders `style` attributes for theme slot `style` values and for `ConsentDialogTrigger` positioning. Svelte does not reapply them during hydration, so a blocked value stays unapplied.
+In the browser, Svelte sets `style` values through the DOM, which CSP allows. Server-rendered HTML is different: a `style` attribute in HTML counts as inline style, and `style-src` without `'unsafe-inline'` blocks it. Inth renders `style` attributes for theme slot `style` values and for `ConsentBannerTrigger` positioning. Svelte does not reapply them during hydration, so a blocked value stays unapplied.
 
 Use class names in theme slots instead of `style` objects, or allow style attributes with `style-src-attr 'unsafe-inline'`.
 

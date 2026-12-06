@@ -173,8 +173,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Renunziar',
-		description:
-			'Questa pagina na venda e na cundivida betg tias datas persunalas, e tia elecziun è memorisada en quest navigatur.',
 		done: 'Finì',
 		headingAll:
 			'Vendita e cundivisiun da tias datas persunalas e reclama dirigida',

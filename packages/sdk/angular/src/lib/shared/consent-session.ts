@@ -8,7 +8,6 @@ import {
 	inject,
 	Injectable,
 	InjectionToken,
-	isDevMode,
 	PendingTasks,
 	PLATFORM_ID,
 	provideEnvironmentInitializer,
@@ -17,10 +16,7 @@ import {
 	untracked,
 } from '@angular/core';
 import type { EnvironmentProviders, Provider, Signal } from '@angular/core';
-import type {
-	ConsentLayoutOptions,
-	PresentationAction,
-} from '@inth/sdk/engine';
+import type { PresentationAction } from '@inth/sdk/engine';
 import { getKernelSession, onKernelSession } from '@inth/sdk/session';
 import type { ConsentSession as CoreConsentSession } from '@inth/sdk/session';
 import { isOptOutConfirmationOpen } from '@inth/sdk/surface-actions';
@@ -130,27 +126,6 @@ const NO_HOST: SurfaceHost = {
 	openSettings: () => undefined,
 };
 
-let warnedHostLayout = false;
-
-/** Warns once in development that host container, edge style or blockUntilChoice is ignored. */
-const warnHostLayout = function warnHostLayout(
-	options: ConsentLayoutOptions | undefined
-): void {
-	if (
-		warnedHostLayout ||
-		!isDevMode() ||
-		(options?.container === undefined &&
-			options?.edgeStyle === undefined &&
-			options?.blockUntilChoice === undefined)
-	) {
-		return;
-	}
-	warnedHostLayout = true;
-	console.warn(
-		"[inth] A policies session takes its container, edge style and page blocking from the policy; `container`, `edgeStyle` and `blockUntilChoice` are ignored. Set page blocking with the policy's scroll lock, per region or as the site default."
-	);
-};
-
 /**
  * The live policies session as signals.
  *
@@ -180,9 +155,6 @@ export class ConsentSession {
 		openSettings: () => this.#consent.setActiveUI('dialog'),
 	};
 	readonly #controls = new Map<string, Signal<SessionControl | undefined>>();
-	readonly #bannerPresentation = signal<ConsentLayoutOptions | undefined>(
-		undefined
-	);
 	readonly #liveSession = signal<CoreConsentSession | null>(null);
 	readonly #liveReady = signal(false);
 
@@ -311,14 +283,14 @@ export class ConsentSession {
 		if (browser) {
 			effect((onCleanup) => {
 				const kernel = this.#consent.kernel();
-				const iabActive = this.#consent.isIabActive();
+				const iabActive = this.#consent.isIABActive();
 				state();
 				if (iabActive) {
 					return;
 				}
 				const follow = () => {
 					if (
-						untracked(this.#consent.isIabActive) ||
+						untracked(this.#consent.isIABActive) ||
 						this.#consent.ɵisSaving()
 					) {
 						return;
@@ -364,11 +336,6 @@ export class ConsentSession {
 				});
 			});
 		}
-
-		effect(() => {
-			warnHostLayout(this.#consent.presentation()?.prompt);
-			warnHostLayout(this.#bannerPresentation());
-		});
 
 		const links = this.#drawRequiredLinks();
 		inject(DestroyRef).onDestroy(() => {
@@ -525,11 +492,6 @@ export class ConsentSession {
 	}
 
 	/** @internal */
-	setBannerPresentation(presentation: ConsentLayoutOptions | undefined): void {
-		this.#bannerPresentation.set(presentation);
-	}
-
-	/** @internal */
 	settingsOpened(): void {
 		this.#controller.settingsOpened();
 	}
@@ -589,33 +551,6 @@ export class ConsentSession {
 			host,
 			right
 		);
-	}
-
-	readonly #ignoredText = new Set<string>();
-
-	/**
-	 * Reports, once per component and input, host text passed to a stock
-	 * component: a warning in development, ignored either way.
-	 *
-	 * @internal
-	 */
-	ignoreHostText(
-		component: string,
-		inputs: Readonly<Record<string, unknown>>
-	): void {
-		if (!isDevMode()) {
-			return;
-		}
-		for (const [name, value] of Object.entries(inputs)) {
-			const key = `${component}:${name}`;
-			if (value === undefined || value === null || this.#ignoredText.has(key)) {
-				continue;
-			}
-			this.#ignoredText.add(key);
-			console.warn(
-				`[inth] ${component}'s \`${name}\` is ignored: every word comes from the policy wording. Change it in your project's wording instead.`
-			);
-		}
 	}
 
 	/**

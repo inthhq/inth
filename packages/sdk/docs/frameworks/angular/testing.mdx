@@ -52,7 +52,7 @@ test working wherever you render each one.
 | Harness | Drives | Loader |
 | --- | --- | --- |
 | `ConsentBannerHarness` | `<inth-consent-banner>` and the banner in `<inth-provider>` | fixture or document root |
-| `ConsentDialogTriggerHarness` | `<inth-consent-dialog-trigger>` | document root |
+| `ConsentBannerTriggerHarness` | `<inth-consent-banner-trigger>` | document root |
 | `IABConsentBannerHarness` | `<inth-iab-consent-banner>` | fixture or document root |
 | `ConsentWidgetHarness` | `<inth-consent-widget>` | fixture |
 | `ConsentGateHarness` | `<inth-consent-gate>` | fixture |
@@ -71,7 +71,7 @@ throw if the active policy does not expose that action.
 | --- | --- |
 | `ConsentBannerHarness` | `getTitle()`, `getDescription()`, `getPrompt()`, `isBlocking()`, `getPlacement()`, `isExpanded()`, `getActions()`, `acceptAll()`, `rejectAll()`, `openPreferences()`, `isCategoryEnabled(category)`, `setCategory(category, enabled)`, `save()`, `dismiss()` |
 | `ConsentWidgetHarness` | `getCategories()`, `getCategoryTitle(category)`, `getCategorySwitch(category)`, `isCategoryChecked(category)`, `isCategoryDisabled(category)`, `toggleCategory(category)`, `setCategory(category, allowed)`, `getActions()`, `acceptAll()`, `rejectAll()`, `save()` |
-| `ConsentDialogTriggerHarness` | `getLabel()`, `openPreferences()` |
+| `ConsentBannerTriggerHarness` | `getLabel()`, `openPreferences()` |
 | `ConsentGateHarness` | `isPlaceholderShown()`, `getPlaceholderText()`, `canOpenPreferences()`, `openPreferences()`, `getText()`, plus container loader methods |
 | `ConsentButtonHarness` | `getText()`, `getAction()`, `isDisabled()`, `click()` |
 | `IABConsentBannerHarness` | `getTitle()`, `getDescription()`, `getPurposes()`, `isBlocking()`, `getPlacement()`, `isExpanded()`, `isReopened()`, `getSelectedTab()`, `selectTab(tab)`, `getSwitches(filters)`, `acceptAll()`, `rejectAll()`, `openPreferences()`, `openVendors()`, `save()`, `close()` |
@@ -100,7 +100,7 @@ Each harness provides `with()` returning a `HarnessPredicate`. All accept
 | --- | --- |
 | `ConsentBannerHarness` | `title`, `prompt` (`'choice'` or `'notice'`) |
 | `IABConsentBannerHarness` | `title` |
-| `ConsentDialogTriggerHarness` | `label` |
+| `ConsentBannerTriggerHarness` | `label` |
 | `ConsentButtonHarness` | `text`, `action` |
 | `SwitchHarness` | `label`, `checked`, `disabled` |
 

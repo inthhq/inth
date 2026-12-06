@@ -39,7 +39,7 @@ group: reference
 
   `ConsentBannerTrigger` renders as a two-button toolbar while DevTools is mounted. A trigger composed from `ConsentBannerTrigger.Root` keeps its own markup, and DevTools keeps its floating launcher beside it.
 
-  DevTools restores its launcher whenever no trigger is visible, such as while `showWhen="after-prompt"` waits for a choice. A production build that loads DevTools only in development shows no DevTools button in the trigger.
+  DevTools restores its launcher whenever no trigger is visible, such as while `showWhen="after-consent"` waits for a choice. A production build that loads DevTools only in development shows no DevTools button in the trigger.
 
   With the imperative engine, call `devTools.dock({ position, inline, block })` to hide the launcher and anchor the panel `inline` and `block` pixels from the viewport edges of `position`'s corner. Call `devTools.dock(null)` to restore the launcher.
 
@@ -85,7 +85,7 @@ group: reference
 
   Toggles update live IAB state and script gating immediately. Use Save IAB consent to generate a fresh TC string and run the configured save transport. The panel shows the last generated string and excludes unsaved edits. Copy TC string confirms success or reports clipboard failures. Raw IAB data stays available in an expandable section.
 
-  IAB saves normally write the TC string to its standard cookie and localStorage. For an in-memory playground, set `persistence: false` in the IAB module options alongside disabling the provider's core persistence. That option stops TC-string storage writes without disabling the save transport or deleting previously stored values.
+  IAB saves write the TC string to its standard cookie and localStorage.
 
   Save and refresh actions show pending, success, and failure feedback, disabling controls while a request is in flight. A failed save does not roll back live choices; retry to record them.
 

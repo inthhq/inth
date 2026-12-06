@@ -496,19 +496,19 @@ export interface ComponentSlots {
 	 * Floating button that reopens the preference center. The same part
 	 * React and Vue style through `components.trigger.root`.
 	 */
-	consentDialogTrigger?: SlotStyle;
+	consentBannerTrigger?: SlotStyle;
 	/**
 	 * Icon wrapper inside the floating trigger, `components.trigger.icon`
 	 * in React and Vue.
 	 */
-	consentDialogTriggerIcon?: SlotStyle;
+	consentBannerTriggerIcon?: SlotStyle;
 
-	/** Floating consent dialog trigger toolbar. */
-	consentDialogTriggerToolbar?: SlotStyle;
+	/** Toolbar of the floating banner trigger. */
+	consentBannerTriggerToolbar?: SlotStyle;
 	/** Individual action button inside the trigger toolbar. */
-	consentDialogTriggerToolbarItem?: SlotStyle;
+	consentBannerTriggerToolbarItem?: SlotStyle;
 	/** Icon wrapper used by trigger toolbar actions. */
-	consentDialogTriggerToolbarIcon?: SlotStyle;
+	consentBannerTriggerToolbarIcon?: SlotStyle;
 
 	/** Root wrapper for the consent widget/preferences panel. */
 	consentWidget?: SlotStyle;

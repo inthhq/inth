@@ -174,8 +174,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Diúltaigh',
-		description:
-			'Ní dhíolfaidh ná ní roinnfidh an suíomh seo do chuid faisnéise pearsanta, agus tá do rogha sábháilte sa bhrabhsálaí seo.',
 		done: 'Déanta',
 		headingAll:
 			'Díol agus comhroinnt do chuid faisnéise pearsanta agus fógraíocht spriocdhírithe',

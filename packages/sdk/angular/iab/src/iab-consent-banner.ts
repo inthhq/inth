@@ -571,7 +571,7 @@ export class IABConsentBanner {
 	);
 	readonly #iab = this.#consent.iab;
 	readonly #applies = computed(
-		() => this.#consent.isIabPolicy() && this.#iab()?.config.enabled === true
+		() => this.#consent.isIABPolicy() && this.#iab()?.config.enabled === true
 	);
 	readonly #asksAgain = computed(() => this.#iab()?.askAgain === true);
 	/** @internal */
@@ -585,7 +585,7 @@ export class IABConsentBanner {
 	/** @internal */
 	protected readonly shouldShow = computed(
 		() =>
-			this.#consent.hasConsentUi() &&
+			this.#consent.hasConsentUI() &&
 			this.#applies() &&
 			((this.#consent.activeUI() === 'banner' &&
 				this.summary().isReady &&
@@ -1100,7 +1100,7 @@ export class IABConsentBanner {
 					return;
 				}
 				restoreFocus({ fallbacks: RETURN_TARGETS, opener });
-				// A portaled fallback (such as `<inth-consent-dialog-trigger>`) moves
+				// A portaled fallback (such as `<inth-consent-banner-trigger>`) moves
 				// to `<body>` after its first render, which drops focus back to
 				// `document.body`; retry once the move settles.
 				const tryRestore = () => {

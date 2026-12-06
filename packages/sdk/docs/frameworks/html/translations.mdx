@@ -17,8 +17,9 @@ The script tag bundles English only. Other languages load according to mode:
 | Manifest | The manifest's translations for the visitor's language. |
 | Testing (`inth.testing.js`) | English, plus languages supplied in `i18n.messages`. |
 
-Banner copy comes from your policy in the Inth Dashboard; host `ui.banner` text
-fields (`title`, `acceptButtonText`, etc.) are ignored by the policies session.
+Banner copy comes from your policy in the Inth Dashboard. Host `ui.banner` text
+fields (`title`, `acceptButtonText`, etc.) apply to the IAB banner only; the
+policies banner ignores them.
 For non-banner surfaces, `i18n.messages` overrides matching keys for the active
 language.
 
@@ -124,10 +125,7 @@ Omitted keys stay in English. Provide one entry per language you test so
 | `consentTypes.<category>.title`, `consentTypes.<category>.description` | Each category row in the dialog. |
 | `legalLinks.privacyPolicy`, `legalLinks.cookiePolicy`, `legalLinks.termsOfService` | Legal link labels when no explicit `label` is set. |
 | `rights.optOut`, `rights.privacyChoices`, `rights.californiaPrivacyChoices`, `rights.preferences` | Rights button under opt-out policies and the "Manage preferences" link in the opt-out confirmation view. `rights.privacyChoices` and `rights.californiaPrivacyChoices` always render with the California Privacy Protection Agency opt-out icon. |
-| `optOut.statusRequest`, `optOut.statusSignal`, `optOut.description`, `optOut.done`, `optOut.lockedByGpc`, `optOut.lockedByAccount` | Opt-out confirmation view, honored status line in preferences, and GPC and account lock notices below restricted categories. |
-
-Set the floating trigger's accessible label per page via
-`ui.trigger.ariaLabel`.
+| `optOut.statusRequest`, `optOut.statusSignal`, `optOut.done`, `optOut.lockedByGpc`, `optOut.lockedByAccount` | Opt-out confirmation view, honored status line in preferences, and GPC and account lock notices below restricted categories. |
 
 ## Right-to-left languages
 

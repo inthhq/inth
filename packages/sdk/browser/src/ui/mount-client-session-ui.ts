@@ -46,19 +46,6 @@ interface SessionKernelLike {
 export const sessionOf = (kernel: ConsentKernel): ConsentSession | null =>
 	(kernel as unknown as SessionKernelLike).getSession?.() ?? null;
 
-const ignoredBannerLayoutOf = (
-	client: ConsentClient,
-	banner: ConsentUIOptions['banner']
-) => {
-	const own = typeof banner === 'object' ? banner : undefined;
-	const prompt = client.options.presentation?.prompt;
-	return {
-		blockUntilChoice: own?.blockUntilChoice ?? prompt?.blockUntilChoice,
-		container: own?.container ?? prompt?.container,
-		edgeStyle: own?.edgeStyle ?? prompt?.edgeStyle,
-	};
-};
-
 const BANNER_TEXT_OVERRIDES = [
 	'title',
 	'description',
@@ -103,9 +90,6 @@ const warnIgnoredUIOptions = function warnIgnoredUIOptions(
 			`@inth/sdk: UI option \`${name}\` is ignored with the policies contract.`
 		);
 	};
-	if (options.trigger !== undefined && options.trigger !== false) {
-		warn('trigger');
-	}
 	if (options.disableAnimation !== undefined) {
 		warn('disableAnimation');
 	}
@@ -120,9 +104,6 @@ const warnIgnoredUIOptions = function warnIgnoredUIOptions(
 		}
 	}
 	if (typeof options.dialog === 'object') {
-		if (options.dialog.disableAnimation !== undefined) {
-			warn('dialog.disableAnimation');
-		}
 		if (
 			options.dialog.legalLinks !== undefined &&
 			!hasDialogMarker(options.dialog, SCRIPT_DIALOG_LEGAL_LINKS)
@@ -176,22 +157,10 @@ export const toSessionUIOptions = function toSessionUIOptions(
 	}
 	if (options.banner === false) {
 		base.banner = false;
-	} else {
-		const ignoredLayout = ignoredBannerLayoutOf(client, options.banner);
-		const hasIgnoredLayout =
-			ignoredLayout.blockUntilChoice !== undefined ||
-			ignoredLayout.container !== undefined ||
-			ignoredLayout.edgeStyle !== undefined;
-		if (typeof options.banner === 'object') {
-			base.banner = {
-				...ignoredLayout,
-				legalLinks: options.banner.legalLinks,
-			};
-		} else if (hasIgnoredLayout) {
-			base.banner = ignoredLayout;
-		} else if (options.banner === true) {
-			base.banner = true;
-		}
+	} else if (typeof options.banner === 'object') {
+		base.banner = { legalLinks: options.banner.legalLinks };
+	} else if (options.banner === true) {
+		base.banner = true;
 	}
 	if (options.dialog === false) {
 		const noDialog: SessionUIOptions = {

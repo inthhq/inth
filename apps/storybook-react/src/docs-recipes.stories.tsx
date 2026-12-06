@@ -8,9 +8,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentType } from 'react';
 
 import { RecipePage } from './docs-recipe-page';
-import { CookieBanner as BottomBar } from './docs-recipes/bottom-bar';
 import { ConsentUI as BrandCard } from './docs-recipes/brand-card';
-import { CookieBanner as ChoiceWall } from './docs-recipes/choice-wall';
 import { brandTheme } from './docs-recipes/consent-theme';
 import { CookieBar as HeadlessBar } from './docs-recipes/headless-bar';
 import {
@@ -54,34 +52,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const bottomBar = { recipe: BottomBar };
 const brandCard = { recipe: BrandCard, themed: true };
-const choiceWall = { recipe: ChoiceWall };
 const headlessBar = { recipe: HeadlessBar, settingsBanner: true };
-
-/** Stock banner as a bottom Banner (`container={{ type: 'banner' }}`). */
-export const BottomBarDesign: Story = { args: bottomBar, play: recipeRenders };
-export const BottomBarAccept: Story = { args: bottomBar, play: recipeAccepts };
-export const BottomBarReject: Story = { args: bottomBar, play: recipeRejects };
 
 /** Stock banner and dialog with theme tokens. */
 export const BrandCardDesign: Story = { args: brandCard, play: recipeRenders };
 export const BrandCardAccept: Story = { args: brandCard, play: recipeAccepts };
 export const BrandCardReject: Story = { args: brandCard, play: recipeRejects };
-
-/** Stock banner as a centred Card, which blocks. */
-export const ChoiceWallDesign: Story = {
-	args: choiceWall,
-	play: recipeRenders,
-};
-export const ChoiceWallAccept: Story = {
-	args: choiceWall,
-	play: recipeAccepts,
-};
-export const ChoiceWallReject: Story = {
-	args: choiceWall,
-	play: recipeRejects,
-};
 
 /** Own markup on `useHeadlessConsentUI`, stock dialog for preferences. */
 export const HeadlessBarDesign: Story = {

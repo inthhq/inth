@@ -435,10 +435,7 @@ export const ShowcaseSite = ({ sandbox }: { sandbox: Sandbox }) => {
 		<IABConsentBanner blockUntilChoice={settings.layout.block || undefined} />
 	) : (
 		<>
-			<ConsentBanner
-				{...design.bannerProps}
-				blockUntilChoice={settings.layout.block || undefined}
-			/>
+			<ConsentBanner {...design.bannerProps} />
 			<OptOutConfirmation />
 		</>
 	);

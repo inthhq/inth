@@ -9,27 +9,27 @@ import {
 	useConsentKernel,
 	useConsentKernelContext,
 } from './use-consent-kernel';
-import { useIabPreferenceTab } from './use-iab-preference-tab';
+import { useIABPreferenceTab } from './use-iab-preference-tab';
 
-export type IabPreferenceTab = 'purposes' | 'vendors';
+export type IABPreferenceTab = 'purposes' | 'vendors';
 
-export interface ConsentIabSelection {
+export interface ConsentIABSelection {
 	purposeConsents: Record<number, boolean>;
 	purposeLegitimateInterests: Record<number, boolean>;
 	vendorConsents: Record<string, boolean>;
 	vendorLegitimateInterests: Record<string, boolean>;
 	specialFeatureOptIns: Record<number, boolean>;
-	preferenceCenterTab: IabPreferenceTab;
+	preferenceCenterTab: IABPreferenceTab;
 }
 
-export type IabConsentSaveInput = 'all' | 'none' | ConsentIabSelection;
+export type IABConsentSaveInput = 'all' | 'none' | ConsentIABSelection;
 
 const setVueRefValue = function setVueRefValue<T>(target: Ref<T>, value: T) {
 	target.value = value;
 };
 
-export const createDefaultIabSelection =
-	function createDefaultIabSelection(): ConsentIabSelection {
+export const createDefaultIABSelection =
+	function createDefaultIABSelection(): ConsentIABSelection {
 		return {
 			preferenceCenterTab: 'purposes',
 			purposeConsents: {},
@@ -40,11 +40,11 @@ export const createDefaultIabSelection =
 		};
 	};
 
-export const useConsentIabStore = function useConsentIabStore() {
+export const useConsentIABStore = function useConsentIABStore() {
 	const context = useConsentKernelContext();
-	const tab = useIabPreferenceTab();
+	const tab = useIABPreferenceTab();
 
-	return computed<ConsentIabSelection>({
+	return computed<ConsentIABSelection>({
 		get: () => {
 			const iab = context.iabState.value;
 			return {
@@ -89,12 +89,12 @@ export const useConsentIabStore = function useConsentIabStore() {
 	});
 };
 
-export const useConsentIabSelection =
-	function useConsentIabSelection(): Ref<ConsentIabSelection> {
-		const stored = useConsentIabStore();
+export const useConsentIABSelection =
+	function useConsentIABSelection(): Ref<ConsentIABSelection> {
+		const stored = useConsentIABStore();
 
 		return computed({
-			get: () => stored.value ?? createDefaultIabSelection(),
+			get: () => stored.value ?? createDefaultIABSelection(),
 			set: (value) => {
 				setVueRefValue(stored, value);
 			},
@@ -105,16 +105,16 @@ export const useConsentIabSelection =
  * Save the visitor's IAB choice through `createSessionIAB` and encode its TC
  * string onto the policies session.
  */
-export const useConsentIabSave = function useConsentIabSave() {
+export const useConsentIABSave = function useConsentIABSave() {
 	const init = useConsentInit();
 	const kernel = useConsentKernel();
-	const selection = useConsentIabSelection();
-	const preferenceTab = useIabPreferenceTab();
+	const selection = useConsentIABSelection();
+	const preferenceTab = useIABPreferenceTab();
 	const context = useConsentKernelContext();
 
 	return async (
-		input: IabConsentSaveInput,
-		tab?: IabPreferenceTab
+		input: IABConsentSaveInput,
+		tab?: IABPreferenceTab
 	): Promise<boolean> => {
 		const controls = context.iab ?? getIABControls(kernel);
 		await controls?.whenReady?.();

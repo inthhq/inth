@@ -138,7 +138,11 @@ export const migrateLegacyTranslationKeys =
 		if (!isPlainObject(translations) || !Object.hasOwn(translations, 'frame')) {
 			return translations;
 		}
-		const { frame, ...rest } = translations;
+		// `frame` is not in the `Translations` type: only copy from a backend
+		// or a stored prefetch still carries it.
+		const { frame, ...rest } = translations as TranslationsType & {
+			frame?: unknown;
+		};
 		if (!isPlainObject(frame)) {
 			return rest as TranslationsType;
 		}

@@ -172,8 +172,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Zrezygnuj',
-		description:
-			'Ta witryna nie będzie sprzedawać ani udostępniać Twoich danych osobowych, a Twój wybór został zapisany w tej przeglądarce.',
 		done: 'Gotowe',
 		headingAll:
 			'Sprzedaż i udostępnianie Twoich danych osobowych oraz reklama kierowana',

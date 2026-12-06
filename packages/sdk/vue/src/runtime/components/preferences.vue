@@ -16,9 +16,9 @@ import '@inth/sdk/ui/styles/components/consent-actions.css';
 import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
 
 import '@inth/sdk/ui/styles/components/consent-dialog.css';
-import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
+import managerStyles from '@inth/sdk/ui/styles/components/consent-widget';
 
-import '@inth/sdk/ui/styles/components/consent-manager.css';
+import '@inth/sdk/ui/styles/components/consent-widget.css';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
 import { SAVE_CONTROL } from '@inth/sdk/ui/utils/envelope-surface';
@@ -48,7 +48,7 @@ const props = withDefaults(
 const config = useConsentConfig();
 const session = useSessionSurface();
 const refs = useSessionRefs();
-const hasConsentUi = computed(
+const hasConsentUI = computed(
 	() => session.value?.settings !== null && session.value !== null
 );
 
@@ -293,7 +293,7 @@ const onAction = function onAction(action: PresentationAction) {
 
 <template>
 	<div
-		v-if="hasConsentUi && session"
+		v-if="hasConsentUI && session"
 		v-bind="
 			slotAttrs(
 				config.components?.manager?.root,

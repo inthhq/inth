@@ -5,7 +5,6 @@
  * is owed, and keeps it mounted after so its exit, announcement, and focus
  * return outlive the prompt.
  */
-import type { ConsentContainer, ConsentEdgeStyle } from '@inth/sdk/engine';
 import {
 	EARLY_TAP_NOTIFY_KEY,
 	EARLY_TAP_ROOT,
@@ -16,7 +15,6 @@ import { isSessionIABPolicy } from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { attachLiveRegion } from '@inth/sdk/ui/primitives/surface';
 import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
-import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	computed,
 	inject,
@@ -29,7 +27,6 @@ import {
 	watch,
 } from 'vue';
 
-import { useConsentConfig } from '../../composables/config';
 import {
 	useConsentKernel,
 	useConsentSnapshot,
@@ -49,15 +46,6 @@ import type { PromptContainers } from './prompt-containers';
 
 const props = withDefaults(
 	defineProps<{
-		/** @deprecated Ignored on the policies session; container comes from the policy. */
-		container?: ConsentContainer;
-		/** @deprecated Ignored on the policies session; edge style comes from the policy. */
-		edgeStyle?: ConsentEdgeStyle;
-		/**
-		 * @deprecated Ignored on the policies session: set page blocking with
-		 * the policy's scroll lock, per region or as the site default.
-		 */
-		blockUntilChoice?: boolean;
 		/** Skip the enter and exit animations. Defaults to the config's. */
 		disableAnimation?: boolean;
 		/**
@@ -68,36 +56,14 @@ const props = withDefaults(
 		showPrompt?: boolean;
 	}>(),
 	{
-		blockUntilChoice: undefined,
-		container: undefined,
 		disableAnimation: undefined,
-		edgeStyle: undefined,
 		showPrompt: true,
 	}
 );
 
 const sessionSurface = useSessionSurface();
-const consentConfig = useConsentConfig();
 const kernel = useConsentKernel();
 const mounted = useMounted();
-watch(
-	() =>
-		sessionSurface.value !== null && {
-			blockUntilChoice:
-				props.blockUntilChoice ??
-				consentConfig.value.presentation?.prompt?.blockUntilChoice,
-			container:
-				props.container ?? consentConfig.value.presentation?.prompt?.container,
-			edgeStyle:
-				props.edgeStyle ?? consentConfig.value.presentation?.prompt?.edgeStyle,
-		},
-	(ignored) => {
-		if (ignored) {
-			warnIgnoredPresentation(ignored);
-		}
-	},
-	{ immediate: true }
-);
 const resolvedContainer = computed(() => sessionSurface.value?.layout ?? null);
 
 const snapshot = useConsentSnapshot();

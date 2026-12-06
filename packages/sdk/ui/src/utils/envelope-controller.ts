@@ -49,7 +49,6 @@ import type {
 	SurfaceContainer,
 	SurfaceEnvelope,
 	SurfaceLayout,
-	SurfaceLayoutInput,
 	SurfaceText,
 } from './envelope-surface';
 import { getTextDirection } from './text-direction';
@@ -81,41 +80,6 @@ export { CODE_VENDOR_SWITCH_KIND } from './envelope-controller-vendors';
 
 /** First paint renders at this width on every runtime, server included. */
 export const FIRST_PAINT_WIDTH = 1024;
-
-// Typed here so the UI needs no Node types; bundlers replace the expression.
-declare const process: { env: { NODE_ENV?: string } };
-
-const isProduction = (): boolean => {
-	try {
-		return process.env.NODE_ENV === 'production';
-	} catch {
-		return false;
-	}
-};
-
-let warnedPresentation = false;
-
-/**
- * A policies session takes container, edge style and page blocking from
- * the policy; a host that passes any of them hears it once in development.
- */
-export const warnIgnoredPresentation = function warnIgnoredPresentation(
-	presentation: SurfaceLayoutInput['presentation']
-): void {
-	if (
-		warnedPresentation ||
-		(presentation?.container === undefined &&
-			presentation?.edgeStyle === undefined &&
-			presentation?.blockUntilChoice === undefined) ||
-		isProduction()
-	) {
-		return;
-	}
-	warnedPresentation = true;
-	console.warn(
-		"[inth] A policies session takes its container, edge style and page blocking from the policy; `container`, `edgeStyle` and `blockUntilChoice` are ignored. Set page blocking with the policy's scroll lock, per region or as the site default."
-	);
-};
 
 const loadFormatter = async (): Promise<SurfaceWordingFormatter> => {
 	const { formatMessage } = await import('@inth/policies/message');
@@ -268,7 +232,6 @@ export const createSurfaceController = function createSurfaceController(
 	options: SurfaceControllerOptions = {}
 ): SurfaceController {
 	const rt = createRuntime(session, options);
-	warnIgnoredPresentation(options.presentation);
 
 	/** Takes a step back in core. The controller's own question has none there. */
 	const cancelStep = (requestId: string): void => {
@@ -366,12 +329,6 @@ export const createSurfaceController = function createSurfaceController(
 
 	const setViewportWidth = function setViewportWidth(next: number): void {
 		rt.width = next;
-	};
-
-	const setPresentation = function setPresentation(
-		next: SurfaceLayoutInput['presentation']
-	): void {
-		warnIgnoredPresentation(next);
 	};
 
 	return {
@@ -478,7 +435,6 @@ export const createSurfaceController = function createSurfaceController(
 			)
 		),
 		replayTap: actions.replayTap,
-		setPresentation: live(setPresentation),
 		setViewportWidth: live(setViewportWidth),
 		settingsOpened: live(() => {
 			if (rt.formatterAsked || !session.setWordingFormatter) {
@@ -594,7 +550,6 @@ export const projectFirstPaint = function projectFirstPaint(
 			viewportWidth: () => undefined,
 			watchViewport: () => () => undefined,
 		},
-		presentation: input.presentation,
 	});
 	const state = controller.getState();
 	controller.dispose();

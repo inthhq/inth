@@ -1,6 +1,6 @@
 'use client';
 
-import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
+import type { ConsentBannerTriggerVisibility } from '@inth/sdk/schema/config';
 import { activateOptOutLink, isOptOutTrigger } from '@inth/sdk/surface-actions';
 import { resolveOptOutLink } from '@inth/sdk/surface-state';
 import { isTriggerVisible } from '@inth/sdk/ui/utils/trigger-utils';
@@ -29,21 +29,21 @@ import { useTranslations } from './use-translations';
  *   asks for a new prompt is answered.
  * - `never` hides the surface so the host can open the dialog itself.
  */
-export type { ConsentDialogTriggerVisibility };
-export interface UseConsentDialogTriggerOptions {
-	showWhen?: ConsentDialogTriggerVisibility;
+export type { ConsentBannerTriggerVisibility };
+export interface UseConsentBannerTriggerOptions {
+	showWhen?: ConsentBannerTriggerVisibility;
 	onClick?: () => void;
 }
-export interface UseConsentDialogTriggerResult {
+export interface UseConsentBannerTriggerResult {
 	isOptOut: boolean;
 	isVisible: boolean;
 	openDialog: () => void;
 }
 
 /** Persistent preferences access does not depend on a choice or prompt. */
-export const useConsentDialogTrigger = function useConsentDialogTrigger(
-	options: UseConsentDialogTriggerOptions = {}
-): UseConsentDialogTriggerResult {
+export const useConsentBannerTrigger = function useConsentBannerTrigger(
+	options: UseConsentBannerTriggerOptions = {}
+): UseConsentBannerTriggerResult {
 	const { showWhen = 'always', onClick } = options;
 	const kernel = useKernel();
 	const setActiveUI = useSetActiveUI();

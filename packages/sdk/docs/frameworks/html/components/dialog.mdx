@@ -16,7 +16,7 @@ The dialog stays closed until opened by:
 - a [`data-inth-action="customize"` button](/docs/frameworks/html/components/action-buttons);
 - a [link to `#inth-preferences`](/docs/frameworks/html/components/preferences-link);
 - a "Your Privacy Choices" link from `createPrivacyChoicesLink`;
-- the [floating trigger](/docs/frameworks/html/components/trigger);
+- a settings link the policy adds; see [reopen settings](/docs/frameworks/html/components/trigger);
 - `inth.openDialog()` in JavaScript.
 
 The banner's **Customize** button, and the opt-out link on a notice, do not
@@ -92,7 +92,7 @@ rendering your own dialog with [headless](/docs/frameworks/html/headless).
 - Escape and **Close** close it without saving and restore the banner if a
   choice is still due. Clicking the backdrop does not close it. Focus returns
   to the element that opened it, else to a "Your Privacy Choices" link, else
-  to the trigger.
+  to the policy's settings link.
 - Each category switch is a `role="switch"` named by its category title. The
   `necessary` switch is disabled and always on.
 - On phones, the Preferences row and each category's vendor list open as a

@@ -54,7 +54,7 @@
 				getPresentation ? getPresentation() : context.state.presentation,
 			kernel: context.kernel,
 		};
-		// A visible ConsentDialogTrigger for the same kernel can render the
+		// A visible ConsentBannerTrigger for the same kernel can render the
 		// launcher instead.
 		const devTools = attachDevToolsLauncher(
 			options.kernel,

@@ -1,6 +1,6 @@
 <!-- #region docs:consent-surfaces title="app/components/ConsentSurfaces.vue" -->
 <script setup lang="ts">
-// The module registers ConsentDialogTrigger globally. It does not register
+// The module registers ConsentBannerTrigger globally. It does not register
 // the banner, so import it.
 import ConsentBanner from '@inth/nuxt/components/consent-banner';
 </script>
@@ -8,6 +8,6 @@ import ConsentBanner from '@inth/nuxt/components/consent-banner';
 <template>
 	<!-- Render these in app.vue in place of InthProvider, not next to it. -->
 	<ConsentBanner />
-	<ConsentDialogTrigger />
+	<ConsentBannerTrigger />
 </template>
 <!-- #endregion docs:consent-surfaces -->

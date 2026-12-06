@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
+	import type { ConsentBannerTriggerVisibility } from '@inth/sdk/schema/config';
 	import { resolveTriggerLabels } from '@inth/sdk/surface-state';
-	import styles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
+	import styles from '@inth/sdk/ui/styles/components/consent-banner-trigger';
 	import {
 		createInitialDragState,
 		createTriggerDrag,
@@ -35,7 +35,7 @@
 	import { portal } from '../actions/portal';
 	import { getConsentContext } from '../get-consent-context.svelte';
 	import { getThemeContext } from '../get-theme-context';
-	import { getSessionSurface, ignoreHostProp } from '../session-binding';
+	import { getSessionSurface } from '../session-binding';
 	import { TRIGGER_SHEETS } from '../surface-styles';
 	import { holdIdleDialogWarming, warmDialog } from '../warm-dialog';
 	import { useOptOutConfirmationState } from './confirmation/use-opt-out-confirmation-state.svelte';
@@ -46,9 +46,8 @@
 	let {
 		defaultPosition = 'bottom-right' as CornerPosition,
 		persistPosition = true,
-		showWhen = 'always' as ConsentDialogTriggerVisibility,
+		showWhen = 'always' as ConsentBannerTriggerVisibility,
 		size = 'md' as 'sm' | 'md' | 'lg',
-		ariaLabel,
 		noStyle = false,
 		class: className,
 		onclick,
@@ -57,10 +56,8 @@
 		defaultPosition?: CornerPosition;
 		persistPosition?: boolean;
 		/** `always`, `after-consent` (once no prompt is owed) or `never`. */
-		showWhen?: ConsentDialogTriggerVisibility;
+		showWhen?: ConsentBannerTriggerVisibility;
 		size?: 'sm' | 'md' | 'lg';
-		/** @deprecated Ignored: label comes from the policy's `trigger.label`. */
-		ariaLabel?: string;
 		noStyle?: boolean;
 		class?: string;
 		onclick?: (e: MouseEvent) => void;
@@ -105,11 +102,6 @@
 		const pack = session.state.slots['trigger.label'];
 		return pack ? { ...stock, label: pack, toolbarLabel: pack } : stock;
 	});
-	$effect(() => {
-		if (session && ariaLabel !== undefined) {
-			ignoreHostProp('ConsentDialogTrigger', 'ariaLabel', 'text');
-		}
-	});
 	const preferencesLabel = $derived(labels.label);
 
 	$effect(() => {
@@ -118,7 +110,7 @@
 		}
 	});
 
-	const launcherClaim = Symbol('ConsentDialogTrigger');
+	const launcherClaim = Symbol('ConsentBannerTrigger');
 	let launcher: DevToolsLauncherSnapshot = $state.raw(
 		EMPTY_DEVTOOLS_LAUNCHER_SNAPSHOT
 	);
@@ -250,7 +242,7 @@
 
 	const triggerStyle = $derived(
 		resolveStyles(
-			'consentDialogTrigger',
+			'consentBannerTrigger',
 			theme.theme,
 			{
 				baseClassName: [
@@ -268,7 +260,7 @@
 	);
 	const iconStyle = $derived(
 		resolveStyles(
-			'consentDialogTriggerIcon',
+			'consentBannerTriggerIcon',
 			theme.theme,
 			{ baseClassName: styles.icon, noStyle },
 			noStyle
@@ -276,7 +268,7 @@
 	);
 	const toolbarStyle = $derived(
 		resolveStyles(
-			'consentDialogTriggerToolbar',
+			'consentBannerTriggerToolbar',
 			theme.theme,
 			{
 				baseClassName: [
@@ -292,7 +284,7 @@
 	);
 	const preferencesItemStyle = $derived(
 		resolveStyles(
-			'consentDialogTriggerToolbarItem',
+			'consentBannerTriggerToolbarItem',
 			theme.theme,
 			{
 				baseClassName: [styles.toolbarItem, sizeClassMap[size]],
@@ -304,7 +296,7 @@
 	);
 	const devToolsItemStyle = $derived(
 		resolveStyles(
-			'consentDialogTriggerToolbarItem',
+			'consentBannerTriggerToolbarItem',
 			theme.theme,
 			{ baseClassName: [styles.toolbarItem, sizeClassMap[size]], noStyle },
 			noStyle
@@ -312,7 +304,7 @@
 	);
 	const toolbarIconStyle = $derived(
 		resolveStyles(
-			'consentDialogTriggerToolbarIcon',
+			'consentBannerTriggerToolbarIcon',
 			theme.theme,
 			{ baseClassName: styles.toolbarIcon, noStyle },
 			noStyle

@@ -1,6 +1,6 @@
 ---
 title: Customize
-description: Style Inth consent components in Angular with CSS tokens, theme slots and component inputs, and choose the banner's container.
+description: Style Inth consent components in Angular with CSS tokens, theme slots and component inputs.
 group: frameworks
 ---
 
@@ -82,7 +82,7 @@ encapsulation. Angular components read these slots:
 | --- | --- |
 | `<inth-consent-banner>` | `consentBanner`, `consentBannerOverlay`, `consentBannerCard`, `consentBannerHeader`, `consentBannerTitle`, `consentBannerDescription`, `consentBannerExpand`, `consentBannerRightsRow`, `consentBannerSaveButton`, `consentBannerFooter`, `consentBannerFooterSubGroup`, `consentBannerRightLink` |
 | `<inth-consent-widget>` | `consentWidget`, `consentWidgetOptOut`, `consentWidgetOptOutStatus`, `consentWidgetAccordion`, `consentWidgetFooter`, `consentWidgetFooterSubGroup` |
-| `<inth-consent-dialog-trigger>` | `consentDialogTrigger`, `consentDialogTriggerIcon`, and with dev tools `consentDialogTriggerToolbar`, `consentDialogTriggerToolbarItem`, `consentDialogTriggerToolbarIcon` |
+| `<inth-consent-banner-trigger>` | `consentBannerTrigger`, `consentBannerTriggerIcon`, and with dev tools `consentBannerTriggerToolbar`, `consentBannerTriggerToolbarItem`, `consentBannerTriggerToolbarIcon` |
 | `<inth-iab-consent-banner>` | `iabConsentBanner`, `iabConsentBannerCard`, `iabConsentBannerHeader`, `iabConsentBannerFooter`, `iabConsentBannerOverlay` |
 | `<inth-consent-gate>` | `consentGate`, `consentGateTitle`, `consentGateButton` |
 | Buttons in every component | `buttonPrimary`, `buttonSecondary` |
@@ -104,9 +104,8 @@ policy decides which action is primary.
 
 The banner renders as a Card, a full-width Banner or a Drawer. Configure the
 container, edge style, and blocking per region or as the site default in your
-policy in the Inth Dashboard. Host `container`, `edgeStyle`, and
-`blockUntilChoice` options (on `<inth-consent-banner>` or under
-`presentation.prompt`) are ignored by the policies session.
+policy in the Inth Dashboard. The policies session ignores `container`,
+`edgeStyle`, and `blockUntilChoice` under `presentation.prompt`.
 
 | Container | Positions |
 | --- | --- |
@@ -122,8 +121,7 @@ blocks outside clicks until the visitor chooses; a centred Card always blocks.
 [ConsentBanner](./components/consent-banner#containers) covers every container
 and when blocking applies.
 
-Banner copy comes from your policy in the Inth Dashboard; host text inputs
-such as `heading` and `rejectButtonText` are ignored by the policies session.
+Banner copy comes from your policy in the Inth Dashboard.
 See [translations](./translations) for site-wide language settings. For markup
 the stock banner cannot produce, build your own with [headless](./headless)
 state.

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
-	import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
+	import managerStyles from '@inth/sdk/ui/styles/components/consent-widget';
 	import switchStyles from '@inth/sdk/ui/styles/components/switch';
 	import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';

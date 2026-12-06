@@ -64,7 +64,6 @@ const normalizeContractTwoIABOptions = function normalizeContractTwoIABOptions(
 		customVendors: iab.customVendors,
 		gvl: iab.gvl ?? undefined,
 		gvlUrl: iab.gvlUrl,
-		isServiceSpecific: iab.isServiceSpecific,
 		publisherCountryCode:
 			adapterOpts.publisherCountryCode ?? iab.publisherCountryCode,
 		publisherRestrictions:
@@ -99,7 +98,6 @@ const normalizeIABOptions = function normalizeIABOptions(
 		customVendors: iab.customVendors ?? currentIab?.customVendors,
 		gvl: iab.gvl ?? currentIab?.gvl ?? undefined,
 		gvlUrl: iab.gvlUrl,
-		isServiceSpecific: iab.isServiceSpecific,
 		publisherCountryCode: iab.publisherCountryCode,
 		publisherRestrictions: iab.publisherRestrictions,
 		vendors: iab.vendors,

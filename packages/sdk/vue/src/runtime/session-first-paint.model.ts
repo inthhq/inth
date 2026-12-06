@@ -27,10 +27,7 @@ import type {
 	SurfaceController,
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
-import type {
-	SurfaceEnvelope,
-	SurfaceLayoutInput,
-} from '@inth/sdk/ui/utils/envelope-surface';
+import type { SurfaceEnvelope } from '@inth/sdk/ui/utils/envelope-surface';
 
 /**
  * JSON-serializable server first paint passed from SSR to browser hydration.
@@ -114,8 +111,7 @@ const firstPaintView = function firstPaintView(
  */
 export const createFirstPaintSurface = function createFirstPaintSurface(
 	paint: NuxtFirstPaint,
-	initialSnapshot: ConsentSnapshot,
-	presentation?: SurfaceLayoutInput['presentation']
+	initialSnapshot: ConsentSnapshot
 ): {
 	state: SurfaceState;
 	controller: SurfaceController;
@@ -135,7 +131,6 @@ export const createFirstPaintSurface = function createFirstPaintSurface(
 	const envelope = rawEnvelope as unknown as SurfaceEnvelope;
 	const state = projectFirstPaint({
 		envelope,
-		presentation,
 		view,
 	});
 	const refused = () =>
@@ -170,14 +165,12 @@ export const createFirstPaintSurface = function createFirstPaintSurface(
 			viewportWidth: () => undefined,
 			watchViewport: () => () => undefined,
 		},
-		presentation,
 	});
 	return { controller, session, state };
 };
 
 export const firstPaintSurfaceState = function firstPaintSurfaceState(
-	paint: NuxtFirstPaint,
-	presentation?: SurfaceLayoutInput['presentation']
+	paint: NuxtFirstPaint
 ): SurfaceState {
 	const envelope: SurfaceEnvelope = {
 		...paint.envelope,
@@ -185,7 +178,6 @@ export const firstPaintSurfaceState = function firstPaintSurfaceState(
 	} as unknown as SurfaceEnvelope;
 	return projectFirstPaint({
 		envelope,
-		presentation,
 		view: firstPaintView(paint.init),
 	});
 };

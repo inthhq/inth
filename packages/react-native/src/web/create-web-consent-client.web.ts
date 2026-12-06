@@ -161,7 +161,7 @@ export const WEB_CONFIGURATION_DRY_RUN_CODE = 'INTH_CONFIGURATION_DRY_RUN';
 export interface WebConsentClientDependencies {
 	/**
 	 * The transport, in place of the hosted one the options describe. Tests
-	 * pass `offline()` with policy rules so nothing touches the network.
+	 * pass `testing()`'s transport with policy rules so nothing touches the network.
 	 */
 	readonly mode?: ProviderTransportFactory;
 	/** Whether this is a production bundle. Defaults to the bundle's flag. */

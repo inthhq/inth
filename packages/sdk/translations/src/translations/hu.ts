@@ -173,8 +173,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Leiratkozás',
-		description:
-			'Ez az oldal nem adja el és nem osztja meg személyes adataidat, választásodat pedig ebben a böngészőben mentettük.',
 		done: 'Kész',
 		headingAll:
 			'Személyes adatainak értékesítése és megosztása, valamint célzott hirdetések',

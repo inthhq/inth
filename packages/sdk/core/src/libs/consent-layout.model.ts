@@ -68,17 +68,21 @@ export type ConsentPlacement =
  */
 export type ConsentFlow = 'expand-in-place' | 'all-in-one';
 
-/** Host layout options for the consent prompt. */
+/**
+ * Layout options for a consent prompt: what {@link resolveLayout} places,
+ * and what the IAB banner and experiment arms take. The stock banner on a
+ * policies session reads none of them: its container, edge style and page
+ * blocking come from the policy.
+ */
 export interface ConsentLayoutOptions {
 	/**
-	 * @deprecated Ignored on the policies session: the policy supplies the
-	 * container.
+	 * A Card, Banner, Pill or Drawer, and where it sits.
 	 * @default { type: 'card', position: 'start' }
 	 */
 	container?: ConsentContainer;
 	/**
-	 * @deprecated Ignored on the policies session: the policy supplies the
-	 * edge style.
+	 * `inset` floats a Banner or Drawer off the viewport edges; `flush`
+	 * pins it to them. A Card is always inset.
 	 * @default 'inset'
 	 */
 	edgeStyle?: ConsentEdgeStyle;
@@ -86,8 +90,6 @@ export interface ConsentLayoutOptions {
 	 * Block the page until the visitor makes a choice. A centred Card always
 	 * blocks. Never applies to a notice, to a rule without a prompt, or under
 	 * an opt-out model.
-	 * @deprecated Ignored on the policies session: set page blocking with the
-	 * policy's scroll lock, per region or as the site default.
 	 * @default false
 	 */
 	blockUntilChoice?: boolean;

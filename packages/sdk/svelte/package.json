@@ -65,8 +65,8 @@
 			"devtools": [
 				"./dist/devtools.d.ts"
 			],
-			"dialog-panel": [
-				"./dist/dialog-panel.d.ts"
+			"runtime-provider": [
+				"./dist/runtime-provider.d.ts"
 			],
 			"headless": [
 				"./dist/headless.d.ts"
@@ -108,10 +108,10 @@
 			"svelte": "./dist/devtools.js",
 			"default": "./dist/devtools.js"
 		},
-		"./dialog-panel": {
-			"types": "./dist/dialog-panel.d.ts",
-			"svelte": "./dist/dialog-panel.js",
-			"default": "./dist/dialog-panel.js"
+		"./runtime-provider": {
+			"types": "./dist/runtime-provider.d.ts",
+			"svelte": "./dist/runtime-provider.js",
+			"default": "./dist/runtime-provider.js"
 		},
 		"./testing": {
 			"types": "./dist/testing.d.ts",

@@ -55,8 +55,7 @@ in your own stylesheet can lose on cascade order, set token values through
 
 Configure the banner's container (Card, Banner, or Drawer), position, edge
 style, and blocking per region or as the site default in your policy in the
-Inth Dashboard. Host `container`, `edgeStyle`, and `blockUntilChoice` options
-are ignored by the policies session. See
+Inth Dashboard. See
 [containers](/docs/frameworks/nuxt/components/consent-banner#containers).
 
 ## Style one part of a component
@@ -71,7 +70,7 @@ export default defineNuxtConfig({
 	inth: {
 		components: {
 			banner: { card: { class: 'brand-consent-card' } },
-			trigger: { root: { 'aria-label': 'Cookie settings' } },
+			trigger: { root: { class: 'brand-consent-trigger' } },
 		},
 	},
 });
@@ -119,7 +118,7 @@ See [translations](/docs/frameworks/nuxt/translations) and
 
 | Option | What it does |
 | --- | --- |
-| `showTrigger` | Renders the floating [`ConsentDialogTrigger`](/docs/frameworks/nuxt/components/consent-dialog-trigger) from `InthProvider`. |
+| `showTrigger` | Renders the floating [`ConsentBannerTrigger`](/docs/frameworks/nuxt/components/consent-banner-trigger) from `InthProvider`. |
 | `triggerDefaultPosition`, `triggerSize`, `triggerIcon`, `triggerShowWhen` | Positions and styles the floating trigger. |
 | `disableAnimation` | Disables banner and dialog animations. See [motion and animation](/docs/customization/motion). |
 | `consentCategories` | Limits categories shown in preferences within the policy's scope. |

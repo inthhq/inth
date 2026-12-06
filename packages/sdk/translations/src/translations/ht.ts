@@ -177,8 +177,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Refize',
-		description:
-			'Sit sa a p ap vann ni pataje enfòmasyon pèsonèl ou yo, epi chwa ou anrejistre nan navigatè sa a.',
 		done: 'Fini',
 		headingAll: 'Vant ak pataj enfòmasyon pèsonèl ou ak piblisite sible',
 		headingSaleAndShare: 'Vant ak pataj enfòmasyon pèsonèl ou',

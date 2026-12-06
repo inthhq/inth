@@ -5,6 +5,6 @@
  * that imports one hook: only the groups it uses are live.
  */
 export {
-	ConsentDialogTrigger as ConsentBannerTrigger,
-	ConsentDialogTriggerToolbar as ConsentBannerTriggerToolbar,
+	ConsentBannerTrigger,
+	ConsentBannerTriggerToolbar,
 } from '../components/panel-trigger';

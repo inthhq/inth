@@ -32,7 +32,7 @@ export const CONSENT_TO_IAB_PURPOSE_MAP: Record<AllConsentNames, number[]> = {
  *   functionality: false,
  * };
  *
- * const purposeConsents = inthConsentsToIabPurposes(consents);
+ * const purposeConsents = inthConsentsToIABPurposes(consents);
  * // {
  * //   1: true,  // necessary
  * //   2: false, 3: false, 4: false,  // marketing
@@ -44,7 +44,7 @@ export const CONSENT_TO_IAB_PURPOSE_MAP: Record<AllConsentNames, number[]> = {
  *
  * @public
  */
-export const inthConsentsToIabPurposes = function inthConsentsToIabPurposes(
+export const inthConsentsToIABPurposes = function inthConsentsToIABPurposes(
 	consents: Record<AllConsentNames, boolean>
 ): Record<number, boolean> {
 	const purposeConsents: Record<number, boolean> = {};

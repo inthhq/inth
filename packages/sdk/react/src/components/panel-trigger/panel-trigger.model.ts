@@ -1,4 +1,4 @@
-import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
+import type { ConsentBannerTriggerVisibility } from '@inth/sdk/schema/config';
 import type { CornerPosition } from '@inth/sdk/ui/utils/trigger-utils';
 import type { ReactNode } from 'react';
 
@@ -22,9 +22,9 @@ export type TriggerSize = 'sm' | 'md' | 'lg';
 export type TriggerOrientation = 'horizontal' | 'vertical';
 
 /**
- * Props for the single-button ConsentDialogTrigger component.
+ * Props for the single-button ConsentBannerTrigger component.
  */
-export interface ConsentDialogTriggerProps {
+export interface ConsentBannerTriggerProps {
 	/**
 	 * Icon to display in the trigger button.
 	 *
@@ -47,12 +47,6 @@ export interface ConsentDialogTriggerProps {
 	 */
 	persistPosition?: boolean;
 
-	/**
-	 * Accessible label for the trigger button. Defaults to the
-	 * `trigger.label` translation ("Open privacy settings").
-	 */
-	ariaLabel?: string;
-
 	className?: string;
 
 	/**
@@ -67,7 +61,7 @@ export interface ConsentDialogTriggerProps {
 	 *
 	 * @default 'always'
 	 */
-	showWhen?: ConsentDialogTriggerVisibility;
+	showWhen?: ConsentBannerTriggerVisibility;
 
 	/**
 	 * Size of the trigger button.
@@ -88,9 +82,9 @@ export interface ConsentDialogTriggerProps {
 }
 
 /**
- * A custom action displayed in ConsentDialogTriggerToolbar.
+ * A custom action displayed in ConsentBannerTriggerToolbar.
  */
-export interface ConsentDialogTriggerToolbarAction {
+export interface ConsentBannerTriggerToolbarAction {
 	/** Stable key for the action. */
 	id: string;
 
@@ -114,17 +108,7 @@ export interface ConsentDialogTriggerToolbarAction {
 /**
  * Customization for the toolbar's built-in privacy preferences action.
  */
-export interface ConsentDialogTriggerToolbarPreferences {
-	/**
-	 * Accessible name announced for the preferences button.
-	 *
-	 * Defaults to the active rule's rights: the translated opt-out label
-	 * ("Do Not Sell or Share My Personal Information") when the rule
-	 * carries the `opt-out` right, otherwise the translated preferences
-	 * label ("Manage preferences").
-	 */
-	label?: string;
-
+export interface ConsentBannerTriggerToolbarPreferences {
 	/**
 	 * Icon displayed in the preferences button.
 	 *
@@ -141,9 +125,9 @@ export interface ConsentDialogTriggerToolbarPreferences {
 }
 
 /**
- * Props for the standalone ConsentDialogTriggerToolbar component.
+ * Props for the standalone ConsentBannerTriggerToolbar component.
  */
-export interface ConsentDialogTriggerToolbarProps extends Omit<
+export interface ConsentBannerTriggerToolbarProps extends Omit<
 	ClassNameStyle,
 	'baseClassName'
 > {
@@ -152,13 +136,13 @@ export interface ConsentDialogTriggerToolbarProps extends Omit<
 	 *
 	 * @default []
 	 */
-	actions?: readonly ConsentDialogTriggerToolbarAction[];
+	actions?: readonly ConsentBannerTriggerToolbarAction[];
 
 	/**
 	 * Customization for the built-in preferences action. The toolbar renders
 	 * at most one preferences action; `showWhen` decides whether it is shown.
 	 */
-	preferences?: ConsentDialogTriggerToolbarPreferences;
+	preferences?: ConsentBannerTriggerToolbarPreferences;
 
 	/**
 	 * Layout direction for the toolbar.
@@ -182,12 +166,6 @@ export interface ConsentDialogTriggerToolbarProps extends Omit<
 	persistPosition?: boolean;
 
 	/**
-	 * Accessible label for the toolbar. Defaults to the
-	 * `trigger.toolbarLabel` translation ("Privacy controls").
-	 */
-	ariaLabel?: string;
-
-	/**
 	 * Controls when the built-in preferences action is visible. App-owned
 	 * `actions` always render, so a theme toggle stays available while a
 	 * prompt is owed; `after-consent` hides only the preferences action until
@@ -196,7 +174,7 @@ export interface ConsentDialogTriggerToolbarProps extends Omit<
 	 *
 	 * @default 'always'
 	 */
-	showWhen?: ConsentDialogTriggerVisibility;
+	showWhen?: ConsentBannerTriggerVisibility;
 
 	/**
 	 * Size of each toolbar action.

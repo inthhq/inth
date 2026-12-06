@@ -177,8 +177,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Vazgeç',
-		description:
-			'Bu site kişisel bilgilerinizi satmaz veya paylaşmaz ve seçiminiz bu tarayıcıda kaydedilir.',
 		done: 'Tamam',
 		headingAll:
 			'Kişisel bilgilerinizin satışı, paylaşımı ve hedefli reklamcılık',

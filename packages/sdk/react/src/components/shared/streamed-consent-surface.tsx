@@ -92,8 +92,7 @@ const StreamedSessionSurface = ({
 	const outer = useSessionSurface();
 	const setActiveUI = useSetActiveUI();
 	const globalTheme = useContext(GlobalThemeContext);
-	const { nonce, presentation } = useUIConfig();
-	const blockUntilChoice = presentation?.prompt?.blockUntilChoice;
+	const { nonce } = useUIConfig();
 	const { colorScheme, noStyle } = useTheme();
 	const data = outer === null ? firstPaint?.surface : undefined;
 	const loading = data ? loadFirstPaint() : undefined;
@@ -105,7 +104,6 @@ const StreamedSessionSurface = ({
 		() =>
 			builder && data && firstPaint
 				? builder.streamedFirstPaint(data, firstPaint, {
-						blockUntilChoice,
 						colorScheme,
 						noStyle,
 						setActiveUI,
@@ -116,7 +114,6 @@ const StreamedSessionSurface = ({
 			builder,
 			data,
 			firstPaint,
-			blockUntilChoice,
 			colorScheme,
 			noStyle,
 			setActiveUI,

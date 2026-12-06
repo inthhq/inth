@@ -121,7 +121,7 @@ group: reference
   | `usePromptRequirement()` | Computed `{ kind }` (`'choice'`, `'notice'`, or `'none'`) | Decide whether to show a banner. |
   | `useConsentPolicyActions(surface)` | Computed `actionGroups`, `primaryActions`, `blocking`, `direction`, `shouldFillActions`, and `preferenceControls`, plus the full resolved `presentation` | Render the required buttons for `'prompt'` or `'preferences'` in order. |
   | `useHasConsentPolicy()` | Computed boolean | Check that a policy matched the visitor. |
-  | `useHasConsentUi()` | Computed boolean | Check whether the policy requires any consent UI. Stock surfaces hide while `false`. |
+  | `useHasConsentUI()` | Computed boolean | Check whether the policy requires any consent UI. Stock surfaces hide while `false`. |
   | `useHasConsentPreferences()` | Computed boolean | Check whether to render a preferences control. |
 
   Under a notice, `actionGroups` holds `dismiss` instead of accept and reject.
@@ -134,9 +134,9 @@ group: reference
 
   | Composable | Returns | Use it to |
   | --- | --- | --- |
-  | `useConsentIabSelection()` | Writable computed with purpose, legitimate-interest, vendor, and special-feature maps, plus `preferenceCenterTab` | Read and update the visitor's IAB selection in a custom preference center. Writes update gating live without saving. |
-  | `useConsentIabSave()` | `(input, tab?) => Promise<void>` | Save `'all'`, `'none'`, or a selection. Waits for the Global Vendor List before writing the TC String. |
-  | `useIabTranslations()` | Computed IAB copy | Read IAB banner and dialog text in the visitor's language. |
+  | `useConsentIABSelection()` | Writable computed with purpose, legitimate-interest, vendor, and special-feature maps, plus `preferenceCenterTab` | Read and update the visitor's IAB selection in a custom preference center. Writes update gating live without saving. |
+  | `useConsentIABSave()` | `(input, tab?) => Promise<void>` | Save `'all'`, `'none'`, or a selection. Waits for the Global Vendor List before writing the TC String. |
+  | `useIABTranslations()` | Computed IAB copy | Read IAB banner and dialog text in the visitor's language. |
 </section>
 
 <section id="advanced">

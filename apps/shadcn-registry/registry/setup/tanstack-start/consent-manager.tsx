@@ -8,7 +8,7 @@ import {
 
 import { ConsentBanner } from "@/components/inth/consent-banner"
 import { ConsentDialog } from "@/components/inth/consent-dialog"
-import { ConsentDialogTrigger } from "@/components/inth/consent-dialog-trigger"
+import { ConsentBannerTrigger } from "@/components/inth/consent-banner-trigger"
 
 // Add consent-gated scripts here. The server function and InthProvider both
 // read them, so the server's banner offers the same categories as the
@@ -33,7 +33,7 @@ export function ConsentManager({
       {children}
       <ConsentBanner />
       <ConsentDialog />
-      <ConsentDialogTrigger showWhen="after-consent" />
+      <ConsentBannerTrigger showWhen="after-consent" />
     </InthProvider>
   )
 }

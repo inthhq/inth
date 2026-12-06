@@ -1,5 +1,5 @@
 /**
- * The request `consentRequestMiddleware` handles: the Start request this
+ * The request `inthMiddleware` handles: the Start request this
  * code runs in, from `getRequest()`. The middleware records what it
  * resolved on that request and checks it again for the response, while a
  * render or a route handler may hold a clone or another `Request`.

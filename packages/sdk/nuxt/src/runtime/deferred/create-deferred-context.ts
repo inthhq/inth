@@ -25,7 +25,6 @@ import { createStandInKernel } from '@inth/sdk/runtime/stand-in-kernel';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { isRunnableNow } from '@inth/sdk/surface-actions/plain-scripts';
-import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	reuseDisplayData,
@@ -198,7 +197,6 @@ export const createDeferredContext = function createDeferredContext(
 			activeUI.value = 'dialog';
 		},
 	};
-	warnIgnoredPresentation(options.config().presentation?.prompt);
 	const {
 		controller: inertController,
 		session: inertSession,

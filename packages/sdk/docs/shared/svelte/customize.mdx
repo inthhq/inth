@@ -38,7 +38,7 @@ slots:
 | --- | --- |
 | `ConsentBanner` | `consentBanner`, `consentBannerOverlay`, `consentBannerCard`, `consentBannerHeader`, `consentBannerTitle`, `consentBannerDescription`, `consentBannerExpand`, `consentBannerRightsRow`, `consentBannerSaveButton`, `consentBannerFooter`, `consentBannerFooterSubGroup`, `consentBannerRightLink` |
 | `ConsentWidget` | `consentWidget`, `consentWidgetOptOut`, `consentWidgetOptOutStatus`, `consentWidgetAccordion`, `consentWidgetFooter`, `consentWidgetFooterSubGroup` |
-| `ConsentDialogTrigger` | `consentDialogTrigger`, `consentDialogTriggerIcon` |
+| `ConsentBannerTrigger` | `consentBannerTrigger`, `consentBannerTriggerIcon` |
 | `IABConsentBanner` | `iabConsentBanner`, `iabConsentBannerOverlay` |
 | `ConsentGate` | `consentGate`, `consentGateTitle`, `consentGateButton` |
 | Buttons in every component | `buttonPrimary`, `buttonSecondary` |
@@ -75,9 +75,8 @@ decides which action is primary.
 
 Configure the banner's container (Card, Banner, or Drawer), position, edge
 style, and blocking per region or as the site default in your policy in the
-Inth Dashboard. Host `container`, `edgeStyle`, and `blockUntilChoice` options
-(on `ConsentBanner` or under `presentation.prompt`) are ignored by the policies
-session.
+Inth Dashboard. The policies session ignores `container`, `edgeStyle`, and
+`blockUntilChoice` under `presentation.prompt`.
 
 | Container | Positions |
 | --- | --- |
@@ -92,11 +91,8 @@ focus until the visitor chooses; a centred Card always blocks.
 
 ## Change the copy
 
-Banner copy comes from your policy in the Inth Dashboard; host text props on
-`ConsentBanner` (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
-`customizeButtonText`, `dismissButtonText`) are ignored by the policies
-session. For site-wide language settings or non-banner surfaces, see
-[Translations](./translations) and
+Banner copy comes from your policy in the Inth Dashboard. For site-wide
+language settings or non-banner surfaces, see [Translations](./translations) and
 [Copy and translations](/docs/customization/translations).
 
 ## Turn off animations

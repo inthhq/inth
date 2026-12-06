@@ -52,11 +52,9 @@ export type {
 	ConsentClientEventMap,
 	ConsentDialogOptions,
 	ConsentSaveInput,
-	ConsentTriggerOptions,
 	ConsentUIHandle,
 	ConsentUIOptions,
 	HostedConsentClientOptions,
-	TriggerPosition,
 } from './consent-client.model';
 export { mountSessionUI } from './ui/session-ui';
 export type {

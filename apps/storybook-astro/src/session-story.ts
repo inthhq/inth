@@ -2,7 +2,7 @@
  * A contract-2 session story's page: the banner's spot, rendered by the
  * browser from the session, and a dialog trigger, where focus returns
  * after a choice, as React's session stories render
- * `<ConsentDialogTrigger />`.
+ * `<ConsentBannerTrigger />`.
  */
 
 import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';

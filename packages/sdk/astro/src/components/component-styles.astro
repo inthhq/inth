@@ -11,7 +11,6 @@ import {
 	markStylesEmitted,
 	promptFirstPaintSheets,
 	sessionLinksSheets,
-	sessionPresentation,
 } from '@inth/astro/server';
 import type { PromptContainerType } from '@inth/astro/server';
 
@@ -43,10 +42,7 @@ if (
 	!derivedLinks &&
 	inth?.firstPaint
 ) {
-	const state = projectFirstPaint({
-		...inth.firstPaint,
-		presentation: sessionPresentation(inth.options.presentation),
-	});
+	const state = projectFirstPaint(inth.firstPaint);
 	if (state.banner && state.layout) {
 		derivedContainer = state.layout.desktop.type;
 	} else if (

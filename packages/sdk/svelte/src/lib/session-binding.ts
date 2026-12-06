@@ -358,31 +358,6 @@ export const refuseOverride = function refuseOverride(what: string): void {
 	);
 };
 
-/**
- * Reports, once per prop, host text or layout a component was given: the
- * policy supplies every word and the project config the container, so the
- * prop is ignored. A warning in development only.
- */
-export const ignoreHostProp = function ignoreHostProp(
-	component: string,
-	prop: string,
-	kind: 'text' | 'layout'
-): void {
-	const key = `host:${component}.${prop}`;
-	if (
-		warned.has(key) ||
-		(typeof process !== 'undefined' && process.env?.NODE_ENV === 'production')
-	) {
-		return;
-	}
-	warned.add(key);
-	console.warn(
-		kind === 'text'
-			? `[inth] ${component}'s \`${prop}\` is ignored: every word comes from the policy. Change it with the project's wording instead.`
-			: `[inth] ${component}'s \`${prop}\` is ignored: the container and edge style come from the project config.`
-	);
-};
-
 /** One development warning per legacy API that now maps onto the session (§4.5). */
 export const warnSessionDeprecation = function warnSessionDeprecation(
 	api: string,

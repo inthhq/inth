@@ -341,7 +341,7 @@ const manifestSessionOptions = function manifestSessionOptions(
  * - `mode: manifest(...)` (plain data from `@inth/sdk` / `@inth/sdk/modes` or
  *   `BrowserManifestModeFactory` from `@inth/sdk/transports/manifest-browser`):
  *   policies session runtime over `createManifestTransport`.
- * - `testing()`, `offline()`, custom `ProviderTransportFactory`, or missing
+ * - `testing()`, a custom `ProviderTransportFactory`, or missing
  *   `projectUrl` when enabled: {@link assembleConsentRuntime}.
  */
 const resolveSessionRuntimeOptions = function resolveSessionRuntimeOptions(
@@ -375,7 +375,7 @@ const resolveSessionRuntimeOptions = function resolveSessionRuntimeOptions(
  *
  * A site that passes a `projectUrl`, `contract`, `mode: hosted(...)`, or
  * `mode: manifest(...)` runs on the policies session runtime. Callers that
- * pass `testing()`, `offline()`, or a custom transport factory keep the
+ * pass `testing()` or a custom transport factory keep the
  * contract-1 runtime.
  *
  * Construction preserves the prepared server snapshot. Storage hydration and

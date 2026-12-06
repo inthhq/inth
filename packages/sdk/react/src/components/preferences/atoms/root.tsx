@@ -1,6 +1,6 @@
 'use client';
 
-import styles from '@inth/sdk/ui/styles/components/consent-manager';
+import styles from '@inth/sdk/ui/styles/components/consent-widget';
 import { useMemo } from 'react';
 import type { FC, ReactNode } from 'react';
 

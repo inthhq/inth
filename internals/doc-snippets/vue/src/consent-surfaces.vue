@@ -1,11 +1,11 @@
 <!-- #region docs:consent-surfaces title="src/ConsentSurfaces.vue" -->
 <script setup lang="ts">
-import { ConsentBanner, ConsentDialogTrigger } from '@inth/vue/vue-plugin';
+import { ConsentBanner, ConsentBannerTrigger } from '@inth/vue/vue-plugin';
 </script>
 
 <template>
 	<!-- Render these in place of InthProvider, not next to it. -->
 	<ConsentBanner />
-	<ConsentDialogTrigger />
+	<ConsentBannerTrigger />
 </template>
 <!-- #endregion docs:consent-surfaces -->

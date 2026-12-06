@@ -172,8 +172,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Reservere meg',
-		description:
-			'Denne nettstaden vil ikkje selje eller dele personopplysningane dine, og valet ditt er lagra i denne nettlesaren.',
 		done: 'Ferdig',
 		headingAll:
 			'Sal og deling av personopplysningane dine samt målretta annonsering',

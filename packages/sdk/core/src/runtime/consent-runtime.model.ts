@@ -164,14 +164,6 @@ export interface ConsentRuntimeIABFactoryOptions {
 	additionalConsent?: IABConfig['additionalConsent'];
 	/** Publisher country code used in the TC string. */
 	publisherCountryCode?: string;
-	/**
-	 * Ignored: Inth always encodes IsServiceSpecific=1.
-	 *
-	 * @deprecated TCF requires IsServiceSpecific=1. Group-specific scope is
-	 * also encoded as 1. Passing `false` logs a warning once and has no
-	 * other effect.
-	 */
-	isServiceSpecific?: boolean;
 	/** Publisher restrictions to encode and enforce. */
 	publisherRestrictions?: IABConfig['publisherRestrictions'];
 	/** Pre-fetched Global Vendor List, or `null` to disable IAB mode. */

@@ -3,14 +3,11 @@
  * `<PrivacyChoicesLink>`: the persistent "Your Privacy Choices" link for the
  * footer, driven by the policies session envelope.
  */
-import type { OptOutLinkVariant } from '@inth/sdk/surface-state';
 import { projectFirstPaint } from '@inth/sdk/ui/utils/envelope-controller';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
-import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 import {
 	privacyChoicesLinkIconSvg,
 	promptClassNames,
-	sessionPresentation,
 } from '@inth/astro/server';
 import ComponentStyles from './component-styles.astro';
 
@@ -21,32 +18,13 @@ interface Props {
 	as?: 'button' | 'a';
 	/** Leave the opt-out icon without the bundled stylesheet's class. */
 	noStyle?: boolean;
-	/**
-	 * @deprecated Ignored on the policies session: the active policy decides
-	 * the link's label and icon.
-	 */
-	children?: unknown;
-	/**
-	 * @deprecated Ignored on the policies session: the active policy decides
-	 * the link's label and icon.
-	 */
-	variant?: OptOutLinkVariant;
 }
 
-const {
-	class: className,
-	as = 'button',
-	noStyle = false,
-	children,
-	variant,
-} = Astro.props;
+const { class: className, as = 'button', noStyle = false } = Astro.props;
 const Tag = as;
 const { inth } = Astro.locals;
 const state = inth?.firstPaint
-	? projectFirstPaint({
-			...inth.firstPaint,
-			presentation: sessionPresentation(inth.options.presentation),
-		})
+	? projectFirstPaint(inth.firstPaint)
 	: null;
 const rights = state
 	? [...state.persistent.rights, ...(state.banner?.rights ?? [])]
@@ -67,15 +45,6 @@ const label = state
 			: state.text.uiOf('link.privacy-choices')?.text) ?? ''
 	: '';
 const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
-const hasSlot = Astro.slots.has('default');
-const hasHostChildren = hasSlot || children !== undefined;
-const hasHostVariant = variant !== undefined;
-if (state?.envelope !== null && state !== null) {
-	warnIgnoredPrivacyChoicesLinkProps({
-		children: hasHostChildren,
-		variant: hasHostVariant,
-	});
-}
 ---
 
 <ComponentStyles />
@@ -83,10 +52,9 @@ if (state?.envelope !== null && state !== null) {
 <Tag
 	class={className}
 	data-inth-action="customize"
-	data-inth-default-label={hasHostChildren ? undefined : ''}
-	data-inth-dialog={inth?.isIab ? 'iab' : 'preferences'}
+	data-inth-default-label=""
+	data-inth-dialog={inth?.isIAB ? 'iab' : 'preferences'}
 	data-inth-icon-class={iconClass}
-	data-inth-ignored-variant={hasHostVariant ? '' : undefined}
 	data-inth-privacy-choices-link=""
 	data-testid={shows ? 'privacy-choices-link' : undefined}
 	hidden={shows ? undefined : true}

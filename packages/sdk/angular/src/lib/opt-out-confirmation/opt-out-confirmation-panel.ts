@@ -259,7 +259,7 @@ export class OptOutConfirmationPanel {
 			embedded: this.embedded(),
 			hasStandaloneHost: this.#consent.ɵhasStandaloneOptOutConfirmation(),
 			honored: this.#consent.optOutState().honored,
-			isIab: this.#consent.isIabPolicy(),
+			isIab: this.#consent.isIABPolicy(),
 			openProp: this.open(),
 		})
 	);

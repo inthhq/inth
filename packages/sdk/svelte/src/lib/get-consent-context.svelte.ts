@@ -155,7 +155,7 @@ const createConsentState = function createConsentState(
 			const env = sessionState();
 			return snapshot.policy !== null || env?.envelope !== null;
 		},
-		get hasConsentUi() {
+		get hasConsentUI() {
 			const snapshot = getSnapshotLocal();
 			if (snapshot.externalPermissions) {
 				return false;
@@ -178,7 +178,7 @@ const createConsentState = function createConsentState(
 			if (snapshot.externalPermissions) {
 				return true;
 			}
-			return controller.hasConsentUi;
+			return controller.hasConsentUI;
 		},
 
 		get explicitChoice() {
@@ -334,8 +334,8 @@ export const setConsentContext = function setConsentContext(
 	const consentState = createConsentState(getKernel, options);
 	setContext(CONSENT_CONTEXT_KEY, {
 		clearRecords: options.clearRecords,
-		get explicitIabTab() {
-			return options.getExplicitIabTab?.() ?? null;
+		get explicitIABTab() {
+			return options.getExplicitIABTab?.() ?? null;
 		},
 		get hostPresentation() {
 			return options.getPresentation();

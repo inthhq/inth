@@ -2,8 +2,6 @@ import type {
 	AllConsentNames,
 	Callbacks,
 	ClearOnRevocationConfig,
-	ConsentContainer,
-	ConsentEdgeStyle,
 	ConsentExperiment,
 	ConsentPresentation,
 	SaveResult,
@@ -35,7 +33,6 @@ import type {
 	WithProjectUrl,
 } from '@inth/sdk-core/runtime';
 import type { ConsentTesting } from '@inth/sdk-core/testing';
-import type { ConsentDialogTriggerVisibility } from '@inth/sdk-schema/config';
 import type { Theme } from '@inth/sdk-ui/theme';
 
 import type { BrowserTestingMode } from './testing';
@@ -52,13 +49,6 @@ export type ConsentModeName = 'hosted' | 'manifest';
 /** Named contract value accepted by `data-contract` or `inth.init({ contract })`. */
 export type ConsentContractName = 'policies';
 
-/** Corner the floating preferences button docks to. */
-export type TriggerPosition =
-	| 'bottom-right'
-	| 'bottom-left'
-	| 'top-right'
-	| 'top-left';
-
 /** Copy and behaviour overrides for the cookie banner. */
 export interface ConsentBannerOptions {
 	/** Heading. Ignored when policies supply the wording. */
@@ -73,23 +63,6 @@ export interface ConsentBannerOptions {
 	customizeButtonText?: string;
 	/** Which legal links to render inline. `null` renders none. */
 	legalLinks?: (keyof LegalLinks)[] | null;
-	/**
-	 * A Card, Banner or Drawer, and where it sits.
-	 * @deprecated The active policy supplies the container.
-	 */
-	container?: ConsentContainer;
-	/**
-	 * `inset` or `flush`.
-	 * @deprecated The active policy supplies the edge style.
-	 */
-	edgeStyle?: ConsentEdgeStyle;
-	/**
-	 * Block the page until the visitor makes a choice: backdrop, scroll lock,
-	 * focus trap and no outside dismissal.
-	 * @deprecated Ignored on the policies session: set page blocking with the
-	 * policy's scroll lock, per region or as the site default.
-	 */
-	blockUntilChoice?: boolean;
 	/** IAB banner only: dim the page and stop it scrolling while it is up. */
 	scrollLock?: boolean;
 	/** IAB banner only: keep focus inside it while it is up. */
@@ -102,17 +75,6 @@ export interface ConsentBannerOptions {
 export interface ConsentDialogOptions {
 	/** Which legal links to render inline. `null` renders none. */
 	legalLinks?: (keyof LegalLinks)[] | null;
-	/** Skip enter and exit transitions. */
-	disableAnimation?: boolean;
-}
-
-/** The floating button that reopens the preference centre. */
-export interface ConsentTriggerOptions {
-	position?: TriggerPosition;
-	size?: 'sm' | 'md' | 'lg';
-	showWhen?: ConsentDialogTriggerVisibility;
-	ariaLabel?: string;
-	persistPosition?: boolean;
 }
 
 /** How and where the prebuilt UI mounts. */
@@ -151,8 +113,6 @@ export interface ConsentUIOptions {
 	dialog?: boolean | ConsentDialogOptions;
 	/** Handler called when settings are opened while `dialog: false`. */
 	onOpenSettings?: () => void;
-	/** Render the floating reopen button. Defaults to `false`. */
-	trigger?: boolean | ConsentTriggerOptions;
 }
 
 /**

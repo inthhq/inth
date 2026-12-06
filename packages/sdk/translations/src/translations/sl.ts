@@ -171,8 +171,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Odjava',
-		description:
-			'To spletno mesto ne bo prodajalo ali delilo vaših osebnih podatkov, vaša izbira pa je shranjena v tem brskalniku.',
 		done: 'Končano',
 		headingAll:
 			'Prodaja in deljenje vaših osebnih podatkov ter ciljno oglaševanje',

@@ -178,8 +178,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'آپٹ آؤٹ کریں',
-		description:
-			'یہ سائٹ آپ کی ذاتی معلومات فروخت یا شیئر نہیں کرے گی، اور آپ کا انتخاب اس براؤزر میں محفوظ ہے۔',
 		done: 'مکمل',
 		headingAll: 'آپ کی ذاتی معلومات کی فروخت اور اشتراک اور ہدف بند اشتہارات',
 		headingSaleAndShare: 'آپ کی ذاتی معلومات کی فروخت اور اشتراک',

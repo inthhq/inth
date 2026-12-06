@@ -1,6 +1,6 @@
 ---
 title: ConsentBanner
-description: Render the Inth consent prompt as server HTML on an Astro site, in a Card, Banner or Drawer, with props for copy, legal links, and styling attributes.
+description: Render the Inth consent prompt as server HTML on an Astro site, in a Card, Banner or Drawer, with props for legal links and styling.
 group: frameworks
 ---
 
@@ -52,10 +52,9 @@ or hides to match the visitor's state.
 | `force` | `boolean` | `false` | Renders the banner even when the server decided to hide it, for visual tests |
 | `nonce` | `string` | `Astro.locals.inth.nonce` | Content Security Policy nonce for this banner's inline scripts and style. See [Content Security Policy](/docs/frameworks/astro/content-security-policy#allow-inth-with-a-nonce) |
 
-Banner copy comes from the resolved policy in the Inth Dashboard; host text
-props (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
-`customizeButtonText`, `dismissButtonText`) are ignored by the policies
-session. See [Translations](/docs/frameworks/astro/translations).
+Banner copy comes from the resolved policy in the Inth Dashboard. To change
+the words, edit your project's wording. See
+[Translations](/docs/frameworks/astro/translations).
 
 `force` does not create a policy. With no resolved policy, or under a rule that
 owes no consent interface, the banner still renders nothing. On a prerendered

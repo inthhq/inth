@@ -45,7 +45,7 @@ other option is optional.
 | `noStyle` | `boolean` | `false` | Renders every component without `inth` classes. A component's own `noStyle` input wins. |
 | `styles` | `boolean` | `true` | `false` stops components from adding `<style>` elements, for apps that import `@inth/angular/styles.css` themselves. |
 | `disableAnimation` | `boolean` | follows `prefers-reduced-motion` | Turns off enter and exit transitions. |
-| `scrollLock`, `trapFocus` | `boolean` | unset | Defaults for the IAB banner and dialog and the opt-in and opt-out confirmations. The consent banner uses `blockUntilChoice`, and the consent dialog always blocks. |
+| `scrollLock`, `trapFocus` | `boolean` | unset | Defaults for the IAB banner and dialog and the opt-in and opt-out confirmations. The consent banner blocks as the policy says, and the consent dialog always blocks. |
 | `preloadDialog` | `'idle'` or `'intent'` | `'idle'` | When deferred preference panel chunks (such as `<inth-iab-consent-banner>`'s expanded TCF body) start loading before their first open. See [IAB TCF](./iab). |
 | `nonce` | `string` | Angular's `CSP_NONCE` for styles | Content Security Policy nonce for `<script>` elements the script loader adds and `<style>` elements components add. See [Content Security Policy](./content-security-policy). |
 | `networkBlocker` | options or `false` | off | Holds `fetch` and XHR requests to listed domains until their category is allowed. See [network blocker](./network-blocker). |
@@ -75,10 +75,9 @@ to resolve policies without network requests. The `InthOptions` type from
 ## Presentation
 
 Banner container, edge style, blocking, and action layout come from your
-policy in the Inth Dashboard, per region or as the site default. Host
-`container`, `edgeStyle`, and `blockUntilChoice` options (on
-`<inth-consent-banner>` or under `presentation.prompt`) are ignored by the
-policies session with a one-time development warning.
+policy in the Inth Dashboard, per region or as the site default. The
+policies session ignores `container`, `edgeStyle`, and `blockUntilChoice`
+under `presentation.prompt`.
 [ConsentBanner](./components/consent-banner#containers) lists every container.
 
 ## When the runtime starts

@@ -92,7 +92,7 @@ export interface ConsentManagerState extends Pick<
 	/** Whether the policies session has resolved a policy for this visitor. */
 	hasPolicy: boolean;
 	/** Whether the resolved policy owes any consent UI (banner, settings, rights, or IAB TCF). */
-	hasConsentUi: boolean;
+	hasConsentUI: boolean;
 	/** Whether Inth or an external CMP offers a preferences control. */
 	hasConsentPreferences: boolean;
 	/** Merged opt-out display state and receipt derived from the policies session. */
@@ -132,7 +132,7 @@ export interface ConsentManagerState extends Pick<
 export interface ConsentContextValue {
 	readonly clearRecords: () => void;
 	/** Explicitly selected IAB preference centre tab, or `null` before any selection. */
-	readonly explicitIabTab?: 'purposes' | 'vendors' | null;
+	readonly explicitIABTab?: 'purposes' | 'vendors' | null;
 	/** The host's raw `presentation` option, before any experiment arm is applied. */
 	readonly hostPresentation?: ConsentPresentation;
 	readonly kernel: ConsentKernel;
@@ -165,7 +165,7 @@ export interface ConsentControllerOptions {
 	getSnapshot: () => ConsentSnapshot;
 	getSessionStore: () => SessionStore | null;
 	getIAB: () => SvelteIABState | null;
-	getExplicitIabTab?: () => 'purposes' | 'vendors' | null;
+	getExplicitIABTab?: () => 'purposes' | 'vendors' | null;
 	getConsentCategories: () => AllConsentNames[];
 	getLegalLinks: () => ConsentManagerOptions['legalLinks'];
 	getPresentation: () => ConsentPresentation | undefined;

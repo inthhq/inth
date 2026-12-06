@@ -45,9 +45,8 @@ only types a theme object; it does not apply styles on its own.
 
 Configure the banner's container (Card, Banner, or Drawer), position, edge
 style, and blocking per region or as the site default in your policy in the
-Inth Dashboard. Host `container`, `edgeStyle`, and `blockUntilChoice` options
-(on `ConsentBanner` or under `presentation.prompt`) are ignored by the policies
-session. See [containers](/docs/frameworks/vue/components/consent-banner#containers).
+Inth Dashboard. The policies session ignores `container`, `edgeStyle`, and
+`blockUntilChoice` under `presentation.prompt`. See [containers](/docs/frameworks/vue/components/consent-banner#containers).
 
 ## Style one part of a component
 
@@ -90,7 +89,7 @@ See [translations](/docs/frameworks/vue/translations) and
 
 | Option | What it does |
 | --- | --- |
-| `showTrigger` | Renders the floating [`ConsentDialogTrigger`](/docs/frameworks/vue/components/consent-dialog-trigger) from `InthProvider`. |
+| `showTrigger` | Renders the floating [`ConsentBannerTrigger`](/docs/frameworks/vue/components/consent-banner-trigger) from `InthProvider`. |
 | `triggerDefaultPosition`, `triggerSize`, `triggerIcon`, `triggerShowWhen` | Positions and styles the floating trigger. |
 | `disableAnimation` | Disables banner and dialog animations. See [motion and animation](/docs/customization/motion). |
 | `consentCategories` | Limits categories shown in preferences within the policy's scope. |

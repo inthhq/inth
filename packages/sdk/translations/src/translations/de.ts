@@ -172,8 +172,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Widersprechen',
-		description:
-			'Diese Website verkauft oder teilt deine personenbezogenen Daten nicht, und deine Auswahl ist in diesem Browser gespeichert.',
 		done: 'Fertig',
 		headingAll:
 			'Verkauf und Weitergabe deiner personenbezogenen Daten sowie zielgerichtete Werbung',

@@ -55,7 +55,7 @@ const model = resolveIABPromptModel({
 	classNames: iabPromptClassNames,
 	disableAnimation: inth.options.disableAnimation,
 	iabState: inth.iabState,
-	isIabPolicy: inth.isIab,
+	isIabPolicy: inth.isIAB,
 	language: inth.firstPaint?.view?.wording?.language ?? inth.inputs.language,
 	presentation: applyExperimentAssignment(
 		inth.options.presentation,
@@ -75,7 +75,7 @@ const colorSchemeScript = emitConfig
 const themeCSS = emitConfig ? buildThemeCSS(theme) : '';
 
 const shouldRender =
-	inth.hasConsentUi && (force || inth.shouldShowBanner) && model.canRender;
+	inth.hasConsentUI && (force || inth.shouldShowBanner) && model.canRender;
 const hidden = inth.prerendered && !force;
 const allInOne = model.layout.flow === 'all-in-one';
 ---

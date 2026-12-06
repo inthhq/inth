@@ -29,8 +29,8 @@ export const GLOBAL_COMPONENTS: readonly GlobalComponentEntry[] = [
 	},
 	{
 		file: 'panel-trigger',
-		name: 'ConsentDialogTrigger',
-		specifier: '@inth/vue/runtime/components/consent-dialog-trigger.vue',
+		name: 'ConsentBannerTrigger',
+		specifier: '@inth/vue/runtime/components/consent-banner-trigger.vue',
 	},
 	{
 		file: 'consent-gate',

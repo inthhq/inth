@@ -122,10 +122,7 @@ const ReactHarnessPage = () => (
 					<Diagnostics scripts={DEMO_SCRIPTS} />
 				</Suspense>
 			</main>
-			<ConsentBanner
-				title="We value your privacy"
-				description="Click a button below to commit immediately, or Customize to open the preference dialog."
-			/>
+			<ConsentBanner />
 			<ConsentWidget />
 		</ConsentDraftProvider>
 	</InthProvider>

@@ -5,20 +5,13 @@ import {
 	Component,
 	computed,
 	DestroyRef,
-	effect,
 	inject,
 	input,
 	PLATFORM_ID,
-	viewChild,
 } from '@angular/core';
-import type { ElementRef } from '@angular/core';
-import type {
-	OptOutLinkVariant,
-	PrivacyChoicesLinkState,
-} from '@inth/sdk/surface-state';
+import type { PrivacyChoicesLinkState } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
-import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
@@ -48,26 +41,13 @@ import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 		'{{ link.label }}' +
 		'@if (link.icon) {<svg inth-opt-out-icon [attr.class]="iconClass()" [attr.width]="iconSize()?.width ?? null" [attr.height]="iconSize()?.height ?? null"></svg>}' +
 		'</button>' +
-		'}' +
-		'<span #projected hidden aria-hidden="true"><ng-content /></span>',
+		'}',
 })
 export class PrivacyChoicesLink {
 	readonly #consent = inject(ConsentManager);
 	readonly #theme = inject(ConsentTheme);
 	readonly #session = inject(ConsentSession);
-	private readonly projected =
-		viewChild<ElementRef<HTMLSpanElement>>('projected');
 
-	/**
-	 * @deprecated Ignored on the policies session: the active policy decides
-	 * the link's label and icon.
-	 */
-	readonly children = input<string | undefined>(undefined);
-	/**
-	 * @deprecated Ignored on the policies session: the active policy decides
-	 * the link's label and icon.
-	 */
-	readonly variant = input<OptOutLinkVariant | undefined>(undefined);
 	/** A class for the button. */
 	readonly rootClass = input<string | undefined>(undefined);
 
@@ -75,8 +55,8 @@ export class PrivacyChoicesLink {
 	protected readonly link = computed((): PrivacyChoicesLinkState | null => {
 		const state = this.#session.state();
 		// Under IAB TCF the link reopens the IAB banner's preferences. An
-		// external CMP owns its own link, so hasConsentUi() keeps it hidden.
-		if (this.#consent.isIabActive() && this.#consent.hasConsentUi()) {
+		// external CMP owns its own link, so hasConsentUI() keeps it hidden.
+		if (this.#consent.isIABActive() && this.#consent.hasConsentUI()) {
 			return {
 				icon: 'cppa-opt-out',
 				label: state.slots['link.privacy-choices'],
@@ -121,29 +101,6 @@ export class PrivacyChoicesLink {
 	);
 
 	constructor() {
-		let projectedDetected = false;
-		effect(() => {
-			if (this.#session.state().envelope === null) {
-				return;
-			}
-			const hostSlot = this.projected()?.nativeElement;
-			if (hostSlot) {
-				const hasContent = [...hostSlot.childNodes].some(
-					(node) =>
-						node.nodeType === 1 ||
-						(node.nodeType === 3 && (node.textContent ?? '').trim() !== '')
-				);
-				if (hasContent) {
-					projectedDetected = true;
-					hostSlot.replaceChildren();
-				}
-			}
-			warnIgnoredPrivacyChoicesLinkProps({
-				children: projectedDetected || this.children() !== undefined,
-				variant: this.variant() !== undefined,
-			});
-		});
-
 		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
 			return;
 		}

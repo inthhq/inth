@@ -468,7 +468,7 @@ const resolveBannerLayout = (
  * @remarks
  * Uses the same Card, Bar and Drawer shell as `ConsentBanner` and unfolds the
  * TCF 2.4 Purposes and Vendors preference centre in place. Reopening via
- * `<ConsentDialogTrigger />`, `<PrivacyChoicesLink />`, or `openDialog()`
+ * `<ConsentBannerTrigger />`, `<PrivacyChoicesLink />`, or `openDialog()`
  * reopens the same surface already expanded with a close control.
  *
  * The preference-centre body and its styles load on demand: in idle time

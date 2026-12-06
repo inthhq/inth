@@ -31,18 +31,6 @@ export type {
 
 /** The `<ConsentBanner />` props that shape its markup. */
 export interface PromptProps {
-	/** Ignored under policies (wording comes from the policy). */
-	title?: string;
-	/** Ignored under policies (wording comes from the policy). */
-	description?: string;
-	/** Ignored under policies (wording comes from the policy). */
-	rejectButtonText?: string;
-	/** Ignored under policies (wording comes from the policy). */
-	acceptButtonText?: string;
-	/** Ignored under policies (wording comes from the policy). */
-	dismissButtonText?: string;
-	/** Ignored under policies (wording comes from the policy). */
-	customizeButtonText?: string;
 	/** Ship the DOM without the bundled stylesheet's class names. */
 	noStyle?: boolean;
 	/**

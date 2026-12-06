@@ -125,10 +125,10 @@ export class HeadlessConsent {
 			isVisible: banner
 				? state.banner !== null &&
 					activeUI !== 'dialog' &&
-					!this.#consent.isIabActive()
+					!this.#consent.isIABActive()
 				: activeUI === 'dialog' &&
 					state.settings !== null &&
-					!this.#consent.isIabActive(),
+					!this.#consent.isIABActive(),
 			orderedActions: actions?.orderedActions ?? [],
 			primaryActions: actions?.primaryActions ?? [],
 		};

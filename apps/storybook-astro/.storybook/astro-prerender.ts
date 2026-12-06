@@ -12,7 +12,6 @@ import type {
 	StorybookOptOutSeedKind,
 	StorybookSessionOptions,
 } from '../../storybook-session-policy.ts';
-import { recipePageHtml } from '../src/docs-recipe-page.ts';
 import type { AstroStoryVariant } from '../src/story-variants.ts';
 
 const storybookDir = path.dirname(fileURLToPath(import.meta.url));
@@ -51,13 +50,6 @@ const COMPONENT_FILES: Record<string, string> = {
 	'opt-out-confirmation': 'components/opt-out-confirmation.astro',
 	'privacy-choices-link': 'components/privacy-choices-link.astro',
 };
-
-/**
- * The recipe page's footer control: the site's own button, as React's
- * recipe page has it. Astro's client boot opens the preferences on click.
- */
-const RECIPE_SETTINGS_BUTTON =
-	'<button type="button" data-inth-action="customize" data-inth-dialog="preferences">Privacy settings</button>';
 
 const stripDevAttributes = function stripDevAttributes(html: string): string {
 	return html.replace(/\s+data-astro-source-(?:file|loc)="[^"]*"/gu, '');
@@ -380,12 +372,6 @@ const renderVariants = async function renderVariants(
 				// oxlint-disable-next-line no-await-in-loop -- One shared container.
 				const link = await renderPart(PRIVACY_CHOICES_LINK_FILE, {});
 				html = `${clean(link)}${html}`;
-			}
-			if (variant.recipePage) {
-				html = recipePageHtml({
-					preferencesControl: RECIPE_SETTINGS_BUTTON,
-					recipe: html,
-				});
 			}
 			if (story) {
 				// oxlint-disable-next-line no-await-in-loop -- See above.

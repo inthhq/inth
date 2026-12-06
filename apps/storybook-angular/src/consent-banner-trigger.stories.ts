@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@analogjs/storybook-angular';
 import { ConsentBanner } from '@inth/angular';
-import { ConsentDialogTrigger } from '@inth/angular/consent-dialog-trigger';
+import { ConsentBannerTrigger } from '@inth/angular/consent-banner-trigger';
 import type {
-	ConsentDialogTriggerPosition,
-	ConsentDialogTriggerSize,
-	ConsentDialogTriggerVisibility,
-} from '@inth/angular/consent-dialog-trigger';
+	ConsentBannerTriggerPosition,
+	ConsentBannerTriggerSize,
+	ConsentBannerTriggerVisibility,
+} from '@inth/angular/consent-banner-trigger';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
@@ -15,9 +15,9 @@ import {
 } from './storybook-consent-fixtures';
 
 interface TriggerStoryArgs {
-	defaultPosition?: ConsentDialogTriggerPosition;
-	size?: ConsentDialogTriggerSize;
-	showWhen?: ConsentDialogTriggerVisibility;
+	defaultPosition?: ConsentBannerTriggerPosition;
+	size?: ConsentBannerTriggerSize;
+	showWhen?: ConsentBannerTriggerVisibility;
 }
 
 /** The trigger reopens the banner with its settings. */
@@ -59,12 +59,12 @@ const meta = {
 			storedConsent: editableStoredConsent,
 		}),
 		moduleMetadata: {
-			imports: [ConsentBanner, ConsentDialogTrigger],
+			imports: [ConsentBanner, ConsentBannerTrigger],
 		},
 		props: args,
 		template: `
 			<inth-consent-banner />
-			<inth-consent-dialog-trigger
+			<inth-consent-banner-trigger
 				[defaultPosition]="defaultPosition"
 				[showWhen]="showWhen"
 				[size]="size"

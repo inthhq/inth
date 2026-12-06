@@ -171,8 +171,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Loobu',
-		description:
-			'See sait ei müü ega jaga teie isikuandmeid ja teie valik on selles brauseris salvestatud.',
 		done: 'Valmis',
 		headingAll: 'Teie isikuandmete müük, jagamine ja suunatud reklaam',
 		headingSaleAndShare: 'Teie isikuandmete müük ja jagamine',

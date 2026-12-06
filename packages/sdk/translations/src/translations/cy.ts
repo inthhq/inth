@@ -172,8 +172,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Optio allan',
-		description:
-			'Ni fydd y wefan hon yn gwerthu nac yn rhannu eich gwybodaeth bersonol, ac mae eich dewis wedi ei gadw yn y porwr hwn.',
 		done: 'Wedi gorffen',
 		headingAll:
 			'Gwerthu a rhannu eich gwybodaeth bersonol a hysbysebu wedi’i dargedu',

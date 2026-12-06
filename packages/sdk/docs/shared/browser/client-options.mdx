@@ -75,11 +75,10 @@ group: reference
   | `shadow` | `boolean` | `true` | Render inside a shadow root. `false` renders into the page, where your stylesheet applies. |
   | `styles` | `boolean` | `true` | Include the bundled stylesheet. Set `false` with `shadow: false` when the page loads the stylesheet itself. |
   | `noStyle` | `boolean` | `false` | Render markup with no `inth` classes and no bundled stylesheet, for fully custom CSS. `theme` and `css` still apply. |
-  | `disableAnimation` | `boolean` | the visitor's reduced motion setting | Show and hide surfaces without transitions. |
+  | `disableAnimation` | `boolean` | the visitor's reduced motion setting | IAB UI only. Show and hide the IAB banner and dialog without transitions. The stock policies UI ignores it with a development warning. |
   | `container` | element or CSS selector | `document.body` | Where the UI host element is appended. A selector that matches nothing throws. |
   | `banner` | `boolean` or banner options | `true` | `false` renders no banner. An object sets copy and behavior; see the banner options. |
   | `dialog` | `boolean` or dialog options | `true` | `false` renders no preference dialog. |
-  | `trigger` | `boolean` or trigger options | `false` | Render the floating button that reopens the dialog. |
   | `iab` | `{ loadErrorText?, saveErrorText?, moreVendorsText? }` | translated copy | Copy for the IAB vendor list states. IAB build only. |
 </section>
 
@@ -92,12 +91,13 @@ group: reference
   | --- | --- | --- | --- |
   | `legalLinks` | list of `privacyPolicy`, `cookiePolicy`, `termsOfService`, or `null` | none | Which configured legal links to show after the description. `null` or `[]` shows none. |
   | `scrollLock`, `trapFocus` | `boolean` | from `presentation` | IAB banner only. Block the page while it is up. |
+  | `title`, `description`, `acceptButtonText`, `rejectButtonText`, `customizeButtonText` | `string` | translated copy | IAB banner only. Replace the heading, body and button labels. |
+  | `disableAnimation` | `boolean` | `ui.disableAnimation` | IAB banner only. Show and hide it without transitions. |
 
   Banner container, edge style, blocking, and copy come from your policy in the
-  Inth Dashboard. Host `container`, `edgeStyle`, `blockUntilChoice`, and text
-  options (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
-  `customizeButtonText`) on `ui.banner` or `presentation.prompt` are ignored by
-  the policies session with a one-time development warning.
+  Inth Dashboard. The stock policies banner ignores the text options and
+  `disableAnimation` with a one-time development warning. It also ignores `container`,
+  `edgeStyle`, and `blockUntilChoice` under `presentation.prompt`, without one.
 </section>
 
 <section id="containers">
@@ -126,24 +126,14 @@ group: reference
 
   | Option | Type | Default | What it does |
   | --- | --- | --- | --- |
-  | `legalLinks` | list of `privacyPolicy`, `cookiePolicy`, `termsOfService`, or `null` | the regime's link | The dialog's footer shows one link: the Cookie Policy in the EU, the Privacy Policy in the US. A list shows it only when the list names it; `null` hides it. |
+  | `legalLinks` | list of `privacyPolicy`, `cookiePolicy`, `termsOfService`, or `null` | the banner's list | IAB dialog only. Which configured legal links the IAB preference dialog shows. `null` shows none. |
+
+  The stock policies dialog ignores `ui.dialog.legalLinks` with a development
+  warning. Its footer shows one link: the Cookie Policy in the EU, the Privacy
+  Policy in the US.
 
   The dialog's title, description, category names and button labels come
   from translations. Change them through `i18n`.
-</section>
-
-<section id="trigger">
-  ## Trigger options
-
-  `ui.trigger: true` shows the trigger with its defaults. An object sets these:
-
-  | Option | Type | Default | What it does |
-  | --- | --- | --- | --- |
-  | `position` | `'bottom-right'`, `'bottom-left'`, `'top-right'` or `'top-left'` | `'bottom-right'` | The corner the button starts in. |
-  | `size` | `'sm'`, `'md'` or `'lg'` | `'md'` | Button size. |
-  | `showWhen` | `'always'` or `'after-consent'` | `'always'` | `after-consent` hides the button until the visitor has answered the prompt. |
-  | `ariaLabel` | `string` | "Open privacy settings" | The button's accessible name. It has no visible text. |
-  | `persistPosition` | `boolean` | `true` | Remember the corner a visitor dragged the button to, in localStorage. A remembered corner wins over `position`. |
 </section>
 
 <section id="page-actions">

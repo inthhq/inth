@@ -11,7 +11,7 @@ import { useConsentConfig } from '../composables/config';
 import { useMounted } from '../composables/use-mounted';
 import { useSessionSurface } from '../session-surface';
 import { LazyIabConsentBanner } from './lazy-iab-prompt';
-import { LazyConsentDialogTrigger } from './lazy-panel-trigger';
+import { LazyConsentBannerTrigger } from './lazy-panel-trigger';
 import ConsentBanner from './prompt/prompt.vue';
 
 // The default slot renders after the surfaces, so a root that wraps the
@@ -67,7 +67,7 @@ watch(
 		<template v-else-if="!isIab">
 			<ConsentBanner v-if="hasSession" />
 		</template>
-		<LazyConsentDialogTrigger v-if="config.showTrigger && mounted" />
+		<LazyConsentBannerTrigger v-if="config.showTrigger && mounted" />
 	</template>
 	<slot />
 </template>

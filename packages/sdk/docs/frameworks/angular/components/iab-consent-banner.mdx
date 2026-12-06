@@ -25,7 +25,6 @@ Configure the `iab` option on `provideInth()` first; see [IAB TCF](../iab).
 | --- | --- | --- | --- |
 | `primaryButton` | `'accept'`, `'reject'` or `'customize'` | `'customize'` | Button given primary styling. |
 | `initialTab` | `'purposes'` or `'vendors'` | `'purposes'` | Initial active tab when the preference center expands. |
-| `models` | `Model[]` | `['iab']` | Policy models rendered by this banner. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes. |
 | `disableAnimation` | `boolean` | provider value | Disables enter and exit transitions. |
 | `scrollLock`, `trapFocus` | `boolean` | provider value | Lock page scroll or trap focus while open. Policy presentation can still enforce blocking. |
@@ -44,7 +43,7 @@ Copy comes from IAB translations in the visitor's language. Use
   partners link unfolds it on the vendors tab. The expanded body chunk
   lazy-loads on first open (prefetched during idle time).
 - Reopening preferences via `<inth-privacy-choices-link>`,
-  `<inth-consent-dialog-trigger>`, or `ConsentManager.setActiveUI('dialog')`
+  `<inth-consent-banner-trigger>`, or `ConsentManager.setActiveUI('dialog')`
   opens `<inth-iab-consent-banner>` already expanded with a close button.
 - Switches update purpose consent, legitimate interest, special feature
   opt-ins and vendor consent; Save encodes a new TC String.

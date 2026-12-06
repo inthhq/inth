@@ -4,7 +4,7 @@
 	/** Opens the dialog once the page renders, as the page link would. */
 	const consent = getConsentManager();
 	$effect(() => {
-		if (consent.hasConsentUi) {
+		if (consent.hasConsentUI) {
 			consent.setActiveUI('dialog');
 		}
 	});

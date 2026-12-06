@@ -56,25 +56,25 @@ import {
 import {
 	useConsentActiveUI,
 	useConsentConfig,
-	useConsentIabSave,
-	useConsentIabSelection,
+	useConsentIABSave,
+	useConsentIABSelection,
 	useConsentInit,
-	useIabTranslations,
+	useIABTranslations,
 } from '#inth/composables';
-import type { IabPreferenceTab } from '#inth/composables';
+import type { IABPreferenceTab } from '#inth/composables';
 
 import {
 	useConsentKernel,
 	useConsentKernelContext,
 	useConsentSnapshot,
-	useHasConsentUi,
+	useHasConsentUI,
 } from '../composables/use-consent-kernel';
 import {
 	useConsentPolicyActions,
 	useFocusBlocking,
 } from '../composables/use-consent-policy-actions';
 import { useResolvedPresentation } from '../composables/use-experiment';
-import { useIabPreferenceTab } from '../composables/use-iab-preference-tab';
+import { useIABPreferenceTab } from '../composables/use-iab-preference-tab';
 import { useLateEntry } from '../composables/use-late-entry';
 import { useMounted } from '../composables/use-mounted';
 import {
@@ -120,7 +120,7 @@ const props = withDefaults(
 		edgeStyle?: ConsentEdgeStyle;
 		blockUntilChoice?: boolean;
 		models?: Model[];
-		initialTab?: IabPreferenceTab;
+		initialTab?: IABPreferenceTab;
 	}>(),
 	{
 		blockUntilChoice: undefined,
@@ -140,16 +140,16 @@ const config = useConsentConfig();
 const init = useConsentInit();
 const snapshot = useConsentSnapshot();
 const kernelContext = useConsentKernelContext();
-const preferenceTab = useIabPreferenceTab();
-const iabSelection = useConsentIabSelection();
+const preferenceTab = useIABPreferenceTab();
+const iabSelection = useConsentIABSelection();
 const kernel = useConsentKernel();
-const saveIab = useConsentIabSave();
+const saveIab = useConsentIABSave();
 const resolvedPresentation = useResolvedPresentation();
 const sessionSurface = useSessionSurface();
 const phone = usePhoneLayout();
 const mounted = useMounted();
-const iabT = useIabTranslations();
-const hasConsentUi = useHasConsentUi();
+const iabT = useIABTranslations();
+const hasConsentUI = useHasConsentUI();
 
 const save = (...args: Parameters<typeof saveIab>) =>
 	saveSessionIABSurface(
@@ -205,7 +205,7 @@ const bannerSummary = computed(() =>
 
 const shouldShow = computed(() => {
 	const hasGvlOrRef = Boolean(gvl.value || initValue.value?.gvlReference);
-	if (!(hasConsentUi.value && modelMatches.value && hasGvlOrRef)) {
+	if (!(hasConsentUI.value && modelMatches.value && hasGvlOrRef)) {
 		return false;
 	}
 	if (isReopened.value) {
@@ -303,7 +303,7 @@ const effectiveBlocking = computed(() =>
 );
 
 const expandedInBanner = ref(false);
-const selectedTab = ref<IabPreferenceTab | null>(null);
+const selectedTab = ref<IABPreferenceTab | null>(null);
 const expanded = computed(
 	() => allInOne.value || isReopened.value || expandedInBanner.value
 );
@@ -422,7 +422,7 @@ const sessionClose = computed(() =>
 );
 const showClose = computed(() => isReopened.value || sessionClose.value);
 
-const openFold = function openFold(tab: IabPreferenceTab, event?: Event) {
+const openFold = function openFold(tab: IABPreferenceTab, event?: Event) {
 	selectedTab.value = tab;
 	if (!props.initialTab) {
 		preferenceTab.value = tab;
@@ -433,7 +433,7 @@ const openFold = function openFold(tab: IabPreferenceTab, event?: Event) {
 	cardRef.value?.focus({ preventScroll: true });
 };
 
-const onSelectTab = function onSelectTab(tab: IabPreferenceTab) {
+const onSelectTab = function onSelectTab(tab: IABPreferenceTab) {
 	selectedTab.value = tab;
 	if (!props.initialTab) {
 		preferenceTab.value = tab;

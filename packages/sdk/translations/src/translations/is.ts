@@ -171,8 +171,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Afþakka',
-		description:
-			'Þessi vefsíða mun ekki selja eða deila persónuupplýsingum þínum og val þitt er vistað í þessum vafra.',
 		done: 'Lokið',
 		headingAll:
 			'Sala og miðlun persónuupplýsinga þinna og markvissar auglýsingar',

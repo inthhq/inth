@@ -109,7 +109,7 @@ export const useHasConsentPolicy = () => {
  * controls, rights, or an IAB TCF surface). `false` while an external CMP
  * owns consent or before a policy arrives.
  */
-export const useHasConsentUi = () => {
+export const useHasConsentUI = () => {
 	const snapshot = useConsentSnapshot();
 	const surface = useSessionSurface();
 	return computed(() => {

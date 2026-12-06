@@ -8,7 +8,7 @@ Customize Inth banner and dialog copy in TanStack Start, override messages per l
 
 ## Where the copy comes from
 
-The banner, dialog, widget, and gate placeholder read from the policies and translations configured in your Inth project. Edit banner wording in your policy in the Inth Dashboard so copy changes apply without a deploy. For non-banner surfaces, pass `options.i18n` on `InthProvider`; host text props on `ConsentBanner` are ignored by the policies session.
+The banner, dialog, widget, and gate placeholder read from the policies and translations configured in your Inth project. Edit banner wording in your policy in the Inth Dashboard so copy changes apply without a deploy. For non-banner surfaces, pass `options.i18n` on `InthProvider`.
 
 See [Copy and translations](/docs/customization/translations) for message keys and merge rules.
 
@@ -18,7 +18,7 @@ In the [quickstart](/docs/frameworks/tanstack-start/quickstart) setup, the root 
 
 Override the detected language in one of three places:
 
-- `consentRequestMiddleware({ language })` in `src/start.ts` fixes one language for every request.
+- `inthMiddleware({ language })` in `src/start.ts` fixes one language for every request.
 - `createConsentStateHandler({ language })` fixes one language for the root loader.
 - `resolveConsent({ language })` from `@inth/tanstack-start/server`, inside a custom server function, picks a language per request such as a URL locale.
 

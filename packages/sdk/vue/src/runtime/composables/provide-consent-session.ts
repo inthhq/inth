@@ -1,8 +1,5 @@
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
-import {
-	createSurfaceController,
-	warnIgnoredPresentation,
-} from '@inth/sdk/ui/utils/envelope-controller';
+import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	SurfaceController,
 	SurfaceHost,
@@ -125,8 +122,6 @@ export const provideConsentSession = function provideConsentSession(
 				state.value = null;
 				return;
 			}
-			// The envelope decides container, edge style and page blocking.
-			warnIgnoredPresentation(config.value.presentation?.prompt);
 			const controller = createSurfaceController(session, {
 				adapter: createVueSurfaceAdapter(),
 			});

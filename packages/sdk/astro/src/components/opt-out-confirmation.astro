@@ -18,19 +18,13 @@ import ComponentStyles from './component-styles.astro';
 
 interface Props {
 	/**
-	 * @deprecated Kept for backwards compatibility; no framework island is loaded.
-	 *
-	 * @default false
-	 */
-	preload?: boolean;
-	/**
 	 * Skip the confirmation view's enter and exit animations. Defaults to the
 	 * integration's `disableAnimation`.
 	 */
 	disableAnimation?: boolean;
 }
 
-const { preload = false, disableAnimation } = Astro.props;
+const { disableAnimation } = Astro.props;
 ---
 
 <ComponentStyles />
@@ -40,6 +34,5 @@ const { preload = false, disableAnimation } = Astro.props;
 	data-disable-animation={disableAnimation === undefined
 		? undefined
 		: String(disableAnimation)}
-	data-preload={preload ? 'true' : undefined}
 >
 </div>

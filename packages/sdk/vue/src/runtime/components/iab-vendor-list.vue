@@ -25,7 +25,7 @@ import { computed, ref, toValue, watch } from 'vue';
 import {
 	useConsentConfig,
 	useConsentInit,
-	useIabTranslations,
+	useIABTranslations,
 } from '#inth/composables';
 
 import { SwitchRoot, SwitchThumb } from '../primitives';
@@ -55,7 +55,7 @@ const emit = defineEmits<{
 
 const init = useConsentInit();
 const config = useConsentConfig();
-const iabT = useIabTranslations();
+const iabT = useIABTranslations();
 const searchTerm = ref('');
 const expandedVendors = ref<Record<string, boolean>>({});
 

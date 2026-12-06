@@ -47,10 +47,7 @@ import {
 	syncPolicyAppearanceStyle,
 } from '@inth/sdk/ui/theme';
 import type { Theme } from '@inth/sdk/ui/theme';
-import {
-	createSurfaceController,
-	warnIgnoredPresentation,
-} from '@inth/sdk/ui/utils/envelope-controller';
+import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
 	SurfaceBoundActions,
@@ -69,7 +66,6 @@ import type {
 } from '@inth/sdk/ui/utils/envelope-surface';
 import { isLateEntry } from '@inth/sdk/ui/utils/late-entry';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
-import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 
 import type {
 	AstroConsentSaveInput,
@@ -124,9 +120,6 @@ export const DEFAULT_LABEL_ATTRIBUTE = 'data-inth-default-label';
 /** The opt-out icon's classes, or none under `noStyle`. */
 export const ICON_CLASS_ATTRIBUTE = 'data-inth-icon-class';
 
-/** Marks a `<PrivacyChoicesLink />` whose host passed the ignored `variant` prop. */
-export const IGNORED_VARIANT_ATTRIBUTE = 'data-inth-ignored-variant';
-
 /** Marks an icon-only trigger whose children must not be overwritten with text. */
 export const ICON_ONLY_ATTRIBUTE = 'data-inth-icon-only';
 
@@ -165,7 +158,7 @@ export interface SessionSurfaces {
 }
 
 export interface SessionSurfacesOptions {
-	/** The integration's options the prompt reads, `presentation` included. */
+	/** The integration's options the prompt reads. */
 	options: PromptOptions & {
 		colorScheme?: 'light' | 'dark' | 'system' | 'none' | null;
 		inlineStyles?: boolean;
@@ -465,18 +458,6 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 		// contract-1 opt-out variant.
 		link.removeAttribute('data-opt-out-variant');
 		link.removeAttribute('data-inth-rights');
-		const hadHostChildren = !link.hasAttribute(DEFAULT_LABEL_ATTRIBUTE);
-		const hadHostVariant = link.hasAttribute(IGNORED_VARIANT_ATTRIBUTE);
-		if (hadHostVariant) {
-			link.removeAttribute(IGNORED_VARIANT_ATTRIBUTE);
-		}
-		warnIgnoredPrivacyChoicesLinkProps({
-			children: hadHostChildren,
-			variant: hadHostVariant,
-		});
-		if (hadHostChildren) {
-			link.setAttribute(DEFAULT_LABEL_ATTRIBUTE, '');
-		}
 		setPackLabel(
 			link,
 			'PrivacyChoicesLink',
@@ -548,7 +529,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	surfaceOptions: SessionSurfacesOptions
 ): SessionSurfaces {
 	const { host, options, kernel } = surfaceOptions;
-	warnIgnoredPresentation(options.presentation?.prompt);
 	// A host's own Close or Continue (`session.dismiss`) ends the banner
 	// too: the controller follows every dismissal core accepts.
 	const controller = createSurfaceController(session);
@@ -1720,23 +1700,23 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 
 	const syncTriggers = function syncTriggers(state: SurfaceState): void {
 		const { settings } = state.persistent;
-		const hasConsentUi =
+		const hasConsentUI =
 			state.envelope !== null &&
 			(state.envelope.firstLayer !== 'none' ||
 				state.envelope.controls.length > 0);
 		for (const trigger of document.querySelectorAll<HTMLElement>(
 			TRIGGER_SELECTOR
 		)) {
-			trigger.hidden = !hasConsentUi;
+			trigger.hidden = !hasConsentUI;
 			if (
-				hasConsentUi &&
+				hasConsentUI &&
 				trigger.getAttribute('data-inth-dialog') !== 'iab' &&
 				!isIconOnlyTrigger(trigger)
 			) {
 				// The settings link's words, from the pack (`settingsLink.label`).
 				setPackLabel(
 					trigger,
-					'ConsentDialogTrigger',
+					'ConsentBannerTrigger',
 					settings
 						? state.text.labelOf(settings)
 						: state.text.uiOf('settingsLink.label'),

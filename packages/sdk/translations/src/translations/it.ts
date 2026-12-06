@@ -173,8 +173,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Rifiuta',
-		description:
-			'Questo sito non venderà né condividerà i tuoi dati personali e la tua scelta è salvata in questo browser.',
 		done: 'Fine',
 		headingAll:
 			'Vendita e condivisione delle tue informazioni personali e pubblicità mirata',

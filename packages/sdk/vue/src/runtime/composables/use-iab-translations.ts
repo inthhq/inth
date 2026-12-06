@@ -10,8 +10,8 @@ import { useConsentInit } from './use-consent-init';
  * The IAB copy for the active language, each key the bundle leaves out
  * filled from English.
  */
-export const useIabTranslations =
-	function useIabTranslations(): ComputedRef<ResolvedIABCopy> {
+export const useIABTranslations =
+	function useIABTranslations(): ComputedRef<ResolvedIABCopy> {
 		const init = useConsentInit();
 		return computed(() =>
 			resolveIABCopy(

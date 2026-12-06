@@ -119,9 +119,9 @@ export const uiItems: UiItem[] = [
 	{
 		description:
 			'Floating button that reopens the consent dialog after the banner closes.',
-		files: [component('consent-dialog-trigger.tsx')],
-		name: 'consent-dialog-trigger',
-		title: 'Consent dialog trigger',
+		files: [component('consent-banner-trigger.tsx')],
+		name: 'consent-banner-trigger',
+		title: 'Consent banner trigger',
 	},
 	{
 		description: 'Inline consent preferences for a privacy or settings page.',

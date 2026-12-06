@@ -21,7 +21,7 @@ same props, except that `state` replaces `mode` and supplies `firstPaint`.
 | `colorScheme` | `'light'`, `'dark'`, `'system'` or `null` | none | Toggles the `inth-dark` class on `<html>`. `null` or unset leaves `<html>` alone. Updates after mount. |
 | `noStyle` | `boolean` | `false` | Renders every component without Inth's classes. A component's own `noStyle` wins. |
 | `disableAnimation` | `boolean` | follows `prefers-reduced-motion` | Turns off enter and exit transitions. |
-| `scrollLock`, `trapFocus` | `boolean` | from `presentation` | Defaults for the IAB banner and dialog and for the opt-in confirmation. The consent banner blocks through `blockUntilChoice`, and the consent dialog always blocks. |
+| `scrollLock`, `trapFocus` | `boolean` | from `presentation` | Defaults for the IAB banner and dialog and for the opt-in confirmation. The consent banner blocks as the policy says, and the consent dialog always blocks. |
 | `preloadDialog` | `'idle'` or `'intent'` | `'idle'` | When deferred preference panel chunks (such as `IABConsentBanner`'s expanded TCF panel) start loading before their first open. See [IAB TCF](../iab). |
 | `networkBlocker` | options or `false` | off | Holds `fetch` and XHR requests to listed domains until their category is allowed. Updates after mount: new rules and `enabled` apply, and `false` removes the blocker. The blocker loads on demand. See [network blocker](../network-blocker). |
 | `iframeBlocker` | `{ disableAutomaticBlocking?: boolean }` or `false` | on | Gates iframes that carry `data-category`. Updates after mount: `false` removes the blocker and a new `disableAutomaticBlocking` rebuilds it. See [embeds](../embeds). |

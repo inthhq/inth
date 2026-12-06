@@ -57,10 +57,6 @@ const DEMO_SCRIPTS: Script[] = [
 	},
 ];
 
-const BANNER_DESCRIPTION =
-	'Click a button below to commit immediately, or Customize to open the ' +
-	'preference dialog.';
-
 const ReactManifestClientPage = () => (
 	<InthProvider
 		options={{
@@ -99,10 +95,7 @@ const ReactManifestClientPage = () => (
 					<Diagnostics scripts={DEMO_SCRIPTS} />
 				</Suspense>
 			</main>
-			<ConsentBanner
-				title="We value your privacy"
-				description={BANNER_DESCRIPTION}
-			/>
+			<ConsentBanner />
 			<ConsentWidget />
 		</ConsentDraftProvider>
 	</InthProvider>

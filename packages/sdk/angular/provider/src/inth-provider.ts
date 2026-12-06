@@ -6,8 +6,8 @@ import {
 } from '@angular/core';
 import type { ɵLegalLinkSelection as LegalLinkSelection } from '@inth/angular';
 import { ConsentBanner } from '@inth/angular';
-import { ConsentDialogTrigger } from '@inth/angular/consent-dialog-trigger';
-import type { ConsentDialogTriggerOptions } from '@inth/angular/consent-dialog-trigger';
+import { ConsentBannerTrigger } from '@inth/angular/consent-banner-trigger';
+import type { ConsentBannerTriggerOptions } from '@inth/angular/consent-banner-trigger';
 
 /**
  * The stock consent UI in one tag: the cookie banner, which also reopens
@@ -28,7 +28,7 @@ import type { ConsentDialogTriggerOptions } from '@inth/angular/consent-dialog-t
 	// Wrapped around an app, the tag adds no box, so a flex or grid root
 	// lays out the app's elements as before.
 	host: { style: 'display: contents' },
-	imports: [ConsentBanner, ConsentDialogTrigger],
+	imports: [ConsentBanner, ConsentBannerTrigger],
 	selector: 'inth-provider',
 	template: `<inth-consent-banner
 			[noStyle]="noStyle()"
@@ -38,12 +38,11 @@ import type { ConsentDialogTriggerOptions } from '@inth/angular/consent-dialog-t
 		/>
 		@if (triggerOptions(); as trigger) {
 			@defer (on immediate) {
-				<inth-consent-dialog-trigger
+				<inth-consent-banner-trigger
 					[defaultPosition]="trigger.defaultPosition ?? 'bottom-right'"
 					[persistPosition]="trigger.persistPosition ?? true"
 					[showWhen]="trigger.showWhen ?? 'always'"
 					[size]="trigger.size ?? 'md'"
-					[label]="trigger.label"
 					[noStyle]="trigger.noStyle ?? noStyle()"
 					[rootClass]="trigger.rootClass"
 				/>
@@ -61,14 +60,14 @@ export class InthProvider {
 	/** Show the first layer when a choice is owed. Set `false` to show only when reopened. */
 	readonly showPrompt = input(true);
 	/**
-	 * Render an `<inth-consent-dialog-trigger>` with the banner. Pass an
+	 * Render an `<inth-consent-banner-trigger>` with the banner. Pass an
 	 * object to set the trigger's inputs.
 	 */
-	readonly showTrigger = input<boolean | ConsentDialogTriggerOptions>(false);
+	readonly showTrigger = input<boolean | ConsentBannerTriggerOptions>(false);
 
 	/** @internal */
 	protected readonly triggerOptions = computed(
-		(): ConsentDialogTriggerOptions | null => {
+		(): ConsentBannerTriggerOptions | null => {
 			const trigger = this.showTrigger();
 			if (trigger === true) {
 				return {};

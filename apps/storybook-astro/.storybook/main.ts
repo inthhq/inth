@@ -50,9 +50,9 @@ const config: StorybookConfig = {
 					// to come from the same sources as the root, or the dialog reads
 					// another copy of the consent context.
 					{
-						find: /^@inth\/svelte\/dialog-panel$/u,
+						find: /^@inth\/svelte\/runtime-provider$/u,
 						replacement: workspace(
-							'packages/sdk/svelte/src/lib/dialog-panel.ts'
+							'packages/sdk/svelte/src/lib/runtime-provider.ts'
 						),
 					},
 					// The Vue island reaches the Nuxt auto-import shims through

@@ -1,6 +1,6 @@
 import type * as CoreTypes from '@inth/sdk/engine';
 
-import type { ConsentDialogTriggerProps } from '~/components/panel-trigger';
+import type { ConsentBannerTriggerProps } from '~/components/panel-trigger';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 
 /**
@@ -59,11 +59,11 @@ export interface ConsentDialogProps {
 	 *
 	 * - `true` - Show trigger with default settings
 	 * - `false` - Hide trigger (default)
-	 * - `ConsentDialogTriggerProps` - Show trigger with custom props
+	 * - `ConsentBannerTriggerProps` - Show trigger with custom props
 	 *
 	 * @default false
 	 */
-	showTrigger?: boolean | ConsentDialogTriggerProps;
+	showTrigger?: boolean | ConsentBannerTriggerProps;
 
 	/**
 	 * Which consent models this dialog responds to.

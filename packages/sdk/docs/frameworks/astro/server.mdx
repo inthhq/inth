@@ -57,9 +57,9 @@ line is needed.
 | `has` | `(target) => boolean` helper that checks a purpose, `{ service }`, or `{ service, operation }` against `firstPaint` |
 | `shouldShowBanner` | Whether this request should see the banner (`firstPaint.firstLayer === 'banner'`) |
 | `hasPolicy` | Whether a policy resolved for this request |
-| `hasConsentUi` | Whether the resolved policy has a banner or a way back to preferences |
-| `isIab` | Whether the resolved policy uses the `iab-tcf` adapter |
-| `iabState` | The initial IAB state when `isIab` is `true`, or `null` |
+| `hasConsentUI` | Whether the resolved policy has a banner or a way back to preferences |
+| `isIAB` | Whether the resolved policy uses the `iab-tcf` adapter |
+| `iabState` | The initial IAB state when `isIAB` is `true`, or `null` |
 | `prerendered` | Whether this render is shared by every visitor, as on a prerendered page |
 | `inputs` | The request's `country`, `region`, `language` and `gpc` values |
 | `experiment` | The active experiment assignment, if configured |
@@ -84,7 +84,7 @@ an IAB policy:
 import BaseLayout from './base.astro';
 import IABLayout from './iab.astro';
 
-const Layout = Astro.locals.inth?.isIab ? IABLayout : BaseLayout;
+const Layout = Astro.locals.inth?.isIAB ? IABLayout : BaseLayout;
 ---
 ```
 
@@ -174,7 +174,7 @@ a custom middleware or your own components:
 | `markConfigEmitted(Astro.locals)` | Claims the one boot payload per request. Returns `true` for the first caller |
 | `resolveSessionPromptModel(input)` and `resolveIABPromptModel(input)` | The copy, actions, container and class names of the consent prompt and the IAB banner |
 | `renderSessionPromptHTML(model, hidden)` | The collapsed prompt and its page status region as HTML, as `ConsentBanner` renders them |
-| `sessionFirstPaintSheets(container)` | The stylesheets a page inlines for the prompt container |
+| `promptFirstPaintSheets(container)` | The stylesheets a page inlines for the prompt container |
 
 `resolveConsentContext` takes the integration options already resolved. Get
 them from `Astro.locals.inth.options`, or with `resolveOptions()` from

@@ -7,7 +7,6 @@ import { ConsentBanner } from '@inth/svelte';
 import type { Meta, StoryObj } from '@storybook/svelte-vite';
 
 import DocsRecipeStory from './docs-recipe-story.svelte';
-import BottomBar from './docs-recipes/bottom-bar.svelte';
 import HeadlessBar from './docs-recipes/cookie-bar.svelte';
 import { slimBar } from './docs-recipes/slim-bar';
 
@@ -25,14 +24,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const bottomBar = { recipe: BottomBar };
 const slim = { options: slimBar, recipe: ConsentBanner };
 const headlessBar = { recipe: HeadlessBar, settingsBanner: true };
-
-/** Stock banner, `container={{ type: 'banner', edge: 'bottom' }}`. */
-export const BottomBarDesign: Story = { args: bottomBar, play: recipeRenders };
-export const BottomBarAccept: Story = { args: bottomBar, play: recipeAccepts };
-export const BottomBarReject: Story = { args: bottomBar, play: recipeRejects };
 
 /** Stock banner on one row through `theme.slots` classes. */
 export const SlimBarDesign: Story = { args: slim, play: recipeRenders };

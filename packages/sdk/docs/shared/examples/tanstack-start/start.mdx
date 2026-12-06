@@ -1,10 +1,10 @@
 {/* Generated from internals/fixtures/tanstack-start/src/start.ts (docs:start) by scripts/sync-example-docs.ts. Edit the source file. */}
 
 ```ts title="src/start.ts"
-import { consentRequestMiddleware } from '@inth/tanstack-start/middleware';
+import { inthMiddleware } from '@inth/tanstack-start/middleware';
 import { createStart } from '@tanstack/react-start';
 
 export const startInstance = createStart(() => ({
-	requestMiddleware: [consentRequestMiddleware()],
+	requestMiddleware: [inthMiddleware()],
 }));
 ```

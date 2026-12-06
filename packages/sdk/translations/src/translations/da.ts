@@ -171,8 +171,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Frameld',
-		description:
-			'Dette websted sælger eller deler ikke dine personoplysninger, og dit valg er gemt i denne browser.',
 		done: 'Færdig',
 		headingAll:
 			'Salg og deling af dine personoplysninger samt målrettet annoncering',

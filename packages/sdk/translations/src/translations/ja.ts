@@ -179,8 +179,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'オプトアウト',
-		description:
-			'このサイトはあなたの個人情報を販売または共有しません。この選択はこのブラウザに保存されています。',
 		done: '完了',
 		headingAll: '個人情報の販売・共有およびターゲティング広告',
 		headingSaleAndShare: '個人情報の販売および共有',

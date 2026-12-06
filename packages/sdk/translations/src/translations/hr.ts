@@ -172,8 +172,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Odustani',
-		description:
-			'Ova web-lokacija neće prodavati ni dijeliti vaše osobne podatke, a vaš je izbor spremljen u ovom pregledniku.',
 		done: 'Gotovo',
 		headingAll:
 			'Prodaja i dijeljenje vaših osobnih podataka te ciljano oglašavanje',

@@ -4,7 +4,6 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
-	DestroyRef,
 	effect,
 	inject,
 	input,
@@ -17,7 +16,7 @@ import {
 	ViewContainerRef,
 } from '@angular/core';
 import type { ComponentRef } from '@angular/core';
-import type { ConsentContainer, ConsentEdgeStyle } from '@inth/sdk/engine';
+import type { ConsentContainer } from '@inth/sdk/engine';
 import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 
@@ -88,18 +87,6 @@ export class ConsentBanner {
 	readonly noStyle = input<boolean | undefined>(undefined);
 	/** Skip enter and exit motion. Defaults to the provider's setting. */
 	readonly disableAnimation = input<boolean | undefined>(undefined);
-	/** Ignored: wording comes from the policy. Kept only for dev warning. */
-	readonly heading = input<string | undefined>(undefined);
-	/** Ignored: wording comes from the policy. Kept only for dev warning. */
-	readonly description = input<string | undefined>(undefined);
-	/** Ignored: wording comes from the policy. Kept only for dev warning. */
-	readonly rejectButtonText = input<string | undefined>(undefined);
-	/** Ignored: wording comes from the policy. Kept only for dev warning. */
-	readonly customizeButtonText = input<string | undefined>(undefined);
-	/** Ignored: wording comes from the policy. Kept only for dev warning. */
-	readonly acceptButtonText = input<string | undefined>(undefined);
-	/** Ignored: wording comes from the policy. Kept only for dev warning. */
-	readonly dismissButtonText = input<string | undefined>(undefined);
 	/** Which legal links follow the description. Unset shows privacy and cookie policies; `null` shows none. */
 	readonly legalLinks = input<LegalLinkSelection | undefined>(undefined);
 	/**
@@ -109,15 +96,6 @@ export class ConsentBanner {
 	 * @default true
 	 */
 	readonly showPrompt = input(true);
-	/** @deprecated Ignored: container comes from the policy. */
-	readonly container = input<ConsentContainer | undefined>(undefined);
-	/** @deprecated Ignored: edge style comes from the policy. */
-	readonly edgeStyle = input<ConsentEdgeStyle | undefined>(undefined);
-	/**
-	 * @deprecated Ignored on the policies session: set page blocking with
-	 * the policy's scroll lock, per region or as the site default.
-	 */
-	readonly blockUntilChoice = input<boolean | undefined>(undefined);
 
 	/** @internal */
 	protected readonly resolvedNoStyle = resolveNoStyle(this.noStyle);
@@ -127,7 +105,7 @@ export class ConsentBanner {
 	);
 
 	readonly #sessionOwed = computed(() => {
-		if (this.#consent.isIabActive()) {
+		if (this.#consent.isIABActive()) {
 			return false;
 		}
 		const state = this.#session.state();
@@ -164,27 +142,6 @@ export class ConsentBanner {
 	#surface: ComponentRef<PromptSurfaceType> | undefined;
 
 	constructor() {
-		const session = this.#session;
-		effect(() => {
-			session.ignoreHostText('ConsentBanner', {
-				acceptButtonText: this.acceptButtonText(),
-				customizeButtonText: this.customizeButtonText(),
-				description: this.description(),
-				dismissButtonText: this.dismissButtonText(),
-				heading: this.heading(),
-				rejectButtonText: this.rejectButtonText(),
-			});
-		});
-		effect(() => {
-			session.setBannerPresentation({
-				blockUntilChoice: this.blockUntilChoice(),
-				container: this.container(),
-				edgeStyle: this.edgeStyle(),
-			});
-		});
-		inject(DestroyRef).onDestroy(() =>
-			session.setBannerPresentation(undefined)
-		);
 		// The banner confirms an opt-out in its settings, as the dialog did:
 		// the opt-out confirmation (after a revocation reload, or from a
 		// one-click opt-out link) reopens the banner. A standalone

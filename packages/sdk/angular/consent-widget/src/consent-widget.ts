@@ -43,7 +43,7 @@ import {
 } from '@inth/sdk/surface-state';
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
-import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
+import managerStyles from '@inth/sdk/ui/styles/components/consent-widget';
 import optOutConfirmationStyles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';

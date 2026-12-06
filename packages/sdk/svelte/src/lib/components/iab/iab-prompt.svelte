@@ -204,7 +204,7 @@
 	const isLoading = $derived(Boolean(iabState?.isLoadingGVL || !iabState?.gvl));
 
 	const shouldShow = $derived(
-		consent.state.hasConsentUi &&
+		consent.state.hasConsentUI &&
 			iabMatches &&
 			iabState?.config.enabled === true &&
 			((consent.state.activeUI === 'banner' && summary.isReady) || isReopened)
@@ -336,7 +336,7 @@
 	const expanded = $derived(allInOne || isReopened || expandedInBanner);
 	const activeTab = $derived<HeadlessIABPreferenceTab>(
 		selectedTab ??
-			(isReopened ? consent.explicitIabTab : undefined) ??
+			(isReopened ? consent.explicitIABTab : undefined) ??
 			initialTab ??
 			(isReopened ? iabState?.preferenceCenterTab : undefined) ??
 			'purposes'

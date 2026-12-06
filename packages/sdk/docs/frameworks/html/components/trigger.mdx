@@ -1,93 +1,31 @@
 ---
-title: Floating trigger
-description: Add a floating corner button on plain HTML sites to reopen the Inth preference dialog.
+title: Reopen settings
+description: How visitors reopen Inth privacy settings on plain HTML sites. The script tag has no floating corner button.
 group: frameworks
 ---
 
-Display a fixed, draggable corner button that reopens the preference dialog
-from any page using `data-trigger`.
+`inth.js` does not render a floating corner button. Visitors reopen their
+privacy settings through the links the policy asks for, or through a control
+you add to the page.
 
-## Add the trigger
+## Links from the policy
 
-Add `data-trigger` to the `inth.js` script tag. Under an opt-out policy that
-carries the `opt-out` right, the trigger uses the opt-out link label as its
-accessible name (unless `ariaLabel` overrides it) and records an opt-out in
-one step before opening the confirmation view:
+When the policy needs a way back to settings or grants a right such as an
+opt-out, the stock UI renders those links on every page. They sit in a
+`<nav data-testid="consent-persistent-links">` fixed to the bottom start
+corner, and move to the top while the banner is open. The policy sets each
+link's label. The settings link opens the preference dialog.
 
-{/* example: fragment */}
+## Add your own
 
-```html
-<script
-  src="https://your-project.inth.app/inth.js"
-  data-trigger
-  defer
-></script>
-```
-
-The trigger is off by default (`data-trigger="false"` keeps it off). For
-sites with a legal footer, a
-[preferences link](/docs/frameworks/html/components/preferences-link) offers
-the same access without a floating overlay.
-
-## Set its corner, size and visibility
-
-Configure options under `ui.trigger` in a queued `config` call:
-
-{/* example: fragment */}
-
-```html
-<script>
-  window.inth = window.inth || [];
-  inth.push(['config', {
-    ui: {
-      trigger: {
-        position: 'bottom-left',
-        size: 'sm',
-        showWhen: 'after-consent',
-        ariaLabel: 'Cookie settings',
-      },
-    },
-  }]);
-</script>
-```
-
-<import src="../../../shared/browser/client-options.mdx#trigger" />
-
-## When it shows
-
-The trigger hides while the banner or dialog is open. With
-`showWhen: 'after-consent'`, it stays hidden until the visitor answers the
-initial prompt.
-
-## Drag it to another corner
-
-Visitors can drag the trigger to snap it to another corner. Inth saves the
-dragged corner in `localStorage` under `inth-trigger-position`, overriding
-`position` on future visits unless `persistPosition: false` is set. Dragging
-does not open the dialog; clicking or pressing Enter or Space opens it.
-
-## Keyboard and screen readers
-
-The trigger is an icon-only native `<button>`, so `ariaLabel` provides its
-accessible name. Translate `ariaLabel` into the page's language. Because the
-UI host appends to `<body>`, the trigger sits at the end of the page tab
-order.
-
-## Open DevTools from it
-
-When the [DevTools tag](/docs/frameworks/html/dev-tools) is loaded, the
-trigger expands into a two-button toolbar pairing preferences and DevTools
-in the same corner.
-
-## Style it
-
-Shared theme tokens apply automatically. In `ui.css`, select
-`[data-testid="consent-dialog-trigger"]` (`data-position` and `data-size`
-reflect the active corner and size).
+- A [link to `#inth-preferences`](/docs/frameworks/html/components/preferences-link)
+  in the footer or legal menu. It works in CMS menu editors.
+- A [`data-inth-action="customize"` button](/docs/frameworks/html/components/action-buttons).
+- `inth.openDialog()` from your own script.
 
 ## Check it works
 
-1. Accept or reject in the banner. The trigger appears in its corner.
-2. Click it. The preference dialog opens and the trigger hides.
-3. Drag it to another corner and reload. It stays in the new corner.
-4. Tab to the trigger and press Enter to open the dialog.
+1. Accept or reject in the banner.
+2. Click your footer link or button. The preference dialog opens.
+3. Under an opt-out policy, check that the policy's links appear in the
+   bottom corner.

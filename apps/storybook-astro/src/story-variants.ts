@@ -8,8 +8,6 @@
  * stay free of any `.astro`, Node or DOM import.
  */
 
-import { bottomBarOptions } from './docs-recipes/bottom-bar';
-
 /** The `.astro` components the Storybook renders. */
 export type AstroComponentName =
 	| 'consent-banner'
@@ -112,12 +110,6 @@ export interface AstroStoryVariant {
 	 * Include a server-rendered `<PrivacyChoicesLink />` before the host.
 	 */
 	withPrivacyChoicesLink?: boolean;
-	/**
-	 * Render the component as a docs design recipe: over the demo page, with
-	 * the site's own "Privacy settings" button in its footer, the scene
-	 * every framework's recipe stories share.
-	 */
-	recipePage?: boolean;
 }
 
 const CATEGORIES = [
@@ -350,17 +342,6 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		},
 		policyBlock: true,
 		props: { force: true },
-	},
-	{
-		component: 'consent-banner',
-		id: 'consent-banner--docs-bottom-bar',
-		options: {
-			colorScheme: 'light',
-			consentCategories: CATEGORIES,
-			...bottomBarOptions,
-		},
-		props: { force: true },
-		recipePage: true,
 	},
 	{
 		component: 'consent-banner',

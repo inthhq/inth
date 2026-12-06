@@ -60,7 +60,7 @@ export const canDeferEngine = function canDeferEngine(
 export const buildConsentBootJSON = function buildConsentBootJSON(
 	firstPaint: FirstPaintPayload | null,
 	defer: boolean,
-	extra: { isIab?: boolean; territory?: string | null } = {}
+	extra: { isIAB?: boolean; territory?: string | null } = {}
 ): string {
 	const payload: {
 		d: boolean;
@@ -68,7 +68,7 @@ export const buildConsentBootJSON = function buildConsentBootJSON(
 		iab?: true;
 		t?: string;
 	} = { d: defer, fp: firstPaint };
-	if (extra.isIab) {
+	if (extra.isIAB) {
 		payload.iab = true;
 	}
 	if (extra.territory) {
@@ -97,17 +97,17 @@ const withoutInit = function withoutInit(
 export const buildLocalsBootJSON = function buildLocalsBootJSON(
 	locals: Pick<
 		InthLocals,
-		'config' | 'isIab' | 'options' | 'prerendered' | 'shouldShowBanner'
+		'config' | 'isIAB' | 'options' | 'prerendered' | 'shouldShowBanner'
 	>
 ): string {
 	const firstPaint = withoutInit(locals.config.initialFirstPaint);
 	const defer =
 		!locals.prerendered &&
-		!locals.isIab &&
+		!locals.isIAB &&
 		locals.shouldShowBanner &&
 		canDeferEngine(firstPaint, locals.options);
 	return buildConsentBootJSON(firstPaint, defer, {
-		isIab: locals.isIab,
+		isIAB: locals.isIAB,
 		territory: locals.config.territory,
 	});
 };

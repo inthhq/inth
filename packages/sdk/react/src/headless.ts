@@ -40,10 +40,10 @@ export {
 	useConsentGate,
 } from './component-hooks/use-consent-gate';
 export {
-	type ConsentDialogTriggerVisibility,
-	type UseConsentDialogTriggerOptions,
-	type UseConsentDialogTriggerResult,
-	useConsentDialogTrigger,
+	type ConsentBannerTriggerVisibility,
+	type UseConsentBannerTriggerOptions,
+	type UseConsentBannerTriggerResult,
+	useConsentBannerTrigger,
 } from './component-hooks/use-panel-trigger';
 export {
 	type HeadlessConsentBannerAction,

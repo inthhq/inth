@@ -1,15 +1,10 @@
 'use client';
 
-import type {
-	ConsentContainer,
-	ConsentEdgeStyle,
-	PresentationAction,
-} from '@inth/sdk/engine';
+import type { PresentationAction } from '@inth/sdk/engine';
 import type * as CoreTypes from '@inth/sdk/engine';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
-import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	Suspense,
 	createContext,
@@ -17,7 +12,7 @@ import {
 	useEffect,
 	useState,
 } from 'react';
-import type { ComponentType, FC, ReactNode } from 'react';
+import type { ComponentType, FC } from 'react';
 
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
@@ -31,7 +26,6 @@ import {
 	useOptOutConfirmationOpen,
 } from '~/hooks/use-opt-out-confirmation';
 import { useKernel } from '~/use-kernel';
-import { useUIConfig } from '~/use-ui-config';
 import { createDeferredModule } from '~/utils/create-deferred-module';
 
 import { ErrorBoundary } from './error-boundary';
@@ -267,55 +261,6 @@ export interface ConsentBannerProps {
 	noStyle?: boolean;
 
 	/**
-	 * Content to display as the banner's title
-	 * @remarks Ignored under a contract-2 session, whose words all come from
-	 * the policy pack; change them with the project's wording.
-	 * @default undefined
-	 */
-	title?: ReactNode;
-
-	/**
-	 * Content to display as the banner's description
-	 * @remarks Ignored under a contract-2 session, whose words all come from
-	 * the policy pack; change them with the project's wording.
-	 * @default undefined
-	 */
-	description?: ReactNode;
-
-	/**
-	 * Content to display on the reject button
-	 * @remarks Required by GDPR for explicit consent rejection. Ignored under
-	 * a contract-2 session, whose words all come from the policy pack.
-	 * @default undefined
-	 */
-	rejectButtonText?: ReactNode;
-
-	/**
-	 * Content to display on the customize button
-	 * @remarks Opens the options in place. Ignored under a contract-2
-	 * session, whose words all come from the policy pack.
-	 * @default undefined
-	 */
-	customizeButtonText?: ReactNode;
-
-	/**
-	 * Content to display on the accept button
-	 * @remarks Ignored under a contract-2 session, whose words all come from
-	 * the policy pack; change them with the project's wording.
-	 * @default undefined
-	 */
-	acceptButtonText?: ReactNode;
-
-	/**
-	 * Content to display on the dismiss button
-	 * @remarks Only rendered when the active policy requires a notice prompt.
-	 * Ignored under a contract-2 session, whose words all come from the
-	 * policy pack.
-	 * @default undefined
-	 */
-	dismissButtonText?: ReactNode;
-
-	/**
 	 * When true, disables the entrance/exit animations
 	 * @default false
 	 */
@@ -362,31 +307,6 @@ export interface ConsentBannerProps {
 	 * @default true
 	 */
 	showPrompt?: boolean;
-
-	/**
-	 * A Card, Banner or Drawer, and where it sits.
-	 * @deprecated Ignored on the policies session: the policy supplies the
-	 * container.
-	 * @default { type: 'card', position: 'start' }
-	 */
-	container?: ConsentContainer;
-
-	/**
-	 * `inset` floats a Banner or Drawer off the viewport edges; `flush`
-	 * pins it to them. A Card is always inset.
-	 * @deprecated Ignored on the policies session: the policy supplies the
-	 * edge style.
-	 * @default 'inset'
-	 */
-	edgeStyle?: ConsentEdgeStyle;
-
-	/**
-	 * Block the page until the visitor makes a choice: backdrop, scroll lock,
-	 * focus trap and no outside dismissal.
-	 * @deprecated Ignored on the policies session: set page blocking with the
-	 * policy's scroll lock, per region or as the site default.
-	 */
-	blockUntilChoice?: boolean;
 }
 
 type ContainerOptions = PromptSurfaceOptions & {
@@ -420,19 +340,10 @@ const PromptContainer = (props: ContainerOptions) => {
 const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	noStyle: localNoStyle,
 	disableAnimation: localDisableAnimation,
-	title,
-	description,
-	rejectButtonText,
-	customizeButtonText,
-	acceptButtonText,
-	dismissButtonText,
 	legalLinks,
 	layout,
 	models,
 	uiSource,
-	container,
-	edgeStyle,
-	blockUntilChoice,
 	showPrompt,
 }) => {
 	// Outside the banner's own error boundary, which would swallow it.
@@ -450,18 +361,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 			showConsentSurface(kernel, 'dialog');
 		}
 	}, [adoptConfirmation, kernel]);
-	const { banner } = useHeadlessConsentUI({
-		prompt: { blockUntilChoice, container, edgeStyle, layout },
-	});
-	const promptPresentation = useUIConfig().presentation?.prompt;
-	if (useSessionSurface() !== null) {
-		warnIgnoredPresentation({
-			blockUntilChoice:
-				blockUntilChoice ?? promptPresentation?.blockUntilChoice,
-			container: container ?? promptPresentation?.container,
-			edgeStyle: edgeStyle ?? promptPresentation?.edgeStyle,
-		});
-	}
+	const { banner } = useHeadlessConsentUI({ prompt: { layout } });
 	const config = useComponentConfig({
 		disableAnimation: localDisableAnimation,
 		noStyle: localNoStyle,
@@ -478,12 +378,6 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 				legalLinks={legalLinks}
 				models={models}
 				uiSource={uiSource}
-				title={title}
-				description={description}
-				rejectButtonText={rejectButtonText}
-				acceptButtonText={acceptButtonText}
-				customizeButtonText={customizeButtonText}
-				dismissButtonText={dismissButtonText}
 				showPrompt={showPrompt}
 			/>
 		</ErrorBoundary>

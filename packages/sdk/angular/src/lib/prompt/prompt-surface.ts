@@ -742,7 +742,7 @@ export class PromptSurface {
 	readonly #liveState = computed(() => this.session.state());
 	readonly #reopened = computed(
 		() =>
-			!this.#consent.isIabActive() &&
+			!this.#consent.isIABActive() &&
 			this.#liveState().settings !== null &&
 			this.#activeUI() === 'dialog'
 	);
@@ -839,7 +839,7 @@ export class PromptSurface {
 	});
 	readonly #wantsShow = computed(
 		() =>
-			!this.#consent.isIabActive() &&
+			!this.#consent.isIABActive() &&
 			((this.#liveState().banner !== null &&
 				this.#activeUI() !== 'dialog' &&
 				this.options().showPrompt) ||
@@ -1448,7 +1448,7 @@ export class PromptSurface {
 						untracked(this.card)?.nativeElement.focus({ preventScroll: true });
 					} else {
 						restoreFocus({ fallbacks: RETURN_TARGETS, opener });
-						// A portaled fallback (such as `<inth-consent-dialog-trigger>`)
+						// A portaled fallback (such as `<inth-consent-banner-trigger>`)
 						// moves to `<body>` after its first render, which drops focus
 						// back to `document.body`; restore once the move settles.
 						const tryRestore = () => {

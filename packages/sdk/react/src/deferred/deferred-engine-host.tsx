@@ -27,7 +27,6 @@ import { useSessionSurface } from '../context/session-surface-context';
 import type { SessionSurface } from '../context/session-surface-context';
 import { useBrowserLayoutEffect } from '../hooks/use-browser-layout-effect';
 import { useIsHydrated } from '../hooks/use-is-hydrated';
-import { useResolvedPresentation } from '../hooks/use-resolved-presentation';
 import { useTheme } from '../hooks/use-theme';
 import { InthProvider } from '../provider';
 import type {
@@ -305,7 +304,6 @@ const Publisher = ({
 		liveSurface.current = surface;
 	}, [surface]);
 	const { theme: resolvedTheme } = useTheme();
-	const blockUntilChoice = useResolvedPresentation()?.prompt?.blockUntilChoice;
 	const setSurface = deferredSession?.setSurface;
 	const firstPaintSurface = useMemo(() => {
 		const resolved = normalizeFirstPaint(firstPaint);
@@ -315,10 +313,9 @@ const Publisher = ({
 		return buildFirstPaintSurface(
 			resolved.surface,
 			resolved,
-			blockUntilChoice,
 			NOOP_SET_ACTIVE_UI
 		);
-	}, [blockUntilChoice, firstPaint]);
+	}, [firstPaint]);
 	// Once the visitor has acted, each change reaches the shell in the commit
 	// that made it: a passive effect would set the shell's state at default
 	// priority, and a switch the visitor pressed would show its new state

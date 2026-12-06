@@ -469,7 +469,7 @@ const buildOptionLines = (ctx: CodegenContext): string[] => {
 	return optionLines;
 };
 
-const buildBannerJsx = (design: DesignId, block: boolean): string => {
+const buildBannerJsx = (design: DesignId): string => {
 	const props: string[] = [];
 	if (design === 'zed-style') {
 		props.push(
@@ -479,9 +479,6 @@ const buildBannerJsx = (design: DesignId, block: boolean): string => {
 	}
 	if (design === 'headless') {
 		props.push(`showPrompt={false}`);
-	}
-	if (block) {
-		props.push(`blockUntilChoice`);
 	}
 	return props.length > 0
 		? `<ConsentBanner ${props.join(' ')} />`
@@ -520,7 +517,7 @@ const buildInnerBodyLines = (ctx: CodegenContext): string[] => {
 		const iabProps = block ? ' blockUntilChoice' : '';
 		innerBody.push(`${indent}<IABConsentBanner${iabProps} />`);
 	} else {
-		innerBody.push(`${indent}${buildBannerJsx(input.design, block)}`);
+		innerBody.push(`${indent}${buildBannerJsx(input.design)}`);
 		if (useOptOut) {
 			innerBody.push(`${indent}<OptOutConfirmation />`);
 		}

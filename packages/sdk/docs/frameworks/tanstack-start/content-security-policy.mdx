@@ -50,7 +50,7 @@ export const cspMiddleware = createMiddleware().server(({ next }) => {
 });
 ```
 
-Register `cspMiddleware` in `requestMiddleware` inside `src/start.ts` before `consentRequestMiddleware()` if you use both. Replace `https://<your-project-host>` with your Inth project origin and add your vendor origins.
+Register `cspMiddleware` in `requestMiddleware` inside `src/start.ts` before `inthMiddleware()` if you use both. Replace `https://<your-project-host>` with your Inth project origin and add your vendor origins.
 
 **2. Give the router the nonce.** `getRouter` runs after global request middleware and passes the nonce to SSR; in the browser, TanStack Router reads it back from `<meta property="csp-nonce">` rendered by `HeadContent`:
 

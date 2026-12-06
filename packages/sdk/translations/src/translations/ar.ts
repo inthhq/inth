@@ -176,8 +176,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'إلغاء الاشتراك',
-		description:
-			'لن يبيع هذا الموقع معلوماتك الشخصية أو يشاركها، وقد تم حفظ اختيارك على هذا المتصفح.',
 		done: 'تم',
 		headingAll: 'بيع ومشاركة معلوماتك الشخصية والإعلانات المستهدفة',
 		headingSaleAndShare: 'بيع ومشاركة معلوماتك الشخصية',

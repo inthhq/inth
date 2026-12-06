@@ -4,37 +4,14 @@
  * session's settings layer and rights. Activating it always opens the
  * preference dialog and never records an opt-out on its own.
  */
-import type { OptOutLinkVariant } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 
 import '@inth/sdk/ui/styles/components/legal-links.css';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
-import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
-import { computed, useSlots, watchEffect } from 'vue';
+import { computed } from 'vue';
 
 import { useSessionSurface } from '../session-surface';
 import OptOutIcon from './opt-out-icon.vue';
-
-const props = defineProps<{
-	/**
-	 * @deprecated Ignored on the policies session: the active policy decides
-	 * the link's label and icon.
-	 */
-	children?: unknown;
-	/**
-	 * @deprecated Ignored on the policies session: the active policy decides
-	 * the link's label and icon.
-	 */
-	variant?: OptOutLinkVariant;
-}>();
-
-defineSlots<{
-	/**
-	 * @deprecated Ignored on the policies session: the active policy decides
-	 * the link's label and icon.
-	 */
-	default?: () => unknown;
-}>();
 
 const session = useSessionSurface();
 const iconClass = legalLinkStyles.optOutIcon;
@@ -68,16 +45,6 @@ const link = computed(() => {
 const onClick = function onClick() {
 	session.value?.openSettings();
 };
-
-const slots = useSlots();
-watchEffect(() => {
-	if (session.value) {
-		warnIgnoredPrivacyChoicesLinkProps({
-			children: slots.default !== undefined || props.children !== undefined,
-			variant: props.variant !== undefined,
-		});
-	}
-});
 </script>
 
 <template>

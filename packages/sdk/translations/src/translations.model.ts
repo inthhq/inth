@@ -76,11 +76,6 @@ export interface OptOutTranslations {
 	headingSaleAndTargetedAds: string;
 	/** Block heading when confirmed rights are `sale`, `share` and `targeted_ads`. */
 	headingAll: string;
-	/**
-	 * Body text in the opt-out confirmation view.
-	 * @deprecated Use the receipt keys (`receiptBrowser`, `receiptAccount`, etc.).
-	 */
-	description: string;
 	/** Neutral receipt sentence when only this browser is covered. */
 	receiptBrowser: string;
 	/** Neutral receipt sentence when this browser and the account are covered. */
@@ -430,11 +425,6 @@ export interface ConsentGateTranslations {
 	error?: string;
 }
 
-/**
- * @deprecated Renamed to {@link ConsentGateTranslations}.
- */
-export type FrameTranslations = ConsentGateTranslations;
-
 export interface IABBannerTranslations {
 	title: string;
 	/**
@@ -630,13 +620,6 @@ export interface Translations {
 		[key in AllConsentNames]?: Partial<ConsentTypeTranslations>;
 	};
 	consentGate?: Partial<ConsentGateTranslations>;
-	/**
-	 * `consentGate` copy under its name before the rename. Read as
-	 * `consentGate` when that key is absent.
-	 *
-	 * @deprecated Use `consentGate`.
-	 */
-	frame?: Partial<ConsentGateTranslations>;
 	legalLinks?: Partial<LegalLinksTranslations>;
 	iab?: DeepPartial<IABTranslations>;
 	optOut?: Partial<OptOutTranslations>;

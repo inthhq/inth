@@ -8,7 +8,6 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import type { Component } from 'vue';
 
 import RecipePage from './docs-recipe-page.vue';
-import BottomBar from './docs-recipes/bottom-bar.vue';
 import HeadlessBar from './docs-recipes/cookie-bar.vue';
 import { useStorybookConsent } from './storybook-consent-fixtures';
 
@@ -43,22 +42,7 @@ const recipe =
 			: '<RecipePage><Banner /></RecipePage>',
 	});
 
-const bottomBar = recipe(BottomBar);
 const headlessBar = recipe(HeadlessBar, undefined, true);
-
-/** Stock banner, `container: { type: 'banner', edge: 'bottom' }`. */
-export const BottomBarDesign: Story = {
-	play: recipeRenders,
-	render: bottomBar,
-};
-export const BottomBarAccept: Story = {
-	play: recipeAccepts,
-	render: bottomBar,
-};
-export const BottomBarReject: Story = {
-	play: recipeRejects,
-	render: bottomBar,
-};
 
 /** Own markup on the composables, stock dialog for preferences. */
 export const HeadlessBarDesign: Story = {

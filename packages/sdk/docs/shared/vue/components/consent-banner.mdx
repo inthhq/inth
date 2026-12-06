@@ -32,7 +32,7 @@ group: reference
   opt-out the visitor already holds; that takes the dialog or the widget and
   its own confirmation. OK records a notice dismissal, grants nothing, and
   leaves earlier refusals in place. After a choice, the outcome is announced
-  and focus moves to `PrivacyChoicesLink` or the floating dialog trigger.
+  and focus moves to `PrivacyChoicesLink` or the floating `ConsentBannerTrigger`.
 
   <include src="../../privacy-choices-link.mdx" />
 
@@ -82,8 +82,7 @@ group: reference
   | `showPrompt` | `boolean` | `true` | Shows the first layer when the policy owes a choice. Set `false` when your own headless prompt asks first: the banner then shows only when something reopens its settings. |
 
   Banner container, edge style, and blocking come from the resolved policy in
-  the Inth Dashboard. Host `container`, `edgeStyle`, and `blockUntilChoice`
-  props are ignored by the policies session with a one-time development warning.
+  the Inth Dashboard.
 </section>
 
 <section id="accessibility">

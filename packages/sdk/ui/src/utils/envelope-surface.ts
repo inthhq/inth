@@ -11,7 +11,6 @@ import type {
 	BannerEdge,
 	CardPosition,
 	ConsentEdgeStyle,
-	ConsentLayoutOptions,
 	DrawerSide,
 	ResolvedConsentLayout,
 } from '@inth/sdk-core';
@@ -570,16 +569,6 @@ export interface SurfaceLayout {
 
 /** What the resolved policy adds to the envelope's container. */
 export interface SurfaceLayoutInput {
-	/**
-	 * @deprecated Ignored on the policies session: set page blocking with the
-	 * policy's scroll lock, per region or as the site default.
-	 */
-	readonly blockUntilChoice?: boolean;
-	/**
-	 * @deprecated Ignored on the policies session: the envelope carries the
-	 * site's container, edge style and page blocking.
-	 */
-	readonly presentation?: ConsentLayoutOptions;
 	/** The policy's `pageBlocking` duty: only `'allowed'` permits blocking; `'forbidden'` or absent forbids it. */
 	readonly pageBlocking?: 'forbidden' | 'allowed';
 	/** Whether the resolved policy carries the `iab-tcf` adapter. */

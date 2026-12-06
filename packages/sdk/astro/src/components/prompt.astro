@@ -28,7 +28,6 @@ import {
 	resolveSessionPromptModel,
 	SESSION_CSS_ATTRIBUTE,
 	SESSION_PROMPT_SLOT_ATTRIBUTE,
-	sessionPresentation,
 } from '@inth/astro/server';
 import type { AstroFirstPaint, PromptProps } from '@inth/astro/server';
 import ComponentStyles from './component-styles.astro';
@@ -94,7 +93,7 @@ const promptOptions = {
 if (
 	envelope === undefined &&
 	!force &&
-	inth.isIab &&
+	inth.isIAB &&
 	effectivePaint?.envelope?.firstLayer === 'choice'
 ) {
 	effectivePaint = {
@@ -122,10 +121,7 @@ const sessionModel = effectivePaint
 			options: promptOptions,
 			props,
 			sessionLegalLinks: effectivePaint.view?.legalLinks,
-			state: projectFirstPaint({
-				...effectivePaint,
-				presentation: sessionPresentation(inth.options.presentation),
-			}),
+			state: projectFirstPaint(effectivePaint),
 		})
 	: null;
 

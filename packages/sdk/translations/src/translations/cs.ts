@@ -175,8 +175,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Odhlásit se',
-		description:
-			'Tento web nebude prodávat ani sdílet vaše osobní údaje a vaše volba je uložena v tomto prohlížeči.',
 		done: 'Hotovo',
 		headingAll: 'Prodej a sdílení vašich osobních údajů a cílená reklama',
 		headingSaleAndShare: 'Prodej a sdílení vašich osobních údajů',

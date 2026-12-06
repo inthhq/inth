@@ -64,15 +64,6 @@ export interface PublisherRestrictionContext {
 	 */
 	gvl?: GlobalVendorList;
 	/**
-	 * Ignored. Inth always writes service-specific TC strings, because TCF
-	 * requires IsServiceSpecific=1, so restrictions are always allowed.
-	 * `decodeTCString` still rejects restrictions in a string that is not
-	 * service-specific.
-	 *
-	 * @deprecated Every TC string Inth writes is service-specific.
-	 */
-	isServiceSpecific?: boolean;
-	/**
 	 * TCF policy version of a decoded string. Strings written before policy
 	 * version 4 may require legitimate interest for purposes 3 to 6. Omit it
 	 * when encoding: Inth only writes restrictions valid under the current

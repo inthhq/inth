@@ -262,7 +262,7 @@
 			return runtime.consentCategories;
 		},
 		getExperiment: () => experiment,
-		getExplicitIabTab: () => iabTab,
+		getExplicitIABTab: () => iabTab,
 		getIAB: getIABState,
 		getLegalLinks: () => options.legalLinks,
 		getPresentation: () => options.presentation,

@@ -25,7 +25,7 @@ import {
 import { clearGVLCache, fetchGVL } from './tcf/fetch-gvl.api';
 import {
 	iabPurposesToInthConsents,
-	inthConsentsToIabPurposes,
+	inthConsentsToIABPurposes,
 } from './tcf/purpose-mapping.model';
 
 export {
@@ -71,20 +71,10 @@ export interface CreateIABOptions {
 	/** Publisher country code (ISO 3166-1 alpha-2). Default: 'US'. */
 	publisherCountryCode?: string;
 	/**
-	 * Ignored: Inth always encodes IsServiceSpecific=1.
-	 *
-	 * @deprecated TCF requires IsServiceSpecific=1. Group-specific scope is
-	 * also encoded as 1. Passing `false` logs a warning once and has no
-	 * other effect.
-	 */
-	isServiceSpecific?: boolean;
-	/**
 	 * Publisher restrictions encoded into every TC string this CMP saves and
 	 * applied when Inth gates IAB scripts.
 	 */
 	publisherRestrictions?: PublisherRestriction[];
-	/** Retained for caller compatibility; policies sessions own persistence. */
-	persistence?: boolean;
 	/**
 	 * Pre-loaded GVL. When supplied, skips the network fetch. Accepts
 	 * `null` to explicitly disable IAB mode (non-IAB region).
@@ -230,7 +220,7 @@ export {
  * need to thread through `@inth/sdk/iab`'s internal subpaths.
  */
 export {
-	inthConsentsToIabPurposes,
+	inthConsentsToIABPurposes,
 	clearGVLCache,
 	fetchGVL,
 	iabPurposesToInthConsents,

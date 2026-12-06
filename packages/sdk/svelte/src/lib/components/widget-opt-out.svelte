@@ -19,7 +19,7 @@
 		resolveOptOutReceiptSentence,
 	} from '@inth/sdk/surface-state';
 	import buttonStyles from '@inth/sdk/ui/styles/components/button';
-	import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
+	import managerStyles from '@inth/sdk/ui/styles/components/consent-widget';
 	import optOutConfirmationStyles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 

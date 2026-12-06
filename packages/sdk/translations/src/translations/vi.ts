@@ -178,8 +178,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Từ chối',
-		description:
-			'Trang web này sẽ không bán hoặc chia sẻ thông tin cá nhân của bạn và lựa chọn của bạn đã được lưu trên trình duyệt này.',
 		done: 'Xong',
 		headingAll:
 			'Bán và chia sẻ thông tin cá nhân của bạn cũng như quảng cáo nhắm mục tiêu',

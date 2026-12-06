@@ -1,6 +1,6 @@
 ---
 title: Translations
-description: Configure language negotiation, per-language message overrides, and banner text props for Inth on an Astro site.
+description: Configure language negotiation and per-language message overrides for Inth on an Astro site.
 group: frameworks
 ---
 
@@ -108,10 +108,8 @@ inth({ i18n: { locale: 'de' } });
 Set `i18n.detectLanguage: false` instead to ignore `Accept-Language` and use
 English unless `locale` says otherwise.
 
-Banner copy comes from your policy in the Inth Dashboard; host text props on
-`ConsentBanner` (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
-`customizeButtonText`, and `dismissButtonText`) are ignored by the policies
-session.
+Banner copy comes from your policy in the Inth Dashboard. To change the
+banner's words, edit your project's wording.
 
 ## Check the translations
 

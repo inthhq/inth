@@ -27,7 +27,7 @@ manifest). Load files not served per project, such as `inth.devtools.js` or
 
 | File | What it contains |
 | --- | --- |
-| `inth.js` | Default hosted tag. Policies session runtime and stock trigger; loads `inth.session.js` beside itself on demand when a consent surface renders, and `inth.manifests.js` when the server lists remote integrations. Requires a project URL. |
+| `inth.js` | Default hosted tag. Policies session runtime; loads `inth.session.js` beside itself on demand when a consent surface renders, and `inth.manifests.js` when the server lists remote integrations. Requires a project URL. |
 | `inth.hosted.js` | Identical hosted bundle to `inth.js`, kept for pages that load `inth.hosted.js` directly. |
 | `inth.session.js` | Stock consent banner, Privacy Choices dialog, and required links. Loaded on demand by `inth.js`, `inth.hosted.js`, or `inth.iab.js` the first time the page needs a consent surface. A returning visitor who sees no banner never loads it. |
 | `inth.manifests.js` | Runs the integrations your project added on the Inth server. Loaded automatically when there are any. |
@@ -88,7 +88,6 @@ Attributes are read once on startup. `inth.js` uses hosted mode and requires
 | `data-language` | Force a language instead of browser detection; see [translations](/docs/frameworks/html/translations). |
 | `data-privacy-policy-url`, `data-cookie-policy-url`, `data-terms-url` | Show legal links in the banner and dialog. |
 | `data-color-scheme` | `light`, `dark` or `system` (default `system`). |
-| `data-trigger` | Show the [floating trigger](/docs/frameworks/html/components/trigger). |
 | `data-opt-out-link` | `do-not-sell` (default), `privacy-choices` ("Your Privacy Choices") or `california-privacy-choices` ("Your California Privacy Choices"). With `do-not-sell`, clicking the opt-out link records an opt-out in one click. With either "Privacy Choices" form, the California Privacy Protection Agency opt-out icon renders beside the label and clicking opens the preference dialog without recording an opt-out; see [Choose the opt-out link title](/docs/frameworks/html/components/banner#choose-the-opt-out-link-title). |
 | `data-shadow="false"` | Render into the page DOM so page CSS applies; see [style it with your own stylesheet](/docs/frameworks/html/customize#style-it-with-your-own-stylesheet). |
 | `data-no-ui` | Run without stock UI (load `inth.headless.js` instead to omit UI bytes). |
@@ -126,7 +125,7 @@ Inth sets these read-only attributes for CSS and testing:
 | --- | --- | --- |
 | `data-inth-activated` | Gated `<script>` | `true` once run, `invalid` for unknown category, `untrusted` for missing nonce. |
 | `data-inth-paused` | Gated `<iframe>` | Inth stripped an initial `src`. |
-| `data-inth-ui` | UI host `<div>` | Container for banner, dialog and trigger. |
+| `data-inth-ui` | UI host `<div>` | Container for the banner, dialog and policy links. |
 | `data-testid` | Stock UI elements | Stable selectors for CSS and tests. |
 
 ## Choose a mode

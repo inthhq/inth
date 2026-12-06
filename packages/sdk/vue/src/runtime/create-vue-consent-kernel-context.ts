@@ -41,10 +41,7 @@ import {
 	territoryOf,
 } from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
-import {
-	createSurfaceController,
-	warnIgnoredPresentation,
-} from '@inth/sdk/ui/utils/envelope-controller';
+import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	SurfaceController,
 	SurfaceHost,
@@ -372,7 +369,6 @@ export const createVueConsentKernelContext =
 		};
 
 		let current = config;
-		warnIgnoredPresentation(current.presentation?.prompt);
 
 		const firstPaintSurface = options.firstPaint
 			? createFirstPaintSurface(options.firstPaint, initialSnapshot)
@@ -420,7 +416,6 @@ export const createVueConsentKernelContext =
 			activeController?.dispose();
 			activeController = null;
 
-			warnIgnoredPresentation(current.presentation?.prompt);
 			const controller = createSurfaceController(live, {
 				adapter: createVueSurfaceAdapter(),
 			});
@@ -680,7 +675,6 @@ export const createVueConsentKernelContext =
 				if (next.user !== previous.user) {
 					void runtime.identify(next.user);
 				}
-				warnIgnoredPresentation(next.presentation?.prompt);
 				applyScripts();
 			},
 		};

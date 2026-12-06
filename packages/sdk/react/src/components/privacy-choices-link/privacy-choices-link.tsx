@@ -1,8 +1,6 @@
 'use client';
 
-import type { OptOutLinkVariant } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
-import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 import {
 	createElement,
 	forwardRef as createForwardRef,
@@ -33,15 +31,10 @@ export interface PrivacyChoicesLinkProps extends Omit<
 	'children' | 'variant'
 > {
 	/**
-	 * @deprecated Ignored on the policies session (except the host element when
-	 * `asChild` is set): the active policy decides the link's label and icon.
+	 * With `asChild`, the element to render as the link. The active policy
+	 * supplies its label and icon.
 	 */
 	children?: ReactNode;
-	/**
-	 * @deprecated Ignored on the policies session: the active policy decides
-	 * the link's label and icon.
-	 */
-	variant?: OptOutLinkVariant;
 }
 
 const resolvePrivacyChoicesLink = (
@@ -53,7 +46,7 @@ const resolvePrivacyChoicesLink = (
 export const PrivacyChoicesLink = createForwardRef<
 	HTMLButtonElement,
 	PrivacyChoicesLinkProps
->(({ children, noStyle = true, variant, asChild, ...props }, ref) => {
+>(({ children, noStyle = true, asChild, ...props }, ref) => {
 	const { noStyle: themeNoStyle } = useTheme();
 	const session = useSessionSurface();
 	const deferredSession = useContext(DeferredSessionContext);
@@ -69,13 +62,6 @@ export const PrivacyChoicesLink = createForwardRef<
 		asChild && isValidElement<{ children?: ReactNode }>(children)
 			? (children as ReactElement<{ children?: ReactNode }>)
 			: null;
-	warnIgnoredPrivacyChoicesLinkProps({
-		children: asChildElement
-			? asChildElement.props.children !== undefined &&
-				asChildElement.props.children !== null
-			: children !== undefined && children !== null,
-		variant: variant !== undefined,
-	});
 	const sessionLink = resolvePrivacyChoicesLink(session, fallbackLink);
 	if (!sessionLink) {
 		return null;

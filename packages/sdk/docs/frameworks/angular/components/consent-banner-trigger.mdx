@@ -1,0 +1,60 @@
+---
+title: ConsentBannerTrigger
+description: Add a floating draggable privacy button in Angular with inth-consent-banner-trigger to reopen preferences.
+group: frameworks
+---
+
+Add a fixed, draggable corner button that reopens the preference dialog on
+every page using `<inth-consent-banner-trigger>`.
+
+## Add a floating privacy button
+
+Import `ConsentBannerTrigger` and render it beside `<inth-consent-banner>`:
+
+{/* example: fragment */}
+
+```html
+<inth-consent-banner />
+<inth-consent-banner-trigger defaultPosition="bottom-left" size="sm" />
+```
+
+`<inth-provider [showTrigger]="true" />` renders the same button alongside the
+banner.
+
+## Inputs and outputs
+
+| Input or output | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `defaultPosition` | `'bottom-right'`, `'bottom-left'`, `'top-right'` or `'top-left'` | `'bottom-right'` | Starting viewport corner. |
+| `persistPosition` | `boolean` | `true` | Saves the dragged corner in `localStorage`. |
+| `showWhen` | `'always'`, `'after-consent'` or `'never'` | `'always'` | `'after-consent'` hides it while a prompt is owed; `'never'` hides the button. |
+| `size` | `'sm'`, `'md'` or `'lg'` | `'md'` | Button size. |
+| `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes, including fixed positioning. |
+| `rootClass` | `string` | none | Extra class on the button. |
+| `(triggerClick)` | `MouseEvent` | | Fires before opening the dialog. Call `$event.preventDefault()` to cancel. |
+| `(positionChange)` | corner | | Fires after dragging snaps the button to another corner. |
+
+## Behavior
+
+- Renders only when the policy offers preference management, and hides while
+  the dialog is open.
+- Pointer dragging snaps to the nearest corner without opening the dialog; a
+  click opens it.
+- Portals into `<body>` via `inthPortal` to avoid parent clipping.
+- Prefetches the deferred dialog chunk during idle time and on hover or
+  focus.
+- When `<inth-consent-dev-tools>` is mounted, combines into a two-button
+  toolbar; see [Dev tools](./dev-tools).
+
+## Accessibility
+
+Renders as `<button type="button">` with `aria-label` because it shows only
+an icon. Its name is the policy's `trigger.label`. Choose a `defaultPosition`
+that does not cover other controls for keyboard users.
+
+## Style the trigger
+
+The button carries `data-testid="consent-dialog-trigger"`,
+`data-inth-trigger="true"` and `data-inth-rights`. It reads
+`consentBannerTrigger` and `consentBannerTriggerIcon` theme slots and
+`--inth-*` tokens; see [theme tokens](/docs/customization/tokens).

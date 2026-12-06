@@ -16,10 +16,10 @@ Place `ConsentBannerTrigger` once inside `InthProvider`, next to the banner from
 import { ConsentBannerTrigger } from '@inth/react';
 
 // Inside the InthProvider from your quickstart, next to ConsentBanner:
-<ConsentBannerTrigger showWhen="after-prompt" />;
+<ConsentBannerTrigger showWhen="after-consent" />;
 ```
 
-`showWhen="after-prompt"` hides the button while a choice or notice is owed and reveals it after the visitor responds, keeping the banner and trigger from overlapping in the same corner. The default, `always`, shows the button whenever the preference center is closed.
+`showWhen="after-consent"` hides the button while a choice or notice is owed and reveals it after the visitor responds, keeping the banner and trigger from overlapping in the same corner. The default, `always`, shows the button whenever the preference center is closed.
 
 The button sets `data-inth-rights` with the active policy's rights so CSS can adjust its styling or wording for opt-out rules.
 
@@ -35,7 +35,6 @@ Use `ConsentBannerTriggerToolbar` to place app-owned controls beside the privacy
 import { ConsentBannerTriggerToolbar } from '@inth/react';
 
 <ConsentBannerTriggerToolbar
-	ariaLabel="Site controls"
 	actions={[
 		{
 			id: 'theme',
@@ -51,7 +50,7 @@ import { ConsentBannerTriggerToolbar } from '@inth/react';
 			onSelect: openSupportChat,
 		},
 	]}
-	preferences={{ icon: 'fingerprint', label: 'Manage privacy settings' }}
+	preferences={{ icon: 'fingerprint' }}
 />;
 ```
 
@@ -69,7 +68,7 @@ App-owned toolbar actions stay visible regardless of consent policy. The built-i
 
 | Situation | Built-in action and `ConsentBannerTrigger` |
 | --- | --- |
-| A choice or notice is still owed with `showWhen="after-prompt"` | Hidden until the visitor answers |
+| A choice or notice is still owed with `showWhen="after-consent"` | Hidden until the visitor answers |
 | `showWhen="never"` on the toolbar | Omitted from the toolbar |
 | No policy rule has resolved | Hidden; appears automatically once a rule resolves |
 | Rule uses `model: 'none'` | Hidden unless the rule includes `rights: ['preferences']` |
@@ -81,7 +80,7 @@ On `ConsentBannerTriggerToolbar`, `showWhen` controls only the built-in preferen
 
 - Under a rule with the `opt-out` right, such as a US opt-out notice, its accessible name is the translated "Do Not Sell or Share My Personal Information" with `data-right="opt-out"`.
 - Under any other rule, it reads "Manage preferences" with `data-right="preferences"`.
-- In both cases it opens the preference center, carries `data-inth-rights`, and honors any `preferences.label` override.
+- In both cases it opens the preference center, and carries `data-inth-rights`.
 
 ### Toolbar props
 

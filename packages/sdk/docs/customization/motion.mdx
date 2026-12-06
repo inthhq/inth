@@ -52,8 +52,8 @@ Pass `motion` tokens through your framework's theme API, documented in [theme to
 | Astro | `disableAnimation` in `inth()` options | `disableAnimation` prop |
 | Svelte, SvelteKit | `disableAnimation` on `InthProvider` | `disableAnimation` prop |
 | Angular | `disableAnimation` in `provideInth()` | `[disableAnimation]` input |
-| HTML | `data-disable-animation` or `ui.disableAnimation` | `ui.banner` or `ui.dialog` `disableAnimation` |
-| JavaScript | `ui.disableAnimation` in `init()` | `ui.banner` or `ui.dialog` `disableAnimation` |
+| HTML | `data-disable-animation` or `ui.disableAnimation`, IAB banner and its settings only | `ui.banner.disableAnimation`, IAB banner and its settings only |
+| JavaScript | `ui.disableAnimation` in `init()`, IAB banner and its settings only | `ui.banner.disableAnimation`, IAB banner and its settings only |
 
 In Vue and Nuxt, `InthProvider` renders surfaces without props. Mount `ConsentBanner` (which also handles reopened settings) or `IABConsentBanner` directly to pass a per-surface `disableAnimation` prop.
 

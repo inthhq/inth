@@ -77,11 +77,9 @@ export type {
 	ConsentDialogOptions,
 	ConsentModeName,
 	ConsentSaveInput,
-	ConsentTriggerOptions,
 	ConsentUIHandle,
 	ConsentUIOptions,
 	ScriptTagClientOptions,
-	TriggerPosition,
 } from './consent-client.model';
 export { createPrivacyChoicesLink } from './ui/create-privacy-choices-link';
 export type {

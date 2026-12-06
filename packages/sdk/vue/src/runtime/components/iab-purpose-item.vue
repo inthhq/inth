@@ -13,7 +13,7 @@ import '@inth/sdk/ui/styles/components/switch.css';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
 import { computed, ref } from 'vue';
 
-import { useConsentConfig, useIabTranslations } from '#inth/composables';
+import { useConsentConfig, useIABTranslations } from '#inth/composables';
 
 import { SwitchRoot, SwitchThumb } from '../primitives';
 import { slotAttrs } from '../utils/slot-attrs';
@@ -73,7 +73,7 @@ const emit = defineEmits<{
 }>();
 
 const config = useConsentConfig();
-const iabT = useIabTranslations();
+const iabT = useIABTranslations();
 const isExpanded = ref(false);
 /** The partner list folds on its own, as React's does. */
 const partnersOpen = ref(false);

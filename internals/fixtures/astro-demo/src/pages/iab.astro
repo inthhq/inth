@@ -11,7 +11,7 @@ import ConsentState from '../components/consent-state.astro';
 import BaseLayout from '../layouts/demo.astro';
 
 const { inth } = Astro.locals;
-const isIAB = inth.isIab;
+const { isIAB } = inth;
 ---
 
 <BaseLayout title="IAB TCF">
@@ -38,7 +38,7 @@ const isIAB = inth.isIab;
 		<pre>{JSON.stringify(
 			{
 				firstLayer: inth.firstPaint?.envelope?.firstLayer ?? null,
-				isIab: inth.isIab,
+				isIAB: inth.isIAB,
 				policy: inth.firstPaint?.view?.policy.hash ?? null,
 				shouldShowBanner: inth.shouldShowBanner,
 				vendorCount: Object.keys(inth.iabState?.gvl?.vendors ?? {}).length,

@@ -160,8 +160,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: '选择退出',
-		description:
-			'本网站不会出售或共享您的个人信息，您的选择已保存在此浏览器中。',
 		done: '完成',
 		headingAll: '出售和共享您的个人信息以及定向广告',
 		headingSaleAndShare: '出售和共享您的个人信息',

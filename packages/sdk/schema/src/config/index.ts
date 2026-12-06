@@ -28,20 +28,20 @@ export type ConsentLegalLinks = Partial<
  */
 export type PolicyModel = PolicyRuleModel;
 
-export type ConsentDialogTriggerPosition =
+export type ConsentBannerTriggerPosition =
 	| 'top-left'
 	| 'top-right'
 	| 'bottom-left'
 	| 'bottom-right';
 
-export type ConsentDialogTriggerVisibility =
+export type ConsentBannerTriggerVisibility =
 	| 'always'
 	| 'after-consent'
 	| 'never';
 
-export type ConsentDialogTriggerSize = 'sm' | 'md' | 'lg';
+export type ConsentBannerTriggerSize = 'sm' | 'md' | 'lg';
 
-export type ConsentDialogTriggerIcon = 'fingerprint' | 'settings' | 'branding';
+export type ConsentBannerTriggerIcon = 'fingerprint' | 'settings' | 'branding';
 
 /** Standard consent category keys aligned with GDPR purpose groups. */
 export type ConsentCategory =
@@ -59,10 +59,8 @@ export interface ConsentComponentSlots<T = Record<string, unknown>> {
 		header?: T;
 		title?: T;
 		footer?: T;
-		/** @deprecated The banner renders no actions wrapper, so this styles nothing. Use `footer` and `actionGroup`. */
-		actions?: T;
 		actionGroup?: T;
-		/** @deprecated The banner renders no rights group, so this styles nothing. Use `rightsRow`, or `rightLink` for a notice's opt-out link. */
+		/** The rights links row in `ConsentWidget` (React and Vue). */
 		rights?: T;
 		rightLink?: T;
 		overlay?: T;
@@ -142,7 +140,7 @@ export interface ConsentComponentSlots<T = Record<string, unknown>> {
 		root?: T;
 		icon?: T;
 		text?: T;
-		/** Toolbar group rendered by `ConsentDialogTriggerToolbar`. */
+		/** Toolbar group rendered by `ConsentBannerTriggerToolbar`. */
 		toolbar?: T;
 		/** One action button inside the trigger toolbar. */
 		toolbarItem?: T;
@@ -179,8 +177,6 @@ export interface ConsentComponentSlots<T = Record<string, unknown>> {
 	description?: {
 		banner?: T;
 		dialog?: T;
-		/** @deprecated No stock surface renders it. Use `dialog` for the dialog's intro. */
-		manager?: T;
 	};
 	link?: {
 		banner?: T;
@@ -285,7 +281,6 @@ export const CONSENT_COMPONENT_SLOT_KEY_MAP = {
 	},
 	banner: {
 		actionGroup: true,
-		actions: true,
 		card: true,
 		cardShell: true,
 		expand: true,
@@ -311,7 +306,6 @@ export const CONSENT_COMPONENT_SLOT_KEY_MAP = {
 	description: {
 		banner: true,
 		dialog: true,
-		manager: true,
 	},
 	dialog: {
 		card: true,
@@ -511,16 +505,11 @@ export interface ConsentConfig<T = Record<string, unknown>> {
 	iabDialogModels?: PolicyModel[];
 	bannerUiSource?: string;
 	dialogUiSource?: string;
-	triggerDefaultPosition?: ConsentDialogTriggerPosition;
+	triggerDefaultPosition?: ConsentBannerTriggerPosition;
 	triggerPersistPosition?: boolean;
-	triggerShowWhen?: ConsentDialogTriggerVisibility;
-	/**
-	 * The trigger's accessible name. Defaults to the active language's
-	 * `trigger.label` translation.
-	 */
-	triggerAriaLabel?: string;
-	triggerSize?: ConsentDialogTriggerSize;
-	triggerIcon?: ConsentDialogTriggerIcon;
+	triggerShowWhen?: ConsentBannerTriggerVisibility;
+	triggerSize?: ConsentBannerTriggerSize;
+	triggerIcon?: ConsentBannerTriggerIcon;
 	/** CSS custom property values applied as `--{key}` on `:root`. */
 	tokens?: Partial<
 		Record<

@@ -6,20 +6,20 @@ declare module '#inth/composables' {
 	export { useConsentActiveUI } from './runtime/composables/use-consent-active-ui';
 	export { useConsentComponent } from './runtime/composables/use-consent-component';
 	export {
-		createDefaultIabSelection,
-		useConsentIabSave,
-		useConsentIabSelection,
-		useConsentIabStore,
-		type ConsentIabSelection,
-		type IabConsentSaveInput,
-		type IabPreferenceTab,
+		createDefaultIABSelection,
+		useConsentIABSave,
+		useConsentIABSelection,
+		useConsentIABStore,
+		type ConsentIABSelection,
+		type IABConsentSaveInput,
+		type IABPreferenceTab,
 	} from './runtime/composables/use-consent-iab-selection';
 	export {
 		useConsent,
 		useConsentSave,
 		type ConsentSaveInput,
 	} from './runtime/composables/use-consent';
-	export { useIabTranslations } from './runtime/composables/use-iab-translations';
+	export { useIABTranslations } from './runtime/composables/use-iab-translations';
 	export { useConsentInit } from './runtime/composables/use-consent-init';
 	export { useConsentLanguage } from './runtime/composables/use-consent-language';
 	export { useRequestRegion } from './runtime/composables/use-request-region';

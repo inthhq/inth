@@ -6,7 +6,7 @@ import { InthProvider } from "@inth/react"
 
 import { ConsentBanner } from "@/components/inth/consent-banner"
 import { ConsentDialog } from "@/components/inth/consent-dialog"
-import { ConsentDialogTrigger } from "@/components/inth/consent-dialog-trigger"
+import { ConsentBannerTrigger } from "@/components/inth/consent-banner-trigger"
 
 const options: InthProviderOptions = {
   // Your Inth project URL. The provider asks it for each visitor's policy.
@@ -19,7 +19,7 @@ export function ConsentManager({ children }: { children: ReactNode }) {
       {children}
       <ConsentBanner />
       <ConsentDialog />
-      <ConsentDialogTrigger showWhen="after-consent" />
+      <ConsentBannerTrigger showWhen="after-consent" />
     </InthProvider>
   )
 }

@@ -6,10 +6,10 @@
 	import { findFocusRestoreEquivalent } from '@inth/sdk/ui/utils/dom';
 
 	import type DialogComponent from './dialog/dialog.svelte';
-	import type ConsentDialogTriggerComponent from './panel-trigger.svelte';
+	import type ConsentBannerTriggerComponent from './panel-trigger.svelte';
 
 	let pending: Promise<typeof DialogComponent> | null = null;
-	let pendingTrigger: Promise<typeof ConsentDialogTriggerComponent> | null =
+	let pendingTrigger: Promise<typeof ConsentBannerTriggerComponent> | null =
 		null;
 
 	/**
@@ -33,7 +33,7 @@
 	};
 
 	const loadTrigger = function loadTrigger(): Promise<
-		typeof ConsentDialogTriggerComponent
+		typeof ConsentBannerTriggerComponent
 	> {
 		pendingTrigger ??= (async () => {
 			try {
@@ -67,7 +67,7 @@
 	import { holdIdleDialogWarming, registerDialogWarmer } from '../warm-dialog';
 	import type {
 		ConsentDialogProps,
-		ConsentDialogTriggerProps,
+		ConsentBannerTriggerProps,
 	} from './dialog/panel-props.model';
 
 	const props: ConsentDialogProps = $props();
@@ -117,7 +117,7 @@
 		}
 		if (
 			openRequested ||
-			!consent.state.hasConsentUi ||
+			!consent.state.hasConsentUI ||
 			isSessionIAB(consent.snapshot)
 		) {
 			return;
@@ -186,13 +186,13 @@
 		}
 	});
 
-	const triggerProps = $derived.by((): ConsentDialogTriggerProps | null => {
+	const triggerProps = $derived.by((): ConsentBannerTriggerProps | null => {
 		if (props.showTrigger === true) {
 			return {};
 		}
 		return props.showTrigger ? props.showTrigger : null;
 	});
-	let Trigger = $state<typeof ConsentDialogTriggerComponent | null>(null);
+	let Trigger = $state<typeof ConsentBannerTriggerComponent | null>(null);
 	const pendingFocusCleanup: { current: (() => void) | null } = {
 		current: null,
 	};

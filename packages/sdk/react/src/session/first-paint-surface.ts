@@ -65,7 +65,6 @@ const applyDraftToRows = (
 export const buildFirstPaintSurface = function buildFirstPaintSurface(
 	data: FirstPaintSurfaceData,
 	firstPaint: FirstPaintPayload,
-	blockUntilChoice: boolean | undefined,
 	setActiveUI: (ui: 'none' | 'banner' | 'dialog') => void,
 	onEarlyAct?: (
 		action: Parameters<SessionSurface['actions']['acted']>[0],
@@ -82,8 +81,6 @@ export const buildFirstPaintSurface = function buildFirstPaintSurface(
 		envelope: rawEnvelope
 			? { ...rawEnvelope, firstLayer: firstPaint.firstLayer }
 			: null,
-		presentation:
-			blockUntilChoice === undefined ? undefined : { blockUntilChoice },
 		view: data.view as FirstPaintInput['view'],
 	};
 	const state = projectFirstPaint(input);
@@ -117,7 +114,6 @@ export const buildFirstPaintSurface = function buildFirstPaintSurface(
 			viewportWidth: () => undefined,
 			watchViewport: () => NOOP_UNSUB,
 		},
-		presentation: input.presentation,
 	});
 	inertController.dispose();
 	const controllerWithEarlyTap = onEarlyAct
@@ -216,19 +212,13 @@ export const streamedFirstPaint = function streamedFirstPaint(
 	data: FirstPaintSurfaceData,
 	firstPaint: FirstPaintPayload,
 	options: {
-		blockUntilChoice: boolean | undefined;
 		colorScheme: Parameters<typeof generatePolicyAppearanceCSS>[1];
 		noStyle: boolean | undefined;
 		setActiveUI: (ui: 'none' | 'banner' | 'dialog') => void;
 		theme: Theme | undefined;
 	}
 ): StreamedFirstPaint {
-	const surface = buildFirstPaintSurface(
-		data,
-		firstPaint,
-		options.blockUntilChoice,
-		options.setActiveUI
-	);
+	const surface = buildFirstPaintSurface(data, firstPaint, options.setActiveUI);
 	const appearance = data.view?.policy?.appearance as
 		| PolicyAppearance
 		| undefined;

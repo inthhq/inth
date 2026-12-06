@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@analogjs/storybook-angular';
 import { ConsentBanner, provideConsentSession } from '@inth/angular';
 import type { AngularConsentSession } from '@inth/angular';
-import { ConsentDialogTrigger } from '@inth/angular/consent-dialog-trigger';
+import { ConsentBannerTrigger } from '@inth/angular/consent-banner-trigger';
 import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
 import type {
 	V2Place,
@@ -75,12 +75,12 @@ const meta = {
 				],
 			},
 			moduleMetadata: {
-				imports: [ConsentBanner, ConsentDialogTrigger],
+				imports: [ConsentBanner, ConsentBannerTrigger],
 			},
 			props: args,
 			template: `
 				<inth-consent-banner />
-				<inth-consent-dialog-trigger />
+				<inth-consent-banner-trigger />
 			`,
 		};
 	},

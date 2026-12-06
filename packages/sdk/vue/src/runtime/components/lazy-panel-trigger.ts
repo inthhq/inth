@@ -10,8 +10,8 @@ import { importComponent } from './parts/import-component';
  * every page, and a page without the trigger never downloads them. A
  * failed load is tried again on the next consent snapshot.
  */
-export const LazyConsentDialogTrigger = defineChunkComponent(
-	'LazyConsentDialogTrigger',
+export const LazyConsentBannerTrigger = defineChunkComponent(
+	'LazyConsentBannerTrigger',
 	() => importComponent(() => import('./panel-trigger.vue')),
 	{ suspensible: false }
 );

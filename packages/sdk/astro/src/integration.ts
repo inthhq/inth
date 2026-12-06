@@ -272,7 +272,7 @@ export const resolveOptions = function resolveOptions(
 	) {
 		throw new Error(
 			'@inth/astro: `experiment` needs an arm resolved on the server. ' +
-				'Set `middleware: false` and export `consentMiddleware({ experimentArm })` ' +
+				'Set `middleware: false` and export `inthMiddleware({ experimentArm })` ' +
 				'from src/middleware.ts to pick one per request, or pass a fixed `experiment.arm`.'
 		);
 	}

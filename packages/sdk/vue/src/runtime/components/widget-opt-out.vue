@@ -21,9 +21,9 @@ import {
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 
 import '@inth/sdk/ui/styles/components/button.css';
-import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
+import managerStyles from '@inth/sdk/ui/styles/components/consent-widget';
 
-import '@inth/sdk/ui/styles/components/consent-manager.css';
+import '@inth/sdk/ui/styles/components/consent-widget.css';
 import optOutConfirmationStyles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
 
 import '@inth/sdk/ui/styles/components/opt-out-confirmation.css';

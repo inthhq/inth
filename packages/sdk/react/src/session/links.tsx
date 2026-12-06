@@ -279,8 +279,8 @@ const SessionLinks = createForwardRef<
 			{stale}
 			<Box
 				ref={ref}
-				data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}
 				slotKey="banner.rights"
+				data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}
 				{...props}
 			>
 				{rights.map(({ control: c, right, exercised, liftNote }) => (

@@ -1,5 +1,5 @@
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
-import styles from '@inth/sdk/ui/styles/components/consent-manager';
+import styles from '@inth/sdk/ui/styles/components/consent-widget';
 import { forwardRef as createForwardRef } from 'react';
 import type { Ref } from 'react';
 

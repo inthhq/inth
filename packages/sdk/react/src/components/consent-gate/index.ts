@@ -36,5 +36,3 @@ export type {
 	ConsentGateProps,
 } from './consent-gate.model';
 export { ConsentGate };
-export type { FrameCompoundComponent, FrameProps } from './frame';
-export { Frame, FrameButton, FrameRoot, FrameTitle } from './frame';

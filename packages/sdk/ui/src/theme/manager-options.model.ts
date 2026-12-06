@@ -10,7 +10,6 @@ import type {
 	Script,
 	SSRInitialData,
 	StorageConfig,
-	TranslationConfig,
 	User,
 } from '@inth/sdk-core';
 
@@ -151,23 +150,8 @@ export interface CommonInlineStoreOptions {
  * Content-related options for framework-agnostic consent managers.
  */
 export interface ConsentManagerContentOptions {
-	/**
-	 * Preferred i18n configuration.
-	 *
-	 * @remarks
-	 * If both `i18n` and legacy `translations` are provided, `i18n` takes precedence.
-	 */
+	/** Translations and the language to show. */
 	i18n?: Partial<I18nConfig>;
-
-	/**
-	 * Translation configuration to seed the store with.
-	 *
-	 * @deprecated Use `i18n` instead.
-	 *
-	 * @see https://c15t.com/docs/customization/translations
-	 * @see {@link TranslationConfig} for available options
-	 */
-	translations?: Partial<TranslationConfig>;
 
 	/**
 	 * Consent categories to show in the consent banner.

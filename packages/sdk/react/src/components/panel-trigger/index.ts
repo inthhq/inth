@@ -1,8 +1,8 @@
 'use client';
 
 export {
-	ConsentDialogTrigger,
-	type ConsentDialogTriggerCompound,
+	ConsentBannerTrigger,
+	type ConsentBannerTriggerCompound,
 	TriggerButton,
 	type TriggerButtonProps,
 	TriggerIcon,
@@ -13,12 +13,12 @@ export {
 	type TriggerTextProps,
 	useTriggerContext,
 } from './panel-trigger';
-export { ConsentDialogTriggerToolbar } from './panel-trigger-toolbar';
+export { ConsentBannerTriggerToolbar } from './panel-trigger-toolbar';
 export type {
-	ConsentDialogTriggerProps,
-	ConsentDialogTriggerToolbarAction,
-	ConsentDialogTriggerToolbarPreferences,
-	ConsentDialogTriggerToolbarProps,
+	ConsentBannerTriggerProps,
+	ConsentBannerTriggerToolbarAction,
+	ConsentBannerTriggerToolbarPreferences,
+	ConsentBannerTriggerToolbarProps,
 	CornerPosition,
 	TriggerIcon as TriggerIconType,
 	TriggerOrientation,

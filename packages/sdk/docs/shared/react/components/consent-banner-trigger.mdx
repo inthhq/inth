@@ -12,23 +12,23 @@ group: reference
   | `icon` | `'branding' \| 'fingerprint' \| 'settings' \| ReactNode` | `'branding'` | Icon rendered inside the button. |
   | `defaultPosition` | `'bottom-left' \| 'bottom-right' \| 'top-left' \| 'top-right'` | `'bottom-right'` | Corner the button starts in. |
   | `persistPosition` | `boolean` | `true` | Remembers the corner the visitor dragged it to. |
-  | `showWhen` | `'always' \| 'after-prompt' \| 'never'` | `'always'` | Controls when the button appears. `after-prompt` waits until no choice or notice is owed. |
+  | `showWhen` | `'always' \| 'after-consent' \| 'never'` | `'always'` | Controls when the button appears. `after-consent` waits until no choice or notice is owed. |
   | `size` | `'sm' \| 'md' \| 'lg'` | `'md'` | Button size. |
-  | `ariaLabel` | `string` | `'Open privacy settings'` or opt-out link label | Accessible name. Under an opt-out rule with the `opt-out` right, defaults to the resolved opt-out link title and activating the trigger records an opt-out in one click and opens `OptOutConfirmation`. |
   | `noStyle` | `boolean` | `false` | Removes default styling. |
+
+  The button's accessible name is the `trigger.label` translation, or the policy's `trigger.label` under a policies session.
 </section>
 
 <section id="toolbar-props">
   | Prop | Type | Default | Description |
   | --- | --- | --- | --- |
   | `actions` | `ConsentBannerTriggerToolbarAction[]` | `[]` | App-owned actions rendered beside the preferences action. |
-  | `preferences` | `ConsentBannerTriggerToolbarPreferences` | `{}` | Overrides for the built-in action: `icon`, `label`, `onSelect`, `className`, and `style`. The label defaults to the opt-out or preferences right on the active rule. |
+  | `preferences` | `ConsentBannerTriggerToolbarPreferences` | `{}` | Overrides for the built-in action: `icon`, `onSelect`, `className`, and `style`. Its label comes from the opt-out or preferences right on the active rule. |
   | `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'` | Layout direction. |
   | `defaultPosition` | `CornerPosition` | `'bottom-right'` | Corner the toolbar starts in. |
   | `persistPosition` | `boolean` | `true` | Remembers the dragged corner. |
-  | `showWhen` | `'always' \| 'after-prompt' \| 'never'` | `'always'` | Controls when the built-in preferences action appears. App-owned actions always render. `after-prompt` waits until no choice or notice is owed. |
+  | `showWhen` | `'always' \| 'after-consent' \| 'never'` | `'always'` | Controls when the built-in preferences action appears. App-owned actions always render. `after-consent` waits until no choice or notice is owed. |
   | `size` | `'sm' \| 'md' \| 'lg'` | `'md'` | Size of each action. |
-  | `ariaLabel` | `string` | `'Privacy controls'` | Accessible name for the toolbar group. |
   | `noStyle` | `boolean` | `false` | Removes default styling. |
 
   While `<ConsentDevTools>` is mounted, the toolbar adds a DevTools button at the end farthest from its corner and opens the DevTools panel beside itself. The built-in `ConsentBannerTrigger` switches to this toolbar layout while DevTools is mounted.

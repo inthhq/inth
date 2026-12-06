@@ -59,7 +59,6 @@ import {
 	SessionSurfaceContext,
 	useSessionSurface,
 } from '~/context/session-surface-context';
-import { ignoreHostText } from '~/context/session-text';
 import { LocalThemeContext } from '~/context/theme-context';
 import {
 	useBranding,
@@ -135,12 +134,6 @@ export interface PromptSurfaceOptions {
 	legalLinks?: InlineLegalLinksProps['links'];
 	models?: CoreTypes.Model[];
 	uiSource?: string;
-	title?: ReactNode;
-	description?: ReactNode;
-	rejectButtonText?: ReactNode;
-	acceptButtonText?: ReactNode;
-	customizeButtonText?: ReactNode;
-	dismissButtonText?: ReactNode;
 	/** Show the first layer when a choice is owed. `false`: only when reopened. */
 	showPrompt?: boolean;
 	/**
@@ -269,12 +262,6 @@ const SurfaceContent = ({
 	legalLinks,
 	models = DEFAULT_MODELS,
 	uiSource,
-	title,
-	description,
-	rejectButtonText,
-	acceptButtonText,
-	customizeButtonText,
-	dismissButtonText,
 	showPrompt = true,
 }: SurfaceProps) => {
 	const kernel = useKernel();
@@ -368,16 +355,6 @@ const SurfaceContent = ({
 		() => (carries ? carrierRef?.('firstLayer') : undefined),
 		[carrierRef, carries]
 	);
-	if (envelope) {
-		ignoreHostText('ConsentBanner', {
-			acceptButtonText,
-			customizeButtonText,
-			description,
-			dismissButtonText,
-			rejectButtonText,
-			title,
-		});
-	}
 	const shellRef = useRef<HTMLDivElement>(null);
 	const cardRef = useRef<HTMLElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
@@ -1175,7 +1152,7 @@ const SurfaceContent = ({
 			({ control }) =>
 				control.disabled === true && envelope.text.noteOf(control) !== null
 		) ?? false;
-	let shownTitle: ReactNode = titleText ? titleText.content : (title ?? '');
+	let shownTitle: ReactNode = titleText ? titleText.content : '';
 	if (asSettings && envelope) {
 		shownTitle = envelope.slots['dialog.title'];
 	}
@@ -1183,7 +1160,7 @@ const SurfaceContent = ({
 		if (asSettings && envelope) {
 			return !settingsEU && rightLocked ? null : envelope.slots['dialog.intro'];
 		}
-		return descriptionText ? descriptionText.content : (description ?? '');
+		return descriptionText ? descriptionText.content : '';
 	};
 	const descriptionProps =
 		envelope && !asSettings

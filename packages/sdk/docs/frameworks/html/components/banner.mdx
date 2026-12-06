@@ -44,7 +44,7 @@ inside the banner, where the visitor can opt out. It never records an opt-out
 on its own and does not open the dialog.
 
 `presentation.optOutLink` (or `data-opt-out-link` on the script tag) sets the
-title and action of the other opt-out controls: the floating trigger and
+title and action of the other opt-out controls, the
 `data-inth-action="opt-out"` elements. With the
 default `'do-not-sell'`, clicking one under an opt-out policy records a durable
 opt-out in one step and switches off `marketing` and `analytics` in scope.
@@ -83,9 +83,10 @@ option to show either title without the icon.
 
 ## Change the text
 
-Banner copy comes from your policy in the Inth Dashboard; host `ui.banner` text
+Banner copy comes from your policy in the Inth Dashboard. Host `ui.banner` text
 fields (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
-`customizeButtonText`) are ignored by the policies session. For languages and
+`customizeButtonText`) apply to the [IAB banner](/docs/frameworks/html/iab)
+only; the policies banner ignores them. For languages and
 localized wording, see [translations](/docs/frameworks/html/translations).
 
 <import src="../../../shared/browser/client-options.mdx#banner" />
@@ -114,8 +115,9 @@ Add URL attributes to the script tag so both banner and dialog display them:
 ></script>
 ```
 
-To show different links per surface, define `legalLinks` in `config` and pass
-keys to `ui.banner.legalLinks` and `ui.dialog.legalLinks`.
+To pick which links the banner shows, define `legalLinks` in `config` and pass
+keys to `ui.banner.legalLinks`. `ui.dialog.legalLinks` applies to the IAB
+dialog only.
 
 ## Keyboard and screen readers
 
@@ -124,7 +126,8 @@ keys to `ui.banner.legalLinks` and `ui.dialog.legalLinks`.
 - Sets `lang` and `dir` from the resolved language.
 - Uses native `<button>` controls and has no close button so prompts cannot
   be dismissed without answering.
-- Respects `prefers-reduced-motion` (override with `ui.disableAnimation`).
+- Respects `prefers-reduced-motion`. `ui.disableAnimation` turns transitions
+  off in the IAB banner only.
 
 ## Style it
 

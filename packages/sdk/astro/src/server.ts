@@ -253,7 +253,7 @@ const settleQuietly = async (task: Promise<unknown>): Promise<void> => {
 };
 
 const resolveServerIabState = async function resolveServerIabState(input: {
-	isIab: boolean;
+	isIAB: boolean;
 	paint: FirstPaint | null;
 	options: InthResolvedOptions;
 	language: string;
@@ -262,7 +262,7 @@ const resolveServerIabState = async function resolveServerIabState(input: {
 	onBackgroundRevalidate?: (revalidation: Promise<void>) => void;
 }): Promise<Readonly<KernelIABState> | null> {
 	const { iab } = input.options;
-	if (!input.isIab || !isIABConfigured(iab) || !iab) {
+	if (!input.isIAB || !isIABConfigured(iab) || !iab) {
 		return null;
 	}
 	const tcfAdapter = input.paint?.policy.adapters?.find(
@@ -507,7 +507,7 @@ const buildServerConfig = function buildServerConfig(params: {
 		config.territory = territory;
 	}
 	if (iabState) {
-		config.initialIab = { cmpId: iabState.cmpId, gvl: iabState.gvl };
+		config.initialIAB = { cmpId: iabState.cmpId, gvl: iabState.gvl };
 	}
 	return config;
 };
@@ -596,8 +596,8 @@ export const resolveConsentContext = async function resolveConsentContext(
 		paint = null;
 	}
 
-	const isIab = paint !== null && isIabPolicy(paint.policy);
-	assertIABAvailable(isIab, options.iab);
+	const isIAB = paint !== null && isIabPolicy(paint.policy);
+	assertIABAvailable(isIAB, options.iab);
 
 	const language =
 		paint?.init.wording.language ??
@@ -607,7 +607,7 @@ export const resolveConsentContext = async function resolveConsentContext(
 	const iabState = await resolveServerIabState({
 		budgetMs: remainingMs(),
 		fetch: input.fetch,
-		isIab,
+		isIAB,
 		language: language.split('-')[0] || 'en',
 		onBackgroundRevalidate: input.onBackgroundRevalidate,
 		options,
@@ -626,7 +626,7 @@ export const resolveConsentContext = async function resolveConsentContext(
 	});
 
 	const shouldShowBanner = paint !== null && paint.firstLayer !== 'none';
-	const hasConsentUi =
+	const hasConsentUI =
 		paint !== null &&
 		(paint.firstLayer !== 'none' || paint.envelope.controls.length > 0);
 	const gateView = config.initialFirstPaint
@@ -639,11 +639,11 @@ export const resolveConsentContext = async function resolveConsentContext(
 		experiment: resolvedExperiment,
 		firstPaint: firstPaintOf(paint),
 		has: (target) => gateView !== null && firstPaintHas(gateView, target),
-		hasConsentUi,
+		hasConsentUI,
 		hasPolicy: paint !== null,
 		iabState,
 		inputs,
-		isIab,
+		isIAB,
 		options,
 		prerendered,
 		shouldShowBanner,
@@ -801,10 +801,7 @@ export {
 	renderSessionPromptHTML,
 	sessionLinksSheets,
 } from './prompt/render-prompt-html';
-export {
-	resolveSessionPromptModel,
-	sessionPresentation,
-} from './prompt/session-prompt.model';
+export { resolveSessionPromptModel } from './prompt/session-prompt.model';
 export type {
 	PromptSession,
 	PromptSessionAction,

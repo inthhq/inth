@@ -4,13 +4,11 @@
  * @packageDocumentation
  */
 
-import type { OptOutLinkVariant } from '@inth/sdk-core';
 import { createSurfaceText } from '@inth/sdk-ui/utils/envelope-surface';
 import {
 	CPPA_OPT_OUT_ICON,
 	OPT_OUT_ICON_KIND,
 } from '@inth/sdk-ui/utils/opt-out-icon';
-import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk-ui/utils/privacy-choices-link-warning';
 
 import type { ConsentClient } from '../consent-client.model';
 import { classes } from '../generated/styles';
@@ -22,21 +20,6 @@ const OPT_OUT_ICON_HEIGHT = 14;
 
 /** Options for {@link createPrivacyChoicesLink}. */
 export interface PrivacyChoicesLinkOptions {
-	/**
-	 * @deprecated Ignored on the policies session: the active policy decides
-	 * the link's label and icon.
-	 */
-	variant?: OptOutLinkVariant;
-	/**
-	 * @deprecated Ignored on the policies session: the active policy decides
-	 * the link's label and icon.
-	 */
-	label?: string;
-	/**
-	 * @deprecated Ignored on the policies session: the active policy decides
-	 * the link's label and icon.
-	 */
-	children?: string;
 	/** Class names for the button. */
 	className?: string;
 	/** Leave the opt-out icon unsized, for fully custom CSS. */
@@ -96,11 +79,6 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 			}
 			return;
 		}
-		warnIgnoredPrivacyChoicesLinkProps({
-			children: options.label !== undefined || options.children !== undefined,
-			childrenProp: options.label === undefined ? 'children' : 'label',
-			variant: options.variant !== undefined,
-		});
 		const rightLinks = session.envelope.controls.filter(
 			(control) => control.kind === 'right-link'
 		);

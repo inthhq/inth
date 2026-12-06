@@ -1,11 +1,11 @@
 ---
 title: Customize
-description: Style the stock @inth/sdk banner, preference dialog and trigger in JavaScript with theme tokens, CSS, layout and legal links.
+description: Style the stock @inth/sdk banner and preference dialog in JavaScript with theme tokens, CSS, layout and legal links.
 group: frameworks
 ---
 
-Customize the stock banner, preference dialog and floating trigger mounted by
-`init()` from `@inth/sdk`.
+Customize the stock banner and preference dialog mounted by `init()` from
+`@inth/sdk`.
 
 ## Pick the right option
 
@@ -17,8 +17,7 @@ Customize the stock banner, preference dialog and floating trigger mounted by
 | Banner shape, position, edge style, and blocking | Your policy in the Inth Dashboard |
 | Banner text | Your policy in the Inth Dashboard |
 | Wording and languages everywhere | `i18n`; see [translations](/docs/frameworks/javascript/translations) |
-| Legal links | `legalLinks` with `ui.banner.legalLinks` and `ui.dialog.legalLinks` |
-| Floating reopen button | `ui.trigger` |
+| Legal links | `legalLinks` with `ui.banner.legalLinks` |
 | Custom markup | [Headless](/docs/frameworks/javascript/headless) |
 
 See the [design gallery](/docs/customization/recipes) for ready banner
@@ -30,7 +29,7 @@ Pass design tokens under `ui.theme`:
 
 <include src="../../shared/examples/javascript/theme.mdx" />
 
-The banner, dialog and trigger share the same token object documented in
+The banner and dialog share the same token object documented in
 [theme tokens](/docs/customization/tokens). `ui.colorScheme` selects
 `'light'`, `'dark'`, `'system'` (default) or `null` (follows a `dark` or
 `inth-dark` class on `<html>`). See [dark mode](/docs/customization/dark-mode).
@@ -50,7 +49,7 @@ ui: {
 
 Target parts via `data-testid` (`consent-banner-card`,
 `consent-banner-accept-button`, `consent-dialog-root`,
-`consent-widget-switch-analytics`, `consent-dialog-trigger`). To use
+`consent-widget-switch-analytics`). To use
 classes from an external stylesheet such as Tailwind or CSS Modules, assign
 classes in `ui.theme.slots` with `ui.stylesheetUrls`, or style parts from
 page CSS via `[data-inth-ui]::part(consentBannerCard)`. See
@@ -92,8 +91,8 @@ options are ignored by the policies session.
 
 ## Change the banner text
 
-Banner copy comes from your policy in the Inth Dashboard; host `ui.banner` text
-fields are ignored by the policies session.
+Banner copy comes from your policy in the Inth Dashboard. The `ui.banner` text
+fields apply to the IAB banner only; the stock policies banner ignores them.
 
 <import src="../../shared/browser/client-options.mdx#banner" />
 
@@ -112,17 +111,11 @@ legalLinks: {
 },
 ui: {
   banner: { legalLinks: ['privacyPolicy', 'cookiePolicy'] },
-  dialog: { legalLinks: ['privacyPolicy'] },
 },
 ```
 
-## Add the floating trigger
-
-Set `ui: { trigger: true }` to display a draggable corner button that reopens
-the dialog. When [DevTools](/docs/frameworks/javascript/dev-tools) is
-mounted, the trigger combines both controls in one corner.
-
-<import src="../../shared/browser/client-options.mdx#trigger" />
+`ui.dialog.legalLinks` applies to the IAB dialog only. The stock dialog picks
+its footer link from the regime.
 
 ## Mount the UI somewhere else
 
@@ -141,8 +134,9 @@ consent.mountUI({ colorScheme: 'dark', theme });
 
 Blocking banners and the dialog trap focus and lock page scroll. Escape
 closes the dialog without saving. Surfaces set `lang` and `dir` from the
-resolved language and follow `prefers-reduced-motion` (override via
-`ui.disableAnimation` or per-surface `disableAnimation`); see
+resolved language and follow `prefers-reduced-motion`. In the IAB UI,
+`ui.disableAnimation` and `ui.banner.disableAnimation` also turn transitions
+off; see
 [motion and animation](/docs/customization/motion).
 
 ## Check it works

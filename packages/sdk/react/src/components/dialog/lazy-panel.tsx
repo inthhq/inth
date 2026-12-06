@@ -27,7 +27,7 @@ import { useIdleDialogWarming } from '../../use-idle-dialog-warming';
 import { useKernel } from '../../use-kernel';
 import { createDeferredModule } from '../../utils/create-deferred-module';
 import { registerDialogChunkWarmer } from '../../warm-dialog-chunk';
-import type { ConsentDialogTriggerProps } from '../panel-trigger';
+import type { ConsentBannerTriggerProps } from '../panel-trigger';
 import type { ConsentDialogProps } from './panel.model';
 
 /**
@@ -45,11 +45,11 @@ const triggerModule = createDeferredModule(() =>
 	importChunk(
 		() => import('../panel-trigger'),
 		(module) =>
-			typeof module.ConsentDialogTrigger === 'function' ? module : undefined
+			typeof module.ConsentBannerTrigger === 'function' ? module : undefined
 	)
 );
-const LazyConsentDialogTrigger = triggerModule.component(
-	(module) => module.ConsentDialogTrigger
+const LazyConsentBannerTrigger = triggerModule.component(
+	(module) => module.ConsentBannerTrigger
 );
 
 /**
@@ -81,7 +81,7 @@ const useWarmableDialog = function useWarmableDialog(): void {
 
 const resolveTriggerProps = (
 	showTrigger: ConsentDialogProps['showTrigger']
-): ConsentDialogTriggerProps | null => {
+): ConsentBannerTriggerProps | null => {
 	if (showTrigger === true) {
 		return {};
 	}
@@ -125,7 +125,7 @@ const LazyConsentDialog = (props: ConsentDialogProps) => {
 	);
 	return (
 		<>
-			{triggerProps ? <LazyConsentDialogTrigger {...triggerProps} /> : null}
+			{triggerProps ? <LazyConsentBannerTrigger {...triggerProps} /> : null}
 			{embeddedConfirmation && !dialogCanShow ? (
 				// This dialog does not open under the model, or the host keeps it
 				// closed, so the confirmation shows on its own.

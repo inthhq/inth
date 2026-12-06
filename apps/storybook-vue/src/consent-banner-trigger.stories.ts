@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import ConsentDialogTrigger from '../../../packages/sdk/vue/src/runtime/components/panel-trigger.vue';
+import ConsentBannerTrigger from '../../../packages/sdk/vue/src/runtime/components/panel-trigger.vue';
 import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prompt/prompt.vue';
 import { useStorybookConsent as setupStorybookConsent } from './storybook-consent-fixtures';
 
@@ -30,12 +30,12 @@ const settingsFocusManagement: Story['play'] = async () => {
 };
 
 const meta = {
-	component: ConsentDialogTrigger,
+	component: ConsentBannerTrigger,
 	parameters: {
 		layout: 'fullscreen',
 	},
 	title: 'COMPONENTS - VUE/Core/Consent Banner Trigger',
-} satisfies Meta<typeof ConsentDialogTrigger>;
+} satisfies Meta<typeof ConsentBannerTrigger>;
 
 export default meta;
 
@@ -44,28 +44,28 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
 	play: triggerReopensBanner,
 	render: () => ({
-		components: { ConsentBanner, ConsentDialogTrigger },
+		components: { ConsentBanner, ConsentBannerTrigger },
 		setup() {
 			setupStorybookConsent(null, {
 				triggerIcon: 'branding',
 				triggerShowWhen: 'always',
 			});
 		},
-		template: '<ConsentBanner /><ConsentDialogTrigger />',
+		template: '<ConsentBanner /><ConsentBannerTrigger />',
 	}),
 };
 
 export const SettingsFocusManagement: Story = {
 	play: settingsFocusManagement,
 	render: () => ({
-		components: { ConsentBanner, ConsentDialogTrigger },
+		components: { ConsentBanner, ConsentBannerTrigger },
 		setup() {
 			setupStorybookConsent(null, {
 				triggerIcon: 'branding',
 				triggerShowWhen: 'always',
 			});
 		},
-		template: '<ConsentBanner /><ConsentDialogTrigger />',
+		template: '<ConsentBanner /><ConsentBannerTrigger />',
 	}),
 };
 
@@ -87,7 +87,7 @@ export const CustomOffset: Story = {
 		});
 	},
 	render: () => ({
-		components: { ConsentDialogTrigger },
+		components: { ConsentBannerTrigger },
 		setup() {
 			setupStorybookConsent(null, {
 				components: { trigger: { root: { style: '--cdt-offset: 28px' } } },
@@ -95,6 +95,6 @@ export const CustomOffset: Story = {
 				triggerShowWhen: 'always',
 			});
 		},
-		template: '<ConsentDialogTrigger />',
+		template: '<ConsentBannerTrigger />',
 	}),
 };

@@ -165,8 +165,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'ביטול הסכמה',
-		description:
-			'אתר זה לא ימכור או ישתף את המידע האישי שלך, והבחירה שלך נשמרה בדפדפן זה.',
 		done: 'סיום',
 		headingAll: 'מכירה ושיתוף של המידע האישי שלך ופרסום ממוקד',
 		headingSaleAndShare: 'מכירה ושיתוף של המידע האישי שלך',

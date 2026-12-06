@@ -6,13 +6,8 @@
 	 * layer is owed for a non-IAB policy, keeping itself mounted after so its
 	 * exit, page announcement, and focus return outlive the prompt.
 	 */
-	import type {
-		ConsentContainer,
-		ConsentEdgeStyle,
-		LegalLinks as LegalLinksType,
-	} from '@inth/sdk/engine';
+	import type { LegalLinks as LegalLinksType } from '@inth/sdk/engine';
 	import { showConsentSurface } from '@inth/sdk/surface-actions';
-	import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 	import { untrack } from 'svelte';
 
 	import {
@@ -20,46 +15,21 @@
 		isSessionIAB,
 	} from '../../get-consent-context.svelte';
 	import { getThemeContext } from '../../get-theme-context';
-	import {
-		getSessionSurface,
-		ignoreHostProp,
-		setSessionSource,
-	} from '../../session-binding';
+	import { getSessionSurface, setSessionSource } from '../../session-binding';
 	import { useOptOutConfirmationState } from '../confirmation/use-opt-out-confirmation-state.svelte';
 	import Surface from './surface.svelte';
 
 	let {
 		noStyle: localNoStyle,
 		disableAnimation: localDisableAnimation,
-		title,
-		description,
-		rejectButtonText,
-		customizeButtonText,
-		acceptButtonText,
-		dismissButtonText,
 		legalLinks,
 		showPrompt = true,
-		container,
-		edgeStyle,
-		blockUntilChoice,
 		class: className,
 	}: {
 		/** Remove the stock styles. Defaults to the provider's `noStyle`. */
 		noStyle?: boolean;
 		/** Skip the enter and exit animations. Defaults to the provider's. */
 		disableAnimation?: boolean;
-		/** @deprecated Ignored: banner wording comes from the policy. */
-		title?: string;
-		/** @deprecated Ignored: banner wording comes from the policy. */
-		description?: string;
-		/** @deprecated Ignored: banner wording comes from the policy. */
-		rejectButtonText?: string;
-		/** @deprecated Ignored: banner wording comes from the policy. */
-		customizeButtonText?: string;
-		/** @deprecated Ignored: banner wording comes from the policy. */
-		acceptButtonText?: string;
-		/** @deprecated Ignored: banner wording comes from the policy. */
-		dismissButtonText?: string;
 		/**
 		 * Which legal links to show: all by default, `null` for none, or the
 		 * keys to show. Set the links in the provider options.
@@ -72,15 +42,6 @@
 		 * @default true
 		 */
 		showPrompt?: boolean;
-		/** @deprecated Ignored: the container comes from the policy. */
-		container?: ConsentContainer;
-		/** @deprecated Ignored: the edge style comes from the policy. */
-		edgeStyle?: ConsentEdgeStyle;
-		/**
-		 * @deprecated Ignored on the policies session: set page blocking with
-		 * the policy's scroll lock, per region or as the site default.
-		 */
-		blockUntilChoice?: boolean;
 		/** Merged into the root's `consentBanner` slot. */
 		class?: string;
 	} = $props();
@@ -106,30 +67,6 @@
 			});
 		}
 	});
-
-	if (envelopeSurface) {
-		$effect(() => {
-			const promptPres = consent.hostPresentation?.prompt;
-			warnIgnoredPresentation({
-				blockUntilChoice: blockUntilChoice ?? promptPres?.blockUntilChoice,
-				container: container ?? promptPres?.container,
-				edgeStyle: edgeStyle ?? promptPres?.edgeStyle,
-			});
-			const textProps = {
-				acceptButtonText,
-				customizeButtonText,
-				description,
-				dismissButtonText,
-				rejectButtonText,
-				title,
-			};
-			for (const [prop, value] of Object.entries(textProps)) {
-				if (value !== undefined) {
-					ignoreHostProp('ConsentBanner', prop, 'text');
-				}
-			}
-		});
-	}
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
 	const disableAnimation = $derived(

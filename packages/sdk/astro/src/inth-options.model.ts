@@ -148,7 +148,7 @@ export interface InthAstroOptions {
 	/**
 	 * A/B experiment on theme and action style. The banner is server-rendered,
 	 * so the arm is resolved on the server: per request through
-	 * `consentMiddleware({ experimentArm })` with `middleware: false`, or one
+	 * `inthMiddleware({ experimentArm })` with `middleware: false`, or one
 	 * fixed `arm` for every visitor.
 	 */
 	experiment?: ConsentExperiment;
@@ -262,8 +262,6 @@ export interface InthIABOptions {
 	additionalConsent?: AdditionalConsentConfig;
 	/** Publisher country code used in the TC string. */
 	publisherCountryCode?: string;
-	/** @deprecated TCF always encodes IsServiceSpecific=1. */
-	isServiceSpecific?: boolean;
 	/** Publisher restrictions to encode into the TC string and apply to IAB gates. */
 	publisherRestrictions?: PublisherRestriction[];
 	/** Fetch the vendor list from this URL on the server. */
@@ -364,7 +362,7 @@ export interface AstroServerConfig {
 	/** Resolved ISO territory code (such as `'DE'`, `'US-CA'`, `'JP'`). */
 	territory?: string | null;
 	/** Pre-loaded IAB vendor list / CMP ID resolved on the server. */
-	initialIab?: {
+	initialIAB?: {
 		cmpId?: number | null;
 		gvl?: GlobalVendorList | null;
 	};
@@ -387,9 +385,9 @@ export interface InthLocals {
 	/** Whether a policy was resolved for this request. */
 	hasPolicy: boolean;
 	/** Whether the resolved policy offers consent UI or required links. */
-	hasConsentUi: boolean;
+	hasConsentUI: boolean;
 	/** Whether the resolved policy carries the `iab-tcf` adapter. */
-	isIab: boolean;
+	isIAB: boolean;
 	/** Server-resolved IAB state for `<IABConsentBanner />`, when applicable. */
 	iabState: Readonly<KernelIABState> | null;
 	/** Server-resolved experiment assignment, or `null`. */

@@ -172,8 +172,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Avsäg dig',
-		description:
-			'Den här webbplatsen säljer eller delar inte dina personuppgifter, och ditt val är sparat i den här webbläsaren.',
 		done: 'Klar',
 		headingAll:
 			'Försäljning och delning av dina personuppgifter samt riktad reklam',

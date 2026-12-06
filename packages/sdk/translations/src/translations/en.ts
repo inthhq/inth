@@ -176,8 +176,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Opt out',
-		description:
-			'This site will not sell or share your personal information, and your choice is saved on this browser.',
 		done: 'Done',
 		headingAll:
 			'Sale and sharing of your personal information and targeted advertising',

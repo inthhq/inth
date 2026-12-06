@@ -4,11 +4,8 @@
 	 * dialog. Reads the policy's rights and wording from the session envelope,
 	 * and shows the CPPA opt-out icon in every region.
 	 */
-	import type { OptOutLinkVariant } from '@inth/sdk/surface-state';
 	import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 	import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
-	import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
-	import type { Snippet } from 'svelte';
 
 	import { getThemeContext } from '../get-theme-context';
 	import { getSessionSurface } from '../session-binding';
@@ -16,15 +13,9 @@
 	import OptOutIcon from './icons/opt-out-icon.svelte';
 
 	let {
-		children,
-		variant,
 		noStyle = true,
 		...restProps
 	}: {
-		/** @deprecated Ignored on the policies session: the active policy decides the link's label and icon. */
-		children?: Snippet;
-		/** @deprecated Ignored on the policies session: the active policy decides the link's label and icon. */
-		variant?: OptOutLinkVariant;
 		noStyle?: boolean;
 		onclick?: (e: MouseEvent) => void;
 		class?: string;
@@ -58,15 +49,6 @@
 				: state.slots['link.privacy-choices'],
 			variant: iconRight ? ('privacy-choices' as const) : ('choices' as const),
 		};
-	});
-
-	$effect(() => {
-		if (surface) {
-			warnIgnoredPrivacyChoicesLinkProps({
-				children: Boolean(children),
-				variant: variant !== undefined,
-			});
-		}
 	});
 </script>
 

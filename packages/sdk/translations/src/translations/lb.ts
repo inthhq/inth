@@ -171,8 +171,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Ofmellen',
-		description:
-			'Dës Websäit verkeeft oder deelt Är perséinlech Daten net, an Är Auswiel ass an dësem Browser gespäichert.',
 		done: 'Fäerdeg',
 		headingAll:
 			'Verkaf an Deelen vun Äre perséinlechen Daten an zilgeriicht Reklamm',

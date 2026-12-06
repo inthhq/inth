@@ -6,7 +6,7 @@ import {
 	resolveOptOutCopy,
 } from '@inth/sdk/surface-state';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
-import styles from '@inth/sdk/ui/styles/components/consent-manager';
+import styles from '@inth/sdk/ui/styles/components/consent-widget';
 import { forwardRef as createForwardRef, useId } from 'react';
 import type { Ref } from 'react';
 

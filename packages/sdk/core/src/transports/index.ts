@@ -50,9 +50,6 @@ export type {
 	OfflineTransportOptions,
 } from './offline';
 export { createOfflineTransport } from './offline';
-// Deprecated, kept for `@inth/react-native` only.
-export { offline } from './offline';
-export type { OfflineModeOptions } from './offline';
 export {
 	ConsentSaveRejectedError,
 	isConsentSaveRejection,

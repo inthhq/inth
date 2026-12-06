@@ -1,7 +1,7 @@
 'use client';
 
 import type { PolicyRight } from '@inth/sdk/schema/types';
-import styles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
+import styles from '@inth/sdk/ui/styles/components/consent-banner-trigger';
 import { followDevToolsDock } from '@inth/sdk/ui/utils/devtools-launcher';
 import {
 	nextToolbarItem,
@@ -13,7 +13,6 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useConsentLabels } from '~/component-hooks/use-consent-labels';
 import { useTriggerLabels } from '~/component-hooks/use-trigger-labels';
 import { useSessionSurface } from '~/context/session-surface-context';
-import { ignoreHostText } from '~/context/session-text';
 import { useTheme } from '~/hooks/use-theme';
 import type { ClassNameStyle } from '~/types/theme';
 import { useDevToolsLauncher } from '~/use-dev-tools-launcher';
@@ -21,8 +20,8 @@ import { useUIConfig } from '~/use-ui-config';
 import { mergeSlotProps } from '~/utils/merge-slot-props';
 
 import type {
-	ConsentDialogTriggerToolbarAction,
-	ConsentDialogTriggerToolbarPreferences,
+	ConsentBannerTriggerToolbarAction,
+	ConsentBannerTriggerToolbarPreferences,
 	CornerPosition,
 	TriggerOrientation,
 	TriggerSize,
@@ -64,10 +63,10 @@ interface ToolbarItemBase {
 	className?: string;
 	disabled?: boolean;
 	focusId: string;
-	icon: ConsentDialogTriggerToolbarAction['icon'];
+	icon: ConsentBannerTriggerToolbarAction['icon'];
 	id: string;
 	label: string;
-	style?: ConsentDialogTriggerToolbarAction['style'];
+	style?: ConsentBannerTriggerToolbarAction['style'];
 }
 
 /** Right the built-in action stands for; opt-out wins when the rule carries it. */
@@ -123,8 +122,8 @@ const usePreferencesActionDefaults =
 	};
 
 const createToolbarItems = function createToolbarItems(
-	actions: readonly ConsentDialogTriggerToolbarAction[],
-	preferences: ConsentDialogTriggerToolbarPreferences,
+	actions: readonly ConsentBannerTriggerToolbarAction[],
+	preferences: ConsentBannerTriggerToolbarPreferences,
 	right: ToolbarPreferencesRight,
 	defaultLabel: string,
 	showPreferences: boolean,
@@ -157,7 +156,7 @@ const createToolbarItems = function createToolbarItems(
 			icon: preferences.icon ?? 'branding',
 			id: 'preferences',
 			kind: 'preferences',
-			label: preferences.label ?? defaultLabel,
+			label: defaultLabel,
 			onSelect: preferences.onSelect,
 			right,
 			style: preferences.style,
@@ -190,22 +189,16 @@ export interface TriggerToolbarProps extends Omit<
 	'baseClassName'
 > {
 	/** App-owned actions rendered alongside the preferences action. */
-	actions: readonly ConsentDialogTriggerToolbarAction[];
+	actions: readonly ConsentBannerTriggerToolbarAction[];
 
 	/** Customization for the built-in preferences action. */
-	preferences: ConsentDialogTriggerToolbarPreferences;
+	preferences: ConsentBannerTriggerToolbarPreferences;
 
 	/** Size of each toolbar item. @default 'md' */
 	size?: TriggerSize;
 
 	/** Layout direction for the toolbar. @default 'horizontal' */
 	orientation?: TriggerOrientation;
-
-	/**
-	 * Accessible name for the toolbar group. Defaults to the
-	 * `trigger.toolbarLabel` translation ("Privacy controls").
-	 */
-	ariaLabel?: string;
 
 	/**
 	 * Whether the built-in preferences action is rendered. App-owned
@@ -216,33 +209,6 @@ export interface TriggerToolbarProps extends Omit<
 }
 
 /**
- * The toolbar's name and its preferences action's host label. Under a
- * contract-2 session both are the pack's `trigger.label`, whatever the
- * host passes.
- */
-const usePackLabels = function usePackLabels(
-	ariaLabel: string | undefined,
-	preferences: ConsentDialogTriggerToolbarPreferences,
-	toolbarLabel: string
-): {
-	name: string;
-	preferences: ConsentDialogTriggerToolbarPreferences;
-} {
-	const contract2 = useSessionSurface() !== null;
-	if (contract2) {
-		ignoreHostText('ConsentDialogTrigger.Toolbar', { ariaLabel });
-	}
-	const shown = useMemo(
-		() => (contract2 ? { ...preferences, label: undefined } : preferences),
-		[contract2, preferences]
-	);
-	return {
-		name: contract2 ? toolbarLabel : (ariaLabel ?? toolbarLabel),
-		preferences: shown,
-	};
-};
-
-/**
  * A draggable group of app-owned actions and one built-in preferences action.
  */
 export const TriggerToolbar = ({
@@ -250,7 +216,6 @@ export const TriggerToolbar = ({
 	preferences,
 	size = 'md',
 	orientation = 'horizontal',
-	ariaLabel,
 	showPreferences = true,
 	className,
 	style,
@@ -259,11 +224,7 @@ export const TriggerToolbar = ({
 	const { components } = useUIConfig();
 	const { disableAnimation, noStyle: contextNoStyle } = useTheme();
 	const triggerLabels = useTriggerLabels();
-	const { name: toolbarName, preferences: shownPreferences } = usePackLabels(
-		ariaLabel,
-		preferences,
-		triggerLabels.toolbarLabel
-	);
+	const toolbarName = triggerLabels.toolbarLabel;
 	const {
 		label: defaultPreferencesLabel,
 		right: preferencesRight,
@@ -287,7 +248,7 @@ export const TriggerToolbar = ({
 			orderItemsForCorner(
 				createToolbarItems(
 					actions,
-					shownPreferences,
+					preferences,
 					preferencesRight,
 					defaultPreferencesLabel,
 					showPreferences,
@@ -301,7 +262,7 @@ export const TriggerToolbar = ({
 			corner,
 			defaultPreferencesLabel,
 			orientation,
-			shownPreferences,
+			preferences,
 			preferencesRight,
 			showDevTools,
 			showPreferences,
@@ -453,4 +414,4 @@ export const TriggerToolbar = ({
 	);
 };
 
-TriggerToolbar.displayName = 'ConsentDialogTriggerToolbar';
+TriggerToolbar.displayName = 'ConsentBannerTriggerToolbar';

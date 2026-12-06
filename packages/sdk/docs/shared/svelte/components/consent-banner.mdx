@@ -34,18 +34,14 @@ tested Svelte code.
 | Prop | Type | Default | Behavior |
 | --- | --- | --- | --- |
 | `legalLinks` | array of `LegalLinks` keys, or `null` | every configured link | Which of the provider's `legalLinks` to show after the description. `null` shows none. |
-| `models` | `Model[]` | `['opt-in', 'opt-out']` | Policy models this banner renders for. |
 | `noStyle` | `boolean` | provider's `noStyle` | Drops Inth's classes, keeping markup and behavior. |
 | `disableAnimation` | `boolean` | provider's value | Shows and hides without a transition. |
 | `showPrompt` | `boolean` | `true` | Shows the first layer when the policy owes a choice. Set `false` when your own headless prompt asks first: the banner then shows only when something reopens its settings. |
 | `class` | `string` | none | Extra class on the root element. |
 
 Banner container, edge style, blocking, action layout, and copy come from the
-resolved policy in the Inth Dashboard. Host `container`, `edgeStyle`,
-`blockUntilChoice`, and text props (`title`, `description`, `acceptButtonText`,
-`rejectButtonText`, `customizeButtonText`, `dismissButtonText`) are ignored by
-the policies session with a one-time development warning. For site-wide
-languages, see [translations](../translations).
+resolved policy in the Inth Dashboard. For site-wide languages, see
+[translations](../translations).
 
 ## When the banner shows
 
@@ -55,7 +51,7 @@ languages, see [translations](../translations).
   not chosen yet (or the policy asks them to choose again), `showPrompt` is
   `true`, and the active surface is `'banner'`.
 - Something reopens settings (`activeUI` is `'dialog'`), such as
-  `PrivacyChoicesLink`, `ConsentDialogTrigger`, or a `ConsentGate`
+  `PrivacyChoicesLink`, `ConsentBannerTrigger`, or a `ConsentGate`
   placeholder button.
 
 In both cases, the policy's model must be in `models`.
@@ -74,7 +70,7 @@ Accept and Reject record the choice and close the banner in the same task.
 Accept never lifts an opt-out the visitor holds. The backend request runs
 after; a failed request is retried and does not reopen the banner. After a
 choice, the outcome is announced and focus moves to the page's
-`PrivacyChoicesLink` or `ConsentDialogTrigger`, so render one of them.
+`PrivacyChoicesLink` or `ConsentBannerTrigger`, so render one of them.
 
 A tap on a server-rendered banner before the page hydrates is held, and
 replayed once the engine has loaded. Nothing is recorded before then.

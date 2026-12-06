@@ -80,29 +80,6 @@ const withRestrictionGapStubs = function withRestrictionGapStubs(
 	return { ...gvl, vendors };
 };
 
-let warnedServiceSpecific = false;
-
-/**
- * Resolve the deprecated `isServiceSpecific` option.
- *
- * TCF requires IsServiceSpecific=1: a string with 0 is invalid, and
- * group-specific scope is also encoded as 1. Inth therefore always encodes
- * `true` and warns once when a caller still passes `false`.
- *
- * @internal
- */
-export const resolveIsServiceSpecific = function resolveIsServiceSpecific(
-	value: boolean | undefined
-): true {
-	if (value === false && !warnedServiceSpecific) {
-		warnedServiceSpecific = true;
-		console.warn(
-			'[inth] `isServiceSpecific: false` is deprecated and ignored. TCF requires IsServiceSpecific=1, so Inth always encodes TC strings as service-specific.'
-		);
-	}
-	return true;
-};
-
 /**
  * Configuration for TC String generation.
  *
@@ -125,14 +102,6 @@ export interface TCStringConfig {
 
 	/** Publisher country code (2-letter code). Default `'US'`. */
 	publisherCountryCode?: string;
-
-	/**
-	 * Ignored: Inth always encodes IsServiceSpecific=1.
-	 *
-	 * @deprecated TCF requires IsServiceSpecific=1, and group-specific scope
-	 * is also encoded as 1. Passing `false` logs a warning once.
-	 */
-	isServiceSpecific?: boolean;
 }
 
 /**
@@ -178,7 +147,6 @@ export const generateTCString = async function generateTCString(
 			'TC confirmation time must be a valid past or current timestamp.'
 		);
 	}
-	const isServiceSpecific = resolveIsServiceSpecific(config.isServiceSpecific);
 	const publisherRestrictions = validatePublisherRestrictions(
 		consentData.publisherRestrictions,
 		{ gvl: gvlData }
@@ -204,7 +172,8 @@ export const generateTCString = async function generateTCString(
 	tcModel.consentScreen = config.consentScreen ?? 1;
 	tcModel.consentLanguage = config.consentLanguage ?? 'EN';
 	tcModel.publisherCountryCode = config.publisherCountryCode ?? 'US';
-	tcModel.isServiceSpecific = isServiceSpecific;
+	// TCF requires IsServiceSpecific=1; group-specific scope is encoded as 1 too.
+	tcModel.isServiceSpecific = true;
 
 	for (const [purposeId, value] of Object.entries(
 		consentData.purposeConsents

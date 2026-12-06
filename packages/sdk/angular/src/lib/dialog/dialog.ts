@@ -449,7 +449,7 @@ export class ConsentDialogBody {
 	protected readonly isOpen = computed(
 		() =>
 			this.open() !== false &&
-			!this.#consent.isIabActive() &&
+			!this.#consent.isIABActive() &&
 			this.#consent.activeUI() === 'dialog' &&
 			this.#sessionState().settings !== null
 	);
@@ -680,7 +680,7 @@ export class ConsentDialogBody {
 			}
 			if (
 				requested ||
-				this.#consent.isIabActive() ||
+				this.#consent.isIABActive() ||
 				this.#sessionState().settings === null
 			) {
 				return;

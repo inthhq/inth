@@ -88,9 +88,9 @@ In Astro, set `middleware: false` in `inth()` and resolve the arm per request in
 {/* example: fragment */}
 
 ```ts title="src/middleware.ts"
-import { consentMiddleware } from '@inth/astro/middleware';
+import { inthMiddleware } from '@inth/astro/middleware';
 
-export const onRequest = consentMiddleware({
+export const onRequest = inthMiddleware({
 	experimentArm: async (context) => await bannerExperimentFlag(context),
 });
 ```

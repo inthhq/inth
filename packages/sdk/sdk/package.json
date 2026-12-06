@@ -785,60 +785,42 @@
 		"./ui/styles/components/consent-dialog.js": "./lib/ui/dist/styles/components/panel.js",
 		"./ui/styles/components/consent-dialog.node.js": "./lib/ui/dist/styles/components/panel.node.js",
 		"./ui/styles/components/consent-dialog.d.ts": "./lib/ui/dist/styles/components/panel.d.ts",
-		"./ui/styles/components/consent-dialog-trigger": {
+		"./ui/styles/components/consent-banner-trigger": {
 			"types": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
 			"style": "./lib/ui/dist/styles/components/panel-trigger.css",
 			"node": "./lib/ui/dist/styles/components/panel-trigger.node.js",
 			"import": "./lib/ui/dist/styles/components/panel-trigger.js",
 			"default": "./lib/ui/dist/styles/components/panel-trigger.js"
 		},
-		"./ui/styles/components/consent-dialog-trigger.module.css": {
+		"./ui/styles/components/consent-banner-trigger.module.css": {
 			"types": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
 			"style": "./lib/ui/dist/styles/components/panel-trigger.css",
 			"node": "./lib/ui/dist/styles/components/panel-trigger.node.js",
 			"import": "./lib/ui/dist/styles/components/panel-trigger.js",
 			"default": "./lib/ui/dist/styles/components/panel-trigger.js"
 		},
-		"./ui/styles/components/consent-dialog-trigger.css": "./lib/ui/dist/styles/components/panel-trigger.css",
-		"./ui/styles/components/consent-manager": {
+		"./ui/styles/components/consent-banner-trigger.css": "./lib/ui/dist/styles/components/panel-trigger.css",
+		"./ui/styles/components/consent-widget": {
 			"types": "./lib/ui/dist/styles/components/manager.d.ts",
 			"style": "./lib/ui/dist/styles/components/manager.css",
 			"node": "./lib/ui/dist/styles/components/manager.node.js",
 			"import": "./lib/ui/dist/styles/components/manager.js",
 			"default": "./lib/ui/dist/styles/components/manager.js"
 		},
-		"./ui/styles/components/consent-manager.module.css": {
+		"./ui/styles/components/consent-widget.module.css": {
 			"types": "./lib/ui/dist/styles/components/manager.d.ts",
 			"style": "./lib/ui/dist/styles/components/manager.css",
 			"node": "./lib/ui/dist/styles/components/manager.node.js",
 			"import": "./lib/ui/dist/styles/components/manager.js",
 			"default": "./lib/ui/dist/styles/components/manager.js"
 		},
-		"./ui/styles/components/consent-manager.css": "./lib/ui/dist/styles/components/manager.css",
-		"./ui/styles/components/consent-dialog-trigger.js": "./lib/ui/dist/styles/components/panel-trigger.js",
-		"./ui/styles/components/consent-dialog-trigger.node.js": "./lib/ui/dist/styles/components/panel-trigger.node.js",
-		"./ui/styles/components/consent-dialog-trigger.d.ts": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
-		"./ui/styles/components/consent-manager.js": "./lib/ui/dist/styles/components/manager.js",
-		"./ui/styles/components/consent-manager.node.js": "./lib/ui/dist/styles/components/manager.node.js",
-		"./ui/styles/components/consent-manager.d.ts": "./lib/ui/dist/styles/components/manager.d.ts",
-		"./ui/styles/components/frame": {
-			"types": "./lib/ui/dist/styles/components/consent-gate.d.ts",
-			"style": "./lib/ui/dist/styles/components/consent-gate.css",
-			"node": "./lib/ui/dist/styles/components/consent-gate.node.js",
-			"import": "./lib/ui/dist/styles/components/consent-gate.js",
-			"default": "./lib/ui/dist/styles/components/consent-gate.js"
-		},
-		"./ui/styles/components/frame.module.css": {
-			"types": "./lib/ui/dist/styles/components/consent-gate.d.ts",
-			"style": "./lib/ui/dist/styles/components/consent-gate.css",
-			"node": "./lib/ui/dist/styles/components/consent-gate.node.js",
-			"import": "./lib/ui/dist/styles/components/consent-gate.js",
-			"default": "./lib/ui/dist/styles/components/consent-gate.js"
-		},
-		"./ui/styles/components/frame.css": "./lib/ui/dist/styles/components/consent-gate.css",
-		"./ui/styles/components/frame.js": "./lib/ui/dist/styles/components/consent-gate.js",
-		"./ui/styles/components/frame.node.js": "./lib/ui/dist/styles/components/consent-gate.node.js",
-		"./ui/styles/components/frame.d.ts": "./lib/ui/dist/styles/components/consent-gate.d.ts",
+		"./ui/styles/components/consent-widget.css": "./lib/ui/dist/styles/components/manager.css",
+		"./ui/styles/components/consent-banner-trigger.js": "./lib/ui/dist/styles/components/panel-trigger.js",
+		"./ui/styles/components/consent-banner-trigger.node.js": "./lib/ui/dist/styles/components/panel-trigger.node.js",
+		"./ui/styles/components/consent-banner-trigger.d.ts": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
+		"./ui/styles/components/consent-widget.js": "./lib/ui/dist/styles/components/manager.js",
+		"./ui/styles/components/consent-widget.node.js": "./lib/ui/dist/styles/components/manager.node.js",
+		"./ui/styles/components/consent-widget.d.ts": "./lib/ui/dist/styles/components/manager.d.ts",
 		"./devtools": {
 			"types": "./lib/entries/devtools.d.ts",
 			"import": "./lib/entries/devtools.js",

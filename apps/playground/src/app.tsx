@@ -142,10 +142,7 @@ export const App = ({ sandbox }: { sandbox: Sandbox }) => {
 							/>
 						) : (
 							<>
-								<ConsentBanner
-									{...design.bannerProps}
-									blockUntilChoice={settings.layout.block || undefined}
-								/>
+								<ConsentBanner {...design.bannerProps} />
 								<OptOutConfirmation />
 							</>
 						)}

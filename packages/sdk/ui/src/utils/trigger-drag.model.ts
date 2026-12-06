@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import type { ConsentDialogTriggerVisibility } from '@inth/sdk-schema/config';
+import type { ConsentBannerTriggerVisibility } from '@inth/sdk-schema/config';
 
 /** Corner position options for the trigger button. */
 export type CornerPosition =
@@ -138,7 +138,7 @@ export const createInitialDragState =
 /** What decides whether the trigger is on screen. */
 export interface TriggerVisibilityState {
 	/** The `showWhen` option. */
-	showWhen: ConsentDialogTriggerVisibility;
+	showWhen: ConsentBannerTriggerVisibility;
 	/** Whether a preferences control has somewhere to go. */
 	hasConsentPreferences: boolean;
 	/** Whether the preference dialog is open. */

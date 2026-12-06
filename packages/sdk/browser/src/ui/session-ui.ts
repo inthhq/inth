@@ -42,10 +42,7 @@ import {
 } from '@inth/sdk-ui/theme';
 import type { PolicyAppearance, Theme } from '@inth/sdk-ui/theme';
 import { CONTROL_ATTRIBUTE } from '@inth/sdk-ui/utils/envelope-binding';
-import {
-	createSurfaceController,
-	warnIgnoredPresentation,
-} from '@inth/sdk-ui/utils/envelope-controller';
+import { createSurfaceController } from '@inth/sdk-ui/utils/envelope-controller';
 import type {
 	ControllerSession,
 	SurfaceBanner,
@@ -107,17 +104,7 @@ export type SurfaceSession = ControllerSession;
  * The banner's options. Its container, edge style and page blocking are the
  * site's, from the policy the envelope carries.
  */
-export type SessionBannerOptions = Pick<ConsentBannerOptions, 'legalLinks'> & {
-	/**
-	 * @deprecated Ignored: set page blocking with the policy's scroll lock,
-	 * per region or as the site default.
-	 */
-	blockUntilChoice?: ConsentBannerOptions['blockUntilChoice'];
-	/** @deprecated Ignored: the envelope carries the site's container. */
-	container?: ConsentBannerOptions['container'];
-	/** @deprecated Ignored: the envelope carries the site's edge style. */
-	edgeStyle?: ConsentBannerOptions['edgeStyle'];
-};
+export type SessionBannerOptions = Pick<ConsentBannerOptions, 'legalLinks'>;
 
 interface SessionUIBaseOptions {
 	/** Where the UI host goes. Defaults to `document.body`. */
@@ -140,11 +127,6 @@ interface SessionUIBaseOptions {
 	 * blocking come from the policy.
 	 */
 	banner?: boolean | SessionBannerOptions;
-	/**
-	 * @deprecated Ignored. Every word comes from the resolved policy; the
-	 * site's own text goes in the project config's wording.
-	 */
-	text?: Readonly<Record<string, string>>;
 	/**
 	 * The site's legal links' URLs, when `/init` sends none. Their labels
 	 * come from the resolved policy (`link.*`). The banner shows the Privacy
@@ -243,16 +225,6 @@ const keyOf = function keyOf(element: Element | null): string | null {
 	}
 	const control = element?.getAttribute(CONTROL_ATTRIBUTE);
 	return control ? `[${CONTROL_ATTRIBUTE}="${quoted(control)}"]` : null;
-};
-
-/** Each ignored host option is reported once per page. */
-const warnedOptions = new Set<string>();
-const warnIgnored = function warnIgnored(key: string, message: string): void {
-	if (warnedOptions.has(key)) {
-		return;
-	}
-	warnedOptions.add(key);
-	console.warn(message);
 };
 
 /** What the page region says once the banner left after `action`. */
@@ -375,19 +347,8 @@ export const mountSessionUI = function mountSessionUI(
 	const stylesOn = !noStyle && options.styles !== false;
 	const ownSettings = options.dialog !== false;
 	const showBanner = options.banner !== false;
-	if (options.text !== undefined) {
-		warnIgnored(
-			'text',
-			"[inth] A policies session takes every word from the resolved policy; the `text` you passed is ignored. Put the site's own wording in the project config."
-		);
-	}
 	const bannerOptions =
 		typeof options.banner === 'object' ? options.banner : {};
-	warnIgnoredPresentation({
-		blockUntilChoice: bannerOptions.blockUntilChoice,
-		container: bannerOptions.container,
-		edgeStyle: bannerOptions.edgeStyle,
-	});
 	const legalKeys =
 		bannerOptions.legalLinks === undefined
 			? CARD_LINKS

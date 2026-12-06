@@ -126,19 +126,9 @@ const useOptionalController = function useOptionalController(
 	recording: boolean
 ): SurfaceController | null {
 	const session = recording ? null : live;
-	const prompt = useUIConfig().presentation?.prompt;
-	// oxlint-disable-next-line react/hook-use-state -- Read once, at mount.
-	const [presentation] = useState(() =>
-		prompt?.blockUntilChoice === undefined
-			? undefined
-			: { blockUntilChoice: prompt.blockUntilChoice }
-	);
 	const controller = useMemo(
-		() =>
-			session
-				? (shared ?? createSurfaceController(session, { presentation }))
-				: null,
-		[session, shared, presentation]
+		() => (session ? (shared ?? createSurfaceController(session)) : null),
+		[session, shared]
 	);
 	const held = useRef<SurfaceController | null>(null);
 	useEffect(() => {
@@ -221,7 +211,6 @@ const StableSessionSurfaceProvider = ({
 	const activeUI = useActiveUI();
 	const { nonce } = useUIConfig();
 	const { colorScheme, noStyle } = useTheme();
-	const prompt = useUIConfig().presentation?.prompt;
 
 	const kernel = useKernel();
 	// oxlint-disable-next-line react/hook-use-state -- Mutable queue shared between early-action callback and drain effect.
@@ -292,7 +281,6 @@ const StableSessionSurfaceProvider = ({
 		const built = buildFirstPaintSurface(
 			firstPaint.surface,
 			firstPaint,
-			prompt?.blockUntilChoice,
 			setActiveUI,
 			queueEarlyAct,
 			{ draft: stagedDraft, onToggle: queueEarlyToggle }
@@ -305,7 +293,6 @@ const StableSessionSurfaceProvider = ({
 		earlyTap,
 		state,
 		firstPaint,
-		prompt?.blockUntilChoice,
 		setActiveUI,
 		queueEarlyAct,
 		stagedDraft,

@@ -1,6 +1,6 @@
 'use client';
 
-import styles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
+import styles from '@inth/sdk/ui/styles/components/consent-banner-trigger';
 import type { ReactNode } from 'react';
 
 import { useTheme } from '~/hooks/use-theme';
@@ -24,10 +24,10 @@ export interface TriggerTextProps {
  *
  * @example
  * ```tsx
- * <ConsentDialogTrigger.Button>
- *   <ConsentDialogTrigger.Icon />
- *   <ConsentDialogTrigger.Text>Privacy Settings</ConsentDialogTrigger.Text>
- * </ConsentDialogTrigger.Button>
+ * <ConsentBannerTrigger.Button>
+ *   <ConsentBannerTrigger.Icon />
+ *   <ConsentBannerTrigger.Text>Privacy Settings</ConsentBannerTrigger.Text>
+ * </ConsentBannerTrigger.Button>
  * ```
  */
 export const TriggerText = ({
@@ -46,4 +46,4 @@ export const TriggerText = ({
 	return <span {...textProps}>{children}</span>;
 };
 
-TriggerText.displayName = 'ConsentDialogTrigger.Text';
+TriggerText.displayName = 'ConsentBannerTrigger.Text';

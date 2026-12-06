@@ -119,7 +119,7 @@ const mountDevTools = function mountDevTools(
 				kernel,
 			})
 		);
-		// A visible `<inth-consent-dialog-trigger>` for the same kernel can
+		// A visible `<inth-consent-banner-trigger>` for the same kernel can
 		// render the launcher instead.
 		attachDevToolsLauncher(kernel, devTools);
 		onCleanup(() => devTools.destroy());

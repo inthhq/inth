@@ -157,17 +157,12 @@
 			"import": "./dist/privacy-choices-link.js",
 			"default": "./dist/privacy-choices-link.js"
 		},
-		"./consent-dialog-trigger": {
+		"./consent-banner-trigger": {
 			"types": "./dist-types/panel-trigger.d.ts",
 			"import": "./dist/panel-trigger.js",
 			"default": "./dist/panel-trigger.js"
 		},
 		"./consent-gate": {
-			"types": "./dist-types/consent-gate.d.ts",
-			"import": "./dist/consent-gate.js",
-			"default": "./dist/consent-gate.js"
-		},
-		"./frame": {
 			"types": "./dist-types/consent-gate.d.ts",
 			"import": "./dist/consent-gate.js",
 			"default": "./dist/consent-gate.js"
@@ -216,7 +211,7 @@
 			"import": "./dist/components/prompt/index.js",
 			"default": "./dist/components/prompt/index.js"
 		},
-		"./components/consent-dialog-trigger": {
+		"./components/consent-banner-trigger": {
 			"types": "./dist-types/components/panel-trigger/index.d.ts",
 			"import": "./dist/components/panel-trigger/index.js",
 			"default": "./dist/components/panel-trigger/index.js"
@@ -232,11 +227,6 @@
 			"default": "./dist/components/preferences/index.js"
 		},
 		"./components/consent-gate": {
-			"types": "./dist-types/components/consent-gate/index.d.ts",
-			"import": "./dist/components/consent-gate/index.js",
-			"default": "./dist/components/consent-gate/index.js"
-		},
-		"./components/frame": {
 			"types": "./dist-types/components/consent-gate/index.d.ts",
 			"import": "./dist/components/consent-gate/index.js",
 			"default": "./dist/components/consent-gate/index.js"

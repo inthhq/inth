@@ -14,12 +14,7 @@
  */
 
 import { defaultTranslationConfig } from '@inth/sdk/engine';
-import type {
-	ConsentLayoutOptions,
-	ConsentPresentation,
-	ConsentSnapshot,
-	LegalLinks,
-} from '@inth/sdk/engine';
+import type { ConsentSnapshot, LegalLinks } from '@inth/sdk/engine';
 import type { PrivacyChoicesPromptVariant } from '@inth/sdk/surface-state';
 import type { Translations } from '@inth/sdk/translations';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
@@ -28,7 +23,6 @@ import {
 	resolveBrandingTag,
 	resolveLegalLinkEntries,
 } from '@inth/sdk/ui/utils';
-import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	panelClose,
@@ -203,62 +197,14 @@ export interface SessionPromptModelInput {
 
 type TranslationBundle = Partial<Translations>;
 
-/**
- * Host text props a contract-2 session ignores: every word comes from the
- * policy pack, and a site changes it through its project wording.
- */
-const HOST_TEXT_PROPS = [
-	'title',
-	'description',
-	'acceptButtonText',
-	'rejectButtonText',
-	'customizeButtonText',
-	'dismissButtonText',
-] as const satisfies readonly (keyof PromptProps)[];
-
 /** The pack slot each legal link reads its label from. */
 const LEGAL_LINK_SLOTS: Partial<Record<keyof LegalLinks, SurfaceSlot>> = {
 	cookiePolicy: 'link.cookie-policy',
 	privacyPolicy: 'link.privacy-policy',
 };
 
-const warnedProps = new Set<string>();
-
-const isProduction = (): boolean => {
-	try {
-		return process.env.NODE_ENV === 'production';
-	} catch {
-		return false;
-	}
-};
-
-/** One development warning per host text prop a contract-2 prompt was given. */
-const warnHostText = function warnHostText(props: PromptProps): void {
-	for (const name of HOST_TEXT_PROPS) {
-		if (props[name] === undefined || warnedProps.has(name) || isProduction()) {
-			continue;
-		}
-		warnedProps.add(name);
-		console.warn(
-			`[inth] ConsentBanner's \`${name}\` is ignored under a contract-2 session: every word comes from the policy pack. Change it with the project's wording instead.`
-		);
-	}
-};
-
 const join = (...names: (string | undefined)[]): string =>
 	names.filter(Boolean).join(' ');
-
-/**
- * @deprecated Ignored on the policies session: the envelope decides the
- * container, edge style and page blocking. Logs a one-time development
- * warning when any of them is passed, and returns `undefined`.
- */
-export const sessionPresentation = function sessionPresentation(
-	presentation: ConsentPresentation | undefined
-): ConsentLayoutOptions | undefined {
-	warnIgnoredPresentation(presentation?.prompt);
-	return undefined;
-};
 
 /** The text's `lang`, when it is kept in another language than the banner's (§5.4). */
 const langOf = (label: SurfaceLabel | null, language: string) =>
@@ -575,7 +521,6 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 	) {
 		return null;
 	}
-	warnHostText(props);
 	const { theme } = options;
 	const noStyle = props.noStyle === true;
 	const { firstLayer } = shown?.view.envelope ?? state.envelope;

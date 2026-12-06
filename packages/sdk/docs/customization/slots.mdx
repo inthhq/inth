@@ -54,6 +54,7 @@ See [Class names and CSS-in-JS](/docs/customization/class-names) and [Tailwind C
 | Footer | `banner.footer` | `consentBannerFooter` | `consent-banner-footer` |
 | Action group | `banner.actionGroup` | `consentBannerFooterSubGroup` | `consent-banner-footer-sub-group` |
 | Notice opt-out link | `banner.rightLink` | `consentBannerRightLink` | `consent-banner-right-link-opt-out` |
+| Rights links in `ConsentWidget` (React, Vue) | `banner.rights` | None | `consent-dialog-links` |
 | Buttons | `button.primary`, `button.secondary` | `buttonPrimary`, `buttonSecondary` | |
 
 Button parts apply across the initial prompt and reopened settings. The notice's opt-out link opens the rights row inside `ConsentBanner`.
@@ -116,10 +117,10 @@ The backdrop is the settings overlay root, so `dialog.root`, `dialog.container`,
 
 | Part | `components` | `theme.slots` |
 | --- | --- | --- |
-| Button | `trigger.root` | `consentDialogTrigger` |
-| Icon | `trigger.icon` | `consentDialogTriggerIcon` |
+| Button | `trigger.root` | `consentBannerTrigger` |
+| Icon | `trigger.icon` | `consentBannerTriggerIcon` |
 | Label | `trigger.text` | None |
-| Toolbar | `trigger.toolbar`, `trigger.toolbarItem`, `trigger.toolbarIcon` | `consentDialogTriggerToolbar`, `consentDialogTriggerToolbarItem`, `consentDialogTriggerToolbarIcon` |
+| Toolbar | `trigger.toolbar`, `trigger.toolbarItem`, `trigger.toolbarIcon` | `consentBannerTriggerToolbar`, `consentBannerTriggerToolbarItem`, `consentBannerTriggerToolbarIcon` |
 
 React renders the toolbar from `ConsentBannerTriggerToolbar` or `ConsentDevTools`; Vue only with `ConsentDevTools`; Astro passes toolbar slots to the React island.
 

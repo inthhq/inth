@@ -8,13 +8,13 @@ import { useHasConsentPreferences, usePromptRequirement } from '~/hooks';
 import { TriggerRoot } from './atoms/trigger-root';
 import { TriggerToolbar } from './atoms/trigger-toolbar';
 import type {
-	ConsentDialogTriggerToolbarAction,
-	ConsentDialogTriggerToolbarPreferences,
-	ConsentDialogTriggerToolbarProps,
+	ConsentBannerTriggerToolbarAction,
+	ConsentBannerTriggerToolbarPreferences,
+	ConsentBannerTriggerToolbarProps,
 } from './panel-trigger.model';
 
-const EMPTY_ACTIONS: readonly ConsentDialogTriggerToolbarAction[] = [];
-const DEFAULT_PREFERENCES: ConsentDialogTriggerToolbarPreferences = {};
+const EMPTY_ACTIONS: readonly ConsentBannerTriggerToolbarAction[] = [];
+const DEFAULT_PREFERENCES: ConsentBannerTriggerToolbarPreferences = {};
 
 /**
  * A draggable toolbar for app-owned controls such as a theme toggle or
@@ -28,8 +28,7 @@ const DEFAULT_PREFERENCES: ConsentDialogTriggerToolbarPreferences = {};
  *
  * @example
  * ```tsx
- * <ConsentDialogTriggerToolbar
- *   ariaLabel="Website controls"
+ * <ConsentBannerTriggerToolbar
  *   actions={[
  *     {
  *       id: 'theme',
@@ -44,20 +43,19 @@ const DEFAULT_PREFERENCES: ConsentDialogTriggerToolbarPreferences = {};
  *
  * @returns The toolbar portal, or `null` while hidden or server-rendered.
  */
-export const ConsentDialogTriggerToolbar = ({
+export const ConsentBannerTriggerToolbar = ({
 	actions = EMPTY_ACTIONS,
 	preferences = DEFAULT_PREFERENCES,
 	orientation = 'horizontal',
 	defaultPosition = 'bottom-right',
 	persistPosition = true,
-	ariaLabel,
 	showWhen = 'always',
 	size = 'md',
 	className,
 	style,
 	noStyle = false,
 	onPositionChange,
-}: ConsentDialogTriggerToolbarProps): ReactNode => {
+}: ConsentBannerTriggerToolbarProps): ReactNode => {
 	const promptRequirement = usePromptRequirement();
 	const hasConsentUI = useHasConsentPreferences();
 	// The toolbar holds app-owned actions too, so it stays while the dialog
@@ -79,7 +77,6 @@ export const ConsentDialogTriggerToolbar = ({
 		>
 			<TriggerToolbar
 				actions={actions}
-				ariaLabel={ariaLabel}
 				className={className}
 				noStyle={noStyle}
 				orientation={orientation}
@@ -92,4 +89,4 @@ export const ConsentDialogTriggerToolbar = ({
 	);
 };
 
-ConsentDialogTriggerToolbar.displayName = 'ConsentDialogTriggerToolbar';
+ConsentBannerTriggerToolbar.displayName = 'ConsentBannerTriggerToolbar';

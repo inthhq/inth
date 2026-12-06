@@ -2,7 +2,7 @@
 	import { baseTranslations } from '@inth/sdk/translations/all';
 	import {
 		ConsentBanner,
-		ConsentDialogTrigger,
+		ConsentBannerTrigger,
 		InthProvider,
 		IABConsentBanner,
 	} from '@inth/svelte';
@@ -77,6 +77,6 @@
 >
 	<ConsentBanner />
 	<IABConsentBanner />
-	<ConsentDialogTrigger />
+	<ConsentBannerTrigger />
 	{@render children()}
 </InthProvider>

@@ -178,8 +178,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: '거부',
-		description:
-			'이 사이트는 귀하의 개인정보를 판매하거나 공유하지 않으며, 선택 내용은 이 브라우저에 저장됩니다.',
 		done: '완료',
 		headingAll: '개인정보 판매 및 공유와 맞춤형 광고',
 		headingSaleAndShare: '개인정보 판매 및 공유',

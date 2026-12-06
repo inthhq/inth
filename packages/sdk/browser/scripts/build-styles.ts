@@ -44,7 +44,7 @@ const COMPONENTS = {
 	legalLinks: 'legal-links',
 	optOutConfirmation: 'opt-out-confirmation',
 	switch: 'switch',
-	trigger: 'consent-dialog-trigger',
+	trigger: 'consent-banner-trigger',
 } as const;
 
 /**

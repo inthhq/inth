@@ -173,8 +173,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Agħżel li toħroġ',
-		description:
-			'Dan is-sit mhux se jbigħ jew jaqsam l-informazzjoni personali tiegħek, u l-għażla tiegħek hija salvata fuq dan il-brawżer.',
 		done: 'Lest',
 		headingAll:
 			'Bejgħ u qsim tal-informazzjoni personali tiegħek u reklamar immirat',

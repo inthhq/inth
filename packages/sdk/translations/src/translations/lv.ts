@@ -171,8 +171,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Atteikties',
-		description:
-			'Šī vietne nepārdos un nekopīgos jūsu personas datus, un jūsu izvēle ir saglabāta šajā pārlūkprogrammā.',
 		done: 'Gatavs',
 		headingAll:
 			'Jūsu personas datu pārdošana, kopīgošana un mērķtiecīga reklāma',

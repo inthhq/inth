@@ -60,10 +60,7 @@ import {
 	sameListedRestrictions,
 	validatePublisherRestrictions,
 } from '../tcf/publisher-restrictions.model';
-import {
-	generateTCString,
-	resolveIsServiceSpecific,
-} from '../tcf/tc-string.model';
+import { generateTCString } from '../tcf/tc-string.model';
 import { buildSessionDraftFromPurposes } from './category-mapping.model';
 import { evaluateTcfVendorNeeds } from './evaluate-vendor-needs.model';
 import type { ConfirmedTcfSignals } from './evaluate-vendor-needs.model';
@@ -90,7 +87,6 @@ export interface CreateSessionIABOptions {
 	customVendors?: NonIABVendor[];
 	additionalConsent?: AdditionalConsentConfig;
 	publisherCountryCode?: string;
-	isServiceSpecific?: boolean;
 	publisherRestrictions?: PublisherRestriction[];
 	gvl?: GlobalVendorList | null;
 	gvlUrl?: string;
@@ -686,7 +682,6 @@ const cmpApiMachine = createFSM<
 export const createSessionIAB = function createSessionIAB(
 	options: CreateSessionIABOptions
 ): IABHandle {
-	const isServiceSpecific = resolveIsServiceSpecific(options.isServiceSpecific);
 	const declaredCustomVendors = distinctCustomVendors(options.customVendors);
 	/** The declared custom vendors, less any whose id a listed vendor uses. */
 	let customVendors = declaredCustomVendors;
@@ -1459,7 +1454,6 @@ export const createSessionIAB = function createSessionIAB(
 			cmpVersion: activeCmpVersion,
 			confirmedAt: actionAt,
 			consentLanguage: consentLanguageOf(session),
-			isServiceSpecific,
 			publisherCountryCode: activePublisherCountryCode,
 		});
 	};
@@ -1752,7 +1746,6 @@ export const createSessionIAB = function createSessionIAB(
 				cmpVersion: activeCmpVersion,
 				confirmedAt: actionAt,
 				consentLanguage: consentLanguageOf(session),
-				isServiceSpecific,
 				publisherCountryCode: activePublisherCountryCode,
 			};
 			const tcString = await generateTCString(

@@ -1303,9 +1303,9 @@ const createClient = function createClient(
 			if (disposed) {
 				return;
 			}
-			const isIab = isIabPolicy(runtime.kernel.getSnapshot());
-			if (kind === 'iab' || isIab) {
-				if (!isIab || !(await openIABSurface(tab))) {
+			const isIAB = isIabPolicy(runtime.kernel.getSnapshot());
+			if (kind === 'iab' || isIAB) {
+				if (!isIAB || !(await openIABSurface(tab))) {
 					return;
 				}
 				runtime.kernel.set.activeUI('dialog');
@@ -1317,10 +1317,10 @@ const createClient = function createClient(
 			}
 			const surfaces = await getSurfaces();
 			const envelope = surfaces?.controller.getState().envelope ?? null;
-			const hasConsentUi =
+			const hasConsentUI =
 				envelope !== null &&
 				(envelope.firstLayer !== 'none' || envelope.controls.length > 0);
-			if (disposed || (surfaces !== null && !hasConsentUi)) {
+			if (disposed || (surfaces !== null && !hasConsentUI)) {
 				return;
 			}
 			// Standard preferences reopen natively inside the Astro `<ConsentBanner />`

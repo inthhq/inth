@@ -1,6 +1,6 @@
 'use client';
 
-import styles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
+import styles from '@inth/sdk/ui/styles/components/consent-banner-trigger';
 import { resolveBrandMark } from '@inth/sdk/ui/utils';
 import { isValidElement } from 'react';
 import type { ReactNode } from 'react';
@@ -42,13 +42,13 @@ export interface TriggerIconProps {
  * @example
  * ```tsx
  * // Default branding icon
- * <ConsentDialogTrigger.Icon />
+ * <ConsentBannerTrigger.Icon />
  *
  * // Fingerprint icon
- * <ConsentDialogTrigger.Icon icon="fingerprint" />
+ * <ConsentBannerTrigger.Icon icon="fingerprint" />
  *
  * // Custom icon
- * <ConsentDialogTrigger.Icon icon={<MyCustomIcon />} />
+ * <ConsentBannerTrigger.Icon icon={<MyCustomIcon />} />
  * ```
  */
 export const TriggerIcon = ({
@@ -98,4 +98,4 @@ export const TriggerIcon = ({
 	);
 };
 
-TriggerIcon.displayName = 'ConsentDialogTrigger.Icon';
+TriggerIcon.displayName = 'ConsentBannerTrigger.Icon';

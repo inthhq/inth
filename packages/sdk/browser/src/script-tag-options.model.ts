@@ -208,9 +208,6 @@ export const readScriptOptions = function readScriptOptions(
 	if (element.getAttribute('data-shadow') === 'false') {
 		ui.shadow = false;
 	}
-	if (readFlag(element, 'data-trigger')) {
-		ui.trigger = true;
-	}
 	if (readFlag(element, 'data-disable-animation')) {
 		ui.disableAnimation = true;
 	}

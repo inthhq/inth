@@ -174,8 +174,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Atsisakyti',
-		description:
-			'Ši svetainė neparduos ir nesidalins jūsų asmens duomenimis, o jūsų pasirinkimas išsaugotas šioje naršyklėje.',
 		done: 'Atlikta',
 		headingAll:
 			'Jūsų asmeninės informacijos pardavimas, dalijimasis ir tikslinė reklama',

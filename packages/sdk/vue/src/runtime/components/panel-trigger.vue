@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { ConsentDialogTriggerSize } from '@inth/sdk/schema/config';
+import type { ConsentBannerTriggerSize } from '@inth/sdk/schema/config';
 import { resolveTriggerLabels } from '@inth/sdk/surface-state';
-import triggerStyles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
+import triggerStyles from '@inth/sdk/ui/styles/components/consent-banner-trigger';
 import { followDevToolsDock } from '@inth/sdk/ui/utils/devtools-launcher';
 import {
 	createInitialDragState,
@@ -18,7 +18,7 @@ import type {
 	TriggerToolbarItem,
 } from '@inth/sdk/ui/utils/trigger-utils';
 
-import '@inth/sdk/ui/styles/components/consent-dialog-trigger.css';
+import '@inth/sdk/ui/styles/components/consent-banner-trigger.css';
 import { computed, inject, onMounted, ref, watch } from 'vue';
 
 import {
@@ -36,7 +36,7 @@ import {
 import { useDevToolsLauncher } from '../composables/use-devtools-launcher';
 import { useMounted } from '../composables/use-mounted';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
-import { ignoreHostText, useSessionSurface } from '../session-surface';
+import { useSessionSurface } from '../session-surface';
 import { symbolSessionPromptPending } from '../utils/consent-symbols.model';
 import { slotAttrs } from '../utils/slot-attrs';
 import TriggerIcon from './trigger-icon.vue';
@@ -54,16 +54,9 @@ const triggerRef = ref<HTMLElement | null>(null);
 
 const labels = computed(() => resolveTriggerLabels(translations.value));
 const sessionSurface = useSessionSurface();
-const triggerLabel = computed(() => {
-	const current = sessionSurface.value;
-	if (!current) {
-		return config.value.triggerAriaLabel ?? labels.value.label;
-	}
-	ignoreHostText('ConsentDialogTrigger', {
-		triggerAriaLabel: config.value.triggerAriaLabel,
-	});
-	return current.slots['trigger.label'] || labels.value.label;
-});
+const triggerLabel = computed(
+	() => sessionSurface.value?.slots['trigger.label'] || labels.value.label
+);
 
 const hasConsentPreferences = useHasConsentPreferences();
 const confirmationOpen = useOptOutConfirmationOpen();
@@ -194,11 +187,11 @@ const sizeClassMap = {
 	lg: triggerStyles.lg,
 	md: triggerStyles.md,
 	sm: triggerStyles.sm,
-} as const satisfies Record<ConsentDialogTriggerSize, string>;
+} as const satisfies Record<ConsentBannerTriggerSize, string>;
 
 const sizeClass = computed(
 	() =>
-		sizeClassMap[(config.value.triggerSize ?? 'md') as ConsentDialogTriggerSize]
+		sizeClassMap[(config.value.triggerSize ?? 'md') as ConsentBannerTriggerSize]
 );
 
 const activeItem = ref<TriggerToolbarItem>('preferences');

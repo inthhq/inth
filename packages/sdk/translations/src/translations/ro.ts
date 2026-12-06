@@ -174,8 +174,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Renunță',
-		description:
-			'Acest site nu va vinde și nu va partaja informațiile tale personale, iar alegerea ta este salvată în acest browser.',
 		done: 'Gata',
 		headingAll:
 			'Vânzarea și partajarea datelor dvs. personale și publicitatea direcționată',

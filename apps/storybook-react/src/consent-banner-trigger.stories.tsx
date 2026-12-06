@@ -149,7 +149,7 @@ const CustomStyledToolbarPreview = () => {
 				...editableConsentOptions,
 				theme: {
 					slots: {
-						consentDialogTriggerToolbar: {
+						consentBannerTriggerToolbar: {
 							style: {
 								'--cdtt-bg': 'rgba(15, 23, 42, 0.92)',
 								'--cdtt-bg-hover': 'rgba(51, 65, 85, 0.95)',
@@ -166,13 +166,13 @@ const CustomStyledToolbarPreview = () => {
 								padding: '4px',
 							},
 						},
-						consentDialogTriggerToolbarIcon: {
+						consentBannerTriggerToolbarIcon: {
 							style: {
 								height: '18px',
 								width: '18px',
 							},
 						},
-						consentDialogTriggerToolbarItem: {
+						consentBannerTriggerToolbarItem: {
 							style: {
 								border: '0',
 								borderRadius: '999px',

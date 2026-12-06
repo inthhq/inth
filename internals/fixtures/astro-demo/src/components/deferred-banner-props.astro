@@ -10,13 +10,9 @@ import ConsentBannerDeferred from '@inth/astro/components/consent-banner-deferre
 ---
 
 <ConsentBannerDeferred
-	acceptButtonText="Accept"
-	customizeButtonText="Customize"
-	description="We use cookies."
-	dismissButtonText="OK"
+	class="consent"
+	disableAnimation
 	legalLinks={['privacyPolicy']}
 	noStyle
-	rejectButtonText="Reject"
-	title="Cookies"
 	force
 />

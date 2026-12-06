@@ -45,7 +45,7 @@ export class StorybookOpenDialog {
 	constructor() {
 		let opened = false;
 		effect(() => {
-			if (!opened && this.#consent.hasConsentUi()) {
+			if (!opened && this.#consent.hasConsentUI()) {
 				opened = true;
 				this.#consent.setActiveUI('dialog');
 			}

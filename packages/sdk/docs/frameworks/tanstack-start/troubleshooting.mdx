@@ -148,7 +148,7 @@ export function ConsentPolicyDebug() {
 | Silent fallback to local mode when URL is unset | Pass `mode: testing()` explicitly for offline mode |
 | `hosted`, `offline`, and `manifest` as transport functions | Pass them as serializable mode data to `createConsentStateHandler({ mode })` |
 
-For shared package and API renames, see [Migrate from c15t](/docs/migrate-from-c15t). Replace deprecated `Frame` imports with `ConsentGate`.
+For shared package and API renames, see [Migrate from c15t](/docs/migrate-from-c15t). `Frame` is gone; use `ConsentGate`.
 
 ## The banner or dialog fails to load
 

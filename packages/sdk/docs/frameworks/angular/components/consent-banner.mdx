@@ -1,6 +1,6 @@
 ---
 title: ConsentBanner
-description: Render the Inth consent banner in Angular with inth-consent-banner and choose its container, edge style and blocking.
+description: Render the Inth consent banner in Angular with inth-consent-banner. Its container, edge style and blocking come from your policy.
 group: frameworks
 ---
 
@@ -36,17 +36,13 @@ change permissions. Edit notice wording in your policy in the Inth Dashboard.
 | Input | Type | Default | Behavior |
 | --- | --- | --- | --- |
 | `legalLinks` | array of `LegalLinks` keys, or `null` | privacy and cookie policies | Legal links shown after the description. `null` hides them. |
-| `models` | `Model[]` | `['opt-in', 'opt-out']` | Policy models this banner renders for. IAB uses `<inth-iab-consent-banner>`. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes while keeping markup and behavior. |
 | `disableAnimation` | `boolean` | provider value | Skips the entry motion. |
 | `showPrompt` | `boolean` | `true` | Shows the first layer when the policy owes a choice. Set `false` when your own headless prompt asks first: the banner then shows only when something reopens its settings. |
 
 Banner container, edge style, blocking, action layout, and copy come from the
-resolved policy in the Inth Dashboard. Host `container`, `edgeStyle`,
-`blockUntilChoice`, and text inputs (`heading`, `description`,
-`acceptButtonText`, `rejectButtonText`, `customizeButtonText`,
-`dismissButtonText`) are ignored by the policies session with a one-time
-development warning. For site-wide languages, see
+resolved policy in the Inth Dashboard. To change the words, edit your
+project's wording. For site-wide languages, see
 [translations](../translations).
 
 ## Containers
@@ -102,10 +98,8 @@ Style the primary action with `theme.consentActions`; see
   choice (or the policy requires re-prompting), `showPrompt` is `true`, and
   `activeUI()` is `'banner'`.
 - Something reopens settings (`activeUI()` is `'dialog'`), such as
-  `<inth-privacy-choices-link>`, `<inth-consent-dialog-trigger>`, or an
+  `<inth-privacy-choices-link>`, `<inth-consent-banner-trigger>`, or an
   `<inth-consent-gate>` placeholder button.
-
-In both cases, the resolved model must be listed in `models`.
 
 See [why the banner may be absent](/docs/concepts/policies#why-the-banner-may-be-absent)
 when no banner appears.
@@ -132,7 +126,7 @@ opt-out on its own and does not open the dialog.
 After the banner closes, visitors need a way back to their choices. Keep a
 [`<inth-privacy-choices-link>`](./privacy-choices-link) in your footer. After
 a choice, the banner moves focus to that link, or else to
-`<inth-consent-dialog-trigger>`, so keyboard users land on the control that
+`<inth-consent-banner-trigger>`, so keyboard users land on the control that
 brings the choices back.
 
 ## Accessibility

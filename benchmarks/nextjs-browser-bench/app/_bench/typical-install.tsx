@@ -23,12 +23,11 @@ import './with-consent.css';
  * stand-in so the bench measures when Inth starts them, not a CDN.
  */
 const scripts = [
-	gtag({
-		category: 'analytics',
-		id: 'G-BENCH00001',
-		// gtag has no loader URL option; the script override replaces it.
-		script: { src: `${benchVendorScripts.gtag}?id=G-BENCH00001` },
-	}),
+	{
+		...gtag({ category: 'analytics', id: 'G-BENCH00001' }),
+		// gtag has no loader URL option, so the bench replaces the script's.
+		src: `${benchVendorScripts.gtag}?id=G-BENCH00001`,
+	},
 	metaPixel({
 		pixelId: '100000000000001',
 		scriptSrc: benchVendorScripts['meta-pixel'],

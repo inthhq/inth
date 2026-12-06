@@ -123,7 +123,7 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 | `ConsentDialogTrigger` from `consent-dialog-trigger.astro` | `PrivacyChoicesLink` from `@inth/astro/components` |
 | `hosted({ domain })` | Top-level `projectUrl` |
 | `@inth/astro/api/init`, `@inth/astro/api/manifest`, `@inth/astro/api` | `routePrefix`, `createConsentRouteHandlers`, and manifest helpers from `@inth/astro/server` |
-| `resolveTransportFactory`, `custom`, `C15tModeDescriptor`, `C15tHostedDescriptor`, `C15tManifestDescriptor`, `C15tOfflineDescriptor`, `C15tEndpointOptions` | `ConsentMode` from `@inth/astro` |
+| `resolveTransportFactory`, `custom`, `C15tModeDescriptor`, `C15tHostedDescriptor`, `C15tManifestDescriptor`, `C15tOfflineDescriptor`, `C15tEndpointOptions` | `AstroConsentMode` from `@inth/astro` |
 | `/// <reference types="@inth/astro/middleware" />` in `src/env.d.ts` | Remove it; the integration adds `Astro.locals.inth` types automatically |
 
 ## A vendor loads before the visitor chooses

@@ -89,17 +89,17 @@ export type {
 } from './components/opt-out-confirmation';
 export type { PrivacyChoicesLinkProps } from './components/privacy-choices-link';
 export type {
-	ConsentDialogTriggerProps as ConsentBannerTriggerProps,
-	ConsentDialogTriggerToolbarAction as ConsentBannerTriggerToolbarAction,
-	ConsentDialogTriggerToolbarPreferences as ConsentBannerTriggerToolbarPreferences,
-	ConsentDialogTriggerToolbarProps as ConsentBannerTriggerToolbarProps,
+	ConsentBannerTriggerProps,
+	ConsentBannerTriggerToolbarAction,
+	ConsentBannerTriggerToolbarPreferences,
+	ConsentBannerTriggerToolbarProps,
 	TriggerOrientation,
 } from './components/panel-trigger';
 export type {
 	ConsentWidgetCompoundComponent,
 	ConsentWidgetProps,
 } from './components/preferences';
-export type { ConsentGateProps, FrameProps } from './components/consent-gate';
+export type { ConsentGateProps } from './components/consent-gate';
 export type {
 	ConsentDraftHandle,
 	ConsentDraftProviderProps,
@@ -146,12 +146,11 @@ export type {
 
 // Values, one group per file; keeps unused groups out of esbuild's first chunk.
 // oxlint-disable oxc/no-barrel-file -- The package entry; star exports keep unused groups out of esbuild's first chunk.
-export * from './index-parts/consent-dialog';
+export * from './index-parts/aggregate-components';
 export * from './index-parts/consent-banner';
 export * from './index-parts/privacy-choices-link';
 export * from './index-parts/prompt-trigger';
 export * from './index-parts/consent-gate';
-export * from './index-parts/frame';
 export * from './index-parts/consent-draft-provider';
 export * from './index-parts/use-event-dispatcher';
 export * from './index-parts/use-translations';

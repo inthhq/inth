@@ -9,7 +9,7 @@ import '@inth/sdk/ui/styles/components/switch.css';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
 import { computed, ref } from 'vue';
 
-import { useConsentConfig, useIabTranslations } from '#inth/composables';
+import { useConsentConfig, useIABTranslations } from '#inth/composables';
 
 import { SwitchRoot, SwitchThumb } from '../primitives';
 import { slotAttrs } from '../utils/slot-attrs';
@@ -43,7 +43,7 @@ const emit = defineEmits<{
 
 const isExpanded = ref(false);
 const config = useConsentConfig();
-const iabT = useIabTranslations();
+const iabT = useIABTranslations();
 
 // The stack switch covers the purposes some vendor processes on consent.
 // The others offer only their own objection control.

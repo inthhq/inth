@@ -36,9 +36,9 @@ as `has()` and `isVendorAllowed()` read signals too, so a template or
 | `policy()` | The resolved policies session policy, or `null` while pending. |
 | `session()` | Session view metadata (`status`, `firstLayer`, `revision`, `policy`), or `null`. |
 | `firstLayer()` | What the policy's first layer owes: `'none'`, `'notice'`, or `'choice'`. |
-| `isIabPolicy()` | Whether the resolved policy includes the IAB TCF adapter. |
-| `isIabActive()` | Whether IAB TCF is both required by the policy and configured on `provideInth()`. |
-| `hasConsentUi()` | Whether the policy owes or offers any consent UI. |
+| `isIABPolicy()` | Whether the resolved policy includes the IAB TCF adapter. |
+| `isIABActive()` | Whether IAB TCF is both required by the policy and configured on `provideInth()`. |
+| `hasConsentUI()` | Whether the policy owes or offers any consent UI. |
 | `hasConsentPreferences()` | Whether Inth or an external CMP offers a way back to preferences. |
 | `activeUI()` | `'banner'`, `'dialog'` or `'none'`. |
 | `consentCategories()`, `consentTypes()` | The purposes the preference UI shows, and their metadata. |

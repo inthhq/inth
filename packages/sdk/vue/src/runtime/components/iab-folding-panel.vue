@@ -20,11 +20,11 @@ import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import { computed, onBeforeUnmount, ref, toValue, useId, watch } from 'vue';
 
 import {
-	useConsentIabSelection,
+	useConsentIABSelection,
 	useConsentInit,
-	useIabTranslations,
+	useIABTranslations,
 } from '#inth/composables';
-import type { IabPreferenceTab } from '#inth/composables';
+import type { IABPreferenceTab } from '#inth/composables';
 
 import { useConsentKernelContext } from '../composables/use-consent-kernel';
 import IabFeatureItem from './iab-feature-item.vue';
@@ -34,19 +34,19 @@ import IabStackItem from './iab-stack-item.vue';
 import IabVendorList from './iab-vendor-list.vue';
 
 const props = defineProps<{
-	activeTab: IabPreferenceTab;
+	activeTab: IABPreferenceTab;
 	gutterClass?: string;
 }>();
 
 const emit = defineEmits<{
-	selectTab: [tab: IabPreferenceTab];
+	selectTab: [tab: IABPreferenceTab];
 	scrollEl: [el: HTMLElement | null];
 }>();
 
 const init = useConsentInit();
 const kernelContext = useConsentKernelContext();
-const iabSelection = useConsentIabSelection();
-const iabT = useIabTranslations();
+const iabSelection = useConsentIABSelection();
+const iabT = useIABTranslations();
 
 const initValue = computed(() => toValue(init));
 const iabState = computed(() => kernelContext.iabState.value);
@@ -147,7 +147,7 @@ const handleVendorClick = function handleVendorClick(vendorId: IabVendorId) {
 	emit('selectTab', 'vendors');
 };
 
-const handleTabClick = function handleTabClick(tab: IabPreferenceTab) {
+const handleTabClick = function handleTabClick(tab: IABPreferenceTab) {
 	if (tab === 'purposes') {
 		selectedVendorId.value = null;
 	}
@@ -164,7 +164,7 @@ const vendorsTabRef = ref<HTMLButtonElement | null>(null);
 
 const handleTabKeyDown = function handleTabKeyDown(
 	event: KeyboardEvent,
-	currentTab: IabPreferenceTab
+	currentTab: IABPreferenceTab
 ) {
 	const nextTab = getRovingTabKeyResult({
 		currentValue: currentTab,

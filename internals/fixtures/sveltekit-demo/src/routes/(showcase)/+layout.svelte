@@ -11,7 +11,7 @@
 	import { baseTranslations } from '@inth/sdk/translations/all';
 	import {
 		ConsentBanner,
-		ConsentDialogTrigger,
+		ConsentBannerTrigger,
 		IABConsentBanner,
 		InthProvider as BrowserProvider,
 	} from '@inth/svelte';
@@ -122,7 +122,7 @@
 	{@render children()}
 	<ConsentBanner />
 	<IABConsentBanner />
-	<ConsentDialogTrigger />
+	<ConsentBannerTrigger />
 	{#if devTools}
 		{#await devTools then { ConsentDevTools }}
 			<ConsentDevTools position="bottom-right" />
@@ -143,7 +143,6 @@
 		})}
 		options={{
 			...options,
-			iab: { ...options.iab, persistence: false },
 			persistence: false,
 		}}
 	>

@@ -172,8 +172,6 @@ export const translations: CompleteTranslations = {
 	},
 	optOut: {
 		action: 'Pilih keluar',
-		description:
-			'Situs ini tidak akan menjual atau membagikan informasi pribadi Anda, dan pilihan Anda disimpan di peramban ini.',
 		done: 'Selesai',
 		headingAll:
 			'Penjualan dan pembagian informasi pribadi Anda serta iklan bertarget',

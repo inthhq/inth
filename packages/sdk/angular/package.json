@@ -91,9 +91,9 @@
 			"types": "./dist/types/inth-angular-testing.d.ts",
 			"default": "./dist/fesm2022/inth-angular-testing.mjs"
 		},
-		"./consent-dialog-trigger": {
-			"types": "./dist/types/inth-angular-dialog-trigger.d.ts",
-			"default": "./dist/fesm2022/inth-angular-dialog-trigger.mjs"
+		"./consent-banner-trigger": {
+			"types": "./dist/types/inth-angular-trigger.d.ts",
+			"default": "./dist/fesm2022/inth-angular-trigger.mjs"
 		},
 		"./consent-gate": {
 			"types": "./dist/types/inth-angular-consent-gate.d.ts",

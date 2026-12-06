@@ -145,14 +145,6 @@ export interface GtagOptions {
 	 * @default 'always'
 	 */
 	loadMode?: GtagLoadMode;
-
-	/**
-	 * Deprecated script-level overrides preserved for backwards compatibility.
-	 *
-	 * Prefer manifest-backed options instead of this generic override bag.
-	 * @deprecated
-	 */
-	script?: Partial<Script>;
 }
 
 /**
@@ -165,7 +157,7 @@ export const resolveGtagManifest = function resolveGtagManifest({
 	category,
 	consentMapping,
 	loadMode = 'always',
-}: Omit<GtagOptions, 'script'>): ResolvedManifest {
+}: GtagOptions): ResolvedManifest {
 	const loadModeManifest =
 		loadMode === 'after-consent' ? gtagAfterConsentManifest : gtagManifest;
 	const base =
@@ -238,7 +230,7 @@ export const remote =
  * });
  * ```
  */
-export const gtag = function gtag({ script, ...options }: GtagOptions): Script {
+export const gtag = function gtag(options: GtagOptions): Script {
 	const normalizedId = readId(options.id);
 	if (normalizedId === undefined) {
 		return skipMissingId('gtag', 'id', {
@@ -247,20 +239,7 @@ export const gtag = function gtag({ script, ...options }: GtagOptions): Script {
 		});
 	}
 
-	const resolved = resolvedManifestToScript(
+	return resolvedManifestToScript(
 		resolveGtagManifest({ ...options, id: normalizedId })
 	);
-
-	if (!script) {
-		return resolved;
-	}
-
-	return {
-		...resolved,
-		...script,
-		attributes: {
-			...(resolved.attributes ?? {}),
-			...(script.attributes ?? {}),
-		},
-	};
 };
