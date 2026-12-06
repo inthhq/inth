@@ -10,6 +10,7 @@ import type { KernelOverrides } from '@inth/sdk/engine';
 import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import {
 	readRequestConsent,
+	registrableRootDomainOf,
 	resolveRenderBudgetMs,
 	withResolutionBudget,
 } from '@inth/sdk/server';
@@ -211,6 +212,7 @@ export const resolveNuxtConsent = async function resolveNuxtConsent(
 		headers: request.headers,
 		language: requestOverrides.language,
 		now,
+		rootDomainOf: registrableRootDomainOf,
 		state: request.state,
 		storageConfig: config.storageConfig,
 		transport,

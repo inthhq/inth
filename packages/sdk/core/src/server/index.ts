@@ -154,3 +154,4 @@ export {
 	resolveRequestProjectUrl,
 	resolveRequestOrigin,
 } from './request-origin.model';
+export { registrableRootDomainOf } from '../libs/cookie/registrable-domain';

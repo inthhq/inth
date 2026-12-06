@@ -320,6 +320,8 @@ export interface FirstPaintRequest extends FirstPaintInput {
 	readonly headers: Readonly<Record<string, string>>;
 	/** Page hostname (without port), used to resolve the shared cookie domain property. */
 	readonly hostname?: string;
+	/** The domain `crossSubdomain` shares for a host; see `FirstPaintOptions.rootDomainOf`. */
+	readonly rootDomainOf?: (hostname: string) => string;
 	/** Reads the page request's headers, the cookie included. */
 	readonly request: { get: (name: string) => string | null };
 	readonly language?: string;

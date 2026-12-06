@@ -60,8 +60,8 @@ Configure cookie naming, subdomain sharing and expiry with `storageConfig`:
 | Option | Default | What it does |
 | --- | --- | --- |
 | `storageKey` | `'inth'` | Cookie and `localStorage` key prefix. |
-| `crossSubdomain` | `false` | Sets the cookie on the root domain so subdomains share choices. |
-| `defaultDomain` | current host | Explicit cookie domain (such as `'.example.com'`); overrides `crossSubdomain`. |
+| `crossSubdomain` | `false` | Sets the cookie on the site's registrable domain so subdomains share choices: `.example.co.uk` for `app.example.co.uk`. |
+| `defaultDomain` | current host | Explicit cookie domain (such as `'.example.com'`); ignored when `crossSubdomain` is `true`. |
 | `defaultExpiryDays` | `365` | Cookie lifetime in days (policy validity still governs expiration). |
 
 Pass identical `storageConfig` across every subdomain sharing the cookie:

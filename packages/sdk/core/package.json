@@ -295,7 +295,8 @@
 	"dependencies": {
 		"@inth/policies": "workspace:*",
 		"@inth/sdk-schema": "workspace:*",
-		"@inth/sdk-translations": "workspace:*"
+		"@inth/sdk-translations": "workspace:*",
+		"tldts": "7.5.5"
 	},
 	"devDependencies": {
 		"@inth/typescript-config": "workspace:*",

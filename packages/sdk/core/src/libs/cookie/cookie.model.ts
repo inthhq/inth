@@ -63,7 +63,9 @@ export interface StorageConfig {
 	 *
 	 * @remarks
 	 * When true, cookies will automatically work across all subdomains
-	 * (e.g., app.example.com, www.example.com, dashboard.example.com)
+	 * (e.g., app.example.com, www.example.com, dashboard.example.com).
+	 * The cookie goes on the broadest domain the browser accepts, so
+	 * app.example.co.uk shares with *.example.co.uk, not *.co.uk.
 	 */
 	crossSubdomain?: boolean;
 

@@ -864,6 +864,7 @@
 	"dependencies": {
 		"@iabtechlabtcf/core": "^1.5.22",
 		"base-x": "5.0.1",
+		"tldts": "7.5.5",
 		"valibot": "1.4.2"
 	},
 	"devDependencies": {

@@ -4650,6 +4650,9 @@ importers:
       '@inth/sdk-translations':
         specifier: workspace:*
         version: link:../translations
+      tldts:
+        specifier: 7.5.5
+        version: 7.5.5
     devDependencies:
       '@inth/typescript-config':
         specifier: workspace:*
@@ -5205,6 +5208,9 @@ importers:
       base-x:
         specifier: 5.0.1
         version: 5.0.1
+      tldts:
+        specifier: 7.5.5
+        version: 7.5.5
       valibot:
         specifier: 1.4.2
         version: 1.4.2(typescript@7.0.2)
@@ -25788,12 +25794,19 @@ packages:
   tldts-core@7.0.23:
     resolution: {integrity: sha512-0g9vrtDQLrNIiCj22HSe9d4mLVG3g5ph5DZ8zCKBr4OtrspmNB6ss7hVyzArAeE88ceZocIEGkyW1Ime7fxPtQ==}
 
+  tldts-core@7.6.4:
+    resolution: {integrity: sha512-QywQ9lgQyZMuc3NVlqmuxHOhlwirSdvgD/vDLvX8dZYcYgy1cdri5rY/TXDHcF4J3VBSdJLcJNIJI6zGJ7jE+w==}
+
   tldts@6.1.86:
     resolution: {integrity: sha512-WMi/OQ2axVTf/ykqCQgXiIct+mSQDFdH2fkwhPwgEwvJ1kSzZRiinb0zF2Xb8u4+OqPChmyI6MEu4EezNJz+FQ==}
     hasBin: true
 
   tldts@7.0.23:
     resolution: {integrity: sha512-ASdhgQIBSay0R/eXggAkQ53G4nTJqTXqC2kbaBbdDwM7SkjyZyO0OaaN1/FH7U/yCeqOHDwFO5j8+Os/IS1dXw==}
+    hasBin: true
+
+  tldts@7.5.5:
+    resolution: {integrity: sha512-Hy6IImaWALzJOgCIss4gIFi4G0M9lqk95pFKCUVxQPZw+biZ1Pv6f28JpYgahpJB+BufA0HYsIU/aP/WIx3KRg==}
     hasBin: true
 
   tmp-promise@3.0.3:
@@ -57647,6 +57660,8 @@ snapshots:
 
   tldts-core@7.0.23: {}
 
+  tldts-core@7.6.4: {}
+
   tldts@6.1.86:
     dependencies:
       tldts-core: 6.1.86
@@ -57654,6 +57669,10 @@ snapshots:
   tldts@7.0.23:
     dependencies:
       tldts-core: 7.0.23
+
+  tldts@7.5.5:
+    dependencies:
+      tldts-core: 7.6.4
 
   tmp-promise@3.0.3:
     dependencies:

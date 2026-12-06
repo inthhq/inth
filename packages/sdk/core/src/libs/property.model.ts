@@ -54,6 +54,12 @@ export interface ResolvePropertyOptions {
 	sharedProperty?: string;
 	/** Site storage config (`crossSubdomain` / `defaultDomain`). */
 	storageConfig?: StorageConfig;
+	/**
+	 * The root domain `crossSubdomain` shares for a host. Defaults to asking
+	 * the browser for the page's own host; a server passes one that knows the
+	 * public suffixes, so both pick `example.co.uk` for `app.example.co.uk`.
+	 */
+	rootDomainOf?: (hostname: string) => string;
 }
 
 export interface ResolvedProperty {
@@ -92,7 +98,11 @@ export const resolveProperty = function resolveProperty(
 	}
 	const rawShared =
 		options.sharedProperty === undefined
-			? resolveCookieDomain(options.storageConfig, hostProperty)
+			? resolveCookieDomain(
+					options.storageConfig,
+					hostProperty,
+					options.rootDomainOf
+				)
 			: options.sharedProperty;
 	const trimmed = rawShared.trim();
 	if (trimmed !== '') {

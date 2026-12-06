@@ -141,6 +141,7 @@ const resolveRequestProperty = function resolveRequestProperty(options: {
 	headers?: HeaderSource;
 	hostname?: string;
 	property?: string | null;
+	rootDomainOf?: (hostname: string) => string;
 	sharedProperty?: string;
 	storageConfig?: StorageConfig;
 }): string | null {
@@ -152,6 +153,7 @@ const resolveRequestProperty = function resolveRequestProperty(options: {
 	return resolveProperty({
 		hostname,
 		property: options.property,
+		rootDomainOf: options.rootDomainOf,
 		sharedProperty: options.sharedProperty,
 		storageConfig: options.storageConfig,
 	}).property;
@@ -181,6 +183,13 @@ export interface ReadVerifiedStateOptions {
 	headers?: HeaderSource;
 	/** Page hostname (without port), used when `property` is omitted. */
 	hostname?: string;
+	/**
+	 * The domain `crossSubdomain` shares for a host. Without it, the last two
+	 * labels, which is wrong under a multi-label public suffix (`co.uk`,
+	 * `vercel.app`). Pass `registrableRootDomainOf` from `@inth/sdk/server`
+	 * to match the browser there; the framework adapters pass it already.
+	 */
+	rootDomainOf?: (hostname: string) => string;
 	/** Shared cookie domain override, matching `ConsentSessionOptions.sharedProperty`. */
 	sharedProperty?: string;
 	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) matching the browser. */
@@ -231,6 +240,13 @@ export interface FirstPaintOptions {
 	hostname?: string;
 	/** Explicit property override; wins over the host / shared cookie domain rule. */
 	property?: string | null;
+	/**
+	 * The domain `crossSubdomain` shares for a host. Without it, the last two
+	 * labels, which is wrong under a multi-label public suffix (`co.uk`,
+	 * `vercel.app`). Pass `registrableRootDomainOf` from `@inth/sdk/server`
+	 * to match the browser there; the framework adapters pass it already.
+	 */
+	rootDomainOf?: (hostname: string) => string;
 	/** Shared cookie domain override, matching `ConsentSessionOptions.sharedProperty`. */
 	sharedProperty?: string;
 	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) matching the browser. */
@@ -1030,6 +1046,9 @@ export const firstPaintForRequest: FirstPaintResolver =
 		}
 		if (request.registration) {
 			options.registration = request.registration;
+		}
+		if (request.rootDomainOf !== undefined) {
+			options.rootDomainOf = request.rootDomainOf;
 		}
 		if (request.sharedProperty !== undefined) {
 			options.sharedProperty = request.sharedProperty;

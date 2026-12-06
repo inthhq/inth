@@ -66,12 +66,17 @@ export const resolveSessionCookieDomain = (
 	options: ConsentSessionOptions
 ): string => options.cookieDomain ?? resolveCookieDomain(options.storageConfig);
 
+/** The warning when a consent cookie just written does not read back. */
+const cookieNotReadBack = (name: string): string =>
+	`[inth] The consent cookie "${name}" did not read back after it was written, so a server render may not see this choice. Cookies may be blocked, storageConfig.defaultDomain may not be this host or a parent of it (or may be a public suffix such as co.uk), or an older cookie with the same name may hide it.`;
+
 export const defaultCookie = (cookieDomain?: string): CookieWriter | null => {
 	const doc = (globalThis as { document?: { cookie: string } }).document;
 	if (doc === undefined) {
 		return null;
 	}
 	const domain = cookieDomain ? `; domain=${cookieDomain}` : '';
+	let warned = false;
 	return {
 		read(name) {
 			return readCookieValueFromHeader(doc.cookie, name) ?? null;
@@ -82,6 +87,11 @@ export const defaultCookie = (cookieDomain?: string): CookieWriter | null => {
 		// Values are already cookie-safe; the v4 writer measures them as written (§3.8).
 		write(name, value) {
 			doc.cookie = `${name}=${value}; path=/; max-age=34560000; samesite=lax${domain}`;
+			// A browser drops a cookie it refuses without an error. Say so once.
+			if (!warned && readCookieValueFromHeader(doc.cookie, name) !== value) {
+				warned = true;
+				console.warn(cookieNotReadBack(name));
+			}
 		},
 	};
 };

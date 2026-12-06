@@ -295,6 +295,10 @@ export const createRecordStore = function createRecordStore(
 			);
 			if (!cookieDetail.attempted && cookieDetail.error !== undefined) {
 				console.warn('Failed to save consent to cookie:', cookieDetail.error);
+			} else if (cookieDetail.attempted && !cookieDetail.verified) {
+				console.warn(
+					`[inth] The consent cookie "${keys.consent}" did not read back after it was written, so a server render may not see this choice. Cookies may be blocked, storageConfig.defaultDomain may not be this host or a parent of it (or may be a public suffix such as co.uk), or an older cookie with the same name may hide it.`
+				);
 			}
 			const cookieWritten = cookieDetail.attempted && cookieDetail.verified;
 			if (cookieWritten) {

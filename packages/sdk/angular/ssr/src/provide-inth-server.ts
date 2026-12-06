@@ -28,6 +28,7 @@ import type {
 	ɵSessionFirstPaintBoot as SessionFirstPaintBoot,
 } from '@inth/angular';
 import { isIABConfigured } from '@inth/sdk/runtime';
+import { registrableRootDomainOf } from '@inth/sdk/server';
 import type { ManifestFetch } from '@inth/sdk/server';
 import {
 	createManifestTransport,
@@ -416,6 +417,7 @@ const buildServerPaintOptions = function buildServerPaintOptions(input: {
 	const paintOptions: FirstPaintOptions = {
 		headers: buildRequestHeaders(request, options, shared),
 		language: options.language ?? provider.overrides?.language,
+		rootDomainOf: registrableRootDomainOf,
 		transport,
 	};
 	const hostname = requestHostname(request, shared);

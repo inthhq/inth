@@ -33,6 +33,7 @@ import {
 	keepAlive,
 	resolveRenderBudgetMs,
 	resolveRequestOrigin,
+	registrableRootDomainOf,
 	resolveRequestProjectUrl,
 	withResolutionBudget,
 } from '@inth/sdk/server';
@@ -190,6 +191,7 @@ const buildFirstPaintOptions = function buildFirstPaintOptions(
 		(options.i18n?.detectLanguage === false ? undefined : inputs.language);
 	const common: Omit<FirstPaintOptions, 'backendURL' | 'transport'> = {
 		headers: effectiveHeaders,
+		rootDomainOf: registrableRootDomainOf,
 	};
 	if (input.firstPaintInput?.age !== undefined) {
 		common.age = input.firstPaintInput.age as FirstPaintOptions['age'];

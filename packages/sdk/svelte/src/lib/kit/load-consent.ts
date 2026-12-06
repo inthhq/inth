@@ -17,6 +17,7 @@ import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import {
 	DEFAULT_RESOLVE_TIMEOUT_MS,
 	readRequestConsent,
+	registrableRootDomainOf,
 	resolveRenderBudgetMs,
 	resolveRequestProjectUrl,
 	snapshotMatchesProjectUrl,
@@ -350,6 +351,7 @@ const firstPaintOptionsFor = function firstPaintOptionsFor(input: {
 		now,
 		property: firstPaintInput?.property,
 		registration: firstPaintInput?.registration,
+		rootDomainOf: registrableRootDomainOf,
 		scripts: firstPaintInput?.scripts as ResolveOptions['scripts'],
 		state: firstPaintInput?.state as VerifiedState | undefined,
 		storageConfig: options.storageConfig ?? locals?.storageConfig,

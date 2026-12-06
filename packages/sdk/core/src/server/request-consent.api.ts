@@ -63,6 +63,7 @@ import type {
 	KernelConfig,
 } from '../consent-kernel.model';
 import type { StorageConfig } from '../libs/cookie/cookie.model';
+import { registrableRootDomainOf } from '../libs/cookie/registrable-domain';
 import { experimentArmRef } from '../libs/experiment';
 import type { ExperimentState, ServerExperiment } from '../libs/experiment';
 import { readHeader, toHeaders } from '../libs/http-headers.model';
@@ -1272,6 +1273,7 @@ const resolveRequest = async function resolveRequest(
 							? cookie
 							: readHeader(options.request.headers, name)) ?? null,
 				},
+				rootDomainOf: registrableRootDomainOf,
 				storageConfig: options.storage,
 			};
 			if (options.experiment && !options.shared) {
