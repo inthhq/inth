@@ -2,10 +2,10 @@
 
 ```svelte title="src/lib/consent-status.svelte"
 <script lang="ts">
-	import { getConsentManager } from '@inth/svelte';
+	import { getConsentStore } from '@inth/svelte';
 
 	// Call getters at the top level of the component, inside the provider.
-	const consent = getConsentManager();
+	const consent = getConsentStore();
 
 	// A permission: may measurement code run now?
 	const measurementAllowed = $derived(consent.has('analytics'));

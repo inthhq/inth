@@ -43,7 +43,7 @@ In `testing()` mode, `i18n` is the only source of copy and applies from the firs
 
 ## Switch the language
 
-`getConsentManager().setLanguage(code)` switches the language and resolves the policy again, so Inth returns copy in the new language and your `i18n` messages for that language apply on top. Call it from your language switcher's event handler. Otherwise, the visitor's language comes from the `Accept-Language` header or `overrides.language` on the provider.
+`getConsentStore().setLanguage(code)` switches the language and resolves the policy again, so Inth returns copy in the new language and your `i18n` messages for that language apply on top. Call it from your language switcher's event handler. Otherwise, the visitor's language comes from the `Accept-Language` header or `overrides.language` on the provider.
 
 The root of the banner, dialog, and widget sets `dir` from the active language, so right-to-left languages such as Hebrew lay out properly.
 

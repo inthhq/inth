@@ -55,7 +55,7 @@ experiment: {
 }
 ```
 
-Render `<ConsentTheme theme={useResolvedTheme()} />` inside the React provider, or `<ConsentTheme theme={resolveExperimentTheme(theme, experiment, { arm })} />` in a Server Component. Other frameworks expose `useResolvedTheme(theme)` in Vue, `getConsentManager().theme` in Svelte, and `client.theme` in `@inth/sdk`.
+Render `<ConsentTheme theme={useResolvedTheme()} />` inside the React provider, or `<ConsentTheme theme={resolveExperimentTheme(theme, experiment, { arm })} />` in a Server Component. Other frameworks expose `useResolvedTheme(theme)` in Vue, `getConsentStore().theme` in Svelte, and `client.theme` in `@inth/sdk`.
 
 ### Validate arms in CI
 
@@ -133,7 +133,7 @@ Impressions fire before consent. If your analytics tool waits for consent, it mi
 
 ## Read state and results
 
-Read the active arm via `useExperiment()`, `useResolvedPresentation()`, and `useResolvedTheme()` in React, `useExperiment()` in Vue, `getConsentManager().experiment` in Svelte, or `snapshot.experiment` everywhere.
+Read the active arm via `useExperiment()`, `useResolvedPresentation()`, and `useResolvedTheme()` in React, `useExperiment()` in Vue, `getConsentStore().experiment` in Svelte, or `snapshot.experiment` everywhere.
 
 Schema-3 sessions report experiment telemetry on two routes:
 

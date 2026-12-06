@@ -14,6 +14,9 @@ Your app reads the resolved policy and `effectivePermissions`. Do not branch on 
 | --- | --- |
 | `opt-in` constraints | Optional categories stay denied until the visitor grants consent. |
 | `opt-out` constraints | Categories start allowed. Saved refusals, exercised rights, and live GPC signals restrict them. |
+| `can-object` constraints | Processing based on legitimate interest where visitors have the right to object (for example Article 21 GDPR). |
+| `opt-back-in` (two-step) | Re-opting in after an active opt-out, using a two-step confirmation flow where required (such as Cal. Code Regs. tit. 11, § 7028). |
+| `settings` (policy settings) | Resolved UI, validity, and record-keeping settings attached to a policy (such as equal button prominence, consent validity periods, and forbidden record fields). |
 | `iab` adapter | Categories and vendors follow IAB TCF 2.4 purpose consent, legitimate interest, and TC string rules. |
 | `none` first layer | No initial prompt on load. The policy can still require a persistent privacy link. |
 | `choice` first layer | Shows `ConsentBanner` asking for a decision whenever a grantable choice is missing, expired, or invalidated. |

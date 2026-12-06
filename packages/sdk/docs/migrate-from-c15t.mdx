@@ -35,7 +35,7 @@ inth c15t codemods --list
 inth c15t codemods packages-to-c15t use-consent-manager-to-hooks scripts-to-integrations consent-provider-options root-exports-to-subpaths dev-tools-to-c15t policy-packs-to-policy-rules css-variables-to-v3 postcss-tailwind3 callbacks-to-v3 theme-to-consent-theme iab-option-to-iab-provider --dry-run --json
 ```
 
-The codemods run locally without sign-in, never modify `package.json`, and leave `TODO(c15t v3)` comments for manual edits such as offline/custom modes, `onConsentSet`, and `onBannerFetched`. Re-run without `--dry-run`, then swap all remaining `c15t/*` and `@c15t/*` specifiers to `@inth/*` and `@inth/integrations/*`. One subpath also changes name: `@c15t/react/consent-dialog-trigger` or `c15t/react/consent-dialog-trigger` becomes `@inth/react/consent-banner-trigger`.
+The codemods run locally without sign-in, never modify `package.json`, and leave `TODO(c15t v3)` comments for manual edits such as offline/custom modes, `onConsentSet`, and `onBannerFetched`. Re-run without `--dry-run`, then swap all remaining `c15t/*` and `@c15t/*` specifiers to `@inth/*` and `@inth/integrations/*`. One subpath also changes name: `@c15t/react/consent-dialog-trigger` or `c15t/react/consent-dialog-trigger` becomes `@inth/react/consent-trigger`.
 
 ## Replace packages
 
@@ -187,6 +187,21 @@ Focused hooks from `@inth/react`, `@inth/nextjs`, or `@inth/tanstack-start` repl
 | `useConsentScript()`, `useSSRStatus()` | Removed. Register scripts in `scripts` with `@inth/integrations` |
 
 `useConsentDraft()` and `useHeadlessConsentUI()` share a draft only inside a `ConsentDraftProvider` (included in `ConsentWidget`). In plain JavaScript apps, `init()` from `@inth/sdk` or `createConsentRuntime()` from `@inth/sdk/runtime` replace `getOrCreateConsentRuntime()` and `consentStore`.
+
+### Renamed APIs and c15t compatibility
+
+| Legacy / `c15t` name | Preferred `@inth/*` name | Backwards compatibility |
+| --- | --- | --- |
+| `hasConsented()` | `hasDecided()` (or `has(category)` for granted consent) | Kept as `@deprecated` alias; note it returns `true` after Reject All |
+| `closeDialog()` | `closeConsentUI()` | Kept as `@deprecated` alias |
+| `ui.container` / `ui.shadow` | `ui.mountTarget` / `ui.useShadowDom` | Legacy keys still accepted |
+| `consent` / `ui` events | `choicesChanged` / `uiChanged` | Both new and legacy events emitted |
+| `useEnvelope()` / `useFirstLayer()` | `useConsentView()` / `usePromptKind()` | Kept as `@deprecated` aliases |
+| `getConsentManager()` (Svelte) | `getConsentStore()` | Kept as `@deprecated` alias |
+| `uiProfile` | `buttonWidth` (`'fit'` \| `'fill'`) | Legacy values mapped (`'compact'` → `'fit'`, `'balanced'`/`'strict'` → `'fill'`) |
+| `europeOptIn`, `europeIab`, `worldNone`, `turkeyOptIn`, `safeFallbackPolicyRule` | `eeaUkOptIn`, `eeaUkTcf`, `worldUnrestricted`, `turkiyeOptIn`, `fallbackPolicyRule` | Kept as `@deprecated` aliases |
+| `@inth/react/consent-banner-trigger`, `consent-banner-deferred.astro` | `@inth/react/consent-trigger`, `deferred-consent-banner.astro` | Legacy subpaths kept for compatibility |
+| `cookieBanner`, `consentManagerDialog`, `consentTypes`, `common.securedBy` | `banner`, `dialog`, `categories`, `common.attribution` | Both accepted by `migrateLegacyTranslationKeys()` |
 
 ### Callbacks
 

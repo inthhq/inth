@@ -50,7 +50,7 @@ load, because a load cannot send functions to the browser.
 | `onBeforeConsentRevocationReload` | `preferences`, the permissions after the withdrawal. |
 
 Callbacks run after Inth updates its own state, so `snapshot` and
-`getConsentManager()` already hold the new values. Visitor actions happen in
+`getConsentStore()` already hold the new values. Visitor actions happen in
 the browser, so in practice that is where the callbacks run.
 
 `onBeforeConsentRevocationReload` runs synchronously right before the reload.

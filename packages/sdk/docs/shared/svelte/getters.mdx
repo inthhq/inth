@@ -20,7 +20,7 @@ from event handlers later. The same getters are exported from
 
 | Getter | Returns | Use it to |
 | --- | --- | --- |
-| `getConsentManager()` | `ConsentManagerState` | Read permissions, session state, and control surfaces. Start here. |
+| `getConsentStore()` | `ConsentManagerState` | Read permissions, session state, and control surfaces. Start here. |
 | `getConsentSession()` | `ConsentSessionStore` or `null` | Read the live policies session envelope, controls, wording, and `has()`. |
 | `getHeadlessConsent()` | Surface state and actions | Build your own banner. See [headless](./headless). |
 | `getIAB()` | `SvelteIABState` or `null` | Read or change IAB TCF consent. |
@@ -95,7 +95,7 @@ choice the visitor never made.
 
 ## Read and change IAB TCF consent
 
-`getConsentManager().iab` is the live IAB state, or `null` when IAB is off.
+`getConsentStore().iab` is the live IAB state, or `null` when IAB is off.
 `getIAB()` returns the same object at the moment you call it; read `.iab` on
 the manager for values that update.
 

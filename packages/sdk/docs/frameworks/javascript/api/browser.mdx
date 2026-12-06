@@ -64,7 +64,7 @@ if `<body>` is not ready). Subsequent `start()` calls are no-ops. See
 | --- | --- | --- |
 | `ready()` | `Promise<ConsentSnapshot>` | Wait for policy resolution before checking returning-visitor choices. |
 | `has(condition)` | `boolean` | Whether a category or condition (`{ or: ['analytics', 'marketing'] }`) is allowed now. |
-| `hasConsented()` | `boolean` | Whether the visitor answered the prompt. |
+| `hasDecided()` | `boolean` | Whether the visitor answered the prompt. |
 | `getSnapshot()` | `ConsentSnapshot` | Full frozen state; see [snapshot reference](/docs/frameworks/javascript/api/snapshot). |
 | `getOptOutState()` | `OptOutState` | Merged opt-out display state and receipt for the current snapshot and local receipt data. |
 | `subscribe(listener)` | `() => void` | Receive each new snapshot; returns an unsubscribe function. |
@@ -72,7 +72,7 @@ if `<body>` is not ready). Subsequent `start()` calls are no-ops. See
 | `consentCategories` | `AllConsentNames[]` | Categories displayed in canonical order (`necessary`, `functionality`, `analytics`, `experience`, `marketing`) within policy scope. |
 
 Gate code on `has()` / `effectivePermissions`; report visitor decisions from
-`hasConsented()` / `explicitChoice`. See
+`hasDecided()` / `explicitChoice`. See
 [a permission is not a recorded choice](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice).
 
 ### Opt-out state fields
@@ -103,7 +103,7 @@ background.
 
 | Method | What it does |
 | --- | --- |
-| `showBanner()`, `openDialog()`, `closeDialog()` | Switch active UI surface without recording consent. |
+| `showBanner()`, `openDialog()`, `closeConsentUI()` | Switch active UI surface without recording consent. |
 | `setLanguage(code)` | Updates language and re-resolves copy; see [translations](/docs/frameworks/javascript/translations). |
 | `setOverrides(overrides)` | Merges `country`, `region`, `language` and `gpc` overrides (`undefined` clears a key). |
 | `mountUI(options?)` | Unmounts and remounts stock UI with new options (throws in headless entry). |
@@ -165,7 +165,7 @@ TypeScript exports include `ConsentClient`, `ConsentClientOptions`,
 ## Check it works
 
 1. Run `await consent.ready()` and confirm `resolution.status === 'matched'`.
-2. Click **Reject All** and verify `consent.hasConsented()` is `true` while
+2. Click **Reject All** and verify `consent.hasDecided()` is `true` while
    `consent.has('analytics')` is `false`.
 3. Call `consent.openDialog()` and confirm **Analytics** (`analytics`) is
    off.

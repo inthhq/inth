@@ -3,9 +3,9 @@
 ```svelte title="src/lib/cookie-preferences.svelte"
 <script lang="ts">
 	import type { AllConsentNames } from '@inth/svelte';
-	import { getConsentKernel, getConsentManager } from '@inth/svelte';
+	import { getConsentKernel, getConsentStore } from '@inth/svelte';
 
-	const consent = getConsentManager();
+	const consent = getConsentStore();
 	const kernel = getConsentKernel();
 	const copy = $derived(consent.copy);
 
