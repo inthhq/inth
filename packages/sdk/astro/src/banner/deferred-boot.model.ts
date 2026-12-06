@@ -13,14 +13,14 @@ import type { InthLocals, InthResolvedOptions } from '../inth-options.model';
 
 type DeferOptions = Pick<
 	InthResolvedOptions,
-	'experiment' | 'gpp' | 'iab' | 'networkBlocker' | 'scripts'
+	'experiment' | 'gpp' | 'iab' | 'networkBlocker' | 'remoteScripts' | 'scripts'
 >;
 
 /**
  * Whether the browser may defer loading the consent engine until after first
  * paint: the server resolved a first-paint banner, no optional gate is open
  * yet, and no option requires immediate engine boot (IAB, experiment, GPP,
- * network blocker, or configured scripts).
+ * network blocker, configured scripts, or `remoteScripts`).
  *
  * @internal
  */
@@ -40,7 +40,8 @@ export const canDeferEngine = function canDeferEngine(
 	if (options.networkBlocker && options.networkBlocker.enabled !== false) {
 		return false;
 	}
-	if ((options.scripts?.length ?? 0) > 0) {
+	// Scripts the Inth server lists run only through the engine's loader.
+	if ((options.scripts?.length ?? 0) > 0 || options.remoteScripts === true) {
 		return false;
 	}
 	// If any non-necessary gate is already open, load the engine immediately so

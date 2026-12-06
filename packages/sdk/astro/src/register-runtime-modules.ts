@@ -36,6 +36,8 @@ let pageRuntimeModules: SessionRuntimeModules = {
 	},
 	createScriptLoader: () => notRegistered('scripts'),
 	createWindowDebug,
+	// Its own chunk, which only a page with `remoteScripts` downloads.
+	loadManifestRuntime: () => import('@inth/sdk/manifest-runtime'),
 	// Loads the consent tools only for a page whose options set `agent`.
 	mountAgent: mountAgentOnDemand,
 	watchRevocationReload,

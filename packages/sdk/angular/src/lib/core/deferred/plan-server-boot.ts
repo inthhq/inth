@@ -37,6 +37,8 @@ export const canDeferEngine = function canDeferEngine(
 		options.clearOnRevocation ||
 		options.gpp ||
 		options.experiment ||
+		// Scripts the Inth server lists run only through the engine's loader.
+		options.remoteScripts === true ||
 		isIABConfigured(options.iab)
 	) {
 		return false;

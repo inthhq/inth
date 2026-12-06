@@ -34,6 +34,8 @@ const canDeferSessionEngine = function canDeferSessionEngine(
 		options.persistence === false ||
 		options.consentSource ||
 		options.experiment ||
+		// Scripts the Inth server lists run only through the engine's loader.
+		options.remoteScripts === true ||
 		options.gpp ||
 		isIABConfigured(options.iab) ||
 		(options.networkBlocker && options.networkBlocker.enabled !== false) ||

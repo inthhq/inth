@@ -438,7 +438,11 @@ const pageRuntimeModules = function pageRuntimeModules(
 	resolved: InthResolvedOptions
 ): PageRuntimeModule[] {
 	const modules: PageRuntimeModule[] = [];
-	if ((resolved.scripts?.length ?? 0) > 0 || resolved.clientEntrypoint) {
+	if (
+		(resolved.scripts?.length ?? 0) > 0 ||
+		resolved.remoteScripts === true ||
+		resolved.clientEntrypoint
+	) {
 		modules.push({
 			name: 'createScriptLoader',
 			specifier: '@inth/sdk/modules/script-loader',

@@ -282,6 +282,7 @@ export const createVueConsentKernelContext =
 					presentation: config.presentation,
 					projectUrl: config.consentSource ? undefined : resolved.projectUrl,
 					reloadOnConsentRevoked: config.reloadOnConsentRevoked,
+					remoteScripts: config.remoteScripts,
 					scripts: config.scripts,
 					storageConfig: config.storageConfig,
 					theme: config.theme,

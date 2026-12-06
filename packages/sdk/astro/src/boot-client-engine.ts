@@ -649,6 +649,7 @@ const createClient = function createClient(
 			presentation: options.presentation,
 			projectUrl: resolveProjectUrl(options),
 			reloadOnConsentRevoked: options.reloadOnConsentRevoked,
+			remoteScripts: options.remoteScripts,
 			scripts,
 			storageConfig: options.storageConfig,
 			theme: options.theme,

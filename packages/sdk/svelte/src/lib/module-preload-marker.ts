@@ -22,6 +22,7 @@ interface ModulePreloadOptions {
 	enabled?: boolean;
 	networkBlocker?: unknown;
 	nonce?: string;
+	remoteScripts?: boolean;
 	scripts?: readonly unknown[];
 }
 
@@ -30,7 +31,7 @@ interface ModulePreloadOptions {
  * optional `nonce=…`, or `''` when its page starts with no on-demand chunk.
  *
  * Mirrors the runtime's own rule: the script loader mounts whenever
- * `scripts` is non-empty, the network blocker only while consent
+ * `scripts` is non-empty or `remoteScripts` is on, the network blocker only while consent
  * management is enabled. Either one loads the shared chunk. The SvelteKit
  * `InthProvider` adds its engine for a visitor the engine must serve at once.
  *
@@ -41,7 +42,9 @@ export const modulePreloadMarker = function modulePreloadMarker(
 	options: ModulePreloadOptions,
 	extra: { engine?: boolean } = {}
 ): string {
-	const hasScripts = Boolean(options.scripts && options.scripts.length > 0);
+	const hasScripts =
+		Boolean(options.scripts && options.scripts.length > 0) ||
+		options.remoteScripts === true;
 	const hasBlocker =
 		options.enabled !== false && Boolean(options.networkBlocker);
 	const chunks: PreloadChunkName[] = [];

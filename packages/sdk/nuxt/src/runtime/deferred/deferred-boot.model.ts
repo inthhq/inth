@@ -44,6 +44,8 @@ export const canDeferSessionEngine = function canDeferSessionEngine(
 		config.clearOnRevocation ||
 		config.gpp ||
 		config.experiment ||
+		// Scripts the Inth server lists run only through the engine's loader.
+		config.remoteScripts === true ||
 		(config.iab &&
 			(typeof config.iab !== 'object' || config.iab.enabled !== false)) ||
 		firstPaint.init.policy.adapters.some((a) => a.kind === 'iab-tcf')

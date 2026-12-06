@@ -172,6 +172,15 @@ export interface InthAstroOptions {
 	 */
 	experimentalScriptRegistry?: ConsentRuntimeOptions['experimentalScriptRegistry'];
 	/**
+	 * Load the `@inth/integrations` scripts the project added on the Inth
+	 * server, next to `scripts`. Inth checks each one's manifest before it
+	 * runs any of it, so only known integrations load, with their own consent
+	 * settings. A script in `scripts` for the same integration wins. The
+	 * manifest runtime that runs them loads on demand. Initial-only.
+	 * @default false
+	 */
+	remoteScripts?: ConsentRuntimeOptions['remoteScripts'];
+	/**
 	 * Reload the page after consent is revoked.
 	 * @default true
 	 */
