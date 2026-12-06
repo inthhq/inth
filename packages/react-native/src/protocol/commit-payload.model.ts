@@ -216,6 +216,10 @@ export interface ConfirmedCoverage {
  */
 export interface SavePayload {
 	subjectId: string;
+	/** Set when the choice was recorded by an agent tool rather than the visitor directly. */
+	actor?: 'agent';
+	/** Set when the choice was prepared by an agent tool for visitor confirmation. */
+	preparedBy?: 'agent';
 	/** UUID made once with the action and sent unchanged by every replay. */
 	idempotencyKey?: string;
 	subject: Readonly<ConsentSubject>;
@@ -288,6 +292,7 @@ export interface SavePayload {
 		version: 1;
 		confirmedAt: number;
 		grants: Readonly<Record<string, boolean>>;
+		partial?: true;
 	};
 }
 
