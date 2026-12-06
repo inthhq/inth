@@ -13,7 +13,7 @@ const CANONICAL_PURPOSES: readonly AllConsentNames[] = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 

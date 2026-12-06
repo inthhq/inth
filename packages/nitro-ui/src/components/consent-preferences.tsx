@@ -811,13 +811,12 @@ export const ConsentPreferences = ({
 	// Reset local draft overrides automatically whenever the native snapshot revision advances.
 	const activeEdits = edits.revision === snapshot.revision ? edits.values : {};
 	const draft: Record<OptionalConsentCategory, boolean> = {
+		analytics: activeEdits.analytics ?? snapshot.effectivePermissions.analytics,
 		experience:
 			activeEdits.experience ?? snapshot.effectivePermissions.experience,
 		functionality:
 			activeEdits.functionality ?? snapshot.effectivePermissions.functionality,
 		marketing: activeEdits.marketing ?? snapshot.effectivePermissions.marketing,
-		measurement:
-			activeEdits.measurement ?? snapshot.effectivePermissions.measurement,
 	};
 
 	const copy = selectConsentCopy(snapshot);

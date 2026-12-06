@@ -10,10 +10,10 @@ import type { ConsentSession } from '@inth/sdk-core/session';
 export const TCF_PURPOSE_CATEGORIES: Readonly<
 	Record<AllConsentNames, readonly number[]>
 > = Object.freeze({
+	analytics: [7, 8, 9],
 	experience: [5, 6],
 	functionality: [10, 11],
 	marketing: [2, 3, 4],
-	measurement: [7, 8, 9],
 	necessary: [1],
 });
 
@@ -27,9 +27,9 @@ const PURPOSE_TO_CATEGORY: Readonly<Record<number, AllConsentNames>> =
 		4: 'marketing',
 		5: 'experience',
 		6: 'experience',
-		7: 'measurement',
-		8: 'measurement',
-		9: 'measurement',
+		7: 'analytics',
+		8: 'analytics',
+		9: 'analytics',
 	});
 
 /** Returns the Inth category for a TCF purpose id (1–11), or `null`. */
@@ -48,6 +48,9 @@ export const tcfPurposesToCategories = function tcfPurposesToCategories(
 	purposeConsents: Readonly<Record<number, boolean>>
 ): Record<AllConsentNames, boolean> {
 	return {
+		analytics: TCF_PURPOSE_CATEGORIES.analytics.every(
+			(id) => purposeConsents[id] === true
+		),
 		experience: TCF_PURPOSE_CATEGORIES.experience.every(
 			(id) => purposeConsents[id] === true
 		),
@@ -55,9 +58,6 @@ export const tcfPurposesToCategories = function tcfPurposesToCategories(
 			(id) => purposeConsents[id] === true
 		),
 		marketing: TCF_PURPOSE_CATEGORIES.marketing.every(
-			(id) => purposeConsents[id] === true
-		),
-		measurement: TCF_PURPOSE_CATEGORIES.measurement.every(
 			(id) => purposeConsents[id] === true
 		),
 		necessary: TCF_PURPOSE_CATEGORIES.necessary.every(

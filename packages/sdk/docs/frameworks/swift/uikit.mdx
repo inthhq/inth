@@ -28,7 +28,7 @@ Pass `autoPresent: false` to control timing yourself and call `ConsentPrompt.cur
 
 Call `ConsentPrompt.current?.presentPreferences()` on the main actor from your Privacy settings button. It edits the same stored choices that SDK gates read and is a no-op while another session is open.
 
-To bind a UIKit view to consent changes, create `PublishedConsent` for `Inth.current` and subscribe to `decisionPublisher(for: .measurement)`. It emits the current decision and every update on the main thread. Retain the returned `AnyCancellable` on your controller.
+To bind a UIKit view to consent changes, create `PublishedConsent` for `Inth.current` and subscribe to `decisionPublisher(for: .analytics)`. It emits the current decision and every update on the main thread. Retain the returned `AnyCancellable` on your controller.
 
 ## Handle startup and device unlock
 

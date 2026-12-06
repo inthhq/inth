@@ -42,7 +42,7 @@ const meta = {
 					aria-label="Enable analytics"
 					{...args}
 				/>
-				<span>{consentTypes.measurement.title}</span>
+				<span>{consentTypes.analytics.title}</span>
 			</label>
 		</div>
 	),

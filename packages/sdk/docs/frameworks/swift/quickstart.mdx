@@ -9,7 +9,7 @@ Add a native consent prompt and Privacy settings entry to a SwiftUI app with one
 ## Before you start
 
 - iOS 16.4+ and Xcode with Swift 5.9+.
-- An [Inth project](https://inth.com) with regional policies, `measurement` and `marketing` categories, and its HTTPS project URL (`https://your-project.inth.app`).
+- An [Inth project](https://inth.com) with regional policies, `analytics` and `marketing` categories, and its HTTPS project URL (`https://your-project.inth.app`).
 - Your app's HTTPS privacy policy URL.
 - Private prerelease source access; see [mobile availability](/docs/frameworks/swift/availability).
 
@@ -32,14 +32,14 @@ Pass your Inth project URL to `backendURL` (other hosts throw `invalidBackendURL
 ```swift
 var configuration = InthAppleConfiguration(
     backendURL: "https://your-project.inth.app",
-    consentCategories: [.necessary, .measurement, .marketing]
+    consentCategories: [.necessary, .analytics, .marketing]
 )
 #if DEBUG
 configuration.dryRun = true
 #endif
 ```
 
-On a category-only policy the prompt offers the categories in `consentCategories` plus the ones your integrations register. The `InthApple` integrations, such as `FirebaseAnalyticsIntegration`, register theirs when you create them. For an SDK you gate yourself, call `core.registerConsentCategories([.measurement])` before the first prompt shows. With nothing declared or registered, the prompt offers `necessary` only. A debug build logs a warning once when `gate`, `isAllowed` or `has` reads a category that was never declared.
+On a category-only policy the prompt offers the categories in `consentCategories` plus the ones your integrations register. The `InthApple` integrations, such as `FirebaseAnalyticsIntegration`, register theirs when you create them. For an SDK you gate yourself, call `core.registerConsentCategories([.analytics])` before the first prompt shows. With nothing declared or registered, the prompt offers `necessary` only. A debug build logs a warning once when `gate`, `isAllowed` or `has` reads a category that was never declared.
 
 A project made by `npx inth init` without an account is a temporary sandbox, with a URL like `https://sandbox-a1b2c3-inth-sandbox.inth.app`. It stops answering when it expires. A debug build runs against it and logs when it expires. A release build throws `unclaimedSandboxInReleaseBuild` at install, as the web SDK fails a production build. Run `npx inth login` to claim the project, then use the project URL it prints. For a TestFlight build against the sandbox, set `configuration.allowUnclaimedSandbox = true`. `core.unclaimed` holds the expiry `/init` reports.
 
@@ -67,7 +67,7 @@ To offer a one-tap opt-out from your own button, call `ConsentPrompt.current?.op
 
 ## Gate optional SDKs
 
-Disable vendor auto-start, install Inth in `App.init` with `try? InthApple.install(configuration)`, and start optional SDKs only when `decision(for: .measurement)` is `.granted`. Retain a gate subscription from [Build your own UI](/docs/frameworks/swift/headless) so withdrawals stop collection.
+Disable vendor auto-start, install Inth in `App.init` with `try? InthApple.install(configuration)`, and start optional SDKs only when `decision(for: .analytics)` is `.granted`. Retain a gate subscription from [Build your own UI](/docs/frameworks/swift/headless) so withdrawals stop collection.
 
 ## Check it works
 

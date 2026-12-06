@@ -30,7 +30,7 @@ createRoot(root).render(
 			options={{
 				...options,
 				// The banner offers the categories the site declares.
-				consentCategories: ['measurement', 'marketing'],
+				consentCategories: ['analytics', 'marketing'],
 				persistence: false,
 			}}
 		>

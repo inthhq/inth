@@ -97,7 +97,7 @@ final class DemoSession: ObservableObject {
                 }
                 let sessionTransport: any SessionTransport = backend.map { HostedSessionTransport(baseURL: $0, property: "app.example") } ?? local
                 let config = CoreConfig(store: fault,
-                    consentCategories: [.necessary, .functionality, .experience, .measurement, .marketing],
+                    consentCategories: [.necessary, .functionality, .experience, .analytics, .marketing],
                     iab: iab ? IABConfiguration(cmpId: 53, cmpVersion: 7, publisherCountryCode: "GB",
                         publisherRestrictions: [IABPublisherRestriction(purposeId: 7, type: 0, vendorIds: [2])]) : nil,
                     gpc: scenario == "gpc-on", sessionTransport: sessionTransport, property: "app.example",
@@ -124,7 +124,7 @@ final class DemoSession: ObservableObject {
                         try InthApple.install(InthAppleConfiguration(
                             backendURL: review.backendURL.absoluteString, dryRun: dryRun,
                             storage: .keychain(service: service),
-                            consentCategories: [.necessary, .functionality, .experience, .measurement, .marketing],
+                            consentCategories: [.necessary, .functionality, .experience, .analytics, .marketing],
                             vendors: review.vendorIDs,
                             iab: IABConfiguration(cmpId: review.cmpId, cmpVersion: review.cmpVersion, publisherCountryCode: review.publisherCountry)))
                     }.value
@@ -139,7 +139,7 @@ final class DemoSession: ObservableObject {
                     guard let backend = URL(string: raw), backend.scheme == "https", backend.host != nil,
                         let policyURL = URL(string: privacy), policyURL.scheme == "https", policyURL.host != nil else { return }
                     self.policyURL = policyURL
-                    let config = InthAppleConfiguration(backendURL: backend.absoluteString, dryRun: dryRun, consentCategories: [.necessary, .functionality, .experience, .measurement, .marketing])
+                    let config = InthAppleConfiguration(backendURL: backend.absoluteString, dryRun: dryRun, consentCategories: [.necessary, .functionality, .experience, .analytics, .marketing])
                     core = try await Task.detached { try InthApple.install(config) }.value
                 }
             }

@@ -73,7 +73,7 @@ export const connectFirebaseAnalytics = (
 ): ConsentIntegration =>
 	connectConsentState(
 		options,
-		['measurement', 'marketing'],
+		['analytics', 'marketing'],
 		firebaseConsent,
 		async (current) => {
 			// Both calls are made even if disabling collection fails, so denied types

@@ -50,7 +50,7 @@ const consentCategories: NonNullable<InthPluginProps['consentCategories']> = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 

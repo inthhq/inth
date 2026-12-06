@@ -29,7 +29,7 @@ final class AppConsentModel: ObservableObject {
     }
 
     var ready: Bool { snapshot.map { $0.ready && !$0.policyPending } ?? false }
-    var decision: ConsentDecision { core?.decision(for: .measurement) ?? .pending }
+    var decision: ConsentDecision { core?.decision(for: .analytics) ?? .pending }
 
     func retryProtectedStorage() {
         guard installationError as? InthAppleInstallationError == .protectedStorageUnavailable else { return }
@@ -50,7 +50,7 @@ final class AppConsentModel: ObservableObject {
             self.state = state
             // #endregion docs:swiftui-snapshot
             // #region docs:swiftui-observe title="Sources/app-consent-model.swift"
-            measurementGate = installed.gate(ConsentCategory.measurement) { [measurement] decision in
+            measurementGate = installed.gate(ConsentCategory.analytics) { [measurement] decision in
                 // The callback can run on any queue. This service synchronizes its own state.
                 measurement.apply(decision)
             }

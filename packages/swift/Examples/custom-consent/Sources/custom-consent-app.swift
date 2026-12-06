@@ -95,7 +95,7 @@ private struct Dashboard: View {
             ConsentReady(core: core) {
                 gate(.functionality, copy.functionalityTitle, labels)
                 gate(.experience, copy.experienceTitle, labels)
-                gate(.measurement, copy.measurementTitle, labels)
+                gate(.analytics, copy.analyticsTitle, labels)
                 gate(.marketing, copy.marketingTitle, labels)
             } fallback: {
                 ProgressView().tint(l.ink)

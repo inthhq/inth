@@ -360,7 +360,7 @@ const supplementary = function supplementary(
 						grant(3, 'ads', '2026-05-01T00:00:03Z', {
 							activity: 'device-access',
 							by: 'guardian',
-							purpose: 'measurement',
+							purpose: 'analytics',
 						}),
 					],
 				};
@@ -532,9 +532,9 @@ const supplementary = function supplementary(
 		[
 			'objectable-synthetic-route',
 			derive(france, (input) => {
-				input.operations = ['stats', 'purpose:measurement'];
+				input.operations = ['stats', 'purpose:analytics'];
 				input.policy.constraints = input.policy.constraints.map((c) =>
-					c.operation === 'purpose:measurement'
+					c.operation === 'purpose:analytics'
 						? { ...c, requirement: 'objectable' }
 						: c
 				);
@@ -551,7 +551,7 @@ const supplementary = function supplementary(
 					objections: [
 						{
 							at: '2026-05-01T00:00:01Z',
-							operation: 'purpose:measurement',
+							operation: 'purpose:analytics',
 							requestId: 'o-1',
 							scope: 'device',
 							seq: 1,
@@ -564,9 +564,9 @@ const supplementary = function supplementary(
 		[
 			'objectable-synthetic-own-route',
 			derive(france, (input) => {
-				input.operations = ['stats', 'purpose:measurement'];
+				input.operations = ['stats', 'purpose:analytics'];
 				input.policy.constraints = input.policy.constraints.map((c) =>
-					c.operation === 'purpose:measurement'
+					c.operation === 'purpose:analytics'
 						? { ...c, requirement: 'objectable' }
 						: c
 				);
@@ -577,7 +577,7 @@ const supplementary = function supplementary(
 				input.policy.duties.noticeAtCollection = true;
 				input.delivered = {
 					notices: {},
-					objectionRoutes: ['purpose:measurement'],
+					objectionRoutes: ['purpose:analytics'],
 				};
 				input.state = emptyState();
 				return input;
@@ -702,7 +702,7 @@ const supplementary = function supplementary(
 					{
 						facts: { accessesDevice: true },
 						id: 'stats',
-						purpose: 'measurement',
+						purpose: 'analytics',
 						vendor: 'acme',
 					},
 				],

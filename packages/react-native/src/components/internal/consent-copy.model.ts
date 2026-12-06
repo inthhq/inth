@@ -98,7 +98,7 @@ const ENGLISH: Omit<ConsentCopy, 'categories'> = {
 /**
  * English per-category copy, in the order the scopes list them.
  *
- * The names follow the web list, `Analytics` for the `measurement` category
+ * The names follow the web list, `Analytics` for the `analytics` category
  * included, so the same category answers to the same word in either place. The
  * descriptions stay in app terms: the web wording is about cookies and visitors,
  * which is not what is being switched off here.
@@ -106,6 +106,10 @@ const ENGLISH: Omit<ConsentCopy, 'categories'> = {
 const ENGLISH_CATEGORIES: Readonly<
 	Record<AllConsentNames, ConsentCategoryCopy>
 > = {
+	analytics: {
+		description: 'Measures how the app is used and how it performs.',
+		title: 'Analytics',
+	},
 	experience: {
 		description: 'Improves how the app responds to you.',
 		title: 'Experience',
@@ -117,10 +121,6 @@ const ENGLISH_CATEGORIES: Readonly<
 	marketing: {
 		description: 'Shows you advertising that is relevant to you.',
 		title: 'Marketing',
-	},
-	measurement: {
-		description: 'Measures how the app is used and how it performs.',
-		title: 'Analytics',
 	},
 	necessary: {
 		description: 'Required for the app to work. It cannot be turned off.',
@@ -152,7 +152,7 @@ interface CopySource {
 		readonly experience?: TitleDescription;
 		readonly functionality?: TitleDescription;
 		readonly marketing?: TitleDescription;
-		readonly measurement?: TitleDescription;
+		readonly analytics?: TitleDescription;
 		readonly necessary?: TitleDescription;
 	};
 	readonly cookieBanner?: TitleDescription & {
@@ -262,16 +262,13 @@ const categoryMap = function categoryMap(
 	types: CopySource['consentTypes']
 ): ConsentCopy['categories'] {
 	return {
+		analytics: categoryCopy(types?.analytics, ENGLISH_CATEGORIES.analytics),
 		experience: categoryCopy(types?.experience, ENGLISH_CATEGORIES.experience),
 		functionality: categoryCopy(
 			types?.functionality,
 			ENGLISH_CATEGORIES.functionality
 		),
 		marketing: categoryCopy(types?.marketing, ENGLISH_CATEGORIES.marketing),
-		measurement: categoryCopy(
-			types?.measurement,
-			ENGLISH_CATEGORIES.measurement
-		),
 		necessary: categoryCopy(types?.necessary, ENGLISH_CATEGORIES.necessary),
 	};
 };

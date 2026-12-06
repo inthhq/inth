@@ -54,7 +54,7 @@ export const storybookConsentConfig: ConsentConfig = {
 	consentCategories: [
 		'necessary',
 		'functionality',
-		'measurement',
+		'analytics',
 		'experience',
 		'marketing',
 	],

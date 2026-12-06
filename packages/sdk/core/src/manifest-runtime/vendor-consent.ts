@@ -6,10 +6,10 @@ import type { ScriptCallbackInfo } from '../libs/script-loader/script.model';
  * vendor the visitor turned off gets this same object.
  */
 export const ALL_DENIED: ConsentState = Object.freeze({
+	analytics: false,
 	experience: false,
 	functionality: false,
 	marketing: false,
-	measurement: false,
 	necessary: true,
 });
 

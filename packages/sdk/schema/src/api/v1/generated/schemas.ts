@@ -166,7 +166,7 @@ export const vendorCategoryConditionSchema: v.GenericSchema<
 		'necessary',
 		'functionality',
 		'experience',
-		'measurement',
+		'analytics',
 		'marketing',
 	]),
 	/* @__PURE__ */ jsonObject(
@@ -654,7 +654,7 @@ export const consentInitResponseSchema = /* @__PURE__ */ jsonObject(
 									'experience',
 									'functionality',
 									'marketing',
-									'measurement',
+									'analytics',
 								])
 							),
 							privacySignals: /* @__PURE__ */ jsonObject(
@@ -666,7 +666,7 @@ export const consentInitResponseSchema = /* @__PURE__ */ jsonObject(
 													'experience',
 													'functionality',
 													'marketing',
-													'measurement',
+													'analytics',
 												])
 											),
 										})
@@ -689,7 +689,7 @@ export const consentInitResponseSchema = /* @__PURE__ */ jsonObject(
 									'experience',
 									'functionality',
 									'marketing',
-									'measurement',
+									'analytics',
 								])
 							),
 							scopeMode: v.picklist(['strict', 'permissive']),
@@ -864,7 +864,7 @@ export const consentInitResponseSchema = /* @__PURE__ */ jsonObject(
 										})
 									)
 								),
-								measurement: v.optional(
+								analytics: v.optional(
 									/* @__PURE__ */ jsonObject(
 										v.object({
 											description: v.optional(v.string()),
@@ -1161,7 +1161,7 @@ export const consentManifestResponseSchema = v.pipe(
 											'experience',
 											'functionality',
 											'marketing',
-											'measurement',
+											'analytics',
 										])
 									),
 									privacySignals: /* @__PURE__ */ jsonObject(
@@ -1173,7 +1173,7 @@ export const consentManifestResponseSchema = v.pipe(
 															'experience',
 															'functionality',
 															'marketing',
-															'measurement',
+															'analytics',
 														])
 													),
 												})
@@ -1196,7 +1196,7 @@ export const consentManifestResponseSchema = v.pipe(
 											'experience',
 											'functionality',
 											'marketing',
-											'measurement',
+											'analytics',
 										])
 									),
 									scopeMode: v.picklist(['strict', 'permissive']),
@@ -1570,7 +1570,7 @@ export const consentRecordRequestSchema = /* @__PURE__ */ jsonObject(
 								})
 							)
 						),
-						measurement: v.optional(
+						analytics: v.optional(
 							/* @__PURE__ */ jsonObject(
 								v.strictObject({
 									basis: /* @__PURE__ */ jsonVariant(
@@ -1628,7 +1628,7 @@ export const consentRecordRequestSchema = /* @__PURE__ */ jsonObject(
 				'experience',
 				'functionality',
 				'marketing',
-				'measurement',
+				'analytics',
 			])
 		),
 		consentAction: v.optional(

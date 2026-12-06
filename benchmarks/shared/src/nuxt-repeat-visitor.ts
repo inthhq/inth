@@ -4,7 +4,7 @@ export const createRepeatVisitorCookie = (now = Date.now()): string =>
 		'c.necessary:1',
 		'c.functionality:1',
 		'c.experience:1',
-		'c.measurement:1',
+		'c.analytics:1',
 		'c.marketing:1',
 		`i.t:${now - 60_000}`,
 		'i.sid:sub_2VZxR7YmNpKq3WfLs8TgHd',

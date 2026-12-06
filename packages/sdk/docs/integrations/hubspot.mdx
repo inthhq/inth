@@ -7,7 +7,7 @@ icon: radar
 group: integrations
 ---
 
-The `hubspot` helper keeps HubSpot's tracking loader off the page until `marketing` consent is granted. Because HubSpot links browsing history to CRM contacts and partner profiling, `measurement` or `functionality` alone does not load it. After consent, the helper disables HubSpot's banner and forwards Inth categories before inserting the loader.
+The `hubspot` helper keeps HubSpot's tracking loader off the page until `marketing` consent is granted. Because HubSpot links browsing history to CRM contacts and partner profiling, `analytics` or `functionality` alone does not load it. After consent, the helper disables HubSpot's banner and forwards Inth categories before inserting the loader.
 
 ## Configure HubSpot
 
@@ -28,7 +28,7 @@ Remove any hand-installed snippets, tag-manager copies, and WordPress plugin tra
 | `portalId` | Required | Numeric string or number. Trimmed; missing, blank, or non-numeric values log `hubspot: missing or invalid portalId` and load nothing. |
 | `region` | None | Lowercase host code such as `na1` or `eu1`, used when `scriptUrl` is omitted or blank. Invalid values log an error and use `js.hs-scripts.com`. |
 | `scriptUrl` | `https://js.hs-scripts.com/<portalId>.js`, or regional host | Custom loader URL. Blank values use the default. Does not proxy child scripts or other HubSpot requests. |
-| `category` | `'marketing'` | `IntegrationConsentCondition` for the entire loader, such as `{ and: ['marketing', 'measurement'] }`. A weaker condition permits the loader and its child requests under that condition. |
+| `category` | `'marketing'` | `IntegrationConsentCondition` for the entire loader, such as `{ and: ['marketing', 'analytics'] }`. A weaker condition permits the loader and its child requests under that condition. |
 | `chat` | `false` | When `false`, sets `hsConversationsSettings.loadImmediately = false` so HubSpot does not auto-open the chat widget. Set `true` to allow HubSpot's default chat loading once the loader runs. |
 | `nonce` | None | CSP nonce for the loader script element. |
 
@@ -38,7 +38,7 @@ The helper inserts an `async defer` HTTPS script with ID `hs-script-loader`. Reg
 
 | Inth category | HubSpot field |
 | --- | --- |
-| `measurement` | `analytics` |
+| `analytics` | `analytics` |
 | `marketing` | `advertisement` |
 | `functionality` | `functionality` |
 
@@ -57,7 +57,7 @@ For chat visitor identification tokens and manual control, see the [HubSpot conv
 
 ## Withdrawal and page reload
 
-When the loader's consent condition becomes denied (by default, when `marketing` is withdrawn), Inth sends the updated `setHubSpotConsent` state and then calls `_hsp.push(['revokeCookieConsent'])`. Withdrawing only `measurement` or `functionality` while `marketing` stays allowed sends an updated `setHubSpotConsent` payload without calling `revokeCookieConsent`.
+When the loader's consent condition becomes denied (by default, when `marketing` is withdrawn), Inth sends the updated `setHubSpotConsent` state and then calls `_hsp.push(['revokeCookieConsent'])`. Withdrawing only `analytics` or `functionality` while `marketing` stays allowed sends an updated `setHubSpotConsent` payload without calling `revokeCookieConsent`.
 
 Inth keeps the `#hs-script-loader` element across withdrawal so HubSpot's bootstrap does not run twice. Keep `reloadOnConsentRevoked` enabled. `revokeCookieConsent` does not unload child scripts or clear all storage; reloading stops the running page and prevents a fresh load.
 
@@ -71,9 +71,9 @@ Check your portal's non-HubSpot forms, ads pixels, and Breeze Intelligence setti
 
 Open a private window with DevTools Network open:
 
-1. Before choosing, and with only `measurement` or `functionality` allowed, confirm no HubSpot requests fire.
+1. Before choosing, and with only `analytics` or `functionality` allowed, confirm no HubSpot requests fire.
 2. Allow `marketing` and confirm one `hs-script-loader` request to your portal URL and no HubSpot banner.
-3. Toggle `measurement` or `functionality` and confirm `_hsp.push(['setHubSpotConsent', ...])` fires with the updated fields.
+3. Toggle `analytics` or `functionality` and confirm `_hsp.push(['setHubSpotConsent', ...])` fires with the updated fields.
 4. Withdraw `marketing` and confirm `_hsp.push(['setHubSpotConsent', ...])` and `_hsp.push(['revokeCookieConsent'])` fire before the page reloads.
 
 HubSpot portals contact `*.hs-scripts.com`, `*.hs-analytics.net`, `*.hs-banner.com`, `*.hscollectedforms.net`, `*.usemessages.com`, `*.hsadspixel.net`, `*.hubspot.com`, `*.hubspotfeedback.com`, and `*.hubapi.com`. See [HubSpot's CSP guidance](https://knowledge.hubspot.com/domains-and-urls/ssl-and-domain-security-in-hubspot).

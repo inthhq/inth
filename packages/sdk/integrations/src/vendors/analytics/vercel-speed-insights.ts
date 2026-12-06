@@ -46,7 +46,7 @@ export const vercelSpeedInsightsManifest = {
 			type: 'defineStubFunction',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			attributes: {

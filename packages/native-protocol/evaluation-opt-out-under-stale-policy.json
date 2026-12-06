@@ -5,16 +5,16 @@
 			"activeUI": "none",
 			"consentCategories": [
 				"necessary",
+				"analytics",
 				"experience",
 				"functionality",
-				"marketing",
-				"measurement"
+				"marketing"
 			],
 			"effectivePermissions": {
 				"necessary": true,
 				"functionality": true,
 				"experience": true,
-				"measurement": false,
+				"analytics": false,
 				"marketing": false
 			},
 			"error": null,
@@ -54,12 +54,12 @@
 			},
 			"ready": true,
 			"resolution": {
-				"fingerprint": "8a8c07a970d4b887574b0e5aa62a6a5a9991d5a7acf45c5111adf0524d1e6eca",
+				"fingerprint": "7dbca70cb33434d5fa5c711107dc3f8237ec7bcd89b2abc6b04c629f8f3d1f38",
 				"policyId": "fixture_california_opt_out_no_prompt",
 				"status": "matched"
 			},
 			"restrictions": {
-				"measurement": ["opt-out"],
+				"analytics": ["opt-out"],
 				"marketing": ["opt-out"]
 			},
 			"revision": 1,
@@ -103,6 +103,7 @@
 			"choice": null,
 			"noticeDismissal": null,
 			"optOut": {
+				"categories": ["analytics", "marketing"],
 				"heldBy": "device",
 				"method": "button",
 				"recordedAt": 1770000000000,
@@ -121,9 +122,9 @@
 				},
 				"policyResolution": {
 					"fingerprints": {
-						"choice": "98c0fb6f39997bf7be4b5057defa34d9775f58a82d20504002b25c69571da09a",
-						"notice": "a0c811447d9c21dbfb47b796d99ac4fe043c6e624cb384cb1c3c30eb49249a04",
-						"policy": "8a8c07a970d4b887574b0e5aa62a6a5a9991d5a7acf45c5111adf0524d1e6eca"
+						"choice": "26c783d8cffe18aa6e2da4172b0ffd91803307c35c540dd7498288089a79c1ed",
+						"notice": "04bc0f77dfc3cf5d201861256095014559402ff55212afd92bcf7cb8c2ac22eb",
+						"policy": "7dbca70cb33434d5fa5c711107dc3f8237ec7bcd89b2abc6b04c629f8f3d1f38"
 					},
 					"matchedBy": "country",
 					"policy": {
@@ -148,12 +149,7 @@
 							"storeUserAgent": false
 						},
 						"rights": ["disclosure", "opt-out", "preferences"],
-						"scope": [
-							"experience",
-							"functionality",
-							"marketing",
-							"measurement"
-						],
+						"scope": ["analytics", "experience", "functionality", "marketing"],
 						"scopeMode": "permissive",
 						"validity": {
 							"choiceMs": 2592000000,

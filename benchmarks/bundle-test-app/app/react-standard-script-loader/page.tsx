@@ -16,13 +16,13 @@ import type { Script } from '@inth/sdk/modules/script-loader';
 const DEMO_SCRIPTS: Script[] = [
 	{
 		async: true,
-		category: 'measurement',
+		category: 'analytics',
 		id: 'gtm',
 		src: 'https://www.googletagmanager.com/gtm.js?id=GTM-DEMO',
 	},
 	{
 		async: true,
-		category: 'measurement',
+		category: 'analytics',
 		id: 'ga',
 		src: 'https://www.google-analytics.com/analytics.js',
 	},
@@ -44,7 +44,7 @@ const CATEGORIES: AllConsentNames[] = [
 	'necessary',
 	'functionality',
 	'marketing',
-	'measurement',
+	'analytics',
 	'experience',
 ];
 

@@ -143,7 +143,7 @@ object IabPurposeCategories {
 		ConsentCategory.EXPERIENCE to listOf(5, 6),
 		ConsentCategory.FUNCTIONALITY to listOf(10, 11),
 		ConsentCategory.MARKETING to listOf(2, 3, 4),
-		ConsentCategory.MEASUREMENT to listOf(7, 8, 9),
+		ConsentCategory.ANALYTICS to listOf(7, 8, 9),
 	)
 
 	/**

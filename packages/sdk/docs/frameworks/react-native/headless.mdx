@@ -22,7 +22,7 @@ Your app then renders any owed prompt and keeps Privacy settings reachable (`pre
 
 ## Read one permission
 
-Call `useConsent('measurement')` to read a category permission without rerendering on unrelated snapshot changes (returns `false` while unresolved or denied). Use `useConsentDecision('measurement')` when you need to distinguish `pending` from `denied`.
+Call `useConsent('analytics')` to read a category permission without rerendering on unrelated snapshot changes (returns `false` while unresolved or denied). Use `useConsentDecision('analytics')` when you need to distinguish `pending` from `denied`.
 
 ## Add an app-owned setting
 
@@ -30,7 +30,7 @@ This settings switch saves each Analytics toggle immediately under `InthProvider
 
 <include src="../../shared/examples/react-native-bare/category-preferences.mdx" />
 
-The switch binds to native effective permission without optimistic updates, leaves the previous value intact on save errors, hides out-of-scope categories, and updates only `measurement`.
+The switch binds to native effective permission without optimistic updates, leaves the previous value intact on save errors, hides out-of-scope categories, and updates only `analytics`.
 
 ## Build a preferences screen with a draft
 

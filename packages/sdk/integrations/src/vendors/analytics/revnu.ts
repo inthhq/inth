@@ -49,7 +49,7 @@ const denyRevnu = {
  */
 export const revnuManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			async: true,
@@ -144,7 +144,7 @@ export const revnu = function revnu({
 	const normalizedSiteKey = readId(siteKey);
 	if (normalizedSiteKey === undefined) {
 		return skipMissingId('revnu', 'siteKey', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: revnuManifest,
 		});
 	}

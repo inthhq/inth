@@ -33,6 +33,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Šie slapukai padeda mums suprasti, kaip lankytojai sąveikauja su svetaine, ir pagerinti jos veikimą.',
+			title: 'Analitikos',
+		},
 		experience: {
 			description:
 				'Šie slapukai padeda mums užtikrinti geresnę vartotojo patirtį ir išbandyti naujas funkcijas.',
@@ -47,11 +52,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Šie slapukai naudojami pateikti aktualius skelbimus ir sekti jų efektyvumą.',
 			title: 'Rinkodaros',
-		},
-		measurement: {
-			description:
-				'Šie slapukai padeda mums suprasti, kaip lankytojai sąveikauja su svetaine, ir pagerinti jos veikimą.',
-			title: 'Analitikos',
 		},
 		necessary: {
 			description:

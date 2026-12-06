@@ -50,11 +50,11 @@ model, no block renders and the layout stays unchanged.
   title. When GPC is not locking the opt-out, an `Opt back in…` link appears
   below the receipt.
 - While GPC is active under a policy that maps it, signal-restricted switches
-  and `marketing` (or `measurement` when `marketing` is not in scope) stay off
+  and `marketing` (or `analytics` when `marketing` is not in scope) stay off
   and disabled with a notice below each locked row, no `Opt back in…` link
   appears, and Save Settings and Accept All skip locked categories.
 - When an account holds the opt-out and GPC is off, the account notice appears
-  below `marketing` (or `measurement` when `marketing` is not in scope) and the
+  below `marketing` (or `analytics` when `marketing` is not in scope) and the
   switches stay usable. Clicking `Opt back in…`, clicking Accept All, or
   turning `marketing` back on and saving opens a separate confirmation dialog
   first. Confirming asks the backend to lift the account opt-out, which stays
@@ -62,11 +62,11 @@ model, no block renders and the layout stays unchanged.
 - When a device holds the opt-out and GPC is off, opting back in takes two
   steps under an `opt-out` policy. Clicking `Opt back in…`, clicking Accept
   All, or turning `marketing` back on and saving opens a separate modal
-  confirmation dialog (`measurement` decides when `marketing` is not in scope).
+  confirmation dialog (`analytics` decides when `marketing` is not in scope).
   Focus starts on `Stay opted out`, both buttons have equal prominence and
   Escape cancels with nothing saved. Confirming lifts the opt-out and applies
-  the pending save. Turning `measurement` on while `marketing` stays off allows
-  `measurement` without lifting the opt-out and skips confirmation. Under an
+  the pending save. Turning `analytics` on while `marketing` stays off allows
+  `analytics` without lifting the opt-out and skips confirmation. Under an
   `opt-in` policy, Accept still lifts a held opt-out in one step.
 
 Read the active policy's rights and controls from `getConsentSession()`.

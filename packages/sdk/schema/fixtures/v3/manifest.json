@@ -2,7 +2,7 @@
 	"ageBounds": [],
 	"artifact": {
 		"config": "config:4606dc7c6ee5f1d315178f4a2d24502b33f473cddbada7b951990d5431dc2507",
-		"digest": "artifact:71b00a345ca85871266f9c72149756d2dfbb0454194d1ed6ec553d110e61cefc",
+		"digest": "artifact:af424052d65c30783c5f4c9f34821bd62871b8d86704c9ff8e7c0fd1c8661a51",
 		"engine": "0.0.0+e1",
 		"registration": null,
 		"release": "release:test"
@@ -15,7 +15,7 @@
 	},
 	"issuedAt": "2026-06-01T00:00:00Z",
 	"policies": {
-		"policy:9a95601d9ffad04ed4c162251927fb457fac036b4b0b188a179feb4bc0473a00": {
+		"policy:d218f9ef49b66582747cbe499489f5066d3c3181b60cb8ab4891dfaadf533ba3": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -26,6 +26,26 @@
 				{
 					"activity": "device-access",
 					"grantBy": "person",
+					"operation": "purpose:analytics",
+					"pack": "fallback",
+					"purpose": "analytics",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["product"]
+				},
+				{
+					"activity": "processing",
+					"grantBy": "person",
+					"operation": "purpose:analytics",
+					"pack": "fallback",
+					"purpose": "analytics",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["product"]
+				},
+				{
+					"activity": "device-access",
+					"grantBy": "person",
 					"operation": "purpose:experience",
 					"pack": "fallback",
 					"purpose": "experience",
@@ -79,26 +99,6 @@
 					"operation": "purpose:marketing",
 					"pack": "fallback",
 					"purpose": "marketing",
-					"requirement": "consent",
-					"separate": false,
-					"sources": ["product"]
-				},
-				{
-					"activity": "device-access",
-					"grantBy": "person",
-					"operation": "purpose:measurement",
-					"pack": "fallback",
-					"purpose": "measurement",
-					"requirement": "consent",
-					"separate": false,
-					"sources": ["product"]
-				},
-				{
-					"activity": "processing",
-					"grantBy": "person",
-					"operation": "purpose:measurement",
-					"pack": "fallback",
-					"purpose": "measurement",
 					"requirement": "consent",
 					"separate": false,
 					"sources": ["product"]
@@ -119,9 +119,16 @@
 				"territory": null
 			},
 			"duties": {},
-			"hash": "policy:9a95601d9ffad04ed4c162251927fb457fac036b4b0b188a179feb4bc0473a00",
+			"hash": "policy:d218f9ef49b66582747cbe499489f5066d3c3181b60cb8ab4891dfaadf533ba3",
 			"notices": [],
 			"operations": [
+				{
+					"id": "purpose:analytics",
+					"purpose": "analytics",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				},
 				{
 					"id": "purpose:experience",
 					"purpose": "experience",
@@ -139,13 +146,6 @@
 				{
 					"id": "purpose:marketing",
 					"purpose": "marketing",
-					"service": null,
-					"synthetic": false,
-					"vendor": null
-				},
-				{
-					"id": "purpose:measurement",
-					"purpose": "measurement",
 					"service": null,
 					"synthetic": false,
 					"vendor": null
@@ -170,9 +170,9 @@
 			},
 			"rights": [],
 			"signals": [],
-			"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
+			"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
 		},
-		"policy:0551da0a6067e4914a74da2ba5cabc882c16e535f576670d6c711cfabc198ffa": {
+		"policy:e8ba74d5c54b7f63216d4fda7daf81cf967ed3e809c39d18ef557934a319eb4a": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -180,6 +180,16 @@
 				}
 			],
 			"constraints": [
+				{
+					"activity": "processing",
+					"grantBy": "person",
+					"operation": "purpose:analytics",
+					"pack": "eu-opt-in",
+					"purpose": "analytics",
+					"requirement": "consent",
+					"separate": false,
+					"sources": ["law"]
+				},
 				{
 					"activity": "processing",
 					"grantBy": "person",
@@ -209,16 +219,6 @@
 					"requirement": "consent",
 					"separate": false,
 					"sources": ["law"]
-				},
-				{
-					"activity": "processing",
-					"grantBy": "person",
-					"operation": "purpose:measurement",
-					"pack": "eu-opt-in",
-					"purpose": "measurement",
-					"requirement": "consent",
-					"separate": false,
-					"sources": ["law"]
 				}
 			],
 			"coverage": {
@@ -234,9 +234,16 @@
 				"languagesOffer": ["en"],
 				"languageDefault": "en"
 			},
-			"hash": "policy:0551da0a6067e4914a74da2ba5cabc882c16e535f576670d6c711cfabc198ffa",
+			"hash": "policy:e8ba74d5c54b7f63216d4fda7daf81cf967ed3e809c39d18ef557934a319eb4a",
 			"notices": [],
 			"operations": [
+				{
+					"id": "purpose:analytics",
+					"purpose": "analytics",
+					"service": null,
+					"synthetic": false,
+					"vendor": null
+				},
 				{
 					"id": "purpose:experience",
 					"purpose": "experience",
@@ -254,13 +261,6 @@
 				{
 					"id": "purpose:marketing",
 					"purpose": "marketing",
-					"service": null,
-					"synthetic": false,
-					"vendor": null
-				},
-				{
-					"id": "purpose:measurement",
-					"purpose": "measurement",
 					"service": null,
 					"synthetic": false,
 					"vendor": null
@@ -285,9 +285,9 @@
 			},
 			"rights": [],
 			"signals": [],
-			"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
+			"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
 		},
-		"policy:c8bd16b1c0a8f7bdb166436b3adc9dc6d09a32e526450b1e9a1a319bc946cfaf": {
+		"policy:26d560fd7552d1a6b78c7f3c1b57b1c6d5317c6799d8b91b1b11798f744c7c2b": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -339,36 +339,44 @@
 					}
 				]
 			},
-			"hash": "policy:c8bd16b1c0a8f7bdb166436b3adc9dc6d09a32e526450b1e9a1a319bc946cfaf",
+			"hash": "policy:26d560fd7552d1a6b78c7f3c1b57b1c6d5317c6799d8b91b1b11798f744c7c2b",
 			"notices": [
 				{
 					"id": "us-ca:gpc",
 					"operations": [
+						"purpose:analytics",
 						"purpose:experience",
 						"purpose:functionality",
 						"purpose:marketing",
-						"purpose:measurement",
 						"purpose:necessary"
 					],
 					"placement": "persistent-link",
 					"scope": "device",
-					"version": "notice:8eb5cfee796f5b2fd9c7093c3f212479dbd508f6da6a9afddea5ffbdfdae0cfd"
+					"version": "notice:5661081d6d0c93399fdacee4066cd1ad66e3cbba74f7884dfefc5b6ea710ac96"
 				},
 				{
 					"id": "us-ca:gpc",
 					"operations": [
+						"purpose:analytics",
 						"purpose:experience",
 						"purpose:functionality",
 						"purpose:marketing",
-						"purpose:measurement",
 						"purpose:necessary"
 					],
 					"placement": "persistent-link",
 					"scope": "known-person",
-					"version": "notice:969824d18fcfaac4f3f78a3fb2ca0d00012891607cc212f88aa3225f7afee4fc"
+					"version": "notice:c63436dcce0d46cb6ed1311e4c61beffe68c239e828067591afa9b42e7e482c0"
 				}
 			],
 			"operations": [
+				{
+					"id": "purpose:analytics",
+					"purpose": "analytics",
+					"service": null,
+					"synthetic": false,
+					"vendor": null,
+					"requires": ["notice-at-collection"]
+				},
 				{
 					"id": "purpose:experience",
 					"purpose": "experience",
@@ -392,14 +400,6 @@
 					"synthetic": false,
 					"vendor": null,
 					"requires": ["notice-at-collection", "two-step-lift"]
-				},
-				{
-					"id": "purpose:measurement",
-					"purpose": "measurement",
-					"service": null,
-					"synthetic": false,
-					"vendor": null,
-					"requires": ["notice-at-collection"]
 				},
 				{
 					"id": "purpose:necessary",
@@ -461,7 +461,7 @@
 					"signal": "gpc"
 				}
 			],
-			"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
+			"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
 		}
 	},
 	"schema": 3,
@@ -469,17 +469,17 @@
 		[
 			"*fallback",
 			"unknown",
-			"policy:9a95601d9ffad04ed4c162251927fb457fac036b4b0b188a179feb4bc0473a00"
+			"policy:d218f9ef49b66582747cbe499489f5066d3c3181b60cb8ab4891dfaadf533ba3"
 		],
 		[
 			"FR",
 			"unknown",
-			"policy:0551da0a6067e4914a74da2ba5cabc882c16e535f576670d6c711cfabc198ffa"
+			"policy:e8ba74d5c54b7f63216d4fda7daf81cf967ed3e809c39d18ef557934a319eb4a"
 		],
 		[
 			"US-CA",
 			"unknown",
-			"policy:c8bd16b1c0a8f7bdb166436b3adc9dc6d09a32e526450b1e9a1a319bc946cfaf"
+			"policy:26d560fd7552d1a6b78c7f3c1b57b1c6d5317c6799d8b91b1b11798f744c7c2b"
 		]
 	],
 	"territories": {
@@ -494,6 +494,6 @@
 	"wording": {
 		"default": "en",
 		"offer": ["en"],
-		"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
+		"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
 	}
 }

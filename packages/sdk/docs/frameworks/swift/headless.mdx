@@ -127,7 +127,7 @@ Use Dynamic Type styles, let rows expand, and test at the largest accessibility 
 
 ## Keep SDK gates current
 
-`isAllowed(.measurement)` performs a synchronous cached Boolean read. Use `decision(for: .measurement)` when you need to distinguish `.pending` from `.denied`. Keep optional work disabled in both states.
+`isAllowed(.analytics)` performs a synchronous cached Boolean read. Use `decision(for: .analytics)` when you need to distinguish `.pending` from `.denied`. Keep optional work disabled in both states.
 
 For an SDK that must start and stop as consent changes, retain a gate subscription for the service's lifetime:
 

@@ -36,10 +36,10 @@ const UNCONFIGURED = Object.freeze({
 
 /** Categories the safe fallback asks about, in canonical order. */
 const FALLBACK_SCOPE = [
+	'analytics',
 	'experience',
 	'functionality',
 	'marketing',
-	'measurement',
 ] as const;
 
 /** A year, the safe fallback's validity for a choice and a notice. */
@@ -81,7 +81,7 @@ const fallbackEvaluationPolicy = (
 	} = {
 		choice: {
 			fingerprint:
-				'145fd951c0967e210d905acf5859a93cd03095c0291816b9c424d740048b7a47',
+				'd169d76d5a2089f5014b12710174cf6c0003c0007d864f5c5344c33d9913fc6a',
 			maxAgeMs: FALLBACK_VALIDITY_MS,
 		},
 		choiceScope: consentCategories
@@ -94,7 +94,7 @@ const fallbackEvaluationPolicy = (
 		model: 'opt-in',
 		notice: {
 			fingerprint:
-				'4b563e76133c49a5e14cffd9c0a0cc16885b811d9ff77548165cc01ee94996d7',
+				'225bfd4968084006c76c6cf002aa1b15d3b39a5d923324eb53822bf675f23aff',
 			maxAgeMs: FALLBACK_VALIDITY_MS,
 		},
 		prompt: 'choice',
@@ -131,10 +131,10 @@ export const pendingBootSnapshot = function pendingBootSnapshot(
 		// Not DENIED_CONSENTS: importing it would list one more chunk in
 		// every first-load preload map.
 		effectivePermissions: {
+			analytics: false,
 			experience: false,
 			functionality: false,
 			marketing: false,
-			measurement: false,
 			necessary: true,
 		},
 		evaluatedAt: 0,

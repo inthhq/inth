@@ -64,7 +64,7 @@ group: reference
   | --- | --- |
   | `'all'` | Every category the policy covers allowed. |
   | `'none'` | Every optional category denied. |
-  | `['measurement']` | The listed categories allowed and every other optional category denied. |
+  | `['analytics']` | The listed categories allowed and every other optional category denied. |
 
   `useDismissNotice()` returns a function that dismisses a notice. It records
   an acknowledgement, grants nothing, and leaves earlier refusals in place.
@@ -98,7 +98,7 @@ group: reference
 
   | Field | Type | Meaning |
   | --- | --- | --- |
-  | `displayedCategories` | `ComputedRef<category[]>` | Categories the policy lets the visitor choose, in the order necessary, functionality, measurement, experience, marketing. |
+  | `displayedCategories` | `ComputedRef<category[]>` | Categories the policy lets the visitor choose, in the order necessary, functionality, analytics, experience, marketing. |
   | `values` | `Ref<Partial<Record<category, boolean>>>` | One value per category. Bind switches with `v-model`; writes to `necessary` or unoffered categories snap back. |
   | `vendors` | `ComputedRef<Record<string, boolean>>` | One value per declared vendor. Update them with `setVendor(id, granted)`. |
   | `isDirty` | `ComputedRef<boolean>` | `true` while any value differs from the recorded choice. |

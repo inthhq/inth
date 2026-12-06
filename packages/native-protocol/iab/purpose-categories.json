@@ -12,7 +12,7 @@
 				"experience": false,
 				"functionality": false,
 				"marketing": false,
-				"measurement": true
+				"analytics": true
 			}
 		},
 		{
@@ -25,7 +25,7 @@
 				"experience": false,
 				"functionality": false,
 				"marketing": false,
-				"measurement": false
+				"analytics": false
 			}
 		},
 		{
@@ -38,7 +38,7 @@
 				"experience": false,
 				"functionality": true,
 				"marketing": false,
-				"measurement": false
+				"analytics": false
 			}
 		},
 		{
@@ -51,7 +51,7 @@
 				"experience": false,
 				"functionality": false,
 				"marketing": false,
-				"measurement": false
+				"analytics": false
 			}
 		},
 		{
@@ -64,7 +64,7 @@
 				"experience": true,
 				"functionality": false,
 				"marketing": true,
-				"measurement": false
+				"analytics": false
 			}
 		},
 		{
@@ -77,7 +77,7 @@
 				"experience": true,
 				"functionality": true,
 				"marketing": true,
-				"measurement": true
+				"analytics": true
 			}
 		},
 		{
@@ -90,7 +90,7 @@
 				"experience": false,
 				"functionality": false,
 				"marketing": false,
-				"measurement": false
+				"analytics": false
 			}
 		}
 	]

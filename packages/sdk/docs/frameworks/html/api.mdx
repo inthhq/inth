@@ -80,7 +80,7 @@ After `inth.dispose()`, calling `inth.init()` starts a fresh client.
 | Method | Returns | Use it for |
 | --- | --- | --- |
 | `ready()` | `Promise<ConsentSnapshot>` | Wait for policy resolution. Safe before `init()`. |
-| `has(category)` | `boolean` | Check whether a category or condition (`{ and: ['measurement', 'marketing'] }`) is allowed now. |
+| `has(category)` | `boolean` | Check whether a category or condition (`{ and: ['analytics', 'marketing'] }`) is allowed now. |
 | `hasConsented()` | `boolean` | Check whether the visitor answered the prompt. |
 | `getSnapshot()` | `ConsentSnapshot` | Full state: permissions, recorded choice, policy, prompt and active surface. |
 | `getOptOutState()` | `OptOutState` | Merged opt-out display state and receipt for the current snapshot and local receipt data. |
@@ -98,7 +98,7 @@ After `inth.dispose()`, calling `inth.init()` starts a fresh client.
 
 ### A permission is not a recorded choice
 
-`has('measurement')` and `snapshot.effectivePermissions` tell you whether
+`has('analytics')` and `snapshot.effectivePermissions` tell you whether
 code may run now (which can be `true` before any choice under opt-out).
 `hasConsented()` and `snapshot.explicitChoice` tell you what the visitor
 explicitly chose. Wait for `inth.ready()` before reading at page load. See
@@ -112,7 +112,7 @@ Call these only from user interactions, never automatically on page load:
 | --- | --- |
 | `acceptAll()` | Allows every category offered (under IAB, confirms declared vendor processing; optional categories without declared consent purposes stay denied). See [categories under an IAB policy](/docs/concepts/consent-state#categories-under-an-iab-policy). |
 | `rejectAll()` | Denies every optional category offered. |
-| `save(choices)` | Saves named categories (`{ measurement: true, marketing: false }`) and optional `vendors` map. Fails under IAB; use `saveIAB()`. |
+| `save(choices)` | Saves named categories (`{ analytics: true, marketing: false }`) and optional `vendors` map. Fails under IAB; use `saveIAB()`. |
 | `saveIAB()` | Confirms IAB purpose and vendor choices (`inth.iab.js` only). See [IAB TCF](/docs/frameworks/html/iab). |
 | `dismissNotice()` | Acknowledges a notice without granting consent. |
 | `optOut()` | Under an opt-out policy, records a durable opt-out in one step. When it turns off a category that was allowed and `reloadOnConsentRevoked` is enabled, it waits up to one second, counted from when the choice is stored on the device, for the opt-out request, reloads the page, and shows the confirmation receipt once on the new page. Otherwise it opens the confirmation receipt without waiting on the network, showing the covered scope, backend-confirmed rights, recorded time and selectable local reference. Under any other policy, opens the preference dialog and resolves with `{ ok: false, reason: 'not-available' }`. |
@@ -164,7 +164,7 @@ override location, language or GPC during debugging.
 
 1. Run `await inth.ready()` in the console and verify `resolution.status` is
    `'matched'`.
-2. Check `inth.has('measurement')` and `inth.hasConsented()` before and after
+2. Check `inth.has('analytics')` and `inth.hasConsented()` before and after
    clicking **Reject All** under an opt-in policy: `hasConsented()` becomes
-   `true` while `has('measurement')` stays `false`.
+   `true` while `has('analytics')` stays `false`.
 3. Run `inth.push(['openDialog'])` and confirm the dialog opens.

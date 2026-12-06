@@ -41,7 +41,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -67,7 +67,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -116,7 +116,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -572,8 +572,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -614,18 +626,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -650,7 +650,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -703,7 +703,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -729,7 +729,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -778,7 +778,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -1234,8 +1234,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -1276,18 +1288,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -1312,7 +1312,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -1411,7 +1411,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -1437,7 +1437,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -1486,7 +1486,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -1942,8 +1942,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -1984,18 +1996,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -2020,7 +2020,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -2121,7 +2121,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -2147,7 +2147,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -2196,7 +2196,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -2652,8 +2652,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -2694,18 +2706,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -2730,7 +2730,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -2785,7 +2785,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -2811,7 +2811,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -2860,7 +2860,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -3316,8 +3316,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -3358,18 +3370,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -3394,7 +3394,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -3445,7 +3445,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -3471,7 +3471,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -3520,7 +3520,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -3976,8 +3976,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -4018,18 +4030,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -4054,7 +4054,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -4109,7 +4109,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -4135,7 +4135,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -4184,7 +4184,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -4640,8 +4640,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -4682,18 +4694,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -4718,7 +4718,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -4771,7 +4771,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -4797,7 +4797,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -4846,7 +4846,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -5302,8 +5302,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -5344,18 +5356,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -5380,7 +5380,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -5433,7 +5433,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -5459,7 +5459,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -5508,7 +5508,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -5964,8 +5964,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -6006,18 +6018,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -6042,7 +6042,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -6095,7 +6095,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -6121,7 +6121,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -6170,7 +6170,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -6626,8 +6626,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -6668,18 +6680,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -6704,7 +6704,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -6759,7 +6759,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -6785,7 +6785,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -6834,7 +6834,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -7290,8 +7290,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -7332,18 +7344,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -7368,7 +7368,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -7423,7 +7423,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -7449,7 +7449,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -7498,7 +7498,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -7954,8 +7954,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -7996,18 +8008,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -8032,7 +8032,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -8087,7 +8087,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -8113,7 +8113,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -8162,7 +8162,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -8618,8 +8618,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -8660,18 +8672,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -8696,7 +8696,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -8739,7 +8739,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -8765,7 +8765,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -8814,7 +8814,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -9265,8 +9265,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -9307,18 +9319,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -9343,7 +9343,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -9394,7 +9394,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -9420,7 +9420,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -9469,7 +9469,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -9925,8 +9925,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -9967,18 +9979,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -10003,7 +10003,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -10078,7 +10078,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -10104,7 +10104,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -10153,7 +10153,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -10621,8 +10621,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -10663,18 +10675,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -10699,7 +10699,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"
@@ -10776,7 +10776,7 @@
 									"operations": [
 										"posthog"
 									],
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"vendor": {
 										"id": "posthog",
 										"name": "PostHog"
@@ -10802,7 +10802,7 @@
 									"grantBy": "person",
 									"operation": "posthog",
 									"pack": "us-ca",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"requirement": "notice",
 									"separate": false,
 									"sources": [
@@ -10851,7 +10851,7 @@
 							"operations": [
 								{
 									"id": "posthog",
-									"purpose": "measurement",
+									"purpose": "analytics",
 									"service": "posthog",
 									"synthetic": false,
 									"vendor": "posthog"
@@ -11319,8 +11319,20 @@
 									"en"
 								],
 								[
-									"control.op:posthog@measurement",
+									"control.op:posthog@analytics",
 									"PostHog",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics",
+									"Measurement",
+									false,
+									"en"
+								],
+								[
+									"control.purpose:analytics.description",
+									"These cookies help us understand how visitors interact with the website and improve its performance.",
 									false,
 									"en"
 								],
@@ -11361,18 +11373,6 @@
 									"en"
 								],
 								[
-									"control.purpose:measurement",
-									"Measurement",
-									false,
-									"en"
-								],
-								[
-									"control.purpose:measurement.description",
-									"These cookies help us understand how visitors interact with the website and improve its performance.",
-									false,
-									"en"
-								],
-								[
 									"control.right:us-ca:sale-share",
 									"Do Not Sell or Share My Personal Information",
 									true,
@@ -11397,7 +11397,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:2f6d38a5238dfcf19501b291a11121d5f4ac3c39860d38f747d5370cc599039a"
+							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
 						}
 					},
 					"route": "init"

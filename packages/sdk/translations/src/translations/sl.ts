@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Ti piškotki nam pomagajo razumeti, kako obiskovalci uporabljajo spletno stran, in izboljšati njeno delovanje.',
+			title: 'Analitika',
+		},
 		experience: {
 			description:
 				'Ti piškotki nam pomagajo zagotoviti boljšo uporabniško izkušnjo in testirati nove funkcije.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Ti piškotki se uporabljajo za prikazovanje relevantnih oglasov in spremljanje njihove učinkovitosti.',
 			title: 'Trženje',
-		},
-		measurement: {
-			description:
-				'Ti piškotki nam pomagajo razumeti, kako obiskovalci uporabljajo spletno stran, in izboljšati njeno delovanje.',
-			title: 'Analitika',
 		},
 		necessary: {
 			description:

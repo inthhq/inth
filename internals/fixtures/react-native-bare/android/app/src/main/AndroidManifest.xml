@@ -34,7 +34,7 @@
            four dialog rows on web and on mobile. -->
       <meta-data
         android:name="com.inth.CATEGORIES"
-        android:value="necessary, functionality, measurement, marketing" />
+        android:value="necessary, functionality, analytics, marketing" />
       <!-- #endregion docs:bare-android-configuration -->
       <activity
         android:name=".MainActivity"

@@ -7,7 +7,7 @@ icon: rudderstack
 group: integrations
 ---
 
-By default, `rudderstack` keeps the RudderStack JavaScript SDK off the page until `measurement` is granted and sends no consent signal. With `consentManagement`, it loads the SDK immediately in RudderStack's buffered, cookieless pre-consent mode and calls `rudderanalytics.consent()` with allowed and denied consent IDs mapped from Inth categories.
+By default, `rudderstack` keeps the RudderStack JavaScript SDK off the page until `analytics` is granted and sends no consent signal. With `consentManagement`, it loads the SDK immediately in RudderStack's buffered, cookieless pre-consent mode and calls `rudderanalytics.consent()` with allowed and denied consent IDs mapped from Inth categories.
 
 ## Configure RudderStack
 
@@ -44,11 +44,11 @@ export const scripts = [
 
 ## Loading and revocation
 
-`rudderstack` uses the `measurement` category, and `consentManagement` selects the mode:
+`rudderstack` uses the `analytics` category, and `consentManagement` selects the mode:
 
 | Mode | When it loads | On consent change | On revocation |
 | --- | --- | --- | --- |
-| Default | After `measurement` is granted, with `load` and `page` queued | Nothing | Removes the script element and calls no RudderStack API |
+| Default | After `analytics` is granted, with `load` and `page` queued | Nothing | Removes the script element and calls no RudderStack API |
 | `consentManagement` | On every page in pre-consent state | Calls `rudderanalytics.consent()` with mapped IDs | Keeps the SDK and calls `consent()` with revoked IDs denied |
 
 ## Map destination consent
@@ -63,7 +63,7 @@ rudderstack({
 	dataPlaneUrl: 'https://your-data-plane.example.com',
 	consentManagement: {
 		mapping: {
-			measurement: ['YOUR_ANALYTICS_CONSENT_ID'],
+			analytics: ['YOUR_ANALYTICS_CONSENT_ID'],
 			marketing: ['YOUR_ADVERTISING_CONSENT_ID'],
 		},
 	},
@@ -74,14 +74,14 @@ The helper configures `preConsent.enabled`, buffered event delivery, and `consen
 
 ## Verify RudderStack
 
-In default mode, allowing `measurement` loads `rsa.min.js` with `data-rsa-write-key` and sends a page event to your data plane URL.
+In default mode, allowing `analytics` loads `rsa.min.js` with `data-rsa-write-key` and sends a page event to your data plane URL.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />
 
 In `consentManagement` mode, verify destinations in a private window with an opt-in policy:
 
 1. Load the page. `rsa.min.js` loads before a choice, and destinations mapped to denied categories receive no events.
-2. Open Privacy settings and allow `measurement`. Without a reload, `measurement` destinations start receiving events while `marketing`-only destinations still receive none.
-3. Turn `measurement` off and save. Inth reloads the page, and `measurement` destinations receive no events on the new page.
+2. Open Privacy settings and allow `analytics`. Without a reload, `analytics` destinations start receiving events while `marketing`-only destinations still receive none.
+3. Turn `analytics` off and save. Inth reloads the page, and `analytics` destinations receive no events on the new page.
 
 See [consent verification](/docs/guides/verify-consent) for navigation and hosting checks.

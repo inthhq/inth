@@ -96,6 +96,13 @@
 			"en"
 		],
 		["dialog.sheet-note", "Save your choices in Privacy settings", false, "en"],
+		["control.purpose:analytics", "Analytics", false, "en"],
+		[
+			"control.purpose:analytics.description",
+			"These cookies help us understand how visitors interact with the website and improve its performance.",
+			false,
+			"en"
+		],
 		["control.purpose:experience", "Experience", false, "en"],
 		[
 			"control.purpose:experience.description",
@@ -117,13 +124,6 @@
 			false,
 			"en"
 		],
-		["control.purpose:measurement", "Analytics", false, "en"],
-		[
-			"control.purpose:measurement.description",
-			"These cookies help us understand how visitors interact with the website and improve its performance.",
-			false,
-			"en"
-		],
 		["control.purpose:necessary", "Strictly Necessary", false, "en"],
 		[
 			"control.purpose:necessary.description",
@@ -138,5 +138,5 @@
 			"en"
 		]
 	],
-	"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
+	"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
 }

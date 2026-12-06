@@ -28,12 +28,12 @@ export const GATE_STATE_GLOBAL = '__cookiebench';
 /** Categories every gate page configures, as CookieBench's fixtures do. */
 export const gateConsentCategories = [
 	'necessary',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 
 /** Optional categories an Accept must grant before consent is effective. */
-export const gateAcceptCategories = ['measurement', 'marketing'] as const;
+export const gateAcceptCategories = ['analytics', 'marketing'] as const;
 
 /** Selectors the runner taps and watches on every stock Inth banner. */
 export const gateSelectors = {

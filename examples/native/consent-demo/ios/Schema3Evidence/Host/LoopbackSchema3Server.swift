@@ -377,7 +377,7 @@ final class LoopbackSchema3Server: @unchecked Sendable {
             body["serverTime"] = now
             return (try? JSONSerialization.data(withJSONObject: Self.merge(body, initPatch))) ?? Data("{}".utf8)
         }
-        let optional: [Policy.Purpose] = [.functionality, .experience, .measurement, .marketing]
+        let optional: [Policy.Purpose] = [.functionality, .experience, .analytics, .marketing]
         var operations: [SessionWireOperation] = [
             SessionWireOperation(id: "purpose:necessary", purpose: .necessary, synthetic: false),
         ]
@@ -474,7 +474,7 @@ final class LoopbackSchema3Server: @unchecked Sendable {
                     SessionWordingSlot(slot: "link.privacy-policy", text: "Privacy Policy", locked: false, lang: "en"),
                     SessionWordingSlot(slot: "purpose.functionality.title", text: "Functionality", locked: false, lang: "en"),
                     SessionWordingSlot(slot: "purpose.experience.title", text: "Experience", locked: false, lang: "en"),
-                    SessionWordingSlot(slot: "purpose.measurement.title", text: "Measurement", locked: false, lang: "en"),
+                    SessionWordingSlot(slot: "purpose.analytics.title", text: "Measurement", locked: false, lang: "en"),
                     SessionWordingSlot(slot: "purpose.marketing.title", text: "Marketing", locked: false, lang: "en"),
                 ],
                 templateSet: "template-set:ios-evidence"

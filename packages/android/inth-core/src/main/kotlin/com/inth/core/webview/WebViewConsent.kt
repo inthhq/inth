@@ -24,7 +24,7 @@ data class WebViewConsentState(
 	val model: String,
 	val functionality: Boolean,
 	val experience: Boolean,
-	val measurement: Boolean,
+	val analytics: Boolean,
 	val marketing: Boolean,
 	/** The committed TC string, when the app runs IAB TCF natively. */
 	val tcString: String?,
@@ -46,7 +46,7 @@ data class WebViewConsentState(
 			put("necessary", true)
 			put("functionality", ready && functionality)
 			put("experience", ready && experience)
-			put("measurement", ready && measurement)
+			put("analytics", ready && analytics)
 			put("marketing", ready && marketing)
 		})
 		put("tcString", tcString?.let(::JsonPrimitive) ?: JsonNull)
@@ -73,7 +73,7 @@ data class WebViewConsentState(
 			model = previous?.model ?: "opt-in",
 			functionality = false,
 			experience = false,
-			measurement = false,
+			analytics = false,
 			marketing = false,
 			tcString = null,
 			gppString = null,
@@ -90,7 +90,7 @@ data class WebViewConsentState(
 				model = snapshot.model.wireName,
 				functionality = granted.functionality,
 				experience = granted.experience,
-				measurement = granted.measurement,
+				analytics = granted.analytics,
 				marketing = granted.marketing,
 				tcString = tcString,
 				gppString = gppStringOf(snapshot),

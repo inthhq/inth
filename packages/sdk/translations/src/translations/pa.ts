@@ -30,6 +30,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'ਇਹ ਕੂਕੀਜ਼ ਸਾਨੂੰ ਇਹ ਸਮਝਣ ਵਿੱਚ ਮਦਦ ਕਰਦੀਆਂ ਹਨ ਕਿ ਵਿਜ਼ਟਰ ਵੈੱਬਸਾਈਟ ਨੂੰ ਕਿਵੇਂ ਵਰਤਦੇ ਹਨ, ਤਾਂ ਜੋ ਅਸੀਂ ਇਸ ਦੀ ਕਾਰਗੁਜ਼ਾਰੀ ਸੁਧਾਰ ਸਕੀਏ।',
+			title: 'ਵਿਸ਼ਲੇਸ਼ਣ',
+		},
 		experience: {
 			description:
 				'ਇਹ ਕੂਕੀਜ਼ ਸਾਨੂੰ ਬਿਹਤਰ ਵਰਤੋਂਕਾਰ ਅਨੁਭਵ ਦੇਣ ਅਤੇ ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਦੀ ਜਾਂਚ ਕਰਨ ਵਿੱਚ ਮਦਦ ਕਰਦੀਆਂ ਹਨ।',
@@ -44,11 +49,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'ਇਹ ਕੂਕੀਜ਼ ਢੁਕਵੇਂ ਇਸ਼ਤਿਹਾਰ ਦਿਖਾਉਣ ਅਤੇ ਉਹਨਾਂ ਦੇ ਅਸਰ ਨੂੰ ਮਾਪਣ ਲਈ ਵਰਤੀਆਂ ਜਾਂਦੀਆਂ ਹਨ।',
 			title: 'ਮਾਰਕੀਟਿੰਗ',
-		},
-		measurement: {
-			description:
-				'ਇਹ ਕੂਕੀਜ਼ ਸਾਨੂੰ ਇਹ ਸਮਝਣ ਵਿੱਚ ਮਦਦ ਕਰਦੀਆਂ ਹਨ ਕਿ ਵਿਜ਼ਟਰ ਵੈੱਬਸਾਈਟ ਨੂੰ ਕਿਵੇਂ ਵਰਤਦੇ ਹਨ, ਤਾਂ ਜੋ ਅਸੀਂ ਇਸ ਦੀ ਕਾਰਗੁਜ਼ਾਰੀ ਸੁਧਾਰ ਸਕੀਏ।',
-			title: 'ਵਿਸ਼ਲੇਸ਼ਣ',
 		},
 		necessary: {
 			description:

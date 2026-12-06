@@ -7,7 +7,7 @@ icon: hotjar
 group: integrations
 ---
 
-The `hotjar` helper keeps Hotjar off the page until `measurement` consent is granted. Before consent, Inth does not define `window._hjSettings` or `window.hj` and loads nothing from Hotjar. On withdrawal, Inth reloads the page by default to stop active recordings.
+The `hotjar` helper keeps Hotjar off the page until `analytics` consent is granted. Before consent, Inth does not define `window._hjSettings` or `window.hj` and loads nothing from Hotjar. On withdrawal, Inth reloads the page by default to stop active recordings.
 
 ## Configure Hotjar
 
@@ -35,15 +35,15 @@ export const scripts = [hotjar({ siteId: 1234567 })];
 
 ## Loading and revocation
 
-`hotjar` gates on the `measurement` category. When `measurement` is allowed, the helper defines `window._hjSettings` and a queueing `window.hj` stub, then inserts the Hotjar script. If your page already defines either global, the helper leaves it untouched.
+`hotjar` gates on the `analytics` category. When `analytics` is allowed, the helper defines `window._hjSettings` and a queueing `window.hj` stub, then inserts the Hotjar script. If your page already defines either global, the helper leaves it untouched.
 
 On withdrawal, Inth sends no consent signal to Hotjar and removes the script element. Removing the element does not stop a running recording, so keep `reloadOnConsentRevoked` enabled. With `reloadOnConsentRevoked: false`, Hotjar keeps recording until the visitor leaves the page.
 
-`window.hj` stays defined after withdrawal, so check `measurement` permission before calling `hj()`.
+`window.hj` stays defined after withdrawal, so check `analytics` permission before calling `hj()`.
 
 ## Verify Hotjar
 
-Filter DevTools Network by `hotjar`. After you allow `measurement`, `hotjar-<siteId>.js` loads from `static.hotjar.com` (or your `scriptUrl`) and `window._hjSettings.hjid` matches your site ID. If `_hjSettings.hjid` holds another ID, find and remove the code that set `_hjSettings` before Inth.
+Filter DevTools Network by `hotjar`. After you allow `analytics`, `hotjar-<siteId>.js` loads from `static.hotjar.com` (or your `scriptUrl`) and `window._hjSettings.hjid` matches your site ID. If `_hjSettings.hjid` holds another ID, find and remove the code that set `_hjSettings` before Inth.
 
 Watch one recording of a real screen to confirm Hotjar masks the fields you expect. Hotjar controls masking, not Inth.
 

@@ -150,7 +150,7 @@ enum SessionIAB {
         .necessary: [1],
         .marketing: [2, 3, 4],
         .experience: [5, 6],
-        .measurement: [7, 8, 9],
+        .analytics: [7, 8, 9],
         .functionality: [10, 11],
     ]
 
@@ -160,7 +160,7 @@ enum SessionIAB {
         case 1: return .necessary
         case 2, 3, 4: return .marketing
         case 5, 6: return .experience
-        case 7, 8, 9: return .measurement
+        case 7, 8, 9: return .analytics
         case 10, 11: return .functionality
         default: return nil
         }

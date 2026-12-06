@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Estas cookies nos ayudan a comprender cómo los visitantes interactúan con el sitio web y a mejorar su rendimiento.',
+			title: 'Analítica',
+		},
 		experience: {
 			description:
 				'Estas cookies nos ayudan a proporcionar una mejor experiencia de usuario y a probar nuevas funciones.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Estas cookies se utilizan para ofrecer anuncios relevantes y realizar un seguimiento de su eficacia.',
 			title: 'Marketing',
-		},
-		measurement: {
-			description:
-				'Estas cookies nos ayudan a comprender cómo los visitantes interactúan con el sitio web y a mejorar su rendimiento.',
-			title: 'Analítica',
 		},
 		necessary: {
 			description:

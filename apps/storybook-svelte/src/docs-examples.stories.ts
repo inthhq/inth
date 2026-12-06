@@ -147,7 +147,7 @@ export const ConsentEventsExample: Story = {
 		await acceptBanner(context);
 		await waitFor(() => {
 			expect(body().getByTestId('last-recorded')).toHaveTextContent(
-				'measurement allowed'
+				'analytics allowed'
 			);
 		});
 	},

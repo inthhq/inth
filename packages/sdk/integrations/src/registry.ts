@@ -17,7 +17,7 @@ export type IntegrationCategory =
  * Consent condition a built-in integration requires by default.
  *
  * Usually a single category. Vendors whose one script serves several purposes
- * use a compound condition, such as `{ and: ['marketing', 'measurement'] }`.
+ * use a compound condition, such as `{ and: ['marketing', 'analytics'] }`.
  * The shape mirrors `HasCondition` from `@inth/sdk/engine`.
  */
 export type IntegrationConsentCondition =
@@ -124,7 +124,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'activecampaign',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'gainsight-px',
 		hint: 'Product analytics and in-app engagements',
 		integrationCategory: 'analytics',
@@ -134,7 +134,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'gainsight-px',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'fullstory',
 		hint: 'Session replay and behavioral analytics',
 		integrationCategory: 'analytics',
@@ -174,7 +174,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'zendesk',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'pendo',
 		hint: 'Product analytics and in-app guides',
 		integrationCategory: 'analytics',
@@ -184,7 +184,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'pendo',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'lucky-orange',
 		hint: 'Session recordings, heatmaps, chat and surveys',
 		integrationCategory: 'analytics',
@@ -314,7 +314,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'google-tag-manager',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'google-tag',
 		hint: 'Google Analytics 4 through gtag.js',
 		integrationCategory: 'analytics',
@@ -324,7 +324,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'gtag',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'ahrefs-analytics',
 		hint: 'Cookieless web analytics from Ahrefs',
 		integrationCategory: 'analytics',
@@ -334,7 +334,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'ahrefs-analytics',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'adobe-analytics',
 		hint: 'Adobe Experience Platform tags',
 		integrationCategory: 'analytics',
@@ -344,7 +344,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'adobe-analytics',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'amplitude',
 		hint: 'Product analytics',
 		integrationCategory: 'analytics',
@@ -354,7 +354,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'amplitude',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'cloudflare-web-analytics',
 		hint: 'Cookieless analytics from Cloudflare',
 		integrationCategory: 'analytics',
@@ -374,7 +374,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'clearbit',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'microsoft-clarity',
 		hint: 'Session replay and heatmaps',
 		integrationCategory: 'analytics',
@@ -384,7 +384,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'microsoft-clarity',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'databuddy',
 		hint: 'Data collection',
 		integrationCategory: 'analytics',
@@ -394,7 +394,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'databuddy',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'fathom-analytics',
 		hint: 'Privacy-friendly cookieless analytics',
 		integrationCategory: 'analytics',
@@ -404,7 +404,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'fathom-analytics',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'heap',
 		hint: 'Autocapture product analytics',
 		integrationCategory: 'analytics',
@@ -414,7 +414,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'heap',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'mixpanel-analytics',
 		hint: 'Product analytics and funnels',
 		integrationCategory: 'analytics',
@@ -424,7 +424,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'mixpanel-analytics',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'one-dollar-stats',
 		hint: 'Website analytics with no API key',
 		integrationCategory: 'analytics',
@@ -434,7 +434,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'one-dollar-stats',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'hotjar',
 		hint: 'Heatmaps and session recordings',
 		integrationCategory: 'analytics',
@@ -444,7 +444,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'hotjar',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'hightouch',
 		hint: 'Customer data platform events',
 		integrationCategory: 'analytics',
@@ -454,7 +454,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'hightouch',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'rudderstack',
 		hint: 'Customer data platform events',
 		integrationCategory: 'analytics',
@@ -464,7 +464,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'rudderstack',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'logrocket',
 		hint: 'Session replay and monitoring',
 		integrationCategory: 'analytics',
@@ -474,7 +474,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'logrocket',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'matomo-analytics',
 		hint: 'Self-hosted privacy analytics',
 		integrationCategory: 'analytics',
@@ -484,7 +484,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'matomo-analytics',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'posthog',
 		hint: 'Product analytics',
 		integrationCategory: 'analytics',
@@ -494,7 +494,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'posthog',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'promptwatch',
 		hint: 'AI traffic analytics',
 		integrationCategory: 'analytics',
@@ -504,7 +504,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'promptwatch',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'revnu',
 		hint: 'AI traffic and revenue attribution',
 		integrationCategory: 'analytics',
@@ -514,7 +514,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'revnu',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'pirsch',
 		hint: 'Privacy-friendly cookieless analytics',
 		integrationCategory: 'analytics',
@@ -524,7 +524,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'pirsch',
 	},
 	{
-		consentCategory: { or: ['necessary', 'measurement'] },
+		consentCategory: { or: ['necessary', 'analytics'] },
 		docsSlug: 'sentry',
 		hint: 'Error monitoring, with Session Replay and user data after consent',
 		integrationCategory: 'analytics',
@@ -534,7 +534,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'sentry',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'segment',
 		hint: 'Customer data platform',
 		integrationCategory: 'analytics',
@@ -544,7 +544,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'segment',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'rybbit-analytics',
 		hint: 'Privacy-friendly web analytics',
 		integrationCategory: 'analytics',
@@ -554,7 +554,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'rybbit-analytics',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'plausible-analytics',
 		hint: 'Privacy-friendly cookieless analytics',
 		integrationCategory: 'analytics',
@@ -564,7 +564,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'plausible-analytics',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'statable-analytics',
 		hint: 'Cookieless web analytics',
 		integrationCategory: 'analytics',
@@ -574,7 +574,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'statable-analytics',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'umami-analytics',
 		hint: 'Open-source cookieless analytics',
 		integrationCategory: 'analytics',
@@ -584,7 +584,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'umami-analytics',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'vercel-analytics',
 		hint: 'Vercel web analytics',
 		integrationCategory: 'analytics',
@@ -594,7 +594,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'vercel-analytics',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'vercel-speed-insights',
 		hint: 'Vercel Speed Insights (Web Vitals)',
 		integrationCategory: 'analytics',
@@ -634,7 +634,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'intercom',
 	},
 	{
-		consentCategory: { and: ['marketing', 'measurement'] },
+		consentCategory: { and: ['marketing', 'analytics'] },
 		docsSlug: 'klaviyo',
 		hint: 'Email and SMS signup forms and onsite tracking',
 		integrationCategory: 'email-and-sms',
@@ -734,7 +734,7 @@ export const builtInScriptIntegrations = [
 		vendor: 'x-pixel',
 	},
 	{
-		consentCategory: 'measurement',
+		consentCategory: 'analytics',
 		docsSlug: 'default-com',
 		hint: 'Form capture, scheduling and visitor identification',
 		integrationCategory: 'analytics',

@@ -33,16 +33,16 @@ export const POLICY_CONSENT_CATEGORIES = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const satisfies readonly AllConsentNames[];
 
 /** Optional categories in canonical (sorted) order. */
 export const POLICY_OPTIONAL_CATEGORIES = [
+	'analytics',
 	'experience',
 	'functionality',
 	'marketing',
-	'measurement',
 ] as const satisfies readonly PolicyOptionalCategory[];
 
 export const POLICY_RULE_MODELS = [

@@ -139,7 +139,7 @@ export interface VendorManifest extends ManifestContract {
 	 * // Google Consent Mode v2 mapping
 	 * consentMapping: {
 	 *   marketing: ['ad_storage', 'ad_user_data', 'ad_personalization'],
-	 *   measurement: ['analytics_storage'],
+	 *   analytics: ['analytics_storage'],
 	 *   functionality: ['functionality_storage'],
 	 *   necessary: ['security_storage'],
 	 *   experience: ['personalization_storage'],

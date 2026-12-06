@@ -86,7 +86,7 @@ import withInth, { type InthPluginProps } from '@inth/react-native/expo-plugin';
 import { connectPostHog, connectFirebaseAnalytics } from '@inth/react-native/integrations';
 
 function PrivacyStatus() {
-  const allowed = useConsent('measurement');
+  const allowed = useConsent('analytics');
   const saveConsents = useSaveConsents();
   return <View><Text onPress={() => { void saveConsents('none'); }}>{allowed ? 'Allowed' : 'Denied'}</Text></View>;
 }
@@ -304,7 +304,7 @@ const main = function main(): void {
 							[
 								'@inth/react-native',
 								{
-									consentCategories: ['necessary', 'measurement'],
+									consentCategories: ['necessary', 'analytics'],
 									projectUrl: 'https://your-project.inth.app',
 								},
 							],

@@ -10,6 +10,17 @@
 				"at": "2026-06-01T00:00:05.000Z",
 				"eventId": "evt-req-accept-all",
 				"legacy": false,
+				"operation": "purpose:analytics",
+				"purpose": "analytics",
+				"requestId": "req-accept-all",
+				"scope": "device",
+				"seq": 1
+			},
+			{
+				"actor": "subject",
+				"at": "2026-06-01T00:00:05.000Z",
+				"eventId": "evt-req-accept-all",
+				"legacy": false,
 				"operation": "purpose:experience",
 				"purpose": "experience",
 				"requestId": "req-accept-all",
@@ -34,17 +45,6 @@
 				"legacy": false,
 				"operation": "purpose:marketing",
 				"purpose": "marketing",
-				"requestId": "req-accept-all",
-				"scope": "device",
-				"seq": 1
-			},
-			{
-				"actor": "subject",
-				"at": "2026-06-01T00:00:05.000Z",
-				"eventId": "evt-req-accept-all",
-				"legacy": false,
-				"operation": "purpose:measurement",
-				"purpose": "measurement",
 				"requestId": "req-accept-all",
 				"scope": "device",
 				"seq": 1

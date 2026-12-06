@@ -37,7 +37,7 @@ export interface GainsightPxIdentity {
 interface GainsightPxBaseOptions {
 	/** Product/channel key from Administration > Products. */
 	productKey: string;
-	/** Gate for the whole SDK, including engagements. @default 'measurement' */
+	/** Gate for the whole SDK, including engagements. @default 'analytics' */
 	category?: HasCondition<AllConsentNames>;
 	/** JSON-serializable PX configuration, passed to `aptrinsic.c`. */
 	config?: GainsightPxConfig;
@@ -114,7 +114,7 @@ export const gainsightPxManifest = {
 } as const satisfies VendorManifest;
 
 export const resolveGainsightPxManifest = function resolveGainsightPxManifest({
-	category = 'measurement',
+	category = 'analytics',
 	config,
 	productKey,
 	user,
@@ -173,7 +173,7 @@ export const remote =
 export const gainsightPx = function gainsightPx(
 	options: GainsightPxOptions
 ): Script {
-	const category = options?.category ?? 'measurement';
+	const category = options?.category ?? 'analytics';
 	const productKey = readId(options?.productKey);
 	if (!productKey) {
 		return skipMissingId('gainsightPx', 'productKey', {

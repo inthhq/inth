@@ -19,15 +19,15 @@ export const i18n = {
 	messages: {
 		en: {
 			consentTypes: {
+				analytics: {
+					description:
+						'Shows us which pages and coffees people look at, so we can fix what is slow and roast more of what sells.',
+					title: 'Analytics',
+				},
 				marketing: {
 					description:
 						'Measures our ads on Instagram and Facebook and shows you Northwind ads there. Turning it off means fewer tailored ads, not fewer ads.',
 					title: 'Marketing',
-				},
-				measurement: {
-					description:
-						'Shows us which pages and coffees people look at, so we can fix what is slow and roast more of what sells.',
-					title: 'Analytics',
 				},
 				necessary: {
 					description:

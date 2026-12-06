@@ -469,7 +469,7 @@ export interface components {
 								| 'experience'
 								| 'functionality'
 								| 'marketing'
-								| 'measurement'
+								| 'analytics'
 							)[];
 							privacySignals: {
 								gpc: {
@@ -477,7 +477,7 @@ export interface components {
 										| 'experience'
 										| 'functionality'
 										| 'marketing'
-										| 'measurement'
+										| 'analytics'
 									)[];
 								};
 							};
@@ -493,7 +493,7 @@ export interface components {
 								| 'experience'
 								| 'functionality'
 								| 'marketing'
-								| 'measurement'
+								| 'analytics'
 							)[];
 							/** @enum {string} */
 							scopeMode: 'strict' | 'permissive';
@@ -592,7 +592,7 @@ export interface components {
 							description?: string;
 							title?: string;
 						};
-						measurement?: {
+						analytics?: {
 							description?: string;
 							title?: string;
 						};
@@ -716,7 +716,7 @@ export interface components {
 						| 'experience'
 						| 'functionality'
 						| 'marketing'
-						| 'measurement'
+						| 'analytics'
 					)[];
 					privacySignals: {
 						gpc: {
@@ -724,7 +724,7 @@ export interface components {
 								| 'experience'
 								| 'functionality'
 								| 'marketing'
-								| 'measurement'
+								| 'analytics'
 							)[];
 						};
 					};
@@ -736,12 +736,7 @@ export interface components {
 						storeUserAgent: boolean;
 					};
 					rights: ('disclosure' | 'preferences' | 'opt-out')[];
-					scope: (
-						| 'experience'
-						| 'functionality'
-						| 'marketing'
-						| 'measurement'
-					)[];
+					scope: ('experience' | 'functionality' | 'marketing' | 'analytics')[];
 					/** @enum {string} */
 					scopeMode: 'strict' | 'permissive';
 					/** @description Layout defaults and blocking constraint. Absent when the rule sets none. Never part of the policy, choice or notice fingerprints. */
@@ -904,7 +899,7 @@ export interface components {
 						confirmedAt: number;
 						value: boolean;
 					};
-					measurement?: {
+					analytics?: {
 						basis:
 							| {
 									/** @description Choice prompt fingerprint (domain choice, version 1). */
@@ -929,7 +924,7 @@ export interface components {
 				| 'experience'
 				| 'functionality'
 				| 'marketing'
-				| 'measurement'
+				| 'analytics'
 			)[];
 			/**
 			 * @description User action that produced this consent state.
@@ -1245,7 +1240,7 @@ export interface components {
 					| 'necessary'
 					| 'functionality'
 					| 'experience'
-					| 'measurement'
+					| 'analytics'
 					| 'marketing'
 			  )
 			| {

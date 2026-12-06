@@ -75,7 +75,7 @@ export, then uninstall `@next/third-parties`.
 
 | `@next/third-parties/google` | Inth replacement |
 | --- | --- |
-| `<GoogleAnalytics gaId="G-XXXXXXXXXX" />` | `gtag({ id: 'G-XXXXXXXXXX', category: 'measurement' })` from `@inth/integrations/google-tag` |
+| `<GoogleAnalytics gaId="G-XXXXXXXXXX" />` | `gtag({ id: 'G-XXXXXXXXXX', category: 'analytics' })` from `@inth/integrations/google-tag` |
 | `<GoogleTagManager gtmId="GTM-XXXXXXX" />` | `googleTagManager({ id: 'GTM-XXXXXXX' })` from `@inth/integrations/google-tag-manager` |
 | `sendGAEvent(...args)` | `window.gtag?.(...args)` |
 | `sendGTMEvent(data)` | `window.dataLayer?.push(data)` |
@@ -178,7 +178,7 @@ consent.
 ## Send your own analytics events
 
 `useEventDispatcher()` from `@inth/nextjs` dispatches events only when
-`measurement` is allowed. Track App Router pageviews by watching `usePathname()`
+`analytics` is allowed. Track App Router pageviews by watching `usePathname()`
 and `useSearchParams()`:
 
 <include src="../../shared/examples/nextjs/analytics-events.mdx" />
@@ -193,7 +193,7 @@ records the initial path without double-sending. See
 Open your production build in a private window with DevTools Network open:
 
 1. Under an opt-in policy, confirm no vendor requests fire before consent.
-2. Open **Privacy settings** and enable **Analytics** (`measurement`) only:
+2. Open **Privacy settings** and enable **Analytics** (`analytics`) only:
    analytics load while marketing vendors stay blocked.
 3. Reject, reload and confirm no vendor loads.
 4. Revoke a granted category and confirm the page reloads with that vendor

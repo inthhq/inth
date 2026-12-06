@@ -86,9 +86,9 @@ reaches the callbacks but not these listeners. See the
 
 1. Open the site in a private window and select **Accept All**.
    `onChoiceRecorded` runs once and `onPermissionsChanged` runs with
-   `previous.measurement` set to `false`.
+   `previous.analytics` set to `false`.
 2. Reload. `onChoiceRecorded` does not run, because loading a stored choice
    is not a new action.
-3. Open **Privacy settings**, turn off **Analytics** (the `measurement` category) and save.
+3. Open **Privacy settings**, turn off **Analytics** (the `analytics` category) and save.
    `onChoiceRecorded` and `onPermissionsChanged` run, and
    `onBeforeConsentRevocationReload` runs before the page reloads.

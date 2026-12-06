@@ -7,11 +7,11 @@ icon: posthog
 group: integrations
 ---
 
-Connect PostHog capture to Inth `measurement` consent on [the web](#web) or in [Swift, Android, React Native, and Expo apps](#mobile). Web setup uses `@inth/integrations/posthog`; mobile helpers ship in `InthApple`, `inth-android`, and `@inth/react-native/integrations`.
+Connect PostHog capture to Inth `analytics` consent on [the web](#web) or in [Swift, Android, React Native, and Expo apps](#mobile). Web setup uses `@inth/integrations/posthog`; mobile helpers ship in `InthApple`, `inth-android`, and `@inth/react-native/integrations`.
 
 ## Web
 
-By default, `posthog` loads `array.js` on every page with `loadMode: 'always'`, calling `opt_out_capturing()` while `measurement` is denied and `opt_in_capturing()` when allowed. Default `cookieless_mode: 'on_reject'` switches PostHog to cookieless capture after refusal. Set `loadMode: 'after-consent'` to block `array.js` until consent is granted, and `cookieless_mode: 'never'` to stop capture on refusal.
+By default, `posthog` loads `array.js` on every page with `loadMode: 'always'`, calling `opt_out_capturing()` while `analytics` is denied and `opt_in_capturing()` when allowed. Default `cookieless_mode: 'on_reject'` switches PostHog to cookieless capture after refusal. Set `loadMode: 'after-consent'` to block `array.js` until consent is granted, and `cookieless_mode: 'never'` to stop capture on refusal.
 
 ### Configure PostHog
 
@@ -60,7 +60,7 @@ Remove any standalone `posthog-js` initializer, framework plugin, or array snipp
 | `loadMode` | When PostHog loads | Consent sync |
 | --- | --- | --- |
 | `'always'` | Every page, before consent | Calls `opt_in_capturing` or `opt_out_capturing` at load and on every change |
-| `'after-consent'` | Only while `measurement` is allowed | Calls `opt_in_capturing` at load and `opt_out_capturing` on revocation |
+| `'after-consent'` | Only while `analytics` is allowed | Calls `opt_in_capturing` at load and `opt_out_capturing` on revocation |
 | `'disabled'` | Never | None; returns an empty callback-only script |
 
 With `'after-consent'`, if refusal arrives while `array.js` is still downloading, Inth removes the element and clears PostHog's queued init so no events fire or cookies write. Default `cookieless_mode: 'on_reject'` requires server hashing enabled in PostHog; see [PostHog's cookieless guide](https://posthog.com/tutorials/cookieless-tracking). Pass `cookieless_mode: 'never'` to stop capture on refusal.
@@ -103,7 +103,7 @@ Option caveats:
 
 ### Guard your own capture calls
 
-`window.posthog` exists before the SDK loads, so check current `measurement` permission from your framework, such as `useConsent('measurement')` in React, before calling `capture`:
+`window.posthog` exists before the SDK loads, so check current `analytics` permission from your framework, such as `useConsent('analytics')` in React, before calling `capture`:
 
 ```ts title="src/track-signup.ts"
 export function trackSignupStarted(measurementAllowed: boolean) {
@@ -132,7 +132,7 @@ export function posthogConsent(instance: PostHogConsentApi): Script {
 
 	return {
 		id: 'posthog-sdk-consent',
-		category: 'measurement',
+		category: 'analytics',
 		callbackOnly: true,
 		alwaysLoad: true,
 		onBeforeLoad: sync,
@@ -147,13 +147,13 @@ For banner experiment tracking in PostHog, forward `onSurfaceShown` and `onChoic
 
 ### Verify PostHog
 
-With `loadMode: 'after-consent'`, allow `measurement` and confirm `array.js` loads and capture requests reach your API host. Trigger a guarded event and verify it sends. With `loadMode: 'always'`, `array.js` loads immediately; confirm no capture requests fire while denied unless cookieless capture is enabled. If you disabled `features`, filter DevTools Network by `posthog` and confirm disabled modules and `/flags` are absent.
+With `loadMode: 'after-consent'`, allow `analytics` and confirm `array.js` loads and capture requests reach your API host. Trigger a guarded event and verify it sends. With `loadMode: 'always'`, `array.js` loads immediately; confirm no capture requests fire while denied unless cookieless capture is enabled. If you disabled `features`, filter DevTools Network by `posthog` and confirm disabled modules and `/flags` are absent.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />
 
 ## Mobile
 
-The bundled mobile helper keeps your configured PostHog client in sync with Inth's `measurement` category: opting in when granted and opting out while pending, denied, or closed.
+The bundled mobile helper keeps your configured PostHog client in sync with Inth's `analytics` category: opting in when granted and opting out while pending, denied, or closed.
 
 **Prerequisites**
 - Complete the [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart. Mobile packages are in private prerelease; see mobile availability for [Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), or [React Native](/docs/frameworks/react-native/availability).
@@ -266,7 +266,7 @@ After calling PostHog's reset API, call `syncAfterReset()` in Swift, `sync()` in
 Verify on a real build using mobile verification for [Swift](/docs/frameworks/swift/verify), [Android](/docs/frameworks/android/verify), or [React Native](/docs/frameworks/react-native/verify):
 
 1. Launch with no saved choice and confirm capture stays opted out while pending and after Reject all.
-2. Grant `measurement`, confirm opt-in, and capture a test event.
-3. Withdraw `measurement` and confirm new capture calls are refused.
+2. Grant `analytics`, confirm opt-in, and capture a test event.
+3. Withdraw `analytics` and confirm new capture calls are refused.
 4. Relaunch after both grant and refusal to verify persisted PostHog state and native startup.
 5. Reset PostHog, call `sync()`, and confirm permission reapplies without writing a new consent record.

@@ -33,7 +33,7 @@ internal object SessionIabGates {
 		1 -> Purpose.NECESSARY
 		2, 3, 4 -> Purpose.MARKETING
 		5, 6 -> Purpose.EXPERIENCE
-		7, 8, 9 -> Purpose.MEASUREMENT
+		7, 8, 9 -> Purpose.ANALYTICS
 		10, 11 -> Purpose.FUNCTIONALITY
 		else -> null
 	}

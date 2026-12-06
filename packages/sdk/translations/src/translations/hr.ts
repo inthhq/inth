@@ -32,6 +32,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Ovi kolačići nam pomažu razumjeti kako posjetitelji koriste web stranicu i poboljšati njezine performanse.',
+			title: 'Analitika',
+		},
 		experience: {
 			description:
 				'Ovi kolačići nam pomažu pružiti bolje korisničko iskustvo i testirati nove značajke.',
@@ -46,11 +51,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Ovi kolačići se koriste za prikaz relevantnih oglasa i praćenje njihove učinkovitosti.',
 			title: 'Marketing',
-		},
-		measurement: {
-			description:
-				'Ovi kolačići nam pomažu razumjeti kako posjetitelji koriste web stranicu i poboljšati njezine performanse.',
-			title: 'Analitika',
 		},
 		necessary: {
 			description:

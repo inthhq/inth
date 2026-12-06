@@ -373,10 +373,10 @@ export const createDeferredRuntime = function createDeferredRuntime(
 							runnable,
 							{
 								effectivePermissions: {
+									analytics: firstPaintHas(view, 'analytics'),
 									experience: firstPaintHas(view, 'experience'),
 									functionality: firstPaintHas(view, 'functionality'),
 									marketing: firstPaintHas(view, 'marketing'),
-									measurement: firstPaintHas(view, 'measurement'),
 									necessary: firstPaintHas(view, 'necessary'),
 								},
 							},

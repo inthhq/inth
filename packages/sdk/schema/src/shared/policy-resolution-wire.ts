@@ -148,7 +148,7 @@ export const safeFallbackPolicyRule =
 			prompt: 'choice',
 			proof: { storeIp: false, storeLanguage: false, storeUserAgent: false },
 			rights: ['disclosure', 'preferences'],
-			scope: ['experience', 'functionality', 'marketing', 'measurement'],
+			scope: ['analytics', 'experience', 'functionality', 'marketing'],
 			scopeMode: 'strict',
 			validity: { choiceMs: 31_536_000_000, noticeMs: 31_536_000_000 },
 		};
@@ -163,9 +163,9 @@ export const safeFallbackPolicyRule =
  * pins them to `createPolicyRuleFingerprints(safeFallbackPolicyRule())`.
  */
 export const SAFE_FALLBACK_POLICY_FINGERPRINTS: Readonly<PolicyFingerprints> = {
-	choice: '145fd951c0967e210d905acf5859a93cd03095c0291816b9c424d740048b7a47',
-	notice: '4b563e76133c49a5e14cffd9c0a0cc16885b811d9ff77548165cc01ee94996d7',
-	policy: 'caadd5bcf45bf76cbc279b3dfe765f2dcd165c510f489c38994e4c9264d9314f',
+	choice: 'd169d76d5a2089f5014b12710174cf6c0003c0007d864f5c5344c33d9913fc6a',
+	notice: '225bfd4968084006c76c6cf002aa1b15d3b39a5d923324eb53822bf675f23aff',
+	policy: '90054c1fa9d4d340f5c13e20bad17d18b2c039e759e931440cc0229f1069c78b',
 };
 
 /** Rule and fingerprints the kernel adopts for every non-matched outcome. */

@@ -227,7 +227,7 @@ const cases: Case[] = [
 		name: 'unknown-location rule that preselects',
 		payload: (p) => {
 			for (const pack of packs(p).filter(isUnknownLocationPack)) {
-				policy(pack).preselectedCategories = ['measurement'];
+				policy(pack).preselectedCategories = ['analytics'];
 			}
 		},
 		structural: false,

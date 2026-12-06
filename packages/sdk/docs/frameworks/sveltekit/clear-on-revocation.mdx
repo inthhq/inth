@@ -18,7 +18,7 @@ Inth deletes them:
 	import type { ConsentManagerOptions } from '@inth/svelte';
 
 	const clearOnRevocation: ConsentManagerOptions['clearOnRevocation'] = {
-		measurement: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
+		analytics: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
 		marketing: { cookies: ['_fbp'], sessionStorage: ['campaign-id'] },
 	};
 </script>

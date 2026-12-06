@@ -21,7 +21,7 @@ export type DefaultComAutoDisplayScheduler =
 
 export interface DefaultComPixelOptions {
 	autoDisplayScheduler?: DefaultComAutoDisplayScheduler;
-	/** Consent required to load the Pixel. @default 'measurement' */
+	/** Consent required to load the Pixel. @default 'analytics' */
 	category?: IntegrationConsentCondition;
 	/** Public key from your Default workspace. */
 	publicKey: string;
@@ -209,7 +209,7 @@ export const defaultComFormsSdkManifest = {
 export const resolveDefaultComPixelManifest =
 	function resolveDefaultComPixelManifest({
 		autoDisplayScheduler,
-		category = 'measurement',
+		category = 'analytics',
 		publicKey,
 		schedulerOrigins,
 	}: Omit<DefaultComPixelOptions, 'scriptUrl'>): ResolvedManifest {
@@ -251,7 +251,7 @@ export const remote =
 export const defaultComPixel = function defaultComPixel(
 	options: DefaultComPixelOptions
 ): Script {
-	const category = (options?.category ?? 'measurement') as NonNullable<
+	const category = (options?.category ?? 'analytics') as NonNullable<
 		Script['category']
 	>;
 	const publicKey = readId(options?.publicKey);

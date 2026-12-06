@@ -55,10 +55,10 @@ import { validateHydrationRecords } from './record-validation.model';
 
 /** Optional permissions held to `false` while `userConsentPending` is true. */
 export const PENDING_PERMISSIONS: Readonly<ConsentState> = Object.freeze({
+	analytics: false,
 	experience: false,
 	functionality: false,
 	marketing: false,
-	measurement: false,
 	necessary: true,
 });
 

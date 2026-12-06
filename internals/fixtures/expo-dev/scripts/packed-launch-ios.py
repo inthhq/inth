@@ -100,7 +100,7 @@ try:
     if args.native_proof:
         shutil.copyfile(container / 'Library/Caches/packed-native-proof.jsonl', out / 'native-proof.jsonl')
         native = [json.loads(line) for line in (out / 'native-proof.jsonl').read_text().splitlines()]
-        optional = ['functionality', 'experience', 'measurement', 'marketing']
+        optional = ['functionality', 'experience', 'analytics', 'marketing']
         fresh = [e for e in native if e['snapshot']['ready'] and not e['snapshot']['policyPending'] and e['snapshot']['explicitChoice'] is None]
         denied = [e for e in native if e['snapshot']['explicitChoice'] and all(e['snapshot']['explicitChoice']['categories'].get(c, {}).get('value') is False and e['gates'][c] is False for c in optional)]
         assert fresh and all(e['gates'][c] is False for e in fresh for c in optional)

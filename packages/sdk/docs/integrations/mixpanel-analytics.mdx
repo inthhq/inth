@@ -7,11 +7,11 @@ icon: mixpanel
 group: integrations
 ---
 
-Sync Mixpanel tracking with Inth `measurement` consent using the [web script helper](#web) or the [mobile SDK helpers](#mobile) for Swift, Android, React Native, and Expo. Startup and queue behavior differ by platform.
+Sync Mixpanel tracking with Inth `analytics` consent using the [web script helper](#web) or the [mobile SDK helpers](#mobile) for Swift, Android, React Native, and Expo. Startup and queue behavior differ by platform.
 
 ## Web
 
-The `mixpanelAnalytics` helper loads Mixpanel on every page with `alwaysLoad` and calls `mixpanel.opt_in_tracking()` or `mixpanel.opt_out_tracking()` from `measurement` consent. On withdrawal, it calls `opt_out_tracking()`, keeps the SDK mounted, and Inth reloads the page by default.
+The `mixpanelAnalytics` helper loads Mixpanel on every page with `alwaysLoad` and calls `mixpanel.opt_in_tracking()` or `mixpanel.opt_out_tracking()` from `analytics` consent. On withdrawal, it calls `opt_out_tracking()`, keeps the SDK mounted, and Inth reloads the page by default.
 
 ### Configure Mixpanel
 
@@ -45,7 +45,7 @@ The helper sets `opt_out_tracking_by_default` and `opt_out_persistence_by_defaul
 
 ### Loading and revocation
 
-`mixpanelAnalytics` uses `measurement` with `alwaysLoad`. Before load, the helper queues `opt_in_tracking()` when `measurement` is allowed or `opt_out_tracking()` otherwise. Mixpanel runs that call during `init` before queued `track` calls, so returning visitors with consent keep early events. Later consent changes call the matching method without removing the SDK.
+`mixpanelAnalytics` uses `analytics` with `alwaysLoad`. Before load, the helper queues `opt_in_tracking()` when `analytics` is allowed or `opt_out_tracking()` otherwise. Mixpanel runs that call during `init` before queued `track` calls, so returning visitors with consent keep early events. Later consent changes call the matching method without removing the SDK.
 
 Before load, the helper queues `track`, `identify`, `reset`, `register`, `opt_in_tracking`, and `opt_out_tracking` on the default instance. Named instances and `people.*` calls are not queued.
 
@@ -53,18 +53,18 @@ Before load, the helper queues `track`, `identify`, `reset`, `register`, `opt_in
 
 1. In a private window with an opt-in policy, load the page. `cdn.mxpnl.com` loads before you choose, and `mixpanel.has_opted_out_tracking()` returns `true`.
 2. Click Reject and reload. `has_opted_out_tracking()` stays `true`, and `mixpanel.track('Test')` sends no request.
-3. Open Privacy settings and allow `measurement`. Without a reload, `has_opted_out_tracking()` returns `false` and tracking requests appear.
-4. Turn `measurement` off and save. Inth reloads the page with Mixpanel opted out.
+3. Open Privacy settings and allow `analytics`. Without a reload, `has_opted_out_tracking()` returns `false` and tracking requests appear.
+4. Turn `analytics` off and save. Inth reloads the page with Mixpanel opted out.
 
 See [consent verification](/docs/guides/verify-consent) for navigation and hosting checks.
 
 ## Mobile
 
-The bundled Mixpanel helper in `InthApple`, `inth-android`, and `@inth/react-native/integrations` submits opt-in and opt-out commands from `measurement` consent by default. Pending or denied permission submits opt-out; an allowed category submits opt-in. Your app installs Mixpanel separately.
+The bundled Mixpanel helper in `InthApple`, `inth-android`, and `@inth/react-native/integrations` submits opt-in and opt-out commands from `analytics` consent by default. Pending or denied permission submits opt-out; an allowed category submits opt-in. Your app installs Mixpanel separately.
 
 ### Before you start
 
-Complete the [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart with `measurement` in your native configuration and Inth policy. Use the same installed engine for consent UI and analytics helpers. See mobile availability for [Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), or [React Native](/docs/frameworks/react-native/availability).
+Complete the [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart with `analytics` in your native configuration and Inth policy. Use the same installed engine for consent UI and analytics helpers. See mobile availability for [Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), or [React Native](/docs/frameworks/react-native/availability).
 
 Install Mixpanel for [Swift](https://mixpanel.github.io/mixpanel-swift/), [Android](https://mixpanel.github.io/mixpanel-android/), or [React Native](https://github.com/mixpanel/mixpanel-react-native). Start opted out and disable automatic tracking before optional collection can begin. Because persisted state can override startup defaults on later launches, defer vendor initialization behind a [native startup gate](/docs/frameworks/react-native/native-behaviour) for strict startup control. A JavaScript connection cannot stop collection that started natively, and Expo requires a development or release build rather than Expo Go.
 

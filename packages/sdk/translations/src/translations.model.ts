@@ -1,8 +1,8 @@
 export type AllConsentNames =
+	| 'analytics'
 	| 'experience'
 	| 'functionality'
 	| 'marketing'
-	| 'measurement'
 	| 'necessary';
 
 export interface CommonTranslations {

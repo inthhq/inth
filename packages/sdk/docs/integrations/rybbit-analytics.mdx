@@ -7,7 +7,7 @@ icon: rybbit-analytics
 group: integrations
 ---
 
-The `rybbitAnalytics` helper keeps Rybbit Analytics off the page until `measurement` is granted. Features such as `sessionReplay` and `webVitals` run inside the same script under that consent. It sends no consent signal to Rybbit. On withdrawal, Inth removes the script element and reloads the page by default.
+The `rybbitAnalytics` helper keeps Rybbit Analytics off the page until `analytics` is granted. Features such as `sessionReplay` and `webVitals` run inside the same script under that consent. It sends no consent signal to Rybbit. On withdrawal, Inth removes the script element and reloads the page by default.
 
 ## Configure Rybbit Analytics
 
@@ -48,11 +48,11 @@ Boolean options become `'true'` or `'false'` data attributes. Unset options add 
 
 ## Loading and revocation
 
-`rybbitAnalytics` uses the `measurement` category and loads only while measurement is allowed. Every enabled feature, including session replay and Web Vitals, runs under that single category. On revocation, the helper removes the script element and calls no Rybbit API.
+`rybbitAnalytics` uses the `analytics` category and loads only while measurement is allowed. Every enabled feature, including session replay and Web Vitals, runs under that single category. On revocation, the helper removes the script element and calls no Rybbit API.
 
 ## Verify Rybbit Analytics
 
-1. Allow `measurement` and confirm `script.js` loads from `app.rybbit.io` or your `analyticsHost`, with `data-site-id` and each configured data attribute, including explicit `'false'` values.
-2. If your code calls `window.rybbit.event` or `window.rybbit.identify`, check `measurement` permission before each call.
+1. Allow `analytics` and confirm `script.js` loads from `app.rybbit.io` or your `analyticsHost`, with `data-site-id` and each configured data attribute, including explicit `'false'` values.
+2. If your code calls `window.rybbit.event` or `window.rybbit.identify`, check `analytics` permission before each call.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

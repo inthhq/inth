@@ -16,7 +16,7 @@ Gating stops new vendor requests, but leaves behind cookies and storage entries 
 import type { ClearOnRevocationConfig } from '@inth/react';
 
 const clearOnRevocation: ClearOnRevocationConfig = {
-  measurement: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
+  analytics: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
   marketing: { cookies: ['_fbp'], sessionStorage: ['campaign-id'] },
 };
 

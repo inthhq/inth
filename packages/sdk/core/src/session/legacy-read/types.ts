@@ -12,7 +12,7 @@ export const CONSENT_CATEGORIES = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 
@@ -29,7 +29,7 @@ export type OptionalConsentCategory = Exclude<ConsentCategory, 'necessary'>;
 export const OPTIONAL_CONSENT_CATEGORIES = [
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const satisfies readonly OptionalConsentCategory[];
 
@@ -96,7 +96,7 @@ export interface ConsentSubject {
  */
 export const LEGACY_OPT_OUT_CATEGORIES = [
 	'marketing',
-	'measurement',
+	'analytics',
 ] as const satisfies readonly OptionalConsentCategory[];
 
 /**

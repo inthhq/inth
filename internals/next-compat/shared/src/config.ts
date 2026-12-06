@@ -28,7 +28,7 @@ export const COMPAT_MANIFEST_URL = `${COMPAT_ROUTE_PREFIX}/v1/consent/manifest`;
  * config as the browser does, so both offer the same choices.
  */
 export const COMPAT_CONSENT_OPTIONS: NonNullable<ConsentConfig['options']> = {
-	consentCategories: ['necessary', 'measurement', 'marketing'],
+	consentCategories: ['necessary', 'analytics', 'marketing'],
 };
 
 /**
@@ -63,5 +63,5 @@ export const COMPAT_CONSENT_CONFIG = defineConsentConfig({
  * `network-beacons.tsx`.
  */
 export const COMPAT_TRACKER_RULES = [
-	{ category: 'measurement' as const, domain: 'tracker.test' },
+	{ category: 'analytics' as const, domain: 'tracker.test' },
 ];

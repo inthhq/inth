@@ -7,7 +7,7 @@ icon: messages-square
 group: integrations
 ---
 
-The `zendeskWidget` helper waits for `functionality` consent before creating Zendesk's globals or loading the Zendesk Messaging Web Widget. Before loading, it maps `measurement` consent to Zendesk's cookie range so analytics storage stays off unless allowed. On withdrawal, it instructs Zendesk to hide the widget and delete its local and session storage, and Inth reloads the page by default.
+The `zendeskWidget` helper waits for `functionality` consent before creating Zendesk's globals or loading the Zendesk Messaging Web Widget. Before loading, it maps `analytics` consent to Zendesk's cookie range so analytics storage stays off unless allowed. On withdrawal, it instructs Zendesk to hide the widget and delete its local and session storage, and Inth reloads the page by default.
 
 This helper supports Zendesk Messaging only. Web Widget Classic uses a different API.
 
@@ -26,7 +26,7 @@ Open **Admin Center > Channels > Messaging and social > Messaging**, select your
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `key` | Required | Public Messaging widget key, trimmed and URL-encoded. Missing or blank values log `zendeskWidget: missing or invalid key` and skip loading. |
-| `category` | `'functionality'` | Consent category or condition required to load the widget. `measurement` still controls analytics storage. |
+| `category` | `'functionality'` | Consent category or condition required to load the widget. `analytics` still controls analytics storage. |
 
 ## Loading and revocation
 
@@ -44,7 +44,7 @@ Inth removes the loader on revocation, but `none` does not unload the SDK or can
 
 ### Several helpers and one widget key
 
-Helper instances with the same `key` and consent condition share one loader, so recreating the helper on re-render keeps updates active. Across shared registrations, the widget stays available while any registration has consent, and `all` requires `measurement` consent from every granted registration.
+Helper instances with the same `key` and consent condition share one loader, so recreating the helper on re-render keeps updates active. Across shared registrations, the widget stays available while any registration has consent, and `all` requires `analytics` consent from every granted registration.
 
 Use one widget key per page. Zendesk exposes a single global `zE` API, so multiple widgets on one page interfere with each other even when loading separate scripts.
 
@@ -69,7 +69,7 @@ Zendesk's [in-product cookie policy](https://support.zendesk.com/hc/en-us/articl
 Filter DevTools Network by `zdassets.com` and your Zendesk subdomain:
 
 1. Before consent, confirm no Zendesk requests appear and `window.zE` is undefined.
-2. Grant `functionality` without `measurement` and confirm analytics storage stays off. Grant `measurement` while the widget is open, then withdraw it, and confirm the widget stays active with analytics off.
+2. Grant `functionality` without `analytics` and confirm analytics storage stays off. Grant `analytics` while the widget is open, then withdraw it, and confirm the widget stays active with analytics off.
 3. Revoke `functionality` and confirm Zendesk hides the widget. After Inth reloads the page, confirm the loader stays absent.
 4. Open a conversation in the widget; a successful `snippet.js` response alone does not prove your widget key or Messaging setup works.
 

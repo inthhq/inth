@@ -41,10 +41,10 @@ export const normalizeSessionExternalPermissions =
 		permissions: Partial<ConsentState>
 	): Readonly<ConsentState> {
 		return Object.freeze({
+			analytics: permissions.analytics === true,
 			experience: permissions.experience === true,
 			functionality: permissions.functionality === true,
 			marketing: permissions.marketing === true,
-			measurement: permissions.measurement === true,
 			necessary: true,
 		});
 	};

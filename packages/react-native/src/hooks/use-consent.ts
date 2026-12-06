@@ -15,7 +15,7 @@ import { useHas } from './use-consent-session';
  * @example
  * ```tsx
  * function Attribution() {
- *     const allowed = useConsent('measurement');
+ *     const allowed = useConsent('analytics');
  *
  *     return allowed ? <VendorInit /> : null;
  * }

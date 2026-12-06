@@ -23,7 +23,7 @@
 		<h2>Scripts follow your choices</h2>
 		<ul class="statuses">
 			<li>
-				PostHog: {consent.effectivePermissions.measurement
+				PostHog: {consent.effectivePermissions.analytics
 					? 'measurement allowed'
 					: 'waiting for measurement'}
 			</li>

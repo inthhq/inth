@@ -46,10 +46,10 @@ public final class BranchIntegration: @unchecked Sendable {
     ) {
         binding = ConsentStateBinding(
             core: core,
-            categories: [.marketing, .measurement],
+            categories: [.marketing, .analytics],
             read: { isGranted in
                 State(
-                    level: isGranted(.marketing) ? .full : isGranted(.measurement) ? .minimal : .none,
+                    level: isGranted(.marketing) ? .full : isGranted(.analytics) ? .minimal : .none,
                     ads: GoogleAdsConsent(GoogleConsentMode.consent(isGranted))
                 )
             }

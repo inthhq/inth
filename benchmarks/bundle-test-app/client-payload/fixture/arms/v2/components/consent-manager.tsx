@@ -21,7 +21,7 @@ export const ConsentManager = ({ children }: { children: ReactNode }) => (
 				'necessary',
 				'functionality',
 				'experience',
-				'measurement',
+				'analytics',
 				'marketing',
 			],
 			mode: 'hosted',

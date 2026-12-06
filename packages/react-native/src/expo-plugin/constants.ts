@@ -174,7 +174,7 @@ export const CONSENT_CATEGORY_IDS = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 

@@ -39,7 +39,7 @@ export const Consent = ({
 		config={config}
 		state={{}}
 		options={{
-			consentCategories: ['necessary', 'measurement', 'marketing'],
+			consentCategories: ['necessary', 'analytics', 'marketing'],
 			i18n: { locale, messages },
 			overrides: { language: locale },
 			theme: brandTheme,

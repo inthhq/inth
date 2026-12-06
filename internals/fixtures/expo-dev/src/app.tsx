@@ -45,7 +45,7 @@ type Tab = (typeof TABS)[number];
  * these is granted, so a subject who refuses both is finished without a second sheet.
  * A module constant rather than a literal, because the hook keys its callbacks to it.
  */
-const TRACKING_CATEGORIES = ['measurement', 'marketing'] as const;
+const TRACKING_CATEGORIES = ['analytics', 'marketing'] as const;
 
 const shellStyles = {
 	banner: {

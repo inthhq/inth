@@ -20,7 +20,7 @@ export const NOTICE_FINGERPRINT = 'notice-v1:current';
 export const LEGACY_FINGERPRINT = 'legacy-material:current';
 export const POLICY_SCOPE: readonly PolicyCategory[] = [
 	'marketing',
-	'measurement',
+	'analytics',
 ];
 
 /** Build expected receipts without deriving any permission or prompt result. */
@@ -45,7 +45,7 @@ export const policyChoice = function policyChoice(
 	for (const category of [
 		'functionality',
 		'experience',
-		'measurement',
+		'analytics',
 		'marketing',
 	] as const) {
 		const value = values[category];
@@ -66,8 +66,8 @@ const identified: PolicySubjectFixture = {
 	subjectId: 'subject-1025',
 };
 
-const granted = { marketing: true, measurement: true };
-const denied = { marketing: false, measurement: false };
+const granted = { analytics: true, marketing: true };
+const denied = { analytics: false, marketing: false };
 
 const legacyJson = function legacyJson(
 	values: Partial<Record<PolicyCategory, boolean>>,
@@ -139,10 +139,10 @@ export const POLICY_RECORDS = {
 		expected: {
 			choice: policyChoice(
 				{
+					analytics: false,
 					experience: false,
 					functionality: false,
 					marketing: true,
-					measurement: false,
 				},
 				POLICY_RECENT,
 				'legacy-no-hash'
@@ -164,7 +164,7 @@ export const POLICY_RECORDS = {
 	'legacy-expired-denial': legacyJson(denied, { time: POLICY_EXPIRED }),
 	'legacy-expired-grant': legacyJson(granted, { time: POLICY_EXPIRED }),
 	'legacy-expired-mixed': legacyJson(
-		{ marketing: true, measurement: false },
+		{ analytics: false, marketing: true },
 		{ time: POLICY_EXPIRED }
 	),
 	'legacy-identified-grant': legacyJson(granted, { subject: identified }),
@@ -200,14 +200,14 @@ export const POLICY_RECORDS = {
 	'v3-independent-times': v3Choice({
 		categories: {
 			...policyChoice({ marketing: true }, POLICY_EXPIRED).categories,
-			...policyChoice({ measurement: true }).categories,
+			...policyChoice({ analytics: true }).categories,
 		},
 		version: 3,
 	}),
 	'v3-mixed-bases': v3Choice({
 		categories: {
 			...policyChoice({ marketing: true }).categories,
-			...policyChoice({ measurement: false }, POLICY_EXPIRED, 'legacy-no-hash')
+			...policyChoice({ analytics: false }, POLICY_EXPIRED, 'legacy-no-hash')
 				.categories,
 		},
 		version: 3,

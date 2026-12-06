@@ -16,7 +16,7 @@ export const ONE_DOLLAR_STATS_SCRIPT_SRC =
 /** OneDollarStats is loaded only after measurement consent is granted. */
 export const oneDollarStatsManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			defer: true,

@@ -56,7 +56,7 @@ const services: V3InitOutput['envelopeInputs']['services'] = [
 	{
 		id: 'posthog',
 		operations: ['posthog'],
-		purpose: 'measurement',
+		purpose: 'analytics',
 		vendor: { id: 'posthog', name: 'PostHog' },
 	},
 	{
@@ -76,7 +76,7 @@ const services: V3InitOutput['envelopeInputs']['services'] = [
 const operations: V3InitOutput['policy']['operations'] = [
 	{
 		id: 'posthog',
-		purpose: 'measurement',
+		purpose: 'analytics',
 		service: 'posthog',
 		synthetic: false,
 		vendor: 'posthog',
@@ -103,7 +103,7 @@ const purposeOperations: V3InitOutput['policy']['operations'] = (
 		'necessary',
 		'functionality',
 		'experience',
-		'measurement',
+		'analytics',
 		'marketing',
 	] as const
 ).map((purpose) => ({ id: `purpose:${purpose}`, purpose, synthetic: true }));
@@ -146,7 +146,7 @@ const everyConstraint: V3Constraint[] = [
 	...[...operations, ...purposeOperations]
 		.filter((o) => o.id !== 'purpose:necessary')
 		.map((o) => consent(o.id, o.purpose)),
-	consent('posthog', 'measurement', { requirement: 'objectable' }),
+	consent('posthog', 'analytics', { requirement: 'objectable' }),
 	consent('google-ads', 'marketing', { grantBy: 'self' }),
 	consent('google-ads', 'marketing', { grantBy: 'guardian' }),
 	consent('crm', 'marketing', { activity: 'sale', separate: true }),
@@ -183,7 +183,7 @@ const templates = stockTemplateSet({
 		en: {
 			'control.acknowledge': 'Got it',
 			'control.object:posthog': 'PostHog statistics',
-			'control.purpose:measurement': 'Measurement',
+			'control.purpose:analytics': 'Measurement',
 			'control.sep:crm#marketing#sale': 'Acme CRM: sale of data',
 			'control.step:guardian:google-ads@marketing': 'Parent or guardian agrees',
 			'control.step:self:google-ads@marketing': 'I agree',
@@ -241,12 +241,12 @@ const policies: Record<
 	// As the engine compiles it: every purpose gate but the exempt necessary one needs consent.
 	DE: {
 		constraints: [
-			consent('posthog', 'measurement'),
+			consent('posthog', 'analytics'),
 			consent('google-ads', 'marketing'),
 			consent('crm', 'marketing'),
 			consent('purpose:functionality', 'functionality'),
 			consent('purpose:experience', 'experience'),
-			consent('purpose:measurement', 'measurement'),
+			consent('purpose:analytics', 'analytics'),
 			consent('purpose:marketing', 'marketing'),
 		],
 		duties: {
@@ -264,7 +264,7 @@ const policies: Record<
 	},
 	GB: {
 		constraints: [
-			consent('posthog', 'measurement', {
+			consent('posthog', 'analytics', {
 				pack: 'gb-duaa',
 				requirement: 'objectable',
 				sources: ['DUAA s.112'],
@@ -296,7 +296,7 @@ const policies: Record<
 	// An objectable operation whose objection switch is on the first layer.
 	'GB-first-layer': {
 		constraints: [
-			consent('posthog', 'measurement', {
+			consent('posthog', 'analytics', {
 				pack: 'gb-duaa',
 				requirement: 'objectable',
 				sources: ['DUAA s.112'],
@@ -320,7 +320,7 @@ const policies: Record<
 	// Only an objectable operation: no first layer, just the settings link.
 	'GB-objection': {
 		constraints: [
-			consent('posthog', 'measurement', {
+			consent('posthog', 'analytics', {
 				pack: 'gb-duaa',
 				requirement: 'objectable',
 				sources: ['DUAA s.112'],
@@ -343,7 +343,7 @@ const policies: Record<
 	},
 	'US-CA': {
 		constraints: [
-			consent('posthog', 'measurement', {
+			consent('posthog', 'analytics', {
 				activity: 'processing',
 				pack: 'us-ca',
 				requirement: 'notice',
@@ -387,7 +387,7 @@ const policies: Record<
 	},
 	joint: {
 		constraints: [
-			consent('posthog', 'measurement'),
+			consent('posthog', 'analytics'),
 			consent('google-ads', 'marketing', { grantBy: 'self' }),
 			consent('google-ads', 'marketing', { grantBy: 'guardian' }),
 			consent('crm', 'marketing', { activity: 'sale', separate: true }),

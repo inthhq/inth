@@ -56,7 +56,7 @@ export const logRocketManifest = {
 			type: 'callGlobal',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			attributes: {
@@ -77,7 +77,7 @@ export const logRocketManifest = {
 } as const satisfies VendorManifest;
 
 const skippedLogRocketScript = {
-	category: 'measurement',
+	category: 'analytics',
 	manifest: logRocketManifest,
 } as const;
 

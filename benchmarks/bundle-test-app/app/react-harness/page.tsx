@@ -34,19 +34,19 @@ const Diagnostics = lazy(() => import('./diagnostics'));
 const DEMO_SCRIPTS: Script[] = [
 	{
 		async: true,
-		category: 'measurement',
+		category: 'analytics',
 		id: 'gtm',
 		src: 'https://www.googletagmanager.com/gtm.js?id=GTM-DEMO',
 	},
 	{
 		async: true,
-		category: 'measurement',
+		category: 'analytics',
 		id: 'ga',
 		src: 'https://www.google-analytics.com/analytics.js',
 	},
 	{
 		async: true,
-		category: 'measurement',
+		category: 'analytics',
 		id: 'hotjar',
 		src: 'https://static.hotjar.com/c/hotjar.js',
 	},
@@ -92,9 +92,9 @@ const ReactHarnessPage = () => (
 			networkBlocker: {
 				logBlockedRequests: false,
 				rules: [
-					{ category: 'measurement', domain: 'google-analytics.com' },
+					{ category: 'analytics', domain: 'google-analytics.com' },
 					{ category: 'marketing', domain: 'facebook.net' },
-					{ category: 'measurement', domain: 'hotjar.com' },
+					{ category: 'analytics', domain: 'hotjar.com' },
 				],
 			},
 			scripts: DEMO_SCRIPTS,

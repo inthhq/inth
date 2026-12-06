@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Cookie sa yo ede nou konprann ki jan vizitè yo itilize sit entènèt la pou nou ka amelyore pèfòmans li.',
+			title: 'Analiz',
+		},
 		experience: {
 			description:
 				'Cookie sa yo ede nou ba ou yon pi bon eksperyans epi teste nouvo fonksyon.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Cookie sa yo sèvi pou montre ou piblisite ki enterese ou epi mezire si piblisite sa yo efikas.',
 			title: 'Maketing',
-		},
-		measurement: {
-			description:
-				'Cookie sa yo ede nou konprann ki jan vizitè yo itilize sit entènèt la pou nou ka amelyore pèfòmans li.',
-			title: 'Analiz',
 		},
 		necessary: {
 			description:

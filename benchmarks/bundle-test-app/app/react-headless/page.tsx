@@ -10,7 +10,7 @@ import { InthProvider } from '@inth/react/provider';
 
 const TestComponent = () => {
 	const consents = useEffectivePermissions();
-	const hasMeasurement = useConsent('measurement');
+	const hasMeasurement = useConsent('analytics');
 	const hasMarketing = useConsent('marketing');
 	const saveConsents = useSaveConsents();
 	return (

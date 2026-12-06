@@ -819,7 +819,12 @@ public class ConsentSession(
 				val cachedTerritory = readStore(SessionStoreKeys.CACHED_INIT_TERRITORY) ?: territoryKey(null, null)
 				if (!rawInit.isNullOrBlank() && cachedTerritory == territoryKey(country, region)) {
 					try {
-						val cachedInit = V3InitOutput.decode(rawInit)
+						val normalizedInit = if (rawInit.contains("measurement")) {
+							normalizeLegacyCachedInitJson(rawInit)
+						} else {
+							rawInit
+						}
+						val cachedInit = V3InitOutput.decode(normalizedInit)
 						viewValue = toPolicyView(cachedInit)
 						initAgeKey = ageKey(cachedInit.resolution.age.input)
 						initLanguage = cachedInit.wording.language

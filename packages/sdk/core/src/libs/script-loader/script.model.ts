@@ -288,7 +288,7 @@ export interface ScriptFields {
 	 * const gtmScript: Script = {
 	 *   id: 'google-tag-manager',
 	 *   src: 'https://www.googletagmanager.com/gtm.js?id=GTM-XXXX',
-	 *   category: 'measurement', // Category is still required but won't gate loading
+	 *   category: 'analytics', // Category is still required but won't gate loading
 	 *   alwaysLoad: true, // GTM will always load and manage its own consent
 	 * };
 	 * ```
@@ -511,7 +511,7 @@ export interface ScriptFields {
 	 * const script: Script = {
 	 *   id: 'google-analytics',
 	 *   src: 'https://www.googletagmanager.com/gtag/js',
-	 *   category: 'measurement',
+	 *   category: 'analytics',
 	 *   vendorId: 755, // Google Advertising Products
 	 * };
 	 * ```
@@ -554,7 +554,7 @@ export interface ScriptFields {
 	 * const script: Script = {
 	 *   id: 'analytics',
 	 *   src: 'https://analytics.example.com/script.js',
-	 *   category: 'measurement',
+	 *   category: 'analytics',
 	 *   iabPurposes: [7], // Measure ad performance (consent)
 	 *   iabLegIntPurposes: [9, 10], // Stats & development (legit interest)
 	 * };
@@ -574,7 +574,7 @@ export interface ScriptFields {
 	 * const script: Script = {
 	 *   id: 'location-tracker',
 	 *   src: 'https://geo.example.com/tracker.js',
-	 *   category: 'measurement',
+	 *   category: 'analytics',
 	 *   iabSpecialFeatures: [1], // Requires precise geolocation
 	 * };
 	 * ```

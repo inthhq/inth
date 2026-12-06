@@ -26,7 +26,7 @@ Change the vendor tag to `type="text/plain"` and add `data-inth-category`:
 {/* example: fragment */}
 
 ```html
-<script type="text/plain" data-inth-category="measurement">
+<script type="text/plain" data-inth-category="analytics">
   // The vendor's snippet, unchanged
 </script>
 <script type="text/plain" data-inth-category="marketing" src="https://vendor.example/tag.js"></script>
@@ -69,7 +69,7 @@ Queue a `config` call with `scripts` before the script tag:
       {
         id: 'analytics',
         src: 'https://analytics.example/sdk.js',
-        category: 'measurement',
+        category: 'analytics',
         onLoad: () => window.analytics.track('page_view'),
         onConsentChange: ({ hasConsent }) => {
           if (!hasConsent) window.analytics.optOut();
@@ -80,13 +80,13 @@ Queue a `config` call with `scripts` before the script tag:
 </script>
 ```
 
-Inth appends the script to `<head>` once `measurement` is allowed and removes
+Inth appends the script to `<head>` once `analytics` is allowed and removes
 the element on revocation.
 
 | Field | What it does |
 | --- | --- |
 | `id` | Unique, stable script name. Required. |
-| `category` | Required category or condition such as `{ and: ['measurement', 'marketing'] }`. |
+| `category` | Required category or condition such as `{ and: ['analytics', 'marketing'] }`. |
 | `src` or `textContent` | Script URL or inline code. Required unless `callbackOnly` is `true` or returns `true`. |
 | `callbackOnly` | `true` or a zero-argument predicate skips inserting a `<script>` element and runs callbacks only. |
 | `alwaysLoad` | Loads regardless of consent. Use only for tags that manage consent themselves. |
@@ -137,7 +137,7 @@ push updates from the `consent` event ahead of Google's tags:
     const allowed = snapshot.effectivePermissions;
     const state = (granted) => (granted ? 'granted' : 'denied');
     gtag('consent', 'update', {
-      analytics_storage: state(allowed.measurement),
+      analytics_storage: state(allowed.analytics),
       ad_storage: state(allowed.marketing),
       ad_user_data: state(allowed.marketing),
       ad_personalization: state(allowed.marketing),

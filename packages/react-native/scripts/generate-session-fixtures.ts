@@ -195,7 +195,7 @@ const consentScenario: Scenario = {
 		{
 			facts: { accessesDevice: true },
 			id: 'stats',
-			purpose: 'measurement',
+			purpose: 'analytics',
 			vendor: 'acme',
 		},
 		{
@@ -239,7 +239,7 @@ const multiPartScenario: Scenario = {
 		{
 			facts: { accessesDevice: true },
 			id: 'stats',
-			purpose: 'measurement',
+			purpose: 'analytics',
 			vendor: 'acme',
 		},
 		{
@@ -309,7 +309,7 @@ const consentScenarioV2: Scenario = {
 		{
 			facts: { accessesDevice: true },
 			id: 'stats',
-			purpose: 'measurement',
+			purpose: 'analytics',
 			vendor: 'acme',
 		},
 		{
@@ -345,7 +345,7 @@ const reaskScenario: Scenario = {
 		{
 			facts: { accessesDevice: true },
 			id: 'stats',
-			purpose: 'measurement',
+			purpose: 'analytics',
 			vendor: 'acme',
 		},
 		{
@@ -942,7 +942,7 @@ export const buildSessionParityCases =
 			});
 			await r.step({ type: 'start' });
 			await r.step({
-				control: 'op:stats@measurement',
+				control: 'op:stats@analytics',
 				type: 'set',
 				value: true,
 			});
@@ -951,7 +951,7 @@ export const buildSessionParityCases =
 			await r.step({ type: 'flush' });
 			// Now turn ads on and grant its separate profiling switch while withdrawing stats
 			await r.step({
-				control: 'op:stats@measurement',
+				control: 'op:stats@analytics',
 				type: 'set',
 				value: false,
 			});
@@ -1033,7 +1033,7 @@ export const buildSessionParityCases =
 			await r.step({ type: 'start' });
 			// Draft with a refusal (restrictive) + grant (expanding) -> 2 commands in one batch
 			await r.step({
-				control: 'purpose:measurement',
+				control: 'purpose:analytics',
 				type: 'set',
 				value: false,
 			});
@@ -1053,7 +1053,7 @@ export const buildSessionParityCases =
 			await r.step({ type: 'start' });
 			await r.step({ name: 'initial', type: 'capture' });
 			await r.step({
-				control: 'purpose:measurement',
+				control: 'purpose:analytics',
 				source: 'dialog',
 				type: 'press',
 				value: false,
@@ -1163,7 +1163,7 @@ export const buildSessionParityCases =
 			});
 			await r.step({ type: 'start' });
 			await r.step({
-				control: 'purpose:measurement',
+				control: 'purpose:analytics',
 				type: 'set',
 				value: false,
 			});
@@ -1195,7 +1195,7 @@ export const buildSessionParityCases =
 			});
 			await r.step({ type: 'start' });
 			await r.step({
-				control: 'purpose:measurement',
+				control: 'purpose:analytics',
 				source: 'dialog',
 				type: 'press',
 				value: true,
@@ -1371,7 +1371,7 @@ export const buildSessionParityCases =
 			await r.step({ type: 'start' });
 			await r.step({ identityToken: expiredJwt, type: 'identify' });
 			await r.step({
-				control: 'purpose:measurement',
+				control: 'purpose:analytics',
 				source: 'dialog',
 				type: 'press',
 				value: true,
@@ -1709,7 +1709,7 @@ export const buildSessionParityCases =
 					{
 						facts: { accessesDevice: true },
 						id: 'stats',
-						purpose: 'measurement',
+						purpose: 'analytics',
 						vendor: 'acme',
 					},
 					{
@@ -1781,7 +1781,7 @@ export const buildSessionParityCases =
 			});
 			// Save measurement online and flush so state is confirmed.
 			await r.step({
-				control: 'purpose:measurement',
+				control: 'purpose:analytics',
 				source: 'dialog',
 				type: 'press',
 				value: true,

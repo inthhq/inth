@@ -7,7 +7,7 @@ icon: umami-analytics
 group: integrations
 ---
 
-The `umamiAnalytics` helper keeps the Umami tracker off the page until a visitor grants `measurement` consent. It sends no consent signal to Umami. On revocation, Inth removes the script element and reloads the page by default.
+The `umamiAnalytics` helper keeps the Umami tracker off the page until a visitor grants `analytics` consent. It sends no consent signal to Umami. On revocation, Inth removes the script element and reloads the page by default.
 
 ## Configure Umami Analytics
 
@@ -39,12 +39,12 @@ export const scripts = [umamiAnalytics({ websiteId: 'YOUR_WEBSITE_ID' })];
 
 ## Loading and revocation
 
-`umamiAnalytics` gates on `measurement`. Although Umami sets no cookies, Inth waits for `measurement` permission before loading the script. On revocation, Inth removes the script element without calling an Umami API.
+`umamiAnalytics` gates on `analytics`. Although Umami sets no cookies, Inth waits for `analytics` permission before loading the script. On revocation, Inth removes the script element without calling an Umami API.
 
 A `beforeSend` hook transforms events before Umami sends them and does not check consent. Define the named global before the tracker loads.
 
 ## Verify Umami Analytics
 
-Allow `measurement` and confirm the tracker script loads with your `data-website-id` and sends a request to `/api/send` on Umami or your `hostUrl`. If your app calls `window.umami.track`, check `measurement` permission before each call.
+Allow `analytics` and confirm the tracker script loads with your `data-website-id` and sends a request to `/api/send` on Umami or your `hostUrl`. If your app calls `window.umami.track`, check `analytics` permission before each call.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

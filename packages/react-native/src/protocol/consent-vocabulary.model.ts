@@ -39,7 +39,7 @@ export const CONSENT_CATEGORIES = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 
@@ -65,7 +65,7 @@ export type OptionalConsentCategory = Exclude<AllConsentNames, 'necessary'>;
 export const OPTIONAL_CONSENT_CATEGORIES = [
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const satisfies readonly OptionalConsentCategory[];
 

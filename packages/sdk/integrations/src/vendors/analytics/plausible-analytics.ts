@@ -104,7 +104,7 @@ const buildPlausibleInitOptions = function buildPlausibleInitOptions(
  *
  * Seeds a small queue stub so early `window.plausible(...)` calls can be
  * buffered before the real tracker loads. Plausible is cookieless and only
- * tracks page views, so the script is gated on `measurement` consent and is
+ * tracks page views, so the script is gated on `analytics` consent and is
  * unloaded when consent is revoked.
  */
 export const plausibleAnalyticsManifest = {
@@ -124,7 +124,7 @@ export const plausibleAnalyticsManifest = {
 			type: 'defineStubFunction',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			attributes: {
@@ -282,7 +282,7 @@ export const plausibleAnalytics = function plausibleAnalytics({
 	const domain = readId(options.domain);
 	if (!scriptId && !domain) {
 		return skipScript('plausibleAnalytics: missing scriptId or domain', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: plausibleAnalyticsManifest,
 		});
 	}

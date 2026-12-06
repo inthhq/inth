@@ -15,7 +15,7 @@
 			{
 				"id": "stats",
 				"operations": ["stats"],
-				"purpose": "measurement",
+				"purpose": "analytics",
 				"vendor": {
 					"id": "acme",
 					"name": "acme"
@@ -78,9 +78,9 @@
 			{
 				"activity": "device-access",
 				"grantBy": "person",
-				"operation": "purpose:measurement",
+				"operation": "purpose:analytics",
 				"pack": "xt",
-				"purpose": "measurement",
+				"purpose": "analytics",
 				"requirement": "consent",
 				"separate": false,
 				"sources": ["law"]
@@ -100,7 +100,7 @@
 				"grantBy": "person",
 				"operation": "stats",
 				"pack": "xt",
-				"purpose": "measurement",
+				"purpose": "analytics",
 				"requirement": "consent",
 				"separate": false,
 				"sources": ["law"]
@@ -157,8 +157,8 @@
 			},
 			{
 				"alsoServes": [],
-				"id": "purpose:measurement",
-				"purpose": "measurement",
+				"id": "purpose:analytics",
+				"purpose": "analytics",
 				"requires": [],
 				"service": null,
 				"synthetic": true,
@@ -176,7 +176,7 @@
 			{
 				"alsoServes": [],
 				"id": "stats",
-				"purpose": "measurement",
+				"purpose": "analytics",
 				"requires": [],
 				"service": "stats",
 				"synthetic": false,
@@ -320,7 +320,7 @@
 				"en"
 			],
 			["control.op:ads@marketing", "ads", false, "en"],
-			["control.op:stats@measurement", "stats", false, "en"],
+			["control.op:stats@analytics", "stats", false, "en"],
 			["control.purpose:experience", "Experience", false, "en"],
 			[
 				"control.purpose:experience.description",
@@ -342,9 +342,9 @@
 				false,
 				"en"
 			],
-			["control.purpose:measurement", "Analytics", false, "en"],
+			["control.purpose:analytics", "Analytics", false, "en"],
 			[
-				"control.purpose:measurement.description",
+				"control.purpose:analytics.description",
 				"Helps us understand how people use the app and improve it.",
 				false,
 				"en"

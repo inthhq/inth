@@ -65,7 +65,7 @@ final class VendorJourney: XCTestCase {
 
   /// Wait for the probe the app reports after `count` earlier ones. Each SDK must accept
   /// the calls, and the app must read the measurement decision the step expects.
-  private func awaitVendorProbe(after count: Int, reason: String, measurement: Bool) throws -> [String: Any] {
+  private func awaitVendorProbe(after count: Int, reason: String, analytics: Bool) throws -> [String: Any] {
     let deadline = Date().addingTimeInterval(60)
     repeat {
       if let probe = try vendorProbes().dropFirst(count).first(where: { $0["reason"] as? String == reason }) {
@@ -80,10 +80,10 @@ final class VendorJourney: XCTestCase {
     return [:]
   }
 
-  private func sendVendorProbe(measurement: Bool) throws -> [String: Any] {
+  private func sendVendorProbe(analytics: Bool) throws -> [String: Any] {
     let count = try vendorProbes().count
     tap("fixture.vendor-probe")
-    return try awaitVendorProbe(after: count, reason: "button", measurement: measurement)
+    return try awaitVendorProbe(after: count, reason: "button", analytics: measurement)
   }
 
   private func recordVendorStep(_ step: String, probe: [String: Any], granted: Bool, since: Int, rows: [[String: Any]], extra: [String: Any] = [:]) throws {
@@ -124,7 +124,7 @@ final class VendorJourney: XCTestCase {
     }
     try recordVendorStep(step, probe: probe, granted: true, since: since, rows: observed.rows)
     for vendor in trafficVendors {
-      XCTAssertTrue(sent(observed.rows, vendor), "\(step): \(vendor) sent no \(vendor == "sentry" ? "replay" : name) after granting measurement: \(observed.rows)")
+      XCTAssertTrue(sent(observed.rows, vendor), "\(step): \(vendor) sent no \(vendor == "sentry" ? "replay" : name) after granting analytics: \(observed.rows)")
     }
   }
 
@@ -182,7 +182,7 @@ final class VendorJourney: XCTestCase {
     XCTFail("Not reachable: \(control)")
   }
 
-  /// Wait until a fixture text reads `value`, such as `measurement:granted`.
+  /// Wait until a fixture text reads `value`, such as `analytics:granted`.
   private func awaitLabel(_ identifier: String, _ value: String) {
     let label = app.staticTexts[identifier].firstMatch
     let deadline = Date().addingTimeInterval(30)
@@ -206,7 +206,7 @@ final class VendorJourney: XCTestCase {
     // The runner creates a new Simulator, so the Keychain holds no earlier subject.
     launch()
     // Vendor step 1: a fresh install sends nothing, including the launch probe.
-    try assertVendorsSilent("vendor-1-fresh-install", since: 0, probe: try awaitVendorProbe(after: 0, reason: "startup", measurement: false))
+    try assertVendorsSilent("vendor-1-fresh-install", since: 0, probe: try awaitVendorProbe(after: 0, reason: "startup", analytics: false))
     XCTAssertTrue(element("inth.first-layer.reject-all").waitForExistence(timeout: 60), "No native prompt\n\(app.debugDescription)")
     capture("01-fresh-prompt")
 
@@ -215,35 +215,35 @@ final class VendorJourney: XCTestCase {
     capture("02-rejected")
     // Vendor step 2: a refusal keeps every vendor silent.
     let rejectSeq = try governedCapture(since: 0).last
-    try assertVendorsSilent("vendor-2-reject-all", since: rejectSeq, probe: try sendVendorProbe(measurement: false))
+    try assertVendorsSilent("vendor-2-reject-all", since: rejectSeq, probe: try sendVendorProbe(analytics: false))
 
     tap("fixture.open-preferences")
-    tap("inth.prefs.category.measurement.switch")
-    XCTAssertEqual(element("inth.prefs.category.measurement.switch").value as? String, "1")
+    tap("inth.prefs.category.analytics.switch")
+    XCTAssertEqual(element("inth.prefs.category.analytics.switch").value as? String, "1")
     capture("03-measurement-switched-on")
     tap("inth.prefs.save")
-    awaitLabel("fixture.measurement", "measurement:granted")
+    awaitLabel("fixture.analytics", "analytics:granted")
     capture("04-measurement-granted")
     // Vendor step 3: measurement is the category every helper defaults to.
     let grantSeq = try governedCapture(since: 0).last
-    try assertVendorsCapture("vendor-3-grant-measurement", since: grantSeq, probe: try sendVendorProbe(measurement: true))
+    try assertVendorsCapture("vendor-3-grant-measurement", since: grantSeq, probe: try sendVendorProbe(analytics: true))
 
     tap("fixture.open-preferences")
     XCTAssertTrue(element("inth.prefs.reject-all").waitForExistence(timeout: 30))
     capture("05-preferences-before-withdrawal")
     tap("inth.prefs.reject-all")
-    awaitLabel("fixture.measurement", "measurement:denied")
+    awaitLabel("fixture.analytics", "analytics:denied")
     capture("06-withdrawn")
     // Vendor step 4: after in-flight uploads settle, a withdrawal stops every vendor.
     let settled = try vendorTrafficSettles(after: try governedCapture(since: 0).last)
-    try assertVendorsSilent("vendor-4-withdraw", since: settled.last, probe: try sendVendorProbe(measurement: false), extra: ["inFlightAfterWithdrawal": settled.inFlight])
+    try assertVendorsSilent("vendor-4-withdraw", since: settled.last, probe: try sendVendorProbe(analytics: false), extra: ["inFlightAfterWithdrawal": settled.inFlight])
 
     let probesBeforeRelaunch = try vendorProbes().count
     launch()
     // Vendor step 5: the saved refusal holds across a relaunch.
-    try assertVendorsSilent("vendor-5-relaunch-refused", since: settled.last, probe: try awaitVendorProbe(after: probesBeforeRelaunch, reason: "startup", measurement: false))
+    try assertVendorsSilent("vendor-5-relaunch-refused", since: settled.last, probe: try awaitVendorProbe(after: probesBeforeRelaunch, reason: "startup", analytics: false))
     awaitLabel("fixture.prompt", "prompt:none")
-    awaitLabel("fixture.measurement", "measurement:denied")
+    awaitLabel("fixture.analytics", "analytics:denied")
     capture("07-relaunched-refused")
   }
 

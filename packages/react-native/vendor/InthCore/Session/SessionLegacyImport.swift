@@ -107,10 +107,12 @@ public enum SessionLegacyImport {
            let catsObj = choiceObj["categories"] as? [String: Any]
         {
             for (rawCat, rawEntry) in catsObj {
-                guard let purpose = Policy.Purpose(rawValue: rawCat),
+                let normalizedCat = rawCat == "measurement" ? "analytics" : rawCat
+                guard let purpose = Policy.Purpose(rawValue: normalizedCat),
                       let entryObj = rawEntry as? [String: Any],
                       let value = entryObj["value"] as? Bool
                 else { continue }
+                if rawCat == "measurement", categories[purpose] != nil { continue }
                 let confirmedAt = int64Value(entryObj["confirmedAt"]) ?? 0
                 categories[purpose] = LegacyConsentImportInput.CategoryEntry(
                     value: value,

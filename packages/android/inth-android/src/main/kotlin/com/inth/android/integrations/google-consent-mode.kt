@@ -18,7 +18,7 @@ enum class GoogleConsentType(val key: String, val category: ConsentCategory) {
 	AD_STORAGE("ad_storage", ConsentCategory.MARKETING),
 	AD_USER_DATA("ad_user_data", ConsentCategory.MARKETING),
 	AD_PERSONALIZATION("ad_personalization", ConsentCategory.MARKETING),
-	ANALYTICS_STORAGE("analytics_storage", ConsentCategory.MEASUREMENT),
+	ANALYTICS_STORAGE("analytics_storage", ConsentCategory.ANALYTICS),
 	FUNCTIONALITY_STORAGE("functionality_storage", ConsentCategory.FUNCTIONALITY),
 	PERSONALIZATION_STORAGE("personalization_storage", ConsentCategory.EXPERIENCE),
 	SECURITY_STORAGE("security_storage", ConsentCategory.NECESSARY),

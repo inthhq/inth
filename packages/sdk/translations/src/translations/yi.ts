@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'די דאָזיקע קוקיס העלפֿן אונדז פֿאַרשטײן װי באַזוכער ניצן די װעבזײַט, און זי פֿאַרבעסערן.',
+			title: 'אַנאַליז',
+		},
 		experience: {
 			description:
 				'די דאָזיקע קוקיס העלפֿן אונדז געבן אַ בעסערע באַניצער־דערפֿאַרונג און אױספּרוּװן נײַע פֿונקציעס.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'די דאָזיקע קוקיס װערן גענוצט צו װײַזן פּאַסיקע רעקלאַמעס און מעסטן װי װירקזאַם זײ זײַנען.',
 			title: 'מאַרקעטינג',
-		},
-		measurement: {
-			description:
-				'די דאָזיקע קוקיס העלפֿן אונדז פֿאַרשטײן װי באַזוכער ניצן די װעבזײַט, און זי פֿאַרבעסערן.',
-			title: 'אַנאַליז',
 		},
 		necessary: {
 			description:

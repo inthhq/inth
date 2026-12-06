@@ -227,7 +227,7 @@ const createMatomoAnalyticsManifest = function createMatomoAnalyticsManifest(
 	return {
 		...vendorManifestContract,
 		alwaysLoad,
-		category: 'measurement',
+		category: 'analytics',
 		install: buildInstallSteps(options),
 		onBeforeLoadDenied,
 		onBeforeLoadGranted,
@@ -425,7 +425,7 @@ export const matomoAnalytics = function matomoAnalytics(
 	if (!trackerUrl || !scriptUrl) {
 		return skipScript(
 			'matomoAnalytics: missing matomoUrl, cloudId, or explicit trackerUrl and scriptUrl',
-			{ category: 'measurement', manifest: matomoAnalyticsManifest }
+			{ category: 'analytics', manifest: matomoAnalyticsManifest }
 		);
 	}
 

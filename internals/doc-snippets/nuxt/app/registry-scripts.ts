@@ -5,7 +5,7 @@ import { metaPixel } from '@inth/integrations/meta-pixel';
 
 export const scripts = [
 	// Was useScriptGoogleAnalytics({ id: 'G-XXXXXXXXXX' })
-	gtag({ category: 'measurement', id: 'G-XXXXXXXXXX' }),
+	gtag({ category: 'analytics', id: 'G-XXXXXXXXXX' }),
 	// Was useScriptGoogleTagManager({ id: 'GTM-XXXXXXX' })
 	googleTagManager({ id: 'GTM-XXXXXXX' }),
 	// Was useScriptMetaPixel({ id: '123456789012345' })

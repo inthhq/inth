@@ -44,7 +44,7 @@ const useHasConsent = function useHasConsent() {
  * Whether a purpose, a service or one of a service's operations may run:
  * the one `has()` every framework shares, backed by the policies session.
  *
- * @param target - A purpose (`'measurement'`), `{ service }` or
+ * @param target - A purpose (`'analytics'`), `{ service }` or
  * `{ service, operation }`, or a ref or getter of one.
  * @returns A computed `true` while the target's gate is open.
  * @example
@@ -152,7 +152,7 @@ const useConsentSave = function useConsentSave() {
 		for (const category of [
 			'functionality',
 			'experience',
-			'measurement',
+			'analytics',
 			'marketing',
 		] as const) {
 			next[category] = selected.has(category);

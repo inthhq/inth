@@ -3,7 +3,7 @@ import type { ConsentKernel, ConsentState } from '@inth/sdk/engine';
 const OPTIONAL_PURPOSES: readonly (keyof ConsentState)[] = [
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 

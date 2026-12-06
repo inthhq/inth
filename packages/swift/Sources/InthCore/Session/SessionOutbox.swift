@@ -610,8 +610,44 @@ public final class SessionOutbox: @unchecked Sendable {
         return store.set(data, for: key)
     }
 
+    private static func normalizeLegacyCommand(_ cmd: [String: Any]) -> [String: Any] {
+        var next = cmd
+        if let target = cmd["target"] as? String, target == "purpose:measurement" {
+            next["target"] = "purpose:analytics"
+        }
+        if let decisions = cmd["decisions"] as? [[String: Any]] {
+            next["decisions"] = decisions.map { decision -> [String: Any] in
+                var d = decision
+                if let op = decision["operation"] as? String, op == "purpose:measurement" {
+                    d["operation"] = "purpose:analytics"
+                }
+                if let purpose = decision["purpose"] as? String, purpose == "measurement" {
+                    d["purpose"] = "analytics"
+                }
+                return d
+            }
+        }
+        return next
+    }
+
+    private static func normalizeLegacyOutboxData(_ data: Data) -> Data {
+        guard var doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let acts = doc["acts"] as? [[String: Any]]
+        else {
+            return data
+        }
+        doc["acts"] = acts.map { act -> [String: Any] in
+            guard let cmd = act["command"] as? [String: Any] else { return act }
+            var next = act
+            next["command"] = normalizeLegacyCommand(cmd)
+            return next
+        }
+        return (try? JSONSerialization.data(withJSONObject: doc)) ?? data
+    }
+
     private static func load(from store: (any ConsentStore)?, key: String) -> OutboxDoc {
-        guard let data = store?.data(for: key),
+        guard let rawData = store?.data(for: key),
+              let data = Optional(normalizeLegacyOutboxData(rawData)),
               var decoded = try? JSONDecoder().decode(OutboxDoc.self, from: data),
               decoded.v == 3
         else {

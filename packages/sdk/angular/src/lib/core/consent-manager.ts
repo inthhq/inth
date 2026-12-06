@@ -196,7 +196,7 @@ const noop = () => {
  * export class AnalyticsStatus {
  *   readonly #consent = inject(ConsentManager);
  *   protected readonly measurement = computed(() =>
- *     this.#consent.has('measurement')
+ *     this.#consent.has('analytics')
  *   );
  * }
  * ```

@@ -70,10 +70,10 @@ const revokedState = (previous: Readonly<Record<string, unknown>> | null) => ({
 	gppString: null,
 	model: previous?.model ?? null,
 	permissions: {
+		analytics: false,
 		experience: false,
 		functionality: false,
 		marketing: false,
-		measurement: false,
 		necessary: true,
 	},
 	ready: false,

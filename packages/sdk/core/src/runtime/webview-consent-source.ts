@@ -60,7 +60,7 @@ const OPTIONAL_CATEGORIES = [
 	'experience',
 	'functionality',
 	'marketing',
-	'measurement',
+	'analytics',
 ] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

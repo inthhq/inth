@@ -16,7 +16,7 @@ const CATEGORIES: AllConsentNames[] = [
 	'necessary',
 	'functionality',
 	'marketing',
-	'measurement',
+	'analytics',
 	'experience',
 ];
 

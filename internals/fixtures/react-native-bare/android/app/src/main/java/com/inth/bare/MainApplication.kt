@@ -76,7 +76,7 @@ class MainApplication : Application(), ReactApplication {
             if (latest.has("now")) clock.set(latest.getLong("now"))
             val snapshot = com.inth.core.Inth.snapshot()
             val gates = org.json.JSONObject()
-            listOf(com.inth.core.model.ConsentCategory.FUNCTIONALITY, com.inth.core.model.ConsentCategory.EXPERIENCE, com.inth.core.model.ConsentCategory.MEASUREMENT, com.inth.core.model.ConsentCategory.MARKETING).forEach {
+            listOf(com.inth.core.model.ConsentCategory.FUNCTIONALITY, com.inth.core.model.ConsentCategory.EXPERIENCE, com.inth.core.model.ConsentCategory.ANALYTICS, com.inth.core.model.ConsentCategory.MARKETING).forEach {
               gates.put(it.wireName, com.inth.core.Inth.isAllowed(it))
             }
             val body = org.json.JSONObject().put("source", "native-core").put("gates", gates)

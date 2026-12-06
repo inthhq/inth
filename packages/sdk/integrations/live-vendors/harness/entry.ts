@@ -26,10 +26,10 @@ declare global {
 }
 
 const grantedConsents: ConsentState = {
+	analytics: true,
 	experience: true,
 	functionality: true,
 	marketing: true,
-	measurement: true,
 	necessary: true,
 };
 

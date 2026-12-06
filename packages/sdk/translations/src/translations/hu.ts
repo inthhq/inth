@@ -33,6 +33,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Ezek a sütik segítenek megérteni, hogyan lépnek kapcsolatba a látogatók a weboldallal, és javítják annak teljesítményét.',
+			title: 'Analitika',
+		},
 		experience: {
 			description:
 				'Ezek a sütik segítenek jobb felhasználói élményt nyújtani és új funkciókat tesztelni.',
@@ -47,11 +52,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Ezeket a sütiket releváns hirdetések megjelenítésére és hatékonyságuk nyomon követésére használjuk.',
 			title: 'Marketing',
-		},
-		measurement: {
-			description:
-				'Ezek a sütik segítenek megérteni, hogyan lépnek kapcsolatba a látogatók a weboldallal, és javítják annak teljesítményét.',
-			title: 'Analitika',
 		},
 		necessary: {
 			description:

@@ -7,7 +7,7 @@ icon: plausible
 group: integrations
 ---
 
-The `plausibleAnalytics` helper keeps Plausible Analytics off the page and `window.plausible` undefined until `measurement` is granted. It sends no consent signal to Plausible. On withdrawal, Inth removes the script element and reloads the page by default.
+The `plausibleAnalytics` helper keeps Plausible Analytics off the page and `window.plausible` undefined until `analytics` is granted. It sends no consent signal to Plausible. On withdrawal, Inth removes the script element and reloads the page by default.
 
 ## Configure Plausible Analytics
 
@@ -44,14 +44,14 @@ The helper writes `customProperties`, `endpoint`, `fileDownloads`, `hashBasedRou
 
 ## Loading and revocation
 
-`plausibleAnalytics` uses the `measurement` category. On grant, the helper defines a queueing `window.plausible` stub if one does not already exist, then loads the tracker so calls queued before load still run.
+`plausibleAnalytics` uses the `analytics` category. On grant, the helper defines a queueing `window.plausible` stub if one does not already exist, then loads the tracker so calls queued before load still run.
 
-On revocation, the helper removes the script element and calls no Plausible API. Plausible sets no cookies, but Inth still waits for `measurement` permission before loading it.
+On revocation, the helper removes the script element and calls no Plausible API. Plausible sets no cookies, but Inth still waits for `analytics` permission before loading it.
 
 ## Verify Plausible Analytics
 
-1. Allow `measurement` and confirm `pa-<scriptId>.js`, or `script.js` with `data-domain` for legacy snippets, loads in DevTools Network.
+1. Allow `analytics` and confirm `pa-<scriptId>.js`, or `script.js` with `data-domain` for legacy snippets, loads in DevTools Network.
 2. Confirm a page view request goes to `plausible.io/api/event` or your custom `endpoint`.
-3. Because `window.plausible` remains defined after revocation, check `measurement` permission before sending custom events.
+3. Because `window.plausible` remains defined after revocation, check `analytics` permission before sending custom events.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

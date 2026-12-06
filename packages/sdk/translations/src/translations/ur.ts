@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'یہ کوکیز ہمیں یہ سمجھنے میں مدد دیتی ہیں کہ زائرین ویب سائٹ کو کیسے استعمال کرتے ہیں، تاکہ ہم اس کی کارکردگی بہتر بنا سکیں۔',
+			title: 'تجزیات',
+		},
 		experience: {
 			description:
 				'یہ کوکیز ہمیں صارف کا بہتر تجربہ فراہم کرنے اور نئی خصوصیات آزمانے میں مدد دیتی ہیں۔',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'یہ کوکیز متعلقہ اشتہارات دکھانے اور ان کی تاثیر جانچنے کے لیے استعمال ہوتی ہیں۔',
 			title: 'مارکیٹنگ',
-		},
-		measurement: {
-			description:
-				'یہ کوکیز ہمیں یہ سمجھنے میں مدد دیتی ہیں کہ زائرین ویب سائٹ کو کیسے استعمال کرتے ہیں، تاکہ ہم اس کی کارکردگی بہتر بنا سکیں۔',
-			title: 'تجزیات',
 		},
 		necessary: {
 			description:

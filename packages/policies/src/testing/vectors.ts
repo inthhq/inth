@@ -388,7 +388,7 @@ const france: Scenario = {
 					trackerLifetime: 'P13M',
 				},
 				id: 'stats',
-				purpose: 'measurement',
+				purpose: 'analytics',
 				vendor: 'acme',
 			},
 		},
@@ -441,7 +441,7 @@ const france: Scenario = {
 		}),
 	],
 	services: [
-		{ catalogue: 'stats', id: 'stats', purpose: 'measurement', vendor: 'acme' },
+		{ catalogue: 'stats', id: 'stats', purpose: 'analytics', vendor: 'acme' },
 	],
 };
 
@@ -469,7 +469,7 @@ const noServicesEuOptIn: Scenario = {
 					when: [
 						{
 							fact: 'purpose',
-							in: ['functionality', 'experience', 'measurement', 'marketing'],
+							in: ['functionality', 'experience', 'analytics', 'marketing'],
 						},
 					],
 				},
@@ -548,7 +548,7 @@ const noServicesNotice: Scenario = {
 					when: [
 						{
 							fact: 'purpose',
-							in: ['functionality', 'experience', 'measurement', 'marketing'],
+							in: ['functionality', 'experience', 'analytics', 'marketing'],
 						},
 					],
 				},
@@ -817,12 +817,7 @@ export const vectorInputs = function vectorInputs(): Record<
 		[
 			{
 				container: { position: 'start', type: 'card' },
-				preselected: [
-					'experience',
-					'functionality',
-					'marketing',
-					'measurement',
-				],
+				preselected: ['experience', 'functionality', 'marketing', 'analytics'],
 			},
 		]
 	);
@@ -831,7 +826,7 @@ export const vectorInputs = function vectorInputs(): Record<
 		[
 			{
 				container: { position: 'start', type: 'card' },
-				preselected: ['measurement'],
+				preselected: ['analytics'],
 			},
 		]
 	);
@@ -840,12 +835,7 @@ export const vectorInputs = function vectorInputs(): Record<
 		[
 			{
 				container: { position: 'start', type: 'card' },
-				preselected: [
-					'experience',
-					'functionality',
-					'marketing',
-					'measurement',
-				],
+				preselected: ['experience', 'functionality', 'marketing', 'analytics'],
 			},
 		]
 	);
@@ -875,12 +865,7 @@ export const vectorInputs = function vectorInputs(): Record<
 		{ policy: preselectedAllowedPolicy }
 	);
 	const perOpPreselectedPolicy = (options: {
-		preselected: (
-			| 'functionality'
-			| 'experience'
-			| 'measurement'
-			| 'marketing'
-		)[];
+		preselected: ('functionality' | 'experience' | 'analytics' | 'marketing')[];
 		services: Scenario['services'];
 		rights?: Pack['rights'];
 	}): ResolvedPolicy =>
@@ -957,19 +942,19 @@ export const vectorInputs = function vectorInputs(): Record<
 		{ policy: perOpTwoMarketingPolicy }
 	);
 	const perOpMultiPurposePolicy = perOpPreselectedPolicy({
-		preselected: ['measurement'],
+		preselected: ['analytics'],
 		services: [
 			{
 				facts: { accessesDevice: true },
 				id: 'stats',
-				purpose: 'measurement',
+				purpose: 'analytics',
 				vendor: 'acme',
 			},
 			{
 				alsoServes: ['marketing'],
 				facts: { accessesDevice: true },
 				id: 'combo',
-				purpose: 'measurement',
+				purpose: 'analytics',
 				vendor: 'beta',
 			},
 		],
@@ -1421,13 +1406,13 @@ export const vectorInputs = function vectorInputs(): Record<
 							{
 								facts: { accessesDevice: true },
 								id: 'stats',
-								purpose: 'measurement',
+								purpose: 'analytics',
 								vendor: 'acme',
 							},
 							{
 								facts: { accessesDevice: true, valueExchange: 'monetary' },
 								id: 'beacon',
-								purpose: 'measurement',
+								purpose: 'analytics',
 								vendor: 'beta',
 							},
 						],
@@ -1587,7 +1572,7 @@ export const vectorInputs = function vectorInputs(): Record<
 												in: [
 													'functionality',
 													'experience',
-													'measurement',
+													'analytics',
 													'marketing',
 												],
 											},
@@ -1640,7 +1625,7 @@ export const vectorInputs = function vectorInputs(): Record<
 												in: [
 													'functionality',
 													'experience',
-													'measurement',
+													'analytics',
 													'marketing',
 												],
 											},
@@ -1650,9 +1635,7 @@ export const vectorInputs = function vectorInputs(): Record<
 										activity: 'sale',
 										id: 'sale-opt-out',
 										sources: ['law'],
-										when: [
-											{ fact: 'purpose', in: ['marketing', 'measurement'] },
-										],
+										when: [{ fact: 'purpose', in: ['marketing', 'analytics'] }],
 									},
 								],
 								rights: [
@@ -1721,11 +1704,7 @@ export const vectorInputs = function vectorInputs(): Record<
 					{
 						input: {
 							at: AT,
-							choicePurposes: [
-								'necessary',
-								'marketing',
-								'measurement',
-							] as const,
+							choicePurposes: ['necessary', 'marketing', 'analytics'] as const,
 							delivered: nothingDelivered,
 							policy: categoryEuPolicy,
 							state: rejectedMarketing,
@@ -1778,7 +1757,7 @@ export const vectorInputs = function vectorInputs(): Record<
 					at: AT,
 					compile: scenarioInput(ca),
 					delivered: { notices: ['notice-at-collection'], objectionRoutes: [] },
-					operations: ['shop-ads', 'purpose:marketing', 'purpose:measurement'],
+					operations: ['shop-ads', 'purpose:marketing', 'purpose:analytics'],
 					place: 'US-CA',
 					templateSet,
 				},
@@ -1865,7 +1844,7 @@ export const vectorInputs = function vectorInputs(): Record<
 									'experience',
 									'functionality',
 									'marketing',
-									'measurement',
+									'analytics',
 								],
 							},
 						}),
@@ -2334,19 +2313,19 @@ export const vectorInputs = function vectorInputs(): Record<
 									{
 										facts: { accessesDevice: true },
 										id: 'stats',
-										purpose: 'measurement',
+										purpose: 'analytics',
 										vendor: 'acme',
 									},
 									{
 										facts: { accessesDevice: true, valueExchange: 'monetary' },
 										id: 'beacon',
-										purpose: 'measurement',
+										purpose: 'analytics',
 										vendor: 'beta',
 									},
 								],
 							}),
 							delivered: { notices: [], objectionRoutes: [] },
-							operations: ['stats', 'beacon', 'purpose:measurement'],
+							operations: ['stats', 'beacon', 'purpose:analytics'],
 							place: 'XT',
 						},
 						name: 'vendors-choice-locked-sibling-opens-purpose',
@@ -2357,7 +2336,7 @@ export const vectorInputs = function vectorInputs(): Record<
 								vact(1, {
 									action: 'grant',
 									expectedRevision: 'root',
-									target: { kind: 'purposes', purposes: ['measurement'] },
+									target: { kind: 'purposes', purposes: ['analytics'] },
 								}),
 								vact(2, {
 									action: 'grant',
@@ -2420,13 +2399,13 @@ export const vectorInputs = function vectorInputs(): Record<
 									{
 										facts: { accessesDevice: true, valueExchange: 'monetary' },
 										id: 'beacon',
-										purpose: 'measurement',
+										purpose: 'analytics',
 										vendor: 'beta',
 									},
 								],
 							}),
 							delivered: { notices: [], objectionRoutes: [] },
-							operations: ['beacon', 'purpose:measurement'],
+							operations: ['beacon', 'purpose:analytics'],
 							place: 'XT',
 						},
 						name: 'vendors-choice-all-locked-keeps-purpose-closed',
@@ -3157,7 +3136,7 @@ export const vectorInputs = function vectorInputs(): Record<
 									},
 								],
 								expectedRevision: 'r1',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
@@ -3209,7 +3188,7 @@ export const vectorInputs = function vectorInputs(): Record<
 									},
 								],
 								expectedRevision: 'r2',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 								verification: 'mismatch',
 							}),
 						},
@@ -3248,7 +3227,7 @@ export const vectorInputs = function vectorInputs(): Record<
 									},
 								],
 								expectedRevision: 'root',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
@@ -3300,14 +3279,14 @@ export const vectorInputs = function vectorInputs(): Record<
 									},
 								],
 								expectedRevision: 'root',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
 							act: vact(2, {
 								action: 'grant',
 								expectedRevision: 'r1',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
@@ -3361,7 +3340,7 @@ export const vectorInputs = function vectorInputs(): Record<
 									},
 								],
 								expectedRevision: 'r5',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
@@ -3391,7 +3370,7 @@ export const vectorInputs = function vectorInputs(): Record<
 									},
 								],
 								expectedRevision: 'root',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
@@ -3443,7 +3422,7 @@ export const vectorInputs = function vectorInputs(): Record<
 									},
 								],
 								expectedRevision: 'root',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
@@ -3470,7 +3449,7 @@ export const vectorInputs = function vectorInputs(): Record<
 									},
 								],
 								expectedRevision: 'r2',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
@@ -3512,7 +3491,7 @@ export const vectorInputs = function vectorInputs(): Record<
 									},
 								],
 								expectedRevision: 'root',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
@@ -3583,7 +3562,7 @@ export const vectorInputs = function vectorInputs(): Record<
 								],
 								expectedRevision: 'root',
 								scope: 'device',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
@@ -3607,7 +3586,7 @@ export const vectorInputs = function vectorInputs(): Record<
 									revisions: { device: 'r1', 'known-person': 'root' },
 								},
 								scope: 'known-person',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
@@ -3654,7 +3633,7 @@ export const vectorInputs = function vectorInputs(): Record<
 									},
 								],
 								expectedRevision: 'root',
-								target: { kind: 'purposes', purposes: ['measurement'] },
+								target: { kind: 'purposes', purposes: ['analytics'] },
 							}),
 						},
 						{
@@ -3671,7 +3650,7 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 						...(
 							[
-								{ kind: 'purposes', purposes: ['measurement'] },
+								{ kind: 'purposes', purposes: ['analytics'] },
 								{
 									activity: 'profiling',
 									kind: 'separate',

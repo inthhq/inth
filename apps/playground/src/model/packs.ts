@@ -25,7 +25,7 @@ import { chFadp, deTdddg, esLssi, jpAppi, WORLD_PACKS } from './packs-world';
 const OPTIONAL: readonly Purpose[] = [
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 
@@ -618,10 +618,10 @@ const COVERAGE: Readonly<Record<Territory, readonly CoverageEntry[]>> = {
 
 /** The product's purpose defaults: nothing assumed, so unknown facts stay cautious. */
 export const PURPOSE_DEFAULTS: PurposeDefaults = {
+	analytics: {},
 	experience: {},
 	functionality: {},
 	marketing: {},
-	measurement: {},
 	necessary: {},
 };
 

@@ -57,20 +57,20 @@ model, no block renders.
 - Under an `opt-out` policy while an opt-out is held, opting back in uses a
   two-step confirmation dialog. Clicking **Opt back in…**, clicking Accept
   All, or turning `marketing` back on and saving opens a separate modal dialog
-  instead of saving right away (`measurement` decides when `marketing` is not
+  instead of saving right away (`analytics` decides when `marketing` is not
   in scope). Focus starts on the cancel button, both buttons have equal
   prominence, and Escape cancels without saving. Confirming lifts a device
   opt-out, or asks the backend to lift an account opt-out, which stays in
-  force until the backend confirms it. Turning `measurement` on while
-  `marketing` stays off allows `measurement` without lifting the opt-out and
+  force until the backend confirms it. Turning `analytics` on while
+  `marketing` stays off allows `analytics` without lifting the opt-out and
   skips confirmation. Under an `opt-in` policy, Accept still lifts a held
   opt-out in one step.
 - While GPC is active under a policy that maps it, signal-restricted switches
-  and `marketing` (or `measurement` when `marketing` is not in scope) stay off
+  and `marketing` (or `analytics` when `marketing` is not in scope) stay off
   and disabled with a notice below each locked row, no **Opt back in…** link
   appears, and Save Settings and Accept All skip locked categories. When an
   account holds the opt-out and GPC is off, the account notice appears below
-  `marketing` (or `measurement` when `marketing` is not in scope) and the
+  `marketing` (or `analytics` when `marketing` is not in scope) and the
   switches stay usable.
 
 Read the same derived state and receipt from `ConsentManager.optOutState()`.

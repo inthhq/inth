@@ -28,10 +28,10 @@
 	],
 	"usage": [
 		"Add the tag and reload. The banner appears when the visitor's policy asks for one",
-		"Change vendor tags to `type=\"text/plain\"` with `data-inth-category=\"measurement\"` so they load when the resolved policy allows that category",
+		"Change vendor tags to `type=\"text/plain\"` with `data-inth-category=\"analytics\"` so they load when the resolved policy allows that category",
 		"Link to `#inth-preferences` so visitors can reopen consent settings in `ConsentBanner`",
 		"For every attribute and method, see the [HTML docs](https://inth.com/docs/sdk/html/attributes-and-api)",
-		"```js\nwindow.inth = window.inth || [];\ninth.push(['on', 'consent', () => {\n  if (inth.has('measurement')) {\n    startAnalytics();\n  }\n}]);\n```"
+		"```js\nwindow.inth = window.inth || [];\ninth.push(['on', 'consent', () => {\n  if (inth.has('analytics')) {\n    startAnalytics();\n  }\n}]);\n```"
 	],
 	"docsLink": "https://inth.com/docs/sdk/html/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/html/quickstart",

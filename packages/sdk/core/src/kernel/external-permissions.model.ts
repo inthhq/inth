@@ -5,10 +5,10 @@ export const normalizeExternalPermissions = (
 	permissions: Partial<ConsentState>
 ): Readonly<ConsentState> =>
 	Object.freeze({
+		analytics: permissions.analytics === true,
 		experience: permissions.experience === true,
 		functionality: permissions.functionality === true,
 		marketing: permissions.marketing === true,
-		measurement: permissions.measurement === true,
 		necessary: true,
 	});
 

@@ -88,7 +88,7 @@ const Layout = Astro.locals.inth?.isIab ? IABLayout : BaseLayout;
 ---
 ```
 
-Use `Astro.locals.inth?.has('measurement')` or
+Use `Astro.locals.inth?.has('analytics')` or
 `Astro.locals.inth?.has({ service: 'youtube' })` for what may run on this
 request, such as an embed the server can render. Remember that a choice the
 visitor makes on the page only reaches the server on the next request. Content

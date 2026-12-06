@@ -246,7 +246,11 @@ const normalizeAccountChoices = function normalizeAccountChoices(
 		Record<OptionalConsentCategory, AccountCategoryDecision>
 	> = {};
 	for (const key of ownKeys(rawChoices)) {
-		if (!isOptionalConsentCategory(key)) {
+		const normalizedKey = key === 'measurement' ? 'analytics' : key;
+		if (!isOptionalConsentCategory(normalizedKey)) {
+			continue;
+		}
+		if (key === 'measurement' && choices[normalizedKey] !== undefined) {
 			continue;
 		}
 		const entry = rawChoices[key];
@@ -271,7 +275,7 @@ const normalizeAccountChoices = function normalizeAccountChoices(
 			}
 			continue;
 		}
-		choices[key] =
+		choices[normalizedKey] =
 			value && expiresAt !== undefined
 				? { basis, expiresAt, rawConfirmedAt: confirmedAt, value }
 				: { basis, rawConfirmedAt: confirmedAt, value };

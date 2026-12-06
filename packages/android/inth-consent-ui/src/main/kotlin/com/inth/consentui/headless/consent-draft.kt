@@ -265,7 +265,7 @@ class ConsentDraft internal constructor(
             ConsentCategory.NECESSARY -> text.necessaryTitle to text.necessaryDescription
             ConsentCategory.FUNCTIONALITY -> text.functionalityTitle to text.functionalityDescription
             ConsentCategory.EXPERIENCE -> text.experienceTitle to text.experienceDescription
-            ConsentCategory.MEASUREMENT -> text.measurementTitle to text.measurementDescription
+            ConsentCategory.ANALYTICS -> text.analyticsTitle to text.analyticsDescription
             ConsentCategory.MARKETING -> text.marketingTitle to text.marketingDescription
         }
         val optOutLock = categoryOptOutLock(category)

@@ -18,7 +18,7 @@
 		"Create one runtime for the page with `createConsentRuntime`, your `projectUrl`, and a mode such as `hosted()`",
 		"Call `runtime.start()` in the browser",
 		"Render your banner from `runtime.kernel.getSnapshot()` and update it from `runtime.kernel.subscribe()`",
-		"Record choices with `runtime.kernel.commands.save('all')`, `save('none')`, or an object such as `{ measurement: true }`",
+		"Record choices with `runtime.kernel.commands.save('all')`, `save('none')`, or an object such as `{ analytics: true }`",
 		"For the full walkthrough, see the [headless runtime guide](https://inth.com/docs/sdk/javascript/headless)",
 		"```ts\n// src/consent-runtime.ts\nimport { hosted } from '@inth/sdk-core'\nimport { createConsentRuntime } from '@inth/sdk-core/runtime'\n\nexport const runtime = createConsentRuntime({\n  mode: hosted(),\n  projectUrl: 'https://your-project.inth.app',\n})\n```"
 	],

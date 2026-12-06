@@ -249,7 +249,7 @@ export const subjectCookieBannerInputSchema = v.object({
 	preferences: v.pipe(
 		v.record(v.string(), v.boolean()),
 		v.description('Consent preferences keyed by category.'),
-		v.examples([{ marketing: false, measurement: true, necessary: true }])
+		v.examples([{ analytics: true, marketing: false, necessary: true }])
 	),
 	type: v.literal('cookie_banner'),
 	/**

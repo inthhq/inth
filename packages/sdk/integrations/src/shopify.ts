@@ -63,7 +63,7 @@ export interface ShopifyCustomerPrivacyOptions {
 	 * Override which Inth category grants `analytics`, `marketing` and
 	 * `preferences`. `sale_of_data` always follows the opt-out record and the
 	 * active policy's opt-out categories.
-	 * @default { analytics: 'measurement', marketing: 'marketing', preferences: 'functionality' }
+	 * @default { analytics: 'analytics', marketing: 'marketing', preferences: 'functionality' }
 	 */
 	categories?: Partial<ShopifyConsentCategories>;
 	/**
@@ -103,7 +103,7 @@ export interface ShopifyCustomerPrivacyBridge {
 /** The categories the bridge uses when you don't override them. */
 export const DEFAULT_SHOPIFY_CONSENT_CATEGORIES: Readonly<ShopifyConsentCategories> =
 	{
-		analytics: 'measurement',
+		analytics: 'analytics',
 		marketing: 'marketing',
 		preferences: 'functionality',
 	};

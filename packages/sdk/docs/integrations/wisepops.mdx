@@ -68,7 +68,7 @@ Wisepops integrates with Shopify Customer Privacy automatically, and Inth does n
 
 In a private window with an opt-in policy, filter DevTools Network by `wisepops` and check Application storage:
 
-1. Load the page before choosing, reject consent and reload, then allow an unrelated category like `measurement`. Confirm no Wisepops requests, `window.wisepops` global, or storage entries appear.
+1. Load the page before choosing, reject consent and reload, then allow an unrelated category like `analytics`. Confirm no Wisepops requests, `window.wisepops` global, or storage entries appear.
 2. Allow the mapped category. Confirm `loader.js?v=3&h=...` loads without reload; it may redirect under `wisepops.net/h/<siteId>/`.
 3. Navigate between routes to verify automatic pageviews, or confirm manual pageviews stay blocked when denied.
 4. Withdraw the mapped category and save. Confirm Inth reloads the page and makes no Wisepops requests or queue setup.

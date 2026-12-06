@@ -415,6 +415,37 @@ const resolveReplacement = (
 
 const keyOf = (act: QueuedAct): string => act.command.idempotencyKey;
 
+const normalizeLegacyQueuedAct = (act: QueuedAct): QueuedAct => {
+	const { command } = act;
+	const hasLegacyTarget = (command.target as string) === 'purpose:measurement';
+	const hasLegacyDecision =
+		Array.isArray(command.decisions) &&
+		command.decisions.some(
+			(d) =>
+				d.operation === 'purpose:measurement' ||
+				(d.purpose as string) === 'measurement'
+		);
+	if (!hasLegacyTarget && !hasLegacyDecision) {
+		return act;
+	}
+	const nextCommand = { ...command };
+	if (hasLegacyTarget) {
+		nextCommand.target = 'purpose:analytics';
+	}
+	if (hasLegacyDecision && Array.isArray(command.decisions)) {
+		nextCommand.decisions = command.decisions.map((d) => ({
+			...d,
+			operation:
+				d.operation === 'purpose:measurement'
+					? 'purpose:analytics'
+					: d.operation,
+			purpose:
+				(d.purpose as string) === 'measurement' ? 'analytics' : d.purpose,
+		}));
+	}
+	return { ...act, command: nextCommand };
+};
+
 /**
  * A stored document; empty when absent or unreadable. Settled, repeated, or
  * pre-schema-3 acts (v: 1, token-based, or lacking valid `observed`/`shown`)
@@ -455,7 +486,11 @@ const parse = function parse(raw: string | null): OutboxDoc {
 				);
 			})
 			// An act stored without its own clear generation has the document's.
-			.map((a) => (typeof a.clearGen === 'number' ? a : { ...a, clearGen }));
+			.map((a) =>
+				normalizeLegacyQueuedAct(
+					typeof a.clearGen === 'number' ? a : { ...a, clearGen }
+				)
+			);
 		const doc: OutboxDoc = { acts, clearGen, streams, v: 3 };
 		if (Array.isArray(value.listedStored)) {
 			doc.listedStored = value.listedStored.filter(

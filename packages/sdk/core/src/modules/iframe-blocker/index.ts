@@ -103,7 +103,7 @@ const KNOWN_PURPOSES: ReadonlySet<string> = new Set<AllConsentNames>([
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ]);
 

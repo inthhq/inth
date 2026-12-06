@@ -62,10 +62,10 @@ export const buildFakeSnapshot = function buildFakeSnapshot(
 		activeUI: 'banner',
 		consentCategories: null,
 		effectivePermissions: {
+			analytics: false,
 			experience: false,
 			functionality: true,
 			marketing: false,
-			measurement: false,
 			necessary: true,
 		},
 		error: null,
@@ -1110,10 +1110,10 @@ export const createFakeNativeInth = function createFakeNativeInth(
 					activeUI: 'none',
 					consentCategories: value.consentCategories,
 					effectivePermissions: {
+						analytics: false,
 						experience: false,
 						functionality: false,
 						marketing: false,
-						measurement: false,
 						necessary: true,
 					},
 					location: null,

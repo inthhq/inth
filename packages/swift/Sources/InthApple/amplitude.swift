@@ -22,7 +22,7 @@ public final class AmplitudeIntegration: @unchecked Sendable {
     ///   - setOptOut: Sets Amplitude's `optOut`.
     public init(
         core: ConsentCore,
-        category: OptionalConsentCategory = .measurement,
+        category: OptionalConsentCategory = .analytics,
         setOptOut: @escaping @Sendable (Bool) -> Void
     ) {
         binding = categoryBinding(core: core, category: category.category) { allowed, stillAllowed in

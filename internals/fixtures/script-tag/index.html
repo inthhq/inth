@@ -128,7 +128,7 @@
 						{
 							id: 'example-analytics',
 							src: '/vendor/analytics.js',
-							category: 'measurement',
+							category: 'analytics',
 							onLoad: () => window.exampleAnalytics.track('page_view'),
 						},
 						{
@@ -143,7 +143,7 @@
 								id: 'track',
 								domain: location.hostname,
 								pathIncludes: '/api/track',
-								category: 'measurement',
+								category: 'analytics',
 							},
 						],
 						onRequestBlocked: (info) =>
@@ -298,13 +298,13 @@
 					<h3>Analytics SDK</h3>
 					<p>
 						Listed under <code>scripts</code> with
-						<code>category: 'measurement'</code>. Loads once granted; its
+						<code>category: 'analytics'</code>. Loads once granted; its
 						<code>onLoad</code> tracks a page view.
 					</p>
 					<span
 						class="status"
-						data-check="measurement"
-						>measurement: ?</span
+						data-check="analytics"
+						>analytics: ?</span
 					>
 				</div>
 				<div class="card">

@@ -269,7 +269,7 @@ memorySaveCore.bootstrap(config(seedStore))
 var memoryCommits = 0
 let memorySaveTiming = measure(iterations: 500, warmup: 25) { index in
     // Alternate, so every save is a change and none is a no-op.
-    let result = memorySaveCore.save(.custom([.measurement: index % 2 == 0]))
+    let result = memorySaveCore.save(.custom([.analytics: index % 2 == 0]))
     if result.status == .committed { memoryCommits += 1 }
 }
 report("save(.custom), in-memory store", memorySaveTiming, unit: "µs", budget: 50_000)
@@ -283,7 +283,7 @@ let fileSaveCore = ConsentCore()
 fileSaveCore.bootstrap(config(fileStore))
 var fileCommits = 0
 let fileSaveTiming = measure(iterations: 200, warmup: 10) { index in
-    let result = fileSaveCore.save(.custom([.measurement: index % 2 == 0]))
+    let result = fileSaveCore.save(.custom([.analytics: index % 2 == 0]))
     if result.status == .committed { fileCommits += 1 }
 }
 report(
@@ -302,7 +302,7 @@ section("pending queue, transport already failed")
 let queueCore = ConsentCore()
 queueCore.bootstrap(config(makeStore()))
 for index in 0..<10 {
-    queueCore.save(.custom([.measurement: index % 2 == 0]))
+    queueCore.save(.custom([.analytics: index % 2 == 0]))
 }
 let replayTiming = measure(iterations: 200, warmup: 10) { _ in
     blackHole(queueCore.pendingSaveCount())

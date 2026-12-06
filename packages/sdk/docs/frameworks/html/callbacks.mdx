@@ -34,7 +34,7 @@ Queue `on` calls before `inth.js` so listeners catch the initial `ready` and
 <script>
   window.inth = window.inth || [];
   inth.push(['on', 'consent', (snapshot) => {
-    if (snapshot.effectivePermissions.measurement) {
+    if (snapshot.effectivePermissions.analytics) {
       startAnalytics();
     }
   }]);
@@ -57,7 +57,7 @@ Each event also dispatches on `document` as a `CustomEvent` (`inth:ready`,
 <script>
   document.addEventListener('inth:consent', (event) => {
     const allowed = event.detail.effectivePermissions;
-    console.log('measurement allowed:', allowed.measurement);
+    console.log('measurement allowed:', allowed.analytics);
   });
 </script>
 ```

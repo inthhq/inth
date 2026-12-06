@@ -6,7 +6,7 @@
 					"experience": false,
 					"functionality": false,
 					"marketing": false,
-					"measurement": false
+					"analytics": false
 				},
 				"lastChanged": "Last changed Oct 30, 2026"
 			},
@@ -16,7 +16,7 @@
 					"experience": false,
 					"functionality": false,
 					"marketing": false,
-					"measurement": false
+					"analytics": false
 				},
 				"lastChanged": null
 			},
@@ -46,7 +46,7 @@
 					"experience": false,
 					"functionality": false,
 					"marketing": false,
-					"measurement": false
+					"analytics": false
 				},
 				"lastChanged": "Last changed Oct 30, 2026"
 			},

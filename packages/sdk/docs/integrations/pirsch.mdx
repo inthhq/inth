@@ -7,7 +7,7 @@ icon: pirsch
 group: integrations
 ---
 
-The `pirsch` helper keeps `pa.js` and `pirsch-extended.js` off the page until `measurement` is granted. It sends no consent signal to Pirsch. On withdrawal, Inth removes the script element and reloads the page by default.
+The `pirsch` helper keeps `pa.js` and `pirsch-extended.js` off the page until `analytics` is granted. It sends no consent signal to Pirsch. On withdrawal, Inth removes the script element and reloads the page by default.
 
 ## Configure Pirsch
 
@@ -44,14 +44,14 @@ Pirsch looks up its script tag by ID, so the helper sets the element ID to `pian
 
 ## Loading and revocation
 
-`pirsch` uses the `measurement` category and loads only while measurement is allowed. Because Pirsch binds custom events on `DOMContentLoaded`, which usually fires before consent arrives, the helper calls `window.pirschInit()` when loading on an already-parsed document.
+`pirsch` uses the `analytics` category and loads only while measurement is allowed. Because Pirsch binds custom events on `DOMContentLoaded`, which usually fires before consent arrives, the helper calls `window.pirschInit()` when loading on an already-parsed document.
 
 On revocation, the helper removes the script element and calls no Pirsch API.
 
 ## Verify Pirsch
 
-1. Allow `measurement` after the page finishes loading and confirm `pa.js` or `pirsch-extended.js` loads with `#pianjs` carrying your `data-code`.
+1. Allow `analytics` after the page finishes loading and confirm `pa.js` or `pirsch-extended.js` loads with `#pianjs` carrying your `data-code`.
 2. Trigger a custom event and confirm its request fires.
-3. If your code calls `window.pirsch` directly, check `measurement` permission before each call.
+3. If your code calls `window.pirsch` directly, check `analytics` permission before each call.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

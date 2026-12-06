@@ -54,14 +54,14 @@ export const luckyOrangeManifest = {
 export interface LuckyOrangeOptions {
 	/** Site ID supplied by Lucky Orange. */
 	siteId: string;
-	/** Consent condition required before loading. @default 'measurement' */
+	/** Consent condition required before loading. @default 'analytics' */
 	category?: Script['category'];
 	/** Custom or proxied loader URL. */
 	scriptUrl?: string;
 }
 
 export const resolveLuckyOrangeManifest = function resolveLuckyOrangeManifest({
-	category = 'measurement',
+	category = 'analytics',
 	siteId,
 }: Omit<LuckyOrangeOptions, 'scriptUrl'>): ResolvedManifest {
 	return getCompiledManifest(luckyOrangeManifest, {
@@ -96,7 +96,7 @@ export const remote =
 export const luckyOrange = function luckyOrange(
 	options: LuckyOrangeOptions
 ): Script {
-	const category = options?.category ?? 'measurement';
+	const category = options?.category ?? 'analytics';
 	const siteId = readId(options?.siteId);
 	if (!siteId) {
 		return skipMissingId('luckyOrange', 'siteId', {

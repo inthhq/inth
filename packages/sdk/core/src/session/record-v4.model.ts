@@ -302,6 +302,150 @@ const discardedServers = new WeakSet<StoredStateV4>();
 export const hadDiscardedServer = (record: StoredStateV4): boolean =>
 	discardedServers.has(record);
 
+const LEGACY_MEASUREMENT_PURPOSE = 'measurement';
+const LEGACY_MEASUREMENT_OPERATION = 'purpose:measurement';
+
+const normalizeLegacyOperation = (value: string): string =>
+	value === LEGACY_MEASUREMENT_OPERATION ? 'purpose:analytics' : value;
+
+const normalizeLegacyPurpose = (value: string): string =>
+	value === LEGACY_MEASUREMENT_PURPOSE ? 'analytics' : value;
+
+const normalizeLegacyDecisionKey = (key: DecisionKey): DecisionKey => {
+	const parts = key.split('|');
+	if (parts.length < 2) {
+		return key;
+	}
+	const target = normalizeLegacyOperation(parts[0] ?? '');
+	const purpose = normalizeLegacyPurpose(parts[1] ?? '');
+	if (target === parts[0] && purpose === parts[1]) {
+		return key;
+	}
+	return [target, purpose, ...parts.slice(2)].join('|');
+};
+
+const normalizeLegacyDecisions = (
+	decisions: Record<DecisionKey, StoredDecision>
+): Record<DecisionKey, StoredDecision> => {
+	const entries = Object.entries(decisions);
+	if (
+		!entries.some(
+			([key]) =>
+				key.includes(LEGACY_MEASUREMENT_OPERATION) ||
+				key.includes(`|${LEGACY_MEASUREMENT_PURPOSE}|`)
+		)
+	) {
+		return decisions;
+	}
+	const out: Record<DecisionKey, StoredDecision> = {};
+	for (const [key, decision] of entries) {
+		const normalized = normalizeLegacyDecisionKey(key);
+		if (normalized === key || !Object.hasOwn(out, normalized)) {
+			out[normalized] = decision;
+		}
+	}
+	return out;
+};
+
+const normalizeLegacyServerState = (server: V3State): V3State => {
+	const hasLegacyGrantOrRefusal = (
+		rows: readonly { operation: string; purpose: string }[]
+	) =>
+		rows.some(
+			(row) =>
+				row.operation === LEGACY_MEASUREMENT_OPERATION ||
+				row.purpose === LEGACY_MEASUREMENT_PURPOSE
+		);
+	const hasLegacyObjection = server.objections.some(
+		(row) => row.target === LEGACY_MEASUREMENT_OPERATION
+	);
+	if (
+		!hasLegacyGrantOrRefusal(server.grants) &&
+		!hasLegacyGrantOrRefusal(server.refusals) &&
+		!hasLegacyObjection
+	) {
+		return server;
+	}
+	return {
+		...server,
+		grants: server.grants.map((grant) => ({
+			...grant,
+			operation: normalizeLegacyOperation(grant.operation),
+			purpose: normalizeLegacyPurpose(grant.purpose) as Purpose,
+		})),
+		objections: server.objections.map((objection) => ({
+			...objection,
+			target: normalizeLegacyOperation(objection.target),
+		})),
+		refusals: server.refusals.map((refusal) => ({
+			...refusal,
+			operation: normalizeLegacyOperation(refusal.operation),
+			purpose: normalizeLegacyPurpose(refusal.purpose) as Purpose,
+		})),
+	};
+};
+
+const normalizeLegacyActTarget = (target: unknown): unknown => {
+	if (typeof target === 'string') {
+		return normalizeLegacyOperation(target);
+	}
+	if (target === null || typeof target !== 'object' || Array.isArray(target)) {
+		return target;
+	}
+	const record = target as Record<string, unknown>;
+	const { operation, purpose, purposes } = record;
+	const hasLegacyPurposes =
+		Array.isArray(purposes) && purposes.includes(LEGACY_MEASUREMENT_PURPOSE);
+	if (
+		operation !== LEGACY_MEASUREMENT_OPERATION &&
+		purpose !== LEGACY_MEASUREMENT_PURPOSE &&
+		!hasLegacyPurposes
+	) {
+		return target;
+	}
+	const next: Record<string, unknown> = { ...record };
+	if (typeof operation === 'string') {
+		next.operation = normalizeLegacyOperation(operation);
+	}
+	if (typeof purpose === 'string') {
+		next.purpose = normalizeLegacyPurpose(purpose);
+	}
+	if (hasLegacyPurposes) {
+		next.purposes = [
+			...new Set(
+				(purposes as unknown[]).map((entry) =>
+					typeof entry === 'string' ? normalizeLegacyPurpose(entry) : entry
+				)
+			),
+		];
+	}
+	return next;
+};
+
+const normalizeLegacyImportedAct = (act: Act): Act => {
+	const raw = act as unknown as Record<string, unknown>;
+	const { operation, purpose, target } = raw;
+	const nextTarget = normalizeLegacyActTarget(target);
+	if (
+		nextTarget === target &&
+		purpose !== LEGACY_MEASUREMENT_PURPOSE &&
+		operation !== LEGACY_MEASUREMENT_OPERATION
+	) {
+		return act;
+	}
+	const next: Record<string, unknown> = { ...raw };
+	if (nextTarget !== target) {
+		next.target = nextTarget;
+	}
+	if (typeof purpose === 'string') {
+		next.purpose = normalizeLegacyPurpose(purpose);
+	}
+	if (typeof operation === 'string') {
+		next.operation = normalizeLegacyOperation(operation);
+	}
+	return next as unknown as Act;
+};
+
 /**
  * Reads the localStorage JSON; `null` when absent or not a v4 record.
  * Safely migrates or discards pre-schema-3 nested shapes: a stored `server`
@@ -330,10 +474,15 @@ export const decodeRecordV4 = function decodeRecordV4(
 			return null;
 		}
 		const merged = { ...emptyRecordV4(), ...value } as StoredStateV4;
-		if (merged.server !== null && !hasValidStoredState(merged.server)) {
-			merged.server = null;
-			merged.stateGen = 0;
-			discardedServers.add(merged);
+		merged.decisions = normalizeLegacyDecisions(merged.decisions);
+		if (merged.server !== null) {
+			if (hasValidStoredState(merged.server)) {
+				merged.server = normalizeLegacyServerState(merged.server);
+			} else {
+				merged.server = null;
+				merged.stateGen = 0;
+				discardedServers.add(merged);
+			}
 		}
 		if (merged.lifts !== undefined) {
 			const cleanLifts: Record<string, StoredLift | CancelledLift> = {};
@@ -348,7 +497,7 @@ export const decodeRecordV4 = function decodeRecordV4(
 			// A migration act never carries an adapter record: whatever is
 			// stored under that name is not the session's.
 			merged.imported = merged.imported.map((stored) => {
-				const act = { ...stored };
+				const act = normalizeLegacyImportedAct({ ...stored });
 				delete act.adapters;
 				return isValidObserved(act.observed)
 					? act

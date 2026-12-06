@@ -21,7 +21,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Playground: Story = {
 	args: {
-		label: consentTypes.measurement.title,
+		label: consentTypes.analytics.title,
 	},
 	play: toggleOnOff,
 };
@@ -29,7 +29,7 @@ export const Playground: Story = {
 export const Checked: Story = {
 	args: {
 		checked: true,
-		label: consentTypes.measurement.title,
+		label: consentTypes.analytics.title,
 	},
 };
 
@@ -44,7 +44,7 @@ export const Controlled: Story = {
 export const Disabled: Story = {
 	args: {
 		disabled: true,
-		label: consentTypes.measurement.title,
+		label: consentTypes.analytics.title,
 	},
 };
 

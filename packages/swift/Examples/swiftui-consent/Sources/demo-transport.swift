@@ -47,7 +47,7 @@ struct DemoTransport: SessionTransport {
         "operations": [
          "stats"
         ],
-        "purpose": "measurement",
+        "purpose": "analytics",
         "vendor": {
          "id": "demo-analytics",
          "name": "Demo analytics"
@@ -61,9 +61,9 @@ struct DemoTransport: SessionTransport {
        {
         "activity": "device-access",
         "grantBy": "person",
-        "operation": "purpose:measurement",
+        "operation": "purpose:analytics",
         "pack": "xt",
-        "purpose": "measurement",
+        "purpose": "analytics",
         "requirement": "consent",
         "separate": false,
         "sources": [
@@ -87,7 +87,7 @@ struct DemoTransport: SessionTransport {
         "grantBy": "person",
         "operation": "stats",
         "pack": "xt",
-        "purpose": "measurement",
+        "purpose": "analytics",
         "requirement": "consent",
         "separate": false,
         "sources": [
@@ -110,8 +110,8 @@ struct DemoTransport: SessionTransport {
       "operations": [
        {
         "alsoServes": [],
-        "id": "purpose:measurement",
-        "purpose": "measurement",
+        "id": "purpose:analytics",
+        "purpose": "analytics",
         "requires": [],
         "service": null,
         "synthetic": true,
@@ -129,7 +129,7 @@ struct DemoTransport: SessionTransport {
        {
         "alsoServes": [],
         "id": "stats",
-        "purpose": "measurement",
+        "purpose": "analytics",
         "requires": [],
         "service": "stats",
         "synthetic": false,
@@ -521,7 +521,7 @@ struct DemoTransport: SessionTransport {
         "en"
        ],
        [
-        "control.op:stats@measurement",
+        "control.op:stats@analytics",
         "stats",
         false,
         "en"
@@ -563,13 +563,13 @@ struct DemoTransport: SessionTransport {
         "en"
        ],
        [
-        "control.purpose:measurement",
+        "control.purpose:analytics",
         "Analytics",
         false,
         "en"
        ],
        [
-        "control.purpose:measurement.description",
+        "control.purpose:analytics.description",
         "These cookies help us understand how visitors interact with the website and improve its performance.",
         false,
         "en"

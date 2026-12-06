@@ -215,10 +215,10 @@ const snapshotFor = function snapshotFor(
 			...base,
 			activeUI: 'banner',
 			effectivePermissions: {
+				analytics: false,
 				experience: false,
 				functionality: false,
 				marketing: false,
-				measurement: false,
 				necessary: true,
 			},
 			explicitChoice: null,

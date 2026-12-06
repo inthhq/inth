@@ -91,10 +91,10 @@ const firstPaintSnapshot = function firstPaintSnapshot(
 	const { fp } = boot;
 	const openSet = new Set(fp?.open);
 	const effectivePermissions: ConsentState = {
+		analytics: openSet.has('purpose:analytics'),
 		experience: openSet.has('purpose:experience'),
 		functionality: openSet.has('purpose:functionality'),
 		marketing: openSet.has('purpose:marketing'),
-		measurement: openSet.has('purpose:measurement'),
 		necessary: openSet.has('purpose:necessary') || fp === null,
 	};
 	const gates = new Map(

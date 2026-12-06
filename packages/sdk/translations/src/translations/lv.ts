@@ -32,6 +32,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Šīs sīkdatnes palīdz mums saprast, kā apmeklētāji mijiedarbojas ar vietni un uzlabo tās veiktspēju.',
+			title: 'Analītika',
+		},
 		experience: {
 			description:
 				'Šīs sīkdatnes palīdz mums nodrošināt labāku lietotāja pieredzi un testēt jaunas funkcijas.',
@@ -46,11 +51,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Šīs sīkdatnes tiek izmantotas, lai piegādātu atbilstošas reklāmas un izsekotu to efektivitāti.',
 			title: 'Mārketings',
-		},
-		measurement: {
-			description:
-				'Šīs sīkdatnes palīdz mums saprast, kā apmeklētāji mijiedarbojas ar vietni un uzlabo tās veiktspēju.',
-			title: 'Analītika',
 		},
 		necessary: {
 			description:

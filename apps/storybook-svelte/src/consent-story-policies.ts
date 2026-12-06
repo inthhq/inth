@@ -7,7 +7,7 @@ import { storybookPolicy } from '../../storybook-consent-policy';
 
 export type StoryRegion = 'eu' | 'us-opt-in' | 'us-notice' | 'us-opt-out';
 
-const US_GPC = { gpc: { denyCategories: ['marketing', 'measurement'] } };
+const US_GPC = { gpc: { denyCategories: ['marketing', 'analytics'] } };
 const US_RIGHTS: PolicyRule['rights'] = [
 	'disclosure',
 	'preferences',

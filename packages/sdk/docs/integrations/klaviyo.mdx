@@ -7,7 +7,7 @@ icon: klaviyo
 group: integrations
 ---
 
-The `klaviyo` helper keeps `Klaviyo.js` off the page and `window.klaviyo` undefined until both `marketing` and `measurement` are granted. On withdrawal, Inth removes the loader and reloads by default. Use `mode: 'forms-only'` to show signup forms under `marketing` alone while turning onsite tracking off.
+The `klaviyo` helper keeps `Klaviyo.js` off the page and `window.klaviyo` undefined until both `marketing` and `analytics` are granted. On withdrawal, Inth removes the loader and reloads by default. Use `mode: 'forms-only'` to show signup forms under `marketing` alone while turning onsite tracking off.
 
 ## Configure Klaviyo
 
@@ -31,7 +31,7 @@ Remove Klaviyo's snippet and disable automatic `Klaviyo.js` injection on Shopify
 | --- | --- | --- |
 | `publicApiKey` | Required | Six-character alphanumeric public API key. Invalid, missing, or private keys log an error and skip loading. |
 | `mode` | `'full'` | `'full'` loads forms and tracking. `'forms-only'` sets `__kla_off=true` before running; see [Forms-only mode](#forms-only-mode). |
-| `category` | `{ and: ['marketing', 'measurement'] }`, or `'marketing'` in forms-only mode | Consent condition required before `Klaviyo.js` loads. |
+| `category` | `{ and: ['marketing', 'analytics'] }`, or `'marketing'` in forms-only mode | Consent condition required before `Klaviyo.js` loads. |
 | `scriptUrl` | `https://static.klaviyo.com/onsite/js/<publicApiKey>/klaviyo.js` | `https:` loader URL override. Blank values use the default. |
 
 ## Why Klaviyo needs two categories
@@ -58,7 +58,7 @@ Active on Site, `identify`, and `track` send nothing in this mode, with these li
 
 - **Not cookieless.** `Klaviyo.js` still writes `__kla_id`, Web Storage keys, and form-analytics events carrying `__kla_id`.
 - **No visitor targeting.** Forms cannot hide from existing subscribers, and submissions create profiles without identifying the browser for later tracking.
-- **Fixed per page load.** Granting `measurement` later does not enable tracking; switch to `mode: 'full'` instead. Inth never deletes `__kla_off`, so visitors moving from forms-only to full mode keep tracking off until they close the browser.
+- **Fixed per page load.** Granting `analytics` later does not enable tracking; switch to `mode: 'full'` instead. Inth never deletes `__kla_off`, so visitors moving from forms-only to full mode keep tracking off until they close the browser.
 - **No measurement-only mode.** Klaviyo cannot suppress published forms while tracking visitors.
 
 ## Vendor switches, opt-out regions, and IAB mode
@@ -96,7 +96,7 @@ Observed storage names, including DataDome bot protection (`datadome`, `dd*`):
 | Local storage | `klaviyoOnsite`, `__kl_key`, `$referrer`, `$last_referrer`, `kl-post-identification-sync`, `ddSession` |
 | Session storage | `klaviyoPagesVisitCountV2`, `klaviyoFormSubmit`, `_kx`, `ddCookieCandidateDomain` |
 
-Add these to `clearOnRevocation` under both `marketing` and `measurement`, or `marketing` only in forms-only mode. See [clear on revocation](/docs/integrations/overview#vendor-switches-and-cookie-cleanup):
+Add these to `clearOnRevocation` under both `marketing` and `analytics`, or `marketing` only in forms-only mode. See [clear on revocation](/docs/integrations/overview#vendor-switches-and-cookie-cleanup):
 
 {/* example: fragment */}
 
@@ -121,7 +121,7 @@ const klaviyoStorage = {
 
 const clearOnRevocation = {
 	marketing: klaviyoStorage,
-	measurement: klaviyoStorage,
+	analytics: klaviyoStorage,
 };
 ```
 
@@ -142,7 +142,7 @@ const clearOnRevocation = {
 Filter DevTools Network by `klaviyo`:
 
 1. Allow `marketing` only. Nothing loads and no `__kla_id` cookie is set.
-2. Allow `measurement` too. `klaviyo.js` loads from `static.klaviyo.com/onsite/js/<your key>/`, followed by Klaviyo modules.
+2. Allow `analytics` too. `klaviyo.js` loads from `static.klaviyo.com/onsite/js/<your key>/`, followed by Klaviyo modules.
 3. Run `await klaviyo.account()` in the console. Expect your public key in full mode and `null` in forms-only mode.
 4. Confirm a published form requests `static-forms.klaviyo.com/forms/api/v7/<your key>/full-forms`.
 5. In forms-only mode, confirm the console warns that tracking is disabled and `identify` sends nothing to `a.klaviyo.com/client/`.

@@ -231,7 +231,8 @@ export const validateExplicitChoice = function validateExplicitChoice(
 
 	const categories: ExplicitChoice['categories'] = {};
 	for (const key of ownKeys(inputCategories)) {
-		if (!isOptionalConsentCategory(key)) {
+		const normalizedKey = key === 'measurement' ? 'analytics' : key;
+		if (!isOptionalConsentCategory(normalizedKey)) {
 			issues.push({ code: 'unknown-key', path: `categories.${key}` });
 			continue;
 		}
@@ -241,8 +242,8 @@ export const validateExplicitChoice = function validateExplicitChoice(
 			now,
 			issues
 		);
-		if (decision) {
-			categories[key] = decision;
+		if (decision && (key === 'analytics' || !categories[normalizedKey])) {
+			categories[normalizedKey] = decision;
 		}
 	}
 
@@ -404,11 +405,16 @@ const validateOptOutFields = function validateOptOutFields(
 		issues.push({ code: 'invalid-value', path: 'heldBy' });
 	}
 	const rawCategories = ownValue(input, 'categories');
+	const normalizedCategories = Array.isArray(rawCategories)
+		? rawCategories.map((entry: unknown) =>
+				entry === 'measurement' ? 'analytics' : entry
+			)
+		: rawCategories;
 	const categories =
-		rawCategories === undefined
+		normalizedCategories === undefined
 			? undefined
 			: readNameList(
-					rawCategories,
+					normalizedCategories,
 					'categories',
 					OPTIONAL_CONSENT_CATEGORIES,
 					issues

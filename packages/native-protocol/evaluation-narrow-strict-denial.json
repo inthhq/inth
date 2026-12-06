@@ -8,7 +8,7 @@
 				"necessary": true,
 				"functionality": true,
 				"experience": false,
-				"measurement": false,
+				"analytics": false,
 				"marketing": false
 			},
 			"error": null,
@@ -69,7 +69,7 @@
 			},
 			"restrictions": {
 				"experience": ["strict-scope"],
-				"measurement": ["strict-scope"],
+				"analytics": ["strict-scope"],
 				"marketing": ["explicit-denial", "strict-scope"]
 			},
 			"revision": 1,

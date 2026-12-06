@@ -47,14 +47,14 @@ npm install @inth/sdk
 ## Usage
 
 1. Add the tag and reload. The banner appears when the visitor's policy asks for one
-2. Change vendor tags to `type="text/plain"` with `data-inth-category="measurement"` so they load when the resolved policy allows that category
+2. Change vendor tags to `type="text/plain"` with `data-inth-category="analytics"` so they load when the resolved policy allows that category
 3. Link to `#inth-preferences` so visitors can reopen consent settings in `ConsentBanner`
 4. For every attribute and method, see the [HTML docs](https://inth.com/docs/sdk/html/attributes-and-api)
 
 ```js
 window.inth = window.inth || [];
 inth.push(['on', 'consent', () => {
-  if (inth.has('measurement')) {
+  if (inth.has('analytics')) {
     startAnalytics();
   }
 }]);

@@ -37,7 +37,7 @@ export const useTrackAddToCart = () => {
 
 	return useCallback(
 		(product: Product): TrackedAddToCart => {
-			const { measurement } = snapshot.effectivePermissions;
+			const { analytics } = snapshot.effectivePermissions;
 
 			events.track('add_to_cart', {
 				currency: 'USD',
@@ -58,7 +58,7 @@ export const useTrackAddToCart = () => {
 				});
 			}
 
-			return { analytics: measurement, meta: metaAllowed };
+			return { analytics, meta: metaAllowed };
 		},
 		[events, metaAllowed, snapshot]
 	);

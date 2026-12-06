@@ -31,6 +31,10 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description: '这些cookies帮助我们了解访客如何与网站互动并改进其性能。',
+			title: '分析类',
+		},
 		experience: {
 			description: '这些cookies帮助我们提供更好的用户体验并测试新功能。',
 			title: '体验类',
@@ -42,10 +46,6 @@ export const translations: CompleteTranslations = {
 		marketing: {
 			description: '这些cookies用于投放相关广告并跟踪广告效果。',
 			title: '营销类',
-		},
-		measurement: {
-			description: '这些cookies帮助我们了解访客如何与网站互动并改进其性能。',
-			title: '分析类',
 		},
 		necessary: {
 			description: '这些cookies是网站正常运行所必需的，无法被禁用。',

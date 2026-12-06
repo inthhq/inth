@@ -51,7 +51,7 @@ group: reference
 
   Accept and reject apply only to categories displayed by the provider, leaving hidden consent values unchanged. `necessary` stays enabled. The React adapter uses the current policy categories by default.
 
-  For an imperative integration with a narrower UI, pass `getConsentCategories: () => ['necessary', 'measurement']` to `createDevTools`. DevTools reads the getter again whenever an action runs. Headless UI actions can call `kernel.commands.save('all', { categories: displayed })` or `kernel.commands.save('none', { categories: displayed })`. Scoped bulk saves use a `custom` transport action when they cover only part of the policy, while actions covering the whole policy keep `all` or `necessary`. Without an explicit scope or policy categories, bulk saves cover all known categories.
+  For an imperative integration with a narrower UI, pass `getConsentCategories: () => ['necessary', 'analytics']` to `createDevTools`. DevTools reads the getter again whenever an action runs. Headless UI actions can call `kernel.commands.save('all', { categories: displayed })` or `kernel.commands.save('none', { categories: displayed })`. Scoped bulk saves use a `custom` transport action when they cover only part of the policy, while actions covering the whole policy keep `all` or `necessary`. Without an explicit scope or policy categories, bulk saves cover all known categories.
 
   | Panel | What it shows |
   | --- | --- |

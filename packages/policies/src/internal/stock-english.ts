@@ -209,6 +209,13 @@ export const STOCK_ENGLISH = {
 export const STOCK_PURPOSES: Readonly<
 	Record<Purpose, { title: StockText; description: StockText }>
 > = {
+	analytics: {
+		description: {
+			from: 'consentTypes.analytics.description',
+			text: 'These cookies help us understand how visitors interact with the website and improve its performance.',
+		},
+		title: { from: 'consentTypes.analytics.title', text: 'Analytics' },
+	},
 	experience: {
 		description: {
 			from: 'consentTypes.experience.description',
@@ -229,13 +236,6 @@ export const STOCK_PURPOSES: Readonly<
 			text: 'These cookies are used to deliver relevant advertisements and track their effectiveness.',
 		},
 		title: { from: 'consentTypes.marketing.title', text: 'Marketing' },
-	},
-	measurement: {
-		description: {
-			from: 'consentTypes.measurement.description',
-			text: 'These cookies help us understand how visitors interact with the website and improve its performance.',
-		},
-		title: { from: 'consentTypes.measurement.title', text: 'Analytics' },
 	},
 	necessary: {
 		description: {

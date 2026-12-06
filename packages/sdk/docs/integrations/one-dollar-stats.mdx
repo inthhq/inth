@@ -7,7 +7,7 @@ icon: circle-dollar
 group: integrations
 ---
 
-The `oneDollarStats` helper keeps `stonks.js` off the page until `measurement` consent is granted. On withdrawal, Inth removes the script element without calling a OneDollarStats API and reloads the page by default.
+The `oneDollarStats` helper keeps `stonks.js` off the page until `analytics` consent is granted. On withdrawal, Inth removes the script element without calling a OneDollarStats API and reloads the page by default.
 
 ## Configure OneDollarStats
 
@@ -41,12 +41,12 @@ The helper always loads `https://assets.onedollarstats.com/stonks.js` and has no
 
 ## Loading and revocation
 
-`oneDollarStats` gates on the `measurement` category. On withdrawal, Inth removes the script element and calls no OneDollarStats API.
+`oneDollarStats` gates on the `analytics` category. On withdrawal, Inth removes the script element and calls no OneDollarStats API.
 
 Removing the script element cannot undo the tracker's history hooks and event listeners, so keep `reloadOnConsentRevoked` enabled.
 
 ## Verify OneDollarStats
 
-Allow `measurement` and confirm `stonks.js` loads with the `data-*` attributes you passed. Navigate between routes and confirm each route sends a page view.
+Allow `analytics` and confirm `stonks.js` loads with the `data-*` attributes you passed. Navigate between routes and confirm each route sends a page view.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

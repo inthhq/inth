@@ -10,12 +10,12 @@ export const blockTracking = function blockTracking(kernel: ConsentKernel) {
 		},
 		rules: [
 			{
-				category: 'measurement',
+				category: 'analytics',
 				domain: 'collect.example.com',
 				id: 'collector',
 			},
 			{
-				category: 'measurement',
+				category: 'analytics',
 				domain: 'example.com',
 				id: 'events',
 				methods: ['POST'],

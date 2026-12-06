@@ -18,7 +18,7 @@ const CATEGORIES: AllConsentNames[] = [
 	'necessary',
 	'functionality',
 	'marketing',
-	'measurement',
+	'analytics',
 	'experience',
 ];
 
@@ -281,7 +281,7 @@ const LoadedScripts = ({ scripts }: HarnessDiagnosticsProps) => {
 };
 const SnapshotDebug = () => {
 	const marketing = useConsent('marketing');
-	const measurement = useConsent('measurement');
+	const measurement = useConsent('analytics');
 	const functionality = useConsent('functionality');
 
 	return (

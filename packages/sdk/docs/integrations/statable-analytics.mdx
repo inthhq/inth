@@ -7,7 +7,7 @@ icon: chart-line
 group: integrations
 ---
 
-The `statableAnalytics` helper keeps the Statable tracker off the page until a visitor grants `measurement` consent, even though Statable describes its analytics as cookieless. Because Statable provides no stop API, Inth reloads the page on withdrawal by default.
+The `statableAnalytics` helper keeps the Statable tracker off the page until a visitor grants `analytics` consent, even though Statable describes its analytics as cookieless. Because Statable provides no stop API, Inth reloads the page on withdrawal by default.
 
 ## Configure Statable
 
@@ -35,7 +35,7 @@ A custom `scriptUrl` changes only where the browser fetches the script and does 
 
 ## Loading and revocation
 
-When a visitor grants `measurement`, Inth inserts a deferred script with your site ID in the path and `data-id` attribute. The helper does not define `window.statable` or queue events. The tracker exposes `window.statable.t` after loading and does not replay earlier calls, so check `measurement` permission and `typeof window.statable?.t === 'function'` before sending custom events.
+When a visitor grants `analytics`, Inth inserts a deferred script with your site ID in the path and `data-id` attribute. The helper does not define `window.statable` or queue events. The tracker exposes `window.statable.t` after loading and does not replay earlier calls, so check `analytics` permission and `typeof window.statable?.t === 'function'` before sending custom events.
 
 On withdrawal, Inth removes the script element without calling a Statable API. Keep `reloadOnConsentRevoked` enabled so running listeners and timers stop on unload.
 
@@ -49,8 +49,8 @@ For Content Security Policy, allow `https://statable.com` or your custom loader 
 
 Filter DevTools Network by `statable.com` and inspect Cookies, Local Storage, and Session Storage in Application:
 
-1. With `measurement` denied or only `marketing` allowed, confirm no Statable requests or storage entries appear.
-2. Allow `measurement`. Confirm one `/js/<siteId>/s.js` script loads and `typeof window.statable?.t === 'function'` returns `true`.
+1. With `analytics` denied or only `marketing` allowed, confirm no Statable requests or storage entries appear.
+2. Allow `analytics`. Confirm one `/js/<siteId>/s.js` script loads and `typeof window.statable?.t === 'function'` returns `true`.
 3. With a configured site, verify events post to `/api/event` or your `trackingApi` URL. Statable suppresses collection for automated browsers, Do Not Track, Global Privacy Control, and `analytics_ignore`, so a loaded API alone does not confirm dashboard delivery.
 
 Sources: [tracking script reference](https://statable.com/docs/developers/tracking-script/), [JavaScript API reference](https://statable.com/docs/developers/javascript-api/), and [privacy policy](https://statable.com/privacy).

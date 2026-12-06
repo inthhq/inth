@@ -42,7 +42,7 @@ const ALL_PURPOSES = new Set<string>([
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ]);
 

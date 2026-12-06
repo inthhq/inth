@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'تساعدنا ملفات تعريف الارتباط هذه على فهم كيفية تفاعل الزوار مع الموقع الإلكتروني وتحسين أدائه.',
+			title: 'التحليلات',
+		},
 		experience: {
 			description:
 				'تساعدنا ملفات تعريف الارتباط هذه على تقديم تجربة استخدام أفضل واختبار الميزات الجديدة.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'تُستخدم ملفات تعريف الارتباط هذه لعرض إعلانات ذات صلة وقياس فعاليتها.',
 			title: 'التسويق',
-		},
-		measurement: {
-			description:
-				'تساعدنا ملفات تعريف الارتباط هذه على فهم كيفية تفاعل الزوار مع الموقع الإلكتروني وتحسين أدائه.',
-			title: 'التحليلات',
 		},
 		necessary: {
 			description:

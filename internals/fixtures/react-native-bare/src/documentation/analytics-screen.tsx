@@ -3,7 +3,7 @@ import { useConsent, useSaveConsents } from '@inth/react-native';
 import { Pressable, Text, View } from 'react-native';
 
 export const AnalyticsScreen = () => {
-	const measurement = useConsent('measurement');
+	const measurement = useConsent('analytics');
 	const saveConsents = useSaveConsents();
 
 	return (

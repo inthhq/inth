@@ -34,22 +34,22 @@ const CANONICAL_ORDER: readonly AllConsentNames[] = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 
 const OPTIONAL_SET = new Set<string>([
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ]);
 
 const DENIED_BASE: Readonly<ConsentState> = Object.freeze({
+	analytics: false,
 	experience: false,
 	functionality: false,
 	marketing: false,
-	measurement: false,
 	necessary: true,
 });
 

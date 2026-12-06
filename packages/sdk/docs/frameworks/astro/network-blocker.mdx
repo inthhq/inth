@@ -26,7 +26,7 @@ Rules are plain data, so they can go in the integration options:
 inth({
 	networkBlocker: {
 		rules: [
-			{ category: 'measurement', domain: 'google-analytics.com' },
+			{ category: 'analytics', domain: 'google-analytics.com' },
 			{
 				category: 'marketing',
 				domain: 'ads.example.com',
@@ -69,7 +69,7 @@ there:
 export default {
 	scripts,
 	networkBlocker: {
-		rules: [{ category: 'measurement', domain: 'google-analytics.com' }],
+		rules: [{ category: 'analytics', domain: 'google-analytics.com' }],
 		onRequestBlocked: ({ url, rule }) => {
 			console.info('Blocked until consent:', url, rule?.category);
 		},

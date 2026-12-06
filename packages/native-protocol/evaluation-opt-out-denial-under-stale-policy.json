@@ -5,16 +5,16 @@
 			"activeUI": "none",
 			"consentCategories": [
 				"necessary",
+				"analytics",
 				"experience",
 				"functionality",
-				"marketing",
-				"measurement"
+				"marketing"
 			],
 			"effectivePermissions": {
 				"necessary": true,
 				"functionality": true,
 				"experience": true,
-				"measurement": true,
+				"analytics": true,
 				"marketing": false
 			},
 			"error": null,
@@ -23,15 +23,15 @@
 				"categories": {
 					"marketing": {
 						"basis": {
-							"fingerprint": "534668ccfe92d933b9093e39863ab9b67d4214828cdaa61b005fcf0a09a0a435",
+							"fingerprint": "ce7731746e77b668a3110f019cfbe4a617799789bb17f1eeeeae87dd7628dc43",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
 						"value": false
 					},
-					"measurement": {
+					"analytics": {
 						"basis": {
-							"fingerprint": "534668ccfe92d933b9093e39863ab9b67d4214828cdaa61b005fcf0a09a0a435",
+							"fingerprint": "ce7731746e77b668a3110f019cfbe4a617799789bb17f1eeeeae87dd7628dc43",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
@@ -69,7 +69,7 @@
 			},
 			"ready": true,
 			"resolution": {
-				"fingerprint": "95c5965ca5e28268b5a03d8380379c7cf5fdd0fe1f8431241396ce76124a4bf4",
+				"fingerprint": "1b406584deee37d99219dd9855600920f4f7ec4f159b28b5dc59889d5a593303",
 				"policyId": "fixture_california_opt_out",
 				"status": "matched"
 			},
@@ -118,15 +118,15 @@
 				"categories": {
 					"marketing": {
 						"basis": {
-							"fingerprint": "534668ccfe92d933b9093e39863ab9b67d4214828cdaa61b005fcf0a09a0a435",
+							"fingerprint": "ce7731746e77b668a3110f019cfbe4a617799789bb17f1eeeeae87dd7628dc43",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
 						"value": false
 					},
-					"measurement": {
+					"analytics": {
 						"basis": {
-							"fingerprint": "534668ccfe92d933b9093e39863ab9b67d4214828cdaa61b005fcf0a09a0a435",
+							"fingerprint": "ce7731746e77b668a3110f019cfbe4a617799789bb17f1eeeeae87dd7628dc43",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
@@ -150,9 +150,9 @@
 				},
 				"policyResolution": {
 					"fingerprints": {
-						"choice": "8b7671a176aa4750b0b34c45a92603cf50ccd2ade9073d30d3614e17760649be",
-						"notice": "9513125a7ec7401a5c6da7f683bb7f7b362c1f503733ea1e79598828c88048bd",
-						"policy": "95c5965ca5e28268b5a03d8380379c7cf5fdd0fe1f8431241396ce76124a4bf4"
+						"choice": "48af5c48f755347f2fe3cddbac43573d4dec27abd29c62a011b041476618172d",
+						"notice": "7b08e2811b7cd6a191bfac19622adf8c8250b62b0cc380f2baf9ff43993f63c4",
+						"policy": "1b406584deee37d99219dd9855600920f4f7ec4f159b28b5dc59889d5a593303"
 					},
 					"matchedBy": "country",
 					"policy": {
@@ -177,12 +177,7 @@
 							"storeUserAgent": false
 						},
 						"rights": ["disclosure", "opt-out", "preferences"],
-						"scope": [
-							"experience",
-							"functionality",
-							"marketing",
-							"measurement"
-						],
+						"scope": ["analytics", "experience", "functionality", "marketing"],
 						"scopeMode": "permissive",
 						"validity": {
 							"choiceMs": 2592000000,

@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Þessar vafrakökur hjálpa okkur að skilja hvernig gestir nota vefsíðuna og bæta frammistöðu hennar.',
+			title: 'Greining',
+		},
 		experience: {
 			description:
 				'Þessar vafrakökur hjálpa okkur að veita betri notendaupplifun og prófa nýja eiginleika.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Þessar vafrakökur eru notaðar til að birta viðeigandi auglýsingar og fylgjast með árangri þeirra.',
 			title: 'Markaðssetning',
-		},
-		measurement: {
-			description:
-				'Þessar vafrakökur hjálpa okkur að skilja hvernig gestir nota vefsíðuna og bæta frammistöðu hennar.',
-			title: 'Greining',
 		},
 		necessary: {
 			description:

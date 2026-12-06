@@ -162,18 +162,20 @@ const TUPLE_SEPARATOR = '.';
 
 /** Compact category codes. The encoder repeats them (`writer/record-encode.model.ts`). @internal */
 export const CATEGORY_CODES = {
+	analytics: 'an',
 	experience: 'ex',
 	functionality: 'fn',
 	marketing: 'mk',
-	measurement: 'me',
 } as const satisfies Record<OptionalConsentCategory, string>;
 
-const CODE_TO_CATEGORY: ReadonlyMap<string, OptionalConsentCategory> = new Map(
-	Object.entries(CATEGORY_CODES).map(([category, code]) => [
+const CODE_TO_CATEGORY: ReadonlyMap<string, OptionalConsentCategory> = new Map([
+	...(Object.entries(CATEGORY_CODES).map(([category, code]) => [
 		code,
 		category as OptionalConsentCategory,
-	])
-);
+	]) as [string, OptionalConsentCategory][]),
+	// Legacy c15t v3 cookies encoded `measurement` as `me`.
+	['me', 'analytics'],
+]);
 
 /** Compact subject codes. The encoder repeats them. @internal */
 export const SUBJECT_CODES = {

@@ -37,7 +37,7 @@ const IntegrationStatus = ({ allowed }: { allowed: boolean }) => (
  * the root layouts, `components/consent.tsx` and `pages/_app.tsx`.
  */
 export const Demo = ({ children }: { children: ReactNode }) => {
-	const measurementAllowed = useConsent('measurement');
+	const measurementAllowed = useConsent('analytics');
 	const marketingAllowed = useConsent('marketing');
 	const pathname = usePathname();
 	const [showTrigger, setShowTrigger] = useState(false);

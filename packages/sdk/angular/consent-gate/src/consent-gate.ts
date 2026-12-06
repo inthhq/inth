@@ -78,7 +78,7 @@ export class ConsentGatePlaceholder {
  *
  * @example
  * ```html
- * <inth-consent-gate category="measurement" class="video">
+ * <inth-consent-gate category="analytics" class="video">
  *   <iframe title="YouTube video" src="https://www.youtube-nocookie.com/embed/…"></iframe>
  * </inth-consent-gate>
  * ```

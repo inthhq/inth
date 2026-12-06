@@ -7,7 +7,7 @@ public enum ConsentCategory: String, Sendable, Codable, CaseIterable, Hashable {
     case necessary
     case functionality
     case experience
-    case measurement
+    case analytics
     case marketing
 }
 
@@ -16,20 +16,20 @@ public enum ConsentCategory: String, Sendable, Codable, CaseIterable, Hashable {
 public enum OptionalConsentCategory: String, Sendable, Codable, CaseIterable, Hashable {
     case functionality
     case experience
-    case measurement
+    case analytics
     case marketing
 
     /// Declaration order, matching `OPTIONAL_CONSENT_CATEGORIES`, which is the
     /// order used when hashing or enumerating receipts.
     public static let ordered: [OptionalConsentCategory] = [
-        .functionality, .experience, .measurement, .marketing,
+        .functionality, .experience, .analytics, .marketing,
     ]
 
     public var category: ConsentCategory {
         switch self {
         case .functionality: return .functionality
         case .experience: return .experience
-        case .measurement: return .measurement
+        case .analytics: return .analytics
         case .marketing: return .marketing
         }
     }
@@ -52,20 +52,20 @@ public struct ConsentState: Sendable, Codable, Equatable {
     public let necessary: Bool
     public let functionality: Bool
     public let experience: Bool
-    public let measurement: Bool
+    public let analytics: Bool
     public let marketing: Bool
 
     public init(
         necessary: Bool = true,
         functionality: Bool = false,
         experience: Bool = false,
-        measurement: Bool = false,
+        analytics: Bool = false,
         marketing: Bool = false
     ) {
         self.necessary = necessary
         self.functionality = functionality
         self.experience = experience
-        self.measurement = measurement
+        self.analytics = analytics
         self.marketing = marketing
     }
 
@@ -82,7 +82,7 @@ public struct ConsentState: Sendable, Codable, Equatable {
         case .necessary: return necessary
         case .functionality: return functionality
         case .experience: return experience
-        case .measurement: return measurement
+        case .analytics: return analytics
         case .marketing: return marketing
         }
     }
@@ -97,7 +97,7 @@ public struct ConsentState: Sendable, Codable, Equatable {
             "necessary": necessary,
             "functionality": functionality,
             "experience": experience,
-            "measurement": measurement,
+            "analytics": analytics,
             "marketing": marketing,
         ]
     }

@@ -190,7 +190,7 @@ const consentScenario = (
 			{
 				facts: { accessesDevice: true },
 				id: 'stats',
-				purpose: 'measurement',
+				purpose: 'analytics',
 				vendor: 'acme',
 			},
 			{
@@ -674,9 +674,9 @@ export const buildSessionParityDocument =
 			await r.step('start', undefined, () => r.session.start());
 			await r.step(
 				'set',
-				{ control: 'op:stats@measurement', value: false },
+				{ control: 'op:stats@analytics', value: false },
 				() => {
-					r.session.set('op:stats@measurement', false);
+					r.session.set('op:stats@analytics', false);
 				}
 			);
 			await r.step('set', { control: 'op:ads@marketing', value: true }, () => {
@@ -945,9 +945,9 @@ export const buildSessionParityDocument =
 			await r.step('start', undefined, () => r.session.start());
 			await r.step(
 				'set',
-				{ control: 'purpose:measurement', value: false },
+				{ control: 'purpose:analytics', value: false },
 				() => {
-					r.session.set('purpose:measurement', false);
+					r.session.set('purpose:analytics', false);
 				}
 			);
 			await r.step('set', { control: 'purpose:marketing', value: true }, () => {
@@ -1645,7 +1645,7 @@ export const buildSessionParityDocument =
 						{
 							facts: { accessesDevice: true },
 							id: 'stats',
-							purpose: 'measurement',
+							purpose: 'analytics',
 							vendor: 'acme',
 						},
 						{
@@ -1821,9 +1821,9 @@ export const buildSessionParityDocument =
 			);
 			await r.step(
 				'press',
-				{ control: 'purpose:measurement', source: 'dialog', value: true },
+				{ control: 'purpose:analytics', source: 'dialog', value: true },
 				() =>
-					r.session.press('purpose:measurement', {
+					r.session.press('purpose:analytics', {
 						source: 'dialog',
 						value: true,
 					})

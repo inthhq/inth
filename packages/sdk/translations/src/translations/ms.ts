@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Kuki ini membantu kami memahami cara pelawat berinteraksi dengan laman web dan meningkatkan prestasinya.',
+			title: 'Analitik',
+		},
 		experience: {
 			description:
 				'Kuki ini membantu kami menyediakan pengalaman pengguna yang lebih baik dan menguji ciri baharu.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Kuki ini digunakan untuk memaparkan iklan yang berkaitan dan menjejaki keberkesanannya.',
 			title: 'Pemasaran',
-		},
-		measurement: {
-			description:
-				'Kuki ini membantu kami memahami cara pelawat berinteraksi dengan laman web dan meningkatkan prestasinya.',
-			title: 'Analitik',
 		},
 		necessary: {
 			description:

@@ -24,7 +24,7 @@ import './with-consent.css';
  */
 const scripts = [
 	gtag({
-		category: 'measurement',
+		category: 'analytics',
 		id: 'G-BENCH00001',
 		// gtag has no loader URL option; the script override replaces it.
 		script: { src: `${benchVendorScripts.gtag}?id=G-BENCH00001` },
@@ -58,7 +58,7 @@ const options: InthProviderProps['options'] = {
 		'necessary',
 		'functionality',
 		'experience',
-		'measurement',
+		'analytics',
 		'marketing',
 	],
 	theme: {

@@ -17,7 +17,7 @@ describe('consent banner', () => {
 		TestBed.configureTestingModule({
 			providers: [
 				provideInth({
-					consentCategories: ['necessary', 'measurement', 'marketing'],
+					consentCategories: ['necessary', 'analytics', 'marketing'],
 					// Tests start with no stored choice and no motion.
 					disableAnimation: true,
 					// Nothing leaves the test: policies and choices stay in memory.
@@ -51,10 +51,10 @@ describe('consent banner', () => {
 
 		// Customize opens the categories inside the banner, not the dialog.
 		const banner = await loader.getHarness(ConsentBannerHarness);
-		await banner.setCategory('measurement', true);
+		await banner.setCategory('analytics', true);
 		await banner.save();
 
-		expect(consent.has('measurement')).toBe(true);
+		expect(consent.has('analytics')).toBe(true);
 		expect(consent.has('marketing')).toBe(false);
 	});
 });

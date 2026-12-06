@@ -230,10 +230,10 @@ export const applyFirstPaintToSnapshot = function applyFirstPaintToSnapshot(
 		])
 	);
 	const effectivePermissions = {
+		analytics: openSet.has('purpose:analytics'),
 		experience: openSet.has('purpose:experience'),
 		functionality: openSet.has('purpose:functionality'),
 		marketing: openSet.has('purpose:marketing'),
-		measurement: openSet.has('purpose:measurement'),
 		necessary: openSet.has('purpose:necessary'),
 	};
 	const { firstLayer } = paint.payload;

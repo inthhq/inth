@@ -55,7 +55,7 @@ export interface ConsentDraftProviderProps {
  *
  * @example
  * ```tsx
- * <ConsentDraftProvider initial={{ measurement: true }}>
+ * <ConsentDraftProvider initial={{ analytics: true }}>
  *   <PrivacySettingsScreen />
  * </ConsentDraftProvider>
  * ```

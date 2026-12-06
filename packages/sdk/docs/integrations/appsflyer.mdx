@@ -35,7 +35,7 @@ Initialize AppsFlyer without calling `start`. The helper calls `stop(false)` bef
 
 ## Connect a Swift app
 
-Configure `AppsFlyerLib.shared()` with your dev key and app ID, then create and retain `AppsFlyerConsentOwner` for the app lifetime. Pass `category: .measurement` if you classify attribution as measurement:
+Configure `AppsFlyerLib.shared()` with your dev key and app ID, then create and retain `AppsFlyerConsentOwner` for the app lifetime. Pass `category: .analytics` if you classify attribution as analytics:
 
 ```swift title="AppsFlyerConsentOwner.swift"
 import AppsFlyerLib
@@ -155,7 +155,7 @@ Call `syncAfterReset()` on Swift, `sync()` on Android, or `await appsFlyerConsen
 
 1. Launch with no saved choice. Confirm AppsFlyer reports stopped and sends no launch.
 2. Grant `marketing`. Check AppsFlyer debug logs for `consent_data` with `ad_user_data_enabled` and `ad_personalization_enabled` set to `true`, followed by a launch.
-3. With `category` set to `measurement`, grant `measurement` and then toggle `marketing`. Confirm consent data updates without a second launch.
+3. With `category` set to `analytics`, grant `analytics` and then toggle `marketing`. Confirm consent data updates without a second launch.
 4. Withdraw consent. Confirm AppsFlyer stops.
 
 Checked against `react-native-appsflyer` `6.18.0`, `af-android-sdk` `6.18.3`, and `AppsFlyerLib` `6.18.1`. Complete mobile verification for [Swift](/docs/frameworks/swift/verify), [Android](/docs/frameworks/android/verify), or [React Native](/docs/frameworks/react-native/verify) on real devices.

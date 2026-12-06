@@ -134,7 +134,7 @@ export interface FullStoryOptions {
 	host?: string;
 	/** Script host/path without a scheme. */
 	script?: string;
-	/** Consent condition required before loading. @default 'measurement' */
+	/** Consent condition required before loading. @default 'analytics' */
 	category?: Script['category'];
 	/** Exact loader URL override. */
 	scriptUrl?: string;
@@ -150,7 +150,7 @@ const isEuOrg = (orgId: string): boolean => {
 };
 
 export const resolveFullStoryManifest = function resolveFullStoryManifest({
-	category = 'measurement',
+	category = 'analytics',
 	host,
 	orgId,
 	script,
@@ -194,7 +194,7 @@ export const remote =
  * @see https://developer.fullstory.com/browser/getting-started/
  */
 export const fullStory = function fullStory(options: FullStoryOptions): Script {
-	const category = options?.category ?? 'measurement';
+	const category = options?.category ?? 'analytics';
 	const orgId = readId(options?.orgId);
 	if (!orgId) {
 		return skipMissingId('fullStory', 'orgId', {

@@ -4,6 +4,6 @@ export const DEFAULT_OFFLINE_RULES = `[{
 				match: { fallback: true },
 				model: 'opt-in',
 				prompt: 'choice',
-				categories: ['functionality', 'measurement', 'experience', 'marketing'],
+				categories: ['functionality', 'analytics', 'experience', 'marketing'],
 				scopeMode: 'strict',
 			}]`;

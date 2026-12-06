@@ -32,7 +32,7 @@ export const GOOGLE_CONSENT_MODE_CATEGORIES: Readonly<
 	ad_personalization: 'marketing',
 	ad_storage: 'marketing',
 	ad_user_data: 'marketing',
-	analytics_storage: 'measurement',
+	analytics_storage: 'analytics',
 	functionality_storage: 'functionality',
 	personalization_storage: 'experience',
 	security_storage: 'necessary',

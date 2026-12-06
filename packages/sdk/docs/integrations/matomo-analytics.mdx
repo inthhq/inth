@@ -7,7 +7,7 @@ icon: matomo
 group: integrations
 ---
 
-The `matomoAnalytics` helper keeps Matomo off the page until `measurement` consent is granted. Set `defaultConsent` to load `matomo.js` on every page and drive Matomo's consent API instead, calling `requireConsent`, `setConsentGiven`, and `forgetConsentGiven` as consent changes.
+The `matomoAnalytics` helper keeps Matomo off the page until `analytics` consent is granted. Set `defaultConsent` to load `matomo.js` on every page and drive Matomo's consent API instead, calling `requireConsent`, `setConsentGiven`, and `forgetConsentGiven` as consent changes.
 
 ## Configure Matomo Analytics
 
@@ -43,26 +43,26 @@ export const scripts = [
 
 ## Loading and revocation
 
-`matomoAnalytics` gates on the `measurement` category. `defaultConsent` selects the loading mode:
+`matomoAnalytics` gates on the `analytics` category. `defaultConsent` selects the loading mode:
 
-| `defaultConsent` | Loads | When `measurement` is allowed | On revocation |
+| `defaultConsent` | Loads | When `analytics` is allowed | On revocation |
 | --- | --- | --- | --- |
-| Omitted | After `measurement` is allowed, with `trackPageView` queued | Loads `matomo.js` | Removes the script element and calls no Matomo API |
+| Omitted | After `analytics` is allowed, with `trackPageView` queued | Loads `matomo.js` | Removes the script element and calls no Matomo API |
 | `'required'` | On every page, with `requireConsent` queued | Queues `setConsentGiven` and `trackPageView` | Keeps the script and queues `forgetConsentGiven` |
 | `'given'` | On every page; queues `setConsentGiven` and `trackPageView` if allowed on load, otherwise `requireConsent` | Queues `setConsentGiven` and `trackPageView` | Keeps the script and queues `forgetConsentGiven` |
 
-In both consent modes, Matomo holds tracking until `setConsentGiven`, which the helper queues only while `measurement` is allowed. For a visitor who already allowed `measurement` on load, `'given'` skips the initial `requireConsent`. The helper queues another `trackPageView` only when `measurement` changes from denied to allowed, so toggling another category sends no extra page view. Matomo separates [tracking consent from cookie consent](https://developer.matomo.org/guides/tracking-consent).
+In both consent modes, Matomo holds tracking until `setConsentGiven`, which the helper queues only while `analytics` is allowed. For a visitor who already allowed `analytics` on load, `'given'` skips the initial `requireConsent`. The helper queues another `trackPageView` only when `analytics` changes from denied to allowed, so toggling another category sends no extra page view. Matomo separates [tracking consent from cookie consent](https://developer.matomo.org/guides/tracking-consent).
 
 ## Verify Matomo Analytics
 
-Without `defaultConsent`, allow `measurement` and confirm `matomo.js` loads and a `matomo.php` request carries the page view.
+Without `defaultConsent`, allow `analytics` and confirm `matomo.js` loads and a `matomo.php` request carries the page view.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />
 
 With `defaultConsent: 'required'` or `'given'`, test in a private window with an opt-in policy:
 
 1. Load the page. `matomo.js` loads with no `matomo.php` request.
-2. Open Privacy settings and allow `measurement`. A `matomo.php` request carries the page view without a reload.
-3. Turn `measurement` off and save. Inth reloads the page, and `matomo.js` loads without a `matomo.php` request.
+2. Open Privacy settings and allow `analytics`. A `matomo.php` request carries the page view without a reload.
+3. Turn `analytics` off and save. Inth reloads the page, and `matomo.js` loads without a `matomo.php` request.
 
-Under an opt-out policy, or after the visitor already allowed `measurement`, both modes send a `matomo.php` page view on load. See [consent verification](/docs/guides/verify-consent) for navigation and hosting checks.
+Under an opt-out policy, or after the visitor already allowed `analytics`, both modes send a `matomo.php` page view on load. See [consent verification](/docs/guides/verify-consent) for navigation and hosting checks.

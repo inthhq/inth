@@ -199,7 +199,7 @@ const ReceiptsCard = () => {
 	const categories = [
 		'experience',
 		'functionality',
-		'measurement',
+		'analytics',
 		'marketing',
 	] as const;
 
@@ -318,7 +318,7 @@ export const DiagnosticsScreen = ({
 			</Hint>
 		</Card>
 		<Card title="Gated loading">
-			<GatedVendor category="measurement" />
+			<GatedVendor category="analytics" />
 			<GatedVendor category="marketing" />
 			<GatingHint />
 		</Card>

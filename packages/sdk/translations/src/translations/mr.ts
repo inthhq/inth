@@ -30,6 +30,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'अभ्यागत वेबसाइट कशी वापरतात हे समजून घेण्यास आणि तिची कामगिरी सुधारण्यास या कुकीज आम्हाला मदत करतात.',
+			title: 'विश्लेषण',
+		},
 		experience: {
 			description:
 				'या कुकीज आम्हाला अधिक चांगला वापरकर्ता अनुभव देण्यास आणि नवीन वैशिष्ट्यांची चाचणी घेण्यास मदत करतात.',
@@ -43,11 +48,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'या कुकीज संबंधित जाहिराती दाखवण्यासाठी आणि त्यांची परिणामकारकता मोजण्यासाठी वापरल्या जातात.',
 			title: 'मार्केटिंग',
-		},
-		measurement: {
-			description:
-				'अभ्यागत वेबसाइट कशी वापरतात हे समजून घेण्यास आणि तिची कामगिरी सुधारण्यास या कुकीज आम्हाला मदत करतात.',
-			title: 'विश्लेषण',
 		},
 		necessary: {
 			description:

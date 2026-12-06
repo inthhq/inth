@@ -30,7 +30,7 @@ const attributionLevel = (
 	if (isAllowed('marketing')) {
 		return 'FULL';
 	}
-	return isAllowed('measurement') ? 'MINIMAL' : 'NONE';
+	return isAllowed('analytics') ? 'MINIMAL' : 'NONE';
 };
 
 /** Options for {@link connectBranch}. Branch reads marketing and measurement. */
@@ -66,7 +66,7 @@ export const connectBranch = (
 ): ConsentIntegration =>
 	connectConsentState(
 		options,
-		['marketing', 'measurement'],
+		['analytics', 'marketing'],
 		(isAllowed) => ({
 			ads: resolveGoogleAdsConsent(isAllowed),
 			level: attributionLevel(isAllowed),

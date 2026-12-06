@@ -319,7 +319,7 @@ public final class ConsentDraft: ObservableObject {
         case .necessary: (title, description) = (text.necessaryTitle, text.necessaryDescription)
         case .functionality: (title, description) = (text.functionalityTitle, text.functionalityDescription)
         case .experience: (title, description) = (text.experienceTitle, text.experienceDescription)
-        case .measurement: (title, description) = (text.measurementTitle, text.measurementDescription)
+        case .analytics: (title, description) = (text.analyticsTitle, text.analyticsDescription)
         case .marketing: (title, description) = (text.marketingTitle, text.marketingDescription)
         }
         let optional = OptionalConsentCategory(rawValue: category.rawValue)

@@ -26,6 +26,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
@@ -547,11 +548,44 @@ internal fun encodeQueuedAct(act: QueuedAct): JsonObject =
 		put("v", 2)
 	}
 
+private fun normalizeLegacyCommandJson(cmd: JsonObject): JsonObject = buildJsonObject {
+	for ((k, el) in cmd) {
+		when {
+			k == "target" && el is JsonPrimitive && el.isString && el.content == "purpose:measurement" ->
+				put(k, "purpose:analytics")
+			k == "decisions" && el is JsonArray -> put(
+				k,
+				buildJsonArray {
+					for (item in el) {
+						val d = item as? JsonObject
+						if (d == null) {
+							add(item)
+						} else {
+							add(buildJsonObject {
+								for ((dk, dv) in d) {
+									when {
+										dk == "operation" && dv is JsonPrimitive && dv.isString && dv.content == "purpose:measurement" ->
+											put(dk, "purpose:analytics")
+										dk == "purpose" && dv is JsonPrimitive && dv.isString && dv.content == "measurement" ->
+											put(dk, "analytics")
+										else -> put(dk, dv)
+									}
+								}
+							})
+						}
+					}
+				}
+			)
+			else -> put(k, el)
+		}
+	}
+}
+
 internal fun decodeQueuedAct(obj: JsonObject): QueuedAct? {
 	return try {
 		val ctx = "queuedAct"
 		if (obj.reqInt("v", ctx) != 2) return null
-		val cmd = V3WireCommand.decode(obj.reqObject("command", ctx))
+		val cmd = V3WireCommand.decode(normalizeLegacyCommandJson(obj.reqObject("command", ctx)))
 		val obsObj = obj.reqObject("observed", ctx)
 		val revObj = obsObj.reqObject("revisions", "$ctx.observed")
 		val observed = Observed(

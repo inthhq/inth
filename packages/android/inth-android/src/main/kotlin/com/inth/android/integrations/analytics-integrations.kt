@@ -69,10 +69,10 @@ class FirebaseAnalyticsIntegration(
 ) : AutoCloseable {
 	private val binding = ConsentBinding(
 		core,
-		ConsentCategory.MEASUREMENT,
+		ConsentCategory.ANALYTICS,
 		onError,
 		read = { isAllowed -> FirebaseAnalyticsConsent.from(GoogleConsentMode.consent(isAllowed)) },
-		categories = listOf(ConsentCategory.MEASUREMENT, ConsentCategory.MARKETING),
+		categories = listOf(ConsentCategory.ANALYTICS, ConsentCategory.MARKETING),
 	) { _, _, current ->
 		// Both run even if disabling collection throws, so denied types still reach
 		// Firebase. Consent is read when sent, so a call that returns late sends current.
@@ -112,7 +112,7 @@ class FirebaseAnalyticsIntegration(
  */
 class PostHogIntegration(
 	core: ConsentCore,
-	category: ConsentCategory = ConsentCategory.MEASUREMENT,
+	category: ConsentCategory = ConsentCategory.ANALYTICS,
 	optIn: () -> Unit,
 	optOut: () -> Unit,
 	onError: (Exception) -> Unit,
@@ -154,7 +154,7 @@ class PostHogIntegration(
  */
 class MixpanelIntegration(
 	core: ConsentCore,
-	category: ConsentCategory = ConsentCategory.MEASUREMENT,
+	category: ConsentCategory = ConsentCategory.ANALYTICS,
 	optInTracking: () -> Unit,
 	optOutTracking: () -> Unit,
 	onError: (Exception) -> Unit,
@@ -200,7 +200,7 @@ class MixpanelIntegration(
  */
 class SentryReplayIntegration(
 	core: ConsentCore,
-	category: ConsentCategory = ConsentCategory.MEASUREMENT,
+	category: ConsentCategory = ConsentCategory.ANALYTICS,
 	start: () -> Unit,
 	stop: () -> Unit,
 	onError: (Exception) -> Unit,

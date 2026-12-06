@@ -17,7 +17,7 @@
 						"reasons": ["unknown-operation"]
 					}
 				},
-				"policy": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+				"policy": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 			},
 			"input": {
 				"acts": [
@@ -220,7 +220,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -295,7 +295,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -329,7 +329,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -408,12 +408,12 @@
 						"open": false,
 						"reasons": ["signal-active"]
 					},
-					"purpose:measurement": {
+					"purpose:analytics": {
 						"open": false,
 						"reasons": ["signal-active"]
 					}
 				},
-				"policy": "policy:c658b8032d3244c7b6d643e25937bd2dc7415feec054cd95aacec04168883e49"
+				"policy": "policy:483f8a5314d2a153b4dfd44203ae6e551c3b5ab36242a45ac366ee4290c52379"
 			},
 			"input": {
 				"acts": [
@@ -619,7 +619,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -694,7 +694,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -728,7 +728,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -790,7 +790,7 @@
 					"notices": ["notice-at-collection"],
 					"objectionRoutes": []
 				},
-				"operations": ["shop-ads", "purpose:marketing", "purpose:measurement"],
+				"operations": ["shop-ads", "purpose:marketing", "purpose:analytics"],
 				"place": "US-CA",
 				"templateSet": {
 					"languages": {
@@ -854,7 +854,7 @@
 						"reasons": ["notice-undelivered", "no-grant"]
 					}
 				},
-				"policy": "policy:da58655810f8350f55ec24b94cab7fd6e47f167a7398d4b0cc0a9801164992bc"
+				"policy": "policy:458a447c4ad01049593befc928d2d67f09885de1f488468a330d2f01fc57e575"
 			},
 			"input": {
 				"acts": [
@@ -1053,7 +1053,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -1128,7 +1128,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -1162,7 +1162,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -1288,7 +1288,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:9fd5676b1576d17314e1fdc7866cdd2d00773ce7c0bba8079b5b98cb6011923f"
+				"policy": "policy:0c94dd6eaad4fe4af3f40c898e7921e32faab4199ddbfc0b796053cd77373a66"
 			},
 			"input": {
 				"acts": [
@@ -1349,7 +1349,7 @@
 									"trackerLifetime": "P13M"
 								},
 								"id": "stats",
-								"purpose": "measurement",
+								"purpose": "analytics",
 								"vendor": "acme"
 							}
 						}
@@ -1364,7 +1364,7 @@
 							{
 								"catalogue": "stats",
 								"id": "stats",
-								"purpose": "measurement",
+								"purpose": "analytics",
 								"vendor": "acme"
 							}
 						],
@@ -1550,7 +1550,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -1625,7 +1625,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -1659,7 +1659,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -1735,7 +1735,7 @@
 						"reasons": ["notice-undelivered"]
 					}
 				},
-				"policy": "policy:9fd5676b1576d17314e1fdc7866cdd2d00773ce7c0bba8079b5b98cb6011923f"
+				"policy": "policy:0c94dd6eaad4fe4af3f40c898e7921e32faab4199ddbfc0b796053cd77373a66"
 			},
 			"input": {
 				"acts": [],
@@ -1751,7 +1751,7 @@
 									"trackerLifetime": "P13M"
 								},
 								"id": "stats",
-								"purpose": "measurement",
+								"purpose": "analytics",
 								"vendor": "acme"
 							}
 						}
@@ -1766,7 +1766,7 @@
 							{
 								"catalogue": "stats",
 								"id": "stats",
-								"purpose": "measurement",
+								"purpose": "analytics",
 								"vendor": "acme"
 							}
 						],
@@ -1952,7 +1952,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -2027,7 +2027,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -2061,7 +2061,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -2141,7 +2141,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:34b2ecf2d3e5e787056b80d62d7064ea9d6f2780a973197ea3e99e252d6dca04"
+				"policy": "policy:a244eadff64581100c6cea2e84222118b74f608597a45916453524fd4fb86066"
 			},
 			"input": {
 				"acts": [],
@@ -2304,7 +2304,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -2379,7 +2379,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -2413,7 +2413,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -2493,7 +2493,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:5346ce8e59d7f7283777800b49da2c8eea255f7ce0d8d7de602b852aa6588f13"
+				"policy": "policy:af26b69d8e90788d55c527bf9c2a7b91709ed9ac1f659c97358e12e2c89efc60"
 			},
 			"input": {
 				"acts": [
@@ -2520,7 +2520,7 @@
 								"experience",
 								"functionality",
 								"marketing",
-								"measurement"
+								"analytics"
 							]
 						}
 					}
@@ -2580,7 +2580,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -2655,7 +2655,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -2730,7 +2730,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -2764,7 +2764,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -2844,7 +2844,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:2a011f6d784c5fbd7757c3d8bd35a22db08bf89de70b3062506a54447a57c570"
+				"policy": "policy:e12a4573a27ccade19af62b7d73695a7ccb63e9f782d689c074afa35ed1b70b4"
 			},
 			"input": {
 				"acts": [
@@ -3043,7 +3043,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3118,7 +3118,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3152,7 +3152,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -3232,7 +3232,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:44114861a2744d3b746d1025da587f5e79f9bcf787f610b3e7a0885b4b9278cc"
+				"policy": "policy:d190b743386ec9972f0b239a9cad8e885c89121b347ccaf75a5851a39afbb15e"
 			},
 			"input": {
 				"acts": [],
@@ -3282,7 +3282,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3357,7 +3357,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3432,7 +3432,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3466,7 +3466,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -3546,7 +3546,7 @@
 						"reasons": ["right-exercised"]
 					}
 				},
-				"policy": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+				"policy": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 			},
 			"input": {
 				"acts": [
@@ -3753,7 +3753,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3828,7 +3828,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3862,7 +3862,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -3942,7 +3942,7 @@
 						"reasons": ["right-exercised"]
 					}
 				},
-				"policy": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+				"policy": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 			},
 			"input": {
 				"acts": [
@@ -4149,7 +4149,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -4224,7 +4224,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -4258,7 +4258,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -4338,7 +4338,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+				"policy": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 			},
 			"input": {
 				"acts": [
@@ -4545,7 +4545,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -4620,7 +4620,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -4654,7 +4654,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -4734,7 +4734,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+				"policy": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 			},
 			"input": {
 				"acts": [
@@ -4941,7 +4941,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5016,7 +5016,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5050,7 +5050,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -5135,7 +5135,7 @@
 						"reasons": ["right-exercised"]
 					}
 				},
-				"policy": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+				"policy": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 			},
 			"input": {
 				"acts": [
@@ -5390,7 +5390,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5465,7 +5465,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5499,7 +5499,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -5583,7 +5583,7 @@
 						"reasons": ["no-grant"]
 					}
 				},
-				"policy": "policy:b3d95af9f5f9732d850aeed785e56434b8fce2da2492db3fe9d2a16bf72bd952"
+				"policy": "policy:8e19221fac54921611a0b710f7a15ae37d5fc1cc7017777ddea28bf9d7b69667"
 			},
 			"input": {
 				"age": "unknown",
@@ -5727,7 +5727,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5802,7 +5802,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5836,7 +5836,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -5944,7 +5944,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:b3d95af9f5f9732d850aeed785e56434b8fce2da2492db3fe9d2a16bf72bd952"
+				"policy": "policy:8e19221fac54921611a0b710f7a15ae37d5fc1cc7017777ddea28bf9d7b69667"
 			},
 			"input": {
 				"age": "unknown",
@@ -6088,7 +6088,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -6163,7 +6163,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -6197,7 +6197,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -6305,7 +6305,7 @@
 						"reasons": ["no-grant"]
 					}
 				},
-				"policy": "policy:b3d95af9f5f9732d850aeed785e56434b8fce2da2492db3fe9d2a16bf72bd952"
+				"policy": "policy:8e19221fac54921611a0b710f7a15ae37d5fc1cc7017777ddea28bf9d7b69667"
 			},
 			"input": {
 				"age": "unknown",
@@ -6449,7 +6449,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -6524,7 +6524,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -6558,7 +6558,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -6710,7 +6710,7 @@
 						"reasons": ["no-grant"]
 					}
 				},
-				"policy": "policy:5a724386f162b5f720494673417dd091e755abb0135ea46c0eb2b7d7d060ac51"
+				"policy": "policy:f60b7287ea52c79c374df820e1ed72501dab1ceec52606cf61c1a07809bf5feb"
 			},
 			"input": {
 				"acts": [
@@ -6926,7 +6926,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7001,7 +7001,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7035,7 +7035,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -7114,12 +7114,12 @@
 						"open": false,
 						"reasons": ["right-exercised", "no-grant"]
 					},
-					"purpose:measurement": {
+					"purpose:analytics": {
 						"open": true,
 						"reasons": []
 					}
 				},
-				"policy": "policy:546410739973d251eb7fa000c1c4c9ea710b7639adbda721f518797260a2b066"
+				"policy": "policy:43c8ad1f24d7e5d7c1ff59f3af6a581005a2f67457949bb48d0fb1b13e6321cb"
 			},
 			"input": {
 				"acts": [
@@ -7186,7 +7186,7 @@
 									"accessesDevice": true
 								},
 								"id": "stats",
-								"purpose": "measurement",
+								"purpose": "analytics",
 								"vendor": "acme"
 							},
 							{
@@ -7195,7 +7195,7 @@
 									"valueExchange": "monetary"
 								},
 								"id": "beacon",
-								"purpose": "measurement",
+								"purpose": "analytics",
 								"vendor": "beta"
 							}
 						],
@@ -7339,7 +7339,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7414,7 +7414,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7448,7 +7448,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -7510,7 +7510,7 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["stats", "beacon", "purpose:measurement"],
+				"operations": ["stats", "beacon", "purpose:analytics"],
 				"place": "XT"
 			},
 			"name": "vendors-choice-locked-sibling-opens-purpose"
@@ -7523,12 +7523,12 @@
 						"open": false,
 						"reasons": ["right-exercised"]
 					},
-					"purpose:measurement": {
+					"purpose:analytics": {
 						"open": false,
 						"reasons": ["right-exercised"]
 					}
 				},
-				"policy": "policy:9ddbbc237ff5db30b71fc5a70c9bff6837deb6d09e43c8cfa2367469441884f5"
+				"policy": "policy:925571c83c866c25e658a18938aa9dc76eb26df4f4dce01a4c415f9aec23adbb"
 			},
 			"input": {
 				"acts": [
@@ -7551,7 +7551,7 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["measurement"]
+							"purposes": ["analytics"]
 						}
 					},
 					{
@@ -7618,7 +7618,7 @@
 									"valueExchange": "monetary"
 								},
 								"id": "beacon",
-								"purpose": "measurement",
+								"purpose": "analytics",
 								"vendor": "beta"
 							}
 						],
@@ -7762,7 +7762,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7837,7 +7837,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7871,7 +7871,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -7933,7 +7933,7 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["beacon", "purpose:measurement"],
+				"operations": ["beacon", "purpose:analytics"],
 				"place": "XT"
 			},
 			"name": "vendors-choice-all-locked-keeps-purpose-closed"
@@ -7955,7 +7955,7 @@
 						"reasons": ["no-grant"]
 					}
 				},
-				"policy": "policy:ba00947d110fa212450e704c83ccb436e27da708c5a76c80678b1a31b10c9a03"
+				"policy": "policy:bbc7511a972d39ddae1daaea8144ae4ed1089ee46db0585d87790cd1a41226c9"
 			},
 			"input": {
 				"acts": [
@@ -8172,7 +8172,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -8247,7 +8247,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -8281,7 +8281,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}

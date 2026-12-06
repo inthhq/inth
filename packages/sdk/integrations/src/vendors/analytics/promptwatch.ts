@@ -18,7 +18,7 @@ import { withScriptUrl } from '../_shared/script-url.model';
  */
 export const promptwatchManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			async: true,
@@ -90,7 +90,7 @@ export const promptwatch = function promptwatch({
 	const normalizedProjectId = readId(projectId);
 	if (normalizedProjectId === undefined) {
 		return skipMissingId('promptwatch', 'projectId', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: promptwatchManifest,
 		});
 	}

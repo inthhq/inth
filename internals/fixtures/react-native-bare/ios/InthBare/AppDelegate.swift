@@ -27,7 +27,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
        URL(string: endpoint)?.host == "localhost" {
       let control = fixtureControl(endpoint)
       if let now = control["now"] as? Int64 { e2eClock.set(now) }
-      let declared = (control["categories"] as? [String])?.compactMap(ConsentCategory.init(rawValue:)) ?? [.necessary, .functionality, .experience, .measurement, .marketing]
+      let declared = (control["categories"] as? [String])?.compactMap(ConsentCategory.init(rawValue:)) ?? [.necessary, .functionality, .experience, .analytics, .marketing]
       // The test-only artifact opts out of automatic bootstrap. One protected core owns UI and gates.
       do {
         _ = try InthApple.install(CoreConfig(store: KeychainStore(service: "com.inth.bare.e2e"),
@@ -53,7 +53,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         let control = fixtureControl(endpoint)
         if let now = control["now"] as? Int64 { e2eClock.set(now) }
         guard let snapshot = try? JSONSerialization.jsonObject(with: Data(InthPayload.snapshot(Inth.snapshot()).utf8)) else { return }
-        let gates = ["experience": Inth.isAllowed(.experience), "functionality": Inth.isAllowed(.functionality), "measurement": Inth.isAllowed(.measurement), "marketing": Inth.isAllowed(.marketing)]
+        let gates = ["experience": Inth.isAllowed(.experience), "functionality": Inth.isAllowed(.functionality), "analytics": Inth.isAllowed(.analytics), "marketing": Inth.isAllowed(.marketing)]
         let body: [String: Any] = ["snapshot": snapshot, "gates": gates, "process": ProcessInfo.processInfo.processIdentifier, "clock": e2eClock.read(), "control": control, "source": "native-core", "pendingSaves": Inth.current?.pendingSaveCount() ?? 0, "iabConsent": (Inth.current?.iabConsent()).flatMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) } ?? NSNull()]
         var request = URLRequest(url: URL(string: endpoint + "/e2e/native")!)
         request.httpMethod = "POST"

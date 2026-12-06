@@ -37,9 +37,9 @@ const OPT_OUT_REPROMPT_WAIT_MS = 366 * 86_400_000;
 
 /** Optional categories in canonical order. */
 const OPTIONAL_CATEGORIES: readonly OptionalConsentCategory[] = [
-	'functionality',
+	'analytics',
 	'experience',
-	'measurement',
+	'functionality',
 	'marketing',
 ];
 

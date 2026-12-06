@@ -115,7 +115,7 @@ export const DebugPanel = ({ sandbox }: { sandbox: Sandbox }) => {
 	const outbox = session.outbox.all();
 	const open = session.outbox.open();
 	const targets: [string, HasTarget][] = [
-		...(['measurement', 'marketing', 'functionality'] as const).map(
+		...(['analytics', 'marketing', 'functionality'] as const).map(
 			(p) => [`'${p}'`, p] as [string, HasTarget]
 		),
 		...settings.keys.map((key) => {

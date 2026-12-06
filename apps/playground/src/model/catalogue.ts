@@ -81,7 +81,7 @@ export const SERVICES = {
 				trackerLifetime: 'P0D',
 			},
 			id: 'cloudflare-web-analytics',
-			purpose: 'measurement',
+			purpose: 'analytics',
 			vendor: 'cloudflare',
 		},
 		evidence:
@@ -108,7 +108,7 @@ export const SERVICES = {
 				usesDataForOwnPurposes: false,
 			},
 			id: 'fathom-analytics',
-			purpose: 'measurement',
+			purpose: 'analytics',
 			vendor: 'fathom',
 		},
 		evidence:
@@ -171,7 +171,7 @@ export const SERVICES = {
 					purpose: 'marketing',
 				},
 			},
-			purpose: 'measurement',
+			purpose: 'analytics',
 			vendor: 'google',
 		},
 		evidence:
@@ -210,7 +210,7 @@ export const SERVICES = {
 				usesDataForOwnPurposes: true,
 			},
 			id: 'hotjar',
-			purpose: 'measurement',
+			purpose: 'analytics',
 			vendor: 'hotjar',
 		},
 		evidence:
@@ -275,7 +275,7 @@ export const SERVICES = {
 				usesDataForOwnPurposes: true,
 			},
 			id: 'microsoft-clarity',
-			purpose: 'measurement',
+			purpose: 'analytics',
 			vendor: 'microsoft',
 		},
 		evidence:
@@ -306,7 +306,7 @@ export const SERVICES = {
 				valueExchange: 'none',
 			},
 			id: 'site-stats',
-			purpose: 'measurement',
+			purpose: 'analytics',
 			vendor: 'site',
 		},
 		evidence:

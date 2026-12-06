@@ -36,8 +36,8 @@ data class ConsentCopy(
     val functionalityTitle: String,
     /** `consentTypes.experience.title` */
     val experienceTitle: String,
-    /** `consentTypes.measurement.title` */
-    val measurementTitle: String,
+    /** `consentTypes.analytics.title` */
+    val analyticsTitle: String,
     /** `consentTypes.marketing.title` */
     val marketingTitle: String,
     /** `native.introduction` */
@@ -60,8 +60,8 @@ data class ConsentCopy(
     val functionalityDescription: String,
     /** `native.experienceDescription` */
     val experienceDescription: String,
-    /** `native.measurementDescription` */
-    val measurementDescription: String,
+    /** `native.analyticsDescription` */
+    val analyticsDescription: String,
     /** `native.marketingDescription` */
     val marketingDescription: String,
     /** `native.restrictedByGpc` */
@@ -143,7 +143,7 @@ data class ConsentCopy(
             necessaryTitle = "Strictly Necessary",
             functionalityTitle = "Functionality",
             experienceTitle = "Experience",
-            measurementTitle = "Analytics",
+            analyticsTitle = "Analytics",
             marketingTitle = "Marketing",
             introduction = "We use data to improve your experience, measure how the app is used and show relevant advertising.",
             firstLayerDescription = "You decide which uses to allow, and you can change your mind at any time in Privacy Settings.",
@@ -155,7 +155,7 @@ data class ConsentCopy(
             necessaryDescription = "Required for the app to work.",
             functionalityDescription = "Remember your settings and choices.",
             experienceDescription = "Adapt the app to how you use it.",
-            measurementDescription = "Help us understand how the app is used.",
+            analyticsDescription = "Help us understand how the app is used.",
             marketingDescription = "Show advertising relevant to you.",
             restrictedByGpc = "Off because your device sends a Global Privacy Control signal.",
             notOffered = "Not offered where you are.",
@@ -212,7 +212,7 @@ data class ConsentCopy(
                 necessaryTitle = text("necessaryTitle") ?: return null,
                 functionalityTitle = text("functionalityTitle") ?: return null,
                 experienceTitle = text("experienceTitle") ?: return null,
-                measurementTitle = text("measurementTitle") ?: return null,
+                analyticsTitle = text("analyticsTitle") ?: return null,
                 marketingTitle = text("marketingTitle") ?: return null,
                 introduction = text("introduction") ?: return null,
                 firstLayerDescription = text("firstLayerDescription") ?: return null,
@@ -224,7 +224,7 @@ data class ConsentCopy(
                 necessaryDescription = text("necessaryDescription") ?: return null,
                 functionalityDescription = text("functionalityDescription") ?: return null,
                 experienceDescription = text("experienceDescription") ?: return null,
-                measurementDescription = text("measurementDescription") ?: return null,
+                analyticsDescription = text("analyticsDescription") ?: return null,
                 marketingDescription = text("marketingDescription") ?: return null,
                 restrictedByGpc = text("restrictedByGpc") ?: return null,
                 notOffered = text("notOffered") ?: return null,

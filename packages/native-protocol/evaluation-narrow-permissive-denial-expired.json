@@ -8,7 +8,7 @@
 				"necessary": true,
 				"functionality": false,
 				"experience": true,
-				"measurement": true,
+				"analytics": true,
 				"marketing": false
 			},
 			"error": null,

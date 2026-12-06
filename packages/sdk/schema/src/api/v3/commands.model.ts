@@ -61,7 +61,7 @@ export type V3CommandTarget =
 export const v3CommandTargetSchema = v.pipe(
 	v.string(),
 	v.regex(
-		/^(?:purpose:(?:necessary|functionality|experience|measurement|marketing)|operation:\S+|right:\S+|notice:(?:device|known-person)|prompt|request:\S+)$/u
+		/^(?:purpose:(?:necessary|functionality|experience|analytics|marketing)|operation:\S+|right:\S+|notice:(?:device|known-person)|prompt|request:\S+)$/u
 	)
 ) as v.GenericSchema<string, V3CommandTarget>;
 

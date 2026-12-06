@@ -140,7 +140,7 @@ const mountHeadless = async function mountHeadless(): Promise<void> {
 		} else if (!dialogOpen && dialog.open) {
 			dialog.close();
 		}
-		const allowed = ready && snapshot.effectivePermissions.measurement;
+		const allowed = ready && snapshot.effectivePermissions.analytics;
 		placeholder.hidden = Boolean(allowed);
 		if (allowed && !video.querySelector('iframe')) {
 			const frame = document.createElement('iframe');
@@ -154,7 +154,7 @@ const mountHeadless = async function mountHeadless(): Promise<void> {
 			video.querySelector('iframe')?.remove();
 		}
 		element<HTMLElement>('#posthog-status').textContent = snapshot
-			.effectivePermissions.measurement
+			.effectivePermissions.analytics
 			? 'measurement allowed'
 			: 'waiting for measurement';
 		element<HTMLElement>('#x-status').textContent = snapshot

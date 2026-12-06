@@ -171,7 +171,7 @@ declare global {
  * Implements the essential Browser SDK 2 script-loader contract with
  * `window.amplitude.invoked`, an `_q` method-call queue, and an `_iq` registry
  * for named instances. It also defines the `Identify` queued helper used by
- * pre-load `identify()` calls. Inth gates the loader on `measurement` consent,
+ * pre-load `identify()` calls. Inth gates the loader on `analytics` consent,
  * queues `init(apiKey, initOptions)` and `setOptOut(false)` before the bundle
  * loads, and uses `setOptOut(false)` / `setOptOut(true)` for runtime consent
  * changes after the SDK has loaded.
@@ -183,7 +183,7 @@ declare global {
  */
 export const amplitudeManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			ifUndefined: true,
@@ -330,7 +330,7 @@ export const remote =
  * `amplitude: missing or invalid apiKey` with `console.error` and returns a
  * script that never loads.
  *
- * The generated script is gated on `measurement` consent. It does not load the
+ * The generated script is gated on `analytics` consent. It does not load the
  * Amplitude SDK until measurement consent is granted, and it clears any
  * opt-out Amplitude saved earlier when it loads. After the SDK is loaded,
  * later consent changes call `amplitude.setOptOut(false)` or
@@ -356,7 +356,7 @@ export const amplitude = function amplitude({
 	const normalizedApiKey = readId(apiKey);
 	if (normalizedApiKey === undefined) {
 		return skipMissingId('amplitude', 'apiKey', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: amplitudeManifest,
 		});
 	}

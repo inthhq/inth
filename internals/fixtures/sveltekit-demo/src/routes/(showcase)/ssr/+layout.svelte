@@ -14,10 +14,10 @@
 <InthProvider
 	options={{
 		mode: testing({
-			purposes: ['necessary', 'marketing', 'measurement'],
+			purposes: ['necessary', 'marketing', 'analytics'],
 			territory: 'GB',
 		}),
-		consentCategories: ['necessary', 'marketing', 'measurement'],
+		consentCategories: ['necessary', 'marketing', 'analytics'],
 		iab: {
 			enabled: false,
 			cmpId: 2,
@@ -40,13 +40,13 @@
 			{
 				id: 'example-analytics-iab',
 				src: 'https://www.example.com/analytics.js',
-				category: 'measurement',
+				category: 'analytics',
 				vendorId: 1,
 			},
 			{
 				id: 'example-analytics-custom',
 				src: 'https://www.example.com/custom-analytics.js',
-				category: 'measurement',
+				category: 'analytics',
 				vendorId: 'internal-analytics',
 			},
 		],

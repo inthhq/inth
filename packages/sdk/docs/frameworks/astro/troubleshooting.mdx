@@ -144,7 +144,7 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 
 **Check.** Open the console. Inth logs a warning and skips tags whose `data-inth-category` is not a valid category name.
 
-**Fix.** Set `data-inth-category` to a valid category, such as `measurement`.
+**Fix.** Set `data-inth-category` to a valid category, such as `analytics`.
 
 **Check.** Under a nonce-based CSP, Inth skips gated tags missing the page nonce, logs a warning, and marks them `data-inth-activated="untrusted"`.
 

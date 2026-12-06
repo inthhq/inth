@@ -11,7 +11,7 @@
 
 	// Record one category from your own button through the policies session.
 	const allowAnalytics = async () => {
-		await kernel.commands.save({ measurement: true });
+		await kernel.commands.save({ analytics: true });
 	};
 </script>
 

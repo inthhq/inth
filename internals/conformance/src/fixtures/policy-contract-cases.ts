@@ -22,7 +22,7 @@ export const POLICY_MODEL_PROMPT_CASES = [
 
 /** Validate before hashing; duplicate GPC mappings are errors, not repairs. */
 export const POLICY_GPC_MAPPING_CASES = [
-	{ denyCategories: ['marketing', 'measurement'], valid: true },
+	{ denyCategories: ['marketing', 'analytics'], valid: true },
 	{ denyCategories: ['necessary'], valid: false },
 	{ denyCategories: ['marketing', 'marketing'], valid: false },
 	{ denyCategories: ['unknown'], valid: false },
@@ -43,9 +43,9 @@ export const POLICY_GPC_DETECTION_CASES = [
 /** Canonical set representations used by fingerprint producers. */
 export const POLICY_CANONICAL_SET_CASES = [
 	{
-		expected: ['marketing', 'measurement'],
+		expected: ['marketing', 'analytics'],
 		field: 'scope',
-		input: ['measurement', 'marketing', 'measurement'],
+		input: ['analytics', 'marketing', 'analytics'],
 	},
 	{
 		expected: ['disclosure', 'preferences'],
@@ -58,9 +58,9 @@ export const POLICY_CANONICAL_SET_CASES = [
 		input: ['reject', 'accept', 'reject'],
 	},
 	{
-		expected: ['marketing', 'measurement'],
+		expected: ['marketing', 'analytics'],
 		field: 'gpcDenyCategories',
-		input: ['measurement', 'marketing'],
+		input: ['analytics', 'marketing'],
 	},
 ] as const;
 
@@ -88,7 +88,7 @@ export const POLICY_FINGERPRINT_CASES = [
 	},
 	{
 		changed: [],
-		mutation: { scopeOrder: ['measurement', 'marketing'] },
+		mutation: { scopeOrder: ['analytics', 'marketing'] },
 		unchanged: ['policy', 'choice', 'notice', 'presentation'],
 	},
 	{

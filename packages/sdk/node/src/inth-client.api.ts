@@ -913,7 +913,7 @@ export type InthConsentCategory =
 	| 'experience'
 	| 'functionality'
 	| 'marketing'
-	| 'measurement'
+	| 'analytics'
 	// oxlint-disable-next-line typescript/ban-types -- `string & {}` keeps the known categories in autocomplete
 	| (string & {});
 

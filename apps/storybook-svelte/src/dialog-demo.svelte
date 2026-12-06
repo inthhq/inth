@@ -52,9 +52,9 @@
 					style="align-items:center;display:flex;justify-content:space-between;gap:1rem;"
 				>
 					<div>
-						<div style="font-weight:600;">{consentTypes.measurement.title}</div>
+						<div style="font-weight:600;">{consentTypes.analytics.title}</div>
 						<div style="color:var(--inth-text-muted);font-size:0.925rem;">
-							{consentTypes.measurement.description}
+							{consentTypes.analytics.description}
 						</div>
 					</div>
 					<Switch.Root

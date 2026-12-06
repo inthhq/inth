@@ -60,7 +60,7 @@ public final class FirebaseAnalyticsIntegration: @unchecked Sendable {
     ) {
         binding = ConsentStateBinding(
             core: core,
-            categories: [.measurement, .marketing],
+            categories: [.analytics, .marketing],
             read: { FirebaseAnalyticsConsent(GoogleConsentMode.consent($0)) }
         ) { _, _, current in
             // Consent is read when sent, so a call that returns late sends current state.
@@ -98,7 +98,7 @@ public final class PostHogIntegration: @unchecked Sendable {
     ///   - optOut: Calls the same client's opt-out API synchronously.
     public init(
         core: ConsentCore,
-        category: OptionalConsentCategory = .measurement,
+        category: OptionalConsentCategory = .analytics,
         optIn: @escaping @Sendable () -> Void,
         optOut: @escaping @Sendable () -> Void
     ) {
@@ -138,7 +138,7 @@ public final class MixpanelIntegration: @unchecked Sendable {
     ///   - optOutTracking: Submits the same instance's opt-out command.
     public init(
         core: ConsentCore,
-        category: OptionalConsentCategory = .measurement,
+        category: OptionalConsentCategory = .analytics,
         optInTracking: @escaping @Sendable () -> Void,
         optOutTracking: @escaping @Sendable () -> Void
     ) {
@@ -178,7 +178,7 @@ public final class SentryReplayIntegration: @unchecked Sendable {
     ///   - stop: Submits `SentrySDK.replay.stop()` from the same configured SDK.
     public init(
         core: ConsentCore,
-        category: OptionalConsentCategory = .measurement,
+        category: OptionalConsentCategory = .analytics,
         start: @escaping @Sendable () -> Void,
         stop: @escaping @Sendable () -> Void
     ) {

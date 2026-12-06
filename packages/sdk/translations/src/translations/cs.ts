@@ -33,6 +33,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Tyto soubory cookie nám pomáhají pochopit, jak návštěvníci interagují s webem a zlepšují jeho výkon.',
+			title: 'Analytika',
+		},
 		experience: {
 			description:
 				'Tyto soubory cookie nám pomáhají poskytovat lepší uživatelskou zkušenost a testovat nové funkce.',
@@ -47,11 +52,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Tyto soubory cookie se používají k doručování relevantních reklam a sledování jejich účinnosti.',
 			title: 'Marketing',
-		},
-		measurement: {
-			description:
-				'Tyto soubory cookie nám pomáhají pochopit, jak návštěvníci interagují s webem a zlepšují jeho výkon.',
-			title: 'Analytika',
 		},
 		necessary: {
 			description:

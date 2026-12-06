@@ -67,14 +67,14 @@ export const Single: Story = {
 				</Accordion.Item>
 				<Accordion.Item value="purpose-2">
 					<Accordion.Trigger>
-						<span>{consentTypes.measurement.title}</span>
+						<span>{consentTypes.analytics.title}</span>
 						<Accordion.Arrow
 							openIcon={{ Element: PlusIcon }}
 							closeIcon={{ Element: MinusIcon }}
 						/>
 					</Accordion.Trigger>
 					<Accordion.Content>
-						{consentTypes.measurement.description}
+						{consentTypes.analytics.description}
 					</Accordion.Content>
 				</Accordion.Item>
 			</Accordion.Root>
@@ -149,14 +149,14 @@ export const WithIntroduction: Story = {
 				</Accordion.Item>
 				<Accordion.Item value="purpose-2">
 					<Accordion.Trigger>
-						<span>{consentTypes.measurement.title}</span>
+						<span>{consentTypes.analytics.title}</span>
 						<Accordion.Arrow
 							openIcon={{ Element: PlusIcon }}
 							closeIcon={{ Element: MinusIcon }}
 						/>
 					</Accordion.Trigger>
 					<Accordion.Content>
-						{consentTypes.measurement.description}
+						{consentTypes.analytics.description}
 					</Accordion.Content>
 				</Accordion.Item>
 			</Accordion.Root>

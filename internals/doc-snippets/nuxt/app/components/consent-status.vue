@@ -13,7 +13,7 @@ const activeUI = useConsentActiveUI();
 		<p v-else>You have not made a privacy choice yet.</p>
 		<p>
 			Measurement is
-			{{ permissions.measurement ? 'allowed' : 'not allowed' }} right now.
+			{{ permissions.analytics ? 'allowed' : 'not allowed' }} right now.
 		</p>
 		<button
 			type="button"

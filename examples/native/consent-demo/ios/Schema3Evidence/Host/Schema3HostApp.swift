@@ -94,7 +94,7 @@ final class EvidenceHostModel: ObservableObject {
                     dryRun: false,
                     storage: .keychain(service: service),
                     property: "com.inth.evidence.ui",
-                    consentCategories: [.necessary, .functionality, .experience, .measurement, .marketing],
+                    consentCategories: [.necessary, .functionality, .experience, .analytics, .marketing],
                     iab: iabConfig
                 )
                 let transport = HostedSessionTransport(
@@ -196,8 +196,8 @@ private struct EvidenceHostRoot: View {
                     Section("State") {
                         Text("necessary: \(model.snapshot.effectivePermissions.necessary ? "true" : "false")")
                             .accessibilityIdentifier("evidence.permission.necessary")
-                        Text("measurement: \(model.snapshot.effectivePermissions.measurement ? "true" : "false")")
-                            .accessibilityIdentifier("evidence.permission.measurement")
+                        Text("measurement: \(model.snapshot.effectivePermissions.analytics ? "true" : "false")")
+                            .accessibilityIdentifier("evidence.permission.analytics")
                         Text("marketing: \(model.snapshot.effectivePermissions.marketing ? "true" : "false")")
                             .accessibilityIdentifier("evidence.permission.marketing")
                         Text("batches: \(model.serverBatchCount)")

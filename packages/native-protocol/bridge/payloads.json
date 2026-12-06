@@ -931,7 +931,7 @@
 							"required": true,
 							"type": "boolean"
 						},
-						"measurement": {
+						"analytics": {
 							"nullable": false,
 							"required": true,
 							"type": "boolean"

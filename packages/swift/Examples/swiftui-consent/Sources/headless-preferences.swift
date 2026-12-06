@@ -4,16 +4,16 @@ import SwiftUI
 // #region docs:swiftui-draft title="Sources/headless-preferences.swift"
 struct CategoryDraft {
     let revision: Int
-    var measurement: Bool
+    var analytics: Bool
 
     init(snapshot: ConsentSnapshot) {
         revision = snapshot.revision
         // Seed from the recorded choice, never from effective permissions.
-        measurement = snapshot.explicitChoice?.categories[.measurement]?.value ?? false
+        analytics = snapshot.explicitChoice?.categories[.analytics]?.value ?? false
     }
 
     func commit(to core: ConsentCore) -> CommitResult {
-        core.save(.custom([.measurement: measurement]), expectedRevision: revision)
+        core.save(.custom([.analytics: analytics]), expectedRevision: revision)
     }
 }
 // #endregion docs:swiftui-draft
@@ -38,8 +38,8 @@ struct HeadlessPreferences: View {
             Form {
                 Section {
                     Text("Necessary storage keeps your privacy choices. Measurement enables the app's sample event counter.")
-                    Toggle("Allow measurement", isOn: $draft.measurement)
-                        .accessibilityIdentifier("sample.custom.measurement")
+                    Toggle("Allow measurement", isOn: $draft.analytics)
+                        .accessibilityIdentifier("sample.custom.analytics")
                         .disabled(pending || !canEdit)
                 }
                 if !canEdit {
@@ -57,7 +57,7 @@ struct HeadlessPreferences: View {
                     .disabled(pending || !canEdit)
                     .accessibilityIdentifier("sample.custom.save")
                 Button("Reject measurement") {
-                    draft.measurement = false
+                    draft.analytics = false
                     save()
                 }
                 .disabled(pending || !canEdit)
@@ -74,9 +74,9 @@ struct HeadlessPreferences: View {
 
     private var canEdit: Bool {
         let snapshot = consent.snapshot ?? core.snapshot()
-        let restrictions = snapshot.restrictions[.measurement] ?? []
+        let restrictions = snapshot.restrictions[.analytics] ?? []
         return core.isReady() && snapshot.model != .iab
-            && snapshot.consentCategories?.contains(.measurement) == true
+            && snapshot.consentCategories?.contains(.analytics) == true
             && !restrictions.contains(.gpc) && !restrictions.contains(.strictScope)
     }
 

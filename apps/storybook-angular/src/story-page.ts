@@ -80,5 +80,5 @@ export const demoPage = (
 
 /** The GPC rule the US stories use. */
 export const US_GPC: PolicyRule['privacySignals'] = {
-	gpc: { denyCategories: ['marketing', 'measurement'] },
+	gpc: { denyCategories: ['marketing', 'analytics'] },
 };

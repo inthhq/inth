@@ -63,7 +63,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -94,6 +94,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -157,30 +181,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -250,6 +250,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -283,21 +298,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -346,6 +346,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -361,11 +366,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -374,7 +374,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -441,7 +441,7 @@
 							}
 						]
 					},
-					"purpose:measurement": {
+					"purpose:analytics": {
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
@@ -459,14 +459,14 @@
 				"at": "2026-06-01T00:00:00Z",
 				"delivered": {
 					"notices": {
-						"notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155": "2026-06-01T00:00:00Z"
+						"notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497": "2026-06-01T00:00:00Z"
 					},
 					"objectionRoutes": []
 				},
 				"operations": [
 					"shop-ads",
 					"purpose:marketing",
-					"purpose:measurement"
+					"purpose:analytics"
 				],
 				"policy": {
 					"age": {
@@ -478,10 +478,22 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+					"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
 					"block": false,
 					"close": false,
 					"constraints": [
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "us-ca",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
 						{
 							"activity": "sale",
 							"grantBy": "person",
@@ -512,18 +524,6 @@
 							"operation": "purpose:marketing",
 							"pack": "us-ca",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "us-ca",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -581,33 +581,50 @@
 						{
 							"id": "us-ca:gpc",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
 								"purpose:marketing",
-								"purpose:measurement",
 								"purpose:necessary",
 								"shop-ads"
 							],
 							"placement": "persistent-link",
 							"scope": "device",
-							"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+							"version": "notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497"
 						},
 						{
 							"id": "us-ca:gpc",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
 								"purpose:marketing",
-								"purpose:measurement",
 								"purpose:necessary",
 								"shop-ads"
 							],
 							"placement": "persistent-link",
 							"scope": "known-person",
-							"version": "notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+							"version": "notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 						}
 					],
 					"operations": [
+						{
+							"activitiesByPack": {
+								"us-ca": [
+									"sale"
+								]
+							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": [
+								"notice-at-collection"
+							]
+						},
 						{
 							"activitiesByPack": {
 								"us-ca": [
@@ -651,23 +668,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null,
-							"requires": [
-								"notice-at-collection"
-							]
-						},
-						{
-							"activitiesByPack": {
-								"us-ca": [
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -733,6 +733,11 @@
 							"targets": [
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -745,11 +750,6 @@
 									"activity": "sale",
 									"operation": "purpose:marketing",
 									"purpose": "marketing"
-								},
-								{
-									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
 								},
 								{
 									"activity": "sale",
@@ -779,7 +779,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:c658b8032d3244c7b6d643e25937bd2dc7415feec054cd95aacec04168883e49"
+					"hash": "policy:483f8a5314d2a153b4dfd44203ae6e551c3b5ab36242a45ac366ee4290c52379"
 				},
 				"state": {
 					"grants": [],
@@ -850,13 +850,49 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+					"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
 					"block": false,
 					"close": false,
 					"constraints": [
 						{
 							"activity": "sale",
 							"grantBy": "guardian",
+							"operation": "purpose:analytics",
+							"pack": "us-ca",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "us-ca",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "us-ca",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "guardian",
 							"operation": "purpose:experience",
 							"pack": "us-ca",
 							"purpose": "experience",
@@ -956,42 +992,6 @@
 							"operation": "purpose:marketing",
 							"pack": "us-ca",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "guardian",
-							"operation": "purpose:measurement",
-							"pack": "us-ca",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "us-ca",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "us-ca",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -1097,33 +1097,51 @@
 						{
 							"id": "us-ca:gpc",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
 								"purpose:marketing",
-								"purpose:measurement",
 								"purpose:necessary",
 								"shop-ads"
 							],
 							"placement": "persistent-link",
 							"scope": "device",
-							"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+							"version": "notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497"
 						},
 						{
 							"id": "us-ca:gpc",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
 								"purpose:marketing",
-								"purpose:measurement",
 								"purpose:necessary",
 								"shop-ads"
 							],
 							"placement": "persistent-link",
 							"scope": "known-person",
-							"version": "notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+							"version": "notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 						}
 					],
 					"operations": [
+						{
+							"activitiesByPack": {
+								"us-ca": [
+									"sale"
+								]
+							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": [
+								"joint-consent",
+								"notice-at-collection"
+							]
+						},
 						{
 							"activitiesByPack": {
 								"us-ca": [
@@ -1169,24 +1187,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null,
-							"requires": [
-								"joint-consent",
-								"notice-at-collection"
-							]
-						},
-						{
-							"activitiesByPack": {
-								"us-ca": [
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -1255,6 +1255,11 @@
 							"targets": [
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -1267,11 +1272,6 @@
 									"activity": "sale",
 									"operation": "purpose:marketing",
 									"purpose": "marketing"
-								},
-								{
-									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
 								},
 								{
 									"activity": "sale",
@@ -1301,7 +1301,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:da58655810f8350f55ec24b94cab7fd6e47f167a7398d4b0cc0a9801164992bc"
+					"hash": "policy:458a447c4ad01049593befc928d2d67f09885de1f488468a330d2f01fc57e575"
 				},
 				"state": {
 					"grants": [
@@ -1359,10 +1359,22 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:52ccdac1b5dbfe4295ae2ebf00804b85e72d327297cf844095b7a1e6d7ff1cc8",
+					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
 					"block": false,
 					"close": false,
 					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "fr",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
 						{
 							"activity": "device-access",
 							"grantBy": "person",
@@ -1402,18 +1414,6 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "fr",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
 							"operation": "purpose:necessary",
 							"pack": "fr",
 							"purpose": "necessary",
@@ -1428,7 +1428,7 @@
 							"grantBy": "person",
 							"operation": "stats",
 							"pack": "fr",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "objectable",
 							"separate": false,
 							"sources": [
@@ -1477,6 +1477,20 @@
 									"device-access"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"fr": [
+									"device-access"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -1519,20 +1533,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"fr": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -1549,7 +1549,7 @@
 							},
 							"key": "stats",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"service": "stats",
 							"synthetic": false,
@@ -1563,7 +1563,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:9fd5676b1576d17314e1fdc7866cdd2d00773ce7c0bba8079b5b98cb6011923f"
+					"hash": "policy:0c94dd6eaad4fe4af3f40c898e7921e32faab4199ddbfc0b796053cd77373a66"
 				},
 				"state": {
 					"grants": [],
@@ -1617,10 +1617,22 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:52ccdac1b5dbfe4295ae2ebf00804b85e72d327297cf844095b7a1e6d7ff1cc8",
+					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
 					"block": false,
 					"close": false,
 					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "fr",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
 						{
 							"activity": "device-access",
 							"grantBy": "person",
@@ -1660,18 +1672,6 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "fr",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
 							"operation": "purpose:necessary",
 							"pack": "fr",
 							"purpose": "necessary",
@@ -1686,7 +1686,7 @@
 							"grantBy": "person",
 							"operation": "stats",
 							"pack": "fr",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "objectable",
 							"separate": false,
 							"sources": [
@@ -1735,6 +1735,20 @@
 									"device-access"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"fr": [
+									"device-access"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -1777,20 +1791,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"fr": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -1807,7 +1807,7 @@
 							},
 							"key": "stats",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"service": "stats",
 							"synthetic": false,
@@ -1821,7 +1821,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:9fd5676b1576d17314e1fdc7866cdd2d00773ce7c0bba8079b5b98cb6011923f"
+					"hash": "policy:0c94dd6eaad4fe4af3f40c898e7921e32faab4199ddbfc0b796053cd77373a66"
 				},
 				"state": {
 					"grants": [],
@@ -1874,7 +1874,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:e00f7293612196236d16656bc335f2507950e8f81819131c8a9d6c1da782f392",
+					"artifact": "artifact:7c96de2e37c7a63fe609d49bc1fea3367ead845499629ecfe2d3b68ed31a9928",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -1905,6 +1905,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "fallback",
+							"purpose": "analytics",
+							"requirement": "exempt",
+							"separate": false,
+							"sources": [
+								"product"
+							]
+						},
+						{
+							"activity": "processing",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "fallback",
+							"purpose": "analytics",
+							"requirement": "exempt",
+							"separate": false,
+							"sources": [
+								"product"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "fallback",
 							"purpose": "experience",
@@ -1968,30 +1992,6 @@
 							"operation": "purpose:marketing",
 							"pack": "fallback",
 							"purpose": "marketing",
-							"requirement": "exempt",
-							"separate": false,
-							"sources": [
-								"product"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "fallback",
-							"purpose": "measurement",
-							"requirement": "exempt",
-							"separate": false,
-							"sources": [
-								"product"
-							]
-						},
-						{
-							"activity": "processing",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "fallback",
-							"purpose": "measurement",
 							"requirement": "exempt",
 							"separate": false,
 							"sources": [
@@ -2046,6 +2046,21 @@
 									"processing"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"fallback": [
+									"device-access",
+									"processing"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -2087,21 +2102,6 @@
 						{
 							"activitiesByPack": {
 								"fallback": [
-									"device-access",
-									"processing"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"fallback": [
 									"device-access"
 								]
 							},
@@ -2118,7 +2118,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:34b2ecf2d3e5e787056b80d62d7064ea9d6f2780a973197ea3e99e252d6dca04"
+					"hash": "policy:a244eadff64581100c6cea2e84222118b74f608597a45916453524fd4fb86066"
 				},
 				"state": {
 					"grants": [],
@@ -2171,10 +2171,22 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:cbddfddfcc552a24ed8cb3087b3767ca15b6e3e2b78fdd0ad49ae3dfa5b3dbe1",
+					"artifact": "artifact:66b9f728f929e769deba096508785d74f7f92e51595bcf67f21d24b74a13b046",
 					"block": false,
 					"close": false,
 					"constraints": [
+						{
+							"activity": "processing",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "eu-opt-in",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
 						{
 							"activity": "processing",
 							"grantBy": "person",
@@ -2210,18 +2222,6 @@
 							"sources": [
 								"law"
 							]
-						},
-						{
-							"activity": "processing",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "eu-opt-in",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
 						}
 					],
 					"container": {
@@ -2243,6 +2243,20 @@
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
+						{
+							"activitiesByPack": {
+								"eu-opt-in": [
+									"processing"
+								]
+							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": false,
+							"vendor": null
+						},
 						{
 							"activitiesByPack": {
 								"eu-opt-in": [
@@ -2286,20 +2300,6 @@
 							"vendor": null
 						},
 						{
-							"activitiesByPack": {
-								"eu-opt-in": [
-									"processing"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": false,
-							"vendor": null
-						},
-						{
 							"activitiesByPack": {},
 							"key": "purpose:necessary",
 							"purposes": [
@@ -2314,7 +2314,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:5346ce8e59d7f7283777800b49da2c8eea255f7ce0d8d7de602b852aa6588f13"
+					"hash": "policy:af26b69d8e90788d55c527bf9c2a7b91709ed9ac1f659c97358e12e2c89efc60"
 				},
 				"state": {
 					"grants": [
@@ -2348,7 +2348,7 @@
 							"requestId": "req-1",
 							"scope": "device",
 							"seq": 1,
-							"target": "purpose:measurement"
+							"target": "purpose:analytics"
 						}
 					],
 					"objections": [],
@@ -2413,7 +2413,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:78b22d3399ae4d5540cd05060d03d8635a0a9921391d0a3e6bb2026a0f47cd49",
+					"artifact": "artifact:087d8db39a50231e0e0a41925a5b409e6eb0b6b71fa1414c5bd74afcc0bb4f44",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -2471,6 +2471,16 @@
 					"operations": [
 						{
 							"activitiesByPack": {},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": false,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -2499,16 +2509,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": false,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": false,
@@ -2580,7 +2580,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:2a011f6d784c5fbd7757c3d8bd35a22db08bf89de70b3062506a54447a57c570"
+					"hash": "policy:e12a4573a27ccade19af62b7d73695a7ccb63e9f782d689c074afa35ed1b70b4"
 				},
 				"state": {
 					"grants": [],
@@ -2640,7 +2640,7 @@
 				"at": "2026-06-01T00:00:00Z",
 				"delivered": {
 					"notices": {
-						"notice:14c6d0962692925a20cdeff532b117d53252cf7a5b234472ef1684e095b5df43": "2026-06-01T00:00:00Z"
+						"notice:9a43da90913b0b9f79b24ee1cb22bf59e6058b0cc342ce114ebe19288b1a1e6f": "2026-06-01T00:00:00Z"
 					},
 					"objectionRoutes": []
 				},
@@ -2654,10 +2654,22 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:0081f944714f2f23be8b6521e3f0126ab63668ef1609ce4ff820cbe36defbe2d",
+					"artifact": "artifact:c3b10883e7021a5352f4e9bbb779a55fc863099ec6c47cd8d2c9b03a788634d1",
 					"block": false,
 					"close": false,
 					"constraints": [
+						{
+							"activity": "processing",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt-notice",
+							"purpose": "analytics",
+							"requirement": "notice",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
 						{
 							"activity": "processing",
 							"grantBy": "person",
@@ -2693,18 +2705,6 @@
 							"sources": [
 								"law"
 							]
-						},
-						{
-							"activity": "processing",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt-notice",
-							"purpose": "measurement",
-							"requirement": "notice",
-							"separate": false,
-							"sources": [
-								"law"
-							]
 						}
 					],
 					"container": {
@@ -2725,29 +2725,43 @@
 						{
 							"id": "xt-notice:processing",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
-								"purpose:marketing",
-								"purpose:measurement"
+								"purpose:marketing"
 							],
 							"placement": "first-layer",
 							"scope": "device",
-							"version": "notice:14c6d0962692925a20cdeff532b117d53252cf7a5b234472ef1684e095b5df43"
+							"version": "notice:9a43da90913b0b9f79b24ee1cb22bf59e6058b0cc342ce114ebe19288b1a1e6f"
 						},
 						{
 							"id": "xt-notice:processing",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
-								"purpose:marketing",
-								"purpose:measurement"
+								"purpose:marketing"
 							],
 							"placement": "first-layer",
 							"scope": "known-person",
-							"version": "notice:0af75362d95f098e164de0505fff062fdd5519bea363631fb6d7529d0ee23885"
+							"version": "notice:e83f2f6cdd6e6873e4bb3c3de919a6d015112e59c214c370e1d62e2b91814eaf"
 						}
 					],
 					"operations": [
+						{
+							"activitiesByPack": {
+								"xt-notice": [
+									"processing"
+								]
+							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": false,
+							"vendor": null
+						},
 						{
 							"activitiesByPack": {
 								"xt-notice": [
@@ -2791,20 +2805,6 @@
 							"vendor": null
 						},
 						{
-							"activitiesByPack": {
-								"xt-notice": [
-									"processing"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": false,
-							"vendor": null
-						},
-						{
 							"activitiesByPack": {},
 							"key": "purpose:necessary",
 							"purposes": [
@@ -2819,7 +2819,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:44114861a2744d3b746d1025da587f5e79f9bcf787f610b3e7a0885b4b9278cc"
+					"hash": "policy:d190b743386ec9972f0b239a9cad8e885c89121b347ccaf75a5851a39afbb15e"
 				},
 				"state": {
 					"grants": [],
@@ -2884,7 +2884,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -2915,6 +2915,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -2978,30 +3002,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -3071,6 +3071,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -3104,21 +3119,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -3167,6 +3167,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -3182,11 +3187,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -3195,7 +3195,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -3278,7 +3278,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3309,6 +3309,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -3372,30 +3396,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -3465,6 +3465,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -3498,21 +3513,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -3561,6 +3561,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -3576,11 +3581,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -3589,7 +3589,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -3660,7 +3660,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3691,6 +3691,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -3754,30 +3778,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -3847,6 +3847,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -3880,21 +3895,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -3943,6 +3943,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -3958,11 +3963,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -3971,7 +3971,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -4041,7 +4041,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -4072,6 +4072,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -4135,30 +4159,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -4228,6 +4228,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -4261,21 +4276,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -4324,6 +4324,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -4339,11 +4344,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -4352,7 +4352,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -4434,7 +4434,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -4465,6 +4465,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -4528,30 +4552,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -4621,6 +4621,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -4654,21 +4669,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -4717,6 +4717,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -4732,11 +4737,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -4745,7 +4745,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -4834,7 +4834,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:ade5b726210a60030f8db17e52312a62ce02c0db3e1411c54d3871abc34e42be",
+					"artifact": "artifact:42247eeb315591b6d6c91e48810bb6c60e5ce642dde1748735fdad7bab4b4595",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -4856,6 +4856,18 @@
 							"operation": "pixel",
 							"pack": "xt",
 							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -4892,18 +4904,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -4981,6 +4981,20 @@
 									"device-access"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -5023,20 +5037,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -5050,7 +5050,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:b3d95af9f5f9732d850aeed785e56434b8fce2da2492db3fe9d2a16bf72bd952"
+					"hash": "policy:8e19221fac54921611a0b710f7a15ae37d5fc1cc7017777ddea28bf9d7b69667"
 				},
 				"state": {
 					"grants": [
@@ -5118,7 +5118,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:ade5b726210a60030f8db17e52312a62ce02c0db3e1411c54d3871abc34e42be",
+					"artifact": "artifact:42247eeb315591b6d6c91e48810bb6c60e5ce642dde1748735fdad7bab4b4595",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -5140,6 +5140,18 @@
 							"operation": "pixel",
 							"pack": "xt",
 							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -5176,18 +5188,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -5265,6 +5265,20 @@
 									"device-access"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -5307,20 +5321,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -5334,7 +5334,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:b3d95af9f5f9732d850aeed785e56434b8fce2da2492db3fe9d2a16bf72bd952"
+					"hash": "policy:8e19221fac54921611a0b710f7a15ae37d5fc1cc7017777ddea28bf9d7b69667"
 				},
 				"state": {
 					"grants": [
@@ -5422,7 +5422,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:ade5b726210a60030f8db17e52312a62ce02c0db3e1411c54d3871abc34e42be",
+					"artifact": "artifact:42247eeb315591b6d6c91e48810bb6c60e5ce642dde1748735fdad7bab4b4595",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -5444,6 +5444,18 @@
 							"operation": "pixel",
 							"pack": "xt",
 							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -5480,18 +5492,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -5569,6 +5569,20 @@
 									"device-access"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -5611,20 +5625,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -5638,7 +5638,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:b3d95af9f5f9732d850aeed785e56434b8fce2da2492db3fe9d2a16bf72bd952"
+					"hash": "policy:8e19221fac54921611a0b710f7a15ae37d5fc1cc7017777ddea28bf9d7b69667"
 				},
 				"state": {
 					"grants": [
@@ -5734,7 +5734,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:39ea3b791561ebb45f7853cd6698475ee9b18d08c0718c34e5d0bf483ec5c968",
+					"artifact": "artifact:91962ebee7fec1fe27200d1800cfa7ccc5e3d0916ff675948e56594ea2668dd1",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -5789,6 +5789,18 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -5816,18 +5828,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -5907,6 +5907,20 @@
 									"device-access"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -5949,20 +5963,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -5976,7 +5976,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:5a724386f162b5f720494673417dd091e755abb0135ea46c0eb2b7d7d060ac51"
+					"hash": "policy:f60b7287ea52c79c374df820e1ed72501dab1ceec52606cf61c1a07809bf5feb"
 				},
 				"state": {
 					"grants": [
@@ -6043,11 +6043,11 @@
 							{
 								"grantBy": "person",
 								"kind": "no-grant",
-								"purpose": "measurement"
+								"purpose": "analytics"
 							}
 						]
 					},
-					"purpose:measurement": {
+					"purpose:analytics": {
 						"nextChangeAt": null,
 						"open": true,
 						"reasons": []
@@ -6063,7 +6063,7 @@
 				"operations": [
 					"stats",
 					"beacon",
-					"purpose:measurement"
+					"purpose:analytics"
 				],
 				"policy": {
 					"age": {
@@ -6071,7 +6071,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:0797101dfb16d83e484876c928f79db1dec12fc10d905e1f4ada4672b3d82c67",
+					"artifact": "artifact:eb6ea6059f1b661cf7e6a7c0691f1b5ce1a341b6152c3b9592cb55750542516d",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -6080,7 +6080,7 @@
 							"grantBy": "person",
 							"operation": "beacon",
 							"pack": "xt",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -6092,8 +6092,20 @@
 							"grantBy": "person",
 							"operation": "beacon",
 							"pack": "xt",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
 							"separate": false,
 							"sources": [
 								"law"
@@ -6138,18 +6150,6 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
 							"operation": "purpose:necessary",
 							"pack": "xt",
 							"purpose": "necessary",
@@ -6164,7 +6164,7 @@
 							"grantBy": "person",
 							"operation": "stats",
 							"pack": "xt",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -6199,7 +6199,7 @@
 							},
 							"key": "beacon",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"service": "beacon",
 							"synthetic": false,
@@ -6207,6 +6207,20 @@
 							"requires": [
 								"per-operation-switches"
 							]
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
 						},
 						{
 							"activitiesByPack": {
@@ -6256,20 +6270,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -6286,7 +6286,7 @@
 							},
 							"key": "stats",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"service": "stats",
 							"synthetic": false,
@@ -6319,14 +6319,14 @@
 								{
 									"activity": "sale",
 									"operation": "beacon",
-									"purpose": "measurement"
+									"purpose": "analytics"
 								}
 							]
 						}
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:546410739973d251eb7fa000c1c4c9ea710b7639adbda721f518797260a2b066"
+					"hash": "policy:43c8ad1f24d7e5d7c1ff59f3af6a581005a2f67457949bb48d0fb1b13e6321cb"
 				},
 				"state": {
 					"grants": [
@@ -6380,7 +6380,7 @@
 							}
 						]
 					},
-					"purpose:measurement": {
+					"purpose:analytics": {
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
@@ -6401,7 +6401,7 @@
 				},
 				"operations": [
 					"beacon",
-					"purpose:measurement"
+					"purpose:analytics"
 				],
 				"policy": {
 					"age": {
@@ -6409,7 +6409,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:e9de867dea7e1c1c2afd6e2e1ba70928bbf85513feb41ef53121175c345957a2",
+					"artifact": "artifact:97cdbfae2d3a91ff31da18b24154c63dff4ffd11c102bd0e943d5f605ba0a415",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -6418,7 +6418,7 @@
 							"grantBy": "person",
 							"operation": "beacon",
 							"pack": "xt",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -6430,8 +6430,20 @@
 							"grantBy": "person",
 							"operation": "beacon",
 							"pack": "xt",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
 							"separate": false,
 							"sources": [
 								"law"
@@ -6467,18 +6479,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -6525,7 +6525,7 @@
 							},
 							"key": "beacon",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"service": "beacon",
 							"synthetic": false,
@@ -6533,6 +6533,20 @@
 							"requires": [
 								"per-operation-switches"
 							]
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
 						},
 						{
 							"activitiesByPack": {
@@ -6582,20 +6596,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -6628,14 +6628,14 @@
 								{
 									"activity": "sale",
 									"operation": "beacon",
-									"purpose": "measurement"
+									"purpose": "analytics"
 								}
 							]
 						}
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:9ddbbc237ff5db30b71fc5a70c9bff6837deb6d09e43c8cfa2367469441884f5"
+					"hash": "policy:925571c83c866c25e658a18938aa9dc76eb26df4f4dce01a4c415f9aec23adbb"
 				},
 				"state": {
 					"grants": [
@@ -6645,7 +6645,7 @@
 							"requestId": "req-1",
 							"scope": "device",
 							"seq": 1,
-							"target": "purpose:measurement"
+							"target": "purpose:analytics"
 						},
 						{
 							"at": "2026-05-01T00:00:04Z",
@@ -6734,7 +6734,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:3d5fa52f041ab4b763a8d9bca14631ecfada977bc9050800ccca0edc719bf5e0",
+					"artifact": "artifact:0cc89bb3c7832bd5b1d2eaba2e30072097da39b275788142c3536f60ebd8495a",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -6758,6 +6758,18 @@
 							"purpose": "marketing",
 							"requirement": "consent",
 							"separate": true,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
 							"sources": [
 								"law"
 							]
@@ -6792,18 +6804,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -6883,6 +6883,20 @@
 									"device-access"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -6925,20 +6939,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -6952,7 +6952,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:ba00947d110fa212450e704c83ccb436e27da708c5a76c80678b1a31b10c9a03"
+					"hash": "policy:bbc7511a972d39ddae1daaea8144ae4ed1089ee46db0585d87790cd1a41226c9"
 				},
 				"state": {
 					"grants": [
@@ -7033,7 +7033,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -7064,6 +7064,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -7127,30 +7151,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -7225,6 +7225,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -7258,21 +7273,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -7321,6 +7321,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -7336,11 +7341,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -7349,7 +7349,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -7422,7 +7422,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -7453,6 +7453,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -7516,30 +7540,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -7614,6 +7614,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -7647,21 +7662,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -7710,6 +7710,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -7725,11 +7730,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -7738,7 +7738,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -7823,7 +7823,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -7854,6 +7854,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -7917,30 +7941,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -8015,6 +8015,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -8048,21 +8063,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -8111,6 +8111,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -8126,11 +8131,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -8139,7 +8139,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -8212,7 +8212,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -8243,6 +8243,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -8306,30 +8330,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -8404,6 +8404,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -8437,21 +8452,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -8500,6 +8500,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -8515,11 +8520,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -8528,7 +8528,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -8613,7 +8613,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -8644,6 +8644,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -8707,30 +8731,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -8807,6 +8807,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -8840,21 +8855,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -8903,6 +8903,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -8918,11 +8923,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -8931,7 +8931,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -9016,7 +9016,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -9047,6 +9047,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -9110,30 +9134,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -9205,6 +9205,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -9238,21 +9253,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -9301,6 +9301,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -9316,11 +9321,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -9329,7 +9329,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -9408,7 +9408,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -9439,6 +9439,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -9502,30 +9526,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -9595,6 +9595,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -9628,21 +9643,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -9691,6 +9691,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -9706,11 +9711,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -9719,7 +9719,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -9827,7 +9827,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -9858,6 +9858,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -9921,30 +9945,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -10014,6 +10014,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -10047,21 +10062,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -10110,6 +10110,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -10125,11 +10130,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -10138,7 +10138,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -10242,7 +10242,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -10273,6 +10273,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -10336,30 +10360,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -10429,6 +10429,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -10462,21 +10477,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -10525,6 +10525,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -10540,11 +10545,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -10553,7 +10553,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -10648,7 +10648,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -10679,6 +10679,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -10742,30 +10766,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -10847,6 +10847,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -10880,21 +10895,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -10943,6 +10943,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -10958,11 +10963,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -10971,7 +10971,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -11001,7 +11001,7 @@
 							"seq": 3,
 							"target": "ads",
 							"activity": "device-access",
-							"purpose": "measurement"
+							"purpose": "analytics"
 						}
 					],
 					"objections": [],
@@ -11070,7 +11070,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -11101,6 +11101,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -11164,30 +11188,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -11257,6 +11257,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -11290,21 +11305,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -11353,6 +11353,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -11368,11 +11373,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -11381,7 +11381,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [
@@ -11482,7 +11482,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -11513,6 +11513,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -11576,30 +11600,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -11673,6 +11673,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -11706,21 +11721,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -11769,6 +11769,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -11784,11 +11789,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -11797,7 +11797,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [],
@@ -11876,7 +11876,7 @@
 				"at": "2026-06-01T00:00:00Z",
 				"delivered": {
 					"notices": {
-						"notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155": "2026-06-01T00:00:00Z"
+						"notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497": "2026-06-01T00:00:00Z"
 					},
 					"objectionRoutes": []
 				},
@@ -11894,10 +11894,22 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+					"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
 					"block": false,
 					"close": false,
 					"constraints": [
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "us-ca",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
 						{
 							"activity": "sale",
 							"grantBy": "person",
@@ -11928,18 +11940,6 @@
 							"operation": "purpose:marketing",
 							"pack": "us-ca",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "us-ca",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -11997,33 +11997,50 @@
 						{
 							"id": "us-ca:gpc",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
 								"purpose:marketing",
-								"purpose:measurement",
 								"purpose:necessary",
 								"shop-ads"
 							],
 							"placement": "persistent-link",
 							"scope": "device",
-							"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+							"version": "notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497"
 						},
 						{
 							"id": "us-ca:gpc",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
 								"purpose:marketing",
-								"purpose:measurement",
 								"purpose:necessary",
 								"shop-ads"
 							],
 							"placement": "persistent-link",
 							"scope": "known-person",
-							"version": "notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+							"version": "notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 						}
 					],
 					"operations": [
+						{
+							"activitiesByPack": {
+								"us-ca": [
+									"sale"
+								]
+							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": [
+								"notice-at-collection"
+							]
+						},
 						{
 							"activitiesByPack": {
 								"us-ca": [
@@ -12067,23 +12084,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null,
-							"requires": [
-								"notice-at-collection"
-							]
-						},
-						{
-							"activitiesByPack": {
-								"us-ca": [
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -12149,6 +12149,11 @@
 							"targets": [
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -12161,11 +12166,6 @@
 									"activity": "sale",
 									"operation": "purpose:marketing",
 									"purpose": "marketing"
-								},
-								{
-									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
 								},
 								{
 									"activity": "sale",
@@ -12195,7 +12195,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:c658b8032d3244c7b6d643e25937bd2dc7415feec054cd95aacec04168883e49"
+					"hash": "policy:483f8a5314d2a153b4dfd44203ae6e551c3b5ab36242a45ac366ee4290c52379"
 				},
 				"state": {
 					"grants": [],
@@ -12330,7 +12330,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -12361,6 +12361,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -12424,30 +12448,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -12532,6 +12532,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -12565,21 +12580,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -12628,6 +12628,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -12643,11 +12648,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -12656,7 +12656,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [],
@@ -12733,7 +12733,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -12764,6 +12764,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -12827,30 +12851,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -12934,6 +12934,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -12967,21 +12982,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -13030,6 +13030,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -13045,11 +13050,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -13058,7 +13058,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [],
@@ -13133,7 +13133,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -13164,6 +13164,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -13227,30 +13251,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -13320,6 +13320,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -13353,21 +13368,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -13416,6 +13416,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -13431,11 +13436,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -13444,7 +13444,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [],
@@ -13479,7 +13479,7 @@
 							}
 						]
 					},
-					"purpose:measurement": {
+					"purpose:analytics": {
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
@@ -13489,7 +13489,7 @@
 							},
 							{
 								"kind": "objected",
-								"operation": "purpose:measurement"
+								"operation": "purpose:analytics"
 							}
 						]
 					}
@@ -13507,7 +13507,7 @@
 				},
 				"operations": [
 					"stats",
-					"purpose:measurement"
+					"purpose:analytics"
 				],
 				"policy": {
 					"age": {
@@ -13515,10 +13515,22 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:52ccdac1b5dbfe4295ae2ebf00804b85e72d327297cf844095b7a1e6d7ff1cc8",
+					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
 					"block": false,
 					"close": false,
 					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "fr",
+							"purpose": "analytics",
+							"requirement": "objectable",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
 						{
 							"activity": "device-access",
 							"grantBy": "person",
@@ -13558,18 +13570,6 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "fr",
-							"purpose": "measurement",
-							"requirement": "objectable",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
 							"operation": "purpose:necessary",
 							"pack": "fr",
 							"purpose": "necessary",
@@ -13584,7 +13584,7 @@
 							"grantBy": "person",
 							"operation": "stats",
 							"pack": "fr",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "objectable",
 							"separate": false,
 							"sources": [
@@ -13633,6 +13633,20 @@
 									"device-access"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"fr": [
+									"device-access"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -13675,20 +13689,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"fr": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -13705,7 +13705,7 @@
 							},
 							"key": "stats",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"service": "stats",
 							"synthetic": false,
@@ -13719,14 +13719,14 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:9fd5676b1576d17314e1fdc7866cdd2d00773ce7c0bba8079b5b98cb6011923f"
+					"hash": "policy:0c94dd6eaad4fe4af3f40c898e7921e32faab4199ddbfc0b796053cd77373a66"
 				},
 				"state": {
 					"grants": [],
 					"objections": [
 						{
 							"at": "2026-05-01T00:00:01Z",
-							"operation": "purpose:measurement",
+							"operation": "purpose:analytics",
 							"requestId": "o-1",
 							"scope": "device",
 							"seq": 1
@@ -13770,7 +13770,7 @@
 							}
 						]
 					},
-					"purpose:measurement": {
+					"purpose:analytics": {
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
@@ -13791,12 +13791,12 @@
 				"delivered": {
 					"notices": {},
 					"objectionRoutes": [
-						"purpose:measurement"
+						"purpose:analytics"
 					]
 				},
 				"operations": [
 					"stats",
-					"purpose:measurement"
+					"purpose:analytics"
 				],
 				"policy": {
 					"age": {
@@ -13804,10 +13804,22 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:52ccdac1b5dbfe4295ae2ebf00804b85e72d327297cf844095b7a1e6d7ff1cc8",
+					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
 					"block": false,
 					"close": false,
 					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "fr",
+							"purpose": "analytics",
+							"requirement": "objectable",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
 						{
 							"activity": "device-access",
 							"grantBy": "person",
@@ -13847,18 +13859,6 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "fr",
-							"purpose": "measurement",
-							"requirement": "objectable",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
 							"operation": "purpose:necessary",
 							"pack": "fr",
 							"purpose": "necessary",
@@ -13873,7 +13873,7 @@
 							"grantBy": "person",
 							"operation": "stats",
 							"pack": "fr",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "objectable",
 							"separate": false,
 							"sources": [
@@ -13924,6 +13924,20 @@
 									"device-access"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"fr": [
+									"device-access"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -13966,20 +13980,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"fr": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -13996,7 +13996,7 @@
 							},
 							"key": "stats",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"service": "stats",
 							"synthetic": false,
@@ -14010,7 +14010,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:9fd5676b1576d17314e1fdc7866cdd2d00773ce7c0bba8079b5b98cb6011923f"
+					"hash": "policy:0c94dd6eaad4fe4af3f40c898e7921e32faab4199ddbfc0b796053cd77373a66"
 				},
 				"state": {
 					"grants": [],
@@ -14068,10 +14068,22 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:52ccdac1b5dbfe4295ae2ebf00804b85e72d327297cf844095b7a1e6d7ff1cc8",
+					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
 					"block": false,
 					"close": false,
 					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "fr",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
 						{
 							"activity": "device-access",
 							"grantBy": "person",
@@ -14111,18 +14123,6 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "fr",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
 							"operation": "purpose:necessary",
 							"pack": "fr",
 							"purpose": "necessary",
@@ -14137,7 +14137,7 @@
 							"grantBy": "person",
 							"operation": "stats",
 							"pack": "fr",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "objectable",
 							"separate": false,
 							"sources": [
@@ -14186,6 +14186,20 @@
 									"device-access"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"fr": [
+									"device-access"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -14228,20 +14242,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"fr": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -14258,7 +14258,7 @@
 							},
 							"key": "stats",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"service": "stats",
 							"synthetic": false,
@@ -14272,7 +14272,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:9fd5676b1576d17314e1fdc7866cdd2d00773ce7c0bba8079b5b98cb6011923f"
+					"hash": "policy:0c94dd6eaad4fe4af3f40c898e7921e32faab4199ddbfc0b796053cd77373a66"
 				},
 				"state": {
 					"grants": [],
@@ -14349,7 +14349,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -14380,6 +14380,30 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
@@ -14443,30 +14467,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "opt-out",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "sale",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "opt-out",
 							"separate": false,
 							"sources": [
@@ -14540,6 +14540,21 @@
 									"sale"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access",
+									"sale"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -14573,21 +14588,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access",
-									"sale"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -14637,6 +14637,11 @@
 								},
 								{
 									"activity": "sale",
+									"operation": "purpose:analytics",
+									"purpose": "analytics"
+								},
+								{
+									"activity": "sale",
 									"operation": "purpose:experience",
 									"purpose": "experience"
 								},
@@ -14652,11 +14657,6 @@
 								},
 								{
 									"activity": "sale",
-									"operation": "purpose:measurement",
-									"purpose": "measurement"
-								},
-								{
-									"activity": "sale",
 									"operation": "purpose:necessary",
 									"purpose": "necessary"
 								}
@@ -14665,7 +14665,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+					"hash": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1"
 				},
 				"state": {
 					"grants": [],
@@ -14726,7 +14726,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:9b3286a35a82809d494c230d3b84f9c37353bae466951d66dc6cf6f3efada156",
+					"artifact": "artifact:8c18e2301edb0fb5b206b8dcf67d884ccafa8a7085264edfeea50d5815d1de67",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -14736,6 +14736,18 @@
 							"operation": "ads",
 							"pack": "xt",
 							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "xt",
+							"purpose": "analytics",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -14772,18 +14784,6 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "consent",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "xt",
-							"purpose": "measurement",
 							"requirement": "consent",
 							"separate": false,
 							"sources": [
@@ -14839,6 +14839,20 @@
 									"device-access"
 								]
 							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
 							"key": "purpose:experience",
 							"purposes": [
 								"experience"
@@ -14870,20 +14884,6 @@
 							"key": "purpose:marketing",
 							"purposes": [
 								"marketing"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"xt": [
-									"device-access"
-								]
-							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
 							],
 							"service": null,
 							"synthetic": true,
@@ -14921,7 +14921,7 @@
 						"buttonStyle": "outlined",
 						"emphasis": "equal"
 					},
-					"hash": "policy:05b17c5f0a1543167955bae1f6e957d07fa370d1da77fc86bf56328a50bcce9a"
+					"hash": "policy:49de2be74d98e7e67f6bc387ac2eaccedf5b360a5f626ba48a5350c5343f9b36"
 				},
 				"state": {
 					"grants": [],
@@ -14957,7 +14957,7 @@
 				"at": "2026-06-01T00:00:00Z",
 				"delivered": {
 					"notices": {
-						"notice:16710e3b3c907ed7eae3d1edf9f17516702581026cfe23f4f9e16a795b458b2c": "2026-06-01T00:00:00Z"
+						"notice:b23d3ea55ee8e9875b4495e2f51dab96c76700e8debdf9c60ed8551700915cd8": "2026-06-01T00:00:00Z"
 					},
 					"objectionRoutes": []
 				},
@@ -14970,10 +14970,22 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:6f76642097c9787e63f7ae3cd24f1b3e38326d9f5bf9d5d55a34171974692b5b",
+					"artifact": "artifact:1e0ca9545476140d56c204cf2ce249644afda854d8b57acfa4944230fb2631f7",
 					"block": false,
 					"close": false,
 					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "de",
+							"purpose": "analytics",
+							"requirement": "notice",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
 						{
 							"activity": "device-access",
 							"grantBy": "person",
@@ -15013,18 +15025,6 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "de",
-							"purpose": "measurement",
-							"requirement": "notice",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
 							"operation": "purpose:necessary",
 							"pack": "de",
 							"purpose": "necessary",
@@ -15039,7 +15039,7 @@
 							"grantBy": "person",
 							"operation": "stats",
 							"pack": "de",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "notice",
 							"separate": false,
 							"sources": [
@@ -15065,33 +15065,47 @@
 						{
 							"id": "de:device-access",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
 								"purpose:marketing",
-								"purpose:measurement",
 								"purpose:necessary",
 								"stats"
 							],
 							"placement": "first-layer",
 							"scope": "device",
-							"version": "notice:16710e3b3c907ed7eae3d1edf9f17516702581026cfe23f4f9e16a795b458b2c"
+							"version": "notice:b23d3ea55ee8e9875b4495e2f51dab96c76700e8debdf9c60ed8551700915cd8"
 						},
 						{
 							"id": "de:device-access",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
 								"purpose:marketing",
-								"purpose:measurement",
 								"purpose:necessary",
 								"stats"
 							],
 							"placement": "first-layer",
 							"scope": "known-person",
-							"version": "notice:d9aa5f8411c1e80a91108200be791a438ff0203a181f62bf0744bfe1836e4872"
+							"version": "notice:b213f422faf6161d7993e320f81a0f68d3e5fc9fbd82d20b6e55a41f40122048"
 						}
 					],
 					"operations": [
+						{
+							"activitiesByPack": {
+								"de": [
+									"device-access"
+								]
+							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
 						{
 							"activitiesByPack": {
 								"de": [
@@ -15140,20 +15154,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"de": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -15170,7 +15170,7 @@
 							},
 							"key": "stats",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"service": "stats",
 							"synthetic": false,
@@ -15180,8 +15180,8 @@
 					"preselected": [],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:d8bfe7eaa826fb29b6378c5a15073705d32ad8036e5b7bb1bccc837ea865ce6f",
-					"hash": "policy:1243fc9011d1ded2b2ee078b7d999a7287666d4394f293b3fceeb5be5fe53ed7"
+					"templateSet": "template-set:3bfab7a3ae838c1ba05f7c6357467c9597ad9d62e2aca76677d17abcf020fbde",
+					"hash": "policy:cb2c437e781f84c89c730604610b22fcbb6911f87045ddcd273eed201889f49b"
 				},
 				"state": {
 					"grants": [],
@@ -15217,7 +15217,7 @@
 				"at": "2026-06-01T00:00:00Z",
 				"delivered": {
 					"notices": {
-						"notice:db25b924ea305efe6cbc8b208e3dec34eda7d38e7120043dd68c4592f0dede02": "2026-06-01T00:00:00Z"
+						"notice:afe58558a81789883ca98ad6c169260eaed7638986c44e291c09f7a7b380b317": "2026-06-01T00:00:00Z"
 					},
 					"objectionRoutes": []
 				},
@@ -15230,10 +15230,22 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:6f76642097c9787e63f7ae3cd24f1b3e38326d9f5bf9d5d55a34171974692b5b",
+					"artifact": "artifact:1e0ca9545476140d56c204cf2ce249644afda854d8b57acfa4944230fb2631f7",
 					"block": false,
 					"close": false,
 					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:analytics",
+							"pack": "us-ca",
+							"purpose": "analytics",
+							"requirement": "notice",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
 						{
 							"activity": "device-access",
 							"grantBy": "person",
@@ -15273,18 +15285,6 @@
 						{
 							"activity": "device-access",
 							"grantBy": "person",
-							"operation": "purpose:measurement",
-							"pack": "us-ca",
-							"purpose": "measurement",
-							"requirement": "notice",
-							"separate": false,
-							"sources": [
-								"law"
-							]
-						},
-						{
-							"activity": "device-access",
-							"grantBy": "person",
 							"operation": "purpose:necessary",
 							"pack": "us-ca",
 							"purpose": "necessary",
@@ -15299,7 +15299,7 @@
 							"grantBy": "person",
 							"operation": "stats",
 							"pack": "us-ca",
-							"purpose": "measurement",
+							"purpose": "analytics",
 							"requirement": "notice",
 							"separate": false,
 							"sources": [
@@ -15325,33 +15325,47 @@
 						{
 							"id": "us-ca:device-access",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
 								"purpose:marketing",
-								"purpose:measurement",
 								"purpose:necessary",
 								"stats"
 							],
 							"placement": "first-layer",
 							"scope": "device",
-							"version": "notice:db25b924ea305efe6cbc8b208e3dec34eda7d38e7120043dd68c4592f0dede02"
+							"version": "notice:afe58558a81789883ca98ad6c169260eaed7638986c44e291c09f7a7b380b317"
 						},
 						{
 							"id": "us-ca:device-access",
 							"operations": [
+								"purpose:analytics",
 								"purpose:experience",
 								"purpose:functionality",
 								"purpose:marketing",
-								"purpose:measurement",
 								"purpose:necessary",
 								"stats"
 							],
 							"placement": "first-layer",
 							"scope": "known-person",
-							"version": "notice:83c387566de6cb4cd320b335b4cb86b158170d4b54cc7999d74868aa8abec041"
+							"version": "notice:f567208639cc5974c9423cff962c3ded63c02d96c89b936efcd757ee5c1bcea3"
 						}
 					],
 					"operations": [
+						{
+							"activitiesByPack": {
+								"us-ca": [
+									"device-access"
+								]
+							},
+							"key": "purpose:analytics",
+							"purposes": [
+								"analytics"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
 						{
 							"activitiesByPack": {
 								"us-ca": [
@@ -15400,20 +15414,6 @@
 									"device-access"
 								]
 							},
-							"key": "purpose:measurement",
-							"purposes": [
-								"measurement"
-							],
-							"service": null,
-							"synthetic": true,
-							"vendor": null
-						},
-						{
-							"activitiesByPack": {
-								"us-ca": [
-									"device-access"
-								]
-							},
 							"key": "purpose:necessary",
 							"purposes": [
 								"necessary"
@@ -15430,7 +15430,7 @@
 							},
 							"key": "stats",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"service": "stats",
 							"synthetic": false,
@@ -15440,8 +15440,8 @@
 					"preselected": [],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:8076fa0aa3c43b7a354df969267f565ecea621196d8dd528dda1f383ece8aad8",
-					"hash": "policy:b85140e136b06f7d3dcd3e8f0502e7b7f30fd1dffde9263734f18caf8d18e5b6"
+					"templateSet": "template-set:f8e6bec3dc67f5a302b6234ff78c8061f95efcd7b8613eb9e8ae16a8d736f368",
+					"hash": "policy:4ac48e566740a9a31765d7628f74fa68df479b6b5060b6de6c8fa5cd1d04ad16"
 				},
 				"state": {
 					"grants": [],

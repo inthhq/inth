@@ -2510,7 +2510,7 @@ class ConsentCore private constructor(
 					necessary = true,
 					functionality = session.has(Purpose.FUNCTIONALITY),
 					experience = session.has(Purpose.EXPERIENCE),
-					measurement = session.has(Purpose.MEASUREMENT),
+					analytics = session.has(Purpose.ANALYTICS),
 					marketing = session.has(Purpose.MARKETING),
 				)
 			} else {
@@ -2655,7 +2655,7 @@ class ConsentCore private constructor(
 					necessary = true,
 					functionality = compatLocalChoice!!.consents["functionality"] == true,
 					experience = compatLocalChoice!!.consents["experience"] == true,
-					measurement = compatLocalChoice!!.consents["measurement"] == true,
+					analytics = compatLocalChoice!!.consents["analytics"] == true,
 					marketing = compatLocalChoice!!.consents["marketing"] == true,
 				)
 			} else {
@@ -2940,7 +2940,7 @@ internal fun ConsentCategory.toPurpose(): Purpose =
 		ConsentCategory.NECESSARY -> Purpose.NECESSARY
 		ConsentCategory.FUNCTIONALITY -> Purpose.FUNCTIONALITY
 		ConsentCategory.EXPERIENCE -> Purpose.EXPERIENCE
-		ConsentCategory.MEASUREMENT -> Purpose.MEASUREMENT
+		ConsentCategory.ANALYTICS -> Purpose.ANALYTICS
 		ConsentCategory.MARKETING -> Purpose.MARKETING
 	}
 
@@ -2949,7 +2949,7 @@ internal fun Purpose.toConsentCategory(): ConsentCategory =
 		Purpose.NECESSARY -> ConsentCategory.NECESSARY
 		Purpose.FUNCTIONALITY -> ConsentCategory.FUNCTIONALITY
 		Purpose.EXPERIENCE -> ConsentCategory.EXPERIENCE
-		Purpose.MEASUREMENT -> ConsentCategory.MEASUREMENT
+		Purpose.ANALYTICS -> ConsentCategory.ANALYTICS
 		Purpose.MARKETING -> ConsentCategory.MARKETING
 	}
 

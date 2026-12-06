@@ -46,7 +46,7 @@ When your account enables `pixelCookieFallback`, the SDK sets `vector_visitor_id
 
 Test with your real pixel ID on a domain allowed by your Vector account in a fresh browser profile:
 
-1. Deny optional consent, then allow only `measurement`. Confirm no `window.vector` global, SDK request, or vendor storage appears.
+1. Deny optional consent, then allow only `analytics`. Confirm no `window.vector` global, SDK request, or vendor storage appears.
 2. Allow `marketing` and confirm `pixel.js` loads once.
 3. Withdraw `marketing` and confirm the page reloads with Vector blocked on the new page. Check Network, cookies, local storage, and session storage.
 

@@ -32,7 +32,7 @@ import { useConsentClient } from '../provider/consent-client-context';
  * @example
  * ```tsx
  * const measurementAllowed = useConsentSelector(
- *     (snapshot) => snapshot.effectivePermissions.measurement
+ *     (snapshot) => snapshot.effectivePermissions.analytics
  * );
  * ```
  *

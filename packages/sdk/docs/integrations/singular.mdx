@@ -136,7 +136,7 @@ On withdrawal, the helper calls both `stopAllTracking()` and `limitDataSharing(t
 
 1. Launch with no saved choice. Confirm Singular sends nothing and logs no initialization.
 2. Grant `marketing`. Confirm Singular initializes, resumes tracking, records one opt-in, and sets `limitDataSharing` to `false`.
-3. With `category` set to `measurement`, grant `measurement`, then toggle `marketing`. Confirm only `limitDataSharing` changes.
+3. With `category` set to `analytics`, grant `analytics`, then toggle `marketing`. Confirm only `limitDataSharing` changes.
 4. Withdraw consent. Confirm `isAllTrackingStopped()` returns `true` and a relaunch sends nothing.
 
 Inth tests verify call order and category transitions against recorded stubs rather than a live Singular SDK. Checked SDK versions:

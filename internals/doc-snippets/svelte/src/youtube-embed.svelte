@@ -4,7 +4,7 @@
 </script>
 
 <!-- The iframe mounts only while measurement is allowed. -->
-<ConsentGate category="measurement">
+<ConsentGate category="analytics">
 	{#snippet placeholder()}<div class="placeholder">
 			<p>Allow measurement to load this YouTube video.</p>
 			<PrivacyChoicesLink />

@@ -100,10 +100,10 @@ const TERRITORIES: TerritoryTable = {
 };
 
 const PURPOSE_DEFAULTS: PurposeDefaults = {
+	analytics: { accessesDevice: true },
 	experience: { accessesDevice: true },
 	functionality: { accessesDevice: true },
 	marketing: { accessesDevice: true, valueExchange: 'monetary' },
-	measurement: { accessesDevice: true },
 	necessary: {},
 };
 
@@ -139,7 +139,7 @@ const DEFAULT_SERVICES: Service[] = [
 	{ id: 'necessary', purpose: 'necessary', vendor: 'site' },
 	{ id: 'functionality', purpose: 'functionality', vendor: 'site' },
 	{ id: 'experience', purpose: 'experience', vendor: 'site' },
-	{ id: 'measurement', purpose: 'measurement', vendor: 'site' },
+	{ id: 'analytics', purpose: 'analytics', vendor: 'site' },
 	{
 		facts: { valueExchange: 'monetary' },
 		id: 'marketing',
@@ -175,7 +175,7 @@ const EU_PACK: Pack = basePack({
 				{ fact: 'accessesDevice', is: true },
 				{
 					fact: 'purpose',
-					in: ['functionality', 'experience', 'measurement', 'marketing'],
+					in: ['functionality', 'experience', 'analytics', 'marketing'],
 				},
 			],
 		},
@@ -186,7 +186,7 @@ const EU_PACK: Pack = basePack({
 			when: [
 				{
 					fact: 'purpose',
-					in: ['functionality', 'experience', 'measurement', 'marketing'],
+					in: ['functionality', 'experience', 'analytics', 'marketing'],
 				},
 			],
 		},

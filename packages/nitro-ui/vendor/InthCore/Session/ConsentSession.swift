@@ -3494,12 +3494,83 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
+    private static func normalizeLegacyWordingOrControlId(_ s: String) -> String {
+        if s == "purpose:measurement" { return "purpose:analytics" }
+        if s == "control.purpose:measurement" { return "control.purpose:analytics" }
+        if s.hasPrefix("control.purpose:measurement.") {
+            return "control.purpose:analytics." + s.dropFirst("control.purpose:measurement.".count)
+        }
+        if s.hasPrefix("control.op:") {
+            var out = s
+            if out.hasPrefix("control.op:purpose:measurement@") {
+                out = "control.op:purpose:analytics@" + out.dropFirst("control.op:purpose:measurement@".count)
+            }
+            if out.hasSuffix("@measurement") {
+                return String(out.dropLast("@measurement".count)) + "@analytics"
+            }
+            if let range = out.range(of: "@measurement.") {
+                return out.replacingCharacters(in: range, with: "@analytics.")
+            }
+            return out
+        }
+        if s.hasPrefix("control.sep:") {
+            var out = s
+            if out.hasPrefix("control.sep:purpose:measurement#") {
+                out = "control.sep:purpose:analytics#" + out.dropFirst("control.sep:purpose:measurement#".count)
+            }
+            if let range = out.range(of: "#measurement#") {
+                out = out.replacingCharacters(in: range, with: "#analytics#")
+            }
+            return out
+        }
+        return s
+    }
+
+    private static func normalizeLegacyCachedInitValue(_ value: Any, key: String?) -> Any {
+        if let str = value as? String {
+            let normalized = normalizeLegacyWordingOrControlId(str)
+            if normalized != str { return normalized }
+            if key == "purpose" && str == "measurement" { return "analytics" }
+            return str
+        }
+        if let arr = value as? [Any] {
+            let isPurposeList = key == "purposes" || key == "preselected" || key == "alsoServes"
+            return arr.map { elem -> Any in
+                if isPurposeList, let s = elem as? String, s == "measurement" {
+                    return "analytics"
+                }
+                return normalizeLegacyCachedInitValue(elem, key: nil)
+            }
+        }
+        if let dict = value as? [String: Any] {
+            var out: [String: Any] = [:]
+            for (k, v) in dict {
+                let mappedKey = normalizeLegacyWordingOrControlId(k)
+                if mappedKey == k || out[mappedKey] == nil {
+                    out[mappedKey] = normalizeLegacyCachedInitValue(v, key: mappedKey)
+                }
+            }
+            return out
+        }
+        return value
+    }
+
+    private static func normalizeLegacyCachedInitData(_ data: Data) -> Data {
+        guard let str = String(data: data, encoding: .utf8),
+              str.contains("measurement"),
+              let obj = try? JSONSerialization.jsonObject(with: data)
+        else { return data }
+        let normalized = normalizeLegacyCachedInitValue(obj, key: nil)
+        return (try? JSONSerialization.data(withJSONObject: normalized)) ?? data
+    }
+
     /// The cached `/init` answers the territory it was fetched for. One fetched for another
     /// territory is not restored, so gates never run on another place's policy. A cache from
     /// before the territory was stored was fetched with none.
     private func restoreCachedInitOnInit() {
         guard let store = options.store,
-              let data = store.data(for: cachedInitKey),
+              let rawData = store.data(for: cachedInitKey),
+              let data = Optional(Self.normalizeLegacyCachedInitData(rawData)),
               let output = try? JSONDecoder().decode(SessionInitOutput.self, from: data)
         else { return }
         let cachedTerritory = store.data(for: cachedInitTerritoryKey).map { String(decoding: $0, as: UTF8.self) }

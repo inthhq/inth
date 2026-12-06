@@ -123,7 +123,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -179,7 +179,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": false,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -235,7 +235,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": false,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": true,
 				"tcString": null
@@ -291,7 +291,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": true,
 				"tcString": null
@@ -347,7 +347,7 @@
 					"experience": false,
 					"functionality": false,
 					"marketing": false,
-					"measurement": false
+					"analytics": false
 				},
 				"gpc": false,
 				"tcString": null
@@ -405,7 +405,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -463,7 +463,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": false,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -506,7 +506,7 @@
 			"description": "The app adds measurement to the opt-out categories, and the visitor refused measurement only.",
 			"input": {
 				"options": {
-					"optOutCategories": ["marketing", "measurement"]
+					"optOutCategories": ["marketing", "analytics"]
 				},
 				"policy": {
 					"model": "opt-out",
@@ -521,7 +521,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": false
+					"analytics": false
 				},
 				"gpc": false,
 				"tcString": null
@@ -579,7 +579,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": false,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -635,7 +635,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -691,7 +691,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -721,7 +721,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -777,7 +777,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -807,7 +807,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -837,7 +837,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -867,7 +867,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -897,7 +897,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": "CQX48QAQX48QAA1AHBENAqFgAEAAAAAAAAwIABEAAAAISACAAIAA.IABM.aAAAAAAAAQAA"
@@ -951,7 +951,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": null
@@ -983,7 +983,7 @@
 					"experience": true,
 					"functionality": true,
 					"marketing": true,
-					"measurement": true
+					"analytics": true
 				},
 				"gpc": false,
 				"tcString": "CQX48QAQX48QAA1AHBENAqFgAEAAAAAAAAwIABEAAAAISACAAIAA.IABM.aAAAAAAAAQAA"

@@ -1051,7 +1051,7 @@ extension ConsentCore {
                     .necessary: true,
                     .functionality: false,
                     .experience: false,
-                    .measurement: false,
+                    .analytics: false,
                     .marketing: false,
                 ]
 
@@ -1483,7 +1483,7 @@ extension ConsentCore {
                 necessary: necessaryAllowed,
                 functionality: session.has(.purpose(.functionality)),
                 experience: session.has(.purpose(.experience)),
-                measurement: session.has(.purpose(.measurement)),
+                analytics: session.has(.purpose(.analytics)),
                 marketing: session.has(.purpose(.marketing))
             )
         }
@@ -1712,7 +1712,7 @@ public extension OptionalConsentCategory {
         switch self {
         case .functionality: return .functionality
         case .experience: return .experience
-        case .measurement: return .measurement
+        case .analytics: return .analytics
         case .marketing: return .marketing
         }
     }
@@ -1724,7 +1724,7 @@ public extension ConsentCategory {
         case .necessary: return .necessary
         case .functionality: return .functionality
         case .experience: return .experience
-        case .measurement: return .measurement
+        case .analytics: return .analytics
         case .marketing: return .marketing
         }
     }
@@ -1734,7 +1734,7 @@ public extension ConsentCategory {
         case .necessary: self = .necessary
         case .functionality: self = .functionality
         case .experience: self = .experience
-        case .measurement: self = .measurement
+        case .analytics: self = .analytics
         case .marketing: self = .marketing
         }
     }

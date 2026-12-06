@@ -3789,8 +3789,8 @@ export interface NativeConsentLabels {
 	introduction: string;
 	/** What the marketing category covers in an app. */
 	marketingDescription: string;
-	/** What the measurement category covers in an app. */
-	measurementDescription: string;
+	/** What the analytics category covers in an app. */
+	analyticsDescription: string;
 	/** What the strictly necessary category covers in an app. */
 	necessaryDescription: string;
 	/** Note under a category the policy doesn't offer in this region. */
@@ -3830,6 +3830,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	ar: {
 		actionTimeInvalid:
 			'تعذّر الحفظ لأن تاريخ هذا الجهاز ووقته يبدوان غير صحيحين. صحّحهما في الإعدادات أولًا.',
+		analyticsDescription: 'مساعدتنا على فهم كيفية استخدام التطبيق.',
 		brandPlaceholder: 'علامتك التجارية هنا',
 		choiceExpired: 'انتهت صلاحية اختيارك السابق، لذا نسألك مرة أخرى.',
 		choicesSaved: 'تم حفظ خيارات الخصوصية',
@@ -3841,7 +3842,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'نستخدم البيانات لتحسين تجربتك وقياس كيفية استخدام التطبيق وعرض إعلانات ملائمة.',
 		marketingDescription: 'عرض إعلانات ملائمة لك.',
-		measurementDescription: 'مساعدتنا على فهم كيفية استخدام التطبيق.',
 		necessaryDescription: 'مطلوبة لكي يعمل التطبيق.',
 		notOffered: 'غير متاح في منطقتك.',
 		noticeAcknowledged: 'تم الاطلاع على إشعار الخصوصية',
@@ -3864,6 +3864,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	bg: {
 		actionTimeInvalid:
 			'Не можа да се запази, защото датата и часът на това устройство изглеждат грешни. Първо ги поправете в Настройки.',
+		analyticsDescription: 'Помага ни да разберем как се използва приложението.',
 		brandPlaceholder: 'Вашата марка тук',
 		choiceExpired: 'Предишният ви избор е изтекъл, затова питаме отново.',
 		choicesSaved: 'Изборът за поверителност е запазен',
@@ -3877,8 +3878,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Използваме данни, за да подобрим вашето изживяване, да измерваме как се използва приложението и да показваме подходяща реклама.',
 		marketingDescription: 'Показва реклама, подходяща за вас.',
-		measurementDescription:
-			'Помага ни да разберем как се използва приложението.',
 		necessaryDescription: 'Необходими за работата на приложението.',
 		notOffered: 'Не се предлага във вашия регион.',
 		noticeAcknowledged: 'Известието за поверителност е прието',
@@ -3903,6 +3902,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	bn: {
 		actionTimeInvalid:
 			'সংরক্ষণ করা যায়নি, কারণ এই ডিভাইসের তারিখ ও সময় ভুল মনে হচ্ছে। আগে সেটিংসে সেগুলো ঠিক করুন।',
+		analyticsDescription: 'অ্যাপটি কীভাবে ব্যবহার হয় তা বুঝতে আমাদের সাহায্য করে।',
 		brandPlaceholder: 'আপনার ব্র্যান্ড এখানে',
 		choiceExpired:
 			'আপনার আগের পছন্দের মেয়াদ শেষ হয়ে গেছে, তাই আমরা আবার জিজ্ঞেস করছি।',
@@ -3916,7 +3916,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'আপনার অভিজ্ঞতা উন্নত করতে, অ্যাপটি কীভাবে ব্যবহার হয় তা পরিমাপ করতে এবং প্রাসঙ্গিক বিজ্ঞাপন দেখাতে আমরা ডেটা ব্যবহার করি।',
 		marketingDescription: 'আপনার জন্য প্রাসঙ্গিক বিজ্ঞাপন দেখায়।',
-		measurementDescription: 'অ্যাপটি কীভাবে ব্যবহার হয় তা বুঝতে আমাদের সাহায্য করে।',
 		necessaryDescription: 'অ্যাপটি চালানোর জন্য প্রয়োজনীয়।',
 		notOffered: 'আপনার অঞ্চলে দেওয়া হয় না।',
 		noticeAcknowledged: 'গোপনীয়তা বিজ্ঞপ্তি স্বীকার করা হয়েছে',
@@ -3940,6 +3939,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	cs: {
 		actionTimeInvalid:
 			'Uložení se nezdařilo, protože datum a čas tohoto zařízení vypadají chybně. Nejdřív je opravte v Nastavení.',
+		analyticsDescription: 'Pomáhá nám pochopit, jak se aplikace používá.',
 		brandPlaceholder: 'Vaše značka',
 		choiceExpired:
 			'Platnost vaší dřívější volby vypršela, proto se ptáme znovu.',
@@ -3953,7 +3953,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Údaje používáme ke zlepšení vašeho zážitku, k měření toho, jak se aplikace používá, a k zobrazování relevantní reklamy.',
 		marketingDescription: 'Zobrazuje reklamu, která je pro vás relevantní.',
-		measurementDescription: 'Pomáhá nám pochopit, jak se aplikace používá.',
 		necessaryDescription: 'Nutné pro fungování aplikace.',
 		notOffered: 'Ve vaší oblasti není k dispozici.',
 		noticeAcknowledged: 'Oznámení o ochraně soukromí potvrzeno',
@@ -3978,6 +3977,8 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	cy: {
 		actionTimeInvalid:
 			'Methwyd cadw oherwydd bod dyddiad ac amser y ddyfais hon yn edrych yn anghywir. Cywirwch nhw yn y Gosodiadau yn gyntaf.',
+		analyticsDescription:
+			'Ein helpu i ddeall sut mae’r ap yn cael ei ddefnyddio.',
 		brandPlaceholder: 'Eich brand yma',
 		choiceExpired:
 			'Mae eich dewis blaenorol wedi dod i ben, felly rydym yn gofyn eto.',
@@ -3991,8 +3992,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Rydym yn defnyddio data i wella eich profiad, mesur sut mae’r ap yn cael ei ddefnyddio a dangos hysbysebion perthnasol.',
 		marketingDescription: 'Dangos hysbysebion sy’n berthnasol i chi.',
-		measurementDescription:
-			'Ein helpu i ddeall sut mae’r ap yn cael ei ddefnyddio.',
 		necessaryDescription: 'Yn ofynnol er mwyn i’r ap weithio.',
 		notOffered: 'Ddim ar gael lle rydych chi.',
 		noticeAcknowledged: 'Hysbysiad preifatrwydd wedi’i gydnabod',
@@ -4018,6 +4017,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	da: {
 		actionTimeInvalid:
 			'Kunne ikke gemme, fordi enhedens dato og klokkeslæt ser forkerte ud. Ret dem først under Indstillinger.',
+		analyticsDescription: 'Hjælper os med at forstå, hvordan appen bruges.',
 		brandPlaceholder: 'Dit brand her',
 		choiceExpired: 'Dit tidligere valg er udløbet, så vi spørger igen.',
 		choicesSaved: 'Privatlivsvalg gemt',
@@ -4030,7 +4030,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Vi bruger data til at forbedre din oplevelse, måle hvordan appen bruges og vise relevante annoncer.',
 		marketingDescription: 'Viser annoncer, der er relevante for dig.',
-		measurementDescription: 'Hjælper os med at forstå, hvordan appen bruges.',
 		necessaryDescription: 'Nødvendige for, at appen virker.',
 		notOffered: 'Tilbydes ikke, hvor du er.',
 		noticeAcknowledged: 'Privatlivsmeddelelse bekræftet',
@@ -4053,6 +4052,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	de: {
 		actionTimeInvalid:
 			'Speichern nicht möglich, weil Datum und Uhrzeit dieses Geräts falsch zu sein scheinen. Korrigiere sie zuerst in den Einstellungen des Geräts.',
+		analyticsDescription: 'Hilft uns zu verstehen, wie die App genutzt wird.',
 		brandPlaceholder: 'Deine Marke hier',
 		choiceExpired:
 			'Deine frühere Auswahl ist abgelaufen, deshalb fragen wir erneut.',
@@ -4067,7 +4067,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Wir nutzen Daten, um dein Erlebnis zu verbessern, die Nutzung der App zu messen und relevante Werbung zu zeigen.',
 		marketingDescription: 'Zeigt dir Werbung, die für dich relevant ist.',
-		measurementDescription: 'Hilft uns zu verstehen, wie die App genutzt wird.',
 		necessaryDescription: 'Erforderlich, damit die App funktioniert.',
 		notOffered: 'In deiner Region nicht angeboten.',
 		noticeAcknowledged: 'Datenschutzhinweis bestätigt',
@@ -4093,6 +4092,8 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	el: {
 		actionTimeInvalid:
 			'Η αποθήκευση δεν ήταν δυνατή, επειδή η ημερομηνία και η ώρα της συσκευής φαίνονται λανθασμένες. Διορθώστε τες πρώτα στις Ρυθμίσεις.',
+		analyticsDescription:
+			'Μας βοηθά να καταλάβουμε πώς χρησιμοποιείται η εφαρμογή.',
 		brandPlaceholder: 'Η επωνυμία σας εδώ',
 		choiceExpired:
 			'Η προηγούμενη επιλογή σας έχει λήξει, γι’ αυτό σας ρωτάμε ξανά.',
@@ -4107,8 +4108,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Χρησιμοποιούμε δεδομένα για να βελτιώσουμε την εμπειρία σας, να μετράμε πώς χρησιμοποιείται η εφαρμογή και να προβάλλουμε σχετικές διαφημίσεις.',
 		marketingDescription: 'Προβάλλει διαφημίσεις σχετικές με εσάς.',
-		measurementDescription:
-			'Μας βοηθά να καταλάβουμε πώς χρησιμοποιείται η εφαρμογή.',
 		necessaryDescription: 'Απαιτούνται για να λειτουργεί η εφαρμογή.',
 		notOffered: 'Δεν προσφέρεται στην περιοχή σας.',
 		noticeAcknowledged: 'Η ειδοποίηση απορρήτου επιβεβαιώθηκε',
@@ -4134,6 +4133,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	en: {
 		actionTimeInvalid:
 			"Couldn't save because this device's date and time look wrong. Fix them in Settings first.",
+		analyticsDescription: 'Help us understand how the app is used.',
 		brandPlaceholder: 'Your brand here',
 		choiceExpired: "Your earlier choice has expired, so we're asking again.",
 		choicesSaved: 'Privacy choices saved',
@@ -4146,7 +4146,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'We use data to improve your experience, measure how the app is used and show relevant advertising.',
 		marketingDescription: 'Show advertising relevant to you.',
-		measurementDescription: 'Help us understand how the app is used.',
 		necessaryDescription: 'Required for the app to work.',
 		notOffered: 'Not offered where you are.',
 		noticeAcknowledged: 'Privacy notice acknowledged',
@@ -4170,6 +4169,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	es: {
 		actionTimeInvalid:
 			'No se ha podido guardar porque la fecha y la hora de este dispositivo parecen incorrectas. Corrígelas primero en Ajustes.',
+		analyticsDescription: 'Nos ayuda a entender cómo se usa la aplicación.',
 		brandPlaceholder: 'Tu marca aquí',
 		choiceExpired:
 			'Tu elección anterior ha caducado, así que volvemos a preguntarte.',
@@ -4183,7 +4183,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Usamos datos para mejorar tu experiencia, medir cómo se usa la aplicación y mostrar publicidad relevante.',
 		marketingDescription: 'Muestra publicidad relevante para ti.',
-		measurementDescription: 'Nos ayuda a entender cómo se usa la aplicación.',
 		necessaryDescription: 'Necesarias para que la aplicación funcione.',
 		notOffered: 'No disponible en tu región.',
 		noticeAcknowledged: 'Aviso de privacidad aceptado',
@@ -4209,6 +4208,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	et: {
 		actionTimeInvalid:
 			'Salvestamine ebaõnnestus, sest selle seadme kuupäev ja kellaaeg tunduvad valed. Parandage need esmalt seadetes.',
+		analyticsDescription: 'Aitab meil mõista, kuidas rakendust kasutatakse.',
 		brandPlaceholder: 'Teie bränd siia',
 		choiceExpired: 'Teie varasem valik on aegunud, seega küsime uuesti.',
 		choicesSaved: 'Privaatsusvalikud salvestatud',
@@ -4222,7 +4222,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Kasutame andmeid, et parandada teie kogemust, mõõta rakenduse kasutamist ja näidata asjakohast reklaami.',
 		marketingDescription: 'Näitab teile asjakohast reklaami.',
-		measurementDescription: 'Aitab meil mõista, kuidas rakendust kasutatakse.',
 		necessaryDescription: 'Vajalikud rakenduse toimimiseks.',
 		notOffered: 'Teie piirkonnas ei pakuta.',
 		noticeAcknowledged: 'Privaatsusteade kinnitatud',
@@ -4247,6 +4246,8 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	fi: {
 		actionTimeInvalid:
 			'Tallennus epäonnistui, koska tämän laitteen päivämäärä ja kellonaika näyttävät väärältä. Korjaa ne ensin Asetuksissa.',
+		analyticsDescription:
+			'Auttaa meitä ymmärtämään, miten sovellusta käytetään.',
 		brandPlaceholder: 'Brändisi tähän',
 		choiceExpired: 'Aiempi valintasi on vanhentunut, joten kysymme uudelleen.',
 		choicesSaved: 'Tietosuojavalinnat tallennettu',
@@ -4259,8 +4260,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Käytämme tietoja parantaaksemme käyttökokemustasi, mitataksemme sovelluksen käyttöä ja näyttääksemme osuvaa mainontaa.',
 		marketingDescription: 'Näyttää sinulle osuvaa mainontaa.',
-		measurementDescription:
-			'Auttaa meitä ymmärtämään, miten sovellusta käytetään.',
 		necessaryDescription: 'Välttämättömiä sovelluksen toiminnalle.',
 		notOffered: 'Ei tarjolla alueellasi.',
 		noticeAcknowledged: 'Tietosuojailmoitus kuitattu',
@@ -4285,6 +4284,8 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	fr: {
 		actionTimeInvalid:
 			"Enregistrement impossible : la date et l'heure de cet appareil semblent incorrectes. Corrigez-les d'abord dans Réglages.",
+		analyticsDescription:
+			"Nous aide à comprendre comment l'application est utilisée.",
 		brandPlaceholder: 'Votre marque ici',
 		choiceExpired:
 			'Votre choix précédent a expiré, nous vous demandons donc à nouveau.',
@@ -4298,8 +4299,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			"Nous utilisons des données pour améliorer votre expérience, mesurer l'utilisation de l'application et afficher des publicités pertinentes.",
 		marketingDescription: 'Affiche des publicités pertinentes pour vous.',
-		measurementDescription:
-			"Nous aide à comprendre comment l'application est utilisée.",
 		necessaryDescription: "Nécessaires au fonctionnement de l'application.",
 		notOffered: 'Non proposé dans votre région.',
 		noticeAcknowledged: 'Avis de confidentialité pris en compte',
@@ -4325,6 +4324,8 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	ga: {
 		actionTimeInvalid:
 			'Níorbh fhéidir sábháil mar is cosúil go bhfuil dáta agus am an ghléis seo mícheart. Ceartaigh iad sna Socruithe ar dtús.',
+		analyticsDescription:
+			'Cabhraíonn sé linn tuiscint a fháil ar an gcaoi a n-úsáidtear an aip.',
 		brandPlaceholder: 'Do bhranda anseo',
 		choiceExpired:
 			'Tá do rogha roimhe seo imithe in éag, mar sin táimid ag fiafraí arís.',
@@ -4340,8 +4341,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Úsáidimid sonraí chun d’eispéireas a fheabhsú, chun úsáid na haipe a thomhas agus chun fógraíocht ábhartha a thaispeáint.',
 		marketingDescription: 'Taispeánann sé fógraíocht atá ábhartha duit.',
-		measurementDescription:
-			'Cabhraíonn sé linn tuiscint a fháil ar an gcaoi a n-úsáidtear an aip.',
 		necessaryDescription: 'Riachtanach chun go n-oibreoidh an aip.',
 		notOffered: 'Níl sé ar fáil i do cheantar.',
 		noticeAcknowledged: 'Fógra príobháideachais admhaithe',
@@ -4367,6 +4366,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	gu: {
 		actionTimeInvalid:
 			'સાચવી શકાયું નહીં, કારણ કે આ ઉપકરણની તારીખ અને સમય ખોટાં લાગે છે. પહેલાં તેને સેટિંગ્સમાં સુધારો.',
+		analyticsDescription: 'ઍપનો ઉપયોગ કેવી રીતે થાય છે તે સમજવામાં અમને મદદ કરે છે.',
 		brandPlaceholder: 'તમારી બ્રાન્ડ અહીં',
 		choiceExpired:
 			'તમારી અગાઉની પસંદગીની મુદત પૂરી થઈ ગઈ છે, તેથી અમે ફરી પૂછી રહ્યા છીએ.',
@@ -4379,7 +4379,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'તમારો અનુભવ સુધારવા, ઍપનો ઉપયોગ કેવી રીતે થાય છે તે માપવા અને સંબંધિત જાહેરાતો બતાવવા માટે અમે ડેટાનો ઉપયોગ કરીએ છીએ.',
 		marketingDescription: 'તમારા માટે સંબંધિત જાહેરાતો બતાવે છે.',
-		measurementDescription: 'ઍપનો ઉપયોગ કેવી રીતે થાય છે તે સમજવામાં અમને મદદ કરે છે.',
 		necessaryDescription: 'ઍપ ચાલવા માટે જરૂરી.',
 		notOffered: 'તમારા પ્રદેશમાં ઉપલબ્ધ નથી.',
 		noticeAcknowledged: 'ગોપનીયતા સૂચના સ્વીકારી',
@@ -4402,6 +4401,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	he: {
 		actionTimeInvalid:
 			'לא ניתן היה לשמור כי התאריך והשעה במכשיר נראים שגויים. יש לתקן אותם קודם בהגדרות.',
+		analyticsDescription: 'עוזרות לנו להבין איך משתמשים באפליקציה.',
 		brandPlaceholder: 'המותג שלך כאן',
 		choiceExpired: 'תוקף הבחירה הקודמת שלך פג, ולכן אנחנו שואלים שוב.',
 		choicesSaved: 'בחירות הפרטיות נשמרו',
@@ -4413,7 +4413,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'אנחנו משתמשים בנתונים כדי לשפר את החוויה שלך, למדוד את השימוש באפליקציה ולהציג פרסום רלוונטי.',
 		marketingDescription: 'הצגת פרסום רלוונטי עבורך.',
-		measurementDescription: 'עוזרות לנו להבין איך משתמשים באפליקציה.',
 		necessaryDescription: 'נדרשות כדי שהאפליקציה תפעל.',
 		notOffered: 'לא זמין באזור שלך.',
 		noticeAcknowledged: 'הודעת הפרטיות אושרה',
@@ -4434,6 +4433,8 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	hi: {
 		actionTimeInvalid:
 			'सेव नहीं हो सका, क्योंकि इस डिवाइस की तारीख और समय गलत लग रहे हैं. पहले उन्हें सेटिंग्स में ठीक करें.',
+		analyticsDescription:
+			'यह समझने में हमारी मदद करता है कि ऐप का इस्तेमाल कैसे होता है.',
 		brandPlaceholder: 'आपका ब्रांड यहां',
 		choiceExpired:
 			'आपकी पिछली पसंद की अवधि खत्म हो गई है, इसलिए हम फिर से पूछ रहे हैं.',
@@ -4446,8 +4447,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'हम आपके अनुभव को बेहतर बनाने, ऐप के इस्तेमाल को मापने और काम के विज्ञापन दिखाने के लिए डेटा का इस्तेमाल करते हैं.',
 		marketingDescription: 'आपके काम के विज्ञापन दिखाता है.',
-		measurementDescription:
-			'यह समझने में हमारी मदद करता है कि ऐप का इस्तेमाल कैसे होता है.',
 		necessaryDescription: 'ऐप के काम करने के लिए ज़रूरी.',
 		notOffered: 'आपके क्षेत्र में उपलब्ध नहीं है.',
 		noticeAcknowledged: 'गोपनीयता सूचना स्वीकार की गई',
@@ -4471,6 +4470,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	hr: {
 		actionTimeInvalid:
 			'Spremanje nije uspjelo jer datum i vrijeme na ovom uređaju izgledaju pogrešno. Najprije ih ispravite u Postavkama.',
+		analyticsDescription: 'Pomaže nam razumjeti kako se aplikacija koristi.',
 		brandPlaceholder: 'Vaš brend ovdje',
 		choiceExpired: 'Vaš raniji izbor je istekao pa vas ponovno pitamo.',
 		choicesSaved: 'Izbori privatnosti spremljeni',
@@ -4484,7 +4484,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Podatke koristimo kako bismo poboljšali vaše iskustvo, mjerili kako se aplikacija koristi i prikazivali relevantne oglase.',
 		marketingDescription: 'Prikazuje oglase relevantne za vas.',
-		measurementDescription: 'Pomaže nam razumjeti kako se aplikacija koristi.',
 		necessaryDescription: 'Potrebni za rad aplikacije.',
 		notOffered: 'Nije dostupno u vašoj regiji.',
 		noticeAcknowledged: 'Obavijest o privatnosti potvrđena',
@@ -4509,6 +4508,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	ht: {
 		actionTimeInvalid:
 			'Nou pa t ka anrejistre paske dat ak lè aparèy sa a sanble pa bon. Korije yo nan Paramèt yo anvan.',
+		analyticsDescription: 'Ede nou konprann jan moun itilize aplikasyon an.',
 		brandPlaceholder: 'Mak ou isit la',
 		choiceExpired:
 			'Chwa ou te fè anvan an ekspire, se pou sa n ap mande ou ankò.',
@@ -4522,7 +4522,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Nou itilize done pou amelyore eksperyans ou, mezire jan moun itilize aplikasyon an epi montre piblisite ki enpòtan pou ou.',
 		marketingDescription: 'Montre piblisite ki enpòtan pou ou.',
-		measurementDescription: 'Ede nou konprann jan moun itilize aplikasyon an.',
 		necessaryDescription: 'Nesesè pou aplikasyon an mache.',
 		notOffered: 'Pa disponib kote ou ye a.',
 		noticeAcknowledged: 'Avi konfidansyalite a resevwa',
@@ -4546,6 +4545,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	hu: {
 		actionTimeInvalid:
 			'A mentés nem sikerült, mert az eszköz dátuma és ideje hibásnak tűnik. Először javítsa ki őket a Beállításokban.',
+		analyticsDescription: 'Segít megérteni, hogyan használják az alkalmazást.',
 		brandPlaceholder: 'Az Ön márkája itt',
 		choiceExpired: 'Korábbi választása lejárt, ezért újra megkérdezzük.',
 		choicesSaved: 'Adatvédelmi választások mentve',
@@ -4559,8 +4559,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Adatokat használunk az élmény javítására, az alkalmazás használatának mérésére és releváns hirdetések megjelenítésére.',
 		marketingDescription: 'Önnek releváns hirdetéseket jelenít meg.',
-		measurementDescription:
-			'Segít megérteni, hogyan használják az alkalmazást.',
 		necessaryDescription: 'Az alkalmazás működéséhez szükségesek.',
 		notOffered: 'Az Ön régiójában nem érhető el.',
 		noticeAcknowledged: 'Adatvédelmi tájékoztató tudomásul véve',
@@ -4585,6 +4583,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	id: {
 		actionTimeInvalid:
 			'Tidak dapat menyimpan karena tanggal dan waktu perangkat ini tampak salah. Perbaiki dulu di Pengaturan.',
+		analyticsDescription: 'Membantu kami memahami cara aplikasi digunakan.',
 		brandPlaceholder: 'Merek Anda di sini',
 		choiceExpired:
 			'Pilihan Anda sebelumnya sudah kedaluwarsa, jadi kami bertanya lagi.',
@@ -4599,7 +4598,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Kami menggunakan data untuk meningkatkan pengalaman Anda, mengukur cara aplikasi digunakan, dan menampilkan iklan yang relevan.',
 		marketingDescription: 'Menampilkan iklan yang relevan bagi Anda.',
-		measurementDescription: 'Membantu kami memahami cara aplikasi digunakan.',
 		necessaryDescription: 'Diperlukan agar aplikasi berfungsi.',
 		notOffered: 'Tidak tersedia di wilayah Anda.',
 		noticeAcknowledged: 'Pemberitahuan privasi diterima',
@@ -4625,6 +4623,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	is: {
 		actionTimeInvalid:
 			'Ekki tókst að vista því dagsetning og tími tækisins virðast röng. Lagaðu þau fyrst í Stillingum.',
+		analyticsDescription: 'Hjálpar okkur að skilja hvernig forritið er notað.',
 		brandPlaceholder: 'Vörumerkið þitt hér',
 		choiceExpired: 'Fyrra val þitt er útrunnið, svo við spyrjum aftur.',
 		choicesSaved: 'Persónuverndarval vistað',
@@ -4637,8 +4636,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Við notum gögn til að bæta upplifun þína, mæla hvernig forritið er notað og sýna viðeigandi auglýsingar.',
 		marketingDescription: 'Sýnir þér viðeigandi auglýsingar.',
-		measurementDescription:
-			'Hjálpar okkur að skilja hvernig forritið er notað.',
 		necessaryDescription: 'Nauðsynlegar til að forritið virki.',
 		notOffered: 'Ekki í boði þar sem þú ert.',
 		noticeAcknowledged: 'Persónuverndartilkynning staðfest',
@@ -4663,6 +4660,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	it: {
 		actionTimeInvalid:
 			"Impossibile salvare perché la data e l'ora di questo dispositivo sembrano errate. Correggile prima in Impostazioni.",
+		analyticsDescription: "Ci aiuta a capire come viene usata l'app.",
 		brandPlaceholder: 'Il tuo marchio qui',
 		choiceExpired:
 			'La tua scelta precedente è scaduta, quindi te lo chiediamo di nuovo.',
@@ -4676,7 +4674,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			"Usiamo i dati per migliorare la tua esperienza, misurare come viene usata l'app e mostrare pubblicità pertinente.",
 		marketingDescription: 'Mostra pubblicità pertinente per te.',
-		measurementDescription: "Ci aiuta a capire come viene usata l'app.",
 		necessaryDescription: "Necessari per il funzionamento dell'app.",
 		notOffered: 'Non disponibile nella tua zona.',
 		noticeAcknowledged: 'Informativa sulla privacy confermata',
@@ -4702,6 +4699,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	ja: {
 		actionTimeInvalid:
 			'このデバイスの日付と時刻が正しくないため、保存できませんでした。先に設定で修正してください。',
+		analyticsDescription: 'アプリの利用状況を把握するのに役立ちます。',
 		brandPlaceholder: 'ブランド名',
 		choiceExpired:
 			'以前の選択の有効期限が切れたため、もう一度お尋ねしています。',
@@ -4715,7 +4713,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'データは、体験の向上、アプリの利用状況の測定、関連性の高い広告の表示に使用します。',
 		marketingDescription: 'お客様に関連性の高い広告を表示します。',
-		measurementDescription: 'アプリの利用状況を把握するのに役立ちます。',
 		necessaryDescription: 'アプリの動作に必要です。',
 		notOffered: 'お住まいの地域では提供されていません。',
 		noticeAcknowledged: 'プライバシーに関するお知らせを確認しました',
@@ -4740,6 +4737,8 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	kn: {
 		actionTimeInvalid:
 			'ಈ ಸಾಧನದ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ ತಪ್ಪಾಗಿರುವಂತೆ ಕಾಣುವುದರಿಂದ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮೊದಲು ಅವುಗಳನ್ನು ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಸರಿಪಡಿಸಿ.',
+		analyticsDescription:
+			'ಆ್ಯಪ್ ಹೇಗೆ ಬಳಕೆಯಾಗುತ್ತದೆ ಎಂಬುದನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳಲು ನಮಗೆ ಸಹಾಯ ಮಾಡುತ್ತದೆ.',
 		brandPlaceholder: 'ನಿಮ್ಮ ಬ್ರ್ಯಾಂಡ್ ಇಲ್ಲಿ',
 		choiceExpired: 'ನಿಮ್ಮ ಹಿಂದಿನ ಆಯ್ಕೆಯ ಅವಧಿ ಮುಗಿದಿದೆ, ಆದ್ದರಿಂದ ನಾವು ಮತ್ತೆ ಕೇಳುತ್ತಿದ್ದೇವೆ.',
 		choicesSaved: 'ಗೌಪ್ಯತಾ ಆಯ್ಕೆಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ',
@@ -4751,8 +4750,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'ನಿಮ್ಮ ಅನುಭವವನ್ನು ಸುಧಾರಿಸಲು, ಆ್ಯಪ್ ಹೇಗೆ ಬಳಕೆಯಾಗುತ್ತದೆ ಎಂಬುದನ್ನು ಅಳೆಯಲು ಮತ್ತು ಸಂಬಂಧಿತ ಜಾಹೀರಾತುಗಳನ್ನು ತೋರಿಸಲು ನಾವು ಡೇಟಾವನ್ನು ಬಳಸುತ್ತೇವೆ.',
 		marketingDescription: 'ನಿಮಗೆ ಸಂಬಂಧಿತ ಜಾಹೀರಾತುಗಳನ್ನು ತೋರಿಸುತ್ತದೆ.',
-		measurementDescription:
-			'ಆ್ಯಪ್ ಹೇಗೆ ಬಳಕೆಯಾಗುತ್ತದೆ ಎಂಬುದನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳಲು ನಮಗೆ ಸಹಾಯ ಮಾಡುತ್ತದೆ.',
 		necessaryDescription: 'ಆ್ಯಪ್ ಕೆಲಸ ಮಾಡಲು ಅಗತ್ಯ.',
 		notOffered: 'ನಿಮ್ಮ ಪ್ರದೇಶದಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ.',
 		noticeAcknowledged: 'ಗೌಪ್ಯತಾ ಸೂಚನೆಯನ್ನು ಸ್ವೀಕರಿಸಲಾಗಿದೆ',
@@ -4775,6 +4772,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	ko: {
 		actionTimeInvalid:
 			'이 기기의 날짜와 시간이 잘못된 것 같아 저장하지 못했습니다. 먼저 설정에서 수정하세요.',
+		analyticsDescription: '앱이 어떻게 사용되는지 파악하는 데 도움이 됩니다.',
 		brandPlaceholder: '브랜드 이름',
 		choiceExpired: '이전 선택이 만료되어 다시 여쭙니다.',
 		choicesSaved: '개인정보 보호 선택이 저장되었습니다',
@@ -4787,7 +4785,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'저희는 사용 경험을 개선하고, 앱 사용 방식을 측정하고, 관련성 높은 광고를 보여 주기 위해 데이터를 사용합니다.',
 		marketingDescription: '관련성 높은 광고를 보여 줍니다.',
-		measurementDescription: '앱이 어떻게 사용되는지 파악하는 데 도움이 됩니다.',
 		necessaryDescription: '앱이 작동하는 데 필요합니다.',
 		notOffered: '현재 지역에서는 제공되지 않습니다.',
 		noticeAcknowledged: '개인정보 보호 안내를 확인했습니다',
@@ -4812,6 +4809,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	lb: {
 		actionTimeInvalid:
 			'Konnt net gespäichert ginn, well Datum an Zäit vun dësem Apparat falsch schéngen. Korrigéiert se fir d’éischt an den Astellungen.',
+		analyticsDescription: 'Hëlleft eis ze verstoen, wéi d’App benotzt gëtt.',
 		brandPlaceholder: 'Är Mark hei',
 		choiceExpired: 'Är fréier Wiel ass ofgelaf, dofir froe mir nach eng Kéier.',
 		choicesSaved: 'Privatsphär-Wiel gespäichert',
@@ -4824,7 +4822,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Mir benotzen Donnéeën, fir Är Erfarung ze verbesseren, ze moossen, wéi d’App benotzt gëtt, a relevant Reklamm ze weisen.',
 		marketingDescription: 'Weist Iech Reklamm, déi fir Iech relevant ass.',
-		measurementDescription: 'Hëlleft eis ze verstoen, wéi d’App benotzt gëtt.',
 		necessaryDescription: 'Néideg, fir datt d’App funktionéiert.',
 		notOffered: 'An Ärer Regioun net ugebueden.',
 		noticeAcknowledged: 'Dateschutzhiweis confirméiert',
@@ -4850,6 +4847,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	lt: {
 		actionTimeInvalid:
 			'Nepavyko išsaugoti, nes šio įrenginio data ir laikas atrodo neteisingi. Pirmiausia pataisykite juos nustatymuose.',
+		analyticsDescription: 'Padeda mums suprasti, kaip naudojama programėlė.',
 		brandPlaceholder: 'Jūsų prekės ženklas',
 		choiceExpired:
 			'Ankstesnio jūsų pasirinkimo galiojimas baigėsi, todėl klausiame dar kartą.',
@@ -4863,7 +4861,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Duomenis naudojame jūsų patirčiai gerinti, programėlės naudojimui matuoti ir aktualiai reklamai rodyti.',
 		marketingDescription: 'Rodo jums aktualią reklamą.',
-		measurementDescription: 'Padeda mums suprasti, kaip naudojama programėlė.',
 		necessaryDescription: 'Būtini, kad programėlė veiktų.',
 		notOffered: 'Jūsų regione nesiūloma.',
 		noticeAcknowledged: 'Privatumo pranešimas patvirtintas',
@@ -4887,6 +4884,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	lv: {
 		actionTimeInvalid:
 			'Neizdevās saglabāt, jo šīs ierīces datums un laiks šķiet nepareizi. Vispirms izlabojiet tos iestatījumos.',
+		analyticsDescription: 'Palīdz mums saprast, kā tiek lietota lietotne.',
 		brandPlaceholder: 'Jūsu zīmols šeit',
 		choiceExpired:
 			'Jūsu iepriekšējās izvēles derīgums ir beidzies, tāpēc jautājam vēlreiz.',
@@ -4900,7 +4898,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Mēs izmantojam datus, lai uzlabotu jūsu pieredzi, mērītu, kā tiek lietota lietotne, un rādītu atbilstošas reklāmas.',
 		marketingDescription: 'Rāda jums atbilstošas reklāmas.',
-		measurementDescription: 'Palīdz mums saprast, kā tiek lietota lietotne.',
 		necessaryDescription: 'Nepieciešamas, lai lietotne darbotos.',
 		notOffered: 'Jūsu reģionā netiek piedāvāts.',
 		noticeAcknowledged: 'Privātuma paziņojums apstiprināts',
@@ -4925,6 +4922,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	ml: {
 		actionTimeInvalid:
 			'ഈ ഉപകരണത്തിലെ തീയതിയും സമയവും തെറ്റാണെന്ന് തോന്നുന്നതിനാൽ സംരക്ഷിക്കാനായില്ല. ആദ്യം ക്രമീകരണങ്ങളിൽ അവ ശരിയാക്കുക.',
+		analyticsDescription: 'ആപ്പ് എങ്ങനെ ഉപയോഗിക്കുന്നുവെന്ന് മനസ്സിലാക്കാൻ ഞങ്ങളെ സഹായിക്കുന്നു.',
 		brandPlaceholder: 'നിങ്ങളുടെ ബ്രാൻഡ് ഇവിടെ',
 		choiceExpired:
 			'നിങ്ങളുടെ മുൻ തിരഞ്ഞെടുപ്പിന്റെ കാലാവധി കഴിഞ്ഞു, അതിനാൽ ഞങ്ങൾ വീണ്ടും ചോദിക്കുന്നു.',
@@ -4938,8 +4936,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'നിങ്ങളുടെ അനുഭവം മെച്ചപ്പെടുത്താനും ആപ്പ് എങ്ങനെ ഉപയോഗിക്കുന്നുവെന്ന് അളക്കാനും പ്രസക്തമായ പരസ്യങ്ങൾ കാണിക്കാനും ഞങ്ങൾ ഡാറ്റ ഉപയോഗിക്കുന്നു.',
 		marketingDescription: 'നിങ്ങൾക്ക് പ്രസക്തമായ പരസ്യങ്ങൾ കാണിക്കുന്നു.',
-		measurementDescription:
-			'ആപ്പ് എങ്ങനെ ഉപയോഗിക്കുന്നുവെന്ന് മനസ്സിലാക്കാൻ ഞങ്ങളെ സഹായിക്കുന്നു.',
 		necessaryDescription: 'ആപ്പ് പ്രവർത്തിക്കാൻ ആവശ്യമാണ്.',
 		notOffered: 'നിങ്ങളുടെ പ്രദേശത്ത് ലഭ്യമല്ല.',
 		noticeAcknowledged: 'സ്വകാര്യതാ അറിയിപ്പ് സ്വീകരിച്ചു',
@@ -4964,6 +4960,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	mr: {
 		actionTimeInvalid:
 			'जतन करता आले नाही, कारण या डिव्हाइसची तारीख आणि वेळ चुकीची दिसते. आधी सेटिंग्जमध्ये ती दुरुस्त करा.',
+		analyticsDescription: 'अ‍ॅप कसे वापरले जाते हे समजून घेण्यास आम्हाला मदत करते.',
 		brandPlaceholder: 'तुमचा ब्रँड येथे',
 		choiceExpired:
 			'तुमच्या आधीच्या निवडीची मुदत संपली आहे, म्हणून आम्ही पुन्हा विचारत आहोत.',
@@ -4976,7 +4973,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'तुमचा अनुभव सुधारण्यासाठी, अ‍ॅप कसे वापरले जाते हे मोजण्यासाठी आणि संबंधित जाहिराती दाखवण्यासाठी आम्ही डेटा वापरतो.',
 		marketingDescription: 'तुमच्यासाठी संबंधित जाहिराती दाखवते.',
-		measurementDescription: 'अ‍ॅप कसे वापरले जाते हे समजून घेण्यास आम्हाला मदत करते.',
 		necessaryDescription: 'अ‍ॅप चालण्यासाठी आवश्यक.',
 		notOffered: 'तुमच्या प्रदेशात उपलब्ध नाही.',
 		noticeAcknowledged: 'गोपनीयता सूचना स्वीकारली',
@@ -4999,6 +4995,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	ms: {
 		actionTimeInvalid:
 			'Tidak dapat menyimpan kerana tarikh dan masa peranti ini kelihatan salah. Betulkannya dahulu dalam Tetapan.',
+		analyticsDescription: 'Membantu kami memahami cara aplikasi digunakan.',
 		brandPlaceholder: 'Jenama anda di sini',
 		choiceExpired:
 			'Pilihan anda sebelum ini telah tamat tempoh, jadi kami bertanya semula.',
@@ -5013,7 +5010,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Kami menggunakan data untuk menambah baik pengalaman anda, mengukur cara aplikasi digunakan dan memaparkan iklan yang berkaitan.',
 		marketingDescription: 'Memaparkan iklan yang berkaitan dengan anda.',
-		measurementDescription: 'Membantu kami memahami cara aplikasi digunakan.',
 		necessaryDescription: 'Diperlukan supaya aplikasi berfungsi.',
 		notOffered: 'Tidak ditawarkan di kawasan anda.',
 		noticeAcknowledged: 'Notis privasi diakui',
@@ -5039,6 +5035,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	mt: {
 		actionTimeInvalid:
 			'Ma setax jiġi ssejvjat għax id-data u l-ħin ta’ dan it-tagħmir jidhru ħżiena. Ikkoreġihom l-ewwel fis-Settings.',
+		analyticsDescription: 'Tgħinna nifhmu kif tintuża l-app.',
 		brandPlaceholder: 'Il-marka tiegħek hawn',
 		choiceExpired:
 			'L-għażla preċedenti tiegħek skadiet, għalhekk qed nerġgħu nistaqsuk.',
@@ -5052,7 +5049,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Nużaw id-data biex intejbu l-esperjenza tiegħek, inkejlu kif tintuża l-app u nuru reklami rilevanti.',
 		marketingDescription: 'Turik reklami rilevanti għalik.',
-		measurementDescription: 'Tgħinna nifhmu kif tintuża l-app.',
 		necessaryDescription: 'Meħtieġa biex taħdem l-app.',
 		notOffered: 'Mhux offrut fejn tinsab.',
 		noticeAcknowledged: 'L-avviż dwar il-privatezza ġie rikonoxxut',
@@ -5078,6 +5074,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	nb: {
 		actionTimeInvalid:
 			'Kunne ikke lagre fordi dato og klokkeslett på denne enheten ser feil ut. Rett dem i Innstillinger først.',
+		analyticsDescription: 'Hjelper oss å forstå hvordan appen brukes.',
 		brandPlaceholder: 'Merkevaren din her',
 		choiceExpired: 'Det forrige valget ditt har utløpt, så vi spør igjen.',
 		choicesSaved: 'Personvernvalg lagret',
@@ -5090,7 +5087,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Vi bruker data til å forbedre opplevelsen din, måle hvordan appen brukes og vise relevant reklame.',
 		marketingDescription: 'Viser reklame som er relevant for deg.',
-		measurementDescription: 'Hjelper oss å forstå hvordan appen brukes.',
 		necessaryDescription: 'Nødvendige for at appen skal fungere.',
 		notOffered: 'Tilbys ikke der du er.',
 		noticeAcknowledged: 'Personvernmelding bekreftet',
@@ -5116,6 +5112,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	nl: {
 		actionTimeInvalid:
 			'Opslaan is mislukt omdat de datum en tijd van dit apparaat niet lijken te kloppen. Corrigeer ze eerst in Instellingen.',
+		analyticsDescription: 'Helpt ons begrijpen hoe de app wordt gebruikt.',
 		brandPlaceholder: 'Jouw merk hier',
 		choiceExpired: 'Je eerdere keuze is verlopen, dus we vragen het opnieuw.',
 		choicesSaved: 'Privacykeuzes opgeslagen',
@@ -5128,7 +5125,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'We gebruiken gegevens om je ervaring te verbeteren, te meten hoe de app wordt gebruikt en relevante advertenties te tonen.',
 		marketingDescription: 'Toont advertenties die relevant voor je zijn.',
-		measurementDescription: 'Helpt ons begrijpen hoe de app wordt gebruikt.',
 		necessaryDescription: 'Nodig om de app te laten werken.',
 		notOffered: 'Niet beschikbaar in jouw regio.',
 		noticeAcknowledged: 'Privacymelding bevestigd',
@@ -5153,6 +5149,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	nn: {
 		actionTimeInvalid:
 			'Kunne ikkje lagre fordi dato og klokkeslett på denne eininga ser feil ut. Rett dei i Innstillingar først.',
+		analyticsDescription: 'Hjelper oss å forstå korleis appen blir brukt.',
 		brandPlaceholder: 'Merkevara di her',
 		choiceExpired: 'Det førre valet ditt har gått ut, så vi spør igjen.',
 		choicesSaved: 'Personvernval lagra',
@@ -5165,7 +5162,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Vi brukar data til å gjere opplevinga di betre, måle korleis appen blir brukt og vise relevant reklame.',
 		marketingDescription: 'Viser reklame som er relevant for deg.',
-		measurementDescription: 'Hjelper oss å forstå korleis appen blir brukt.',
 		necessaryDescription: 'Naudsynte for at appen skal fungere.',
 		notOffered: 'Blir ikkje tilbode der du er.',
 		noticeAcknowledged: 'Personvernmelding stadfesta',
@@ -5191,6 +5187,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	pa: {
 		actionTimeInvalid:
 			'ਸੰਭਾਲਿਆ ਨਹੀਂ ਜਾ ਸਕਿਆ, ਕਿਉਂਕਿ ਇਸ ਡੀਵਾਈਸ ਦੀ ਮਿਤੀ ਅਤੇ ਸਮਾਂ ਗਲਤ ਲੱਗਦੇ ਹਨ। ਪਹਿਲਾਂ ਉਨ੍ਹਾਂ ਨੂੰ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਠੀਕ ਕਰੋ।',
+		analyticsDescription: 'ਐਪ ਦੀ ਵਰਤੋਂ ਕਿਵੇਂ ਹੁੰਦੀ ਹੈ, ਇਹ ਸਮਝਣ ਵਿੱਚ ਸਾਡੀ ਮਦਦ ਕਰਦਾ ਹੈ।',
 		brandPlaceholder: 'ਤੁਹਾਡਾ ਬ੍ਰਾਂਡ ਇੱਥੇ',
 		choiceExpired:
 			'ਤੁਹਾਡੀ ਪਿਛਲੀ ਚੋਣ ਦੀ ਮਿਆਦ ਖਤਮ ਹੋ ਗਈ ਹੈ, ਇਸ ਲਈ ਅਸੀਂ ਦੁਬਾਰਾ ਪੁੱਛ ਰਹੇ ਹਾਂ।',
@@ -5203,7 +5200,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'ਅਸੀਂ ਤੁਹਾਡਾ ਅਨੁਭਵ ਬਿਹਤਰ ਬਣਾਉਣ, ਐਪ ਦੀ ਵਰਤੋਂ ਮਾਪਣ ਅਤੇ ਢੁਕਵੇਂ ਇਸ਼ਤਿਹਾਰ ਦਿਖਾਉਣ ਲਈ ਡਾਟਾ ਵਰਤਦੇ ਹਾਂ।',
 		marketingDescription: 'ਤੁਹਾਡੇ ਲਈ ਢੁਕਵੇਂ ਇਸ਼ਤਿਹਾਰ ਦਿਖਾਉਂਦਾ ਹੈ।',
-		measurementDescription: 'ਐਪ ਦੀ ਵਰਤੋਂ ਕਿਵੇਂ ਹੁੰਦੀ ਹੈ, ਇਹ ਸਮਝਣ ਵਿੱਚ ਸਾਡੀ ਮਦਦ ਕਰਦਾ ਹੈ।',
 		necessaryDescription: 'ਐਪ ਚੱਲਣ ਲਈ ਲੋੜੀਂਦੇ।',
 		notOffered: 'ਤੁਹਾਡੇ ਖੇਤਰ ਵਿੱਚ ਉਪਲਬਧ ਨਹੀਂ।',
 		noticeAcknowledged: 'ਪਰਦੇਦਾਰੀ ਸੂਚਨਾ ਸਵੀਕਾਰ ਕੀਤੀ ਗਈ',
@@ -5227,6 +5223,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	pl: {
 		actionTimeInvalid:
 			'Nie udało się zapisać, ponieważ data i godzina na tym urządzeniu wyglądają na nieprawidłowe. Najpierw popraw je w Ustawieniach.',
+		analyticsDescription: 'Pomaga nam zrozumieć, jak używana jest aplikacja.',
 		brandPlaceholder: 'Twoja marka',
 		choiceExpired: 'Twój wcześniejszy wybór wygasł, więc pytamy ponownie.',
 		choicesSaved: 'Wybory dotyczące prywatności zapisane',
@@ -5240,7 +5237,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Używamy danych, aby ulepszać Twoje wrażenia, mierzyć, jak używana jest aplikacja, i wyświetlać trafne reklamy.',
 		marketingDescription: 'Wyświetla reklamy dopasowane do Ciebie.',
-		measurementDescription: 'Pomaga nam zrozumieć, jak używana jest aplikacja.',
 		necessaryDescription: 'Niezbędne do działania aplikacji.',
 		notOffered: 'Niedostępne w Twoim regionie.',
 		noticeAcknowledged: 'Potwierdzono informację o prywatności',
@@ -5265,6 +5261,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	pt: {
 		actionTimeInvalid:
 			'Não foi possível salvar porque a data e a hora deste dispositivo parecem erradas. Corrija-as primeiro nos Ajustes do aparelho.',
+		analyticsDescription: 'Nos ajuda a entender como o app é usado.',
 		brandPlaceholder: 'Sua marca aqui',
 		choiceExpired:
 			'Sua escolha anterior expirou, por isso estamos perguntando de novo.',
@@ -5278,7 +5275,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Usamos dados para melhorar sua experiência, medir como o app é usado e mostrar publicidade relevante.',
 		marketingDescription: 'Mostra publicidade relevante para você.',
-		measurementDescription: 'Nos ajuda a entender como o app é usado.',
 		necessaryDescription: 'Necessários para o app funcionar.',
 		notOffered: 'Não disponível na sua região.',
 		noticeAcknowledged: 'Aviso de privacidade confirmado',
@@ -5304,6 +5300,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	rm: {
 		actionTimeInvalid:
 			'Impussibel da memorisar, perquai che la data e l’ura da quest apparat paran fallidas. Curregi ellas l’emprim en las configuraziuns.',
+		analyticsDescription: 'Ans gida a chapir co l’app vegn utilisada.',
 		brandPlaceholder: 'Vossa marca qua',
 		choiceExpired:
 			'Vossa tscherna anteriura è scadida, perquai dumandain nus danovamain.',
@@ -5318,7 +5315,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Nus utilisain datas per meglierar Vossa experientscha, per mesirar co l’app vegn utilisada e per mussar reclama relevanta.',
 		marketingDescription: 'Mussa reclama relevanta per Vus.',
-		measurementDescription: 'Ans gida a chapir co l’app vegn utilisada.',
 		necessaryDescription: 'Necessari per che l’app funcziunia.',
 		notOffered: 'Betg disponibel en Vossa regiun.',
 		noticeAcknowledged: 'Infurmaziun davart la protecziun da datas confermada',
@@ -5343,6 +5339,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	ro: {
 		actionTimeInvalid:
 			'Nu s-a putut salva, deoarece data și ora acestui dispozitiv par greșite. Corectează-le mai întâi în Setări.',
+		analyticsDescription: 'Ne ajută să înțelegem cum este folosită aplicația.',
 		brandPlaceholder: 'Marca ta aici',
 		choiceExpired:
 			'Alegerea ta anterioară a expirat, așa că te întrebăm din nou.',
@@ -5356,8 +5353,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Folosim date pentru a-ți îmbunătăți experiența, a măsura cum este folosită aplicația și a afișa publicitate relevantă.',
 		marketingDescription: 'Afișează publicitate relevantă pentru tine.',
-		measurementDescription:
-			'Ne ajută să înțelegem cum este folosită aplicația.',
 		necessaryDescription: 'Necesare pentru ca aplicația să funcționeze.',
 		notOffered: 'Nu este disponibil în regiunea ta.',
 		noticeAcknowledged:
@@ -5383,6 +5378,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	ru: {
 		actionTimeInvalid:
 			'Не удалось сохранить: дата и время на этом устройстве выглядят неверными. Сначала исправьте их в настройках.',
+		analyticsDescription: 'Помогает нам понять, как используется приложение.',
 		brandPlaceholder: 'Ваш бренд',
 		choiceExpired:
 			'Срок действия вашего прежнего выбора истёк, поэтому мы спрашиваем снова.',
@@ -5397,7 +5393,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Мы используем данные, чтобы улучшать ваш опыт, измерять, как используется приложение, и показывать подходящую рекламу.',
 		marketingDescription: 'Показывает рекламу, которая вам подходит.',
-		measurementDescription: 'Помогает нам понять, как используется приложение.',
 		necessaryDescription: 'Нужны для работы приложения.',
 		notOffered: 'Недоступно в вашем регионе.',
 		noticeAcknowledged: 'Уведомление о конфиденциальности принято',
@@ -5423,6 +5418,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	sk: {
 		actionTimeInvalid:
 			'Uloženie zlyhalo, pretože dátum a čas tohto zariadenia vyzerajú nesprávne. Najprv ich opravte v Nastaveniach.',
+		analyticsDescription: 'Pomáha nám pochopiť, ako sa aplikácia používa.',
 		brandPlaceholder: 'Vaša značka',
 		choiceExpired:
 			'Platnosť vašej predchádzajúcej voľby vypršala, preto sa pýtame znova.',
@@ -5436,7 +5432,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Údaje používame na zlepšenie vášho zážitku, na meranie toho, ako sa aplikácia používa, a na zobrazovanie relevantnej reklamy.',
 		marketingDescription: 'Zobrazuje reklamu, ktorá je pre vás relevantná.',
-		measurementDescription: 'Pomáha nám pochopiť, ako sa aplikácia používa.',
 		necessaryDescription: 'Potrebné na fungovanie aplikácie.',
 		notOffered: 'Vo vašej oblasti nie je k dispozícii.',
 		noticeAcknowledged: 'Oznámenie o ochrane súkromia potvrdené',
@@ -5461,6 +5456,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	sl: {
 		actionTimeInvalid:
 			'Shranjevanje ni uspelo, ker sta datum in čas v tej napravi videti napačna. Najprej ju popravite v Nastavitvah.',
+		analyticsDescription: 'Pomaga nam razumeti, kako se aplikacija uporablja.',
 		brandPlaceholder: 'Vaša blagovna znamka',
 		choiceExpired:
 			'Vaša prejšnja izbira je potekla, zato vas sprašujemo znova.',
@@ -5474,8 +5470,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Podatke uporabljamo za izboljšanje vaše izkušnje, merjenje uporabe aplikacije in prikazovanje ustreznih oglasov.',
 		marketingDescription: 'Prikazuje oglase, ki so za vas ustrezni.',
-		measurementDescription:
-			'Pomaga nam razumeti, kako se aplikacija uporablja.',
 		necessaryDescription: 'Potrebni za delovanje aplikacije.',
 		notOffered: 'Ni na voljo v vaši regiji.',
 		noticeAcknowledged: 'Obvestilo o zasebnosti potrjeno',
@@ -5499,6 +5493,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	sv: {
 		actionTimeInvalid:
 			'Det gick inte att spara eftersom enhetens datum och tid ser fel ut. Rätta dem först i Inställningar.',
+		analyticsDescription: 'Hjälper oss att förstå hur appen används.',
 		brandPlaceholder: 'Ditt varumärke här',
 		choiceExpired: 'Ditt tidigare val har gått ut, så vi frågar igen.',
 		choicesSaved: 'Integritetsval sparade',
@@ -5511,7 +5506,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Vi använder data för att förbättra din upplevelse, mäta hur appen används och visa relevant reklam.',
 		marketingDescription: 'Visar reklam som är relevant för dig.',
-		measurementDescription: 'Hjälper oss att förstå hur appen används.',
 		necessaryDescription: 'Krävs för att appen ska fungera.',
 		notOffered: 'Erbjuds inte där du befinner dig.',
 		noticeAcknowledged: 'Integritetsmeddelandet har bekräftats',
@@ -5537,6 +5531,8 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	ta: {
 		actionTimeInvalid:
 			'இந்தச் சாதனத்தின் தேதியும் நேரமும் தவறாகத் தெரிவதால் சேமிக்க முடியவில்லை. முதலில் அமைப்புகளில் அவற்றைச் சரிசெய்யவும்.',
+		analyticsDescription:
+			'ஆப்ஸ் எவ்வாறு பயன்படுத்தப்படுகிறது என்பதைப் புரிந்துகொள்ள எங்களுக்கு உதவுகிறது.',
 		brandPlaceholder: 'உங்கள் பிராண்ட் இங்கே',
 		choiceExpired: 'உங்கள் முந்தைய தேர்வின் காலம் முடிந்துவிட்டது, அதனால் மீண்டும் கேட்கிறோம்.',
 		choicesSaved: 'தனியுரிமைத் தேர்வுகள் சேமிக்கப்பட்டன',
@@ -5549,8 +5545,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'உங்கள் அனுபவத்தை மேம்படுத்தவும், ஆப்ஸ் எவ்வாறு பயன்படுத்தப்படுகிறது என்பதை அளவிடவும், தொடர்புடைய விளம்பரங்களைக் காட்டவும் தரவைப் பயன்படுத்துகிறோம்.',
 		marketingDescription: 'உங்களுக்குத் தொடர்புடைய விளம்பரங்களைக் காட்டுகிறது.',
-		measurementDescription:
-			'ஆப்ஸ் எவ்வாறு பயன்படுத்தப்படுகிறது என்பதைப் புரிந்துகொள்ள எங்களுக்கு உதவுகிறது.',
 		necessaryDescription: 'ஆப்ஸ் செயல்படத் தேவையானவை.',
 		notOffered: 'உங்கள் பகுதியில் கிடைக்கவில்லை.',
 		noticeAcknowledged: 'தனியுரிமை அறிவிப்பு ஏற்கப்பட்டது',
@@ -5575,6 +5569,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	te: {
 		actionTimeInvalid:
 			'ఈ పరికరం తేదీ, సమయం తప్పుగా కనిపిస్తున్నందున సేవ్ చేయలేకపోయాం. ముందుగా సెట్టింగ్‌లలో వాటిని సరిచేయండి.',
+		analyticsDescription: 'యాప్ ఎలా ఉపయోగించబడుతుందో అర్థం చేసుకోవడానికి మాకు సహాయపడుతుంది.',
 		brandPlaceholder: 'మీ బ్రాండ్ ఇక్కడ',
 		choiceExpired: 'మీ మునుపటి ఎంపిక గడువు ముగిసింది, అందుకే మళ్లీ అడుగుతున్నాం.',
 		choicesSaved: 'గోప్యతా ఎంపికలు సేవ్ అయ్యాయి',
@@ -5586,7 +5581,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'మీ అనుభవాన్ని మెరుగుపరచడానికి, యాప్ ఎలా ఉపయోగించబడుతుందో కొలవడానికి, సంబంధిత ప్రకటనలు చూపడానికి మేము డేటాను ఉపయోగిస్తాము.',
 		marketingDescription: 'మీకు సంబంధించిన ప్రకటనలను చూపుతుంది.',
-		measurementDescription: 'యాప్ ఎలా ఉపయోగించబడుతుందో అర్థం చేసుకోవడానికి మాకు సహాయపడుతుంది.',
 		necessaryDescription: 'యాప్ పని చేయడానికి అవసరం.',
 		notOffered: 'మీ ప్రాంతంలో అందుబాటులో లేదు.',
 		noticeAcknowledged: 'గోప్యతా నోటీసు ఆమోదించబడింది',
@@ -5608,6 +5602,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	th: {
 		actionTimeInvalid:
 			'บันทึกไม่ได้เพราะวันที่และเวลาของอุปกรณ์นี้ดูไม่ถูกต้อง โปรดแก้ไขในการตั้งค่าก่อน',
+		analyticsDescription: 'ช่วยให้เราเข้าใจว่ามีการใช้งานแอปอย่างไร',
 		brandPlaceholder: 'แบรนด์ของคุณ',
 		choiceExpired: 'ตัวเลือกก่อนหน้าของคุณหมดอายุแล้ว เราจึงขอถามอีกครั้ง',
 		choicesSaved: 'บันทึกตัวเลือกความเป็นส่วนตัวแล้ว',
@@ -5619,7 +5614,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'เราใช้ข้อมูลเพื่อปรับปรุงประสบการณ์ของคุณ วัดผลการใช้งานแอป และแสดงโฆษณาที่เกี่ยวข้อง',
 		marketingDescription: 'แสดงโฆษณาที่เกี่ยวข้องกับคุณ',
-		measurementDescription: 'ช่วยให้เราเข้าใจว่ามีการใช้งานแอปอย่างไร',
 		necessaryDescription: 'จำเป็นต่อการทำงานของแอป',
 		notOffered: 'ไม่มีให้บริการในพื้นที่ของคุณ',
 		noticeAcknowledged: 'รับทราบประกาศความเป็นส่วนตัวแล้ว',
@@ -5639,6 +5633,8 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	tr: {
 		actionTimeInvalid:
 			'Bu cihazın tarihi ve saati yanlış göründüğü için kaydedilemedi. Önce bunları Ayarlar’da düzeltin.',
+		analyticsDescription:
+			'Uygulamanın nasıl kullanıldığını anlamamıza yardımcı olur.',
 		brandPlaceholder: 'Markanız burada',
 		choiceExpired:
 			'Önceki seçiminizin süresi doldu, bu yüzden yeniden soruyoruz.',
@@ -5651,8 +5647,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Verileri deneyiminizi iyileştirmek, uygulamanın nasıl kullanıldığını ölçmek ve ilgili reklamlar göstermek için kullanırız.',
 		marketingDescription: 'Sizinle ilgili reklamlar gösterir.',
-		measurementDescription:
-			'Uygulamanın nasıl kullanıldığını anlamamıza yardımcı olur.',
 		necessaryDescription: 'Uygulamanın çalışması için gereklidir.',
 		notOffered: 'Bulunduğunuz bölgede sunulmuyor.',
 		noticeAcknowledged: 'Gizlilik bildirimi onaylandı',
@@ -5676,6 +5670,8 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	ur: {
 		actionTimeInvalid:
 			'محفوظ نہیں ہو سکا کیونکہ اس ڈیوائس کی تاریخ اور وقت غلط لگتے ہیں۔ پہلے انہیں ترتیبات میں درست کریں۔',
+		analyticsDescription:
+			'یہ سمجھنے میں ہماری مدد کرتی ہیں کہ ایپ کیسے استعمال ہوتی ہے۔',
 		brandPlaceholder: 'آپ کا برانڈ یہاں',
 		choiceExpired:
 			'آپ کے پچھلے انتخاب کی مدت ختم ہو گئی ہے، اس لیے ہم دوبارہ پوچھ رہے ہیں۔',
@@ -5688,8 +5684,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'ہم آپ کے تجربے کو بہتر بنانے، ایپ کے استعمال کی پیمائش کرنے اور متعلقہ اشتہارات دکھانے کے لیے ڈیٹا استعمال کرتے ہیں۔',
 		marketingDescription: 'آپ کے لیے متعلقہ اشتہارات دکھاتی ہیں۔',
-		measurementDescription:
-			'یہ سمجھنے میں ہماری مدد کرتی ہیں کہ ایپ کیسے استعمال ہوتی ہے۔',
 		necessaryDescription: 'ایپ کے کام کرنے کے لیے ضروری۔',
 		notOffered: 'آپ کے علاقے میں دستیاب نہیں۔',
 		noticeAcknowledged: 'رازداری کا نوٹس تسلیم کر لیا گیا',
@@ -5714,6 +5708,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	vi: {
 		actionTimeInvalid:
 			'Không thể lưu vì ngày giờ trên thiết bị này có vẻ không đúng. Hãy sửa lại trong Cài đặt trước.',
+		analyticsDescription: 'Giúp chúng tôi hiểu cách ứng dụng được sử dụng.',
 		brandPlaceholder: 'Thương hiệu của bạn',
 		choiceExpired:
 			'Lựa chọn trước đây của bạn đã hết hạn, vì vậy chúng tôi hỏi lại.',
@@ -5727,7 +5722,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'Chúng tôi dùng dữ liệu để cải thiện trải nghiệm của bạn, đo lường cách ứng dụng được sử dụng và hiển thị quảng cáo phù hợp.',
 		marketingDescription: 'Hiển thị quảng cáo phù hợp với bạn.',
-		measurementDescription: 'Giúp chúng tôi hiểu cách ứng dụng được sử dụng.',
 		necessaryDescription: 'Cần thiết để ứng dụng hoạt động.',
 		notOffered: 'Không có ở khu vực của bạn.',
 		noticeAcknowledged: 'Đã xác nhận thông báo về quyền riêng tư',
@@ -5752,6 +5746,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	yi: {
 		actionTimeInvalid:
 			'מע האָט נישט געקענט אױפֿהיטן, װײַל די דאַטע און צײַט פֿון דעם מכשיר זעען אױס פֿאַלש. פֿאַרריכט זײ צוערשט אין די אײַנשטעלונגען.',
+		analyticsDescription: 'העלפֿט אונדז פֿאַרשטײן װי מע ניצט די אַפּ.',
 		brandPlaceholder: 'אײַער מאַרקע דאָ',
 		choiceExpired:
 			'אײַער פֿריִערדיקע ברירה איז אױסגעגאַנגען, דערפֿאַר פֿרעגן מיר נאָכאַמאָל.',
@@ -5765,7 +5760,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'מיר ניצן דאַטן כּדי צו פֿאַרבעסערן אײַער דערפֿאַרונג, מעסטן װי מע ניצט די אַפּ און װײַזן פּאַסיקע רעקלאַמע.',
 		marketingDescription: 'װײַזט רעקלאַמע װאָס פּאַסט פֿאַר אײַך.',
-		measurementDescription: 'העלפֿט אונדז פֿאַרשטײן װי מע ניצט די אַפּ.',
 		necessaryDescription: 'נײטיק כּדי די אַפּ זאָל אַרבעטן.',
 		notOffered: 'נישט פֿאַראַן װוּ איר געפֿינט זיך.',
 		noticeAcknowledged: 'פּריװאַטקײט־מעלדונג באַשטעטיקט',
@@ -5791,6 +5785,7 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 	zh: {
 		actionTimeInvalid:
 			'无法保存，因为此设备的日期和时间似乎不正确。请先在设置中更正。',
+		analyticsDescription: '帮助我们了解应用的使用情况。',
 		brandPlaceholder: '您的品牌名称',
 		choiceExpired: '您之前的选择已过期，因此我们再次询问。',
 		choicesSaved: '隐私选择已保存',
@@ -5802,7 +5797,6 @@ export const nativeConsentLabels: Record<string, NativeConsentLabels> = {
 		introduction:
 			'我们使用数据来改善您的体验、衡量应用的使用情况并展示相关广告。',
 		marketingDescription: '向您展示相关广告。',
-		measurementDescription: '帮助我们了解应用的使用情况。',
 		necessaryDescription: '应用正常运行所必需。',
 		notOffered: '您所在的地区不提供此项。',
 		noticeAcknowledged: '已确认隐私声明',

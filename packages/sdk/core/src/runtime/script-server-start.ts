@@ -323,9 +323,12 @@ const newerStoredDecision = function newerStoredDecision(
 		gpc.override === undefined && !gpc.active
 			? 'try{if(navigator.globalPrivacyControl===true)return true}catch(x){}'
 			: '';
-	const names = Object.fromEntries(
-		CATEGORY_CODES.map(([category, code]) => [code, category])
-	);
+	const names = {
+		...Object.fromEntries(
+			CATEGORY_CODES.map(([category, code]) => [code, category])
+		),
+		me: 'analytics',
+	};
 	const subject = SUBJECT_CODES.map(([, code]) => code);
 	const fields = {
 		c: subject,

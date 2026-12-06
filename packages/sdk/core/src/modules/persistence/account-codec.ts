@@ -65,12 +65,13 @@ const TUPLE_SEPARATOR = '.';
 const COMPACT_ACCOUNT_PREFIX = 'v=1';
 const REVISION_PATTERN = /^[A-Za-z0-9._-]{1,64}$/u;
 
-const CODE_TO_CATEGORY: ReadonlyMap<string, OptionalConsentCategory> = new Map(
-	Object.entries(CATEGORY_CODES).map(([category, code]) => [
+const CODE_TO_CATEGORY: ReadonlyMap<string, OptionalConsentCategory> = new Map([
+	...(Object.entries(CATEGORY_CODES).map(([category, code]) => [
 		code,
 		category as OptionalConsentCategory,
-	])
-);
+	]) as [string, OptionalConsentCategory][]),
+	['me', 'analytics'],
+]);
 
 const CODE_TO_RIGHT: ReadonlyMap<string, OptOutRight> = new Map([
 	['sa', 'sale'],
@@ -104,7 +105,7 @@ const ORDERED_CATEGORY_CODES: readonly (readonly [
 ])[] = [
 	['functionality', 'fn'],
 	['experience', 'ex'],
-	['measurement', 'me'],
+	['analytics', 'an'],
 	['marketing', 'mk'],
 ];
 

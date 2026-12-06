@@ -35,7 +35,7 @@ import type {
 } from "./scaffold.ts";
 
 /** Categories offered when --categories is not given. */
-export const DEFAULT_CATEGORIES = ["necessary", "measurement", "marketing"];
+export const DEFAULT_CATEGORIES = ["necessary", "analytics", "marketing"];
 
 /** `data` for `inth mobile setup --json`. */
 export interface MobileSetupResult {

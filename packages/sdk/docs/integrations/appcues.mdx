@@ -58,7 +58,7 @@ Appcues can change keys across SDK releases, and `reset()` does not erase every 
 
 In a fresh browser profile with your real account ID, filter Network by `appcues.com`:
 
-1. Deny optional consent and allow `measurement` only. Confirm no Appcues requests, storage, or `Appcues`, `AppcuesSettings`, or `AppcuesReady` globals appear.
+1. Deny optional consent and allow `analytics` only. Confirm no Appcues requests, storage, or `Appcues`, `AppcuesSettings`, or `AppcuesReady` globals appear.
 2. Allow `experience`. Confirm the account loader, runtime, and `onReady` run once and your flows target as configured.
 3. Revoke `experience` while the loader downloads on a throttled network and confirm `onReady` does not run.
 4. Revoke `experience` after load and confirm the page reloads with Appcues absent until regranted.

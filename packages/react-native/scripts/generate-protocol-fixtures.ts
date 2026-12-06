@@ -250,7 +250,7 @@ const POLICY_RULES: readonly PolicyRule[] = [
  * uses one.
  */
 const NOTICE_RULE: PolicyRule = {
-	categories: ['marketing', 'measurement'],
+	categories: ['marketing', 'analytics'],
 	id: 'fixture_notice_only',
 	match: { countries: ['GB'] },
 	model: 'opt-out',
@@ -338,13 +338,13 @@ const NARROW_IAB_RULE = narrowRule(
  * `packages/sdk/core/src/consent-record/evaluate.ts` gathers reasons independently
  * of the answer, and a live kernel also records a durable GPC opt-out when a
  * matched rule maps GPC, so the web answer here is `marketing: ['gpc', 'opt-out']`
- * and `measurement: ['opt-out']` on categories the model had already denied. A core
+ * and `analytics: ['opt-out']` on categories the model had already denied. A core
  * that only records a reason when it is the reason that flipped the answer publishes
  * nothing, which is a different snapshot over the bridge rather than the same denial
  * arrived at another way.
  */
 const GPC_DENYING_OPT_IN_RULE: PolicyRule = {
-	categories: ['experience', 'functionality', 'marketing', 'measurement'],
+	categories: ['experience', 'functionality', 'marketing', 'analytics'],
 	id: 'fixture_gpc_denying_opt_in',
 	match: { countries: ['NL'] },
 	model: 'opt-in',
@@ -369,7 +369,7 @@ const necessaryOnlyRule = function necessaryOnlyRule(
 	copyRevision: string
 ): PolicyRule {
 	return {
-		categories: ['experience', 'functionality', 'marketing', 'measurement'],
+		categories: ['experience', 'functionality', 'marketing', 'analytics'],
 		copyRevision,
 		id: `fixture_nothing_declared_${scopeMode}`,
 		match: { countries: [scopeMode === 'permissive' ? 'SE' : 'DK'] },
@@ -395,7 +395,7 @@ const stalePolicyRule = function stalePolicyRule(
 	prompt: 'choice' | 'none' = 'choice'
 ): PolicyRule {
 	return {
-		categories: ['experience', 'functionality', 'marketing', 'measurement'],
+		categories: ['experience', 'functionality', 'marketing', 'analytics'],
 		copyRevision,
 		id,
 		match: { countries: ['US'] },
@@ -1178,7 +1178,7 @@ const nativeSavePayload = function nativeSavePayload(
 const CANONICAL_OPTIONAL_CATEGORIES = [
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 
@@ -1265,7 +1265,7 @@ const APP_CATEGORIES: readonly AllConsentNames[] = [
 	'experience',
 	'functionality',
 	'marketing',
-	'measurement',
+	'analytics',
 ];
 
 /**
@@ -2024,7 +2024,7 @@ const buildEvaluationFixtures =
 		const partial = await runFixture(inputFor(EU_SCENARIO), {
 			intent: {
 				action: 'explicit',
-				consents: { marketing: false, measurement: true },
+				consents: { analytics: true, marketing: false },
 			},
 		});
 		const partialInput = inputFor(EU_SCENARIO, {
@@ -2176,7 +2176,7 @@ const buildEvaluationFixtures =
 				mint: {
 					intent: {
 						action: 'explicit',
-						consents: { marketing: false, measurement: true },
+						consents: { analytics: true, marketing: false },
 					},
 					scenario: STALE_POLICY_MINT_SCENARIO,
 				},
@@ -2190,7 +2190,7 @@ const buildEvaluationFixtures =
 				mint: {
 					intent: {
 						action: 'explicit',
-						consents: { marketing: true, measurement: false },
+						consents: { analytics: false, marketing: true },
 					},
 					scenario: STALE_POLICY_MINT_SCENARIO,
 				},
@@ -2363,7 +2363,7 @@ const buildEvaluationFixtures =
 		const measurementGrantedRun = await runFixture(inputFor(CCPA_SCENARIO), {
 			intent: {
 				action: 'explicit',
-				consents: { marketing: false, measurement: true },
+				consents: { analytics: true, marketing: false },
 			},
 		});
 		if (
@@ -2420,7 +2420,7 @@ const buildSaveBodyFixtures = async function buildSaveBodyFixtures(): Promise<
 	const refusedBothRun = await runFixture(inputFor(CCPA_SCENARIO), {
 		intent: {
 			action: 'explicit',
-			consents: { marketing: false, measurement: false },
+			consents: { analytics: false, marketing: false },
 		},
 	});
 	if (!(refusedBothRun.after.optOut && refusedBothRun.after.explicitChoice)) {
@@ -2458,7 +2458,7 @@ const buildSaveBodyFixtures = async function buildSaveBodyFixtures(): Promise<
 			id: 'explicit-partial',
 			intent: {
 				action: 'explicit',
-				consents: { marketing: true, measurement: false },
+				consents: { analytics: false, marketing: true },
 			},
 			scenario: EU_SCENARIO,
 		},
@@ -2508,7 +2508,7 @@ const buildSaveBodyFixtures = async function buildSaveBodyFixtures(): Promise<
 			id: 'ccpa-opt-out-measurement-grant',
 			intent: {
 				action: 'explicit',
-				consents: { measurement: true },
+				consents: { analytics: true },
 			},
 			records: storedFor(SUBJECT.california, {
 				choice: refusedBothRun.after.explicitChoice,
@@ -2640,10 +2640,10 @@ const UNRECOGNISED_ENVELOPE_FIELD = 'com.inth.experiment';
  * expectation is written down instead of produced by running something.
  */
 const OFFLINE_DENY_ALL: Record<AllConsentNames, boolean> = {
+	analytics: false,
 	experience: false,
 	functionality: false,
 	marketing: false,
-	measurement: false,
 	necessary: true,
 };
 
@@ -2745,7 +2745,7 @@ const buildNativeEnvelopeFixtures =
 		const partial = await runFixture(inputFor(EU_SCENARIO), {
 			intent: {
 				action: 'explicit',
-				consents: { marketing: false, measurement: true },
+				consents: { analytics: true, marketing: false },
 			},
 		});
 		const dismissed = await runFixture(inputFor(NOTICE_SCENARIO), {
@@ -2802,7 +2802,7 @@ const buildNativeEnvelopeFixtures =
 					...inputFor(EU_SCENARIO),
 					action: {
 						action: 'explicit',
-						consents: { marketing: false, measurement: true },
+						consents: { analytics: true, marketing: false },
 					},
 				},
 				noticeDismissal: 'empty',
@@ -3024,7 +3024,7 @@ const FULL_DECIDED_CATEGORIES: readonly AllConsentNames[] = [
 	'experience',
 	'functionality',
 	'marketing',
-	'measurement',
+	'analytics',
 ];
 
 const RESET_BASELINE: Omit<

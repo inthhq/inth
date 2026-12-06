@@ -14,9 +14,9 @@ group: reference
   `category` accepts the same conditions as scripts:
 
   ```ts
-  { category: 'measurement' }
-  { category: { and: ['measurement', 'marketing'] } }
-  { category: { or: ['measurement', 'marketing'] } }
+  { category: 'analytics' }
+  { category: { and: ['analytics', 'marketing'] } }
+  { category: { or: ['analytics', 'marketing'] } }
   ```
 
   Add `vendor` to also block the request while the visitor has turned that vendor off. IAB TCF rules use `vendorId` and the `iab*` purpose fields instead.
@@ -59,7 +59,7 @@ group: reference
 
   - Send them from an effect or event handler, never at module top level.
   - Load vendor SDKs through `scripts` instead of a `<script>` tag or `next/script` so they wait for consent before running.
-  - Check `useConsent('measurement')`, or the category you need, before calling a vendor from your own code, and treat the blocker as a backstop.
+  - Check `useConsent('analytics')`, or the category you need, before calling a vendor from your own code, and treat the blocker as a backstop.
 </section>
 
 <section id="verify">

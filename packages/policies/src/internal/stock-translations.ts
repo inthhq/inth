@@ -21,6 +21,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'حسنًا',
 		'control.cancel': 'الاستمرار في الرفض',
 		'control.close': 'إغلاق',
+		'control.purpose:analytics': 'التحليلات',
+		'control.purpose:analytics.description':
+			'تساعدنا ملفات تعريف الارتباط هذه على فهم كيفية تفاعل الزوار مع الموقع الإلكتروني وتحسين أدائه.',
 		'control.purpose:experience': 'التجربة',
 		'control.purpose:experience.description':
 			'تساعدنا ملفات تعريف الارتباط هذه على تقديم تجربة استخدام أفضل واختبار الميزات الجديدة.',
@@ -30,9 +33,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'التسويق',
 		'control.purpose:marketing.description':
 			'تُستخدم ملفات تعريف الارتباط هذه لعرض إعلانات ذات صلة وقياس فعاليتها.',
-		'control.purpose:measurement': 'التحليلات',
-		'control.purpose:measurement.description':
-			'تساعدنا ملفات تعريف الارتباط هذه على فهم كيفية تفاعل الزوار مع الموقع الإلكتروني وتحسين أدائه.',
 		'control.purpose:necessary': 'ضرورية للغاية',
 		'control.purpose:necessary.description':
 			'ملفات تعريف الارتباط هذه ضرورية لعمل الموقع الإلكتروني بشكل سليم، ولا يمكن تعطيلها.',
@@ -84,6 +84,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Добре',
 		'control.cancel': 'Остани отказан',
 		'control.close': 'Затвори',
+		'control.purpose:analytics': 'Аналитика',
+		'control.purpose:analytics.description':
+			'Тези бисквитки ни помагат да разберем как посетителите взаимодействат с уебсайта и да подобрим неговата производителност.',
 		'control.purpose:experience': 'Потребителско изживяване',
 		'control.purpose:experience.description':
 			'Тези бисквитки ни помагат да осигурим по-добро потребителско изживяване и да тестваме нови функции.',
@@ -93,9 +96,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Маркетинг',
 		'control.purpose:marketing.description':
 			'Тези бисквитки се използват за показване на подходящи реклами и проследяване на тяхната ефективност.',
-		'control.purpose:measurement': 'Аналитика',
-		'control.purpose:measurement.description':
-			'Тези бисквитки ни помагат да разберем как посетителите взаимодействат с уебсайта и да подобрим неговата производителност.',
 		'control.purpose:necessary': 'Строго необходими',
 		'control.purpose:necessary.description':
 			'Тези бисквитки са от съществено значение за правилното функциониране на уебсайта и не могат да бъдат деактивирани.',
@@ -147,6 +147,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'ঠিক আছে',
 		'control.cancel': 'অপ্ট-আউট থাকুন',
 		'control.close': 'বন্ধ করুন',
+		'control.purpose:analytics': 'বিশ্লেষণ',
+		'control.purpose:analytics.description':
+			'দর্শনার্থীরা কীভাবে ওয়েবসাইট ব্যবহার করেন তা বুঝতে এবং ওয়েবসাইটের পারফরম্যান্স উন্নত করতে এই কুকিগুলো আমাদের সাহায্য করে।',
 		'control.purpose:experience': 'অভিজ্ঞতা',
 		'control.purpose:experience.description':
 			'এই কুকিগুলো আমাদের আরও ভালো ব্যবহারকারী অভিজ্ঞতা দিতে এবং নতুন ফিচার পরীক্ষা করতে সাহায্য করে।',
@@ -156,9 +159,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'মার্কেটিং',
 		'control.purpose:marketing.description':
 			'এই কুকিগুলো প্রাসঙ্গিক বিজ্ঞাপন দেখাতে এবং সেগুলোর কার্যকারিতা পরিমাপ করতে ব্যবহার করা হয়।',
-		'control.purpose:measurement': 'বিশ্লেষণ',
-		'control.purpose:measurement.description':
-			'দর্শনার্থীরা কীভাবে ওয়েবসাইট ব্যবহার করেন তা বুঝতে এবং ওয়েবসাইটের পারফরম্যান্স উন্নত করতে এই কুকিগুলো আমাদের সাহায্য করে।',
 		'control.purpose:necessary': 'একান্ত প্রয়োজনীয়',
 		'control.purpose:necessary.description':
 			'ওয়েবসাইট ঠিকমতো চালানোর জন্য এই কুকিগুলো অপরিহার্য এবং এগুলো বন্ধ করা যায় না।',
@@ -210,6 +210,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Zůstat odhlášen',
 		'control.close': 'Zavřít',
+		'control.purpose:analytics': 'Analytika',
+		'control.purpose:analytics.description':
+			'Tyto soubory cookie nám pomáhají pochopit, jak návštěvníci interagují s webem a zlepšují jeho výkon.',
 		'control.purpose:experience': 'Uživatelská zkušenost',
 		'control.purpose:experience.description':
 			'Tyto soubory cookie nám pomáhají poskytovat lepší uživatelskou zkušenost a testovat nové funkce.',
@@ -219,9 +222,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Tyto soubory cookie se používají k doručování relevantních reklam a sledování jejich účinnosti.',
-		'control.purpose:measurement': 'Analytika',
-		'control.purpose:measurement.description':
-			'Tyto soubory cookie nám pomáhají pochopit, jak návštěvníci interagují s webem a zlepšují jeho výkon.',
 		'control.purpose:necessary': 'Nezbytně nutné',
 		'control.purpose:necessary.description':
 			'Tyto soubory cookie jsou nezbytné pro správné fungování webových stránek a nelze je deaktivovat.',
@@ -273,6 +273,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Iawn',
 		'control.cancel': 'Aros wedi optio allan',
 		'control.close': 'Cau',
+		'control.purpose:analytics': 'Dadansoddeg',
+		'control.purpose:analytics.description':
+			"Mae'r cwcis hyn yn ein helpu i ddeall sut mae ymwelwyr yn rhyngweithio â'r wefan a gwella ei pherfformiad.",
 		'control.purpose:experience': 'Profiad',
 		'control.purpose:experience.description':
 			"Mae'r cwcis hyn yn ein helpu i ddarparu profiad defnyddiwr gwell a phrofi nodweddion newydd.",
@@ -282,9 +285,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marchnata',
 		'control.purpose:marketing.description':
 			'Defnyddir y cwcis hyn i ddarparu hysbysebion perthnasol a thracio eu heffeithiolrwydd.',
-		'control.purpose:measurement': 'Dadansoddeg',
-		'control.purpose:measurement.description':
-			"Mae'r cwcis hyn yn ein helpu i ddeall sut mae ymwelwyr yn rhyngweithio â'r wefan a gwella ei pherfformiad.",
 		'control.purpose:necessary': 'Cwbl angenrheidiol',
 		'control.purpose:necessary.description':
 			"Mae'r cwcis hyn yn hanfodol i'r wefan weithredu'n iawn ac ni ellir eu hanalluogi.",
@@ -337,6 +337,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Forbliv frameldt',
 		'control.close': 'Luk',
+		'control.purpose:analytics': 'Analyse',
+		'control.purpose:analytics.description':
+			'Disse cookies hjælper os med at forstå, hvordan besøgende interagerer med hjemmesiden og forbedre dens ydeevne.',
 		'control.purpose:experience': 'Oplevelse',
 		'control.purpose:experience.description':
 			'Disse cookies hjælper os med at levere en bedre brugeroplevelse og teste nye funktioner.',
@@ -346,9 +349,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Markedsføring',
 		'control.purpose:marketing.description':
 			'Disse cookies bruges til at levere relevante annoncer og spore deres effektivitet.',
-		'control.purpose:measurement': 'Analyse',
-		'control.purpose:measurement.description':
-			'Disse cookies hjælper os med at forstå, hvordan besøgende interagerer med hjemmesiden og forbedre dens ydeevne.',
 		'control.purpose:necessary': 'Strengt nødvendige',
 		'control.purpose:necessary.description':
 			'Disse cookies er essentielle for, at hjemmesiden fungerer korrekt, og de kan ikke deaktiveres.',
@@ -401,6 +401,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Abgemeldet bleiben',
 		'control.close': 'Schließen',
+		'control.purpose:analytics': 'Analyse',
+		'control.purpose:analytics.description':
+			'Diese Cookies helfen uns zu verstehen, wie Besucher mit der Website interagieren um die Surf-Erfahrung zu verbessern.',
 		'control.purpose:experience': 'Erfahrung',
 		'control.purpose:experience.description':
 			'Diese Cookies helfen uns dabei, ein besseres Nutzerlebnis zu bieten und neue Funktionen zu testen.',
@@ -410,9 +413,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Diese Cookies werden verwendet, um relevante Werbung anzuzeigen und ihre Wirksamkeit zu messen.',
-		'control.purpose:measurement': 'Analyse',
-		'control.purpose:measurement.description':
-			'Diese Cookies helfen uns zu verstehen, wie Besucher mit der Website interagieren um die Surf-Erfahrung zu verbessern.',
 		'control.purpose:necessary': 'Unbedingt erforderliche Cookies',
 		'control.purpose:necessary.description':
 			'Diese Cookies sind für das reibungslose Funktionieren der Website unerlässlich und können nicht deaktiviert werden.',
@@ -466,6 +466,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Εντάξει',
 		'control.cancel': 'Παραμονή εκτός',
 		'control.close': 'Κλείσιμο',
+		'control.purpose:analytics': 'Αναλυτικά στοιχεία',
+		'control.purpose:analytics.description':
+			'Αυτά τα cookies μας βοηθούν να κατανοήσουμε πώς αλληλεπιδρούν οι επισκέπτες με τον ιστότοπο και να βελτιώσουμε την απόδοσή του.',
 		'control.purpose:experience': 'Εμπειρία',
 		'control.purpose:experience.description':
 			'Αυτά τα cookies μας βοηθούν να παρέχουμε καλύτερη εμπειρία χρήστη και να δοκιμάζουμε νέες λειτουργίες.',
@@ -475,9 +478,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Μάρκετινγκ',
 		'control.purpose:marketing.description':
 			'Αυτά τα cookies χρησιμοποιούνται για την προβολή σχετικών διαφημίσεων και την παρακολούθηση της αποτελεσματικότητάς τους.',
-		'control.purpose:measurement': 'Αναλυτικά στοιχεία',
-		'control.purpose:measurement.description':
-			'Αυτά τα cookies μας βοηθούν να κατανοήσουμε πώς αλληλεπιδρούν οι επισκέπτες με τον ιστότοπο και να βελτιώσουμε την απόδοσή του.',
 		'control.purpose:necessary': 'Απολύτως απαραίτητα',
 		'control.purpose:necessary.description':
 			'Αυτά τα cookies είναι απαραίτητα για τη σωστή λειτουργία του ιστότοπου και δεν μπορούν να απενεργοποιηθούν.',
@@ -531,6 +531,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Seguir excluido',
 		'control.close': 'Cerrar',
+		'control.purpose:analytics': 'Analítica',
+		'control.purpose:analytics.description':
+			'Estas cookies nos ayudan a comprender cómo los visitantes interactúan con el sitio web y a mejorar su rendimiento.',
 		'control.purpose:experience': 'Experiencia',
 		'control.purpose:experience.description':
 			'Estas cookies nos ayudan a proporcionar una mejor experiencia de usuario y a probar nuevas funciones.',
@@ -540,9 +543,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Estas cookies se utilizan para ofrecer anuncios relevantes y realizar un seguimiento de su eficacia.',
-		'control.purpose:measurement': 'Analítica',
-		'control.purpose:measurement.description':
-			'Estas cookies nos ayudan a comprender cómo los visitantes interactúan con el sitio web y a mejorar su rendimiento.',
 		'control.purpose:necessary': 'Necesario',
 		'control.purpose:necessary.description':
 			'Estas cookies son esenciales para que el sitio web funcione correctamente y no pueden ser deshabilitadas.',
@@ -595,6 +595,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Jää loobunuks',
 		'control.close': 'Sulge',
+		'control.purpose:analytics': 'Analüütika',
+		'control.purpose:analytics.description':
+			'Need küpsised aitavad meil mõista, kuidas külastajad veebisaidiga suhtlevad, ja parandada selle toimivust.',
 		'control.purpose:experience': 'Kogemus',
 		'control.purpose:experience.description':
 			'Need küpsised aitavad meil pakkuda paremat kasutajakogemust ja testida uusi funktsioone.',
@@ -604,9 +607,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Turundus',
 		'control.purpose:marketing.description':
 			'Neid küpsiseid kasutatakse asjakohaste reklaamide edastamiseks ja nende tõhususe jälgimiseks.',
-		'control.purpose:measurement': 'Analüütika',
-		'control.purpose:measurement.description':
-			'Need küpsised aitavad meil mõista, kuidas külastajad veebisaidiga suhtlevad, ja parandada selle toimivust.',
 		'control.purpose:necessary': 'Hädavajalikud',
 		'control.purpose:necessary.description':
 			'Need küpsised on veebisaidi nõuetekohaseks toimimiseks hädavajalikud ja neid ei saa keelata.',
@@ -659,6 +659,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Pysy kieltäytyneenä',
 		'control.close': 'Sulje',
+		'control.purpose:analytics': 'Analytiikka',
+		'control.purpose:analytics.description':
+			'Nämä evästeet auttavat meitä ymmärtämään, miten kävijät ovat vuorovaikutuksessa verkkosivuston kanssa, ja parantamaan sen suorituskykyä.',
 		'control.purpose:experience': 'Kokemus',
 		'control.purpose:experience.description':
 			'Nämä evästeet auttavat meitä tarjoamaan paremman käyttökokemuksen ja testaamaan uusia ominaisuuksia.',
@@ -668,9 +671,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Markkinointi',
 		'control.purpose:marketing.description':
 			'Näitä evästeitä käytetään relevanttien mainosten lähettämiseen ja niiden tehokkuuden seurantaan.',
-		'control.purpose:measurement': 'Analytiikka',
-		'control.purpose:measurement.description':
-			'Nämä evästeet auttavat meitä ymmärtämään, miten kävijät ovat vuorovaikutuksessa verkkosivuston kanssa, ja parantamaan sen suorituskykyä.',
 		'control.purpose:necessary': 'Ehdottoman tarpeellinen',
 		'control.purpose:necessary.description':
 			'Nämä evästeet ovat välttämättömiä, jotta verkkosivusto toimisi oikein, eikä niitä voi poistaa käytöstä.',
@@ -723,6 +723,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Rester désinscrit',
 		'control.close': 'Fermer',
+		'control.purpose:analytics': 'Analyse',
+		'control.purpose:analytics.description':
+			'Ces cookies nous permettent de comprendre comment les visiteurs interagissent avec le site web et améliorent ses performances.',
 		'control.purpose:experience': 'Expérience',
 		'control.purpose:experience.description':
 			'Ces cookies nous permettent de fournir une meilleure expérience utilisateur et de tester de nouvelles fonctionnalités.',
@@ -732,9 +735,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Ces cookies sont utilisés pour offrir des publicités pertinentes et suivre leur efficacité.',
-		'control.purpose:measurement': 'Analyse',
-		'control.purpose:measurement.description':
-			'Ces cookies nous permettent de comprendre comment les visiteurs interagissent avec le site web et améliorent ses performances.',
 		'control.purpose:necessary': 'Strictement nécessaire',
 		'control.purpose:necessary.description':
 			'Ces cookies sont essentiels pour que le site web fonctionne correctement et ne peuvent pas être désactivés.',
@@ -788,6 +788,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Fan diúltaithe',
 		'control.close': 'Dún',
+		'control.purpose:analytics': 'Anailísíocht',
+		'control.purpose:analytics.description':
+			'Cabhraíonn na fianáin seo linn tuiscint a fháil ar conas a idirghníomhaíonn cuairteoirí leis an suíomh gréasáin agus a fheidhmíocht a fheabhsú.',
 		'control.purpose:experience': 'Taithí',
 		'control.purpose:experience.description':
 			'Cabhraíonn na fianáin seo linn taithí úsáideora níos fearr a sholáthar agus gnéithe nua a thástáil.',
@@ -797,9 +800,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Margaíocht',
 		'control.purpose:marketing.description':
 			'Úsáidtear na fianáin seo chun fógraí ábhartha a sheachadadh agus a n-éifeachtacht a rianú.',
-		'control.purpose:measurement': 'Anailísíocht',
-		'control.purpose:measurement.description':
-			'Cabhraíonn na fianáin seo linn tuiscint a fháil ar conas a idirghníomhaíonn cuairteoirí leis an suíomh gréasáin agus a fheidhmíocht a fheabhsú.',
 		'control.purpose:necessary': 'Fíor-Riachtanach',
 		'control.purpose:necessary.description':
 			'Tá na fianáin seo riachtanach chun go bhfeidhmeoidh an suíomh gréasáin i gceart agus ní féidir iad a dhíchumasú.',
@@ -852,6 +852,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'ઠીક છે',
 		'control.cancel': 'ઑપ્ટ-આઉટ રહો',
 		'control.close': 'બંધ કરો',
+		'control.purpose:analytics': 'એનાલિટિક્સ',
+		'control.purpose:analytics.description':
+			'આ કૂકીઝ અમને એ સમજવામાં મદદ કરે છે કે મુલાકાતીઓ વેબસાઇટ સાથે કેવી રીતે ક્રિયાપ્રતિક્રિયા કરે છે અને તેની કામગીરીમાં સુધારો કરે છે.',
 		'control.purpose:experience': 'અનુભવ',
 		'control.purpose:experience.description':
 			'આ કૂકીઝ અમને વધુ સારો વપરાશકર્તા અનુભવ પ્રદાન કરવામાં અને નવી સુવિધાઓનું પરીક્ષણ કરવામાં મદદ કરે છે.',
@@ -861,9 +864,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'માર્કેટિંગ',
 		'control.purpose:marketing.description':
 			'આ કૂકીઝનો ઉપયોગ સંબંધિત જાહેરાતો પહોંચાડવા અને તેમની અસરકારકતાને ટ્રેક કરવા માટે થાય છે.',
-		'control.purpose:measurement': 'એનાલિટિક્સ',
-		'control.purpose:measurement.description':
-			'આ કૂકીઝ અમને એ સમજવામાં મદદ કરે છે કે મુલાકાતીઓ વેબસાઇટ સાથે કેવી રીતે ક્રિયાપ્રતિક્રિયા કરે છે અને તેની કામગીરીમાં સુધારો કરે છે.',
 		'control.purpose:necessary': 'સંપૂર્ણપણે જરૂરી',
 		'control.purpose:necessary.description':
 			'આ કૂકીઝ વેબસાઇટને યોગ્ય રીતે કાર્ય કરવા માટે આવશ્યક છે અને તેમને અક્ષમ કરી શકાતી નથી.',
@@ -914,6 +914,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'אישור',
 		'control.cancel': 'להשאיר את הביטול',
 		'control.close': 'סגור',
+		'control.purpose:analytics': 'ניתוח',
+		'control.purpose:analytics.description':
+			'עוגיות אלו מסייעות להבין איך משתמשים באתר ולשפר את ביצועיו.',
 		'control.purpose:experience': 'חוויית משתמש',
 		'control.purpose:experience.description':
 			'עוגיות אלו מאפשרות חוויית משתמש טובה יותר ובדיקת פונקציונליות חדשה באתר.',
@@ -923,9 +926,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'שיווק',
 		'control.purpose:marketing.description':
 			'עוגיות אלו משמשות להתאמת פרסומות ומעקב אחר יעילותן.',
-		'control.purpose:measurement': 'ניתוח',
-		'control.purpose:measurement.description':
-			'עוגיות אלו מסייעות להבין איך משתמשים באתר ולשפר את ביצועיו.',
 		'control.purpose:necessary': 'הכרחיות',
 		'control.purpose:necessary.description':
 			'עוגיות אלו דרושות לפעולת האתר ולא ניתן להשבית אותן.',
@@ -977,6 +977,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'ठीक है',
 		'control.cancel': 'ऑप्ट-आउट बने रहें',
 		'control.close': 'बंद करें',
+		'control.purpose:analytics': 'एनालिटिक्स',
+		'control.purpose:analytics.description':
+			'ये कुकीज़ हमें यह समझने में मदद करती हैं कि विज़िटर वेबसाइट के साथ कैसे इंटरैक्ट करते हैं और इसके प्रदर्शन को बेहतर बनाते हैं।',
 		'control.purpose:experience': 'अनुभव',
 		'control.purpose:experience.description':
 			'ये कुकीज़ हमें बेहतर उपयोगकर्ता अनुभव प्रदान करने और नई सुविधाओं का परीक्षण करने में मदद करती हैं।',
@@ -986,9 +989,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'मार्केटिंग',
 		'control.purpose:marketing.description':
 			'इन कुकीज़ का उपयोग प्रासंगिक विज्ञापन देने और उनकी प्रभावशीलता को ट्रैक करने के लिए किया जाता है।',
-		'control.purpose:measurement': 'एनालिटिक्स',
-		'control.purpose:measurement.description':
-			'ये कुकीज़ हमें यह समझने में मदद करती हैं कि विज़िटर वेबसाइट के साथ कैसे इंटरैक्ट करते हैं और इसके प्रदर्शन को बेहतर बनाते हैं।',
 		'control.purpose:necessary': 'अत्यंत आवश्यक',
 		'control.purpose:necessary.description':
 			'ये कुकीज़ वेबसाइट के सही ढंग से काम करने के लिए आवश्यक हैं और इन्हें अक्षम नहीं किया जा सकता।',
@@ -1041,6 +1041,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'U redu',
 		'control.cancel': 'Ostani odjavljen',
 		'control.close': 'Zatvori',
+		'control.purpose:analytics': 'Analitika',
+		'control.purpose:analytics.description':
+			'Ovi kolačići nam pomažu razumjeti kako posjetitelji koriste web stranicu i poboljšati njezine performanse.',
 		'control.purpose:experience': 'Iskustvo',
 		'control.purpose:experience.description':
 			'Ovi kolačići nam pomažu pružiti bolje korisničko iskustvo i testirati nove značajke.',
@@ -1050,9 +1053,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Ovi kolačići se koriste za prikaz relevantnih oglasa i praćenje njihove učinkovitosti.',
-		'control.purpose:measurement': 'Analitika',
-		'control.purpose:measurement.description':
-			'Ovi kolačići nam pomažu razumjeti kako posjetitelji koriste web stranicu i poboljšati njezine performanse.',
 		'control.purpose:necessary': 'Strogo nužno',
 		'control.purpose:necessary.description':
 			'Ovi kolačići su ključni za ispravno funkcioniranje web stranice i ne mogu se onemogućiti.',
@@ -1105,6 +1105,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Dakò',
 		'control.cancel': 'Rete refize',
 		'control.close': 'Fèmen',
+		'control.purpose:analytics': 'Analiz',
+		'control.purpose:analytics.description':
+			'Cookie sa yo ede nou konprann ki jan vizitè yo itilize sit entènèt la pou nou ka amelyore pèfòmans li.',
 		'control.purpose:experience': 'Eksperyans',
 		'control.purpose:experience.description':
 			'Cookie sa yo ede nou ba ou yon pi bon eksperyans epi teste nouvo fonksyon.',
@@ -1114,9 +1117,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Maketing',
 		'control.purpose:marketing.description':
 			'Cookie sa yo sèvi pou montre ou piblisite ki enterese ou epi mezire si piblisite sa yo efikas.',
-		'control.purpose:measurement': 'Analiz',
-		'control.purpose:measurement.description':
-			'Cookie sa yo ede nou konprann ki jan vizitè yo itilize sit entènèt la pou nou ka amelyore pèfòmans li.',
 		'control.purpose:necessary': 'Absoliman nesesè',
 		'control.purpose:necessary.description':
 			'Cookie sa yo esansyèl pou sit entènèt la mache byen, epi ou pa ka dezaktive yo.',
@@ -1169,6 +1169,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Maradjon letiltva',
 		'control.close': 'Bezárás',
+		'control.purpose:analytics': 'Analitika',
+		'control.purpose:analytics.description':
+			'Ezek a sütik segítenek megérteni, hogyan lépnek kapcsolatba a látogatók a weboldallal, és javítják annak teljesítményét.',
 		'control.purpose:experience': 'Felhasználói élmény',
 		'control.purpose:experience.description':
 			'Ezek a sütik segítenek jobb felhasználói élményt nyújtani és új funkciókat tesztelni.',
@@ -1178,9 +1181,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Ezeket a sütiket releváns hirdetések megjelenítésére és hatékonyságuk nyomon követésére használjuk.',
-		'control.purpose:measurement': 'Analitika',
-		'control.purpose:measurement.description':
-			'Ezek a sütik segítenek megérteni, hogyan lépnek kapcsolatba a látogatók a weboldallal, és javítják annak teljesítményét.',
 		'control.purpose:necessary': 'Feltétlenül szükséges',
 		'control.purpose:necessary.description':
 			'Ezek a sütik elengedhetetlenek a weboldal megfelelő működéséhez, és nem kapcsolhatók ki.',
@@ -1233,6 +1233,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Oke',
 		'control.cancel': 'Tetap menolak',
 		'control.close': 'Tutup',
+		'control.purpose:analytics': 'Analitik',
+		'control.purpose:analytics.description':
+			'Cookie ini membantu kami memahami bagaimana pengunjung berinteraksi dengan situs web dan meningkatkan kinerjanya.',
 		'control.purpose:experience': 'Pengalaman',
 		'control.purpose:experience.description':
 			'Cookie ini membantu kami memberikan pengalaman pengguna yang lebih baik dan menguji fitur baru.',
@@ -1242,9 +1245,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Pemasaran',
 		'control.purpose:marketing.description':
 			'Cookie ini digunakan untuk menampilkan iklan yang relevan dan melacak efektivitasnya.',
-		'control.purpose:measurement': 'Analitik',
-		'control.purpose:measurement.description':
-			'Cookie ini membantu kami memahami bagaimana pengunjung berinteraksi dengan situs web dan meningkatkan kinerjanya.',
 		'control.purpose:necessary': 'Sangat Diperlukan',
 		'control.purpose:necessary.description':
 			'Cookie ini penting agar situs web dapat berfungsi dengan baik dan tidak dapat dinonaktifkan.',
@@ -1297,6 +1297,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Í lagi',
 		'control.cancel': 'Afþakka áfram',
 		'control.close': 'Loka',
+		'control.purpose:analytics': 'Greining',
+		'control.purpose:analytics.description':
+			'Þessar vafrakökur hjálpa okkur að skilja hvernig gestir nota vefsíðuna og bæta frammistöðu hennar.',
 		'control.purpose:experience': 'Upplifun',
 		'control.purpose:experience.description':
 			'Þessar vafrakökur hjálpa okkur að veita betri notendaupplifun og prófa nýja eiginleika.',
@@ -1306,9 +1309,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Markaðssetning',
 		'control.purpose:marketing.description':
 			'Þessar vafrakökur eru notaðar til að birta viðeigandi auglýsingar og fylgjast með árangri þeirra.',
-		'control.purpose:measurement': 'Greining',
-		'control.purpose:measurement.description':
-			'Þessar vafrakökur hjálpa okkur að skilja hvernig gestir nota vefsíðuna og bæta frammistöðu hennar.',
 		'control.purpose:necessary': 'Nauðsynlegar',
 		'control.purpose:necessary.description':
 			'Þessar vafrakökur eru nauðsynlegar til að vefsíðan virki rétt og ekki er hægt að slökkva á þeim.',
@@ -1361,6 +1361,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Resta escluso',
 		'control.close': 'Chiudi',
+		'control.purpose:analytics': 'Misurazione',
+		'control.purpose:analytics.description':
+			'Questi cookies ci aiutano a comprendere come i visitatori interagiscano con il sito web per migliorarne le sue prestazioni.',
 		'control.purpose:experience': 'Esperienza',
 		'control.purpose:experience.description':
 			'Questi cookies ci aiutano a fornire una migliore esperienza utente e per testare nuove funzionalità.',
@@ -1370,9 +1373,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Questi cookies sono utilizzati per fornire pubblicità pertinenti e misurare la loro efficacia.',
-		'control.purpose:measurement': 'Misurazione',
-		'control.purpose:measurement.description':
-			'Questi cookies ci aiutano a comprendere come i visitatori interagiscano con il sito web per migliorarne le sue prestazioni.',
 		'control.purpose:necessary': 'Strettamente necessari',
 		'control.purpose:necessary.description':
 			'Questi cookies sono essenziali per il sito web per funzionare correttamente e non possono essere disabilitati.',
@@ -1425,6 +1425,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': '了解しました',
 		'control.cancel': 'オプトアウトを維持',
 		'control.close': '閉じる',
+		'control.purpose:analytics': '分析',
+		'control.purpose:analytics.description':
+			'これらのクッキーは、訪問者によるウェブサイトの利用状況を把握し、パフォーマンスを改善するのに役立ちます。',
 		'control.purpose:experience': 'ユーザー体験',
 		'control.purpose:experience.description':
 			'これらのクッキーは、より良いユーザー体験の提供や新機能のテストに役立ちます。',
@@ -1434,9 +1437,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'マーケティング',
 		'control.purpose:marketing.description':
 			'これらのクッキーは、関連性の高い広告の配信とその効果測定に使用されます。',
-		'control.purpose:measurement': '分析',
-		'control.purpose:measurement.description':
-			'これらのクッキーは、訪問者によるウェブサイトの利用状況を把握し、パフォーマンスを改善するのに役立ちます。',
 		'control.purpose:necessary': '必須',
 		'control.purpose:necessary.description':
 			'これらのクッキーはウェブサイトが正常に機能するために不可欠であり、無効にすることはできません。',
@@ -1487,6 +1487,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'ಸರಿ',
 		'control.cancel': 'ಆಪ್ಟ್-ಔಟ್ ಆಗಿಯೇ ಇರಿ',
 		'control.close': 'ಮುಚ್ಚಿ',
+		'control.purpose:analytics': 'ವಿಶ್ಲೇಷಣೆ',
+		'control.purpose:analytics.description':
+			'ಸಂದರ್ಶಕರು ವೆಬ್‌ಸೈಟ್ ಅನ್ನು ಹೇಗೆ ಬಳಸುತ್ತಾರೆ ಎಂಬುದನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳಲು ಮತ್ತು ಅದರ ಕಾರ್ಯಕ್ಷಮತೆಯನ್ನು ಸುಧಾರಿಸಲು ಈ ಕುಕೀಗಳು ನಮಗೆ ಸಹಾಯ ಮಾಡುತ್ತವೆ.',
 		'control.purpose:experience': 'ಅನುಭವ',
 		'control.purpose:experience.description':
 			'ಈ ಕುಕೀಗಳು ಉತ್ತಮ ಬಳಕೆದಾರ ಅನುಭವವನ್ನು ಒದಗಿಸಲು ಮತ್ತು ಹೊಸ ವೈಶಿಷ್ಟ್ಯಗಳನ್ನು ಪರೀಕ್ಷಿಸಲು ನಮಗೆ ಸಹಾಯ ಮಾಡುತ್ತವೆ.',
@@ -1496,9 +1499,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'ಮಾರ್ಕೆಟಿಂಗ್',
 		'control.purpose:marketing.description':
 			'ಸಂಬಂಧಿತ ಜಾಹೀರಾತುಗಳನ್ನು ತೋರಿಸಲು ಮತ್ತು ಅವುಗಳ ಪರಿಣಾಮಕಾರಿತ್ವವನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಲು ಈ ಕುಕೀಗಳನ್ನು ಬಳಸಲಾಗುತ್ತದೆ.',
-		'control.purpose:measurement': 'ವಿಶ್ಲೇಷಣೆ',
-		'control.purpose:measurement.description':
-			'ಸಂದರ್ಶಕರು ವೆಬ್‌ಸೈಟ್ ಅನ್ನು ಹೇಗೆ ಬಳಸುತ್ತಾರೆ ಎಂಬುದನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳಲು ಮತ್ತು ಅದರ ಕಾರ್ಯಕ್ಷಮತೆಯನ್ನು ಸುಧಾರಿಸಲು ಈ ಕುಕೀಗಳು ನಮಗೆ ಸಹಾಯ ಮಾಡುತ್ತವೆ.',
 		'control.purpose:necessary': 'ಕಟ್ಟುನಿಟ್ಟಾಗಿ ಅಗತ್ಯವಿರುವವು',
 		'control.purpose:necessary.description':
 			'ವೆಬ್‌ಸೈಟ್ ಸರಿಯಾಗಿ ಕಾರ್ಯನಿರ್ವಹಿಸಲು ಈ ಕುಕೀಗಳು ಅತ್ಯಗತ್ಯ ಮತ್ತು ಇವುಗಳನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.',
@@ -1550,6 +1550,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': '확인',
 		'control.cancel': '옵트아웃 유지',
 		'control.close': '닫기',
+		'control.purpose:analytics': '분석',
+		'control.purpose:analytics.description':
+			'이 쿠키는 방문자가 웹사이트를 이용하는 방식을 파악하고 웹사이트 성능을 개선하는 데 도움이 됩니다.',
 		'control.purpose:experience': '사용자 경험',
 		'control.purpose:experience.description':
 			'이 쿠키는 더 나은 사용자 경험을 제공하고 새로운 기능을 테스트하는 데 사용됩니다.',
@@ -1559,9 +1562,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': '마케팅',
 		'control.purpose:marketing.description':
 			'이 쿠키는 관련성 높은 광고를 제공하고 광고 효과를 측정하는 데 사용됩니다.',
-		'control.purpose:measurement': '분석',
-		'control.purpose:measurement.description':
-			'이 쿠키는 방문자가 웹사이트를 이용하는 방식을 파악하고 웹사이트 성능을 개선하는 데 도움이 됩니다.',
 		'control.purpose:necessary': '필수',
 		'control.purpose:necessary.description':
 			'이 쿠키는 웹사이트가 정상적으로 작동하는 데 반드시 필요하며 비활성화할 수 없습니다.',
@@ -1614,6 +1614,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Ofgemellt bleiwen',
 		'control.close': 'Zoumaachen',
+		'control.purpose:analytics': 'Analytik',
+		'control.purpose:analytics.description':
+			"Dës Cookien hëllefen eis ze verstoen wéi d'Besicher mat der Websäit interagéieren an hir Leeschtung verbesseren.",
 		'control.purpose:experience': 'Erfahrung',
 		'control.purpose:experience.description':
 			'Dës Cookien hëllefen eis eng besser Benotzererfabrung ze bidden an nei Funktiounen ze testen.',
@@ -1623,9 +1626,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Dës Cookien ginn benotzt fir relevant Reklammen ze liwweren an hir Wierksamkeet ze verfolgen.',
-		'control.purpose:measurement': 'Analytik',
-		'control.purpose:measurement.description':
-			"Dës Cookien hëllefen eis ze verstoen wéi d'Besicher mat der Websäit interagéieren an hir Leeschtung verbesseren.",
 		'control.purpose:necessary': 'Strikt néideg',
 		'control.purpose:necessary.description':
 			"Dës Cookien si wesentlech fir datt d'Websäit richteg funktionéiert a kënnen net desaktivéiert ginn.",
@@ -1678,6 +1678,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Gerai',
 		'control.cancel': 'Likti atsisakius',
 		'control.close': 'Uždaryti',
+		'control.purpose:analytics': 'Analitikos',
+		'control.purpose:analytics.description':
+			'Šie slapukai padeda mums suprasti, kaip lankytojai sąveikauja su svetaine, ir pagerinti jos veikimą.',
 		'control.purpose:experience': 'Patirties',
 		'control.purpose:experience.description':
 			'Šie slapukai padeda mums užtikrinti geresnę vartotojo patirtį ir išbandyti naujas funkcijas.',
@@ -1687,9 +1690,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Rinkodaros',
 		'control.purpose:marketing.description':
 			'Šie slapukai naudojami pateikti aktualius skelbimus ir sekti jų efektyvumą.',
-		'control.purpose:measurement': 'Analitikos',
-		'control.purpose:measurement.description':
-			'Šie slapukai padeda mums suprasti, kaip lankytojai sąveikauja su svetaine, ir pagerinti jos veikimą.',
 		'control.purpose:necessary': 'Būtinieji',
 		'control.purpose:necessary.description':
 			'Šie slapukai yra būtini tinkamam svetainės veikimui ir negali būti išjungti.',
@@ -1742,6 +1742,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Labi',
 		'control.cancel': 'Palikt atteikušamies',
 		'control.close': 'Aizvērt',
+		'control.purpose:analytics': 'Analītika',
+		'control.purpose:analytics.description':
+			'Šīs sīkdatnes palīdz mums saprast, kā apmeklētāji mijiedarbojas ar vietni un uzlabo tās veiktspēju.',
 		'control.purpose:experience': 'Pieredze',
 		'control.purpose:experience.description':
 			'Šīs sīkdatnes palīdz mums nodrošināt labāku lietotāja pieredzi un testēt jaunas funkcijas.',
@@ -1751,9 +1754,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Mārketings',
 		'control.purpose:marketing.description':
 			'Šīs sīkdatnes tiek izmantotas, lai piegādātu atbilstošas reklāmas un izsekotu to efektivitāti.',
-		'control.purpose:measurement': 'Analītika',
-		'control.purpose:measurement.description':
-			'Šīs sīkdatnes palīdz mums saprast, kā apmeklētāji mijiedarbojas ar vietni un uzlabo tās veiktspēju.',
 		'control.purpose:necessary': 'Stingri nepieciešamās',
 		'control.purpose:necessary.description':
 			'Šīs sīkdatnes ir būtiskas, lai vietne darbotos pareizi, un tās nevar atspējot.',
@@ -1806,6 +1806,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'ശരി',
 		'control.cancel': 'ഒഴിവായി തുടരുക',
 		'control.close': 'അടയ്ക്കുക',
+		'control.purpose:analytics': 'അനലിറ്റിക്സ്',
+		'control.purpose:analytics.description':
+			'സന്ദർശകർ വെബ്സൈറ്റ് എങ്ങനെ ഉപയോഗിക്കുന്നുവെന്ന് മനസ്സിലാക്കാനും അതിന്റെ പ്രകടനം മെച്ചപ്പെടുത്താനും ഈ കുക്കികൾ ഞങ്ങളെ സഹായിക്കുന്നു.',
 		'control.purpose:experience': 'അനുഭവം',
 		'control.purpose:experience.description':
 			'മികച്ച ഉപയോക്തൃ അനുഭവം നൽകാനും പുതിയ സവിശേഷതകൾ പരീക്ഷിക്കാനും ഈ കുക്കികൾ ഞങ്ങളെ സഹായിക്കുന്നു.',
@@ -1815,9 +1818,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'മാർക്കറ്റിംഗ്',
 		'control.purpose:marketing.description':
 			'പ്രസക്തമായ പരസ്യങ്ങൾ കാണിക്കാനും അവയുടെ ഫലപ്രാപ്തി അളക്കാനും ഈ കുക്കികൾ ഉപയോഗിക്കുന്നു.',
-		'control.purpose:measurement': 'അനലിറ്റിക്സ്',
-		'control.purpose:measurement.description':
-			'സന്ദർശകർ വെബ്സൈറ്റ് എങ്ങനെ ഉപയോഗിക്കുന്നുവെന്ന് മനസ്സിലാക്കാനും അതിന്റെ പ്രകടനം മെച്ചപ്പെടുത്താനും ഈ കുക്കികൾ ഞങ്ങളെ സഹായിക്കുന്നു.',
 		'control.purpose:necessary': 'അത്യാവശ്യമായവ',
 		'control.purpose:necessary.description':
 			'വെബ്സൈറ്റ് ശരിയായി പ്രവർത്തിക്കാൻ ഈ കുക്കികൾ അത്യാവശ്യമാണ്, ഇവ ഓഫാക്കാൻ കഴിയില്ല.',
@@ -1870,6 +1870,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'ठीक आहे',
 		'control.cancel': 'ऑप्ट-आउट राहा',
 		'control.close': 'बंद करा',
+		'control.purpose:analytics': 'विश्लेषण',
+		'control.purpose:analytics.description':
+			'अभ्यागत वेबसाइट कशी वापरतात हे समजून घेण्यास आणि तिची कामगिरी सुधारण्यास या कुकीज आम्हाला मदत करतात.',
 		'control.purpose:experience': 'अनुभव',
 		'control.purpose:experience.description':
 			'या कुकीज आम्हाला अधिक चांगला वापरकर्ता अनुभव देण्यास आणि नवीन वैशिष्ट्यांची चाचणी घेण्यास मदत करतात.',
@@ -1879,9 +1882,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'मार्केटिंग',
 		'control.purpose:marketing.description':
 			'या कुकीज संबंधित जाहिराती दाखवण्यासाठी आणि त्यांची परिणामकारकता मोजण्यासाठी वापरल्या जातात.',
-		'control.purpose:measurement': 'विश्लेषण',
-		'control.purpose:measurement.description':
-			'अभ्यागत वेबसाइट कशी वापरतात हे समजून घेण्यास आणि तिची कामगिरी सुधारण्यास या कुकीज आम्हाला मदत करतात.',
 		'control.purpose:necessary': 'अत्यावश्यक',
 		'control.purpose:necessary.description':
 			'वेबसाइट योग्यरित्या चालण्यासाठी या कुकीज आवश्यक आहेत आणि त्या बंद करता येत नाहीत.',
@@ -1933,6 +1933,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Baiklah',
 		'control.cancel': 'Kekal memilih keluar',
 		'control.close': 'Tutup',
+		'control.purpose:analytics': 'Analitik',
+		'control.purpose:analytics.description':
+			'Kuki ini membantu kami memahami cara pelawat berinteraksi dengan laman web dan meningkatkan prestasinya.',
 		'control.purpose:experience': 'Pengalaman',
 		'control.purpose:experience.description':
 			'Kuki ini membantu kami menyediakan pengalaman pengguna yang lebih baik dan menguji ciri baharu.',
@@ -1942,9 +1945,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Pemasaran',
 		'control.purpose:marketing.description':
 			'Kuki ini digunakan untuk memaparkan iklan yang berkaitan dan menjejaki keberkesanannya.',
-		'control.purpose:measurement': 'Analitik',
-		'control.purpose:measurement.description':
-			'Kuki ini membantu kami memahami cara pelawat berinteraksi dengan laman web dan meningkatkan prestasinya.',
 		'control.purpose:necessary': 'Sangat Diperlukan',
 		'control.purpose:necessary.description':
 			'Kuki ini penting untuk laman web berfungsi dengan betul dan tidak boleh dilumpuhkan.',
@@ -1997,6 +1997,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': "Ibqa' eskluż",
 		'control.close': 'Agħlaq',
+		'control.purpose:analytics': 'Analitika',
+		'control.purpose:analytics.description':
+			'Dawn il-cookies jgħinuna nifhmu kif il-viżitaturi jinteraġixxu mas-sit web u ntejbu l-prestazzjoni tiegħu.',
 		'control.purpose:experience': 'Esperjenza',
 		'control.purpose:experience.description':
 			'Dawn il-cookies jgħinuna nipprovdu esperjenza aħjar għall-utent u nittestjaw karatteristiċi ġodda.',
@@ -2006,9 +2009,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Dawn il-cookies jintużaw biex iwasslu riklami rilevanti u jittraċċaw l-effettività tagħhom.',
-		'control.purpose:measurement': 'Analitika',
-		'control.purpose:measurement.description':
-			'Dawn il-cookies jgħinuna nifhmu kif il-viżitaturi jinteraġixxu mas-sit web u ntejbu l-prestazzjoni tiegħu.',
 		'control.purpose:necessary': 'Strettament neċessarji',
 		'control.purpose:necessary.description':
 			'Dawn il-cookies huma essenzjali biex is-sit web jaħdem sew u ma jistgħux jiġu diżattivati.',
@@ -2062,6 +2062,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Forbli reservert',
 		'control.close': 'Lukk',
+		'control.purpose:analytics': 'Analyse',
+		'control.purpose:analytics.description':
+			'Disse informasjonskapslene hjelper oss med å forstå hvordan besøkende samhandler med nettstedet og forbedre ytelsen.',
 		'control.purpose:experience': 'Opplevelse',
 		'control.purpose:experience.description':
 			'Disse informasjonskapslene hjelper oss med å gi en bedre brukeropplevelse og teste nye funksjoner.',
@@ -2071,9 +2074,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Markedsføring',
 		'control.purpose:marketing.description':
 			'Disse informasjonskapslene brukes til å levere relevante annonser og spore deres effektivitet.',
-		'control.purpose:measurement': 'Analyse',
-		'control.purpose:measurement.description':
-			'Disse informasjonskapslene hjelper oss med å forstå hvordan besøkende samhandler med nettstedet og forbedre ytelsen.',
 		'control.purpose:necessary': 'Strengt nødvendige',
 		'control.purpose:necessary.description':
 			'Disse informasjonskapslene er essensielle for at nettstedet skal fungere riktig og kan ikke deaktiveres.',
@@ -2126,6 +2126,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Afgemeld blijven',
 		'control.close': 'Sluiten',
+		'control.purpose:analytics': 'Analytics',
+		'control.purpose:analytics.description':
+			'Deze cookies helpen ons te begrijpen hoe bezoekers omgaan met de website en de prestaties ervan te verbeteren',
 		'control.purpose:experience': 'Ervaring',
 		'control.purpose:experience.description':
 			'Deze cookies helpen ons om een betere gebruikerservaring te bieden en nieuwe functies te testen',
@@ -2135,9 +2138,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Deze cookies worden gebruikt om relevante advertenties aan te bieden en de effectiviteit ervan bij te houden',
-		'control.purpose:measurement': 'Analytics',
-		'control.purpose:measurement.description':
-			'Deze cookies helpen ons te begrijpen hoe bezoekers omgaan met de website en de prestaties ervan te verbeteren',
 		'control.purpose:necessary': 'Strikt noodzakelijk',
 		'control.purpose:necessary.description':
 			'Deze cookies zijn essentieel voor het goed functioneren van de website en kunnen niet worden uitgeschakeld',
@@ -2190,6 +2190,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Ver framleis reservert',
 		'control.close': 'Lukk',
+		'control.purpose:analytics': 'Analyse',
+		'control.purpose:analytics.description':
+			'Desse informasjonskapslane hjelper oss å forstå korleis besøkande samhandlar med nettstaden og forbetre ytinga.',
 		'control.purpose:experience': 'Oppleving',
 		'control.purpose:experience.description':
 			'Desse informasjonskapslane hjelper oss å gi ei betre brukaroppleving og teste nye funksjonar.',
@@ -2199,9 +2202,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marknadsføring',
 		'control.purpose:marketing.description':
 			'Desse informasjonskapslane blir brukte til å levere relevante annonsar og spore effektiviteten deira.',
-		'control.purpose:measurement': 'Analyse',
-		'control.purpose:measurement.description':
-			'Desse informasjonskapslane hjelper oss å forstå korleis besøkande samhandlar med nettstaden og forbetre ytinga.',
 		'control.purpose:necessary': 'Strengt nødvendige',
 		'control.purpose:necessary.description':
 			'Desse informasjonskapslane er nødvendige for at nettstaden skal fungere riktig og kan ikkje deaktiverast.',
@@ -2254,6 +2254,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'ਠੀਕ ਹੈ',
 		'control.cancel': 'ਆਪਟ-ਆਊਟ ਰਹੋ',
 		'control.close': 'ਬੰਦ ਕਰੋ',
+		'control.purpose:analytics': 'ਵਿਸ਼ਲੇਸ਼ਣ',
+		'control.purpose:analytics.description':
+			'ਇਹ ਕੂਕੀਜ਼ ਸਾਨੂੰ ਇਹ ਸਮਝਣ ਵਿੱਚ ਮਦਦ ਕਰਦੀਆਂ ਹਨ ਕਿ ਵਿਜ਼ਟਰ ਵੈੱਬਸਾਈਟ ਨੂੰ ਕਿਵੇਂ ਵਰਤਦੇ ਹਨ, ਤਾਂ ਜੋ ਅਸੀਂ ਇਸ ਦੀ ਕਾਰਗੁਜ਼ਾਰੀ ਸੁਧਾਰ ਸਕੀਏ।',
 		'control.purpose:experience': 'ਅਨੁਭਵ',
 		'control.purpose:experience.description':
 			'ਇਹ ਕੂਕੀਜ਼ ਸਾਨੂੰ ਬਿਹਤਰ ਵਰਤੋਂਕਾਰ ਅਨੁਭਵ ਦੇਣ ਅਤੇ ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਦੀ ਜਾਂਚ ਕਰਨ ਵਿੱਚ ਮਦਦ ਕਰਦੀਆਂ ਹਨ।',
@@ -2263,9 +2266,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'ਮਾਰਕੀਟਿੰਗ',
 		'control.purpose:marketing.description':
 			'ਇਹ ਕੂਕੀਜ਼ ਢੁਕਵੇਂ ਇਸ਼ਤਿਹਾਰ ਦਿਖਾਉਣ ਅਤੇ ਉਹਨਾਂ ਦੇ ਅਸਰ ਨੂੰ ਮਾਪਣ ਲਈ ਵਰਤੀਆਂ ਜਾਂਦੀਆਂ ਹਨ।',
-		'control.purpose:measurement': 'ਵਿਸ਼ਲੇਸ਼ਣ',
-		'control.purpose:measurement.description':
-			'ਇਹ ਕੂਕੀਜ਼ ਸਾਨੂੰ ਇਹ ਸਮਝਣ ਵਿੱਚ ਮਦਦ ਕਰਦੀਆਂ ਹਨ ਕਿ ਵਿਜ਼ਟਰ ਵੈੱਬਸਾਈਟ ਨੂੰ ਕਿਵੇਂ ਵਰਤਦੇ ਹਨ, ਤਾਂ ਜੋ ਅਸੀਂ ਇਸ ਦੀ ਕਾਰਗੁਜ਼ਾਰੀ ਸੁਧਾਰ ਸਕੀਏ।',
 		'control.purpose:necessary': 'ਲਾਜ਼ਮੀ',
 		'control.purpose:necessary.description':
 			'ਇਹ ਕੂਕੀਜ਼ ਵੈੱਬਸਾਈਟ ਦੇ ਠੀਕ ਢੰਗ ਨਾਲ ਚੱਲਣ ਲਈ ਜ਼ਰੂਰੀ ਹਨ ਅਤੇ ਇਹਨਾਂ ਨੂੰ ਬੰਦ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਦਾ।',
@@ -2318,6 +2318,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Pozostań przy rezygnacji',
 		'control.close': 'Zamknij',
+		'control.purpose:analytics': 'Analityka',
+		'control.purpose:analytics.description':
+			'Te pliki cookie pomagają nam zrozumieć, jak odwiedzający korzystają ze strony internetowej, i poprawić jej wydajność.',
 		'control.purpose:experience': 'Doświadczenie',
 		'control.purpose:experience.description':
 			'Te pliki cookie pomagają nam zapewnić lepsze wrażenia użytkownika i testować nowe funkcje.',
@@ -2327,9 +2330,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Te pliki cookie są używane do dostarczania odpowiednich reklam i śledzenia ich skuteczności.',
-		'control.purpose:measurement': 'Analityka',
-		'control.purpose:measurement.description':
-			'Te pliki cookie pomagają nam zrozumieć, jak odwiedzający korzystają ze strony internetowej, i poprawić jej wydajność.',
 		'control.purpose:necessary': 'Ściśle niezbędne',
 		'control.purpose:necessary.description':
 			'Te pliki cookie są niezbędne do prawidłowego funkcjonowania strony internetowej i nie można ich wyłączyć.',
@@ -2382,6 +2382,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Manter a recusa',
 		'control.close': 'Fechar',
+		'control.purpose:analytics': 'Análise',
+		'control.purpose:analytics.description':
+			'Estes cookies nos ajudam a compreender como os visitantes interagem com o site e melhoram o seu desempenho.',
 		'control.purpose:experience': 'Experiência',
 		'control.purpose:experience.description':
 			'Estes cookies nos ajudam a fornecer uma experiência de usuário melhor e testar novas funcionalidades.',
@@ -2391,9 +2394,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Estes cookies são utilizados para fornecer publicidade relevante e rastrear a sua eficácia.',
-		'control.purpose:measurement': 'Análise',
-		'control.purpose:measurement.description':
-			'Estes cookies nos ajudam a compreender como os visitantes interagem com o site e melhoram o seu desempenho.',
 		'control.purpose:necessary': 'Estritamente necessário',
 		'control.purpose:necessary.description':
 			'Estes cookies são essenciais para o site funcionar corretamente e não podem ser desativados.',
@@ -2446,6 +2446,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Restar deannunzià',
 		'control.close': 'Serrar',
+		'control.purpose:analytics': 'Analisa',
+		'control.purpose:analytics.description':
+			"Quests cookies ans gidan a chapir co ils visitaders interageschan cun la pagina d'internet e meglierar sia prestaziun.",
 		'control.purpose:experience': 'Experientscha',
 		'control.purpose:experience.description':
 			"Quests cookies ans gidan a porscher ina meglra experientscha d'utilisader e testar novas funcziuns.",
@@ -2455,9 +2458,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Quests cookies vegnan duvrads per mussar reclamas relevantas e per evaluar lur efficacitad.',
-		'control.purpose:measurement': 'Analisa',
-		'control.purpose:measurement.description':
-			"Quests cookies ans gidan a chapir co ils visitaders interageschan cun la pagina d'internet e meglierar sia prestaziun.",
 		'control.purpose:necessary': 'Absolutamain necessari',
 		'control.purpose:necessary.description':
 			"Quests cookies èn essenzials per il funcziunament da la pagina d'internet e na pon betg vegnir deactivads.",
@@ -2511,6 +2511,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Păstrează renunțarea',
 		'control.close': 'Închide',
+		'control.purpose:analytics': 'Analitice',
+		'control.purpose:analytics.description':
+			'Aceste cookie-uri ne ajută să înțelegem cum interacționează vizitatorii cu site-ul și să îi îmbunătățim performanța.',
 		'control.purpose:experience': 'Experiență',
 		'control.purpose:experience.description':
 			'Aceste cookie-uri ne ajută să oferim o experiență mai bună utilizatorilor și să testăm funcționalități noi.',
@@ -2520,9 +2523,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Aceste cookie-uri sunt utilizate pentru a livra reclame relevante și pentru a urmări eficiența acestora.',
-		'control.purpose:measurement': 'Analitice',
-		'control.purpose:measurement.description':
-			'Aceste cookie-uri ne ajută să înțelegem cum interacționează vizitatorii cu site-ul și să îi îmbunătățim performanța.',
 		'control.purpose:necessary': 'Strict necesare',
 		'control.purpose:necessary.description':
 			'Aceste cookie-uri sunt esențiale pentru funcționarea corectă a site-ului și nu pot fi dezactivate.',
@@ -2575,6 +2575,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Понятно',
 		'control.cancel': 'Оставить отказ',
 		'control.close': 'Закрыть',
+		'control.purpose:analytics': 'Аналитика',
+		'control.purpose:analytics.description':
+			'Эти файлы cookie помогают нам понять, как посетители взаимодействуют с сайтом, и улучшить его работу.',
 		'control.purpose:experience': 'Удобство использования',
 		'control.purpose:experience.description':
 			'Эти файлы cookie помогают нам сделать сайт удобнее и тестировать новые функции.',
@@ -2584,9 +2587,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Маркетинг',
 		'control.purpose:marketing.description':
 			'Эти файлы cookie используются для показа релевантной рекламы и оценки её эффективности.',
-		'control.purpose:measurement': 'Аналитика',
-		'control.purpose:measurement.description':
-			'Эти файлы cookie помогают нам понять, как посетители взаимодействуют с сайтом, и улучшить его работу.',
 		'control.purpose:necessary': 'Строго необходимые',
 		'control.purpose:necessary.description':
 			'Эти файлы cookie необходимы для правильной работы сайта и не могут быть отключены.',
@@ -2640,6 +2640,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Ponechať odhlásenie',
 		'control.close': 'Zavrieť',
+		'control.purpose:analytics': 'Analytika',
+		'control.purpose:analytics.description':
+			'Tieto cookies nám pomáhajú pochopiť, ako návštevníci interagujú s webovou stránkou a zlepšiť jej výkon.',
 		'control.purpose:experience': 'Používateľská skúsenosť',
 		'control.purpose:experience.description':
 			'Tieto cookies nám pomáhajú poskytovať lepšiu používateľskú skúsenosť a testovať nové funkcie.',
@@ -2649,9 +2652,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marketing',
 		'control.purpose:marketing.description':
 			'Tieto cookies sa používajú na doručovanie relevantných reklám a sledovanie ich účinnosti.',
-		'control.purpose:measurement': 'Analytika',
-		'control.purpose:measurement.description':
-			'Tieto cookies nám pomáhajú pochopiť, ako návštevníci interagujú s webovou stránkou a zlepšiť jej výkon.',
 		'control.purpose:necessary': 'Nevyhnutné',
 		'control.purpose:necessary.description':
 			'Tieto cookies sú nevyhnutné pre správne fungovanie webovej stránky a nemožno ich deaktivovať.',
@@ -2704,6 +2704,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'V redu',
 		'control.cancel': 'Ohrani odjavo',
 		'control.close': 'Zapri',
+		'control.purpose:analytics': 'Analitika',
+		'control.purpose:analytics.description':
+			'Ti piškotki nam pomagajo razumeti, kako obiskovalci uporabljajo spletno stran, in izboljšati njeno delovanje.',
 		'control.purpose:experience': 'Izkušnja',
 		'control.purpose:experience.description':
 			'Ti piškotki nam pomagajo zagotoviti boljšo uporabniško izkušnjo in testirati nove funkcije.',
@@ -2713,9 +2716,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Trženje',
 		'control.purpose:marketing.description':
 			'Ti piškotki se uporabljajo za prikazovanje relevantnih oglasov in spremljanje njihove učinkovitosti.',
-		'control.purpose:measurement': 'Analitika',
-		'control.purpose:measurement.description':
-			'Ti piškotki nam pomagajo razumeti, kako obiskovalci uporabljajo spletno stran, in izboljšati njeno delovanje.',
 		'control.purpose:necessary': 'Nujno potrebni',
 		'control.purpose:necessary.description':
 			'Ti piškotki so bistveni za pravilno delovanje spletne strani in jih ni mogoče onemogočiti.',
@@ -2768,6 +2768,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Behåll bortvalet',
 		'control.close': 'Stäng',
+		'control.purpose:analytics': 'Analys',
+		'control.purpose:analytics.description':
+			'Dessa cookies hjälper oss att förstå hur besökare interagerar med webbplatsen och förbättra dess prestanda.',
 		'control.purpose:experience': 'Upplevelse',
 		'control.purpose:experience.description':
 			'Dessa cookies hjälper oss att ge en bättre användarupplevelse och testa nya funktioner.',
@@ -2777,9 +2780,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Marknadsföring',
 		'control.purpose:marketing.description':
 			'Dessa cookies används för att leverera relevanta annonser och spåra deras effektivitet.',
-		'control.purpose:measurement': 'Analys',
-		'control.purpose:measurement.description':
-			'Dessa cookies hjälper oss att förstå hur besökare interagerar med webbplatsen och förbättra dess prestanda.',
 		'control.purpose:necessary': 'Absolut nödvändiga',
 		'control.purpose:necessary.description':
 			'Dessa cookies är nödvändiga för att webbplatsen ska fungera korrekt och kan inte inaktiveras.',
@@ -2832,6 +2832,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'சரி',
 		'control.cancel': 'விலகியே இருங்கள்',
 		'control.close': 'மூடவும்',
+		'control.purpose:analytics': 'பகுப்பாய்வு',
+		'control.purpose:analytics.description':
+			'பார்வையாளர்கள் இணையதளத்தை எவ்வாறு பயன்படுத்துகிறார்கள் என்பதைப் புரிந்துகொள்ளவும் அதன் செயல்திறனை மேம்படுத்தவும் இந்த குக்கீகள் எங்களுக்கு உதவுகின்றன.',
 		'control.purpose:experience': 'அனுபவம்',
 		'control.purpose:experience.description':
 			'சிறந்த பயனர் அனுபவத்தை வழங்கவும் புதிய அம்சங்களைச் சோதிக்கவும் இந்த குக்கீகள் எங்களுக்கு உதவுகின்றன.',
@@ -2841,9 +2844,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'சந்தைப்படுத்தல்',
 		'control.purpose:marketing.description':
 			'தொடர்புடைய விளம்பரங்களை வழங்கவும் அவற்றின் செயல்திறனைக் கண்காணிக்கவும் இந்த குக்கீகள் பயன்படுத்தப்படுகின்றன.',
-		'control.purpose:measurement': 'பகுப்பாய்வு',
-		'control.purpose:measurement.description':
-			'பார்வையாளர்கள் இணையதளத்தை எவ்வாறு பயன்படுத்துகிறார்கள் என்பதைப் புரிந்துகொள்ளவும் அதன் செயல்திறனை மேம்படுத்தவும் இந்த குக்கீகள் எங்களுக்கு உதவுகின்றன.',
 		'control.purpose:necessary': 'கண்டிப்பாகத் தேவையானவை',
 		'control.purpose:necessary.description':
 			'இணையதளம் சரியாகச் செயல்பட இந்த குக்கீகள் அவசியம், இவற்றை முடக்க முடியாது.',
@@ -2895,6 +2895,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'సరే',
 		'control.cancel': 'వైదొలగే ఉండండి',
 		'control.close': 'మూసివేయండి',
+		'control.purpose:analytics': 'విశ్లేషణ',
+		'control.purpose:analytics.description':
+			'సందర్శకులు వెబ్‌సైట్‌ను ఎలా ఉపయోగిస్తున్నారో అర్థం చేసుకోవడానికి మరియు దాని పనితీరును మెరుగుపరచడానికి ఈ కుకీలు మాకు సహాయపడతాయి.',
 		'control.purpose:experience': 'అనుభవం',
 		'control.purpose:experience.description':
 			'ఈ కుకీలు మెరుగైన వినియోగదారు అనుభవాన్ని అందించడానికి మరియు కొత్త ఫీచర్‌లను పరీక్షించడానికి మాకు సహాయపడతాయి.',
@@ -2904,9 +2907,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'మార్కెటింగ్',
 		'control.purpose:marketing.description':
 			'సంబంధిత ప్రకటనలను చూపించడానికి మరియు వాటి ప్రభావాన్ని ట్రాక్ చేయడానికి ఈ కుకీలు ఉపయోగించబడతాయి.',
-		'control.purpose:measurement': 'విశ్లేషణ',
-		'control.purpose:measurement.description':
-			'సందర్శకులు వెబ్‌సైట్‌ను ఎలా ఉపయోగిస్తున్నారో అర్థం చేసుకోవడానికి మరియు దాని పనితీరును మెరుగుపరచడానికి ఈ కుకీలు మాకు సహాయపడతాయి.',
 		'control.purpose:necessary': 'ఖచ్చితంగా అవసరమైనవి',
 		'control.purpose:necessary.description':
 			'వెబ్‌సైట్ సరిగ్గా పనిచేయడానికి ఈ కుకీలు తప్పనిసరి, వీటిని నిలిపివేయడం సాధ్యం కాదు.',
@@ -2957,6 +2957,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'ตกลง',
 		'control.cancel': 'ยังคงเลือกไม่รับ',
 		'control.close': 'ปิด',
+		'control.purpose:analytics': 'การวิเคราะห์',
+		'control.purpose:analytics.description':
+			'คุกกี้เหล่านี้ช่วยให้เราเข้าใจว่าผู้เยี่ยมชมใช้งานเว็บไซต์อย่างไร และช่วยปรับปรุงประสิทธิภาพของเว็บไซต์',
 		'control.purpose:experience': 'ประสบการณ์การใช้งาน',
 		'control.purpose:experience.description':
 			'คุกกี้เหล่านี้ช่วยให้เรามอบประสบการณ์การใช้งานที่ดีขึ้นและทดสอบฟีเจอร์ใหม่',
@@ -2966,9 +2969,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'การตลาด',
 		'control.purpose:marketing.description':
 			'คุกกี้เหล่านี้ใช้เพื่อแสดงโฆษณาที่เกี่ยวข้องและติดตามประสิทธิภาพของโฆษณา',
-		'control.purpose:measurement': 'การวิเคราะห์',
-		'control.purpose:measurement.description':
-			'คุกกี้เหล่านี้ช่วยให้เราเข้าใจว่าผู้เยี่ยมชมใช้งานเว็บไซต์อย่างไร และช่วยปรับปรุงประสิทธิภาพของเว็บไซต์',
 		'control.purpose:necessary': 'จำเป็นอย่างยิ่ง',
 		'control.purpose:necessary.description':
 			'คุกกี้เหล่านี้จำเป็นต่อการทำงานของเว็บไซต์อย่างถูกต้องและไม่สามารถปิดใช้งานได้',
@@ -3020,6 +3020,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Tamam',
 		'control.cancel': 'Vazgeçmeyi sürdür',
 		'control.close': 'Kapat',
+		'control.purpose:analytics': 'Analiz',
+		'control.purpose:analytics.description':
+			'Bu çerezler, ziyaretçilerin web sitesini nasıl kullandığını anlamamıza ve sitenin performansını iyileştirmemize yardımcı olur.',
 		'control.purpose:experience': 'Deneyim',
 		'control.purpose:experience.description':
 			'Bu çerezler, daha iyi bir kullanıcı deneyimi sunmamıza ve yeni özellikleri test etmemize yardımcı olur.',
@@ -3029,9 +3032,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Pazarlama',
 		'control.purpose:marketing.description':
 			'Bu çerezler, ilgili reklamları göstermek ve bu reklamların etkinliğini ölçmek için kullanılır.',
-		'control.purpose:measurement': 'Analiz',
-		'control.purpose:measurement.description':
-			'Bu çerezler, ziyaretçilerin web sitesini nasıl kullandığını anlamamıza ve sitenin performansını iyileştirmemize yardımcı olur.',
 		'control.purpose:necessary': 'Zorunlu',
 		'control.purpose:necessary.description':
 			'Bu çerezler, web sitesinin düzgün çalışması için zorunludur ve devre dışı bırakılamaz.',
@@ -3084,6 +3084,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'ٹھیک ہے',
 		'control.cancel': 'آپٹ آؤٹ رہیں',
 		'control.close': 'بند کریں',
+		'control.purpose:analytics': 'تجزیات',
+		'control.purpose:analytics.description':
+			'یہ کوکیز ہمیں یہ سمجھنے میں مدد دیتی ہیں کہ زائرین ویب سائٹ کو کیسے استعمال کرتے ہیں، تاکہ ہم اس کی کارکردگی بہتر بنا سکیں۔',
 		'control.purpose:experience': 'تجربہ',
 		'control.purpose:experience.description':
 			'یہ کوکیز ہمیں صارف کا بہتر تجربہ فراہم کرنے اور نئی خصوصیات آزمانے میں مدد دیتی ہیں۔',
@@ -3093,9 +3096,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'مارکیٹنگ',
 		'control.purpose:marketing.description':
 			'یہ کوکیز متعلقہ اشتہارات دکھانے اور ان کی تاثیر جانچنے کے لیے استعمال ہوتی ہیں۔',
-		'control.purpose:measurement': 'تجزیات',
-		'control.purpose:measurement.description':
-			'یہ کوکیز ہمیں یہ سمجھنے میں مدد دیتی ہیں کہ زائرین ویب سائٹ کو کیسے استعمال کرتے ہیں، تاکہ ہم اس کی کارکردگی بہتر بنا سکیں۔',
 		'control.purpose:necessary': 'انتہائی ضروری',
 		'control.purpose:necessary.description':
 			'یہ کوکیز ویب سائٹ کے درست طریقے سے کام کرنے کے لیے ضروری ہیں اور انہیں غیر فعال نہیں کیا جا سکتا۔',
@@ -3148,6 +3148,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'Đã hiểu',
 		'control.cancel': 'Giữ từ chối',
 		'control.close': 'Đóng',
+		'control.purpose:analytics': 'Phân tích',
+		'control.purpose:analytics.description':
+			'Các cookie này giúp chúng tôi hiểu cách khách truy cập tương tác với trang web và cải thiện hiệu suất của trang.',
 		'control.purpose:experience': 'Trải nghiệm',
 		'control.purpose:experience.description':
 			'Các cookie này giúp chúng tôi mang lại trải nghiệm người dùng tốt hơn và thử nghiệm các tính năng mới.',
@@ -3157,9 +3160,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'Tiếp thị',
 		'control.purpose:marketing.description':
 			'Các cookie này được dùng để hiển thị quảng cáo phù hợp và đo lường hiệu quả của quảng cáo.',
-		'control.purpose:measurement': 'Phân tích',
-		'control.purpose:measurement.description':
-			'Các cookie này giúp chúng tôi hiểu cách khách truy cập tương tác với trang web và cải thiện hiệu suất của trang.',
 		'control.purpose:necessary': 'Thiết yếu',
 		'control.purpose:necessary.description':
 			'Các cookie này cần thiết để trang web hoạt động bình thường và không thể tắt.',
@@ -3211,6 +3211,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': 'פֿאַרשטאַנען',
 		'control.cancel': 'בלײַבן אָפּגעזאָגט',
 		'control.close': 'פֿאַרמאַכן',
+		'control.purpose:analytics': 'אַנאַליז',
+		'control.purpose:analytics.description':
+			'די דאָזיקע קוקיס העלפֿן אונדז פֿאַרשטײן װי באַזוכער ניצן די װעבזײַט, און זי פֿאַרבעסערן.',
 		'control.purpose:experience': 'דערפֿאַרונג',
 		'control.purpose:experience.description':
 			'די דאָזיקע קוקיס העלפֿן אונדז געבן אַ בעסערע באַניצער־דערפֿאַרונג און אױספּרוּװן נײַע פֿונקציעס.',
@@ -3220,9 +3223,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': 'מאַרקעטינג',
 		'control.purpose:marketing.description':
 			'די דאָזיקע קוקיס װערן גענוצט צו װײַזן פּאַסיקע רעקלאַמעס און מעסטן װי װירקזאַם זײ זײַנען.',
-		'control.purpose:measurement': 'אַנאַליז',
-		'control.purpose:measurement.description':
-			'די דאָזיקע קוקיס העלפֿן אונדז פֿאַרשטײן װי באַזוכער ניצן די װעבזײַט, און זי פֿאַרבעסערן.',
 		'control.purpose:necessary': 'שטרענג נײטיק',
 		'control.purpose:necessary.description':
 			'די דאָזיקע קוקיס זײַנען נײטיק כּדי די װעבזײַט זאָל אַרבעטן װי געהעריק, און מע קען זײ נישט אָפּשטעלן.',
@@ -3274,6 +3274,9 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.acknowledge': '好的',
 		'control.cancel': '保持退出状态',
 		'control.close': '关闭',
+		'control.purpose:analytics': '分析类',
+		'control.purpose:analytics.description':
+			'这些cookies帮助我们了解访客如何与网站互动并改进其性能。',
 		'control.purpose:experience': '体验类',
 		'control.purpose:experience.description':
 			'这些cookies帮助我们提供更好的用户体验并测试新功能。',
@@ -3283,9 +3286,6 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'control.purpose:marketing': '营销类',
 		'control.purpose:marketing.description':
 			'这些cookies用于投放相关广告并跟踪广告效果。',
-		'control.purpose:measurement': '分析类',
-		'control.purpose:measurement.description':
-			'这些cookies帮助我们了解访客如何与网站互动并改进其性能。',
 		'control.purpose:necessary': '严格必要类',
 		'control.purpose:necessary.description':
 			'这些cookies是网站正常运行所必需的，无法被禁用。',

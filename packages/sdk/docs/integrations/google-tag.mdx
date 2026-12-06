@@ -25,7 +25,7 @@ Copy your tag ID, such as `G-XXXXXXXXXX` for Google Analytics or `AW-XXXXXXXXX` 
 ```ts title="src/consent-scripts.ts"
 import { gtag } from '@inth/integrations/google-tag';
 
-export const scripts = [gtag({ id: 'G-XXXXXXXXXX', category: 'measurement' })];
+export const scripts = [gtag({ id: 'G-XXXXXXXXXX', category: 'analytics' })];
 ```
 
 <include src="../shared/integrations/register-scripts.mdx" />
@@ -35,7 +35,7 @@ export const scripts = [gtag({ id: 'G-XXXXXXXXXX', category: 'measurement' })];
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `id` | Required | Tag ID passed to `gtag('config', ...)` and the loader URL. Trimmed automatically; blank values log an error and skip loading. |
-| `category` | Required | `measurement` for Analytics, `marketing` for Ads and Floodlight. Delays loading in `'after-consent'` mode; sets callback permission in `'always'` mode. |
+| `category` | Required | `analytics` for Analytics, `marketing` for Ads and Floodlight. Delays loading in `'after-consent'` mode; sets callback permission in `'always'` mode. |
 | `loadMode` | `'always'` | `'always'` or `'after-consent'`. See [choose when Google loads](#choose-when-google-loads). |
 | `config` | None | Extra parameters passed as the third argument to `gtag('config', id, config)`. |
 | `consentMapping` | Standard mapping below | Replaces the category-to-Google consent type table. |
@@ -52,7 +52,7 @@ Use `'after-consent'` when your policy forbids any request to Google before opt-
 {/* example: fragment */}
 
 ```ts title="src/consent-scripts.ts (partial)"
-gtag({ id: 'G-XXXXXXXXXX', category: 'measurement', loadMode: 'after-consent' }),
+gtag({ id: 'G-XXXXXXXXXX', category: 'analytics', loadMode: 'after-consent' }),
 ```
 
 Key differences in `'after-consent'` mode:

@@ -25,7 +25,7 @@ export interface ConsentIntegration {
 
 /** Shared configuration for an app-lifetime analytics connection. */
 export interface AnalyticsIntegrationOptions {
-	/** Category governing analytics. Defaults to `measurement`. */
+	/** Category governing analytics. Defaults to `analytics`. */
 	readonly category?: OptionalConsentCategory;
 	/** Receives initial and later vendor failures. Collection cannot be assumed off
 	 * when a vendor's own disable operation fails.
@@ -239,7 +239,7 @@ const optionalCategory = (
 export const connectConsentIntegration = (
 	options: AnalyticsIntegrationOptions,
 	apply: (isAllowed: () => boolean) => Promise<boolean>,
-	fallback: OptionalConsentCategory = 'measurement'
+	fallback: OptionalConsentCategory = 'analytics'
 ): ConsentIntegration => {
 	const category = optionalCategory(options, fallback);
 	return connectConsentState(

@@ -51,7 +51,7 @@ struct SampleConfiguration {
         let store = KeychainStore(service: service)
         if testing && ProcessInfo.processInfo.arguments.contains("--reset-demo") { store.removeAll() }
         return try InthApple.install(CoreConfig(
-            store: store, consentCategories: [.necessary, .measurement],
+            store: store, consentCategories: [.necessary, .analytics],
             sessionTransport: DemoTransport(unavailable: demoUnavailable), property: "swiftui-consent-demo"
         ))
     }
@@ -61,7 +61,7 @@ struct SampleConfiguration {
         try InthApple.install(InthAppleConfiguration(
             backendURL: backendURL.absoluteString,
             storage: .keychain(service: "com.inth.examples.swiftui.hosted"),
-            consentCategories: [.necessary, .measurement]
+            consentCategories: [.necessary, .analytics]
         ))
     }
     // #endregion docs:swiftui-hosted

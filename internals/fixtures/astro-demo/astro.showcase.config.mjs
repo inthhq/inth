@@ -117,7 +117,7 @@ export default defineConfig({
 			consentCategories: [
 				'necessary',
 				'functionality',
-				'measurement',
+				'analytics',
 				'marketing',
 			],
 			legalLinks: {
@@ -132,7 +132,7 @@ export default defineConfig({
 			...consentOptions,
 			scripts: [
 				{
-					category: 'measurement',
+					category: 'analytics',
 					id: 'demo-analytics',
 					textContent:
 						"window.__demoAnalyticsLoaded = true; document.querySelector('[data-testid=\"script-status\"]')?.setAttribute('data-loaded', 'true');",
@@ -143,7 +143,7 @@ export default defineConfig({
 			// which is false for a vendor nothing declares.
 			vendors: [
 				{
-					category: 'measurement',
+					category: 'analytics',
 					description: 'Embedded videos.',
 					id: 'youtube',
 					name: 'YouTube',

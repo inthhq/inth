@@ -25,7 +25,7 @@ Each example includes a README listing its key files and how to point it at your
 
 ## Starters
 
-Each starter shows the smallest production setup for one framework and rendering mode. Every starter connects to Inth, renders the stock folding `ConsentBanner`, keeps a **Privacy settings** link on the page, and loads PostHog only after the visitor allows `measurement`.
+Each starter shows the smallest production setup for one framework and rendering mode. Every starter connects to Inth, renders the stock folding `ConsentBanner`, keeps a **Privacy settings** link on the page, and loads PostHog only after the visitor allows `analytics`.
 
 | Framework | Directory | What it shows |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ Replace the placeholder PostHog key in `examples/showcase-analytics/lib/scripts.
 
 1. Before you choose, confirm no PostHog request appears.
 2. Click **Reject All** and reload. Confirm the banner stays closed and PostHog stays absent.
-3. Open **Privacy settings** and enable **Analytics**, the `measurement` category. Confirm PostHog loads.
+3. Open **Privacy settings** and enable **Analytics**, the `analytics` category. Confirm PostHog loads.
 4. Withdraw **Analytics**. The page reloads without PostHog so already-executed code stops.
 
 Run the Playwright starter smoke tests or full acceptance fixtures from the repository root:

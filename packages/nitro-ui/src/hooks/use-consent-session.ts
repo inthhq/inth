@@ -197,7 +197,7 @@ const isCategory = (target: HasTarget): target is AllConsentNames =>
 /**
  * Whether a purpose, a service or one of its operations may run now.
  *
- * Under contract 2 it reads the session's gate: `useHas('measurement')`,
+ * Under contract 2 it reads the session's gate: `useHas('analytics')`,
  * `useHas({ service: 'posthog' })`, `useHas({ service: 'google-ads',
  * operation: 'enhanced-conversions' })`. Under contract 1 a purpose reads
  * the native snapshot as `useConsent` does, and a service reads `false`.
@@ -304,7 +304,7 @@ export interface ConsentControl {
 
 /**
  * One control of the current envelope, by id (`accept-all`,
- * `purpose:measurement`, `object:posthog`, `right:us-opt-out`, …).
+ * `purpose:analytics`, `object:posthog`, `right:us-opt-out`, …).
  *
  * Presses default to `source: 'custom-ui'`, so an app's own settings screen
  * is recorded as such.

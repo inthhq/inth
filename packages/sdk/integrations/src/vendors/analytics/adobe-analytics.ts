@@ -80,7 +80,7 @@ const createAdobeAnalyticsManifest = function createAdobeAnalyticsManifest(
 
 	return {
 		...vendorManifestContract,
-		category: 'measurement',
+		category: 'analytics',
 		install,
 		vendor: 'adobe-analytics',
 		vendorDetails: {
@@ -106,7 +106,7 @@ export const adobeAnalyticsManifest = createAdobeAnalyticsManifest({
 });
 
 const skippedAdobeAnalyticsScript = {
-	category: 'measurement',
+	category: 'analytics',
 	manifest: adobeAnalyticsManifest,
 } as const;
 

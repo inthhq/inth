@@ -289,10 +289,10 @@ export const Default: Story = {
 		<StorybookConsentProvider
 			options={editableConsentOptions}
 			storedConsent={{
+				analytics: false,
 				experience: false,
 				functionality: false,
 				marketing: false,
-				measurement: false,
 				necessary: true,
 			}}
 		>
@@ -307,10 +307,10 @@ export const Small: Story = {
 		<StorybookConsentProvider
 			options={editableConsentOptions}
 			storedConsent={{
+				analytics: false,
 				experience: false,
 				functionality: false,
 				marketing: false,
-				measurement: false,
 				necessary: true,
 			}}
 		>

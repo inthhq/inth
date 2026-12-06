@@ -7,7 +7,7 @@ icon: radar
 group: integrations
 ---
 
-Use `defaultComPixel` to gate the Default Pixel on `measurement` consent, or `defaultComFormsSdk` to gate the standalone Forms SDK on `functionality` consent. Default identifies companies under `analytics` and can load Vector for people identification under `marketing`. The Pixel also supports opt-in `loadMode: 'always'` to keep form capture available before consent.
+Use `defaultComPixel` to gate the Default Pixel on `analytics` consent, or `defaultComFormsSdk` to gate the standalone Forms SDK on `functionality` consent. Default identifies companies under `analytics` and can load Vector for people identification under `marketing`. The Pixel also supports opt-in `loadMode: 'always'` to keep form capture available before consent.
 
 ## Choose one helper
 
@@ -45,7 +45,7 @@ Both helpers use vendor ID `default-com`. Script IDs are `default-com` for Pixel
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `publicKey` | Required | Public workspace key. Blank or non-string values log an error and skip loading. |
-| `category` | Pixel: `'measurement'`; SDK: `'functionality'` | `IntegrationConsentCondition` for loading and permission. With Pixel `'always'`, controls permission without delaying load. |
+| `category` | Pixel: `'analytics'`; SDK: `'functionality'` | `IntegrationConsentCondition` for loading and permission. With Pixel `'always'`, controls permission without delaying load. |
 | `loadMode` | Pixel only: `'after-consent'` | `'after-consent'` waits for `category`; `'always'` loads before consent. Not accepted by Forms SDK. |
 | `scriptUrl` | Pixel: `https://handshake.default.com/index.js`; SDK: `https://handshake.default.com/sdk.js` | Loader URL override. Blank values use the default. |
 | `schedulerOrigins` | Default's setting | Allowed scheduler origins forwarded to the script. |
@@ -62,7 +62,7 @@ By default, neither helper creates globals or loads scripts until its category a
 defaultComPixel({ publicKey: 'YOUR_PUBLIC_KEY', category: 'marketing' });
 ```
 
-Every update sends both fields: Inth `measurement` maps to `analytics` and `marketing` maps to `marketing`, with both `false` when denied. Granting `measurement` without `marketing` loads the Pixel with `{ analytics: true, marketing: false }`, allowing company identification while blocking new Vector loads.
+Every update sends both fields: Inth `analytics` maps to `analytics` and `marketing` maps to `marketing`, with both `false` when denied. Granting `analytics` without `marketing` loads the Pixel with `{ analytics: true, marketing: false }`, allowing company identification while blocking new Vector loads.
 
 - **Pixel lifecycle.** On start, Inth sets the key and scheduler options, queues `['setConsent', { analytics, marketing }]`, and inserts `index.js`. Once started, `publicKey`, `scriptUrl`, `schedulerOrigins`, and `autoDisplayScheduler` lock for that document; changing them throws until reload.
 - **Forms SDK lifecycle.** After `sdk.js` loads, Inth calls `DefaultPixelSDK.setConsent()` before `init()`. Withdrawal during download defers `init()` until permitted. Updating options while permitted re-calls `init()` without resetting identity or session; omitting `endpoint` or `schedulerOrigins` restores defaults, and omitting `autoDisplayScheduler` restores `true`.
@@ -93,9 +93,9 @@ Keep `reloadOnConsentRevoked` enabled. With Pixel `loadMode: 'always'`, reloadin
 
 Test with your workspace key and filter DevTools Network by `default.com`:
 
-1. **Pixel:** Confirm no `index.js` or `__defaultPixel__` before `measurement`. Grant `measurement` only and verify `{ analytics: true, marketing: false }`.
+1. **Pixel:** Confirm no `index.js` or `__defaultPixel__` before `analytics`. Grant `analytics` only and verify `{ analytics: true, marketing: false }`.
 2. **Forms SDK:** Confirm no `sdk.js` or `DefaultPixelSDK` before `functionality`. Grant `functionality` only and verify `setConsent` runs before `init()` with both fields `false`.
 3. **Early Pixel:** With `loadMode: 'always'`, confirm `index.js` and catalogue requests fire before consent with both fields `false`.
-4. **Withdrawal and updates:** Toggle `measurement`, `marketing`, and the `default-com` switch, withdraw to verify reload blocking, and confirm live Forms SDK option updates apply without repeating session startup.
+4. **Withdrawal and updates:** Toggle `analytics`, `marketing`, and the `default-com` switch, withdraw to verify reload blocking, and confirm live Forms SDK option updates apply without repeating session startup.
 
 Sources: [Pixel installation](https://docs.os.default.com/settings/pixel), [SDK API reference](https://docs.os.default.com/pixel-sdk-reference), [consent behavior](https://docs.os.default.com/forms/privacy), [cookies and storage](https://docs.os.default.com/forms/cookies), and [Default privacy policy](https://www.default.com/legal/privacy).

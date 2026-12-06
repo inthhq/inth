@@ -5,7 +5,7 @@ export const BENCHMARK_POLICY_RESOLUTION = resolvePolicyRules({
 	regionCode: 'BE',
 	rules: [
 		{
-			categories: ['necessary', 'measurement', 'marketing'],
+			categories: ['necessary', 'analytics', 'marketing'],
 			id: 'svelte-browser-bench',
 			match: { isDefault: true },
 			model: 'opt-in',

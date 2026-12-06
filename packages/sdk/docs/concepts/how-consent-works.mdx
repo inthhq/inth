@@ -24,7 +24,7 @@ A banner is only the interface. It cannot stop a plain `<script>` tag or a vendo
 | --- | --- |
 | `necessary` | Core features required to operate. Always allowed. |
 | `functionality` | Optional features such as support chat. |
-| `measurement` | Analytics and usage measurement. |
+| `analytics` | Analytics and usage measurement. |
 | `experience` | Personalization and experimentation. |
 | `marketing` | Advertising, retargeting, and pixels. |
 
@@ -45,7 +45,7 @@ The first layer shows `choice` (`ConsentBanner` with accept, reject, and customi
 
 | Concept | Read from | What it answers |
 | --- | --- | --- |
-| Permission | `effectivePermissions`, `useConsent('measurement')` | May this code run now? Can be `true` under `opt-out` before any action. |
+| Permission | `effectivePermissions`, `useConsent('analytics')` | May this code run now? Can be `true` under `opt-out` before any action. |
 | Recorded choice | `explicitChoice` | What did the visitor decide? Changes only on accept, reject, or save. |
 | Prompt state | `promptRequirement`, `firstLayer` | Does the policy still require a banner or notice? |
 | Active rule | `policyRule`, `policy` | Which rule applies to this visitor? |

@@ -9,7 +9,7 @@ integrationAliases:
   - GTM
 ---
 
-Load your Google Tag Manager container, `gtm.js`, with Google Consent Mode v2 signals driven by Inth. With the default `loadMode: 'always'`, `gtm.js` loads on every page under `necessary` and sends `gtag('consent', 'default', ...)` before the container starts. Set `loadMode: 'after-consent'` to send nothing to Google until `measurement` or `marketing` is allowed.
+Load your Google Tag Manager container, `gtm.js`, with Google Consent Mode v2 signals driven by Inth. With the default `loadMode: 'always'`, `gtm.js` loads on every page under `necessary` and sends `gtag('consent', 'default', ...)` before the container starts. Set `loadMode: 'after-consent'` to send nothing to Google until `analytics` or `marketing` is allowed.
 
 ## Configure Google Tag Manager
 
@@ -36,7 +36,7 @@ export const scripts = [googleTagManager({ id: 'GTM-XXXXXXX' })];
 | `updateEventName` | `'consent-update'` | `dataLayer` event pushed after every consent update for use as a GTM trigger. |
 | `consentMapping` | Standard mapping below | Replaces the category-to-Google consent type table. |
 | `loadMode` | `'always'` | `'always'` or `'after-consent'`. See [choose when the container loads](#choose-when-the-container-loads). |
-| `category` | `'necessary'`, or `{ or: ['measurement', 'marketing'] }` with `'after-consent'` | Consent condition for loading in `'after-consent'` mode, or callback permission in `'always'` mode. |
+| `category` | `'necessary'`, or `{ or: ['analytics', 'marketing'] }` with `'after-consent'` | Consent condition for loading in `'after-consent'` mode, or callback permission in `'always'` mode. |
 
 ## Choose when the container loads
 
@@ -56,7 +56,7 @@ googleTagManager({ id: 'GTM-XXXXXXX', loadMode: 'after-consent' }),
 Key differences in `'after-consent'` mode:
 
 - **Policy behavior.** Under `opt-out` or `none`, optional categories start allowed, so `gtm.js` loads on the first page unless restricted by a saved refusal or privacy signal. See [policies](/docs/concepts/policies).
-- **Category default.** Because `necessary` is always allowed, `'after-consent'` defaults to `{ or: ['measurement', 'marketing'] }`. Pass `category: 'measurement'` if your container holds only Analytics tags.
+- **Category default.** Because `necessary` is always allowed, `'after-consent'` defaults to `{ or: ['analytics', 'marketing'] }`. Pass `category: 'analytics'` if your container holds only Analytics tags.
 - **No cookieless modeling.** Denied visitors send zero requests to Google, so Google cannot model conversions for them.
 - **First-page triggers.** On the page where the visitor accepts, `gtm.js` starts with `default` already granted and does not push `consent-update`. Use built-in tag consent checks rather than waiting only on `consent-update`.
 - **Revocation.** Withdrawing the category triggers Inth's default page reload so `gtm.js` does not load on the next page. With `reloadOnConsentRevoked: false`, the running container stays mounted and receives a denied `update`.
@@ -90,12 +90,12 @@ Test in a private window with an opt-in policy:
 **With `loadMode: 'always'`**
 1. Load the page. `gtm.js` loads, and Google Tag Assistant shows `consent` `default` first with `analytics_storage` and `ad_storage` set to `denied`.
 2. Click Reject and reload. Optional types remain `denied`, and no non-Google tag fires in DevTools Network.
-3. Allow `measurement` in Privacy settings. Tag Assistant shows `update` granting `analytics_storage`, followed by `consent-update`.
-4. Withdraw `measurement` and save. Inth reloads the page with `analytics_storage` denied.
+3. Allow `analytics` in Privacy settings. Tag Assistant shows `update` granting `analytics_storage`, followed by `consent-update`.
+4. Withdraw `analytics` and save. Inth reloads the page with `analytics_storage` denied.
 
 **With `loadMode: 'after-consent'`**
 1. Filter DevTools Network by `google` and load the page. Zero requests appear, and `window.dataLayer` is `undefined`.
-2. Allow `measurement`. `gtm.js` loads once with `consent` `default` granting `analytics_storage` before container start.
+2. Allow `analytics`. `gtm.js` loads once with `consent` `default` granting `analytics_storage` before container start.
 3. Allow `marketing`. Tag Assistant shows an `update` granting ad types and `consent-update`, with no second `gtm.js` load.
 4. Turn both off and save. Inth reloads the page with zero requests to Google.
 

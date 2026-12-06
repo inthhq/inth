@@ -31,9 +31,9 @@ const PORTAL_ID_PATTERN = /^\d+$/u;
 const REGION_PATTERN = /^[a-z]{2}\d+$/u;
 
 const HUBSPOT_CONSENT_MAPPING: Record<string, string[]> = {
+	analytics: ['analytics'],
 	functionality: ['functionality'],
 	marketing: ['advertisement'],
-	measurement: ['analytics'],
 };
 
 const hubspotBootstrap = [
@@ -215,7 +215,7 @@ export const remote =
  * and forwards Inth consent categories through `_hsp`.
  *
  * Withdrawing the loader's category calls `revokeCookieConsent`; withdrawing
- * `measurement` or `functionality` alone sends an updated `setHubSpotConsent`
+ * `analytics` or `functionality` alone sends an updated `setHubSpotConsent`
  * payload. Keep Inth's default reload on revocation enabled to stop running
  * HubSpot child scripts.
  *

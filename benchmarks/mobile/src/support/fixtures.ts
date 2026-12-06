@@ -12,7 +12,7 @@ export type BenchOptionalCategory =
 	| 'experience'
 	| 'functionality'
 	| 'marketing'
-	| 'measurement';
+	| 'analytics';
 
 /**
  * One per-category receipt.
@@ -79,7 +79,7 @@ export interface BenchSnapshot {
 		experience: boolean;
 		functionality: boolean;
 		marketing: boolean;
-		measurement: boolean;
+		analytics: boolean;
 		necessary: boolean;
 	};
 	error: { code: string; message: string } | null;
@@ -136,10 +136,10 @@ export const BENCH_CHOICE_FINGERPRINT =
 export const buildExplicitChoice = function buildExplicitChoice(
 	confirmedAt: number,
 	values: Partial<Record<BenchOptionalCategory, boolean>> = {
+		analytics: true,
 		experience: true,
 		functionality: true,
 		marketing: true,
-		measurement: true,
 	}
 ): BenchExplicitChoice {
 	const categories: Partial<
@@ -185,6 +185,10 @@ export const BENCH_TRANSLATIONS: BenchTranslations = {
 			title: 'Manage your privacy choices',
 		},
 		consentTypes: {
+			analytics: {
+				description: 'Measures how the app is used.',
+				title: 'Measurement',
+			},
 			experience: {
 				description: 'Improves how the app answers.',
 				title: 'Experience',
@@ -196,10 +200,6 @@ export const BENCH_TRANSLATIONS: BenchTranslations = {
 			marketing: {
 				description: 'Shows advertising that is not made up.',
 				title: 'Marketing',
-			},
-			measurement: {
-				description: 'Measures how the app is used.',
-				title: 'Measurement',
 			},
 			necessary: {
 				description: 'Required to run the app.',
@@ -234,6 +234,10 @@ export const BENCH_TRANSLATIONS_DE: BenchTranslations = {
 			title: 'Zustimmung verwalten',
 		},
 		consentTypes: {
+			analytics: {
+				description: 'Misst die Nutzung der App.',
+				title: 'Messung',
+			},
 			experience: {
 				description: 'Verbessert die Antworten der App.',
 				title: 'Erlebnis',
@@ -245,10 +249,6 @@ export const BENCH_TRANSLATIONS_DE: BenchTranslations = {
 			marketing: {
 				description: 'Zeigt Werbung an.',
 				title: 'Werbung',
-			},
-			measurement: {
-				description: 'Misst die Nutzung der App.',
-				title: 'Messung',
 			},
 			necessary: {
 				description: 'Noetig fuer die App.',
@@ -279,10 +279,10 @@ export const buildSnapshot = function buildSnapshot(
 		activeUI: 'banner',
 		consentCategories: null,
 		effectivePermissions: {
+			analytics: false,
 			experience: false,
 			functionality: true,
 			marketing: false,
-			measurement: false,
 			necessary: true,
 		},
 		error: null,

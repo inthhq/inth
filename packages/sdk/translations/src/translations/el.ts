@@ -33,6 +33,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Αυτά τα cookies μας βοηθούν να κατανοήσουμε πώς αλληλεπιδρούν οι επισκέπτες με τον ιστότοπο και να βελτιώσουμε την απόδοσή του.',
+			title: 'Αναλυτικά στοιχεία',
+		},
 		experience: {
 			description:
 				'Αυτά τα cookies μας βοηθούν να παρέχουμε καλύτερη εμπειρία χρήστη και να δοκιμάζουμε νέες λειτουργίες.',
@@ -47,11 +52,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Αυτά τα cookies χρησιμοποιούνται για την προβολή σχετικών διαφημίσεων και την παρακολούθηση της αποτελεσματικότητάς τους.',
 			title: 'Μάρκετινγκ',
-		},
-		measurement: {
-			description:
-				'Αυτά τα cookies μας βοηθούν να κατανοήσουμε πώς αλληλεπιδρούν οι επισκέπτες με τον ιστότοπο και να βελτιώσουμε την απόδοσή του.',
-			title: 'Αναλυτικά στοιχεία',
 		},
 		necessary: {
 			description:

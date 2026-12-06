@@ -6,10 +6,10 @@
 	const consent = getConsentManager();
 
 	// A permission: may measurement code run now?
-	const measurementAllowed = $derived(consent.has('measurement'));
+	const measurementAllowed = $derived(consent.has('analytics'));
 	// A recorded choice: what did the visitor decide? `null` until they choose.
 	const measurementChoice = $derived(
-		consent.explicitChoice?.categories.measurement?.value
+		consent.explicitChoice?.categories.analytics?.value
 	);
 </script>
 

@@ -24,7 +24,7 @@ const DAY_MS = 86_400_000;
  * browser saves and server-side manifest resolution on the same fingerprint.
  */
 export const OBSERVED_RULE = {
-	categories: ['measurement', 'marketing'],
+	categories: ['analytics', 'marketing'],
 	id: 'observed-opt-in',
 	match: { isDefault: true },
 	model: 'opt-in',

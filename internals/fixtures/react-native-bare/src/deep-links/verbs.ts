@@ -106,7 +106,7 @@ const DEFAULT_EXTERNAL_ID = 'runner-42';
 const SAVE_CATEGORIES = [
 	'experience',
 	'functionality',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const satisfies readonly OptionalConsentCategory[];
 

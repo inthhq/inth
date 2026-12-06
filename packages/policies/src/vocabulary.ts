@@ -28,14 +28,14 @@ export const PURPOSES: readonly Purpose[] = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 
 export const OPTIONAL_PURPOSES: readonly OptionalPurpose[] = [
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 

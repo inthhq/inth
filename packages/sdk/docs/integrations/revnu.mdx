@@ -6,7 +6,7 @@ seoDescription: Gate the Revnu Tag on measurement consent with Inth, pass grants
 group: integrations
 ---
 
-The `revnu` helper keeps the [Revnu Tag](https://revnu.com/docs/revnu-tag) off the page until `measurement` is granted. It loads the tag with `data-consent="pending"` and passes each grant or refusal to `revnu.consent()`, so you don't write that call yourself.
+The `revnu` helper keeps the [Revnu Tag](https://revnu.com/docs/revnu-tag) off the page until `analytics` is granted. It loads the tag with `data-consent="pending"` and passes each grant or refusal to `revnu.consent()`, so you don't write that call yourself.
 
 ## Configure Revnu
 
@@ -35,7 +35,7 @@ Remove the Revnu `<script>` tag, the Next.js `<Script>` component, or the Google
 
 ## Loading and revocation
 
-`revnu` uses the `measurement` category and loads only while measurement is allowed. The tag starts in Revnu's pending state, which sets no cookies and sends nothing. When the tag loads, Inth calls `revnu.consent('granted')`. A refusal that lands while the tag is still downloading calls `revnu.consent('denied')` instead.
+`revnu` uses the `analytics` category and loads only while measurement is allowed. The tag starts in Revnu's pending state, which sets no cookies and sends nothing. When the tag loads, Inth calls `revnu.consent('granted')`. A refusal that lands while the tag is still downloading calls `revnu.consent('denied')` instead.
 
 On withdrawal, Inth calls `revnu.consent('denied')`, which deletes the `revnu_aid` and `revnu_attr` cookies and their local storage copies, and keeps the tag mounted. A later grant on the same page calls `revnu.consent('granted')` on that tag. A second copy wouldn't start, because `v1.js` runs once per page.
 
@@ -43,6 +43,6 @@ If your site uses a Content Security Policy, allow `https://revnu.com` in `scrip
 
 ## Verify Revnu
 
-Open `https://yoursite.com/?utm_source=chatgpt` and allow `measurement`. Filter DevTools Network by `collect` and confirm requests to `revnu.com/api/measurement/collect`. In the console, `revnu.getContext()` returns `consentState: 'granted'` and an `anonymousId` that starts with `ra_`. The Revnu dashboard shows **Waiting for Consent** until the first grant.
+Open `https://yoursite.com/?utm_source=chatgpt` and allow `analytics`. Filter DevTools Network by `collect` and confirm requests to `revnu.com/api/measurement/collect`. In the console, `revnu.getContext()` returns `consentState: 'granted'` and an `anonymousId` that starts with `ra_`. The Revnu dashboard shows **Waiting for Consent** until the first grant.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

@@ -25,11 +25,11 @@ declare global {
  *
  * Serializes Cloudflare's beacon config into the `data-cf-beacon` attribute.
  * Cloudflare Web Analytics is cookieless, so the script is consent-gated on
- * `measurement` and unloaded when consent is revoked.
+ * `analytics` and unloaded when consent is revoked.
  */
 export const cloudflareWebAnalyticsManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			attributes: {
@@ -133,7 +133,7 @@ export const cloudflareWebAnalytics = function cloudflareWebAnalytics(
 	const token = readId(options.token);
 	if (token === undefined) {
 		return skipMissingId('cloudflareWebAnalytics', 'token', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: cloudflareWebAnalyticsManifest,
 		});
 	}

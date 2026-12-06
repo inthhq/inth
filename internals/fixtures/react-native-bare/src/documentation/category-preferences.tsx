@@ -5,14 +5,14 @@ import { Switch, Text, View } from 'react-native';
 
 export const MeasurementPreference = () => {
 	const snapshot = useSnapshot();
-	const allowed = useConsent('measurement');
+	const allowed = useConsent('analytics');
 	const saveConsents = useSaveConsents();
 	const [pending, setPending] = useState(false);
 	const [message, setMessage] = useState('');
-	const restrictions = snapshot.restrictions.measurement ?? [];
+	const restrictions = snapshot.restrictions.analytics ?? [];
 	const enforced = restrictions.some((reason) => reason !== 'explicit-denial');
 
-	if (!snapshot.consentCategories?.includes('measurement')) {
+	if (!snapshot.consentCategories?.includes('analytics')) {
 		return null;
 	}
 
@@ -20,7 +20,7 @@ export const MeasurementPreference = () => {
 		setPending(true);
 		setMessage('');
 		try {
-			const result = await saveConsents({ measurement: enabled });
+			const result = await saveConsents({ analytics: enabled });
 			setMessage(
 				result.ok ? 'Saved on this device.' : `Nothing saved: ${result.reason}.`
 			);

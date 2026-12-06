@@ -14,7 +14,7 @@ import type {
 } from '../packages/sdk/schema/src/types';
 
 export const storybookPolicy: PolicyRule = {
-	categories: ['functionality', 'measurement', 'experience', 'marketing'],
+	categories: ['functionality', 'analytics', 'experience', 'marketing'],
 	id: 'storybook',
 	match: { fallback: true, isDefault: true },
 	model: 'opt-in',
@@ -32,7 +32,7 @@ export const storybookOptOutPolicy: PolicyRule = {
 	...storybookPolicy,
 	id: 'storybook-opt-out',
 	model: 'opt-out',
-	privacySignals: { gpc: { denyCategories: ['marketing', 'measurement'] } },
+	privacySignals: { gpc: { denyCategories: ['marketing', 'analytics'] } },
 	prompt: 'notice',
 	rights: ['disclosure', 'preferences', 'opt-out'],
 };
@@ -125,7 +125,7 @@ export const storybookVendors: Vendor[] = [
 		privacyPolicyUrl: 'https://policies.google.com/privacy',
 	},
 	{
-		category: 'measurement',
+		category: 'analytics',
 		id: 'google-analytics',
 		name: 'Google Analytics',
 		privacyPolicyUrl: 'https://policies.google.com/privacy',
@@ -134,10 +134,10 @@ export const storybookVendors: Vendor[] = [
 
 /** Marketing and measurement on, so every vendor switch is live. */
 export const storybookVendorStoredConsent: Record<string, boolean> = {
+	analytics: true,
 	experience: false,
 	functionality: false,
 	marketing: true,
-	measurement: true,
 	necessary: true,
 };
 
@@ -182,10 +182,10 @@ export const storybookIABPresentation: ConsentPresentation = {
 
 /** Stored grants under an opt-out policy; opted-out categories still show off. */
 export const storybookOptOutStoredConsent: Record<string, boolean> = {
+	analytics: true,
 	experience: true,
 	functionality: true,
 	marketing: true,
-	measurement: true,
 	necessary: true,
 };
 

@@ -51,7 +51,7 @@ export const scriptFixtures: Record<string, Script> = {
 		alwaysLoad: true,
 		anonymizeId: false,
 		attributes: benchAttribute('fixture-always-load'),
-		category: 'measurement',
+		category: 'analytics',
 		id: 'fixture-always-load',
 		src: '/api/bench-script/fixture-always-load',
 	},
@@ -88,7 +88,7 @@ export const scriptFixtures: Record<string, Script> = {
 	'fixture-standard-head': {
 		anonymizeId: false,
 		attributes: benchAttribute('fixture-standard-head'),
-		category: 'measurement',
+		category: 'analytics',
 		id: 'fixture-standard-head',
 		src: '/api/bench-script/fixture-standard-head',
 		target: 'head',

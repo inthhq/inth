@@ -121,7 +121,7 @@ export interface AstroConsentClient {
 	 * @example
 	 * ```ts
 	 * await getConsentClient()?.save({
-	 *   measurement: true,
+	 *   analytics: true,
 	 *   vendors: { posthog: false },
 	 * });
 	 * ```
@@ -144,7 +144,7 @@ export interface AstroConsentClient {
 	 * Whether a purpose, a service or one of a service's operations may
 	 * run: the one `has()` every framework shares.
 	 *
-	 * @param target - A purpose (`'measurement'`), `{ service }` or
+	 * @param target - A purpose (`'analytics'`), `{ service }` or
 	 * `{ service, operation }`. A category condition still works and is
 	 * deprecated.
 	 * @returns `true` while the target's gate is open; `false` until the

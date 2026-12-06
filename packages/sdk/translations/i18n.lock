@@ -15,8 +15,8 @@ checksums:
     consentTypes/functionality/description: 9564b9c1834ff4af9988aa01bc7888df
     consentTypes/marketing/title: fcf0f06f8b64b458c7ca6d95541a3cc8
     consentTypes/marketing/description: 84471340e27169ca16df6a80a18150ef
-    consentTypes/measurement/title: ec67586974cc78f25959d47bb36683a7
-    consentTypes/measurement/description: cba097cf77f659354bef6dff3fada8d7
+    consentTypes/analytics/title: ec67586974cc78f25959d47bb36683a7
+    consentTypes/analytics/description: cba097cf77f659354bef6dff3fada8d7
     consentTypes/experience/title: c3e0d278cfa1c14e9477e3d5c8c39ce0
     consentTypes/experience/description: ab3fe5aee1c9d05d34cea7589787fdf0
     consentGate/title: 2a3f95beec45121216ccac3f336775d0
@@ -36,8 +36,8 @@ checksums:
     consentTypes/functionality/description: 9564b9c1834ff4af9988aa01bc7888df
     consentTypes/marketing/title: fcf0f06f8b64b458c7ca6d95541a3cc8
     consentTypes/marketing/description: 84471340e27169ca16df6a80a18150ef
-    consentTypes/measurement/title: ec67586974cc78f25959d47bb36683a7
-    consentTypes/measurement/description: cba097cf77f659354bef6dff3fada8d7
+    consentTypes/analytics/title: ec67586974cc78f25959d47bb36683a7
+    consentTypes/analytics/description: cba097cf77f659354bef6dff3fada8d7
     consentTypes/experience/title: c3e0d278cfa1c14e9477e3d5c8c39ce0
     consentTypes/experience/description: ab3fe5aee1c9d05d34cea7589787fdf0
     consentGate/title: 2a3f95beec45121216ccac3f336775d0

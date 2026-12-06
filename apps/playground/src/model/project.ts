@@ -183,10 +183,10 @@ export const artifactFor = function artifactFor(
 };
 
 const PURPOSE_LABELS: Record<Purpose, string> = {
+	analytics: 'Measurement',
 	experience: 'Experience',
 	functionality: 'Functionality',
 	marketing: 'Marketing',
-	measurement: 'Measurement',
 	necessary: 'Strictly necessary',
 };
 
@@ -214,10 +214,10 @@ const operationLabel = (key: string): string => {
 
 /** What each purpose's tools do, as the first layer says it. */
 const PURPOSE_PROSE: Record<Purpose, string> = {
+	analytics: 'to see how visitors use the site',
 	experience: 'to personalise your visit',
 	functionality: 'for features such as videos and forms',
 	marketing: 'for advertising',
-	measurement: 'to see how visitors use the site',
 	necessary: 'to run the site',
 };
 
@@ -254,7 +254,7 @@ const disclosure = function disclosure(config: ProjectConfig): string {
 		return 'This site uses no optional tools.';
 	}
 	const order: Purpose[] = [
-		'measurement',
+		'analytics',
 		'marketing',
 		'functionality',
 		'experience',

@@ -7,7 +7,7 @@ icon: logrocket
 group: integrations
 ---
 
-The `logRocket` helper keeps LogRocket session replay off the page until `measurement` consent is granted, then loads `LogRocket.min.js` and calls `LogRocket.init`. On withdrawal, Inth removes the script element and reloads the page by default to stop recording.
+The `logRocket` helper keeps LogRocket session replay off the page until `analytics` consent is granted, then loads `LogRocket.min.js` and calls `LogRocket.init`. On withdrawal, Inth removes the script element and reloads the page by default to stop recording.
 
 ## Configure LogRocket
 
@@ -36,12 +36,12 @@ export const scripts = [logRocket({ appId: 'your-org/your-app' })];
 
 ## Loading and revocation
 
-`logRocket` gates on the `measurement` category. When `measurement` is allowed, the helper loads `LogRocket.min.js` with `crossorigin="anonymous"` and calls `LogRocket.init(appId, initOptions)` after load.
+`logRocket` gates on the `analytics` category. When `analytics` is allowed, the helper loads `LogRocket.min.js` with `crossorigin="anonymous"` and calls `LogRocket.init(appId, initOptions)` after load.
 
 On withdrawal, the helper removes the script element without calling a LogRocket API because the web SDK documents no consent or stop-recording method. Recording continues until unload, so keep `reloadOnConsentRevoked` enabled. Configure LogRocket's privacy and sanitization settings before deploying so recordings omit sensitive DOM, input, and network data.
 
 ## Verify LogRocket
 
-Filter DevTools Network by `logrocket`. After you allow `measurement`, confirm `LogRocket.min.js` loads and `window.LogRocket` exists. With `asyncScriptUrl`, verify the logger bundle loads from your proxy URL.
+Filter DevTools Network by `logrocket`. After you allow `analytics`, confirm `LogRocket.min.js` loads and `window.LogRocket` exists. With `asyncScriptUrl`, verify the logger bundle loads from your proxy URL.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

@@ -4,11 +4,11 @@ import { ConsentGate } from '@inth/react';
 
 export const VideoEmbed = () => (
 	<ConsentGate
-		category="measurement"
+		category="analytics"
 		placeholder={
 			<div className="placeholder">
 				<p>Allow measurement to load this YouTube video.</p>
-				<ConsentGate.Button category="measurement">
+				<ConsentGate.Button category="analytics">
 					Choose video permissions
 				</ConsentGate.Button>
 			</div>

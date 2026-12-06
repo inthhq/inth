@@ -56,8 +56,8 @@ import {
 							<label>
 								<button
 									inthSwitch
-									[checked]="consent.draft.values().measurement ?? false"
-									(checkedChange)="consent.setConsent('measurement', $event)"
+									[checked]="consent.draft.values().analytics ?? false"
+									(checkedChange)="consent.setConsent('analytics', $event)"
 								>
 									<span inthSwitchControl><span inthSwitchThumb></span></span>
 								</button>

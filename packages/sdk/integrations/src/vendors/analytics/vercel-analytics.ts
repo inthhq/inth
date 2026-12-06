@@ -46,7 +46,7 @@ export const vercelAnalyticsManifest = {
 			type: 'defineStubFunction',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			attributes: {

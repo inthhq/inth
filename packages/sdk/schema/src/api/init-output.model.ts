@@ -81,10 +81,10 @@ export const translationsSchema = v.object({
 	),
 	consentManagerDialog: consentManagerDialogTranslationsSchema,
 	consentTypes: v.object({
+		analytics: v.optional(titleDescriptionSchema),
 		experience: v.optional(titleDescriptionSchema),
 		functionality: v.optional(titleDescriptionSchema),
 		marketing: v.optional(titleDescriptionSchema),
-		measurement: v.optional(titleDescriptionSchema),
 		necessary: v.optional(titleDescriptionSchema),
 	}),
 	cookieBanner: cookieBannerTranslationsSchema,

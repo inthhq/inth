@@ -13,10 +13,10 @@ class MeasurementConsentGate(
     @Volatile private var closed = false
     private val onPermission: (Boolean) -> Unit = {
         main.post {
-            if (!closed) setCollectionEnabled(Inth.isAllowed(ConsentCategory.MEASUREMENT))
+            if (!closed) setCollectionEnabled(Inth.isAllowed(ConsentCategory.ANALYTICS))
         }
     }
-    private val subscription = Inth.gate(ConsentCategory.MEASUREMENT, onPermission)
+    private val subscription = Inth.gate(ConsentCategory.ANALYTICS, onPermission)
 
     override fun close() {
         closed = true

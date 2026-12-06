@@ -693,7 +693,7 @@ export const EMPTY_STATE = seedFromServer(emptyV3State());
 export const V3_CATEGORIES = [
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 

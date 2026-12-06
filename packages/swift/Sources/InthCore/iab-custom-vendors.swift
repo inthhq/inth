@@ -59,7 +59,7 @@ public struct IABCustomVendor: Sendable, Codable, Equatable {
 public enum IABPurposeCategories {
     /// `CONSENT_TO_IAB_PURPOSE_MAP` without `necessary`, which is always granted.
     public static let purposes: [OptionalConsentCategory: [Int]] = [
-        .experience: [5, 6], .functionality: [10, 11], .marketing: [2, 3, 4], .measurement: [7, 8, 9],
+        .experience: [5, 6], .functionality: [10, 11], .marketing: [2, 3, 4], .analytics: [7, 8, 9],
     ]
 
     /// Purposes some vendor processes on consent: each registered vendor's consent purposes after

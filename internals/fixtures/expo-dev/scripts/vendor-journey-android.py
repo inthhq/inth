@@ -230,7 +230,7 @@ def counts(rows: list[dict]) -> dict[str, int]:
     return {vendor: sum(1 for row in rows if row['vendor'] == vendor) for vendor in TRAFFIC_VENDORS}
 
 
-def await_vendor_probe(after: int, reason: str, measurement: bool) -> dict:
+def await_vendor_probe(after: int, reason: str, analytics: bool) -> dict:
     """Wait for the probe the app reports after `after` earlier ones. Each SDK must accept the calls."""
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
@@ -244,7 +244,7 @@ def await_vendor_probe(after: int, reason: str, measurement: bool) -> dict:
     raise JourneyFailure(f'No {reason} vendor probe after {after}')
 
 
-def send_vendor_probe(measurement: bool) -> dict:
+def send_vendor_probe(analytics: bool) -> dict:
     """Tap the probe button, and once more if the app reported no probe for 10 seconds:
     a touch the emulator drops while SystemUI restarts never reaches the app."""
     count = len(vendor_probes())
@@ -292,7 +292,7 @@ def assert_vendors_capture(step: str, since: int, probe: dict) -> None:
         _, rows = governed_capture(since)
     record_vendor_step(step, probe, True, since, rows)
     for vendor in TRAFFIC_VENDORS:
-        check(sent(rows, vendor), f"{step}: {vendor} sent no {'replay' if vendor == 'sentry' else name} after granting measurement: {rows}")
+        check(sent(rows, vendor), f"{step}: {vendor} sent no {'replay' if vendor == 'sentry' else name} after granting analytics: {rows}")
 
 
 def await_firebase_event(name: str, timeout: float = 90) -> None:
@@ -355,7 +355,7 @@ def vendor_traffic_settles(after: int) -> tuple[int, list[dict]]:
 # MARK: Journey
 
 # The settings screen names each purpose switch after the policy's control.
-MEASUREMENT_SWITCH = 'inth.prefs.control.purpose:measurement.switch'
+MEASUREMENT_SWITCH = 'inth.prefs.control.purpose:analytics.switch'
 
 def journey() -> None:
     # The runner installs into a new AVD, so the app has no stored subject.
@@ -388,7 +388,7 @@ def journey() -> None:
     switch_measurement_on()
     capture('03-measurement-switched-on')
     granting = firebase_mark()
-    commit_preferences('inth.prefs.save', 'fixture.measurement', 'measurement:granted', switch_measurement_on)
+    commit_preferences('inth.prefs.save', 'fixture.analytics', 'analytics:granted', switch_measurement_on)
     capture('04-measurement-granted')
     # The grant queues Firebase work, so a healthy process binds within seconds. The probe
     # goes out only once it has; the step still needs Firebase to log that very probe.
@@ -396,7 +396,7 @@ def journey() -> None:
         note('Firebase did not reach Google Play services within 60 s of the grant; relaunched the app')
         relaunching = firebase_mark()
         launch()
-        await_label('fixture.measurement', 'measurement:granted')
+        await_label('fixture.analytics', 'analytics:granted')
         check(firebase_connects(relaunching, 90), 'Firebase did not reach Google Play services after a relaunch either')
     # Vendor step 3: measurement is the category every helper defaults to.
     grant_seq = governed_capture(0)[0]
@@ -413,7 +413,7 @@ def journey() -> None:
     # The fixture policy's settings surface offers Save and no Reject all, so withdraw
     # the way a visitor would there: switch measurement off and save.
     switch_measurement_off()
-    commit_preferences('inth.prefs.save', 'fixture.measurement', 'measurement:denied', switch_measurement_off)
+    commit_preferences('inth.prefs.save', 'fixture.analytics', 'analytics:denied', switch_measurement_off)
     capture('06-withdrawn')
     # Vendor step 4: after in-flight uploads settle, a withdrawal stops every vendor.
     withdraw_seq, in_flight = vendor_traffic_settles(governed_capture(0)[0])
@@ -424,7 +424,7 @@ def journey() -> None:
     # Vendor step 5: the saved refusal holds across a relaunch.
     assert_vendors_silent('vendor-5-relaunch-refused', withdraw_seq, await_vendor_probe(probes_before_relaunch, 'startup', False))
     await_label('fixture.prompt', 'prompt:none')
-    await_label('fixture.measurement', 'measurement:denied')
+    await_label('fixture.analytics', 'analytics:denied')
     capture('07-relaunched-refused')
 
 

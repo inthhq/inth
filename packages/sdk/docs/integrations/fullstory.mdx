@@ -7,7 +7,7 @@ icon: chart-line
 group: integrations
 ---
 
-The `fullStory` helper waits for `measurement` consent before creating FullStory globals or downloading the SDK, then calls `shutdown` and reloads the page on withdrawal.
+The `fullStory` helper waits for `analytics` consent before creating FullStory globals or downloading the SDK, then calls `shutdown` and reloads the page on withdrawal.
 
 ## Configure FullStory
 
@@ -27,7 +27,7 @@ Copy your organization ID from FullStory setup and remove any existing FullStory
 | `host` | Regional host | `fullstory.com` for US and legacy IDs; `eu1.fullstory.com` for EU IDs. |
 | `script` | Regional edge | Script host and path without scheme, such as `edge.eu1.fullstory.com/s/fs.js`. |
 | `elementConsent` | `false` | Syncs consent for elements marked capture-with-consent through `setIdentity`. |
-| `category` | `'measurement'` | Consent condition for the entire loader. |
+| `category` | `'analytics'` | Consent condition for the entire loader. |
 | `scriptUrl` | Derived HTTPS URL with `org` | Exact download URL override. Trimmed and kept unchanged without appending `org`. Blank values use the derived URL. |
 
 Inth trims organization and endpoint values and treats blank overrides as unset. FullStory-owned `host` and `script` values adopt the organization's region, while custom proxy or Relay hosts stay unchanged. `host` and `script` resolve independently, and `scriptUrl` chooses only the downloaded file without changing the SDK's `script` environment value.
@@ -49,8 +49,8 @@ FullStory can write `fs_uid` and `fs_cid` cookies for 1 year, `fs_lua` for 30 mi
 ## Verify FullStory
 
 1. Before consent and after granting an unrelated category, confirm no FullStory requests, `FS` global, config globals, cookies, or browser storage exist.
-2. Grant `measurement` and confirm the v2 dispatcher installs and capture starts.
-3. Revoke `measurement` and confirm capture shuts down, then regrant to confirm it restarts once.
+2. Grant `analytics` and confirm the v2 dispatcher installs and capture starts.
+3. Revoke `analytics` and confirm capture shuts down, then regrant to confirm it restarts once.
 
 Sources: [getting started](https://developer.fullstory.com/browser/getting-started/), [asynchronous methods](https://developer.fullstory.com/browser/asynchronous-methods/), [configuration](https://developer.fullstory.com/browser/fullcapture/configure-capture/), [capture controls](https://developer.fullstory.com/browser/fullcapture/capture-data/), [element consent](https://developer.fullstory.com/browser/fullcapture/user-consent/), and [cookie consent](https://help.fullstory.com/hc/en-us/articles/35988237543191-Cookie-Consent-Management-with-Fullstory).
 

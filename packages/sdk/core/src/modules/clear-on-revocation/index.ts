@@ -24,7 +24,7 @@ export type {
  * ```ts
  * const cleanup = createClearOnRevocation({
  *   kernel,
- *   config: { measurement: { cookies: ['_ga', '_ga_*'] } },
+ *   config: { analytics: { cookies: ['_ga', '_ga_*'] } },
  * });
  * ```
  */

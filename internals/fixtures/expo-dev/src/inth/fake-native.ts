@@ -55,7 +55,7 @@ export const CATEGORIES = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 
@@ -69,7 +69,7 @@ export type OptionalCategory = Exclude<Category, 'necessary'>;
 export const OPTIONAL_CATEGORIES: readonly OptionalCategory[] = [
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 
@@ -116,7 +116,7 @@ const EU_COUNTRIES = new Set([
 
 /** The category the drift timer moves on each tick, in order. */
 const DRIFT_ORDER: readonly OptionalCategory[] = [
-	'measurement',
+	'analytics',
 	'marketing',
 	'experience',
 	'functionality',
@@ -245,10 +245,10 @@ const policyIdFor = (model: FakeModel): string => {
 };
 
 const emptyPermissions = (): Permissions => ({
+	analytics: false,
 	experience: false,
 	functionality: false,
 	marketing: false,
-	measurement: false,
 	necessary: true,
 });
 
@@ -993,7 +993,7 @@ export class FakeNativeSdk {
 
 		const core = new FakeCore(this, this.timings, {
 			rotateDriftTarget: () => {
-				const target = DRIFT_ORDER[this.driftCursor] ?? 'measurement';
+				const target = DRIFT_ORDER[this.driftCursor] ?? 'analytics';
 				this.driftCursor = (this.driftCursor + 1) % DRIFT_ORDER.length;
 				return target;
 			},

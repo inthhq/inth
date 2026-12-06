@@ -50,7 +50,7 @@ Call `createTestConsentClient(options)` once per test (each call replaces the pr
 
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `consent` | `'unset'` | `'unset'` owes a prompt with optional categories denied; `'granted'` or `'denied'` stores that choice for all optional categories; an object like `{ measurement: true }` stores those choices with omitted categories denied. |
+| `consent` | `'unset'` | `'unset'` owes a prompt with optional categories denied; `'granted'` or `'denied'` stores that choice for all optional categories; an object like `{ analytics: true }` stores those choices with omitted categories denied. |
 | `ready` | `true` | `false` holds startup in `pending` (`useConsent` returns `false`) until you call `consent.setReady()`. |
 | `nativeUI` | `true` | `false` simulates a build without stock native screens (render `InthProvider` with `autoPresent={false}`). |
 | `trackingAuthorization` | `'unsupported'` | Simulated Apple ATT status (`'unsupported'` matches Android). |
@@ -64,7 +64,7 @@ Call `createTestConsentClient(options)` once per test (each call replaces the pr
 | --- | --- |
 | `useSaveConsents()('all')` | `{ action: 'all' }` |
 | `useSaveConsents()('none')` | `{ action: 'necessary' }` |
-| `useSaveConsents()({ measurement: true })` | `{ action: 'explicit', consents: { measurement: true } }` |
+| `useSaveConsents()({ analytics: true })` | `{ action: 'explicit', consents: { analytics: true } }` |
 
 Accept all and reject all satisfy the owed prompt; per-category saves update only the named categories while leaving the prompt owed until every in-scope category has an answer.
 

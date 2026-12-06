@@ -7,7 +7,7 @@ icon: chart-no-axes-combined
 group: integrations
 ---
 
-The `gainsightPx` helper waits for `measurement` consent before creating `window.aptrinsic` or loading the Gainsight PX SDK, gating both product analytics and in-app engagements. On withdrawal, Inth disables the tag via PX's config API and requests a session reset.
+The `gainsightPx` helper waits for `analytics` consent before creating `window.aptrinsic` or loading the Gainsight PX SDK, gating both product analytics and in-app engagements. On withdrawal, Inth disables the tag via PX's config API and requests a session reset.
 
 ## Configure Gainsight PX
 
@@ -24,7 +24,7 @@ Copy your product/channel key from **Administration > Products** in Gainsight PX
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `productKey` | Required | Product/channel key assigned to `aptrinsic.p` and the loader's `a` query param. Blank values log an error and skip loading. Changing it after startup throws until reload. |
-| `category` | `'measurement'` | Consent category or condition for the SDK. Set `'experience'` if that matches your classification. |
+| `category` | `'analytics'` | Consent category or condition for the SDK. Set `'experience'` if that matches your classification. |
 | `config` | None | JSON-serializable PX startup config assigned to `aptrinsic.c`, such as `fullDomainCookie`, `localStorageCookie`, `usePOST`, and `htmlSanitization`. Changing it after startup throws until reload. Do not set `enableTag`; Inth owns it. |
 | `user` | None | User identify payload with required `id`. Queued only after mapped consent. |
 | `account` | None | Optional account identify payload with required `id`. Sent only when `user` is also provided. |

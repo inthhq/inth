@@ -207,7 +207,7 @@ export const resolveOptOutLink = function resolveOptOutLink(
  *
  * @example
  * ```ts
- * resolveCategoryTitle(translations, 'measurement'); // 'Analytics'
+ * resolveCategoryTitle(translations, 'analytics'); // 'Analytics'
  * ```
  */
 export const resolveCategoryTitle = function resolveCategoryTitle(

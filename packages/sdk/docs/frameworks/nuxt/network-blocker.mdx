@@ -22,7 +22,7 @@ Put serializable rules under `inth` in `nuxt.config.ts`:
 export default defineNuxtConfig({
 	inth: {
 		networkBlocker: {
-			rules: [{ category: 'measurement', domain: 'google-analytics.com' }],
+			rules: [{ category: 'analytics', domain: 'google-analytics.com' }],
 		},
 	},
 });
@@ -50,7 +50,7 @@ export default defineAppConfig({
 Each rule specifies a `domain` (including subdomains, so `google-analytics.com`
 matches `www.google-analytics.com`) and a `category`. Narrow rules with
 `pathIncludes` and `methods`, or pass category expressions such as
-`{ and: ['measurement', 'marketing'] }`.
+`{ and: ['analytics', 'marketing'] }`.
 
 Add `vendor` with a vendor ID to block requests when a visitor switches that
 vendor off. For IAB TCF vendors, use `vendorId` and `iabPurposes`.

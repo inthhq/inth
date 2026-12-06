@@ -199,7 +199,7 @@ private fun Purpose.toConsentCategory(): ConsentCategory =
 		Purpose.NECESSARY -> ConsentCategory.NECESSARY
 		Purpose.FUNCTIONALITY -> ConsentCategory.FUNCTIONALITY
 		Purpose.EXPERIENCE -> ConsentCategory.EXPERIENCE
-		Purpose.MEASUREMENT -> ConsentCategory.MEASUREMENT
+		Purpose.ANALYTICS -> ConsentCategory.ANALYTICS
 		Purpose.MARKETING -> ConsentCategory.MARKETING
 	}
 
@@ -221,7 +221,7 @@ fun resolveOptOutState(
 	}
 	val decidingCategory = when {
 		ConsentCategory.MARKETING in categories -> ConsentCategory.MARKETING
-		ConsentCategory.MEASUREMENT in categories -> ConsentCategory.MEASUREMENT
+		ConsentCategory.ANALYTICS in categories -> ConsentCategory.ANALYTICS
 		else -> categories.firstOrNull()
 	}
 

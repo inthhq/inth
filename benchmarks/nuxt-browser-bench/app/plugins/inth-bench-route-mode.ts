@@ -28,7 +28,7 @@ export default defineNuxtPlugin({
 		} else if (route.path === '/gate') {
 			// The consent gate mirrors CookieBench's Nuxt fixture: the built
 			// manifest() mode with server resolution and three categories.
-			inth.consentCategories = ['necessary', 'measurement', 'marketing'];
+			inth.consentCategories = ['necessary', 'analytics', 'marketing'];
 		} else if (route.path !== '/ssr-manifest') {
 			inth.mode = { type: 'hosted' };
 		}

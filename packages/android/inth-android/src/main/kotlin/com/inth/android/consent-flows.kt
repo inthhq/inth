@@ -49,7 +49,7 @@ val ConsentCore.snapshotFlow: StateFlow<ConsentSnapshot>
  * the same instance.
  *
  * ```kotlin
- * val measurement by core.decisionFlow(ConsentCategory.MEASUREMENT).collectAsState()
+ * val measurement by core.decisionFlow(ConsentCategory.ANALYTICS).collectAsState()
  * ```
  */
 fun ConsentCore.decisionFlow(category: ConsentCategory): StateFlow<ConsentDecision> =

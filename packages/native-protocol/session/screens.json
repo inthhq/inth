@@ -22,8 +22,8 @@
 							"grants": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"group": "primary",
@@ -44,8 +44,8 @@
 							"refuses": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"required": false,
@@ -53,13 +53,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -103,7 +103,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:5868c5814e71bd6a3ca0dcbfda7f4bf808afac990199add5060bdaccd7775f45"
+					"hash": "envelope:260e80dc8d7fb830f2b6465cc81dadacdbb8547983f354e3cb4c6f5c752f0e2d"
 				},
 				"layer": {
 					"blocking": false,
@@ -116,8 +116,8 @@
 							"grants": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"group": "primary",
@@ -138,8 +138,8 @@
 							"refuses": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"required": false,
@@ -147,13 +147,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -197,7 +197,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:5868c5814e71bd6a3ca0dcbfda7f4bf808afac990199add5060bdaccd7775f45"
+					"hash": "envelope:260e80dc8d7fb830f2b6465cc81dadacdbb8547983f354e3cb4c6f5c752f0e2d"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -221,7 +221,7 @@
 							"lines": [],
 							"missing": false
 						},
-						"purpose:measurement": {
+						"purpose:analytics": {
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
@@ -305,7 +305,7 @@
 					"rows": [
 						{
 							"children": [],
-							"control": "purpose:measurement",
+							"control": "purpose:analytics",
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
@@ -343,8 +343,8 @@
 							"grants": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"group": "primary",
@@ -365,8 +365,8 @@
 							"refuses": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"required": false,
@@ -374,13 +374,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -424,7 +424,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:5868c5814e71bd6a3ca0dcbfda7f4bf808afac990199add5060bdaccd7775f45"
+					"hash": "envelope:260e80dc8d7fb830f2b6465cc81dadacdbb8547983f354e3cb4c6f5c752f0e2d"
 				},
 				"layer": {
 					"blocking": false,
@@ -437,8 +437,8 @@
 							"grants": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"group": "primary",
@@ -459,8 +459,8 @@
 							"refuses": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"required": false,
@@ -468,13 +468,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -518,14 +518,14 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:5868c5814e71bd6a3ca0dcbfda7f4bf808afac990199add5060bdaccd7775f45"
+					"hash": "envelope:260e80dc8d7fb830f2b6465cc81dadacdbb8547983f354e3cb4c6f5c752f0e2d"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {},
 				"show": "settings",
 				"staged": {
-					"purpose:measurement": true
+					"purpose:analytics": true
 				},
 				"v": 1,
 				"view": "view-1",
@@ -544,7 +544,7 @@
 							"lines": [],
 							"missing": false
 						},
-						"purpose:measurement": {
+						"purpose:analytics": {
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
@@ -628,7 +628,7 @@
 					"rows": [
 						{
 							"children": [],
-							"control": "purpose:measurement",
+							"control": "purpose:analytics",
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
@@ -667,8 +667,8 @@
 							"grants": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"group": "primary",
@@ -689,8 +689,8 @@
 							"refuses": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"required": false,
@@ -698,13 +698,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -748,7 +748,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:2b7a07fd2d2d4163e4367f2756cb5ef40cfcfc5686115f594313742900b7b46d"
+					"hash": "envelope:b1b26514b70c33e65c69ac79c800a743f1a574df135592b537f4970d5c6fddef"
 				},
 				"layer": {
 					"blocking": false,
@@ -761,8 +761,8 @@
 							"grants": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"group": "primary",
@@ -783,8 +783,8 @@
 							"refuses": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"required": false,
@@ -792,13 +792,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -842,7 +842,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:2b7a07fd2d2d4163e4367f2756cb5ef40cfcfc5686115f594313742900b7b46d"
+					"hash": "envelope:b1b26514b70c33e65c69ac79c800a743f1a574df135592b537f4970d5c6fddef"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -866,7 +866,7 @@
 							"lines": [],
 							"missing": false
 						},
-						"purpose:measurement": {
+						"purpose:analytics": {
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
@@ -950,7 +950,7 @@
 					"rows": [
 						{
 							"children": [],
-							"control": "purpose:measurement",
+							"control": "purpose:analytics",
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
@@ -991,8 +991,8 @@
 									"stats"
 								],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"group": "primary",
@@ -1016,8 +1016,8 @@
 									"stats"
 								],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"required": false,
@@ -1025,13 +1025,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -1041,14 +1041,14 @@
 						{
 							"disabled": false,
 							"group": "vendor:acme",
-							"id": "op:stats@measurement",
+							"id": "op:stats@analytics",
 							"kind": "operation-switch",
 							"layer": "settings",
 							"locked": false,
 							"operation": "stats",
-							"parent": "purpose:measurement",
+							"parent": "purpose:analytics",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"requirement": "consent",
@@ -1113,7 +1113,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:5b50662c28ac58a5ccb4bee9dfc13f47ec36a5cc0b2b9a715723175b86df42a7"
+					"hash": "envelope:154552c30cafe91d48adea51c29ae7248e1424a21ade3745420a0a60e544024d"
 				},
 				"layer": {
 					"blocking": false,
@@ -1129,8 +1129,8 @@
 									"stats"
 								],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"group": "primary",
@@ -1154,8 +1154,8 @@
 									"stats"
 								],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"required": false,
@@ -1163,13 +1163,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -1179,14 +1179,14 @@
 						{
 							"disabled": false,
 							"group": "vendor:acme",
-							"id": "op:stats@measurement",
+							"id": "op:stats@analytics",
 							"kind": "operation-switch",
 							"layer": "settings",
 							"locked": false,
 							"operation": "stats",
-							"parent": "purpose:measurement",
+							"parent": "purpose:analytics",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"requirement": "consent",
@@ -1251,7 +1251,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:5b50662c28ac58a5ccb4bee9dfc13f47ec36a5cc0b2b9a715723175b86df42a7"
+					"hash": "envelope:154552c30cafe91d48adea51c29ae7248e1424a21ade3745420a0a60e544024d"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -1275,13 +1275,13 @@
 							"lines": [],
 							"missing": false
 						},
-						"purpose:measurement": {
+						"purpose:analytics": {
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
 							"missing": false
 						},
-						"op:stats@measurement": {
+						"op:stats@analytics": {
 							"description": "",
 							"label": "stats",
 							"lines": [],
@@ -1373,7 +1373,7 @@
 							"children": [
 								{
 									"children": [],
-									"control": "op:stats@measurement",
+									"control": "op:stats@analytics",
 									"description": "",
 									"disabled": false,
 									"kind": "operation-switch",
@@ -1381,7 +1381,7 @@
 									"value": false
 								}
 							],
-							"control": "purpose:measurement",
+							"control": "purpose:analytics",
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
@@ -1429,8 +1429,8 @@
 							"grants": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"group": "primary",
@@ -1451,8 +1451,8 @@
 							"refuses": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"required": false,
@@ -1460,13 +1460,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -1520,7 +1520,7 @@
 					"onClose": "refuse",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:717ce5a99e0361d22d7adf4cadbe9ba5f310c2f6912cb04ee7cb07c7d8b71723"
+					"hash": "envelope:59e32a0487cea62b868296a5ab717d2ed50b365fd2dd0e93c392d47e8fc303d1"
 				},
 				"layer": {
 					"blocking": false,
@@ -1533,8 +1533,8 @@
 							"grants": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"group": "primary",
@@ -1555,8 +1555,8 @@
 							"refuses": {
 								"operations": [],
 								"purposes": [
-									"marketing",
-									"measurement"
+									"analytics",
+									"marketing"
 								]
 							},
 							"required": false,
@@ -1564,13 +1564,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -1624,7 +1624,7 @@
 					"onClose": "refuse",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:717ce5a99e0361d22d7adf4cadbe9ba5f310c2f6912cb04ee7cb07c7d8b71723"
+					"hash": "envelope:59e32a0487cea62b868296a5ab717d2ed50b365fd2dd0e93c392d47e8fc303d1"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -1648,7 +1648,7 @@
 							"lines": [],
 							"missing": false
 						},
-						"purpose:measurement": {
+						"purpose:analytics": {
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
@@ -1738,7 +1738,7 @@
 					"rows": [
 						{
 							"children": [],
-							"control": "purpose:measurement",
+							"control": "purpose:analytics",
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
@@ -1836,7 +1836,7 @@
 							"locked": false,
 							"notice": {
 								"id": "xt:device-access",
-								"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
+								"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 							},
 							"required": true,
 							"scope": "device",
@@ -1862,13 +1862,13 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e",
-						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
+						"notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5",
+						"notice:e394aa87ace06c8ea18b1e6d5a8019cba8e1bc39f159f40fc43cc2a4d7a2b27a"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:f51686712f855948098fcf4119834287bc4171d99a8b7db18e768617fb57de33"
+					"hash": "envelope:a27b037b4a0ac5fc2df321785901cad93afbd04c9784e812587449a75dee13a7"
 				},
 				"layer": {
 					"blocking": false,
@@ -1937,7 +1937,7 @@
 							"locked": false,
 							"notice": {
 								"id": "xt:device-access",
-								"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
+								"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 							},
 							"required": true,
 							"scope": "device",
@@ -1963,13 +1963,13 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e",
-						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
+						"notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5",
+						"notice:e394aa87ace06c8ea18b1e6d5a8019cba8e1bc39f159f40fc43cc2a4d7a2b27a"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:f51686712f855948098fcf4119834287bc4171d99a8b7db18e768617fb57de33"
+					"hash": "envelope:a27b037b4a0ac5fc2df321785901cad93afbd04c9784e812587449a75dee13a7"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -2200,13 +2200,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -2291,15 +2291,15 @@
 							"activity": "sale",
 							"actor": "person",
 							"disabled": false,
-							"group": "purpose:measurement",
-							"id": "sep:purpose:measurement#measurement#sale",
+							"group": "purpose:analytics",
+							"id": "sep:purpose:analytics#analytics#sale",
 							"kind": "separate-switch",
 							"layer": "settings",
 							"locked": false,
-							"operation": "purpose:measurement",
-							"parent": "purpose:measurement",
+							"operation": "purpose:analytics",
+							"parent": "purpose:analytics",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"requirement": "consent",
@@ -2370,7 +2370,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:71326157deca391d4c39d8a61a2b068342efe8b857dbdc347137d5755a18a5bd"
+					"hash": "envelope:0c1ed482546cbe676f6b5ee68cc48415b971754faa984484dada28daa11999a4"
 				},
 				"layer": {
 					"blocking": false,
@@ -2452,13 +2452,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -2543,15 +2543,15 @@
 							"activity": "sale",
 							"actor": "person",
 							"disabled": false,
-							"group": "purpose:measurement",
-							"id": "sep:purpose:measurement#measurement#sale",
+							"group": "purpose:analytics",
+							"id": "sep:purpose:analytics#analytics#sale",
 							"kind": "separate-switch",
 							"layer": "settings",
 							"locked": false,
-							"operation": "purpose:measurement",
-							"parent": "purpose:measurement",
+							"operation": "purpose:analytics",
+							"parent": "purpose:analytics",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"requirement": "consent",
@@ -2622,7 +2622,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:71326157deca391d4c39d8a61a2b068342efe8b857dbdc347137d5755a18a5bd"
+					"hash": "envelope:0c1ed482546cbe676f6b5ee68cc48415b971754faa984484dada28daa11999a4"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -2664,7 +2664,7 @@
 							"lines": [],
 							"missing": false
 						},
-						"purpose:measurement": {
+						"purpose:analytics": {
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
@@ -2694,7 +2694,7 @@
 							"lines": [],
 							"missing": false
 						},
-						"sep:purpose:measurement#measurement#sale": {
+						"sep:purpose:analytics#analytics#sale": {
 							"description": "",
 							"label": "Analytics: Selling your personal information",
 							"lines": [],
@@ -2843,7 +2843,7 @@
 							"children": [
 								{
 									"children": [],
-									"control": "sep:purpose:measurement#measurement#sale",
+									"control": "sep:purpose:analytics#analytics#sale",
 									"description": "",
 									"disabled": false,
 									"kind": "separate-switch",
@@ -2851,7 +2851,7 @@
 									"value": false
 								}
 							],
-							"control": "purpose:measurement",
+							"control": "purpose:analytics",
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
@@ -2927,7 +2927,7 @@
 							"refuses": {
 								"operations": [],
 								"purposes": [
-									"measurement"
+									"analytics"
 								]
 							},
 							"required": false,
@@ -2935,13 +2935,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -2951,15 +2951,15 @@
 						{
 							"actor": "guardian",
 							"disabled": false,
-							"group": "purpose:measurement",
-							"id": "step:guardian:analytics@measurement",
+							"group": "purpose:analytics",
+							"id": "step:guardian:analytics@analytics",
 							"kind": "consent-step",
 							"layer": "settings",
 							"locked": false,
 							"operation": "analytics",
-							"parent": "purpose:measurement",
+							"parent": "purpose:analytics",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"requirement": "consent",
@@ -2970,15 +2970,15 @@
 						{
 							"actor": "self",
 							"disabled": false,
-							"group": "purpose:measurement",
-							"id": "step:self:analytics@measurement",
+							"group": "purpose:analytics",
+							"id": "step:self:analytics@analytics",
 							"kind": "consent-step",
 							"layer": "settings",
 							"locked": false,
 							"operation": "analytics",
-							"parent": "purpose:measurement",
+							"parent": "purpose:analytics",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"requirement": "consent",
@@ -3009,7 +3009,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:419ab4d79ad6a9893ffc176d8251ed5a22996805ba78546b3fbd43b846b22889"
+					"hash": "envelope:2d81de1f26d61fb7a59fc767a0450dc3e41e7f4dc20b5786d8969f6d0abc18b6"
 				},
 				"layer": {
 					"blocking": false,
@@ -3041,7 +3041,7 @@
 							"refuses": {
 								"operations": [],
 								"purposes": [
-									"measurement"
+									"analytics"
 								]
 							},
 							"required": false,
@@ -3049,13 +3049,13 @@
 							"viewRevision": "root"
 						},
 						{
-							"group": "purpose:measurement",
-							"id": "purpose:measurement",
+							"group": "purpose:analytics",
+							"id": "purpose:analytics",
 							"kind": "purpose-switch",
 							"layer": "settings",
 							"locked": false,
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"value": "unanswered",
@@ -3065,15 +3065,15 @@
 						{
 							"actor": "guardian",
 							"disabled": false,
-							"group": "purpose:measurement",
-							"id": "step:guardian:analytics@measurement",
+							"group": "purpose:analytics",
+							"id": "step:guardian:analytics@analytics",
 							"kind": "consent-step",
 							"layer": "settings",
 							"locked": false,
 							"operation": "analytics",
-							"parent": "purpose:measurement",
+							"parent": "purpose:analytics",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"requirement": "consent",
@@ -3084,15 +3084,15 @@
 						{
 							"actor": "self",
 							"disabled": false,
-							"group": "purpose:measurement",
-							"id": "step:self:analytics@measurement",
+							"group": "purpose:analytics",
+							"id": "step:self:analytics@analytics",
 							"kind": "consent-step",
 							"layer": "settings",
 							"locked": false,
 							"operation": "analytics",
-							"parent": "purpose:measurement",
+							"parent": "purpose:analytics",
 							"purposes": [
-								"measurement"
+								"analytics"
 							],
 							"required": true,
 							"requirement": "consent",
@@ -3123,7 +3123,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:419ab4d79ad6a9893ffc176d8251ed5a22996805ba78546b3fbd43b846b22889"
+					"hash": "envelope:2d81de1f26d61fb7a59fc767a0450dc3e41e7f4dc20b5786d8969f6d0abc18b6"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -3147,19 +3147,19 @@
 							"lines": [],
 							"missing": false
 						},
-						"purpose:measurement": {
+						"purpose:analytics": {
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
 							"missing": false
 						},
-						"step:guardian:analytics@measurement": {
+						"step:guardian:analytics@analytics": {
 							"description": "Needs a parent or guardian",
 							"label": "Parent or guardian agrees: analytics",
 							"lines": [],
 							"missing": false
 						},
-						"step:self:analytics@measurement": {
+						"step:self:analytics@analytics": {
 							"description": "",
 							"label": "I agree: analytics",
 							"lines": [],
@@ -3239,7 +3239,7 @@
 							"children": [
 								{
 									"children": [],
-									"control": "step:guardian:analytics@measurement",
+									"control": "step:guardian:analytics@analytics",
 									"description": "Needs a parent or guardian",
 									"disabled": true,
 									"kind": "consent-step",
@@ -3248,7 +3248,7 @@
 								},
 								{
 									"children": [],
-									"control": "step:self:analytics@measurement",
+									"control": "step:self:analytics@analytics",
 									"description": "",
 									"disabled": false,
 									"kind": "consent-step",
@@ -3256,7 +3256,7 @@
 									"value": false
 								}
 							],
-							"control": "purpose:measurement",
+							"control": "purpose:analytics",
 							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
@@ -3625,7 +3625,7 @@
 							"locked": false,
 							"notice": {
 								"id": "@settings-link",
-								"version": "notice:8c16effd2cb6a597f7cc0efc10b5bff991989576b1eff1e4601da8c0cef8fd1e"
+								"version": "notice:0969658071d9bf8af21c80713dc20fa480229ad4ccd307afcc4b140b1259a0cb"
 							},
 							"required": true,
 							"scope": "device",
@@ -3641,12 +3641,12 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:8c16effd2cb6a597f7cc0efc10b5bff991989576b1eff1e4601da8c0cef8fd1e"
+						"notice:0969658071d9bf8af21c80713dc20fa480229ad4ccd307afcc4b140b1259a0cb"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:6810b1bd331348711a43bd893fee07d0ec95113fd599f3577a195c428f4c46d2"
+					"hash": "envelope:005995780e3a024cb6595b4d3e4b02a9f56fa5e4de7ef0b54d446ee073ab2af8"
 				},
 				"layer": null,
 				"lifts": [],
@@ -3823,12 +3823,12 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e"
+						"notice:e394aa87ace06c8ea18b1e6d5a8019cba8e1bc39f159f40fc43cc2a4d7a2b27a"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:3e58c8a8f09d230523ebedf7f0091284af7b9269effe27402d04b62f2d360996"
+					"hash": "envelope:bda89199990b81cb35ffcacf5c2e41ee956d9106ccb94fe0af07480e08fea803"
 				},
 				"layer": {
 					"blocking": false,
@@ -3895,7 +3895,7 @@
 							"locked": false,
 							"notice": {
 								"id": "xt:device-access",
-								"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
+								"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 							},
 							"required": true,
 							"scope": "device",
@@ -3911,13 +3911,13 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e",
-						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
+						"notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5",
+						"notice:e394aa87ace06c8ea18b1e6d5a8019cba8e1bc39f159f40fc43cc2a4d7a2b27a"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:4fa253dd2554a341ef6ab9bd0be38b31588de0476f600a876f4a29d4438439fa"
+					"hash": "envelope:eb984a289f43a78110fb875ce6857315b81c5a3e2d72afc8e7f6ac4a668a11fe"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -4586,7 +4586,7 @@
 							"locked": false,
 							"notice": {
 								"id": "xt:device-access",
-								"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
+								"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 							},
 							"required": true,
 							"scope": "device",
@@ -4602,13 +4602,13 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e",
-						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
+						"notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5",
+						"notice:e394aa87ace06c8ea18b1e6d5a8019cba8e1bc39f159f40fc43cc2a4d7a2b27a"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:4fa253dd2554a341ef6ab9bd0be38b31588de0476f600a876f4a29d4438439fa"
+					"hash": "envelope:eb984a289f43a78110fb875ce6857315b81c5a3e2d72afc8e7f6ac4a668a11fe"
 				},
 				"layer": {
 					"blocking": false,
@@ -4675,7 +4675,7 @@
 							"locked": false,
 							"notice": {
 								"id": "xt:device-access",
-								"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
+								"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 							},
 							"required": true,
 							"scope": "device",
@@ -4691,13 +4691,13 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e",
-						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
+						"notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5",
+						"notice:e394aa87ace06c8ea18b1e6d5a8019cba8e1bc39f159f40fc43cc2a4d7a2b27a"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:4fa253dd2554a341ef6ab9bd0be38b31588de0476f600a876f4a29d4438439fa"
+					"hash": "envelope:eb984a289f43a78110fb875ce6857315b81c5a3e2d72afc8e7f6ac4a668a11fe"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",

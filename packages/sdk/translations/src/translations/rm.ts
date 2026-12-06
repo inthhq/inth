@@ -32,6 +32,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				"Quests cookies ans gidan a chapir co ils visitaders interageschan cun la pagina d'internet e meglierar sia prestaziun.",
+			title: 'Analisa',
+		},
 		experience: {
 			description:
 				"Quests cookies ans gidan a porscher ina meglra experientscha d'utilisader e testar novas funcziuns.",
@@ -46,11 +51,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Quests cookies vegnan duvrads per mussar reclamas relevantas e per evaluar lur efficacitad.',
 			title: 'Marketing',
-		},
-		measurement: {
-			description:
-				"Quests cookies ans gidan a chapir co ils visitaders interageschan cun la pagina d'internet e meglierar sia prestaziun.",
-			title: 'Analisa',
 		},
 		necessary: {
 			description:

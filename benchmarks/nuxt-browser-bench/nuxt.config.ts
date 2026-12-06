@@ -87,7 +87,7 @@ if (baselineBuild) {
 				'necessary',
 				'functionality',
 				'experience',
-				'measurement',
+				'analytics',
 				'marketing',
 			],
 			disableAnimation: true,

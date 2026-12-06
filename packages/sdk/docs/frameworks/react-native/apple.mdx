@@ -18,7 +18,7 @@ Call `InthApple.install` during app startup before initializing optional native 
 
 <include src="../../shared/examples/native/core-swift/AppleInstallation/apple-install.mdx" />
 
-The installer verifies Keychain access, hydrates saved choices synchronously, and returns the process-wide core (repeated calls return the same engine without changing configuration). Gate optional SDKs with `Inth.isAllowed(.measurement)` or `Inth.decision(for: .measurement)` and keep a subscription active so withdrawals stop collection.
+The installer verifies Keychain access, hydrates saved choices synchronously, and returns the process-wide core (repeated calls return the same engine without changing configuration). Gate optional SDKs with `Inth.isAllowed(.analytics)` or `Inth.decision(for: .analytics)` and keep a subscription active so withdrawals stop collection.
 
 If Keychain is locked at launch, `protectedStorageUnavailable` leaves no engine installed. Retry when protected data becomes available or the app becomes active, and never fall back to memory or plaintext storage. Keychain entries can persist across uninstalls.
 

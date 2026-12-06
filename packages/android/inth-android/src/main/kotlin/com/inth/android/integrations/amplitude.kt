@@ -23,7 +23,7 @@ import com.inth.core.model.ConsentCategory
  */
 class AmplitudeIntegration(
 	core: ConsentCore,
-	category: ConsentCategory = ConsentCategory.MEASUREMENT,
+	category: ConsentCategory = ConsentCategory.ANALYTICS,
 	setOptOut: (Boolean) -> Unit,
 	onError: (Exception) -> Unit,
 ) : AutoCloseable {

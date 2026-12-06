@@ -34,7 +34,7 @@ pnpm add @inth/sdk-core
 1. Create one runtime for the page with `createConsentRuntime`, your `projectUrl`, and a mode such as `hosted()`
 2. Call `runtime.start()` in the browser
 3. Render your banner from `runtime.kernel.getSnapshot()` and update it from `runtime.kernel.subscribe()`
-4. Record choices with `runtime.kernel.commands.save('all')`, `save('none')`, or an object such as `{ measurement: true }`
+4. Record choices with `runtime.kernel.commands.save('all')`, `save('none')`, or an object such as `{ analytics: true }`
 5. For the full walkthrough, see the [headless runtime guide](https://inth.com/docs/sdk/javascript/headless)
 
 ```ts

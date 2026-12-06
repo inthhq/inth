@@ -50,8 +50,8 @@ const quiet: PolicyObservation = {
 	events: { 'choice-recorded': 0, 'notice-dismissed': 0 },
 	storage: 'unchanged',
 };
-const denied = { marketing: false, measurement: false, necessary: true };
-const granted = { marketing: true, measurement: true, necessary: true };
+const denied = { analytics: false, marketing: false, necessary: true };
+const granted = { analytics: true, marketing: true, necessary: true };
 const blockedGates: PolicyObservation['gates'] = {
 	consentMode: 'denied',
 	iframe: 'placeholder',
@@ -164,9 +164,9 @@ const noneRegime: readonly PolicyScenario[] = [
 					choice: null,
 					firstLayer: 'hidden',
 					permissions: {
+						analytics: false,
 						functionality: true,
 						marketing: false,
-						measurement: false,
 						necessary: true,
 					},
 					prompt: { kind: 'none' },
@@ -236,8 +236,8 @@ const expiry = (['opt-in', 'opt-out'] as const).flatMap((model) => [
 		'legacy-expired-mixed',
 		{
 			permissions: {
+				analytics: false,
 				marketing: model === 'opt-out',
-				measurement: false,
 				necessary: true,
 			},
 			prompt: { kind: 'none' },
@@ -460,7 +460,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 			{
 				expect: {
 					choice: policyChoice(
-						{ marketing: true, measurement: true },
+						{ analytics: true, marketing: true },
 						POLICY_NOW
 					),
 					consentCallbacks: 1,
@@ -475,7 +475,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 				expect: {
 					...quiet,
 					choice: policyChoice(
-						{ marketing: true, measurement: true },
+						{ analytics: true, marketing: true },
 						POLICY_NOW
 					),
 					firstLayer: 'hidden',
@@ -510,12 +510,12 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 	...expiry,
 	hydrateScenario('json-absence-is-undecided', 'legacy-partial-json', {
 		choice: POLICY_RECORDS['legacy-partial-json'].expected.choice,
-		permissions: { marketing: true, measurement: false },
+		permissions: { analytics: false, marketing: true },
 		prompt: { kind: 'choice', reason: 'missing' },
 	}),
 	hydrateScenario('compact-absence-is-denial', 'legacy-compact-omitted-false', {
 		choice: POLICY_RECORDS['legacy-compact-omitted-false'].expected.choice,
-		permissions: { marketing: true, measurement: false },
+		permissions: { analytics: false, marketing: true },
 		prompt: { kind: 'none' },
 	}),
 	hydrateScenario(
@@ -559,7 +559,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 			{
 				expect: {
 					...quiet,
-					permissions: { marketing: false, measurement: true },
+					permissions: { analytics: true, marketing: false },
 					prompt: { kind: 'choice', reason: 'expired' },
 				},
 				operation: { kind: 'hydrate' },
@@ -569,7 +569,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 					choice: {
 						categories: {
 							...policyChoice({ marketing: true }, POLICY_EXPIRED).categories,
-							...policyChoice({ measurement: true }, POLICY_NOW).categories,
+							...policyChoice({ analytics: true }, POLICY_NOW).categories,
 						},
 						version: 3,
 					},
@@ -578,7 +578,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 					prompt: { kind: 'choice', reason: 'expired' },
 					storage: 'choice-v3',
 				},
-				operation: { kind: 'save', values: { measurement: true } },
+				operation: { kind: 'save', values: { analytics: true } },
 			},
 			{
 				expect: { ...quiet, prompt: { kind: 'choice', reason: 'expired' } },
@@ -607,7 +607,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 						version: 3,
 					},
 					consentCallbacks: 1,
-					permissions: { marketing: false, measurement: true },
+					permissions: { analytics: true, marketing: false },
 					prompt: { kind: 'none' },
 					storage: 'choice-v3',
 				},
@@ -681,7 +681,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 					},
 					firstLayer: 'hidden',
 					noticeDismissal: 'current',
-					permissions: { marketing: false, measurement: false },
+					permissions: { analytics: false, marketing: false },
 					prompt: { kind: 'none' },
 					storage: 'choice-and-notice',
 				},
@@ -695,7 +695,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 					choice: policyChoice({ marketing: false }, POLICY_NOW),
 					firstLayer: 'hidden',
 					noticeDismissal: 'current',
-					permissions: { marketing: false, measurement: false },
+					permissions: { analytics: false, marketing: false },
 					prompt: { kind: 'none' },
 				},
 				operation: { kind: 'reload' },
@@ -703,7 +703,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 			{
 				expect: {
 					...quiet,
-					permissions: { marketing: false, measurement: false },
+					permissions: { analytics: false, marketing: false },
 					prompt: { kind: 'notice', reason: 'expired' },
 				},
 				operation: { kind: 'advance-time', now: POLICY_NOW + POLICY_MAX_AGE },
@@ -874,7 +874,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 			{
 				expect: {
 					choice: policyChoice(
-						{ marketing: true, measurement: true },
+						{ analytics: true, marketing: true },
 						POLICY_NOW
 					),
 					consentCallbacks: 1,

@@ -224,12 +224,12 @@ declare global {
  * Heap configuration script chain-loads the versioned heap.js runtime.
  *
  * Heap does not document a browser opt-out API that can make an already loaded
- * runtime inert for Inth's purposes, so Inth gates the load on `measurement`
+ * runtime inert for Inth's purposes, so Inth gates the load on `analytics`
  * consent and unloads the script when that consent is revoked.
  */
 export const heapManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			ifUndefined: true,
@@ -425,7 +425,7 @@ export const remote =
  * that never loads.
  *
  * Heap autocaptures interactions as soon as heap.js loads. Inth therefore
- * gates the config loader on `measurement` consent and unloads the script when
+ * gates the config loader on `analytics` consent and unloads the script when
  * that consent is revoked.
  *
  * @example
@@ -448,7 +448,7 @@ export const heap = function heap({
 	const normalizedEnvId = readId(envId);
 	if (normalizedEnvId === undefined) {
 		return skipMissingId('heap', 'envId', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: heapManifest,
 		});
 	}

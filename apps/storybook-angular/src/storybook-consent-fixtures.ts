@@ -57,17 +57,17 @@ export const editableConsentOptions: Partial<InthOptions> = {
 	consentCategories: [
 		'necessary',
 		'functionality',
-		'measurement',
+		'analytics',
 		'experience',
 		'marketing',
 	],
 };
 
 export const editableStoredConsent: ConsentRecord = {
+	analytics: false,
 	experience: false,
 	functionality: false,
 	marketing: false,
-	measurement: false,
 	necessary: true,
 };
 

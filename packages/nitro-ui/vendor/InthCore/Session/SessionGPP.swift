@@ -168,7 +168,7 @@ enum SessionGPPResolver {
 
     /// The purposes an opt-out falls back to where the policy ties the activity to none:
     /// `US_OPT_OUT_FALLBACK_PURPOSES` on web.
-    private static let optOutFallbackPurposes: [Policy.Purpose] = [.measurement, .marketing]
+    private static let optOutFallbackPurposes: [Policy.Purpose] = [.analytics, .marketing]
 
     /// Gate reasons that mean the visitor has not permitted a purpose: `NOT_PERMITTED_REASONS` on web.
     private static let notPermittedReasons: Set<String> = [

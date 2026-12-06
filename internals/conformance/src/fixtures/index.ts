@@ -7,17 +7,17 @@ export const editableConsentOptions = {
 	consentCategories: [
 		'necessary',
 		'functionality',
-		'measurement',
+		'analytics',
 		'experience',
 		'marketing',
 	],
 };
 
 export const editableStoredConsent: Record<string, boolean> = {
+	analytics: false,
 	experience: false,
 	functionality: false,
 	marketing: false,
-	measurement: false,
 	necessary: true,
 };
 

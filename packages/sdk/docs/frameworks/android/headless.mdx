@@ -144,7 +144,7 @@ Size text in `sp`, let rows expand, and test at font scale 2.
 
 ## Read the current permission
 
-`Inth.isAllowed(ConsentCategory.MEASUREMENT)` performs a synchronous memory read returning `false` for both refusals and unresolved policies. Use `Inth.decision(ConsentCategory.MEASUREMENT)` to distinguish all three states:
+`Inth.isAllowed(ConsentCategory.ANALYTICS)` performs a synchronous memory read returning `false` for both refusals and unresolved policies. Use `Inth.decision(ConsentCategory.ANALYTICS)` to distinguish all three states:
 
 | Decision | Integration action |
 | --- | --- |

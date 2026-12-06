@@ -63,7 +63,7 @@ export const devToolsFlow: PlayFunction = async (context) => {
 	expect(panel.queryByRole('switch', { name: /Experience/u })).toBeNull();
 	await userEvent.click(panel.getByRole('button', { name: 'Accept all' }));
 	await waitFor(() =>
-		expect(panel.getByRole('switch', { name: /Measurement/u })).toBeChecked()
+		expect(panel.getByRole('switch', { name: /Analytics/u })).toBeChecked()
 	);
 	await waitFor(() =>
 		expect(panel.getByText('Displayed consents accepted.')).toBeVisible()
@@ -105,9 +105,7 @@ export const devToolsFlow: PlayFunction = async (context) => {
 	await userEvent.click(panel.getByRole('tab', { name: 'Consents' }));
 	await userEvent.click(panel.getByRole('button', { name: 'Reject optional' }));
 	await waitFor(() =>
-		expect(
-			panel.getByRole('switch', { name: /Measurement/u })
-		).not.toBeChecked()
+		expect(panel.getByRole('switch', { name: /Analytics/u })).not.toBeChecked()
 	);
 	await waitFor(() =>
 		expect(

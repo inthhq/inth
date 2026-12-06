@@ -8,7 +8,7 @@ extension Policy {
         case necessary
         case functionality
         case experience
-        case measurement
+        case analytics
         case marketing
 
         var syntheticOperationKey: String { "purpose:\(rawValue)" }
@@ -18,14 +18,14 @@ extension Policy {
     public enum OptionalPurpose: String, CaseIterable, Codable, Hashable, Sendable {
         case functionality
         case experience
-        case measurement
+        case analytics
         case marketing
 
         var purpose: Purpose {
             switch self {
             case .functionality: return .functionality
             case .experience: return .experience
-            case .measurement: return .measurement
+            case .analytics: return .analytics
             case .marketing: return .marketing
             }
         }

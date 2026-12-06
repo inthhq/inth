@@ -71,7 +71,7 @@ const PURPOSES: ReadonlySet<unknown> = new Set([
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ]);
 

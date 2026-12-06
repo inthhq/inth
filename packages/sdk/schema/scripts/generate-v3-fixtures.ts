@@ -48,7 +48,7 @@ import type {
 const OPTIONAL_PURPOSES: readonly Purpose[] = [
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 

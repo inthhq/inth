@@ -45,7 +45,7 @@ export const isPlatformTrackingSatisfied = function isPlatformTrackingSatisfied(
  *
  * Both halves have to say yes, and the consent half decides alone in one
  * direction: no platform arm turns `denied` or `pending` into permission. A
- * device with ATT authorized and `measurement` denied is denied, and the
+ * device with ATT authorized and `analytics` denied is denied, and the
  * advertising identifier stays unavailable with it. A device whose policy has not
  * resolved stays unresolved no matter what Apple reported, because `pending` is a
  * wait and an OS prompt does not end a wait.

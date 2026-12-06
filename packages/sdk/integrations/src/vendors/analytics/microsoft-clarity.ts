@@ -22,7 +22,7 @@ export type ClarityConsentState = 'granted' | 'denied';
 /**
  * Consent V2 payload sent to Microsoft Clarity.
  *
- * Inth maps `marketing` consent to `ad_Storage` and `measurement` consent to
+ * Inth maps `marketing` consent to `ad_Storage` and `analytics` consent to
  * `analytics_Storage`.
  */
 export interface ClarityConsentV2Payload {
@@ -45,7 +45,7 @@ export type ClarityConsentValue =
 				| 'ad_storage'
 				| 'analytics_storage'
 				| 'marketing'
-				| 'measurement'
+				| 'analytics'
 				| 'analytics',
 				ClarityConsentState | boolean
 			>
@@ -143,7 +143,7 @@ const getClarityConsentDefaults = function getClarityConsentDefaults(
 	const analyticsStorage = getConsentValue(defaultConsent, [
 		'analytics_Storage',
 		'analytics_storage',
-		'measurement',
+		'analytics',
 		'analytics',
 	]);
 	return {
@@ -174,10 +174,10 @@ export const clarityManifest = {
 			type: 'defineStubFunction',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	consentMapping: {
+		analytics: ['analytics_Storage'],
 		marketing: ['ad_Storage'],
-		measurement: ['analytics_Storage'],
 	},
 	consentSignal: 'clarity',
 	consentSignalDefaults: '{{consentDefaults}}',
@@ -210,7 +210,7 @@ export interface ClarityOptions {
 	/**
 	 * Optional initial Consent V2 value queued before the script loads.
 	 *
-	 * By default, Inth maps `measurement` to `analytics_Storage` and `marketing`
+	 * By default, Inth maps `analytics` to `analytics_Storage` and `marketing`
 	 * to `ad_Storage`. Pass this only when boot-time consent must override the
 	 * current Inth consent state.
 	 */
@@ -268,7 +268,7 @@ export const clarity = function clarity(options: ClarityOptions): Script {
 	const normalizedId = readId(options.id);
 	if (scriptUrl === undefined && normalizedId === undefined) {
 		return skipMissingId('clarity', 'id', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: clarityManifest,
 		});
 	}

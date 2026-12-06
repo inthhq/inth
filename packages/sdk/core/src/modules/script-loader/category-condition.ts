@@ -5,7 +5,7 @@ const CATEGORY_NAMES: ReadonlySet<string> = new Set([
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ]);
 

@@ -25,13 +25,13 @@ import type { OptionalConsentCategory } from '../protocol/consent-vocabulary.mod
  * This is a default for one decision in this file and not a mapping from Inth categories
  * onto legal bases. `necessary` is excluded because it is not a tracking behaviour and the
  * platform gate has nothing to say about it, which {@link isTrackingPermitted} already says.
- * The other two optional categories that can carry an identifier are `measurement` and
+ * The other two optional categories that can carry an identifier are `analytics` and
  * `marketing`. A policy that puts tracking somewhere else, or that gates tracking on only
  * one of these two, passes {@link UseTrackingRequestOptions.categories} and this list stops
  * being involved.
  */
 export const DEFAULT_TRACKING_CATEGORIES = [
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const satisfies readonly OptionalConsentCategory[];
 

@@ -11,8 +11,8 @@
 
 	$effect(() =>
 		kernel.events.on('permissions:changed', ({ snapshot }) => {
-			const { measurement } = snapshot.effectivePermissions;
-			lastRecorded = measurement ? 'measurement allowed' : 'measurement denied';
+			const { analytics } = snapshot.effectivePermissions;
+			lastRecorded = analytics ? 'analytics allowed' : 'analytics denied';
 		})
 	);
 </script>

@@ -66,7 +66,7 @@ export interface PendoOptions {
 	account?: Record<string, unknown>;
 	/** SDK initialization options, including disableCookies and excludeAllText. */
 	initializeOptions?: Record<string, unknown>;
-	/** Consent condition required before loading. @default 'measurement' */
+	/** Consent condition required before loading. @default 'analytics' */
 	category?: Script['category'];
 	/** Custom, regional or proxied agent URL. */
 	scriptUrl?: string;
@@ -75,7 +75,7 @@ export interface PendoOptions {
 export const resolvePendoManifest = function resolvePendoManifest({
 	account,
 	apiKey,
-	category = 'measurement',
+	category = 'analytics',
 	initializeOptions,
 	visitor,
 }: Omit<PendoOptions, 'scriptUrl'>): ResolvedManifest {
@@ -119,7 +119,7 @@ export const pendo = function pendo(options: PendoOptions): Script {
 	const apiKey = readId(options?.apiKey);
 	if (!apiKey) {
 		return skipMissingId('pendo', 'apiKey', {
-			category: options?.category ?? 'measurement',
+			category: options?.category ?? 'analytics',
 			manifest: pendoManifest,
 		});
 	}

@@ -103,7 +103,7 @@ const enableConfig = {
 
 export const databuddyManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			async: true,
@@ -389,7 +389,7 @@ export const databuddy = function databuddy(
 	const clientId = readId(options.clientId);
 	if (clientId === undefined) {
 		return skipMissingId('databuddy', 'clientId', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: databuddyManifest,
 		});
 	}

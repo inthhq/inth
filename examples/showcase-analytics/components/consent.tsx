@@ -30,11 +30,11 @@ const options: InthProviderProps['options'] = {
 // The reload stops vendor code, but cookies it already wrote stay. Inth
 // deletes these whenever their category is denied.
 const clearOnRevocation: ClearOnRevocationConfig = {
-	marketing: { cookies: ['_fbp', '_fbc'] },
-	measurement: {
+	analytics: {
 		cookies: ['_ga', '_ga_*', 'ph_*'],
 		localStorage: ['ph_*'],
 	},
+	marketing: { cookies: ['_fbp', '_fbc'] },
 };
 
 export const Consent = ({ children }: { children: ReactNode }) => (

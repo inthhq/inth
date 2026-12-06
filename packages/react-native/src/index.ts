@@ -32,7 +32,7 @@
  * } from '@inth/react-native';
  *
  * function Analytics() {
- *     const allowed = useConsent('measurement');
+ *     const allowed = useConsent('analytics');
  *
  *     return allowed ? <VendorInit /> : null;
  * }

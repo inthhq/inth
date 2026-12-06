@@ -198,7 +198,7 @@ export const posthogManifest = {
 			type: 'defineGlobalMethods',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			async: true,
@@ -532,7 +532,7 @@ export const posthog = function posthog(
 	if (options.loadMode === 'disabled') {
 		return {
 			callbackOnly: true,
-			category: 'measurement',
+			category: 'analytics',
 			id: 'posthog',
 		};
 	}
@@ -540,7 +540,7 @@ export const posthog = function posthog(
 	const id = readId(options.id);
 	if (id === undefined) {
 		return skipMissingId('posthog', 'id', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: posthogManifest,
 		});
 	}

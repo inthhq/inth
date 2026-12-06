@@ -17,7 +17,7 @@ import { defineConsentConfig } from '@inth/nextjs';
 
 export default defineConsentConfig({
 	clearOnRevocation: {
-		measurement: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
+		analytics: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
 		marketing: { cookies: ['_fbp'], sessionStorage: ['campaign-id'] },
 	},
 });

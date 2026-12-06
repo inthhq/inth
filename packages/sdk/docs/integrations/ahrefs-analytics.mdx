@@ -7,7 +7,7 @@ icon: ahrefs
 group: integrations
 ---
 
-The `ahrefsAnalytics` helper blocks `analytics.js` until the visitor grants `measurement` consent, even though Ahrefs reports that its script sets no cookies. It sends no consent signal to Ahrefs. On withdrawal, Inth removes the script element and reloads the page by default.
+The `ahrefsAnalytics` helper blocks `analytics.js` until the visitor grants `analytics` consent, even though Ahrefs reports that its script sets no cookies. It sends no consent signal to Ahrefs. On withdrawal, Inth removes the script element and reloads the page by default.
 
 ## Configure Ahrefs Analytics
 
@@ -34,10 +34,10 @@ export const scripts = [ahrefsAnalytics({ key: 'YOUR_PROJECT_KEY' })];
 
 ## Loading and revocation
 
-`ahrefsAnalytics` gates on `measurement` and loads `analytics.js` only while allowed. On revocation, Inth removes the script element without calling any Ahrefs API. Guard your own `window.AhrefsAnalytics?.sendEvent` calls on current `measurement` permission.
+`ahrefsAnalytics` gates on `analytics` and loads `analytics.js` only while allowed. On revocation, Inth removes the script element without calling any Ahrefs API. Guard your own `window.AhrefsAnalytics?.sendEvent` calls on current `analytics` permission.
 
 ## Verify Ahrefs Analytics
 
-Filter DevTools Network by `analytics.ahrefs.com`. Allow `measurement` and confirm `analytics.js` loads with your `data-key` attribute on its script element.
+Filter DevTools Network by `analytics.ahrefs.com`. Allow `analytics` and confirm `analytics.js` loads with your `data-key` attribute on its script element.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

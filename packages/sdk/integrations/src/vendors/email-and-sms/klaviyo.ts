@@ -84,7 +84,7 @@ export interface KlaviyoOptions {
 	/**
 	 * Consent condition that must hold before Klaviyo.js loads.
 	 *
-	 * Defaults to `{ and: ['marketing', 'measurement'] }` in `full` mode and
+	 * Defaults to `{ and: ['marketing', 'analytics'] }` in `full` mode and
 	 * `'marketing'` in `forms-only` mode.
 	 */
 	category?: HasCondition<AllConsentNames>;
@@ -100,7 +100,7 @@ const PUBLIC_API_KEY_PATTERN = /^[A-Za-z0-9]{6}$/u;
 
 const DEFAULT_CATEGORIES = {
 	'forms-only': 'marketing',
-	full: { and: ['marketing', 'measurement'] },
+	full: { and: ['marketing', 'analytics'] },
 } as const satisfies Record<KlaviyoMode, HasCondition<AllConsentNames>>;
 
 /** Describes what is wrong with a non-blank public API key, if anything. */

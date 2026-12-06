@@ -356,24 +356,117 @@ public struct StoredStateV4: Codable, Equatable, Sendable {
         return out
     }
 
+    private static func normalizeLegacyOperation(_ value: String) -> String {
+        value == "purpose:measurement" ? "purpose:analytics" : value
+    }
+
+    private static func normalizeLegacyPurpose(_ value: String) -> String {
+        value == "measurement" ? "analytics" : value
+    }
+
+    private static func normalizeLegacyDecisionKey(_ key: String) -> String {
+        let parts = key.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count >= 2 else { return key }
+        let target = normalizeLegacyOperation(parts[0])
+        let purpose = normalizeLegacyPurpose(parts[1])
+        if target == parts[0] && purpose == parts[1] { return key }
+        return ([target, purpose] + parts.dropFirst(2)).joined(separator: "|")
+    }
+
+    private static func normalizeLegacyDecisions(_ raw: [String: Any]) -> [String: Any] {
+        var out: [String: Any] = [:]
+        for (key, value) in raw {
+            let normalized = normalizeLegacyDecisionKey(key)
+            if normalized == key || out[normalized] == nil {
+                out[normalized] = value
+            }
+        }
+        return out
+    }
+
+    private static func normalizeLegacyServer(_ server: [String: Any]) -> [String: Any] {
+        var out = server
+        for listKey in ["grants", "refusals"] {
+            if let rows = server[listKey] as? [[String: Any]] {
+                out[listKey] = rows.map { row -> [String: Any] in
+                    var next = row
+                    if let op = row["operation"] as? String {
+                        next["operation"] = normalizeLegacyOperation(op)
+                    }
+                    if let purpose = row["purpose"] as? String {
+                        next["purpose"] = normalizeLegacyPurpose(purpose)
+                    }
+                    return next
+                }
+            }
+        }
+        if let rows = server["objections"] as? [[String: Any]] {
+            out["objections"] = rows.map { row -> [String: Any] in
+                var next = row
+                if let target = row["target"] as? String {
+                    next["target"] = normalizeLegacyOperation(target)
+                }
+                return next
+            }
+        }
+        return out
+    }
+
+    private static func normalizeLegacyImported(_ imported: [[String: Any]]) -> [[String: Any]] {
+        imported.map { act -> [String: Any] in
+            var next = act
+            if let targetStr = act["target"] as? String {
+                next["target"] = normalizeLegacyOperation(targetStr)
+            } else if var targetObj = act["target"] as? [String: Any] {
+                if let op = targetObj["operation"] as? String {
+                    targetObj["operation"] = normalizeLegacyOperation(op)
+                }
+                if let purpose = targetObj["purpose"] as? String {
+                    targetObj["purpose"] = normalizeLegacyPurpose(purpose)
+                }
+                if let purposes = targetObj["purposes"] as? [String] {
+                    var seen = Set<String>()
+                    targetObj["purposes"] = purposes.compactMap { entry -> String? in
+                        let mapped = normalizeLegacyPurpose(entry)
+                        return seen.insert(mapped).inserted ? mapped : nil
+                    }
+                }
+                next["target"] = targetObj
+            }
+            if let purpose = act["purpose"] as? String {
+                next["purpose"] = normalizeLegacyPurpose(purpose)
+            }
+            if let op = act["operation"] as? String {
+                next["operation"] = normalizeLegacyOperation(op)
+            }
+            return next
+        }
+    }
+
     /// Decodes record v4 safely, discarding incompatible pre-schema-3 server state and stripping
     /// adapter data from imported migration acts (`decodeRecordV4` in record-v4.model.ts).
     public static func decode(_ data: Data) -> (record: StoredStateV4, discardedServer: Bool)? {
         guard let rawObject = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               (rawObject["v"] as? Int) == 4,
               rawObject["revision"] is String,
-              rawObject["decisions"] is [String: Any]
+              let decisionsObj = rawObject["decisions"] as? [String: Any]
         else {
             return nil
         }
         var discardedServer = false
         var patched = rawObject
+        patched["decisions"] = normalizeLegacyDecisions(decisionsObj)
         if let serverObj = rawObject["server"], !(serverObj is NSNull) {
             if !isValidStoredServer(serverObj) {
                 patched["server"] = NSNull()
                 patched["stateGen"] = 0
                 discardedServer = true
+            } else if let serverDict = serverObj as? [String: Any] {
+                patched["server"] = normalizeLegacyServer(serverDict)
             }
+        }
+        if let importedArr = rawObject["imported"] as? [[String: Any]] {
+            patched["imported"] = normalizeLegacyImported(importedArr)
         }
         guard let cleanData = try? JSONSerialization.data(withJSONObject: patched),
               var decoded = try? JSONDecoder().decode(StoredStateV4.self, from: cleanData),

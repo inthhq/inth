@@ -3,16 +3,16 @@
 ```swift title="Sources/headless-preferences.swift"
 struct CategoryDraft {
     let revision: Int
-    var measurement: Bool
+    var analytics: Bool
 
     init(snapshot: ConsentSnapshot) {
         revision = snapshot.revision
         // Seed from the recorded choice, never from effective permissions.
-        measurement = snapshot.explicitChoice?.categories[.measurement]?.value ?? false
+        analytics = snapshot.explicitChoice?.categories[.analytics]?.value ?? false
     }
 
     func commit(to core: ConsentCore) -> CommitResult {
-        core.save(.custom([.measurement: measurement]), expectedRevision: revision)
+        core.save(.custom([.analytics: analytics]), expectedRevision: revision)
     }
 }
 ```

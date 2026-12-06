@@ -1067,7 +1067,7 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 				`dataLayer seeded with ${dataLayer.length} entries before load`
 			);
 		},
-		createScript: () => gtag({ category: 'measurement', id: 'G-INTHFAKE' }),
+		createScript: () => gtag({ category: 'analytics', id: 'G-INTHFAKE' }),
 		deniedConsentProbe: {
 			// Consent Mode's cookieless pings (gcs=G100) are consent-safe by
 			// design, so /g/collect is deliberately NOT a violation here; the
@@ -1752,8 +1752,8 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 			rudderstack({
 				consentManagement: {
 					mapping: {
+						analytics: ['inth-measurement'],
 						marketing: ['inth-marketing'],
-						measurement: ['inth-measurement'],
 					},
 				},
 				dataPlaneUrl: 'https://inth-live-probe.invalid',

@@ -48,6 +48,11 @@ const preferenceLabels = {
 const categoryCopy: Partial<
 	Record<AllConsentNames, { title: string; description: string }>
 > = {
+	analytics: {
+		description:
+			'Shows us which coffees people look at and where the shop gets confusing.',
+		title: 'Analytics',
+	},
 	experience: {
 		description: 'Lets us test new page layouts and coffee recommendations.',
 		title: 'Experience',
@@ -59,11 +64,6 @@ const categoryCopy: Partial<
 	marketing: {
 		description: 'Measures our ads and shows them to you on other sites.',
 		title: 'Marketing',
-	},
-	measurement: {
-		description:
-			'Shows us which coffees people look at and where the shop gets confusing.',
-		title: 'Analytics',
 	},
 	necessary: {
 		description: 'Keeps your cart, checkout and account working.',

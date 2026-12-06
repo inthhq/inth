@@ -12,10 +12,10 @@ import type { AllConsentNames } from '@inth/sdk-core';
  * @public
  */
 export const CONSENT_TO_IAB_PURPOSE_MAP: Record<AllConsentNames, number[]> = {
+	analytics: [7, 8, 9],
 	experience: [5, 6],
 	functionality: [10, 11],
 	marketing: [2, 3, 4],
-	measurement: [7, 8, 9],
 	necessary: [1],
 };
 
@@ -28,7 +28,7 @@ export const CONSENT_TO_IAB_PURPOSE_MAP: Record<AllConsentNames, number[]> = {
  *   necessary: true,
  *   marketing: false,
  *   experience: true,
- *   measurement: true,
+ *   analytics: true,
  *   functionality: false,
  * };
  *
@@ -89,7 +89,7 @@ export const inthConsentsToIabPurposes = function inthConsentsToIabPurposes(
  * //   necessary: true,
  * //   marketing: false,  // not all marketing purposes consented
  * //   experience: true,
- * //   measurement: true,
+ * //   analytics: true,
  * //   functionality: true,
  * // }
  * ```
@@ -101,10 +101,10 @@ export const iabPurposesToInthConsents = function iabPurposesToInthConsents(
 	consentPurposes?: ReadonlySet<number>
 ): Record<AllConsentNames, boolean> {
 	const consents: Record<AllConsentNames, boolean> = {
+		analytics: false,
 		experience: false,
 		functionality: false,
 		marketing: false,
-		measurement: false,
 		necessary: true,
 	};
 

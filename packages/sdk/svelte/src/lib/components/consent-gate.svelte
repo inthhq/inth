@@ -20,7 +20,7 @@
 		noStyle: localNoStyle,
 		class: className,
 	}: {
-		/** Purpose name to gate on (e.g. `'measurement'`, `'marketing'`). */
+		/** Purpose name to gate on (e.g. `'analytics'`, `'marketing'`). */
 		category?: AllConsentNames;
 		/** Explicit session gate target (`{ purpose }`, `{ service }`, `{ operation }`). */
 		target?: HasTarget;

@@ -14,7 +14,7 @@ Vendor helpers from `@inth/integrations` contain callbacks, and the integration
 options in `astro.config.mjs` must survive JSON serialization. So register
 helpers in `src/inth.client.ts`, which the integration finds on its own, or
 the module its `clientEntrypoint` option names. This list loads PostHog on
-measurement:
+analytics:
 
 <include src="../../shared/examples/astro/client-entrypoint.mdx" />
 
@@ -33,7 +33,7 @@ inth({
 	scripts: [
 		{
 			id: 'example-analytics',
-			category: 'measurement',
+			category: 'analytics',
 			src: 'https://analytics.example.com/script.js',
 		},
 	],

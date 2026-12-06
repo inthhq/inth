@@ -23,8 +23,8 @@ servers) and `localStorage`, restoring them synchronously on page load. Both
 
 `inth-opt-out` stores a durable opt-out recorded by `commands.optOut()`, a
 detected GPC signal, or a save under an `opt-out` policy that rejects all or
-turns `marketing` off (`measurement` when `marketing` is not in scope). It
-switches off `marketing` and `measurement` in scope by default, and persistence
+turns `marketing` off (`analytics` when `marketing` is not in scope). It
+switches off `marketing` and `analytics` in scope by default, and persistence
 deletes it when `commands.optIn()` or turning `marketing` back on lifts the
 opt-out.
 

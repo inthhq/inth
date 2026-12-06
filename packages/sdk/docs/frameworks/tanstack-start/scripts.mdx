@@ -53,7 +53,7 @@ Optionally let visitors allow a category such as marketing while turning off one
 
 <include src="../../shared/examples/tanstack-start/analytics-events.mdx" />
 
-Call `events.track('sign_up', { method: 'email' })` inside event handlers. `track` sends to every registered script with an event API and drops events while `measurement` is denied. `pageview` sends only to integrations listed in `pageviews`, recording the first path without sending. All dispatchers share one pageview history for the provider's lifetime. See [send events only to allowed integrations](/docs/integrations/overview#send-events-only-to-allowed-integrations).
+Call `events.track('sign_up', { method: 'email' })` inside event handlers. `track` sends to every registered script with an event API and drops events while `analytics` is denied. `pageview` sends only to integrations listed in `pageviews`, recording the first path without sending. All dispatchers share one pageview history for the provider's lifetime. See [send events only to allowed integrations](/docs/integrations/overview#send-events-only-to-allowed-integrations).
 
 ## Check the scripts
 

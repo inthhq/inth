@@ -232,7 +232,7 @@ const SamplerCard = ({
 					label={`${time(sample.at)} rev ${String(sample.revision)}`}
 					value={
 						<Text>
-							{`f:${Number(sample.allowed.functionality)} e:${Number(sample.allowed.experience)} m:${Number(sample.allowed.measurement)} k:${Number(sample.allowed.marketing)}`}
+							{`f:${Number(sample.allowed.functionality)} e:${Number(sample.allowed.experience)} m:${Number(sample.allowed.analytics)} k:${Number(sample.allowed.marketing)}`}
 						</Text>
 					}
 				/>
@@ -435,7 +435,7 @@ export const HomeScreen = ({
 			</Card>
 
 			<Card title="Gated loading">
-				<GatedVendor category="measurement" />
+				<GatedVendor category="analytics" />
 				<GatedVendor category="marketing" />
 			</Card>
 

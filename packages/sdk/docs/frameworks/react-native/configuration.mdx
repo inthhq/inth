@@ -119,7 +119,7 @@ Builds containing retired keys fail to start the engine (iOS logs `INTH_CONFIGUR
 
 ## Declare the categories your app uses
 
-Valid category IDs are `necessary`, `functionality`, `experience`, `measurement`, and `marketing`. Declarations never grant permission. On a category-only policy the prompt offers the declared categories plus the ones your integrations register: each `connect*` helper, such as `connectFirebaseAnalytics`, registers the categories it reads. For an SDK you gate yourself, call `getConsentClient().registerConsentCategories(['measurement'])` before the first prompt shows. With nothing declared or registered, the prompt offers `necessary` only, as on the web. A development build warns once when code reads a category that was never declared. An empty `consentCategories` array is rejected. Read `snapshot.consentCategories` when rendering custom controls.
+Valid category IDs are `necessary`, `functionality`, `experience`, `measurement`, and `marketing`. Declarations never grant permission. On a category-only policy the prompt offers the declared categories plus the ones your integrations register: each `connect*` helper, such as `connectFirebaseAnalytics`, registers the categories it reads. For an SDK you gate yourself, call `getConsentClient().registerConsentCategories(['analytics'])` before the first prompt shows. With nothing declared or registered, the prompt offers `necessary` only, as on the web. A development build warns once when code reads a category that was never declared. An empty `consentCategories` array is rejected. Read `snapshot.consentCategories` when rendering custom controls.
 
 `createNativeConsentSession` takes the same `consentCategories` option.
 

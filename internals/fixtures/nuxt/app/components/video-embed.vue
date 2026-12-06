@@ -1,5 +1,5 @@
 <template>
-	<ConsentGate category="measurement">
+	<ConsentGate category="analytics">
 		<iframe
 			src="https://www.youtube-nocookie.com/embed/czTksCF6X8Y"
 			title="YouTube video"

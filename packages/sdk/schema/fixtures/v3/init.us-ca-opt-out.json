@@ -2,7 +2,7 @@
 	"ageBounds": [],
 	"artifact": {
 		"config": "config:d3c49ff181f4a9d02fe7c4da813e325e9ee041a1cbc1641440f9a7a10e0b6d46",
-		"digest": "artifact:dd1773af61755bd0046db4a47c6ad83ef8a913b063b61bc9e01f020fa4007b75",
+		"digest": "artifact:73751b06eb196277b59bfad78abb6f624ff01f96a6de615ef0b331df2a8111a6",
 		"engine": "0.0.0+e1",
 		"registration": null,
 		"release": "release:test"
@@ -70,36 +70,44 @@
 				}
 			]
 		},
-		"hash": "policy:fa6cebc6c315c9d441cf7b17b5b0f04d22d81a96706c26473f211ed3d67c19db",
+		"hash": "policy:8e1e3b90c6164cb1835707dc6574378039dfa5d50826569ecd71de25cd3dac79",
 		"notices": [
 			{
 				"id": "us-ca:gpc",
 				"operations": [
+					"purpose:analytics",
 					"purpose:experience",
 					"purpose:functionality",
 					"purpose:marketing",
-					"purpose:measurement",
 					"purpose:necessary"
 				],
 				"placement": "persistent-link",
 				"scope": "device",
-				"version": "notice:8eb5cfee796f5b2fd9c7093c3f212479dbd508f6da6a9afddea5ffbdfdae0cfd"
+				"version": "notice:5661081d6d0c93399fdacee4066cd1ad66e3cbba74f7884dfefc5b6ea710ac96"
 			},
 			{
 				"id": "us-ca:gpc",
 				"operations": [
+					"purpose:analytics",
 					"purpose:experience",
 					"purpose:functionality",
 					"purpose:marketing",
-					"purpose:measurement",
 					"purpose:necessary"
 				],
 				"placement": "persistent-link",
 				"scope": "known-person",
-				"version": "notice:969824d18fcfaac4f3f78a3fb2ca0d00012891607cc212f88aa3225f7afee4fc"
+				"version": "notice:c63436dcce0d46cb6ed1311e4c61beffe68c239e828067591afa9b42e7e482c0"
 			}
 		],
 		"operations": [
+			{
+				"id": "purpose:analytics",
+				"purpose": "analytics",
+				"service": null,
+				"synthetic": false,
+				"vendor": null,
+				"requires": ["notice-at-collection"]
+			},
 			{
 				"id": "purpose:experience",
 				"purpose": "experience",
@@ -123,14 +131,6 @@
 				"synthetic": false,
 				"vendor": null,
 				"requires": ["notice-at-collection", "two-step-lift"]
-			},
-			{
-				"id": "purpose:measurement",
-				"purpose": "measurement",
-				"service": null,
-				"synthetic": false,
-				"vendor": null,
-				"requires": ["notice-at-collection"]
 			},
 			{
 				"id": "purpose:necessary",
@@ -192,7 +192,7 @@
 				"signal": "gpc"
 			}
 		],
-		"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
+		"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
 	},
 	"resolution": {
 		"age": {
@@ -317,6 +317,13 @@
 				false,
 				"en"
 			],
+			["control.purpose:analytics", "Analytics", false, "en"],
+			[
+				"control.purpose:analytics.description",
+				"These cookies help us understand how visitors interact with the website and improve its performance.",
+				false,
+				"en"
+			],
 			["control.purpose:experience", "Experience", false, "en"],
 			[
 				"control.purpose:experience.description",
@@ -338,13 +345,6 @@
 				false,
 				"en"
 			],
-			["control.purpose:measurement", "Analytics", false, "en"],
-			[
-				"control.purpose:measurement.description",
-				"These cookies help us understand how visitors interact with the website and improve its performance.",
-				false,
-				"en"
-			],
 			["control.purpose:necessary", "Strictly Necessary", false, "en"],
 			[
 				"control.purpose:necessary.description",
@@ -359,6 +359,6 @@
 				"en"
 			]
 		],
-		"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
+		"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
 	}
 }

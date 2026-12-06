@@ -7,7 +7,7 @@ icon: messages-square
 group: integrations
 ---
 
-The `gorgiasChat` helper waits for `functionality` consent before loading Gorgias Chat and disables its Segment analytics unless `measurement` is also allowed.
+The `gorgiasChat` helper waits for `functionality` consent before loading Gorgias Chat and disables its Segment analytics unless `analytics` is also allowed.
 
 ## Configure Gorgias Chat
 
@@ -32,15 +32,15 @@ Remove any existing Gorgias snippet, tag-manager tag, or store app auto-install 
 
 Before consent, Inth adds no script, creates no globals, and writes no storage. The default category is `functionality`; overriding `category` gates the loader on that category plus the visitor's Gorgias vendor switch.
 
-On grant, Inth listens for `gorgias-widget-loaded`, appends the loader to `<body>`, and also awaits `GorgiasChat.init()` if `window.GorgiasChat` is present when the loader finishes, acting on whichever resolves first. When ready, it checks the current `measurement` permission. Revocation, disposal, or a loader error cancels pending readiness listeners, though it cannot cancel Gorgias's own startup once executed. If `GorgiasChat.init()` rejects while consent remains allowed, Inth logs `gorgiasChat: chat initialization failed.` and stops waiting.
+On grant, Inth listens for `gorgias-widget-loaded`, appends the loader to `<body>`, and also awaits `GorgiasChat.init()` if `window.GorgiasChat` is present when the loader finishes, acting on whichever resolves first. When ready, it checks the current `analytics` permission. Revocation, disposal, or a loader error cancels pending readiness listeners, though it cannot cancel Gorgias's own startup once executed. If `GorgiasChat.init()` rejects while consent remains allowed, Inth logs `gorgiasChat: chat initialization failed.` and stops waiting.
 
-On withdrawal, Inth removes the loader and calls `disableSegment()` if the widget is ready, even while `measurement` stays allowed. Because Gorgias has no shutdown API and `close()` and `hideChat(true)` only hide the UI without stopping requests or clearing sessions, keep `reloadOnConsentRevoked` enabled.
+On withdrawal, Inth removes the loader and calls `disableSegment()` if the widget is ready, even while `analytics` stays allowed. Because Gorgias has no shutdown API and `close()` and `hideChat(true)` only hide the UI without stopping requests or clearing sessions, keep `reloadOnConsentRevoked` enabled.
 
 ## Measurement consent and Segment
 
-When the widget becomes ready without `measurement` consent, or when a visitor withdraws `measurement` later, Inth calls `GorgiasChat.disableSegment()` per Gorgias's [analytics customization docs](https://docs.gorgias.com/en-US/html-snippets-for-chat-customization-460197).
+When the widget becomes ready without `analytics` consent, or when a visitor withdraws `analytics` later, Inth calls `GorgiasChat.disableSegment()` per Gorgias's [analytics customization docs](https://docs.gorgias.com/en-US/html-snippets-for-chat-customization-460197).
 
-Gorgias provides no API to re-enable Segment on the same page; regranting `measurement` restores default analytics only after a reload. Because `disableSegment()` runs after the widget initializes, inspect Network requests to verify nothing fires before the ready event.
+Gorgias provides no API to re-enable Segment on the same page; regranting `analytics` restores default analytics only after a reload. Because `disableSegment()` runs after the widget initializes, inspect Network requests to verify nothing fires before the ready event.
 
 ## Cookies and storage
 
@@ -52,7 +52,7 @@ Test with your real app key in a private window with an opt-in policy, filtering
 
 1. Before choosing, and after rejecting `functionality` and reloading, confirm no Gorgias requests fire.
 2. Grant `functionality` and confirm the loader requests your app key and the widget renders. A placeholder or deleted key still returns HTTP 200 with a warning, so verify the widget itself appears.
-3. Leave `measurement` denied and check first-load and interaction requests for Segment traffic.
+3. Leave `analytics` denied and check first-load and interaction requests for Segment traffic.
 4. Revoke `functionality` and confirm the page reloads with no Gorgias requests, then inspect Application storage separately.
 
 Sources: [customize the chat widget](https://docs.gorgias.com/en-US/customize-the-chat-widget-with-HTML-and-JavaScript-286032), [HTML snippets for chat customization](https://docs.gorgias.com/en-US/html-snippets-for-chat-customization-460197), [add a privacy disclosure](https://docs.gorgias.com/en-US/chat-add-a-privacy-disclosure-361578), and [Gorgias privacy notice](https://www.gorgias.com/legal/privacy).

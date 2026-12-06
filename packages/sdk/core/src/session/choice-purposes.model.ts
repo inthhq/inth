@@ -8,7 +8,7 @@ const PURPOSE_SET: ReadonlySet<string> = new Set<AllConsentNames>([
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ]);
 

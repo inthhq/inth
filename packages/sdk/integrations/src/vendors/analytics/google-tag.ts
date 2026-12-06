@@ -110,7 +110,7 @@ export interface GtagOptions {
 	 * {
 	 *   necessary: ['security_storage'],
 	 *   functionality: ['functionality_storage'],
-	 *   measurement: ['analytics_storage'],
+	 *   analytics: ['analytics_storage'],
 	 *   marketing: ['ad_storage', 'ad_user_data', 'ad_personalization'],
 	 *   experience: ['personalization_storage'],
 	 * }
@@ -135,7 +135,7 @@ export interface GtagOptions {
 	 * `after-consent` waits for `category` to be allowed, not for a recorded
 	 * choice. Under an `opt-out` or `none` policy, optional categories are
 	 * allowed before a choice, so the script loads on the first page.
-	 * `necessary` is always allowed, so pair this mode with `measurement` or
+	 * `necessary` is always allowed, so pair this mode with `analytics` or
 	 * `marketing`.
 	 *
 	 * After a withdrawal Inth reloads the page by default. With
@@ -200,10 +200,10 @@ export const remote =
 		'gtag',
 		{
 			category: {
-				default: 'measurement',
+				default: 'analytics',
 				kind: 'enum',
 				label: 'Consent category',
-				values: ['measurement', 'marketing'],
+				values: ['analytics', 'marketing'],
 			},
 			id: {
 				example: 'G-ABC123XYZ',
@@ -233,7 +233,7 @@ export const remote =
  * ```ts
  * gtag({
  * 	id: 'G-XXXXXXXXXX',
- * 	category: 'measurement',
+ * 	category: 'analytics',
  * 	loadMode: 'after-consent',
  * });
  * ```

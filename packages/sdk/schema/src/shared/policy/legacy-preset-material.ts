@@ -69,7 +69,7 @@ export const legacyPresetMaterial = {
 			},
 		},
 		policyFingerprint:
-			'cbbf5d147ac468a745e188b4e4681e60a04debcbad2d0d5bc0fc618c31b06dae',
+			'11327138c8fa6cd496a70a1ffd34c523951574c4ad27391c32841704918e6904',
 	},
 	europeOptIn: {
 		input: {
@@ -100,7 +100,7 @@ export const legacyPresetMaterial = {
 			},
 		},
 		policyFingerprint:
-			'8aca68633714c54fb0a96eaee313aa415ae0a3137e56764cf629a20793b2f969',
+			'ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7',
 	},
 	quebecOptIn: {
 		input: {
@@ -131,7 +131,7 @@ export const legacyPresetMaterial = {
 			},
 		},
 		policyFingerprint:
-			'8aca68633714c54fb0a96eaee313aa415ae0a3137e56764cf629a20793b2f969',
+			'ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7',
 	},
 	worldOptOutNoPrompt: {
 		input: {
@@ -149,6 +149,6 @@ export const legacyPresetMaterial = {
 			},
 		},
 		policyFingerprint:
-			'92e599db3379c3b0a47db142ab9bc4d4a33e4b019ce2cd7a524528dee5fa93a4',
+			'6dbadef18c52722fb7abdd2b4218769adbc96a4cc220d66dcff1a418e09022b8',
 	},
 } satisfies Record<string, LegacyMaterialCompatibility>;

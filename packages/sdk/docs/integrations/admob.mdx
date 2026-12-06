@@ -150,6 +150,6 @@ Call `syncAfterReset()` on Swift, `sync()` on Android, or `await consent.sync()`
 1. Launch with no saved choice. Confirm `gad_has_consent_for_cookies` is `0`, `gad_rdp` is set, and ad requests carry disabled privacy treatment.
 2. Grant `marketing`. Confirm both keys are removed and personalization is enabled.
 3. Withdraw `marketing`. Confirm the denied settings return.
-4. Toggle `measurement` only. Confirm nothing changes.
+4. Toggle `analytics` only. Confirm nothing changes.
 
 Inspect live requests with Google's [Ad Inspector](https://developers.google.com/admob/android/ad-inspector) or a proxy. Checked against `react-native-google-mobile-ads` `17.4.0`, Android `play-services-ads-api` `25.5.0`, and iOS Google Mobile Ads `13` docs. Complete mobile verification for [Swift](/docs/frameworks/swift/verify), [Android](/docs/frameworks/android/verify), or [React Native](/docs/frameworks/react-native/verify) on real devices.

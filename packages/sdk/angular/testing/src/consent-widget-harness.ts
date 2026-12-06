@@ -32,9 +32,9 @@ const categoryFromItemId = (id: string): string | null => {
  * ```ts
  * const loader = TestbedHarnessEnvironment.loader(fixture);
  * const widget = await loader.getHarness(ConsentWidgetHarness);
- * await widget.setCategory('measurement', true);
+ * await widget.setCategory('analytics', true);
  * await widget.save();
- * expect(TestBed.inject(ConsentManager).has('measurement')).toBe(true);
+ * expect(TestBed.inject(ConsentManager).has('analytics')).toBe(true);
  * ```
  */
 export class ConsentWidgetHarness extends ComponentHarness {
@@ -60,7 +60,7 @@ export class ConsentWidgetHarness extends ComponentHarness {
 
 	/**
 	 * The categories the widget lists, in order, such as
-	 * `['necessary', 'measurement', 'marketing']`.
+	 * `['necessary', 'analytics', 'marketing']`.
 	 */
 	async getCategories(): Promise<AllConsentNames[]> {
 		const items = await this.#items();

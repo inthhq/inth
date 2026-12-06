@@ -21,7 +21,7 @@ const fixture = (name: string): string => `/api/devtools-scripts/${name}`;
  */
 export const createDemoScripts = (ids: DemoScriptIds = {}): Script[] => {
 	const googleTag = gtag({
-		category: 'measurement',
+		category: 'analytics',
 		id: ids.googleTag || 'G-INTH-DEMO',
 	});
 	if (!ids.googleTag) {
@@ -61,23 +61,23 @@ export const createDemoScripts = (ids: DemoScriptIds = {}): Script[] => {
 			id: 'callback-only-marketing',
 		},
 		{
-			category: 'measurement',
+			category: 'analytics',
 			id: 'delayed-measurement',
 			src: fixture('delayed'),
 		},
 		{
-			category: 'measurement',
+			category: 'analytics',
 			id: 'intentional-load-error',
 			src: fixture('failure'),
 		},
 		{
-			category: 'measurement',
+			category: 'analytics',
 			id: 'iab-vendor-fixture',
 			src: fixture('iab-vendor'),
 			vendorId: 1,
 		},
 		{
-			category: 'measurement',
+			category: 'analytics',
 			id: 'iab-custom-vendor-fixture',
 			src: fixture('iab-custom'),
 			vendorId: 'internal-analytics',

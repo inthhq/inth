@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Disse informasjonskapslene hjelper oss med å forstå hvordan besøkende samhandler med nettstedet og forbedre ytelsen.',
+			title: 'Analyse',
+		},
 		experience: {
 			description:
 				'Disse informasjonskapslene hjelper oss med å gi en bedre brukeropplevelse og teste nye funksjoner.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Disse informasjonskapslene brukes til å levere relevante annonser og spore deres effektivitet.',
 			title: 'Markedsføring',
-		},
-		measurement: {
-			description:
-				'Disse informasjonskapslene hjelper oss med å forstå hvordan besøkende samhandler med nettstedet og forbedre ytelsen.',
-			title: 'Analyse',
 		},
 		necessary: {
 			description:

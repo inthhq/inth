@@ -8,7 +8,7 @@
 export type PolicyCategory =
 	| 'functionality'
 	| 'experience'
-	| 'measurement'
+	| 'analytics'
 	| 'marketing';
 
 /** Structural JSON counterpart of the accepted per-category receipt. */

@@ -9,7 +9,7 @@ import { useGateSelector } from '../use-gate-selector';
  * at one snapshot. Server rendering and hydration read no clock; see
  * `useGateSelector`.
  *
- * @param target - A purpose (`'measurement'`), `{ service }` or
+ * @param target - A purpose (`'analytics'`), `{ service }` or
  * `{ service, operation }`. A category condition still works and is
  * deprecated.
  * @returns `true` while the target's gate is open.

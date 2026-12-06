@@ -66,7 +66,7 @@ const getConsentApi = (): ZarazConsentApi | undefined => {
  * @throws {Error} If the mapping is empty, contains blank IDs, or maps an ID twice.
  * @example
  * ```ts
- * cloudflareZaraz({ purposes: { measurement: ['analytics-purpose'] } });
+ * cloudflareZaraz({ purposes: { analytics: ['analytics-purpose'] } });
  * ```
  */
 export const cloudflareZaraz = (options: CloudflareZarazOptions): Script => {

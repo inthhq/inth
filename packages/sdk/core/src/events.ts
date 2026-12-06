@@ -64,7 +64,7 @@ const dispatcher = (options: DispatcherInputs) => {
 	const permitted = () => {
 		const snapshot = options.getSnapshot();
 		// These are analytics events, even if the loader is strictly necessary (GTM).
-		if (!getEffectiveGateState(snapshot).effectivePermissions.measurement) {
+		if (!getEffectiveGateState(snapshot).effectivePermissions.analytics) {
 			return [];
 		}
 		return options.getScripts().filter(

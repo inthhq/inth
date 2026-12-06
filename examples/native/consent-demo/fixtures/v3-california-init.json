@@ -44,9 +44,9 @@
 			{
 				"activity": "sale",
 				"grantBy": "person",
-				"operation": "purpose:measurement",
+				"operation": "purpose:analytics",
 				"pack": "california-opt-out",
-				"purpose": "measurement",
+				"purpose": "analytics",
 				"requirement": "opt-out",
 				"separate": false,
 				"sources": ["c15t:california_opt_out", "us-ca-ccpa", "w3c-gpc-2026"]
@@ -54,9 +54,9 @@
 			{
 				"activity": "share",
 				"grantBy": "person",
-				"operation": "purpose:measurement",
+				"operation": "purpose:analytics",
 				"pack": "california-opt-out",
-				"purpose": "measurement",
+				"purpose": "analytics",
 				"requirement": "opt-out",
 				"separate": false,
 				"sources": ["c15t:california_opt_out", "us-ca-ccpa", "w3c-gpc-2026"]
@@ -92,7 +92,7 @@
 					"purpose:experience",
 					"purpose:functionality",
 					"purpose:marketing",
-					"purpose:measurement",
+					"purpose:analytics",
 					"purpose:necessary"
 				],
 				"placement": "persistent-link",
@@ -105,7 +105,7 @@
 					"purpose:experience",
 					"purpose:functionality",
 					"purpose:marketing",
-					"purpose:measurement",
+					"purpose:analytics",
 					"purpose:necessary"
 				],
 				"placement": "persistent-link",
@@ -143,8 +143,8 @@
 			},
 			{
 				"alsoServes": [],
-				"id": "purpose:measurement",
-				"purpose": "measurement",
+				"id": "purpose:analytics",
+				"purpose": "analytics",
 				"service": null,
 				"synthetic": false,
 				"vendor": null,
@@ -190,13 +190,13 @@
 					},
 					{
 						"activity": "sale",
-						"operation": "purpose:measurement",
-						"purpose": "measurement"
+						"operation": "purpose:analytics",
+						"purpose": "analytics"
 					},
 					{
 						"activity": "share",
-						"operation": "purpose:measurement",
-						"purpose": "measurement"
+						"operation": "purpose:analytics",
+						"purpose": "analytics"
 					}
 				],
 				"titles": {
@@ -374,9 +374,9 @@
 				false,
 				"en"
 			],
-			["control.purpose:measurement", "Analytics", false, "en"],
+			["control.purpose:analytics", "Analytics", false, "en"],
 			[
-				"control.purpose:measurement.description",
+				"control.purpose:analytics.description",
 				"Helps us understand how people use the app and improve it.",
 				false,
 				"en"

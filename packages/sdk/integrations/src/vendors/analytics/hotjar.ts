@@ -29,7 +29,7 @@ declare global {
  */
 export const hotjarManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			ifUndefined: true,
@@ -139,7 +139,7 @@ export const hotjar = function hotjar({
 	const normalizedSiteId = readId(siteId);
 	if (normalizedSiteId === undefined || normalizedSiteId === '0') {
 		return skipMissingId('hotjar', 'siteId', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: hotjarManifest,
 		});
 	}

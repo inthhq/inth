@@ -29,12 +29,12 @@ declare global {
  * Ahrefs Analytics vendor manifest.
  *
  * Loads Ahrefs Web Analytics and passes the project key via `data-key`. Ahrefs
- * Web Analytics is cookieless, so the script is consent-gated on `measurement`
+ * Web Analytics is cookieless, so the script is consent-gated on `analytics`
  * and unloaded when consent is revoked.
  */
 export const ahrefsAnalyticsManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			async: true,
@@ -124,7 +124,7 @@ export const ahrefsAnalytics = function ahrefsAnalytics(
 	const key = readId(options.key);
 	if (key === undefined) {
 		return skipMissingId('ahrefsAnalytics', 'key', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: ahrefsAnalyticsManifest,
 		});
 	}

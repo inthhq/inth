@@ -255,7 +255,7 @@ export const closePreferences = async function closePreferences(
 };
 
 const categoryLabelPattern = (category: string): RegExp =>
-	category.toLowerCase() === 'measurement'
+	category.toLowerCase() === 'analytics'
 		? /(?:measurement|analytics)/iu
 		: new RegExp(category, 'iu');
 

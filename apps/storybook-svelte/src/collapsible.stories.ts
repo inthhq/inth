@@ -23,9 +23,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
 	args: {
-		description: consentTypes.measurement.description,
+		description: consentTypes.analytics.description,
 		open: true,
-		title: consentTypes.measurement.title,
+		title: consentTypes.analytics.title,
 	},
 	play: toggleOpenClose,
 };

@@ -26,8 +26,8 @@ export const Single: Story = {
 	args: {
 		item1Description: consentTypes.necessary.description,
 		item1Title: consentTypes.necessary.title,
-		item2Description: consentTypes.measurement.description,
-		item2Title: consentTypes.measurement.title,
+		item2Description: consentTypes.analytics.description,
+		item2Title: consentTypes.analytics.title,
 	},
 	play: singleModeToggle,
 };
@@ -50,8 +50,8 @@ export const WithIntroduction: Story = {
 		introTitle: consentManagerDialog.title,
 		item1Description: consentTypes.necessary.description,
 		item1Title: consentTypes.necessary.title,
-		item2Description: consentTypes.measurement.description,
-		item2Title: consentTypes.measurement.title,
+		item2Description: consentTypes.analytics.description,
+		item2Title: consentTypes.analytics.title,
 	},
 	// @ts-expect-error -- different component for this story
 	component: AccordionWithIntroDemo,

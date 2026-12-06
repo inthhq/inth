@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				"Mae'r cwcis hyn yn ein helpu i ddeall sut mae ymwelwyr yn rhyngweithio â'r wefan a gwella ei pherfformiad.",
+			title: 'Dadansoddeg',
+		},
 		experience: {
 			description:
 				"Mae'r cwcis hyn yn ein helpu i ddarparu profiad defnyddiwr gwell a phrofi nodweddion newydd.",
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Defnyddir y cwcis hyn i ddarparu hysbysebion perthnasol a thracio eu heffeithiolrwydd.',
 			title: 'Marchnata',
-		},
-		measurement: {
-			description:
-				"Mae'r cwcis hyn yn ein helpu i ddeall sut mae ymwelwyr yn rhyngweithio â'r wefan a gwella ei pherfformiad.",
-			title: 'Dadansoddeg',
 		},
 		necessary: {
 			description:

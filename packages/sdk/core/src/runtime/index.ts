@@ -391,7 +391,7 @@ const resolveSessionRuntimeOptions = function resolveSessionRuntimeOptions(
  *   createIAB,
  *   projectUrl: '/api/inth',
  *   iab: { cmpId: 123 },
- *   scripts: [{ category: 'measurement', id: 'ga', src: '...' }],
+ *   scripts: [{ category: 'analytics', id: 'ga', src: '...' }],
  * });
  * runtime.start();
  * // ... later

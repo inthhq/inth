@@ -88,10 +88,10 @@ export type SessionRuntimeModules = Pick<
 >;
 
 const ALL_CONSENTS_GRANTED: Readonly<ConsentState> = Object.freeze({
+	analytics: true,
 	experience: true,
 	functionality: true,
 	marketing: true,
-	measurement: true,
 	necessary: true,
 });
 

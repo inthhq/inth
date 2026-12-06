@@ -40,8 +40,8 @@ visitors then get no section until their state resolves.
   when the visitor used the opt-out right that covers it, when a GPC signal
   the policy honours for it is on, or when the visitor has not permitted a
   purpose the policy ties to it. California's policy ties sale and sharing
-  to `measurement` and `marketing`. Where the policy ties an activity to no
-  purpose, as an opt-in policy shown to a US visitor does, `measurement` and
+  to `analytics` and `marketing`. Where the policy ties an activity to no
+  purpose, as an opt-in policy shown to a US visitor does, `analytics` and
   `marketing` decide: a visitor who has not permitted both is reported as
   opted out. No option overrides this.
 - The opt-out notices: `1` (given), since the rule offers an opt-out.
@@ -86,7 +86,7 @@ __gpp('ping', (data) => console.log(data));
 For a California visitor who has not opted out, the result includes
 `applicableSections: [8]`, `signalStatus: 'ready'` and
 `parsedSections.usca[0].SaleOptOut === 2`. After the visitor opts out or
-refuses `marketing` or `measurement`, `SaleOptOut` is `1`.
+refuses `marketing` or `analytics`, `SaleOptOut` is `1`.
 `__gpp('getField', cb, 'usca.SaleOptOut')`
 returns the same value. Scripts in iframes reach the API through the
 `__gppLocator` frame and `postMessage`.

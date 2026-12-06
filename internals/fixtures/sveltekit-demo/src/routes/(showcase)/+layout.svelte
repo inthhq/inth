@@ -61,7 +61,7 @@
 	});
 
 	const options = $derived({
-		consentCategories: ['necessary', 'marketing', 'measurement'],
+		consentCategories: ['necessary', 'marketing', 'analytics'],
 		i18n: {
 			messages: {
 				de: { ...baseTranslations.de },
@@ -138,7 +138,7 @@
 	<BrowserProvider
 		mode={testing({
 			iab: true,
-			purposes: ['marketing', 'measurement'],
+			purposes: ['marketing', 'analytics'],
 			territory: 'DE',
 		})}
 		options={{

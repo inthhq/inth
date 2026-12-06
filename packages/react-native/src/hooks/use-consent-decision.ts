@@ -28,7 +28,7 @@ import { useConsentSelector } from './use-consent-selector';
  * @example
  * ```tsx
  * function Attribution() {
- *     const decision = useConsentDecision('measurement');
+ *     const decision = useConsentDecision('analytics');
  *
  *     useEffect(() => {
  *         if (decision === 'granted') measurementSdk.init();

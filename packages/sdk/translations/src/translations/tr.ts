@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Bu çerezler, ziyaretçilerin web sitesini nasıl kullandığını anlamamıza ve sitenin performansını iyileştirmemize yardımcı olur.',
+			title: 'Analiz',
+		},
 		experience: {
 			description:
 				'Bu çerezler, daha iyi bir kullanıcı deneyimi sunmamıza ve yeni özellikleri test etmemize yardımcı olur.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Bu çerezler, ilgili reklamları göstermek ve bu reklamların etkinliğini ölçmek için kullanılır.',
 			title: 'Pazarlama',
-		},
-		measurement: {
-			description:
-				'Bu çerezler, ziyaretçilerin web sitesini nasıl kullandığını anlamamıza ve sitenin performansını iyileştirmemize yardımcı olur.',
-			title: 'Analiz',
 		},
 		necessary: {
 			description:

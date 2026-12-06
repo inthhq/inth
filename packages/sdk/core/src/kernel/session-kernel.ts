@@ -307,10 +307,10 @@ const WORDING_SLOT_TARGETS: ReadonlyMap<
 		'control.purpose:marketing.description',
 		[['consentTypes', 'marketing', 'description']],
 	],
-	['control.purpose:measurement', [['consentTypes', 'measurement', 'title']]],
+	['control.purpose:analytics', [['consentTypes', 'analytics', 'title']]],
 	[
-		'control.purpose:measurement.description',
-		[['consentTypes', 'measurement', 'description']],
+		'control.purpose:analytics.description',
+		[['consentTypes', 'analytics', 'description']],
 	],
 	['control.purpose:necessary', [['consentTypes', 'necessary', 'title']]],
 	[

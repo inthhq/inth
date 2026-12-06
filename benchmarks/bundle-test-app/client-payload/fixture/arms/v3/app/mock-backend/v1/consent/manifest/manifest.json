@@ -66,7 +66,7 @@
 					"storeUserAgent": true
 				},
 				"rights": ["disclosure", "preferences"],
-				"scope": ["experience", "functionality", "marketing", "measurement"],
+				"scope": ["experience", "functionality", "marketing", "analytics"],
 				"scopeMode": "permissive",
 				"validity": {
 					"choiceMs": 31536000000,
@@ -110,7 +110,7 @@
 					"storeUserAgent": true
 				},
 				"rights": ["disclosure", "preferences"],
-				"scope": ["experience", "functionality", "marketing", "measurement"],
+				"scope": ["experience", "functionality", "marketing", "analytics"],
 				"scopeMode": "permissive",
 				"validity": {
 					"choiceMs": 31536000000,
@@ -144,7 +144,7 @@
 				"preselectedCategories": [],
 				"privacySignals": {
 					"gpc": {
-						"denyCategories": ["marketing", "measurement"]
+						"denyCategories": ["marketing", "analytics"]
 					}
 				},
 				"prompt": "none",
@@ -154,7 +154,7 @@
 					"storeUserAgent": true
 				},
 				"rights": ["disclosure", "opt-out", "preferences"],
-				"scope": ["experience", "functionality", "marketing", "measurement"],
+				"scope": ["experience", "functionality", "marketing", "analytics"],
 				"scopeMode": "permissive",
 				"validity": {
 					"choiceMs": 31536000000,
@@ -193,7 +193,7 @@
 					"storeUserAgent": true
 				},
 				"rights": [],
-				"scope": ["experience", "functionality", "marketing", "measurement"],
+				"scope": ["experience", "functionality", "marketing", "analytics"],
 				"scopeMode": "permissive",
 				"validity": {
 					"choiceMs": 31536000000,

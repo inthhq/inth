@@ -27,7 +27,7 @@ export const MOBILE_CATEGORIES = [
   "necessary",
   "functionality",
   "experience",
-  "measurement",
+  "analytics",
   "marketing",
 ];
 

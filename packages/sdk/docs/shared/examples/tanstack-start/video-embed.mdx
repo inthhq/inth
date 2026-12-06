@@ -5,14 +5,14 @@ import { ConsentGate } from '@inth/tanstack-start';
 
 export const VideoEmbed = () => (
 	<ConsentGate
-		category="measurement"
+		category="analytics"
 		placeholder={
 			<div>
 				<p>
 					Allow measurement to load this YouTube video. No video request is sent
 					before permission.
 				</p>
-				<ConsentGate.Button category="measurement">
+				<ConsentGate.Button category="analytics">
 					Open privacy settings
 				</ConsentGate.Button>
 			</div>

@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'עוגיות אלו מסייעות להבין איך משתמשים באתר ולשפר את ביצועיו.',
+			title: 'ניתוח',
+		},
 		experience: {
 			description:
 				'עוגיות אלו מאפשרות חוויית משתמש טובה יותר ובדיקת פונקציונליות חדשה באתר.',
@@ -43,11 +48,6 @@ export const translations: CompleteTranslations = {
 		marketing: {
 			description: 'עוגיות אלו משמשות להתאמת פרסומות ומעקב אחר יעילותן.',
 			title: 'שיווק',
-		},
-		measurement: {
-			description:
-				'עוגיות אלו מסייעות להבין איך משתמשים באתר ולשפר את ביצועיו.',
-			title: 'ניתוח',
 		},
 		necessary: {
 			description: 'עוגיות אלו דרושות לפעולת האתר ולא ניתן להשבית אותן.',

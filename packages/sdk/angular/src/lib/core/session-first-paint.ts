@@ -195,7 +195,7 @@ const PURPOSES = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const satisfies readonly AllConsentNames[];
 

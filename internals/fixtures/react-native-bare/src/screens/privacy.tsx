@@ -30,7 +30,7 @@ const CHOICES = [
 	'necessary',
 	'experience',
 	'functionality',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 

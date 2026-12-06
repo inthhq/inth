@@ -256,7 +256,7 @@ export const hightouchManifest = {
 			value: '{{loadOptions}}',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			args: ['{{writeKey}}', '{{loadOptions}}'],
@@ -390,7 +390,7 @@ export const remote =
  * a script that never loads.
  *
  * Hightouch Events collects customer behavior and sends it to the configured
- * Event Source. Inth gates the browser SDK on `measurement` consent and does
+ * Event Source. Inth gates the browser SDK on `analytics` consent and does
  * not allowlist collection endpoints in live probes beyond the CDN loader.
  *
  * @example
@@ -410,7 +410,7 @@ export const hightouch = function hightouch({
 	const writeKey = readId(options.writeKey);
 	if (writeKey === undefined) {
 		return skipMissingId('hightouch', 'writeKey', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: hightouchManifest,
 		});
 	}

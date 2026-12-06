@@ -8,7 +8,7 @@
 import type { PolicyRule } from '../../../packages/sdk/schema/src/types';
 import type { StoryRegion } from './story-variants';
 
-const US_GPC = { gpc: { denyCategories: ['marketing', 'measurement'] } };
+const US_GPC = { gpc: { denyCategories: ['marketing', 'analytics'] } };
 const US_RIGHTS: PolicyRule['rights'] = [
 	'disclosure',
 	'preferences',

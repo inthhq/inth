@@ -205,7 +205,7 @@ const SamplerCard = ({
 					label={`${time(sample.at)} rev ${String(sample.revision)}`}
 					value={
 						<Mono>
-							{`f:${Number(sample.allowed.functionality)} e:${Number(sample.allowed.experience)} m:${Number(sample.allowed.measurement)} k:${Number(sample.allowed.marketing)}`}
+							{`f:${Number(sample.allowed.functionality)} e:${Number(sample.allowed.experience)} m:${Number(sample.allowed.analytics)} k:${Number(sample.allowed.marketing)}`}
 						</Mono>
 					}
 				/>

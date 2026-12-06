@@ -11,9 +11,9 @@
 	"sdk": "web@0.0.0-alpha.0",
 	"shown": {
 		"age": "unknown",
-		"artifact": "artifact:14c1b2a1686f3bf88625c61ad9ef113bd2d1f4cdd389e9b0c09a7fda0f7f4cdc",
+		"artifact": "artifact:c9cf7a50e3939c34a3e4af34a9770f463fbbca8ee8435ae09673c8db40ca1e86",
 		"language": "en",
-		"policy": "policy:9cbed35217f9aa23fe4176a6637cd89620450c457ddf210154ca0278fe6f2e1c",
+		"policy": "policy:1d32b39ea77ef55319c5ac4bda0c66652bb4633e43f0ede7d5be99dce82b0d25",
 		"territory": "FR"
 	},
 	"subjectId": "sub_fixture_eu_01"

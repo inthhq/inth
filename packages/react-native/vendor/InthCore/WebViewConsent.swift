@@ -85,7 +85,7 @@ public struct WebViewConsentState: Sendable, Equatable {
             let necessary: Bool
             let functionality: Bool
             let experience: Bool
-            let measurement: Bool
+            let analytics: Bool
             let marketing: Bool
         }
 
@@ -128,7 +128,7 @@ public struct WebViewConsentState: Sendable, Equatable {
                 necessary: true,
                 functionality: ready && permissions.functionality,
                 experience: ready && permissions.experience,
-                measurement: ready && permissions.measurement,
+                analytics: ready && permissions.analytics,
                 marketing: ready && permissions.marketing
             ),
             tcString: tcString,

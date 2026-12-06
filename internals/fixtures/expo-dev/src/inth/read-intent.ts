@@ -6,10 +6,10 @@ import type { CommitIntent, OptionalConsentCategory } from '@inth/react-native';
  * `@inth/react-native` would load React Native, which this file must not.
  */
 const OPTIONAL_CATEGORIES: Record<OptionalConsentCategory, true> = {
+	analytics: true,
 	experience: true,
 	functionality: true,
 	marketing: true,
-	measurement: true,
 };
 
 /**

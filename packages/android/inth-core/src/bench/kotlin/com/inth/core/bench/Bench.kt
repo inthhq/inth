@@ -110,9 +110,9 @@ object Bench {
 			"snapshot() + 3 x isAllowed()",
 			measure(warmup, iterations) {
 				val snapshot = kernel.snapshot()
-				val measurement = kernel.isAllowed(ConsentCategory.MEASUREMENT)
+				val analytics = kernel.isAllowed(ConsentCategory.ANALYTICS)
 				val marketing = kernel.isAllowed(ConsentCategory.MARKETING)
-				(snapshot.effectivePermissions.necessary.hashCode() + measurement.hashCode() + marketing.hashCode())
+				(snapshot.effectivePermissions.necessary.hashCode() + analytics.hashCode() + marketing.hashCode())
 			},
 			budgetMicros = null,
 			note = "contract: no allocation of a new snapshot per call (identity stable: $identityStable)",

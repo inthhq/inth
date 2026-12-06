@@ -14,7 +14,7 @@
 
 <!-- The banner offers the categories the site declares. -->
 <InthProvider
-	consentCategories={['measurement', 'marketing']}
+	consentCategories={['analytics', 'marketing']}
 	{projectUrl}
 	persistence={false}
 >

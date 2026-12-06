@@ -676,7 +676,7 @@ export const policyRulePresets: PolicyRulePresets = {
 				'This is an exemption-based processing configuration, not implied consent obtained by dismissing a banner. Review every included measurement script. Security, Retention and Data Integrity Principles remain applicable.',
 			]
 		),
-		categories: ['measurement'],
+		categories: ['analytics'],
 		scopeMode: 'strict',
 	}),
 	philippinesOptIn: () =>
@@ -800,7 +800,7 @@ export const policyRulePresets: PolicyRulePresets = {
 				'Provide clear information and a simple free objection mechanism. Every measurement script must meet these conditions; category membership alone is insufficient.',
 			]
 		),
-		categories: ['measurement'],
+		categories: ['analytics'],
 		scopeMode: 'strict',
 	}),
 	usPrivacyStatesOptIn: () => usPrivacyStatesRule('opt-in'),

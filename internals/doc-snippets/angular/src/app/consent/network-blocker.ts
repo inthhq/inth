@@ -8,7 +8,7 @@ export const networkBlocker: NetworkBlockerOptions = {
 	},
 	rules: [
 		{
-			category: 'measurement',
+			category: 'analytics',
 			domain: 'google-analytics.com',
 			id: 'google-analytics',
 		},

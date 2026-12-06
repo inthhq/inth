@@ -18,8 +18,8 @@ const snapshot = runtime.kernel.getSnapshot();
 // Typical shape on a schema-3 policies session:
 // {
 //   contract: 2,
-//   effectivePermissions: { necessary: true, measurement: false, marketing: false, ... },
-//   explicitChoice: { version: '...', categories: { measurement: { value: false, confirmedAt: ... } } },
+//   effectivePermissions: { necessary: true, analytics: false, marketing: false, ... },
+//   explicitChoice: { version: '...', categories: { analytics: { value: false, confirmedAt: ... } } },
 //   firstLayer: 'none' | 'notice' | 'choice',
 //   activeUI: 'banner' | 'dialog' | 'none' | null, // 'dialog' opens settings inside ConsentBanner
 //   policyPending: false,
@@ -117,7 +117,7 @@ Under an IAB TCF policy, visitors choose TCF purposes and Inth maps listed vendo
 | Category | TCF purposes |
 | --- | --- |
 | `marketing` | 2, 3, 4 |
-| `measurement` | 7, 8, 9 |
+| `analytics` | 7, 8, 9 |
 | `experience` | 5, 6 |
 | `functionality` | 10, 11 |
 

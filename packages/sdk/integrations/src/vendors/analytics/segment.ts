@@ -137,7 +137,7 @@ export const segmentManifest = {
 			type: 'defineQueueMethods',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			path: ['analytics', '_loadOptions'],
@@ -243,7 +243,7 @@ export const segment = function segment({
 	const writeKey = readId(options.writeKey);
 	if (writeKey === undefined) {
 		return skipMissingId('segment', 'writeKey', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: segmentManifest,
 		});
 	}

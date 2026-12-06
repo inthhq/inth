@@ -103,7 +103,7 @@ export const isSnapshotReady = function isSnapshotReady(
  *
  * @example
  * ```tsx
- * const decision = useConsentDecision('measurement');
+ * const decision = useConsentDecision('analytics');
  *
  * useEffect(() => {
  *     if (decision === 'granted') measurementSdk.init();

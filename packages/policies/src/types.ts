@@ -30,7 +30,7 @@ export type Purpose =
 	| 'necessary'
 	| 'functionality'
 	| 'experience'
-	| 'measurement'
+	| 'analytics'
 	| 'marketing';
 export type OptionalPurpose = Exclude<Purpose, 'necessary'>;
 export type Activity =

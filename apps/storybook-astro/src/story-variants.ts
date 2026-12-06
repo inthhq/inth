@@ -123,7 +123,7 @@ export interface AstroStoryVariant {
 const CATEGORIES = [
 	'necessary',
 	'functionality',
-	'measurement',
+	'analytics',
 	'experience',
 	'marketing',
 ];

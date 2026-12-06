@@ -545,7 +545,7 @@
 		<InthProvider
 			options={{
 				mode: testing({ territory: 'DE' }),
-				consentCategories: ['necessary', 'marketing', 'measurement'],
+				consentCategories: ['necessary', 'marketing', 'analytics'],
 				theme: activeTheme,
 			}}
 		>

@@ -32,7 +32,7 @@ const RootComponent = () => (
 					},
 					// #hide docs
 					// The banner offers the categories the site declares.
-					consentCategories: ['measurement', 'marketing'],
+					consentCategories: ['analytics', 'marketing'],
 					// #endhide docs
 				}}
 				// #endregion docs:slot

@@ -318,7 +318,7 @@ const CONSENT_TYPES = [
 const CONSENT_MAPPING = {
   necessary: ['security_storage'],
   functionality: ['functionality_storage'],
-  measurement: ['analytics_storage'],
+  analytics: ['analytics_storage'],
   marketing: ['ad_storage', 'ad_user_data', 'ad_personalization'],
   experience: ['personalization_storage']
 };
@@ -326,7 +326,7 @@ const CONSENT_MAPPING = {
 // Inth category -> the checkbox that asks about it.
 const CATEGORY_FIELDS = {
   functionality: 'categoryFunctionality',
-  measurement: 'categoryMeasurement',
+  analytics: 'categoryMeasurement',
   marketing: 'categoryMarketing',
   experience: 'categoryExperience'
 };
@@ -900,7 +900,7 @@ scenarios:
       effectivePermissions: {
         necessary: true,
         functionality: false,
-        measurement: true,
+        analytics: true,
         marketing: false,
         experience: true
       }
@@ -986,7 +986,7 @@ scenarios:
     });
 
     assertThat(calls[0]).isEqualTo(
-      ['config', { consentCategories: ['measurement', 'experience'] }]);
+      ['config', { consentCategories: ['analytics', 'experience'] }]);
     assertThat(calls[1][1]).isEqualTo('ready');
 - name: No ticked categories and no backend URL queue no config
   code: |-

@@ -50,13 +50,13 @@ export const expandedCategories: PlayFunction = async ({ canvasElement }) => {
 	);
 	if (legacyTrigger) {
 		const analyticsTrigger = await canvas.findByTestId(
-			'consent-widget-accordion-trigger-measurement'
+			'consent-widget-accordion-trigger-analytics'
 		);
 		const functionalityContent = await canvas.findByTestId(
 			'consent-widget-accordion-content-functionality'
 		);
 		const analyticsContent = await canvas.findByTestId(
-			'consent-widget-accordion-content-measurement'
+			'consent-widget-accordion-content-analytics'
 		);
 		await userEvent.click(legacyTrigger);
 		await waitFor(() => {
@@ -72,7 +72,7 @@ export const expandedCategories: PlayFunction = async ({ canvasElement }) => {
 	}
 
 	const measurementSwitch = await canvas.findByTestId(
-		'consent-widget-switch-purpose:measurement'
+		'consent-widget-switch-purpose:analytics'
 	);
 	const before = measurementSwitch.getAttribute('aria-checked');
 	await userEvent.click(measurementSwitch);

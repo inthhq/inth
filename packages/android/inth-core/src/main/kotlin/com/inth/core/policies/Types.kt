@@ -25,7 +25,7 @@ public enum class Purpose(public val wire: String) {
 	NECESSARY("necessary"),
 	FUNCTIONALITY("functionality"),
 	EXPERIENCE("experience"),
-	MEASUREMENT("measurement"),
+	ANALYTICS("analytics"),
 	MARKETING("marketing");
 
 	internal companion object {

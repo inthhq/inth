@@ -33,10 +33,10 @@ export const TriggerOnly: Story = {
 export const WithTrailingSwitch: Story = {
 	args: {
 		checked: true,
-		description: consentTypes.measurement.description,
+		description: consentTypes.analytics.description,
 		meta: '4 partners',
 		open: true,
-		title: consentTypes.measurement.title,
+		title: consentTypes.analytics.title,
 		withSwitch: true,
 	},
 	play: switchIndependentOfTrigger,

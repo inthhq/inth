@@ -32,6 +32,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Need küpsised aitavad meil mõista, kuidas külastajad veebisaidiga suhtlevad, ja parandada selle toimivust.',
+			title: 'Analüütika',
+		},
 		experience: {
 			description:
 				'Need küpsised aitavad meil pakkuda paremat kasutajakogemust ja testida uusi funktsioone.',
@@ -46,11 +51,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Neid küpsiseid kasutatakse asjakohaste reklaamide edastamiseks ja nende tõhususe jälgimiseks.',
 			title: 'Turundus',
-		},
-		measurement: {
-			description:
-				'Need küpsised aitavad meil mõista, kuidas külastajad veebisaidiga suhtlevad, ja parandada selle toimivust.',
-			title: 'Analüütika',
 		},
 		necessary: {
 			description:

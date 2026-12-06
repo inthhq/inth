@@ -16,7 +16,7 @@ const consentCategories = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] satisfies NonNullable<ReactProviderOptions['consentCategories']>;
 

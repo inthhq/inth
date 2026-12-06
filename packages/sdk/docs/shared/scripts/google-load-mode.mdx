@@ -19,9 +19,9 @@ group: reference
   | `'after-consent'` | Inth sends no request to Google. | Your site must make no request to Google before opt-in. You give up Consent Mode's cookieless pings and conversion modeling for visitors who haven't allowed the category. |
 
   With `'after-consent'`, `gtag` waits for its `category`, and
-  `googleTagManager` waits for `measurement` or `marketing` because a container
+  `googleTagManager` waits for `analytics` or `marketing` because a container
   usually holds both kinds of tag. Pass `category` to `googleTagManager` to
-  change that, for example `category: 'measurement'` for an analytics-only
+  change that, for example `category: 'analytics'` for an analytics-only
   container. Until the helper loads, `window.gtag` doesn't exist, and neither
   does `window.dataLayer` unless you seeded it, so event calls written as
   `window.gtag?.(...)` do nothing.
@@ -47,7 +47,7 @@ group: reference
   ```ts
   gtag({
   	id: 'G-XXXXXXXXXX',
-  	category: 'measurement',
+  	category: 'analytics',
   	loadMode: 'after-consent',
   }),
   googleTagManager({ id: 'GTM-XXXXXXX', loadMode: 'after-consent' }),

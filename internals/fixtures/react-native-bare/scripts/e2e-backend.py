@@ -56,7 +56,7 @@ native_state = {}
 js_block = {}
 # Fixed fixture times, unrelated to the reference app's disclosure ages.
 control = {'now': 1793232000000, 'expiresAt': 1793232001000,
-           'categories': ['necessary', 'functionality', 'experience', 'measurement', 'marketing']} if args.scenario == 'expiry' else {}
+           'categories': ['necessary', 'functionality', 'experience', 'analytics', 'marketing']} if args.scenario == 'expiry' else {}
 saves = []
 # idempotencyKey -> (subjectId, property, response): a key is recorded once, as on /v1.
 recorded = {}

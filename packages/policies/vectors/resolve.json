@@ -2,18 +2,18 @@
 	"cases": [
 		{
 			"expected": {
-				"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+				"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 				"constraints": [
 					"ads marketing device-access consent person false xt",
 					"ads marketing sale opt-out person false xt",
+					"purpose:analytics analytics device-access consent person false xt",
+					"purpose:analytics analytics sale opt-out person false xt",
 					"purpose:experience experience device-access consent person false xt",
 					"purpose:experience experience sale opt-out person false xt",
 					"purpose:functionality functionality device-access consent person false xt",
 					"purpose:functionality functionality sale opt-out person false xt",
 					"purpose:marketing marketing device-access consent person false xt",
 					"purpose:marketing marketing sale opt-out person false xt",
-					"purpose:measurement measurement device-access consent person false xt",
-					"purpose:measurement measurement sale opt-out person false xt",
 					"purpose:necessary necessary device-access consent person false xt",
 					"purpose:necessary necessary sale opt-out person false xt"
 				],
@@ -25,16 +25,16 @@
 					"territory": "XT"
 				},
 				"notices": [],
-				"policy": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537",
+				"policy": "policy:61a61b225b45d3fdc9904cd182a2509da18d429e54b3ec11e1d4b0fbcdd5d7b1",
 				"rights": [
 					{
 						"id": "xt:opt-out-sale",
 						"targets": [
 							"ads marketing sale",
+							"purpose:analytics analytics sale",
 							"purpose:experience experience sale",
 							"purpose:functionality functionality sale",
 							"purpose:marketing marketing sale",
-							"purpose:measurement measurement sale",
 							"purpose:necessary necessary sale"
 						]
 					}
@@ -195,7 +195,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -270,7 +270,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -304,7 +304,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -368,18 +368,18 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+				"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 				"constraints": [
 					"ads marketing device-access consent person false unknown",
 					"ads marketing processing consent person false unknown",
+					"purpose:analytics analytics device-access consent person false unknown",
+					"purpose:analytics analytics processing consent person false unknown",
 					"purpose:experience experience device-access consent person false unknown",
 					"purpose:experience experience processing consent person false unknown",
 					"purpose:functionality functionality device-access consent person false unknown",
 					"purpose:functionality functionality processing consent person false unknown",
 					"purpose:marketing marketing device-access consent person false unknown",
 					"purpose:marketing marketing processing consent person false unknown",
-					"purpose:measurement measurement device-access consent person false unknown",
-					"purpose:measurement measurement processing consent person false unknown",
 					"purpose:necessary necessary device-access consent person false unknown"
 				],
 				"coverage": {
@@ -387,7 +387,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:b6772c9d4aac703083eda6b622f4eb7dd798c9ae00ee16974592ebbcd165e04e",
+				"policy": "policy:03fdffa93a34b75d9550fd039564b2d576b775a910c5a63810234ec0f4cf8c1d",
 				"rights": []
 			},
 			"input": {
@@ -545,7 +545,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -620,7 +620,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -654,7 +654,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -718,18 +718,18 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+				"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
 				"constraints": [
 					"ads marketing device-access consent person false fallback",
 					"ads marketing processing consent person false fallback",
+					"purpose:analytics analytics device-access consent person false fallback",
+					"purpose:analytics analytics processing consent person false fallback",
 					"purpose:experience experience device-access consent person false fallback",
 					"purpose:experience experience processing consent person false fallback",
 					"purpose:functionality functionality device-access consent person false fallback",
 					"purpose:functionality functionality processing consent person false fallback",
 					"purpose:marketing marketing device-access consent person false fallback",
 					"purpose:marketing marketing processing consent person false fallback",
-					"purpose:measurement measurement device-access consent person false fallback",
-					"purpose:measurement measurement processing consent person false fallback",
 					"purpose:necessary necessary device-access consent person false fallback"
 				],
 				"coverage": {
@@ -737,7 +737,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:b14ca73157a562d97ca0d6b37c358e8ecba8d68247d5a7cb1985e7c0f3a69385",
+				"policy": "policy:29cd96880561269ba8d2da6d399c30c6121b9cdcebf5acd3d4c09ac7f9150317",
 				"rights": []
 			},
 			"input": {
@@ -895,7 +895,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -970,7 +970,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -1004,7 +1004,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -1068,12 +1068,12 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+				"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
 				"constraints": [
+					"purpose:analytics analytics sale opt-out person false us-ca",
 					"purpose:experience experience sale opt-out person false us-ca",
 					"purpose:functionality functionality sale opt-out person false us-ca",
 					"purpose:marketing marketing sale opt-out person false us-ca",
-					"purpose:measurement measurement sale opt-out person false us-ca",
 					"purpose:necessary necessary sale opt-out person false us-ca",
 					"shop-ads marketing sale opt-out person false us-ca"
 				],
@@ -1085,18 +1085,18 @@
 					"territory": "US-CA"
 				},
 				"notices": [
-					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
-					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
+					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:864a4d75d20b28fcda2335333dae5c82ec04b1ceb3b497fe63f0050b7044af29",
+				"policy": "policy:caadaf8c0c534f0150db4d2045ba711c6eff8a659926f55773954cee8928b249",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
 						"targets": [
+							"purpose:analytics analytics sale",
 							"purpose:experience experience sale",
 							"purpose:functionality functionality sale",
 							"purpose:marketing marketing sale",
-							"purpose:measurement measurement sale",
 							"purpose:necessary necessary sale",
 							"shop-ads marketing sale"
 						]
@@ -1280,7 +1280,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -1355,7 +1355,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -1389,7 +1389,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -1503,8 +1503,11 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+				"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
 				"constraints": [
+					"purpose:analytics analytics sale consent guardian false us-ca",
+					"purpose:analytics analytics sale consent person false us-ca",
+					"purpose:analytics analytics sale opt-out person false us-ca",
 					"purpose:experience experience sale consent guardian false us-ca",
 					"purpose:experience experience sale consent person false us-ca",
 					"purpose:experience experience sale opt-out person false us-ca",
@@ -1514,9 +1517,6 @@
 					"purpose:marketing marketing sale consent guardian false us-ca",
 					"purpose:marketing marketing sale consent person false us-ca",
 					"purpose:marketing marketing sale opt-out person false us-ca",
-					"purpose:measurement measurement sale consent guardian false us-ca",
-					"purpose:measurement measurement sale consent person false us-ca",
-					"purpose:measurement measurement sale opt-out person false us-ca",
 					"purpose:necessary necessary sale consent guardian false us-ca",
 					"purpose:necessary necessary sale consent person false us-ca",
 					"purpose:necessary necessary sale opt-out person false us-ca",
@@ -1532,18 +1532,18 @@
 					"territory": "US-CA"
 				},
 				"notices": [
-					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
-					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
+					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:da58655810f8350f55ec24b94cab7fd6e47f167a7398d4b0cc0a9801164992bc",
+				"policy": "policy:458a447c4ad01049593befc928d2d67f09885de1f488468a330d2f01fc57e575",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
 						"targets": [
+							"purpose:analytics analytics sale",
 							"purpose:experience experience sale",
 							"purpose:functionality functionality sale",
 							"purpose:marketing marketing sale",
-							"purpose:measurement measurement sale",
 							"purpose:necessary necessary sale",
 							"shop-ads marketing sale"
 						]
@@ -1729,7 +1729,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -1804,7 +1804,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -1838,7 +1838,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -1952,16 +1952,16 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+				"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
 				"constraints": [
+					"purpose:analytics analytics sale consent person false us-ca",
+					"purpose:analytics analytics sale opt-out person false us-ca",
 					"purpose:experience experience sale consent person false us-ca",
 					"purpose:experience experience sale opt-out person false us-ca",
 					"purpose:functionality functionality sale consent person false us-ca",
 					"purpose:functionality functionality sale opt-out person false us-ca",
 					"purpose:marketing marketing sale consent person false us-ca",
 					"purpose:marketing marketing sale opt-out person false us-ca",
-					"purpose:measurement measurement sale consent person false us-ca",
-					"purpose:measurement measurement sale opt-out person false us-ca",
 					"purpose:necessary necessary sale consent person false us-ca",
 					"purpose:necessary necessary sale opt-out person false us-ca",
 					"shop-ads marketing sale consent person false us-ca",
@@ -1975,18 +1975,18 @@
 					"territory": "US-CA"
 				},
 				"notices": [
-					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
-					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
+					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:dc00091af4a9e8b93765afad1d826febaabf9ffa040c5cbf5c918939bc2bba58",
+				"policy": "policy:8c7f5d28438288705f8cf26b73e177c7347e9e186c3bac10dbb8070dfd37ad85",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
 						"targets": [
+							"purpose:analytics analytics sale",
 							"purpose:experience experience sale",
 							"purpose:functionality functionality sale",
 							"purpose:marketing marketing sale",
-							"purpose:measurement measurement sale",
 							"purpose:necessary necessary sale",
 							"shop-ads marketing sale"
 						]
@@ -2173,7 +2173,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -2248,7 +2248,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -2282,7 +2282,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -2396,12 +2396,12 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+				"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
 				"constraints": [
+					"purpose:analytics analytics sale opt-out person false us-ca",
 					"purpose:experience experience sale opt-out person false us-ca",
 					"purpose:functionality functionality sale opt-out person false us-ca",
 					"purpose:marketing marketing sale opt-out person false us-ca",
-					"purpose:measurement measurement sale opt-out person false us-ca",
 					"purpose:necessary necessary sale opt-out person false us-ca",
 					"shop-ads marketing sale opt-out person false us-ca"
 				],
@@ -2413,18 +2413,18 @@
 					"territory": "US-CA"
 				},
 				"notices": [
-					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
-					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+					"us-ca:gpc device notice:b5d92b650f34905030a0083a10d8a0cad976a5ec2baf49437d56a50447f2d497",
+					"us-ca:gpc known-person notice:c504a31dbbf45556e417849f1f0cc42dd28770fccd71faadd808465507e35251"
 				],
-				"policy": "policy:c658b8032d3244c7b6d643e25937bd2dc7415feec054cd95aacec04168883e49",
+				"policy": "policy:483f8a5314d2a153b4dfd44203ae6e551c3b5ab36242a45ac366ee4290c52379",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
 						"targets": [
+							"purpose:analytics analytics sale",
 							"purpose:experience experience sale",
 							"purpose:functionality functionality sale",
 							"purpose:marketing marketing sale",
-							"purpose:measurement measurement sale",
 							"purpose:necessary necessary sale",
 							"shop-ads marketing sale"
 						]
@@ -2610,7 +2610,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -2685,7 +2685,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -2719,7 +2719,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -2833,14 +2833,14 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:52ccdac1b5dbfe4295ae2ebf00804b85e72d327297cf844095b7a1e6d7ff1cc8",
+				"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
 				"constraints": [
+					"purpose:analytics analytics device-access consent person false fr",
 					"purpose:experience experience device-access consent person false fr",
 					"purpose:functionality functionality device-access consent person false fr",
 					"purpose:marketing marketing device-access consent person false fr",
-					"purpose:measurement measurement device-access consent person false fr",
 					"purpose:necessary necessary device-access consent person false fr",
-					"stats measurement device-access objectable person false fr"
+					"stats analytics device-access objectable person false fr"
 				],
 				"coverage": {
 					"entry": {
@@ -2853,7 +2853,7 @@
 					"@settings-link device notice:94d8d792b38d55308c428f6acac87ccc5e9d76813b58e9dea9b66da2b9b67fe3",
 					"@settings-link known-person notice:9e3c267cee929378bbe6dfe8f89675457d4bc52ab8de9479dc711f754a6140af"
 				],
-				"policy": "policy:9fd5676b1576d17314e1fdc7866cdd2d00773ce7c0bba8079b5b98cb6011923f",
+				"policy": "policy:0c94dd6eaad4fe4af3f40c898e7921e32faab4199ddbfc0b796053cd77373a66",
 				"rights": []
 			},
 			"input": {
@@ -2869,7 +2869,7 @@
 									"trackerLifetime": "P13M"
 								},
 								"id": "stats",
-								"purpose": "measurement",
+								"purpose": "analytics",
 								"vendor": "acme"
 							}
 						}
@@ -2884,7 +2884,7 @@
 							{
 								"catalogue": "stats",
 								"id": "stats",
-								"purpose": "measurement",
+								"purpose": "analytics",
 								"vendor": "acme"
 							}
 						],
@@ -3070,7 +3070,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3145,7 +3145,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3179,7 +3179,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -3243,18 +3243,18 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:e00f7293612196236d16656bc335f2507950e8f81819131c8a9d6c1da782f392",
+				"artifact": "artifact:7c96de2e37c7a63fe609d49bc1fea3367ead845499629ecfe2d3b68ed31a9928",
 				"constraints": [
 					"ads marketing device-access exempt person false fallback",
 					"ads marketing processing exempt person false fallback",
+					"purpose:analytics analytics device-access exempt person false fallback",
+					"purpose:analytics analytics processing exempt person false fallback",
 					"purpose:experience experience device-access exempt person false fallback",
 					"purpose:experience experience processing exempt person false fallback",
 					"purpose:functionality functionality device-access exempt person false fallback",
 					"purpose:functionality functionality processing exempt person false fallback",
 					"purpose:marketing marketing device-access exempt person false fallback",
 					"purpose:marketing marketing processing exempt person false fallback",
-					"purpose:measurement measurement device-access exempt person false fallback",
-					"purpose:measurement measurement processing exempt person false fallback",
 					"purpose:necessary necessary device-access exempt person false fallback"
 				],
 				"coverage": {
@@ -3262,7 +3262,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:34b2ecf2d3e5e787056b80d62d7064ea9d6f2780a973197ea3e99e252d6dca04",
+				"policy": "policy:a244eadff64581100c6cea2e84222118b74f608597a45916453524fd4fb86066",
 				"rights": []
 			},
 			"input": {
@@ -3425,7 +3425,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3500,7 +3500,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3534,7 +3534,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -3598,18 +3598,18 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:e00f7293612196236d16656bc335f2507950e8f81819131c8a9d6c1da782f392",
+				"artifact": "artifact:7c96de2e37c7a63fe609d49bc1fea3367ead845499629ecfe2d3b68ed31a9928",
 				"constraints": [
 					"ads marketing device-access consent person false unknown",
 					"ads marketing processing consent person false unknown",
+					"purpose:analytics analytics device-access consent person false unknown",
+					"purpose:analytics analytics processing consent person false unknown",
 					"purpose:experience experience device-access consent person false unknown",
 					"purpose:experience experience processing consent person false unknown",
 					"purpose:functionality functionality device-access consent person false unknown",
 					"purpose:functionality functionality processing consent person false unknown",
 					"purpose:marketing marketing device-access consent person false unknown",
 					"purpose:marketing marketing processing consent person false unknown",
-					"purpose:measurement measurement device-access consent person false unknown",
-					"purpose:measurement measurement processing consent person false unknown",
 					"purpose:necessary necessary device-access consent person false unknown"
 				],
 				"coverage": {
@@ -3617,7 +3617,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:37cdff36f0771fbb80ae309cc02a2287009d2704b762bc24661824e2a94dc2bf",
+				"policy": "policy:953433ae6ff4e1117a75ac980a92e8abe79eb1e3e9f147e8800565fed9eae9d9",
 				"rights": []
 			},
 			"input": {
@@ -3780,7 +3780,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3855,7 +3855,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -3889,7 +3889,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -3953,18 +3953,18 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:c6a0ecb7d505f63cc858c6b38ec02bb91c1e508003074f9ffe7c22594f4ffa8b",
+				"artifact": "artifact:a26442b821259e85831dda15c17dc196a25523377b625f7b9ab32508e9919fd3",
 				"constraints": [
 					"ads marketing device-access exempt person false unknown",
 					"ads marketing processing exempt person false unknown",
+					"purpose:analytics analytics device-access exempt person false unknown",
+					"purpose:analytics analytics processing exempt person false unknown",
 					"purpose:experience experience device-access exempt person false unknown",
 					"purpose:experience experience processing exempt person false unknown",
 					"purpose:functionality functionality device-access exempt person false unknown",
 					"purpose:functionality functionality processing exempt person false unknown",
 					"purpose:marketing marketing device-access exempt person false unknown",
 					"purpose:marketing marketing processing exempt person false unknown",
-					"purpose:measurement measurement device-access exempt person false unknown",
-					"purpose:measurement measurement processing exempt person false unknown",
 					"purpose:necessary necessary device-access exempt person false unknown"
 				],
 				"coverage": {
@@ -3972,7 +3972,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:8f230c423404302f4e786cf195831675ccafc7df5ee3fb2854c2c9fe74157fad",
+				"policy": "policy:8b45f42ffce557b95a2bcc2f0fcfad9210dd3cb4da91a86fe5b5330057d72115",
 				"rights": []
 			},
 			"input": {
@@ -4136,7 +4136,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -4211,7 +4211,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -4245,7 +4245,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -4309,12 +4309,12 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:cbddfddfcc552a24ed8cb3087b3767ca15b6e3e2b78fdd0ad49ae3dfa5b3dbe1",
+				"artifact": "artifact:66b9f728f929e769deba096508785d74f7f92e51595bcf67f21d24b74a13b046",
 				"constraints": [
+					"purpose:analytics analytics processing consent person false eu-opt-in",
 					"purpose:experience experience processing consent person false eu-opt-in",
 					"purpose:functionality functionality processing consent person false eu-opt-in",
-					"purpose:marketing marketing processing consent person false eu-opt-in",
-					"purpose:measurement measurement processing consent person false eu-opt-in"
+					"purpose:marketing marketing processing consent person false eu-opt-in"
 				],
 				"coverage": {
 					"entry": {
@@ -4324,7 +4324,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:5346ce8e59d7f7283777800b49da2c8eea255f7ce0d8d7de602b852aa6588f13",
+				"policy": "policy:af26b69d8e90788d55c527bf9c2a7b91709ed9ac1f659c97358e12e2c89efc60",
 				"rights": []
 			},
 			"input": {
@@ -4383,7 +4383,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -4458,7 +4458,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -4533,7 +4533,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -4567,7 +4567,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -4631,7 +4631,7 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:78b22d3399ae4d5540cd05060d03d8635a0a9921391d0a3e6bb2026a0f47cd49",
+				"artifact": "artifact:087d8db39a50231e0e0a41925a5b409e6eb0b6b71fa1414c5bd74afcc0bb4f44",
 				"constraints": [
 					"purpose:marketing marketing sale opt-out person false us-ca",
 					"purpose:marketing marketing share opt-out person false us-ca"
@@ -4644,7 +4644,7 @@
 					"territory": "US-CA"
 				},
 				"notices": [],
-				"policy": "policy:2a011f6d784c5fbd7757c3d8bd35a22db08bf89de70b3062506a54447a57c570",
+				"policy": "policy:e12a4573a27ccade19af62b7d73695a7ccb63e9f782d689c074afa35ed1b70b4",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale-share",
@@ -4823,7 +4823,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -4898,7 +4898,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -4932,7 +4932,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -4996,12 +4996,12 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:0081f944714f2f23be8b6521e3f0126ab63668ef1609ce4ff820cbe36defbe2d",
+				"artifact": "artifact:c3b10883e7021a5352f4e9bbb779a55fc863099ec6c47cd8d2c9b03a788634d1",
 				"constraints": [
+					"purpose:analytics analytics processing notice person false xt-notice",
 					"purpose:experience experience processing notice person false xt-notice",
 					"purpose:functionality functionality processing notice person false xt-notice",
-					"purpose:marketing marketing processing notice person false xt-notice",
-					"purpose:measurement measurement processing notice person false xt-notice"
+					"purpose:marketing marketing processing notice person false xt-notice"
 				],
 				"coverage": {
 					"entry": {
@@ -5011,10 +5011,10 @@
 					"territory": "XT"
 				},
 				"notices": [
-					"xt-notice:processing device notice:14c6d0962692925a20cdeff532b117d53252cf7a5b234472ef1684e095b5df43",
-					"xt-notice:processing known-person notice:0af75362d95f098e164de0505fff062fdd5519bea363631fb6d7529d0ee23885"
+					"xt-notice:processing device notice:9a43da90913b0b9f79b24ee1cb22bf59e6058b0cc342ce114ebe19288b1a1e6f",
+					"xt-notice:processing known-person notice:e83f2f6cdd6e6873e4bb3c3de919a6d015112e59c214c370e1d62e2b91814eaf"
 				],
-				"policy": "policy:44114861a2744d3b746d1025da587f5e79f9bcf787f610b3e7a0885b4b9278cc",
+				"policy": "policy:d190b743386ec9972f0b239a9cad8e885c89121b347ccaf75a5851a39afbb15e",
 				"rights": []
 			},
 			"input": {
@@ -5064,7 +5064,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5139,7 +5139,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5214,7 +5214,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5248,7 +5248,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -5312,12 +5312,12 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:119a70fd4a6ebf1fdf9d134cedd26ecebc8a79b12b3f3735f4e6956c72d04fc3",
+				"artifact": "artifact:b866079b69bbc821c2bf524df00a549630cde97a6e7e77bf3881fed0875c92bd",
 				"constraints": [
+					"purpose:analytics analytics processing consent person false eu-opt-in",
 					"purpose:experience experience processing consent person false eu-opt-in",
 					"purpose:functionality functionality processing consent person false eu-opt-in",
-					"purpose:marketing marketing processing consent person false eu-opt-in",
-					"purpose:measurement measurement processing consent person false eu-opt-in"
+					"purpose:marketing marketing processing consent person false eu-opt-in"
 				],
 				"coverage": {
 					"entry": {
@@ -5327,7 +5327,7 @@
 					"territory": "DE"
 				},
 				"notices": [],
-				"policy": "policy:f6608be1c20ba5bfa92c3fcfb7f96edf447144e5dc747f431c5ce64809270e99",
+				"policy": "policy:f6fd92198c32ca5632e25a6622e861baeb4c366fc6a6f0339cb53b00fc854612",
 				"rights": [],
 				"adapters": [
 					{
@@ -5427,7 +5427,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5502,7 +5502,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5577,7 +5577,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5611,7 +5611,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -5683,16 +5683,16 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:119a70fd4a6ebf1fdf9d134cedd26ecebc8a79b12b3f3735f4e6956c72d04fc3",
+				"artifact": "artifact:b866079b69bbc821c2bf524df00a549630cde97a6e7e77bf3881fed0875c92bd",
 				"constraints": [
+					"purpose:analytics analytics device-access consent person false fallback",
+					"purpose:analytics analytics processing consent person false fallback",
 					"purpose:experience experience device-access consent person false fallback",
 					"purpose:experience experience processing consent person false fallback",
 					"purpose:functionality functionality device-access consent person false fallback",
 					"purpose:functionality functionality processing consent person false fallback",
 					"purpose:marketing marketing device-access consent person false fallback",
 					"purpose:marketing marketing processing consent person false fallback",
-					"purpose:measurement measurement device-access consent person false fallback",
-					"purpose:measurement measurement processing consent person false fallback",
 					"purpose:necessary necessary device-access consent person false fallback"
 				],
 				"coverage": {
@@ -5700,7 +5700,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:246cd5ed037bd74374f22abda5a6efba4e830b6a42c197bdeb3d0d20fcd02c1b",
+				"policy": "policy:edb8f829b94e7445e6338a62a977c90adf914a7a6dcf5761a99629e555fe9cb4",
 				"rights": [],
 				"adapters": [
 					{
@@ -5791,7 +5791,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5866,7 +5866,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5941,7 +5941,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -5975,7 +5975,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -6047,12 +6047,12 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:119a70fd4a6ebf1fdf9d134cedd26ecebc8a79b12b3f3735f4e6956c72d04fc3",
+				"artifact": "artifact:b866079b69bbc821c2bf524df00a549630cde97a6e7e77bf3881fed0875c92bd",
 				"constraints": [
+					"purpose:analytics analytics processing consent person false eu-opt-in",
 					"purpose:experience experience processing consent person false eu-opt-in",
 					"purpose:functionality functionality processing consent person false eu-opt-in",
-					"purpose:marketing marketing processing consent person false eu-opt-in",
-					"purpose:measurement measurement processing consent person false eu-opt-in"
+					"purpose:marketing marketing processing consent person false eu-opt-in"
 				],
 				"coverage": {
 					"entry": {
@@ -6062,7 +6062,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:71c6955316757edbeed64deec4e0ffd5b2e8c3e19b36ba40e69b0f2c5a74aceb",
+				"policy": "policy:1b6b4e28bde3100cc7f24c035da2ff54f7405010167506789b87cbb427f1391e",
 				"rights": [],
 				"adapters": [
 					{
@@ -6162,7 +6162,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -6237,7 +6237,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -6312,7 +6312,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -6346,7 +6346,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -6418,16 +6418,16 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:119a70fd4a6ebf1fdf9d134cedd26ecebc8a79b12b3f3735f4e6956c72d04fc3",
+				"artifact": "artifact:b866079b69bbc821c2bf524df00a549630cde97a6e7e77bf3881fed0875c92bd",
 				"constraints": [
+					"purpose:analytics analytics device-access consent person false unknown",
+					"purpose:analytics analytics processing consent person false unknown",
 					"purpose:experience experience device-access consent person false unknown",
 					"purpose:experience experience processing consent person false unknown",
 					"purpose:functionality functionality device-access consent person false unknown",
 					"purpose:functionality functionality processing consent person false unknown",
 					"purpose:marketing marketing device-access consent person false unknown",
 					"purpose:marketing marketing processing consent person false unknown",
-					"purpose:measurement measurement device-access consent person false unknown",
-					"purpose:measurement measurement processing consent person false unknown",
 					"purpose:necessary necessary device-access consent person false unknown"
 				],
 				"coverage": {
@@ -6435,7 +6435,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:6fbdb50fd5bad9ec22a1b30a21331e2f27d5303cf68284b0b508b7c4ada32227",
+				"policy": "policy:ac113f800896aea37e9795817389fadd5996eb7d74e8aeee955379123b1c4e5f",
 				"rights": [],
 				"adapters": [
 					{
@@ -6526,7 +6526,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -6601,7 +6601,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -6676,7 +6676,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -6710,7 +6710,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -6782,16 +6782,16 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:2a0aa77cf4fdf4cedb2ae6a91d69d0be96a4c366d906d6b1d5f71e3d6c5e40bf",
+				"artifact": "artifact:6ae71469349a464c8afdad4c285a951d790e8fc726ac7601052a9111288606d1",
 				"constraints": [
+					"purpose:analytics analytics device-access consent person false unknown",
+					"purpose:analytics analytics processing consent person false unknown",
 					"purpose:experience experience device-access consent person false unknown",
 					"purpose:experience experience processing consent person false unknown",
 					"purpose:functionality functionality device-access consent person false unknown",
 					"purpose:functionality functionality processing consent person false unknown",
 					"purpose:marketing marketing device-access consent person false unknown",
 					"purpose:marketing marketing processing consent person false unknown",
-					"purpose:measurement measurement device-access consent person false unknown",
-					"purpose:measurement measurement processing consent person false unknown",
 					"purpose:necessary necessary device-access consent person false unknown"
 				],
 				"coverage": {
@@ -6799,7 +6799,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:e03cdbba1f1d05c154383feeaba00c3273edd91c038c6286ff0b287f2140d485",
+				"policy": "policy:5d68ccb56566fd5f0fdd7d19e5718d1e455eb7562af760b982d49d600df414aa",
 				"rights": [],
 				"adapters": [
 					{
@@ -6894,7 +6894,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -6969,7 +6969,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7044,7 +7044,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7078,7 +7078,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -7150,12 +7150,12 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:2a0aa77cf4fdf4cedb2ae6a91d69d0be96a4c366d906d6b1d5f71e3d6c5e40bf",
+				"artifact": "artifact:6ae71469349a464c8afdad4c285a951d790e8fc726ac7601052a9111288606d1",
 				"constraints": [
+					"purpose:analytics analytics processing consent person false eu-opt-in",
 					"purpose:experience experience processing consent person false eu-opt-in",
 					"purpose:functionality functionality processing consent person false eu-opt-in",
-					"purpose:marketing marketing processing consent person false eu-opt-in",
-					"purpose:measurement measurement processing consent person false eu-opt-in"
+					"purpose:marketing marketing processing consent person false eu-opt-in"
 				],
 				"coverage": {
 					"entry": {
@@ -7165,7 +7165,7 @@
 					"territory": "DE"
 				},
 				"notices": [],
-				"policy": "policy:55ed36bc5c4daf3dd50b60fae56f749ac8d87a31febfeb9f27f07b88c7fdb248",
+				"policy": "policy:72cf0a8ed4a76512b302423f4f10f3690b429682d04adcb43f3d9267508b3632",
 				"rights": [],
 				"adapters": [
 					{
@@ -7260,7 +7260,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7335,7 +7335,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7410,7 +7410,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7444,7 +7444,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -7516,12 +7516,12 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:2a0aa77cf4fdf4cedb2ae6a91d69d0be96a4c366d906d6b1d5f71e3d6c5e40bf",
+				"artifact": "artifact:6ae71469349a464c8afdad4c285a951d790e8fc726ac7601052a9111288606d1",
 				"constraints": [
+					"purpose:analytics analytics processing consent person false eu-opt-in",
 					"purpose:experience experience processing consent person false eu-opt-in",
 					"purpose:functionality functionality processing consent person false eu-opt-in",
-					"purpose:marketing marketing processing consent person false eu-opt-in",
-					"purpose:measurement measurement processing consent person false eu-opt-in"
+					"purpose:marketing marketing processing consent person false eu-opt-in"
 				],
 				"coverage": {
 					"entry": {
@@ -7531,7 +7531,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:902604eb76ea35ef24216d3dd4b5c7ca8b4d24f8930470a8a70593c1b98eb9b3",
+				"policy": "policy:b51643d8870bd27579ab92269c538ca80960af049c5217584cf92fb969fd4e45",
 				"rights": []
 			},
 			"input": {
@@ -7616,7 +7616,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7691,7 +7691,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7766,7 +7766,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -7800,7 +7800,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}
@@ -7872,12 +7872,12 @@
 		},
 		{
 			"expected": {
-				"artifact": "artifact:2a0aa77cf4fdf4cedb2ae6a91d69d0be96a4c366d906d6b1d5f71e3d6c5e40bf",
+				"artifact": "artifact:6ae71469349a464c8afdad4c285a951d790e8fc726ac7601052a9111288606d1",
 				"constraints": [
+					"purpose:analytics analytics processing consent person false eu-opt-in",
 					"purpose:experience experience processing consent person false eu-opt-in",
 					"purpose:functionality functionality processing consent person false eu-opt-in",
-					"purpose:marketing marketing processing consent person false eu-opt-in",
-					"purpose:measurement measurement processing consent person false eu-opt-in"
+					"purpose:marketing marketing processing consent person false eu-opt-in"
 				],
 				"coverage": {
 					"entry": {
@@ -7887,7 +7887,7 @@
 					"territory": "FR"
 				},
 				"notices": [],
-				"policy": "policy:d0389febc7c66df5b19445073bbbbc28ef5f38c0843506044b5fbb16bac43d3b",
+				"policy": "policy:5e9ecf0514e1ad904a043fb54b94dd4be2170644a9d21f26edea5b777846a10a",
 				"rights": [],
 				"adapters": [
 					{
@@ -7982,7 +7982,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -8057,7 +8057,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -8132,7 +8132,7 @@
 											"in": [
 												"functionality",
 												"experience",
-												"measurement",
+												"analytics",
 												"marketing"
 											]
 										}
@@ -8166,7 +8166,7 @@
 						"experience": {},
 						"functionality": {},
 						"marketing": {},
-						"measurement": {
+						"analytics": {
 							"valueExchange": "none"
 						},
 						"necessary": {}

@@ -31,7 +31,7 @@ const snapshot = useConsentSnapshot();
 				<li>
 					PostHog:
 					{{
-						snapshot.effectivePermissions.measurement
+						snapshot.effectivePermissions.analytics
 							? 'measurement allowed'
 							: 'waiting for measurement'
 					}}

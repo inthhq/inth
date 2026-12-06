@@ -142,7 +142,7 @@ try:
     assert state['policyPending'] is False and state['prompt'] == 'none'
     assert state['permissions']['necessary'] is True
     assert all(not value for category, value in state['permissions'].items() if category != 'necessary')
-    assert all(state['explicitChoice'][category] is False for category in ['functionality', 'experience', 'measurement', 'marketing'])
+    assert all(state['explicitChoice'][category] is False for category in ['functionality', 'experience', 'analytics', 'marketing'])
     outcome = find(lambda node: node.get('resource-id') == 'fixture.native-outcome' and '"kind":"committed"' in node.get('text', ''))
     result['stateAfterReject'] = state
     result['outcome'] = json.loads(outcome.get('text'))
@@ -155,7 +155,7 @@ try:
     assert restored['permissions'] == state['permissions']
     capture('03-offline-process-restart')
     tap(find(lambda node: node.get('text') == 'Privacy settings'))
-    switch = find(lambda node: node.get('resource-id') == 'inth.prefs.category.measurement.switch')
+    switch = find(lambda node: node.get('resource-id') == 'inth.prefs.category.analytics.switch')
     assert switch.get('checked') == 'false'
     capture('04-restored-native-preferences')
     result['networkAfterRelaunch'] = network_state('after-relaunch')

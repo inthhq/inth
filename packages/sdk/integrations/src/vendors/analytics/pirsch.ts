@@ -31,7 +31,7 @@ declare global {
 export const pirschManifest = {
 	...vendorManifestContract,
 	afterLoad: [{ global: 'pirschInit', type: 'callGlobal' }],
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			attributes: {
@@ -143,7 +143,7 @@ export const pirsch = function pirsch(options: PirschOptions): Script {
 	const identificationCode = readId(options.identificationCode);
 	if (identificationCode === undefined) {
 		return skipMissingId('pirsch', 'identificationCode', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: pirschManifest,
 		});
 	}

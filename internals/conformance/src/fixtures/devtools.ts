@@ -16,7 +16,7 @@ const customMode = <Transport>(transport: Transport) =>
 
 export const devToolsCategories = [
 	'necessary',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 export const getDevToolsCategories = () => devToolsCategories;
@@ -37,7 +37,7 @@ export const devToolsPrefetch = {
 				regionCode: 'QC',
 				rules: [
 					{
-						categories: ['measurement', 'marketing'],
+						categories: ['analytics', 'marketing'],
 						id: 'devtools-conformance',
 						match: { isDefault: true },
 						model: 'opt-in',
@@ -69,7 +69,7 @@ export const devToolsScripts: Script[] = [
 	{ callbackOnly: true, category: 'necessary', id: 'essential-callback' },
 	{
 		anonymizeId: false,
-		category: 'measurement',
+		category: 'analytics',
 		id: 'analytics-fixture',
 		src: 'data:text/javascript,void%200',
 	},

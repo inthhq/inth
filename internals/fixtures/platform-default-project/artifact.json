@@ -2685,8 +2685,8 @@
 						{
 							"fact": "purpose",
 							"in": [
-								"marketing",
-								"measurement"
+								"analytics",
+								"marketing"
 							]
 						}
 					]
@@ -2703,8 +2703,8 @@
 						{
 							"fact": "purpose",
 							"in": [
-								"marketing",
-								"measurement"
+								"analytics",
+								"marketing"
 							]
 						}
 					]
@@ -2862,10 +2862,10 @@
 						{
 							"fact": "purpose",
 							"in": [
+								"analytics",
 								"experience",
 								"functionality",
-								"marketing",
-								"measurement"
+								"marketing"
 							]
 						}
 					]
@@ -2945,10 +2945,10 @@
 						{
 							"fact": "purpose",
 							"in": [
+								"analytics",
 								"experience",
 								"functionality",
-								"marketing",
-								"measurement"
+								"marketing"
 							]
 						}
 					]
@@ -3010,10 +3010,10 @@
 						{
 							"fact": "purpose",
 							"in": [
+								"analytics",
 								"experience",
 								"functionality",
-								"marketing",
-								"measurement"
+								"marketing"
 							]
 						}
 					]
@@ -3047,10 +3047,10 @@
 		"experience": {},
 		"functionality": {},
 		"marketing": {},
-		"measurement": {},
+		"analytics": {},
 		"necessary": {}
 	},
-	"release": "release:b19dccfe4c4d8815ccb231206d9edc4abd597fd94e18547c9e754327fe0be6fa",
+	"release": "release:05fed207d839559dc70d08fbb69317b6cb22435223dfca41f262afeb6d361a31",
 	"territories": {
 		"parents": {
 			"AD": [],
@@ -3575,5 +3575,5 @@
 			"ZW": []
 		}
 	},
-	"digest": "artifact:e88b382248c9ae9bd563f16df308f653e75edb36d8c58fe42969abd825aad79d"
+	"digest": "artifact:117162336d64b87572afaa67f07335c08a725cc92a5c8058b0a533ce825443d7"
 }

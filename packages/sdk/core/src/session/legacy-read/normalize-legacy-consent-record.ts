@@ -94,11 +94,39 @@ const readBasis = function readBasis(
 	return { kind: 'legacy-v2', materialFingerprint: fingerprint };
 };
 
+const readLegacyConsentValues = function readLegacyConsentValues(
+	consents: Record<string, unknown>,
+	issues: RecordIssue[]
+): Map<string, boolean> {
+	const values = new Map<string, boolean>();
+	for (const key of ownKeys(consents)) {
+		const value = consents[key];
+		if (key === 'necessary') {
+			if (typeof value !== 'boolean') {
+				issues.push({ code: 'invalid-boolean', path: `consents.${key}` });
+			}
+			continue;
+		}
+		const normalizedKey = key === 'measurement' ? 'analytics' : key;
+		if (!isOptionalConsentCategory(normalizedKey)) {
+			// v2 preserved custom keys; they carry no category meaning here.
+			continue;
+		}
+		if (typeof value !== 'boolean') {
+			issues.push({ code: 'invalid-boolean', path: `consents.${key}` });
+			continue;
+		}
+		if (key === 'analytics' || !values.has(normalizedKey)) {
+			values.set(normalizedKey, value);
+		}
+	}
+	return values;
+};
+
 /**
  * Normalizes a parsed v2 record. The whole record is rejected on any
  * structural issue so a malformed record never contributes a grant.
  */
-// oxlint-disable-next-line complexity -- Whole-record validation reads every field once in a fixed order.
 export const normalizeLegacyConsentRecord =
 	function normalizeLegacyConsentRecord(
 		input: unknown,
@@ -159,26 +187,7 @@ export const normalizeLegacyConsentRecord =
 		}
 		const subject = readSubject(consentInfo, issues);
 		const basis = readBasis(consentInfo, issues);
-
-		const values = new Map<string, boolean>();
-		for (const key of ownKeys(consents)) {
-			const value = consents[key];
-			if (key === 'necessary') {
-				if (typeof value !== 'boolean') {
-					issues.push({ code: 'invalid-boolean', path: `consents.${key}` });
-				}
-				continue;
-			}
-			if (!isOptionalConsentCategory(key)) {
-				// v2 preserved custom keys; they carry no category meaning here.
-				continue;
-			}
-			if (typeof value !== 'boolean') {
-				issues.push({ code: 'invalid-boolean', path: `consents.${key}` });
-				continue;
-			}
-			values.set(key, value);
-		}
+		const values = readLegacyConsentValues(consents, issues);
 
 		if (issues.length > 0) {
 			return { issues, ok: false, reason: 'malformed' };

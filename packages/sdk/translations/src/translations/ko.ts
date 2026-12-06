@@ -32,6 +32,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'이 쿠키는 방문자가 웹사이트를 이용하는 방식을 파악하고 웹사이트 성능을 개선하는 데 도움이 됩니다.',
+			title: '분석',
+		},
 		experience: {
 			description:
 				'이 쿠키는 더 나은 사용자 경험을 제공하고 새로운 기능을 테스트하는 데 사용됩니다.',
@@ -46,11 +51,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'이 쿠키는 관련성 높은 광고를 제공하고 광고 효과를 측정하는 데 사용됩니다.',
 			title: '마케팅',
-		},
-		measurement: {
-			description:
-				'이 쿠키는 방문자가 웹사이트를 이용하는 방식을 파악하고 웹사이트 성능을 개선하는 데 도움이 됩니다.',
-			title: '분석',
 		},
 		necessary: {
 			description:

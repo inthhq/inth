@@ -22,7 +22,7 @@ declare global {
 /** Statable's attribute-based loader, gated on measurement consent. */
 export const statableAnalyticsManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			attributes: {
@@ -119,7 +119,7 @@ export const statableAnalytics = function statableAnalytics(
 		!Number.isSafeInteger(Number(siteId))
 	) {
 		return skipMissingId('statableAnalytics', 'siteId', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: statableAnalyticsManifest,
 		});
 	}

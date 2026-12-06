@@ -36,7 +36,7 @@ final class PackedConsentJourney: XCTestCase {
       guard let permissions = state["permissions"] as? [String: Bool], let choice = state["explicitChoice"] as? [String: Bool] else { return false }
       return state["policyPending"] as? Bool == false && state["prompt"] as? String == "none"
         && permissions["necessary"] == true
-        && ["functionality", "experience", "measurement", "marketing"].allSatisfy { permissions[$0] == false && choice[$0] == false }
+        && ["functionality", "experience", "analytics", "marketing"].allSatisfy { permissions[$0] == false && choice[$0] == false }
     }
     let rejected = try value("fixture.native-state", matches: denied)
     let outcome = try value("fixture.native-outcome") { $0["kind"] as? String == "committed" }
@@ -47,7 +47,7 @@ final class PackedConsentJourney: XCTestCase {
     XCTAssertEqual(try JSONSerialization.data(withJSONObject: rejected, options: .sortedKeys), try JSONSerialization.data(withJSONObject: restored, options: .sortedKeys))
     capture("03-offline-process-restart")
     app.buttons["Privacy settings"].tap()
-    let measurement = app.switches["inth.prefs.category.measurement.switch"]
+    let measurement = app.switches["inth.prefs.category.analytics.switch"]
     XCTAssertTrue(measurement.waitForExistence(timeout: 15))
     XCTAssertEqual(measurement.value as? String, "0")
     app.swipeUp()

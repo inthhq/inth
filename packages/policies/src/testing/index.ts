@@ -70,10 +70,10 @@ export const SOURCES: Pack['sources'] = {
 };
 
 export const PURPOSE_DEFAULTS: PurposeDefaults = {
+	analytics: { valueExchange: 'none' },
 	experience: {},
 	functionality: {},
 	marketing: {},
-	measurement: { valueExchange: 'none' },
 	necessary: {},
 };
 
@@ -130,7 +130,7 @@ export const fallbackPack = pack({
 			when: [
 				{
 					fact: 'purpose',
-					in: ['functionality', 'experience', 'measurement', 'marketing'],
+					in: ['functionality', 'experience', 'analytics', 'marketing'],
 				},
 			],
 		},

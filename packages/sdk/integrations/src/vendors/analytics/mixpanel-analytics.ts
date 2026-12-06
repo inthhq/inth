@@ -48,7 +48,7 @@ declare global {
 export const mixpanelAnalyticsManifest = {
 	...vendorManifestContract,
 	alwaysLoad: true,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			ifUndefined: true,
@@ -222,7 +222,7 @@ export const mixpanelAnalytics = function mixpanelAnalytics({
 	scriptUrl,
 }: MixpanelAnalyticsOptions): Script {
 	const skipped = {
-		category: 'measurement',
+		category: 'analytics',
 		manifest: mixpanelAnalyticsManifest,
 	} as const;
 	const normalizedToken = readId(token);

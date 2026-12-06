@@ -35,6 +35,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
@@ -451,6 +452,197 @@ internal fun encodeRecordV4(record: StoredStateV4): JsonObject =
 		}
 	}
 
+private fun normalizeLegacyOperation(value: String): String =
+	if (value == "purpose:measurement") "purpose:analytics" else value
+
+private fun normalizeLegacyPurpose(value: String): String =
+	if (value == "measurement") "analytics" else value
+
+private fun normalizeLegacyDecisionKey(key: String): String {
+	val parts = key.split('|')
+	if (parts.size < 2) return key
+	val target = normalizeLegacyOperation(parts[0])
+	val purpose = normalizeLegacyPurpose(parts[1])
+	if (target == parts[0] && purpose == parts[1]) return key
+	return (listOf(target, purpose) + parts.drop(2)).joinToString("|")
+}
+
+private fun normalizeLegacyServerJson(server: JsonObject): JsonObject = buildJsonObject {
+	for ((k, el) in server) {
+		when {
+			(k == "grants" || k == "refusals") && el is JsonArray -> put(
+				k,
+				buildJsonArray {
+					for (item in el) {
+						val row = item as? JsonObject
+						if (row == null) {
+							add(item)
+						} else {
+							add(buildJsonObject {
+								for ((rk, rv) in row) {
+									when {
+										rk == "operation" && rv is JsonPrimitive && rv.isString ->
+											put(rk, normalizeLegacyOperation(rv.content))
+										rk == "purpose" && rv is JsonPrimitive && rv.isString ->
+											put(rk, normalizeLegacyPurpose(rv.content))
+										else -> put(rk, rv)
+									}
+								}
+							})
+						}
+					}
+				}
+			)
+			k == "objections" && el is JsonArray -> put(
+				k,
+				buildJsonArray {
+					for (item in el) {
+						val row = item as? JsonObject
+						if (row == null) {
+							add(item)
+						} else {
+							add(buildJsonObject {
+								for ((rk, rv) in row) {
+									if (rk == "target" && rv is JsonPrimitive && rv.isString) {
+										put(rk, normalizeLegacyOperation(rv.content))
+									} else {
+										put(rk, rv)
+									}
+								}
+							})
+						}
+					}
+				}
+			)
+			else -> put(k, el)
+		}
+	}
+}
+
+private fun normalizeLegacyActJson(act: JsonObject): JsonObject = buildJsonObject {
+	for ((k, el) in act) {
+		when {
+			k == "target" && el is JsonPrimitive && el.isString ->
+				put(k, normalizeLegacyOperation(el.content))
+			k == "target" && el is JsonObject -> put(
+				k,
+				buildJsonObject {
+					for ((tk, tv) in el) {
+						when {
+							tk == "operation" && tv is JsonPrimitive && tv.isString ->
+								put(tk, normalizeLegacyOperation(tv.content))
+							tk == "purpose" && tv is JsonPrimitive && tv.isString ->
+								put(tk, normalizeLegacyPurpose(tv.content))
+							tk == "purposes" && tv is JsonArray -> {
+								val seen = LinkedHashSet<String>()
+								put(
+									tk,
+									buildJsonArray {
+										for (entry in tv) {
+											if (entry is JsonPrimitive && entry.isString) {
+												val mapped = normalizeLegacyPurpose(entry.content)
+												if (seen.add(mapped)) add(JsonPrimitive(mapped))
+											} else {
+												add(entry)
+											}
+										}
+									}
+								)
+							}
+							else -> put(tk, tv)
+						}
+					}
+				}
+			)
+			k == "purpose" && el is JsonPrimitive && el.isString ->
+				put(k, normalizeLegacyPurpose(el.content))
+			k == "operation" && el is JsonPrimitive && el.isString ->
+				put(k, normalizeLegacyOperation(el.content))
+			else -> put(k, el)
+		}
+	}
+}
+
+internal fun normalizeLegacyCachedInitJson(raw: String): String {
+	val el = parseJsonObject(raw, "CachedInit")
+	return canonicalize(normalizeLegacyInitElement(el, null))
+}
+
+private fun normalizeLegacyWordingOrControlId(s: String): String {
+	if (s == "purpose:measurement") return "purpose:analytics"
+	if (s == "control.purpose:measurement") return "control.purpose:analytics"
+	if (s.startsWith("control.purpose:measurement.")) {
+		return "control.purpose:analytics." + s.removePrefix("control.purpose:measurement.")
+	}
+	if (s.startsWith("control.op:")) {
+		var out = s
+		if (out.startsWith("control.op:purpose:measurement@")) {
+			out = "control.op:purpose:analytics@" + out.removePrefix("control.op:purpose:measurement@")
+		}
+		if (out.endsWith("@measurement")) {
+			return out.removeSuffix("@measurement") + "@analytics"
+		}
+		val dotIdx = out.indexOf("@measurement.")
+		if (dotIdx >= 0) {
+			return out.substring(0, dotIdx) + "@analytics." + out.substring(dotIdx + "@measurement.".length)
+		}
+		return out
+	}
+	if (s.startsWith("control.sep:")) {
+		var out = s
+		if (out.startsWith("control.sep:purpose:measurement#")) {
+			out = "control.sep:purpose:analytics#" + out.removePrefix("control.sep:purpose:measurement#")
+		}
+		val hashIdx = out.indexOf("#measurement#")
+		if (hashIdx >= 0) {
+			out = out.substring(0, hashIdx) + "#analytics#" + out.substring(hashIdx + "#measurement#".length)
+		}
+		return out
+	}
+	return s
+}
+
+private fun normalizeLegacyInitElement(el: kotlinx.serialization.json.JsonElement, key: String?): kotlinx.serialization.json.JsonElement =
+	when (el) {
+		is JsonPrimitive -> {
+			if (!el.isString) {
+				el
+			} else {
+				val s = el.content
+				val normalizedId = normalizeLegacyWordingOrControlId(s)
+				val mapped = when {
+					normalizedId != s -> normalizedId
+					key == "purpose" && s == "measurement" -> "analytics"
+					else -> s
+				}
+				if (mapped == s) el else JsonPrimitive(mapped)
+			}
+		}
+		is JsonArray -> {
+			val isPurposeList = key == "purposes" || key == "preselected" || key == "alsoServes"
+			buildJsonArray {
+				for (item in el) {
+					if (isPurposeList && item is JsonPrimitive && item.isString && item.content == "measurement") {
+						add(JsonPrimitive("analytics"))
+					} else {
+						add(normalizeLegacyInitElement(item, null))
+					}
+				}
+			}
+		}
+		is JsonObject -> buildJsonObject {
+			val seen = LinkedHashSet<String>()
+			for ((k, v) in el) {
+				val mappedKey = normalizeLegacyWordingOrControlId(k)
+				if (mappedKey == k || !el.containsKey(mappedKey)) {
+					if (seen.add(mappedKey)) {
+						put(mappedKey, normalizeLegacyInitElement(v, mappedKey))
+					}
+				}
+			}
+		}
+	}
+
 internal fun decodeRecordV4(raw: String?): StoredStateV4? {
 	if (raw.isNullOrBlank()) return null
 	return try {
@@ -463,14 +655,17 @@ internal fun decodeRecordV4(raw: String?): StoredStateV4? {
 		for ((k, el) in decisionsObj) {
 			val d = el.asReqObject("record.decisions.$k")
 			val status = StoredDecisionStatus.fromWire(d.reqString("status", "record.decisions.$k")) ?: continue
-			decisions[k] = StoredDecision(
-				value = d.reqBoolean("value", "record.decisions.$k"),
-				at = d.reqString("at", "record.decisions.$k"),
-				requestId = d.reqString("requestId", "record.decisions.$k"),
-				status = status,
-				legacyUntil = d.optString("legacyUntil", "record.decisions.$k"),
-				receipt = d.optString("receipt", "record.decisions.$k"),
-			)
+			val normalizedKey = normalizeLegacyDecisionKey(k)
+			if (normalizedKey == k || !decisions.containsKey(normalizedKey)) {
+				decisions[normalizedKey] = StoredDecision(
+					value = d.reqBoolean("value", "record.decisions.$k"),
+					at = d.reqString("at", "record.decisions.$k"),
+					requestId = d.reqString("requestId", "record.decisions.$k"),
+					status = status,
+					legacyUntil = d.optString("legacyUntil", "record.decisions.$k"),
+					receipt = d.optString("receipt", "record.decisions.$k"),
+				)
+			}
 		}
 		val subject = obj.optObject("subject", "record")?.let { s ->
 			StoredSubject(
@@ -492,7 +687,7 @@ internal fun decodeRecordV4(raw: String?): StoredStateV4? {
 		var serverDiscarded = false
 		val server = obj.optObject("server", "record")?.let {
 			try {
-				decodeV3State(it)
+				decodeV3State(normalizeLegacyServerJson(it))
 			} catch (_: Exception) {
 				serverDiscarded = true
 				null
@@ -534,7 +729,7 @@ internal fun decodeRecordV4(raw: String?): StoredStateV4? {
 		}.orEmpty()
 		val imported = obj.optArray("imported", "record")?.mapNotNull { el ->
 			try {
-				val act = decodeAct(el.asReqObject("record.imported"))
+				val act = decodeAct(normalizeLegacyActJson(el.asReqObject("record.imported")))
 				act.copy(adapters = null)
 			} catch (_: Exception) {
 				null

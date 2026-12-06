@@ -1,7 +1,7 @@
 import { useConsent } from '@inth/react';
 
 export const App = () => {
-	const measurement = useConsent('measurement');
+	const measurement = useConsent('analytics');
 	return (
 		<main>
 			<h1>Inth with React</h1>

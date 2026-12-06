@@ -40,7 +40,7 @@ deny a purpose the visitor allowed. Always gate features and scripts from
 | --- | --- |
 | `has(target)` | Whether a purpose, service (`{ service }`), operation (`{ service, operation }`), or legacy condition is allowed now. |
 | `isVendorAllowed(vendorId)` | Shorthand for `has({ service: vendorId })`. |
-| `effectivePermissions` | Every purpose's permission, such as `effectivePermissions.measurement`. |
+| `effectivePermissions` | Every purpose's permission, such as `effectivePermissions.analytics`. |
 | `gates` | Full per-operation gate results from the policies session. |
 | `firstLayer` | `'choice'`, `'notice'`, or `'none'`. |
 | `privacySignals` | Signals from the browser, such as `privacySignals.gpc.detected`. |

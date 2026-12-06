@@ -16,7 +16,7 @@ import { withScriptUrl } from '../_shared/script-url.model';
  *
  * Loads Clearbit's visitor and company enrichment tag from the account-keyed
  * `tags.js` endpoint. Clearbit enrichment can identify visitors and companies,
- * so the default consent category is `marketing` rather than `measurement`.
+ * so the default consent category is `marketing` rather than `analytics`.
  */
 export const clearbitManifest = {
 	...vendorManifestContract,

@@ -2,10 +2,10 @@
 	"ageBounds": [],
 	"artifact": {
 		"config": "config:d3c49ff181f4a9d02fe7c4da813e325e9ee041a1cbc1641440f9a7a10e0b6d46",
-		"digest": "artifact:e88b382248c9ae9bd563f16df308f653e75edb36d8c58fe42969abd825aad79d",
+		"digest": "artifact:117162336d64b87572afaa67f07335c08a725cc92a5c8058b0a533ce825443d7",
 		"engine": "0.0.0+e1",
 		"registration": null,
-		"release": "release:b19dccfe4c4d8815ccb231206d9edc4abd597fd94e18547c9e754327fe0be6fa"
+		"release": "release:05fed207d839559dc70d08fbb69317b6cb22435223dfca41f262afeb6d361a31"
 	},
 	"envelopeInputs": {
 		"adapters": [],
@@ -24,9 +24,9 @@
 			{
 				"activity": "sale",
 				"grantBy": "person",
-				"operation": "purpose:marketing",
+				"operation": "purpose:analytics",
 				"pack": "california-opt-out",
-				"purpose": "marketing",
+				"purpose": "analytics",
 				"requirement": "opt-out",
 				"separate": false,
 				"sources": [
@@ -38,9 +38,9 @@
 			{
 				"activity": "share",
 				"grantBy": "person",
-				"operation": "purpose:marketing",
+				"operation": "purpose:analytics",
 				"pack": "california-opt-out",
-				"purpose": "marketing",
+				"purpose": "analytics",
 				"requirement": "opt-out",
 				"separate": false,
 				"sources": [
@@ -52,9 +52,9 @@
 			{
 				"activity": "sale",
 				"grantBy": "person",
-				"operation": "purpose:measurement",
+				"operation": "purpose:marketing",
 				"pack": "california-opt-out",
-				"purpose": "measurement",
+				"purpose": "marketing",
 				"requirement": "opt-out",
 				"separate": false,
 				"sources": [
@@ -66,9 +66,9 @@
 			{
 				"activity": "share",
 				"grantBy": "person",
-				"operation": "purpose:measurement",
+				"operation": "purpose:marketing",
 				"pack": "california-opt-out",
-				"purpose": "measurement",
+				"purpose": "marketing",
 				"requirement": "opt-out",
 				"separate": false,
 				"sources": [
@@ -100,36 +100,48 @@
 			"preselected": "forbidden",
 			"signalStatus": true
 		},
-		"hash": "policy:85ac48f2a8e4e3d0b42813a658db2afbe640625a90a868479c20b918b9e3ce1d",
+		"hash": "policy:38cd830d189d69d14fbcda1792bb70879378a7aaf731469825d621be43fc33b2",
 		"notices": [
 			{
 				"id": "california-opt-out:preset-duties",
 				"operations": [
+					"purpose:analytics",
 					"purpose:experience",
 					"purpose:functionality",
 					"purpose:marketing",
-					"purpose:measurement",
 					"purpose:necessary"
 				],
 				"placement": "persistent-link",
 				"scope": "device",
-				"version": "notice:8eb5cfee796f5b2fd9c7093c3f212479dbd508f6da6a9afddea5ffbdfdae0cfd"
+				"version": "notice:5661081d6d0c93399fdacee4066cd1ad66e3cbba74f7884dfefc5b6ea710ac96"
 			},
 			{
 				"id": "california-opt-out:preset-duties",
 				"operations": [
+					"purpose:analytics",
 					"purpose:experience",
 					"purpose:functionality",
 					"purpose:marketing",
-					"purpose:measurement",
 					"purpose:necessary"
 				],
 				"placement": "persistent-link",
 				"scope": "known-person",
-				"version": "notice:969824d18fcfaac4f3f78a3fb2ca0d00012891607cc212f88aa3225f7afee4fc"
+				"version": "notice:c63436dcce0d46cb6ed1311e4c61beffe68c239e828067591afa9b42e7e482c0"
 			}
 		],
 		"operations": [
+			{
+				"alsoServes": [],
+				"id": "purpose:analytics",
+				"purpose": "analytics",
+				"service": null,
+				"synthetic": false,
+				"vendor": null,
+				"requires": [
+					"notice-at-collection",
+					"two-step-lift"
+				]
+			},
 			{
 				"alsoServes": [],
 				"id": "purpose:experience",
@@ -156,18 +168,6 @@
 				"alsoServes": [],
 				"id": "purpose:marketing",
 				"purpose": "marketing",
-				"service": null,
-				"synthetic": false,
-				"vendor": null,
-				"requires": [
-					"notice-at-collection",
-					"two-step-lift"
-				]
-			},
-			{
-				"alsoServes": [],
-				"id": "purpose:measurement",
-				"purpose": "measurement",
 				"service": null,
 				"synthetic": false,
 				"vendor": null,
@@ -214,23 +214,23 @@
 				"targets": [
 					{
 						"activity": "sale",
-						"operation": "purpose:marketing",
-						"purpose": "marketing"
+						"operation": "purpose:analytics",
+						"purpose": "analytics"
 					},
 					{
 						"activity": "share",
-						"operation": "purpose:marketing",
-						"purpose": "marketing"
+						"operation": "purpose:analytics",
+						"purpose": "analytics"
 					},
 					{
 						"activity": "sale",
-						"operation": "purpose:measurement",
-						"purpose": "measurement"
+						"operation": "purpose:marketing",
+						"purpose": "marketing"
 					},
 					{
 						"activity": "share",
-						"operation": "purpose:measurement",
-						"purpose": "measurement"
+						"operation": "purpose:marketing",
+						"purpose": "marketing"
 					}
 				],
 				"titles": {
@@ -646,6 +646,18 @@
 				"en"
 			],
 			[
+				"control.purpose:analytics",
+				"Analytics",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:analytics.description",
+				"These cookies help us understand how visitors interact with the website and improve its performance.",
+				false,
+				"en"
+			],
+			[
 				"control.purpose:experience",
 				"Experience",
 				false,
@@ -682,18 +694,6 @@
 				"en"
 			],
 			[
-				"control.purpose:measurement",
-				"Analytics",
-				false,
-				"en"
-			],
-			[
-				"control.purpose:measurement.description",
-				"These cookies help us understand how visitors interact with the website and improve its performance.",
-				false,
-				"en"
-			],
-			[
 				"control.purpose:necessary",
 				"Strictly Necessary",
 				false,
@@ -712,6 +712,6 @@
 				"en"
 			]
 		],
-		"templateSet": "template-set:25079d08094ed322e852cd9f7b77790d591115a8eebb37ef8670ca0fbd3d8d7a"
+		"templateSet": "template-set:7bdb1f65b6f60cfb6f3273bfae6df5b5f18d700ad8b0c9535857ce163ef08e30"
 	}
 }

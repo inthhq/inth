@@ -23,7 +23,7 @@ if (new URLSearchParams(location.search).get('design') === 'branded') {
 }
 
 export const App = () => {
-	const measurement = useConsent('measurement');
+	const measurement = useConsent('analytics');
 	const marketing = useConsent('marketing');
 	return (
 		<main>

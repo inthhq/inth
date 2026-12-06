@@ -8,7 +8,7 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 	<InthProvider
 		// The banner offers the categories the site declares.
 		config={{
-			options: { consentCategories: ['measurement', 'marketing'] },
+			options: { consentCategories: ['analytics', 'marketing'] },
 			projectUrl,
 		}}
 		persistence={false}

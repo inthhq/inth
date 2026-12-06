@@ -48,7 +48,7 @@ export type ConsentCategory =
 	| 'necessary'
 	| 'functionality'
 	| 'experience'
-	| 'measurement'
+	| 'analytics'
 	| 'marketing';
 
 export interface ConsentComponentSlots<T = Record<string, unknown>> {

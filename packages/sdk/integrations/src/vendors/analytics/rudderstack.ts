@@ -253,7 +253,7 @@ export const rudderstackManifest = {
 			type: 'defineQueueMethods',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			args: ['{{writeKey}}', '{{dataPlaneUrl}}', '{{loadOptions}}'],
@@ -295,7 +295,7 @@ export type RudderStackConsentCategory =
 	| 'necessary'
 	| 'functionality'
 	| 'experience'
-	| 'measurement'
+	| 'analytics'
 	| 'marketing';
 
 /**
@@ -322,7 +322,7 @@ export interface RudderStackConsentManagementOptions {
 	 * @example
 	 * ```ts
 	 * {
-	 *   measurement: ['product-analytics'],
+	 *   analytics: ['product-analytics'],
 	 *   marketing: ['ad-destinations'],
 	 * }
 	 * ```
@@ -369,7 +369,7 @@ export interface RudderStackSourceOptions {
 	 * provider instead of blocking the SDK load until consent.
 	 *
 	 * Defaults to `undefined`, which keeps the safe default: the SDK does not
-	 * load until `measurement` consent is granted. See
+	 * load until `analytics` consent is granted. See
 	 * {@link RudderStackConsentManagementOptions} for the tradeoffs.
 	 */
 	consentManagement?: RudderStackConsentManagementOptions;
@@ -399,7 +399,7 @@ export interface RudderStackSourceOptions {
 }
 
 const skippedRudderstackScript = {
-	category: 'measurement',
+	category: 'analytics',
 	manifest: rudderstackManifest,
 } as const;
 
@@ -602,7 +602,7 @@ export const remote =
  *
  * RudderStack collects customer behavior and sends it to destinations through
  * your configured data plane. By default Inth gates the browser SDK on
- * `measurement` consent and unloads it when that consent is revoked.
+ * `analytics` consent and unloads it when that consent is revoked.
  * `loadOptions` is passed directly as the third `load()` argument and must be
  * JSON-serializable.
  *

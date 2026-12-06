@@ -31,7 +31,7 @@ export class ConsentStatus {
 
 	// `has()` reads a signal, so this recomputes when consent changes.
 	protected readonly measurement = computed(() =>
-		this.consent.has('measurement')
+		this.consent.has('analytics')
 	);
 
 	constructor() {

@@ -8,23 +8,23 @@ import type { AllConsentNames } from '../consent/consent-types';
  *
  * @remarks
  * This type supports complex logical operations for consent checking:
- * - Simple category matching: `"measurement"`
- * - Logical AND operations: `{ and: ["measurement", "marketing"] }`
- * - Logical OR operations: `{ or: ["measurement", "marketing"] }`
- * - Logical NOT operations: `{ not: "measurement" }` or `{ not: { and: [...] } }`
+ * - Simple category matching: `"analytics"`
+ * - Logical AND operations: `{ and: ["analytics", "marketing"] }`
+ * - Logical OR operations: `{ or: ["analytics", "marketing"] }`
+ * - Logical NOT operations: `{ not: "analytics" }` or `{ not: { and: [...] } }`
  *
  * Conditions can be nested arbitrarily deep, allowing for complex consent logic.
  *
  * @example
  * ```typescript
  * // Simple category check
- * const simpleCondition: HasCondition<AllConsentNames> = "measurement";
+ * const simpleCondition: HasCondition<AllConsentNames> = "analytics";
  *
  * // Complex nested condition
  * const complexCondition: HasCondition<AllConsentNames> = {
  *   and: [
  *     "necessary",
- *     { or: ["measurement", "marketing"] },
+ *     { or: ["analytics", "marketing"] },
  *     { not: "functionality" }
  *   ]
  * };
@@ -33,13 +33,13 @@ import type { AllConsentNames } from '../consent/consent-types';
  * @public
  */
 export type HasCondition<CategoryType> =
-	// e.g., "measurement"
+	// e.g., "analytics"
 	| CategoryType
-	// e.g., { and: ["measurement", "marketing"] }
+	// e.g., { and: ["analytics", "marketing"] }
 	| { and: HasCondition<CategoryType> | HasCondition<CategoryType>[] }
-	// e.g., { or: ["measurement", "marketing"] }
+	// e.g., { or: ["analytics", "marketing"] }
 	| { or: HasCondition<CategoryType> | HasCondition<CategoryType>[] }
-	// e.g., { not: "measurement" }, { not: { and: ["measurement", "marketing"] } }
+	// e.g., { not: "analytics" }, { not: { and: ["analytics", "marketing"] } }
 	| { not: HasCondition<CategoryType> };
 
 /**
@@ -139,38 +139,38 @@ const evaluateConditionRecursive = function evaluateConditionRecursive<
  * This function provides a powerful way to check complex consent requirements:
  *
  * **Simple Usage:**
- * - Check single consent: `has("measurement", consents)`
+ * - Check single consent: `has("analytics", consents)`
  *
  * **Complex Conditions:**
- * - AND logic: `has({ and: ["measurement", "marketing"] }, consents)`
- * - OR logic: `has({ or: ["measurement", "marketing"] }, consents)`
- * - NOT logic: `has({ not: "measurement" }, consents)`
- * - Nested logic: `has({ and: ["necessary", { or: ["measurement", "marketing"] }] }, consents)`
+ * - AND logic: `has({ and: ["analytics", "marketing"] }, consents)`
+ * - OR logic: `has({ or: ["analytics", "marketing"] }, consents)`
+ * - NOT logic: `has({ not: "analytics" }, consents)`
+ * - Nested logic: `has({ and: ["necessary", { or: ["analytics", "marketing"] }] }, consents)`
  *
  * @example
  * ```typescript
  * const consents: ConsentState = {
  *   necessary: true,
- *   measurement: true,
+ *   analytics: true,
  *   marketing: false,
  *   functionality: false,
  *   experience: false
  * };
  *
  * // Simple checks
- * has("measurement", consents); // true
+ * has("analytics", consents); // true
  * has("marketing", consents); // false
  *
  * // Complex logic
- * has({ and: ["necessary", "measurement"] }, consents); // true
- * has({ or: ["measurement", "marketing"] }, consents); // true
+ * has({ and: ["necessary", "analytics"] }, consents); // true
+ * has({ or: ["analytics", "marketing"] }, consents); // true
  * has({ not: "marketing" }, consents); // true
  *
  * // Nested conditions
  * has({
  *   and: [
  *     "necessary",
- *     { or: ["measurement", "marketing"] },
+ *     { or: ["analytics", "marketing"] },
  *     { not: "functionality" }
  *   ]
  * }, consents); // true

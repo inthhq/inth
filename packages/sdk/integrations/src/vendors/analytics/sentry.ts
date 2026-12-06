@@ -145,7 +145,7 @@ export interface SentryInitOptions extends Record<string, unknown> {
  *
  * - `always`: error monitoring runs for every visitor.
  * - `after-consent`: Sentry starts, and sends anything, only once
- *   `measurement` is allowed.
+ *   `analytics` is allowed.
  */
 export type SentryLoadMode = 'always' | 'after-consent';
 
@@ -153,7 +153,7 @@ export interface SentryReplayOptions {
 	/**
 	 * Permission Replay needs before it loads or records. The PII permission
 	 * must also be allowed because Replay records page URLs.
-	 * @default 'measurement'
+	 * @default 'analytics'
 	 */
 	category?: HasCondition<AllConsentNames>;
 	/**
@@ -169,7 +169,7 @@ export interface SentryCdnReplayOptions {
 	/**
 	 * Permission Replay needs before it loads or records. The PII permission
 	 * must also be allowed because Replay records page URLs.
-	 * @default 'measurement'
+	 * @default 'analytics'
 	 */
 	category?: HasCondition<AllConsentNames>;
 	/**
@@ -183,7 +183,7 @@ export interface SentryPiiOptions {
 	/**
 	 * Permission Sentry needs for SDK data collection, including user data,
 	 * cookies, headers, bodies, query parameters and IP inference.
-	 * @default 'measurement'
+	 * @default 'analytics'
 	 */
 	category?: HasCondition<AllConsentNames>;
 	/** Returns the user to pass to `setUser` when the permission is allowed. */
@@ -338,7 +338,7 @@ interface ReplayState {
 interface GateOptions {
 	getClient: () => SentryClient | undefined;
 	setUser?: (user: SentryUser | null) => void;
-	/** Whether error monitoring waits for `measurement`. */
+	/** Whether error monitoring waits for `analytics`. */
 	errorsGated: boolean;
 	/** Whether Inth calls `Sentry.init`, so it sees the client from the start. */
 	startsSentry: boolean;
@@ -356,8 +356,8 @@ interface GateOptions {
 const scriptId = 'sentry';
 const replayName = 'Replay';
 const tracingName = 'BrowserTracing';
-const defaultCategory: AllConsentNames = 'measurement';
-const errorsCategory: AllConsentNames = 'measurement';
+const defaultCategory: AllConsentNames = 'analytics';
+const errorsCategory: AllConsentNames = 'analytics';
 /** Retry until a late-initialized SDK client appears or the adapter is removed. */
 const clientRetryMs = 100;
 const errorTags = { 'inth.integration': 'sentry' };

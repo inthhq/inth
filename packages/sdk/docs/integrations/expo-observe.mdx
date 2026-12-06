@@ -6,7 +6,7 @@ seoDescription: Hold back Expo Observe launch metrics, events, and crash reports
 group: integrations
 ---
 
-[Expo Observe](https://docs.expo.dev/eas/observe/introduction/), formerly EAS Observe, records startup metrics, events, and crash reports from native app launch. `expo-observe` has no consent API and no way to turn local recording off, but it persists a send switch via `Observe.configure({ dispatchingEnabled })`. This guide wires that switch to Inth's `measurement` category so Inth controls whether queued data leaves the device.
+[Expo Observe](https://docs.expo.dev/eas/observe/introduction/), formerly EAS Observe, records startup metrics, events, and crash reports from native app launch. `expo-observe` has no consent API and no way to turn local recording off, but it persists a send switch via `Observe.configure({ dispatchingEnabled })`. This guide wires that switch to Inth's `analytics` category so Inth controls whether queued data leaves the device.
 
 ## What Observe collects and when it sends
 
@@ -28,24 +28,24 @@ At each send, Observe checks the last saved `configure` state. With `dispatching
 
 ## Choose the category
 
-Use `measurement`. `dispatchingEnabled` controls metrics, events, spans, and errors together. On SDK 58+, if your legal review allows crash reports without consent, keep `dispatchingEnabled: true` and pass `sampleRate: 0` with `errorSampleRate: 1` while `measurement` is denied. SDK 57 and earlier lack `errorSampleRate`, so all telemetry must be gated together.
+Use `analytics`. `dispatchingEnabled` controls metrics, events, spans, and errors together. On SDK 58+, if your legal review allows crash reports without consent, keep `dispatchingEnabled: true` and pass `sampleRate: 0` with `errorSampleRate: 1` while `analytics` is denied. SDK 57 and earlier lack `errorSampleRate`, so all telemetry must be gated together.
 
 ## Gate sending with Inth
 
-Complete the [Expo setup](/docs/frameworks/react-native/expo), include `measurement` in your Inth policy and plugin `consentCategories`, and install `expo-observe`. Then create this component:
+Complete the [Expo setup](/docs/frameworks/react-native/expo), include `analytics` in your Inth policy and plugin `consentCategories`, and install `expo-observe`. Then create this component:
 
 <include src="../shared/examples/expo/expo-observe-consent.mdx" />
 
 Render `<ObserveConsent />` once inside `InthProvider` in the root component wrapped by `ObserveRoot.wrap` (such as Expo Router's root `_layout.tsx`) and keep it mounted for the app lifetime.
 
-While `useConsentDecision('measurement')` is `pending`, a returning user (`useInthBootstrap().hasStoredSnapshot === true`) keeps their previous saved state so launch metrics are not lost, while a new user (`hasStoredSnapshot === false`) or a post-`reset()` session turns sending off until a decision arrives. Under an opt-in policy, `denied` persists `dispatchingEnabled: false` so Observe drops its queue on the next send.
+While `useConsentDecision('analytics')` is `pending`, a returning user (`useInthBootstrap().hasStoredSnapshot === true`) keeps their previous saved state so launch metrics are not lost, while a new user (`hasStoredSnapshot === false`) or a post-`reset()` session turns sending off until a decision arrives. Under an opt-in policy, `denied` persists `dispatchingEnabled: false` so Observe drops its queue on the next send.
 
 `Observe.configure` replaces the entire configuration on every call, resetting omitted fields (`sampleRate`, `integrations`, and SDK 58's `errorSampleRate`, `networkTraces`, and `errorHandlingEnabled`) to their defaults. Remove other `configure` calls and put all options in `observeConfig`. On SDK 55 (`expo-observe` 0.2.x), use `import Observe from 'expo-observe'` and the `Config` type.
 
 ## What the gate does not cover
 
 - **First launch.** If a new user backgrounds the app before React mounts `<ObserveConsent />`, Observe uses its default and sends recorded startup data.
-- **Data recorded before a grant.** Observe records locally while sending is off and discards only on a send attempt. Granting `measurement` before any send attempt flushes the earlier startup queue.
+- **Data recorded before a grant.** Observe records locally while sending is off and discards only on a send attempt. Granting `analytics` before any send attempt flushes the earlier startup queue.
 - **Withdrawal race.** Because the React effect runs after render while Observe sends natively on background, backgrounding immediately after withdrawal can still send under the previous saved value.
 - **Local recording.** Observe always writes metrics, events, and crashes to the device database.
 
@@ -57,8 +57,8 @@ Test a release build, or set `dispatchInDebug: true` in `observeConfig` for a de
 
 1. Fresh install, wait for the consent prompt, then background without choosing. Confirm no requests go to `/v1/metrics`, `/v1/logs`, or `/v1/traces`.
 2. Reject all and background. Confirm nothing sends.
-3. Grant `measurement` and background. Confirm `/v1/metrics` and `/v1/logs` requests fire.
-4. Withdraw `measurement`, use the app, and background. Confirm nothing sends.
+3. Grant `analytics` and background. Confirm `/v1/metrics` and `/v1/logs` requests fire.
+4. Withdraw `analytics`, use the app, and background. Confirm nothing sends.
 5. Relaunch after refusal and background before opening privacy settings. Confirm nothing sends.
 
 Type-checked against `expo-observe` `58.0.19` and `expo-app-metrics` `58.0.15` (SDK 56 and 57 ship the same `dispatchingEnabled` option). Verify network traffic on real devices with your shipped versions.

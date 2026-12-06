@@ -91,7 +91,7 @@ export type GoogleTagManagerLoadMode = 'always' | 'after-consent';
 const googleTagManagerAfterConsentManifest = {
 	...googleTagManagerManifest,
 	alwaysLoad: undefined,
-	category: { or: ['measurement', 'marketing'] },
+	category: { or: ['analytics', 'marketing'] },
 	persistAfterConsentRevoked: true,
 } as const satisfies VendorManifest;
 
@@ -121,7 +121,7 @@ export interface GoogleTagManagerOptions {
 	 * {
 	 *   necessary: ['security_storage'],
 	 *   functionality: ['functionality_storage'],
-	 *   measurement: ['analytics_storage'],
+	 *   analytics: ['analytics_storage'],
 	 *   marketing: ['ad_storage', 'ad_user_data', 'ad_personalization'],
 	 *   experience: ['personalization_storage'],
 	 * }
@@ -165,10 +165,10 @@ export interface GoogleTagManagerOptions {
 	 * the visitor allows measurement or marketing, because a container usually
 	 * holds tags for both. Google tags inside it still follow the Consent Mode
 	 * signals for each type; other tags need consent checks in the container.
-	 * Use `'measurement'` for a container that holds only analytics tags.
+	 * Use `'analytics'` for a container that holds only analytics tags.
 	 *
 	 * @default `'necessary'` with `loadMode: 'always'`, and
-	 * `{ or: ['measurement', 'marketing'] }` with `loadMode: 'after-consent'`
+	 * `{ or: ['analytics', 'marketing'] }` with `loadMode: 'after-consent'`
 	 */
 	category?: HasCondition<AllConsentNames>;
 }

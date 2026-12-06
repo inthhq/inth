@@ -276,7 +276,14 @@ export const createPoliciesConsentRoute = function createPoliciesConsentRoute(
 		if (!response.ok) {
 			return response;
 		}
-		const parsed = parseV3Manifest(await response.json());
+		let parsed: V3Manifest;
+		try {
+			parsed = parseV3Manifest(await response.json());
+		} catch {
+			return unavailable(
+				'Consent manifest upstream returned an invalid payload.'
+			);
+		}
 		const cacheControl = response.headers.get('cache-control');
 		const upstreamAge = response.headers.get('age');
 		if (!testContext) {

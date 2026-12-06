@@ -17,14 +17,14 @@ import { CONSENT_CATEGORIES } from '@inth/react-native';
 /**
  * What the package shows when the bundle does not name a category.
  *
- * `measurement` reads `Analytics`, following the web list, so one category answers
+ * `analytics` reads `Analytics`, following the web list, so one category answers
  * to one word wherever the subject meets it.
  */
 const FALLBACK_TITLES: Record<AllConsentNames, string> = {
+	analytics: 'Analytics',
 	experience: 'Experience',
 	functionality: 'Functionality',
 	marketing: 'Marketing',
-	measurement: 'Analytics',
 	necessary: 'Strictly Necessary',
 };
 

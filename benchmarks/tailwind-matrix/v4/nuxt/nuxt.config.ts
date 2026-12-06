@@ -7,7 +7,7 @@ export default defineNuxtConfig({
 	css: ['~/assets/css/main.css'],
 	inth: {
 		// The banner offers the categories the site declares.
-		consentCategories: ['measurement', 'marketing'],
+		consentCategories: ['analytics', 'marketing'],
 		mode: hosted(),
 		projectUrl: '/api/inth',
 	},

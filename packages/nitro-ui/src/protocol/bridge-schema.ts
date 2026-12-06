@@ -244,10 +244,10 @@ export const BRIDGE_PAYLOADS = {
 		consentCategories: 'array | null',
 		effectivePermissions: {
 			fields: {
+				analytics: 'boolean',
 				experience: 'boolean',
 				functionality: 'boolean',
 				marketing: 'boolean',
-				measurement: 'boolean',
 				necessary: 'boolean',
 			},
 		},

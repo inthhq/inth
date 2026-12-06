@@ -35,7 +35,7 @@ declare global {
  */
 export const rybbitAnalyticsManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			attributes: {
@@ -176,7 +176,7 @@ export const rybbitAnalytics = function rybbitAnalytics({
 	const siteId = readId(options.siteId);
 	if (siteId === undefined) {
 		return skipMissingId('rybbitAnalytics', 'siteId', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: rybbitAnalyticsManifest,
 		});
 	}

@@ -81,7 +81,7 @@ application creation in the browser. It cannot stop:
 - Server-side requests, such as `HttpClient` calls during SSR.
 
 Keep tracking calls in event handlers or effects rather than at module top
-level, and check `ConsentManager.has('measurement')` before calling a vendor
+level, and check `ConsentManager.has('analytics')` before calling a vendor
 from your own code.
 
 ## Verify the blocker

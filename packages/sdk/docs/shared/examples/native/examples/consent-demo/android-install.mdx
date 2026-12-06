@@ -31,9 +31,9 @@ import com.inth.core.model.ConsentDecision
 fun installConsent(context: Context) {
     InthAndroid.install(context, NativeConfig(
         backendUrl = "https://your-project.inth.app",
-        consentCategories = listOf(ConsentCategory.NECESSARY, ConsentCategory.MEASUREMENT, ConsentCategory.MARKETING),
+        consentCategories = listOf(ConsentCategory.NECESSARY, ConsentCategory.ANALYTICS, ConsentCategory.MARKETING),
     ))
 }
 
-fun measurementMayStart(): Boolean = Inth.isAllowed(ConsentCategory.MEASUREMENT)
+fun measurementMayStart(): Boolean = Inth.isAllowed(ConsentCategory.ANALYTICS)
 ```

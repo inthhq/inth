@@ -17,7 +17,7 @@ export const scripts: Script[] = [
 	// denied. Consent Mode can still send cookieless measurements and consent
 	// pings to Google.
 	// Your measurement ID is under Admin > Data streams in GA4.
-	gtag({ category: 'measurement', id: 'G-XXXXXXXXXX' }),
+	gtag({ category: 'analytics', id: 'G-XXXXXXXXXX' }),
 
 	// Nothing from PostHog loads until the visitor allows measurement. With
 	// cookieless mode off, a refusal means no capture at all.

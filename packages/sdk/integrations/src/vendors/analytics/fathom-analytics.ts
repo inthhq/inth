@@ -33,12 +33,12 @@ declare global {
  * Fathom Analytics vendor manifest.
  *
  * Configures Fathom via script `data-*` attributes. Fathom is a cookieless
- * analytics product, so the script is consent-gated on `measurement` and
+ * analytics product, so the script is consent-gated on `analytics` and
  * unloaded when consent is revoked.
  */
 export const fathomAnalyticsManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			attributes: {
@@ -187,7 +187,7 @@ export const fathomAnalytics = function fathomAnalytics(
 	const site = readId(options.site);
 	if (site === undefined) {
 		return skipMissingId('fathomAnalytics', 'site', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: fathomAnalyticsManifest,
 		});
 	}

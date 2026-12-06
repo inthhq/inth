@@ -50,7 +50,7 @@ export const SCRIPT_SNIPPETS: Record<string, ScriptSnippet> = {
 	},
 	'cloudflare-zaraz': {
 		example: `cloudflareZaraz({
-	purposes: { measurement: ['YOUR_ZARAZ_PURPOSE_ID'] },
+	purposes: { analytics: ['YOUR_ZARAZ_PURPOSE_ID'] },
 	// TODO(required): Disable Zaraz automatic pageviews and consent modal.
 	// Keep this configuration stable outside render functions before adding onReady.
 	// Follow https://c15t.com/docs/integrations/cloudflare-zaraz
@@ -77,7 +77,7 @@ export const SCRIPT_SNIPPETS: Record<string, ScriptSnippet> = {
 		importName: 'frontChat',
 	},
 	'google-tag': {
-		example: "gtag({ id: 'G-XXXXXXXXXX', category: 'measurement' })",
+		example: "gtag({ id: 'G-XXXXXXXXXX', category: 'analytics' })",
 		importName: 'gtag',
 	},
 	'google-tag-manager': {

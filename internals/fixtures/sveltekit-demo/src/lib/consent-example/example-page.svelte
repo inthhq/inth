@@ -39,7 +39,7 @@
 	{@render children?.()}
 	<h2>Watch the video</h2>
 	<p>Allow measurement in privacy settings to load the video.</p>
-	<ConsentGate category="measurement">
+	<ConsentGate category="analytics">
 		<iframe
 			src="https://www.youtube-nocookie.com/embed/czTksCF6X8Y"
 			title="YouTube video"

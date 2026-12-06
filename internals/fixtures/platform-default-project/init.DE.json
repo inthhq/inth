@@ -2,10 +2,10 @@
 	"ageBounds": [],
 	"artifact": {
 		"config": "config:d3c49ff181f4a9d02fe7c4da813e325e9ee041a1cbc1641440f9a7a10e0b6d46",
-		"digest": "artifact:e88b382248c9ae9bd563f16df308f653e75edb36d8c58fe42969abd825aad79d",
+		"digest": "artifact:117162336d64b87572afaa67f07335c08a725cc92a5c8058b0a533ce825443d7",
 		"engine": "0.0.0+e1",
 		"registration": null,
-		"release": "release:b19dccfe4c4d8815ccb231206d9edc4abd597fd94e18547c9e754327fe0be6fa"
+		"release": "release:05fed207d839559dc70d08fbb69317b6cb22435223dfca41f262afeb6d361a31"
 	},
 	"envelopeInputs": {
 		"adapters": [],
@@ -21,6 +21,21 @@
 			}
 		],
 		"constraints": [
+			{
+				"activity": "processing",
+				"grantBy": "person",
+				"operation": "purpose:analytics",
+				"pack": "europe-opt-in",
+				"purpose": "analytics",
+				"requirement": "consent",
+				"separate": false,
+				"sources": [
+					"c15t:europe_opt_in",
+					"edpb-guidelines-05-2020",
+					"gi-gra-gn28",
+					"uk-ico-storage-access"
+				]
+			},
 			{
 				"activity": "processing",
 				"grantBy": "person",
@@ -65,21 +80,6 @@
 					"gi-gra-gn28",
 					"uk-ico-storage-access"
 				]
-			},
-			{
-				"activity": "processing",
-				"grantBy": "person",
-				"operation": "purpose:measurement",
-				"pack": "europe-opt-in",
-				"purpose": "measurement",
-				"requirement": "consent",
-				"separate": false,
-				"sources": [
-					"c15t:europe_opt_in",
-					"edpb-guidelines-05-2020",
-					"gi-gra-gn28",
-					"uk-ico-storage-access"
-				]
 			}
 		],
 		"coverage": {
@@ -99,9 +99,17 @@
 			"preselected": "forbidden",
 			"rejectOnFirstLayer": true
 		},
-		"hash": "policy:a41319f783c901002fa8525696432d203fce3608c66fca6cd200a0c9cdf5ed5d",
+		"hash": "policy:f64535add4b9e7d22185e0e9c927dbb46b9a40f611c1c1f1bdcbc5d4573fd822",
 		"notices": [],
 		"operations": [
+			{
+				"alsoServes": [],
+				"id": "purpose:analytics",
+				"purpose": "analytics",
+				"service": null,
+				"synthetic": false,
+				"vendor": null
+			},
 			{
 				"alsoServes": [],
 				"id": "purpose:experience",
@@ -122,14 +130,6 @@
 				"alsoServes": [],
 				"id": "purpose:marketing",
 				"purpose": "marketing",
-				"service": null,
-				"synthetic": false,
-				"vendor": null
-			},
-			{
-				"alsoServes": [],
-				"id": "purpose:measurement",
-				"purpose": "measurement",
 				"service": null,
 				"synthetic": false,
 				"vendor": null
@@ -546,6 +546,18 @@
 				"en"
 			],
 			[
+				"control.purpose:analytics",
+				"Analytics",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:analytics.description",
+				"These cookies help us understand how visitors interact with the website and improve its performance.",
+				false,
+				"en"
+			],
+			[
 				"control.purpose:experience",
 				"Experience",
 				false,
@@ -582,18 +594,6 @@
 				"en"
 			],
 			[
-				"control.purpose:measurement",
-				"Analytics",
-				false,
-				"en"
-			],
-			[
-				"control.purpose:measurement.description",
-				"These cookies help us understand how visitors interact with the website and improve its performance.",
-				false,
-				"en"
-			],
-			[
 				"control.purpose:necessary",
 				"Strictly Necessary",
 				false,
@@ -612,6 +612,6 @@
 				"en"
 			]
 		],
-		"templateSet": "template-set:25079d08094ed322e852cd9f7b77790d591115a8eebb37ef8670ca0fbd3d8d7a"
+		"templateSet": "template-set:7bdb1f65b6f60cfb6f3273bfae6df5b5f18d700ad8b0c9535857ce163ef08e30"
 	}
 }

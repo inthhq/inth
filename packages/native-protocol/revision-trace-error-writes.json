@@ -57,9 +57,9 @@
 				},
 				"policyResolution": {
 					"fingerprints": {
-						"choice": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
-						"notice": "7f05073243a60d3d057f8945113f5282024b4f5bcd13933e35952534ad1cf423",
-						"policy": "8aca68633714c54fb0a96eaee313aa415ae0a3137e56764cf629a20793b2f969",
+						"choice": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
+						"notice": "0fe28bb32c9d6de681664069225c14e054e82484f2fc095f0d11004de5ac028d",
+						"policy": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
 						"legacyMaterial": "7d6f3c71d9c6c6dae0730bd6cfec93f79dbdee423f854ae0efd43e974b657230"
 					},
 					"matchedBy": "country",
@@ -85,12 +85,7 @@
 							"storeUserAgent": true
 						},
 						"rights": ["disclosure", "preferences"],
-						"scope": [
-							"experience",
-							"functionality",
-							"marketing",
-							"measurement"
-						],
+						"scope": ["analytics", "experience", "functionality", "marketing"],
 						"scopeMode": "permissive",
 						"validity": {
 							"choiceMs": 31536000000,
@@ -144,9 +139,9 @@
 						},
 						"policyResolution": {
 							"fingerprints": {
-								"choice": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
-								"notice": "7f05073243a60d3d057f8945113f5282024b4f5bcd13933e35952534ad1cf423",
-								"policy": "8aca68633714c54fb0a96eaee313aa415ae0a3137e56764cf629a20793b2f969",
+								"choice": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
+								"notice": "0fe28bb32c9d6de681664069225c14e054e82484f2fc095f0d11004de5ac028d",
+								"policy": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
 								"legacyMaterial": "7d6f3c71d9c6c6dae0730bd6cfec93f79dbdee423f854ae0efd43e974b657230"
 							},
 							"matchedBy": "country",
@@ -173,10 +168,10 @@
 								},
 								"rights": ["disclosure", "preferences"],
 								"scope": [
+									"analytics",
 									"experience",
 									"functionality",
-									"marketing",
-									"measurement"
+									"marketing"
 								],
 								"scopeMode": "permissive",
 								"validity": {
@@ -223,9 +218,9 @@
 						},
 						"policyResolution": {
 							"fingerprints": {
-								"choice": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
-								"notice": "7f05073243a60d3d057f8945113f5282024b4f5bcd13933e35952534ad1cf423",
-								"policy": "8aca68633714c54fb0a96eaee313aa415ae0a3137e56764cf629a20793b2f969",
+								"choice": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
+								"notice": "0fe28bb32c9d6de681664069225c14e054e82484f2fc095f0d11004de5ac028d",
+								"policy": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
 								"legacyMaterial": "7d6f3c71d9c6c6dae0730bd6cfec93f79dbdee423f854ae0efd43e974b657230"
 							},
 							"matchedBy": "country",
@@ -252,10 +247,10 @@
 								},
 								"rights": ["disclosure", "preferences"],
 								"scope": [
+									"analytics",
 									"experience",
 									"functionality",
-									"marketing",
-									"measurement"
+									"marketing"
 								],
 								"scopeMode": "permissive",
 								"validity": {
@@ -302,9 +297,9 @@
 						},
 						"policyResolution": {
 							"fingerprints": {
-								"choice": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
-								"notice": "7f05073243a60d3d057f8945113f5282024b4f5bcd13933e35952534ad1cf423",
-								"policy": "8aca68633714c54fb0a96eaee313aa415ae0a3137e56764cf629a20793b2f969",
+								"choice": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
+								"notice": "0fe28bb32c9d6de681664069225c14e054e82484f2fc095f0d11004de5ac028d",
+								"policy": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
 								"legacyMaterial": "7d6f3c71d9c6c6dae0730bd6cfec93f79dbdee423f854ae0efd43e974b657230"
 							},
 							"matchedBy": "country",
@@ -331,10 +326,10 @@
 								},
 								"rights": ["disclosure", "preferences"],
 								"scope": [
+									"analytics",
 									"experience",
 									"functionality",
-									"marketing",
-									"measurement"
+									"marketing"
 								],
 								"scopeMode": "permissive",
 								"validity": {

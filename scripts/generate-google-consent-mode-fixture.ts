@@ -30,7 +30,7 @@ import {
 const OPTIONAL = [
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 

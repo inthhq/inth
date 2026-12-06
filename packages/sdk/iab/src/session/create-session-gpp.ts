@@ -145,7 +145,7 @@ type USOptOutActivity = 'sale' | 'share' | 'targeted-ads';
  * and marketing. Flagged for a legal read before release.
  */
 const US_OPT_OUT_FALLBACK_PURPOSES: readonly AllConsentNames[] = [
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 

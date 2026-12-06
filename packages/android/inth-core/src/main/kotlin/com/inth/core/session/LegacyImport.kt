@@ -289,8 +289,10 @@ public fun readLegacyAndroidRecords(store: KeyValueStore): LegacyRecords? {
 			val consentsObj = choiceObj["consents"] as? JsonObject
 			if (consentsObj != null) {
 				for ((key, el) in consentsObj) {
-					val purpose = Purpose.fromWireOrNull(key) ?: continue
+					val normalizedKey = if (key == "measurement") "analytics" else key
+					val purpose = Purpose.fromWireOrNull(normalizedKey) ?: continue
 					if (purpose == Purpose.NECESSARY) continue
+					if (key == "measurement" && categories.containsKey(purpose)) continue
 					val value = (el as? JsonPrimitive)?.booleanOrNull ?: continue
 					val confirmedAt = (confirmedAtMap?.get(key) as? JsonPrimitive)?.longOrNull ?: actionAt
 					categories[purpose] = LegacyCategoryChoice(value = value, confirmedAt = confirmedAt)
@@ -300,8 +302,10 @@ public fun readLegacyAndroidRecords(store: KeyValueStore): LegacyRecords? {
 			val catsObj = choiceObj["categories"] as? JsonObject
 			if (catsObj != null) {
 				for ((key, el) in catsObj) {
-					val purpose = Purpose.fromWireOrNull(key) ?: continue
+					val normalizedKey = if (key == "measurement") "analytics" else key
+					val purpose = Purpose.fromWireOrNull(normalizedKey) ?: continue
 					if (purpose == Purpose.NECESSARY) continue
+					if (key == "measurement" && categories.containsKey(purpose)) continue
 					val entry = el as? JsonObject ?: continue
 					val value = (entry["value"] as? JsonPrimitive)?.booleanOrNull ?: continue
 					val confirmedAt = (entry["confirmedAt"] as? JsonPrimitive)?.longOrNull ?: actionAt

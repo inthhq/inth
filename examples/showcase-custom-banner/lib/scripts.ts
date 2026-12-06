@@ -2,7 +2,7 @@ import { posthog } from '@inth/integrations/posthog';
 import type { Script } from '@inth/nextjs';
 
 export const scripts: Script[] = [
-	// PostHog sits in the `measurement` category. With `after-consent`, its
+	// PostHog sits in the `analytics` category. With `after-consent`, its
 	// script is not requested until the visitor allows Analytics.
 	posthog({
 		id: process.env.NEXT_PUBLIC_POSTHOG_KEY ?? 'phc_your_project_key',

@@ -23,7 +23,7 @@ copy of each vendor tag so it cannot run before consent.
 | Attribute | Required | What it does |
 | --- | --- | --- |
 | `type="text/plain"` | Yes | Stops the browser from executing the script until activated. |
-| `data-inth-category` | Yes | Category name: `necessary`, `functionality`, `experience`, `measurement` or `marketing`. |
+| `data-inth-category` | Yes | Category name: `necessary`, `functionality`, `experience`, `analytics` or `marketing`. |
 | `data-inth-vendor` | No | Vendor slug; tag also waits if the visitor turned this vendor off. See [vendor consent](/docs/frameworks/html/vendor-consent). |
 | `src` | No | External script URL. Without `src`, Inth executes the inline body. |
 | `async` | No | Loads in parallel without blocking subsequent gated tags. |
@@ -57,8 +57,8 @@ leave `async` off the first tag:
 {/* example: fragment */}
 
 ```html
-<script type="text/plain" data-inth-category="measurement" src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXX"></script>
-<script type="text/plain" data-inth-category="measurement">
+<script type="text/plain" data-inth-category="analytics" src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXX"></script>
+<script type="text/plain" data-inth-category="analytics">
   window.dataLayer = window.dataLayer || [];
   function gtag() { dataLayer.push(arguments); }
   gtag('js', new Date());
@@ -83,7 +83,7 @@ only gated tags carrying the exact same `nonce`:
 {/* example: fragment */}
 
 ```html
-<script nonce="RANDOM_PER_RESPONSE" type="text/plain" data-inth-category="measurement">
+<script nonce="RANDOM_PER_RESPONSE" type="text/plain" data-inth-category="analytics">
   // The vendor's snippet
 </script>
 ```

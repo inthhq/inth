@@ -22,7 +22,7 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 			callbacks,
 			// What the banner asks about. In a real shop the analytics and ad
 			// scripts you pass as `scripts` declare these for you.
-			consentCategories: ['measurement', 'marketing'],
+			consentCategories: ['analytics', 'marketing'],
 			// The flag's arm, or none so Inth picks one by `split` and keeps
 			// it for this visitor.
 			experiment: { ...bannerExperiment, arm: bannerArmFromFlag() },

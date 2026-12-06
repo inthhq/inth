@@ -42,7 +42,7 @@ enum WebViewConsentScripts {
 				necessary: true,
 				functionality: granted.functionality === true,
 				experience: granted.experience === true,
-				measurement: granted.measurement === true,
+				analytics: granted.analytics === true,
 				marketing: granted.marketing === true,
 			}),
 			tcString: text(value.tcString),

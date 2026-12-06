@@ -35,7 +35,7 @@ const TUPLE_SEPARATOR = '.';
 export const CATEGORY_CODES = [
 	['functionality', 'fn'],
 	['experience', 'ex'],
-	['measurement', 'me'],
+	['analytics', 'an'],
 	['marketing', 'mk'],
 ] as const;
 

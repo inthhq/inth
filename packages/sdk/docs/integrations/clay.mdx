@@ -28,7 +28,7 @@ Copy your `id` from **Settings > Web intent > JavaScript Snippet** in Clay and r
 
 ## Loading and revocation
 
-On `marketing` grant, Inth appends the loader script element to `document.body`, which fetches `cdn.claydar.com/releases/latest/radar.min.js` and sends data to `api.claydar.com`. Allow those hosts in your Content Security Policy directives. `measurement` consent alone loads nothing, and Clay's own CMP detection does not cover Inth.
+On `marketing` grant, Inth appends the loader script element to `document.body`, which fetches `cdn.claydar.com/releases/latest/radar.min.js` and sends data to `api.claydar.com`. Allow those hosts in your Content Security Policy directives. `analytics` consent alone loads nothing, and Clay's own CMP detection does not cover Inth.
 
 On load, the helper queues `giveCookieConsent`. On withdrawal, it calls `denyCookieConsent` when available. Both methods exist in the served tracker, though Clay does not document them. Denial moves identifiers from persistent storage to session storage without stopping requests, and removing the loader cannot unload the tracker or its child scripts. Keep `reloadOnConsentRevoked` enabled so Clay stops sending events on revocation.
 
@@ -40,7 +40,7 @@ Clay sets `claydar_*` cookies and local storage entries, including a device ID c
 
 Filter DevTools Network by `claydar.com` using your own Clay site ID:
 
-1. Deny consent and allow `measurement` only. Confirm no requests, `Claydar` global, or vendor storage appear.
+1. Deny consent and allow `analytics` only. Confirm no requests, `Claydar` global, or vendor storage appear.
 2. Allow `marketing`. Confirm one `init.v1.js?id=<siteId>` loader and the tracker load.
 3. Withdraw `marketing`. Confirm the page reloads and Clay stays blocked on the new page.
 

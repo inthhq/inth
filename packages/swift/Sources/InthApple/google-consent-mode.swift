@@ -22,7 +22,7 @@ public enum GoogleConsentType: String, CaseIterable, Sendable, Hashable {
     public var category: ConsentCategory {
         switch self {
         case .adStorage, .adUserData, .adPersonalization: return .marketing
-        case .analyticsStorage: return .measurement
+        case .analyticsStorage: return .analytics
         case .functionalityStorage: return .functionality
         case .personalizationStorage: return .experience
         case .securityStorage: return .necessary

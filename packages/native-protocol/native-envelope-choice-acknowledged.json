@@ -8,7 +8,7 @@
 				"necessary": true,
 				"functionality": false,
 				"experience": false,
-				"measurement": false,
+				"analytics": false,
 				"marketing": false
 			},
 			"error": null,
@@ -43,7 +43,7 @@
 			},
 			"ready": true,
 			"resolution": {
-				"fingerprint": "a8f1a78e16586c815d363a85f289e1f3d31b5f2c6f97f52e01803239036ed15a",
+				"fingerprint": "77e23f4e7751ebb14592252b207ae4d3c9cbb39f7c984a5e7f82e5e1edb0d8a3",
 				"policyId": "fixture_nothing_declared_permissive",
 				"status": "matched"
 			},
@@ -78,7 +78,7 @@
 					"necessary": true,
 					"functionality": false,
 					"experience": false,
-					"measurement": false,
+					"analytics": false,
 					"marketing": false
 				},
 				"policyPending": false,
@@ -175,9 +175,9 @@
 				},
 				"policyResolution": {
 					"fingerprints": {
-						"choice": "e73b558a53bf8c315f9405ea058900edfaf2771a0e48bc8a641c08a4f3cb2b75",
-						"notice": "bee0191a6677de610648b14298c7279dcafccd8d91884790cd45e7f2b9f0f88e",
-						"policy": "a8f1a78e16586c815d363a85f289e1f3d31b5f2c6f97f52e01803239036ed15a"
+						"choice": "174724a81b2197bc1d17b3e5e75e884cc61a55f19bf9da5988b8c579db85b950",
+						"notice": "4e15ab6ed2ac7f3d9521fc2d179ad244e6f83609813dfba73e1d0a71a725b53a",
+						"policy": "77e23f4e7751ebb14592252b207ae4d3c9cbb39f7c984a5e7f82e5e1edb0d8a3"
 					},
 					"matchedBy": "country",
 					"policy": {
@@ -202,12 +202,7 @@
 							"storeUserAgent": false
 						},
 						"rights": ["disclosure", "preferences"],
-						"scope": [
-							"experience",
-							"functionality",
-							"marketing",
-							"measurement"
-						],
+						"scope": ["analytics", "experience", "functionality", "marketing"],
 						"scopeMode": "permissive",
 						"validity": {
 							"choiceMs": 2592000000,

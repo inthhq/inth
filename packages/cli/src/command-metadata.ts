@@ -1124,7 +1124,7 @@ export const COMMAND_METADATA: CommandMetadata[] = [
     ],
     examples: [
       "inth mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy",
-      "inth mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy --categories measurement,marketing --dry-run --json",
+      "inth mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy --categories analytics,marketing --dry-run --json",
     ],
     options: [
       {
@@ -1148,7 +1148,7 @@ export const COMMAND_METADATA: CommandMetadata[] = [
         "string",
         "Comma-separated categories the app offers; necessary is always included",
         [],
-        "measurement,marketing"
+        "analytics,marketing"
       ),
       option(
         "overwrite",

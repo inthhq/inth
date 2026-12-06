@@ -34,11 +34,11 @@ export const Callbacks: Story = {
 			);
 			await waitFor(() => {
 				expect(changes.length).toBeGreaterThan(0);
-				expect(changes.at(-1)?.detail.current.measurement).toBe(true);
+				expect(changes.at(-1)?.detail.current.analytics).toBe(true);
 			});
 			const last = changes.at(-1)?.detail;
-			expect(last.previous.measurement).toBe(false);
-			expect(last.current.measurement).toBe(true);
+			expect(last.previous.analytics).toBe(false);
+			expect(last.current.analytics).toBe(true);
 		} finally {
 			document.removeEventListener('consent:permissions', onChange);
 		}

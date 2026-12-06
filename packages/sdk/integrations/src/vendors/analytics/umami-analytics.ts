@@ -32,11 +32,11 @@ declare global {
  *
  * Configures Umami entirely through script `data-*` attributes. Umami is a
  * cookieless analytics product, so the script is consent-gated on
- * `measurement` and unloaded when consent is revoked.
+ * `analytics` and unloaded when consent is revoked.
  */
 export const umamiAnalyticsManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			attributes: {
@@ -189,7 +189,7 @@ export const umamiAnalytics = function umamiAnalytics({
 	const websiteId = readId(options.websiteId);
 	if (websiteId === undefined) {
 		return skipMissingId('umamiAnalytics', 'websiteId', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: umamiAnalyticsManifest,
 		});
 	}

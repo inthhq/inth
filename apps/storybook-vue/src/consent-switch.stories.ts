@@ -41,7 +41,7 @@ export const Playground: Story = {
 			return {
 				args,
 				checked,
-				label: consentTypes.measurement.title,
+				label: consentTypes.analytics.title,
 			};
 		},
 		template: `

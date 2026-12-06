@@ -32,7 +32,7 @@ const RootComponent = () => (
 					},
 					// #hide docs
 					// The banner offers the categories the site declares.
-					consentCategories: ['measurement', 'marketing'],
+					consentCategories: ['analytics', 'marketing'],
 					// #endhide docs
 					// Tailwind 3 builds Inth's stylesheet from styles.css.
 					styles: false,
