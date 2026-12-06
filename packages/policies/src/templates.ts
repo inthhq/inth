@@ -18,7 +18,10 @@
 
 import type { Artifact } from './artifact';
 import type { Control } from './envelope';
+import { nfc } from './internal/message';
 import { compareStrings, uniqueSorted } from './internal/order';
+import { STOCK_APP_ENGLISH } from './internal/stock-app';
+import { STOCK_APP_TRANSLATIONS } from './internal/stock-app-translations';
 import {
 	purposeDescriptionSlot,
 	purposeSlot,
@@ -46,7 +49,12 @@ import type {
 } from './types';
 import { isSyntheticKey, PURPOSES } from './vocabulary';
 import { buildTemplateSet, formatMessage } from './wording';
-import type { SlotId, TemplateSetInput, WordingTemplateSet } from './wording';
+import type {
+	SlotId,
+	TemplateRow,
+	TemplateSetInput,
+	WordingTemplateSet,
+} from './wording';
 
 /** A named slot the stock UI renders. */
 export type StockUiSlot = keyof typeof STOCK_ENGLISH;
@@ -617,4 +625,60 @@ export const missingSlots = function missingSlots(
 			.filter((slot) => !have.has(slot))
 			.map((slot) => ({ language, slot }));
 	});
+};
+
+// ---------------------------------------------------------------------------
+// App wording
+
+/** A slot apps show in their own words (`appTemplateSet`). */
+export type StockAppSlot = keyof typeof STOCK_APP_ENGLISH;
+
+/**
+ * The slots whose web wording names a browser, a website or cookies, which
+ * apps show in their own words: the first-layer body, the settings intro,
+ * the Global Privacy Control note, the opt-out lift confirmation and the
+ * purpose descriptions.
+ */
+export const STOCK_APP_SLOTS: readonly StockAppSlot[] = Object.keys(
+	STOCK_APP_ENGLISH
+) as StockAppSlot[];
+
+/** A slot's app text in `lang`, if the app wording has it there. */
+const appText = (lang: Bcp47, slot: StockAppSlot): string | undefined =>
+	lang === 'en'
+		? STOCK_APP_ENGLISH[slot].text
+		: STOCK_APP_TRANSLATIONS[lang]?.[slot];
+
+const isAppSlot = (slot: SlotId): slot is StockAppSlot =>
+	Object.hasOwn(STOCK_APP_ENGLISH, slot);
+
+/**
+ * The template set an iOS or Android app shows: `set` with each stock row
+ * of a `STOCK_APP_SLOTS` slot in the app's words, in the row's own
+ * language. A row a project wrote, a locked row and every other slot stay
+ * as they are, so web's set is unchanged and the app's differs from it
+ * only where web says "browser", "website" or "cookies". A language the
+ * app wording lacks gets its English, tagged `en`.
+ */
+export const appTemplateSet = function appTemplateSet(
+	set: WordingTemplateSet
+): WordingTemplateSet {
+	const appRow = (row: TemplateRow): TemplateRow => {
+		const [slot, , locked, lang, source] = row;
+		if (source !== 'template' || locked || !isAppSlot(slot)) {
+			return row;
+		}
+		const own = appText(lang, slot);
+		return own === undefined
+			? [slot, nfc(STOCK_APP_ENGLISH[slot].text), false, 'en', source]
+			: [slot, nfc(own), false, lang, source];
+	};
+	return {
+		languages: Object.fromEntries(
+			Object.entries(set.languages).map(([lang, rows]) => [
+				lang,
+				rows.map(appRow),
+			])
+		),
+	};
 };
