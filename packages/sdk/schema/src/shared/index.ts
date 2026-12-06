@@ -280,6 +280,8 @@ export {
 	type ResolvedPolicySurface,
 } from './policy/policy-surface';
 export {
+	type EeaUkPolicyRuleMode,
+	type EuropePolicyRuleMode,
 	type PolicyRulePresets,
 	policyRulePresets,
 	type RecommendedPolicyRulesOptions,

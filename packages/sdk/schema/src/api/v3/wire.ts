@@ -500,29 +500,85 @@ const STATE_ROW_VALIDATORS = [
 	['signals', isValidSignalRow],
 ] as const;
 
+const normalizeWireSignalRow = (row: unknown): unknown => {
+	if (!isRecord(row)) {
+		return row;
+	}
+	const hasLegacy =
+		Object.hasOwn(row, 'liftedAt') ||
+		Object.hasOwn(row, 'liftedRevision') ||
+		row.status === 'lifted';
+	if (!hasLegacy) {
+		return row;
+	}
+	const { liftedAt, liftedRevision, ...rest } = row;
+	return {
+		...rest,
+		optedBackInAt:
+			rest.optedBackInAt === undefined
+				? (liftedAt ?? null)
+				: rest.optedBackInAt,
+		optedBackInRevision:
+			rest.optedBackInRevision === undefined
+				? (liftedRevision ?? null)
+				: rest.optedBackInRevision,
+		status: row.status === 'lifted' ? 'opted-back-in' : row.status,
+	};
+};
+
+const normalizeWireState = (
+	input: Record<string, unknown>
+): Record<string, unknown> => {
+	const hasLegacyPending =
+		Object.hasOwn(input, 'pendingLifts') &&
+		input.pendingOptBackIns === undefined;
+	const rawSignals = Array.isArray(input.signals) ? input.signals : undefined;
+	const hasLegacySignals =
+		rawSignals?.some(
+			(row) =>
+				isRecord(row) &&
+				(Object.hasOwn(row, 'liftedAt') ||
+					Object.hasOwn(row, 'liftedRevision') ||
+					row.status === 'lifted')
+		) === true;
+	if (!hasLegacyPending && !hasLegacySignals) {
+		return input;
+	}
+	const { pendingLifts, ...rest } = input;
+	const out: Record<string, unknown> = { ...rest };
+	if (hasLegacyPending) {
+		out.pendingOptBackIns = pendingLifts;
+	}
+	if (hasLegacySignals && rawSignals) {
+		out.signals = rawSignals.map(normalizeWireSignalRow);
+	}
+	return out;
+};
+
 const parseState = function parseState(input: unknown): V3State {
 	if (!isRecord(input)) {
 		throw wireError('state');
 	}
-	if (!isNonEmptyString(input.revision)) {
+	const normalized = normalizeWireState(input);
+	if (!isNonEmptyString(normalized.revision)) {
 		throw wireError('state.revision');
 	}
 	if (
-		!isRecord(input.revisions) ||
-		!isNonEmptyString(input.revisions.device) ||
-		!isNonEmptyString(input.revisions['known-person'])
+		!isRecord(normalized.revisions) ||
+		!isNonEmptyString(normalized.revisions.device) ||
+		!isNonEmptyString(normalized.revisions['known-person'])
 	) {
 		throw wireError('state.revisions');
 	}
 	for (const [key, check] of STATE_ROW_VALIDATORS) {
-		const rows = input[key];
+		const rows = normalized[key];
 		if (!Array.isArray(rows) || !rows.every(check)) {
 			throw wireError(`state.${key}`);
 		}
 	}
 	return {
-		...(input as unknown as V3State),
-		adapters: normalizeStateAdapters(input.adapters),
+		...(normalized as unknown as V3State),
+		adapters: normalizeStateAdapters(normalized.adapters),
 	};
 };
 
@@ -861,32 +917,77 @@ const isValidSettings = (value: unknown): boolean =>
 	isValidSettingsExtra(value) &&
 	isValidSettingsCollections(value);
 
+const normalizeWirePolicy = (
+	input: Record<string, unknown>
+): Record<string, unknown> => {
+	const hasLegacyDuties =
+		Object.hasOwn(input, 'duties') && input.settings === undefined;
+	const hasLegacyConstraints =
+		Array.isArray(input.constraints) &&
+		input.constraints.some(
+			(c) => isRecord(c) && c.requirement === 'objectable'
+		);
+	const hasLegacyRights =
+		Array.isArray(input.rights) &&
+		input.rights.some((r) => isRecord(r) && Object.hasOwn(r, 'twoStepLift'));
+	if (!hasLegacyDuties && !hasLegacyConstraints && !hasLegacyRights) {
+		return input;
+	}
+	const { duties, ...rest } = input;
+	const out: Record<string, unknown> = { ...rest };
+	if (hasLegacyDuties) {
+		out.settings = duties;
+	}
+	if (hasLegacyConstraints && Array.isArray(input.constraints)) {
+		out.constraints = input.constraints.map((c) =>
+			isRecord(c) && c.requirement === 'objectable'
+				? { ...c, requirement: 'can-object' }
+				: c
+		);
+	}
+	if (hasLegacyRights && Array.isArray(input.rights)) {
+		out.rights = input.rights.map((r) => {
+			if (!isRecord(r) || !Object.hasOwn(r, 'twoStepLift')) {
+				return r;
+			}
+			const { twoStepLift, ...restRight } = r;
+			return Object.hasOwn(restRight, 'twoStepOptBackIn')
+				? restRight
+				: { ...restRight, twoStepOptBackIn: twoStepLift };
+		});
+	}
+	return out;
+};
+
 const parsePolicy = (input: unknown): V3Policy => {
+	if (!isRecord(input)) {
+		throw wireError('policy');
+	}
+	const normalized = normalizeWirePolicy(input);
 	if (
-		!isRecord(input) ||
-		!isHash(input.hash) ||
-		!Array.isArray(input.constraints) ||
-		!input.constraints.every(isValidConstraint) ||
-		!isValidCoverage(input.coverage) ||
-		!isValidSettings(input.settings) ||
-		!Array.isArray(input.notices) ||
-		!input.notices.every(isValidNotice) ||
-		!Array.isArray(input.operations) ||
-		!input.operations.every(isValidOperation) ||
-		!Array.isArray(input.rights) ||
-		!input.rights.every(isValidRight) ||
-		!Array.isArray(input.signals) ||
-		!input.signals.every(isValidSignalBinding)
+		!isHash(normalized.hash) ||
+		!Array.isArray(normalized.constraints) ||
+		!normalized.constraints.every(isValidConstraint) ||
+		!isValidCoverage(normalized.coverage) ||
+		!isValidSettings(normalized.settings) ||
+		!Array.isArray(normalized.notices) ||
+		!normalized.notices.every(isValidNotice) ||
+		!Array.isArray(normalized.operations) ||
+		!normalized.operations.every(isValidOperation) ||
+		!Array.isArray(normalized.rights) ||
+		!normalized.rights.every(isValidRight) ||
+		!Array.isArray(normalized.signals) ||
+		!normalized.signals.every(isValidSignalBinding)
 	) {
 		throw wireError('policy');
 	}
-	if (input.templateSet !== undefined && !isHash(input.templateSet)) {
+	if (normalized.templateSet !== undefined && !isHash(normalized.templateSet)) {
 		throw wireError('policy.templateSet');
 	}
 	return {
-		...(input as unknown as V3Policy),
-		adapters: normalizeAdaptersList(input.adapters),
-		presentation: parsePresentation(input.presentation),
+		...(normalized as unknown as V3Policy),
+		adapters: normalizeAdaptersList(normalized.adapters),
+		presentation: parsePresentation(normalized.presentation),
 	};
 };
 

@@ -514,6 +514,32 @@ private fun normalizeLegacyServerJson(server: JsonObject): JsonObject = buildJso
 					}
 				}
 			)
+			k == "pendingLifts" && !server.containsKey("pendingOptBackIns") -> put("pendingOptBackIns", el)
+			k == "signals" && el is JsonArray -> put(
+				k,
+				buildJsonArray {
+					for (item in el) {
+						val row = item as? JsonObject
+						if (row == null) {
+							add(item)
+						} else {
+							add(buildJsonObject {
+								for ((rk, rv) in row) {
+									when {
+										rk == "liftedAt" && !row.containsKey("optedBackInAt") ->
+											put("optedBackInAt", rv)
+										rk == "liftedRevision" && !row.containsKey("optedBackInRevision") ->
+											put("optedBackInRevision", rv)
+										rk == "status" && rv is JsonPrimitive && rv.isString && rv.content == "lifted" ->
+											put(rk, JsonPrimitive("opted-back-in"))
+										else -> put(rk, rv)
+									}
+								}
+							})
+						}
+					}
+				}
+			)
 			else -> put(k, el)
 		}
 	}
@@ -522,6 +548,8 @@ private fun normalizeLegacyServerJson(server: JsonObject): JsonObject = buildJso
 private fun normalizeLegacyActJson(act: JsonObject): JsonObject = buildJsonObject {
 	for ((k, el) in act) {
 		when {
+			k == "action" && el is JsonPrimitive && el.isString && el.content == "lift" ->
+				put(k, JsonPrimitive("opt-back-in"))
 			k == "target" && el is JsonPrimitive && el.isString ->
 				put(k, normalizeLegacyOperation(el.content))
 			k == "target" && el is JsonObject -> put(
@@ -710,8 +738,10 @@ internal fun decodeRecordV4(raw: String?): StoredStateV4? {
 					val o = el.asReqObject("record.signals.$k")
 					out[k] = StoredSignal(
 						firstSeenAt = o.reqString("firstSeenAt", "record.signals.$k"),
-						optedBackInAt = o.optString("optedBackInAt", "record.signals.$k"),
-						absentSinceOptBackIn = o.optBoolean("absentSinceOptBackIn", "record.signals.$k"),
+						optedBackInAt = o.optString("optedBackInAt", "record.signals.$k")
+							?: o.optString("liftedAt", "record.signals.$k"),
+						absentSinceOptBackIn = o.optBoolean("absentSinceOptBackIn", "record.signals.$k")
+							?: o.optBoolean("absentSinceLift", "record.signals.$k"),
 					)
 				}
 			}

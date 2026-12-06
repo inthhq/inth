@@ -302,15 +302,38 @@ const applyIABBannerState = function applyIABBannerState(
 		banner.removeAttribute('data-close');
 		banner.setAttribute(SURFACE_ROOT_ATTRIBUTE, 'banner');
 	}
+	const shell = banner.querySelector<HTMLElement>(
+		'[data-testid="iab-consent-banner-shell"]'
+	);
 	const card = banner.querySelector<HTMLElement>(
 		'[data-testid="iab-consent-banner-card"]'
 	);
-	if (card) {
-		card.setAttribute('role', reopened || blocking ? 'dialog' : 'region');
-		if (blocking) {
-			card.setAttribute('aria-modal', 'true');
+	const isDialog = reopened || blocking;
+	if (shell) {
+		if (isDialog) {
+			shell.setAttribute('role', 'dialog');
+			shell.setAttribute('aria-labelledby', 'iab-consent-banner-title');
 		} else {
-			card.removeAttribute('aria-modal');
+			shell.removeAttribute('role');
+			shell.removeAttribute('aria-labelledby');
+		}
+		if (blocking) {
+			shell.setAttribute('aria-modal', 'true');
+		} else {
+			shell.removeAttribute('aria-modal');
+		}
+	}
+	if (card) {
+		card.removeAttribute('aria-modal');
+		if (isDialog && shell) {
+			card.removeAttribute('role');
+			card.removeAttribute('aria-labelledby');
+		} else {
+			card.setAttribute('role', isDialog ? 'dialog' : 'region');
+			card.setAttribute('aria-labelledby', 'iab-consent-banner-title');
+			if (blocking) {
+				card.setAttribute('aria-modal', 'true');
+			}
 		}
 	}
 	const preview = banner.querySelector<HTMLElement>('[data-inth-iab-preview]');

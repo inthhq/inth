@@ -76,10 +76,34 @@ public struct StoredSignalV4: Codable, Equatable, Sendable {
     public var optedBackInAt: String?
     public var absentSinceOptBackIn: Bool?
 
+    private enum CodingKeys: String, CodingKey {
+        case firstSeenAt
+        case optedBackInAt
+        case absentSinceOptBackIn
+        case liftedAt
+        case absentSinceLift
+    }
+
     public init(firstSeenAt: String, optedBackInAt: String? = nil, absentSinceOptBackIn: Bool? = nil) {
         self.firstSeenAt = firstSeenAt
         self.optedBackInAt = optedBackInAt
         self.absentSinceOptBackIn = absentSinceOptBackIn
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.firstSeenAt = try container.decode(String.self, forKey: .firstSeenAt)
+        self.optedBackInAt = try container.decodeIfPresent(String.self, forKey: .optedBackInAt)
+            ?? container.decodeIfPresent(String.self, forKey: .liftedAt)
+        self.absentSinceOptBackIn = try container.decodeIfPresent(Bool.self, forKey: .absentSinceOptBackIn)
+            ?? container.decodeIfPresent(Bool.self, forKey: .absentSinceLift)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(firstSeenAt, forKey: .firstSeenAt)
+        try container.encodeIfPresent(optedBackInAt, forKey: .optedBackInAt)
+        try container.encodeIfPresent(absentSinceOptBackIn, forKey: .absentSinceOptBackIn)
     }
 }
 

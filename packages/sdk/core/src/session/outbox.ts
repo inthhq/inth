@@ -417,6 +417,8 @@ const keyOf = (act: QueuedAct): string => act.command.idempotencyKey;
 
 const normalizeLegacyQueuedAct = (act: QueuedAct): QueuedAct => {
 	const { command } = act;
+	const hasLegacyAction = (command.action as string) === 'lift';
+	const hasLegacyKind = (command.kind as string) === 'opt_out.lifted';
 	const hasLegacyTarget = (command.target as string) === 'purpose:measurement';
 	const hasLegacyDecision =
 		Array.isArray(command.decisions) &&
@@ -425,10 +427,21 @@ const normalizeLegacyQueuedAct = (act: QueuedAct): QueuedAct => {
 				d.operation === 'purpose:measurement' ||
 				(d.purpose as string) === 'measurement'
 		);
-	if (!hasLegacyTarget && !hasLegacyDecision) {
+	if (
+		!hasLegacyAction &&
+		!hasLegacyKind &&
+		!hasLegacyTarget &&
+		!hasLegacyDecision
+	) {
 		return act;
 	}
 	const nextCommand = { ...command };
+	if (hasLegacyAction) {
+		nextCommand.action = 'opt-back-in';
+	}
+	if (hasLegacyKind) {
+		nextCommand.kind = 'opt_out.opted_back_in';
+	}
 	if (hasLegacyTarget) {
 		nextCommand.target = 'purpose:analytics';
 	}

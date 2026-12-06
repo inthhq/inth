@@ -287,6 +287,50 @@ const renderFooter = function renderFooter(
 	);
 };
 
+const renderIABShell = (
+	model: IABPromptModel,
+	allInOne: boolean,
+	branding: HTMLElement | null,
+	expandPanel: HTMLElement | null,
+	footer: HTMLElement
+): HTMLElement => {
+	const card = createElement(
+		'section',
+		model.blocking
+			? {
+					class: model.classes.card,
+					'data-testid': 'iab-consent-banner-card',
+					style: model.styles.card,
+					tabindex: '-1',
+				}
+			: {
+					'aria-labelledby': 'iab-consent-banner-title',
+					class: model.classes.card,
+					'data-testid': 'iab-consent-banner-card',
+					role: 'region',
+					style: model.styles.card,
+					tabindex: '-1',
+				},
+		[renderHeader(model), expandPanel, footer]
+	);
+	return createElement(
+		'div',
+		model.blocking
+			? {
+					'aria-labelledby': 'iab-consent-banner-title',
+					'aria-modal': 'true',
+					class: model.classes.shell,
+					'data-testid': 'iab-consent-banner-shell',
+					role: 'dialog',
+				}
+			: {
+					class: model.classes.shell,
+					'data-testid': 'iab-consent-banner-shell',
+				},
+		!allInOne && branding ? [branding, card] : [card]
+	);
+};
+
 /**
  * Build the unified folding IAB banner for a session snapshot and TCF store state.
  */
@@ -344,29 +388,7 @@ export const buildIABPrompt = function buildIABPrompt(
 
 	const expandPanel = renderExpandPanel(model, allInOne, branding);
 
-	const card = createElement(
-		'section',
-		{
-			'aria-label': model.copy.title,
-			'aria-labelledby': 'iab-consent-banner-title',
-			'aria-modal': model.blocking ? 'true' : undefined,
-			class: model.classes.card,
-			'data-testid': 'iab-consent-banner-card',
-			role: model.blocking ? 'dialog' : 'region',
-			style: model.styles.card,
-			tabindex: '-1',
-		},
-		[renderHeader(model), expandPanel, footer]
-	);
-
-	const shell = createElement(
-		'div',
-		{
-			class: model.classes.shell,
-			'data-testid': 'iab-consent-banner-shell',
-		},
-		!allInOne && branding ? [branding, card] : [card]
-	);
+	const shell = renderIABShell(model, allInOne, branding, expandPanel, footer);
 
 	const rootChildren: HTMLElement[] = [];
 	if (model.blocking) {

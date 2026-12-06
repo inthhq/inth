@@ -164,8 +164,11 @@ const allInOne = model.layout.flow === 'all-in-one';
 				)
 			}
 			<div
+				aria-labelledby={model.blocking ? 'iab-consent-banner-title' : undefined}
+				aria-modal={model.blocking ? 'true' : undefined}
 				class={model.classes.shell}
 				data-testid="iab-consent-banner-shell"
+				role={model.blocking ? 'dialog' : undefined}
 			>
 				{
 					!allInOne && (
@@ -179,13 +182,11 @@ const allInOne = model.layout.flow === 'all-in-one';
 					)
 				}
 				<section
-					aria-label={model.copy.title}
-					aria-labelledby="iab-consent-banner-title"
-					aria-modal={model.blocking ? 'true' : undefined}
+					aria-labelledby={model.blocking ? undefined : 'iab-consent-banner-title'}
 					class={model.classes.card}
 					style={model.styles.card}
 					data-testid="iab-consent-banner-card"
-					role={model.blocking ? 'dialog' : 'region'}
+					role={model.blocking ? undefined : 'region'}
 					tabindex="-1"
 				>
 					<div
