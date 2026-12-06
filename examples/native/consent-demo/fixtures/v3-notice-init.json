@@ -113,7 +113,7 @@
 			"status": "active",
 			"territory": "XT"
 		},
-		"duties": {
+		"settings": {
 			"onClose": "nothing"
 		},
 		"hash": "policy:a870c20db5eac59f3aa85b4e0a5f7211a90a831893f9909616a5ebc46bf8c119",

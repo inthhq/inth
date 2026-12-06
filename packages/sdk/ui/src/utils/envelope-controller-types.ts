@@ -164,7 +164,7 @@ export interface ControllerSession extends BindingSession {
 			readonly hash?: string;
 			readonly notices: readonly SurfaceNotice[];
 			/** The pack's `pageBlocking` duty decides whether the banner may block. */
-			readonly duties?: { readonly pageBlocking?: 'forbidden' | 'allowed' };
+			readonly settings?: { readonly pageBlocking?: 'forbidden' | 'allowed' };
 			readonly rights?: readonly {
 				readonly id: string;
 				readonly placement: readonly string[];

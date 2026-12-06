@@ -23,7 +23,7 @@ import com.inth.core.policies.Purpose
 import com.inth.core.policies.Refusal as CoreRefusal
 import com.inth.core.policies.Requirement
 import com.inth.core.policies.ResolvedAge
-import com.inth.core.policies.ResolvedDuties
+import com.inth.core.policies.ResolvedSettings
 import com.inth.core.policies.ResolvedOperation
 import com.inth.core.policies.ResolvedPolicy
 import com.inth.core.policies.ResolvedRight
@@ -122,7 +122,7 @@ class InthGatePolicy(
 	val rights: List<Right>,
 	val signals: List<SignalBinding>,
 	val notices: List<Notice>,
-	val duties: Duties,
+	val settings: PolicySettings,
 ) {
 	data class Operation(
 		val key: String,
@@ -167,7 +167,7 @@ class InthGatePolicy(
 		val operations: List<String>,
 	)
 
-	data class Duties(
+	data class PolicySettings(
 		val vendors: String?,
 		val consentMax: List<String>?,
 		val noticeRepeat: List<String>?,
@@ -244,12 +244,12 @@ class InthGatePolicy(
 					right = s.right,
 				)
 			},
-			duties = ResolvedDuties(
-				vendors = duties.vendors?.let(::parseVendorsMode),
-				consentMax = duties.consentMax,
-				noticeRepeat = duties.noticeRepeat,
-				invalidateGrantsBefore = duties.invalidateGrantsBefore?.entries?.associate { (k, v) -> parsePurpose(k) to v },
-				noticeAtCollection = duties.noticeAtCollection,
+			settings = ResolvedSettings(
+				vendors = settings.vendors?.let(::parseVendorsMode),
+				consentMax = settings.consentMax,
+				noticeRepeat = settings.noticeRepeat,
+				invalidateGrantsBefore = settings.invalidateGrantsBefore?.entries?.associate { (k, v) -> parsePurpose(k) to v },
+				noticeAtCollection = settings.noticeAtCollection,
 			),
 			notices = notices.map { n ->
 				NoticeVersion(
@@ -279,7 +279,7 @@ class InthGatePolicy(
 	private fun purposeGranularity(purpose: String): Granularity {
 		val siteOps = operations.filter { !it.synthetic && !it.key.startsWith("purpose:") && purpose in it.purposes }
 		if (siteOps.isEmpty()) return Granularity.PURPOSE
-		if (duties.vendors == "choice") return Granularity.OPERATION
+		if (settings.vendors == "choice") return Granularity.OPERATION
 		val signatures = HashSet<String>()
 		for (operation in siteOps) {
 			val requirements = (constraintsByOperation[operation.key] ?: emptyList())
@@ -292,7 +292,7 @@ class InthGatePolicy(
 
 	companion object {
 		fun fromJson(json: JsonObject): InthGatePolicy {
-			val duties = json.obj("duties")
+			val settings = json.obj("settings")
 			return InthGatePolicy(
 				hash = json.string("hash"),
 				operations = json.list("operations").map {
@@ -315,14 +315,14 @@ class InthGatePolicy(
 				notices = json.list("notices").map {
 					Notice(it.string("id"), it.string("version"), it.string("placement"), it.string("scope"), it.strings("operations"))
 				},
-				duties = Duties(
-					vendors = duties.stringOrNull("vendors"),
-					consentMax = duties.stringsOrNull("consentMax"),
-					noticeRepeat = duties.stringsOrNull("noticeRepeat"),
-					invalidateGrantsBefore = (duties["invalidateGrantsBefore"] as? JsonObject)?.let { before ->
+				settings = PolicySettings(
+					vendors = settings.stringOrNull("vendors"),
+					consentMax = settings.stringsOrNull("consentMax"),
+					noticeRepeat = settings.stringsOrNull("noticeRepeat"),
+					invalidateGrantsBefore = (settings["invalidateGrantsBefore"] as? JsonObject)?.let { before ->
 						before.keys.associateWith { before.string(it) }
 					},
-					noticeAtCollection = duties.booleanField("noticeAtCollection"),
+					noticeAtCollection = settings.booleanField("noticeAtCollection"),
 				),
 			)
 		}

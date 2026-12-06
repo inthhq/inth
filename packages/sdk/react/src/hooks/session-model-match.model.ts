@@ -47,7 +47,7 @@ const policyRequirements = (
 		constraints.some(
 			(constraint) =>
 				constraint.requirement === 'consent' ||
-				constraint.requirement === 'objectable'
+				constraint.requirement === 'can-object'
 		) || snapshot.firstLayer === 'choice';
 	return { hasOptIn, hasOptOut };
 };

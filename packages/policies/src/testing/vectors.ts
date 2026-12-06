@@ -353,7 +353,10 @@ const ca: Scenario = {
 				}),
 			},
 			appliesTo: ['US-CA'],
-			duties: [
+			id: 'us-ca',
+			interpretations: [saleInterpretation],
+			rights: [optOutSale],
+			settings: [
 				{
 					id: 'gpc',
 					sources: ['law'],
@@ -363,9 +366,6 @@ const ca: Scenario = {
 					},
 				},
 			],
-			id: 'us-ca',
-			interpretations: [saleInterpretation],
-			rights: [optOutSale],
 		}),
 	],
 	services: [
@@ -422,7 +422,7 @@ const france: Scenario = {
 					exceptions: [
 						{
 							id: 'audience',
-							requirement: 'objectable',
+							requirement: 'can-object',
 							sources: ['law'],
 							when: [
 								{ fact: 'aggregateOnly', is: true },
@@ -453,13 +453,6 @@ const noServicesEuOptIn: Scenario = {
 				processing: rule('processing', { default: 'consent' }),
 			},
 			appliesTo: ['EU'],
-			duties: [
-				{
-					id: 'choice',
-					sources: ['law'],
-					value: { equalProminence: true, rejectOnFirstLayer: true },
-				},
-			],
 			id: 'eu-opt-in',
 			interpretations: [
 				{
@@ -472,6 +465,13 @@ const noServicesEuOptIn: Scenario = {
 							in: ['functionality', 'experience', 'analytics', 'marketing'],
 						},
 					],
+				},
+			],
+			settings: [
+				{
+					id: 'choice',
+					sources: ['law'],
+					value: { equalProminence: true, rejectOnFirstLayer: true },
 				},
 			],
 		}),
@@ -488,18 +488,6 @@ const noServicesCaOptOut: Scenario = {
 				share: rule('share', { default: 'opt-out' }),
 			},
 			appliesTo: ['US-CA'],
-			duties: [
-				{
-					id: 'gpc',
-					sources: ['law'],
-					value: {
-						gpc: [
-							{ activity: 'sale', handling: 'required' },
-							{ activity: 'share', handling: 'required' },
-						],
-					},
-				},
-			],
 			id: 'us-ca',
 			interpretations: [
 				{
@@ -524,6 +512,18 @@ const noServicesCaOptOut: Scenario = {
 					scope: 'both',
 					sources: ['law'],
 					titles: { en: 'Do Not Sell or Share My Personal Information' },
+				},
+			],
+			settings: [
+				{
+					id: 'gpc',
+					sources: ['law'],
+					value: {
+						gpc: [
+							{ activity: 'sale', handling: 'required' },
+							{ activity: 'share', handling: 'required' },
+						],
+					},
 				},
 			],
 		}),
@@ -718,7 +718,8 @@ export const vectorInputs = function vectorInputs(): Record<
 			...ca,
 			packs: ca.packs.map((p) => ({
 				...p,
-				duties: [
+				rights: p.rights.map((r) => ({ ...r, twoStepLift: true })),
+				settings: [
 					{
 						id: 'gpc',
 						sources: ['law'],
@@ -729,7 +730,6 @@ export const vectorInputs = function vectorInputs(): Record<
 						},
 					},
 				],
-				rights: p.rights.map((r) => ({ ...r, twoStepLift: true })),
 			})),
 		}),
 		place: 'US-CA',
@@ -742,7 +742,7 @@ export const vectorInputs = function vectorInputs(): Record<
 			...xt,
 			packs: xt.packs.map((p) => ({
 				...p,
-				duties: [
+				settings: [
 					{
 						id: 'choice',
 						sources: ['law'],
@@ -766,7 +766,7 @@ export const vectorInputs = function vectorInputs(): Record<
 		place: 'FR',
 	});
 	const withPresentationPolicy = (
-		duties: Pack['duties'][number]['value'],
+		settings: Pack['settings'][number]['value'],
 		presentation: NonNullable<Scenario['config']>['presentation']
 	): ResolvedPolicy =>
 		resolveFrom({
@@ -777,7 +777,7 @@ export const vectorInputs = function vectorInputs(): Record<
 				config: { presentation },
 				packs: noServicesEuOptIn.packs.map((p) => ({
 					...p,
-					duties: [{ id: 'duties', sources: ['law'], value: duties }],
+					settings: [{ id: 'settings', sources: ['law'], value: settings }],
 				})),
 			}),
 			place: 'FR',
@@ -888,16 +888,16 @@ export const vectorInputs = function vectorInputs(): Record<
 							'device-access': rule('device-access', { default: 'consent' }),
 						},
 						appliesTo: ['XT'],
-						duties: [
+						id: 'xt',
+						interpretations: [accessesDevice()],
+						rights: options.rights ?? [],
+						settings: [
 							{
-								id: 'duties',
+								id: 'settings',
 								sources: ['law'],
 								value: { preselected: 'allowed', vendors: 'choice' },
 							},
 						],
-						id: 'xt',
-						interpretations: [accessesDevice()],
-						rights: options.rights ?? [],
 					}),
 				],
 				services: options.services,
@@ -1289,15 +1289,15 @@ export const vectorInputs = function vectorInputs(): Record<
 									}),
 								},
 								appliesTo: ['XT'],
-								duties: [
+								id: 'xt',
+								interpretations: [accessesDevice()],
+								settings: [
 									{
-										id: 'duties',
+										id: 'settings',
 										sources: ['law'],
 										value: { vendors: 'choice' },
 									},
 								],
-								id: 'xt',
-								interpretations: [accessesDevice()],
 							}),
 						],
 						services: [
@@ -1371,13 +1371,6 @@ export const vectorInputs = function vectorInputs(): Record<
 									sale: rule('sale', { default: 'opt-out' }),
 								},
 								appliesTo: ['XT'],
-								duties: [
-									{
-										id: 'duties',
-										sources: ['law'],
-										value: { vendors: 'choice' },
-									},
-								],
 								id: 'xt',
 								interpretations: [
 									accessesDevice(),
@@ -1398,6 +1391,13 @@ export const vectorInputs = function vectorInputs(): Record<
 										scope: 'both',
 										sources: ['law'],
 										titles: { en: 'Opt out of sale' },
+									},
+								],
+								settings: [
+									{
+										id: 'settings',
+										sources: ['law'],
+										value: { vendors: 'choice' },
 									},
 								],
 							}),
@@ -1457,13 +1457,6 @@ export const vectorInputs = function vectorInputs(): Record<
 									}),
 								},
 								appliesTo: ['XT'],
-								duties: [
-									{
-										id: 'duties',
-										sources: ['law'],
-										value: { vendors: 'choice' },
-									},
-								],
 								id: 'xt',
 								interpretations: [
 									accessesDevice(),
@@ -1473,6 +1466,13 @@ export const vectorInputs = function vectorInputs(): Record<
 										onUnknown: 'ignore',
 										sources: ['counsel'],
 										when: [{ fact: 'dataCategories', intersects: ['health'] }],
+									},
+								],
+								settings: [
+									{
+										id: 'settings',
+										sources: ['law'],
+										value: { vendors: 'choice' },
 									},
 								],
 							}),
@@ -1549,17 +1549,6 @@ export const vectorInputs = function vectorInputs(): Record<
 									processing: rule('processing', { default: 'consent' }),
 								},
 								appliesTo: ['FR'],
-								duties: [
-									{
-										id: 'duties',
-										sources: ['law'],
-										value: {
-											equalProminence: true,
-											firstLayerFloor: 'choice',
-											rejectOnFirstLayer: true,
-										},
-									},
-								],
 								id: 'eu',
 								interpretations: [
 									{
@@ -1577,6 +1566,17 @@ export const vectorInputs = function vectorInputs(): Record<
 												],
 											},
 										],
+									},
+								],
+								settings: [
+									{
+										id: 'settings',
+										sources: ['law'],
+										value: {
+											equalProminence: true,
+											firstLayerFloor: 'choice',
+											rejectOnFirstLayer: true,
+										},
 									},
 								],
 							}),
@@ -1599,20 +1599,6 @@ export const vectorInputs = function vectorInputs(): Record<
 									sale: rule('sale', { default: 'opt-out' }),
 								},
 								appliesTo: ['US-CA'],
-								duties: [
-									{
-										id: 'duties',
-										sources: ['law'],
-										value: {
-											equalProminence: true,
-											firstLayerFloor: 'choice',
-											gpc: [{ activity: 'sale', handling: 'required' }],
-											noticeAtCollection: true,
-											rejectOnFirstLayer: true,
-											signalStatus: true,
-										},
-									},
-								],
 								id: 'ca',
 								interpretations: [
 									{
@@ -1648,6 +1634,20 @@ export const vectorInputs = function vectorInputs(): Record<
 										sources: ['law'],
 										titles: {
 											en: 'Do Not Sell or Share My Personal Information',
+										},
+									},
+								],
+								settings: [
+									{
+										id: 'settings',
+										sources: ['law'],
+										value: {
+											equalProminence: true,
+											firstLayerFloor: 'choice',
+											gpc: [{ activity: 'sale', handling: 'required' }],
+											noticeAtCollection: true,
+											rejectOnFirstLayer: true,
+											signalStatus: true,
 										},
 									},
 								],
@@ -2085,15 +2085,15 @@ export const vectorInputs = function vectorInputs(): Record<
 								'device-access': rule('device-access', { default: 'consent' }),
 							},
 							appliesTo: ['XT'],
-							duties: [
+							id: 'xt',
+							interpretations: [accessesDevice()],
+							settings: [
 								{
-									id: 'duties',
+									id: 'settings',
 									sources: ['law'],
 									value: { vendors: 'choice' },
 								},
 							],
-							id: 'xt',
-							interpretations: [accessesDevice()],
 						}),
 					],
 					services: [
@@ -2138,13 +2138,6 @@ export const vectorInputs = function vectorInputs(): Record<
 								}),
 							},
 							appliesTo: ['XT'],
-							duties: [
-								{
-									id: 'duties',
-									sources: ['law'],
-									value: { vendors: 'choice' },
-								},
-							],
 							id: 'xt',
 							interpretations: [
 								accessesDevice(),
@@ -2154,6 +2147,13 @@ export const vectorInputs = function vectorInputs(): Record<
 									onUnknown: 'ignore',
 									sources: ['counsel'],
 									when: [{ fact: 'dataCategories', intersects: ['health'] }],
+								},
+							],
+							settings: [
+								{
+									id: 'settings',
+									sources: ['law'],
+									value: { vendors: 'choice' },
 								},
 							],
 						}),
@@ -2278,13 +2278,6 @@ export const vectorInputs = function vectorInputs(): Record<
 											sale: rule('sale', { default: 'opt-out' }),
 										},
 										appliesTo: ['XT'],
-										duties: [
-											{
-												id: 'duties',
-												sources: ['law'],
-												value: { vendors: 'choice' },
-											},
-										],
 										id: 'xt',
 										interpretations: [
 											accessesDevice(),
@@ -2305,6 +2298,13 @@ export const vectorInputs = function vectorInputs(): Record<
 												scope: 'both',
 												sources: ['law'],
 												titles: { en: 'Opt out of sale' },
+											},
+										],
+										settings: [
+											{
+												id: 'settings',
+												sources: ['law'],
+												value: { vendors: 'choice' },
 											},
 										],
 									}),
@@ -2364,13 +2364,6 @@ export const vectorInputs = function vectorInputs(): Record<
 											sale: rule('sale', { default: 'opt-out' }),
 										},
 										appliesTo: ['XT'],
-										duties: [
-											{
-												id: 'duties',
-												sources: ['law'],
-												value: { vendors: 'choice' },
-											},
-										],
 										id: 'xt',
 										interpretations: [
 											accessesDevice(),
@@ -2391,6 +2384,13 @@ export const vectorInputs = function vectorInputs(): Record<
 												scope: 'both',
 												sources: ['law'],
 												titles: { en: 'Opt out of sale' },
+											},
+										],
+										settings: [
+											{
+												id: 'settings',
+												sources: ['law'],
+												value: { vendors: 'choice' },
 											},
 										],
 									}),
@@ -2456,13 +2456,6 @@ export const vectorInputs = function vectorInputs(): Record<
 											}),
 										},
 										appliesTo: ['XT'],
-										duties: [
-											{
-												id: 'duties',
-												sources: ['law'],
-												value: { vendors: 'choice' },
-											},
-										],
 										id: 'xt',
 										interpretations: [
 											accessesDevice(),
@@ -2474,6 +2467,13 @@ export const vectorInputs = function vectorInputs(): Record<
 												when: [
 													{ fact: 'dataCategories', intersects: ['health'] },
 												],
+											},
+										],
+										settings: [
+											{
+												id: 'settings',
+												sources: ['law'],
+												value: { vendors: 'choice' },
 											},
 										],
 									}),

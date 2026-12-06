@@ -37,7 +37,7 @@ Sources: [EU outermost regions](https://eur-lex.europa.eu/legal-content/EN/TXT/?
 - Keep both Malaysia helpers as editable recipes. Explain establishment,
   equipment and overseas-processing scope under sections 2 and 3. Do not
   infer that a foreign server excludes a site from the Act. The statistics
-  recipe retains Security, Retention and Data Integrity duties. Include the
+  recipe retains Security, Retention and Data Integrity settings. Include the
   2026 Data Protection by Design cookie example and replace the obsolete
   General Code download URL with its official landing page.
 - The Swiss no-prompt recipe now explicitly excludes third-party advertising
@@ -74,7 +74,7 @@ abolishing every statutory exemption.
 - Do not adopt the report's assertion that GPC automatically exercises the
   sensitive-information limitation right. CalPrivacy describes GPC as a
   sale/sharing opt-out. Sensitive-data limits and other requests remain
-  separate application duties. See [CalPrivacy's explanation](https://cppa.ca.gov/announcements/2025/20250909.html).
+  separate application settings. See [CalPrivacy's explanation](https://cppa.ca.gov/announcements/2025/20250909.html).
 - Claims inferred from redlined regulations or unverified future amendments
   are not reasons to change active permission defaults. The report's
   additional Japan/Korea/Australia/Canada amendment claims are not represented

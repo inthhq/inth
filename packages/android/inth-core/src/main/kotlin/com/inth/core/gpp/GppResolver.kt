@@ -179,7 +179,7 @@ object GppResolver {
 	): Map<String, List<Int>> {
 		fun yesNo(value: Boolean) = if (value) 1 else 2
 		fun hasRight(activity: Activity) = policy.rights.any { activity in it.activities }
-		val hasNotice = policy.duties.noticeAtCollection == true || policy.notices.isNotEmpty()
+		val hasNotice = policy.settings.noticeAtCollection == true || policy.notices.isNotEmpty()
 		val covered = mspaMode != null
 		val serviceProvider = mspaMode == GppMspaMode.SERVICE_PROVIDER
 		val sensitiveNotice = if (hasRight(Activity.SENSITIVE_USE)) 1 else 0

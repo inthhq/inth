@@ -1065,7 +1065,7 @@ enum PolicyStateEngine {
         case refused(Policy.IneffectiveReason)
     }
 
-    private static func grantor(_ act: Policy.Act, _ duties: Policy.ResolvedDuties) -> GrantorResult {
+    private static func grantor(_ act: Policy.Act, _ settings: Policy.ResolvedSettings) -> GrantorResult {
         let actor = act.actor
         if act.scope == .knownPerson && actor.authorization == nil {
             return .refused(.needsAuthority)
@@ -1079,7 +1079,7 @@ enum PolicyStateEngine {
             if actor.confirmedBy == .guardian && actor.authorization?.kind != .guardian {
                 return .refused(.needsGuardian)
             }
-            return (duties.agentsGrant == .allowed || actor.confirmedBy != nil)
+            return (settings.agentsGrant == .allowed || actor.confirmedBy != nil)
                 ? .granted(.agent)
                 : .refused(.needsPerson)
         case .business, .operator, .system:
@@ -1528,7 +1528,7 @@ enum PolicyStateEngine {
         if act.verification != .verified {
             return .refused(.unverified)
         }
-        let byResult = grantor(act, policy.duties)
+        let byResult = grantor(act, policy.settings)
         guard case let .granted(by) = byResult else {
             return byResult
         }
@@ -1771,7 +1771,7 @@ enum PolicyStateEngine {
             return false
         }
         let refusedExact = try PolicyCalendar.parseInstant(refusedAt)
-        if let min = try PolicyCalendar.pickExact(refusedExact, policy.duties.refusalMin ?? [], earliest: false),
+        if let min = try PolicyCalendar.pickExact(refusedExact, policy.settings.refusalMin ?? [], earliest: false),
            at < min
         {
             return false

@@ -23,7 +23,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -152,10 +152,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -961,10 +961,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -1253,7 +1253,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -1382,10 +1382,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -2197,10 +2197,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -2493,7 +2493,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:a036d915ba57bfeb492601ba94f192fea8eb4b460e4bf74e0dde1aff1b9d25a6",
+										"digest": "artifact:fcd22dd7934c259c6a6253a21cf73b4a273494a73235b2276103ac8a6b6ae74a",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -2706,11 +2706,11 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true,
 											"vendors": "choice"
 										},
-										"hash": "policy:afc9893c8c3abaa13a238d44db38084340ac352170e2fae8ae45e4e96209df75",
+										"hash": "policy:4c1b2309dd224d696148bedc07bff4cce65abfd2874ff8212755aad9ea8f2217",
 										"notices": [],
 										"operations": [
 											{
@@ -3893,10 +3893,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:a036d915ba57bfeb492601ba94f192fea8eb4b460e4bf74e0dde1aff1b9d25a6",
+									"artifact": "artifact:fcd22dd7934c259c6a6253a21cf73b4a273494a73235b2276103ac8a6b6ae74a",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:afc9893c8c3abaa13a238d44db38084340ac352170e2fae8ae45e4e96209df75",
+									"policy": "policy:4c1b2309dd224d696148bedc07bff4cce65abfd2874ff8212755aad9ea8f2217",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -5210,10 +5210,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:a036d915ba57bfeb492601ba94f192fea8eb4b460e4bf74e0dde1aff1b9d25a6",
+									"artifact": "artifact:fcd22dd7934c259c6a6253a21cf73b4a273494a73235b2276103ac8a6b6ae74a",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:afc9893c8c3abaa13a238d44db38084340ac352170e2fae8ae45e4e96209df75",
+									"policy": "policy:4c1b2309dd224d696148bedc07bff4cce65abfd2874ff8212755aad9ea8f2217",
 									"revisions": {
 										"device": "r4",
 										"known-person": "root"
@@ -5781,7 +5781,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+										"digest": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -5897,8 +5897,8 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"duties": {},
-										"hash": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+										"settings": {},
+										"hash": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 										"notices": [],
 										"operations": [
 											{
@@ -6668,10 +6668,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -7050,10 +7050,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -7421,10 +7421,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -7610,7 +7610,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -7739,10 +7739,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -8787,10 +8787,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -9072,7 +9072,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -9201,10 +9201,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -10098,10 +10098,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -10598,7 +10598,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -10727,10 +10727,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -11536,10 +11536,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -11939,10 +11939,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -12231,7 +12231,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -12360,10 +12360,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -13169,7 +13169,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -13298,10 +13298,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -14000,10 +14000,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -14292,7 +14292,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -14421,10 +14421,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -15236,10 +15236,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -15395,7 +15395,7 @@
 										"rights": [],
 										"signals": []
 									},
-									"currentArtifact": "artifact:6d87e1d605a4c2710f870082da2b3359e62db29595a2ddd51d576f6ba9c7af68"
+									"currentArtifact": "artifact:ce74403fa7c67f957eac0eaf02721122d17e47e79c580d5d8a2af6ffee498c57"
 								},
 								"ok": true
 							},
@@ -15412,7 +15412,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:6d87e1d605a4c2710f870082da2b3359e62db29595a2ddd51d576f6ba9c7af68",
+										"digest": "artifact:ce74403fa7c67f957eac0eaf02721122d17e47e79c580d5d8a2af6ffee498c57",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -15541,11 +15541,11 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true,
 											"equalProminence": true
 										},
-										"hash": "policy:04a53f839b96e61d8661675806017c3cacc16b55057a4bfbfe1c9a41c7e1608f",
+										"hash": "policy:9f33e1663f2aeafebf888d6d22992bc1f7caf23b0a51ff9b67321efe7b8cd3fc",
 										"notices": [],
 										"operations": [
 											{
@@ -16202,7 +16202,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -16331,10 +16331,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -17140,10 +17140,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -17266,7 +17266,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:6d87e1d605a4c2710f870082da2b3359e62db29595a2ddd51d576f6ba9c7af68",
+										"digest": "artifact:ce74403fa7c67f957eac0eaf02721122d17e47e79c580d5d8a2af6ffee498c57",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -17395,11 +17395,11 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true,
 											"equalProminence": true
 										},
-										"hash": "policy:04a53f839b96e61d8661675806017c3cacc16b55057a4bfbfe1c9a41c7e1608f",
+										"hash": "policy:9f33e1663f2aeafebf888d6d22992bc1f7caf23b0a51ff9b67321efe7b8cd3fc",
 										"notices": [],
 										"operations": [
 											{
@@ -18041,7 +18041,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -18170,10 +18170,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -19218,10 +19218,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -19372,7 +19372,7 @@
 										"rights": [],
 										"signals": []
 									},
-									"currentArtifact": "artifact:6d87e1d605a4c2710f870082da2b3359e62db29595a2ddd51d576f6ba9c7af68"
+									"currentArtifact": "artifact:ce74403fa7c67f957eac0eaf02721122d17e47e79c580d5d8a2af6ffee498c57"
 								},
 								"ok": true
 							},
@@ -19389,7 +19389,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:6d87e1d605a4c2710f870082da2b3359e62db29595a2ddd51d576f6ba9c7af68",
+										"digest": "artifact:ce74403fa7c67f957eac0eaf02721122d17e47e79c580d5d8a2af6ffee498c57",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -19518,11 +19518,11 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true,
 											"equalProminence": true
 										},
-										"hash": "policy:04a53f839b96e61d8661675806017c3cacc16b55057a4bfbfe1c9a41c7e1608f",
+										"hash": "policy:9f33e1663f2aeafebf888d6d22992bc1f7caf23b0a51ff9b67321efe7b8cd3fc",
 										"notices": [],
 										"operations": [
 											{
@@ -20172,7 +20172,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -20301,10 +20301,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -21099,10 +21099,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -21680,10 +21680,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -22008,7 +22008,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -22137,10 +22137,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -22952,10 +22952,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "r2",
 										"known-person": "root"
@@ -23214,7 +23214,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+										"digest": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -23330,8 +23330,8 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"duties": {},
-										"hash": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+										"settings": {},
+										"hash": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 										"notices": [],
 										"operations": [
 											{
@@ -24101,10 +24101,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -24614,10 +24614,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -25035,10 +25035,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r2"
@@ -25450,10 +25450,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r2"
@@ -25835,10 +25835,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r4"
@@ -26207,10 +26207,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "r1",
 										"known-person": "r4"
@@ -26397,7 +26397,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -26526,10 +26526,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -27471,10 +27471,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -27636,10 +27636,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -27918,7 +27918,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -28047,10 +28047,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -28975,10 +28975,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -29140,10 +29140,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -29417,7 +29417,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+										"digest": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -29533,8 +29533,8 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"duties": {},
-										"hash": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+										"settings": {},
+										"hash": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 										"notices": [],
 										"operations": [
 											{
@@ -30415,10 +30415,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -30517,10 +30517,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -30734,7 +30734,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+										"digest": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -30850,8 +30850,8 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"duties": {},
-										"hash": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+										"settings": {},
+										"hash": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 										"notices": [],
 										"operations": [
 											{
@@ -31732,10 +31732,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -31834,10 +31834,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:049320c7bbb2441e27d38852fa0f21b7470d8b193c7919f6ffbf15380d88fd60",
+									"artifact": "artifact:338af1b8c4f208c673d9bb9589e5e5950efb9f1d365cf577637119a66860ccf2",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:6300f7f730a28d8f252d613376a304a6e109c9003287f6abe68282f4a511ae3c",
+									"policy": "policy:33a1828f7699f9c0045932f29b00358ee5b0a1e3e96aabe9c2047d02ad20cd44",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -32051,7 +32051,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -32180,10 +32180,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -32989,10 +32989,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -33150,7 +33150,7 @@
 										"rights": [],
 										"signals": []
 									},
-									"currentArtifact": "artifact:6d87e1d605a4c2710f870082da2b3359e62db29595a2ddd51d576f6ba9c7af68"
+									"currentArtifact": "artifact:ce74403fa7c67f957eac0eaf02721122d17e47e79c580d5d8a2af6ffee498c57"
 								},
 								"ok": true
 							},
@@ -33167,7 +33167,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:6d87e1d605a4c2710f870082da2b3359e62db29595a2ddd51d576f6ba9c7af68",
+										"digest": "artifact:ce74403fa7c67f957eac0eaf02721122d17e47e79c580d5d8a2af6ffee498c57",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -33296,11 +33296,11 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true,
 											"equalProminence": true
 										},
-										"hash": "policy:04a53f839b96e61d8661675806017c3cacc16b55057a4bfbfe1c9a41c7e1608f",
+										"hash": "policy:9f33e1663f2aeafebf888d6d22992bc1f7caf23b0a51ff9b67321efe7b8cd3fc",
 										"notices": [],
 										"operations": [
 											{
@@ -33951,7 +33951,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -34080,10 +34080,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -34619,9 +34619,9 @@
 								"property": "shop.example",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"territory": "XT"
 								},
 								"subjectId": "id-0001",
@@ -34924,10 +34924,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -35266,7 +35266,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -35395,10 +35395,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -36079,7 +36079,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -36208,10 +36208,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -37017,10 +37017,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -37560,10 +37560,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -37839,7 +37839,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -37968,10 +37968,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -38649,7 +38649,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -38778,10 +38778,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -39674,10 +39674,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -39953,7 +39953,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -40082,10 +40082,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -40896,10 +40896,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -41228,7 +41228,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -41357,10 +41357,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -42132,7 +42132,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:31237811e00b9a1a3abb6fa764f901fd4b2e23af3cfee9819c114c1d29f1eb0b",
+										"digest": "artifact:5c1fe2333403371bd50d861d36cf498f815f649855c95b29027b706e07f60fd0",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -42262,13 +42262,13 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true,
 											"refusalMin": [
 												"P6M"
 											]
 										},
-										"hash": "policy:bd397a5b894347f10967b9fab00a2a8e721c87e0a34aaff5a967cf24e5d82196",
+										"hash": "policy:629b2c25b34d50d32e1a9485929b05582f4c8145446df6af438968281c9e6914",
 										"notices": [],
 										"operations": [
 											{
@@ -43080,10 +43080,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:31237811e00b9a1a3abb6fa764f901fd4b2e23af3cfee9819c114c1d29f1eb0b",
+									"artifact": "artifact:5c1fe2333403371bd50d861d36cf498f815f649855c95b29027b706e07f60fd0",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bd397a5b894347f10967b9fab00a2a8e721c87e0a34aaff5a967cf24e5d82196",
+									"policy": "policy:629b2c25b34d50d32e1a9485929b05582f4c8145446df6af438968281c9e6914",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -43523,7 +43523,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:31237811e00b9a1a3abb6fa764f901fd4b2e23af3cfee9819c114c1d29f1eb0b",
+										"digest": "artifact:5c1fe2333403371bd50d861d36cf498f815f649855c95b29027b706e07f60fd0",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -43653,13 +43653,13 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true,
 											"refusalMin": [
 												"P6M"
 											]
 										},
-										"hash": "policy:bd397a5b894347f10967b9fab00a2a8e721c87e0a34aaff5a967cf24e5d82196",
+										"hash": "policy:629b2c25b34d50d32e1a9485929b05582f4c8145446df6af438968281c9e6914",
 										"notices": [],
 										"operations": [
 											{
@@ -44499,10 +44499,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:31237811e00b9a1a3abb6fa764f901fd4b2e23af3cfee9819c114c1d29f1eb0b",
+									"artifact": "artifact:5c1fe2333403371bd50d861d36cf498f815f649855c95b29027b706e07f60fd0",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bd397a5b894347f10967b9fab00a2a8e721c87e0a34aaff5a967cf24e5d82196",
+									"policy": "policy:629b2c25b34d50d32e1a9485929b05582f4c8145446df6af438968281c9e6914",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -44865,7 +44865,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:31237811e00b9a1a3abb6fa764f901fd4b2e23af3cfee9819c114c1d29f1eb0b",
+										"digest": "artifact:5c1fe2333403371bd50d861d36cf498f815f649855c95b29027b706e07f60fd0",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -44995,13 +44995,13 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true,
 											"refusalMin": [
 												"P6M"
 											]
 										},
-										"hash": "policy:bd397a5b894347f10967b9fab00a2a8e721c87e0a34aaff5a967cf24e5d82196",
+										"hash": "policy:629b2c25b34d50d32e1a9485929b05582f4c8145446df6af438968281c9e6914",
 										"notices": [],
 										"operations": [
 											{
@@ -45801,7 +45801,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:173fbdbd92dccea6753f7afbdf5bd986f523e21a8ea843daa1717d364f2d29b0",
+										"digest": "artifact:06d4c7b60d540e60b55b3ceb6fea6d8763a7ea6fad1f1dcd04190a0e915f95f1",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -45930,10 +45930,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bb5ec1b466a1bd0de44a833fc47528b496d8419ff5499ad77e9615e90bb312ce",
+										"hash": "policy:8849869d122d8b048af875e9baf6744f7cdbef64dda029f2a761b751ea1b6d62",
 										"notices": [],
 										"operations": [
 											{
@@ -46752,10 +46752,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:173fbdbd92dccea6753f7afbdf5bd986f523e21a8ea843daa1717d364f2d29b0",
+									"artifact": "artifact:06d4c7b60d540e60b55b3ceb6fea6d8763a7ea6fad1f1dcd04190a0e915f95f1",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bb5ec1b466a1bd0de44a833fc47528b496d8419ff5499ad77e9615e90bb312ce",
+									"policy": "policy:8849869d122d8b048af875e9baf6744f7cdbef64dda029f2a761b751ea1b6d62",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -47044,7 +47044,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:194ef84d91229d906257de73605d250e42d0136fc5292b824517f47f1636765c",
+										"digest": "artifact:41be83ac3547d49dde26895a5f7ad553c6b22191a5bff18773aebda06859d598",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -47173,10 +47173,10 @@
 											"status": "active",
 											"territory": "DE"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:bb5f9aa65a22f7f55bbf45b72e789ac67d2ae5a770f4dcd79d207c68bac538fd",
+										"hash": "policy:217aa1e55e560683087cc03fc04752a23b2e36dc0290dda8203748e798d507bb",
 										"notices": [],
 										"operations": [
 											{
@@ -48079,10 +48079,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:194ef84d91229d906257de73605d250e42d0136fc5292b824517f47f1636765c",
+									"artifact": "artifact:41be83ac3547d49dde26895a5f7ad553c6b22191a5bff18773aebda06859d598",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:bb5f9aa65a22f7f55bbf45b72e789ac67d2ae5a770f4dcd79d207c68bac538fd",
+									"policy": "policy:217aa1e55e560683087cc03fc04752a23b2e36dc0290dda8203748e798d507bb",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -48361,7 +48361,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:194ef84d91229d906257de73605d250e42d0136fc5292b824517f47f1636765c",
+										"digest": "artifact:41be83ac3547d49dde26895a5f7ad553c6b22191a5bff18773aebda06859d598",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -48490,8 +48490,8 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"duties": {},
-										"hash": "policy:9e41610f3b07b48f4b7b7590c30f7039926030ade553815bc28e3ee873fdaeeb",
+										"settings": {},
+										"hash": "policy:a39f39a302391b089ce452b3d4985d20a548e9718a662aa66ed31f9bb1a53b1a",
 										"notices": [
 											{
 												"id": "us-ca:device-access",
@@ -49448,10 +49448,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:194ef84d91229d906257de73605d250e42d0136fc5292b824517f47f1636765c",
+									"artifact": "artifact:41be83ac3547d49dde26895a5f7ad553c6b22191a5bff18773aebda06859d598",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:9e41610f3b07b48f4b7b7590c30f7039926030ade553815bc28e3ee873fdaeeb",
+									"policy": "policy:a39f39a302391b089ce452b3d4985d20a548e9718a662aa66ed31f9bb1a53b1a",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -49803,7 +49803,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -49932,10 +49932,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -50730,10 +50730,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -51279,10 +51279,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+									"artifact": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+									"policy": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -51562,7 +51562,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -51691,10 +51691,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{
@@ -52345,7 +52345,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:86f2e001adefbf0edb4c97819ce1cd8f7a180f779df60d2f0279b447799eba26",
+										"digest": "artifact:1ef4dbaf7d4d57ed3d2156ad3900191ad8302c1160424cdb1da6bc74010e1cf4",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -52461,8 +52461,8 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"duties": {},
-										"hash": "policy:f86c21891f509c73ef76a87a75a752ee5d19f94de76cd44539823e2713ac6089",
+										"settings": {},
+										"hash": "policy:d7c8da6d98e68aea602ec2eaaf0760b98aacd786821c98722ff9f9306213d6b9",
 										"notices": [],
 										"operations": [
 											{
@@ -53427,7 +53427,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:888c1d44f5227f477a9a76eed740936a6bb5ee498906115e566cb147e68906d6",
+										"digest": "artifact:50f6963f0c30c19194d9028530433f78e6e16b234df9a9f174bd04e83472d448",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -53543,8 +53543,8 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"duties": {},
-										"hash": "policy:d68b7e2a23c0de310b76a5b73502511d2be8cd2671694cad06b42db935310152",
+										"settings": {},
+										"hash": "policy:3f4e6da53b70cfe024caa8b4a33a7a394e784d57c2d4949ee64da9e0b3991970",
 										"notices": [],
 										"operations": [
 											{
@@ -54226,10 +54226,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:86f2e001adefbf0edb4c97819ce1cd8f7a180f779df60d2f0279b447799eba26",
+									"artifact": "artifact:1ef4dbaf7d4d57ed3d2156ad3900191ad8302c1160424cdb1da6bc74010e1cf4",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:f86c21891f509c73ef76a87a75a752ee5d19f94de76cd44539823e2713ac6089",
+									"policy": "policy:d7c8da6d98e68aea602ec2eaaf0760b98aacd786821c98722ff9f9306213d6b9",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -54328,10 +54328,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:86f2e001adefbf0edb4c97819ce1cd8f7a180f779df60d2f0279b447799eba26",
+									"artifact": "artifact:1ef4dbaf7d4d57ed3d2156ad3900191ad8302c1160424cdb1da6bc74010e1cf4",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:f86c21891f509c73ef76a87a75a752ee5d19f94de76cd44539823e2713ac6089",
+									"policy": "policy:d7c8da6d98e68aea602ec2eaaf0760b98aacd786821c98722ff9f9306213d6b9",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -54421,7 +54421,7 @@
 										],
 										"signals": []
 									},
-									"currentArtifact": "artifact:888c1d44f5227f477a9a76eed740936a6bb5ee498906115e566cb147e68906d6"
+									"currentArtifact": "artifact:50f6963f0c30c19194d9028530433f78e6e16b234df9a9f174bd04e83472d448"
 								},
 								"ok": true
 							},
@@ -54546,7 +54546,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:903bf5a008715ae0411f907864f6014d0ffe92210d6c78432c88a6cf4c8cf89d",
+										"digest": "artifact:76ef6e8c01f281fdcc62c24d1405346fbad2bff7294ec12a55fdba5d222588bd",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -54662,8 +54662,8 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"duties": {},
-										"hash": "policy:03fce926a1540a3d92212eba642d034637502daa05047eba9a5512f7621d6e82",
+										"settings": {},
+										"hash": "policy:6d0b78df6f806e7dc017db98a0fa0f03f12ccd0808ab8a7b2a405a228d3e1cb4",
 										"notices": [],
 										"operations": [
 											{
@@ -55417,10 +55417,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:903bf5a008715ae0411f907864f6014d0ffe92210d6c78432c88a6cf4c8cf89d",
+									"artifact": "artifact:76ef6e8c01f281fdcc62c24d1405346fbad2bff7294ec12a55fdba5d222588bd",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:03fce926a1540a3d92212eba642d034637502daa05047eba9a5512f7621d6e82",
+									"policy": "policy:6d0b78df6f806e7dc017db98a0fa0f03f12ccd0808ab8a7b2a405a228d3e1cb4",
 									"revisions": {
 										"device": "root",
 										"known-person": "root"
@@ -55480,7 +55480,7 @@
 							},
 							"response": {
 								"body": {
-									"currentArtifact": "artifact:dc7fd4cee7459ccb111955570b1140622126138de368d2356240233d131c9850",
+									"currentArtifact": "artifact:0f6bdac24571050bd67ca01cb7c6e49063eb00608e43a981fd40302379a7543b",
 									"results": [
 										{
 											"effective": false,
@@ -55536,7 +55536,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:dc7fd4cee7459ccb111955570b1140622126138de368d2356240233d131c9850",
+										"digest": "artifact:0f6bdac24571050bd67ca01cb7c6e49063eb00608e43a981fd40302379a7543b",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -55652,8 +55652,8 @@
 											"status": "active",
 											"territory": "US-CA"
 										},
-										"duties": {},
-										"hash": "policy:92d8cb58ef2de660e1518a5e314ce40c3e41e3c0b89c4554d6fbd61bd02be342",
+										"settings": {},
+										"hash": "policy:86a69f164aabf4f1db67a58c9decb073d2243122e0f767264e37a4b994d8cb82",
 										"notices": [],
 										"operations": [
 											{
@@ -56424,10 +56424,10 @@
 								"sdk": "@inth/sdk@test+e1",
 								"shown": {
 									"age": "unknown",
-									"artifact": "artifact:dc7fd4cee7459ccb111955570b1140622126138de368d2356240233d131c9850",
+									"artifact": "artifact:0f6bdac24571050bd67ca01cb7c6e49063eb00608e43a981fd40302379a7543b",
 									"language": "en",
 									"pending": [],
-									"policy": "policy:92d8cb58ef2de660e1518a5e314ce40c3e41e3c0b89c4554d6fbd61bd02be342",
+									"policy": "policy:86a69f164aabf4f1db67a58c9decb073d2243122e0f767264e37a4b994d8cb82",
 									"revisions": {
 										"device": "r1",
 										"known-person": "root"
@@ -56774,7 +56774,7 @@
 									"ageBounds": [],
 									"artifact": {
 										"config": "config:c0",
-										"digest": "artifact:196b8917c6ae819c9e04c820a3c6dd67b757f015f32b4c2b5b3c3dd4a6d3fd7f",
+										"digest": "artifact:109a70ffe7093f5e501fedcea12efeeaed79e642df50e431954ae87436d84fda",
 										"engine": "0.0.0+e1",
 										"registration": null,
 										"release": "release:e0"
@@ -56903,10 +56903,10 @@
 											"status": "active",
 											"territory": "XT"
 										},
-										"duties": {
+										"settings": {
 											"rejectOnFirstLayer": true
 										},
-										"hash": "policy:60ea20178180fbdb0b403269dc93aec1a4b9e3bab0ac8dd1dcf20e8a95a9ae08",
+										"hash": "policy:d6ef6d31be3b308f6aeb203ab128fd81c9a7ed5d64a728fee7165122df15c0a4",
 										"notices": [],
 										"operations": [
 											{

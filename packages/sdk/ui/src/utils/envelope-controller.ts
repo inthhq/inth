@@ -211,7 +211,7 @@ const createViewHelpers = function createViewHelpers(rt: ControllerRuntime) {
 			iab:
 				session.view?.policy.adapters?.some((a) => a.kind === 'iab-tcf') ===
 				true,
-			pageBlocking: session.view?.policy.duties?.pageBlocking,
+			pageBlocking: session.view?.policy.settings?.pageBlocking,
 		});
 
 	/** The container on screen now, by the media query the stock banner picks its layout with. */

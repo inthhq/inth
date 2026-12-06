@@ -7,7 +7,7 @@
 import type {
 	Activity,
 	ActivityRule,
-	DutyRow,
+	SettingRow,
 	Exception,
 	Facts,
 	Hash,
@@ -112,7 +112,7 @@ export interface CompiledPack {
 	interpretations: readonly Interpretation[];
 	rules: readonly CompiledRule[];
 	rights: readonly Right[];
-	duties: readonly DutyRow[];
+	settings: readonly SettingRow[];
 	terms?: Pack['terms'];
 	sources: Readonly<Record<Id, PackSource>>;
 	/** Templates this pack implements or includes, directly or not. */

@@ -567,7 +567,7 @@ export type SessionActivity =
 export type SessionRequirement =
 	| 'exempt'
 	| 'notice'
-	| 'objectable'
+	| 'can-object'
 	| 'opt-out'
 	| 'consent'
 	| 'prohibited';
@@ -671,8 +671,8 @@ export interface ClientPolicy {
 	readonly constraints: readonly ClientPolicyConstraint[];
 	readonly rights: readonly ClientPolicyRight[];
 	readonly signals: readonly ClientPolicySignal[];
-	/** `ResolvedDuties`; period duties are lists of ISO 8601 periods. */
-	readonly duties: object;
+	/** `ResolvedSettings`; period settings are lists of ISO 8601 periods. */
+	readonly settings: object;
 	readonly notices: readonly ClientPolicyNotice[];
 	readonly templateSet: string | null;
 	readonly reaskAfter?: string;

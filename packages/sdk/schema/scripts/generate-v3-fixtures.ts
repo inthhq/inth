@@ -62,7 +62,16 @@ const euOptInScenario = () => ({
 				processing: rule('processing', { default: 'consent' }),
 			},
 			appliesTo: ['EU'],
-			duties: [
+			id: 'eu-opt-in',
+			interpretations: [
+				{
+					activity: 'processing',
+					id: 'optional',
+					sources: ['law'],
+					when: [{ fact: 'purpose', in: OPTIONAL_PURPOSES }],
+				},
+			],
+			settings: [
 				{
 					id: 'choice',
 					sources: ['law'],
@@ -72,15 +81,6 @@ const euOptInScenario = () => ({
 						languagesOffer: ['en'],
 						rejectOnFirstLayer: true,
 					},
-				},
-			],
-			id: 'eu-opt-in',
-			interpretations: [
-				{
-					activity: 'processing',
-					id: 'optional',
-					sources: ['law'],
-					when: [{ fact: 'purpose', in: OPTIONAL_PURPOSES }],
 				},
 			],
 		}),
@@ -97,22 +97,6 @@ const usCaOptOutScenario = () => ({
 				share: rule('share', { default: 'opt-out' }),
 			},
 			appliesTo: ['US-CA'],
-			duties: [
-				{
-					id: 'gpc',
-					sources: ['law'],
-					value: {
-						gpc: [
-							{ activity: 'sale', handling: 'required' },
-							{ activity: 'share', handling: 'required' },
-						],
-						languageDefault: 'en',
-						languagesOffer: ['en'],
-						noticeAtCollection: true,
-						signalStatus: true,
-					},
-				},
-			],
 			id: 'us-ca',
 			interpretations: [
 				{
@@ -140,6 +124,22 @@ const usCaOptOutScenario = () => ({
 					sources: ['law'],
 					titles: { en: 'Do Not Sell or Share My Personal Information' },
 					twoStepLift: true,
+				},
+			],
+			settings: [
+				{
+					id: 'gpc',
+					sources: ['law'],
+					value: {
+						gpc: [
+							{ activity: 'sale', handling: 'required' },
+							{ activity: 'share', handling: 'required' },
+						],
+						languageDefault: 'en',
+						languagesOffer: ['en'],
+						noticeAtCollection: true,
+						signalStatus: true,
+					},
 				},
 			],
 		}),
@@ -243,7 +243,6 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 			sources: [...c.sources],
 		})),
 		coverage,
-		duties: policy.duties as V3Policy['duties'],
 		hash: policy.hash,
 		notices: policy.notices.map((n) => ({
 			...n,
@@ -252,6 +251,7 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 		operations,
 		presentation,
 		rights,
+		settings: policy.settings as V3Policy['settings'],
 		signals: policy.signals.map((s) => ({ ...s })),
 	};
 	if (policy.templateSet !== null) {
@@ -292,8 +292,8 @@ const toV3InitOutput = function toV3InitOutput(
 	place: Territory,
 	activePacks: readonly string[]
 ): V3InitOutput {
-	const languageDefault = policy.duties.languageDefault ?? 'en';
-	const offer = [...(policy.duties.languagesOffer ?? [languageDefault])];
+	const languageDefault = policy.settings.languageDefault ?? 'en';
+	const offer = [...(policy.settings.languagesOffer ?? [languageDefault])];
 	const envelopeInputs: V3InitOutput['envelopeInputs'] = {
 		adapters: toV3Adapters(policy.adapters),
 		agentOptOutRequiresSignedPermission:

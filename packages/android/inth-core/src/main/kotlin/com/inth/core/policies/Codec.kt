@@ -186,8 +186,8 @@ internal fun encodeContainer(container: Container): JsonObject =
 		}
 	}
 
-private fun decodeDuties(json: JsonObject, ctx: String): ResolvedDuties =
-	ResolvedDuties(
+private fun decodeSettings(json: JsonObject, ctx: String): ResolvedSettings =
+	ResolvedSettings(
 		firstLayerFloor = json.optString("firstLayerFloor", ctx)?.let(FirstLayer::fromWire),
 		rejectOnFirstLayer = json.optBoolean("rejectOnFirstLayer", ctx),
 		equalProminence = json.optBoolean("equalProminence", ctx),
@@ -209,7 +209,7 @@ private fun decodeDuties(json: JsonObject, ctx: String): ResolvedDuties =
 		recordLanguage = json.optString("recordLanguage", ctx)?.let(RecordLanguageMode::fromWire),
 		gpc = json.optArray("gpc", ctx)?.mapIndexed { i, el ->
 			val obj = el.asReqObject("$ctx.gpc[$i]")
-			GpcDuty(
+			GpcSetting(
 				activity = Activity.fromWire(obj.reqString("activity", "$ctx.gpc[$i]")),
 				handling = GpcHandling.fromWire(obj.reqString("handling", "$ctx.gpc[$i]")),
 			)
@@ -226,7 +226,7 @@ private fun decodeDuties(json: JsonObject, ctx: String): ResolvedDuties =
 		},
 	)
 
-private fun encodeDuties(d: ResolvedDuties): JsonObject =
+private fun encodeSettings(d: ResolvedSettings): JsonObject =
 	buildJsonObject {
 		d.firstLayerFloor?.let { put("firstLayerFloor", it.wire) }
 		d.rejectOnFirstLayer?.let { put("rejectOnFirstLayer", it) }
@@ -399,7 +399,7 @@ internal fun decodeResolvedPolicy(json: JsonObject): ResolvedPolicy {
 			right = obj.reqString("right", sCtx),
 		)
 	}
-	val duties = decodeDuties(json.reqObject("duties", ctx), "$ctx.duties")
+	val settings = decodeSettings(json.reqObject("settings", ctx), "$ctx.settings")
 	val notices = json.reqArray("notices", ctx).mapIndexed { i, el ->
 		val nCtx = "$ctx.notices[$i]"
 		val obj = el.asReqObject(nCtx)
@@ -442,7 +442,7 @@ internal fun decodeResolvedPolicy(json: JsonObject): ResolvedPolicy {
 		constraints = constraints,
 		rights = rights,
 		signals = signals,
-		duties = duties,
+		settings = settings,
 		notices = notices,
 		templateSet = json.nullableString("templateSet", ctx),
 		reaskAfter = json.optString("reaskAfter", ctx),
@@ -560,7 +560,7 @@ internal fun encodeResolvedPolicy(policy: ResolvedPolicy): JsonObject =
 				put("territory", policy.coverage.territory?.let(::JsonPrimitive) ?: JsonNull)
 			},
 		)
-		put("duties", encodeDuties(policy.duties))
+		put("settings", encodeSettings(policy.settings))
 		put("edgeStyle", policy.edgeStyle.wire)
 		put("engine", policy.engine)
 		put("hash", policy.hash)

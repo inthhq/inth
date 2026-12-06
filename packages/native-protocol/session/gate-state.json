@@ -69,7 +69,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+					"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -169,10 +169,10 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
+					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+					"hash": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
 					"notices": [],
 					"operations": [
 						{
@@ -405,7 +405,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+					"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -505,10 +505,10 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
+					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+					"hash": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
 					"notices": [],
 					"operations": [
 						{
@@ -626,10 +626,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+						"policy": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -842,7 +842,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+					"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -942,10 +942,10 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
+					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+					"hash": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
 					"notices": [],
 					"operations": [
 						{
@@ -1063,10 +1063,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+						"policy": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -1269,7 +1269,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+					"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -1279,7 +1279,7 @@
 							"operation": "chat",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1303,7 +1303,7 @@
 							"operation": "purpose:analytics",
 							"pack": "xt",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1327,7 +1327,7 @@
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1351,7 +1351,7 @@
 							"operation": "purpose:functionality",
 							"pack": "xt",
 							"purpose": "functionality",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1375,7 +1375,7 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1399,7 +1399,7 @@
 							"operation": "purpose:necessary",
 							"pack": "xt",
 							"purpose": "necessary",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1429,7 +1429,7 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
+					"settings": {
 						"firstLayerFloor": "notice",
 						"noticeAtCollection": true,
 						"signalStatus": true,
@@ -1442,7 +1442,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+					"hash": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -1459,7 +1459,7 @@
 							"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -1487,7 +1487,7 @@
 							"version": "notice:b088348cb78bea5a09a79e3b9d6bdffcab78e0a1b3eee7ef8fe3210d2ad799de"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -1689,10 +1689,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+						"policy": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -1834,7 +1834,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+					"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -1844,7 +1844,7 @@
 							"operation": "chat",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1868,7 +1868,7 @@
 							"operation": "purpose:analytics",
 							"pack": "xt",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1892,7 +1892,7 @@
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1916,7 +1916,7 @@
 							"operation": "purpose:functionality",
 							"pack": "xt",
 							"purpose": "functionality",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1940,7 +1940,7 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1964,7 +1964,7 @@
 							"operation": "purpose:necessary",
 							"pack": "xt",
 							"purpose": "necessary",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1994,7 +1994,7 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
+					"settings": {
 						"firstLayerFloor": "notice",
 						"noticeAtCollection": true,
 						"signalStatus": true,
@@ -2007,7 +2007,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+					"hash": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -2024,7 +2024,7 @@
 							"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -2052,7 +2052,7 @@
 							"version": "notice:b088348cb78bea5a09a79e3b9d6bdffcab78e0a1b3eee7ef8fe3210d2ad799de"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -2254,10 +2254,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+						"policy": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -2441,7 +2441,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+					"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -2541,10 +2541,10 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
+					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+					"hash": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
 					"notices": [],
 					"operations": [
 						{
@@ -2662,10 +2662,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+						"policy": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -2827,7 +2827,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:e98b1cd8e1da6c3804436c8fce8836a28a3c00cba10957f7d09664f260e0271f",
+					"artifact": "artifact:0156040d3ffc67b59dec885c59602e7f27f65b4896a7ed588305d35e0d6413bf",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -2915,10 +2915,10 @@
 						"status": "active",
 						"territory": "FR"
 					},
-					"duties": {},
+					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:7198239078d8b7d4c2d818302a1b2dc89510222a1ea84cd31e93fbd3a9ecaec1",
+					"hash": "policy:92469e03bc5676b05af1991830a673307c9b1b0a127f2c564546a4591c843ba2",
 					"notices": [],
 					"operations": [
 						{
@@ -3025,10 +3025,10 @@
 							14,
 							15
 						],
-						"artifact": "artifact:e98b1cd8e1da6c3804436c8fce8836a28a3c00cba10957f7d09664f260e0271f",
+						"artifact": "artifact:0156040d3ffc67b59dec885c59602e7f27f65b4896a7ed588305d35e0d6413bf",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:7198239078d8b7d4c2d818302a1b2dc89510222a1ea84cd31e93fbd3a9ecaec1",
+						"policy": "policy:92469e03bc5676b05af1991830a673307c9b1b0a127f2c564546a4591c843ba2",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -3207,7 +3207,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+					"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3307,10 +3307,10 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
+					"settings": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+					"hash": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
 					"notices": [],
 					"operations": [
 						{
@@ -3428,10 +3428,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+						"policy": "policy:b5ae1c9f311839860734ecb3fec37fad0779e3831a0522946c26a66eee4d08ae",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -3718,7 +3718,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+					"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3728,7 +3728,7 @@
 							"operation": "chat",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3752,7 +3752,7 @@
 							"operation": "purpose:analytics",
 							"pack": "xt",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3776,7 +3776,7 @@
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3800,7 +3800,7 @@
 							"operation": "purpose:functionality",
 							"pack": "xt",
 							"purpose": "functionality",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3824,7 +3824,7 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3848,7 +3848,7 @@
 							"operation": "purpose:necessary",
 							"pack": "xt",
 							"purpose": "necessary",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3878,7 +3878,7 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
+					"settings": {
 						"firstLayerFloor": "notice",
 						"noticeAtCollection": true,
 						"signalStatus": true,
@@ -3891,7 +3891,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+					"hash": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -3908,7 +3908,7 @@
 							"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -3936,7 +3936,7 @@
 							"version": "notice:b088348cb78bea5a09a79e3b9d6bdffcab78e0a1b3eee7ef8fe3210d2ad799de"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -4138,10 +4138,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+						"policy": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -4306,7 +4306,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+					"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -4316,7 +4316,7 @@
 							"operation": "chat",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4340,7 +4340,7 @@
 							"operation": "purpose:analytics",
 							"pack": "xt",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4364,7 +4364,7 @@
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4388,7 +4388,7 @@
 							"operation": "purpose:functionality",
 							"pack": "xt",
 							"purpose": "functionality",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4412,7 +4412,7 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4436,7 +4436,7 @@
 							"operation": "purpose:necessary",
 							"pack": "xt",
 							"purpose": "necessary",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4466,7 +4466,7 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
+					"settings": {
 						"firstLayerFloor": "notice",
 						"noticeAtCollection": true,
 						"signalStatus": true,
@@ -4479,7 +4479,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+					"hash": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -4496,7 +4496,7 @@
 							"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -4524,7 +4524,7 @@
 							"version": "notice:b088348cb78bea5a09a79e3b9d6bdffcab78e0a1b3eee7ef8fe3210d2ad799de"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -4726,10 +4726,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+						"policy": "policy:9582e68385286317c22353058f6dc244d9168049f51ff0cc04bef80db0e7ebcd",
 						"release": "release:e0"
 					},
 					"decisions": {},

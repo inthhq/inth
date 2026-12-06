@@ -89,7 +89,7 @@
 				"from": "2026-01-01T00:00:00Z"
 			}
 		},
-		"duties": {
+		"settings": {
 			"consentMax": [
 				"P365D"
 			],

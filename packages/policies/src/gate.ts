@@ -112,7 +112,7 @@ const indexes = new WeakMap<ResolvedPolicy, PolicyIndex>();
  * operation, which stays per purpose even when `vendors = choice`.
  */
 export const purposeGranularity = function purposeGranularity(
-	vendors: ResolvedPolicy['duties']['vendors'],
+	vendors: ResolvedPolicy['settings']['vendors'],
 	operations: readonly ResolvedOperation[],
 	constraints: ReadonlyMap<OperationKey, readonly Constraint[]>,
 	purpose: Purpose
@@ -155,7 +155,7 @@ export const policyIndex = function policyIndex(
 				granularity.set(
 					q,
 					purposeGranularity(
-						policy.duties.vendors,
+						policy.settings.vendors,
 						policy.operations,
 						constraints,
 						q
@@ -276,7 +276,7 @@ const noticeStatus = function noticeStatus(
 	}
 	const until = pickExact(
 		deliveredAt,
-		input.policy.duties.noticeRepeat ?? [],
+		input.policy.settings.noticeRepeat ?? [],
 		'earliest'
 	);
 	return {
@@ -291,7 +291,7 @@ export const collectionNoticeDelivered = function collectionNoticeDelivered(
 	input: GateInput,
 	key: OperationKey
 ): boolean {
-	if (input.policy.duties.noticeAtCollection !== true) {
+	if (input.policy.settings.noticeAtCollection !== true) {
 		return true;
 	}
 	const notice = currentNotice(input, 'notice-at-collection', key);
@@ -539,7 +539,7 @@ const directConsentReason = function directConsentReason(
 	for (const grant of candidates) {
 		const deadline = pickExact(
 			grant.at,
-			policy.duties.consentMax ?? [],
+			policy.settings.consentMax ?? [],
 			'earliest'
 		);
 		if (deadline !== null && compareToExact(at, deadline) >= 0) {
@@ -551,7 +551,7 @@ const directConsentReason = function directConsentReason(
 			};
 			continue;
 		}
-		const before = policy.duties.invalidateGrantsBefore?.[c.purpose];
+		const before = policy.settings.invalidateGrantsBefore?.[c.purpose];
 		if (before !== undefined && compareInstants(grant.at, before) <= 0) {
 			failure = { before, kind: 'grant-invalidated', purpose: c.purpose };
 			continue;
@@ -762,7 +762,7 @@ const exactConstraintReasons = function exactConstraintReasons(
 					: [{ kind: 'notice-undelivered', notice: notice.id }],
 			};
 		}
-		case 'objectable': {
+		case 'can-object': {
 			const reasons: GateReason[] = [];
 			const notice = noticeStatus(input, op.key);
 			if (!notice.current) {

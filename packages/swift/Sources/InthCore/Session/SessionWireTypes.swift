@@ -402,7 +402,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
     public let adapters: [Policy.ResolvedAdapter]
     public let constraints: [Policy.Constraint]
     public let coverage: Policy.CoverageStatus
-    public let duties: Policy.ResolvedDuties
+    public let settings: Policy.ResolvedSettings
     public let hash: String
     public let notices: [Policy.NoticeVersion]
     public let operations: [SessionWireOperation]
@@ -416,7 +416,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
         adapters = try c.decodeIfPresent([Policy.ResolvedAdapter].self, forKey: .adapters) ?? []
         constraints = try c.decode([Policy.Constraint].self, forKey: .constraints)
         coverage = try c.decode(Policy.CoverageStatus.self, forKey: .coverage)
-        duties = try c.decode(Policy.ResolvedDuties.self, forKey: .duties)
+        settings = try c.decode(Policy.ResolvedSettings.self, forKey: .settings)
         hash = try c.decode(String.self, forKey: .hash)
         notices = try c.decode([Policy.NoticeVersion].self, forKey: .notices)
         operations = try c.decode([SessionWireOperation].self, forKey: .operations)
@@ -430,7 +430,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
         adapters: [Policy.ResolvedAdapter] = [],
         constraints: [Policy.Constraint],
         coverage: Policy.CoverageStatus,
-        duties: Policy.ResolvedDuties,
+        settings: Policy.ResolvedSettings,
         hash: String,
         notices: [Policy.NoticeVersion],
         operations: [SessionWireOperation],
@@ -442,7 +442,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
         self.adapters = adapters
         self.constraints = constraints
         self.coverage = coverage
-        self.duties = duties
+        self.settings = settings
         self.hash = hash
         self.notices = notices
         self.operations = operations
@@ -457,7 +457,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
         try c.encode(adapters, forKey: .adapters)
         try c.encode(constraints, forKey: .constraints)
         try c.encode(coverage, forKey: .coverage)
-        try c.encode(duties, forKey: .duties)
+        try c.encode(settings, forKey: .settings)
         try c.encode(hash, forKey: .hash)
         try c.encode(notices, forKey: .notices)
         try c.encode(operations, forKey: .operations)
@@ -468,7 +468,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case adapters, constraints, coverage, duties, hash, notices, operations, presentation, rights, signals, templateSet
+        case adapters, constraints, coverage, settings, hash, notices, operations, presentation, rights, signals, templateSet
     }
 }
 
@@ -782,7 +782,7 @@ public struct SessionPolicyView: Equatable, Sendable {
             constraints: wire.constraints,
             rights: rights,
             signals: wire.signals,
-            duties: wire.duties,
+            settings: wire.settings,
             notices: wire.notices,
             templateSet: wire.templateSet ?? initOutput.wording.templateSet,
             reaskAfter: initOutput.envelopeInputs.reaskAfter,

@@ -69,7 +69,7 @@
 				"from": "2026-01-01T00:00:00Z"
 			}
 		},
-		"duties": {
+		"settings": {
 			"gpc": [
 				{
 					"activity": "sale",
@@ -87,7 +87,7 @@
 		"hash": "policy:85ac48f2a8e4e3d0b42813a658db2afbe640625a90a868479c20b918b9e3ce1d",
 		"notices": [
 			{
-				"id": "california-opt-out:preset-duties",
+				"id": "california-opt-out:preset-settings",
 				"operations": [
 					"purpose:experience",
 					"purpose:functionality",
@@ -100,7 +100,7 @@
 				"version": "notice:8eb5cfee796f5b2fd9c7093c3f212479dbd508f6da6a9afddea5ffbdfdae0cfd"
 			},
 			{
-				"id": "california-opt-out:preset-duties",
+				"id": "california-opt-out:preset-settings",
 				"operations": [
 					"purpose:experience",
 					"purpose:functionality",

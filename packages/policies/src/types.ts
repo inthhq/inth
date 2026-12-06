@@ -44,7 +44,7 @@ export type Activity =
 export type Requirement =
 	| 'exempt'
 	| 'notice'
-	| 'objectable'
+	| 'can-object'
 	| 'opt-out'
 	| 'consent'
 	| 'prohibited';
@@ -208,7 +208,7 @@ export interface Right extends Row {
 }
 
 /** Omitted = no restriction; explicit null = build error. */
-export interface Duties {
+export interface PolicySettings {
 	firstLayerFloor?: 'none' | 'notice' | 'choice';
 	rejectOnFirstLayer?: boolean;
 	equalProminence?: boolean;
@@ -239,17 +239,20 @@ export interface Duties {
 	unknownAgeAs?: number;
 	invalidateGrantsBefore?: Partial<Record<Purpose, Instant>>;
 }
-export interface DutyRow extends Row {
-	value: Duties;
+export interface SettingRow extends Row {
+	value: PolicySettings;
 }
-export type DeadlineDuty =
+export type DeadlineSetting =
 	| 'consentMax'
 	| 'refusalMin'
 	| 'noticeRepeat'
 	| 'recordRetentionMin'
 	| 'recordRetentionMax';
 /** Resolve output (§4): every contributing period kept. */
-export interface ResolvedDuties extends Omit<Duties, DeadlineDuty> {
+export interface ResolvedSettings extends Omit<
+	PolicySettings,
+	DeadlineSetting
+> {
 	consentMax?: readonly Period[];
 	refusalMin?: readonly Period[];
 	noticeRepeat?: readonly Period[];
@@ -280,13 +283,13 @@ export interface Pack {
 	interpretations: readonly Interpretation[];
 	activities: Partial<Record<Activity, ActivityRule>>;
 	rights: readonly Right[];
-	duties: readonly DutyRow[];
+	settings: readonly SettingRow[];
 	terms?: Readonly<Record<Bcp47, Readonly<Record<string, string>>>>;
 	sources: Readonly<Record<Id, PackSource>>;
 }
 
 /**
- * `packs: []` = covered, no duties. `partial`: sub-territory rules unknown,
+ * `packs: []` = covered, no settings. `partial`: sub-territory rules unknown,
  * so fallback joins (a country without its state). `projectOwned`: the
  * project takes responsibility for this territory in this window, so the
  * entry may omit other authority packs that claim it.
@@ -380,7 +383,7 @@ export interface Tighten {
 	purpose?: Purpose;
 	activity?: Activity;
 	requirement?: Requirement;
-	duties?: Duties;
+	settings?: PolicySettings;
 	disableExceptions?: readonly Id[];
 }
 export type AdapterKind = 'google-consent-mode' | 'iab-gpp' | 'iab-tcf';
@@ -650,7 +653,7 @@ export interface ResolvedPolicy {
 	constraints: readonly Constraint[];
 	rights: readonly ResolvedRight[];
 	signals: readonly SignalBinding[];
-	duties: ResolvedDuties;
+	settings: ResolvedSettings;
 	/** Notice versions per notice and scope (§10.4). */
 	notices: readonly NoticeVersion[];
 	/** The template set the notice versions were computed from, if any. */
@@ -716,7 +719,7 @@ export interface Explanation {
 		right: Id;
 		because: readonly { operation: OperationKey; activity: Activity }[];
 	}[];
-	duties: readonly { duty: string; rows: readonly Id[]; rule: string }[];
+	settings: readonly { setting: string; rows: readonly Id[]; rule: string }[];
 }
 
 /** §10.12: compile errors and warnings. */

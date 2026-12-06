@@ -223,8 +223,8 @@ export const createStorybookSessionFactory =
 					}
 					const policy: V3InitOutput['policy'] = { ...raw.policy };
 					if (needsBlockingDuty) {
-						policy.duties = {
-							...raw.policy.duties,
+						policy.settings = {
+							...raw.policy.settings,
 							pageBlocking: 'allowed',
 						};
 					}

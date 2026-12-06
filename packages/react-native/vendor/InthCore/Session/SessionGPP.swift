@@ -123,7 +123,7 @@ enum SessionGPPResolver {
             policy.rights.contains { $0.activities.contains(activity) }
         }
 
-        let hasNotice = policy.duties.noticeAtCollection == true || !policy.notices.isEmpty
+        let hasNotice = policy.settings.noticeAtCollection == true || !policy.notices.isEmpty
         let covered = mspaMode != nil
         let serviceProvider = mspaMode == .serviceProvider
         let sensitiveNotice = hasRight(.sensitiveUse) ? 1 : 0

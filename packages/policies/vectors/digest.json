@@ -9,7 +9,11 @@
 				"type": "value",
 				"value": {
 					"b": 1,
-					"a": [true, null, "x"]
+					"a": [
+						true,
+						null,
+						"x"
+					]
 				}
 			},
 			"name": "key-order"
@@ -22,7 +26,13 @@
 			"input": {
 				"type": "value",
 				"value": {
-					"n": [1e21, 5e-324, -0, 0.1, 100]
+					"n": [
+						1e+21,
+						5e-324,
+						-0,
+						0.1,
+						100
+					]
 				}
 			},
 			"name": "numbers"

@@ -2487,7 +2487,7 @@ class ConsentCore private constructor(
 	 * also reads.
 	 */
 	private fun consentMaxDeadlineLocked(at: Long): Long? {
-		val periods = session.policy?.duties?.consentMax.orEmpty()
+		val periods = session.policy?.settings?.consentMax.orEmpty()
 		if (periods.isEmpty()) return null
 		return earliestDeadline(formatIsoMillis(at), periods)?.let(::parseIsoToEpochMs)
 	}

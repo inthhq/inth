@@ -180,15 +180,15 @@ const consentScenario: Scenario = {
 				'device-access': rule('device-access', { default: 'consent' }),
 			},
 			appliesTo: ['XT'],
-			duties: [
+			id: 'xt',
+			interpretations: [accessesDevice()],
+			settings: [
 				{
 					id: 'reject-first',
 					sources: ['law'],
 					value: { rejectOnFirstLayer: true },
 				},
 			],
-			id: 'xt',
-			interpretations: [accessesDevice()],
 		}),
 	],
 	services: [
@@ -216,13 +216,6 @@ const multiPartScenario: Scenario = {
 				profiling: rule('profiling', { default: 'consent', separate: true }),
 			},
 			appliesTo: ['XT'],
-			duties: [
-				{
-					id: 'vendors-choice',
-					sources: ['law'],
-					value: { rejectOnFirstLayer: true, vendors: 'choice' },
-				},
-			],
 			id: 'xt',
 			interpretations: [
 				accessesDevice(),
@@ -231,6 +224,13 @@ const multiPartScenario: Scenario = {
 					id: 'profiles',
 					sources: ['law'],
 					when: [{ fact: 'buildsProfiles', in: [true] }],
+				},
+			],
+			settings: [
+				{
+					id: 'vendors-choice',
+					sources: ['law'],
+					value: { rejectOnFirstLayer: true, vendors: 'choice' },
 				},
 			],
 		}),
@@ -294,15 +294,15 @@ const consentScenarioV2: Scenario = {
 				'device-access': rule('device-access', { default: 'consent' }),
 			},
 			appliesTo: ['XT'],
-			duties: [
+			id: 'xt',
+			interpretations: [accessesDevice()],
+			settings: [
 				{
 					id: 'reject-first',
 					sources: ['law'],
 					value: { equalProminence: true, rejectOnFirstLayer: true },
 				},
 			],
-			id: 'xt',
-			interpretations: [accessesDevice()],
 		}),
 	],
 	services: [
@@ -330,15 +330,15 @@ const reaskScenario: Scenario = {
 				'device-access': rule('device-access', { default: 'consent' }),
 			},
 			appliesTo: ['XT'],
-			duties: [
+			id: 'xt',
+			interpretations: [accessesDevice()],
+			settings: [
 				{
 					id: 'reject-first',
 					sources: ['law'],
 					value: { refusalMin: 'P6M', rejectOnFirstLayer: true },
 				},
 			],
-			id: 'xt',
-			interpretations: [accessesDevice()],
 		}),
 	],
 	services: [
@@ -1686,15 +1686,15 @@ export const buildSessionParityCases =
 							'device-access': rule('device-access', { default: 'consent' }),
 						},
 						appliesTo: ['DE'],
-						duties: [
+						id: 'de',
+						interpretations: [accessesDevice()],
+						settings: [
 							{
 								id: 'reject-first',
 								sources: ['law'],
 								value: { rejectOnFirstLayer: true },
 							},
 						],
-						id: 'de',
-						interpretations: [accessesDevice()],
 					}),
 					pack({
 						activities: {

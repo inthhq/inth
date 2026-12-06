@@ -2643,9 +2643,9 @@
 				"US-CA"
 			],
 			"authority": "california-opt-out",
-			"duties": [
+			"settings": [
 				{
-					"id": "california-opt-out:preset-duties",
+					"id": "california-opt-out:preset-settings",
 					"sources": [
 						"c15t:california_opt_out",
 						"us-ca-ccpa",
@@ -2825,9 +2825,9 @@
 				"YT"
 			],
 			"authority": "europe-opt-in",
-			"duties": [
+			"settings": [
 				{
-					"id": "europe-opt-in:preset-duties",
+					"id": "europe-opt-in:preset-settings",
 					"sources": [
 						"c15t:europe_opt_in",
 						"edpb-guidelines-05-2020",
@@ -2914,9 +2914,9 @@
 		},
 		"fallback": {
 			"appliesTo": [],
-			"duties": [
+			"settings": [
 				{
-					"id": "fallback:preset-duties",
+					"id": "fallback:preset-settings",
 					"sources": [
 						"inth:fallback"
 					],
@@ -2979,9 +2979,9 @@
 		},
 		"unknown": {
 			"appliesTo": [],
-			"duties": [
+			"settings": [
 				{
-					"id": "unknown:preset-duties",
+					"id": "unknown:preset-settings",
 					"sources": [
 						"inth:unknown-location"
 					],

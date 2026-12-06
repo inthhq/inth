@@ -7,7 +7,7 @@
  * catalogue options (and, release-wide, every catalogue entry's and
  * fixtures for the predicate partitions the changed rows read), with and
  * without GPC, and gate probes over saved grants, migrated vendor denials
- * and notice delivery. Each subject (an operation, the rights, the duties,
+ * and notice delivery. Each subject (an operation, the rights, the settings,
  * the envelope, each language's wording) is compared on facts that order
  * strictly; a change that cannot be ordered is `unproven`, and so is a
  * partition that exceeds the work budget or whose completeness cannot be
@@ -44,7 +44,7 @@ import type {
 	OperationKey,
 	Period,
 	ProjectConfig,
-	ResolvedDuties,
+	ResolvedSettings,
 	ResolvedPolicy,
 	Territory,
 } from './types';
@@ -86,7 +86,7 @@ export interface ReleaseCase {
 	subject:
 		| `operation:${OperationKey}`
 		| 'rights'
-		| 'duties'
+		| 'settings'
 		| 'envelope'
 		| `wording:${Bcp47}`;
 	before: Hash;
@@ -205,7 +205,7 @@ const rightFacets = function rightFacets(policy: ResolvedPolicy): Set<string> {
 };
 
 // ---------------------------------------------------------------------------
-// Duties (§4): each duty compared in its own strictness order
+// PolicySettings (§4): each duty compared in its own strictness order
 
 const LEVELS: Readonly<Record<string, readonly string[]>> = {
 	firstLayerFloor: ['none', 'notice', 'choice'],
@@ -224,14 +224,14 @@ const FLAGS = [
 const GPC_LEVELS = ['ignored', 'honored', 'required'];
 
 /** Restriction atoms: a duty holding more of them is stricter. */
-const dutyAtoms = function dutyAtoms(d: ResolvedDuties): Set<string> {
+const dutyAtoms = function dutyAtoms(d: ResolvedSettings): Set<string> {
 	const out = new Set<string>();
 	const record = d as Record<string, unknown>;
-	for (const [duty, order] of Object.entries(LEVELS)) {
-		const value = record[duty];
+	for (const [setting, order] of Object.entries(LEVELS)) {
+		const value = record[setting];
 		const level = typeof value === 'string' ? order.indexOf(value) : 0;
 		for (let i = 1; i <= level; i += 1) {
-			out.add(`${duty}>=${order[i]}`);
+			out.add(`${setting}>=${order[i]}`);
 		}
 	}
 	for (const flag of FLAGS) {
@@ -318,8 +318,8 @@ const comparePeriods = function comparePeriods(
 
 /** invalidateGrantsBefore: a later instant per purpose is stricter. */
 const compareInvalidation = function compareInvalidation(
-	a: ResolvedDuties,
-	b: ResolvedDuties,
+	a: ResolvedSettings,
+	b: ResolvedSettings,
 	out: Strictness
 ): void {
 	const before: Record<string, string> = { ...a.invalidateGrantsBefore };
@@ -341,9 +341,9 @@ const compareInvalidation = function compareInvalidation(
 	}
 };
 
-const classifyDuties = function classifyDuties(
-	a: ResolvedDuties,
-	b: ResolvedDuties
+const classifySettings = function classifySettings(
+	a: ResolvedSettings,
+	b: ResolvedSettings
 ): ReleaseClass {
 	const out: Strictness = { looser: false, tighter: false, unordered: false };
 	const before = dutyAtoms(a);
@@ -504,7 +504,7 @@ const compareNotices = function compareNotices(
 };
 
 /**
- * Envelope inputs outside the duties: `reaskAfter`, notices and
+ * Envelope inputs outside the settings: `reaskAfter`, notices and
  * `agentOptOutRequiresSignedPermission` (turning it on is loosening,
  * §10.7) order; the container, template set, project wording and adapters
  * have no strictness order, so any change is unproven.
@@ -1352,10 +1352,10 @@ const compareAt = function compareAt(
 	};
 	if (variant.keys === undefined) {
 		push(
-			'duties',
-			classifyDuties(a.duties, b.duties),
-			digest('policy', a.duties),
-			digest('policy', b.duties)
+			'settings',
+			classifySettings(a.settings, b.settings),
+			digest('policy', a.settings),
+			digest('policy', b.settings)
 		);
 		const rightsBefore = rightFacets(a);
 		const rightsAfter = rightFacets(b);

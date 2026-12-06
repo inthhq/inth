@@ -10,7 +10,7 @@
  * Arms on a policies session may vary `theme` (tokens, slots and
  * `consentActions` action styles) and prompt layout (`prompt.container`,
  * `prompt.edgeStyle`, `prompt.blockUntilChoice`), subject to the resolved
- * policy's duties. Any arm asking for action layout/ordering, primary actions,
+ * policy's settings. Any arm asking for action layout/ordering, primary actions,
  * preferences, opt-out links or copy is refused at init with an error naming
  * the experiment, arm and disallowed field.
  */
@@ -661,18 +661,18 @@ export const experimentLayoutFor = function experimentLayoutFor(
 export interface ExperimentLayoutPolicyCheck {
 	readonly adapters?: readonly { readonly kind: string }[];
 	readonly constraints?: readonly { readonly requirement: string }[];
-	readonly duties?: {
+	readonly settings?: {
 		readonly pageBlocking?: 'forbidden' | 'allowed';
 	};
 }
 
 /**
  * Returns a plain-language reason when `layout` conflicts with the visitor's
- * resolved policy duties, or `null` when the arm may run as configured.
+ * resolved policy settings, or `null` when the arm may run as configured.
  *
  * Enforces:
  * - `pageBlocking`: `blockUntilChoice: true` and `{ type: 'card', position: 'center' }`
- *   require `duties.pageBlocking === 'allowed'` and a choice prompt (never a notice
+ *   require `settings.pageBlocking === 'allowed'` and a choice prompt (never a notice
  *   or an exempt policy).
  * - IAB TCF `pill`: `{ type: 'pill' }` cannot carry IAB TCF disclosures.
  */
@@ -688,7 +688,7 @@ export const experimentLayoutConflict = function experimentLayoutConflict(
 		layout.container?.type === 'card' && layout.container.position === 'center';
 	const wantsBlocking = layout.blockUntilChoice === true || isCenterCard;
 	if (wantsBlocking) {
-		if (policy.duties?.pageBlocking !== 'allowed') {
+		if (policy.settings?.pageBlocking !== 'allowed') {
 			return isCenterCard
 				? 'a centered card blocks the page, which this policy does not allow'
 				: 'blockUntilChoice blocks the page, which this policy does not allow';

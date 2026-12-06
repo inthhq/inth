@@ -84,7 +84,7 @@ export const gbPecr = function gbPecr(withNoticeFloor: boolean): Pack {
 							'Sole purpose is statistics to improve the site, shared only with those helping improve it, nothing the device emits on its own; clear information and a free way to object (Sch A1 para 5).'
 						),
 						id: 'statistics',
-						requirement: 'objectable',
+						requirement: 'can-object',
 						sources: ['sch-a1-5', 'ico-exceptions'],
 						when: [
 							{ fact: 'soleServiceImprovement', is: true },
@@ -101,7 +101,7 @@ export const gbPecr = function gbPecr(withNoticeFloor: boolean): Pack {
 							'Sole purpose is adapting the appearance or function of the site to the person; same notice and objection conditions (Sch A1 para 6).'
 						),
 						id: 'appearance',
-						requirement: 'objectable',
+						requirement: 'can-object',
 						sources: ['sch-a1-6'],
 						when: [{ fact: 'appearanceOnly', is: true }],
 					},
@@ -115,33 +115,6 @@ export const gbPecr = function gbPecr(withNoticeFloor: boolean): Pack {
 			'UK PECR (storage and access)',
 			'PECR reg. 6 as amended by the Data (Use and Access) Act 2025, with the Schedule A1 exceptions.'
 		),
-		duties: [
-			{
-				display: display(
-					'Reject as easy as accept',
-					'Reject all on the first layer with the same weight as Accept all.'
-				),
-				id: 'equal-choice',
-				sources: ['ico-consent'],
-				value: { equalProminence: true, rejectOnFirstLayer: true },
-			},
-			...(withNoticeFloor
-				? [
-						{
-							display: display(
-								'Notice on the first layer',
-								'Until counsel confirms a settings link is enough for para 5, exempt services are announced on a first-layer notice with their objection switch (impl/defaults.md §2).'
-							),
-							id: 'notice-floor',
-							sources: ['counsel-uk-c1'],
-							value: {
-								firstLayerFloor: 'notice' as const,
-								objectionPlacement: 'first-layer' as const,
-							},
-						},
-					]
-				: []),
-		],
 		effective: { from: UK_SCH_A1_FROM },
 		id: 'gb-pecr',
 		interpretations: [
@@ -169,6 +142,33 @@ export const gbPecr = function gbPecr(withNoticeFloor: boolean): Pack {
 		kind: 'authority',
 		rights: [],
 		schema: 2,
+		settings: [
+			{
+				display: display(
+					'Reject as easy as accept',
+					'Reject all on the first layer with the same weight as Accept all.'
+				),
+				id: 'equal-choice',
+				sources: ['ico-consent'],
+				value: { equalProminence: true, rejectOnFirstLayer: true },
+			},
+			...(withNoticeFloor
+				? [
+						{
+							display: display(
+								'Notice on the first layer',
+								'Until counsel confirms a settings link is enough for para 5, exempt services are announced on a first-layer notice with their objection switch (impl/defaults.md §2).'
+							),
+							id: 'notice-floor',
+							sources: ['counsel-uk-c1'],
+							value: {
+								firstLayerFloor: 'notice' as const,
+								objectionPlacement: 'first-layer' as const,
+							},
+						},
+					]
+				: []),
+		],
 		sources: {
 			'counsel-uk-c1': {
 				force: 'counsel',
@@ -279,41 +279,6 @@ export const usCa: Pack = {
 		'California (CCPA / CPRA)',
 		'Notice at collection, opt-out of sale and sharing, opt-out preference signals.'
 	),
-	duties: [
-		{
-			display: display(
-				'Notice at Collection',
-				'A notice at or before collection, also with no banner.'
-			),
-			id: 'notice-at-collection',
-			sources: ['ccpa-100'],
-			value: { noticeAtCollection: true },
-		},
-		{
-			display: display(
-				'Honour opt-out preference signals',
-				'Treat GPC as a valid opt-out of sale and sharing and show whether it was processed.'
-			),
-			id: 'opt-out-signals',
-			sources: ['ccpa-135', 'regs-7025'],
-			value: {
-				gpc: [
-					{ activity: 'sale', handling: 'required' },
-					{ activity: 'share', handling: 'required' },
-				],
-				signalStatus: true,
-			},
-		},
-		{
-			display: display(
-				'Request records',
-				'Keep records of opt-out requests for at least 24 months.'
-			),
-			id: 'request-records',
-			sources: ['regs-7101'],
-			value: { recordRetentionMin: 'P24M' },
-		},
-	],
 	effective: { from: CPRA_FROM },
 	id: 'us-ca',
 	interpretations: [
@@ -358,6 +323,41 @@ export const usCa: Pack = {
 		},
 	],
 	schema: 2,
+	settings: [
+		{
+			display: display(
+				'Notice at Collection',
+				'A notice at or before collection, also with no banner.'
+			),
+			id: 'notice-at-collection',
+			sources: ['ccpa-100'],
+			value: { noticeAtCollection: true },
+		},
+		{
+			display: display(
+				'Honour opt-out preference signals',
+				'Treat GPC as a valid opt-out of sale and sharing and show whether it was processed.'
+			),
+			id: 'opt-out-signals',
+			sources: ['ccpa-135', 'regs-7025'],
+			value: {
+				gpc: [
+					{ activity: 'sale', handling: 'required' },
+					{ activity: 'share', handling: 'required' },
+				],
+				signalStatus: true,
+			},
+		},
+		{
+			display: display(
+				'Request records',
+				'Keep records of opt-out requests for at least 24 months.'
+			),
+			id: 'request-records',
+			sources: ['regs-7101'],
+			value: { recordRetentionMin: 'P24M' },
+		},
+	],
 	sources: {
 		'ccpa-100': law(
 			'https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1798.100',
@@ -437,7 +437,6 @@ export const usCoppa: Pack = {
 		'US federal (COPPA)',
 		'Children under 13: verifiable parental consent; separate consent to disclose to third parties.'
 	),
-	duties: [],
 	effective: { from: COPPA_FROM },
 	id: 'us-coppa',
 	interpretations: [
@@ -457,6 +456,7 @@ export const usCoppa: Pack = {
 	kind: 'authority',
 	rights: [],
 	schema: 2,
+	settings: [],
 	sources: {
 		'coppa-312-5-a-1': law(
 			'https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312/section-312.5',
@@ -492,7 +492,6 @@ export const usVtPlaceholder: Pack = {
 		'Vermont (placeholder rows)',
 		'Start date from the research only; rows copy the common state opt-out shape and are not Vermont’s text.'
 	),
-	duties: [],
 	effective: { from: VERMONT_FROM },
 	id: 'us-vt-placeholder',
 	interpretations: [
@@ -522,6 +521,7 @@ export const usVtPlaceholder: Pack = {
 		},
 	],
 	schema: 2,
+	settings: [],
 	sources: {
 		placeholder: {
 			force: 'product',
@@ -546,7 +546,6 @@ const fallbackRows = (id: 'fallback' | 'unknown'): Pack => ({
 		id === 'fallback' ? 'Fallback (no pack)' : 'Unknown location',
 		'Inth product default: optional device access and processing wait for a choice.'
 	),
-	duties: [],
 	effective: { from: '2026-01-01T00:00:00Z' },
 	id,
 	interpretations: [
@@ -566,6 +565,7 @@ const fallbackRows = (id: 'fallback' | 'unknown'): Pack => ({
 	kind: id,
 	rights: [],
 	schema: 2,
+	settings: [],
 	sources: {
 		product: {
 			force: 'product',

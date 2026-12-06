@@ -1043,7 +1043,7 @@ export interface Core {
 	experimentLayout: ExperimentArmLayout | undefined;
 	/** Theme overrides of the assigned experiment arm, or `undefined`. */
 	experimentTheme: ExperimentArmTheme | undefined;
-	/** Whether the assigned arm is excluded under the currently resolved policy's duties. */
+	/** Whether the assigned arm is excluded under the currently resolved policy's settings. */
 	experimentExcluded: boolean;
 	/** Policy hash for which the assigned arm was excluded (sticky across notice delivery until policy changes or resets). */
 	experimentExcludedPolicyHash: string | null;

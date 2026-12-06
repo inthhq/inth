@@ -810,7 +810,7 @@ const PROMPT_ACTIONS: Partial<Record<Control['kind'], PromptAction>> = {
 /** Requirements the visitor decides: asked first, or on until switched off. */
 const VISITOR_DECIDES: ReadonlySet<string> = new Set([
 	'consent',
-	'objectable',
+	'can-object',
 	'opt-out',
 ]);
 
@@ -845,7 +845,7 @@ const modelOf = function modelOf(policy: ClientPolicy): PolicyRule['model'] {
 		return 'opt-in';
 	}
 	return requirements.has('opt-out') ||
-		requirements.has('objectable') ||
+		requirements.has('can-object') ||
 		(policy.rights ?? []).length > 0
 		? 'opt-out'
 		: 'none';

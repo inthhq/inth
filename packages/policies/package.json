@@ -53,10 +53,10 @@
 			"import": "./dist/period.js",
 			"default": "./dist/period.js"
 		},
-		"./duties": {
-			"types": "./dist-types/duties.d.ts",
-			"import": "./dist/duties.js",
-			"default": "./dist/duties.js"
+		"./settings": {
+			"types": "./dist-types/settings.d.ts",
+			"import": "./dist/settings.js",
+			"default": "./dist/settings.js"
 		},
 		"./compile": {
 			"types": "./dist-types/compile.d.ts",

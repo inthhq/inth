@@ -144,7 +144,9 @@ const consentScenario = (
 					}),
 				},
 				appliesTo: ['XT'],
-				duties: [
+				id: 'xt',
+				interpretations: [accessesDevice()],
+				settings: [
 					...(extra.vendors
 						? [
 								{
@@ -182,8 +184,6 @@ const consentScenario = (
 							]
 						: []),
 				],
-				id: 'xt',
-				interpretations: [accessesDevice()],
 			}),
 		],
 		services: [
@@ -228,13 +228,6 @@ const usCaTwoStepPack = (): Pack =>
 	pack({
 		activities: { sale: rule('sale', { default: 'opt-out' }) },
 		appliesTo: ['US-CA'],
-		duties: [
-			{
-				id: 'gpc',
-				sources: ['law'],
-				value: { gpc: [{ activity: 'sale', handling: 'required' }] },
-			},
-		],
 		id: 'us-ca',
 		interpretations: [saleInterpretation],
 		rights: [
@@ -247,6 +240,13 @@ const usCaTwoStepPack = (): Pack =>
 				sources: ['law'],
 				titles: { en: 'Your privacy choices' },
 				twoStepLift: true,
+			},
+		],
+		settings: [
+			{
+				id: 'gpc',
+				sources: ['law'],
+				value: { gpc: [{ activity: 'sale', handling: 'required' }] },
 			},
 		],
 	});
@@ -1622,15 +1622,15 @@ export const buildSessionParityDocument =
 								'device-access': rule('device-access', { default: 'consent' }),
 							},
 							appliesTo: ['DE'],
-							duties: [
+							id: 'de',
+							interpretations: [accessesDevice()],
+							settings: [
 								{
 									id: 'reject-first',
 									sources: ['law'],
 									value: { rejectOnFirstLayer: true },
 								},
 							],
-							id: 'de',
-							interpretations: [accessesDevice()],
 						}),
 						pack({
 							activities: {

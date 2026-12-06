@@ -69,7 +69,7 @@ Decision: retain opt-in choice and document contextual opt-out configurations un
 
 ## Thailand
 
-PDPA 2019 section 5 covers domestic controllers/processors and foreign offerings or behavior monitoring of people in Thailand. Section 6 personal identifiability definition. Section 19 requires prior or contemporaneous consent unless statutory permission, an explicit written/electronic request, free choice and withdrawal as easy as giving. Section 23 information at/before collection. Section 24 provides alternative bases, including contract, lawful duties, safeguarded statistics and balanced legitimate interests. Section 26 sensitive categories require explicit consent or a specified exception. Section 20 rules for minors differ by capacity and require parental consent below10. Sections28-29 transfers require safeguards/conditions. Section 32 gives objection, including direct marketing. These provisions do not prescribe a cookie-popup shape.
+PDPA 2019 section 5 covers domestic controllers/processors and foreign offerings or behavior monitoring of people in Thailand. Section 6 personal identifiability definition. Section 19 requires prior or contemporaneous consent unless statutory permission, an explicit written/electronic request, free choice and withdrawal as easy as giving. Section 23 information at/before collection. Section 24 provides alternative bases, including contract, lawful settings, safeguarded statistics and balanced legitimate interests. Section 26 sensitive categories require explicit consent or a specified exception. Section 20 rules for minors differ by capacity and require parental consent below10. Sections28-29 transfers require safeguards/conditions. Section 32 gives objection, including direct marketing. These provisions do not prescribe a cookie-popup shape.
 https://www.etda.or.th/getattachment/e820df2c-848f-4e03-86cb-a9dad38cc713/ENG-Version.aspx
 
 Decision: opt-in for consent-based personal analytics/ads; necessary operations may use another basis and truly nonpersonal analytics falls outside personal-data rules. A universal optional-tracking exemption was not found. An opt-out/no-prompt custom config can implement already assessed section 24 processing, not establish the legal assessment. Keep no country-wide immediate-allow ad preset.
@@ -119,7 +119,7 @@ PDPO 2025 sections 8-17 and Schedule 1 Part 3:
 https://pdp.aiti.gov.bn/media/tndpduml/s-1_2025-e.pdf
 Section 8 actual/deemed consent or law; section 11 voluntary reasonable provision and contract-linked deemed consent; section 12 notification requires assessment, effective notice, reasonable opt-out period before reliance and excludes direct marketing messages; section 13 withdrawal on reasonable notice; section 17 purpose information. Schedule 1 Part 3 permits assessed legitimate interests outweighing adverse effects, with accessible information and mitigation; it excludes direct marketing messages. Necessary/requested operations can fit actual/deemed consent or exceptions. No general cookie-storage rule found. Section 24 transfer limitation requires comparable protection. These mechanisms are not fulfilled by showing OK while activating all optional tags.
 
-Commencement of substantive duties 1 January 2026, official gazette notification:
+Commencement of substantive settings 1 January 2026, official gazette notification:
 https://www.agc.gov.bn/AGC%20Images/LAWS/Gazette_PDF/2025/EN/S%2011_2025%5BE%5D.pdf
 
 Decision: opt-in for generic consent-based trackers; no generic Brunei opt-out. A separately assessed nonconsent use can omit banner; timed notification cannot be represented by present immediate allow.
@@ -134,7 +134,7 @@ Decision: opt-in approval starter for optional tracking, with transfer/other obl
 
 ## Additional source checks
 
-- Brunei commencement instrument S11/2025 was verified against the Attorney General's gazette. It commences Parts 3-9, section 42 and Schedules 1-5 on 1 January 2026. This includes consent duties. The statute does not establish a general GDPR-style sensitive-category/child consent-age model; no precise child age threshold verified here. Do not invent one in metadata.
+- Brunei commencement instrument S11/2025 was verified against the Attorney General's gazette. It commences Parts 3-9, section 42 and Schedules 1-5 on 1 January 2026. This includes consent settings. The statute does not establish a general GDPR-style sensitive-category/child consent-age model; no precise child age threshold verified here. Do not invent one in metadata.
 - Singapore business-improvement exception is for use of personal data already lawfully collected, with necessity of identifiable form and reasonable appropriateness. Group sharing has additional conditions. It is not free permission to collect new site analytics from every anonymous visitor. Source Key Concepts 2026 pp 69-73.
 - Malaysia's General Code was checked against the official scan. It supports contextual implied-consent and opt-out routes subject to the conditions below.
 

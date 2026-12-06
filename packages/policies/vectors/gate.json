@@ -2,22 +2,31 @@
 	"cases": [
 		{
 			"expected": {
-				"acts": ["req-1 effective", "req-2 effective"],
+				"acts": [
+					"req-1 effective",
+					"req-2 effective"
+				],
 				"gates": {
 					"ads": {
 						"open": false,
-						"reasons": ["right-exercised"]
+						"reasons": [
+							"right-exercised"
+						]
 					},
 					"purpose:marketing": {
 						"open": false,
-						"reasons": ["right-exercised"]
+						"reasons": [
+							"right-exercised"
+						]
 					},
 					"unknown-service": {
 						"open": false,
-						"reasons": ["unknown-operation"]
+						"reasons": [
+							"unknown-operation"
+						]
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:ef092643e18563fb62510844ae57db510cad46fef6f268c1cd93c65a8ce39939"
 			},
 			"input": {
 				"acts": [
@@ -62,7 +71,9 @@
 						"expectedRevision": "r1",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					}
 				],
@@ -96,23 +107,29 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								},
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -120,7 +137,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -131,11 +150,15 @@
 								{
 									"activity": "sale",
 									"id": "sells",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "valueExchange",
-											"in": ["monetary"]
+											"in": [
+												"monetary"
+											]
 										}
 									]
 								}
@@ -143,12 +166,18 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale"],
+									"activities": [
+										"sale"
+									],
 									"id": "opt-out-sale",
 									"key": "opt-out-sale",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Do not sell"
 									}
@@ -178,12 +207,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -194,7 +227,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -202,7 +235,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -213,7 +248,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -253,12 +290,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -269,7 +310,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -277,7 +318,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -288,7 +331,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -343,7 +388,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -371,17 +418,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -391,29 +454,41 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "purpose:marketing", "unknown-service"],
+				"operations": [
+					"ads",
+					"purpose:marketing",
+					"unknown-service"
+				],
 				"place": "XT"
 			},
 			"name": "consent-granted-right-exercised"
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective"],
+				"acts": [
+					"req-1 effective"
+				],
 				"gates": {
 					"shop-ads": {
 						"open": false,
-						"reasons": ["signal-active"]
+						"reasons": [
+							"signal-active"
+						]
 					},
 					"purpose:marketing": {
 						"open": false,
-						"reasons": ["signal-active"]
+						"reasons": [
+							"signal-active"
+						]
 					},
 					"purpose:analytics": {
 						"open": false,
-						"reasons": ["signal-active"]
+						"reasons": [
+							"signal-active"
+						]
 					}
 				},
-				"policy": "policy:c52d4f01c67e1103f3db48d457ce23fc8a7129e698822199f9a409230702b0ba"
+				"policy": "policy:24e5373ebf631d5059a08b7a24eba068040f6d667b4f82e2eefb7d6d563e4f5e"
 			},
 			"input": {
 				"acts": [
@@ -478,7 +553,9 @@
 							"activities": {
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out",
 									"raises": [
 										{
@@ -487,7 +564,9 @@
 											},
 											"id": "minors",
 											"requirement": "consent",
-											"sources": ["law"]
+											"sources": [
+												"law"
+											]
 										},
 										{
 											"ages": {
@@ -496,22 +575,28 @@
 											"grantBy": "guardian",
 											"id": "children",
 											"requirement": "consent",
-											"sources": ["law"]
+											"sources": [
+												"law"
+											]
 										}
 									]
 								}
 							},
-							"appliesTo": ["US-CA"],
+							"appliesTo": [
+								"US-CA"
+							],
 							"display": {
 								"en": {
 									"summary": "us-ca",
 									"title": "us-ca"
 								}
 							},
-							"duties": [
+							"settings": [
 								{
 									"id": "gpc",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"value": {
 										"gpc": [
 											{
@@ -530,11 +615,15 @@
 								{
 									"activity": "sale",
 									"id": "sells",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "valueExchange",
-											"in": ["monetary"]
+											"in": [
+												"monetary"
+											]
 										}
 									]
 								}
@@ -542,12 +631,18 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale"],
+									"activities": [
+										"sale"
+									],
 									"id": "opt-out-sale",
 									"key": "opt-out-sale",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Do not sell"
 									}
@@ -577,12 +672,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -593,7 +692,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -601,7 +700,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -612,7 +713,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -652,12 +755,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -668,7 +775,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -676,7 +783,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -687,7 +796,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -734,7 +845,10 @@
 						"necessary": {}
 					},
 					"release": {
-						"ageBounds": [13, 16],
+						"ageBounds": [
+							13,
+							16
+						],
 						"catalogue": "catalogue:test",
 						"coverage": {
 							"US-CA": [
@@ -742,7 +856,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["us-ca"]
+									"packs": [
+										"us-ca"
+									]
 								}
 							]
 						},
@@ -770,27 +886,49 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
 					}
 				},
 				"delivered": {
-					"notices": ["notice-at-collection"],
+					"notices": [
+						"notice-at-collection"
+					],
 					"objectionRoutes": []
 				},
-				"operations": ["shop-ads", "purpose:marketing", "purpose:analytics"],
+				"operations": [
+					"shop-ads",
+					"purpose:marketing",
+					"purpose:analytics"
+				],
 				"place": "US-CA",
 				"templateSet": {
 					"languages": {
@@ -847,14 +985,19 @@
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective"],
+				"acts": [
+					"req-1 effective"
+				],
 				"gates": {
 					"shop-ads": {
 						"open": false,
-						"reasons": ["notice-undelivered", "no-grant"]
+						"reasons": [
+							"notice-undelivered",
+							"no-grant"
+						]
 					}
 				},
-				"policy": "policy:f7966d9c86409b9ef3bad46c5082a9c9206a258812494853b327b82cef854b03"
+				"policy": "policy:e6d9abdfaeaf82f52fdc296d5607415e30ac0625f0e79a5f8dd3ca81bf0bae62"
 			},
 			"input": {
 				"acts": [
@@ -877,7 +1020,9 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					}
 				],
@@ -912,7 +1057,9 @@
 							"activities": {
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out",
 									"raises": [
 										{
@@ -921,7 +1068,9 @@
 											},
 											"id": "minors",
 											"requirement": "consent",
-											"sources": ["law"]
+											"sources": [
+												"law"
+											]
 										},
 										{
 											"ages": {
@@ -930,22 +1079,28 @@
 											"grantBy": "guardian",
 											"id": "children",
 											"requirement": "consent",
-											"sources": ["law"]
+											"sources": [
+												"law"
+											]
 										}
 									]
 								}
 							},
-							"appliesTo": ["US-CA"],
+							"appliesTo": [
+								"US-CA"
+							],
 							"display": {
 								"en": {
 									"summary": "us-ca",
 									"title": "us-ca"
 								}
 							},
-							"duties": [
+							"settings": [
 								{
 									"id": "gpc",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"value": {
 										"gpc": [
 											{
@@ -964,11 +1119,15 @@
 								{
 									"activity": "sale",
 									"id": "sells",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "valueExchange",
-											"in": ["monetary"]
+											"in": [
+												"monetary"
+											]
 										}
 									]
 								}
@@ -976,12 +1135,18 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale"],
+									"activities": [
+										"sale"
+									],
 									"id": "opt-out-sale",
 									"key": "opt-out-sale",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Do not sell"
 									}
@@ -1011,12 +1176,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -1027,7 +1196,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1035,7 +1204,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -1046,7 +1217,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -1086,12 +1259,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -1102,7 +1279,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1110,7 +1287,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -1121,7 +1300,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -1168,7 +1349,10 @@
 						"necessary": {}
 					},
 					"release": {
-						"ageBounds": [13, 16],
+						"ageBounds": [
+							13,
+							16
+						],
 						"catalogue": "catalogue:test",
 						"coverage": {
 							"US-CA": [
@@ -1176,7 +1360,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["us-ca"]
+									"packs": [
+										"us-ca"
+									]
 								}
 							]
 						},
@@ -1204,17 +1390,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -1224,7 +1426,9 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["shop-ads"],
+				"operations": [
+					"shop-ads"
+				],
 				"place": "US-CA",
 				"templateSet": {
 					"languages": {
@@ -1281,14 +1485,17 @@
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective", "req-2 effective"],
+				"acts": [
+					"req-1 effective",
+					"req-2 effective"
+				],
 				"gates": {
 					"stats": {
 						"open": true,
 						"reasons": []
 					}
 				},
-				"policy": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b"
+				"policy": "policy:def10d21e4c5bbc3e00fec793a3566938aacb2bf12e816245deb7b343317d63a"
 			},
 			"input": {
 				"acts": [
@@ -1311,7 +1518,9 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "operations",
-							"operations": ["stats"]
+							"operations": [
+								"stats"
+							]
 						}
 					},
 					{
@@ -1333,7 +1542,9 @@
 						"expectedRevision": "r1",
 						"target": {
 							"kind": "operations",
-							"operations": ["stats"]
+							"operations": [
+								"stats"
+							]
 						}
 					}
 				],
@@ -1375,13 +1586,17 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent",
 									"exceptions": [
 										{
 											"id": "audience",
 											"requirement": "consent",
-											"sources": ["law"],
+											"sources": [
+												"law"
+											],
 											"when": [
 												{
 													"fact": "aggregateOnly",
@@ -1392,14 +1607,16 @@
 									]
 								}
 							},
-							"appliesTo": ["EU"],
+							"appliesTo": [
+								"EU"
+							],
 							"display": {
 								"en": {
 									"summary": "eu-ep",
 									"title": "eu-ep"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1407,7 +1624,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -1436,20 +1655,26 @@
 									"uri": "https://example.test/product"
 								}
 							},
-							"delegates": ["audience"],
+							"delegates": [
+								"audience"
+							],
 							"id": "eu-ep"
 						},
 						{
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent",
 									"exceptions": [
 										{
 											"id": "audience",
-											"requirement": "objectable",
-											"sources": ["law"],
+											"requirement": "can-object",
+											"sources": [
+												"law"
+											],
 											"when": [
 												{
 													"fact": "aggregateOnly",
@@ -1464,14 +1689,16 @@
 									]
 								}
 							},
-							"appliesTo": ["FR"],
+							"appliesTo": [
+								"FR"
+							],
 							"display": {
 								"en": {
 									"summary": "fr",
 									"title": "fr"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1499,7 +1726,9 @@
 							"id": "fr",
 							"implements": {
 								"replaces": {
-									"eu-ep:audience": ["fr:audience"]
+									"eu-ep:audience": [
+										"fr:audience"
+									]
 								},
 								"template": "eu-ep"
 							}
@@ -1508,12 +1737,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -1524,7 +1757,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1532,7 +1765,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -1543,7 +1778,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -1583,12 +1820,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -1599,7 +1840,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1607,7 +1848,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -1618,7 +1861,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -1673,7 +1918,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["fr"]
+									"packs": [
+										"fr"
+									]
 								}
 							]
 						},
@@ -1701,27 +1948,47 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
 					}
 				},
 				"delivered": {
-					"notices": ["settings-link"],
+					"notices": [
+						"settings-link"
+					],
 					"objectionRoutes": []
 				},
-				"operations": ["stats"],
+				"operations": [
+					"stats"
+				],
 				"place": "FR"
 			},
 			"name": "objection-lifted"
@@ -1732,10 +1999,12 @@
 				"gates": {
 					"stats": {
 						"open": false,
-						"reasons": ["notice-undelivered"]
+						"reasons": [
+							"notice-undelivered"
+						]
 					}
 				},
-				"policy": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b"
+				"policy": "policy:def10d21e4c5bbc3e00fec793a3566938aacb2bf12e816245deb7b343317d63a"
 			},
 			"input": {
 				"acts": [],
@@ -1777,13 +2046,17 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent",
 									"exceptions": [
 										{
 											"id": "audience",
 											"requirement": "consent",
-											"sources": ["law"],
+											"sources": [
+												"law"
+											],
 											"when": [
 												{
 													"fact": "aggregateOnly",
@@ -1794,14 +2067,16 @@
 									]
 								}
 							},
-							"appliesTo": ["EU"],
+							"appliesTo": [
+								"EU"
+							],
 							"display": {
 								"en": {
 									"summary": "eu-ep",
 									"title": "eu-ep"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1809,7 +2084,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -1838,20 +2115,26 @@
 									"uri": "https://example.test/product"
 								}
 							},
-							"delegates": ["audience"],
+							"delegates": [
+								"audience"
+							],
 							"id": "eu-ep"
 						},
 						{
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent",
 									"exceptions": [
 										{
 											"id": "audience",
-											"requirement": "objectable",
-											"sources": ["law"],
+											"requirement": "can-object",
+											"sources": [
+												"law"
+											],
 											"when": [
 												{
 													"fact": "aggregateOnly",
@@ -1866,14 +2149,16 @@
 									]
 								}
 							},
-							"appliesTo": ["FR"],
+							"appliesTo": [
+								"FR"
+							],
 							"display": {
 								"en": {
 									"summary": "fr",
 									"title": "fr"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1901,7 +2186,9 @@
 							"id": "fr",
 							"implements": {
 								"replaces": {
-									"eu-ep:audience": ["fr:audience"]
+									"eu-ep:audience": [
+										"fr:audience"
+									]
 								},
 								"template": "eu-ep"
 							}
@@ -1910,12 +2197,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -1926,7 +2217,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1934,7 +2225,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -1945,7 +2238,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -1985,12 +2280,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -2001,7 +2300,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2009,7 +2308,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -2020,7 +2321,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -2075,7 +2378,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["fr"]
+									"packs": [
+										"fr"
+									]
 								}
 							]
 						},
@@ -2103,17 +2408,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -2121,9 +2442,13 @@
 				},
 				"delivered": {
 					"notices": [],
-					"objectionRoutes": ["stats"]
+					"objectionRoutes": [
+						"stats"
+					]
 				},
-				"operations": ["stats"],
+				"operations": [
+					"stats"
+				],
 				"place": "FR"
 			},
 			"name": "settings-link-unseen"
@@ -2141,7 +2466,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:a244eadff64581100c6cea2e84222118b74f608597a45916453524fd4fb86066"
+				"policy": "policy:55a24a88271f9796bcc478b5010a0bb89f7af17fbed5eb9964544ca7ee6d1aab"
 			},
 			"input": {
 				"acts": [],
@@ -2180,23 +2505,29 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								},
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2204,7 +2535,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -2215,11 +2548,15 @@
 								{
 									"activity": "sale",
 									"id": "sells",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "valueExchange",
-											"in": ["monetary"]
+											"in": [
+												"monetary"
+											]
 										}
 									]
 								}
@@ -2227,12 +2564,18 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale"],
+									"activities": [
+										"sale"
+									],
 									"id": "opt-out-sale",
 									"key": "opt-out-sale",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Do not sell"
 									}
@@ -2262,12 +2605,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -2278,7 +2625,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2286,7 +2633,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -2297,7 +2646,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -2337,12 +2688,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -2353,7 +2708,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2361,7 +2716,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -2372,7 +2729,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -2427,7 +2786,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -2455,17 +2816,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -2475,14 +2852,19 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "purpose:marketing"],
+				"operations": [
+					"ads",
+					"purpose:marketing"
+				],
 				"place": "GB"
 			},
 			"name": "fallback-none"
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective"],
+				"acts": [
+					"req-1 effective"
+				],
 				"gates": {
 					"purpose:marketing": {
 						"open": true,
@@ -2493,7 +2875,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:8807cdc4c05038fb3a1ace46cad1779ef86c08935cb032fb0c80ac0351b1b685"
+				"policy": "policy:d0594ab37d9d8a311cb10949972f70c502563f43a4fd605c66163053d4c22966"
 			},
 			"input": {
 				"acts": [
@@ -2545,21 +2927,27 @@
 							"activities": {
 								"processing": {
 									"id": "processing",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								}
 							},
-							"appliesTo": ["EU"],
+							"appliesTo": [
+								"EU"
+							],
 							"display": {
 								"en": {
 									"summary": "eu-opt-in",
 									"title": "eu-opt-in"
 								}
 							},
-							"duties": [
+							"settings": [
 								{
 									"id": "choice",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"value": {
 										"equalProminence": true,
 										"rejectOnFirstLayer": true
@@ -2573,7 +2961,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -2613,12 +3003,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -2629,7 +3023,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2637,7 +3031,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -2648,7 +3044,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -2688,12 +3086,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -2704,7 +3106,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2712,7 +3114,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -2723,7 +3127,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -2778,7 +3184,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["eu-opt-in"]
+									"packs": [
+										"eu-opt-in"
+									]
 								}
 							]
 						},
@@ -2806,17 +3214,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -2826,25 +3250,33 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["purpose:marketing", "purpose:necessary"],
+				"operations": [
+					"purpose:marketing",
+					"purpose:necessary"
+				],
 				"place": "FR"
 			},
 			"name": "no-services-eu-accept-all"
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective"],
+				"acts": [
+					"req-1 effective"
+				],
 				"gates": {
 					"purpose:marketing": {
 						"open": false,
-						"reasons": ["signal-active", "signal-active"]
+						"reasons": [
+							"signal-active",
+							"signal-active"
+						]
 					},
 					"purpose:functionality": {
 						"open": true,
 						"reasons": []
 					}
 				},
-				"policy": "policy:2f3dc2f5b482257d8ea3a127db4b5f779c4b4796baa8018f1c4bc63033de0286"
+				"policy": "policy:ed6893c5b5341099923cb12a9fbdc335616d4f4529386df25fbd15059e4f9653"
 			},
 			"input": {
 				"acts": [
@@ -2902,26 +3334,34 @@
 							"activities": {
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out"
 								},
 								"share": {
 									"id": "share",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out"
 								}
 							},
-							"appliesTo": ["US-CA"],
+							"appliesTo": [
+								"US-CA"
+							],
 							"display": {
 								"en": {
 									"summary": "us-ca",
 									"title": "us-ca"
 								}
 							},
-							"duties": [
+							"settings": [
 								{
 									"id": "gpc",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"value": {
 										"gpc": [
 											{
@@ -2943,22 +3383,30 @@
 								{
 									"activity": "sale",
 									"id": "marketing-sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "purpose",
-											"in": ["marketing"]
+											"in": [
+												"marketing"
+											]
 										}
 									]
 								},
 								{
 									"activity": "share",
 									"id": "marketing-share",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "purpose",
-											"in": ["marketing"]
+											"in": [
+												"marketing"
+											]
 										}
 									]
 								}
@@ -2966,12 +3414,19 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale", "share"],
+									"activities": [
+										"sale",
+										"share"
+									],
 									"id": "opt-out-sale-share",
 									"key": "opt-out-sale-share",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Do Not Sell or Share My Personal Information"
 									}
@@ -3001,12 +3456,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -3017,7 +3476,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3025,7 +3484,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -3036,7 +3497,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -3076,12 +3539,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -3092,7 +3559,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3100,7 +3567,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -3111,7 +3580,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -3166,7 +3637,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["us-ca"]
+									"packs": [
+										"us-ca"
+									]
 								}
 							]
 						},
@@ -3194,17 +3667,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -3214,7 +3703,10 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["purpose:marketing", "purpose:functionality"],
+				"operations": [
+					"purpose:marketing",
+					"purpose:functionality"
+				],
 				"place": "US-CA"
 			},
 			"name": "no-services-opt-out-gpc"
@@ -3232,7 +3724,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:e17120f631f77ad303d2450cb12b22e5d057ccc2396811dadda051e7c2d525fe"
+				"policy": "policy:000667654ad2c7ca5682516694f7aa20245ceed8f92abedea436cd6719750507"
 			},
 			"input": {
 				"acts": [],
@@ -3256,18 +3748,22 @@
 							"activities": {
 								"processing": {
 									"id": "processing",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "notice"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt-notice",
 									"title": "xt-notice"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3275,7 +3771,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -3315,12 +3813,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -3331,7 +3833,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3339,7 +3841,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -3350,7 +3854,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -3390,12 +3896,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -3406,7 +3916,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3414,7 +3924,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -3425,7 +3937,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -3480,7 +3994,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt-notice"]
+									"packs": [
+										"xt-notice"
+									]
 								}
 							]
 						},
@@ -3508,45 +4024,73 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
 					}
 				},
 				"delivered": {
-					"notices": ["first-layer"],
+					"notices": [
+						"first-layer"
+					],
 					"objectionRoutes": []
 				},
-				"operations": ["purpose:marketing", "purpose:necessary"],
+				"operations": [
+					"purpose:marketing",
+					"purpose:necessary"
+				],
 				"place": "XT"
 			},
 			"name": "no-services-notice-delivered"
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective", "req-2 effective"],
+				"acts": [
+					"req-1 effective",
+					"req-2 effective"
+				],
 				"gates": {
 					"ads": {
 						"open": false,
-						"reasons": ["right-exercised"]
+						"reasons": [
+							"right-exercised"
+						]
 					},
 					"purpose:marketing": {
 						"open": false,
-						"reasons": ["right-exercised"]
+						"reasons": [
+							"right-exercised"
+						]
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:ef092643e18563fb62510844ae57db510cad46fef6f268c1cd93c65a8ce39939"
 			},
 			"input": {
 				"acts": [
@@ -3569,7 +4113,9 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					},
 					{
@@ -3629,23 +4175,29 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								},
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3653,7 +4205,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -3664,11 +4218,15 @@
 								{
 									"activity": "sale",
 									"id": "sells",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "valueExchange",
-											"in": ["monetary"]
+											"in": [
+												"monetary"
+											]
 										}
 									]
 								}
@@ -3676,12 +4234,18 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale"],
+									"activities": [
+										"sale"
+									],
 									"id": "opt-out-sale",
 									"key": "opt-out-sale",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Do not sell"
 									}
@@ -3711,12 +4275,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -3727,7 +4295,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3735,7 +4303,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -3746,7 +4316,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -3786,12 +4358,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -3802,7 +4378,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3810,7 +4386,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -3821,7 +4399,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -3876,7 +4456,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -3904,17 +4486,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -3924,25 +4522,35 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "purpose:marketing"],
+				"operations": [
+					"ads",
+					"purpose:marketing"
+				],
 				"place": "XT"
 			},
 			"name": "account-opt-out-with-device-grant"
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective", "req-2 effective"],
+				"acts": [
+					"req-1 effective",
+					"req-2 effective"
+				],
 				"gates": {
 					"ads": {
 						"open": false,
-						"reasons": ["right-exercised"]
+						"reasons": [
+							"right-exercised"
+						]
 					},
 					"purpose:marketing": {
 						"open": false,
-						"reasons": ["right-exercised"]
+						"reasons": [
+							"right-exercised"
+						]
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:ef092643e18563fb62510844ae57db510cad46fef6f268c1cd93c65a8ce39939"
 			},
 			"input": {
 				"acts": [
@@ -3991,7 +4599,9 @@
 						"expectedRevision": "r1",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					}
 				],
@@ -4025,23 +4635,29 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								},
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4049,7 +4665,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -4060,11 +4678,15 @@
 								{
 									"activity": "sale",
 									"id": "sells",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "valueExchange",
-											"in": ["monetary"]
+											"in": [
+												"monetary"
+											]
 										}
 									]
 								}
@@ -4072,12 +4694,18 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale"],
+									"activities": [
+										"sale"
+									],
 									"id": "opt-out-sale",
 									"key": "opt-out-sale",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Do not sell"
 									}
@@ -4107,12 +4735,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -4123,7 +4755,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4131,7 +4763,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -4142,7 +4776,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -4182,12 +4818,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -4198,7 +4838,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4206,7 +4846,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -4217,7 +4859,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -4272,7 +4916,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -4300,17 +4946,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -4320,14 +4982,20 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "purpose:marketing"],
+				"operations": [
+					"ads",
+					"purpose:marketing"
+				],
 				"place": "XT"
 			},
 			"name": "device-opt-out-with-account-grant"
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective", "req-2 effective"],
+				"acts": [
+					"req-1 effective",
+					"req-2 effective"
+				],
 				"gates": {
 					"ads": {
 						"open": true,
@@ -4338,7 +5006,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:ef092643e18563fb62510844ae57db510cad46fef6f268c1cd93c65a8ce39939"
 			},
 			"input": {
 				"acts": [
@@ -4361,7 +5029,9 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					},
 					{
@@ -4387,7 +5057,9 @@
 						"expectedRevision": "r1",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					}
 				],
@@ -4421,23 +5093,29 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								},
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4445,7 +5123,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -4456,11 +5136,15 @@
 								{
 									"activity": "sale",
 									"id": "sells",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "valueExchange",
-											"in": ["monetary"]
+											"in": [
+												"monetary"
+											]
 										}
 									]
 								}
@@ -4468,12 +5152,18 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale"],
+									"activities": [
+										"sale"
+									],
 									"id": "opt-out-sale",
 									"key": "opt-out-sale",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Do not sell"
 									}
@@ -4503,12 +5193,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -4519,7 +5213,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4527,7 +5221,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -4538,7 +5234,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -4578,12 +5276,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -4594,7 +5296,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4602,7 +5304,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -4613,7 +5317,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -4668,7 +5374,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -4696,17 +5404,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -4716,14 +5440,20 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "purpose:marketing"],
+				"operations": [
+					"ads",
+					"purpose:marketing"
+				],
 				"place": "XT"
 			},
 			"name": "account-grant-over-older-device-refusal"
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective", "req-2 effective"],
+				"acts": [
+					"req-1 effective",
+					"req-2 effective"
+				],
 				"gates": {
 					"ads": {
 						"open": true,
@@ -4734,7 +5464,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:ef092643e18563fb62510844ae57db510cad46fef6f268c1cd93c65a8ce39939"
 			},
 			"input": {
 				"acts": [
@@ -4761,7 +5491,9 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					},
 					{
@@ -4783,7 +5515,9 @@
 						"expectedRevision": "r1",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					}
 				],
@@ -4817,23 +5551,29 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								},
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4841,7 +5581,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -4852,11 +5594,15 @@
 								{
 									"activity": "sale",
 									"id": "sells",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "valueExchange",
-											"in": ["monetary"]
+											"in": [
+												"monetary"
+											]
 										}
 									]
 								}
@@ -4864,12 +5610,18 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale"],
+									"activities": [
+										"sale"
+									],
 									"id": "opt-out-sale",
 									"key": "opt-out-sale",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Do not sell"
 									}
@@ -4899,12 +5651,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -4915,7 +5671,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4923,7 +5679,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -4934,7 +5692,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -4974,12 +5734,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -4990,7 +5754,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4998,7 +5762,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -5009,7 +5775,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -5064,7 +5832,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -5092,17 +5862,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -5112,7 +5898,10 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "purpose:marketing"],
+				"operations": [
+					"ads",
+					"purpose:marketing"
+				],
 				"place": "XT"
 			},
 			"name": "device-grant-over-older-account-refusal"
@@ -5128,14 +5917,18 @@
 				"gates": {
 					"ads": {
 						"open": false,
-						"reasons": ["right-exercised"]
+						"reasons": [
+							"right-exercised"
+						]
 					},
 					"purpose:marketing": {
 						"open": false,
-						"reasons": ["right-exercised"]
+						"reasons": [
+							"right-exercised"
+						]
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:ef092643e18563fb62510844ae57db510cad46fef6f268c1cd93c65a8ce39939"
 			},
 			"input": {
 				"acts": [
@@ -5158,7 +5951,9 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					},
 					{
@@ -5266,23 +6061,29 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								},
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5290,7 +6091,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -5301,11 +6104,15 @@
 								{
 									"activity": "sale",
 									"id": "sells",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "valueExchange",
-											"in": ["monetary"]
+											"in": [
+												"monetary"
+											]
 										}
 									]
 								}
@@ -5313,12 +6120,18 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale"],
+									"activities": [
+										"sale"
+									],
 									"id": "opt-out-sale",
 									"key": "opt-out-sale",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Do not sell"
 									}
@@ -5348,12 +6161,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -5364,7 +6181,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5372,7 +6189,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -5383,7 +6202,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -5423,12 +6244,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -5439,7 +6264,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5447,7 +6272,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -5458,7 +6285,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -5513,7 +6342,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -5541,17 +6372,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -5561,14 +6408,19 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "purpose:marketing"],
+				"operations": [
+					"ads",
+					"purpose:marketing"
+				],
 				"place": "XT"
 			},
 			"name": "lifted-account-right-with-device-right-active"
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective"],
+				"acts": [
+					"req-1 effective"
+				],
 				"gates": {
 					"ads": {
 						"open": true,
@@ -5576,14 +6428,18 @@
 					},
 					"pixel": {
 						"open": false,
-						"reasons": ["no-grant"]
+						"reasons": [
+							"no-grant"
+						]
 					},
 					"purpose:marketing": {
 						"open": false,
-						"reasons": ["no-grant"]
+						"reasons": [
+							"no-grant"
+						]
 					}
 				},
-				"policy": "policy:8f1cefba54f351bf67e3466c5040020738fd45842181ef49fd3748cf6efa2868"
+				"policy": "policy:e4da386acbfe4f5f332f712e185d6f4571ad8c61f2eabdaa71ad2fc67de12742"
 			},
 			"input": {
 				"age": "unknown",
@@ -5623,21 +6479,27 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [
+							"settings": [
 								{
-									"id": "duties",
-									"sources": ["law"],
+									"id": "settings",
+									"sources": [
+										"law"
+									],
 									"value": {
 										"vendors": "choice"
 									}
@@ -5650,7 +6512,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -5685,12 +6549,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -5701,7 +6569,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5709,7 +6577,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -5720,7 +6590,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -5760,12 +6632,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -5776,7 +6652,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5784,7 +6660,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -5795,7 +6673,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -5850,7 +6730,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -5878,17 +6760,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -5898,7 +6796,11 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "pixel", "purpose:marketing"],
+				"operations": [
+					"ads",
+					"pixel",
+					"purpose:marketing"
+				],
 				"place": "XT",
 				"acts": [
 					{
@@ -5920,7 +6822,9 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "operations",
-							"operations": ["ads"]
+							"operations": [
+								"ads"
+							]
 						}
 					}
 				]
@@ -5929,7 +6833,9 @@
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective"],
+				"acts": [
+					"req-1 effective"
+				],
 				"gates": {
 					"ads": {
 						"open": true,
@@ -5944,7 +6850,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:8f1cefba54f351bf67e3466c5040020738fd45842181ef49fd3748cf6efa2868"
+				"policy": "policy:e4da386acbfe4f5f332f712e185d6f4571ad8c61f2eabdaa71ad2fc67de12742"
 			},
 			"input": {
 				"age": "unknown",
@@ -5984,21 +6890,27 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [
+							"settings": [
 								{
-									"id": "duties",
-									"sources": ["law"],
+									"id": "settings",
+									"sources": [
+										"law"
+									],
 									"value": {
 										"vendors": "choice"
 									}
@@ -6011,7 +6923,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -6046,12 +6960,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -6062,7 +6980,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6070,7 +6988,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -6081,7 +7001,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -6121,12 +7043,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -6137,7 +7063,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6145,7 +7071,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -6156,7 +7084,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -6211,7 +7141,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -6239,17 +7171,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -6259,7 +7207,11 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "pixel", "purpose:marketing"],
+				"operations": [
+					"ads",
+					"pixel",
+					"purpose:marketing"
+				],
 				"place": "XT",
 				"acts": [
 					{
@@ -6281,7 +7233,10 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "operations",
-							"operations": ["ads", "pixel"]
+							"operations": [
+								"ads",
+								"pixel"
+							]
 						}
 					}
 				]
@@ -6290,11 +7245,17 @@
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective", "req-2 effective", "req-3 effective"],
+				"acts": [
+					"req-1 effective",
+					"req-2 effective",
+					"req-3 effective"
+				],
 				"gates": {
 					"ads": {
 						"open": false,
-						"reasons": ["no-grant"]
+						"reasons": [
+							"no-grant"
+						]
 					},
 					"pixel": {
 						"open": true,
@@ -6302,10 +7263,12 @@
 					},
 					"purpose:marketing": {
 						"open": false,
-						"reasons": ["no-grant"]
+						"reasons": [
+							"no-grant"
+						]
 					}
 				},
-				"policy": "policy:8f1cefba54f351bf67e3466c5040020738fd45842181ef49fd3748cf6efa2868"
+				"policy": "policy:e4da386acbfe4f5f332f712e185d6f4571ad8c61f2eabdaa71ad2fc67de12742"
 			},
 			"input": {
 				"age": "unknown",
@@ -6345,21 +7308,27 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [
+							"settings": [
 								{
-									"id": "duties",
-									"sources": ["law"],
+									"id": "settings",
+									"sources": [
+										"law"
+									],
 									"value": {
 										"vendors": "choice"
 									}
@@ -6372,7 +7341,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -6407,12 +7378,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -6423,7 +7398,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6431,7 +7406,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -6442,7 +7419,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -6482,12 +7461,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -6498,7 +7481,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6506,7 +7489,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -6517,7 +7502,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -6572,7 +7559,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -6600,17 +7589,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -6620,7 +7625,11 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "pixel", "purpose:marketing"],
+				"operations": [
+					"ads",
+					"pixel",
+					"purpose:marketing"
+				],
 				"place": "XT",
 				"acts": [
 					{
@@ -6642,7 +7651,9 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					},
 					{
@@ -6664,7 +7675,10 @@
 						"expectedRevision": "r1",
 						"target": {
 							"kind": "operations",
-							"operations": ["ads", "pixel"]
+							"operations": [
+								"ads",
+								"pixel"
+							]
 						}
 					},
 					{
@@ -6686,7 +7700,9 @@
 						"expectedRevision": "r2",
 						"target": {
 							"kind": "operations",
-							"operations": ["ads"]
+							"operations": [
+								"ads"
+							]
 						}
 					}
 				]
@@ -6695,7 +7711,10 @@
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective", "req-2 effective"],
+				"acts": [
+					"req-1 effective",
+					"req-2 effective"
+				],
 				"gates": {
 					"ads": {
 						"open": true,
@@ -6703,14 +7722,18 @@
 					},
 					"health-ads": {
 						"open": false,
-						"reasons": ["no-grant"]
+						"reasons": [
+							"no-grant"
+						]
 					},
 					"purpose:marketing": {
 						"open": false,
-						"reasons": ["no-grant"]
+						"reasons": [
+							"no-grant"
+						]
 					}
 				},
-				"policy": "policy:c8aebaad2bfcedf97a3a695e88916cc7ed76128745089ffe0edb96ee72c1ed6e"
+				"policy": "policy:30a7a3b5eb5a5c2a64bfb3b0a07aa3f30347b5c4067f26eab4147462922013b5"
 			},
 			"input": {
 				"acts": [
@@ -6733,7 +7756,9 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					},
 					{
@@ -6755,7 +7780,10 @@
 						"expectedRevision": "r1",
 						"target": {
 							"kind": "operations",
-							"operations": ["ads", "health-ads"]
+							"operations": [
+								"ads",
+								"health-ads"
+							]
 						}
 					}
 				],
@@ -6783,7 +7811,9 @@
 							{
 								"facts": {
 									"accessesDevice": true,
-									"dataCategories": ["health"]
+									"dataCategories": [
+										"health"
+									]
 								},
 								"id": "health-ads",
 								"purpose": "marketing",
@@ -6797,34 +7827,44 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								},
 								"sensitive-use": {
 									"id": "sensitive-use",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent",
 									"raises": [
 										{
 											"grantBy": "guardian",
 											"id": "guardian-only",
 											"requirement": "consent",
-											"sources": ["law"]
+											"sources": [
+												"law"
+											]
 										}
 									]
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [
+							"settings": [
 								{
-									"id": "duties",
-									"sources": ["law"],
+									"id": "settings",
+									"sources": [
+										"law"
+									],
 									"value": {
 										"vendors": "choice"
 									}
@@ -6837,7 +7877,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -6849,11 +7891,15 @@
 									"activity": "sensitive-use",
 									"id": "health",
 									"onUnknown": "ignore",
-									"sources": ["counsel"],
+									"sources": [
+										"counsel"
+									],
 									"when": [
 										{
 											"fact": "dataCategories",
-											"intersects": ["health"]
+											"intersects": [
+												"health"
+											]
 										}
 									]
 								}
@@ -6884,12 +7930,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -6900,7 +7950,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6908,7 +7958,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -6919,7 +7971,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -6959,12 +8013,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -6975,7 +8033,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6983,7 +8041,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -6994,7 +8054,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -7049,7 +8111,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -7077,17 +8141,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -7097,14 +8177,21 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "health-ads", "purpose:marketing"],
+				"operations": [
+					"ads",
+					"health-ads",
+					"purpose:marketing"
+				],
 				"place": "XT"
 			},
 			"name": "vendors-choice-guardian-sibling-keeps-purpose-closed"
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective", "req-2 effective"],
+				"acts": [
+					"req-1 effective",
+					"req-2 effective"
+				],
 				"gates": {
 					"stats": {
 						"open": true,
@@ -7112,14 +8199,17 @@
 					},
 					"beacon": {
 						"open": false,
-						"reasons": ["right-exercised", "no-grant"]
+						"reasons": [
+							"right-exercised",
+							"no-grant"
+						]
 					},
 					"purpose:analytics": {
 						"open": true,
 						"reasons": []
 					}
 				},
-				"policy": "policy:0b7202a735e9a7eef2e815511f0122b689648c9b18e7373aa4edd848effa6447"
+				"policy": "policy:50c8d8432431f29ce5f6181ee9a0358a74702b677faac61b94031aede54b59ca"
 			},
 			"input": {
 				"acts": [
@@ -7164,7 +8254,9 @@
 						"expectedRevision": "r1",
 						"target": {
 							"kind": "operations",
-							"operations": ["stats"]
+							"operations": [
+								"stats"
+							]
 						}
 					}
 				],
@@ -7206,26 +8298,34 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								},
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [
+							"settings": [
 								{
-									"id": "duties",
-									"sources": ["law"],
+									"id": "settings",
+									"sources": [
+										"law"
+									],
 									"value": {
 										"vendors": "choice"
 									}
@@ -7238,7 +8338,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -7250,11 +8352,15 @@
 									"activity": "sale",
 									"id": "sale-exchange",
 									"onUnknown": "ignore",
-									"sources": ["counsel"],
+									"sources": [
+										"counsel"
+									],
 									"when": [
 										{
 											"fact": "valueExchange",
-											"in": ["monetary"]
+											"in": [
+												"monetary"
+											]
 										}
 									]
 								}
@@ -7262,12 +8368,18 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale"],
+									"activities": [
+										"sale"
+									],
 									"id": "opt-out-sale",
 									"key": "opt-out-sale",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Opt out of sale"
 									}
@@ -7297,12 +8409,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -7313,7 +8429,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -7321,7 +8437,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -7332,7 +8450,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -7372,12 +8492,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -7388,7 +8512,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -7396,7 +8520,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -7407,7 +8533,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -7462,7 +8590,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -7490,17 +8620,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -7510,25 +8656,37 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["stats", "beacon", "purpose:analytics"],
+				"operations": [
+					"stats",
+					"beacon",
+					"purpose:analytics"
+				],
 				"place": "XT"
 			},
 			"name": "vendors-choice-locked-sibling-opens-purpose"
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective", "req-2 effective", "req-3 effective"],
+				"acts": [
+					"req-1 effective",
+					"req-2 effective",
+					"req-3 effective"
+				],
 				"gates": {
 					"beacon": {
 						"open": false,
-						"reasons": ["right-exercised"]
+						"reasons": [
+							"right-exercised"
+						]
 					},
 					"purpose:analytics": {
 						"open": false,
-						"reasons": ["right-exercised"]
+						"reasons": [
+							"right-exercised"
+						]
 					}
 				},
-				"policy": "policy:964d9d5a521db73105289073820c6e219124251393ee3966aa7df0d228040b78"
+				"policy": "policy:28181a50751e07e58ee9c937440ab401b88c6c22874f617230d6d40ce15d3a39"
 			},
 			"input": {
 				"acts": [
@@ -7551,7 +8709,9 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["analytics"]
+							"purposes": [
+								"analytics"
+							]
 						}
 					},
 					{
@@ -7573,7 +8733,9 @@
 						"expectedRevision": "r1",
 						"target": {
 							"kind": "operations",
-							"operations": ["beacon"]
+							"operations": [
+								"beacon"
+							]
 						}
 					},
 					{
@@ -7629,26 +8791,34 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								},
 								"sale": {
 									"id": "sale",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "opt-out"
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [
+							"settings": [
 								{
-									"id": "duties",
-									"sources": ["law"],
+									"id": "settings",
+									"sources": [
+										"law"
+									],
 									"value": {
 										"vendors": "choice"
 									}
@@ -7661,7 +8831,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -7673,11 +8845,15 @@
 									"activity": "sale",
 									"id": "sale-exchange",
 									"onUnknown": "ignore",
-									"sources": ["counsel"],
+									"sources": [
+										"counsel"
+									],
 									"when": [
 										{
 											"fact": "valueExchange",
-											"in": ["monetary"]
+											"in": [
+												"monetary"
+											]
 										}
 									]
 								}
@@ -7685,12 +8861,18 @@
 							"kind": "authority",
 							"rights": [
 								{
-									"activities": ["sale"],
+									"activities": [
+										"sale"
+									],
 									"id": "opt-out-sale",
 									"key": "opt-out-sale",
-									"placement": ["persistent-link"],
+									"placement": [
+										"persistent-link"
+									],
 									"scope": "both",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"titles": {
 										"en": "Opt out of sale"
 									}
@@ -7720,12 +8902,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -7736,7 +8922,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -7744,7 +8930,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -7755,7 +8943,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -7795,12 +8985,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -7811,7 +9005,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -7819,7 +9013,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -7830,7 +9026,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -7885,7 +9083,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -7913,17 +9113,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -7933,14 +9149,20 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["beacon", "purpose:analytics"],
+				"operations": [
+					"beacon",
+					"purpose:analytics"
+				],
 				"place": "XT"
 			},
 			"name": "vendors-choice-all-locked-keeps-purpose-closed"
 		},
 		{
 			"expected": {
-				"acts": ["req-1 effective", "req-2 effective"],
+				"acts": [
+					"req-1 effective",
+					"req-2 effective"
+				],
 				"gates": {
 					"ads": {
 						"open": true,
@@ -7948,14 +9170,18 @@
 					},
 					"health-ads": {
 						"open": false,
-						"reasons": ["no-grant"]
+						"reasons": [
+							"no-grant"
+						]
 					},
 					"purpose:marketing": {
 						"open": false,
-						"reasons": ["no-grant"]
+						"reasons": [
+							"no-grant"
+						]
 					}
 				},
-				"policy": "policy:f8256ff8f7cf1971a50770a2dc2dbe2539fec598b3b71397be260f20a5a837e4"
+				"policy": "policy:1ad649c7ac9fbafe21544cde72e4f4656cae2f29246808cd58208a8719c53296"
 			},
 			"input": {
 				"acts": [
@@ -7978,7 +9204,9 @@
 						"expectedRevision": "root",
 						"target": {
 							"kind": "purposes",
-							"purposes": ["marketing"]
+							"purposes": [
+								"marketing"
+							]
 						}
 					},
 					{
@@ -8000,7 +9228,9 @@
 						"expectedRevision": "r1",
 						"target": {
 							"kind": "operations",
-							"operations": ["ads"]
+							"operations": [
+								"ads"
+							]
 						}
 					}
 				],
@@ -8012,7 +9242,9 @@
 							"health-ads": {
 								"facts": {
 									"accessesDevice": false,
-									"dataCategories": ["health"]
+									"dataCategories": [
+										"health"
+									]
 								},
 								"id": "health-ads",
 								"purpose": "marketing",
@@ -8049,28 +9281,36 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent"
 								},
 								"sensitive-use": {
 									"id": "sensitive-use",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"default": "consent",
 									"grantBy": "guardian",
 									"separate": true
 								}
 							},
-							"appliesTo": ["XT"],
+							"appliesTo": [
+								"XT"
+							],
 							"display": {
 								"en": {
 									"summary": "xt",
 									"title": "xt"
 								}
 							},
-							"duties": [
+							"settings": [
 								{
-									"id": "duties",
-									"sources": ["law"],
+									"id": "settings",
+									"sources": [
+										"law"
+									],
 									"value": {
 										"vendors": "choice"
 									}
@@ -8083,7 +9323,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["law"],
+									"sources": [
+										"law"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -8095,11 +9337,15 @@
 									"activity": "sensitive-use",
 									"id": "health",
 									"onUnknown": "ignore",
-									"sources": ["counsel"],
+									"sources": [
+										"counsel"
+									],
 									"when": [
 										{
 											"fact": "dataCategories",
-											"intersects": ["health"]
+											"intersects": [
+												"health"
+											]
 										}
 									]
 								}
@@ -8130,12 +9376,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -8146,7 +9396,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -8154,7 +9404,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -8165,7 +9417,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -8205,12 +9459,16 @@
 							"activities": {
 								"device-access": {
 									"id": "device-access",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								},
 								"processing": {
 									"id": "processing",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"default": "consent"
 								}
 							},
@@ -8221,7 +9479,7 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
+							"settings": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -8229,7 +9487,9 @@
 								{
 									"activity": "device-access",
 									"id": "device",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "accessesDevice",
@@ -8240,7 +9500,9 @@
 								{
 									"activity": "processing",
 									"id": "optional",
-									"sources": ["product"],
+									"sources": [
+										"product"
+									],
 									"when": [
 										{
 											"fact": "purpose",
@@ -8295,7 +9557,9 @@
 									"effective": {
 										"from": "2026-01-01T00:00:00Z"
 									},
-									"packs": ["xt"]
+									"packs": [
+										"xt"
+									]
 								}
 							]
 						},
@@ -8323,17 +9587,33 @@
 					},
 					"territories": {
 						"parents": {
-							"DE": ["EU"],
+							"DE": [
+								"EU"
+							],
 							"EU": [],
-							"FR": ["EU"],
-							"FR-IDF": ["FR"],
+							"FR": [
+								"EU"
+							],
+							"FR-IDF": [
+								"FR"
+							],
 							"GB": [],
-							"IT": ["EU"],
+							"IT": [
+								"EU"
+							],
 							"US": [],
-							"US-CA": ["US"],
-							"US-CT": ["US"],
-							"US-OR": ["US"],
-							"US-TX": ["US"],
+							"US-CA": [
+								"US"
+							],
+							"US-CT": [
+								"US"
+							],
+							"US-OR": [
+								"US"
+							],
+							"US-TX": [
+								"US"
+							],
 							"XA": [],
 							"XT": []
 						}
@@ -8343,7 +9623,11 @@
 					"notices": [],
 					"objectionRoutes": []
 				},
-				"operations": ["ads", "health-ads", "purpose:marketing"],
+				"operations": [
+					"ads",
+					"health-ads",
+					"purpose:marketing"
+				],
 				"place": "XT"
 			},
 			"name": "vendors-choice-separate-guardian-sibling-keeps-purpose-closed"

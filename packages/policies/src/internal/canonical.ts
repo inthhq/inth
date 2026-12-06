@@ -18,7 +18,7 @@ import type {
 	Appearance,
 	Attestation,
 	Clause,
-	Duties,
+	PolicySettings,
 	Facts,
 	Operation,
 	Palette,
@@ -73,18 +73,18 @@ export const canonicalFacts = function canonicalFacts(
 	return { ...facts, dataCategories: uniqueSorted(facts.dataCategories) };
 };
 
-export const canonicalDuties = function canonicalDuties(
-	duties: Duties
-): Duties {
-	const out: Duties = { ...duties };
-	if (duties.languagesOffer !== undefined) {
-		out.languagesOffer = uniqueSorted(duties.languagesOffer);
+export const canonicalSettings = function canonicalSettings(
+	settings: PolicySettings
+): PolicySettings {
+	const out: PolicySettings = { ...settings };
+	if (settings.languagesOffer !== undefined) {
+		out.languagesOffer = uniqueSorted(settings.languagesOffer);
 	}
-	if (duties.recordFieldsForbidden !== undefined) {
-		out.recordFieldsForbidden = uniqueSorted(duties.recordFieldsForbidden);
+	if (settings.recordFieldsForbidden !== undefined) {
+		out.recordFieldsForbidden = uniqueSorted(settings.recordFieldsForbidden);
 	}
-	if (duties.gpc !== undefined) {
-		out.gpc = canonicalOrder(duties.gpc);
+	if (settings.gpc !== undefined) {
+		out.gpc = canonicalOrder(settings.gpc);
 	}
 	return out;
 };
@@ -107,7 +107,7 @@ export const canonicalRow = function canonicalRow<T extends Row>(row: T): T {
 		out.placement = uniqueSorted(right.placement);
 	}
 	if ('value' in row) {
-		out.value = canonicalDuties(row.value as Duties);
+		out.value = canonicalSettings(row.value as PolicySettings);
 	}
 	return out as T;
 };
@@ -133,7 +133,8 @@ export const canonicalService = (service: Service): Service => ({
 const canonicalTighten = (t: Tighten): Tighten => ({
 	...t,
 	disableExceptions: optionalSet(t.disableExceptions),
-	duties: t.duties === undefined ? undefined : canonicalDuties(t.duties),
+	settings:
+		t.settings === undefined ? undefined : canonicalSettings(t.settings),
 	where: uniqueSorted(t.where),
 });
 

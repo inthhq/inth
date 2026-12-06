@@ -801,7 +801,7 @@ private sealed class GrantorResult {
 	data class Ineffective(val reason: IneffectiveReason) : GrantorResult()
 }
 
-private fun grantor(act: Act, duties: ResolvedDuties): GrantorResult {
+private fun grantor(act: Act, settings: ResolvedSettings): GrantorResult {
 	val actor = act.actor
 	if (act.scope == Scope.KNOWN_PERSON && actor.authorization == null) {
 		return GrantorResult.Ineffective(IneffectiveReason.NEEDS_AUTHORITY)
@@ -817,7 +817,7 @@ private fun grantor(act: Act, duties: ResolvedDuties): GrantorResult {
 		ActorType.AGENT -> {
 			if (actor.confirmedBy == ConfirmedBy.GUARDIAN && actor.authorization?.kind != AuthorizationKind.GUARDIAN) {
 				GrantorResult.Ineffective(IneffectiveReason.NEEDS_GUARDIAN)
-			} else if (duties.agentsGrant == AgentsGrantMode.ALLOWED || actor.confirmedBy != null) {
+			} else if (settings.agentsGrant == AgentsGrantMode.ALLOWED || actor.confirmedBy != null) {
 				GrantorResult.Eligible(GrantBy.AGENT)
 			} else {
 				GrantorResult.Ineffective(IneffectiveReason.NEEDS_PERSON)
@@ -1200,7 +1200,7 @@ private fun checkExpanding(
 	if (act.verification != Verification.VERIFIED) {
 		return GrantorResult.Ineffective(IneffectiveReason.UNVERIFIED)
 	}
-	val byResult = grantor(act, policy.duties)
+	val byResult = grantor(act, policy.settings)
 	if (byResult is GrantorResult.Ineffective) return byResult
 	val err = restrictionCheck(state, act, policy)
 	return if (err != null) GrantorResult.Ineffective(err) else byResult
@@ -1416,7 +1416,7 @@ internal fun reduceState(
  */
 internal fun canResolicit(refusedAt: String, policy: ResolvedPolicy, at: String): Boolean {
 	val reaskAfter = policy.reaskAfter ?: return false
-	val min = pickExact(refusedAt, policy.duties.refusalMin.orEmpty(), DeadlinePick.LATEST)
+	val min = pickExact(refusedAt, policy.settings.refusalMin.orEmpty(), DeadlinePick.LATEST)
 	if (min != null && compareToExact(at, min) < 0) {
 		return false
 	}

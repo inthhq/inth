@@ -33,7 +33,7 @@ export {
 	type V3Appearance,
 	type V3Constraint,
 	type V3Container,
-	type V3Duties,
+	type V3Settings,
 	type V3EnvelopeInputs,
 	type V3InitOutput,
 	type V3InitQuery,

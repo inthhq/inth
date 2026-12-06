@@ -21,7 +21,7 @@ import type {
 	OperationKey,
 	Period,
 	Purpose,
-	ResolvedDuties,
+	ResolvedSettings,
 	ResolvedPolicy,
 } from './types';
 import { syntheticKey } from './vocabulary';
@@ -805,7 +805,7 @@ const lacksSignedPermission = function lacksSignedPermission(
 /** D16, D17: who an expanding act counts as, or why it is ineffective. */
 const grantor = function grantor(
 	act: Act,
-	duties: ResolvedDuties
+	settings: ResolvedSettings
 ): GrantBy | IneffectiveReason {
 	const { actor } = act;
 	if (act.scope === 'known-person' && actor.authorization === undefined) {
@@ -827,7 +827,8 @@ const grantor = function grantor(
 			) {
 				return 'needs-guardian';
 			}
-			return duties.agentsGrant === 'allowed' || actor.confirmedBy !== undefined
+			return settings.agentsGrant === 'allowed' ||
+				actor.confirmedBy !== undefined
 				? 'agent'
 				: 'needs-person';
 		default:
@@ -1325,7 +1326,7 @@ const checkExpanding = function checkExpanding(
 	if (act.verification !== 'verified') {
 		return 'unverified';
 	}
-	const by = grantor(act, policy.duties);
+	const by = grantor(act, policy.settings);
 	if (by !== 'subject' && by !== 'guardian' && by !== 'agent') {
 		return by;
 	}
@@ -1594,13 +1595,13 @@ export const observeSignals = function observeSignals(
  */
 export const canResolicit = function canResolicit(
 	refusedAt: Instant,
-	policy: Pick<ResolvedPolicy, 'duties' | 'reaskAfter'>,
+	policy: Pick<ResolvedPolicy, 'settings' | 'reaskAfter'>,
 	at: Instant
 ): boolean {
 	if (policy.reaskAfter === undefined) {
 		return false;
 	}
-	const min = pickExact(refusedAt, policy.duties.refusalMin ?? [], 'latest');
+	const min = pickExact(refusedAt, policy.settings.refusalMin ?? [], 'latest');
 	if (min !== null && compareToExact(at, min) < 0) {
 		return false;
 	}

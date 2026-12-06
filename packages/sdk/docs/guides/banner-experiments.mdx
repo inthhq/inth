@@ -12,7 +12,7 @@ Run A/B tests on `ConsentBanner` theme tokens, slots, button styles, and policy-
 
 ## Define the experiment
 
-Your existing `theme` and policy presentation form the `control` arm. Each key in `arms` may vary `theme` overrides (tokens, slots, and `consentActions`) and prompt layout (`prompt.container`, `prompt.edgeStyle`, and `prompt.blockUntilChoice`). Action layout and ordering (`prompt.layout`, `prompt.primaryActions`), `preferences`, `optOutLink`, and copy come from your policy and are refused at init if set on an arm. When a layout arm conflicts with a visitor's resolved policy duties (blocking via `prompt.blockUntilChoice: true` or `{ type: 'card', position: 'center' }` when `pageBlocking` is forbidden or the policy does not show a choice prompt, or `{ type: 'pill' }` under IAB TCF), Inth falls back to the default presentation and excludes that visitor (`experiment: null`).
+Your existing `theme` and policy presentation form the `control` arm. Each key in `arms` may vary `theme` overrides (tokens, slots, and `consentActions`) and prompt layout (`prompt.container`, `prompt.edgeStyle`, and `prompt.blockUntilChoice`). Action layout and ordering (`prompt.layout`, `prompt.primaryActions`), `preferences`, `optOutLink`, and copy come from your policy and are refused at init if set on an arm. When a layout arm conflicts with a visitor's resolved policy settings (blocking via `prompt.blockUntilChoice: true` or `{ type: 'card', position: 'center' }` when `pageBlocking` is forbidden or the policy does not show a choice prompt, or `{ type: 'pill' }` under IAB TCF), Inth falls back to the default presentation and excludes that visitor (`experiment: null`).
 
 Add `experiment` to your provider and pass the arm resolved by your feature flag:
 

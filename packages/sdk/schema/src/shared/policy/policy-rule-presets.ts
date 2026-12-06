@@ -360,7 +360,7 @@ const countryOptOut = function countryOptOut(
 		prompt: 'none',
 		review: regionalReview(sources, [
 			'Only for processing whose reviewed basis permits it before a consent choice. This preset does not establish that basis.',
-			'Supply required information before processing and persistent refusal controls. A no-prompt setting does not remove those duties.',
+			'Supply required information before processing and persistent refusal controls. A no-prompt setting does not remove those settings.',
 			...assumptions,
 		]),
 		validity: { choiceDays: 365 },
@@ -409,7 +409,7 @@ const canadaRule = function canadaRule(mode: 'opt-in' | 'opt-out'): PolicyRule {
 export interface PolicyRulePresets {
 	/** Australia: notified, expected nonsensitive processing with persistent refusal. */
 	australiaOptOut: () => PolicyRule;
-	/** Japan: no prompt when APPI consent triggers are absent and publication duties are met. */
+	/** Japan: no prompt when APPI consent triggers are absent and publication settings are met. */
 	japanOptOut: () => PolicyRule;
 	/** Canada outside Quebec: express-choice alternative for reviewed processing. */
 	canadaOptIn: () => PolicyRule;
@@ -817,7 +817,7 @@ export const policyRulePresets: PolicyRulePresets = {
 			],
 			[
 				'Law 91/2025/QH15 and Decree 356/2025 took effect on 1 January 2026. Article 28(8) requires consent before behavioral/personalized advertising; Decree Article 6 rejects default consent and requires evidence.',
-				'Keep distinct purposes separately selectable. This category preset does not implement processing impact assessments, transfer duties or platform-specific tracking obligations.',
+				'Keep distinct purposes separately selectable. This category preset does not implement processing impact assessments, transfer settings or platform-specific tracking obligations.',
 			]
 		),
 	worldNone: () => worldNoneRule(),

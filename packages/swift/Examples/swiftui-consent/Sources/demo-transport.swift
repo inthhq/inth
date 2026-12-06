@@ -102,7 +102,7 @@ struct DemoTransport: SessionTransport {
        "status": "active",
        "territory": "XT"
       },
-      "duties": {
+      "settings": {
        "rejectOnFirstLayer": true
       },
       "hash": "policy:183498192cbcc419ecd9bbcc62a322100bdd5c00ce553e539e919e7cd21a9de0",

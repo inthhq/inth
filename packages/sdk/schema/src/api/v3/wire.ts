@@ -68,7 +68,7 @@ export type {
 	V3Appearance,
 	V3Constraint,
 	V3Container,
-	V3Duties,
+	V3Settings,
 	V3EnvelopeInputs,
 	V3InitOutput,
 	V3InitQuery,
@@ -807,7 +807,7 @@ const FORBIDDEN_FIELDS_SET: ReadonlySet<string> = new Set([
 	'userAgent',
 ]);
 
-const isValidDutiesCore = (d: Record<string, unknown>): boolean =>
+const isValidSettingsCore = (d: Record<string, unknown>): boolean =>
 	isOptionalEnum(d.agentsGrant, AGENTS_GRANT_SET) &&
 	isOptionalPeriods(d.consentMax) &&
 	isOptionalBool(d.equalProminence) &&
@@ -820,7 +820,7 @@ const isValidDutiesCore = (d: Record<string, unknown>): boolean =>
 	isOptionalEnum(d.onClose, NOTHING_REFUSE_SET) &&
 	isOptionalEnum(d.onContinue, NOTHING_REFUSE_SET);
 
-const isValidDutiesExtra = (d: Record<string, unknown>): boolean =>
+const isValidSettingsExtra = (d: Record<string, unknown>): boolean =>
 	isOptionalEnum(d.pageBlocking, ALLOWED_FORBIDDEN_SET) &&
 	isOptionalEnum(d.preselected, ALLOWED_FORBIDDEN_SET) &&
 	isOptionalEnum(d.recordLanguage, RECORD_LANG_SET) &&
@@ -832,7 +832,7 @@ const isValidDutiesExtra = (d: Record<string, unknown>): boolean =>
 	(d.unknownAgeAs === undefined || isNonNegInt(d.unknownAgeAs)) &&
 	isOptionalEnum(d.vendors, VENDORS_DUTY_SET);
 
-const isValidDutiesCollections = (d: Record<string, unknown>): boolean =>
+const isValidSettingsCollections = (d: Record<string, unknown>): boolean =>
 	(d.gpc === undefined ||
 		(Array.isArray(d.gpc) &&
 			d.gpc.every(
@@ -853,11 +853,11 @@ const isValidDutiesCollections = (d: Record<string, unknown>): boolean =>
 				(f) => typeof f === 'string' && FORBIDDEN_FIELDS_SET.has(f)
 			)));
 
-const isValidDuties = (value: unknown): boolean =>
+const isValidSettings = (value: unknown): boolean =>
 	isRecord(value) &&
-	isValidDutiesCore(value) &&
-	isValidDutiesExtra(value) &&
-	isValidDutiesCollections(value);
+	isValidSettingsCore(value) &&
+	isValidSettingsExtra(value) &&
+	isValidSettingsCollections(value);
 
 const parsePolicy = (input: unknown): V3Policy => {
 	if (
@@ -866,7 +866,7 @@ const parsePolicy = (input: unknown): V3Policy => {
 		!Array.isArray(input.constraints) ||
 		!input.constraints.every(isValidConstraint) ||
 		!isValidCoverage(input.coverage) ||
-		!isValidDuties(input.duties) ||
+		!isValidSettings(input.settings) ||
 		!Array.isArray(input.notices) ||
 		!input.notices.every(isValidNotice) ||
 		!Array.isArray(input.operations) ||

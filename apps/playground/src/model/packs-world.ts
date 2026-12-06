@@ -96,7 +96,13 @@ export const esLssi: Pack = {
 		'Spain (LSSI art 22, EU ePrivacy)',
 		'The EU cookie rule as Spain implements it: consent before storage or access, Reject as easy as Accept.'
 	),
-	duties: [
+	effective: { from: LSSI_FROM },
+	id: 'es-lssi',
+	interpretations: [{ ...deviceAccess, sources: ['lssi-22'] }],
+	kind: 'authority',
+	rights: [],
+	schema: 2,
+	settings: [
 		{
 			display: display(
 				'Reject as easy as accept',
@@ -107,12 +113,6 @@ export const esLssi: Pack = {
 			value: { equalProminence: true, rejectOnFirstLayer: true },
 		},
 	],
-	effective: { from: LSSI_FROM },
-	id: 'es-lssi',
-	interpretations: [{ ...deviceAccess, sources: ['lssi-22'] }],
-	kind: 'authority',
-	rights: [],
-	schema: 2,
 	sources: {
 		'aepd-cookies': source(
 			'guidance',
@@ -141,7 +141,7 @@ export const esLssi: Pack = {
 export const chFadp: Pack = {
 	activities: {
 		'device-access': {
-			default: 'objectable',
+			default: 'can-object',
 			display: display(
 				'Storage and access: inform and allow refusal',
 				'Processing data on the device is allowed when the person is told about it and can refuse it (TCA art 45c).'
@@ -178,7 +178,6 @@ export const chFadp: Pack = {
 		'Switzerland (TCA art 45c, revised FADP)',
 		'Tell visitors about storage and access and let them refuse; consent only for high-risk profiling.'
 	),
-	duties: [],
 	effective: { from: FADP_FROM },
 	id: 'ch-fadp',
 	interpretations: [
@@ -193,6 +192,7 @@ export const chFadp: Pack = {
 	kind: 'authority',
 	rights: [],
 	schema: 2,
+	settings: [],
 	sources: {
 		'fadp-6-7': source(
 			'law',
@@ -275,32 +275,6 @@ export const usOr: Pack = {
 		'Oregon (OCPA, HB 2008)',
 		'Opt out of sale, targeted ads and profiling; GPC honoured; consent before sensitive data; no sale or targeted ads for a known under-16.'
 	),
-	duties: [
-		{
-			display: display(
-				'Refusing as easy as agreeing',
-				'Consent obtained through a dark pattern is not consent, so Reject sits on the first layer next to Accept.'
-			),
-			id: 'equal-choice',
-			sources: ['ocpa-consent'],
-			value: { equalProminence: true, rejectOnFirstLayer: true },
-		},
-		{
-			display: display(
-				'Honour opt-out preference signals',
-				'Treat GPC as an opt-out of sale and targeted advertising.'
-			),
-			id: 'opt-out-signals',
-			sources: ['ocpa'],
-			value: {
-				gpc: [
-					{ activity: 'sale', handling: 'required' },
-					{ activity: 'targeted-ads', handling: 'required' },
-				],
-				signalStatus: true,
-			},
-		},
-	],
 	effective: { from: OCPA_FROM },
 	id: 'us-or',
 	interpretations: [
@@ -354,6 +328,32 @@ export const usOr: Pack = {
 		},
 	],
 	schema: 2,
+	settings: [
+		{
+			display: display(
+				'Refusing as easy as agreeing',
+				'Consent obtained through a dark pattern is not consent, so Reject sits on the first layer next to Accept.'
+			),
+			id: 'equal-choice',
+			sources: ['ocpa-consent'],
+			value: { equalProminence: true, rejectOnFirstLayer: true },
+		},
+		{
+			display: display(
+				'Honour opt-out preference signals',
+				'Treat GPC as an opt-out of sale and targeted advertising.'
+			),
+			id: 'opt-out-signals',
+			sources: ['ocpa'],
+			value: {
+				gpc: [
+					{ activity: 'sale', handling: 'required' },
+					{ activity: 'targeted-ads', handling: 'required' },
+				],
+				signalStatus: true,
+			},
+		},
+	],
 	sources: {
 		'hb-2008': source(
 			'law',
@@ -417,32 +417,6 @@ export const usCt: Pack = {
 		'Connecticut (CTDPA)',
 		'Opt out of sale and targeted ads, GPC honoured, and consent before sensitive data such as health data.'
 	),
-	duties: [
-		{
-			display: display(
-				'Refusing as easy as agreeing',
-				'Consent obtained through a dark pattern is not consent, so Reject sits on the first layer next to Accept.'
-			),
-			id: 'equal-choice',
-			sources: ['ctdpa-consent'],
-			value: { equalProminence: true, rejectOnFirstLayer: true },
-		},
-		{
-			display: display(
-				'Honour opt-out preference signals',
-				'Treat GPC as an opt-out of sale and targeted advertising.'
-			),
-			id: 'opt-out-signals',
-			sources: ['ctdpa'],
-			value: {
-				gpc: [
-					{ activity: 'sale', handling: 'required' },
-					{ activity: 'targeted-ads', handling: 'required' },
-				],
-				signalStatus: true,
-			},
-		},
-	],
 	effective: { from: CTDPA_FROM },
 	id: 'us-ct',
 	interpretations: [
@@ -491,6 +465,32 @@ export const usCt: Pack = {
 		},
 	],
 	schema: 2,
+	settings: [
+		{
+			display: display(
+				'Refusing as easy as agreeing',
+				'Consent obtained through a dark pattern is not consent, so Reject sits on the first layer next to Accept.'
+			),
+			id: 'equal-choice',
+			sources: ['ctdpa-consent'],
+			value: { equalProminence: true, rejectOnFirstLayer: true },
+		},
+		{
+			display: display(
+				'Honour opt-out preference signals',
+				'Treat GPC as an opt-out of sale and targeted advertising.'
+			),
+			id: 'opt-out-signals',
+			sources: ['ctdpa'],
+			value: {
+				gpc: [
+					{ activity: 'sale', handling: 'required' },
+					{ activity: 'targeted-ads', handling: 'required' },
+				],
+				signalStatus: true,
+			},
+		},
+	],
 	sources: {
 		ctdpa: source(
 			'law',
@@ -544,7 +544,13 @@ export const deTdddg: Pack = {
 		'Germany (TDDDG §25, GDPR)',
 		'Consent before non-essential storage or access; Reject all on the first layer at equal weight with Accept all.'
 	),
-	duties: [
+	effective: { from: TDDDG_FROM },
+	id: 'de-tdddg',
+	interpretations: [{ ...deviceAccess, sources: ['tdddg-25'] }],
+	kind: 'authority',
+	rights: [],
+	schema: 2,
+	settings: [
 		{
 			display: display(
 				'Reject as easy as accept',
@@ -555,12 +561,6 @@ export const deTdddg: Pack = {
 			value: { equalProminence: true, rejectOnFirstLayer: true },
 		},
 	],
-	effective: { from: TDDDG_FROM },
-	id: 'de-tdddg',
-	interpretations: [{ ...deviceAccess, sources: ['tdddg-25'] }],
-	kind: 'authority',
-	rights: [],
-	schema: 2,
 	sources: {
 		'dsk-telemedien': source(
 			'guidance',
@@ -602,13 +602,13 @@ export const jpAppi: Pack = {
 		'Japan (APPI)',
 		'No prior consent banner for standard cookies and analytics in this illustrative model.'
 	),
-	duties: [],
 	effective: { from: APPI_FROM },
 	id: 'jp-appi',
 	interpretations: [{ ...deviceAccess, sources: ['appi'] }],
 	kind: 'authority',
 	rights: [],
 	schema: 2,
+	settings: [],
 	sources: {
 		appi: source(
 			'law',

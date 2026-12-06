@@ -22,7 +22,7 @@ import com.inth.core.policies.CoverageStatus
 import com.inth.core.policies.EdgeStyle
 import com.inth.core.policies.Grant
 import com.inth.core.policies.GrantBy
-import com.inth.core.policies.GpcDuty
+import com.inth.core.policies.GpcSetting
 import com.inth.core.policies.GpcHandling
 import com.inth.core.policies.Interval
 import com.inth.core.policies.NoticePlacement
@@ -40,7 +40,7 @@ import com.inth.core.policies.Refusal
 import com.inth.core.policies.Requirement
 import com.inth.core.policies.ResolvedAdapter
 import com.inth.core.policies.ResolvedAge
-import com.inth.core.policies.ResolvedDuties
+import com.inth.core.policies.ResolvedSettings
 import com.inth.core.policies.ResolvedOperation
 import com.inth.core.policies.ResolvedPolicy
 import com.inth.core.policies.ResolvedRight
@@ -301,7 +301,7 @@ public data class V3Policy(
 	val adapters: List<ResolvedAdapter> = emptyList(),
 	val constraints: List<Constraint>,
 	val coverage: CoverageStatus,
-	val duties: ResolvedDuties,
+	val settings: ResolvedSettings,
 	val hash: String,
 	val notices: List<NoticeVersion>,
 	val operations: List<V3Operation>,
@@ -429,7 +429,7 @@ public fun toClientPolicy(init: V3InitOutput): ResolvedPolicy {
 		constraints = wire.constraints,
 		rights = wire.rights.map { r -> r.copy(key = r.id, sources = emptyList()) },
 		signals = wire.signals,
-		duties = wire.duties,
+		settings = wire.settings,
 		notices = wire.notices,
 		templateSet = wire.templateSet ?: init.wording.templateSet,
 		reaskAfter = init.envelopeInputs.reaskAfter,
@@ -1019,8 +1019,8 @@ private fun encodeAdapters(list: List<ResolvedAdapter>): JsonArray =
 		},
 	)
 
-private fun decodeDutiesV3(json: JsonObject, ctx: String): ResolvedDuties =
-	ResolvedDuties(
+private fun decodeSettingsV3(json: JsonObject, ctx: String): ResolvedSettings =
+	ResolvedSettings(
 		firstLayerFloor = json.optString("firstLayerFloor", ctx)?.let(FirstLayer::fromWire),
 		rejectOnFirstLayer = json.optBoolean("rejectOnFirstLayer", ctx),
 		equalProminence = json.optBoolean("equalProminence", ctx),
@@ -1042,7 +1042,7 @@ private fun decodeDutiesV3(json: JsonObject, ctx: String): ResolvedDuties =
 		recordLanguage = json.optString("recordLanguage", ctx)?.let(RecordLanguageMode::fromWire),
 		gpc = json.optArray("gpc", ctx)?.mapIndexed { i, el ->
 			val obj = el.asReqObject("$ctx.gpc[$i]")
-			GpcDuty(
+			GpcSetting(
 				activity = Activity.fromWire(obj.reqString("activity", "$ctx.gpc[$i]")),
 				handling = GpcHandling.fromWire(obj.reqString("handling", "$ctx.gpc[$i]")),
 			)
@@ -1059,7 +1059,7 @@ private fun decodeDutiesV3(json: JsonObject, ctx: String): ResolvedDuties =
 		},
 	)
 
-private fun encodeDutiesV3(d: ResolvedDuties): JsonObject =
+private fun encodeSettingsV3(d: ResolvedSettings): JsonObject =
 	buildJsonObject {
 		d.agentsGrant?.let { put("agentsGrant", it.wire) }
 		d.consentMax?.let { put("consentMax", JsonArray(it.map(::JsonPrimitive))) }
@@ -1239,7 +1239,7 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 		adapters = decodeAdapters(pObj.optArray("adapters", pCtx), "$pCtx.adapters"),
 		constraints = constraints,
 		coverage = coverage,
-		duties = decodeDutiesV3(pObj.reqObject("duties", pCtx), "$pCtx.duties"),
+		settings = decodeSettingsV3(pObj.reqObject("settings", pCtx), "$pCtx.settings"),
 		hash = pObj.reqString("hash", pCtx),
 		notices = notices,
 		operations = operations,
@@ -1385,7 +1385,7 @@ internal fun encodeV3InitOutput(init: V3InitOutput): JsonObject =
 						put("territory", init.policy.coverage.territory?.let(::JsonPrimitive) ?: JsonNull)
 					},
 				)
-				put("duties", encodeDutiesV3(init.policy.duties))
+				put("settings", encodeSettingsV3(init.policy.settings))
 				put("hash", init.policy.hash)
 				put(
 					"notices",

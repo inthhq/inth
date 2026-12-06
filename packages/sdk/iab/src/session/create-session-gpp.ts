@@ -264,7 +264,7 @@ const resolveSessionUSSectionValues = function resolveSessionUSSectionValues(
 		activity: 'sale' | 'share' | 'targeted-ads' | 'sensitive-use'
 	) => policy?.rights.some((r) => r.activities.includes(activity)) === true;
 	const hasNotice =
-		policy?.duties.noticeAtCollection === true ||
+		policy?.settings.noticeAtCollection === true ||
 		(policy?.notices.length ?? 0) > 0;
 	const covered = mspaMode !== undefined;
 	const serviceProvider = mspaMode === 'service-provider';

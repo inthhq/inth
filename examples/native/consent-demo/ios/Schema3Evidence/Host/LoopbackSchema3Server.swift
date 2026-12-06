@@ -436,7 +436,7 @@ final class LoopbackSchema3Server: @unchecked Sendable {
                 adapters: adapters,
                 constraints: constraints,
                 coverage: Policy.CoverageStatus(territory: "XT", status: .active),
-                duties: Policy.ResolvedDuties(rejectOnFirstLayer: true),
+                settings: Policy.ResolvedSettings(rejectOnFirstLayer: true),
                 hash: includeIABAdapter ? "policy:ios-evidence-iab" : "policy:ios-evidence-opt-in",
                 notices: [],
                 operations: operations,

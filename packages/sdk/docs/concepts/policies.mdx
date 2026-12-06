@@ -22,7 +22,7 @@ Your app reads the resolved policy and `effectivePermissions`. Do not branch on 
 | Presentation and branding | Sets `ConsentBanner` container (`card`, `banner`, `pill`, `drawer`), `edgeStyle`, page blocking (`block` subject to `pageBlocking`), button style, and server-controlled `"Consent by"` branding. |
 | Privacy rights | Controls persistent links (`PrivacyChoicesLink`) and settings entry points so visitors can opt out or change choices later. |
 
-Server-controlled presentation and branding travel in `/v1/consent/init` and `/v1/consent/manifest`. Host props, stylesheets, and client overrides do not replace your policy's legal duties, page-blocking limits, or server-locked `"Consent by"` tag.
+Server-controlled presentation and branding travel in `/v1/consent/init` and `/v1/consent/manifest`. Host props, stylesheets, and client overrides do not replace your policy's legal settings, page-blocking limits, or server-locked `"Consent by"` tag.
 
 Keep a persistent privacy link or trigger wherever your policy grants that right. Stock Inth components check the policy's rights automatically; custom UI must do the same. Gate scripts and embeds with `effectivePermissions`, not `explicitChoice`. See [a permission is not a recorded choice](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice).
 

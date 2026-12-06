@@ -748,7 +748,7 @@ export const envelopeFor = function envelopeFor(
 	return env;
 };
 
-/** Exclude the visitor from the experiment when the assigned layout arm conflicts with the resolved policy's duties. */
+/** Exclude the visitor from the experiment when the assigned layout arm conflicts with the resolved policy's settings. */
 export const syncExperimentExclusion = function syncExperimentExclusion(
 	core: Core,
 	policy: ClientPolicy

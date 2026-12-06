@@ -195,7 +195,7 @@ private fun noticeStatus(input: GateInput, key: String, atExact: () -> ExactInst
 	val id = notice?.id ?: "first-layer"
 	val deliveredAt = notice?.let { input.delivered.notices[it.version] }
 		?: return NoticeStatus(current = false, until = null, id = id)
-	val until = pickExact(deliveredAt, input.policy.duties.noticeRepeat.orEmpty(), DeadlinePick.EARLIEST)
+	val until = pickExact(deliveredAt, input.policy.settings.noticeRepeat.orEmpty(), DeadlinePick.EARLIEST)
 	return NoticeStatus(
 		current = until == null || compareExact(atExact(), until) < 0,
 		until = until,
@@ -204,7 +204,7 @@ private fun noticeStatus(input: GateInput, key: String, atExact: () -> ExactInst
 }
 
 internal fun collectionNoticeDelivered(input: GateInput, key: String): Boolean {
-	if (input.policy.duties.noticeAtCollection != true) return true
+	if (input.policy.settings.noticeAtCollection != true) return true
 	val notice = currentNotice(input, NoticeKind.NOTICE_AT_COLLECTION, key) ?: return false
 	return notice.version in input.delivered.notices
 }
@@ -285,8 +285,8 @@ private fun directConsentReason(
 ): ConstraintOutcome {
 	val state = input.state
 	val policy = input.policy
-	val consentMax = policy.duties.consentMax.orEmpty()
-	val before = policy.duties.invalidateGrantsBefore?.get(c.purpose)
+	val consentMax = policy.settings.consentMax.orEmpty()
+	val before = policy.settings.invalidateGrantsBefore?.get(c.purpose)
 	val beforeExact = before?.let(::parseInstant)
 
 	var failure: GateReason? = null
@@ -479,7 +479,7 @@ internal fun exactConstraintReasons(
 				expiresAt = if (notice.current) notice.until else null,
 			)
 		}
-		Requirement.OBJECTABLE -> {
+		Requirement.CAN_OBJECT -> {
 			val reasons = ArrayList<GateReason>(3)
 			val notice = noticeStatus(input, op.key, atExact)
 			if (!notice.current) reasons.add(GateReason.NoticeUndelivered(notice.id))

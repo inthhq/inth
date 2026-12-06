@@ -297,7 +297,7 @@ export const RightSchema = strictObject({
 	twoStepLift: v.optional(v.boolean()),
 });
 
-export const DutiesSchema = strictObject({
+export const SettingsSchema = strictObject({
 	agentsGrant: v.optional(v.picklist(['needs-person', 'allowed'])),
 	consentMax: v.optional(PeriodSchema),
 	equalProminence: v.optional(v.boolean()),
@@ -341,7 +341,7 @@ export const DutiesSchema = strictObject({
 	unknownAgeAs: v.optional(wholeYears),
 	vendors: v.optional(v.picklist(['none', 'named', 'choice'])),
 });
-export const DutyRowSchema = strictObject({ ...row, value: DutiesSchema });
+export const SettingRowSchema = strictObject({ ...row, value: SettingsSchema });
 
 // ---------------------------------------------------------------------------
 // Packs and releases
@@ -359,7 +359,6 @@ export const PackSchema = strictObject({
 	authority: v.optional(v.string()),
 	delegates: v.optional(v.array(IdSchema)),
 	display: DisplaySchema,
-	duties: v.array(DutyRowSchema),
 	effective: IntervalSchema,
 	id: IdSchema,
 	implements: v.optional(
@@ -374,6 +373,7 @@ export const PackSchema = strictObject({
 	notCoverable: v.optional(v.boolean()),
 	rights: v.array(RightSchema),
 	schema: v.literal(2),
+	settings: v.array(SettingRowSchema),
 	sources: record(
 		IdSchema,
 		strictObject({
@@ -526,10 +526,10 @@ export const AppearanceSchema = strictObject({
 export const TightenSchema = strictObject({
 	activity: v.optional(ActivitySchema),
 	disableExceptions: v.optional(v.array(IdSchema)),
-	duties: v.optional(DutiesSchema),
 	operation: v.optional(IdSchema),
 	purpose: v.optional(PurposeSchema),
 	requirement: v.optional(RequirementSchema),
+	settings: v.optional(SettingsSchema),
 	where,
 });
 

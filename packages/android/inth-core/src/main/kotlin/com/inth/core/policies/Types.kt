@@ -68,7 +68,7 @@ public enum class Activity(public val wire: String) {
 public enum class Requirement(public val wire: String) {
 	EXEMPT("exempt"),
 	NOTICE("notice"),
-	OBJECTABLE("objectable"),
+	CAN_OBJECT("can-object"),
 	OPT_OUT("opt-out"),
 	CONSENT("consent"),
 	PROHIBITED("prohibited");
@@ -271,7 +271,7 @@ public enum class FirstLayer(public val wire: String) {
 	}
 }
 
-/** Binary permission mode used for `preselected` and `pageBlocking` duties. */
+/** Binary permission mode used for `preselected` and `pageBlocking` settings. */
 public enum class AllowMode(public val wire: String) {
 	FORBIDDEN("forbidden"),
 	ALLOWED("allowed");
@@ -421,7 +421,7 @@ public data class ResolvedAge(
 )
 
 /** One GPC handling duty entry. */
-public data class GpcDuty(
+public data class GpcSetting(
 	val activity: Activity,
 	val handling: GpcHandling,
 )
@@ -432,8 +432,8 @@ public data class DisplayEntry(
 	val summary: String,
 )
 
-/** Merged duties on a resolved policy. */
-public data class ResolvedDuties(
+/** Merged settings on a resolved policy. */
+public data class ResolvedSettings(
 	val firstLayerFloor: FirstLayer? = null,
 	val rejectOnFirstLayer: Boolean? = null,
 	val equalProminence: Boolean? = null,
@@ -453,7 +453,7 @@ public data class ResolvedDuties(
 	val recordRetentionMax: List<String>? = null,
 	val recordFieldsForbidden: List<RecordField>? = null,
 	val recordLanguage: RecordLanguageMode? = null,
-	val gpc: List<GpcDuty>? = null,
+	val gpc: List<GpcSetting>? = null,
 	val signalStatus: Boolean? = null,
 	val agentsGrant: AgentsGrantMode? = null,
 	val unknownAgeAs: Int? = null,
@@ -563,7 +563,7 @@ public data class ResolvedPolicy(
 	val constraints: List<Constraint>,
 	val rights: List<ResolvedRight>,
 	val signals: List<SignalBinding>,
-	val duties: ResolvedDuties,
+	val settings: ResolvedSettings,
 	val notices: List<NoticeVersion>,
 	val templateSet: String?,
 	val reaskAfter: String? = null,
@@ -640,7 +640,7 @@ private fun buildPolicyIndex(policy: ResolvedPolicy): PolicyIndex {
 	for (op in policy.operations) {
 		for (q in op.purposes) {
 			if (q !in granularity) {
-				granularity[q] = computePurposeGranularity(policy.duties.vendors, policy.operations, constraintsMap, q)
+				granularity[q] = computePurposeGranularity(policy.settings.vendors, policy.operations, constraintsMap, q)
 			}
 		}
 	}

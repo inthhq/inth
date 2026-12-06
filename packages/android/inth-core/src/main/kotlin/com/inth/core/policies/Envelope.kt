@@ -358,7 +358,7 @@ private fun othersSatisfiable(input: GateInput, op: ResolvedOperation): Boolean 
 	return constraintsOf(input, op.key).all { c ->
 		when (c.requirement) {
 			Requirement.PROHIBITED -> false
-			Requirement.OBJECTABLE -> constraintReasons(input, op, c).reasons.none { it is GateReason.Objected }
+			Requirement.CAN_OBJECT -> constraintReasons(input, op, c).reasons.none { it is GateReason.Objected }
 			else -> true
 		}
 	}
@@ -369,7 +369,7 @@ internal fun grantable(input: GateInput, op: ResolvedOperation): Boolean =
 
 private fun noticeOutstanding(input: GateInput, op: ResolvedOperation): Boolean =
 	constraintsOf(input, op.key).any { c ->
-		(c.requirement == Requirement.NOTICE || c.requirement == Requirement.OBJECTABLE) &&
+		(c.requirement == Requirement.NOTICE || c.requirement == Requirement.CAN_OBJECT) &&
 			constraintReasons(input, op, c).reasons.any { r ->
 				r is GateReason.NoticeUndelivered && r.notice != SETTINGS_LINK_NOTICE
 			}
@@ -423,7 +423,7 @@ internal fun firstLayer(input: GateInput): FirstLayer {
 			needsNotice -> FirstLayer.NOTICE
 			else -> FirstLayer.NONE
 		}
-	val floor = input.policy.duties.firstLayerFloor ?: FirstLayer.NONE
+	val floor = input.policy.settings.firstLayerFloor ?: FirstLayer.NONE
 	val effectiveFloor =
 		if (choiceSet != null && floor == FirstLayer.CHOICE && !needsChoice) {
 			if (needsNotice) FirstLayer.NOTICE else FirstLayer.NONE
@@ -453,11 +453,11 @@ private fun lockReason(input: GateInput, op: ResolvedOperation): LockReason? {
 
 private fun grantCurrent(input: GateInput, grant: Grant, purposes: List<Purpose>): Boolean {
 	val policy = input.policy
-	val deadline = pickExact(grant.at, policy.duties.consentMax.orEmpty(), DeadlinePick.EARLIEST)
+	val deadline = pickExact(grant.at, policy.settings.consentMax.orEmpty(), DeadlinePick.EARLIEST)
 	if (deadline != null && compareToExact(input.at, deadline) >= 0) {
 		return false
 	}
-	val invalidate = policy.duties.invalidateGrantsBefore ?: return true
+	val invalidate = policy.settings.invalidateGrantsBefore ?: return true
 	return purposes.all { q ->
 		val before = invalidate[q]
 		before == null || compareInstants(grant.at, before) > 0
@@ -543,7 +543,7 @@ private fun addChoiceControls(
 	layer: FirstLayer,
 ) {
 	if (layer != FirstLayer.CHOICE) return
-	val duties = input.policy.duties
+	val settings = input.policy.settings
 	val acceptOps = LinkedHashSet<String>()
 	val acceptPurposes = LinkedHashSet<Purpose>()
 	val refuseOps = LinkedHashSet<String>()
@@ -615,7 +615,7 @@ private fun addChoiceControls(
 		return
 	}
 
-	val weight = if (duties.equalProminence == true) ControlWeight.EQUAL else null
+	val weight = if (settings.equalProminence == true) ControlWeight.EQUAL else null
 	controls.add(
 		Control.AcceptAll(
 			id = "accept-all",
@@ -632,7 +632,7 @@ private fun addChoiceControls(
 			),
 		),
 	)
-	val rejectFirst = duties.rejectOnFirstLayer == true
+	val rejectFirst = settings.rejectOnFirstLayer == true
 	controls.add(
 		Control.RejectAll(
 			id = "reject-all",
@@ -658,7 +658,7 @@ private fun deniedOperations(input: GateInput): Set<String> =
 		.toHashSet()
 
 private fun isPurposePreselected(policy: ResolvedPolicy, q: Purpose): Boolean =
-	policy.duties.preselected == AllowMode.ALLOWED &&
+	policy.settings.preselected == AllowMode.ALLOWED &&
 		q != Purpose.NECESSARY &&
 		q in policy.preselected
 
@@ -860,13 +860,13 @@ private fun addObjectionControls(
 	viewRevision: String,
 ) {
 	val layer =
-		if (input.policy.duties.objectionPlacement == ObjectionPlacement.FIRST_LAYER) {
+		if (input.policy.settings.objectionPlacement == ObjectionPlacement.FIRST_LAYER) {
 			ControlLayer.FIRST
 		} else {
 			ControlLayer.SETTINGS
 		}
 	for (op in siteOperations(input)) {
-		if (constraintsOf(input, op.key).none { it.requirement == Requirement.OBJECTABLE }) continue
+		if (constraintsOf(input, op.key).none { it.requirement == Requirement.CAN_OBJECT }) continue
 		val isObjected = input.state.objections.any { o ->
 			o.operation == op.key || op.purposes.any { q -> o.operation == syntheticKey(q) }
 		}
@@ -939,7 +939,7 @@ public fun envelope(input: EnvelopeInput): Envelope {
 	val view = input.view
 	val policy = input.policy
 	val state = input.state
-	val duties = policy.duties
+	val settings = policy.settings
 	val gateInput = GateInput(
 		policy = policy,
 		state = state,
@@ -976,7 +976,7 @@ public fun envelope(input: EnvelopeInput): Envelope {
 	}
 	controls.addAll(rightControls)
 
-	if (duties.noticeAtCollection == true) {
+	if (settings.noticeAtCollection == true) {
 		controls.add(
 			Control.NoticeAtCollectionLink(
 				id = NOTICE_AT_COLLECTION_ID,
@@ -1027,7 +1027,7 @@ public fun envelope(input: EnvelopeInput): Envelope {
 	}
 
 	val signalPresent = view.signalsPresent == true || state.signals.any { it.liftedAt == null }
-	if (duties.signalStatus == true && signalPresent) {
+	if (settings.signalStatus == true && signalPresent) {
 		controls.add(
 			Control.SignalStatus(
 				id = "signal-status",
@@ -1065,15 +1065,15 @@ public fun envelope(input: EnvelopeInput): Envelope {
 		firstLayer = layer,
 		container = policy.container,
 		edgeStyle = policy.edgeStyle,
-		blocking = policy.block && duties.pageBlocking == AllowMode.ALLOWED,
-		rejectOnFirstLayer = duties.rejectOnFirstLayer == true,
-		equalProminence = duties.equalProminence == true,
-		onClose = duties.onClose ?: DismissAction.NOTHING,
-		onContinue = duties.onContinue ?: DismissAction.NOTHING,
+		blocking = policy.block && settings.pageBlocking == AllowMode.ALLOWED,
+		rejectOnFirstLayer = settings.rejectOnFirstLayer == true,
+		equalProminence = settings.equalProminence == true,
+		onClose = settings.onClose ?: DismissAction.NOTHING,
+		onContinue = settings.onContinue ?: DismissAction.NOTHING,
 		controls = controls,
 		languages = EnvelopeLanguages(
-			default = duties.languageDefault,
-			offer = duties.languagesOffer.orEmpty(),
+			default = settings.languageDefault,
+			offer = settings.languagesOffer.orEmpty(),
 		),
 		notices = notices,
 		hash = "",

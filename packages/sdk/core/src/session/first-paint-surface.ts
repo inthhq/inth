@@ -104,17 +104,17 @@ export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
 	const policy: {
 		adapters?: readonly FirstPaintJson[];
 		appearance?: FirstPaintJson;
-		duties: Readonly<Record<string, FirstPaintJson | undefined>>;
+		settings: Readonly<Record<string, FirstPaintJson | undefined>>;
 		hash: string;
 		notices: readonly FirstPaintJson[];
 		rights: readonly FirstPaintJson[];
 	} = {
-		duties: paint.init.policy.duties as unknown as Readonly<
-			Record<string, FirstPaintJson | undefined>
-		>,
 		hash: paint.init.policy.hash,
 		notices: paint.init.policy.notices as unknown as readonly FirstPaintJson[],
 		rights: paint.init.policy.rights as unknown as readonly FirstPaintJson[],
+		settings: paint.init.policy.settings as unknown as Readonly<
+			Record<string, FirstPaintJson | undefined>
+		>,
 	};
 	if (paint.init.policy.adapters) {
 		policy.adapters = paint.init.policy

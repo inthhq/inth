@@ -318,12 +318,12 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		legalLinks: boot.init.envelopeInputs.legalLinks,
 		policy: {
 			appearance: boot.init.policy.presentation.appearance,
-			duties: boot.init.policy.duties as NonNullable<
-				ControllerSession['view']
-			>['policy']['duties'],
 			hash: boot.init.policy.hash,
 			notices: boot.init.policy.notices,
 			rights: boot.init.policy.rights,
+			settings: boot.init.policy.settings as NonNullable<
+				ControllerSession['view']
+			>['policy']['settings'],
 		},
 		services: boot.init.envelopeInputs.services,
 		wording: boot.init.wording,

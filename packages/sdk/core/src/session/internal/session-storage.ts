@@ -556,17 +556,17 @@ const cookieView = function cookieView(
 	policy: ClientPolicy,
 	at: string
 ): StoredStateV4 {
-	const { duties } = policy;
+	const { settings } = policy;
 	const counts = (key: string, d: StoredStateV4['decisions'][string]) => {
 		if (!d.value) {
 			return true;
 		}
-		const deadline = earliestDeadline(d.at, duties.consentMax ?? []);
+		const deadline = earliestDeadline(d.at, settings.consentMax ?? []);
 		if (deadline !== null && compareInstants(at, deadline) >= 0) {
 			return false;
 		}
 		const before =
-			duties.invalidateGrantsBefore?.[key.split('|')[1] as Purpose];
+			settings.invalidateGrantsBefore?.[key.split('|')[1] as Purpose];
 		return before === undefined || compareInstants(d.at, before) > 0;
 	};
 	return {

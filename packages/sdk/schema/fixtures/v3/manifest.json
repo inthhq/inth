@@ -2,7 +2,7 @@
 	"ageBounds": [],
 	"artifact": {
 		"config": "config:4606dc7c6ee5f1d315178f4a2d24502b33f473cddbada7b951990d5431dc2507",
-		"digest": "artifact:af424052d65c30783c5f4c9f34821bd62871b8d86704c9ff8e7c0fd1c8661a51",
+		"digest": "artifact:bcf82cf8bd9ef7f702454d25275c6725cbcdf94d2e300655f643f53b24fe05a6",
 		"engine": "0.0.0+e1",
 		"registration": null,
 		"release": "release:test"
@@ -15,7 +15,7 @@
 	},
 	"issuedAt": "2026-06-01T00:00:00Z",
 	"policies": {
-		"policy:d218f9ef49b66582747cbe499489f5066d3c3181b60cb8ab4891dfaadf533ba3": {
+		"policy:2db5bc9d74af2d3bab6e568e71257461fa5bd868d02146aff19c1553b82cd063": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -31,7 +31,9 @@
 					"purpose": "analytics",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["product"]
+					"sources": [
+						"product"
+					]
 				},
 				{
 					"activity": "processing",
@@ -41,7 +43,9 @@
 					"purpose": "analytics",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["product"]
+					"sources": [
+						"product"
+					]
 				},
 				{
 					"activity": "device-access",
@@ -51,7 +55,9 @@
 					"purpose": "experience",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["product"]
+					"sources": [
+						"product"
+					]
 				},
 				{
 					"activity": "processing",
@@ -61,7 +67,9 @@
 					"purpose": "experience",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["product"]
+					"sources": [
+						"product"
+					]
 				},
 				{
 					"activity": "device-access",
@@ -71,7 +79,9 @@
 					"purpose": "functionality",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["product"]
+					"sources": [
+						"product"
+					]
 				},
 				{
 					"activity": "processing",
@@ -81,7 +91,9 @@
 					"purpose": "functionality",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["product"]
+					"sources": [
+						"product"
+					]
 				},
 				{
 					"activity": "device-access",
@@ -91,7 +103,9 @@
 					"purpose": "marketing",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["product"]
+					"sources": [
+						"product"
+					]
 				},
 				{
 					"activity": "processing",
@@ -101,7 +115,9 @@
 					"purpose": "marketing",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["product"]
+					"sources": [
+						"product"
+					]
 				},
 				{
 					"activity": "device-access",
@@ -111,15 +127,17 @@
 					"purpose": "necessary",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["product"]
+					"sources": [
+						"product"
+					]
 				}
 			],
 			"coverage": {
 				"status": "fallback",
 				"territory": null
 			},
-			"duties": {},
-			"hash": "policy:d218f9ef49b66582747cbe499489f5066d3c3181b60cb8ab4891dfaadf533ba3",
+			"settings": {},
+			"hash": "policy:2db5bc9d74af2d3bab6e568e71257461fa5bd868d02146aff19c1553b82cd063",
 			"notices": [],
 			"operations": [
 				{
@@ -172,7 +190,7 @@
 			"signals": [],
 			"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
 		},
-		"policy:66ad8a83349a51e2bb5db8c976a0fee1467adfd75b459200a83702a797672d6e": {
+		"policy:4c7ac1713a4b081a0fc6d98bea9c912ffa9e28ed2c140060c010e3d404759dca": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -188,7 +206,9 @@
 					"purpose": "analytics",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["law"]
+					"sources": [
+						"law"
+					]
 				},
 				{
 					"activity": "processing",
@@ -198,7 +218,9 @@
 					"purpose": "experience",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["law"]
+					"sources": [
+						"law"
+					]
 				},
 				{
 					"activity": "processing",
@@ -208,7 +230,9 @@
 					"purpose": "functionality",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["law"]
+					"sources": [
+						"law"
+					]
 				},
 				{
 					"activity": "processing",
@@ -218,23 +242,27 @@
 					"purpose": "marketing",
 					"requirement": "consent",
 					"separate": false,
-					"sources": ["law"]
+					"sources": [
+						"law"
+					]
 				}
 			],
 			"coverage": {
 				"status": "active",
-				"territory": null,
+				"territory": "FR",
 				"entry": {
 					"from": "2026-01-01T00:00:00Z"
 				}
 			},
-			"duties": {
+			"settings": {
 				"rejectOnFirstLayer": true,
 				"equalProminence": true,
-				"languagesOffer": ["en"],
+				"languagesOffer": [
+					"en"
+				],
 				"languageDefault": "en"
 			},
-			"hash": "policy:66ad8a83349a51e2bb5db8c976a0fee1467adfd75b459200a83702a797672d6e",
+			"hash": "policy:4c7ac1713a4b081a0fc6d98bea9c912ffa9e28ed2c140060c010e3d404759dca",
 			"notices": [],
 			"operations": [
 				{
@@ -287,7 +315,7 @@
 			"signals": [],
 			"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
 		},
-		"policy:e570654903f1f11f00820de03f9435af0a320d926b2bb5c21d879db224ec71a8": {
+		"policy:90446e97af71edb9f13c549236f3e4413fbd69017210a79fcd0eed922675f94f": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -303,7 +331,9 @@
 					"purpose": "marketing",
 					"requirement": "opt-out",
 					"separate": false,
-					"sources": ["law"]
+					"sources": [
+						"law"
+					]
 				},
 				{
 					"activity": "share",
@@ -313,20 +343,24 @@
 					"purpose": "marketing",
 					"requirement": "opt-out",
 					"separate": false,
-					"sources": ["law"]
+					"sources": [
+						"law"
+					]
 				}
 			],
 			"coverage": {
 				"status": "active",
-				"territory": null,
+				"territory": "US-CA",
 				"entry": {
 					"from": "2026-01-01T00:00:00Z"
 				}
 			},
-			"duties": {
+			"settings": {
 				"noticeAtCollection": true,
 				"signalStatus": true,
-				"languagesOffer": ["en"],
+				"languagesOffer": [
+					"en"
+				],
 				"languageDefault": "en",
 				"gpc": [
 					{
@@ -339,7 +373,7 @@
 					}
 				]
 			},
-			"hash": "policy:e570654903f1f11f00820de03f9435af0a320d926b2bb5c21d879db224ec71a8",
+			"hash": "policy:90446e97af71edb9f13c549236f3e4413fbd69017210a79fcd0eed922675f94f",
 			"notices": [
 				{
 					"id": "us-ca:gpc",
@@ -375,7 +409,9 @@
 					"service": null,
 					"synthetic": false,
 					"vendor": null,
-					"requires": ["notice-at-collection"]
+					"requires": [
+						"notice-at-collection"
+					]
 				},
 				{
 					"id": "purpose:experience",
@@ -383,7 +419,9 @@
 					"service": null,
 					"synthetic": false,
 					"vendor": null,
-					"requires": ["notice-at-collection"]
+					"requires": [
+						"notice-at-collection"
+					]
 				},
 				{
 					"id": "purpose:functionality",
@@ -391,7 +429,9 @@
 					"service": null,
 					"synthetic": false,
 					"vendor": null,
-					"requires": ["notice-at-collection"]
+					"requires": [
+						"notice-at-collection"
+					]
 				},
 				{
 					"id": "purpose:marketing",
@@ -399,7 +439,10 @@
 					"service": null,
 					"synthetic": false,
 					"vendor": null,
-					"requires": ["notice-at-collection", "two-step-lift"]
+					"requires": [
+						"notice-at-collection",
+						"two-step-lift"
+					]
 				},
 				{
 					"id": "purpose:necessary",
@@ -407,7 +450,9 @@
 					"service": null,
 					"synthetic": false,
 					"vendor": null,
-					"requires": ["notice-at-collection"]
+					"requires": [
+						"notice-at-collection"
+					]
 				}
 			],
 			"presentation": {
@@ -422,10 +467,15 @@
 			},
 			"rights": [
 				{
-					"activities": ["sale", "share"],
+					"activities": [
+						"sale",
+						"share"
+					],
 					"id": "us-ca:opt-out-sale-share",
 					"pack": "us-ca",
-					"placement": ["persistent-link"],
+					"placement": [
+						"persistent-link"
+					],
 					"scope": "both",
 					"targets": [
 						{
@@ -469,17 +519,17 @@
 		[
 			"*fallback",
 			"unknown",
-			"policy:d218f9ef49b66582747cbe499489f5066d3c3181b60cb8ab4891dfaadf533ba3"
+			"policy:2db5bc9d74af2d3bab6e568e71257461fa5bd868d02146aff19c1553b82cd063"
 		],
 		[
 			"FR",
 			"unknown",
-			"policy:66ad8a83349a51e2bb5db8c976a0fee1467adfd75b459200a83702a797672d6e"
+			"policy:4c7ac1713a4b081a0fc6d98bea9c912ffa9e28ed2c140060c010e3d404759dca"
 		],
 		[
 			"US-CA",
 			"unknown",
-			"policy:e570654903f1f11f00820de03f9435af0a320d926b2bb5c21d879db224ec71a8"
+			"policy:90446e97af71edb9f13c549236f3e4413fbd69017210a79fcd0eed922675f94f"
 		]
 	],
 	"territories": {
@@ -493,154 +543,9 @@
 	"validUntil": null,
 	"wording": {
 		"default": "en",
-		"languages": {
-			"en": [
-				"Your privacy choices",
-				"This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
-				"Notice at Collection",
-				"Privacy settings",
-				"Accept all",
-				"Reject all",
-				"Customize",
-				"OK",
-				"Close",
-				"Save choices",
-				"Opt-Out Request Honored",
-				"Request honored",
-				"Allow again",
-				"Confirm that you want to allow this again.",
-				"Confirm",
-				"Keep opted out",
-				"Needs a parent or guardian",
-				"A choice changed since you opened this. Review and save again.",
-				"Your browser's Global Privacy Control signal is on, so this stays off.",
-				"Off because you opted out.",
-				"Not available where you are.",
-				"Privacy links",
-				"Privacy Policy",
-				"Cookie Policy",
-				"Your Privacy Choices",
-				"Open privacy settings",
-				"Privacy settings",
-				"Customize your privacy settings here. You can choose which types of cookies and tracking technologies you allow.",
-				"Close",
-				"Done",
-				"Saved",
-				"Your rights",
-				"Your choices",
-				"Choices saved.",
-				"Optional uses turned off.",
-				"More options shown.",
-				"Strictly Necessary",
-				"These cookies are essential for the website to function properly and cannot be disabled.",
-				"Always on",
-				"Opt out",
-				"Allow",
-				"Confirming ends your opt-out on this browser.",
-				"View {count} vendors",
-				"View 1 vendor",
-				"Hide {count} vendors",
-				"Hide 1 vendor",
-				"for {category}",
-				"{count} on",
-				"{category} vendors",
-				"Vendor",
-				"Purpose",
-				"Privacy policy",
-				"On",
-				"{vendor} privacy policy",
-				"Close {category} vendors",
-				"Changes apply when you save in Privacy settings.",
-				"Save your choices in Privacy settings",
-				"Analytics",
-				"These cookies help us understand how visitors interact with the website and improve its performance.",
-				"Experience",
-				"These cookies help us provide a better user experience and test new features.",
-				"Functionality",
-				"These cookies enable enhanced functionality and personalization of the website.",
-				"Marketing",
-				"These cookies are used to deliver relevant advertisements and track their effectiveness.",
-				"Strictly Necessary",
-				"These cookies are essential for the website to function properly and cannot be disabled.",
-				"Do Not Sell or Share My Personal Information"
-			]
-		},
-		"offer": ["en"],
-		"slots": [
-			"firstLayer.title",
-			"firstLayer.body",
-			"noticeAtCollection.title",
-			"settingsLink.label",
-			"control.accept-all",
-			"control.reject-all",
-			"control.settings-link",
-			"control.acknowledge",
-			"control.close",
-			"control.save",
-			"control.signal-status",
-			"status.exercised",
-			"control.lift",
-			"confirm.lift",
-			"confirm.lift.yes",
-			"control.cancel",
-			"note.needs-guardian",
-			"note.stale-view",
-			"note.signal-active",
-			"note.right-exercised",
-			"note.prohibited",
-			"links.label",
-			"link.privacy-policy",
-			"link.cookie-policy",
-			"link.privacy-choices",
-			"trigger.label",
-			"dialog.title",
-			"dialog.intro",
-			"dialog.close",
-			"dialog.done",
-			"dialog.saved-cue",
-			"dialog.heading.rights",
-			"dialog.heading.choices",
-			"announce.saved",
-			"announce.rejected",
-			"announce.expanded",
-			"necessary.title",
-			"necessary.description",
-			"status.always-on",
-			"right.option.protect",
-			"right.option.allow",
-			"confirm.lift.description",
-			"vendors.view",
-			"vendors.view-one",
-			"vendors.hide",
-			"vendors.hide-one",
-			"vendors.for",
-			"vendors.on-count",
-			"vendors.table",
-			"vendors.column.vendor",
-			"vendors.column.purpose",
-			"vendors.column.policy",
-			"vendors.column.switch",
-			"vendors.policy",
-			"vendors.close",
-			"vendors.sheet-intro",
-			"dialog.sheet-note",
-			"control.purpose:analytics",
-			"control.purpose:analytics.description",
-			"control.purpose:experience",
-			"control.purpose:experience.description",
-			"control.purpose:functionality",
-			"control.purpose:functionality.description",
-			"control.purpose:marketing",
-			"control.purpose:marketing.description",
-			"control.purpose:necessary",
-			"control.purpose:necessary.description",
-			"control.right:us-ca:opt-out-sale-share"
+		"offer": [
+			"en"
 		],
-		"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba",
-		"locked": [
-			"noticeAtCollection.title",
-			"control.signal-status",
-			"control.right:us-ca:opt-out-sale-share"
-		]
+		"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
 	}
 }

@@ -37,8 +37,8 @@ import {
 
 const periods = v.optional(v.array(v3PeriodSchema));
 
-/** `ResolvedDuties`: period duties are lists. */
-export const v3DutiesSchema = v.object({
+/** `ResolvedSettings`: period settings are lists. */
+export const v3SettingsSchema = v.object({
 	agentsGrant: v.optional(v.picklist(['needs-person', 'allowed'])),
 	consentMax: periods,
 	equalProminence: v.optional(v.boolean()),
@@ -243,12 +243,12 @@ export const v3PolicySchema = v.object({
 	adapters: v.optional(v.array(v3AdapterSchema), () => []),
 	constraints: v.array(v3ConstraintSchema),
 	coverage: v3CoverageSchema,
-	duties: v3DutiesSchema,
 	hash: v3HashSchema,
 	notices: v.array(v3NoticeSchema),
 	operations: v.array(v3OperationSchema),
 	presentation: v3PresentationSchema,
 	rights: v.array(v3RightSchema),
+	settings: v3SettingsSchema,
 	signals: v.array(v3SignalBindingSchema),
 	/** Template set hash for this policy's wording (`template-set:…`); falls back to `manifest.wording.templateSet` / `init.wording.templateSet` when absent. */
 	templateSet: v.optional(v3HashSchema),
@@ -331,7 +331,7 @@ export const v3InitOutputSchema = v.object({
 export type V3Adapter = v.InferOutput<typeof v3AdapterSchema>;
 export type V3Appearance = v.InferOutput<typeof v3AppearanceSchema>;
 export type V3Palette = v.InferOutput<typeof v3PaletteSchema>;
-export type V3Duties = v.InferOutput<typeof v3DutiesSchema>;
+export type V3Settings = v.InferOutput<typeof v3SettingsSchema>;
 export type V3Operation = v.InferOutput<typeof v3OperationSchema>;
 export type V3Constraint = v.InferOutput<typeof v3ConstraintSchema>;
 export type V3Right = v.InferOutput<typeof v3RightSchema>;
