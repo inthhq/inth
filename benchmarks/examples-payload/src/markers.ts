@@ -12,6 +12,8 @@ export type MarkerTable = Record<ExamplesPayloadBoundaryMetric, string[]>;
 
 /** Markers that don't depend on the fixture backend. */
 export const STATIC_MARKERS: Omit<MarkerTable, 'snapshotBytes'> = {
+	// A tool name only `@inth/sdk/agent` carries.
+	agentBytes: ['consent_snapshot'],
 	// `@inth/sdk/devtools` class names.
 	devtoolsBytes: ['inth-dev-tools__'],
 	// The CMP API global from `@inth/sdk/iab`.

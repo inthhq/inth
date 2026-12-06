@@ -81,6 +81,7 @@ export const EXAMPLES_PAYLOAD_BOUNDARY_METRICS = [
 	'policyV1Bytes',
 	'policyPacksBytes',
 	'wordingFormatterBytes',
+	'agentBytes',
 ] as const;
 
 export type ExamplesPayloadBoundaryMetric =
@@ -154,6 +155,10 @@ export const examplesPayloadBudgetsFor = function examplesPayloadBudgetsFor(
 		absent(
 			'wordingFormatterBytes',
 			'The wording formatter loads with the dialog, not first.'
+		),
+		absent(
+			'agentBytes',
+			'The consent tools for agents load only when a site turns them on.'
 		),
 	];
 	budgets.push(

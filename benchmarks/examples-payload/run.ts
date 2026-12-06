@@ -456,6 +456,9 @@ const visit = async function visit(
 			// The body is gone after a navigation; nothing to measure.
 			return;
 		}
+		if (debug && type === 'js' && assetPhase === 'initial') {
+			console.log(`  [initial-js] ${sizesOf(body).gzip} ${response.url()}`);
+		}
 		assets.push({
 			...sizesOf(body),
 			boundaries:
