@@ -399,26 +399,22 @@ const wordingShownAt = (
 	if (wording === undefined) {
 		return null;
 	}
+	// A language counts only with a slot the place shows, so an empty map reads
+	// the same whether it started empty or lost its hidden right titles
 	const kept: Record<string, Record<string, string>> = {};
-	let dropped = false;
 	for (const [lang, slots] of Object.entries(wording)) {
 		const own: Record<string, string> = {};
 		for (const [slot, text] of Object.entries(slots)) {
 			if (
-				slot.startsWith(RIGHT_SLOT_PREFIX) &&
-				!shownRights.has(slot.slice(RIGHT_SLOT_PREFIX.length))
+				!slot.startsWith(RIGHT_SLOT_PREFIX) ||
+				shownRights.has(slot.slice(RIGHT_SLOT_PREFIX.length))
 			) {
-				dropped = true;
-			} else {
 				own[slot] = text;
 			}
 		}
-		if (Object.keys(own).length > 0 || Object.keys(slots).length === 0) {
+		if (Object.keys(own).length > 0) {
 			kept[lang] = own;
 		}
-	}
-	if (!dropped) {
-		return wording;
 	}
 	return Object.keys(kept).length > 0 ? kept : null;
 };
